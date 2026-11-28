@@ -49,6 +49,10 @@ jobs:
       - run: npm run check:platform
       - run: npm run build:foundation
       - run: npx playwright install --with-deps chromium
+      - name: Check guest catalogue on desktop and mobile
+        run: node games/shift/scripts/catalogue-browser-acceptance.mjs
+        env:
+          SHIFT_BROWSER_CHANNEL: chromium
       - run: node games/shift/scripts/local-browser-acceptance.mjs --ui --lessons --touch
       - run: node games/shift/scripts/browser-edge-acceptance.mjs --cycle ci
       # Bounded diagnostic series for the intermittent CI-only replacement
