@@ -123,6 +123,16 @@
       "roomStatus": "planned"
     },
     {
+      "gameId": "grand-hotel",
+      "collectionId": "other",
+      "title": { "ru": "Гранд-отель: До утра", "en": "Grand Hotel: Until Morning" },
+      "description": { "ru": "Двенадцать опасных развлечений в отеле, который не отпускает гостей до утра. Соревнуйтесь и спасайте друг друга.", "en": "Twelve perilous diversions in a hotel that keeps its guests until dawn. Compete and rescue each other." },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "inputRecommendation": "mouse"
+    },
+    {
       "gameId": "platform-lab",
       "collectionId": "other",
       "title": {

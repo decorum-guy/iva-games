@@ -1,3 +1,5 @@
+import { STANDARD_PLAYLIST } from "@iva-games/grand-hotel";
+import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
 import { AvatarPicker } from "./AvatarPicker";
 import { DISTRICT_ISLAND_MAPS, DISTRICT_MAP_CATALOG, DISTRICT_MAPS, DISTRICT_RULES_VERSION } from "@iva-games/district";
@@ -43,6 +45,9 @@ import type {
   TelegramStatus,
   User,
 } from "./types";
+
+const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
+const HotelSettingsFields = lazy(() => import("@iva-games/grand-hotel/settings").then(module => ({ default: module.HotelSettingsFields })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 
@@ -1388,6 +1393,7 @@ function CreateRoom({
   const game = games.find((item) => item.gameId === gameId);
   const [capacity, setCapacity] = useState(Math.min(game?.maxPlayers || 4, 4));
   const [title, setTitle] = useState("");
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings>({mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
   const [districtMap, setDistrictMap] = useState<DistrictMap>(DISTRICT_ISLAND_MAPS[0]);
   const [territorialMap, setTerritorialMap] = useState(territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(undefined));
@@ -1401,6 +1407,7 @@ function CreateRoom({
             gameId,
             capacity,
             title: title.trim() || t("Играем вместе", "Playing together"),
+            ...(gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}),
             ...(gameId === "district" ? {
               settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset } :
                 { mapId: districtMap.id, mapVersion: districtMap.version },
@@ -1455,6 +1462,7 @@ function CreateRoom({
             ))}
           </select>
         </label>
+        {gameId === "grand-hotel" && <Suspense fallback={<span className="spinner" />}><HotelSettingsFields value={hotelSettings} onChange={setHotelSettings} locale={lang}/></Suspense>}
         {gameId === "district" && (territorial
           ? <TerritorialSettingsFields map={territorialMap} setMap={setTerritorialMap} preset={preset} setPreset={setPreset} />
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}
@@ -1472,7 +1480,7 @@ function CreateRoom({
         </p>
         <button
           className="button primary wide"
-          disabled={busy || !game}
+          disabled={busy || !game || (gameId === "grand-hotel" && !hotelSettings.playlist.length)}
           type="submit"
         >
           {t("Создать комнату", "Create room")}
@@ -1529,6 +1537,9 @@ function RoomDetail({
       ["pending", "accepted"].includes(invite.status) &&
       !joinedInvitation(invite),
   );
+  if (room.gameId === "grand-hotel" && room.matchId && ["playing", "finished"].includes(room.state)) {
+    return <Suspense fallback={<span className="spinner" />}><GrandHotel key={room.matchId} roomId={room.roomId} locale={lang} onExit={() => go("rooms")} /></Suspense>;
+  }
   if (room.rulesVersion === TERRITORY_RULES && room.matchId && ["playing", "finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner" />}><TerritorialMatch key={room.matchId} room={room} refresh={refresh} /></Suspense>;
   }
@@ -1954,9 +1965,10 @@ function RoomSettings({
   close: () => void;
   save: (body: unknown) => Promise<boolean>;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [title, setTitle] = useState(room.title);
   const [capacity, setCapacity] = useState(room.capacity);
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : {mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
   const territorial = room.rulesVersion === TERRITORY_RULES;
   const [territorialMap, setTerritorialMap] = useState(territoryMaps.find(item => item.id === room.settings.mapId) ?? territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(room.settings.newsPreset));
@@ -1966,7 +1978,7 @@ function RoomSettings({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void save({ title, capacity, expectedRevision: room.revision, ...(room.gameId === "district" ? {
+          void save({ title, capacity, expectedRevision: room.revision, ...(room.gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}), ...(room.gameId === "district" ? {
             settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset } :
               { mapId: districtMap.id, mapVersion: districtMap.version },
           } : {}) });
@@ -2001,6 +2013,7 @@ function RoomSettings({
             ))}
           </select>
         </label>
+        {room.gameId === "grand-hotel" && <Suspense fallback={<span className="spinner" />}><HotelSettingsFields value={hotelSettings} onChange={setHotelSettings} locale={lang}/></Suspense>}
         {room.gameId === "district" && (territorial
           ? <TerritorialSettingsFields map={territorialMap} setMap={setTerritorialMap} preset={preset} setPreset={setPreset} />
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}

@@ -1,0 +1,891 @@
+import * as THREE from 'three';
+import type { Entity, GameId, GamePlayer, HotelView, Locale } from '../types';
+import { COLORS, clamp } from '../game-utils';
+import { HotelArt, HOTEL_PALETTE, type CharacterRig } from './models';
+
+interface SceneOptions {
+  quality?: 'high' | 'low';
+  reducedMotion?: boolean;
+}
+interface PropRecord {
+  root: THREE.Group;
+  model: THREE.Group;
+  kind: string;
+  color: string;
+  scaleKey: string;
+  entity: Entity;
+}
+interface GuestRecord {
+  rig: CharacterRig;
+  label: THREE.Sprite;
+  player: GamePlayer;
+  deadFor: number;
+}
+interface Burst {
+  group: THREE.Group;
+  age: number;
+  lifetime: number;
+  type: string;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+const MODEL_AT_FOOT = new Set([
+  'actor',
+  'squad',
+  'passenger',
+  'cabin',
+  'vase',
+  'clock',
+  'gramophone',
+  'suitcase',
+  'mask',
+  'candle',
+  'portrait',
+  'chair',
+  'umbrella',
+  'cake',
+  'fish',
+  'hat',
+  'flower',
+  'lever',
+  'lamp',
+  'spotlight',
+  'gate',
+  'curtain',
+  'target',
+  'control-point',
+  'moon',
+  'bell',
+]);
+const MODEL_AT_TOP = new Set(['table']);
+const tNumber = (data: Record<string, unknown> | undefined, key: string, fallback = 0): number =>
+  typeof data?.[key] === 'number' ? (data[key] as number) : fallback;
+
+/** A render-only view: never sees authoritative hidden cards, prompts or future events. */
+export class HotelScene {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-8, 8, 6, -6, 0.1, 100);
+  private readonly art = new HotelArt();
+  private readonly dynamic = new THREE.Group();
+  private readonly effects = new THREE.Group();
+  private readonly props = new Map<string, PropRecord>();
+  private readonly guests = new Map<string, GuestRecord>();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly plane = new THREE.Plane(UP, 0);
+  private readonly pointer = new THREE.Vector2();
+  private readonly intersection = new THREE.Vector3();
+  private readonly burstList: Burst[] = [];
+  private readonly resizeObserver: ResizeObserver;
+  private readonly keyLight: THREE.DirectionalLight;
+  private readonly fillLight: THREE.DirectionalLight;
+  private room: THREE.Group | null = null;
+  private gameId: GameId | null = null;
+  private phaseId = '';
+  private eventSeq = 0;
+  private time = 0;
+  private quality: 'high' | 'low';
+  private reducedMotion: boolean;
+  private locale: Locale = 'ru';
+  private disposed = false;
+  private pointerDown: { x: number; y: number; button: number } | null = null;
+  private hovered = '';
+  private readonly targets: THREE.Object3D[] = [];
+  private readonly resizeHandler = () => this.resize();
+  private readonly contextHandler = (event: Event) => event.preventDefault();
+  private readonly downHandler = (event: PointerEvent) => {
+    if (event.button === 0 || event.button === 2)
+      this.pointerDown = { x: event.clientX, y: event.clientY, button: event.button };
+  };
+  private readonly moveHandler = (event: PointerEvent) => {
+    const hit = this.pick(event.clientX, event.clientY);
+    this.hovered = hit?.target ?? '';
+    this.canvas.style.cursor = this.hovered
+      ? 'pointer'
+      : this.gameId === 'ricochet'
+        ? 'crosshair'
+        : 'default';
+  };
+  private readonly upHandler = (event: PointerEvent) => {
+    const down = this.pointerDown;
+    this.pointerDown = null;
+    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
+    const hit = this.pick(event.clientX, event.clientY),
+      point = hit?.point ?? this.getWorldPoint(event.clientX, event.clientY);
+    this.onPick(hit?.target ?? '', point, down.button);
+  };
+  private readonly leaveHandler = () => {
+    this.hovered = '';
+    this.pointerDown = null;
+  };
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly onPick: (
+      target: string,
+      point: { x: number; z: number },
+      button: number
+    ) => void,
+    options: SceneOptions = {}
+  ) {
+    this.quality = options.quality ?? 'high';
+    this.reducedMotion = options.reducedMotion ?? false;
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    this.canvas = this.renderer.domElement;
+    this.canvas.className = 'hotel-render-surface';
+    this.canvas.setAttribute('aria-label', 'Объёмная сцена Гранд-отеля');
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.style.display = 'block';
+    this.canvas.style.width = '100%';
+    this.canvas.style.height = '100%';
+    this.canvas.style.touchAction = 'none';
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.35;
+    this.renderer.shadowMap.enabled = this.quality === 'high';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene.background = new THREE.Color(HOTEL_PALETTE.ink);
+    this.scene.fog = new THREE.Fog(HOTEL_PALETTE.ink, 26, 48);
+    this.scene.add(new THREE.HemisphereLight('#dce7de', '#322234', 2.1));
+    this.keyLight = new THREE.DirectionalLight('#ffd4a0', 3.8);
+    this.keyLight.position.set(-7, 13, 7);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.camera.left = -10;
+    this.keyLight.shadow.camera.right = 10;
+    this.keyLight.shadow.camera.top = 10;
+    this.keyLight.shadow.camera.bottom = -10;
+    this.keyLight.shadow.camera.near = 0.5;
+    this.keyLight.shadow.camera.far = 35;
+    this.keyLight.shadow.bias = -0.0006;
+    this.keyLight.shadow.normalBias = 0.035;
+    this.scene.add(this.keyLight);
+    this.fillLight = new THREE.DirectionalLight('#79d3d2', 1.4);
+    this.fillLight.position.set(7, 7, -6);
+    this.scene.add(this.fillLight);
+    const stageLight = new THREE.PointLight('#f9ba75', 55, 16, 2);
+    stageLight.position.set(0, 4.2, -4);
+    this.scene.add(stageLight);
+    this.scene.add(this.dynamic, this.effects);
+    this.addDust();
+    this.container.appendChild(this.canvas);
+    this.canvas.addEventListener('pointerdown', this.downHandler);
+    this.canvas.addEventListener('pointermove', this.moveHandler);
+    this.canvas.addEventListener('pointerup', this.upHandler);
+    this.canvas.addEventListener('pointerleave', this.leaveHandler);
+    this.canvas.addEventListener('contextmenu', this.contextHandler);
+    this.resizeObserver = new ResizeObserver(this.resizeHandler);
+    this.resizeObserver.observe(container);
+    window.addEventListener('resize', this.resizeHandler);
+    this.setQuality(this.quality);
+    this.resize();
+  }
+  setLocale(locale: Locale): void {
+    if (this.locale !== locale) {
+      for (const guest of this.guests.values()) this.dynamic.remove(guest.rig.root);
+      this.guests.clear();
+      for (const prop of this.props.values()) this.removeProp(prop);
+      this.props.clear();
+    }
+    this.locale = locale;
+    this.canvas.setAttribute(
+      'aria-label',
+      locale === 'ru' ? 'Объёмная сцена Гранд-отеля' : 'Grand Hotel 3D game scene'
+    );
+  }
+  setQuality(quality: 'high' | 'low'): void {
+    this.quality = quality;
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.75 : 1)
+    );
+    this.renderer.shadowMap.enabled = quality === 'high';
+    this.resize();
+  }
+  setReducedMotion(value: boolean): void {
+    this.reducedMotion = value;
+  }
+  resize(): void {
+    if (this.disposed) return;
+    const rect = this.container.getBoundingClientRect();
+    const width = Math.max(1, rect.width),
+      height = Math.max(1, rect.height),
+      aspect = width / height;
+    this.renderer.setSize(width, height, false);
+    const frame = Math.max(this.gameId === 'lift' ? 13.8 : 12.4, 14.6 / aspect);
+    this.camera.left = (-frame * aspect) / 2;
+    this.camera.right = (frame * aspect) / 2;
+    this.camera.top = frame / 2;
+    this.camera.bottom = -frame / 2;
+    this.camera.updateProjectionMatrix();
+  }
+  getWorldPoint(clientX: number, clientY: number): { x: number; z: number } {
+    this.setRay(clientX, clientY);
+    this.plane.constant = this.gameId === 'banquet' ? -1 : 0;
+    this.raycaster.ray.intersectPlane(this.plane, this.intersection);
+    return { x: clamp(this.intersection.x, -7, 7), z: clamp(this.intersection.z, -7, 7) };
+  }
+  private setRay(clientX: number, clientY: number): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.pointer.set(
+      ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+      (-(clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+  }
+  private pick(
+    clientX: number,
+    clientY: number
+  ): { target: string; point: { x: number; z: number } } | null {
+    this.setRay(clientX, clientY);
+    const hits = this.raycaster.intersectObjects(this.targets, true);
+    for (const hit of hits) {
+      let node: THREE.Object3D | null = hit.object;
+      while (node && node !== this.dynamic) {
+        const id = node.userData.target as string | undefined;
+        if (id) {
+          const e = this.props.get(id)?.entity;
+          if (e) return { target: id, point: { x: e.x, z: e.z } };
+        }
+        node = node.parent;
+      }
+    }
+    return null;
+  }
+  private addDust(): void {
+    const positions = new Float32Array(80 * 3);
+    for (let i = 0; i < 80; i++) {
+      positions[i * 3] = Math.sin(i * 131.7) * 6;
+      positions[i * 3 + 1] = 0.5 + ((i * 1.317) % 5);
+      positions[i * 3 + 2] = Math.cos(i * 91.3) * 5;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({
+      color: '#ebca91',
+      size: 0.025,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const dust = new THREE.Points(geometry, material);
+    dust.name = 'hotel-dust';
+    this.scene.add(dust);
+  }
+  private changeRoom(gameId: GameId): void {
+    if (this.room) this.scene.remove(this.room);
+    this.room = this.art.createRoom(gameId);
+    this.scene.add(this.room);
+    this.gameId = gameId;
+    for (const record of this.props.values()) this.removeProp(record);
+    this.props.clear();
+    this.targets.length = 0;
+    for (const burst of this.burstList) this.effects.remove(burst.group);
+    this.burstList.length = 0;
+    for (const record of this.guests.values()) this.dynamic.remove(record.rig.root);
+    this.guests.clear();
+    if (gameId === 'lift') {
+      this.camera.position.set(8, 9.5, 18);
+      this.camera.lookAt(0, 2.5, 0);
+    } else if (gameId === 'shadows') {
+      this.camera.position.set(7.4, 11.2, 16.4);
+      this.camera.lookAt(0, 1.1, -0.4);
+    } else {
+      this.camera.position.set(8.7, 12.8, 15.8);
+      this.camera.lookAt(0, 1.05, -0.35);
+    }
+    this.keyLight.intensity = gameId === 'shadows' ? 2.4 : 3.8;
+    this.fillLight.intensity = gameId === 'silent-cinema' ? 0.65 : 1.4;
+    this.resize();
+  }
+  private normaliseProp(model: THREE.Group, e: Entity, gameId: GameId): void {
+    model.position.set(0, 0, 0);
+    model.scale.set(1, 1, 1);
+    model.rotation.set(0, 0, 0);
+    const bounds = new THREE.Box3().setFromObject(model),
+      size = bounds.getSize(new THREE.Vector3()),
+      center = bounds.getCenter(new THREE.Vector3());
+    if (['actor', 'squad', 'passenger'].includes(e.kind)) {
+      const scale = e.sy ?? e.sx ?? 1;
+      model.scale.setScalar(scale);
+      model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+      return;
+    }
+    if (e.kind === 'mirror') {
+      model.scale.set(
+        (e.sz ?? 8.8) / Math.max(size.x, 0.01),
+        (e.sy ?? 2.6) / Math.max(size.y, 0.01),
+        1
+      );
+      model.position.set(-center.x * model.scale.x, -center.y * model.scale.y, -center.z);
+      return;
+    }
+    if (e.kind === 'hoop') {
+      model.scale.set(
+        ((e.sx ?? 1) * 2) / Math.max(size.x, 0.01),
+        ((e.sy ?? 1) * 2) / Math.max(size.y, 0.01),
+        1
+      );
+      return;
+    }
+    const isDish = gameId === 'banquet' && ['cup', 'plate', 'teapot'].includes(e.kind);
+    const base =
+      MODEL_AT_FOOT.has(e.kind) && !isDish && !(gameId === 'shadows' && e.kind === 'spotlight');
+    const top = MODEL_AT_TOP.has(e.kind);
+    const sx = e.sx === undefined ? 1 : e.sx / Math.max(size.x, 0.01),
+      sy = e.sy === undefined ? 1 : e.sy / Math.max(size.y, 0.01),
+      sz = e.sz === undefined ? 1 : e.sz / Math.max(size.z, 0.01);
+    model.scale.set(sx, sy, sz);
+    model.position.set(
+      -center.x * sx,
+      -(top ? bounds.max.y : base ? bounds.min.y : center.y) * sy,
+      -center.z * sz
+    );
+    if (e.kind === 'chandelier') model.position.y = 0;
+    // The ammo pedestal's simulation coordinate is its centre, unlike decorative props.
+    if (e.kind === 'pedestal') model.position.y = -center.y * sy;
+  }
+  private createProp(e: Entity, view: HotelView): PropRecord {
+    const gameId = view.arena.gameId;
+    const root = new THREE.Group();
+    let model: THREE.Group;
+    if (e.kind === 'rope') {
+      model = new THREE.Group();
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      const line = new THREE.Line(
+        geometry,
+        new THREE.LineBasicMaterial({ color: e.color ?? HOTEL_PALETTE.lightGold })
+      );
+      line.name = 'rope-line';
+      model.add(line);
+      const sleeve = this.art.cylinder(
+        model,
+        [0, 0, 0],
+        0.027,
+        0.027,
+        1,
+        HOTEL_PALETTE.gold,
+        0.5,
+        6
+      );
+      sleeve.name = 'rope-solid';
+      root.add(model);
+    } else {
+      model = this.art.createProp(e.kind, e.color);
+      if (!['actor', 'squad', 'passenger'].includes(e.kind)) this.art.batchStatic(model);
+      this.normaliseProp(model, e, gameId);
+      root.add(model);
+      if (e.label && e.kind !== 'scenery') {
+        const levers = view.arena.data.levers;
+        const translated = Array.isArray(levers)
+          ? (levers.find(
+              (item: unknown) =>
+                !!item && typeof item === 'object' && (item as Record<string, unknown>).id === e.id
+            ) as Record<string, unknown> | undefined)
+          : undefined;
+        const text =
+          typeof translated?.[this.locale] === 'string'
+            ? (translated[this.locale] as string)
+            : e.label;
+        const label = this.art.label(
+          text,
+          e.color ?? HOTEL_PALETTE.ivory,
+          '#13202a',
+          e.kind === 'hoop' ? 0.6 : e.id.startsWith('lever-') ? 1.35 : 0.65
+        );
+        label.position.set(0, (e.sy ?? 1) + 0.2, 0);
+        root.add(label);
+      }
+      if (e.kind === 'scenery' || e.kind === 'hazard') {
+        const warning = this.art.mesh(
+          this.art.geo('warning-ring', () => new THREE.RingGeometry(0.37, 0.5, 32)),
+          this.art.flat(HOTEL_PALETTE.red, 0.7)
+        );
+        warning.rotation.x = -Math.PI / 2;
+        warning.scale.set((e.sx ?? 1) * 1.4, (e.sz ?? 1) * 1.4, 1);
+        warning.name = 'danger-footprint';
+        this.effects.add(warning);
+        root.userData.footprint = warning;
+      }
+      if (e.kind === 'squad') {
+        const outline = this.art.mesh(
+          this.art.geo('squad-selection', () => new THREE.RingGeometry(0.38, 0.44, 28)),
+          this.art.flat(e.color ?? HOTEL_PALETTE.lightGold, 0.9),
+          [0, 0.015, 0]
+        );
+        outline.rotation.x = -Math.PI / 2;
+        outline.name = 'squad-selection';
+        root.add(outline);
+      }
+      if (e.kind === 'projection') {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+        const beam = new THREE.Mesh(geometry, this.art.flat('#fbd395', 0.085));
+        beam.name = 'projection-beam';
+        this.effects.add(beam);
+        root.userData.beam = beam;
+      }
+    }
+    root.position.set(e.x, e.y, e.z);
+    root.rotation.y = e.angle ?? 0;
+    root.userData.target = e.interactive ? e.id : undefined;
+    this.dynamic.add(root);
+    return {
+      root,
+      model,
+      kind: e.kind,
+      color: e.color ?? '',
+      scaleKey: `${e.sx}:${e.sy}:${e.sz}`,
+      entity: e,
+    };
+  }
+  private updateProp(record: PropRecord, e: Entity, dt: number, view: HotelView): void {
+    const { root, model } = record;
+    record.entity = e;
+    root.userData.target = e.interactive ? e.id : undefined;
+    const speed = e.kind === 'bullet' || e.kind === 'ball' ? 32 : 18,
+      alpha = this.reducedMotion ? 1 : 1 - Math.exp(-dt * speed);
+    if (root.position.distanceToSquared(new THREE.Vector3(e.x, e.y, e.z)) > 20)
+      root.position.set(e.x, e.y, e.z);
+    else root.position.lerp(new THREE.Vector3(e.x, e.y, e.z), alpha);
+    let angle = e.angle ?? 0;
+    if (e.kind === 'mirror') angle = Math.PI / 2;
+    root.rotation.y +=
+      Math.atan2(Math.sin(angle - root.rotation.y), Math.cos(angle - root.rotation.y)) * alpha;
+    root.visible = e.data?.hidden !== true;
+    if (e.kind === 'rope') {
+      const tx = tNumber(e.data, 'toX', e.x) - e.x,
+        ty = tNumber(e.data, 'toY', e.y) - e.y,
+        tz = tNumber(e.data, 'toZ', e.z) - e.z;
+      const line = model.getObjectByName('rope-line') as THREE.Line;
+      const positions = line.geometry.getAttribute('position') as THREE.BufferAttribute;
+      positions.setXYZ(0, 0, 0, 0);
+      positions.setXYZ(1, tx, ty, tz);
+      positions.needsUpdate = true;
+      line.geometry.computeBoundingSphere();
+      const sleeve = model.getObjectByName('rope-solid')!;
+      const length = Math.hypot(tx, ty, tz);
+      sleeve.position.set(tx / 2, ty / 2, tz / 2);
+      sleeve.scale.y = length;
+      sleeve.quaternion.setFromUnitVectors(UP, new THREE.Vector3(tx, ty, tz).normalize());
+    }
+    if (
+      e.kind === 'table' ||
+      (view.arena.gameId === 'banquet' && ['cup', 'plate', 'teapot'].includes(e.kind))
+    ) {
+      root.rotation.x = tNumber(e.data, 'tiltX');
+      root.rotation.z = tNumber(e.data, 'tiltZ');
+    }
+    if (e.kind === 'chandelier') {
+      const strength = tNumber(e.data, 'strength', 1),
+        load = tNumber(e.data, 'load');
+      root.rotation.z = this.reducedMotion
+        ? 0
+        : Math.sin(this.time * 2.4 + e.x) * 0.025 * (1 + load);
+      if (strength < 0.3 && !this.reducedMotion) root.rotation.x = Math.sin(this.time * 16) * 0.022;
+    }
+    if (e.kind === 'saw' && !this.reducedMotion) root.rotation.z = this.time * 9;
+    if (e.kind === 'squad') {
+      const selected = root.getObjectByName('squad-selection');
+      if (selected) selected.visible = e.data?.selected === true && e.owner === view.you;
+      const character = model.userData.rig as CharacterRig | undefined;
+      if (character) {
+        const active =
+          Math.hypot(tNumber(e.data, 'tx', e.x) - e.x, tNumber(e.data, 'tz', e.z) - e.z) > 0.1;
+        character.leftLeg.rotation.x =
+          active && !this.reducedMotion ? Math.sin(this.time * 13) * 0.45 : 0;
+        character.rightLeg.rotation.x = -character.leftLeg.rotation.x;
+      }
+    }
+    if (e.kind === 'goal') {
+      const wall = model.getObjectByName('closed-goal');
+      if (wall) wall.visible = e.data?.closed === true;
+    }
+    if (e.kind === 'projection') {
+      model.traverse((child) => {
+        if (child instanceof THREE.Mesh)
+          child.material = this.art.flat(e.data?.covered === true ? '#163e3b' : '#0b1721', 0.92);
+      });
+      const lamp = view.arena.entities.find((p) => p.kind === 'spotlight' && p.owner === e.owner),
+        beam = root.userData.beam as THREE.Mesh | undefined;
+      if (lamp && beam) {
+        const vertices = beam.geometry.getAttribute('position') as THREE.BufferAttribute;
+        vertices.setXYZ(0, lamp.x, 0.035, lamp.z);
+        vertices.setXYZ(1, e.x - (e.sx ?? 1) / 2, 0.035, -3);
+        vertices.setXYZ(2, e.x + (e.sx ?? 1) / 2, 0.035, -3);
+        vertices.needsUpdate = true;
+        beam.geometry.computeBoundingSphere();
+        beam.material = this.art.flat(
+          '#fbd395',
+          view.arena.elapsed < tNumber(view.arena.data, 'pulseUntil') ? 0.18 : 0.065
+        );
+      }
+    }
+    if (e.kind === 'scenery' || e.kind === 'hazard') {
+      const warning = root.userData.footprint as THREE.Mesh | undefined;
+      if (warning) {
+        warning.position.set(e.x, 0.04, e.z);
+        warning.visible = e.data?.warning === true;
+        warning.rotation.z = this.time * 0.8;
+      }
+    }
+    const activated =
+      e.data?.active === true && view.arena.elapsed - tNumber(e.data, 'at', -10) < 2.4;
+    if (e.kind === 'curtain') root.scale.y = e.data?.open === true || activated ? 0.15 : 1;
+    if (e.kind === 'gate') root.rotation.x = activated ? -1.25 : 0;
+    if (e.kind === 'trapdoor') root.rotation.x = activated ? 1.25 : 0;
+    if (e.kind === 'bell' && activated && !this.reducedMotion)
+      root.rotation.z = Math.sin(this.time * 12) * 0.3;
+    if (e.kind === 'cake' && activated) root.position.y += 0.8;
+    if (e.kind === 'actor') {
+      const rig = model.userData.rig as CharacterRig | undefined;
+      if (rig) {
+        const walk = e.data?.walking === true && !this.reducedMotion;
+        rig.leftLeg.rotation.x = walk ? Math.sin(this.time * 12) * 0.4 : 0;
+        rig.rightLeg.rotation.x = -rig.leftLeg.rotation.x;
+        rig.rightArm.rotation.x = walk ? -0.2 : 0;
+      }
+    }
+    if (view.arena.gameId === 'silent-cinema' && e.id.startsWith('film-')) {
+      const owner = view.arena.players.find((p) => p.id === e.owner),
+        pose = owner?.pose ?? 'idle';
+      if (owner) {
+        if (e.kind === 'umbrella') {
+          root.position.set(owner.x + 0.25, owner.y + 1.05, owner.z - 0.1);
+          root.rotation.z = pose === 'shiver' ? 0.15 : 0;
+        }
+        if (e.kind === 'fish') {
+          root.position.set(owner.x + 0.45, owner.y + 1.02, owner.z + 0.25);
+          root.rotation.z =
+            pose === 'dance' && !this.reducedMotion ? Math.sin(this.time * 5) * 0.3 : 0;
+        }
+        if (e.kind === 'cake') {
+          root.position.set(owner.x + 0.32, owner.y + 0.83, owner.z + 0.3);
+        }
+        if (e.kind === 'hat' && (pose === 'run' || pose === 'jump')) {
+          root.position.set(owner.x + 0.65, owner.y + 1.75, owner.z + 0.15);
+          root.rotation.z = this.reducedMotion ? 0.25 : Math.sin(this.time * 4) * 0.35;
+        }
+        if (e.kind === 'flower' && pose === 'hide') {
+          root.position.set(
+            owner.x - 0.4,
+            owner.y + 0.8 + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.15),
+            owner.z - 0.4
+          );
+        }
+        if (e.kind === 'suitcase') {
+          root.position.set(owner.x - 0.4, owner.y + 0.08, owner.z + 0.1);
+        }
+      }
+      if (e.data?.highlight === true && !this.reducedMotion)
+        root.position.y += Math.abs(Math.sin(this.time * 4)) * 0.12;
+    }
+    const hovered = this.hovered === e.id;
+    if (hovered && e.interactive && !this.reducedMotion)
+      root.position.y += Math.sin(this.time * 6) * 0.008;
+  }
+  private updateGuest(record: GuestRecord, p: GamePlayer, dt: number, view: HotelView): void {
+    const { rig } = record;
+    record.player = p;
+    const alpha = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 18),
+      distance = rig.root.position.distanceToSquared(new THREE.Vector3(p.x, p.y, p.z));
+    if (distance > 20) rig.root.position.set(p.x, p.y, p.z);
+    else rig.root.position.lerp(new THREE.Vector3(p.x, p.y, p.z), alpha);
+    const angle = Number.isFinite(p.angle) ? p.angle : 0;
+    rig.body.rotation.y +=
+      Math.atan2(Math.sin(angle - rig.body.rotation.y), Math.cos(angle - rig.body.rotation.y)) *
+      alpha;
+    const moving = Math.hypot(p.vx, p.vz) > 0.12 || ['walk', 'run'].includes(p.pose),
+      gait = this.reducedMotion
+        ? 0
+        : Math.sin(this.time * (p.pose === 'run' ? 16 : 11) + p.seat * 1.2);
+    rig.leftLeg.rotation.x = moving ? gait * 0.48 : 0;
+    rig.rightLeg.rotation.x = -rig.leftLeg.rotation.x;
+    rig.leftArm.rotation.x = moving ? -gait * 0.31 : 0;
+    rig.rightArm.rotation.x = -rig.leftArm.rotation.x;
+    rig.leftArm.rotation.z = 0.07;
+    rig.rightArm.rotation.z = -0.07;
+    rig.body.position.y = moving && !this.reducedMotion ? Math.abs(gait) * 0.025 : 0;
+    rig.body.rotation.z = 0;
+    rig.body.rotation.x = 0;
+    rig.head.rotation.z = this.reducedMotion ? 0 : Math.sin(this.time * 0.9 + p.seat) * 0.015;
+    const pose = p.pose;
+    if (pose === 'swing' || pose === 'jump') {
+      rig.leftArm.rotation.z = -2.75;
+      rig.rightArm.rotation.z = 2.75;
+      rig.leftLeg.rotation.x = -0.3;
+      rig.rightLeg.rotation.x = 0.2;
+      rig.body.rotation.x = clamp(p.vz * 0.05, -0.35, 0.35);
+    }
+    if (pose === 'balance') {
+      rig.leftArm.rotation.z = -1.2;
+      rig.rightArm.rotation.z = 1.2;
+      rig.body.rotation.z = this.reducedMotion ? 0 : Math.sin(this.time * 2 + p.seat) * 0.035;
+    }
+    if (pose === 'celebrate' || pose === 'wave' || pose === 'bow' || pose === 'dance') {
+      const wave = this.reducedMotion ? 0 : Math.sin(this.time * 7 + p.seat);
+      rig.leftArm.rotation.z = -2.2 - wave * 0.25;
+      rig.rightArm.rotation.z = 2.2 + wave * 0.25;
+      if (pose === 'bow') {
+        rig.body.rotation.x = 0.6;
+        rig.leftArm.rotation.z = -0.15;
+        rig.rightArm.rotation.z = 0.15;
+      }
+      if (pose === 'dance') {
+        rig.leftLeg.rotation.x = wave * 0.35;
+        rig.rightLeg.rotation.x = -wave * 0.35;
+        rig.body.rotation.z = wave * 0.08;
+      }
+    }
+    if (pose === 'point') {
+      rig.rightArm.rotation.z = -1.35;
+      rig.rightArm.rotation.x = -0.55;
+    }
+    if (pose === 'sit' || view.arena.gameId === 'second-take') {
+      rig.leftLeg.rotation.x = -1.2;
+      rig.rightLeg.rotation.x = -1.2;
+      rig.body.position.y = -0.12;
+    }
+    if (pose === 'eat') {
+      rig.rightArm.rotation.x = -1.85 + (this.reducedMotion ? 0 : Math.sin(this.time * 4) * 0.25);
+      rig.leftArm.rotation.x = -1.25;
+      rig.head.rotation.x = 0.12;
+    } else rig.head.rotation.x = 0;
+    if (pose === 'sleep') {
+      rig.head.rotation.z = 0.65;
+      rig.leftArm.rotation.x = -0.2;
+      rig.rightArm.rotation.x = -0.2;
+      rig.body.rotation.z = 0.08;
+    }
+    if (pose === 'hide') {
+      rig.leftArm.rotation.z = -0.3;
+      rig.rightArm.rotation.z = 0.3;
+      rig.leftArm.rotation.x = -2.4;
+      rig.rightArm.rotation.x = -2.4;
+      rig.body.position.y = -0.17;
+      rig.head.rotation.x = 0.3;
+    }
+    if (pose === 'shiver') {
+      rig.leftArm.rotation.x = -1.5;
+      rig.rightArm.rotation.x = -1.5;
+      rig.leftArm.rotation.z = -0.35;
+      rig.rightArm.rotation.z = 0.35;
+      rig.body.rotation.z = this.reducedMotion ? 0 : Math.sin(this.time * 26) * 0.05;
+    }
+    if (pose === 'run') rig.body.rotation.x = 0.25;
+    if (pose === 'jump' && view.arena.gameId === 'silent-cinema')
+      rig.body.position.y = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 3)) * 0.35;
+    if (pose === 'fall' && p.alive) {
+      rig.body.rotation.z = Math.PI * 0.44;
+      rig.body.position.y = 0.18;
+      rig.leftArm.rotation.z = -1;
+      rig.rightArm.rotation.z = 1.5;
+    }
+    if (!p.alive) {
+      record.deadFor += dt;
+      const fall = this.reducedMotion ? 1 : Math.min(1, record.deadFor * 3);
+      rig.body.rotation.z = fall * Math.PI * 0.47;
+      rig.body.position.y = 0.18 * fall;
+      rig.leftArm.rotation.z = -0.9;
+      rig.rightArm.rotation.z = 1.4;
+      rig.leftLeg.rotation.x = -0.35;
+      rig.rightLeg.rotation.x = 0.6;
+      rig.ring.visible = false;
+      if (view.arena.gameId === 'prompter') {
+        rig.body.position.y = 0.2 + Math.sin(this.time * 2) * 0.08;
+        rig.body.rotation.z = 0;
+        rig.ring.visible = true;
+      }
+    } else {
+      record.deadFor = 0;
+      rig.ring.visible = true;
+    }
+    rig.ring.scale.setScalar(p.id === view.you ? 1.15 : 1);
+    rig.shadow.visible = p.y < 0.5;
+    record.label.position.set(0, p.alive ? 1.92 : 1.25, 0);
+    record.label.visible = view.arena.gameId !== 'silent-cinema' || p.data.hidden !== true;
+    rig.root.visible = p.data.hidden !== true;
+    if (view.arena.gameId === 'ricochet' && p.alive) {
+      rig.rightArm.rotation.x = -1.15;
+      rig.rightArm.rotation.z = -0.12;
+    }
+    if (view.arena.gameId === 'waltz' && p.alive && !this.reducedMotion) {
+      rig.body.rotation.z = Math.sin(view.arena.elapsed * Math.PI * 4) * 0.04;
+    }
+  }
+  private burst(type: string, p: GamePlayer | undefined): void {
+    if (this.reducedMotion || !p) return;
+    const group = new THREE.Group();
+    group.position.set(p.x, Math.max(0.1, p.y) + 0.7, p.z);
+    const bad = /fall|death|hit|break|crash|wrong|damage/.test(type),
+      color = bad ? HOTEL_PALETTE.red : HOTEL_PALETTE.lightGold;
+    for (let i = 0; i < 9; i++) {
+      const spark = this.art.diamond(group, [0, 0, 0], [0.035, 0.035, 0.035], color);
+      spark.userData.index = i;
+    }
+    this.effects.add(group);
+    this.burstList.push({ group, age: 0, lifetime: 0.7, type });
+    while (this.burstList.length > 12) {
+      const old = this.burstList.shift()!;
+      this.effects.remove(old.group);
+    }
+  }
+  update(view: HotelView, dt: number): void {
+    if (this.disposed) return;
+    dt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.1);
+    this.time += dt;
+    if (this.gameId !== view.arena.gameId) this.changeRoom(view.arena.gameId);
+    if (this.phaseId !== view.phaseId) {
+      this.phaseId = view.phaseId;
+      this.eventSeq = 0;
+      for (const g of this.guests.values()) g.deadFor = 0;
+    }
+    const currentEntities = new Set<string>();
+    this.targets.length = 0;
+    for (const e of view.arena.entities) {
+      if (![e.x, e.y, e.z].every(Number.isFinite)) continue;
+      currentEntities.add(e.id);
+      let record = this.props.get(e.id);
+      const scaleKey = `${e.sx}:${e.sy}:${e.sz}`;
+      if (record && (record.kind !== e.kind || record.color !== (e.color ?? ''))) {
+        this.removeProp(record);
+        this.props.delete(e.id);
+        record = undefined;
+      }
+      if (!record) {
+        record = this.createProp(e, view);
+        this.props.set(e.id, record);
+      } else if (record.scaleKey !== scaleKey) {
+        this.normaliseProp(record.model, e, view.arena.gameId);
+        record.scaleKey = scaleKey;
+      }
+      this.updateProp(record, e, dt, view);
+      if (e.interactive && record.root.visible) this.targets.push(record.root);
+    }
+    for (const [id, record] of this.props)
+      if (!currentEntities.has(id)) {
+        this.removeProp(record);
+        this.props.delete(id);
+      }
+    const currentGuests = new Set<string>();
+    for (const p of view.arena.players) {
+      if (![p.x, p.y, p.z].every(Number.isFinite)) continue;
+      currentGuests.add(p.id);
+      let record = this.guests.get(p.id);
+      if (!record) {
+        const rig = this.art.createCharacter(COLORS[p.seat % COLORS.length], p.seat);
+        rig.root.position.set(p.x, p.y, p.z);
+        if (view.arena.gameId === 'second-take') {
+          const chair = this.art.createChair();
+          chair.position.z = -0.04;
+          rig.root.add(chair);
+          const saw = this.art.createProp('saw');
+          saw.scale.setScalar(0.48);
+          saw.position.set(0.38, 0.08, -0.95);
+          rig.root.add(saw);
+        }
+        const label = this.art.label(
+          `${p.id === view.you ? '◆ ' : ''}${p.name}${p.bot ? (this.locale === 'ru' ? ' · бот' : ' · bot') : ''}`,
+          COLORS[p.seat % COLORS.length],
+          p.id === view.you ? '#1b3039' : '#101923',
+          1.7
+        );
+        rig.root.add(label);
+        this.dynamic.add(rig.root);
+        record = { rig, label, player: p, deadFor: 0 };
+        this.guests.set(p.id, record);
+      }
+      this.updateGuest(record, p, dt, view);
+    }
+    for (const [id, record] of this.guests)
+      if (!currentGuests.has(id)) {
+        this.dynamic.remove(record.rig.root);
+        this.guests.delete(id);
+      }
+    for (const event of view.arena.events)
+      if (event.id > this.eventSeq) {
+        this.eventSeq = event.id;
+        this.burst(
+          event.type,
+          view.arena.players.find((p) => p.id === event.playerId)
+        );
+      }
+    for (let i = this.burstList.length - 1; i >= 0; i--) {
+      const burst = this.burstList[i];
+      burst.age += dt;
+      if (burst.age > burst.lifetime) {
+        this.effects.remove(burst.group);
+        this.burstList.splice(i, 1);
+        continue;
+      }
+      burst.group.children.forEach((spark, j) => {
+        const a = (j / 9) * Math.PI * 2,
+          r = burst.age * 1.5;
+        spark.position.set(
+          Math.sin(a) * r,
+          Math.sin(a * 2) * r + burst.age - 3 * burst.age * burst.age,
+          Math.cos(a) * r
+        );
+        spark.scale.setScalar(1 - burst.age / burst.lifetime);
+      });
+    }
+    const dust = this.scene.getObjectByName('hotel-dust');
+    if (dust) {
+      dust.visible = this.quality === 'high';
+      if (!this.reducedMotion) dust.rotation.y = this.time * 0.006;
+    }
+    if (view.arena.gameId === 'prompter' && this.room) {
+      const curtain = this.room.getObjectByName('obscuring-curtain');
+      if (curtain) curtain.visible = view.arena.elapsed < tNumber(view.arena.data, 'obscuredUntil');
+      const mark = this.room.getObjectByName('stage-cue-mark');
+      const actor = view.arena.entities.find((e) => e.kind === 'actor');
+      if (mark && actor) {
+        mark.position.x = actor.x;
+        mark.visible = view.arena.elapsed >= tNumber(view.arena.data, 'windowOpens');
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+  private removeProp(record: PropRecord): void {
+    this.dynamic.remove(record.root);
+    const footprint = record.root.userData.footprint as THREE.Object3D | undefined;
+    if (footprint) this.effects.remove(footprint);
+    const beam = record.root.userData.beam as THREE.Mesh | undefined;
+    if (beam) {
+      this.effects.remove(beam);
+      beam.geometry.dispose();
+    }
+    if (record.kind === 'rope') {
+      const line = record.model.getObjectByName('rope-line') as THREE.Line;
+      line.geometry.dispose();
+      (line.material as THREE.Material).dispose();
+    }
+  }
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.resizeObserver.disconnect();
+    window.removeEventListener('resize', this.resizeHandler);
+    this.canvas.removeEventListener('pointerdown', this.downHandler);
+    this.canvas.removeEventListener('pointermove', this.moveHandler);
+    this.canvas.removeEventListener('pointerup', this.upHandler);
+    this.canvas.removeEventListener('pointerleave', this.leaveHandler);
+    this.canvas.removeEventListener('contextmenu', this.contextHandler);
+    for (const prop of this.props.values()) this.removeProp(prop);
+    this.props.clear();
+    this.guests.clear();
+    const dust = this.scene.getObjectByName('hotel-dust') as THREE.Points | undefined;
+    if (dust) {
+      dust.geometry.dispose();
+      (dust.material as THREE.Material).dispose();
+    }
+    this.art.dispose();
+    this.renderer.dispose();
+    this.canvas.remove();
+  }
+}
