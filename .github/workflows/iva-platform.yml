@@ -36,7 +36,8 @@ jobs:
       - run: node .qa/territorial-runner/simulate.mjs --bot-audit --map=azure-bay --samples=6
       - run: npm run build:all
       - run: npm run platform:smoke
-      - run: npx playwright install --with-deps chromium
+      # The iPhone entry guard uses Playwright's WebKit device profile.
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run chess-home:e2e -- --workers=1
       - run: npm run portal:e2e -- --workers=1
       - run: node scripts/profile-avatar-browser.mjs

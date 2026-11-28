@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getLevel } from '../core/level';
-import type { Difficulty, KnockSettings, Locale, RouteId } from '../core/types';
+import type { Difficulty, KnockSettings, Locale, RouteId, Vec3 } from '../core/types';
 import { BOT_NAMES, BOT_NAMES_EN, copy, DIFFICULTY_COPY, label, ROUTE_COPY } from './copy';
 import { HudIcon } from './HudIcon';
 import './knock-first.css';
@@ -19,7 +19,7 @@ export const roomSettings = (value: Record<string, unknown>): KnockSettings => (
   practice: value.practice === true, tutorial: value.tutorial === true,
 });
 
-export function RoutePlan({ route, discovered, current, viewerYaw }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string; viewerYaw?: number }) {
+export function RoutePlan({ route, discovered, current, viewerYaw, viewerPosition }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string; viewerYaw?: number; viewerPosition?: Vec3 }) {
   const level = getLevel(route), known = (id: string) => !discovered || discovered.includes(id);
   const centers = level.zones.map(z => z.center);
   const minX = Math.min(...centers.map(p => p.x)) - 8, minZ = Math.min(...centers.map(p => p.z)) - 8;
@@ -30,15 +30,16 @@ export function RoutePlan({ route, discovered, current, viewerYaw }: { route: Ro
       return <line key={p.id} x1={a.x} y1={a.z} x2={b.x} y2={b.z} stroke={p.channel ? '#e0a15c' : '#91d7ec'} strokeOpacity={p.channel ? 0.5 : 0.75} strokeWidth={p.channel ? 0.6 : 1.2} strokeDasharray={p.channel ? '2 2' : undefined} />;
     })}
     {level.zones.filter(z => known(z.id)).map(z => <g key={z.id}>
-      <rect x={z.center.x - 4} y={z.center.z - 4} width={8} height={8} rx={0.8} fill={z.safe ? '#d9a46e' : current === z.id ? '#91d7ec' : '#1b343d'} stroke={z.safe ? '#eacb98' : '#91d7ec'} strokeWidth={0.5} />
+      <rect x={z.center.x - z.width / 2} y={z.center.z - z.depth / 2} width={z.width} height={z.depth} rx={0.8} fill={z.safe ? '#d9a46e' : current === z.id ? '#91d7ec' : '#1b343d'} stroke={z.safe ? '#eacb98' : '#91d7ec'} strokeWidth={0.5} />
       {current === z.id && viewerYaw !== undefined ? <>
-        <g transform={'translate(' + z.center.x + ' ' + z.center.z + ') rotate(' + (-viewerYaw * 180 / Math.PI) + ')'}>
-          <path d="M0-2.6 1.8 1.8 0 .9-1.8 1.8Z" fill="#10212a" stroke="#f2e5c8" strokeWidth=".15" />
-        </g>
         <text x={z.center.x} y={z.center.z + 7} textAnchor="middle" fontSize={2.6} fill="#ead7b6">{z.id}</text>
       </> : <text x={z.center.x} y={z.center.z + 1.5} textAnchor="middle" fontSize={4.3} fill={z.safe || current === z.id ? '#10212a' : '#d4e6e9'}>{z.id}</text>}
       {z.center.y > 0 && <text x={z.center.x + 5} y={z.center.z - 3} fontSize={2.7} fill="#e0a15c">+{z.center.y}</text>}
     </g>)}
+    {viewerPosition && viewerYaw !== undefined && <g className="kf-map-position" transform={'translate(' + viewerPosition.x + ' ' + viewerPosition.z + ') rotate(' + (-viewerYaw * 180 / Math.PI) + ')'}>
+      <circle r="1.9" fill="#10212a" stroke="#d9a46e" strokeWidth=".3" />
+      <path d="M0-1.5 1.1 1.1 0 .55-1.1 1.1Z" fill="#f2e5c8" />
+    </g>}
   </svg>;
 }
 
