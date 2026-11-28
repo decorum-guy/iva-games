@@ -40,11 +40,11 @@ function solveTwoBone(root: THREE.Object3D, upper: THREE.Object3D, fore: THREE.O
 }
 
 /** Rotate the authored shoulder/elbow chain, preserving segment lengths and hand skinning. */
-export function solveArmGrip(root: THREE.Object3D, side: 'left' | 'right', target: THREE.Vector3, orientation?: THREE.Quaternion): void {
+export function solveArmGrip(root: THREE.Object3D, side: 'left' | 'right', target: THREE.Vector3, orientation?: THREE.Quaternion, pole?: THREE.Vector3): void {
   const upper = root.getObjectByName(`${side}_upper_arm`), fore = root.getObjectByName(`${side}_forearm`), hand = root.getObjectByName(`${side}_hand`);
   if (upper && fore && hand) {
     if(orientation) remember(root,[hand]);
-    solveTwoBone(root, upper, fore, hand, target, new THREE.Vector3(side === 'left' ? -0.5 : 0.5, -1, 0));
+    solveTwoBone(root, upper, fore, hand, target, pole ?? new THREE.Vector3(side === 'left' ? -0.5 : 0.5, -1, 0));
     if(orientation && hand.parent){root.updateWorldMatrix(true,true);hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(orientation));}
   }
 }
@@ -56,7 +56,15 @@ export function solvePalmGrip(root: THREE.Object3D, side: 'left'|'right', target
   if(!grip || !hand || grip.parent!==hand) return false;
   const handOrientation=orientation.clone().multiply(grip.quaternion.clone().invert());
   const wrist=target.clone().sub(grip.position.clone().applyQuaternion(handOrientation));
-  solveArmGrip(root,side,wrist,handOrientation);root.updateWorldMatrix(true,true);
+  const upper=root.getObjectByName(`${side}_upper_arm`),fore=root.getObjectByName(`${side}_forearm`);
+  if(upper?.parent && fore){
+    root.updateWorldMatrix(true,true);
+    const shoulder=upper.getWorldPosition(new THREE.Vector3());
+    const reach=shoulder.distanceTo(fore.getWorldPosition(new THREE.Vector3()))+fore.getWorldPosition(new THREE.Vector3()).distanceTo(hand.getWorldPosition(new THREE.Vector3()));
+    const toward=wrist.clone().sub(shoulder),extension=Math.min(.12,Math.max(0,toward.length()-reach+.003));
+    if(extension>0){remember(root,[upper]);upper.position.copy(upper.parent.worldToLocal(shoulder.addScaledVector(toward.normalize(),extension)));}
+  }
+  solveArmGrip(root,side,wrist,handOrientation,new THREE.Vector3(side==='left'?-.8:.8,-.25,.7));root.updateWorldMatrix(true,true);
   return true;
 }
 
@@ -81,7 +89,7 @@ export function solveCarryStance(root: THREE.Object3D, lowering: number, ankleHe
 }
 
 /** Bring the actual tool face to a permitted surface; fingers retain their grasp. */
-export function solveToolContact(root: THREE.Object3D, tool: THREE.Object3D, target: THREE.Vector3, normal: THREE.Vector3, amount: number): void {
+export function solveToolContact(root: THREE.Object3D, tool: THREE.Object3D, target: THREE.Vector3, normal: THREE.Vector3, amount: number, tangentUp?: THREE.Vector3): void {
   const hand = root.getObjectByName('right_hand'), upper = root.getObjectByName('right_upper_arm');
   const fore = root.getObjectByName('right_forearm'), tip = tool.getObjectByName('StrikeTip'), rear = tool.getObjectByName('StrikeRear');
   if (!hand || !upper || !fore || !tip || !rear || amount <= 0) return;
@@ -89,7 +97,13 @@ export function solveToolContact(root: THREE.Object3D, tool: THREE.Object3D, tar
   const tipWorld = tip.getWorldPosition(new THREE.Vector3());
   const axis = tipWorld.clone().sub(rear.getWorldPosition(new THREE.Vector3())).normalize();
   const handOrientation = hand.getWorldQuaternion(new THREE.Quaternion());
-  const facing = new THREE.Quaternion().setFromUnitVectors(axis, normal.clone().negate()).multiply(handOrientation);
+  const alignment=new THREE.Quaternion().setFromUnitVectors(axis,normal.clone().negate());
+  const facing = alignment.clone().multiply(handOrientation);
+  if(tangentUp){
+    const currentUp=new THREE.Vector3(0,1,0).applyQuaternion(tool.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(alignment).projectOnPlane(normal).normalize();
+    const desiredUp=tangentUp.clone().projectOnPlane(normal).normalize();
+    if(currentUp.lengthSq()>.5 && desiredUp.lengthSq()>.5)facing.premultiply(new THREE.Quaternion().setFromUnitVectors(currentUp,desiredUp));
+  }
   const orientation = handOrientation.clone().slerp(facing, amount);
   const localTip = hand.worldToLocal(tipWorld.clone());
   const wrist = tipWorld.lerp(target, amount).sub(localTip.applyQuaternion(orientation));

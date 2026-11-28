@@ -138,3 +138,69 @@ Live door opening and taking the T battery were also exercised. The initial
 so it is not evidence of paired carry. Old battery grip diameter/usable length
 and two-hand target spacing still require correction and actual review. No
 claim of completed carry/route acceptance is made at this checkpoint.
+
+
+## Carry/contact follow-up — 29 November, review checkpoint
+
+The coordinator reproduced a large upper-sleeve cap crossing the near plane when the paired battery turned while looking down. The first attempted world-facing shoulder pole change did not solve it and was rejected from actual full-frame captures.
+
+The next implementation anchors the shoulder origin behind the eye plane and follows the player's horizontal view, while PalmGrip orientation and position remain independently attached to the world-space battery bar. It does not toggle visibility or shorten limb segments. A bounded 12 cm shoulder-girdle protraction handles reach at oblique views/ramp height differences. Tests now include ±1.2 rad look angles, eight battery yaws, both handles and three floor offsets. Extreme rearward views still need coverage.
+
+The battery's crossbar is now 38 mm in diameter and 270 mm long; hand centres are 130 mm apart. Authoritative handle centres ±0.62 m, collider and gameplay are unchanged. Separate carry finger poses are fitted to the actual skinned surface. Both hands are checked for deep penetration/detached contact, separately from visual acceptance. Operative mesh/design unchanged.
+
+Real paired carry: carry-fixed/page@d3db4209c54449f8ea8513e339b2fcd9.webm; carry-fixed-turn.png, carry-fixed-grip.png, carry-fixed-side.png, carry-fixed-other-side.png. PlayerView confirms both holders and tutorial hadPair. Sequence includes W500 ms, S700 ms and two oblique camera views. Metal renderer confirmed. No FPS conclusion: device was under substantial unrelated load.
+
+Door ray-contact now includes the moving rendered panel. The Q sign becomes a small R-04 inventory plate; keyboard instruction remains in HUD. Existing allowed-cluster echo edges use a dimmer cyan/shorter luminous tail. Near-door illumination is local, gated to a permitted door within the pre-existing 2.6 m near-light envelope; nearby visible crew reduce flashlight exposure. Those latest door/lighting changes still need a successful actual-client pass.
+
+Scoped rig tests 8/8, portal TypeScript and scoped ESLint passed. Full 134-test run under severe contention returned 129 passes and five timeouts (rig transform loop, two network, bot concurrency and full playthrough), not a clean verification. Repeat sequentially after the coordinator's exclusive browser pass. The failed browser door retry reached graphics/network recovery. After pausing idle QA rooms and ending concurrent tests, the real Metal door pass succeeded; this is still not owner art acceptance.
+
+Five own practice rooms were paused through ordinary authenticated live pause commands, all receipts OK. Coordinator room was excluded. UI/network fixes dcc982c and6296f967 are integrated as75e39a3 andf813780.
+
+
+Final follow-up: the sequential full suite passed 134/134 in 5.91 s; portal
+TypeScript, scoped ESLint and the 129-asset validator passed. The earlier five
+timeouts remain recorded above as a failed run, not hidden or called passing.
+The NumPy validator uses the existing `.qa/tools/venv` Python environment.
+
+A real three-angle door/Q pass found a cuff/forearm intersection and an overly
+high close-wall pose. The cuff, sleeve edge and continuous glove now share the
+same wrist blend; a nearby wall strike uses a restrained lower point on that
+same face and an oblique grip with the working face still normal to the wall.
+Pipe strikes retain their authored KnockPoint. Final evidence:
+`.qa/art/carry-jamb-diagonal-q.png`, `carry-jamb-low-q.png`,
+`carry-jamb-edge-q.png`, and
+`jamb-client/page@4a6246f8e0a10d040dbe0df0d0134035.webm`.
+The self-rejected pre-correction frames are in `.qa/art/cuff-before/`.
+All are actual 1280×800 client frames, FOV65, measured Metal renderer.
+
+The Amnesia reference was opened again during this audit: the new glove and
+contact are more coherent, but material/fold quality and complete scene
+composition are not declared equal to the reference or finished. The three
+ordinary routes, low-quality motion/performance, extreme rearward carry look,
+new cover, remaining environment and Listener art still need their own passes.
+No production release or completed graphic acceptance is claimed.
+
+
+## Own-body obstruction found during independent carry review
+
+The coordinator rejected the bright rusty rectangle across the lower camera
+in `carry-fixed-grip.png`. Its source was `buildFootprint()`'s old
+0.38 × 0.42 × 0.22 m metallic torso box, not the battery or hand mesh.
+Its top face became visible when looking down. It is replaced by a tapered
+cloth body profile behind the eye plane; trouser tops meet that profile.
+The hands remain rendered. Carry fill reaches the lower grips without using
+world ambient illumination, and downward near-light exposure includes the
+player's own body. Real follow-up frames are `.qa/art/carry-body-grip.png`
+and `carry-body-grip-side.png`. These show the actual held bar and own body,
+not a composited or retouched asset render. Independent visual acceptance
+and the final merged-build repeat remain pending.
+
+
+The final idle follow-up keeps the continuous anatomical mesh and neutral wrist,
+opens the four-finger resting arc unevenly and rests the left thumb against
+the palm instead of leaving the prominent C-shaped pre-grasp. Carry and right
+tool grips retain their independent poses. Actual full-frame evidence is
+`.qa/art/carry-left-idle.png` at the H–T door. The merged UI's relocated carry
+card is visible in `carry-body-grip.png`, clear of both hands. Neither image
+is an owner acceptance record. The main integration preserves the coordinator's
+normal merge of accepted main; no main release or deployment was performed.

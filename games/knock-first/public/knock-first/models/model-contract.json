@@ -8,7 +8,7 @@
     "bytes": 173552,
     "meshPrimitives": 2,
     "dimensionsXYZ": [
-      1.3063,
+      1.27705,
       0.4385,
       0.576
     ],
@@ -289,12 +289,12 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 33536,
-    "bytes": 1346972,
+    "triangles": 33632,
+    "bytes": 1352536,
     "meshPrimitives": 3,
     "dimensionsXYZ": [
       0.875,
-      0.22085,
+      0.22154,
       0.8369
     ],
     "bodyDimensionsXYZ": null,

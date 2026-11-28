@@ -49,22 +49,22 @@ function actualCarryRig(name: 'arms' | 'operative' | 'striker', clipName = 'carr
 
 describe('actual GLB handle reach (CPU joint transforms)', () => {
   for (const name of ['arms', 'operative'] as const) it(`${name}: both grips reach level handles at eight yaws and three ramp offsets`, () => {
-    for (const angle of [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -Math.PI / 4, -Math.PI / 2, -3 * Math.PI / 4]) for (const handle of [0, 1]) for (const uphill of [-0.31, 0, 0.31]) {
+    for (const angle of [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -Math.PI / 4, -Math.PI / 2, -3 * Math.PI / 4]) for (const handle of [0, 1]) for (const uphill of [-0.31, 0, 0.31]) for (const look of name==='arms'?[-1.2,0,1.2]:[0]) {
       const root = actualCarryRig(name), yaw = angle + (handle === 0 ? -Math.PI / 2 : Math.PI / 2);
       const battery = new THREE.Vector3(3, 2.6, -7), side = handle === 0 ? -1 : 1;
       const feet = battery.clone().add(new THREE.Vector3(side * 0.93 * Math.cos(angle), uphill, -side * 0.93 * Math.sin(angle)));
-      const parent = new THREE.Group(); parent.position.copy(feet); parent.rotation.y = yaw; parent.add(root);
+      const parent = new THREE.Group(); parent.position.copy(feet); parent.rotation.y = yaw+look; parent.add(root);
       if (name === 'arms') {
         parent.position.y = Math.min(feet.y, battery.y) + 1.48;
-        parent.position.add(new THREE.Vector3(-Math.sin(yaw) * 0.03, 0, -Math.cos(yaw) * 0.03));
+        parent.position.add(new THREE.Vector3(Math.sin(yaw+look) * .08, 0, Math.cos(yaw+look) * .08));
       }
       parent.updateWorldMatrix(true, true);
       if (name === 'operative') solveCarryStance(root, Math.max(0, uphill));
       const center = battery.clone().add(new THREE.Vector3(side * 0.62 * Math.cos(angle), 0.65, -side * 0.62 * Math.sin(angle)));
-      const crossbar = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(handle === 0 ? 0.11 : -0.11);
+      const crossbar = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(handle === 0 ? 0.065 : -0.065);
       for (const arm of ['left', 'right'] as const) {
         const target = center.clone().addScaledVector(crossbar, arm === 'left' ? -1 : 1);
-        const orientation=parent.getWorldQuaternion(new THREE.Quaternion());
+        const orientation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
         const chain=['upper_arm','forearm','hand'].map(bone=>root.getObjectByName(`${arm}_${bone}`)!);
         const lengths=[chain[0].getWorldPosition(new THREE.Vector3()).distanceTo(chain[1].getWorldPosition(new THREE.Vector3())),chain[1].getWorldPosition(new THREE.Vector3()).distanceTo(chain[2].getWorldPosition(new THREE.Vector3()))];
         if(name==='arms')expect(solvePalmGrip(root,arm,target,orientation)).toBe(true);else solveArmGrip(root, arm, target);
@@ -76,7 +76,7 @@ describe('actual GLB handle reach (CPU joint transforms)', () => {
       }
       if (name === 'operative') for (const leg of ['left', 'right']) expect(root.getObjectByName(`${leg}_foot`)!.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(feet.y + 0.105, 3);
     }
-  });
+  }, 30000);
 
   it('120 procedural stance frames do not accumulate pelvis or ankle drift', () => {
     const root = actualCarryRig('operative');
@@ -104,8 +104,8 @@ it('the equipped striker working face points forward throughout the knock', () =
 });
 
 
-it('the exported finger surfaces surround the thin striker instead of disappearing inside it', () => {
-  const root = actualCarryRig('arms', 'idle');
+for(const [clip,side,radius] of [['idle','right',.016],['carry','right',.019],['carry','left',.019]] as const) it(`exported ${clip} ${side} finger surfaces wrap their handle without deep penetration`, () => {
+  const root = actualCarryRig('arms', clip);
   const { file, binary, nodes } = root.userData.glb as { file: GltfFile; binary: Buffer; nodes: THREE.Object3D[] };
   const read = (index: number): number[] => {
     const a = file.accessors[index], v = file.bufferViews[a.bufferView];
@@ -119,7 +119,7 @@ it('the exported finger surfaces surround the thin striker instead of disappeari
   };
   const skin = file.skins[0], inverse = read(skin.inverseBindMatrices);
   const matrices = skin.joints.map((joint, i) => nodes[joint].matrixWorld.clone().multiply(new THREE.Matrix4().fromArray(inverse, i * 16)));
-  const gripInverse = root.getObjectByName('ToolGrip_R')!.matrixWorld.clone().invert();
+  const gripInverse = root.getObjectByName(side==='right'?'PalmGrip_R':'PalmGrip_L')!.matrixWorld.clone().invert();
   const mesh = file.meshes[file.nodes.find(node => node.skin === 0)!.mesh!];
   const contact = new Map<string, number[]>();
   for (const primitive of mesh.primitives) {
@@ -129,7 +129,7 @@ it('the exported finger surfaces surround the thin striker instead of disappeari
       let dominant = 0;
       for (let k = 1; k < 4; k++) if (weights[i * 4 + k] > weights[i * 4 + dominant]) dominant = k;
       const name = nodes[skin.joints[joints[i * 4 + dominant]]].name;
-      if (!/^right_(index|middle|ring|pinky|thumb)/.test(name)) continue;
+      if (!new RegExp(`^${side}_(index|middle|ring|pinky|thumb)`).test(name)) continue;
       const vertex = new THREE.Vector3().fromArray(position, i * 3), point = new THREE.Vector3();
       for (let k = 0; k < 4; k++) point.addScaledVector(vertex.clone().applyMatrix4(matrices[joints[i * 4 + k]]), weights[i * 4 + k]);
       point.applyMatrix4(gripInverse); if (Math.abs(point.x) > .075) continue;
@@ -140,21 +140,21 @@ it('the exported finger surfaces surround the thin striker instead of disappeari
   for (const finger of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
     const radii = contact.get(finger)!;
     expect(radii.length).toBeGreaterThan(100);
-    expect(Math.min(...radii), `${finger}: no deep handle penetration`).toBeGreaterThan(.014);
-    expect(Math.min(...radii), `${finger}: no detached floating grasp`).toBeLessThan(.020);
+    expect(Math.min(...radii), `${finger}: no deep handle penetration`).toBeGreaterThan(radius-.0015);
+    expect(Math.min(...radii), `${finger}: no detached floating grasp`).toBeLessThan(radius+.004);
   }
 });
 
 
 it('the actual striking face reaches the surface with fixed arm segment lengths', () => {
-  for (const distance of [.3, .6, .9]) {
+  for (const distance of [.3, .6, .9]) for(const oblique of [false,true]) {
     const arms = actualCarryRig('arms', 'knock', .28), tool = actualCarryRig('striker');
     tool.position.set(.08, 0, 0); tool.rotation.z = Math.PI / 2;
     arms.getObjectByName('ToolGrip_R')!.add(tool); arms.updateWorldMatrix(true, true);
     const chain = ['right_upper_arm', 'right_forearm', 'right_hand'].map(name => arms.getObjectByName(name)!);
     const lengths = [0, 1].map(i => chain[i].getWorldPosition(new THREE.Vector3()).distanceTo(chain[i + 1].getWorldPosition(new THREE.Vector3())));
     const target = new THREE.Vector3(0, -.28, -distance), normal = new THREE.Vector3(0, 0, 1);
-    solveToolContact(arms, tool, target, normal, 1);
+    solveToolContact(arms, tool, target, normal, 1, oblique?new THREE.Vector3(-.88,.48,0):undefined);
     const tip = tool.getObjectByName('StrikeTip')!.getWorldPosition(new THREE.Vector3());
     const rear = tool.getObjectByName('StrikeRear')!.getWorldPosition(new THREE.Vector3());
     expect(tip.distanceTo(target), `surface ${distance}m`).toBeLessThan(.003);
