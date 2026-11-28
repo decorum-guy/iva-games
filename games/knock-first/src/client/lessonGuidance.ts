@@ -1,5 +1,5 @@
 import { getLevel } from '../core/level';
-import { navigationPath } from '../core/geometry';
+import { batteryHandlePositions, navigationPath } from '../core/geometry';
 import type { Locale, PlayerView, Vec3 } from '../core/types';
 import { lessonWaypoint } from './lessonRoute';
 
@@ -27,8 +27,9 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
     target = level.zones.find(zone => zone.id === 'T')?.center;
     name = language === 'ru' ? 'За дверью' : 'Through the door';
   } else if (step === 5 && !view.self.carrying) {
-    target = [...view.batteries].filter(battery => !battery.installed)
-      .sort((a, b) => distance(a.position) - distance(b.position))[0]?.position;
+    target = view.batteries.filter(battery => !battery.installed).flatMap(battery =>
+      batteryHandlePositions(battery, true).filter((_, index) => !battery.holders[index]))
+      .sort((a, b) => distance(a) - distance(b))[0];
     name = language === 'ru' ? 'Батарея' : 'Battery';
     if (!target) {
       const sector = level.zones.find(zone => zone.id === 'T');
@@ -40,7 +41,7 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
     name = language === 'ru' ? 'Напарник' : 'Partner';
   }
   if (!target) return null;
-  let waypoint = lessonWaypoint(level, view.doors, self, target);
+  let waypoint = lessonWaypoint(level, view.doors, self, target, view.batteries);
   if (!waypoint) {
     const route = navigationPath(level, self, target, { allowClosed: true, doors: view.doors });
     const door = level.portals.find(portal => view.doors.some(state => state.id === portal.id && (!state.open || state.moving))
@@ -49,7 +50,7 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
       const x = Math.sin(door.yaw), z = Math.cos(door.yaw), side = Math.sign((self.x - door.position.x) * x + (self.z - door.position.z) * z) || 1;
       target = { x: door.position.x + x * side * 0.85, y: door.position.y, z: door.position.z + z * side * 0.85 };
       name = language === 'ru' ? 'Дверь' : 'Door';
-      waypoint = lessonWaypoint(level, view.doors, self, target);
+      waypoint = lessonWaypoint(level, view.doors, self, target, view.batteries);
     }
   }
   if (!waypoint) return null;

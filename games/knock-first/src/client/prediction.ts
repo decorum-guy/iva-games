@@ -1,4 +1,4 @@
-import { floorAt } from '../core/level';
+import { floorAt, PLAYER_RADIUS } from '../core/level';
 import { distanceXZ, moveCapsule, pointInLift } from '../core/geometry';
 import type { KnockLevel, PlayerView, Vec3 } from '../core/types';
 import type { KnockControlInput } from './sceneTypes';
@@ -13,7 +13,7 @@ export function predictPlayerPosition(level: KnockLevel, view: PlayerView, input
   const surface = floorAt(level, self.position.x, self.position.z);
   const pace = speed * (input.moveZ < 0 ? 0.78 : 1) * (surface?.material === 'water' ? 0.9 : 1);
   const elapsed = Math.max(0, Math.min(0.14, age));
-  const next = moveCapsule(level, view.doors, self.position, x * pace * elapsed, z * pace * elapsed);
+  const next = moveCapsule(level, view.doors, self.position, x * pace * elapsed, z * pace * elapsed, PLAYER_RADIUS, view.batteries);
   if (view.phase === 'preparation' && !pointInLift(level, next)) return { ...self.position };
   const blocked = view.actors.some(actor => actor.status !== 'returning' && Math.abs(actor.position.y - next.y) < 1 &&
     distanceXZ(actor.position, next) < 0.54 && distanceXZ(actor.position, self.position) >= distanceXZ(actor.position, next));

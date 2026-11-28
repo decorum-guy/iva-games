@@ -29,6 +29,17 @@ describe('permitted-view camera prediction', () => {
     const view = sample(); view.actors = [];
     expect(predictPlayerPosition(getLevel('tutorial'), view, input, .1).z).toBeLessThan(view.self.position.z);
   });
+  it('stops at a visible crate instead of pushing the camera through it', () => {
+    const state = createMission({ participants: [{ participantId: 'a', displayName: 'A', kind: 'human' }, { participantId: 'b', displayName: 'B', kind: 'human' }] });
+    state.phase = 'active'; state.actors[0].position = { x: 17.2, y: 0, z: 36 }; state.actors[0].zoneId = 'H';
+    state.batteries[0].position = { x: 18, y: 0, z: 36 }; state.batteries[0].yaw = 0; state.batteries[0].zoneId = 'H';
+    const view = viewForParticipant(state, 'a'), forward = { ...input, yaw: -Math.PI / 2 };
+    expect(view.batteries).toHaveLength(1);
+    expect(predictPlayerPosition(getLevel('archive'), view, forward, .14).x).toBeLessThan(17.2451);
+    expect(predictPlayerPosition(getLevel('archive'), view, { ...forward, moveZ: -1 }, .14).x).toBeLessThan(17.2);
+    view.batteries = [];
+    expect(predictPlayerPosition(getLevel('archive'), view, forward, .14).x).toBeGreaterThan(17.5);
+  });
   it.each(['paused', 'recovery', 'finished'] as const)('stays aligned with the stationary authority during %s', mode => {
     const state = createMission({ seed: 19, settings: { tutorial: true }, participants: [
       { participantId: 'a', displayName: 'A', kind: 'human' }, { participantId: 'b', displayName: 'B', kind: 'human' },
