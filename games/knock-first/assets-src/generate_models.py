@@ -806,16 +806,18 @@ def arms():
     anchor('PalmGrip_R',(.24,-.335,-.555),'right_hand',rig)
     def pose(u,mode):
         wave=math.sin(math.tau*u);pulse=math.sin(math.pi*u)**2
-        p={'left_upper_arm':{'rotation':[1,0,4]},'left_forearm':{'rotation':[5,0,0]},'left_hand':{'rotation':[2,-5,0]},
+        p={'left_upper_arm':{'rotation':[1,0,4]},'left_forearm':{'rotation':[5,0,0]},'left_hand':{'rotation':[4,-12,-3]},
            'right_upper_arm':{'rotation':[4,0,-3]},'right_forearm':{'rotation':[6,0,0]},'right_hand':{'rotation':[28,42,0]}}
         for finger in ('index','middle','ring','pinky'):
             grasp={'index':(-44,-65,-42,12),'middle':(-60,-65,-39,4),'ring':(-44,-65,-40,-7),'pinky':(-34,-110,-67,11)}[finger]
             for suffix,angle in zip(('', '_tip', '_distal'),grasp[:3]):p['right_'+finger+suffix]={'rotation':[angle,0,grasp[3] if not suffix else 0]}
-            relax={'index':(-22,-12,-8),'middle':(-25,-16,-8),'ring':(-29,-19,-10),'pinky':(-32,-22,-12)}[finger]
+            relax={'index':(-8,-8,-5),'middle':(-13,-11,-6),'ring':(-17,-14,-8),'pinky':(-22,-18,-10)}[finger]
             for suffix,angle in zip(('', '_tip', '_distal'),relax):p['left_'+finger+suffix]={'rotation':[angle,0,0]}
         for prefix in ('left','right'):
             p[prefix+'_thumb']={'rotation':[-12,-28 if prefix=='right' else 20,-32 if prefix=='right' else 15]}
             p[prefix+'_thumb_tip']={'rotation':[-20,0,0]};p[prefix+'_thumb_distal']={'rotation':[-20,0,0]}
+        p['left_thumb']={'rotation':[0,40,40]}
+        p['left_thumb_tip']={'rotation':[-10,0,0]};p['left_thumb_distal']={'rotation':[-8,0,0]}
         p['right_thumb']={'rotation':[-24,-65,-65]}
         p['right_thumb_tip']={'rotation':[-39,0,0]};p['right_thumb_distal']={'rotation':[-36,0,0]}
         if mode=='idle':

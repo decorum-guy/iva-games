@@ -290,7 +290,7 @@
     "up": "+Y",
     "forward": "-Z",
     "triangles": 33632,
-    "bytes": 1352540,
+    "bytes": 1352536,
     "meshPrimitives": 3,
     "dimensionsXYZ": [
       0.875,

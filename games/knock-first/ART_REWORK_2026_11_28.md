@@ -194,3 +194,13 @@ player's own body. Real follow-up frames are `.qa/art/carry-body-grip.png`
 and `carry-body-grip-side.png`. These show the actual held bar and own body,
 not a composited or retouched asset render. Independent visual acceptance
 and the final merged-build repeat remain pending.
+
+
+The final idle follow-up keeps the continuous anatomical mesh and neutral wrist,
+opens the four-finger resting arc unevenly and rests the left thumb against
+the palm instead of leaving the prominent C-shaped pre-grasp. Carry and right
+tool grips retain their independent poses. Actual full-frame evidence is
+`.qa/art/carry-left-idle.png` at the H–T door. The merged UI's relocated carry
+card is visible in `carry-body-grip.png`, clear of both hands. Neither image
+is an owner acceptance record. The main integration preserves the coordinator's
+normal merge of accepted main; no main release or deployment was performed.
