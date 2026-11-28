@@ -317,6 +317,10 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
             if src.exists() and (not destination.exists() or src.read_bytes() != destination.read_bytes()):
                 shutil.copyfile(src, destination)
             image['uri'] = '../textures/' + filename
+    for material in data.get('materials', []):
+        if material.get('name') == 'Woven_archive_sleeve':
+            # Explicit fabric dye factor survives external shared-texture packing.
+            material['pbrMetallicRoughness']['baseColorFactor'] = [.22,.30,.34,1]
     # A GLB can reference shared external images; every model shares the same atlas.
     # Avoid embedding the 1K atlas anew in each of thirty small props.
     encoded = json.dumps(data, separators=(',', ':'), ensure_ascii=False).encode()
@@ -633,6 +637,52 @@ def tailored_segment(name, a, b, radii, tile, bone, flatten=1):
     return finish(obj,tile,bone,0,True)
 
 
+def continuous_hero_sleeve(prefix, shoulder, elbow, wrist):
+    """One sewn cloth tube across the elbow; smooth anatomical skin weights."""
+    a,e,b=map(V,(shoulder,elbow,wrist));upper=(e-a).length;lower=(b-e).length;length=upper+lower
+    verts=[];faces=[];sides=28;rings=37
+    lengths=[]
+    for j in range(rings):
+        d=length*j/(rings-1);lengths.append(d)
+        center=a.lerp(e,d/upper) if d<=upper else e.lerp(b,(d-upper)/lower)
+        blend=max(0,min(1,(d-upper+.055)/.11));blend=blend*blend*(3-2*blend)
+        axis=(e-a).normalized().lerp((b-e).normalized(),blend).normalized()
+        tangent=axis.cross(Vector((0,0,1))).normalized();other=axis.cross(tangent).normalized()
+        radius=.065+(.055-.065)*min(1,d/upper) if d<=upper else .055+(.038-.055)*(d-upper)/lower
+        compression=math.exp(-((d-upper)/.085)**2)+.5*math.exp(-((d-length+.045)/.045)**2)
+        for k in range(sides):
+            angle=math.tau*k/sides
+            fold=.0028*compression*math.sin(d*92+angle*2.5)+.0012*math.sin(angle*5+d*12)
+            r=radius+fold
+            verts.append(center+tangent*(math.cos(angle)*r)+other*(math.sin(angle)*r*.94))
+    for j in range(rings-1):
+        for k in range(sides):
+            a0=j*sides+k;b0=j*sides+(k+1)%sides
+            faces.append((a0,b0,b0+sides,a0+sides))
+    mesh=bpy.data.meshes.new(prefix+'_continuous_sleeve');mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new(prefix+'_continuous_sleeve',mesh);bpy.context.collection.objects.link(obj)
+    uv=mesh.uv_layers.new(name='UVMap')
+    for poly in mesh.polygons:
+        indices=[mesh.loops[li].vertex_index%sides for li in poly.loop_indices]
+        wraps=0 in indices and sides-1 in indices
+        for li in poly.loop_indices:
+            vi=mesh.loops[li].vertex_index;k=vi%sides
+            uv.data[li].uv=((sides if wraps and k==0 else k)/sides,(vi//sides)/(rings-1)*2)
+    if 'hero-cloth' not in MATS:
+        mat=MATS['glove-fabric'].copy();mat.name='Woven_archive_sleeve';tree=mat.node_tree
+        bsdf=tree.nodes.get('Principled BSDF');source=bsdf.inputs['Base Color'].links[0].from_socket
+        tint=tree.nodes.new('ShaderNodeMixRGB');tint.blend_type='MULTIPLY';tint.inputs[0].default_value=1
+        tint.inputs[2].default_value=(.22,.30,.34,1);tree.links.new(source,tint.inputs[1]);tree.links.new(tint.outputs[0],bsdf.inputs['Base Color'])
+        MATS['hero-cloth']=mat
+    finish(obj,material='hero-cloth',smooth=True)
+    upper_group=obj.vertex_groups.new(name=prefix+'_upper_arm');fore_group=obj.vertex_groups.new(name=prefix+'_forearm');hand_group=obj.vertex_groups.new(name=prefix+'_hand')
+    for vertex in mesh.vertices:
+        d=lengths[vertex.index//sides];t=max(0,min(1,(d-upper+.065)/.13));t=t*t*(3-2*t)
+        depth=vertex.co.y+wrist[2];h=max(0,min(1,(depth+.028)/.046))
+        upper_group.add([vertex.index],(1-t)*(1-h),'REPLACE');fore_group.add([vertex.index],t*(1-h),'REPLACE');hand_group.add([vertex.index],h,'REPLACE')
+    return obj
+
+
 def hand_geometry(wrist, side, prefix, bones, first_person=False, tile='leather'):
     """Two phalanges per finger, padded knuckles and separate cuff geometry."""
     x,y,z = wrist
@@ -785,20 +835,18 @@ def arms():
         bones[prefix+'_upper_arm']=(shoulder,elbow,'root')
         bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
         bones[prefix+'_hand']=(wrist,(side*.24,-.30,-.63),prefix+'_forearm')
-        tailored_segment(prefix+'_upper_sleeve',shoulder,elbow,[.065,.068,.063,.065,.059,.061,.055],'blue',prefix+'_upper_arm',.94)
-        sleeve=tailored_segment(prefix+'_forearm_sleeve',elbow,wrist,[.055,.060,.051,.055,.049,.051,.043,.038],'blue',prefix+'_forearm',.94)
-        ellipsoid(prefix+'_elbow_seam',elbow,(.115,.10,.105),'blue',prefix+'_forearm')
+        make_glove(sys.modules[__name__],wrist,side,prefix,bones)
+        continuous_hero_sleeve(prefix,shoulder,elbow,wrist)
         cuff_start=(side*.255,-.312,-.443);cuff_end=(wrist[0],wrist[1],wrist[2]-.008)
         cuff=cylinder(prefix+'_glove_cuff',cuff_start,cuff_end,.043,'rubber',prefix+'_forearm',vertices=20)
         # The cuff flexes across the wrist; a rigid forearm ring opens a visible
         # gap when the palm rotates for a surface-normal strike.
-        for part in (sleeve,cuff):
+        for part in (cuff,):
             fore_group=part.vertex_groups[prefix+'_forearm'];hand_group=part.vertex_groups.new(name=prefix+'_hand')
             for vertex in part.data.vertices:
                 depth=(part.matrix_world@vertex.co).y+wrist[2]
                 t=max(0,min(1,(depth+.028)/.046))
                 fore_group.add([vertex.index],1-t,'REPLACE');hand_group.add([vertex.index],t,'REPLACE')
-        make_glove(sys.modules[__name__],wrist,side,prefix,bones)
     rig=skeleton('FirstPerson',bones)
     anchor('Hand_L',bones['left_hand'][0],'left_hand',rig);anchor('Hand_R',bones['right_hand'][0],'right_hand',rig)
     anchor('ToolGrip_R',(.24,-.335,-.555),'right_hand',rig)

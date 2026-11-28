@@ -10,6 +10,83 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November: near-body contact and continuous sleeve checkpoint
+
+Executed for this checkpoint: 157/157 Knock First tests (19 files, one worker,
+7.12 s), platform TypeScript, scoped ESLint, portal build, diff check and asset
+validation PASS (35 models / 23 clips / 129 delivered assets). The new arms GLB
+SHA-256 is `dcf3216853031486f0c1a1e3486d8358c1710c3ca9fe0d5c65cfa0bcae7ebd6d`.
+
+This is another review candidate, not artistic acceptance. The coordinator rejected
+8a98ace after seeing hands/tool cut through a nearby operative. The first attempted
+fix was also rejected: raw `carry-fixed/page@b7474682d686625f5c3fc8498d8df993.webm`
+at 18 seconds shows severe surface flicker. I missed this while inspecting stills;
+the coordinator identified it in the actual recording. A per-vertex minimum depth
+clamp flattened many triangles onto the same near plane. This failure is retained
+in ignored QA evidence and must not be described as a successful motion pass.
+
+The replacement is a strictly monotone affine depth projection around the camera
+near plane, shared by the complete hands and striker. Its positive depth span is
+bounded by clearance and a conservative two-metre viewmodel envelope. It preserves
+internal surface order instead of clamping vertices. This remains explicit
+first-person compositing, not physical retraction or a server collision change.
+Carrying still uses ordinary world depth and real PalmGrip contacts.
+
+Clearance now covers permitted, visible operative meshes and the separately
+provided visible Listener, plus floors/ramps for low downward views. It never
+queries a hidden actor. Bone-local conservative hulls are cached once, then their
+boxes are transformed each frame; the renderer no longer reskins every vertex
+merely to measure bounds. A mixed-weight bent/prone mesh regression checks that
+these hulls contain the actual deformed vertices. Projection tests cover strict
+surface ordering at 4.5–80 cm clearance.
+
+The hero sleeve is now one continuous cloth mesh across the elbow, with graduated
+weights, a cylindrical UV layout, modeled folds and a dyed woven material. The
+separate elbow ball and closed segment boundaries are removed. The sewn glove
+panel is smaller. The accepted external operative asset is unchanged. Close
+operative exposure is additionally metered, and world names are compact transparent
+captions with a correct camera-facing quaternion and shared RU/EN `crewName`.
+
+A real continuous five-person practice reached a downed player state. The first
+low inspection exposed another rejected image: `carry-prone-down-side.png` had a
+large dark edge cutting off the hands. Simply rotating the standing torso was
+insufficient. The torso now morphs into a low recumbent shape behind the eye,
+with corresponding trouser/boot poses; returning also retains the low eye until
+return. Subsequent isolated renderer cases use a recorded downed PlayerView and
+clearly label their synthetic companion placement. These fixtures are not a
+completed new multiplayer rescue or independent gameplay acceptance.
+
+Evidence under ignored `.qa/art/`:
+- `carry-fixed/page@9be3902ca38ff8531c6cc2aaf5ef8f59.webm`: actual paired carry,
+  turn, release, walk/run/quiet, stop and Q after affine projection. The companion
+  left permitted visibility after release, so this alone is not close-body proof.
+- `jamb-client/page@16430e441962230ff52f4da6c3bffbdc.webm`: separate actual approach,
+  Q, quiet stance, low look and strafing beside the operative; full intermediate
+  frames were personally inspected, including hand/tool overlap with the shoulder.
+- `jamb-client/page@c62e575dfc171f7d0a798b3169f3e83f.webm`: final repeated
+  live contact after close-operative exposure metering. Full frames at 6, 12 and
+  18 seconds were personally opened; hands/tool retain intact surfaces.
+- `fixture-prone-floor.png`, `fixture-prone-helper.png`,
+  `fixture-prone-helper-low.png`, `fixture-prone-revive.png`,
+  `fixture-prone-listener.png`, `fixture-prone-listener-low.png`: explicitly labeled
+  renderer cases after the torso/floor correction. Their source is retained in QA.
+
+One actual high-quality 1280×800 practice sample reported 322 draw calls,
+754,580 rendered triangles including passes, and 16.80 ms frame p95 on measured
+`ANGLE Metal Renderer: Apple M5`. Its recorded view at 2.03 seconds contains four
+visible companions 1.75, 1.75, 2.25 and 2.25 m from the player. This is a bounded
+observation, not a 60 FPS guarantee, low-quality survey, or physical-phone result.
+
+I personally compared the full frames with the Amnesia reference listed below and the
+new Metro sleeve reference:
+https://cdn.mos.cms.futurecdn.net/MbT5VVt48XVfAkzCmLtXVK.jpg
+(source: https://www.gamesradar.com/metro-exodus-map-location-guide/).
+The reference informs continuous cloth volume/seams, not copied assets, oversized
+hands or wrist gadgets. Full artistic acceptance, the independent ordinary match,
+all three routes/high-low performance, environment/Listener refinement, echo art
+and replacement of the obsolete landing cover remain open. Main/production are
+not released by this checkpoint.
+
 ## Reproducible tools and provenance
 
 Blender 4.3.2 ARM64: `/Users/aartemida/Applications/Blender.app/Contents/MacOS/Blender`.

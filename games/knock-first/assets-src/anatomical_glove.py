@@ -106,7 +106,7 @@ def make_glove(api,wrist,side,prefix,bones):
         point+=normal*lift
         return api.tup(point)
     # Sewn oval canvas panel: its actual surface conforms to the anatomy.
-    center_z=-.046;radx=.030;radz=.035
+    center_z=-.044;radx=.020;radz=.027
     center=on_back(0,center_z,.0015)
     points=[api.V(center)];polygons=[];steps=48;rings=5
     for ring in range(1,rings+1):

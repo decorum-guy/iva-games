@@ -41,6 +41,16 @@ export function makeSign(text: string, small = '', color = '#e9dcc3'): THREE.Mes
   return new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), material);
 }
 
+/** Compact, transparent player caption. Size is capped in screen space by the scene. */
+export function makeActorCaption(text: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=64;
+  const ctx=canvas.getContext('2d')!;ctx.font='500 52px "IBM Plex Mono", monospace';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=5;ctx.strokeStyle='#14252b';
+  ctx.strokeText(text,256,32,480);ctx.fillStyle='#c8d9ce';ctx.fillText(text,256,32,480);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(1,.125),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}));
+}
+
 export function createEchoMaterial(): THREE.ShaderMaterial {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   return new THREE.ShaderMaterial({
