@@ -612,24 +612,25 @@ export class HotelArt {
     const g = new THREE.Group();
     this.box(g, [0, 0.1, 0], [0.7, 0.2, 0.32], HOTEL_PALETTE.wood);
     this.cylinder(g, [0, 0.53, 0], 0.3, 0.35, 0.65, HOTEL_PALETTE.wood, 0, 8);
-    const face = this.cylinder(g, [0, 0.62, 0.18], 0.27, 0.27, 0.035, HOTEL_PALETTE.ivory);
+    // Keep the dial in front of the case's 0.35-radius shell.
+    const face = this.cylinder(g, [0, 0.62, 0.36], 0.27, 0.27, 0.035, HOTEL_PALETTE.ivory);
     face.rotation.x = Math.PI / 2;
-    this.torus(g, [0, 0.62, 0.215], 0.275, 0.018, HOTEL_PALETTE.gold);
+    this.torus(g, [0, 0.62, 0.395], 0.275, 0.018, HOTEL_PALETTE.gold);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const mark = this.box(
         g,
-        [Math.sin(a) * 0.222, 0.62 + Math.cos(a) * 0.222, 0.221],
+        [Math.sin(a) * 0.222, 0.62 + Math.cos(a) * 0.222, 0.409],
         [0.012, 0.035, 0.007],
         HOTEL_PALETTE.ink,
       );
       mark.rotation.z = -a;
     }
-    const minute = this.box(g, [0, 0.7, 0.232], [0.018, 0.18, 0.012], HOTEL_PALETTE.ink);
+    const minute = this.box(g, [0, 0.7, 0.42], [0.018, 0.18, 0.012], HOTEL_PALETTE.ink);
     minute.name = 'minute-hand';
-    const hour = this.box(g, [0.05, 0.65, 0.24], [0.12, 0.02, 0.012], HOTEL_PALETTE.ink);
+    const hour = this.box(g, [0.05, 0.65, 0.425], [0.12, 0.02, 0.012], HOTEL_PALETTE.ink);
     hour.rotation.z = 0.5;
-    this.sphere(g, [0, 0.62, 0.248], [0.025, 0.025, 0.01], HOTEL_PALETTE.gold, 0.7);
+    this.sphere(g, [0, 0.62, 0.438], [0.025, 0.025, 0.01], HOTEL_PALETTE.gold, 0.7);
     return g;
   }
   createSuitcase(): THREE.Group {
@@ -1436,11 +1437,13 @@ export class HotelArt {
       }
     } else if (gameId === 'chandeliers') {
       for (const x of [-5.5, 5.5])
-        for (let j = 0; j < 4; j++) this.column(g, x, -3.6 + j * 2.6, 5.6);
-      for (const x of [-5.6, 5.6])
-        this.box(g, [x, 5.9, 0], [0.22, 0.28, 11.3], HOTEL_PALETTE.gold, 0.6);
-      this.box(g, [0, -0.03, 4.8], [10.8, 0.2, 1.3], HOTEL_PALETTE.wood);
-      this.box(g, [0, -0.03, -4.8], [10.8, 0.2, 1.3], HOTEL_PALETTE.wood);
+        for (let j = 0; j < 4; j++)
+          this.column(g, x, -3.6 + j * 2.6, x > 0 && j > 0 ? 0.65 : 5.6);
+      // Section the near colonnade so its cornice cannot cover the swing route.
+      this.box(g, [-5.6, 5.9, 0], [0.22, 0.28, 11.3], HOTEL_PALETTE.gold, 0.6);
+      this.box(g, [5.6, 5.9, -4.675], [0.22, 0.28, 1.95], HOTEL_PALETTE.gold, 0.6);
+      // Platform entities supply the balcony surfaces at the physical landing level.
+      // A second decorative slab here would cover them or cause coplanar flicker.
       for (let j = 0; j < 10; j++)
         this.box(g, [-4.8 + j * 1.06, -1.8, -0.4], [0.04, 2, 0.04], HOTEL_PALETTE.gold, 0.5);
     } else if (gameId === 'lift') {

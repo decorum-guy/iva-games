@@ -7,14 +7,39 @@ import { fileURLToPath } from 'node:url';
 import { GAMES } from '../src/catalog';
 import type { GameId, HotelView } from '../src/types';
 
+const observedErrors = new WeakMap<Page,string[]>();
+function conciseError(message:string):string {
+  return message.replace(/data:font\/[^;\s]+;base64,[A-Za-z0-9+/=]+/g,'data:font/[base64 omitted]').slice(0,1500);
+}
 export function auditPage(page: Page) {
   const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  observedErrors.set(page,errors);
+  page.on('pageerror', error => errors.push(conciseError(error.message)));
   page.on('console', message => {
-    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text());
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(conciseError(message.text()));
   });
   page.on('response', response => { if (response.status() >= 500) errors.push(`${response.status()} ${response.url()}`); });
   return { assertClean: () => expect(errors, 'No application, renderer or server errors').toEqual([]) };
+}
+
+/** Failure evidence is limited to public DOM state and observed errors. No
+ * storage, hidden engine state, credentials, recordings or screenshots. */
+export async function hotelDiagnostics(page:Page):Promise<unknown> {
+  const errors=observedErrors.get(page) ?? [];
+  if(page.isClosed()) return {timer:null,phase:'page-closed',controlCount:0,errors};
+  try {
+    const dom=await page.evaluate(()=>({
+      visibility:document.visibilityState,
+      timer:document.querySelector('.hotel-clock')?.textContent?.trim() ?? null,
+      phase:document.querySelector('.hotel-results .hotel-eyebrow')?.textContent?.trim()
+        ?? document.querySelector('.hotel-briefing .hotel-eyebrow')?.textContent?.trim()
+        ?? (document.querySelector('.hotel-game-controls') ? 'playing' : 'menu-or-dialog'),
+      controlCount:document.querySelectorAll('.hotel-game-controls button').length,
+    }));
+    return {...dom,errors};
+  } catch(error) {
+    return {timer:null,phase:'unavailable',controlCount:0,errors:[...errors,conciseError(String(error))]};
+  }
 }
 
 /** Reads the actual rendered WebGL framebuffer. It does not create a renderer,
@@ -77,7 +102,18 @@ export async function pressFor(page: Page, key: string, milliseconds: number): P
 }
 async function clickIfEnabled(button: Locator): Promise<boolean> {
   if (!await button.count() || !await button.isVisible() || !await button.isEnabled()) return false;
-  await button.click({ timeout: 1000 }); return true;
+  try {
+    // Use the suite's ordinary actionability timeout. A custom 1-second limit
+    // was shorter than real Chromium's visible/enabled/stable checks in CI.
+    await button.click(); return true;
+  } catch(error) {
+    // Troupes can die, grapples leave range, and private cues change while the
+    // driver is about to click. A no-longer-available choice is not a click
+    // failure. A still-visible enabled button that cannot be clicked does fail.
+    if(error instanceof Error && error.name==='TimeoutError' &&
+      (!await button.count() || !await button.isVisible() || !await button.isEnabled())) return false;
+    throw error;
+  }
 }
 
 /** A deliberately modest player using only DOM-visible instructions and real
@@ -102,12 +138,12 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'full-house') {
       const troupe = controls.getByRole('button', {name:/^Труппа /});
       if (turns % 8 === 0 && await troupe.count()) {
-        await troupe.nth(Math.floor(turns / 8) % await troupe.count()).click();
-        await pointOnScene(page, [.43,.5,.57][Math.floor(turns / 8) % 3], .49);
+        if(await clickIfEnabled(troupe.nth(Math.floor(turns / 8) % await troupe.count())))
+          await pointOnScene(page, [.43,.5,.57][Math.floor(turns / 8) % 3], .49);
       }
     } else if (gameId === 'chandeliers') {
       const anchors = controls.getByRole('button', {name:/^Люстра /}).and(controls.locator('button:enabled'));
-      if (turns % 5 === 0 && await anchors.count()) await anchors.first().click();
+      if (turns % 5 === 0 && await anchors.count()) await clickIfEnabled(anchors.first());
       if (turns % 3 === 0) await pressFor(page, 'ArrowUp', 180);
     } else if (gameId === 'lift') {
       if (turns % 20 === 0) await clickIfEnabled(controls.getByRole('button', {name:`Этаж ${turns % 40 === 0 ? 4 : 0}`,exact:true}));
@@ -117,7 +153,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       if (message.some(text => text.includes('Это вам!'))) {
         for (const button of await controls.locator('.hotel-action-row button:not(:disabled)').all()) {
           const label = (await button.innerText()).trim().toLowerCase();
-          if (message.some(text => text.toLowerCase().includes(label)) && !label.includes('стоп')) { await button.click(); break; }
+          if (message.some(text => text.toLowerCase().includes(label)) && !label.includes('стоп')) { await clickIfEnabled(button); break; }
         }
       }
     } else if (gameId === 'waltz') {

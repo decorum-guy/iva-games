@@ -309,6 +309,16 @@ export class HotelScene {
     const bounds = new THREE.Box3().setFromObject(model),
       size = bounds.getSize(new THREE.Vector3()),
       center = bounds.getCenter(new THREE.Vector3());
+    if (gameId === 'lift' && e.kind === 'floor') {
+      // Landings sit behind the open shafts. A full-width slab through z=0
+      // would slice the moving cabins and hide their occupants at each floor.
+      const sx = (e.sx ?? 10) / Math.max(size.x, 0.01);
+      const sy = (e.sy ?? 0.12) / Math.max(size.y, 0.01);
+      const sz = 0.58 / Math.max(size.z, 0.01);
+      model.scale.set(sx, sy, sz);
+      model.position.set(-center.x * sx, -center.y * sy, -0.85 - center.z * sz);
+      return;
+    }
     if (['actor', 'squad', 'passenger'].includes(e.kind)) {
       const scale = e.sy ?? e.sx ?? 1;
       model.scale.setScalar(scale);
@@ -335,7 +345,8 @@ export class HotelScene {
     const isDish = gameId === 'banquet' && ['cup', 'plate', 'teapot'].includes(e.kind);
     const base =
       MODEL_AT_FOOT.has(e.kind) && !isDish && !(gameId === 'shadows' && e.kind === 'spotlight');
-    const top = MODEL_AT_TOP.has(e.kind);
+    const top =
+      MODEL_AT_TOP.has(e.kind) || (gameId === 'chandeliers' && e.kind === 'platform');
     const sx = e.sx === undefined ? 1 : e.sx / Math.max(size.x, 0.01),
       sy = e.sy === undefined ? 1 : e.sy / Math.max(size.y, 0.01),
       sz = e.sz === undefined ? 1 : e.sz / Math.max(size.z, 0.01);
@@ -557,6 +568,7 @@ export class HotelScene {
       const owner = view.arena.players.find((p) => p.id === e.owner),
         pose = owner?.pose ?? 'idle';
       if (owner) {
+        if (e.kind === 'chair' || e.kind === 'clock') root.position.y = owner.y;
         if (e.kind === 'umbrella') {
           root.position.set(owner.x + 0.25, owner.y + 1.05, owner.z - 0.1);
           root.rotation.z = pose === 'shiver' ? 0.15 : 0;
@@ -598,7 +610,8 @@ export class HotelScene {
       distance = rig.root.position.distanceToSquared(new THREE.Vector3(p.x, p.y, p.z));
     if (distance > 20) rig.root.position.set(p.x, p.y, p.z);
     else rig.root.position.lerp(new THREE.Vector3(p.x, p.y, p.z), alpha);
-    const angle = Number.isFinite(p.angle) ? p.angle : 0;
+    // Film poses are shown to the audience; their direction has no game rule.
+    const angle = view.arena.gameId === 'silent-cinema' ? 0.35 : Number.isFinite(p.angle) ? p.angle : 0;
     rig.body.rotation.y +=
       Math.atan2(Math.sin(angle - rig.body.rotation.y), Math.cos(angle - rig.body.rotation.y)) *
       alpha;
@@ -647,6 +660,19 @@ export class HotelScene {
     if (pose === 'point') {
       rig.rightArm.rotation.z = -1.35;
       rig.rightArm.rotation.x = -0.55;
+    }
+    if (pose === 'give') {
+      rig.leftArm.rotation.x = -1.35;
+      rig.rightArm.rotation.x = -1.35;
+      rig.leftArm.rotation.z = -0.2;
+      rig.rightArm.rotation.z = 0.2;
+      rig.body.rotation.x = 0.08;
+    }
+    if (pose === 'fish') {
+      rig.leftArm.rotation.x = -0.75;
+      rig.rightArm.rotation.x = -1.65 + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.45);
+      rig.rightArm.rotation.z = -0.35;
+      rig.body.rotation.x = 0.12;
     }
     if (pose === 'sit' || view.arena.gameId === 'second-take') {
       rig.leftLeg.rotation.x = -1.2;
@@ -709,7 +735,7 @@ export class HotelScene {
     }
     rig.ring.scale.setScalar(p.id === view.you ? 1.15 : 1);
     rig.shadow.visible = p.y < 0.5;
-    record.label.position.set(0, p.alive ? 1.92 : 1.25, 0);
+    record.label.position.set(0, (p.alive ? 1.92 : 1.25) / (view.arena.gameId === 'lift' ? 0.78 : 1), 0);
     record.label.visible = view.arena.gameId !== 'silent-cinema' || p.data.hidden !== true;
     rig.root.visible = p.data.hidden !== true;
     if (view.arena.gameId === 'ricochet' && p.alive) {
@@ -744,7 +770,7 @@ export class HotelScene {
     if (this.gameId !== view.arena.gameId) this.changeRoom(view.arena.gameId);
     if (this.phaseId !== view.phaseId) {
       this.phaseId = view.phaseId;
-      this.eventSeq = 0;
+      this.eventSeq = view.arena.eventSeq;
       for (const g of this.guests.values()) g.deadFor = 0;
     }
     const currentEntities = new Set<string>();
@@ -782,9 +808,11 @@ export class HotelScene {
       if (!record) {
         const rig = this.art.createCharacter(COLORS[p.seat % COLORS.length], p.seat);
         rig.root.position.set(p.x, p.y, p.z);
+        if (view.arena.gameId === 'lift') rig.root.scale.setScalar(0.78);
         if (view.arena.gameId === 'second-take') {
           const chair = this.art.createChair();
           chair.position.z = -0.04;
+          chair.rotation.y = p.angle;
           rig.root.add(chair);
           const saw = this.art.createProp('saw');
           saw.scale.setScalar(0.48);
@@ -797,6 +825,7 @@ export class HotelScene {
           p.id === view.you ? '#1b3039' : '#101923',
           1.7,
         );
+        if (view.arena.gameId === 'lift') label.scale.divideScalar(0.78);
         rig.root.add(label);
         this.dynamic.add(rig.root);
         record = { rig, label, player: p, deadFor: 0 };

@@ -3,8 +3,14 @@ import type { Page } from '@playwright/test';
 import { GAMES } from '../src/catalog';
 import {
   accountFixture, auditPage, beginTrial, expectRenderedScene, finishEvening,
-  login, observeViews, playTrial, post, selectOnlyGame,
+  hotelDiagnostics, login, observeViews, playTrial, post, selectOnlyGame,
 } from './helpers';
+
+test.afterEach(async({browser},testInfo)=>{
+  if(testInfo.status===testInfo.expectedStatus) return;
+  for(const context of browser.contexts()) for(const page of context.pages())
+    console.log('Grand Hotel failure DOM:',JSON.stringify(await hotelDiagnostics(page)));
+});
 
 /** These tests run the production portal bundle and real platform server. The
  * catalogue import supplies test names/durations, never authoritative state.
@@ -50,7 +56,7 @@ test('guest: programme validation, modal keyboard focus, real pause and saved-ro
   await page.getByRole('button',{name:'Начать вечер',exact:true}).click();
   const programme = page.getByRole('dialog',{name:'Программа вечера',exact:true});
   await expect(programme.locator('.hotel-programme-total')).toContainText('12 испытаний · 32 раунда');
-  await programme.getByLabel('Компьютерные гости',{exact:true}).selectOption('1');
+  await programme.getByLabel(/^Компьютерные гости/).selectOption('1');
   await selectOnlyGame(programme,'lift');
   const rounds = programme.getByRole('spinbutton',{name:'Раунды: Лифт без страховки',exact:true});
   await rounds.fill('2.5');
@@ -76,7 +82,7 @@ test('guest: programme validation, modal keyboard focus, real pause and saved-ro
   await expect(options.getByRole('button',{name:'Готово',exact:true})).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
-  await options.getByLabel('Детализация',{exact:true}).selectOption('low');
+  await options.getByLabel(/^Детализация/).selectOption('low');
   await options.getByLabel('Меньше движения и вспышек',{exact:true}).check();
   await options.getByLabel('Музыка и звуки',{exact:true}).uncheck();
   await options.getByRole('button',{name:'Готово',exact:true}).click();
@@ -96,12 +102,12 @@ test('guest: programme validation, modal keyboard focus, real pause and saved-ro
   expect(resumed, 'Resume must not restart a fresh 55-second round').toBeLessThanOrEqual(paused+1);
   expect(resumed, 'Reload must not consume offline time').toBeGreaterThanOrEqual(paused-1);
   await settingsButton.click();
-  await expect(options.getByLabel('Детализация',{exact:true})).toHaveValue('low');
+  await expect(options.getByLabel(/^Детализация/)).toHaveValue('low');
   await expect(options.getByLabel('Меньше движения и вспышек',{exact:true})).toBeChecked();
   await expect(options.getByLabel('Музыка и звуки',{exact:true})).not.toBeChecked();
-  await options.getByLabel('Язык',{exact:true}).selectOption('en');
+  await options.getByLabel(/^Язык/).selectOption('en');
   await expect(page).toHaveTitle('Grand Hotel: Until Morning · Iva Games');
-  await page.getByRole('dialog',{name:'Hotel settings',exact:true}).getByLabel('Language',{exact:true}).selectOption('ru');
+  await page.getByRole('dialog',{name:'Hotel settings',exact:true}).getByLabel(/^Language/).selectOption('ru');
   await options.getByRole('button',{name:'Готово',exact:true}).click();
   await leavePractice(page);
   audit.assertClean();
@@ -117,7 +123,7 @@ test.describe('narrow touch viewport',()=>{
     await page.getByRole('button',{name:'Начать вечер',exact:true}).tap();
     const programme=page.getByRole('dialog',{name:'Программа вечера',exact:true});
     await selectOnlyGame(programme,'ballet');
-    await programme.getByLabel('Компьютерные гости',{exact:true}).selectOption('1');
+    await programme.getByLabel(/^Компьютерные гости/).selectOption('1');
     await programme.getByRole('button',{name:'Заселиться',exact:true}).tap();
     await page.getByRole('button',{name:'Я готов. Открывайте!',exact:true}).tap();
     const controls=page.locator('.controls-ballet');
@@ -139,6 +145,7 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
   await post(boris.http,origin,`/friend-requests/${friend.requestId}/accept`,{});
   const aContext=await browser.newContext({baseURL:origin,viewport:{width:1366,height:900}});
   const bContext=await browser.newContext({baseURL:origin,viewport:{width:1366,height:900}});
+  let completed=false;
   try {
     const a=await aContext.newPage();
     let b=await bContext.newPage();
@@ -148,9 +155,9 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([login(a,alice),login(b,boris)]);
     await a.getByRole('button',{name:'Создать комнату',exact:true}).first().click();
     const create=a.getByRole('dialog',{name:'Новая комната',exact:true});
-    await create.getByLabel('Игра',{exact:true}).selectOption('grand-hotel');
+    await create.getByLabel(/^Игра/).selectOption('grand-hotel');
     await create.getByLabel('Название комнаты',{exact:true}).fill('Grand Hotel isolated browser evening');
-    await create.getByLabel('Мест за столом',{exact:true}).selectOption('3');
+    await create.getByLabel(/^Мест за столом/).selectOption('3');
     await selectOnlyGame(create,'lift');
     await create.getByRole('button',{name:'Создать комнату',exact:true}).click();
     await expect(a).toHaveURL(/\/rooms\/[^/]+$/);
@@ -246,7 +253,10 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     }));
     auditA.assertClean();
     for(const audit of auditsB) audit.assertClean();
+    completed=true;
   } finally {
+    if(!completed) for(const context of [aContext,bContext]) for(const page of context.pages())
+      console.log('Grand Hotel online failure DOM:',JSON.stringify(await hotelDiagnostics(page)));
     await Promise.all([aContext.close(),bContext.close(),alice.http.dispose(),boris.http.dispose()]);
   }
 });

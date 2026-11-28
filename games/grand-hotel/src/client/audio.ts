@@ -8,6 +8,7 @@ export class HotelAudio {
   private beat = -1;
   private enabled = true;
   private volume = 0.35;
+  private synchronizeEvents = true;
   async unlock() {
     if (!this.context) {
       this.context = new AudioContext();
@@ -18,6 +19,7 @@ export class HotelAudio {
     if (this.context.state === 'suspended') await this.context.resume();
   }
   setEnabled(v: boolean) {
+    if (v && !this.enabled) this.synchronizeEvents = true;
     this.enabled = v;
     if (this.master && this.context)
       this.master.gain.setTargetAtTime(v ? this.volume : 0, this.context.currentTime, 0.03);
@@ -74,16 +76,22 @@ export class HotelAudio {
     if (!this.context || !this.enabled) return;
     if (v.phaseId !== this.phase) {
       this.phase = v.phaseId;
-      this.lastEvent = 0;
+      // A reconnect/resume snapshot includes a retained event log. Only effects
+      // observed after this baseline should sound, not twenty old shots at once.
+      this.lastEvent = v.arena.eventSeq;
       this.beat = -1;
       if (v.phase === 'playing') {
         this.tone(440, 0.25, 'triangle', 0.09);
         this.tone(659, 0.45, 'sine', 0.07, 0.15);
       } else if (v.phase === 'finished') {
         [0, 4, 7, 12].forEach((n, i) =>
-          this.tone(220 * 2 ** (n / 12), 1, 'triangle', 0.1, i * 0.12)
+          this.tone(220 * 2 ** (n / 12), 1, 'triangle', 0.1, i * 0.12),
         );
       }
+    }
+    if (this.synchronizeEvents) {
+      this.lastEvent = v.arena.eventSeq;
+      this.synchronizeEvents = false;
     }
     if (v.phase !== 'playing') return;
     const a = v.arena;
@@ -97,7 +105,7 @@ export class HotelAudio {
           146.83 * 2 ** (phrase[index % phrase.length] / 12),
           beat * 0.85,
           'triangle',
-          0.12
+          0.12,
         );
         this.tone(index % 3 === 0 ? 73.42 : 293.66, 0.12, 'sine', index % 3 === 0 ? 0.15 : 0.055);
       }

@@ -121,8 +121,16 @@ function reloadGun(a: Arena, p: GamePlayer) {
 function renderRicochet(a: Arena) {
   const d = data<RicochetData>(a);
   a.entities = [
-    entity('mirror-left', 'mirror', -4.8, 1.3, 0, { sy: 2.6, sz: 8.8, angle: Math.PI / 2 }),
-    entity('mirror-right', 'mirror', 4.8, 1.3, 0, { sy: 2.6, sz: 8.8, angle: Math.PI / 2 }),
+    entity('mirror-left', 'mirror', -4.8, 1.3, 0, {
+      sy: 2.6,
+      sz: 8.8,
+      angle: Math.PI / 2,
+    }),
+    entity('mirror-right', 'mirror', 4.8, 1.3, 0, {
+      sy: 2.6,
+      sz: 8.8,
+      angle: Math.PI / 2,
+    }),
     ...ammoStations.map((s, i) =>
       entity(`ammo-${i}`, 'pedestal', s.x, 0.45, s.z, {
         sx: 0.65,
@@ -157,7 +165,12 @@ const ricochet: GameModule = {
   create(seed, players, variant) {
     const a = baseArena('ricochet', seed, players, variant, 40);
     spawnRicochetPlayers(a);
-    install<RicochetData>(a, { bullets: [], shot: 0, coverOpen: false, winnerAwarded: false });
+    install<RicochetData>(a, {
+      bullets: [],
+      shot: 0,
+      coverOpen: false,
+      winnerAwarded: false,
+    });
     for (const p of a.players) {
       p.health = 1;
       p.data = { ammo: 3, reload: 0, cooldown: 0.8, kills: 0, survived: 0 };
@@ -333,7 +346,12 @@ function renderFullHouse(a: Arena) {
           sy: 0.65,
           sz: 0.65,
           interactive: true,
-          data: { health: s.hp / 100, selected: d.selected[s.owner] === s.id, tx: s.tx, tz: s.tz },
+          data: {
+            health: s.hp / 100,
+            selected: d.selected[s.owner] === s.id,
+            tx: s.tx,
+            tz: s.tz,
+          },
         }),
       ),
     entity(
@@ -346,7 +364,10 @@ function renderFullHouse(a: Arena) {
         sx: 2.25,
         sy: 0.5,
         sz: 2.25,
-        data: { warning: d.hazard.phase >= 4 && d.hazard.phase < 6, hidden: d.hazard.phase < 4 },
+        data: {
+          warning: d.hazard.phase >= 4 && d.hazard.phase < 6,
+          hidden: d.hazard.phase < 4,
+        },
       },
     ),
   ];
@@ -377,9 +398,30 @@ const fullHouse: GameModule = {
     install<FullHouseData>(a, {
       squads,
       points: [
-        { id: 'point-0', x: -2.8, z: -0.8, owner: null, capture: 0, claimant: null },
-        { id: 'point-1', x: 0, z: 1.4, owner: null, capture: 0, claimant: null },
-        { id: 'point-2', x: 2.8, z: -0.8, owner: null, capture: 0, claimant: null },
+        {
+          id: 'point-0',
+          x: -2.8,
+          z: -0.8,
+          owner: null,
+          capture: 0,
+          claimant: null,
+        },
+        {
+          id: 'point-1',
+          x: 0,
+          z: 1.4,
+          owner: null,
+          capture: 0,
+          claimant: null,
+        },
+        {
+          id: 'point-2',
+          x: 2.8,
+          z: -0.8,
+          owner: null,
+          capture: 0,
+          claimant: null,
+        },
       ],
       hazard: { x: 0, z: 0, phase: 0, cycle: -1 },
       selected: Object.fromEntries(a.players.map((p) => [p.id, `squad-${p.seat}-0`])),
@@ -441,7 +483,12 @@ const fullHouse: GameModule = {
     if (cycle !== d.hazard.cycle) {
       const r = random(a.seed + cycle * 7919);
       const center = d.points[(cycle + a.variant) % d.points.length];
-      d.hazard = { x: center.x + (r() - 0.5) * 1.3, z: center.z + (r() - 0.5) * 1.3, phase, cycle };
+      d.hazard = {
+        x: center.x + (r() - 0.5) * 1.3,
+        z: center.z + (r() - 0.5) * 1.3,
+        phase,
+        cycle,
+      };
     }
     const old = d.hazard.phase;
     d.hazard.phase = phase;
@@ -498,7 +545,14 @@ const fullHouse: GameModule = {
       Math.abs(s.x - d.hazard.x) < 1.5 &&
       Math.abs(s.z - d.hazard.z) < 1.5
     )
-      return { action: { kind: 'command', target: s.id, x: s.x, z: clamp(s.z + 2.5, -4.4, 4.4) } };
+      return {
+        action: {
+          kind: 'command',
+          target: s.id,
+          x: s.x,
+          z: clamp(s.z + 2.5, -4.4, 4.4),
+        },
+      };
     const target = [...d.points].sort(
       (x, y) => (x.owner === id ? 3 : 0) + dist(s, x) - (y.owner === id ? 3 : 0) - dist(s, y),
     )[0];
@@ -535,6 +589,16 @@ interface ChandelierData {
   anchors: Anchor[];
   gates: number[];
 }
+const SWING_HAND_HEIGHT = 0.65;
+const SWING_GRAPPLE_REACH = 3.4;
+const SWING_MAX_SPEED = 2.6;
+const SWING_PUMP_ACCELERATION = 1.8;
+const SWING_AIR_ACCELERATION = 2.4;
+const SWING_DRAG = 0.65;
+const BALCONY_TOP = -0.1;
+function anchorDistance(p: GamePlayer, q: Anchor) {
+  return Math.hypot(p.x - q.x, p.y + SWING_HAND_HEIGHT - q.y, p.z - q.z);
+}
 function grapple(a: Arena, p: GamePlayer, target: string) {
   const s = playerData<Swing>(p),
     d = data<ChandelierData>(a),
@@ -542,11 +606,15 @@ function grapple(a: Arena, p: GamePlayer, target: string) {
   if (
     !anchor ||
     s.grappleCooldown > 0 ||
-    Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z) > 4.6
+    anchor.id === s.anchor ||
+    anchorDistance(p, anchor) > SWING_GRAPPLE_REACH ||
+    anchorDistance(p, anchor) < 0.35
   )
     return false;
   s.anchor = anchor.id;
-  s.length = clamp(Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z), 1.4, 3.15);
+  // A hook captures the existing distance; it cannot reel the guest through a
+  // gate in one tick. Only future outward motion is constrained by the rope.
+  s.length = anchorDistance(p, anchor);
   s.grappleCooldown = 0.28;
   emit(a, 'grapple', p.id);
   return true;
@@ -554,8 +622,16 @@ function grapple(a: Arena, p: GamePlayer, target: string) {
 function renderChandeliers(a: Arena) {
   const d = data<ChandelierData>(a);
   a.entities = [
-    entity('start-platform', 'platform', 0, -0.1, 4.4, { sx: 9, sy: 0.3, sz: 1.3 }),
-    entity('finish-platform', 'platform', 0, -0.1, -4.65, { sx: 9, sy: 0.3, sz: 1 }),
+    entity('start-platform', 'platform', 0, -0.1, 4.4, {
+      sx: 9,
+      sy: 0.3,
+      sz: 1.3,
+    }),
+    entity('finish-platform', 'platform', 0, -0.1, -4.65, {
+      sx: 9,
+      sy: 0.3,
+      sz: 1,
+    }),
     ...d.anchors.map((q) =>
       entity(q.id, 'chandelier', q.x, q.broken ? -3 : q.y, q.z, {
         interactive: !q.broken,
@@ -579,7 +655,7 @@ function renderChandeliers(a: Arena) {
         ? [
             entity(`rope-${p.id}`, 'rope', q.x, q.y, q.z, {
               owner: p.id,
-              data: { toX: p.x, toY: p.y + 0.65, toZ: p.z },
+              data: { toX: p.x, toY: p.y + SWING_HAND_HEIGHT, toZ: p.z },
             }),
           ]
         : [];
@@ -611,7 +687,7 @@ const chandeliers: GameModule = {
       p.vz = 0;
       p.data = {
         anchor: `anchor-0-${p.seat % 2}`,
-        length: 3,
+        length: anchorDistance(p, anchors[p.seat % 2]),
         gate: 0,
         finished: false,
         finishTime: 0,
@@ -637,64 +713,87 @@ const chandeliers: GameModule = {
       const s = playerData<Swing>(p);
       s.grappleCooldown = Math.max(0, s.grappleCooldown - dt);
       if (!p.alive || s.finished) continue;
-      const i = boundedInput(inputs[p.id]),
-        oldZ = p.z;
+      const i = boundedInput(inputs[p.id]);
       const count = Math.ceil(dt / 0.016);
       for (let k = 0; k < count; k++) {
         const h = dt / count;
+        const before = { x: p.x, y: p.y, z: p.z };
         const q = d.anchors.find((q) => q.id === s.anchor && !q.broken);
         if (!q) s.anchor = null;
-        p.vx += i.moveX * h * 9;
-        p.vz += i.moveZ * h * 9;
+        const acceleration = q ? SWING_PUMP_ACCELERATION : SWING_AIR_ACCELERATION;
+        p.vx += i.moveX * h * acceleration;
+        p.vz += i.moveZ * h * acceleration;
         p.vy -= h * 8;
-        p.vx *= Math.pow(0.988, h * 60);
-        p.vz *= Math.pow(0.988, h * 60);
+        p.vx *= Math.exp(-SWING_DRAG * h);
+        p.vz *= Math.exp(-SWING_DRAG * h);
+        const speed = Math.hypot(p.vx, p.vy, p.vz);
+        if (speed > SWING_MAX_SPEED) {
+          p.vx *= SWING_MAX_SPEED / speed;
+          p.vy *= SWING_MAX_SPEED / speed;
+          p.vz *= SWING_MAX_SPEED / speed;
+        }
         p.x += p.vx * h;
         p.y += p.vy * h;
         p.z += p.vz * h;
         if (q) {
           const dx = p.x - q.x,
-            dy = p.y - q.y,
+            dy = p.y + SWING_HAND_HEIGHT - q.y,
             dz = p.z - q.z,
             l = Math.hypot(dx, dy, dz) || 1;
-          const nx = dx / l,
-            ny = dy / l,
-            nz = dz / l;
-          p.x = q.x + nx * s.length;
-          p.y = q.y + ny * s.length;
-          p.z = q.z + nz * s.length;
-          const v = p.vx * nx + p.vy * ny + p.vz * nz;
-          p.vx -= v * nx;
-          p.vy -= v * ny;
-          p.vz -= v * nz;
+          if (l > s.length) {
+            const nx = dx / l,
+              ny = dy / l,
+              nz = dz / l;
+            p.x = q.x + nx * s.length;
+            p.y = q.y + ny * s.length - SWING_HAND_HEIGHT;
+            p.z = q.z + nz * s.length;
+            const outward = Math.max(0, p.vx * nx + p.vy * ny + p.vz * nz);
+            p.vx -= outward * nx;
+            p.vy -= outward * ny;
+            p.vz -= outward * nz;
+          }
+        }
+        const gate = d.gates[s.gate];
+        if (gate !== undefined && before.z >= gate && p.z < gate) {
+          // Interpolate the crossing point of the actual swept trajectory.
+          // The ellipse reserves room for the guest's body inside the hoop.
+          const fraction = (before.z - gate) / (before.z - p.z);
+          const x = before.x + (p.x - before.x) * fraction;
+          const bodyY = before.y + (p.y - before.y) * fraction + 0.85;
+          if ((x / 3.35) ** 2 + ((bodyY - 2.6) / 1.75) ** 2 < 1) {
+            s.gate++;
+            p.progress = s.gate;
+            emit(a, 'checkpoint', p.id);
+          }
+        }
+        const onFinishBalcony = p.z >= -5.15 && p.z <= -4.15;
+        const onStartBalcony = p.z >= 3.75 && p.z <= 5.05;
+        if (
+          p.vy <= 0 &&
+          before.y >= BALCONY_TOP &&
+          p.y <= BALCONY_TOP &&
+          Math.abs(p.x) < 4.5 &&
+          (onStartBalcony || onFinishBalcony)
+        ) {
+          p.y = BALCONY_TOP;
+          p.vy = 0;
+          if (onFinishBalcony && s.gate === d.gates.length) {
+            s.finished = true;
+            s.finishTime = a.elapsed - dt + (k + 1) * h;
+            s.anchor = null;
+            p.vx = p.vz = 0;
+            p.pose = 'celebrate';
+            p.score = 10000 + (40 - s.finishTime) * 10;
+            emit(a, 'finish', p.id);
+            break;
+          }
         }
       }
       p.angle = Math.atan2(p.vx, p.vz);
-      p.pose = s.anchor ? 'swing' : 'jump';
-      const gate = d.gates[s.gate];
-      if (
-        gate !== undefined &&
-        oldZ >= gate &&
-        p.z < gate &&
-        Math.abs(p.x) < 3.65 &&
-        p.y > 0.2 &&
-        p.y < 5.5
-      ) {
-        s.gate++;
-        p.progress = s.gate;
-        emit(a, 'checkpoint', p.id);
+      if (!s.finished) {
+        p.pose = s.anchor ? 'swing' : 'jump';
+        p.score = s.gate * 100 + clamp(3.5 - p.z, 0, 9);
       }
-      if (s.gate === 3) {
-        s.finished = true;
-        s.finishTime = a.elapsed;
-        s.anchor = null;
-        p.x = clamp(p.x, -3.5, 3.5);
-        p.y = 0.1;
-        p.z = -4.6;
-        p.pose = 'celebrate';
-        p.score = 10000 + (40 - a.elapsed) * 10;
-        emit(a, 'finish', p.id);
-      } else p.score = s.gate * 100 + clamp(3.5 - p.z, 0, 9);
       if ((p.y < -0.8 || Math.abs(p.x) > 6 || p.z > 6 || p.z < -6) && !s.finished)
         eliminate(a, p, 'fall');
     }
@@ -710,8 +809,6 @@ const chandeliers: GameModule = {
       return grapple(a, p, action.target);
     if (action.kind === 'release' && s.anchor) {
       s.anchor = null;
-      p.vy += 2.5;
-      p.vz -= 1.2;
       s.grappleCooldown = 0.15;
       emit(a, 'release', id);
       return true;
@@ -724,18 +821,30 @@ const chandeliers: GameModule = {
     const s = playerData<Swing>(p),
       d = data<ChandelierData>(a);
     if (s.finished) return {};
+    if (s.gate === d.gates.length) {
+      return {
+        input: {
+          moveX: clamp(-p.vx * 0.8, -1, 1),
+          moveZ: clamp((-4.65 - p.z) * 2 - p.vz * 1.3, -1, 1),
+        },
+        action: s.anchor ? { kind: 'release' } : undefined,
+      };
+    }
     const candidates = d.anchors
       .filter(
         (q) =>
           !q.broken &&
           q.id !== s.anchor &&
           q.z < p.z - 0.3 &&
-          Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 4.3,
+          anchorDistance(p, q) < SWING_GRAPPLE_REACH - 0.1,
       )
       .sort((x, y) => x.z - y.z);
     if (candidates[0])
       return {
-        input: { moveX: clamp((candidates[0].x - p.x) * 0.4, -1, 1), moveZ: -1 },
+        input: {
+          moveX: clamp((candidates[0].x - p.x) * 0.4, -1, 1),
+          moveZ: -1,
+        },
         action: { kind: 'grapple', target: candidates[0].id },
       };
     const targetX = p.seat % 2 ? 2 : -2;
@@ -803,14 +912,23 @@ function renderLift(a: Arena) {
     ...a.players.flatMap((p) => {
       const c = playerData<Cabin>(p);
       return [
-        entity(`rail-${p.id}`, 'rail', p.x, 3.3, 0, { sx: 0.08, sy: 7, sz: 0.08 }),
+        entity(`rail-${p.id}`, 'rail', p.x, 3.3, 0, {
+          sx: 0.08,
+          sy: 7,
+          sz: 0.08,
+        }),
         entity(`cabin-${p.id}`, 'cabin', p.x, p.y, 0, {
           owner: p.id,
           sx: 1.12,
           sy: 1.6,
           sz: 1.15,
           color: COLORS[p.seat],
-          data: { weight: c.weight, target: c.target, damage: c.damage, delivered: c.delivered },
+          data: {
+            weight: c.weight,
+            target: c.target,
+            damage: c.damage,
+            delivered: c.delivered,
+          },
         }),
       ];
     }),
@@ -1203,7 +1321,9 @@ const billiards: GameModule = {
     const b = [...d.balls].sort((x, y) => Math.hypot(y.x, y.z) - Math.hypot(x.x, x.z))[0];
     const target = Math.atan2(b.x + b.vx * 0.25, b.z + b.vz * 0.25),
       delta = angleDifference(target, s.center + s.offset);
-    return { input: { moveX: clamp(delta * 4, -1, 1), held: Math.hypot(b.x, b.z) < 3 } };
+    return {
+      input: { moveX: clamp(delta * 4, -1, 1), held: Math.hypot(b.x, b.z) < 3 },
+    };
   },
 };
 
@@ -1267,7 +1387,12 @@ function renderBanquet(a: Arena) {
           sx: q.radius * 2,
           sy: q.height,
           sz: q.radius * 2,
-          data: { tiltX: d.tiltX, tiltZ: d.tiltZ, settled: q.settled > 1, fallen: q.fallen },
+          data: {
+            tiltX: d.tiltX,
+            tiltZ: d.tiltZ,
+            settled: q.settled > 1,
+            fallen: q.fallen,
+          },
         }),
       ),
     ...a.players.map((p) =>
@@ -1295,7 +1420,12 @@ const banquet: GameModule = {
       locked: false,
     });
     for (const p of a.players) {
-      p.data = { inventory: { cup: 6, plate: 3, teapot: 1 }, cooldown: 0, danger: 0, best: 0 };
+      p.data = {
+        inventory: { cup: 6, plate: 3, teapot: 1 },
+        cooldown: 0,
+        danger: 0,
+        best: 0,
+      };
       p.pose = 'balance';
     }
     renderBanquet(a);
@@ -1491,7 +1621,12 @@ const banquet: GameModule = {
         ? Math.atan2(base.x, base.z)
         : sector + Math.sin(a.elapsed + id.length) * 0.12;
     return {
-      action: { kind: 'place', target: kind, x: Math.sin(t) * radius, z: Math.cos(t) * radius },
+      action: {
+        kind: 'place',
+        target: kind,
+        x: Math.sin(t) * radius,
+        z: Math.cos(t) * radius,
+      },
     };
   },
 };

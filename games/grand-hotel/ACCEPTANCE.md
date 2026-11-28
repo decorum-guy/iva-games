@@ -20,11 +20,11 @@ The implementation follows the owner's direct instruction, the supplied `GAME_EX
 | Full local `npm run check` on the first implementation | Registry, boundaries, TypeScript, ESLint; 104 test files / 1,400 tests passed | Logic/contracts, not a human playthrough |
 | Deployment Python unit checks | 49 passed | Does not establish delivery |
 | Full `npm run build:all` | Passed | Build only; bundle-size warnings remain nonfatal |
-| Focused game suite after geometry/spawn fixes | 5 files / 125 tests passed; platform TypeScript and relevant ESLint passed | Unit/simulation evidence |
+| Focused game suite after the first CI fixes | 7 files / 138 tests passed; platform TypeScript and relevant ESLint passed | Unit/simulation evidence |
 | Real platform HTTP/WS integration | Two-account registration/session/room/start/action/reconnect tests passed | Synthetic local accounts, no real messages |
 | Full standard-program simulation | 32-round programs with two and six participants reach their real engine ending using a simulated clock | Not elapsed-time browser play |
 | Own browser inspection | Loaded the built portal catalogue, inspected the original hotel SVG card, entered the game menu, opened the programme modal, observed 12 trials / 32 rounds and focus restoration, returned to catalogue | 3D creation failed before playable scene acceptance |
-| Offline original-asset inspection | Exported actual source meshes/materials/transforms to Blender; inspected three rooms, corrected defects and re-rendered all three | Geometry review only; different renderer/lighting; no WebGL, motion or FPS claim |
+| Offline original-asset inspection | Exported actual source meshes/materials/transforms to Blender; inspected all twelve rooms, corrected demonstrated defects and repeated the affected renders; the responsible executor inspected the first three images and the final nine-room contact sheet | Geometry review only; different renderer/lighting; no WebGL, motion or FPS claim |
 
 The tracked browser suite uses the built platform/portal, standard Chromium, real elapsed round durations, visible input controls and two independent contexts. It must fail on unavailable/blank WebGL. CI results are recorded below when observed; merely having these tests is not a passing result.
 
@@ -33,8 +33,11 @@ The tracked browser suite uses the built platform/portal, standard Chromium, rea
 1. **Rules and integration:** corrected lift bot braking and passenger-seat fairness; added meaningful game and runtime regression checks. Corrected ballet generation at seed 6559, facing direction, cinema phrase recognition, prompter control reassignment and real prompter variants.
 2. **Client review and build:** corrected the canvas/container class collision, RTS selection/health fields, input bounds, modal focus/input isolation, settings persistence, integer round counts, locale/title, unavailable anchors and replay/return wording. Rebuilt and reran affected checks.
 3. **Offline geometry review:** found a foreground mirror/wall hiding guests, ricochet spawns inside ammo stands, and a raised stage hiding the prompter trapdoor. Added intentional architectural cutaways, removed the raised surface and moved/shuffled fair ricochet spawns. Repeated the three actual-mesh renders and the physical regressions (43 tests).
+4. **Retained audio events:** reproduced twenty historical shot effects being scheduled on reconnect and ten missed effects on unmute. The audio cursor now starts from the current snapshot and skips muted history; two regression tests passed. This observes synthesis calls, not listening.
+5. **First real Chromium CI:** all 15 scenarios failed. One trial completed its loop and failed the console audit because Vite embedded a small font subset as a data URL against the existing `font-src 'self'` policy. Five scenarios missed their results deadline; other failures exposed incorrect exact selectors or changing button targets in the driver. Fonts are now emitted as same-origin files without weakening CSP. The driver keeps real durations and outcome/render checks. A confirmed local clock defect capped every render frame at 100 ms; the replacement consumes elapsed foreground time in bounded simulation steps and discards hidden/paused/suspended gaps. Five simulated-clock regressions passed; the next real CI determines whether this resolves the observed browser deadlines.
+6. **Chandelier continuity and remaining rooms:** the actual normal-bot engine runs exposed a 0.796-unit grapple jump in 50 ms and an abrupt finish-position change. Hook capture now retains its real length and momentum, gates use the continuous trajectory, and the guest must actually land. Six controlled bot runs (two/six seats, three seeds) finish in about 5.23–5.44 seconds instead of 1.70; their largest 50 ms move is 0.13 units. These are bot simulations, not a human balance study. The remaining room geometry review also found and corrected the clock face, chair orientation, lift slabs hiding cabins, cinema actor direction and furniture support; final asset-review details are in `src/client/ASSETS.md`.
 
-These are engineering correction passes. They are **not** three completed gameplay acceptance rounds. No complete own 3D browser playthrough has succeeded.
+These are engineering correction passes. They are **not** six completed gameplay acceptance rounds. No complete own 3D browser playthrough has succeeded.
 
 ## Exact graphical blocker
 
@@ -54,4 +57,5 @@ No production release, public game URL, human-friends playtest or physical-phone
 
 ## CI observations
 
-Pending the final candidate. See the PR checks; an older passing run does not approve later changes.
+- `61605c969319a3be070feb32d559dfcb8b8627a7`: [first hotel Chromium job](https://github.com/decorum-guy/iva-games/actions/runs/46199970229/job/141149796668) — **15 failed / 0 passed**. The real WebGL framebuffer checks ran successfully before the reported gameplay/driver/console failures. This establishes that this CI browser can render the scenes, not artistic or manual acceptance.
+- Follow-up candidate results are pending. See the PR checks; an older run does not approve later changes.

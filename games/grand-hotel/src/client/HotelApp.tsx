@@ -24,6 +24,7 @@ import { HotelConnection } from './connection';
 import type { HotelConnectionStatus } from './connection';
 import { HotelScene } from './scene';
 import { HotelAudio } from './audio';
+import { PracticeClock } from './practice-clock';
 import { HotelSettingsFields } from './HotelSettings';
 import './hotel.css';
 export { HotelSettingsFields } from './HotelSettings';
@@ -62,7 +63,7 @@ function createPractice(settings: HotelSettings, bots: number): HotelState {
 function previewView(): HotelView {
   const s = createPractice(
     { mode: 'custom', playlist: [{ gameId: 'prompter', rounds: 1 }], shuffle: false },
-    3
+    3,
   );
   s.phase = 'playing';
   return getHotelView(s, YOU);
@@ -223,9 +224,9 @@ function Hotel({
                 : word(
                     locale,
                     'Сейчас действие недоступно. Попробуйте ещё раз.',
-                    'That action is unavailable now. Try again.'
-                  )
-            )
+                    'That action is unavailable now. Try again.',
+                  ),
+            ),
           );
       } else if (localRef.current) {
         try {
@@ -233,12 +234,12 @@ function Hotel({
           setView(getHotelView(localRef.current, v.you));
         } catch {
           setError(
-            word(locale, 'Сейчас это действие недоступно.', 'That action is unavailable now.')
+            word(locale, 'Сейчас это действие недоступно.', 'That action is unavailable now.'),
           );
         }
       }
     },
-    [locale]
+    [locale],
   );
   actRef.current = act;
   useEffect(() => {
@@ -251,8 +252,8 @@ function Hotel({
     const items = () =>
       Array.from(
         dialog?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]'
-        ) || []
+          'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]',
+        ) || [],
       );
     items()[0]?.focus();
     const trap = (e: KeyboardEvent) => {
@@ -279,7 +280,7 @@ function Hotel({
     document.title = word(
       locale,
       'Гранд-отель: До утра · Iva Games',
-      'Grand Hotel: Until Morning · Iva Games'
+      'Grand Hotel: Until Morning · Iva Games',
     );
     return () => {
       document.title = old;
@@ -310,7 +311,7 @@ function Hotel({
         setView(v);
         viewRef.current = v;
       },
-      setStatus
+      setStatus,
     );
     connectionRef.current = c;
     return () => {
@@ -333,10 +334,10 @@ function Hotel({
           if (id === 'full-house')
             a(
               viewRef.current.arena.entities.some(
-                (e) => e.id === target && e.kind === 'squad' && e.owner === viewRef.current.you
+                (e) => e.id === target && e.kind === 'squad' && e.owner === viewRef.current.you,
               )
                 ? { kind: 'select', target }
-                : { kind: 'command', x: point.x, z: point.z }
+                : { kind: 'command', x: point.x, z: point.z },
             );
           if (id === 'chandeliers' && target.startsWith('anchor-')) a({ kind: 'grapple', target });
           if (id === 'lift' && target.startsWith('floor-'))
@@ -345,7 +346,7 @@ function Hotel({
           if (id === 'banquet')
             a({ kind: 'place', target: dishRef.current, x: point.x, z: point.z });
         },
-        { quality: prefs.quality || 'high', reducedMotion: prefs.reduced || false }
+        { quality: prefs.quality || 'high', reducedMotion: prefs.reduced || false },
       );
       sceneRef.current = scene;
       scene.setLocale(locale);
@@ -354,16 +355,23 @@ function Hotel({
       return;
     }
     let handle = 0,
-      last = performance.now(),
       ui = 0,
       save = 0;
+    const clock = new PracticeClock();
+    const visibility = () => clock.reset(performance.now());
+    document.addEventListener('visibilitychange', visibility);
     const frame = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
+      const localActive =
+        !!localRef.current &&
+        screenRef.current === 'play' &&
+        !pausedRef.current &&
+        document.visibilityState !== 'hidden';
+      const { simulationMs, animationSeconds: dt } = clock.sample(now, localActive);
       ui += dt;
-      save += dt;
-      if (localRef.current && screenRef.current === 'play' && !pausedRef.current) {
-        advanceHotel(localRef.current, dt * 1000);
+      save += simulationMs / 1000;
+      if (localRef.current && localActive) {
+        for (let remaining = simulationMs; remaining > 0; remaining -= 250)
+          advanceHotel(localRef.current, Math.min(250, remaining));
         if (ui >= 1 / 20) {
           const v = getHotelView(localRef.current, YOU);
           viewRef.current = v;
@@ -392,6 +400,7 @@ function Hotel({
     handle = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(handle);
+      document.removeEventListener('visibilitychange', visibility);
       scene.dispose();
       sceneRef.current = null;
     };
@@ -464,8 +473,14 @@ function Hotel({
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
     window.addEventListener('blur', blur);
+    document.addEventListener('visibilitychange', blur);
     const timer = setInterval(() => {
-      if (!activeRef.current || viewRef.current.phase !== 'playing') return;
+      if (
+        !activeRef.current ||
+        document.visibilityState === 'hidden' ||
+        viewRef.current.phase !== 'playing'
+      )
+        return;
       const v = viewRef.current,
         k = keys.current;
       const i: HotelInput = {
@@ -473,12 +488,12 @@ function Hotel({
         moveX: clampAxis(
           (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) -
             (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) +
-            touch.current.x
+            touch.current.x,
         ),
         moveZ: clampAxis(
           (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) -
             (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) +
-            touch.current.z
+            touch.current.z,
         ),
         aimX: pointer.current.x,
         aimZ: pointer.current.z,
@@ -496,6 +511,7 @@ function Hotel({
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('blur', blur);
+      document.removeEventListener('visibilitychange', blur);
     };
   }, []);
   useEffect(() => () => audioRef.current?.dispose(), []);
@@ -534,8 +550,8 @@ function Hotel({
       setError(
         t(
           'Сохранение не удалось открыть. Начните новую программу.',
-          'Could not open this save. Start a new programme.'
-        )
+          'Could not open this save. Start a new programme.',
+        ),
       );
       setHasSave(false);
     }
@@ -645,7 +661,7 @@ function Hotel({
             <p className="hotel-intro-copy">
               {t(
                 'Двенадцать испытаний за закрытыми дверями. Стреляйте, командуйте, танцуйте, спасайте спектакль. Утром отель назовёт победителя.',
-                'Twelve trials behind locked doors. Shoot, command, dance, save the show. At dawn, the hotel will name its winner.'
+                'Twelve trials behind locked doors. Shoot, command, dance, save the show. At dawn, the hotel will name its winner.',
               )}
             </p>
             <div className="hotel-amenities">
@@ -695,7 +711,7 @@ function Hotel({
                   setSelected(g.id);
                   const s = createPractice(
                     { mode: 'custom', playlist: [{ gameId: g.id, rounds: 1 }], shuffle: false },
-                    3
+                    3,
                   );
                   s.phase = 'playing';
                   const v = getHotelView(s, YOU);
@@ -735,7 +751,7 @@ function Hotel({
             <p>
               {t(
                 'Тренировка без регистрации. Для игры с друзьями создайте комнату в каталоге Iva Games.',
-                'Practice without an account. For friends, create a room in the Iva Games catalogue.'
+                'Practice without an account. For friends, create a room in the Iva Games catalogue.',
               )}
             </p>
             <label className="hotel-bot-picker">
@@ -842,7 +858,7 @@ function Hotel({
                 <div className="hotel-ghost-message">
                   {t(
                     'Отель вернёт вас в следующем раунде. Пока болейте за друзей.',
-                    'The hotel will bring you back next round. Cheer your friends on.'
+                    'The hotel will bring you back next round. Cheer your friends on.',
                   )}
                 </div>
               )}
@@ -898,16 +914,16 @@ function Hotel({
               {status.state === 'taken-over'
                 ? t(
                     'Эта комната открыта в другой вкладке. Вернитесь туда или обновите эту страницу.',
-                    'This room is open in another tab. Return there or reload this page.'
+                    'This room is open in another tab. Return there or reload this page.',
                   )
                 : status.state === 'error'
                   ? t(
                       'Не удалось войти в комнату. Вернитесь в список комнат.',
-                      'Could not enter the room. Return to your rooms.'
+                      'Could not enter the room. Return to your rooms.',
                     )
                   : t(
                       'Восстанавливаем соединение. Ваше место сохранено.',
-                      'Reconnecting. Your seat is saved.'
+                      'Reconnecting. Your seat is saved.',
                     )}
               <button onClick={() => location.reload()}>{t('Обновить', 'Reload')}</button>
             </div>
@@ -993,7 +1009,7 @@ function Hotel({
             <p className="hotel-small-note">
               {t(
                 'Модели, музыка и оформление созданы специально для этого отеля.',
-                'Models, music and artwork were made for this hotel.'
+                'Models, music and artwork were made for this hotel.',
               )}
             </p>
           </section>
@@ -1025,7 +1041,7 @@ function Hotel({
               <small>
                 {t(
                   'Онлайн-раунд продолжается, пока открыты правила.',
-                  'The online round continues while the rules are open.'
+                  'The online round continues while the rules are open.',
                 )}
               </small>
             )}
@@ -1043,11 +1059,11 @@ function Hotel({
               {roomId
                 ? t(
                     'Ваше место останется в комнате. Остальные продолжают играть.',
-                    'Your seat stays in the room. The others keep playing.'
+                    'Your seat stays in the room. The others keep playing.',
                   )
                 : t(
                     'Вечер сохранится на этом устройстве. Вы сможете продолжить.',
-                    'Your evening is saved on this device. You can resume later.'
+                    'Your evening is saved on this device. You can resume later.',
                   )}
             </p>
             <button className="hotel-primary" onClick={exit}>
@@ -1078,7 +1094,7 @@ function Hotel({
           <p>
             {t(
               'Не удалось запустить графику. Обновите страницу или включите аппаратное ускорение браузера.',
-              'Could not start graphics. Reload or enable browser hardware acceleration.'
+              'Could not start graphics. Reload or enable browser hardware acceleration.',
             )}
           </p>
           <button onClick={() => location.reload()}>{t('Обновить', 'Reload')}</button>
@@ -1237,7 +1253,10 @@ function GameControls({
                       p.data.anchor === e.id ||
                       asNum(p.data.grappleCooldown) > 0 ||
                       !!e.data?.broken ||
-                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) - e.y, (p?.z || 0) - e.z) > 4.6
+                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + 0.65 - e.y, (p?.z || 0) - e.z) >
+                        3.4 ||
+                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + 0.65 - e.y, (p?.z || 0) - e.z) <
+                        0.35
                     }
                     onClick={() => act({ kind: 'grapple', target: e.id })}
                   >
@@ -1292,7 +1311,7 @@ function GameControls({
                   {t('ВАША ПОДСКАЗКА ДЛЯ', 'YOUR CUE FOR')}{' '}
                   {
                     v.roster.find(
-                      (p) => p.participantId === (a.data.privateCue as { to: string }).to
+                      (p) => p.participantId === (a.data.privateCue as { to: string }).to,
                     )?.displayName
                   }
                 </small>
@@ -1305,7 +1324,7 @@ function GameControls({
               <p className="hotel-small-note">
                 {t(
                   'Слушайте суфлёра. Кто-то из друзей знает ваш следующий рычаг.',
-                  'Listen to the prompter. A friend knows your next lever.'
+                  'Listen to the prompter. A friend knows your next lever.',
                 )}
               </p>
             )}
@@ -1347,7 +1366,7 @@ function GameControls({
               <p>
                 {t(
                   'Вы призрак. Передавайте свои подсказки — рычаги перешли к живым.',
-                  'You are a ghost. Keep relaying cues; the living have your levers.'
+                  'You are a ghost. Keep relaying cues; the living have your levers.',
                 )}
               </p>
             )}
@@ -1361,7 +1380,7 @@ function GameControls({
                   (n) =>
                     n.time - a.elapsed < 2.5 &&
                     n.time - a.elapsed > -0.32 &&
-                    !((p?.data.judged as number[]) || []).includes(n.id)
+                    !((p?.data.judged as number[]) || []).includes(n.id),
                 )
                 .map((n) => (
                   <i
@@ -1478,7 +1497,7 @@ function GameControls({
                 ? t('Руки прочь. Фарфор решает.', 'Hands off. Let the china settle.')
                 : t(
                     'Выберите посуду. Нажмите в своём секторе.',
-                    'Choose china. Click your sector.'
+                    'Choose china. Click your sector.',
                   )}
             </p>
             <div className="hotel-action-row">
@@ -1514,7 +1533,7 @@ function GameControls({
                 <p className="hotel-small-note">
                   {t(
                     'До двух предметов и четырёх жестов. Порядок жестов — ваш фильм.',
-                    'Up to two props and four gestures. Their order is your film.'
+                    'Up to two props and four gestures. Their order is your film.',
                   )}
                 </p>
                 <div className="hotel-action-row">
@@ -1560,7 +1579,7 @@ function GameControls({
                 <p className="hotel-small-note">
                   {t(
                     'Напишите действие, а не список предметов. Например: «прыгает через стул».',
-                    'Describe the action, not just the objects. For example: “jumping over a chair”.'
+                    'Describe the action, not just the objects. For example: “jumping over a chair”.',
                   )}
                 </p>
                 <form
@@ -1687,7 +1706,7 @@ function Results({
   const sorted = [...v.roster].sort(
     (a, b) =>
       (round ? last?.points[b.participantId] || 0 : v.scores[b.participantId]) -
-      (round ? last?.points[a.participantId] || 0 : v.scores[a.participantId])
+      (round ? last?.points[a.participantId] || 0 : v.scores[a.participantId]),
   );
   const coop = v.results.filter((r) => gameDefinition(r.gameId).cooperative),
     success = coop.filter((r) => r.success).length;
@@ -1752,11 +1771,11 @@ function Results({
           {last.success
             ? t(
                 'Каждый внёс свою часть. Личных очков здесь нет — это общий результат.',
-                'Everyone played a part. This is a shared result, without individual points.'
+                'Everyone played a part. This is a shared result, without individual points.',
               )
             : t(
                 'Все возвращаются в следующем раунде. Обсудите, где не хватило подсказки.',
-                'Everyone returns next round. Talk about the cue that went missing.'
+                'Everyone returns next round. Talk about the cue that went missing.',
               )}
         </p>
       )}

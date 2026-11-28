@@ -169,7 +169,13 @@ describe('Full House', () => {
     step(a, 5);
     const hazard = a.data.hazard as { x: number; z: number };
     const squad = (
-      a.data.squads as { x: number; z: number; tx: number; tz: number; hp: number }[]
+      a.data.squads as {
+        x: number;
+        z: number;
+        tx: number;
+        tz: number;
+        hp: number;
+      }[]
     )[0];
     squad.x = squad.tx = hazard.x;
     squad.z = squad.tz = hazard.z;
@@ -188,10 +194,107 @@ describe('Chandeliers', () => {
       anchor = (a.data.anchors as { id: string; x: number; y: number; z: number }[]).find(
         (q) => q.id === p.data.anchor,
       )!;
-    expect(Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z)).toBeCloseTo(
+    // The simulation uses the same attachment point as the rendered rope.
+    expect(Math.hypot(p.x - anchor.x, p.y + 0.65 - anchor.y, p.z - anchor.z)).toBeCloseTo(
       p.data.length as number,
       3,
     );
+  });
+  it('captures the current rope length without moving the guest or pulling through a gate', () => {
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.x = -2;
+    p.y = 1.75;
+    p.z = 2.5;
+    const before = { x: p.x, y: p.y, z: p.z };
+    const capturedLength = Math.hypot(p.x + 2, p.y + 0.65 - 4.6, p.z);
+    expect(capturedLength).toBeGreaterThan(3.15);
+    expect(act(a, p.id, { kind: 'grapple', target: 'anchor-1-0' })).toBe(true);
+    expect({ x: p.x, y: p.y, z: p.z }).toEqual(before);
+    expect(p.data.length).toBeCloseTo(capturedLength, 9);
+    step(a, 0.05);
+    expect(Math.hypot(p.x - before.x, p.y - before.y, p.z - before.z)).toBeLessThanOrEqual(
+      2.6 * 0.05 + 1e-9,
+    );
+    expect(p.data.gate).toBe(0);
+  });
+  it('a slack rope cannot push a guest away from the anchor like a rigid rod', () => {
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.x = -2;
+    p.y = 1.75;
+    p.z = 2.5;
+    act(a, p.id, { kind: 'grapple', target: 'anchor-1-0' });
+    const length = Number(p.data.length);
+    p.y += 0.25;
+    p.z -= 0.25;
+    const before = { x: p.x, y: p.y, z: p.z };
+    step(a, 0.05);
+    expect(Math.hypot(p.x - before.x, p.y - before.y, p.z - before.z)).toBeLessThan(0.03);
+    expect(Math.hypot(p.x + 2, p.y + 0.65 - 4.6, p.z)).toBeLessThan(length - 0.2);
+  });
+  it('releasing preserves momentum instead of adding a repeatable jump boost', () => {
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.vx = 0.4;
+    p.vy = 1;
+    p.vz = -1.8;
+    expect(act(a, p.id, { kind: 'release' })).toBe(true);
+    expect([p.vx, p.vy, p.vz]).toEqual([0.4, 1, -1.8]);
+  });
+  it('requires ordered swept crossings within the hoop aperture', () => {
+    for (const x of [0, 4]) {
+      const a = arena('chandeliers'),
+        p = a.players[0];
+      p.x = x;
+      p.y = 1.7;
+      p.z = 1.51;
+      p.vz = -1;
+      p.data.anchor = null;
+      step(a, 0.05);
+      expect(p.data.gate).toBe(x === 0 ? 1 : 0);
+    }
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.x = 0;
+    p.y = 1.7;
+    p.z = -1.49;
+    p.vz = -1;
+    p.data.anchor = null;
+    step(a, 0.05);
+    expect(p.data.gate).toBe(0);
+  });
+  it('three crossed gates do not finish an airborne guest; the balcony must be landed on', () => {
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.x = 0;
+    p.y = 1.7;
+    p.z = -4.09;
+    p.vz = -1;
+    p.data.anchor = null;
+    p.data.gate = 2;
+    step(a, 0.05);
+    expect(p.data.gate).toBe(3);
+    expect(p.data.finished).toBe(false);
+    expect(p.y).toBeGreaterThan(1.6);
+    step(a, 1.5);
+    expect(p.data.finished).toBe(true);
+    expect(p.y).toBe(-0.1);
+    expect(p.z).toBeGreaterThanOrEqual(-5.15);
+    expect(p.z).toBeLessThanOrEqual(-4.15);
+    expect(p.z).not.toBe(-4.6);
+  });
+  it('standing on the far balcony without crossing the gates cannot grant a finish', () => {
+    const a = arena('chandeliers'),
+      p = a.players[0];
+    p.x = 0;
+    p.y = 0.2;
+    p.z = -4.6;
+    p.data.anchor = null;
+    step(a, 1);
+    expect(p.y).toBe(-0.1);
+    expect(p.data.gate).toBe(0);
+    expect(p.data.finished).toBe(false);
   });
   it('release changes the physical trajectory, and an unrescued fall ends the round', () => {
     const a = arena('chandeliers');
@@ -203,7 +306,11 @@ describe('Chandeliers', () => {
   it('shared anchors wear faster than solo anchors', () => {
     const a = arena('chandeliers', 4);
     step(a, 3);
-    const anchors = a.data.anchors as { id: string; strength: number; load: number }[];
+    const anchors = a.data.anchors as {
+      id: string;
+      strength: number;
+      load: number;
+    }[];
     expect(anchors[0].load).toBe(2);
     expect(anchors[0].strength).toBeLessThan(0.85);
     expect(anchors[2].strength).toBe(1);
@@ -280,7 +387,13 @@ describe('Billiards', () => {
   it('missing the paddle costs lives; eliminated goal becomes a wall', () => {
     const a = arena('billiards', 3);
     const b = (
-      a.data.balls as { x: number; z: number; vx: number; vz: number; cooldown: number }[]
+      a.data.balls as {
+        x: number;
+        z: number;
+        vx: number;
+        vz: number;
+        cooldown: number;
+      }[]
     )[0];
     const theta = 0.6;
     for (let n = 0; n < 2; n++) {
@@ -344,7 +457,7 @@ describe('Banquet', () => {
 describe('Physical match stability', () => {
   for (const n of [2, 6])
     it(`normal delayed computer controls complete the chandelier route with ${n} participants`, () => {
-      for (const seed of [21, 127, 6559]) {
+      for (const seed of [21, 127, 7029]) {
         const s = createHotelState({
           seed,
           participants: Array.from({ length: n }, (_, seatIndex) => ({
@@ -359,12 +472,52 @@ describe('Physical match stability', () => {
               difficulty: 'normal',
             },
           })),
-          settings: { mode: 'custom', playlist: [{ gameId: 'chandeliers', rounds: 1 }] },
+          settings: {
+            mode: 'custom',
+            playlist: [{ gameId: 'chandeliers', rounds: 1 }],
+          },
         });
-        applyHotelAction(s, 'bot-0', { phaseId: s.phaseId, action: { kind: 'ready' } });
-        for (let tick = 0; tick < 1000 && s.phase === 'playing'; tick++) advanceHotel(s, 50);
+        applyHotelAction(s, 'bot-0', {
+          phaseId: s.phaseId,
+          action: { kind: 'ready' },
+        });
+        const initial = s.arena.players.map((p) => ({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+        }));
+        let sawDelayedAction = false,
+          grappleChanges = 0;
+        for (let tick = 0; tick < 801 && s.phase === 'playing'; tick++) {
+          const before = s.arena.players.map((p) => ({
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            anchor: p.data.anchor,
+          }));
+          advanceHotel(s, 50);
+          sawDelayedAction ||= Object.values(s.pendingBotActions).some(
+            (action) => action.executeAt > s.arena.elapsed + 0.05,
+          );
+          for (const [i, p] of s.arena.players.entries()) {
+            expect(
+              Math.hypot(p.x - before[i].x, p.y - before[i].y, p.z - before[i].z),
+            ).toBeLessThanOrEqual(2.6 * 0.05 + 1e-8);
+            if (p.data.anchor && p.data.anchor !== before[i].anchor) grappleChanges++;
+          }
+        }
         expect(s.phase).toBe('round-result');
-        expect(s.arena.players.some((p) => p.data.finished === true)).toBe(true);
+        expect(s.arena.players.every((p) => p.data.finished === true)).toBe(true);
+        expect(sawDelayedAction).toBe(true);
+        expect(grappleChanges).toBeGreaterThanOrEqual(n * 2);
+        for (const [i, p] of s.arena.players.entries()) {
+          expect(p.data.gate).toBe(3);
+          expect(p.y).toBe(-0.1);
+          expect(Number(p.data.finishTime)).toBeGreaterThanOrEqual(
+            Math.hypot(p.x - initial[i].x, p.y - initial[i].y, p.z - initial[i].z) / 2.6,
+          );
+          expect(Number(p.data.finishTime)).toBeLessThan(40);
+        }
         expect(s.arena.players.every((p) => Number.isFinite(p.score))).toBe(true);
       }
     });

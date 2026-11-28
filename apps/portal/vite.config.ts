@@ -14,5 +14,11 @@ export default defineConfig({
     },
   },
   preview: { port: 5175, strictPort: true },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    // Production CSP permits same-origin fonts. Keep even small unicode
+    // subsets as ordinary assets instead of generating forbidden data: URLs.
+    assetsInlineLimit: (filePath) => /\.(?:woff2?|ttf|otf)$/i.test(filePath) ? false : undefined,
+  },
 });
