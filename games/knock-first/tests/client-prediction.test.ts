@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMission, viewForParticipant } from '../src/core/mission';
+import { connectParticipant, createMission, setInput, stepMission, viewForParticipant } from '../src/core/mission';
 import { getLevel } from '../src/core/level';
 import { predictPlayerPosition } from '../src/client/prediction';
 
@@ -28,5 +28,23 @@ describe('permitted-view camera prediction', () => {
   it('does not invent an unseen actor obstruction', () => {
     const view = sample(); view.actors = [];
     expect(predictPlayerPosition(getLevel('tutorial'), view, input, .1).z).toBeLessThan(view.self.position.z);
+  });
+  it.each(['paused', 'recovery', 'finished'] as const)('stays aligned with the stationary authority during %s', mode => {
+    const state = createMission({ seed: 19, settings: { tutorial: true }, participants: [
+      { participantId: 'a', displayName: 'A', kind: 'human' }, { participantId: 'b', displayName: 'B', kind: 'human' },
+    ] });
+    connectParticipant(state, 'a');
+    const self = state.actors[0]; self.position = { x: 0, y: 0, z: 19 }; self.zoneId = 'H';
+    state.phase = 'active';
+    setInput(state, self.id, { ...self.input, seq: 1, moveX: 0, moveZ: 1 });
+    if (mode === 'paused') state.paused = true;
+    if (mode === 'recovery') state.resumeRemaining = 5;
+    if (mode === 'finished') state.phase = 'finished';
+    const position = { ...self.position }, view = viewForParticipant(state, self.id);
+    for (const age of [.016, .033, .067, .1, .14]) {
+      stepMission(state);
+      expect(self.position).toEqual(position);
+      expect(predictPlayerPosition(getLevel('tutorial'), view, input, age)).toEqual(position);
+    }
   });
 });

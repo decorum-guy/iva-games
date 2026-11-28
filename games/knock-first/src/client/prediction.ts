@@ -6,7 +6,7 @@ import type { KnockControlInput } from './sceneTypes';
 /** Presentation prediction uses static geometry and only permitted PlayerView actors. */
 export function predictPlayerPosition(level: KnockLevel, view: PlayerView, input: KnockControlInput, age: number): Vec3 {
   const self = view.self;
-  if (self.carrying || self.status === 'returning') return { ...self.position };
+  if (view.paused || view.resumeRemaining > 0 || view.phase === 'finished' || self.carrying || self.status === 'returning') return { ...self.position };
   const speed = self.status === 'downed' ? 0.65 : input.quiet ? 1.55 : input.run && self.stamina > 0 ? 4.45 : 2.9;
   const x = Math.cos(input.yaw) * input.moveX - Math.sin(input.yaw) * input.moveZ;
   const z = -Math.sin(input.yaw) * input.moveX - Math.cos(input.yaw) * input.moveZ;
