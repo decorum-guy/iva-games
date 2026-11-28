@@ -55,3 +55,5 @@
 /* Keep the downed action clear of the view and drag-look area. */
 .kf-downed{top:auto;left:28px;right:auto;bottom:110px;transform:none;width:245px;max-width:calc(100vw - 56px);padding:14px 16px;text-align:left;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}.kf-downed strong{font-size:12px}.kf-downed b{font-size:18px}.kf-downed p{grid-column:1/-1;font-size:11px;line-height:1.4;margin:7px 0}.kf-downed .kf-button{grid-column:1/-1;min-height:40px;padding:8px 10px;font-size:11px}
 @media(max-height:500px){.kf-downed{bottom:70px;left:16px;width:230px;padding:12px}}
+
+.kf-map .kf-objective-done{color:#9ebda3}.kf-objective-done>span{display:inline-flex;vertical-align:middle;margin-right:7px}.kf-objective-done .kf-hud-icon{width:15px;height:15px}
