@@ -6,11 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { floorAt, floorHeight, getLevel } from '../core/level';
 import { predictPlayerPosition } from './prediction';
 import type { Floor, KnockLevel, PlayerView, PublicActor, PublicBattery, Vec3 } from '../core/types';
+import { crewName } from './copy';
 import { FirstPersonControls } from './controls';
 import { KnockAudio } from './audio';
 import { restoreRigPose, solveArmGrip, solvePalmGrip, solveCarryStance, solveToolContact } from './rig';
+import { viewmodelDepthScale, VIEWMODEL_DEPTH_GLSL } from './viewmodelProjection';
+import { actorWorldBounds } from './actorBounds';
 import { buildArchitecture } from './architecture';
-import { createEchoMaterial, createWorldMaterials, makeSign, makePhysicalSign } from './materials';
+import { createEchoMaterial, createWorldMaterials, makeSign, makePhysicalSign, makeActorCaption } from './materials';
 import type { KnockControlInput, SceneAction, SceneContextStatus, SceneHandle, SceneSettings, SceneStats, SoundCaption, SoundTestKind } from './sceneTypes';
 
 interface ModelInstance {
@@ -92,6 +95,7 @@ export class KnockWorld implements SceneHandle {
   private ownPosition = new THREE.Vector3();
   private lastServerPosition = new THREE.Vector3();
   private eyeHeight = 1.58;
+  private proneBlend = 0;
   private ownInitialised = false;
   private footprint = new THREE.Group();
   private doorRoots = new Map<string, THREE.Group>();
@@ -362,7 +366,15 @@ export class KnockWorld implements SceneHandle {
     const waist=new THREE.Mesh(new THREE.LatheGeometry(waistProfile,24),this.worldMaterials.cloth);
     const clothVertices=waist.geometry.attributes.position;
     for(let i=0;i<clothVertices.count;i++){const y=clothVertices.getY(i);clothVertices.setZ(i,clothVertices.getZ(i)*.58+.08+Math.max(0,y-1.0)*.55);}
-    waist.geometry.computeVertexNormals();waist.castShadow=waist.receiveShadow=true;this.footprint.add(waist);
+    waist.geometry.computeVertexNormals();
+    const proneGeometry=waist.geometry.clone(),proneVertices=proneGeometry.attributes.position;
+    for(let i=0;i<proneVertices.count;i++){
+      const y=clothVertices.getY(i),depth=clothVertices.getZ(i)-.08-Math.max(0,y-1)*.55;
+      proneVertices.setXYZ(i,clothVertices.getX(i),.14+depth*.7,.32+1.5-y);
+    }
+    proneGeometry.computeVertexNormals();
+    waist.geometry.morphAttributes.position=[proneVertices];waist.geometry.morphAttributes.normal=[proneGeometry.attributes.normal];waist.updateMorphTargets();
+    waist.name='own-cloth-body';waist.castShadow=waist.receiveShadow=true;this.footprint.add(waist);
     this.scene.add(this.footprint);
   }
 
@@ -410,11 +422,11 @@ export class KnockWorld implements SceneHandle {
           shader.uniforms.uViewmodelDepthScale=this.viewmodelDepthScale;
           shader.vertexShader='uniform float uViewmodelDepthScale;\n'+shader.vertexShader;
           shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-            float vmDepth=max(0.041,-mvPosition.z*uViewmodelDepthScale);
+            ${VIEWMODEL_DEPTH_GLSL}
             gl_Position.z=((110.0+0.04)/(110.0-0.04)-2.0*110.0*0.04/((110.0-0.04)*vmDepth))*gl_Position.w;
           `);
         };
-        material.customProgramCacheKey=()=> 'knock-viewmodel-depth-v1';return material;
+        material.customProgramCacheKey=()=> 'knock-viewmodel-depth-affine-v2';return material;
       };
       object.material=Array.isArray(object.material)?object.material.map(configure):configure(object.material);
     });
@@ -518,7 +530,13 @@ export class KnockWorld implements SceneHandle {
       restoreRigPose(model.body); model.mixer?.update(delta);
       this.updateActorTag(model, actor);
       const label = model.root.getObjectByName('player-label');
-      if (label) { label.visible = model.root.position.distanceTo(this.camera.position) < 4.5; label.quaternion.copy(this.camera.quaternion); label.rotation.y -= model.root.rotation.y; }
+      if (label) {
+        const distance=label.getWorldPosition(new THREE.Vector3()).distanceTo(this.camera.position);
+        label.visible=distance<4.5;
+        // Constant modest angular size even when a companion bends over the camera.
+        label.scale.setScalar(Math.min(.65,distance*.22));
+        label.quaternion.copy(model.root.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(this.camera.getWorldQuaternion(new THREE.Quaternion()));
+      }
       const beacon = model.root.getObjectByName('rescue-beacon'); if (beacon) beacon.visible = actor.status !== 'active';
       if (actor.carrying) {
         const battery = this.view.batteries.find(b => b.id === actor.carrying);
@@ -547,11 +565,13 @@ export class KnockWorld implements SceneHandle {
 
   private updateActorTag(model: ModelInstance, actor: PublicActor): void {
     if (!model.root.parent) return;
-    const text = actor.kind === 'bot' || actor.assistant ? `${actor.name} · ${this.settings.language === 'ru' ? 'БОТ' : 'BOT'}` : actor.name;
+    const bot=actor.kind==='bot'||actor.assistant;
+    const name=crewName(actor,this.settings.language);
+    const text=bot?`${name} · ${this.settings.language==='ru'?'БОТ':'BOT'}`:name;
     if (model.root.userData.labelKey === text) return;
     const previous = model.root.getObjectByName('player-label');
     if (previous) { model.root.remove(previous); disposeTree(previous); }
-    const label = makeSign(text, '', '#c8d9ce'); label.scale.setScalar(0.22); label.position.set(0, 1.94, 0); label.name = 'player-label';
+    const label = makeActorCaption(text); label.position.set(0, 1.94, 0); label.name = 'player-label';
     model.root.add(label); model.root.userData.labelKey = text;
   }
 
@@ -687,6 +707,14 @@ export class KnockWorld implements SceneHandle {
     const direction=this.camera.getWorldDirection(new THREE.Vector3()); let closest=1;
     for(const x of [-.24,0,.24]){
       const origin=this.camera.localToWorld(new THREE.Vector3(x,-.22,0));this.clearanceRay.set(origin,direction);
+      if(direction.y<-.2)for(const floor of this.level.floors){
+        const denominator=direction.y-floor.slopeX*direction.x-floor.slopeZ*direction.z;
+        if(Math.abs(denominator)<1e-6)continue;
+        const distance=(floor.y+floor.slopeX*(origin.x-floor.x)+floor.slopeZ*(origin.z-floor.z)-origin.y)/denominator;
+        if(distance<=0||distance>=closest)continue;
+        const x=origin.x+direction.x*distance,z=origin.z+direction.z*distance;
+        if(Math.abs(x-floor.x)<=floor.width/2&&Math.abs(z-floor.z)<=floor.depth/2)closest=distance;
+      }
       for(const wall of this.level.walls){
         const center=vector(wall.position),half=vector(wall.size).multiplyScalar(.5);
         this.clearanceBox.set(center.clone().sub(half),center.clone().add(half));
@@ -702,22 +730,46 @@ export class KnockWorld implements SceneHandle {
         if(hit)closest=Math.min(closest,origin.distanceTo(hit));
       }
     }
+    // Only currently permitted, rendered actors participate. Evaluate the actual
+    // skinned mesh bounds after animation/IK: crouch, revive and down poses cannot
+    // be represented by a standing capsule. Include the full lower viewmodel
+    // cone, not just its centre ray (which misses shoulders beside the striker).
+    const inverse=this.camera.matrixWorldInverse;
+    const visibleModels=this.view.actors.filter(actor=>actor.id!==this.view.self.id).map(actor=>this.actors.get(actor.id));
+    if(this.view.listener&&this.listenerModel?.root.visible)visibleModels.push(this.listenerModel);
+    for(const model of visibleModels){
+      if(!model?.root.visible||model.root.position.distanceTo(this.camera.position)>3)continue;
+      model.root.updateWorldMatrix(true,true);
+      model.body.traverse(object=>{
+        if(!(object instanceof THREE.Mesh))return;
+        const box=actorWorldBounds(object,this.clearanceBox).applyMatrix4(inverse);
+        // Camera-space forward is -Z. A conservative mesh box protects the
+        // entire connected hand/tool, rather than clipping separate submeshes.
+        const depth=Math.max(.045,-box.max.z),far=Math.max(depth,-box.min.z);
+        if(box.max.z>=0&&box.min.z>=0)return;
+        if(box.max.x < -far*.9 || box.min.x > far*.9 || box.max.y < -far || box.min.y > far*.12)return;
+        closest=Math.min(closest,depth);
+      });
+    }
     return closest;
   }
 
   private tuckHands(delta: number): void {
     const measured=this.measureHandClearance();
     // Fast enough on approach to avoid crossing the surface, slow on release.
-    this.handClearance=THREE.MathUtils.damp(this.handClearance,measured,measured<this.handClearance?35:10,delta);
-    let lightClearance=measured;
+    this.handClearance=Math.min(measured,THREE.MathUtils.damp(this.handClearance,measured,10,delta));
+    let lightClearance=measured,actorExposure=1;
     if(this.controls.pitch<-.8)lightClearance=Math.min(lightClearance,THREE.MathUtils.lerp(1,.65,THREE.MathUtils.smoothstep(-this.controls.pitch,.8,1.2)));
     const gaze=this.camera.getWorldDirection(new THREE.Vector3());
     for(const actor of this.view.actors){
       const toward=vector(actor.position).add(new THREE.Vector3(0,1.25,0)).sub(this.camera.position);
-      if(toward.clone().normalize().dot(gaze)>.45)lightClearance=Math.min(lightClearance,Math.max(.15,toward.length()-.28));
+      if(toward.clone().normalize().dot(gaze)>.45){
+        lightClearance=Math.min(lightClearance,Math.max(.15,toward.length()-.28));
+        actorExposure=Math.min(actorExposure,THREE.MathUtils.lerp(.25,1,THREE.MathUtils.smoothstep(toward.length(),.7,2.5)));
+      }
     }
-    this.flashlight.intensity=16*Math.min(1,Math.pow(Math.max(.05,lightClearance-.1)/.9,2));
-    this.viewmodelDepthScale.value=this.view.self.carrying?1:Math.min(1,Math.max(.12,this.handClearance-.035)/.9);
+    this.flashlight.intensity=16*actorExposure*Math.min(1,Math.pow(Math.max(.05,lightClearance-.1)/.9,2));
+    this.viewmodelDepthScale.value=this.view.self.carrying||this.handClearance>=.999?1:viewmodelDepthScale(this.handClearance);
     if(!this.handModel || this.view.self.carrying || this.view.self.status!=='active' || this.handClearance>.85)return;
     const proximity=1-THREE.MathUtils.smoothstep(this.handClearance,.3,.85);
     for(const side of ['left','right'] as const){
@@ -746,7 +798,9 @@ export class KnockWorld implements SceneHandle {
     const previousPosition=this.ownPosition.clone();
     if (!this.ownInitialised) { this.ownPosition.copy(predicted); this.ownInitialised = true; }
     else this.ownPosition.lerp(predicted, 1 - Math.exp(-delta * 40));
-    const targetEye = this.view.self.status === 'downed' ? 0.48 : 1.58;
+    const prone=this.view.self.status==='downed'||this.view.self.status==='returning';
+    const targetEye = prone ? 0.48 : 1.58;
+    this.proneBlend=this.settings.reducedMotion?Number(prone):THREE.MathUtils.damp(this.proneBlend,Number(prone),10,delta);
     this.eyeHeight = this.settings.reducedMotion ? targetEye : THREE.MathUtils.damp(this.eyeHeight, targetEye, 10, delta);
     const travelled=this.ownInitialised?this.ownPosition.distanceTo(previousPosition)/Math.max(delta,.001):0;
     this.motionSpeed=THREE.MathUtils.damp(this.motionSpeed,Math.min(5,travelled),14,delta);
@@ -756,7 +810,14 @@ export class KnockWorld implements SceneHandle {
     this.camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
     const fov = Math.max(52, Math.min(74, this.settings.fov)); if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.audio.listener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, input.yaw, input.pitch);
-    this.footprint.position.copy(this.ownPosition); this.footprint.rotation.y = this.carryFacing(this.view.self) ?? input.yaw; this.footprint.visible = input.pitch < -0.8;
+    const bodyYaw=this.carryFacing(this.view.self)??input.yaw;
+    this.footprint.position.copy(this.ownPosition);this.footprint.rotation.set(0,bodyYaw,0);
+    this.footprint.children.forEach((part,index)=>{
+      if(index<2){part.position.y=THREE.MathUtils.lerp(.08,.1,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.06,1.65,this.proneBlend);}
+      else if(index<4){part.position.y=THREE.MathUtils.lerp(.5,.12,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.07,1.15,this.proneBlend);part.rotation.x=Math.PI/2*this.proneBlend;}
+      else if(part instanceof THREE.Mesh&&part.morphTargetInfluences)part.morphTargetInfluences[0]=this.proneBlend;
+    });
+    this.footprint.visible=input.pitch<-.8;
     const nearest = this.level.zones.flatMap(zone => zone.safe
       ? [-1,1].flatMap(x=>[-1,1].map(z=>({zone,at:new THREE.Vector3(zone.center.x+x*3,zone.center.y+2.8,zone.center.z+z*3)})))
       : [{zone,at:vector(zone.center).add(new THREE.Vector3(0,2.65,0))}])
@@ -829,7 +890,7 @@ export class KnockWorld implements SceneHandle {
     if (now - this.statAt > 2000) {
       this.statAt = now; const times = this.frameTimes.slice(-240).sort((a, b) => a - b); this.frameTimes = this.frameTimes.slice(-240);
       const stats = { frames: this.renderedFrames, drawCalls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, frameP95Ms: times[Math.floor(times.length * 0.95)] ?? 0, width: this.container.clientWidth, height: this.container.clientHeight, quality: this.settings.quality };
-      this.renderer.domElement.dataset.drawCalls = String(stats.drawCalls); this.renderer.domElement.dataset.frameP95 = stats.frameP95Ms.toFixed(2); this.callbacks.stats(stats);
+      this.renderer.domElement.dataset.drawCalls = String(stats.drawCalls); this.renderer.domElement.dataset.triangles=String(stats.triangles); this.renderer.domElement.dataset.frameP95 = stats.frameP95Ms.toFixed(2); this.callbacks.stats(stats);
     }
   };
 
