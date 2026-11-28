@@ -100,8 +100,8 @@ export class KnockWorld implements SceneHandle {
   private footprint = new THREE.Group();
   private doorRoots = new Map<string, THREE.Group>();
   private doorPanels = new Map<string, THREE.Group>();
-  private doorEchoes = new Map<string, THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>>();
-  private echoLines = new Map<string, THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  private doorEchoes = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  private echoSurfaces = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
   private actors = new Map<string, ModelInstance>();
   private batteries = new Map<string, ModelInstance>();
   private listenerModel: ModelInstance | null = null;
@@ -115,6 +115,7 @@ export class KnockWorld implements SceneHandle {
   private lamps: THREE.PointLight[] = [];
   private handFill=new THREE.PointLight('#e2d2ba',2,1.1,2);
   private doorLight=new THREE.PointLight('#d9a46e',0,2.4,2);
+  private torchSpill=new THREE.PointLight('#c4cfca',1.2,2.1,2);
   private flashlight = new THREE.SpotLight('#d9cbb0', 16, 2.6, 1.05, 0.65, 1.5);
   private marks = new Map<string, THREE.Group>();
   private timers = new Map<string, ModelInstance>();
@@ -151,6 +152,9 @@ export class KnockWorld implements SceneHandle {
     this.flashlight.castShadow = settings.quality === 'high'; this.flashlight.shadow.mapSize.set(512, 512);
     this.flashlight.shadow.camera.near = 0.04; this.flashlight.shadow.bias = -0.001;
     this.camera.add(this.flashlight, this.flashlight.target);
+    // Diffuse spill from the same near torch: below the narrow beam, inside its
+    // existing 2.6m reach. It never makes an absent PlayerView model visible.
+    this.torchSpill.position.set(.1,-.38,-.12);this.camera.add(this.torchSpill);
     for (let i = 0; i < 4; i++) { const lamp = new THREE.PointLight('#d9a46e', 0, 6, 2); this.scene.add(lamp); this.lamps.push(lamp); }
     this.scene.add(this.doorLight);
     this.audio = new KnockAudio(() => this.settings, caption => this.callbacks.caption(caption));
@@ -257,19 +261,21 @@ export class KnockWorld implements SceneHandle {
       const mesh = new THREE.Mesh(merged, this.worldMaterials[kind]); mesh.castShadow = kind !== 'water'; mesh.receiveShadow = true; this.scene.add(mesh);
     }
     for (const cluster of this.level.echoClusters) {
-      const edges: THREE.BufferGeometry[] = [];
-      for (const id of cluster.floorIds) { const geometry = floorGeometries.get(id); if (geometry) edges.push(new THREE.EdgesGeometry(geometry, 25)); }
-      for (const id of cluster.wallIds) { const geometry = wallGeometries.get(id); if (geometry) edges.push(new THREE.EdgesGeometry(geometry, 25)); }
-      const merged = mergeGeometries(edges, false); if (!merged) continue;
+      const surfaces: THREE.BufferGeometry[] = [];
+      for (const id of cluster.floorIds) { const geometry = floorGeometries.get(id); if (geometry) surfaces.push(geometry.clone()); }
+      for (const id of cluster.wallIds.filter(id=>!id.startsWith('prop-'))) { const geometry = wallGeometries.get(id); if (geometry) surfaces.push(geometry.clone()); }
+      const merged = mergeGeometries(surfaces, false); if (!merged) continue;
       const material = createEchoMaterial(); material.uniforms.uCenter.value.copy(vector(cluster.center));
-      const line = new THREE.LineSegments(merged, material); line.visible = false; line.renderOrder = 3;
-      this.scene.add(line); this.echoLines.set(cluster.id, line);
-      for (const edge of edges) edge.dispose();
+      const floor=this.level.floors.find(f=>cluster.floorIds.includes(f.id));
+      if(floor)material.uniforms.uBounds.value.set(floor.x-floor.width/2,floor.z-floor.depth/2,floor.x+floor.width/2,floor.z+floor.depth/2);
+      const line = new THREE.Mesh(merged, material); line.visible = false; line.renderOrder = 3;
+      this.scene.add(line); this.echoSurfaces.set(cluster.id, line);
+      for (const surface of surfaces) surface.dispose();
     }
     new THREE.TextureLoader().load('/knock-first/textures/echo-front-mask.png', mask => {
       if (!this.alive) { mask.dispose(); return; }
       mask.wrapS = THREE.RepeatWrapping;
-      for (const line of this.echoLines.values()) { line.material.uniforms.uMask.value.dispose(); line.material.uniforms.uMask.value = mask; }
+      for (const line of this.echoSurfaces.values()) { line.material.uniforms.uMask.value.dispose(); line.material.uniforms.uMask.value = mask; }
     }, undefined, () => this.callbacks.assetError('echo-front-mask.png'));
     for (const geometry of floorGeometries.values()) geometry.dispose();
     for (const geometry of wallGeometries.values()) geometry.dispose();
@@ -284,9 +290,9 @@ export class KnockWorld implements SceneHandle {
         for (const y of [0.3, 1.5, 2.7]) this.addBox(panel, { x: 2.65, y: 0.08, z: 0.22 }, { x: 0, y, z: 0 }, this.worldMaterials.dark);
         for (const x of [-0.92, 0.92]) this.addBox(panel, { x: 0.08, y: 0.4, z: 0.12 }, { x, y: 1.3, z: 0.15 }, this.worldMaterials.bronze);
         const echoGeometry = new THREE.BoxGeometry(2.99, 2.97, 0.16); echoGeometry.translate(0, 1.485, 0);
-        const edges = new THREE.EdgesGeometry(echoGeometry); echoGeometry.dispose();
+
         const echoMaterial = createEchoMaterial(); echoMaterial.uniforms.uCenter.value.copy(vector(portal.position));
-        const echo = new THREE.LineSegments(edges, echoMaterial); echo.visible = false; echo.renderOrder = 3;
+        const echo = new THREE.Mesh(echoGeometry, echoMaterial); echo.visible = false; echo.renderOrder = 3;
         panel.add(echo); this.doorEchoes.set(portal.id, echo);
         root.add(panel); this.doorPanels.set(portal.id, panel);
       }
@@ -449,9 +455,18 @@ export class KnockWorld implements SceneHandle {
       for (const child of [...root.children]) if (child instanceof THREE.Mesh) { child.geometry.dispose(); root.remove(child); }
       root.add(frame.scene.clone(true));
     }
-    for (const panel of this.doorPanels.values()) if (door) {
-      for (const child of [...panel.children]) if (child instanceof THREE.Mesh) { child.geometry.dispose(); panel.remove(child); }
-      panel.add(door.scene.clone(true));
+    for (const [id,panel] of this.doorPanels) if (door) {
+      const echo=this.doorEchoes.get(id);
+      for (const child of [...panel.children]) if (child instanceof THREE.Mesh && child!==echo) { child.geometry.dispose(); panel.remove(child); }
+      const visual=door.scene.clone(true);panel.add(visual);
+      if(echo){
+        visual.updateWorldMatrix(true,true);
+        const inverse=new THREE.Matrix4().copy(panel.matrixWorld).invert(),surfaces:THREE.BufferGeometry[]=[];
+        visual.traverse(object=>{if(object instanceof THREE.Mesh)surfaces.push(object.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse,object.matrixWorld)));});
+        const geometry=mergeGeometries(surfaces,false);
+        if(geometry){echo.geometry.dispose();echo.geometry=geometry;}
+        for(const surface of surfaces)surface.dispose();
+      }
     }
     const statics: Promise<void>[] = [];
     const addModel = async (name: string, at: Vec3, yaw = 0, scale = 1, parent: THREE.Object3D = this.scene, id?: string) => {
@@ -638,10 +653,10 @@ export class KnockWorld implements SceneHandle {
   }
 
   private updateEcho(time: number): void {
-    for (const line of this.echoLines.values()) line.visible = false;
+    for (const line of this.echoSurfaces.values()) line.visible = false;
     for (const line of this.doorEchoes.values()) line.visible = false;
     for (const echo of this.view.echoes) for (const cluster of echo.clusters) {
-      const line = this.echoLines.get(cluster.id); if (!line || time < cluster.arrivalAt - 0.2 || time > cluster.expiresAt + 0.15) continue;
+      const line = this.echoSurfaces.get(cluster.id); if (!line || time < cluster.arrivalAt - 0.2 || time > cluster.expiresAt + 0.15) continue;
       if (line.visible && line.material.uniforms.uArrival.value > cluster.arrivalAt) continue;
       line.visible = true; line.material.uniforms.uTime.value = time; line.material.uniforms.uArrival.value = cluster.arrivalAt;
       line.material.uniforms.uSource.value.copy(vector(echo.source));
@@ -768,6 +783,7 @@ export class KnockWorld implements SceneHandle {
         actorExposure=Math.min(actorExposure,THREE.MathUtils.lerp(.25,1,THREE.MathUtils.smoothstep(toward.length(),.7,2.5)));
       }
     }
+    this.torchSpill.intensity=.65*actorExposure*Math.min(1,Math.pow(Math.max(.05,lightClearance-.1)/.9,2));
     this.flashlight.intensity=16*actorExposure*Math.min(1,Math.pow(Math.max(.05,lightClearance-.1)/.9,2));
     this.viewmodelDepthScale.value=this.view.self.carrying||this.handClearance>=.999?1:viewmodelDepthScale(this.handClearance);
     if(!this.handModel || this.view.self.carrying || this.view.self.status!=='active' || this.handClearance>.85)return;

@@ -10,6 +10,59 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November: battery materials and surface echo — first follow-up
+
+Historical acceptance evidence: the coordinator personally completed all ten
+lesson actions on fixed `ba08114`, including paired carry, release, rescue,
+wall/pipe knocks, high/low, FOV 52/65/74 and RU→EN. He reported intact hands and
+no earlier t18 z-fighting. This does not accept the following new art or the full
+game. His ordinary expedition ended in defeat at 1/2, without his own delivery.
+
+This follow-up replaces the cyan `EdgesGeometry` wireframe with a soft travelling
+wash on actual floor/wall surfaces and the moving door GLB geometry. It retains
+server-provided cluster IDs, arrival/expiry gating, depth testing and the existing
+0.6-second local fade; no hidden actor or mission data is consulted. Collision
+proxy boxes are excluded. Floor tile boundaries soften instead of drawing bright
+straight lines. Lift decorative surfaces and the broader echo composition still
+need further visual work; the effect is intentionally not marked accepted.
+
+The battery now has separate enamel, charcoal elastomer and brushed hardware,
+original enamel colour/normal/roughness maps (`battery_materials.py`), pressed lid
+ribs, captive catches and a physical inventory plate. Handle anchors, body size
+and collision contract are unchanged. GLB: 5,744 triangles / seven primitives /
+331,356 bytes; SHA-256 `d16af05371cc0ad55a5ac68d32593502b517d444d5b7c848d15723b7b5e78567`.
+The small diffuse near-torch spill is restricted to 2.1m (inside the existing
+2.6m beam), with the same near-contact and visible-actor exposure attenuation.
+It does not change which actors/batteries the server supplies.
+
+Actual-client evidence under ignored `.qa/art`, 1280×800, measured ANGLE Metal
+Apple M5: `carry-battery-near-new.png`, `carry-battery-handle-new.png`,
+`carry-battery-release-new.png`; low-quality counterparts begin `low-battery-`.
+The actual low recording is `jamb-client/page@4d021617e4c86fd7a883d537199402f6.webm`.
+The bot joined the second handle automatically during that low run; this is not
+a fixed paired-collision/fall acceptance. All runs still use the old ba08114
+physics; the coordinator owns the pending portable-battery collision fix.
+`low-surface-wall-0.png` and the following sequence record a real wall knock.
+No asset/page errors were observed in these runs. Early failed route automation
+started during recovery and is excluded from the evidence.
+
+`material-before.png` versus `material-textured.png` is a separate, explicitly
+labelled renderer fixture using the same previously recorded carry PlayerView.
+`echo-surface-*` is recorded-view replay, not new live gameplay. Temporary fixture
+entrypoints were removed from the product tree; their source remains ignored QA.
+The full Amnesia reference was opened again for comparison: the new item is more
+readable, but H/T still lack its coherent local illumination and material depth.
+The dark surroundings and close-wall brightness remain part of the next lighting
+pass, not a finished result. The accepted external operative and hero hands were
+not regenerated.
+
+Validation: 26/26 targeted rig/acoustic/viewmodel-projection tests, portal build
+and TypeScript, scoped ESLint, diff check and asset validator PASS. Asset validator
+used the existing Python venv (system Python lacks numpy): 35 models, 23 clips,
+26 textures, 132 assets, 17,763,706 public bytes. No new FPS claim is made. All
+three route lighting passes, Listener, honest replacement cover, post-core-fix
+fall/rescue and final performance remain open.
+
 ## 29 November: near-body contact and continuous sleeve checkpoint
 
 Executed for this checkpoint: 157/157 Knock First tests (19 files, one worker,
