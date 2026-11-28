@@ -18,6 +18,9 @@
 .kf-return-panel>.kf-return-options{flex-wrap:wrap;gap:4px 14px}
 .kf-action-prompt .kf-carry-feedback{line-height:1.35;max-width:30ch;color:#bed5d4}
 .kf-action-prompt .kf-carry-feedback.obstructed{color:#e0a15c}
+.kf-action-prompt.carrying{top:auto;bottom:110px;left:28px;transform:none;min-width:0;width:min(265px,calc(100vw - 56px));max-width:none;padding:10px 14px;background:#10232ce8;border-left:2px solid #ccab7c}
+@media(max-height:520px){.kf-action-prompt.carrying{bottom:75px;left:14px;width:220px;padding:7px 10px;font-size:11px}}
+.kf-expedition-plan:focus-visible{outline:2px solid #d9a46e;outline-offset:8px}
 .kf-touch .kf-touch-knock{font-size:10px;line-height:1.15;white-space:normal}
 /* Leave room for the portal's corner language control on the game landing. */
 .kf-landing .kf-topline{padding-right:calc(5vw + 96px)}

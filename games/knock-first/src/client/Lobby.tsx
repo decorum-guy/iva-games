@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLevel } from '../core/level';
 import type { Difficulty, KnockSettings, Locale, RouteId } from '../core/types';
 import { BOT_NAMES, BOT_NAMES_EN, copy, DIFFICULTY_COPY, label, ROUTE_COPY } from './copy';
@@ -58,6 +58,7 @@ export function KnockSettingsFields({ value, onChange, language, disabled = fals
 export function KnockLanding({ language, signedIn, onCreate, onExit }: { language: Locale; signedIn: boolean; onCreate: (settings: KnockSettings, capacity: number) => void; onExit: () => void }) {
   const [settings, setSettings] = useState<KnockSettings>({ route: 'archive', difficulty: 'normal', practice: false, tutorial: false });
   const [capacity, setCapacity] = useState(3);
+  const plan = useRef<HTMLElement>(null);
   const t = (ru: string, en: string) => copy(language, ru, en);
   return <div className="kf kf-landing">
     <div className="kf-cover" /><div className="kf-grain" />
@@ -65,14 +66,18 @@ export function KnockLanding({ language, signedIn, onCreate, onExit }: { languag
     <main className="kf-landing-content"><p className="kf-eyebrow">№ 017 / {t('СЛУЖЕБНЫЙ СПУСК', 'SERVICE DESCENT')}</p><h1>{t('Сначала', 'Knock')}<br /><em>{t('постучи', 'first')}</em></h1>
       <p className="kf-lead">{t('Звук покажет дорогу. И приведёт его.', 'Sound shows you the way. And brings it closer.')}</p>
       <p className="kf-intro">{t('Найдите две батареи в затопленном комплексе. Несите их вдвоём, отвлекайте Слушателя и вернитесь к лифту всей командой.', 'Find two batteries in a flooded complex. Carry together, distract the Listener and bring everyone back to the lift.')}</p>
-      <div className="kf-landing-actions"><button className="kf-button primary" onClick={() => onCreate({ ...settings, practice: true, tutorial: true }, 2)}>{signedIn ? t('Пройти короткий урок', 'Take the short lesson') : t('Войти и начать', 'Sign in and begin')} <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" /></svg></button><span className="kf-small">{t('3D от первого лица · кооператив', 'First-person 3D · co-op')}</span></div>
+      <div className="kf-landing-actions"><button className="kf-button primary" onClick={() => {
+        plan.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        plan.current?.focus({ preventScroll: true });
+      }}>{t('Собрать вылазку', 'Plan an expedition')} <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6" /></svg></button>
+        <button className="kf-button" onClick={() => onCreate({ ...settings, practice: true, tutorial: true }, 2)}>{signedIn ? t('Пройти короткий урок', 'Take the short lesson') : t('Войти и начать урок', 'Sign in for the lesson')}</button></div>
     </main>
-    <section className="kf-expedition-plan"><div className="kf-section-title"><span>{t('Собрать вылазку', 'Plan an expedition')}</span><small>{t('Резерв: 14 минут', 'Reserve: 14 minutes')}</small></div>
+    <section className="kf-expedition-plan" ref={plan} tabIndex={-1} aria-label={t('Собрать вылазку', 'Plan an expedition')}><div className="kf-section-title"><span>{t('Собрать вылазку', 'Plan an expedition')}</span><small>{t('Резерв: 14 минут', 'Reserve: 14 minutes')}</small></div>
       <KnockSettingsFields value={settings} onChange={setSettings} language={language} />
       <div className="kf-expedition-footer"><label>{t('Мест в лифте', 'Places in the lift')}<select aria-label={t('Мест в лифте', 'Places in the lift')} value={capacity} onChange={e => setCapacity(Number(e.target.value))}>{[2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label>
         <button className="kf-button" onClick={() => onCreate({ ...settings, practice: true, tutorial: false }, 2)}>{t('Практика с ботом', 'Practice with a bot')}</button>
         <button className="kf-button primary" onClick={() => onCreate({ ...settings, practice: false, tutorial: false }, capacity)}>{t('Создать комнату', 'Create a room')} →</button>
-      </div><p className="kf-device-note">{t('Мышь и клавиатура. Нужен WebGL 2. Звук можно заменить направленными подписями.', 'Mouse and keyboard. Requires WebGL 2. Directional captions can replace sound.')}</p>
+      </div><p className="kf-device-note">{t('Мышь и клавиатура. Можно играть со звуком или направленными подписями.', 'Mouse and keyboard. Play with audio or directional captions.')}</p>
     </section>
   </div>;
 }
