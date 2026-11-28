@@ -1,7 +1,7 @@
 import { KNOCK_CONTENT, KNOCK_RULES, KNOCK_WIRE } from './version';
 import { acousticCostLowerBound, acousticPath, cueForNoise } from './acoustics';
 import { approachAngle, batteryFits, batteryHandlePositions, canOccupy, clamp, copy, distance, distanceXZ, lineOfSight, moveCapsule, navigationPath, normalize, pointInLift, snapToFloor, sweepBattery, wrapAngle } from './geometry';
-import { DIFFICULTIES, floorAt, levelForMission, RESONATOR_STRIKE_HEIGHT_OFFSET, STEP_SECONDS, zoneAt, zoneById } from './level';
+import { DIFFICULTIES, floorAt, levelForMission, PLAYER_RADIUS, RESONATOR_STRIKE_HEIGHT_OFFSET, STEP_SECONDS, zoneAt, zoneById } from './level';
 import type { ActionPrompt, Actor, Battery, CommandPayload, CommandReceipt, KnockLevel, KnockSettings, MissionCommand, MissionEvent, MissionParticipant, MissionState, NoiseType, PlayerInput, PlayerView, PublicActor, Vec3 } from './types';
 
 const NEUTRAL=(epoch=0,seq=-1):PlayerInput=>({seq,controllerEpoch:epoch,moveX:0,moveZ:0,yaw:0,pitch:0,run:false,quiet:false,hand:false});
@@ -131,7 +131,7 @@ function moveActors(s:MissionState,level:KnockLevel,dt:number):void {
   let speed=a.status==='downed'?0.65:input.quiet?1.55:running?4.45:2.9;
   if(dir.x*(-Math.sin(a.yaw))+dir.z*(-Math.cos(a.yaw))< -0.1)speed*=0.78;
   const floor=floorAt(level,a.position.x,a.position.z);if(floor?.material==='water')speed*=0.9;
-  if(magnitude<=0.01)continue;const old=copy(a.position);const next=moveCapsule(level,s.doors,a.position,dir.x*speed*magnitude*dt,dir.z*speed*magnitude*dt);
+  if(magnitude<=0.01)continue;const old=copy(a.position);const next=moveCapsule(level,s.doors,a.position,dir.x*speed*magnitude*dt,dir.z*speed*magnitude*dt,PLAYER_RADIUS,s.batteries);
   if(s.phase==='preparation'&&!pointInLift(level,next))continue;
   const other=s.actors.some(b=>b.id!==a.id&&b.status!=='returning'&&Math.abs(b.position.y-next.y)<1&&distanceXZ(b.position,next)<0.54&&distanceXZ(b.position,old)>=distanceXZ(b.position,next));if(other)continue;
   a.position=next;a.zoneId=zoneAt(level,next);if(!a.seenZones.includes(a.zoneId))a.seenZones.push(a.zoneId);if(!s.discoveredZones.includes(a.zoneId))s.discoveredZones.push(a.zoneId);
@@ -248,11 +248,13 @@ function steerBot(s:MissionState,level:KnockLevel,a:Actor,target:Vec3,run=false)
    if(signed(a.position)*signed(a.botThreat.position)<0&&Math.abs(signed(a.position))>0.55)botCommand(s,a,{type:'door',doorId:door});
   }
  }
+ const bodies=s.batteries.filter(b=>!b.holders.includes(a.id)&&(b.installed||isVisible(s,level,a,b.position,0.65)));
  let dir=normalize(next.x-a.position.x,next.z-a.position.z);
  // Local capsule avoidance uses only nearby observed teammates and a consistent right-hand lane.
  const obstacle=s.actors.find(b=>b.id!==a.id&&b.status!=='returning'&&Math.abs(a.position.y-b.position.y)<0.9&&distanceXZ(a.position,b.position)<1.15&&(b.position.x-a.position.x)*dir.x+(b.position.z-a.position.z)*dir.z>0.08&&lineOfSight(level,s.doors,actorEye(a),actorEye(b)));
- if(obstacle){
-  for(const sign of [1,-1]){const candidate=normalize(dir.x-dir.z*0.95*sign,dir.z+dir.x*0.95*sign);const probe=moveCapsule(level,s.doors,a.position,candidate.x*0.45,candidate.z*0.45);if(distanceXZ(probe,a.position)>0.25){dir=candidate;break;}}
+ const direct=moveCapsule(level,s.doors,a.position,dir.x*.65,dir.z*.65,PLAYER_RADIUS,bodies);
+ if(obstacle||distanceXZ(direct,a.position)<.55){
+  for(const sign of [1,-1]){const candidate=normalize(dir.x-dir.z*0.95*sign,dir.z+dir.x*0.95*sign);const probe=moveCapsule(level,s.doors,a.position,candidate.x*0.45,candidate.z*0.45,PLAYER_RADIUS,bodies);if(distanceXZ(probe,a.position)>0.25){dir=candidate;break;}}
  }
  botInput(s,a,dir,{run,quiet:!run&&!a.carrying&&a.botIntent==='avoid'});
  if(distanceXZ(a.position,a.botPrevious)<0.08){
@@ -335,7 +337,7 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   const visibleBatteries=s.batteries.filter(b=>!b.installed&&isVisible(s,level,a,b.position,0.65));for(const b of visibleBatteries)if(!a.knownBatteries.includes(b.id))a.knownBatteries.push(b.id);
   const carried=visibleBatteries.find(b=>b.holders.some(Boolean)&&b.holders.some(id=>!id));const free=visibleBatteries.find(b=>b.holders.every(id=>!id));const human=s.actors.find(b=>b.kind==='human'&&!b.assistant&&b.status==='active');
   const desired=carried??(!s.settings.tutorial?free:undefined);
-  if(desired){const h=desired.holders[0]===null?0:1;const point=batteryHandlePositions(desired,true)[h];a.botIntent='takeHandle';if(distance(eye(a.position,0.65),batteryHandlePositions(desired)[h])<=1.05){botCommand(s,a,{type:'takeHandle',batteryId:desired.id,handle:h});continue;}steerBot(s,level,a,point);continue;}
+  if(desired){const feet=batteryHandlePositions(desired,true);const h=([0,1] as const).filter(i=>desired.holders[i]===null).sort((i,j)=>distanceXZ(a.position,feet[i])-distanceXZ(a.position,feet[j]))[0];const point=feet[h];a.botIntent='takeHandle';if(distance(eye(a.position,0.65),batteryHandlePositions(desired)[h])<=1.05){botCommand(s,a,{type:'takeHandle',batteryId:desired.id,handle:h});continue;}steerBot(s,level,a,point);continue;}
   const mark=s.marks.filter(m=>m.kind==='handle'&&m.expiresAt>s.time).at(-1);if(mark&&distanceXZ(a.position,mark.position)>1){a.botIntent='takeHandle';steerBot(s,level,a,mark.position);continue;}
   if(human&&isVisible(s,level,a,human.position,1.2)&&(s.settings.tutorial||human.carrying||Math.hypot(human.input.moveX,human.input.moveZ)>0.1)){
    a.botIntent='follow';if(distanceXZ(human.position,a.position)>2.4)steerBot(s,level,a,human.position);else botInput(s,a,{x:0,z:0});continue;
@@ -348,7 +350,7 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   if(!hazard&&!a.botRescue&&s.time-a.lastKnockAt>=7&&a.zoneId!==level.safeZoneId){const nearby=level.resonators.find(r=>r.zoneId===a.zoneId&&distanceXZ(a.position,r.position)<1);if(nearby){a.yaw=Math.atan2(-(nearby.position.x-a.position.x),-(nearby.position.z-a.position.z));a.input.yaw=a.yaw;}botCommand(s,a,{type:'knock'});}
  }
 }
-function advanceTutorial(s:MissionState,level:KnockLevel):void {
+function advanceTutorial(s:MissionState):void {
  const t=s.tutorial;if(!t||t.completed)return;const human=s.actors.find(a=>a.kind==='human')!,bot=s.actors.find(a=>a.kind==='bot');
  if(t.step===1&&t.distanceQuiet>=1.5)t.step=2;
  else if(t.step===2&&s.events.some(e=>e.type==='resonator'&&e.actorId===human.id))t.step=3;
@@ -358,7 +360,7 @@ function advanceTutorial(s:MissionState,level:KnockLevel):void {
  // Recover a course saved by the older auto-helper after it installed the
  // held battery. Retry the remaining real carry exercise; never award release.
  else if(t.step===6&&!human.carrying&&!t.released&&s.batteries.some(b=>!b.installed)){t.step=5;t.hadPair=false;}
- else if(t.step===6&&t.released){t.step=7;if(bot){releaseHandle(s,bot);const nearby=snapToFloor(level,{x:human.position.x+0.65,y:human.position.y,z:human.position.z});if(nearby&&canOccupy(level,s.doors,nearby))bot.position=nearby;bot.zoneId=zoneAt(level,bot.position);downActor(s,bot);bot.downedRemaining=90;}}
+ else if(t.step===6&&t.released){t.step=7;if(bot){releaseHandle(s,bot);downActor(s,bot);bot.downedRemaining=90;}}
  else if(t.step===7&&s.events.some(e=>e.type==='revived'&&e.actorId===human.id)){t.step=8;t.lastEvent=null;}
  else if(t.step===8&&t.lastEvent==='knock'){t.step=9;t.lastEvent=null;}
  else if(t.step===9&&t.lastEvent==='resonator'){t.step=10;t.completed=true;finish(s,'full','tutorialComplete');}
@@ -371,7 +373,7 @@ export function stepMission(s:MissionState,dt=STEP_SECONDS):MissionState {
  advanceBots(s,level);moveActors(s,level,dt);advanceDoorsAndHolds(s,level,dt);
  const fired=s.timers.filter(t=>t.firesAt<=s.time);s.timers=s.timers.filter(t=>t.firesAt>s.time);for(const timer of fired){emitNoise(s,'timer',eye(timer.position,0.15),78,13,timer.ownerId);addEvent(s,'timerFired',{actorId:timer.ownerId,zoneId:timer.zoneId});}
  if(s.phase==='active'){
-  advanceListener(s,level,dt);advanceReturns(s,level,dt);if(s.phase!=='active')return s;advanceTutorial(s,level);if(s.phase!=='active')return s;
+  advanceListener(s,level,dt);advanceReturns(s,level,dt);if(s.phase!=='active')return s;advanceTutorial(s);if(s.phase!=='active')return s;
   if(!s.settings.tutorial)s.remaining=Math.max(0,s.remaining-dt);
   for(const seconds of [240,60,15])if(s.remaining<=seconds&&!s.warningFlags.includes(seconds)){s.warningFlags.push(seconds);addEvent(s,'reserveWarning',{value:seconds});}
   if(s.sockets.every(Boolean)&&s.actors.every(a=>a.status==='active'&&pointInLift(level,a.position))){s.evacuationSince??=s.time;if(s.time-s.evacuationSince+1e-8>=2)finish(s,'full','allEvacuated');}else s.evacuationSince=null;

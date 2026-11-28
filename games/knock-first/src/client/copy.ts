@@ -81,7 +81,7 @@ export const TUTORIAL_COPY: [string, string, string, string][] = [
   ['Откройте дверь', 'Open the door', 'Подойдите к двери и нажмите E.', 'Approach the door and press E.'],
   ['Пройдите дальше', 'Go through', 'Пройдите через открытую дверь.', 'Walk through the open door.'],
   ['Возьмите батарею вдвоём', 'Carry together', 'E — взять рукоять. G → «Возьми ручку».', 'E — take a handle. G → Take the handle.'],
-  ['Отпустите рукоять', 'Release your handle', 'Нажмите E ещё раз. Напарник продолжит держать батарею.', 'Press E again. Your partner keeps holding the battery.'],
+  ['Отпустите рукоять', 'Release your handle', 'Нажмите E ещё раз.', 'Press E again.'],
   ['Помогите напарнику', 'Help your partner', 'Подойдите к сбитому боту и удерживайте E две секунды.', 'Approach the downed bot and hold E for two seconds.'],
   ['Постучите по стене', 'Knock on a wall', 'Подойдите к стене, наведите на неё и нажмите Q.', 'Approach a wall, aim at it and press Q.'],
   ['Снова резонатор', 'The resonator again', 'Подойдите к трубе и нажмите Q. Сравните дальность и силу с обычным стуком.', 'Approach the pipe and press Q. Compare its reach and strength with a plain knock.'],
