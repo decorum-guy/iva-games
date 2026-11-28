@@ -52,6 +52,9 @@ export class KnockConnection {
         const view = value as unknown as PlayerView;
         if (!this.scope) {
           this.scope = { protocol: LIVE_PROTOCOL, wireVersion: KNOCK_WIRE, roomId: this.roomId, matchId: this.matchId, epoch: frame.epoch };
+          // Preserve the saved look before a renderer exists. Otherwise the
+          // first neutral timer frame overwrites it with constructor zeroes.
+          this.inputValue = { ...this.inputValue, yaw: view.self.yaw, pitch: view.self.pitch };
           this.sequence = frame.lastAcceptedSeq; this.retry = 0; this.onState('connected');
         }
         this.lastTick = view.tick; this.lastRevision = view.revision; this.onView(view);
