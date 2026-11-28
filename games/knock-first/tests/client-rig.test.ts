@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { restoreRigPose, solveArmGrip, solveCarryStance, solvePalmGrip, solveToolContact } from '../src/client/rig';
+import { getLevel, RESONATOR_STRIKE_HEIGHT_OFFSET } from '../src/core/level';
 
 interface GltfNode { name?: string; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
 interface GltfAccessor { bufferView: number; byteOffset?: number; count: number; type: string; componentType: number }
@@ -9,7 +10,7 @@ interface GltfAnimation { name: string; samplers: { input: number; output: numbe
 interface GltfFile { meshes: { primitives: { attributes: Record<string, number> }[] }[]; skins: { joints: number[]; inverseBindMatrices: number }[]; nodes: (GltfNode & { mesh?: number; skin?: number })[]; scenes: { nodes: number[] }[]; scene?: number; accessors: GltfAccessor[]; bufferViews: { byteOffset?: number; byteStride?: number }[]; animations: GltfAnimation[] }
 
 /** Read actual exported joints and animation channels. No GPU, DOM or simulated rendered frames. */
-function actualCarryRig(name: 'arms' | 'operative' | 'striker', clipName = 'carry', time = 0.5): THREE.Group {
+function actualCarryRig(name: 'arms' | 'operative' | 'striker' | 'resonator', clipName = 'carry', time = 0.5): THREE.Group {
   const bytes = readFileSync(new URL(`../public/knock-first/models/${name}.glb`, import.meta.url));
   const jsonLength = bytes.readUInt32LE(12);
   const file = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString()) as GltfFile;
@@ -48,6 +49,13 @@ function actualCarryRig(name: 'arms' | 'operative' | 'striker', clipName = 'carr
 }
 
 describe('actual GLB handle reach (CPU joint transforms)', () => {
+  it('keeps the actual visible pipe circle at the authoritative aiming height', () => {
+    const root = actualCarryRig('resonator'), pipe = getLevel('tutorial').resonators[0];
+    root.position.set(pipe.position.x, pipe.position.y - 1.05, pipe.position.z); root.rotation.y = Math.PI / 2;
+    root.updateWorldMatrix(true, true);
+    expect(root.getObjectByName('KnockPoint')!.getWorldPosition(new THREE.Vector3()).y)
+      .toBeCloseTo(pipe.position.y + RESONATOR_STRIKE_HEIGHT_OFFSET, 4);
+  });
   for (const name of ['arms', 'operative'] as const) it(`${name}: both grips reach level handles at eight yaws and three ramp offsets`, () => {
     for (const angle of [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -Math.PI / 4, -Math.PI / 2, -3 * Math.PI / 4]) for (const handle of [0, 1]) for (const uphill of [-0.31, 0, 0.31]) for (const look of name==='arms'?[-1.2,0,1.2]:[0]) {
       const root = actualCarryRig(name), yaw = angle + (handle === 0 ? -Math.PI / 2 : Math.PI / 2);
