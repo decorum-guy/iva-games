@@ -61,3 +61,9 @@
 С Terra согласован один контракт. В существующей feature-записи `gameId: "knock-first"` нужны **два независимых поля**: `inputRecommendation: "mouse"`, `deviceAvailability: "desktop-only"`. Карточка и guard до live-controller используют `isGameAvailableOnDevice('knock-first', navigator)` из общего пакета. Сам guard находится в отдельной работе Terra; её checkpoint `976c4d5ff92dbfb3f82fa19bb4d591c4445ca9c9` и его игровые проверки этим исполнителем не пересобирались и не принимаются через снимки каталога.
 
 Координатору остаются независимый просмотр diff/кадров, интеграция со свежим `main`, штатный итоговый CI и разрешённый выпуск. Исходная feature-игра не должна попадать в `main` ради демонстрации наклейки.
+
+## Подтверждённая интеграция и доставка
+
+Координатор независимо просмотрел diff и обе предоставленные desktop/mobile карточки с наклейкой. После зелёных проверок точного `de613d31e2896cce489a7365d1cea41ce3c7b17b` [PR60](https://github.com/decorum-guy/iva-games/pull/60) штатно объединён в main `117b08522c49fdb0651d614a22cd4b77ce4b8f18`. [Main CI](https://github.com/decorum-guy/iva-games/actions/runs/46188932079) и [release](https://github.com/decorum-guy/iva-games/actions/runs/46190145194) завершились success; [deploy job](https://github.com/decorum-guy/iva-games/actions/runs/46190145194/job/141119660792) записал точно `DEPLOYED 117b08522c49fdb0651d614a22cd4b77ce4b8f18`.
+
+29 ноября координатор повторил публичный HTTP-контроль: `/health/ready`, каталог и health всех трёх шахмат ответили 200. Публичные `/assets/index-DPbNttcb.js` и `/assets/index-xtFPNN6q.css` содержат оба текста наклейки, подсказку компьютера и её стили. Это подтверждает поставку компонента, а не публичную игру в ещё не выпущенную Knock First. Нынешние регистрации не помечены; просмотр маркированной карточки остаётся честно обозначенным локальным fixture, а не подложным production-кадром.
