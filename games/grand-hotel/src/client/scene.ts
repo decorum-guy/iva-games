@@ -124,9 +124,9 @@ export class HotelScene {
     private readonly onPick: (
       target: string,
       point: { x: number; z: number },
-      button: number
+      button: number,
     ) => void,
-    options: SceneOptions = {}
+    options: SceneOptions = {},
   ) {
     this.quality = options.quality ?? 'high';
     this.reducedMotion = options.reducedMotion ?? false;
@@ -194,13 +194,13 @@ export class HotelScene {
     this.locale = locale;
     this.canvas.setAttribute(
       'aria-label',
-      locale === 'ru' ? 'Объёмная сцена Гранд-отеля' : 'Grand Hotel 3D game scene'
+      locale === 'ru' ? 'Объёмная сцена Гранд-отеля' : 'Grand Hotel 3D game scene',
     );
   }
   setQuality(quality: 'high' | 'low'): void {
     this.quality = quality;
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.75 : 1)
+      Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.75 : 1),
     );
     this.renderer.shadowMap.enabled = quality === 'high';
     this.resize();
@@ -232,13 +232,13 @@ export class HotelScene {
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.set(
       ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
-      (-(clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+      (-(clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
     );
     this.raycaster.setFromCamera(this.pointer, this.camera);
   }
   private pick(
     clientX: number,
-    clientY: number
+    clientY: number,
   ): { target: string; point: { x: number; z: number } } | null {
     this.setRay(clientX, clientY);
     const hits = this.raycaster.intersectObjects(this.targets, true);
@@ -319,7 +319,7 @@ export class HotelScene {
       model.scale.set(
         (e.sz ?? 8.8) / Math.max(size.x, 0.01),
         (e.sy ?? 2.6) / Math.max(size.y, 0.01),
-        1
+        1,
       );
       model.position.set(-center.x * model.scale.x, -center.y * model.scale.y, -center.z);
       return;
@@ -328,7 +328,7 @@ export class HotelScene {
       model.scale.set(
         ((e.sx ?? 1) * 2) / Math.max(size.x, 0.01),
         ((e.sy ?? 1) * 2) / Math.max(size.y, 0.01),
-        1
+        1,
       );
       return;
     }
@@ -343,7 +343,7 @@ export class HotelScene {
     model.position.set(
       -center.x * sx,
       -(top ? bounds.max.y : base ? bounds.min.y : center.y) * sy,
-      -center.z * sz
+      -center.z * sz,
     );
     if (e.kind === 'chandelier') model.position.y = 0;
     // The ammo pedestal's simulation coordinate is its centre, unlike decorative props.
@@ -359,7 +359,7 @@ export class HotelScene {
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
       const line = new THREE.Line(
         geometry,
-        new THREE.LineBasicMaterial({ color: e.color ?? HOTEL_PALETTE.lightGold })
+        new THREE.LineBasicMaterial({ color: e.color ?? HOTEL_PALETTE.lightGold }),
       );
       line.name = 'rope-line';
       model.add(line);
@@ -371,12 +371,14 @@ export class HotelScene {
         1,
         HOTEL_PALETTE.gold,
         0.5,
-        6
+        6,
       );
       sleeve.name = 'rope-solid';
       root.add(model);
     } else {
-      model = this.art.createProp(e.kind, e.color);
+      model = this.art.createProp(e.kind, e.color, {
+        foregroundCutaway: gameId === 'ricochet' && e.kind === 'mirror' && e.x > 0,
+      });
       if (!['actor', 'squad', 'passenger'].includes(e.kind)) this.art.batchStatic(model);
       this.normaliseProp(model, e, gameId);
       root.add(model);
@@ -385,7 +387,7 @@ export class HotelScene {
         const translated = Array.isArray(levers)
           ? (levers.find(
               (item: unknown) =>
-                !!item && typeof item === 'object' && (item as Record<string, unknown>).id === e.id
+                !!item && typeof item === 'object' && (item as Record<string, unknown>).id === e.id,
             ) as Record<string, unknown> | undefined)
           : undefined;
         const text =
@@ -396,7 +398,7 @@ export class HotelScene {
           text,
           e.color ?? HOTEL_PALETTE.ivory,
           '#13202a',
-          e.kind === 'hoop' ? 0.6 : e.id.startsWith('lever-') ? 1.35 : 0.65
+          e.kind === 'hoop' ? 0.6 : e.id.startsWith('lever-') ? 1.35 : 0.65,
         );
         label.position.set(0, (e.sy ?? 1) + 0.2, 0);
         root.add(label);
@@ -404,7 +406,7 @@ export class HotelScene {
       if (e.kind === 'scenery' || e.kind === 'hazard') {
         const warning = this.art.mesh(
           this.art.geo('warning-ring', () => new THREE.RingGeometry(0.37, 0.5, 32)),
-          this.art.flat(HOTEL_PALETTE.red, 0.7)
+          this.art.flat(HOTEL_PALETTE.red, 0.7),
         );
         warning.rotation.x = -Math.PI / 2;
         warning.scale.set((e.sx ?? 1) * 1.4, (e.sz ?? 1) * 1.4, 1);
@@ -416,7 +418,7 @@ export class HotelScene {
         const outline = this.art.mesh(
           this.art.geo('squad-selection', () => new THREE.RingGeometry(0.38, 0.44, 28)),
           this.art.flat(e.color ?? HOTEL_PALETTE.lightGold, 0.9),
-          [0, 0.015, 0]
+          [0, 0.015, 0],
         );
         outline.rotation.x = -Math.PI / 2;
         outline.name = 'squad-selection';
@@ -522,7 +524,7 @@ export class HotelScene {
         beam.geometry.computeBoundingSphere();
         beam.material = this.art.flat(
           '#fbd395',
-          view.arena.elapsed < tNumber(view.arena.data, 'pulseUntil') ? 0.18 : 0.065
+          view.arena.elapsed < tNumber(view.arena.data, 'pulseUntil') ? 0.18 : 0.065,
         );
       }
     }
@@ -575,7 +577,7 @@ export class HotelScene {
           root.position.set(
             owner.x - 0.4,
             owner.y + 0.8 + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.15),
-            owner.z - 0.4
+            owner.z - 0.4,
           );
         }
         if (e.kind === 'suitcase') {
@@ -793,7 +795,7 @@ export class HotelScene {
           `${p.id === view.you ? '◆ ' : ''}${p.name}${p.bot ? (this.locale === 'ru' ? ' · бот' : ' · bot') : ''}`,
           COLORS[p.seat % COLORS.length],
           p.id === view.you ? '#1b3039' : '#101923',
-          1.7
+          1.7,
         );
         rig.root.add(label);
         this.dynamic.add(rig.root);
@@ -812,7 +814,7 @@ export class HotelScene {
         this.eventSeq = event.id;
         this.burst(
           event.type,
-          view.arena.players.find((p) => p.id === event.playerId)
+          view.arena.players.find((p) => p.id === event.playerId),
         );
       }
     for (let i = this.burstList.length - 1; i >= 0; i--) {
@@ -829,7 +831,7 @@ export class HotelScene {
         spark.position.set(
           Math.sin(a) * r,
           Math.sin(a * 2) * r + burst.age - 3 * burst.age * burst.age,
-          Math.cos(a) * r
+          Math.cos(a) * r,
         );
         spark.scale.setScalar(1 - burst.age / burst.lifetime);
       });

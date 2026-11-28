@@ -49,7 +49,7 @@ export class HotelArt {
           metalness: metal,
           roughness: rough,
           ...(emissive ? { emissive: color, emissiveIntensity: 1.5 } : {}),
-        })
+        }),
       );
     return this.materials.get(key) as THREE.MeshStandardMaterial;
   }
@@ -64,7 +64,7 @@ export class HotelArt {
           opacity,
           depthWrite: opacity === 1,
           side: THREE.DoubleSide,
-        })
+        }),
       );
     return this.materials.get(key) as THREE.MeshBasicMaterial;
   }
@@ -75,7 +75,7 @@ export class HotelArt {
   mesh(
     geometry: THREE.BufferGeometry,
     material: THREE.Material,
-    at: Point = [0, 0, 0]
+    at: Point = [0, 0, 0],
   ): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...at);
@@ -87,7 +87,7 @@ export class HotelArt {
     const m = this.mesh(
       this.geo('box', () => new THREE.BoxGeometry(1, 1, 1)),
       this.mat(color, metal),
-      at
+      at,
     );
     m.scale.set(...size);
     parent.add(m);
@@ -97,7 +97,7 @@ export class HotelArt {
     const m = this.mesh(
       this.geo('sphere', () => new THREE.SphereGeometry(1, 16, 10)),
       this.mat(color, metal),
-      at
+      at,
     );
     m.scale.set(...size);
     parent.add(m);
@@ -111,13 +111,13 @@ export class HotelArt {
     height: number,
     color: string,
     metal = 0,
-    sides = 16
+    sides = 16,
   ): THREE.Mesh {
     const k = `cylinder:${r1}:${r2}:${height}:${sides}`;
     const m = this.mesh(
       this.geo(k, () => new THREE.CylinderGeometry(r1, r2, height, sides)),
       this.mat(color, metal),
-      at
+      at,
     );
     parent.add(m);
     return m;
@@ -129,13 +129,13 @@ export class HotelArt {
     tube: number,
     color: string,
     metal = 0.6,
-    arc = Math.PI * 2
+    arc = Math.PI * 2,
   ): THREE.Mesh {
     const k = `torus:${radius}:${tube}:${arc}`;
     const m = this.mesh(
       this.geo(k, () => new THREE.TorusGeometry(radius, tube, 6, 32, arc)),
       this.mat(color, metal),
-      at
+      at,
     );
     parent.add(m);
     return m;
@@ -145,7 +145,7 @@ export class HotelArt {
     points: Point[],
     radius: number,
     color: string,
-    metal = 0.5
+    metal = 0.5,
   ): THREE.Mesh {
     const k = `curve:${points.flat().join(',')}:${radius}`;
     const m = this.mesh(
@@ -157,10 +157,10 @@ export class HotelArt {
             18,
             radius,
             5,
-            false
-          )
+            false,
+          ),
       ),
-      this.mat(color, metal)
+      this.mat(color, metal),
     );
     parent.add(m);
     return m;
@@ -171,7 +171,7 @@ export class HotelArt {
     points: [number, number][],
     color: string,
     metal = 0,
-    segments = 24
+    segments = 24,
   ): THREE.Mesh {
     const m = this.mesh(
       this.geo(
@@ -179,10 +179,10 @@ export class HotelArt {
         () =>
           new THREE.LatheGeometry(
             points.map((p) => new THREE.Vector2(...p)),
-            segments
-          )
+            segments,
+          ),
       ),
-      this.mat(color, metal, metal ? 0.3 : 0.4)
+      this.mat(color, metal, metal ? 0.3 : 0.4),
     );
     parent.add(m);
     return m;
@@ -191,7 +191,7 @@ export class HotelArt {
     const m = this.mesh(
       this.geo('octahedron', () => new THREE.OctahedronGeometry(1)),
       this.mat(color, 0.45, 0.18),
-      at
+      at,
     );
     m.scale.set(...size);
     parent.add(m);
@@ -201,7 +201,7 @@ export class HotelArt {
     text: string,
     color = HOTEL_PALETTE.ivory,
     background = '#101c26',
-    width = 2
+    width = 2,
   ): THREE.Sprite {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -261,7 +261,7 @@ export class HotelArt {
       const sources = meshes.map((mesh) =>
         mesh.geometry
           .clone()
-          .applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld))
+          .applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)),
       );
       const merged = mergeGeometries(sources, false);
       for (const source of sources) source.dispose();
@@ -300,7 +300,7 @@ export class HotelArt {
         [0.012, 0.89 - i * 0.075, 0.149],
         [0.013, 0.013, 0.009],
         HOTEL_PALETTE.lightGold,
-        0.5
+        0.5,
       );
     this.box(body, [-0.14, 0.86, 0.149], [0.07, 0.022, 0.019], shirt);
     this.cylinder(body, [0, 1.15, 0], 0.067, 0.071, 0.17, skin);
@@ -332,7 +332,7 @@ export class HotelArt {
           head,
           [-0.12 + j * 0.056, 0.23 + Math.sin(j) * 0.025, 0.045],
           [0.068, 0.065, 0.1],
-          hair
+          hair,
         );
       this.sphere(head, [0.166, 0.04, -0.045], [0.055, 0.18, 0.11], hair);
     } else {
@@ -346,7 +346,7 @@ export class HotelArt {
         0.04,
         0.005,
         HOTEL_PALETTE.lightGold,
-        0.7
+        0.7,
       );
       monocle.scale.y = 0.85;
       this.curve(
@@ -357,7 +357,7 @@ export class HotelArt {
           [0.1, -0.13, 0.12],
         ],
         0.003,
-        HOTEL_PALETTE.lightGold
+        HOTEL_PALETTE.lightGold,
       );
     }
     const arm = (side: number) => {
@@ -388,7 +388,7 @@ export class HotelArt {
     const shadow = this.mesh(
       this.geo('shadow', () => new THREE.CircleGeometry(0.36, 28)),
       this.flat('#000000', 0.22),
-      [0, 0.014, 0]
+      [0, 0.014, 0],
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.castShadow = false;
@@ -396,7 +396,7 @@ export class HotelArt {
     const ring = this.mesh(
       this.geo('player-ring', () => new THREE.RingGeometry(0.36, 0.405, 40)),
       this.flat(color, 0.85),
-      [0, 0.019, 0]
+      [0, 0.019, 0],
     );
     ring.rotation.x = -Math.PI / 2;
     ring.castShadow = false;
@@ -424,7 +424,7 @@ export class HotelArt {
         ],
         0.033,
         HOTEL_PALETTE.gold,
-        0.7
+        0.7,
       );
       this.cylinder(g, [x * 0.85, 0.24, z * 0.85], 0.12, 0.065, 0.12, HOTEL_PALETTE.gold, 0.7);
       this.cylinder(g, [x * 0.85, 0.39, z * 0.85], 0.043, 0.049, 0.22, HOTEL_PALETTE.ivory);
@@ -432,7 +432,7 @@ export class HotelArt {
         g,
         [x * 0.85, 0.54, z * 0.85],
         [0.043, 0.085, 0.043],
-        HOTEL_PALETTE.lightGold
+        HOTEL_PALETTE.lightGold,
       );
       flame.material = this.mat('#ffd49a', 0, 0.3, true);
       for (let j = 0; j < 2; j++)
@@ -440,7 +440,7 @@ export class HotelArt {
           g,
           [x * (0.36 + j * 0.25), -0.2 - j * 0.08, z * (0.36 + j * 0.25)],
           [0.046, 0.14, 0.046],
-          '#9ac6be'
+          '#9ac6be',
         );
     }
     this.diamond(g, [0, -0.38, 0], [0.12, 0.24, 0.12], HOTEL_PALETTE.ivory);
@@ -478,7 +478,7 @@ export class HotelArt {
         [0.13, 0.035],
         [0.08, 0.025],
       ],
-      color
+      color,
     );
     const rim = this.torus(g, [0, 0.28, 0], 0.182, 0.009, HOTEL_PALETTE.gold);
     rim.rotation.x = Math.PI / 2;
@@ -489,7 +489,7 @@ export class HotelArt {
       0.018,
       HOTEL_PALETTE.gold,
       0.65,
-      Math.PI * 1.6
+      Math.PI * 1.6,
     );
     handle.rotation.z = -Math.PI * 0.8;
     return g;
@@ -507,7 +507,7 @@ export class HotelArt {
         [0.28, 0.045],
         [0, 0.045],
       ],
-      HOTEL_PALETTE.ivory
+      HOTEL_PALETTE.ivory,
     );
     const rim = this.torus(g, [0, 0.078, 0], 0.365, 0.008, HOTEL_PALETTE.gold);
     rim.rotation.x = Math.PI / 2;
@@ -525,7 +525,7 @@ export class HotelArt {
         [0.29, 0.39],
         [0.16, 0.48],
       ],
-      color
+      color,
     );
     this.lathe(
       g,
@@ -537,7 +537,7 @@ export class HotelArt {
         [0, 0.56],
       ],
       HOTEL_PALETTE.gold,
-      0.5
+      0.5,
     );
     this.sphere(g, [0, 0.585, 0], [0.046, 0.041, 0.046], HOTEL_PALETTE.gold, 0.6);
     const handle = this.torus(
@@ -547,7 +547,7 @@ export class HotelArt {
       0.037,
       HOTEL_PALETTE.gold,
       0.7,
-      Math.PI * 1.5
+      Math.PI * 1.5,
     );
     handle.rotation.z = -Math.PI * 0.75;
     this.curve(
@@ -560,7 +560,7 @@ export class HotelArt {
       ],
       0.069,
       color,
-      0
+      0,
     );
     return g;
   }
@@ -580,7 +580,7 @@ export class HotelArt {
         [0.145, 0.9],
       ],
       color,
-      0.25
+      0.25,
     );
     for (const y of [0.08, 0.79, 0.87]) {
       const t = this.torus(g, [0, y, 0], y < 0.2 ? 0.145 : 0.11, 0.012, HOTEL_PALETTE.gold);
@@ -597,13 +597,13 @@ export class HotelArt {
         ],
         0.008,
         HOTEL_PALETTE.jade,
-        0
+        0,
       );
       this.sphere(
         g,
         [Math.sin(a) * 0.2, 1.23, Math.cos(a) * 0.2],
         [0.09, 0.07, 0.075],
-        i % 2 ? HOTEL_PALETTE.ivory : HOTEL_PALETTE.red
+        i % 2 ? HOTEL_PALETTE.ivory : HOTEL_PALETTE.red,
       );
     }
     return g;
@@ -621,7 +621,7 @@ export class HotelArt {
         g,
         [Math.sin(a) * 0.222, 0.62 + Math.cos(a) * 0.222, 0.221],
         [0.012, 0.035, 0.007],
-        HOTEL_PALETTE.ink
+        HOTEL_PALETTE.ink,
       );
       mark.rotation.z = -a;
     }
@@ -646,7 +646,7 @@ export class HotelArt {
         [0.12, 0.58, 0],
       ],
       0.025,
-      HOTEL_PALETTE.gold
+      HOTEL_PALETTE.gold,
     );
     for (const x of [-0.25, 0.25])
       this.box(g, [x, 0.51, 0.15], [0.09, 0.08, 0.025], HOTEL_PALETTE.gold, 0.7);
@@ -666,7 +666,7 @@ export class HotelArt {
         [0.18, 0.64, -0.04],
       ],
       0.05,
-      HOTEL_PALETTE.gold
+      HOTEL_PALETTE.gold,
     );
     const horn = this.cylinder(
       g,
@@ -676,7 +676,7 @@ export class HotelArt {
       0.38,
       HOTEL_PALETTE.gold,
       0.7,
-      16
+      16,
     );
     horn.rotation.x = 0.75;
     horn.rotation.z = 0.6;
@@ -709,7 +709,7 @@ export class HotelArt {
         [0.12, 0.55],
       ],
       HOTEL_PALETTE.gold,
-      0.7
+      0.7,
     );
     this.cylinder(g, [0, 0.75, 0], 0.065, 0.07, 0.4, HOTEL_PALETTE.ivory);
     const flame = this.sphere(g, [0, 1.015, 0], [0.045, 0.1, 0.045], HOTEL_PALETTE.lightGold);
@@ -742,15 +742,15 @@ export class HotelArt {
         [0.17, 0.1, 0],
       ],
       0.024,
-      HOTEL_PALETTE.wood
+      HOTEL_PALETTE.wood,
     );
     const canopy = this.mesh(
       this.geo(
         'umbrella',
-        () => new THREE.SphereGeometry(0.57, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.4)
+        () => new THREE.SphereGeometry(0.57, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.4),
       ),
       this.mat(HOTEL_PALETTE.wine),
-      [0, 1.03, 0]
+      [0, 1.03, 0],
     );
     canopy.scale.y = 0.56;
     g.add(canopy);
@@ -764,7 +764,7 @@ export class HotelArt {
           [Math.sin(a) * 0.54, 1.12, Math.cos(a) * 0.54],
         ],
         0.008,
-        HOTEL_PALETTE.gold
+        HOTEL_PALETTE.gold,
       );
     }
     return g;
@@ -780,7 +780,7 @@ export class HotelArt {
         g,
         [Math.sin(a) * 0.265, 0.3, Math.cos(a) * 0.265],
         [0.035, 0.037, 0.035],
-        HOTEL_PALETTE.red
+        HOTEL_PALETTE.red,
       );
     }
     this.cylinder(g, [0, 0.66, 0], 0.016, 0.016, 0.24, HOTEL_PALETTE.gold);
@@ -794,7 +794,7 @@ export class HotelArt {
     const tail = this.mesh(
       this.geo('fish-tail', () => new THREE.ConeGeometry(0.16, 0.28, 3)),
       this.mat(HOTEL_PALETTE.gold),
-      [-0.4, 0.44, 0]
+      [-0.4, 0.44, 0],
     );
     tail.rotation.z = -Math.PI / 2;
     g.add(tail);
@@ -803,7 +803,7 @@ export class HotelArt {
     const fin = this.mesh(
       this.geo('fish-fin', () => new THREE.ConeGeometry(0.1, 0.18, 3)),
       this.mat(HOTEL_PALETTE.teal),
-      [0, 0.6, 0]
+      [0, 0.6, 0],
     );
     fin.scale.z = 0.2;
     g.add(fin);
@@ -827,7 +827,7 @@ export class HotelArt {
       ],
       0.015,
       HOTEL_PALETTE.jade,
-      0
+      0,
     );
     for (let i = 0; i < 7; i++) {
       const a = (i * Math.PI * 2) / 7;
@@ -835,7 +835,7 @@ export class HotelArt {
         g,
         [Math.sin(a) * 0.09, 0.75 + Math.cos(a) * 0.09, 0],
         [0.075, 0.085, 0.04],
-        HOTEL_PALETTE.red
+        HOTEL_PALETTE.red,
       );
     }
     this.sphere(g, [0, 0.75, 0.035], [0.045, 0.045, 0.025], HOTEL_PALETTE.lightGold);
@@ -854,7 +854,11 @@ export class HotelArt {
       });
     return model;
   }
-  createProp(kind: string, color?: string): THREE.Group {
+  createProp(
+    kind: string,
+    color?: string,
+    options: { foregroundCutaway?: boolean } = {},
+  ): THREE.Group {
     if (kind === 'vase') return this.createVase(color);
     if (kind === 'clock') return this.accent(this.createClock(), color);
     if (kind === 'gramophone') return this.accent(this.createGramophone(), color);
@@ -882,12 +886,28 @@ export class HotelArt {
     if (kind === 'chandelier') return this.createChandelier();
     const g = new THREE.Group();
     if (kind === 'mirror') {
-      this.box(g, [0, 0.5, 0], [1.05, 1.04, 0.1], HOTEL_PALETTE.gold, 0.65);
-      this.box(g, [0, 0.51, 0.057], [0.9, 0.89, 0.025], '#73a8a2', 0.85);
-      this.box(g, [-0.28, 0.51, 0.075], [0.025, 0.88, 0.015], HOTEL_PALETTE.lightGold, 0.8);
-      this.box(g, [0.28, 0.51, 0.075], [0.025, 0.88, 0.015], HOTEL_PALETTE.lightGold, 0.8);
-      const glint = this.box(g, [0.05, 0.56, 0.078], [0.2, 0.85, 0.006], '#b6d5c7', 0.8);
-      glint.rotation.z = -0.26;
+      if (options.foregroundCutaway) {
+        // A deliberate architectural section, not a transparent whole room.
+        // The low polished band and full-height brass outline still identify
+        // the mirror boundary without covering the guests behind it.
+        this.box(g, [0, 0.105, 0], [1.05, 0.25, 0.1], HOTEL_PALETTE.gold, 0.65);
+        this.box(g, [0, 0.11, 0.057], [1, 0.19, 0.025], '#73a8a2', 0.85);
+        this.box(g, [0, 0.238, 0], [1.055, 0.022, 0.11], HOTEL_PALETTE.lightGold, 0.75);
+        for (const x of [-0.514, 0.514])
+          this.box(g, [x, 0.5, 0], [0.022, 1.04, 0.08], HOTEL_PALETTE.gold, 0.65);
+        this.box(g, [0, 1.012, 0], [1.05, 0.016, 0.065], HOTEL_PALETTE.gold, 0.65);
+        for (const x of [-0.32, 0.06, 0.34]) {
+          const glint = this.box(g, [x, 0.11, 0.077], [0.045, 0.175, 0.006], '#b6d5c7', 0.8);
+          glint.rotation.z = -0.26;
+        }
+      } else {
+        this.box(g, [0, 0.5, 0], [1.05, 1.04, 0.1], HOTEL_PALETTE.gold, 0.65);
+        this.box(g, [0, 0.51, 0.057], [0.9, 0.89, 0.025], '#73a8a2', 0.85);
+        this.box(g, [-0.28, 0.51, 0.075], [0.025, 0.88, 0.015], HOTEL_PALETTE.lightGold, 0.8);
+        this.box(g, [0.28, 0.51, 0.075], [0.025, 0.88, 0.015], HOTEL_PALETTE.lightGold, 0.8);
+        const glint = this.box(g, [0.05, 0.56, 0.078], [0.2, 0.85, 0.006], '#b6d5c7', 0.8);
+        glint.rotation.z = -0.26;
+      }
     } else if (kind === 'pedestal') {
       this.box(g, [0, 0.055, 0], [0.65, 0.11, 0.65], HOTEL_PALETTE.wood);
       this.cylinder(g, [0, 0.37, 0], 0.22, 0.27, 0.55, HOTEL_PALETTE.teal, 0.2, 8);
@@ -900,7 +920,7 @@ export class HotelArt {
           0.045,
           0.15,
           HOTEL_PALETTE.lightGold,
-          0.7
+          0.7,
         );
     } else if (kind === 'cover' || kind === 'crate' || kind === 'shadow-prop') {
       this.box(g, [0, 0.48, 0], [0.92, 0.96, 0.65], color ?? HOTEL_PALETTE.wine);
@@ -916,7 +936,7 @@ export class HotelArt {
         [0, 0, 0],
         [r, r, r],
         color ?? HOTEL_PALETTE.ivory,
-        kind === 'ball' ? 0.45 : 0
+        kind === 'ball' ? 0.45 : 0,
       );
       if (kind === 'bullet')
         g.children.forEach((c) => {
@@ -952,7 +972,7 @@ export class HotelArt {
           g,
           [Math.sin(a) * 0.45, 0.08, Math.cos(a) * 0.45],
           [0.07, 0.035, 0.07],
-          HOTEL_PALETTE.gold
+          HOTEL_PALETTE.gold,
         );
       }
       if (kind === 'control-point') {
@@ -970,7 +990,7 @@ export class HotelArt {
             [Math.sin(a) * 0.47, 0.5 + Math.cos(a) * 0.47, 0],
             [0.1, 0.14, 0.05],
             HOTEL_PALETTE.ivory,
-            0.75
+            0.75,
           );
           tooth.rotation.z = -a;
         }
@@ -1002,7 +1022,7 @@ export class HotelArt {
           : kind === 'hazard-tile'
             ? HOTEL_PALETTE.wine
             : HOTEL_PALETTE.teal,
-        0.25
+        0.25,
       );
       for (const x of [-0.47, 0.47])
         this.box(g, [x, 0.006, 0], [0.025, 0.015, 0.95], HOTEL_PALETTE.gold, 0.65);
@@ -1094,7 +1114,7 @@ export class HotelArt {
       const plane = this.mesh(
         this.geo('shadow-plane', () => new THREE.PlaneGeometry(1, 1)),
         this.flat('#0b1721', 0.8),
-        [0, 0.5, 0]
+        [0, 0.5, 0],
       );
       g.add(plane);
     } else if (kind === 'moon') {
@@ -1122,7 +1142,7 @@ export class HotelArt {
           [0, 0.53],
         ],
         HOTEL_PALETTE.gold,
-        0.7
+        0.7,
       );
       this.torus(g, [0, 0.6, 0], 0.07, 0.012, HOTEL_PALETTE.gold);
       this.sphere(g, [0, 0.12, 0], [0.045, 0.05, 0.045], HOTEL_PALETTE.wood);
@@ -1145,7 +1165,7 @@ export class HotelArt {
       height - 0.2,
       HOTEL_PALETTE.teal,
       0.15,
-      12
+      12,
     );
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
@@ -1157,7 +1177,7 @@ export class HotelArt {
         height - 0.45,
         HOTEL_PALETTE.gold,
         0.55,
-        6
+        6,
       );
     }
     this.box(g, [x, height, z], [0.57, 0.17, 0.57], HOTEL_PALETTE.gold, 0.6);
@@ -1183,7 +1203,7 @@ export class HotelArt {
         [Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0],
         [0.035, 0.98, 0.025],
         HOTEL_PALETTE.gold,
-        0.7
+        0.7,
       );
       ray.rotation.z = -a;
     }
@@ -1196,7 +1216,7 @@ export class HotelArt {
       [0, pit ? -1.2 : -0.3, 0],
       [12.4, pit ? 0.24 : 0.5, 11.8],
       HOTEL_PALETTE.charcoal,
-      0.1
+      0.1,
     );
     if (pit) {
       this.box(g, [0, -1.055, 0], [11.7, 0.04, 11.1], HOTEL_PALETTE.ink);
@@ -1217,9 +1237,9 @@ export class HotelArt {
         this.mat(
           wood ? (parity ? '#422b2d' : '#35282d') : parity ? '#172d36' : '#70837a',
           wood ? 0 : 0.22,
-          0.65
+          0.65,
         ),
-        spots.length
+        spots.length,
       );
       const m = new THREE.Matrix4(),
         q = new THREE.Quaternion();
@@ -1245,11 +1265,15 @@ export class HotelArt {
       g,
       [0, 2.45, -5.8],
       [12.25, 5, 0.28],
-      theater ? HOTEL_PALETTE.wine : HOTEL_PALETTE.teal
+      theater ? HOTEL_PALETTE.wine : HOTEL_PALETTE.teal,
     );
     this.box(g, [0, 0.25, -5.6], [12.2, 0.5, 0.1], HOTEL_PALETTE.wood);
-    for (const x of [-6.05, 6.05])
-      this.box(g, [x, 1.08, -0.8], [0.22, 2.2, 9.9], HOTEL_PALETTE.charcoal);
+    this.box(g, [-6.05, 1.08, -0.8], [0.22, 2.2, 9.9], HOTEL_PALETTE.charcoal);
+    // The fixed gameplay camera looks from +X/+Z. Section the near wall at
+    // skirting height, preserving an opaque teal/brass edge and the back corner.
+    this.box(g, [6.05, 0.13, -0.8], [0.22, 0.3, 9.9], HOTEL_PALETTE.charcoal);
+    this.box(g, [6.05, 0.295, -0.8], [0.27, 0.035, 9.9], HOTEL_PALETTE.gold, 0.65);
+    this.box(g, [6.05, 1.08, -5], [0.22, 2.2, 1.5], HOTEL_PALETTE.charcoal);
     for (const y of [0.52, 3.95, 4.35])
       this.box(g, [0, y, -5.62], [12.2, 0.055, 0.055], HOTEL_PALETTE.gold, 0.65);
     for (const x of [-5.55, -3.15, 3.15, 5.55]) this.column(g, x, -5.38, 4.12);
@@ -1264,8 +1288,9 @@ export class HotelArt {
     }
     if (theater) {
       if (gameId !== 'ballet') {
-        this.box(g, [0, 0.08, -3.5], [9.2, 0.16, 3.7], HOTEL_PALETTE.wood);
-        this.box(g, [0, 0.18, -1.66], [9.3, 0.045, 0.06], HOTEL_PALETTE.gold, 0.7);
+        // The existing wooden floor is at physical y=0. A raised decorative
+        // deck would bury actor feet and the low trapdoor model.
+        this.box(g, [0, 0.012, -1.66], [9.3, 0.024, 0.06], HOTEL_PALETTE.gold, 0.7);
       }
       for (const side of [-1, 1]) {
         for (let i = 0; i < 7; i++) {
@@ -1281,7 +1306,7 @@ export class HotelArt {
           ],
           0.06,
           HOTEL_PALETTE.gold,
-          0.6
+          0.6,
         );
       }
       this.box(g, [0, 4.48, -4.92], [10.1, 0.28, 0.6], HOTEL_PALETTE.wine);
@@ -1292,7 +1317,7 @@ export class HotelArt {
           g,
           [-4.25 + i * 0.85, 0.21, gameId === 'ballet' ? -4.7 : -1.54],
           [0.055, 0.06, 0.045],
-          HOTEL_PALETTE.lightGold
+          HOTEL_PALETTE.lightGold,
         );
         foot.material = this.mat('#ffd59b', 0, 0.3, true);
       }
@@ -1309,7 +1334,7 @@ export class HotelArt {
             g,
             [-4.3 + i * 0.78, 0.05, 2.85],
             [0.25, 0.025, 0.15],
-            HOTEL_PALETTE.gold
+            HOTEL_PALETTE.gold,
           );
           stripe.rotation.y = 0.5;
         }
@@ -1332,7 +1357,7 @@ export class HotelArt {
           0.15,
           0.3,
           HOTEL_PALETTE.gold,
-          0.6
+          0.6,
         ).rotation.x = Math.PI / 2;
         for (const x of [-0.23, 0.23])
           this.curve(
@@ -1342,7 +1367,7 @@ export class HotelArt {
               [x, 0.05, 0.15],
             ],
             0.035,
-            HOTEL_PALETTE.gold
+            HOTEL_PALETTE.gold,
           );
       }
       if (gameId === 'prompter') {
@@ -1354,7 +1379,7 @@ export class HotelArt {
               g,
               [x - 0.35 + i * 0.35, 1.21, 1.6],
               [0.06, 0.035, 0.06],
-              i % 2 ? HOTEL_PALETTE.red : HOTEL_PALETTE.lightGold
+              i % 2 ? HOTEL_PALETTE.red : HOTEL_PALETTE.lightGold,
             );
         }
         const safety = this.createProp('curtain');
@@ -1366,7 +1391,7 @@ export class HotelArt {
         const cue = this.mesh(
           this.geo('stage-cue-mark', () => new THREE.RingGeometry(0.25, 0.32, 32)),
           this.flat(HOTEL_PALETTE.lightGold, 0.9),
-          [-4, 0.19, -2.2]
+          [-4, 0.19, -2.2],
         );
         cue.rotation.x = -Math.PI / 2;
         cue.name = 'stage-cue-mark';
@@ -1384,7 +1409,7 @@ export class HotelArt {
           0.07,
           0.42,
           i % 3 ? HOTEL_PALETTE.jade : HOTEL_PALETTE.wine,
-          0.3
+          0.3,
         );
       }
       for (const x of [-2.3, 0, 2.3]) {
@@ -1456,7 +1481,7 @@ export class HotelArt {
           g,
           [Math.sin(a) * 4.8, 0.075, Math.cos(a) * 4.8],
           [0.04, 0.02, 0.04],
-          HOTEL_PALETTE.ivory
+          HOTEL_PALETTE.ivory,
         );
       }
     } else if (gameId === 'banquet') {

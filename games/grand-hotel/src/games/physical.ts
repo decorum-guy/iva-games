@@ -70,6 +70,23 @@ const ammoStations = [
   { x: 0, z: 3.8 },
   { x: 0, z: -3.8 },
 ];
+const ricochetPlayerRadius = 0.3;
+function spawnRicochetPlayers(a: Arena) {
+  // Equal angular spacing keeps opponents separated. The offset avoids both
+  // ammunition pedestals even with six seats, including their full footprint.
+  const slots = a.players.map((_, i) => i);
+  const rand = random(a.seed ^ Math.imul(a.variant + 1, 0x9e3779b9));
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  for (const [i, p] of a.players.entries()) {
+    const angle = Math.PI / (2 * a.players.length) + (slots[i] / a.players.length) * TAU;
+    p.x = Math.sin(angle) * 3.2;
+    p.z = Math.cos(angle) * 3.2;
+    p.angle = Math.atan2(-p.x, -p.z);
+  }
+}
 function gunFire(a: Arena, p: GamePlayer, x: number, z: number) {
   const g = playerData<Gun>(p),
     d = data<RicochetData>(a);
@@ -108,10 +125,12 @@ function renderRicochet(a: Arena) {
     entity('mirror-right', 'mirror', 4.8, 1.3, 0, { sy: 2.6, sz: 8.8, angle: Math.PI / 2 }),
     ...ammoStations.map((s, i) =>
       entity(`ammo-${i}`, 'pedestal', s.x, 0.45, s.z, {
+        sx: 0.65,
+        sz: 0.65,
         interactive: true,
         label: '3',
         color: '#d6ac62',
-      })
+      }),
     ),
     ...covers.map((s, i) =>
       entity(`cover-${i}`, 'cover', s.x, d.coverOpen ? -0.6 : 0.75, s.z, {
@@ -119,7 +138,7 @@ function renderRicochet(a: Arena) {
         sy: 1.5,
         sz: s.r * 2,
         data: { warning: a.elapsed > 18 && a.elapsed < 21 },
-      })
+      }),
     ),
     ...d.bullets.map((b) =>
       entity(b.id, 'bullet', b.x, 0.85, b.z, {
@@ -130,14 +149,14 @@ function renderRicochet(a: Arena) {
         owner: b.owner,
         color: b.bounce ? '#ff7e62' : '#fff4ca',
         data: { vx: b.vx, vz: b.vz },
-      })
+      }),
     ),
   ];
 }
 const ricochet: GameModule = {
   create(seed, players, variant) {
     const a = baseArena('ricochet', seed, players, variant, 40);
-    spreadPlayers(a.players, 3.7);
+    spawnRicochetPlayers(a);
     install<RicochetData>(a, { bullets: [], shot: 0, coverOpen: false, winnerAwarded: false });
     for (const p of a.players) {
       p.health = 1;
@@ -162,7 +181,7 @@ const ricochet: GameModule = {
         if (!d.coverOpen)
           for (const c of covers) {
             const dd = dist(p, c),
-              rr = c.r + 0.3;
+              rr = c.r + ricochetPlayerRadius;
             if (dd < rr) {
               const t = Math.atan2(p.z - c.z, p.x - c.x);
               p.x = c.x + Math.cos(t) * rr;
@@ -302,7 +321,7 @@ function renderFullHouse(a: Arena) {
         owner: p.owner ?? undefined,
         color: COLORS[a.players.find((q) => q.id === p.owner)?.seat ?? 0],
         data: { capture: p.capture, neutral: p.owner === null },
-      })
+      }),
     ),
     ...d.squads
       .filter((s) => s.hp > 0)
@@ -315,7 +334,7 @@ function renderFullHouse(a: Arena) {
           sz: 0.65,
           interactive: true,
           data: { health: s.hp / 100, selected: d.selected[s.owner] === s.id, tx: s.tx, tz: s.tz },
-        })
+        }),
       ),
     entity(
       'falling-scenery',
@@ -328,7 +347,7 @@ function renderFullHouse(a: Arena) {
         sy: 0.5,
         sz: 2.25,
         data: { warning: d.hazard.phase >= 4 && d.hazard.phase < 6, hidden: d.hazard.phase < 4 },
-      }
+      },
     ),
   ];
 }
@@ -452,7 +471,7 @@ const fullHouse: GameModule = {
     if (action.kind === 'command' && finite(action.x) && finite(action.z)) {
       const target = action.target ?? d.selected[id];
       const squads = d.squads.filter(
-        (s) => s.owner === id && s.hp > 0 && (target === 'all' || s.id === target)
+        (s) => s.owner === id && s.hp > 0 && (target === 'all' || s.id === target),
       );
       if (!squads.length) return false;
       let changed = false;
@@ -481,7 +500,7 @@ const fullHouse: GameModule = {
     )
       return { action: { kind: 'command', target: s.id, x: s.x, z: clamp(s.z + 2.5, -4.4, 4.4) } };
     const target = [...d.points].sort(
-      (x, y) => (x.owner === id ? 3 : 0) + dist(s, x) - (y.owner === id ? 3 : 0) - dist(s, y)
+      (x, y) => (x.owner === id ? 3 : 0) + dist(s, x) - (y.owner === id ? 3 : 0) - dist(s, y),
     )[0];
     return {
       action: {
@@ -542,7 +561,7 @@ function renderChandeliers(a: Arena) {
         interactive: !q.broken,
         data: { load: q.load, strength: q.strength, broken: q.broken },
         color: q.strength < 0.3 ? '#ed6a76' : '#d5ae65',
-      })
+      }),
     ),
     ...d.gates.map((z, i) =>
       entity(`gate-${i}`, 'hoop', 0, 2.6, z, {
@@ -551,7 +570,7 @@ function renderChandeliers(a: Arena) {
         sz: 0.1,
         label: String(i + 1),
         color: '#d9b467',
-      })
+      }),
     ),
     ...a.players.flatMap((p) => {
       const s = playerData<Swing>(p),
@@ -711,7 +730,7 @@ const chandeliers: GameModule = {
           !q.broken &&
           q.id !== s.anchor &&
           q.z < p.z - 0.3 &&
-          Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 4.3
+          Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 4.3,
       )
       .sort((x, y) => x.z - y.z);
     if (candidates[0])
@@ -779,7 +798,7 @@ function renderLift(a: Arena) {
         sz: 2.3,
         label: String(i),
         interactive: true,
-      })
+      }),
     ),
     ...a.players.flatMap((p) => {
       const c = playerData<Cabin>(p);
@@ -813,7 +832,7 @@ function renderLift(a: Arena) {
             color: COLORS[q.destination % 6],
             label: `${q.destination}`,
             data: { destination: q.destination, weight: q.weight },
-          }
+          },
         );
       }),
   ];
@@ -902,7 +921,7 @@ const lift: GameModule = {
             }
           // Server order is deterministic; each shared passenger is assigned once.
           const waiting = d.passengers.find(
-            (q) => q.owner === null && !q.delivered && q.floor === f && c.weight + q.weight <= 6
+            (q) => q.owner === null && !q.delivered && q.floor === f && c.weight + q.weight <= 6,
           );
           if (waiting) {
             waiting.owner = p.id;
@@ -940,7 +959,7 @@ const lift: GameModule = {
       ...new Set(
         cargo.length
           ? cargo.map((q) => q.destination)
-          : d.passengers.filter((q) => !q.owner && !q.delivered).map((q) => q.floor)
+          : d.passengers.filter((q) => !q.owner && !q.delivered).map((q) => q.floor),
       ),
     ];
     const cost = (f: number) =>
@@ -1019,7 +1038,7 @@ function renderBilliards(a: Arena) {
         sz: 0.35,
         color: '#fff4c7',
         data: { vx: b.vx, vz: b.vz },
-      })
+      }),
     ),
   ];
 }
@@ -1101,7 +1120,7 @@ const billiards: GameModule = {
           p = [...a.players].sort(
             (p, q) =>
               Math.abs(angleDifference(t, playerData<Paddle>(p).center)) -
-              Math.abs(angleDifference(t, playerData<Paddle>(q).center))
+              Math.abs(angleDifference(t, playerData<Paddle>(q).center)),
           )[0],
           s = playerData<Paddle>(p);
         if (
@@ -1249,7 +1268,7 @@ function renderBanquet(a: Arena) {
           sy: q.height,
           sz: q.radius * 2,
           data: { tiltX: d.tiltX, tiltZ: d.tiltZ, settled: q.settled > 1, fallen: q.fallen },
-        })
+        }),
       ),
     ...a.players.map((p) =>
       entity(`plate-${p.id}`, 'platform', p.x, -0.1, p.z, {
@@ -1258,7 +1277,7 @@ function renderBanquet(a: Arena) {
         sz: 1.3,
         color: COLORS[p.seat],
         data: { danger: playerData<BanquetPlayer>(p).danger, fallen: !p.alive },
-      })
+      }),
     ),
   ];
 }
@@ -1386,13 +1405,13 @@ const banquet: GameModule = {
       p.score = owned.reduce(
         (total, q) =>
           total + (q.kind === 'cup' ? 10 + Math.max(0, q.y - 1) * 14 : q.kind === 'teapot' ? 4 : 2),
-        0
+        0,
       );
       p.progress = owned.filter((q) => q.kind === 'cup').length;
       b.best = Math.max(b.best, p.score);
       const localTilt = Math.abs(
         Math.sin(d.tiltX) * Math.cos((p.seat / a.players.length) * TAU) -
-          Math.sin(d.tiltZ) * Math.sin((p.seat / a.players.length) * TAU)
+          Math.sin(d.tiltZ) * Math.sin((p.seat / a.players.length) * TAU),
       );
       b.danger = clamp(b.danger + (localTilt > 0.18 ? dt * 0.7 : -dt * 0.25), 0, 1);
       if (b.danger >= 1 && p.alive) eliminate(a, p, 'fall');
@@ -1430,7 +1449,7 @@ const banquet: GameModule = {
       1,
       ...d.dishes
         .filter((q) => !q.fallen && dist(q, { x, z }) < q.radius + size.radius)
-        .map((q) => q.y + q.height / 2)
+        .map((q) => q.y + q.height / 2),
     );
     if (highest > 4.8) return false;
     d.dishes.push({

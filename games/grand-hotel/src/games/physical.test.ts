@@ -38,7 +38,7 @@ function step(a: Arena, seconds: number, inputs: Record<string, HotelInput> = {}
 function act(
   a: Arena,
   id: string,
-  payload: Parameters<NonNullable<typeof physicalModules.ricochet>['act']>[2]
+  payload: Parameters<NonNullable<typeof physicalModules.ricochet>['act']>[2],
 ) {
   return physicalModules[a.gameId]!.act(a, id, payload);
 }
@@ -50,12 +50,54 @@ describe('Grand Hotel physical geometry', () => {
   });
   it('compares paddle angles correctly at the 2pi seam', () => {
     expect(
-      Math.abs(physicalInternals.angleDifference(Math.PI - 0.05, -Math.PI + 0.05))
+      Math.abs(physicalInternals.angleDifference(Math.PI - 0.05, -Math.PI + 0.05)),
     ).toBeCloseTo(0.1);
   });
 });
 
 describe('Ricochet', () => {
+  for (const count of [2, 3, 4, 5, 6])
+    it(`${count} starting guests clear every pedestal, blocker, each other and the arena boundary`, () => {
+      const playerRadius = 0.3;
+      for (const seed of [1, 17, 123456])
+        for (let variant = 0; variant < 10; variant++) {
+          const a = arena('ricochet', count, seed, variant);
+          const blockers = a.entities.filter((e) => e.kind === 'pedestal' || e.kind === 'cover');
+          expect(blockers).toHaveLength(4);
+          for (const p of a.players) {
+            // Use the circumscribed radius of the rendered rectangular footprint,
+            // so a clear circular collider cannot still overlap a visible corner.
+            for (const blocker of blockers) {
+              const blockerRadius = Math.hypot(blocker.sx!, blocker.sz!) / 2;
+              expect(Math.hypot(p.x - blocker.x, p.z - blocker.z)).toBeGreaterThan(
+                playerRadius + blockerRadius + 0.1,
+              );
+            }
+            expect(Math.abs(p.x) + playerRadius).toBeLessThan(4.45);
+            expect(Math.abs(p.z) + playerRadius).toBeLessThan(4.45);
+            for (const other of a.players.filter((q) => q.id !== p.id))
+              expect(Math.hypot(p.x - other.x, p.z - other.z)).toBeGreaterThan(
+                playerRadius * 2 + 0.1,
+              );
+          }
+          const radii = a.players.map((p) => Math.hypot(p.x, p.z));
+          expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(1e-9);
+          const angles = a.players.map((p) => Math.atan2(p.x, p.z)).sort((x, y) => x - y);
+          for (let i = 1; i < angles.length; i++)
+            expect(angles[i] - angles[i - 1]).toBeCloseTo((Math.PI * 2) / count, 9);
+        }
+    });
+  it('reproduces the spawn layout but does not reserve the same geometric slot for one seat', () => {
+    const positions = (a: Arena) => a.players.map((p) => [p.x, p.z]);
+    expect(positions(arena('ricochet', 6, 123, 0))).toEqual(
+      positions(arena('ricochet', 6, 123, 0)),
+    );
+    const guestStarts = Array.from({ length: 10 }, (_, variant) => {
+      const p = arena('ricochet', 6, 123, variant).players[0];
+      return `${p.x.toFixed(6)},${p.z.toFixed(6)}`;
+    });
+    expect(new Set(guestStarts).size).toBeGreaterThan(3);
+  });
   it('shoots a visible opponent, spends finite ammo and prevents repeated immediate fire', () => {
     const a = arena('ricochet');
     a.players[0].x = -2;
@@ -111,7 +153,7 @@ describe('Full House', () => {
     expect(act(a, 'p0', { kind: 'command', target: 'all', x: 100, z: -100 })).toBe(true);
     const squads = a.data.squads as { owner: string; tx: number; tz: number }[];
     expect(squads.filter((s) => s.owner === 'p0').every((s) => s.tx <= 4.5 && s.tz === -4.5)).toBe(
-      true
+      true,
     );
   });
   it('captures a point only after presence and scores held time', () => {
@@ -144,11 +186,11 @@ describe('Chandeliers', () => {
     step(a, 1);
     const p = a.players[0],
       anchor = (a.data.anchors as { id: string; x: number; y: number; z: number }[]).find(
-        (q) => q.id === p.data.anchor
+        (q) => q.id === p.data.anchor,
       )!;
     expect(Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z)).toBeCloseTo(
       p.data.length as number,
-      3
+      3,
     );
   });
   it('release changes the physical trajectory, and an unrescued fall ends the round', () => {
@@ -188,7 +230,7 @@ describe('Lift', () => {
     const a = arena('lift');
     step(a, 1);
     const passenger = (a.data.passengers as { owner: string | null; destination: number }[]).find(
-      (q) => q.owner === 'p0'
+      (q) => q.owner === 'p0',
     )!;
     expect(passenger).toBeTruthy();
     expect(act(a, 'p0', { kind: 'floor', value: passenger.destination })).toBe(true);
