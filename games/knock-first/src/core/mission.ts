@@ -285,7 +285,15 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   }
   if(a.kind==='human'&&!a.connected&&!a.assistant&&a.disconnectedAt!==null&&s.time-a.disconnectedAt>=10){a.assistant=true;a.input=NEUTRAL(a.controllerEpoch,a.input.seq);a.botNextAt=s.time+0.6;addEvent(s,'assistantJoined',{actorId:a.id});}
   if(a.kind!=='bot'&&!a.assistant)continue;
-  if(a.status!=='active'){botInput(s,a,{x:0,z:0});continue;}
+  if(a.status!=='active'){
+   botInput(s,a,{x:0,z:0});
+   // A downed partner uses the same explicit help mark available to a human.
+   if(a.status==='downed'&&s.time>=a.botNextAt){
+    a.botNextAt=s.time+8;
+    botCommand(s,a,{type:'mark',kind:'help'});
+   }
+   continue;
+  }
   if(s.phase==='preparation'){a.ready=true;botInput(s,a,{x:0,z:0});continue;}
   if(yieldToHuman(s,level,a))continue;
   if(s.time<a.botNextAt){if(a.hold)botInput(s,a,{x:0,z:0},{hand:true});continue;}

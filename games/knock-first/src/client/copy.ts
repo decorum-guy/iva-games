@@ -21,6 +21,8 @@ export const ROUTE_COPY: Record<RouteId, { name: [string, string]; note: [string
 export const DIFFICULTY_COPY: Record<Difficulty, [string, string]> = { calm: ['Спокойно', 'Calm'], normal: ['Обычная', 'Normal'], tense: ['Напряжённо', 'Tense'] };
 export const BOT_NAMES = ['Кедр', 'Сова', 'Маяк', 'Лён', 'Север'];
 export const BOT_NAMES_EN = ['Cedar', 'Owl', 'Beacon', 'Linen', 'North'];
+export const crewName = (member: { kind: 'human' | 'bot'; seatIndex: number; name: string }, language: Locale): string =>
+  member.kind === 'bot' ? (language === 'ru' ? BOT_NAMES : BOT_NAMES_EN)[member.seatIndex] ?? member.name : member.name;
 export const label = (tuple: readonly [string, string], lang: Locale): string => tuple[lang === 'ru' ? 0 : 1];
 const notices: Record<string, [string, string]> = {
   NETWORK: ['Нет связи. Возвращаемся в вылазку…', 'Connection lost. Returning to the mission…'],

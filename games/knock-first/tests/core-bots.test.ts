@@ -7,6 +7,19 @@ describe('bots use the same controller, handles and geometry',()=>{
  it('joins a visible human-held battery through the actual free handle',()=>{const s=mixed(),l=getLevel('archive'),b=s.batteries[0],a=s.actors[0];b.position={...l.zones.find(z=>z.id==='L')!.center};b.zoneId='L';b.lastStable={...b.position};a.position=batteryHandlePositions(b,true)[0];a.zoneId='L';expect(applyCommand(s,a.id,{actionId:'take',controllerEpoch:a.controllerEpoch,payload:{type:'takeHandle',batteryId:b.id,handle:0}}).ok).toBe(true);for(let i=0;i<180;i++)stepMission(s);expect(b.holders).toContain('p1');expect(b.leader).toBe('p0');expect(viewForParticipant(s,'p0').team.find(t=>t.id==='p1')!.kind).toBe('bot');});
  it('revives a visible downed teammate through a sustained two-second hold',()=>{const s=mixed(),human=s.actors[0],bot=s.actors[1];human.position={...bot.position,x:bot.position.x+0.7};human.status='downed';human.downedRemaining=32;for(let i=0;i<100;i++)stepMission(s);expect(human.status).toBe('active');expect(bot.saves).toBe(1);expect(s.events.filter(e=>e.type==='revived')).toHaveLength(1);});
  it('does not receive an unseen battery coordinate in its comparable view',()=>{const s=mixed();const v=viewForParticipant(s,'p1');expect(v.batteries).toEqual([]);expect(v.listener).toBeNull();expect(s.actors[1].knownBatteries).toEqual([]);});
+ it('a downed bot calls for help through its own legal mark without exposing other hidden actors',()=>{
+  const s=mixed(),bot=s.actors[1];bot.position={x:0,y:0,z:18};bot.zoneId='C';bot.status='downed';bot.downedRemaining=32;
+  expect(viewForParticipant(s,'p0').actors).toEqual([]);
+  for(let i=0;i<60;i++)stepMission(s);
+  const view=viewForParticipant(s,'p0');
+  expect(view.marks).toHaveLength(1);
+  expect(view.marks[0]).toMatchObject({actorId:bot.id,kind:'help',position:bot.position,zoneId:'C'});
+  expect(view.actors).toEqual([]);
+  expect(view.listener).toBeNull();
+  for(let i=0;i<540;i++)stepMission(s);
+  expect(s.events.filter(e=>e.type==='mark'&&e.actorId===bot.id)).toHaveLength(3);
+  expect(viewForParticipant(s,'p0').marks.some(m=>m.actorId===bot.id)).toBe(true);
+ });
  it('free bots explore a physical neighboring room while an idle human stays in the lift',()=>{const s=mixed();for(let i=0;i<900;i++)stepMission(s);const bot=s.actors[1];expect(bot.seenZones.length).toBeGreaterThan(1);expect(bot.zoneId).not.toBe('L');expect(floorAt(getLevel('archive'),bot.position.x,bot.position.z)).not.toBeNull();});
  it('interrupts a held rescue when the visible Listener approaches instead of repeatedly sacrificing the helper',()=>{const s=mixed(),human=s.actors[0],bot=s.actors[1];human.position={x:18,y:0,z:36};human.zoneId='H';human.status='downed';human.downedRemaining=25;bot.position={x:18.7,y:0,z:36};bot.zoneId='H';bot.hold={type:'revive',targetId:human.id,progress:0.9,duration:2,origin:{...bot.position}};bot.input.hand=true;bot.botNextAt=s.time;s.listener.position={x:20.4,y:0,z:36};s.listener.zoneId='H';s.listener.yaw=Math.PI/2;stepMission(s);expect(bot.hold).toBeNull();expect(bot.input.hand).toBe(false);expect(['avoid','blocked']).toContain(bot.botIntent);expect(bot.saves).toBe(0);expect(human.status).toBe('downed');});
  it('bases danger memory behind a closed door on the received portal cue',()=>{const s=mixed(),human=s.actors[0],bot=s.actors[1];human.position={x:11.7,y:0,z:18};human.zoneId='X';human.status='downed';human.downedRemaining=25;bot.position={x:11,y:0,z:18};bot.zoneId='X';bot.botNextAt=s.time;s.listener.position={x:18,y:0,z:0};s.listener.zoneId='I';emitNoise(s,'chase',{x:7,y:1.4,z:18},54,2);stepMission(s);expect(bot.botThreat?.observed).toBe(false);expect(bot.botThreat?.position.x).toBe(9);expect(bot.hold).toBeNull();expect(bot.saves).toBe(0);});
