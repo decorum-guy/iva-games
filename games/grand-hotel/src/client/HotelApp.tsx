@@ -209,6 +209,8 @@ function Hotel({
   const actRef = useRef<(a: GameAction) => void>(() => {});
   const activeRef = useRef(false);
   activeRef.current = screen === 'play' && !paused && !options && !help && !confirmExit;
+  const obscuredRef = useRef(false);
+  obscuredRef.current = paused || options || help || confirmExit || screen === 'setup';
   const act = useCallback(
     (action: GameAction) => {
       void audioRef.current?.unlock();
@@ -355,29 +357,29 @@ function Hotel({
       return;
     }
     let handle = 0,
-      ui = 0,
+      lastFrame = performance.now(),
+      renderedPhase = '',
       save = 0;
     const clock = new PracticeClock();
     const visibility = () => clock.reset(performance.now());
     document.addEventListener('visibilitychange', visibility);
-    const frame = (now: number) => {
+    // The authoritative local clock and HUD must keep working independently
+    // of expensive WebGL frames. No rendering is needed underneath a modal.
+    const tick = () => {
+      const now = performance.now();
       const localActive =
         !!localRef.current &&
         screenRef.current === 'play' &&
         !pausedRef.current &&
         document.visibilityState !== 'hidden';
-      const { simulationMs, animationSeconds: dt } = clock.sample(now, localActive);
-      ui += dt;
+      const { simulationMs } = clock.sample(now, localActive);
       save += simulationMs / 1000;
-      if (localRef.current && localActive) {
+      if (localRef.current && localActive && simulationMs > 0) {
         for (let remaining = simulationMs; remaining > 0; remaining -= 250)
           advanceHotel(localRef.current, Math.min(250, remaining));
-        if (ui >= 1 / 20) {
-          const v = getHotelView(localRef.current, YOU);
-          viewRef.current = v;
-          setView(v);
-          ui = 0;
-        }
+        const v = getHotelView(localRef.current, YOU);
+        viewRef.current = v;
+        setView(v);
         if (save > 1) {
           try {
             localStorage.setItem(SAVE, JSON.stringify(localRef.current));
@@ -387,12 +389,28 @@ function Hotel({
           save = 0;
         }
       }
+      if (document.visibilityState !== 'hidden') audioRef.current?.update(viewRef.current);
+    };
+    const timer = setInterval(tick, 50);
+    const frame = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
+      lastFrame = now;
       try {
-        scene.update(viewRef.current, dt);
-        audioRef.current?.update(viewRef.current);
+        const current = viewRef.current;
+        const phase = `${current.arena.gameId}:${current.phaseId}`;
+        const moving = activeRef.current && current.phase === 'playing';
+        if (
+          document.visibilityState !== 'hidden' &&
+          !obscuredRef.current &&
+          (moving || scene.needsRender || phase !== renderedPhase)
+        ) {
+          scene.update(current, dt);
+          renderedPhase = phase;
+        }
       } catch (e) {
         setWebglError(e instanceof Error ? e.message : 'Scene error');
         cancelAnimationFrame(handle);
+        clearInterval(timer);
         return;
       }
       handle = requestAnimationFrame(frame);
@@ -400,6 +418,7 @@ function Hotel({
     handle = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(handle);
+      clearInterval(timer);
       document.removeEventListener('visibilitychange', visibility);
       scene.dispose();
       sceneRef.current = null;

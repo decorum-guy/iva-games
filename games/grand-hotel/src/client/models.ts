@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameId } from '../types';
+import { batchRigidMeshes } from './rigid-batching';
 
 /** Original, code-authored production geometry for Grand Hotel. No downloaded models. */
 export const HOTEL_PALETTE = {
@@ -36,7 +36,6 @@ export class HotelArt {
   private readonly materials = new Map<string, THREE.Material>();
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly textures = new Set<THREE.Texture>();
-  private batchSerial = 0;
   readonly palette = HOTEL_PALETTE;
 
   mat(color: string, metal = 0, rough = 0.6, emissive = false): THREE.MeshStandardMaterial {
@@ -64,6 +63,8 @@ export class HotelArt {
           opacity,
           depthWrite: opacity === 1,
           side: THREE.DoubleSide,
+          // These materials are used on flat rings/planes, with no back-to-front layers.
+          forceSinglePass: true,
         }),
       );
     return this.materials.get(key) as THREE.MeshBasicMaterial;
@@ -236,43 +237,12 @@ export class HotelArt {
 
   /** Bake only static meshes into material batches; character joints and interaction roots remain intact. */
   batchStatic(group: THREE.Group, shallow = false): void {
-    group.updateMatrixWorld(true);
-    const inverse = group.matrixWorld.clone().invert();
-    const buckets = new Map<string, THREE.Mesh[]>();
-    const keep = new Set(['closed-goal', 'obscuring-curtain', 'stage-cue-mark']);
-    const visit = (node: THREE.Object3D) => {
-      if (keep.has(node.name)) return;
-      if (
-        node instanceof THREE.Mesh &&
-        !(node instanceof THREE.InstancedMesh) &&
-        !Array.isArray(node.material) &&
-        !node.material.transparent
-      ) {
-        const key = `${node.material.uuid}:${!!node.geometry.index}:${Object.keys(node.geometry.attributes).sort().join(',')}`;
-        const list = buckets.get(key) ?? [];
-        list.push(node);
-        buckets.set(key, list);
-      }
-      if (!shallow) for (const child of node.children) visit(child);
-    };
-    for (const child of group.children) visit(child);
-    for (const meshes of buckets.values()) {
-      if (meshes.length < 2) continue;
-      const sources = meshes.map((mesh) =>
-        mesh.geometry
-          .clone()
-          .applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)),
-      );
-      const merged = mergeGeometries(sources, false);
-      for (const source of sources) source.dispose();
-      if (!merged) continue;
-      this.geometries.set(`batch-${++this.batchSerial}`, merged);
-      const combined = this.mesh(merged, meshes[0].material as THREE.Material);
-      combined.castShadow = meshes.some((m) => m.castShadow);
-      combined.receiveShadow = meshes.some((m) => m.receiveShadow);
-      for (const mesh of meshes) mesh.removeFromParent();
-      group.add(combined);
-    }
+    batchRigidMeshes(group, {
+      shallow,
+      protectedNames: new Set(['closed-goal', 'obscuring-curtain', 'stage-cue-mark']),
+      materialCache: this.materials,
+      geometryCache: this.geometries,
+    });
   }
 
   createCharacter(color: string, seat = 0): CharacterRig {
@@ -461,6 +431,8 @@ export class HotelArt {
       this.box(g, [x, 0.55, 0.14], [0.04, 0.2, 0.04], HOTEL_PALETTE.gold, 0.6);
     }
     this.sphere(g, [0, 1.24, -0.2], [0.07, 0.07, 0.05], HOTEL_PALETTE.gold, 0.7);
+    // Chairs also attach directly to memory-game guests, outside entity batching.
+    this.batchStatic(g);
     return g;
   }
   createCup(color = HOTEL_PALETTE.ivory): THREE.Group {
@@ -1153,6 +1125,7 @@ export class HotelArt {
       this.diamond(g, [0, 0.42, 0], [0.18, 0.22, 0.18], HOTEL_PALETTE.gold);
       g.userData.unknownKind = kind;
     }
+    if (kind === 'saw') this.batchStatic(g);
     return g;
   }
 

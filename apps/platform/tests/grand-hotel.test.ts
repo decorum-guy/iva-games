@@ -11,6 +11,7 @@ import type { HotelView } from '../../../games/grand-hotel/src/types';
 import { PlatformService } from '../src/service';
 import { createPlatformHttpServer } from '../src/http';
 import { MemoryMailbox } from '../src/mail';
+import type { Room } from '../src/types';
 
 const ORIGIN='http://hotel.test';
 type Snapshot = Extract<LiveServerFrame,{type:'snapshot'}>;
@@ -34,11 +35,11 @@ class HotelPeer {
 }
 interface Fixture {
   directory:string;runtime:HotelRuntime;platform:PlatformService;server:ReturnType<typeof createPlatformHttpServer>;
-  endpoint:string;roomId:string;matchId:string;players:{playerId:string;token:string}[];peers:HotelPeer[];
+  endpoint:string;roomId:string;matchId:string;beforeJoinRevision:number;players:{playerId:string;token:string}[];peers:HotelPeer[];
   tick(ms:number):void;
 }
 const fixtures:Fixture[]=[];
-async function fixture():Promise<Fixture>{
+async function fixture({start=true,bot=false}:{start?:boolean;bot?:boolean}={}):Promise<Fixture>{
   const directory=await mkdtemp(join(tmpdir(),'hotel-network-'));let time=Date.now();
   const runtime=new HotelRuntime({databasePath:join(directory,'hotel.sqlite'),now:()=>time,autoTick:false});
   const mailbox=new MemoryMailbox();
@@ -51,15 +52,19 @@ async function fixture():Promise<Fixture>{
     players.push({playerId:result.user.playerId,token:result.token});
   }
   const [a,b]=players;const friend=platform.requestFriend(a.playerId,b.playerId);platform.respondFriend(b.playerId,friend.requestId,'accept');
-  let room=platform.createRoom(a.playerId,{gameId:'grand-hotel',capacity:2,settings:{mode:'custom',playlist:[{gameId:'second-take',rounds:1}],shuffle:false}});
+  let room=platform.createRoom(a.playerId,{gameId:'grand-hotel',capacity:bot?3:2,settings:{mode:'custom',playlist:[{gameId:'second-take',rounds:1}],shuffle:false}});
+  if(bot) room=platform.addBot(a.playerId,room.roomId,{difficulty:'normal',expectedRevision:room.revision});
+  const beforeJoinRevision=room.revision;
   const invitation=platform.invite(a.playerId,room.roomId,b.playerId);platform.acceptInvitation(b.playerId,invitation.invitationId);
   room=platform.joinRoom(b.playerId,room.roomId);
-  platform.setReady(a.playerId,room.roomId,{ready:true,expectedRevision:room.revision});
-  platform.setReady(b.playerId,room.roomId,{ready:true,expectedRevision:room.revision});
-  platform.startRoom(a.playerId,room.roomId,{expectedRevision:room.revision});await platform.reconcile();room=platform.getRoom(a.playerId,room.roomId);
+  if(start) {
+    platform.setReady(a.playerId,room.roomId,{ready:true,expectedRevision:room.revision});
+    platform.setReady(b.playerId,room.roomId,{ready:true,expectedRevision:room.revision});
+    platform.startRoom(a.playerId,room.roomId,{expectedRevision:room.revision});await platform.reconcile();room=platform.getRoom(a.playerId,room.roomId);
+  }
   const server=createPlatformHttpServer(platform,{publicOrigin:ORIGIN,allowedHosts:['hotel.test'],secureCookies:false});
   await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const f:Fixture={directory,runtime,platform,server,endpoint:`http://127.0.0.1:${(server.address() as AddressInfo).port}`,roomId:room.roomId,matchId:room.matchId!,players,peers:[],
+  const f:Fixture={directory,runtime,platform,server,endpoint:`http://127.0.0.1:${(server.address() as AddressInfo).port}`,roomId:room.roomId,matchId:room.matchId??'',beforeJoinRevision,players,peers:[],
     tick(ms){for(let i=0;i<ms;i+=50){time+=Math.min(50,ms-i);runtime.pump();}}};
   fixtures.push(f);return f;
 }
@@ -80,6 +85,25 @@ function http(f:Fixture,seat:number,path:string,body?:unknown):Promise<{status:n
 afterEach(async()=>{for(const f of fixtures){for(const p of f.peers)p.ws.terminate();await f.server.shutdown();await f.platform.settle();f.runtime.close();f.platform.close();await rm(f.directory,{recursive:true,force:true});}fixtures.length=0;});
 
 describe('Grand Hotel through the real platform HTTP/WebSocket gateway',()=>{
+  it('rejects readiness based on the pre-join roster and accepts a deliberate retry after refreshing the room',async()=>{
+    const f=await fixture({start:false,bot:true});
+    const stale=await http(f,0,`/api/platform/v1/rooms/${f.roomId}/ready`,{ready:true,expectedRevision:f.beforeJoinRevision});
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({error:{code:'STALE_REVISION'}});
+    const refreshed=await http(f,0,`/api/platform/v1/rooms/${f.roomId}`);
+    expect(refreshed.status).toBe(200);
+    const room=refreshed.body.room as Room;
+    expect(room.members).toHaveLength(3);
+    expect(room.revision).toBe(f.beforeJoinRevision+1);
+    expect(room.members.find(p=>p.playerId===f.players[0].playerId)?.ready).toBe(false);
+    for(const seat of [0,1]) {
+      const ready=await http(f,seat,`/api/platform/v1/rooms/${f.roomId}/ready`,{ready:true,expectedRevision:room.revision});
+      expect(ready.status).toBe(200);
+      expect((ready.body.room as Room).revision).toBe(room.revision);
+    }
+    expect(f.platform.getRoom(f.players[0].playerId,f.roomId).members.every(p=>p.ready)).toBe(true);
+  });
+
   it('delivers independent views, accepts both humans from one revision and replays a lost receipt over HTTP',async()=>{
     const f=await fixture();const a=await peer(f),b=await peer(f,1);
     const sa=await a.snapshot(),sb=await b.snapshot();const va=sa.view as HotelView,vb=sb.view as HotelView;

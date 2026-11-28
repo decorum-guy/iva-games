@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { GAMES } from '../src/catalog';
 import {
   accountFixture, auditPage, beginTrial, expectRenderedScene, finishEvening,
-  hotelDiagnostics, login, observeViews, playTrial, post, selectOnlyGame,
+  hotelDiagnostics, login, observeViews, playTrial, post, sampleHotelFrames, selectOnlyGame,
 } from './helpers';
 
 test.afterEach(async({browser},testInfo)=>{
@@ -53,6 +53,7 @@ test('guest: programme validation, modal keyboard focus, real pause and saved-ro
   const audit = auditPage(page);
   await page.goto('/grand-hotel');
   await expectRenderedScene(page);
+  void sampleHotelFrames(page,'programme-menu');
   await page.getByRole('button',{name:'Начать вечер',exact:true}).click();
   const programme = page.getByRole('dialog',{name:'Программа вечера',exact:true});
   await expect(programme.locator('.hotel-programme-total')).toContainText('12 испытаний · 32 раунда');
@@ -176,7 +177,12 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await invitation.getByRole('button',{name:'Принять',exact:true}).click();
     await invitation.getByRole('button',{name:'Войти в комнату',exact:true}).click();
     await expect(b).toHaveURL(roomURL);
-    // Sequential readiness avoids intentionally racing unrelated lobby edits.
+    // The host's room polls independently. B reaching the room does not mean
+    // A has received the roster revision created by the join. A person first
+    // sees the new guest, then confirms readiness for that roster/settings.
+    await expect(a.locator('.seat-row').filter({hasText:boris.displayName})).toBeVisible();
+    await expect(a.locator('.room-heading')).toContainText('3/3 участников');
+    // Ready flags do not change the roster/settings revision.
     await a.getByRole('button',{name:'Я готов',exact:true}).click();
     await expect(a.getByRole('button',{name:'Пока не готов',exact:true})).toBeVisible();
     await b.getByRole('button',{name:'Я готов',exact:true}).click();
@@ -193,6 +199,8 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await expect(b.getByRole('button',{name:'Я готов. Открывайте!',exact:true})).toBeEnabled();
     await b.getByRole('button',{name:'Я готов. Открывайте!',exact:true}).click();
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
+    void sampleHotelFrames(a,'online-alice');
+    void sampleHotelFrames(b,'online-boris');
     await a.getByRole('button',{name:'Этаж 4',exact:true}).click();
     await b.getByRole('button',{name:'Этаж 2',exact:true}).click();
     await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);

@@ -38,3 +38,17 @@ The inspection led to these corrections:
 **Known overlap:** in the four-bot Chandelier sample at three simulated seconds, two guests sharing each anchor have nearly identical trajectories; their X positions differ by about 0.128 world units, so their meshes overlap in pairs. This is present in the public engine state. The renderer does not move guests away from authoritative positions to conceal it. Name sprites are outside the offline export.
 
 This review does not establish live input, animation continuity, visibility from every position, mobile rendering, measured performance, browser recovery, audio or release acceptance. React HUD, sprite labels, rhythm notes and some runtime markers/effects are not included in these renders. All scripts, state snapshots, exported meshes, contact sheets and before/after images remain ignored QA files and are excluded from the production bundle; no browser workaround was used.
+
+### Geometry optimization audit
+
+A source-based audit compared the same twelve public engine states with four and six participants, before and after rigid batching changes. Opaque meshes with matching PBR parameters now share a batch even when their diffuse colours differ: the original linear colours are stored in vertex attributes. Joint groups and entity ownership roots remain separate. Transparent projections and named runtime controls stay mutable; merged geometry/material caches reuse identical rigid assemblies. Flat transparent rings and planes retain both visible faces while using a single rendering pass. Guest-mounted memory-game chairs and saws also receive rigid batching.
+
+| Sample | Estimated main colour calls, before → after | Shadow-pass candidates, before → after | Triangles, unchanged |
+|---|---:|---:|---:|
+| Second Take, 4 participants, 9.25 s | 307 → 130 | 285 → 116 | 70,736 |
+| Uninsured Lift, 6 participants, 12 s | 817 → 461 | 700 → 388 | 213,440 |
+| Silent Cinema, 4 participants, guessing at 27 s; one visible actor | 56 → 32 | 49 → 27 | 31,604 |
+
+Triangle counts are identical before and after in **all 24 sampled states**. These are unculled estimates from the actual source geometry, including label counts but excluding transient VFX and auxiliary markers. They are **not `renderer.info` measurements, FPS results, or new visual acceptance**; shadow candidates are reported separately because the actual shadow pass depends on visibility and quality settings. The ignored QA JSON files retain the complete comparison.
+
+Seven pure tests verify world-space surfaces and bounds, linear colours/PBR state, independent joint poses, raycast hit positions and ownership, protected controls and mutable projections, incompatible material/shadow state, immutable geometry reuse and the articulated guest draw-object budget. A separate scene-scheduling change stops continuous drawing behind menus and modal overlays while retaining the selected rendering quality during active play. No scene detail or triangle count was removed to obtain the reductions above.

@@ -6,8 +6,41 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GAMES } from '../src/catalog';
 import type { GameId, HotelView } from '../src/types';
+import { decodeScenePng,measureScenePixels,scenePixelFailures } from './scene-pixels';
 
 const observedErrors = new WeakMap<Page,string[]>();
+interface FrameSample { frames:number;medianIntervalMs:number|null;maxIntervalMs:number|null }
+const observedFrames = new WeakMap<Page,FrameSample>();
+
+/** Measure ordinary callbacks without touching the game clock, preferences or
+ * state. It runs alongside controls and adds no wait to the action sequence. */
+export async function sampleHotelFrames(page:Page,label:string):Promise<void> {
+  try {
+    const sample=await page.evaluate(()=>new Promise<FrameSample>(resolve=>{
+      const started=performance.now(),intervals:number[]=[];
+      let frames=0,last:number|null=null,handle=0,done=false;
+      const finish=()=>{
+        if(done)return;done=true;cancelAnimationFrame(handle);clearTimeout(limit);
+        const sorted=[...intervals].sort((a,b)=>a-b),middle=Math.floor(sorted.length/2);
+        const median=sorted.length ? sorted.length%2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2 : null;
+        resolve({frames,medianIntervalMs:median===null?null:Math.round(median*10)/10,
+          maxIntervalMs:sorted.length?Math.round(sorted[sorted.length-1]*10)/10:null});
+      };
+      const frame=(now:number)=>{
+        frames++;if(last!==null)intervals.push(now-last);last=now;
+        if(now-started>=1500)finish();else handle=requestAnimationFrame(frame);
+      };
+      const limit=setTimeout(finish,2000);
+      handle=requestAnimationFrame(frame);
+    }));
+    observedFrames.set(page,sample);
+    console.log(`Grand Hotel rAF ${label}:`,JSON.stringify(sample));
+  } catch {
+    // Tab close/reload may interrupt this read-only measurement. Never invent
+    // a replacement sample or use its absence to pass a gameplay assertion.
+  }
+}
+
 function conciseError(message:string):string {
   return message.replace(/data:font\/[^;\s]+;base64,[A-Za-z0-9+/=]+/g,'data:font/[base64 omitted]').slice(0,1500);
 }
@@ -18,7 +51,16 @@ export function auditPage(page: Page) {
   page.on('console', message => {
     if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(conciseError(message.text()));
   });
-  page.on('response', response => { if (response.status() >= 500) errors.push(`${response.status()} ${response.url()}`); });
+  page.on('response', response => {
+    if(response.status()<400)return;
+    const path=new URL(response.url()).pathname;
+    if(path==='/favicon.ico')return;
+    const index=errors.push(`${response.status()} ${response.request().method()} ${path}`)-1;
+    if(path.startsWith('/api/platform/')) void response.json().then((body:unknown)=>{
+      const code=(body as {error?:{code?:unknown}}|null)?.error?.code;
+      if(typeof code==='string') errors[index]+=` (${code})`;
+    }).catch(()=>{});
+  });
   return { assertClean: () => expect(errors, 'No application, renderer or server errors').toEqual([]) };
 }
 
@@ -31,51 +73,62 @@ export async function hotelDiagnostics(page:Page):Promise<unknown> {
     const dom=await page.evaluate(()=>({
       visibility:document.visibilityState,
       timer:document.querySelector('.hotel-clock')?.textContent?.trim() ?? null,
+      stage:document.querySelector('.hotel-control-title')?.textContent?.trim() ?? null,
       phase:document.querySelector('.hotel-results .hotel-eyebrow')?.textContent?.trim()
         ?? document.querySelector('.hotel-briefing .hotel-eyebrow')?.textContent?.trim()
         ?? (document.querySelector('.hotel-game-controls') ? 'playing' : 'menu-or-dialog'),
       controlCount:document.querySelectorAll('.hotel-game-controls button').length,
     }));
-    return {...dom,errors};
+    return {...dom,frames:observedFrames.get(page)??null,errors};
   } catch(error) {
     return {timer:null,phase:'unavailable',controlCount:0,errors:[...errors,conciseError(String(error))]};
   }
 }
 
-/** Reads the actual rendered WebGL framebuffer. It does not create a renderer,
- * change scene state, choose alternate graphics flags or accept a 2D fallback.
- * Pixel diversity detects missing/blank rendering; it is not artistic approval.
+/** Reads the displayed composited canvas in memory. The default WebGL buffer
+ * may legally be cleared after presenting a render-on-demand frame. No forced
+ * render, scene access, preserveDrawingBuffer, graphics flags or 2D fallback.
+ * This is a technical nonblank-scene gate, not artistic approval.
  */
 export async function expectRenderedScene(page: Page): Promise<void> {
   await expect(page.locator('.hotel-webgl-error'), 'The game must not show its WebGL failure screen').toBeHidden();
   const canvas = page.locator('.hotel-canvas canvas');
   await expect(canvas, 'An actual Three.js canvas is required').toBeVisible();
-  const pixels = await canvas.evaluate(async element => {
+  const inspect = () => canvas.evaluate(element => {
     const canvas = element as HTMLCanvasElement;
     const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
-    if (!context) return { lost: true, colors: 0, range: 0, width: 0, height: 0 };
-    const gl = context as WebGLRenderingContext;
-    return await new Promise<{lost:boolean;colors:number;range:number;width:number;height:number}>(resolve => requestAnimationFrame(() => {
-      const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-      if (gl.isContextLost() || !width || !height) { resolve({lost:true,colors:0,range:0,width,height}); return; }
-      const values = new Uint8Array(width * height * 4);
-      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, values);
-      const colors = new Set<number>(); let darkest = 765, brightest = 0;
-      for (let y = Math.floor(height * .15); y < height * .9; y += 7) {
-        for (let x = Math.floor(width * .12); x < width * .9; x += 7) {
-          const i = (y * width + x) * 4, sum = values[i] + values[i + 1] + values[i + 2];
-          darkest = Math.min(darkest, sum); brightest = Math.max(brightest, sum);
-          colors.add((values[i] >> 4) << 8 | (values[i + 1] >> 4) << 4 | values[i + 2] >> 4);
-        }
+    const bounds=canvas.getBoundingClientRect();
+    const excluded:{left:number;top:number;right:number;bottom:number}[]=[];
+    for(const node of canvas.closest('.hotel-app')?.querySelectorAll('*')??[]) {
+      if(node===canvas||node.contains(canvas)||node.matches('.hotel-vignette,.hotel-grain'))continue;
+      const style=getComputedStyle(node);
+      if(style.display==='none'||style.visibility==='hidden'||style.opacity==='0')continue;
+      for(const rect of node.getClientRects()) {
+        if(!rect.width||!rect.height)continue;
+        // Padding excludes focus outlines, panel borders and short text shadows.
+        excluded.push({left:rect.left-bounds.left-10,top:rect.top-bounds.top-10,
+          right:rect.right-bounds.left+10,bottom:rect.bottom-bounds.top+10});
       }
-      resolve({lost:gl.isContextLost(),colors:colors.size,range:brightest-darkest,width,height});
-    }));
+    }
+    if (!context) return { lost:true,width:0,height:0,cssWidth:bounds.width,cssHeight:bounds.height,excluded };
+    const gl = context as WebGLRenderingContext;
+    return {lost:gl.isContextLost(),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
+      cssWidth:bounds.width,cssHeight:bounds.height,excluded};
   });
-  expect(pixels.lost, 'WebGL context must remain live').toBe(false);
-  expect(pixels.width).toBeGreaterThan(300);
-  expect(pixels.height).toBeGreaterThan(200);
-  expect(pixels.colors, 'The scene needs rendered material/color variation').toBeGreaterThan(16);
-  expect(pixels.range, 'The canvas cannot be a blank clear color').toBeGreaterThan(55);
+  const geometry=await inspect();
+  expect(geometry.lost, 'WebGL context must remain live').toBe(false);
+  expect(geometry.width).toBeGreaterThan(300);
+  expect(geometry.height).toBeGreaterThan(200);
+  const buffer=await canvas.screenshot({type:'png',scale:'css'}); // No path or attachment: memory only.
+  const after=await inspect();
+  expect(after.lost,'WebGL must remain live after compositor capture').toBe(false);
+  expect(after.cssWidth).toBe(geometry.cssWidth);expect(after.cssHeight).toBe(geometry.cssHeight);
+  const image=decodeScenePng(buffer),scaleX=image.width/geometry.cssWidth,scaleY=image.height/geometry.cssHeight;
+  // Result panels can change while Chromium captures a frame. Exclude both
+  // observed HUD extents so their text cannot contribute to a passing image.
+  const excluded=[...geometry.excluded,...after.excluded].map(r=>({left:r.left*scaleX,top:r.top*scaleY,right:r.right*scaleX,bottom:r.bottom*scaleY}));
+  const metrics=measureScenePixels(image,excluded);
+  expect(scenePixelFailures(metrics),`Unobstructed composited 3D canvas: ${JSON.stringify(metrics)}`).toEqual([]);
 }
 
 export async function beginTrial(page: Page, gameId: GameId): Promise<void> {
@@ -89,12 +142,24 @@ export async function beginTrial(page: Page, gameId: GameId): Promise<void> {
   await expect(page.locator('.hotel-match-heading')).toContainText('Раунд 1/1');
   await page.getByRole('button', {name:'Я готов. Открывайте!',exact:true}).click();
   await expect(page.locator(`.controls-${gameId}`)).toBeVisible();
+  void sampleHotelFrames(page,gameId);
 }
 
-export async function pointOnScene(page: Page, x: number, y: number): Promise<void> {
-  const box = await page.locator('.hotel-canvas canvas').boundingBox();
+export async function pointOnScene(page: Page, x: number, y: number, audit=false): Promise<void> {
+  const canvas=page.locator('.hotel-canvas canvas');
+  const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
-  await page.mouse.click(box!.x + box!.width * x, box!.y + box!.height * y);
+  const point={x:box!.x + box!.width * x,y:box!.y + box!.height * y};
+  if(audit) {
+    const receiver=await canvas.evaluate((canvas,point)=>{
+      const hit=document.elementFromPoint(point.x,point.y);
+      return {canvas:hit===canvas,tag:hit?.tagName??null,className:hit?.getAttribute('class')??null,
+        timer:document.querySelector('.hotel-clock')?.textContent?.trim()??null,
+        stage:document.querySelector('.hotel-control-title')?.textContent?.trim()??null};
+    },point);
+    console.log('Grand Hotel scene click:',JSON.stringify({x,y,...receiver}));
+  }
+  await page.mouse.click(point.x,point.y);
 }
 export async function pressFor(page: Page, key: string, milliseconds: number): Promise<void> {
   await page.keyboard.down(key);
@@ -182,10 +247,13 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       if (turns % 5 === 0) {
         const dish = controls.getByRole('button', {name:placed ? /^Чашка / : /^Тарелка /});
         if (await clickIfEnabled(dish)) {
-          const before = await dish.innerText();
-          await pointOnScene(page, .5, [.54,.57,.6,.63][Math.floor(turns / 5) % 4]);
-          await page.waitForTimeout(80);
-          if (await dish.innerText() !== before) placed = true;
+          const count=dish.locator('strong');
+          const before=Number(await count.innerText());
+          // .60 is inside player 0's sector. The previous initial .54 click
+          // projected inside the forbidden central radius, so it was invalid.
+          await pointOnScene(page, .5, [.60,.57,.63][Math.floor(turns / 5) % 3],true);
+          await expect(count,'A valid scene placement consumes exactly one item from the visible inventory').toHaveText(String(before-1));
+          placed=true;
         }
       }
     } else if (gameId === 'silent-cinema') {

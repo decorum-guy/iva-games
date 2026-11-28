@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Entity, GameId, GamePlayer, HotelView, Locale } from '../types';
 import { COLORS, clamp } from '../game-utils';
 import { HotelArt, HOTEL_PALETTE, type CharacterRig } from './models';
+import { banquetSurfacePlane, banquetSurfaceQuaternion } from './banquet-surface';
 
 interface SceneOptions {
   quality?: 'high' | 'low';
@@ -72,9 +73,10 @@ export class HotelScene {
   private readonly props = new Map<string, PropRecord>();
   private readonly guests = new Map<string, GuestRecord>();
   private readonly raycaster = new THREE.Raycaster();
-  private readonly plane = new THREE.Plane(UP, 0);
+  private readonly plane = new THREE.Plane(UP.clone(), 0);
   private readonly pointer = new THREE.Vector2();
   private readonly intersection = new THREE.Vector3();
+  private readonly surfaceYaw = new THREE.Quaternion();
   private readonly burstList: Burst[] = [];
   private readonly resizeObserver: ResizeObserver;
   private readonly keyLight: THREE.DirectionalLight;
@@ -88,6 +90,9 @@ export class HotelScene {
   private reducedMotion: boolean;
   private locale: Locale = 'ru';
   private disposed = false;
+  private renderRequested = true;
+  private banquetTiltX = 0;
+  private banquetTiltZ = 0;
   private pointerDown: { x: number; y: number; button: number } | null = null;
   private hovered = '';
   private readonly targets: THREE.Object3D[] = [];
@@ -185,6 +190,7 @@ export class HotelScene {
     this.resize();
   }
   setLocale(locale: Locale): void {
+    this.renderRequested = true;
     if (this.locale !== locale) {
       for (const guest of this.guests.values()) this.dynamic.remove(guest.rig.root);
       this.guests.clear();
@@ -198,6 +204,7 @@ export class HotelScene {
     );
   }
   setQuality(quality: 'high' | 'low'): void {
+    this.renderRequested = true;
     this.quality = quality;
     this.renderer.setPixelRatio(
       Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.75 : 1),
@@ -207,9 +214,14 @@ export class HotelScene {
   }
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+    this.renderRequested = true;
+  }
+  get needsRender(): boolean {
+    return this.renderRequested;
   }
   resize(): void {
     if (this.disposed) return;
+    this.renderRequested = true;
     const rect = this.container.getBoundingClientRect();
     const width = Math.max(1, rect.width),
       height = Math.max(1, rect.height),
@@ -224,7 +236,9 @@ export class HotelScene {
   }
   getWorldPoint(clientX: number, clientY: number): { x: number; z: number } {
     this.setRay(clientX, clientY);
-    this.plane.constant = this.gameId === 'banquet' ? -1 : 0;
+    if (this.gameId === 'banquet')
+      banquetSurfacePlane(this.banquetTiltX, this.banquetTiltZ, this.plane);
+    else this.plane.set(UP, 0);
     this.raycaster.ray.intersectPlane(this.plane, this.intersection);
     return { x: clamp(this.intersection.x, -7, 7), z: clamp(this.intersection.z, -7, 7) };
   }
@@ -491,8 +505,12 @@ export class HotelScene {
       e.kind === 'table' ||
       (view.arena.gameId === 'banquet' && ['cup', 'plate', 'teapot'].includes(e.kind))
     ) {
-      root.rotation.x = tNumber(e.data, 'tiltX');
-      root.rotation.z = tNumber(e.data, 'tiltZ');
+      banquetSurfaceQuaternion(
+        tNumber(e.data, 'tiltX'),
+        tNumber(e.data, 'tiltZ'),
+        root.quaternion,
+      );
+      root.quaternion.multiply(this.surfaceYaw.setFromAxisAngle(UP, e.angle ?? 0));
     }
     if (e.kind === 'chandelier') {
       const strength = tNumber(e.data, 'strength', 1),
@@ -768,6 +786,11 @@ export class HotelScene {
     dt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.1);
     this.time += dt;
     if (this.gameId !== view.arena.gameId) this.changeRoom(view.arena.gameId);
+    if (view.arena.gameId === 'banquet') {
+      const table = view.arena.entities.find((entity) => entity.kind === 'table');
+      this.banquetTiltX = tNumber(table?.data, 'tiltX');
+      this.banquetTiltZ = tNumber(table?.data, 'tiltZ');
+    }
     if (this.phaseId !== view.phaseId) {
       this.phaseId = view.phaseId;
       this.eventSeq = view.arena.eventSeq;
@@ -881,6 +904,7 @@ export class HotelScene {
       }
     }
     this.renderer.render(this.scene, this.camera);
+    this.renderRequested = false;
   }
   private removeProp(record: PropRecord): void {
     this.dynamic.remove(record.root);
