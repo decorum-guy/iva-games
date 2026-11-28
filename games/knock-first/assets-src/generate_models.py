@@ -346,15 +346,43 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
 
 def battery():
     clear()
-    box('Battery_chassis', (0, .215, 0), (.95, .43, .55), 'paint', .032)
-    box('Sealed_lid', (0, .401, 0), (.85, .045, .50), 'dark', .012)
+    # Dedicated PBR materials: readable enamel, brushed hardware and charcoal
+    # elastomer. The operative retains its independent accepted atlas.
+    for key, color, roughness, metallic in [
+        ('battery_enamel',(.24,.32,.31,1),.58,.18),
+        ('battery_lid',(.32,.39,.37,1),.65,.12),
+        ('battery_hardware',(.38,.41,.39,1),.43,.72),
+        ('battery_rubber',(.075,.085,.078,1),.92,0),
+        ('battery_label',(.65,.62,.48,1),.78,0)]:
+        mat=bpy.data.materials.new(key);mat.use_nodes=True
+        shader=mat.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Base Color'].default_value=color
+        shader.inputs['Roughness'].default_value=roughness
+        shader.inputs['Metallic'].default_value=metallic
+        normal=mat.node_tree.nodes.new('ShaderNodeTexImage')
+        normal.image=bpy.data.images.load(str(TEX/'battery-enamel-normal.png'),check_existing=True)
+        normal.image.colorspace_settings.name='Non-Color'
+        bump=mat.node_tree.nodes.new('ShaderNodeNormalMap');bump.inputs['Strength'].default_value=.16 if metallic else .10
+        mat.node_tree.links.new(normal.outputs['Color'],bump.inputs['Color'])
+        mat.node_tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
+        if key in ('battery_enamel','battery_lid'):
+            color_tex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+            color_tex.image=bpy.data.images.load(str(TEX/'battery-enamel-color.jpg'),check_existing=True)
+            mat.node_tree.links.new(color_tex.outputs['Color'],shader.inputs['Base Color'])
+            rough_tex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+            rough_tex.image=bpy.data.images.load(str(TEX/'battery-enamel-roughness.png'),check_existing=True)
+            rough_tex.image.colorspace_settings.name='Non-Color'
+            mat.node_tree.links.new(rough_tex.outputs['Color'],shader.inputs['Roughness'])
+        MATS[key]=mat
+    box('Battery_chassis', (0, .215, 0), (.95, .43, .55), 'paint', .032, material='battery_enamel')
+    box('Sealed_lid', (0, .401, 0), (.85, .045, .50), 'dark', .012, material='battery_lid')
     for x in (-.36, .36):
-        box('Rubber_bumper', (x, .21, 0), (.045, .425, .556), 'rubber', .009)
+        box('Rubber_bumper', (x, .21, 0), (.045, .425, .556), 'rubber', .009, material='battery_rubber')
     for x in (-.475, .475):
-        box('Terminal_endplate', (x, .22, 0), (.018, .30, .425), 'steel', .012)
+        box('Terminal_endplate', (x, .22, 0), (.018, .30, .425), 'steel', .012, material='battery_hardware')
     for s, suffix in [(-1, 'L'), (1, 'R')]:
-        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.20),(s*.59,.29,-.20),(s*.62,.32,-.15),(s*.62,.32,.15),(s*.59,.29,.20),(s*.45,.27,.20)], .016, 'steel')
-        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.135), (s*.62,.32,.135), .019, 'rubber', vertices=14)
+        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.20),(s*.59,.29,-.20),(s*.62,.32,-.15),(s*.62,.32,.15),(s*.59,.29,.20),(s*.45,.27,.20)], .016, 'steel', material='battery_hardware')
+        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.135), (s*.62,.32,.135), .019, 'rubber', vertices=20, material='battery_rubber')
         anchor('Handle_' + suffix, (s*.62,.32,0))
     for x in [-.29,-.20,-.11,-.02,.07,.16,.25]:
         box('Cooling_rib', (x,.215,.278), (.026,.20,.012), 'dark', .003)
@@ -366,7 +394,19 @@ def battery():
     for x in (-.42,.42):
         for z in (-.21,.21):
             bolt((x,.426,z), 'Y', .013)
-    anchor('BodyCenter', (0,.215,0))
+    # Pressed ribs and captive latch catches give the lid real thickness.
+    for x in (-.27,.27):
+        box('Lid_pressed_rib',(x,.429,0),(.025,.016,.35),'paint',.006,material='battery_lid')
+    for x in (-.35,.35):
+        for z in (-.282,.282):
+            box('Captive_latch_base',(x,.32,z),(.09,.12,.014),'steel',.008,material='battery_hardware')
+            box('Latch_folded_catch',(x,.37,z*1.03),(.052,.065,.022),'steel',.005,material='battery_hardware')
+    box('Top_inventory_enamel',(0,.427,0),(.30,.008,.20),'ivory',.006,material='battery_label')
+    for x in (-.12,.12):
+        bolt((x,.437,.072),'Y',.007)
+    for x in (-.09,-.065,-.045,-.012,.019,.043,.081):
+        box('Stamped_inventory_bar',(x,.433,-.025),(.009,.003,.055),'dark',.001,material='battery_rubber')
+    anchor('BodyCenter' , (0,.215,0))
     anchor('InstallPoint', (0,0,0))
     return export('battery', [.95,.43,.55], {'type':'box','size':[.95,.43,.55],'center':[0,.215,0]}, notes='Body exact size excludes two real end handles. Handle anchors ±0.62m; grip crossbar local Z.')
 

@@ -30,6 +30,7 @@ def main():
         source='assets-src/generate_media.py'
         if path.suffix=='.glb'or path.name=='model-contract.json':source='assets-src/generate_models.py'
         if relative.startswith('textures/') and any(path.name.startswith(k+'-') for k in ('concrete','metal','floor','archive','glove-leather','glove-fabric')) and '-atlas' not in path.name:source='assets-src/generate_surfaces.py'
+        if relative.startswith('textures/battery-enamel-'):source='assets-src/battery_materials.py'
         if relative=='cover.webp':source='assets-src/generate_models.py'
         entry={'id':relative.rsplit('.',1)[0].replace('/','.'),'file':'public/knock-first/'+relative,'url':'/knock-first/'+relative,
                'bytes':path.stat().st_size,'sha256':digest(path),'author':'Iva Games, original procedural production with AI assistance',

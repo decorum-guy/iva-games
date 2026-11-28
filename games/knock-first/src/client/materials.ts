@@ -54,14 +54,24 @@ export function makeActorCaption(text: string): THREE.Mesh<THREE.PlaneGeometry, 
 export function createEchoMaterial(): THREE.ShaderMaterial {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: -100 }, uArrival: { value: 1000 }, uSource: { value: new THREE.Vector3() }, uCenter: { value: new THREE.Vector3() }, uStrength: { value: 0.8 }, uMask: { value: white } },
-    vertexShader: `varying vec3 vWorld; void main(){vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
-    fragmentShader: `varying vec3 vWorld; uniform float uTime; uniform float uArrival; uniform float uStrength; uniform vec3 uSource; uniform vec3 uCenter; uniform sampler2D uMask;
+    uniforms: { uTime: { value: -100 }, uArrival: { value: 1000 }, uSource: { value: new THREE.Vector3() }, uCenter: { value: new THREE.Vector3() }, uStrength: { value: 0.8 }, uBounds: { value: new THREE.Vector4(-1e5,-1e5,1e5,1e5) }, uMask: { value: white } },
+    vertexShader: `varying vec3 vWorld; varying vec3 vNormal; void main(){vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*world;}`,
+    fragmentShader: `varying vec3 vWorld; varying vec3 vNormal; uniform float uTime; uniform float uArrival; uniform float uStrength; uniform vec3 uSource; uniform vec3 uCenter; uniform sampler2D uMask; uniform vec4 uBounds;
       void main(){float offset=(length(vWorld-uSource)-length(uCenter-uSource))/18.;float age=uTime-uArrival-offset;
-      float alpha=step(0.,age)*(1.-smoothstep(.06,.6,age))*uStrength*.42;
+      // A soft travelling wash on the actual surface, never its triangulation.
+      float front=smoothstep(0.,.025,age)*(1.-smoothstep(.055,.22,age));
+      float tail=smoothstep(0.,.05,age)*(1.-smoothstep(.12,.6,age));
+      float grain=.88+.12*sin(dot(vWorld,vec3(29.3,17.7,31.1)))*sin(dot(vWorld,vec3(11.1,37.2,7.8)));
+      float incidence=.65+.35*abs(dot(normalize(vNormal),normalize(vWorld-uSource)));
+      float alpha=(front*.24+tail*.055)*uStrength*grain*incidence;
+      if(abs(vNormal.y)>.5){vec2 edge=min(vWorld.xz-uBounds.xy,uBounds.zw-vWorld.xz);alpha*=smoothstep(0.,.22,min(edge.x,edge.y));}
       alpha*=mix(.82,1.,texture2D(uMask,vec2(fract(length(vWorld-uSource)*.18),clamp(age,0.,1.))).r);
-      if(alpha<.005)discard; vec3 tint=mix(vec3(.35,.69,.77),vec3(.48,.76,.82),exp(-age*16.));gl_FragColor=vec4(tint,alpha);}`,
+      if(alpha<.005)discard; vec3 tint=mix(vec3(.35,.69,.77),vec3(.48,.76,.82),exp(-age*16.));gl_FragColor=vec4(tint,alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`,
     transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
 }
 
