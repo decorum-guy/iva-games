@@ -12,7 +12,11 @@ export function createWorldMaterials(): Record<string, THREE.MeshStandardMateria
     };
     return new THREE.MeshStandardMaterial({map:load('color.jpg',true), normalMap:load('normal.png'), normalScale:new THREE.Vector2(.6,.6), roughnessMap:load('roughness.png'), roughness:1,metalness});
   };
+  const clothColor=loader.load('/knock-first/textures/glove-fabric-color.jpg');clothColor.colorSpace=THREE.SRGBColorSpace;
+  const clothNormal=loader.load('/knock-first/textures/glove-fabric-normal.png');
+  for(const texture of [clothColor,clothNormal]){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,2);}
   return {
+    cloth:new THREE.MeshStandardMaterial({map:clothColor,normalMap:clothNormal,normalScale:new THREE.Vector2(.35,.35),color:'#20353d',roughness:.96,metalness:0}),
     concrete: surface('concrete', .02), metal: surface('metal', .45),
     archive: surface('archive', .03), floor: surface('floor', .1),
     water: new THREE.MeshStandardMaterial({ color: '#24464b', roughness: 0.28, metalness: 0.28, transparent: true, opacity: 0.75 }),

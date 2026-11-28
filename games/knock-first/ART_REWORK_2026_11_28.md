@@ -179,3 +179,18 @@ composition are not declared equal to the reference or finished. The three
 ordinary routes, low-quality motion/performance, extreme rearward carry look,
 new cover, remaining environment and Listener art still need their own passes.
 No production release or completed graphic acceptance is claimed.
+
+
+## Own-body obstruction found during independent carry review
+
+The coordinator rejected the bright rusty rectangle across the lower camera
+in `carry-fixed-grip.png`. Its source was `buildFootprint()`'s old
+0.38 × 0.42 × 0.22 m metallic torso box, not the battery or hand mesh.
+Its top face became visible when looking down. It is replaced by a tapered
+cloth body profile behind the eye plane; trouser tops meet that profile.
+The hands remain rendered. Carry fill reaches the lower grips without using
+world ambient illumination, and downward near-light exposure includes the
+player's own body. Real follow-up frames are `.qa/art/carry-body-grip.png`
+and `carry-body-grip-side.png`. These show the actual held bar and own body,
+not a composited or retouched asset render. Independent visual acceptance
+and the final merged-build repeat remain pending.
