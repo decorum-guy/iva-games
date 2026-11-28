@@ -32,7 +32,7 @@ export function RoutePlan({ route, discovered, current, viewerYaw, viewerPositio
     {level.zones.filter(z => known(z.id)).map(z => <g key={z.id}>
       <rect x={z.center.x - z.width / 2} y={z.center.z - z.depth / 2} width={z.width} height={z.depth} rx={0.8} fill={z.safe ? '#d9a46e' : current === z.id ? '#91d7ec' : '#1b343d'} stroke={z.safe ? '#eacb98' : '#91d7ec'} strokeWidth={0.5} />
       {current === z.id && viewerYaw !== undefined ? <>
-        <text x={z.center.x} y={z.center.z + 7} textAnchor="middle" fontSize={2.6} fill="#ead7b6">{z.id}</text>
+        <text x={z.center.x - z.width / 2 + 0.8} y={z.center.z - z.depth / 2 + 2.8} fontSize={2.6} fill="#10212a">{z.id}</text>
       </> : <text x={z.center.x} y={z.center.z + 1.5} textAnchor="middle" fontSize={4.3} fill={z.safe || current === z.id ? '#10212a' : '#d4e6e9'}>{z.id}</text>}
       {z.center.y > 0 && <text x={z.center.x + 5} y={z.center.z - 3} fontSize={2.7} fill="#e0a15c">+{z.center.y}</text>}
     </g>)}
