@@ -138,11 +138,11 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   }, []);
   useEffect(() => { audio.current?.updateSettings(); }, [settings]);
   useEffect(() => {
+    setNotice(''); setCaptions([]); viewRef.current = null; setView(null); setControlled(false);
     if (!activeMatch || !room.matchId) return;
-    setView(null); setControlled(false);
     const channel = new KnockConnection(room.roomId, room.matchId, next => { viewRef.current = next; setView(next); }, setConnection, code => setNotice(noticeText(code, settingsRef.current.language)));
     net.current = channel; channel.start();
-    return () => { channel.close(); net.current = null; };
+    return () => { channel.close(); if (net.current === channel) net.current = null; };
   }, [activeMatch, room.roomId, room.matchId]);
   useEffect(() => {
     const blur = () => { resumeAfterMenu.current = false; setControlled(false); net.current?.neutral(); scene.current?.releaseControl(); };
@@ -156,7 +156,12 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   useEffect(() => { const timer = setInterval(() => setCaptions(prev => prev.filter(c => c.until > performance.now())), 250); return () => clearInterval(timer); }, []);
   useEffect(() => { if (view?.phase === 'finished') { setControlled(false); setMenu('none'); scene.current?.releaseControl(); void refresh(); } }, [view?.phase, refresh]);
   const command = useCallback((payload: CommandPayload, expectedRevision?: number) => {
-    void net.current?.command(payload, expectedRevision).then(receipt => { if (!receipt.ok) setNotice(noticeText(receipt.code, settingsRef.current.language)); }).catch(error => { if (error instanceof Error && error.message !== 'CLOSED') setNotice(noticeText(error.message, settingsRef.current.language)); });
+    const channel = net.current;
+    void channel?.command(payload, expectedRevision).then(receipt => {
+      if (net.current === channel && viewRef.current?.phase !== 'finished' && !receipt.ok) setNotice(noticeText(receipt.code, settingsRef.current.language));
+    }).catch(error => {
+      if (net.current === channel && viewRef.current?.phase !== 'finished' && error instanceof Error && error.message !== 'CLOSED') setNotice(noticeText(error.message, settingsRef.current.language));
+    });
   }, []);
   const input = useCallback((value: KnockControlInput) => {
     net.current?.input({ ...value, moveX: Math.cos(value.yaw) * value.moveX - Math.sin(value.yaw) * value.moveZ, moveZ: -Math.sin(value.yaw) * value.moveX - Math.cos(value.yaw) * value.moveZ, hand: value.interact });
