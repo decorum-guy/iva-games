@@ -51,3 +51,7 @@
 @media(max-height:500px) and (orientation:landscape){.kf-tutorial{left:auto;right:12px;top:56px;width:220px;max-width:30vw;padding:7px 9px}.kf-tutorial p{font-size:10px;line-height:1.2}.kf-captions{right:auto;left:12px;top:145px;width:150px;max-width:20vw}.kf-caption{padding:4px;font-size:10px}.kf-caption>b{font-size:16px}}
 
 @media(max-height:500px) and (orientation:landscape){.kf-reserve{width:130px;min-width:130px;padding:6px 10px}.kf-reserve small,.kf-reserve strong{display:block}.kf-reserve strong{font-size:22px;line-height:1.1}.kf-objective{margin-left:8px}}
+
+/* Keep the downed action clear of the view and drag-look area. */
+.kf-downed{top:auto;left:28px;right:auto;bottom:110px;transform:none;width:245px;max-width:calc(100vw - 56px);padding:14px 16px;text-align:left;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}.kf-downed strong{font-size:12px}.kf-downed b{font-size:18px}.kf-downed p{grid-column:1/-1;font-size:11px;line-height:1.4;margin:7px 0}.kf-downed .kf-button{grid-column:1/-1;min-height:40px;padding:8px 10px;font-size:11px}
+@media(max-height:500px){.kf-downed{bottom:70px;left:16px;width:230px;padding:12px}}
