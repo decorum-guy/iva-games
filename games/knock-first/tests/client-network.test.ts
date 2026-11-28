@@ -3,7 +3,7 @@ import { LIVE_PROTOCOL } from '@iva-games/session-kit';
 import { KnockConnection } from '../src/client/network';
 import { applyCommand, connectParticipant, createMission, setInput, stepMission, viewForParticipant } from '../src/core/mission';
 import { KNOCK_CONTENT, KNOCK_RULES, KNOCK_WIRE } from '../src/core/version';
-import type { CommandPayload, CommandReceipt, PlayerInput } from '../src/core/types';
+import type { CommandPayload, CommandReceipt, PlayerInput, PlayerView } from '../src/core/types';
 
 // Transport-only fixtures: no browser, real socket, WebGL, audio or playthrough.
 type Frame = Record<string, unknown>;
@@ -55,12 +55,23 @@ describe('Knock connection lifecycle and outbox (mocked WebSocket)', () => {
     const socket = MockWebSocket.instances[0]; expect(MockWebSocket.instances).toHaveLength(1);
     expect(String(socket.url)).toBe('wss://knock.test/api/platform/v1/rooms/room-a/live');
     const sceneInput = { moveX: 0.2, moveZ: -0.7, yaw: 0.4, pitch: -0.2, run: true, quiet: false, interact: true, hand: true, seq: 99, controllerEpoch: 99 };
-    connection.input(sceneInput);
     vi.advanceTimersByTime(34); expect(socket.sent).toEqual([]);
-    socket.receive(snapshot()); vi.advanceTimersByTime(34);
+    socket.receive(snapshot()); connection.input(sceneInput); vi.advanceTimersByTime(34);
     expect(socket.sent).toHaveLength(1);
     expect(socket.sent[0]).toEqual({ protocol: LIVE_PROTOCOL, wireVersion: KNOCK_WIRE, roomId: 'room-a', matchId: 'match-a', epoch: 'epoch-first-0001', type: 'input', seq: 0,
       payload: { moveX: 0.2, moveZ: -0.7, yaw: 0.4, pitch: -0.2, run: true, quiet: false, hand: true } });
+  });
+
+  it('preserves authoritative yaw and pitch in neutral frames before renderer startup and after reconnect', () => {
+    connection.start(); const first = MockWebSocket.instances[0], initial = snapshot();
+    Object.assign((initial.view as PlayerView).self, { yaw: 1.2, pitch: -0.6 });
+    first.receive(initial); vi.advanceTimersByTime(34);
+    expect(first.sent[0].payload).toMatchObject({ moveX: 0, moveZ: 0, hand: false, yaw: 1.2, pitch: -0.6 });
+    first.disconnect(); vi.advanceTimersByTime(350);
+    const second = MockWebSocket.instances[1], restored = snapshot('epoch-restored-0001', 3);
+    Object.assign((restored.view as PlayerView).self, { yaw: -2.1, pitch: 0.4 });
+    second.receive(restored); vi.advanceTimersByTime(34);
+    expect(second.sent[0].payload).toMatchObject({ moveX: 0, moveZ: 0, hand: false, yaw: -2.1, pitch: 0.4 });
   });
 
   it('does not establish scope from non-object, inconsistent or incomplete snapshots', () => {

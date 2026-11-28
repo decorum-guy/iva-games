@@ -1,5 +1,5 @@
 import { distance, segmentBox, wrapAngle } from './geometry';
-import { floorHeight } from './level';
+import { floorAt, floorHeight } from './level';
 import type { DoorState, Floor, KnockLevel, NoiseEvent, Portal, SoundCue, Vec3 } from './types';
 export interface AcousticPath { distance: number; residual: number; virtualSource: Vec3; occluded: boolean; channel: boolean; portals: string[] }
 
@@ -165,6 +165,11 @@ export function cueForNoise(level:KnockLevel,doors:DoorState[],noise:NoiseEvent,
  if(noise.power-4*acousticCostLowerBound(level,noise.position,ear)<8-1e-8)return null;
  const path=acousticPath(level,doors,noise.position,noise.zoneId,ear,observer.zoneId,noise.power);if(!path||path.residual<8)return null;
  const dx=path.virtualSource.x-observer.position.x,dz=path.virtualSource.z-observer.position.z;const bearing=Math.atan2(-dx,-dz);const relative=wrapAngle(bearing-observer.yaw);const direction=Math.abs(relative)<Math.PI/4?'ahead':Math.abs(relative)>3*Math.PI/4?'behind':relative>0?'left':'right';
- const dy=path.virtualSource.y-observer.position.y-1.4;
+ const groundSound=['quiet-step','step','run','water-step','listener-step','drag','carry','stop','drop','timer'].includes(noise.type);
+ // A nearby footstep is at ankle height, not on a lower storey. Classify
+ // direct ground sounds by their permitted virtual floor. Occluded/duct cues
+ // retain their audible emergence point and never disclose a hidden source.
+ const floor=groundSound&&!path.occluded&&!path.channel?floorAt(level,path.virtualSource.x,path.virtualSource.z):null;
+ const dy=floor?floorHeight(floor,path.virtualSource.x,path.virtualSource.z)-observer.position.y:path.virtualSource.y-observer.position.y-1.4;
  return {id:noise.id,tick:noise.tick,at:noise.at,type:noise.type,position:{...path.virtualSource},strength:path.residual>=40?'loud':path.residual>=22?'medium':'soft',residual:path.residual>=40?44:path.residual>=22?28:12,occluded:path.occluded,channel:path.channel,direction,elevation:dy>1?'above':dy< -1?'below':'level'};
 }

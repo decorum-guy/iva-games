@@ -12,6 +12,12 @@ function mission() {
 const noise = (position: Vec3, power = 26, zoneId = 'A'): NoiseEvent => ({ id: 'test-noise', at: 0, tick: 0, type: 'listener-step', position, zoneId, power, echoRadius: 0.8 });
 
 describe('physical intra-zone acoustics and hidden-source privacy', () => {
+  it.each(['quiet-step','step','run','water-step','listener-step','drag','carry','stop','drop','timer'] as const)('does not label same-floor %s as coming from a lower storey', type => {
+    const state = mission(), level = getLevel('archive');
+    const source = { x: 1, y: 0.05, z: 0 };
+    const cue = cueForNoise(level, state.doors, { ...noise(source), type }, { position: { x: 0, y: 0, z: 0 }, zoneId: 'A', yaw: 0 });
+    expect(cue).toMatchObject({ position: source, elevation: 'level', occluded: false });
+  });
   it('keeps the exact real source and Euclidean attenuation for a short unobstructed direct ray', () => {
     const state = mission(), level = getLevel('archive'), source = { x: 0, y: 1.4, z: 0 }, target = { x: 2, y: 1.4, z: 0 };
     const path = acousticPath(level, state.doors, source, 'A', target, 'A', 26)!;

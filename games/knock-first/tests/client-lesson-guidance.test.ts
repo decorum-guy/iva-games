@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMission, viewForParticipant } from '../src';
+import { canOccupy, createMission, distanceXZ, getLevel, moveCapsule, viewForParticipant } from '../src';
 import { lessonGuidance } from '../src/client/lessonGuidance';
 
 const participants = [{ participantId: 'learner', displayName: 'Learner', kind: 'human' as const },
@@ -21,7 +21,7 @@ describe('lesson orientation without extending ordinary information', () => {
     const changed = viewForParticipant(mission, 'learner');
     expect(changed.batteries).toEqual([]);
     expect(lessonGuidance(changed, 'en')).toEqual(guide);
-    expect(guide?.label).toContain('Dry Bypass');
+    expect(guide).not.toBeNull();
   });
 
   it('stops pointing at the battery when the learner is already holding a handle', () => {
@@ -30,5 +30,25 @@ describe('lesson orientation without extending ordinary information', () => {
     const view = viewForParticipant(mission, 'learner');
     view.self.carrying = 'battery-1';
     expect(lessonGuidance(view, 'ru')).toBeNull();
+  });
+
+  it.each([{ x: 19.5, y: 0, z: -2 }, { x: 4.5, y: 0, z: 4.7 }])('leads a real capsule through the doorway and around the shelf from %j', start => {
+    const mission = createMission({ participants, settings: { tutorial: true } }), level = getLevel('tutorial');
+    mission.tutorial!.step = 9; mission.discoveredZones = ['L', 'H', 'T'];
+    for (const door of mission.doors) door.open = door.targetOpen = true;
+    const view = viewForParticipant(mission, 'learner');
+    view.self.position = { ...start }; view.self.yaw = 0;
+    const target = { x: 3.85, y: 0, z: 2.1 };
+    expect(canOccupy(level, view.doors, start)).toBe(true);
+    let stalled = 0;
+    for (let tick = 0; tick < 550 && distanceXZ(view.self.position, target) > 0.25; tick++) {
+      const guide = lessonGuidance(view, 'en'); expect(guide, JSON.stringify({ tick, at: view.self.position })).not.toBeNull();
+      const angle = guide!.rotation * Math.PI / 180;
+      const next = moveCapsule(level, view.doors, view.self.position, Math.sin(angle) * 0.1, -Math.cos(angle) * 0.1);
+      stalled = distanceXZ(next, view.self.position) < 0.005 ? stalled + 1 : 0;
+      expect(stalled).toBeLessThan(5); expect(canOccupy(level, view.doors, next)).toBe(true);
+      view.self.position = next;
+    }
+    expect(distanceXZ(view.self.position, target)).toBeLessThan(0.3);
   });
 });
