@@ -44,9 +44,9 @@ export function createEchoMaterial(): THREE.ShaderMaterial {
     vertexShader: `varying vec3 vWorld; void main(){vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
     fragmentShader: `varying vec3 vWorld; uniform float uTime; uniform float uArrival; uniform float uStrength; uniform vec3 uSource; uniform vec3 uCenter; uniform sampler2D uMask;
       void main(){float offset=(length(vWorld-uSource)-length(uCenter-uSource))/18.;float age=uTime-uArrival-offset;
-      float alpha=step(0.,age)*(1.-smoothstep(.08,1.15,age))*uStrength;
+      float alpha=step(0.,age)*(1.-smoothstep(.06,.6,age))*uStrength*.42;
       alpha*=mix(.82,1.,texture2D(uMask,vec2(fract(length(vWorld-uSource)*.18),clamp(age,0.,1.))).r);
-      if(alpha<.005)discard; vec3 tint=mix(vec3(.35,.69,.77),vec3(.76,.94,1.),exp(-age*12.));gl_FragColor=vec4(tint,alpha);}`,
+      if(alpha<.005)discard; vec3 tint=mix(vec3(.35,.69,.77),vec3(.48,.76,.82),exp(-age*16.));gl_FragColor=vec4(tint,alpha);}`,
     transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }

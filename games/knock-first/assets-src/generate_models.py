@@ -349,8 +349,8 @@ def battery():
     for x in (-.475, .475):
         box('Terminal_endplate', (x, .22, 0), (.018, .30, .425), 'steel', .012)
     for s, suffix in [(-1, 'L'), (1, 'R')]:
-        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.15),(s*.59,.29,-.15),(s*.62,.32,-.11),(s*.62,.32,.11),(s*.59,.29,.15),(s*.45,.27,.15)], .024, 'steel')
-        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.105), (s*.62,.32,.105), .034, 'rubber', vertices=14)
+        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.20),(s*.59,.29,-.20),(s*.62,.32,-.15),(s*.62,.32,.15),(s*.59,.29,.20),(s*.45,.27,.20)], .016, 'steel')
+        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.135), (s*.62,.32,.135), .019, 'rubber', vertices=14)
         anchor('Handle_' + suffix, (s*.62,.32,0))
     for x in [-.29,-.20,-.11,-.02,.07,.16,.25]:
         box('Cooling_rib', (x,.215,.278), (.026,.20,.012), 'dark', .003)
@@ -786,9 +786,18 @@ def arms():
         bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
         bones[prefix+'_hand']=(wrist,(side*.24,-.30,-.63),prefix+'_forearm')
         tailored_segment(prefix+'_upper_sleeve',shoulder,elbow,[.065,.068,.063,.065,.059,.061,.055],'blue',prefix+'_upper_arm',.94)
-        tailored_segment(prefix+'_forearm_sleeve',elbow,wrist,[.055,.060,.051,.055,.049,.051,.043,.040],'blue',prefix+'_forearm',.94)
+        sleeve=tailored_segment(prefix+'_forearm_sleeve',elbow,wrist,[.055,.060,.051,.055,.049,.051,.043,.038],'blue',prefix+'_forearm',.94)
         ellipsoid(prefix+'_elbow_seam',elbow,(.115,.10,.105),'blue',prefix+'_forearm')
-        cylinder(prefix+'_glove_cuff',(side*.255,-.312,-.443),wrist,.043,'rubber',prefix+'_forearm',vertices=16)
+        cuff_start=(side*.255,-.312,-.443);cuff_end=(wrist[0],wrist[1],wrist[2]-.008)
+        cuff=cylinder(prefix+'_glove_cuff',cuff_start,cuff_end,.043,'rubber',prefix+'_forearm',vertices=20)
+        # The cuff flexes across the wrist; a rigid forearm ring opens a visible
+        # gap when the palm rotates for a surface-normal strike.
+        for part in (sleeve,cuff):
+            fore_group=part.vertex_groups[prefix+'_forearm'];hand_group=part.vertex_groups.new(name=prefix+'_hand')
+            for vertex in part.data.vertices:
+                depth=(part.matrix_world@vertex.co).y+wrist[2]
+                t=max(0,min(1,(depth+.028)/.046))
+                fore_group.add([vertex.index],1-t,'REPLACE');hand_group.add([vertex.index],t,'REPLACE')
         make_glove(sys.modules[__name__],wrist,side,prefix,bones)
     rig=skeleton('FirstPerson',bones)
     anchor('Hand_L',bones['left_hand'][0],'left_hand',rig);anchor('Hand_R',bones['right_hand'][0],'right_hand',rig)
@@ -833,10 +842,14 @@ def arms():
             p['right_hand']['rotation'][0]+=-5*strike
         if mode=='carry':
             for prefix in ('left','right'):
+                mirror=1 if prefix=='right' else -1
                 p[prefix+'_hand']={'rotation':[0,0,0]}
-                for finger in ('index','middle','ring','pinky'):
-                    for suffix,angle in [('',-60),('_tip',-65),('_distal',-40)]:p[prefix+'_'+finger+suffix]={'rotation':[angle,0,0]}
-                p[prefix+'_thumb']={'rotation':[-12,-28 if prefix=='right' else 28,-32 if prefix=='right' else 32]}
+                for finger,grasp in {'index':(-44,-65,-40,-10),'middle':(-60,-65,-24,-12),'ring':(-44,-65,-39,12),'pinky':(-25,-108,-81,7)}.items():
+                    for suffix,angle in zip(('', '_tip', '_distal'),grasp[:3]):
+                        p[prefix+'_'+finger+suffix]={'rotation':[angle,0,mirror*grasp[3] if not suffix else 0]}
+                p[prefix+'_thumb']={'rotation':[-7,-65*mirror,-65*mirror]}
+                p[prefix+'_thumb_tip']={'rotation':[-55,0,0]}
+                p[prefix+'_thumb_distal']={'rotation':[-50,0,0]}
         if mode=='revive':
             p['left_upper_arm']={'rotation':[12+wave,0,-8]};p['right_upper_arm']={'rotation':[12-wave,0,8]}
             p['left_hand']={'rotation':[12,0,0]};p['right_hand']={'rotation':[12,0,0]}
