@@ -179,7 +179,10 @@ export async function pressFor(page: Page, key: string, milliseconds: number): P
   try { await page.waitForTimeout(milliseconds); } finally { await page.keyboard.up(key); }
 }
 async function clickIfEnabled(button: Locator): Promise<boolean> {
-  if (!await button.count() || !await button.isVisible() || !await button.isEnabled()) return false;
+  // Native game buttons may disappear at a phase boundary. Snapshot the
+  // enabled state without waiting for a replacement button in the next phase.
+  const enabledNow = () => button.evaluateAll(elements => elements.length === 1 && elements[0].matches(':enabled'));
+  if (!await button.isVisible() || !await enabledNow()) return false;
   try {
     // Use the suite's ordinary actionability timeout. A custom 1-second limit
     // was shorter than real Chromium's visible/enabled/stable checks in CI.
@@ -189,7 +192,7 @@ async function clickIfEnabled(button: Locator): Promise<boolean> {
     // driver is about to click. A no-longer-available choice is not a click
     // failure. A still-visible enabled button that cannot be clicked does fail.
     if(error instanceof Error && error.name==='TimeoutError' &&
-      (!await button.count() || !await button.isVisible() || !await button.isEnabled())) return false;
+      (!await button.isVisible() || !await enabledNow())) return false;
     throw error;
   }
 }
@@ -215,8 +218,9 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       }
     } else if (gameId === 'full-house') {
       const troupe = controls.getByRole('button', {name:/^Труппа /});
-      if (turns % 8 === 0 && await troupe.count()) {
-        if(await clickIfEnabled(troupe.nth(Math.floor(turns / 8) % await troupe.count())))
+      const troupeCount = await troupe.count();
+      if (turns % 8 === 0 && troupeCount) {
+        if(await clickIfEnabled(troupe.nth(Math.floor(turns / 8) % troupeCount)))
           await pointOnScene(page, [.43,.5,.57][Math.floor(turns / 8) % 3], .49);
       }
     } else if (gameId === 'chandeliers') {
@@ -230,12 +234,14 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       const message = await controls.locator('.hotel-relay-message').allTextContents();
       if (message.some(text => text.includes('Это вам!'))) {
         for (const button of await controls.locator('.hotel-action-row button:not(:disabled)').all()) {
-          const label = (await button.innerText()).trim().toLowerCase();
-          if (message.some(text => text.toLowerCase().includes(label)) && !label.includes('стоп')) { await clickIfEnabled(button); break; }
+          const label = (await button.allTextContents()).join(' ').trim().toLowerCase();
+          if (label && message.some(text => text.toLowerCase().includes(label)) && !label.includes('стоп')) { await clickIfEnabled(button); break; }
         }
       }
     } else if (gameId === 'waltz') {
-      const lane = await controls.evaluate(element => {
+      const lane = await controls.evaluateAll(elements => {
+        const element = elements[0];
+        if (!element) return '';
         const line = element.querySelector('.hotel-hit-line')?.getBoundingClientRect();
         if (!line) return '';
         const notes = [...element.querySelectorAll('.hotel-note')].map(note => ({key:note.textContent?.trim() ?? '',distance:Math.abs(note.getBoundingClientRect().bottom-line.top)}));
@@ -244,14 +250,19 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       });
       if ((lane === 'A' || lane === 'D') && Date.now() - lastBeat > 180) { await page.keyboard.press(lane.toLowerCase()); lastBeat = Date.now(); }
     } else if (gameId === 'shadows') {
-      if (!(await controls.innerText()).includes('Силуэт укрыт') && turns % 3 === 0) await pressFor(page, turns % 12 < 6 ? 'ArrowRight' : 'ArrowLeft', 130);
+      // A round may finish after the loop's visibility check. Reading an
+      // already removed panel with innerText waits the whole action timeout
+      // and misses the real result's ten-second window in a full programme.
+      const instruction = (await controls.allTextContents()).join(' ');
+      if (!instruction) break;
+      if (!instruction.includes('Силуэт укрыт') && turns % 3 === 0) await pressFor(page, turns % 12 < 6 ? 'ArrowRight' : 'ArrowLeft', 130);
       if (turns < 5) await pressFor(page, 'ArrowDown', 140);
     } else if (gameId === 'billiards') {
       if (turns % 4 === 0) await pressFor(page, turns % 8 === 0 ? 'ArrowLeft' : 'ArrowRight', 160);
       if (turns % 12 === 0) await pressFor(page, 'Space', 250);
     } else if (gameId === 'ballet') {
       const sequence = ['Шаг','Прыгать','Налево','Пауза'];
-      if ((await controls.innerText()).includes('Составьте программу')) {
+      if ((await controls.allTextContents()).join(' ').includes('Составьте программу')) {
         const slots = await controls.locator('.hotel-program-slots span').allTextContents();
         const next = slots.findIndex(value => value.trim() === '·');
         if (next >= 0) await clickIfEnabled(controls.getByRole('button', {name:sequence[next],exact:true}));
@@ -261,7 +272,10 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         const dish = controls.getByRole('button', {name:placed ? /^Чашка / : /^Тарелка /});
         if (await clickIfEnabled(dish)) {
           const count=dish.locator('strong');
-          const before=Number(await count.innerText());
+          const inventory=await count.allTextContents();
+          if (!inventory.length && await page.locator('.hotel-results').isVisible()) break;
+          expect(inventory, 'A live selected dish must expose its inventory').toHaveLength(1);
+          const before=Number(inventory[0]);
           // .60 is inside player 0's sector. The previous initial .54 click
           // projected inside the forbidden central radius, so it was invalid.
           await pointOnScene(page, .5, [.60,.57,.63][Math.floor(turns / 5) % 3],true);
