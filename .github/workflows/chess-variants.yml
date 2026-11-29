@@ -1,0 +1,46 @@
+name: Chess variants browser acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'games/chess/**'
+      - 'packages/engine-sdk/**'
+      - 'apps/server/**'
+      - 'package*.json'
+      - '.github/workflows/chess-variants.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'games/chess/**'
+      - 'packages/engine-sdk/**'
+      - 'apps/server/**'
+      - 'package*.json'
+      - '.github/workflows/chess-variants.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chess-variants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [wildcard, chorus, chimera, signal]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build --workspace @chess-2/${{ matrix.game }}
+      - run: npx playwright install --with-deps chromium
+      - name: Play the tutorial and verify entry, recovery and board rendering
+        run: npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts --workers=1
+      # Screenshots and traces remain local; no QA artifacts are uploaded.
