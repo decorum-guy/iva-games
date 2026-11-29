@@ -29,6 +29,7 @@ import {
   token,
 } from "../online/client";
 import type { Session, Snapshot } from "../online/protocol";
+import { adoptSnapshot, sameSession } from "../online/snapshots";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
 import { lessons } from "./tutorial";
@@ -183,6 +184,26 @@ export function App() {
       : null;
   });
   const [online, setOnline] = useState<Snapshot | null>(null);
+  const sessionRef = useRef(session);
+  const onlineRef = useRef<Snapshot | null>(null);
+  const connectionGeneration = useRef(0);
+  function changeSession(next: Session | null) {
+    sessionRef.current = next;
+    setSession(next);
+  }
+  function adopt(next: Snapshot, request: Session) {
+    const accepted = adoptSnapshot(
+      onlineRef.current,
+      next,
+      request,
+      sessionRef.current,
+    );
+    if (accepted === onlineRef.current) return false;
+    onlineRef.current = accepted;
+    setOnline(accepted);
+    return true;
+  }
+
   const [networkError, setNetworkError] = useState(false);
   const [networkBusy, setNetworkBusy] = useState(false);
   const [roomCode, setRoomCode] = useState(
@@ -260,14 +281,15 @@ export function App() {
     const poll = async () => {
       try {
         const snapshot = await readRoom(session);
-        if (closed) return;
-        setOnline(snapshot);
+        if (closed || !sameSession(session, sessionRef.current)) return;
+        adopt(snapshot, session);
         setNetworkError(false);
         if (first && new URLSearchParams(location.search).has("room"))
           setPage("game");
         first = false;
       } catch {
-        if (!closed) setNetworkError(true);
+        if (!closed && sameSession(session, sessionRef.current))
+          setNetworkError(true);
       }
     };
     void poll();
@@ -410,18 +432,19 @@ export function App() {
       setNetworkBusy(true);
       try {
         const next = await sendCommand(session, online.revision, action);
-        setOnline(next);
-        feedback(next.state);
+        if (!sameSession(session, sessionRef.current)) return;
+        if (adopt(next, session)) feedback(next.state);
         setNetworkError(false);
       } catch {
+        if (!sameSession(session, sessionRef.current)) return;
         setNetworkError(true);
         try {
-          setOnline(await readRoom(session));
+          adopt(await readRoom(session), session);
         } catch {
           /* next polling cycle retries */
         }
       } finally {
-        setNetworkBusy(false);
+        if (sameSession(session, sessionRef.current)) setNetworkBusy(false);
       }
       return;
     }
@@ -448,8 +471,11 @@ export function App() {
   }
   function startGame() {
     generation.current++;
+    connectionGeneration.current++;
+    onlineRef.current = null;
     setOnline(null);
-    setSession(null);
+    changeSession(null);
+    setNetworkBusy(false);
     localStorage.removeItem(ONLINE);
     setTutorial(null);
     setLessonDone(false);
@@ -513,6 +539,7 @@ export function App() {
   }
   async function connect(join: boolean) {
     if (networkBusy) return;
+    const requestGeneration = ++connectionGeneration.current;
     setNetworkBusy(true);
     setNetworkError(false);
     const pendingKey =
@@ -524,6 +551,7 @@ export function App() {
       const result = join
         ? await joinRoom(roomCode.trim(), auth)
         : await createRoom(auth);
+      if (requestGeneration !== connectionGeneration.current) return;
       const s = {
         roomId: result.roomId,
         token: result.token ?? auth,
@@ -531,15 +559,17 @@ export function App() {
       };
       save(ONLINE, s);
       localStorage.removeItem(pendingKey);
-      setSession(s);
-      setOnline(result);
+      changeSession(s);
+      adopt(result, s);
       setFlip(s.side === "black");
       setTutorial(null);
       setPage("game");
     } catch {
-      setNetworkError(true);
+      if (requestGeneration === connectionGeneration.current)
+        setNetworkError(true);
     } finally {
-      setNetworkBusy(false);
+      if (requestGeneration === connectionGeneration.current)
+        setNetworkBusy(false);
     }
   }
   function undoTurn() {
