@@ -415,17 +415,23 @@ def battery():
 
 def socket():
     clear()
-    box('Socket_plinth', (0,.07,0), (1.42,.14,.9), 'dark', .025)
-    for x in (-.62,.62):
-        box('Guide_rail',(x,.15,0),(.1,.20,.78),'steel',.012)
-        box('Inset_amber_line',(x,.256,0),(.035,.008,.69),'amber',.001)
-    box('Stop_block',(0,.24,.38),(1.12,.34,.11),'paint',.022)
-    for x in (-.20,.20):
-        cylinder('Contact',(x,.25,.30),(x,.25,.23),.065,'brass')
-    box('Power_light',(0,.43,.39),(.12,.022,.034),material='milk',bevel=.004)
+    # Installation preserves the carried heading. The seat must accommodate
+    # the REAL .95 x .55 m body at every yaw, rather than slicing it with a
+    # narrow backstop. Low perimeter guards leave the end handles unobstructed.
+    box('Socket_plinth', (0,.07,0), (1.42,.14,1.42), 'dark', .025)
+    box('Insulated_seat',(0,.132,0),(1.20,.015,1.20),'rubber',.012)
+    for side in (-1,1):
+        box('Side_guard',(side*.67,.20,0),(.06,.12,1.36),'steel',.012)
+        box('End_guard',(0,.20,side*.67),(1.28,.12,.06),'steel',.012)
+        box('Side_safety_inlay',(side*.67,.264,0),(.022,.008,1.19),'amber',.001)
+        box('End_safety_inlay',(0,.264,side*.67),(1.19,.008,.022),'amber',.001)
+        for end in (-1,1):bolt((side*.67,.266,end*.67),'Y',.014)
+    for x in (-.18,.18):
+        cylinder('Flush_contact',(x,.135,0),(x,.14,0),.055,'brass')
+    box('Power_light',(0,.10,.714),(.12,.022,.012),material='milk',bevel=.004)
     anchor('BatterySeat',(0,.14,0))
-    anchor('Interaction',(0,.45,-.55))
-    return export('socket', collider={'type':'box','size':[1.42,.14,.9],'center':[0,.07,0]})
+    anchor('Interaction',(0,.45,-.80))
+    return export('socket', collider={'type':'box','size':[1.42,.14,1.42],'center':[0,.07,0]}, notes='Full-yaw mechanical seat: raised perimeter clears the .95 x .55 m cell in every installed orientation. Flush contacts and low guards remain below its handles.')
 
 
 def resonator():

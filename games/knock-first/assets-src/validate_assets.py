@@ -128,12 +128,40 @@ def skinned_bounds(data,binary,worlds):
     return points.min(axis=0),points.max(axis=0)
 
 
+def socket_seating(data,binary):
+    """Actual dock triangles must clear the seated body at every allowed yaw."""
+    worlds=nodes_world(data);seat=bone_position(data,worlds,'BatterySeat');triangles=[]
+    for i,node in enumerate(data['nodes']):
+        if 'mesh' not in node:continue
+        for primitive in data['meshes'][node['mesh']]['primitives']:
+            p=accessor(data,binary,primitive['attributes']['POSITION'])
+            p=np.einsum('ij,kj->ki',worlds[i],np.column_stack([p,np.ones(len(p))]))[:,:3]
+            assert np.isfinite(p).all()
+            indices=accessor(data,binary,primitive['indices']).reshape((-1,3))
+            triangles.extend(p[indices])
+    triangles=np.asarray(triangles)
+    # Floor contact/compressed rubber is intentional; raised guides are not.
+    triangles=triangles[triangles[:,:,1].max(axis=1)>seat[1]+.008]
+    half=np.array([.475,.215,.275]);center=seat+np.array([0,.215,0]);bad=[]
+    for degrees in range(0,180,5):
+        yaw=math.radians(degrees);c,s=math.cos(yaw),math.sin(yaw)
+        p=(triangles-center)@np.array([[c,0,s],[0,1,0],[-s,0,c]])
+        edges=np.roll(p,-1,axis=1)-p
+        axes=np.concatenate([np.broadcast_to(np.eye(3),(len(p),3,3)),np.cross(edges[:,0],edges[:,1])[:,None,:],np.cross(edges[:,:,None,:],np.eye(3)[None,None,:,:]).reshape((-1,9,3))],axis=1)
+        projections=np.einsum('nvc,nac->nva',p,axes);radius=(np.abs(axes)*half).sum(axis=2)
+        separated=((projections.min(axis=1)>radius+1e-7)|(projections.max(axis=1)<-radius-1e-7)).any(axis=1)
+        count=int((~separated).sum())
+        if count:bad.append({'yawDegrees':degrees,'intersectingTriangles':count})
+    return bad
+
+
 def validate():
     summary={'models':[],'audio':[],'fonts':[],'textures':[],'rigMotion':{}}
     model_files={p.stem:p for p in (OUT/'models').glob('*.glb')}
     assert REQUIRED_MODELS<=set(model_files),REQUIRED_MODELS-set(model_files)
     for name,path in sorted(model_files.items()):
         data,binary=glb(path)
+        if name=='socket':assert not socket_seating(data,binary),'Seated battery intersects the dock guides'
         for i,a in enumerate(data.get('accessors',[])):
             values=accessor(data,binary,i)
             if a['componentType']==5126:
