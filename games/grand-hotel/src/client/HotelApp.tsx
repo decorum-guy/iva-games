@@ -237,6 +237,8 @@ function Hotel({
     }
   });
   const [status, setStatus] = useState<HotelConnectionStatus>({ state: 'connecting', pending: 0 });
+  const [snapshotRoomId, setSnapshotRoomId] = useState<string | null>(null);
+  const sceneReady = !roomId || snapshotRoomId === roomId;
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -374,12 +376,14 @@ function Hotel({
     }
   }, [muted, volume, quality, reduced, locale]);
   useEffect(() => {
+    setSnapshotRoomId(null);
     if (!roomId) return;
     const c = new HotelConnection(
       roomId,
       (v) => {
         setView(v);
         viewRef.current = v;
+        setSnapshotRoomId(roomId);
       },
       (next) => {
         connectionReadyRef.current = next.state === 'connected';
@@ -394,7 +398,9 @@ function Hotel({
     };
   }, [roomId, syncPresentationActivity]);
   useEffect(() => {
-    if (!canvasRef.current) return;
+    // Do not compile a demonstration room while the first online snapshot is
+    // waiting on the main thread. Create the actual room after it arrives.
+    if (!canvasRef.current || !sceneReady) return;
     let scene: HotelScene;
     try {
       scene = new HotelScene(
@@ -420,7 +426,7 @@ function Hotel({
           if (id === 'banquet')
             a({ kind: 'place', target: dishRef.current, x: point.x, z: point.z });
         },
-        { quality: prefs.quality || 'high', reducedMotion: prefs.reduced || false },
+        { quality, reducedMotion: reduced },
       );
       sceneRef.current = scene;
       scene.setLocale(locale);
@@ -510,7 +516,7 @@ function Hotel({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [prefs.quality, prefs.reduced, syncPresentationActivity]);
+  }, [prefs.quality, prefs.reduced, syncPresentationActivity, sceneReady]);
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const rect = canvasRef.current?.getBoundingClientRect();
