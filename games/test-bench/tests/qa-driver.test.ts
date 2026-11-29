@@ -171,6 +171,28 @@ describe('external QA Precision upright-stall observation', () => {
     expect(feed(START + 4, START + 200, state, value => { value.lastAcceptedSeq = 2222; }).triggers).toEqual([]);
   });
 
+  it('retains the window when ordinary neighboring snapshots repeat an input acknowledgement', () => {
+    // The real 3D runner can observe snapshots faster than the busy browser
+    // publishes input. Repeated acknowledgements between genuine advances
+    // do not revoke the still-held throttle. This regular cadence is a unit
+    // fixture, not a claimed replay of the bounded browser trajectory.
+    const result = feed(START, START + 92, null, value => {
+      value.lastAcceptedSeq = 2222 + Math.floor((value.lane.tick - START) / 12);
+    });
+    expect(result.triggers).toHaveLength(1);
+    expect(result.triggers[0]).toMatchObject({ startTick: START, stalledTicks: 92 });
+  });
+
+  it('clears the window when held-input acknowledgements stop for more than 18 ticks', () => {
+    const before = feed(START, START + 60);
+    const stale = feed(START + 64, START + 120, before.state, value => { value.lastAcceptedSeq = 2252; });
+    expect(stale.triggers).toEqual([]);
+    expect(stale.state?.startTick).toBeNull();
+    const resumed = feed(START + 124, START + 212, stale.state);
+    expect(resumed.triggers).toEqual([]);
+    expect(feed(START + 216, START + 216, resumed.state).triggers).toHaveLength(1);
+  });
+
   it('does not infer continuous throttling from the sparse retained browser tail', () => {
     let state: PrecisionStallState | null = null;
     // The retained tail has approximately 32-tick gaps, exceeding the detector's

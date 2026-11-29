@@ -39,6 +39,8 @@ export interface PrecisionStallState {
   startTick: number | null;
   lastTick: number;
   lastAcceptedSeq: number;
+  /** Last lane tick at which an input acknowledgement actually advanced. */
+  lastAcknowledgedTick: number;
   /** A held R's braking must not immediately arm another reset at the same pose. */
   triggered: boolean;
 }
@@ -93,16 +95,20 @@ export function observePrecisionStall(previous: PrecisionStallState | null, samp
   let state = previous;
   const moved = state && Math.hypot(car.position.x - state.anchor.x, car.position.z - state.anchor.z) >= PRECISION_STALL_LIMITS.displacementBelowMeters;
   if (!state || state.scope !== scope || state.gatesPassed !== lane.gatesPassed || state.resets !== lane.resets || lane.tick < state.lastTick || lastAcceptedSeq < state.lastAcceptedSeq || moved) {
-    state = { scope, gatesPassed: lane.gatesPassed, resets: lane.resets, anchor: { x: car.position.x, z: car.position.z }, startTick: null, lastTick: lane.tick, lastAcceptedSeq, triggered: false };
+    state = { scope, gatesPassed: lane.gatesPassed, resets: lane.resets, anchor: { x: car.position.x, z: car.position.z }, startTick: null, lastTick: lane.tick, lastAcceptedSeq, lastAcknowledgedTick: lane.tick, triggered: false };
   }
-  const advanced = lane.tick > state.lastTick;
-  const uninterrupted = lane.tick - state.lastTick <= 18 && (!advanced || lastAcceptedSeq > state.lastAcceptedSeq);
+  const lastAcknowledgedTick = lastAcceptedSeq > state.lastAcceptedSeq ? lane.tick : state.lastAcknowledgedTick;
+  // Snapshots and client input timers have independent cadences. Requiring a
+  // new ACK in every neighboring observation resets valid held-input windows
+  // when the renderer delays a send. Keep the same 18-tick continuity bound
+  // for both received observations and genuine acknowledgement progress.
+  const uninterrupted = lane.tick - state.lastTick <= 18 && lane.tick - lastAcknowledgedTick <= 18;
   const driving = sample.sentInput.throttle > .05 && !sample.sentInput.brake && sample.plannedInput.throttle > .05 && !sample.plannedInput.brake;
   const eligible = uninterrupted && driving && Math.abs(car.speed) < PRECISION_STALL_LIMITS.speedBelowMps;
   // Braking clears accumulation. A triggered latch remains until a real scope,
   // gate, reset or position change so Space+R cannot request R repeatedly.
   const startTick = eligible ? state.startTick ?? lane.tick : null;
-  const next = { ...state, startTick, lastTick: lane.tick, lastAcceptedSeq };
+  const next = { ...state, startTick, lastTick: lane.tick, lastAcceptedSeq, lastAcknowledgedTick };
   if (!eligible || next.triggered || startTick === null || lane.tick - startTick < PRECISION_STALL_LIMITS.minimumTicks) return { state: next, restore: false };
   return {
     state: { ...next, triggered: true }, restore: true,
