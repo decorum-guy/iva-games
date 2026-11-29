@@ -61,3 +61,27 @@ crossing A→O and after pointer-aimed fire advanced the lesson. These corrobora
 the actual doorway/input flow, while the functional owner's measured software-GL
 slowdown remains a real performance limitation. No hardware/device acceptance
 is inferred from the diagnostic replay.
+
+The cache dependency audit includes every public geometry input: arena cover
+layout/material treatment, board cells, pilot/navigator wall height and all
+motion fields (room, from/to cells, start/end ticks and presentation tick).
+Quality/shadow changes and camera orientation/size already invalidate the outer
+render key. Team, goal side, round and phase do not alter these static meshes:
+gate positions always include both airlocks, while team colours and own-goal
+labels are drawn by the uncached overlay. Actor/battery privacy remains governed
+by the supplied personal view.
+
+Twenty-three additional previous/current full-frame pairs were pixel identical:
+core-driven round 1 active/intermission to round 2 preparation/active, both teams'
+permitted views with swapped goals, calibration/depot, reduced motion with low
+quality, and an 844×390 navigator room slide. Swapped-goal, alternate-arena,
+reduced-motion and compact-motion frames were personally opened. Evidence:
+ignored `.qa/astra-art/shift-public-inputs/`. The round-transition fixture shortens
+its initial lesson deadline to exercise the unchanged core; it is not a native
+completed match or a product clock change.
+
+A separate ignored prototype merged stationary board geometry by identical
+material/shadow properties. It reduced high draw calls by 33 with unchanged
+triangle counts and essentially identical pixels, but four sequential software
+renderer timing trials showed no improvement. It was rejected; the production
+change keeps the simple upload cache and the existing meshes and shadow passes.

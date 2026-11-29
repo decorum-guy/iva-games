@@ -152,8 +152,9 @@ export class ShiftThreeScene {
         extent * 2 >= high - low ? (low + high) / 2 : THREE.MathUtils.clamp(value, low + extent, high - extent);
       center = { x: fit(center.x, -9, 25, halfWidth), z: fit(center.z, -5, 21, groundHalfDepth) };
     }
+    const motionPose = view.motion ? [view.motion.roomId, view.motion.from, view.motion.to, view.motion.startTick, view.motion.endTick, tick] : null;
     const key = JSON.stringify([this.width, this.height, this.high, this.ready, view.settings.arena, pilot, props.reducedMotion,
-      view.board, view.motion ? [view.motion.roomId, tick] : null, center,
+      view.board, motionPose, center,
       actors.map(a => [a.seatId, a.spaceId, a.x, a.z, a.aim, a.hp, a.carrying]), view.battery]);
     if (key === this.renderKey) return;
     this.renderKey = key;
@@ -167,7 +168,7 @@ export class ShiftThreeScene {
       // Pilot prediction changes actors/camera every rendered frame, while the
       // room geometry is unchanged between accepted board shifts. Avoid uploading
       // every static instance buffer again for an ordinary movement/aim update.
-      const geometryKey = JSON.stringify([view.settings.arena, pilot, view.board, view.motion ? [view.motion.roomId, tick] : null]);
+      const geometryKey = JSON.stringify([view.settings.arena, pilot, view.board, motionPose]);
       if (geometryKey !== this.geometryKey) {
         this.geometryKey = geometryKey;
         const tiles: Instance[] = [], walls: Instance[] = [], covers: Instance[] = [], pillars: Instance[] = [], doors: Instance[] = [];
