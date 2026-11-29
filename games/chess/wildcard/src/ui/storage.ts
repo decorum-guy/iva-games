@@ -30,7 +30,7 @@ export function readSave(): Save | null {
       ? {
           ...value,
           history: Array.isArray(value.history)
-            ? value.history.filter(validateState).slice(-30)
+            ? value.history.filter(validateState).slice(-8)
             : [],
         }
       : null;
@@ -38,11 +38,21 @@ export function readSave(): Save | null {
     return null;
   }
 }
-export function writeSave(save: Save) {
+export function writeSave(save: Save): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(save));
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...save, history: save.history.slice(-8) }),
+    );
+    return true;
   } catch {
-    /* Play remains available when storage is full. */
+    // Preserve the complete current game before sacrificing optional undo history.
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...save, history: [] }));
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 export function readPreferences(): Preferences {

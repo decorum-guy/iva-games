@@ -32,6 +32,7 @@ import type {
 } from "../core";
 import { LEVELS } from "../engine/search";
 import {
+  adoptRoomSnapshot,
   createRoom,
   joinRoom,
   newToken,
@@ -150,10 +151,20 @@ export default function App() {
     [promotion, setPromotion] = useState<Promotion>("queen"),
     [lastEvents, setLastEvents] = useState<GameEvent[]>([]),
     [curtain, setCurtain] = useState(false),
+    [hotseatFlipped, setHotseatFlipped] = useState(false),
     [botThinking, setBotThinking] = useState(false),
     [lesson, setLesson] = useState<number | null>(null),
     [lessonDone, setLessonDone] = useState(false),
     [toast, setToast] = useState("");
+  const activeSession = useRef<RoomCredentials | null>(credentials);
+  const adoptRoom = useCallback(
+    (next: RoomSnapshot, requested: RoomCredentials) => {
+      setRoom((current) =>
+        adoptRoomSnapshot(current, next, activeSession.current, requested),
+      );
+    },
+    [],
+  );
   const [newMode, setNewMode] = useState<"bot" | "hotseat">("bot");
   const tutorialReturn = useRef<"bot" | "hotseat" | "online">("bot");
   const lang = prefs.lang,
@@ -182,6 +193,7 @@ export default function App() {
       !curtain &&
       !botThinking &&
       !networkBusy &&
+      !onlinePending &&
       !lessonDone &&
       (mode !== "online" || room?.status === "playing");
   const clearChoice = useCallback(() => {
@@ -213,7 +225,14 @@ export default function App() {
         level: prefs.level,
         history,
       };
-      writeSave(save);
+      if (!writeSave(save))
+        setToast(
+          tr(
+            prefs.lang,
+            "Не удалось сохранить на устройстве. Освободите место.",
+            "Could not save on this device. Free some storage.",
+          ),
+        );
       setSaved(save);
     }
   }, [state, mode, prefs.level, history, tutorial]);
@@ -239,13 +258,7 @@ export default function App() {
       try {
         const next = await readRoom(credentials);
         if (!disposed) {
-          setRoom((prev) =>
-            !prev ||
-            prev.revision !== next.revision ||
-            prev.status !== next.status
-              ? next
-              : prev,
-          );
+          adoptRoom(next, credentials);
           setNetworkError("");
         }
       } catch {
@@ -281,7 +294,7 @@ export default function App() {
             item.command,
             item.id,
           );
-          setRoom(next);
+          adoptRoom(next, credentials);
           setOnlinePending(null);
           setNetworkError("");
           if (prefs.volume) void sound("chipLay1", prefs.volume * 0.6);
@@ -322,7 +335,7 @@ export default function App() {
         const actor =
           mode === "bot" && command.type === "resign" ? "white" : state.side;
         const transition = applyCommand(state, command, actor);
-        if (!tutorial) setHistory((h) => [...h, state].slice(-30));
+        if (!tutorial) setHistory((h) => [...h, state].slice(-8));
         setState(transition.state);
         setLastEvents(transition.events);
         playEvents(transition.events, prefs.volume);
@@ -400,6 +413,7 @@ export default function App() {
   }, [state, mode, tutorial, screen, prefs.level, modal, commit]);
   function newGame(nextMode: "bot" | "hotseat") {
     rememberSession("local");
+    setHotseatFlipped(false);
     setMode(nextMode);
     setState(createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]));
     setHistory([]);
@@ -554,6 +568,20 @@ export default function App() {
         .filter((a) => a.type === "move" && a.pieceId === selected)
         .map((a) => (a.type === "move" ? a.to : ""));
     const list = cardActions();
+    const preview = pending?.[0];
+    if (preview?.type === "play" && !preview.move) {
+      return view.pieces
+        .filter((p) =>
+          cardType === "front"
+            ? p.type !== "king" &&
+              (preview.axis === "file" ? file(p.square) : rank(p.square)) ===
+                preview.line
+            : cardType === "tectonic"
+              ? rank(p.square) === preview.line
+              : p.id === preview.targetId || p.id === preview.secondId,
+        )
+        .map((p) => p.square);
+    }
     if (cardType === "quarantine" && !target)
       return [...new Set(list.map((a) => a.target!))];
     if (cardType === "reverse" || cardType === "quarantine")
@@ -601,6 +629,7 @@ export default function App() {
     shift,
     canAct,
     cardId,
+    pending,
   ]);
   const pendingAction =
     pending?.find(
@@ -624,7 +653,7 @@ export default function App() {
     flipped:
       mode === "online"
         ? view.viewer === "black"
-        : mode === "hotseat" && !tutorial && view.side === "black",
+        : mode === "hotseat" && !tutorial && hotseatFlipped,
     lastSquares: lastEvents.flatMap((e) =>
       [e.from, e.to].filter((s): s is string => !!s),
     ),
@@ -655,8 +684,9 @@ export default function App() {
       };
       writeCredentials(c);
       rememberSession("online");
+      activeSession.current = c;
       setCredentials(c);
-      setRoom(next);
+      adoptRoom(next, c);
       setMode("online");
       setLesson(null);
       setModal(null);
@@ -976,30 +1006,40 @@ export default function App() {
                     </div>
                   )}
                   <p className="next-action">
-                    {cardType === "quarantine"
-                      ? target
+                    {cardActions().length === 0
+                      ? t(
+                          "Сейчас нет допустимых целей.",
+                          "No legal targets right now.",
+                        )
+                      : pending
                         ? t(
-                            "Теперь выберите фигуру и её ход.",
-                            "Now choose a piece and its move.",
+                            "Проверьте цели и подтвердите карту.",
+                            "Review the targets and confirm the card.",
                           )
-                        : t(
-                            "Выберите пустую клетку.",
-                            "Choose an empty square.",
-                          )
-                      : cardType === "fate"
-                        ? firstId
-                          ? t(
-                              "Выберите вторую фигуру.",
-                              "Choose the second piece.",
-                            )
-                          : t(
-                              "Выберите первую фигуру.",
-                              "Choose the first piece.",
-                            )
-                        : t(
-                            "Выберите подсвеченную цель.",
-                            "Choose a highlighted target.",
-                          )}
+                        : cardType === "quarantine"
+                          ? target
+                            ? t(
+                                "Теперь выберите фигуру и её ход.",
+                                "Now choose a piece and its move.",
+                              )
+                            : t(
+                                "Выберите пустую клетку.",
+                                "Choose an empty square.",
+                              )
+                          : cardType === "fate"
+                            ? firstId
+                              ? t(
+                                  "Выберите вторую фигуру.",
+                                  "Choose the second piece.",
+                                )
+                              : t(
+                                  "Выберите первую фигуру.",
+                                  "Choose the first piece.",
+                                )
+                            : t(
+                                "Выберите подсвеченную цель.",
+                                "Choose a highlighted target.",
+                              )}
                   </p>
                   <button className="text-button" onClick={clearChoice}>
                     {t("Отменить карту", "Cancel card")}
@@ -1049,6 +1089,28 @@ export default function App() {
                           ? `${t("Ряд", "Rank")} ${pendingAction?.type === "play" ? (pendingAction.line ?? 0) + 1 : ""} ${shift === 1 ? "→" : "←"}`
                           : t("Цель выбрана", "Target selected")}
                   </p>
+                  {pendingAction?.type === "play" && !pendingAction.move && (
+                    <p className="action-preview">
+                      {view.pieces
+                        .filter((p) =>
+                          cardType === "front"
+                            ? p.type !== "king" &&
+                              (pendingAction.axis === "file"
+                                ? file(p.square)
+                                : rank(p.square)) === pendingAction.line
+                            : cardType === "tectonic"
+                              ? rank(p.square) === pendingAction.line
+                              : p.id === pendingAction.targetId ||
+                                p.id === pendingAction.secondId,
+                        )
+                        .map((p) =>
+                          cardType === "tectonic"
+                            ? `${p.square} → ${String.fromCharCode(p.square.charCodeAt(0) + (pendingAction.direction ?? 0))}${p.square[1]}`
+                            : p.square,
+                        )
+                        .join(" · ")}
+                    </p>
+                  )}
                   <button
                     className="primary"
                     onClick={() => pendingAction && void commit(pendingAction)}
@@ -1147,13 +1209,14 @@ export default function App() {
                         if (!credentials) return;
                         setNetworkBusy(true);
                         try {
-                          setRoom(
+                          adoptRoom(
                             await sendCommand(
                               credentials,
                               onlinePending.revision,
                               onlinePending.command,
                               onlinePending.id,
                             ),
+                            credentials,
                           );
                           setOnlinePending(null);
                           setNetworkError("");
@@ -1218,7 +1281,13 @@ export default function App() {
                 {t("Следующий ход: ", "Next turn: ")}
                 {sideName(lang, view.side)}
               </p>
-              <button className="primary" onClick={() => setCurtain(false)}>
+              <button
+                className="primary"
+                onClick={() => {
+                  setHotseatFlipped(view.side === "black");
+                  setCurtain(false);
+                }}
+              >
                 {t("Показать мою руку", "Show my hand")}
               </button>
             </div>

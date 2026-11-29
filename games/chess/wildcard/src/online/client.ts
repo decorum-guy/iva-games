@@ -49,3 +49,35 @@ export const sendCommand = (
     credentials.token,
     { expectedRevision: revision, commandId, command },
   );
+
+/** Polls and acknowledgements may arrive out of order, or after a room change. */
+export function adoptRoomSnapshot(
+  current: RoomSnapshot | null,
+  next: RoomSnapshot,
+  active: RoomCredentials | null,
+  requested: RoomCredentials,
+): RoomSnapshot | null {
+  if (
+    !active ||
+    active.roomId !== requested.roomId ||
+    active.token !== requested.token ||
+    active.side !== requested.side ||
+    next.roomId !== active.roomId ||
+    next.side !== active.side
+  )
+    return current;
+  if (
+    current?.roomId === next.roomId &&
+    current.side === next.side &&
+    next.revision < current.revision
+  )
+    return current;
+  if (
+    current?.roomId === next.roomId &&
+    current.side === next.side &&
+    next.revision === current.revision &&
+    current.status === next.status
+  )
+    return current;
+  return next;
+}

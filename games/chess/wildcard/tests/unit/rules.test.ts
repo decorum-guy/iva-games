@@ -459,3 +459,14 @@ describe("boundary and royal-safety regressions", () => {
     expect(next.pieces.find((p) => p.id === "wr")?.castleEligible).toBe(false);
   });
 });
+
+it("keeps a draw offer through the offering player move, declines it when the opponent moves", () => {
+  let s = createInitialState(11);
+  s = applyCommand(s, { type: "offerDraw" }, "white").state;
+  s = applyCommand(s, { type: "move", pieceId: "white-e2", to: "e4" }).state;
+  expect(s.drawOffer).toBe("white");
+  const accepted = applyCommand(s, { type: "acceptDraw" }, "black").state;
+  expect(accepted.outcome?.reason).toBe("agreement");
+  s = applyCommand(s, { type: "move", pieceId: "black-e7", to: "e5" }).state;
+  expect(s.drawOffer).toBeNull();
+});

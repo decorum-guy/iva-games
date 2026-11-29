@@ -552,7 +552,7 @@ function applyRaw(
     ? 0
     : s.quietPly + 1;
   s.side = opposite(actor);
-  s.drawOffer = null;
+  s.drawOffer = original.drawOffer === actor ? actor : null;
   return { state: s, events };
 }
 function promotionsFor(s: GameState, a: CardAction): CardAction[] {
