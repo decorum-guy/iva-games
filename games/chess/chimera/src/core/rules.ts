@@ -3,7 +3,8 @@ import type { Action, Color, Component, Kind, Move, State, Unit } from './types'
 const TYPES: Kind[] = ['P', 'N', 'B', 'R', 'Q', 'K'];
 const MERGE = new Set<Kind>(['R', 'N', 'B']);
 const back: Kind[] = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
-export function createGame(_seed?: number): State {
+export function createGame(seed?: number): State {
+  void seed;
   const board: (Unit | null)[] = Array(64).fill(null);
   for (const color of ['white', 'black'] as const) {
     const offset = color === 'white' ? 0 : 56, pawnOffset = color === 'white' ? 8 : 48;
@@ -92,7 +93,7 @@ function transition(state: State, move: Move): State {
       board[rookAt] = null; board[move.from + side] = { color: rook.color, components: rook.components.map(c => ({ ...c, moved: true })) };
     }
   }
-  return { ...state, board, turn: opposite(state.turn), ply: state.ply + 1, quietPly: pawn || captured ? 0 : state.quietPly + 1, enPassant, drawOffer: null, result: null };
+  return { ...state, board, turn: opposite(state.turn), ply: state.ply + 1, quietPly: pawn || captured ? 0 : state.quietPly + 1, enPassant, drawOffer: state.drawOffer === state.turn ? state.drawOffer : null, result: null };
 }
 export function legalMoves(state: State): Move[] { return state.result ? [] : pseudoActions(state).filter(move => !inCheck(transition(state, move), state.turn)); }
 export function canClaimDraw(state: State): boolean { return !state.result && (state.quietPly >= 100 || (state.repetitions[positionKey(state)] ?? 0) >= 3); }
