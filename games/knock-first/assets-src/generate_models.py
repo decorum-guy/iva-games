@@ -18,6 +18,10 @@ import sys
 from pathlib import Path
 
 import bpy
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from anatomical_glove import make_glove
+from listener_model import build_listener_shell
+from resonator_clamp import build_strike_clamp
 from mathutils import Vector, Quaternion, Matrix
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -315,6 +319,10 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
             if src.exists() and (not destination.exists() or src.read_bytes() != destination.read_bytes()):
                 shutil.copyfile(src, destination)
             image['uri'] = '../textures/' + filename
+    for material in data.get('materials', []):
+        if material.get('name') == 'Woven_archive_sleeve':
+            # Explicit fabric dye factor survives external shared-texture packing.
+            material['pbrMetallicRoughness']['baseColorFactor'] = [.22,.30,.34,1]
     # A GLB can reference shared external images; every model shares the same atlas.
     # Avoid embedding the 1K atlas anew in each of thirty small props.
     encoded = json.dumps(data, separators=(',', ':'), ensure_ascii=False).encode()
@@ -333,21 +341,50 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
                      'triangles': counts, 'bytes': len(result), 'meshPrimitives': sum(len(m['primitives']) for m in data.get('meshes', [])),
                      'dimensionsXYZ': dimensions_measured, 'bodyDimensionsXYZ': dimensions, 'collision': collider,
                      'animations': clips, 'skinCount': len(data.get('skins', [])), 'anchors': [a.name for a in ANCHORS], 'notes': notes or ''}
+    bpy.ops.wm.save_as_mainfile(filepath=str(QA / (name + '-editable.blend')))
     print('EXPORTED', name, json.dumps(RECORDS[name]))
     return mesh
 
 
 def battery():
     clear()
-    box('Battery_chassis', (0, .215, 0), (.95, .43, .55), 'paint', .032)
-    box('Sealed_lid', (0, .401, 0), (.85, .045, .50), 'dark', .012)
+    # Dedicated PBR materials: readable enamel, brushed hardware and charcoal
+    # elastomer. The operative retains its independent accepted atlas.
+    for key, color, roughness, metallic in [
+        ('battery_enamel',(.24,.32,.31,1),.58,.18),
+        ('battery_lid',(.32,.39,.37,1),.65,.12),
+        ('battery_hardware',(.38,.41,.39,1),.43,.72),
+        ('battery_rubber',(.075,.085,.078,1),.92,0),
+        ('battery_label',(.65,.62,.48,1),.78,0)]:
+        mat=bpy.data.materials.new(key);mat.use_nodes=True
+        shader=mat.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Base Color'].default_value=color
+        shader.inputs['Roughness'].default_value=roughness
+        shader.inputs['Metallic'].default_value=metallic
+        normal=mat.node_tree.nodes.new('ShaderNodeTexImage')
+        normal.image=bpy.data.images.load(str(TEX/'battery-enamel-normal.png'),check_existing=True)
+        normal.image.colorspace_settings.name='Non-Color'
+        bump=mat.node_tree.nodes.new('ShaderNodeNormalMap');bump.inputs['Strength'].default_value=.16 if metallic else .10
+        mat.node_tree.links.new(normal.outputs['Color'],bump.inputs['Color'])
+        mat.node_tree.links.new(bump.outputs['Normal'],shader.inputs['Normal'])
+        if key in ('battery_enamel','battery_lid'):
+            color_tex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+            color_tex.image=bpy.data.images.load(str(TEX/'battery-enamel-color.jpg'),check_existing=True)
+            mat.node_tree.links.new(color_tex.outputs['Color'],shader.inputs['Base Color'])
+            rough_tex=mat.node_tree.nodes.new('ShaderNodeTexImage')
+            rough_tex.image=bpy.data.images.load(str(TEX/'battery-enamel-roughness.png'),check_existing=True)
+            rough_tex.image.colorspace_settings.name='Non-Color'
+            mat.node_tree.links.new(rough_tex.outputs['Color'],shader.inputs['Roughness'])
+        MATS[key]=mat
+    box('Battery_chassis', (0, .215, 0), (.95, .43, .55), 'paint', .032, material='battery_enamel')
+    box('Sealed_lid', (0, .401, 0), (.85, .045, .50), 'dark', .012, material='battery_lid')
     for x in (-.36, .36):
-        box('Rubber_bumper', (x, .21, 0), (.045, .425, .556), 'rubber', .009)
+        box('Rubber_bumper', (x, .21, 0), (.045, .425, .556), 'rubber', .009, material='battery_rubber')
     for x in (-.475, .475):
-        box('Terminal_endplate', (x, .22, 0), (.018, .30, .425), 'steel', .012)
+        box('Terminal_endplate', (x, .22, 0), (.018, .30, .425), 'steel', .012, material='battery_hardware')
     for s, suffix in [(-1, 'L'), (1, 'R')]:
-        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.15),(s*.59,.29,-.15),(s*.62,.32,-.11),(s*.62,.32,.11),(s*.59,.29,.15),(s*.45,.27,.15)], .024, 'steel')
-        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.105), (s*.62,.32,.105), .034, 'rubber', vertices=14)
+        tube('Handle_' + suffix + '_steel', [(s*.45,.27,-.20),(s*.59,.29,-.20),(s*.62,.32,-.15),(s*.62,.32,.15),(s*.59,.29,.20),(s*.45,.27,.20)], .016, 'steel', material='battery_hardware')
+        cylinder('Handle_' + suffix + '_grip', (s*.62,.32,-.135), (s*.62,.32,.135), .019, 'rubber', vertices=20, material='battery_rubber')
         anchor('Handle_' + suffix, (s*.62,.32,0))
     for x in [-.29,-.20,-.11,-.02,.07,.16,.25]:
         box('Cooling_rib', (x,.215,.278), (.026,.20,.012), 'dark', .003)
@@ -359,7 +396,19 @@ def battery():
     for x in (-.42,.42):
         for z in (-.21,.21):
             bolt((x,.426,z), 'Y', .013)
-    anchor('BodyCenter', (0,.215,0))
+    # Pressed ribs and captive latch catches give the lid real thickness.
+    for x in (-.27,.27):
+        box('Lid_pressed_rib',(x,.429,0),(.025,.016,.35),'paint',.006,material='battery_lid')
+    for x in (-.35,.35):
+        for z in (-.282,.282):
+            box('Captive_latch_base',(x,.32,z),(.09,.12,.014),'steel',.008,material='battery_hardware')
+            box('Latch_folded_catch',(x,.37,z*1.03),(.052,.065,.022),'steel',.005,material='battery_hardware')
+    box('Top_inventory_enamel',(0,.427,0),(.30,.008,.20),'ivory',.006,material='battery_label')
+    for x in (-.12,.12):
+        bolt((x,.437,.072),'Y',.007)
+    for x in (-.09,-.065,-.045,-.012,.019,.043,.081):
+        box('Stamped_inventory_bar',(x,.433,-.025),(.009,.003,.055),'dark',.001,material='battery_rubber')
+    anchor('BodyCenter' , (0,.215,0))
     anchor('InstallPoint', (0,0,0))
     return export('battery', [.95,.43,.55], {'type':'box','size':[.95,.43,.55],'center':[0,.215,0]}, notes='Body exact size excludes two real end handles. Handle anchors ±0.62m; grip crossbar local Z.')
 
@@ -381,29 +430,43 @@ def socket():
 
 def resonator():
     clear()
-    cylinder('Pipe',(0,0,0),(0,2.65,0),.105,'rust',vertices=16)
+    cylinder('Pipe',(0,0,0),(0,2.65,0),.105,'paint',vertices=32)
+    for y in (.58,.65,.72,1.75,1.82,1.89):
+        cylinder('Hazard_wrap',(0,y-.024,0),(0,y+.024,0),.107,'amber' if int(y*100)%2 else 'dark',vertices=32)
+    for y in (.35,1.95):
+        box('Mount_backplate',(0,y,.31),(.33,.24,.025),'paint',.012)
+        for x in (-.12,.12):
+            for offset in (-.075,.075): bolt((x,y+offset,.29),'Z',.013)
+    tube('Pressure_capillary',[(.13,.2,.08),(.19,.3,.08),(.19,2.2,.08),(.11,2.3,.08)],.012,'brass')
+    cylinder('Pressure_gauge_neck',(.13,1.6,0),(.24,1.6,0),.022,'steel',vertices=16)
+    cylinder('Pressure_gauge_case',(.23,1.6,.02),(.23,1.6,-.06),.083,'dark',vertices=24)
+    cylinder('Pressure_gauge_face',(.23,1.6,-.061),(.23,1.6,-.066),.069,'ivory',vertices=24)
+    for i in range(9):
+        a=math.pi*(.15+i*.09)
+        box('Gauge_tick',(.23+math.cos(a)*.05,1.6+math.sin(a)*.05,-.069),(.004,.011,.003),'dark',0)
+    tube('Gauge_needle',[(.23,1.6,-.072),(.20,1.635,-.072)],.002,'dark')
     for y in (.15,.88,2.15,2.50):
         cylinder('Flange',(0,y-.025,0),(0,y+.025,0),.16,'paint',vertices=16)
         for a in range(6):
             angle=math.tau*a/6
             bolt((math.cos(angle)*.13,y+.03,math.sin(angle)*.13),'Y',.014)
-    box('Strike_plate',(0,1.30,-.116),(.31,.27,.04),'brass',.02)
-    ring('Strike_groove',(0,1.30,-.141),.075,.006,'XY','dark')
-    cylinder('Hot_indicator',(-.12,1.56,-.1),(.12,1.56,-.1),.012,material='warm')
+    build_strike_clamp(globals())
     for y in (.35,1.95):
         box('Wall_standoff',(0,y,.19),(.30,.07,.4),'dark',.008)
-    anchor('KnockPoint',(0,1.30,-.145))
+    anchor('KnockPoint',(0,1.30,-.137))
     return export('resonator', collider={'type':'capsule','radius':.16,'height':2.65})
 
 
 def striker():
     clear()
-    cylinder('Striker_grip',(0,0,0),(0,.18,0),.024,'leather')
-    cylinder('Striker_neck',(0,.15,0),(0,.26,0),.017,'brass')
-    ellipsoid('Striker_head',(0,.275,0),(.09,.065,.08),'steel')
-    for y in (.02,.05,.08,.11,.14):
-        ring('Grip_band',(0,y,0),.025,.003,'XZ','rubber')
-    anchor('Grip',(0,.08,0)); anchor('StrikeTip',(0,.31,0))
+    tailored_segment('Striker_grip',(0,0,0),(0,.18,0),[.014,.016,.0155,.015,.0155,.016,.014],'rubber',None)
+    cylinder('Striker_neck',(0,.15,0),(0,.23,0),.017,'brass')
+    cylinder('Striker_head',(0,.245,-.055),(0,.245,.055),.030,'steel',vertices=24)
+    cylinder('Replaceable_strike_face',(0,.245,-.062),(0,.245,-.052),.032,'dark',vertices=24)
+    cylinder('Head_lock',(0,.245,.055),(0,.245,.060),.024,'brass',vertices=24)
+    for y in (.012,.018,.153,.159):
+        ring('Grip_end_groove',(0,y,0),.016,.0007,'XZ','rubber')
+    anchor('Grip',(0,.08,0)); anchor('StrikeTip',(0,.245,-.062)); anchor('StrikeRear',(0,.245,.06))
     return export('striker', collider=None)
 
 
@@ -452,7 +515,7 @@ def cabinet():
 def lift():
     clear()
     # Safe lift is a 10m room in all routes; side pathways remain completely clear.
-    box('Lift_base',(0,-.06,0),(9.92,.12,9.92),'dark',.018)
+    box('Lift_base',(0,-.085,0),(9.92,.12,9.92),'dark',.018)
     for x in (-4.82,4.82):
         for z in (-4.82,4.82):
             box('Column',(x,1.65,z),(.26,3.3,.26),'paint',.025)
@@ -591,6 +654,75 @@ def animate(rig, name, seconds, poses, loop=True, post_pose=None):
     rig['animation_' + name + '_loop'] = loop
 
 
+def tailored_segment(name, a, b, radii, tile, bone, flatten=1):
+    """Continuous tapered cloth/leather surface with modeled compression folds."""
+    a,b=V(a),V(b); axis=(b-a).normalized()
+    tangent=axis.cross(Vector((0,0,1)))
+    if tangent.length<.01: tangent=axis.cross(Vector((1,0,0)))
+    tangent.normalize(); other=axis.cross(tangent).normalized()
+    verts=[]; faces=[]; sides=20
+    for j,r in enumerate(radii):
+        center=a.lerp(b,j/(len(radii)-1))
+        for k in range(sides):
+            theta=math.tau*k/sides
+            verts.append(center+tangent*(math.cos(theta)*r)+other*(math.sin(theta)*r*flatten))
+    for j in range(len(radii)-1):
+        for k in range(sides):
+            q=j*sides+k;n=j*sides+(k+1)%sides
+            faces.append((q,n,n+sides,q+sides))
+    faces.append(tuple(reversed(range(sides))))
+    faces.append(tuple((len(radii)-1)*sides+k for k in range(sides)))
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
+    return finish(obj,tile,bone,0,True)
+
+
+def continuous_hero_sleeve(prefix, shoulder, elbow, wrist):
+    """One sewn cloth tube across the elbow; smooth anatomical skin weights."""
+    a,e,b=map(V,(shoulder,elbow,wrist));upper=(e-a).length;lower=(b-e).length;length=upper+lower
+    verts=[];faces=[];sides=28;rings=37
+    lengths=[]
+    for j in range(rings):
+        d=length*j/(rings-1);lengths.append(d)
+        center=a.lerp(e,d/upper) if d<=upper else e.lerp(b,(d-upper)/lower)
+        blend=max(0,min(1,(d-upper+.055)/.11));blend=blend*blend*(3-2*blend)
+        axis=(e-a).normalized().lerp((b-e).normalized(),blend).normalized()
+        tangent=axis.cross(Vector((0,0,1))).normalized();other=axis.cross(tangent).normalized()
+        radius=.065+(.055-.065)*min(1,d/upper) if d<=upper else .055+(.038-.055)*(d-upper)/lower
+        compression=math.exp(-((d-upper)/.085)**2)+.5*math.exp(-((d-length+.045)/.045)**2)
+        for k in range(sides):
+            angle=math.tau*k/sides
+            fold=.0028*compression*math.sin(d*92+angle*2.5)+.0012*math.sin(angle*5+d*12)
+            r=radius+fold
+            verts.append(center+tangent*(math.cos(angle)*r)+other*(math.sin(angle)*r*.94))
+    for j in range(rings-1):
+        for k in range(sides):
+            a0=j*sides+k;b0=j*sides+(k+1)%sides
+            faces.append((a0,b0,b0+sides,a0+sides))
+    mesh=bpy.data.meshes.new(prefix+'_continuous_sleeve');mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new(prefix+'_continuous_sleeve',mesh);bpy.context.collection.objects.link(obj)
+    uv=mesh.uv_layers.new(name='UVMap')
+    for poly in mesh.polygons:
+        indices=[mesh.loops[li].vertex_index%sides for li in poly.loop_indices]
+        wraps=0 in indices and sides-1 in indices
+        for li in poly.loop_indices:
+            vi=mesh.loops[li].vertex_index;k=vi%sides
+            uv.data[li].uv=((sides if wraps and k==0 else k)/sides,(vi//sides)/(rings-1)*2)
+    if 'hero-cloth' not in MATS:
+        mat=MATS['glove-fabric'].copy();mat.name='Woven_archive_sleeve';tree=mat.node_tree
+        bsdf=tree.nodes.get('Principled BSDF');source=bsdf.inputs['Base Color'].links[0].from_socket
+        tint=tree.nodes.new('ShaderNodeMixRGB');tint.blend_type='MULTIPLY';tint.inputs[0].default_value=1
+        tint.inputs[2].default_value=(.22,.30,.34,1);tree.links.new(source,tint.inputs[1]);tree.links.new(tint.outputs[0],bsdf.inputs['Base Color'])
+        MATS['hero-cloth']=mat
+    finish(obj,material='hero-cloth',smooth=True)
+    upper_group=obj.vertex_groups.new(name=prefix+'_upper_arm');fore_group=obj.vertex_groups.new(name=prefix+'_forearm');hand_group=obj.vertex_groups.new(name=prefix+'_hand')
+    for vertex in mesh.vertices:
+        d=lengths[vertex.index//sides];t=max(0,min(1,(d-upper+.065)/.13));t=t*t*(3-2*t)
+        depth=vertex.co.y+wrist[2];h=max(0,min(1,(depth+.028)/.046))
+        upper_group.add([vertex.index],(1-t)*(1-h),'REPLACE');fore_group.add([vertex.index],t*(1-h),'REPLACE');hand_group.add([vertex.index],h,'REPLACE')
+    return obj
+
+
 def hand_geometry(wrist, side, prefix, bones, first_person=False, tile='leather'):
     """Two phalanges per finger, padded knuckles and separate cuff geometry."""
     x,y,z = wrist
@@ -706,8 +838,8 @@ def operative():
         if mode=='revive':
             p.update({'pelvis':{'location':[0,-.40,0]},'spine':{'rotation':[-15,0,0]},'head':{'rotation':[-20,0,0]}})
         if mode=='down':
-            p.update({'root':{'rotation':[-88,0,0],'location':[0,.22,0]},'spine':{'rotation':[4+s*.5,0,0]},
-                      'head':{'rotation':[12,0,0]}})
+            p.update({'root':{'rotation':[-88,0,0],'location':[0,.22,0]},'spine':{'rotation':[17+s*.5,0,0]},
+                      'head':{'rotation':[65,0,0]}})
         if mode=='support':
             p.update({'spine':{'rotation':[-9,0,0]},'left_upper_arm':{'rotation':[70,0,-10]},'left_forearm':{'rotation':[20,0,0]},'right_upper_arm':{'rotation':[30,0,10]}})
         return p
@@ -740,43 +872,81 @@ def arms():
     bones={'root':((0,-.50,.10),(0,-.30,.10),None)}
     for side,prefix in [(-1,'left'),(1,'right')]:
         shoulder=(side*.34,-.38,.14); elbow=(side*.38,-.43,-.14); wrist=(side*.24,-.30,-.48)
+        seam=(side*.34,-.38,.27)
+        bones[prefix+'_jacket_seam']=(seam,(seam[0],seam[1]+.08,seam[2]),'root')
         bones[prefix+'_upper_arm']=(shoulder,elbow,'root')
         bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
         bones[prefix+'_hand']=(wrist,(side*.24,-.30,-.63),prefix+'_forearm')
-        cylinder(prefix+'_upper_sleeve',shoulder,elbow,.092,'oilskin',prefix+'_upper_arm',vertices=16,r2=.078)
-        cylinder(prefix+'_forearm_sleeve',elbow,wrist,.078,'oilskin',prefix+'_forearm',vertices=16,r2=.060)
-        ellipsoid(prefix+'_elbow_seam',elbow,(.16,.14,.15),'leather',prefix+'_forearm')
-        cylinder(prefix+'_glove_cuff',(side*.255,-.312,-.443),wrist,.065,'rubber',prefix+'_forearm',vertices=16)
-        hand_geometry(wrist,side,prefix,bones,True)
-        box(prefix+'_wrist_band',(side*.263,-.253,-.432),(.089,.012,.047),'dark',.006,prefix+'_forearm')
-        if side < 0:
-            box('Analog_wrist_meter',(side*.263,-.244,-.432),(.065,.012,.034),'ivory',.005,prefix+'_forearm')
-            box('Meter_needle',(side*.263,-.236,-.432),(.004,.003,.023),'dark',0,prefix+'_forearm')
+        make_glove(sys.modules[__name__],wrist,side,prefix,bones)
+        continuous_hero_sleeve(prefix,shoulder,elbow,wrist)
+        cuff_start=(side*.255,-.312,-.443);cuff_end=(wrist[0],wrist[1],wrist[2]-.008)
+        cuff=cylinder(prefix+'_glove_cuff',cuff_start,cuff_end,.043,'rubber',prefix+'_forearm',vertices=20)
+        # The cuff flexes across the wrist; a rigid forearm ring opens a visible
+        # gap when the palm rotates for a surface-normal strike.
+        for part in (cuff,):
+            fore_group=part.vertex_groups[prefix+'_forearm'];hand_group=part.vertex_groups.new(name=prefix+'_hand')
+            for vertex in part.data.vertices:
+                depth=(part.matrix_world@vertex.co).y+wrist[2]
+                t=max(0,min(1,(depth+.028)/.046))
+                fore_group.add([vertex.index],1-t,'REPLACE');hand_group.add([vertex.index],t,'REPLACE')
     rig=skeleton('FirstPerson',bones)
     anchor('Hand_L',bones['left_hand'][0],'left_hand',rig);anchor('Hand_R',bones['right_hand'][0],'right_hand',rig)
+    anchor('ToolGrip_R',(.24,-.335,-.555),'right_hand',rig)
+    anchor('PalmGrip_L',(-.24,-.335,-.555),'left_hand',rig)
+    anchor('PalmGrip_R',(.24,-.335,-.555),'right_hand',rig)
     def pose(u,mode):
-        s=math.sin(math.tau*u); pulse=math.sin(math.pi*u)**2
-        p={}
+        wave=math.sin(math.tau*u);pulse=math.sin(math.pi*u)**2
+        p={'left_upper_arm':{'rotation':[1,0,4]},'left_forearm':{'rotation':[5,0,0]},'left_hand':{'rotation':[4,-12,-3]},
+           'right_upper_arm':{'rotation':[4,0,-3]},'right_forearm':{'rotation':[6,0,0]},'right_hand':{'rotation':[28,42,0]}}
+        for finger in ('index','middle','ring','pinky'):
+            grasp={'index':(-44,-65,-42,12),'middle':(-60,-65,-39,4),'ring':(-44,-65,-40,-7),'pinky':(-34,-110,-67,11)}[finger]
+            for suffix,angle in zip(('', '_tip', '_distal'),grasp[:3]):p['right_'+finger+suffix]={'rotation':[angle,0,grasp[3] if not suffix else 0]}
+            relax={'index':(-8,-8,-5),'middle':(-13,-11,-6),'ring':(-17,-14,-8),'pinky':(-22,-18,-10)}[finger]
+            for suffix,angle in zip(('', '_tip', '_distal'),relax):p['left_'+finger+suffix]={'rotation':[angle,0,0]}
+        for prefix in ('left','right'):
+            p[prefix+'_thumb']={'rotation':[-12,-28 if prefix=='right' else 20,-32 if prefix=='right' else 15]}
+            p[prefix+'_thumb_tip']={'rotation':[-20,0,0]};p[prefix+'_thumb_distal']={'rotation':[-20,0,0]}
+        p['left_thumb']={'rotation':[0,40,40]}
+        p['left_thumb_tip']={'rotation':[-10,0,0]};p['left_thumb_distal']={'rotation':[-8,0,0]}
+        p['right_thumb']={'rotation':[-24,-65,-65]}
+        p['right_thumb_tip']={'rotation':[-39,0,0]};p['right_thumb_distal']={'rotation':[-36,0,0]}
         if mode=='idle':
-            p={'left_upper_arm':{'rotation':[s*.7,0,0]},'right_upper_arm':{'rotation':[s*.7,0,0]}}
+            p['right_upper_arm']['rotation'][0]+=.5*wave;p['left_upper_arm']['rotation'][0]-=.4*wave
         if mode in ('walk','run','crouch'):
-            amp={'walk':2.7,'run':5,'crouch':1.5}[mode]
-            p={'left_upper_arm':{'rotation':[s*amp,0,0]},'right_upper_arm':{'rotation':[-s*amp,0,0]}}
-        if mode=='carry':
-            p={'left_upper_arm':{'rotation':[-5,7,4]},'right_upper_arm':{'rotation':[-5,-7,-4]},
-               'left_forearm':{'rotation':[-10,0,0]},'right_forearm':{'rotation':[-10,0,0]}}
-            for pre in ('left','right'):
-                for finger in ('index','middle','ring','pinky','thumb'):
-                    p[pre+'_'+finger]={'rotation':[46,0,0]};p[pre+'_'+finger+'_tip']={'rotation':[48,0,0]}
+            amp={'walk':1.0,'run':1.65,'crouch':.35}[mode]
+            # Counter-rotation at elbow and delayed wrist response describe a
+            # restrained weighted tool, rather than lifting both arms as a slab.
+            p['left_upper_arm']['rotation']=[1+1.8*amp*wave,.7*amp*math.cos(math.tau*u),4+.9*amp*wave]
+            p['left_forearm']['rotation'][0]+=-1.2*amp*wave+.5*amp*math.sin(math.tau*u-.45)
+            p['left_hand']['rotation'][2]+=.7*amp*math.sin(math.tau*u-.6)
+            p['right_upper_arm']['rotation'][0]-=.8*amp*wave
+            p['right_upper_arm']['rotation'][1]+=.4*amp*math.cos(math.tau*u)
+            p['right_forearm']['rotation'][0]+=.6*amp*wave
+            p['right_hand']['rotation'][0]+=.45*amp*math.sin(math.tau*u-.6)
+            p['right_hand']['rotation'][2]+=.4*amp*math.cos(math.tau*u-.6)
         if mode=='knock':
-            p={'right_upper_arm':{'rotation':[-17*pulse,4*pulse,-10*pulse]},'right_forearm':{'rotation':[34*pulse,0,0]},'right_hand':{'rotation':[-10*pulse,0,0]}}
-            for finger in ('index','middle','ring','pinky','thumb'):
-                p['right_'+finger]={'rotation':[65,0,0]};p['right_'+finger+'_tip']={'rotation':[60,0,0]}
+            # Starts and ends in the equipped idle pose. The old clip reset the
+            # wrist twist and opened the grip at time zero, producing a snap.
+            windup=math.sin(math.pi*min(u/.42,1)) if u<.42 else 0
+            strike=math.sin(math.pi*min(max((u-.42)/.58,0),1))
+            p['right_upper_arm']['rotation'][0]+=9*windup-7*strike
+            p['right_forearm']['rotation'][0]+=-8*windup+15*strike
+            p['right_hand']['rotation'][0]+=-5*strike
+        if mode=='carry':
+            for prefix in ('left','right'):
+                mirror=1 if prefix=='right' else -1
+                p[prefix+'_hand']={'rotation':[0,0,0]}
+                for finger,grasp in {'index':(-44,-65,-40,-10),'middle':(-60,-65,-24,-12),'ring':(-44,-65,-39,12),'pinky':(-25,-108,-81,7)}.items():
+                    for suffix,angle in zip(('', '_tip', '_distal'),grasp[:3]):
+                        p[prefix+'_'+finger+suffix]={'rotation':[angle,0,mirror*grasp[3] if not suffix else 0]}
+                p[prefix+'_thumb']={'rotation':[-7,-65*mirror,-65*mirror]}
+                p[prefix+'_thumb_tip']={'rotation':[-55,0,0]}
+                p[prefix+'_thumb_distal']={'rotation':[-50,0,0]}
         if mode=='revive':
-            p={'left_upper_arm':{'rotation':[-12+s*1.5,0,-8]},'right_upper_arm':{'rotation':[-12-s*1.5,0,8]},
-               'left_hand':{'rotation':[12,0,0]},'right_hand':{'rotation':[12,0,0]}}
+            p['left_upper_arm']={'rotation':[12+wave,0,-8]};p['right_upper_arm']={'rotation':[12-wave,0,8]}
+            p['left_hand']={'rotation':[12,0,0]};p['right_hand']={'rotation':[12,0,0]}
         if mode=='down':
-            p={'left_upper_arm':{'rotation':[15,0,-14]},'right_upper_arm':{'rotation':[15,0,14]},'left_forearm':{'rotation':[-12,0,0]},'right_forearm':{'rotation':[-12,0,0]}}
+            p['left_upper_arm']={'rotation':[15,0,-14]};p['right_upper_arm']={'rotation':[15,0,14]}
         return p
     for name,seconds,loop in [('idle',2.4,True),('walk',1.05,True),('run',.7,True),('crouch',1.5,True),('carry',1.4,True),('knock',.5,False),('revive',2.0,True),('down',2.1,True)]:
         animate(rig,name,seconds,lambda u,n=name:pose(u,n),loop)
@@ -785,66 +955,7 @@ def arms():
 
 def listener():
     clear()
-    bones={
-        'root':((0,0,0),(0,.20,0),None),
-        'pelvis':((0,1.04,.08),(0,1.22,.06),'root'),
-        'spine':((0,1.22,.06),(-.04,1.62,-.03),'pelvis'),
-        'chest':((-.04,1.62,-.03),(-.10,1.91,-.16),'spine'),
-        'neck':((-.10,1.91,-.16),(-.17,2.09,-.25),'chest'),
-        'head':((-.17,2.09,-.25),(-.20,2.31,-.29),'neck'),
-    }
-    # Torso is a wrapped, folded archive mantle, not a generic humanoid mask.
-    loft('Wrapped_body',[(0,.94,.08,.17,.12),(0,1.18,.06,.19,.14),(-.04,1.58,-.02,.22,.16),(-.10,1.86,-.13,.27,.19),(-.11,1.97,-.16,.15,.12)],'insulation','spine',sides=20,pleats=.12)
-    loft('Pleated_mantle',[(.015,.67,.08,.27,.19),(0,.98,.08,.24,.19),(-.03,1.25,.06,.22,.17),(-.09,1.75,-.10,.32,.23),(-.11,1.96,-.15,.20,.17)],'paper','chest',sides=24,pleats=.13)
-    # Overlapping vertical sheets produce the asymmetrical paper-shell silhouette.
-    for i in range(9):
-        theta=math.tau*i/9
-        x=-.08+math.cos(theta)*.25; z=-.02+math.sin(theta)*.18
-        top=1.83+(i%3)*.055; bottom=.78+(i%4)*.065
-        sheet=box('Folio_strip_%02d'%i,(x,(top+bottom)/2,z),(.065,top-bottom,.022),'paper',.004,'chest',yaw=-theta+.4)
-        sheet.rotation_euler.y = math.radians((i%3-1)*6)
-    for y in (1.12,1.56,1.85):
-        ring('Binding_cord',(-.06,y,-.035),.23,.014,'XZ','leather','chest')
-    for y in (1.18,1.59):
-        box('Archive_clasp',(-.14,y,-.245),(.13,.07,.036),'brass',.008,'chest')
-    # Featureless hood split by an offset auditory bell. No luminous eyes.
-    loft('Folded_cowl',[(-.15,1.99,-.23,.13,.105),(-.19,2.19,-.28,.18,.14),(-.20,2.34,-.29,.12,.10),(-.19,2.38,-.26,.025,.028)],'paper','head',sides=18,pleats=.13)
-    ellipsoid('Black_face_recess',(-.18,2.18,-.407),(.235,.25,.037),'dark','head',seg=18,rings=10)
-    for i in range(6):
-        x=-.29+i*.043
-        box('Face_lamella',(x,2.18,-.432),(.012,.18+(i%2)*.035,.028),'rust',.005,'head')
-    # Left-side trumpet-like listening cavity is the creature's defining contour.
-    cylinder('Ear_bell_neck',(-.31,2.19,-.28),(-.44,2.23,-.28),.075,'dark','head',vertices=16,r2=.12)
-    cylinder('Ear_bell_shell',(-.44,2.23,-.28),(-.53,2.27,-.28),.12,'paper','head',vertices=18,r2=.19)
-    cylinder('Ear_bell_cavity',(-.534,2.272,-.28),(-.542,2.275,-.28),.155,'dark','head',vertices=18)
-    ring('Ear_bell_rim',(-.546,2.277,-.28),.177,.015,'YZ','brass','head')
-    for side,prefix in [(-1,'left'),(1,'right')]:
-        # Long hanging left arm; higher tense right arm.
-        shoulder=(side*.27-.09,1.90+(side<0)*.09,-.10)
-        elbow=(side*.40-.09,1.39+(side>0)*.08,-.11)
-        wrist=(side*.43-.09,.83+(side>0)*.18,-.17)
-        bones[prefix+'_upper_arm']=(shoulder,elbow,'chest');bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
-        bones[prefix+'_hand']=(wrist,(wrist[0],wrist[1]-.17,wrist[2]-.03),prefix+'_forearm')
-        cylinder(prefix+'_bound_upper',shoulder,elbow,.079,'insulation',prefix+'_upper_arm',vertices=14,r2=.051)
-        cylinder(prefix+'_long_forearm',elbow,wrist,.056,'paper',prefix+'_forearm',vertices=14,r2=.034)
-        ellipsoid(prefix+'_elbow_joint',elbow,(.13,.14,.13),'dark',prefix+'_forearm')
-        for t in (.2,.45,.72):
-            p=tuple(elbow[j]+(wrist[j]-elbow[j])*t for j in range(3))
-            # Small brass cuffs are actual geometry, not an exposed skeleton.
-            ellipsoid(prefix+'_binding',p,(.114,.035,.10),'leather',prefix+'_forearm')
-        ellipsoid(prefix+'_hand_shell',(wrist[0],wrist[1]-.055,wrist[2]),(.10,.16,.064),'rust',prefix+'_hand')
-        for i in range(4):
-            px=wrist[0]+(i-1.5)*.025
-            a=(px,wrist[1]-.11,wrist[2]);b=(px,wrist[1]-.21,wrist[2]-.018);c=(px,wrist[1]-.27,wrist[2]-.057)
-            finger=prefix+'_finger_'+str(i)
-            bones[finger]=(a,c,prefix+'_hand')
-            tube(finger+'_wrap',[a,b,c],.012,'paper',finger)
-        hip=(side*.12,1.06,.08);knee=(side*.15,.59,.11);ankle=(side*.17,.10,-.015)
-        bones[prefix+'_thigh']=(hip,knee,'pelvis');bones[prefix+'_shin']=(knee,ankle,prefix+'_thigh');bones[prefix+'_foot']=(ankle,(side*.17,.07,-.22),prefix+'_shin')
-        cylinder(prefix+'_leg_upper',hip,knee,.084,'insulation',prefix+'_thigh',vertices=14,r2=.062)
-        cylinder(prefix+'_leg_lower',knee,ankle,.065,'paper',prefix+'_shin',vertices=14,r2=.039)
-        box(prefix+'_shin_brace',(side*.17,.34,.005),(.085,.37,.055),'rust',.012,prefix+'_shin')
-        ellipsoid(prefix+'_bound_foot',(side*.17,.075,-.09),(.175,.15,.37),'leather',prefix+'_foot',seg=16,rings=8)
+    bones=build_listener_shell(globals())
     rig=skeleton('Listener',bones)
     anchor('HearingOrigin',(-.54,2.27,-.28),'head',rig);anchor('ContactOrigin',(-.06,1.23,-.16),'spine',rig)
     def pose(u,mode):
@@ -866,9 +977,10 @@ def listener():
         if mode=='turn':
             p['chest']={'rotation':[0,25*math.sin(math.pi*u),0]};p['head']={'rotation':[0,22*math.sin(math.pi*u),-6]}
         if mode=='lunge':
-            # 0-.4 sec telegraph in the1s authored clip, then forward reach.
-            charge=math.sin(math.pi*min(u/.4,1))*.45 if u<.4 else 0
-            strike=math.sin(math.pi*min(max((u-.4)/.6,0),1))
+            # Contact aligns with the observed .4s warning; recovery ends at .85s.
+            seconds=u*.85
+            charge=math.sin(math.pi*min(seconds/.32,1))*.45 if seconds<.32 else 0
+            strike=max(0,1-abs(seconds-.4)/(.12 if seconds<.4 else .45))
             p['spine']={'rotation':[8*charge-24*strike,0,0]}
             p['left_upper_arm']={'rotation':[80*strike-15*charge,0,-10*strike]}
             p['right_upper_arm']={'rotation':[72*strike-12*charge,0,12*strike]}
@@ -877,10 +989,10 @@ def listener():
         if mode=='push':
             p['spine']={'rotation':[-15*pulse,0,0]};p['left_upper_arm']={'rotation':[78*pulse,0,-6]};p['right_upper_arm']={'rotation':[65*pulse,0,9]}
         return p
-    for name,secs,loop in [('idle',3.0,True),('walk',1.5,True),('run',.83,True),('listen',1.5,False),('turn',1.0,False),('lunge',1.0,False),('push',.8,False)]:
+    for name,secs,loop in [('idle',3.0,True),('walk',1.5,True),('run',.83,True),('listen',1.5,False),('turn',1.0,False),('lunge',.85,False),('push',.8,False)]:
         animate(rig,name,secs,lambda u,n=name:pose(u,n),loop)
     return export('listener',[1.12,2.40,.68],{'type':'capsule','radius':.35,'height':2.38},rig,
-                  notes='Original asymmetric folio mantle, offset hearing bell, barred face cavity, long bound arms. No third-party mesh, animation or character reference is included.')
+                  notes='Original continuous weighted archive mantle, curled folios, hollow hearing bell, recessed face bindings and long bound limbs. No third-party mesh, animation or character reference is included.')
 
 
 def shelf():

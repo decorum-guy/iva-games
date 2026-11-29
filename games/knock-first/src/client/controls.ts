@@ -1,6 +1,7 @@
 import type { KnockControlInput, SceneAction, SceneSettings } from './sceneTypes';
 
 export interface ControlCallbacks {
+  beforeAction?(input: KnockControlInput): void;
   action(action: SceneAction, down: boolean): void;
   pointerLock(locked: boolean): void;
   gesture(): void;
@@ -65,7 +66,7 @@ export class FirstPersonControls {
     if (this.touchInteract === value) return;
     this.touchInteract = value;
     if (value) this.callbacks.gesture();
-    if (this.active) this.callbacks.action('interact', value);
+    if (this.active) this.emitAction('interact', value);
   }
 
   input(): KnockControlInput {
@@ -80,6 +81,11 @@ export class FirstPersonControls {
       quiet: enabled && (this.touchQuiet || this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyC')),
       interact: enabled && (this.touchInteract || this.keys.has('KeyE')),
     };
+  }
+
+  private emitAction(action: SceneAction, down: boolean): void {
+    this.callbacks.beforeAction?.(this.input());
+    this.callbacks.action(action, down);
   }
 
   request(): void {
@@ -100,7 +106,7 @@ export class FirstPersonControls {
     this.touchX = this.touchZ = 0;
     this.touchRun = this.touchQuiet = this.touchInteract = false;
     this.dragging = false;
-    if (handHeld) this.callbacks.action('interact', false);
+    if (handHeld) this.emitAction('interact', false);
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 
@@ -123,7 +129,7 @@ export class FirstPersonControls {
   private pointerDown = (event: PointerEvent): void => {
     if (!this.active || event.pointerType === 'touch') return;
     if (event.button === 1) {
-      event.preventDefault(); this.callbacks.action('mark', true); return;
+      event.preventDefault(); this.emitAction('mark', true); return;
     }
     if (event.button !== 0) return;
     this.request();
@@ -138,7 +144,7 @@ export class FirstPersonControls {
     const actions: Record<string, SceneAction> = { KeyE: 'interact', KeyQ: 'knock', KeyF: 'timer', KeyG: 'mark', KeyM: 'map', Escape: 'pause' };
     if (!event.repeat && (event.code in actions || /^(Key[WASDC]|Arrow|Shift|Control)/.test(event.code))) this.callbacks.gesture();
     if (event.code in actions) {
-      if (!event.repeat) this.callbacks.action(actions[event.code], true);
+      if (!event.repeat) this.emitAction(actions[event.code], true);
       event.preventDefault();
     }
     if (/^(Key[WASDC]|Arrow|Shift|Control)/.test(event.code)) event.preventDefault();
@@ -146,7 +152,7 @@ export class FirstPersonControls {
   };
   private keyUp = (event: KeyboardEvent): void => {
     this.keys.delete(event.code);
-    if (event.code === 'KeyE') this.callbacks.action('interact', false);
+    if (event.code === 'KeyE') this.emitAction('interact', false);
   };
   private blur = (): void => { this.release(); this.callbacks.pointerLock(false); };
   private visibility = (): void => { if (document.hidden) this.blur(); };

@@ -4,7 +4,7 @@ import { LIVE_PROTOCOL } from '@iva-games/session-kit';
 import type { LiveScope } from '@iva-games/session-kit';
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'superseded' | 'closed';
-interface Pending { payload: { payload: CommandPayload; expectedRevision?: number }; expectedRevision: number; resolve: (receipt: CommandReceipt) => void; reject: (error: Error) => void; sent: boolean }
+interface Pending { payload: { payload: CommandPayload; expectedRevision?: number }; expectedRevision: number; aimSequence?: number; resolve: (receipt: CommandReceipt) => void; reject: (error: Error) => void; sent: boolean }
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, minimum = 0): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum;
 const epoch = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9:_-]{8,128}$/.test(value);
@@ -18,6 +18,7 @@ export class KnockConnection {
   private scope: LiveScope | null = null;
   private sequence = 0;
   private lastTick = -1;
+  private acknowledgedSequence = -1;
   private lastRevision = 0;
   private retry = 0;
   private pending = new Map<string, Pending>();
@@ -35,7 +36,7 @@ export class KnockConnection {
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url); this.socket = socket;
     this.scope = null; this.lastTick = -1;
-    for (const pending of this.pending.values()) pending.sent = false;
+    for (const pending of this.pending.values()) { pending.sent = false; pending.aimSequence = undefined; }
     socket.onmessage = event => {
       if (this.stopped || socket !== this.socket) return;
       let frame: unknown;
@@ -52,9 +53,12 @@ export class KnockConnection {
         const view = value as unknown as PlayerView;
         if (!this.scope) {
           this.scope = { protocol: LIVE_PROTOCOL, wireVersion: KNOCK_WIRE, roomId: this.roomId, matchId: this.matchId, epoch: frame.epoch };
+          // Preserve the saved look before a renderer exists. Otherwise the
+          // first neutral timer frame overwrites it with constructor zeroes.
+          this.inputValue = { ...this.inputValue, yaw: view.self.yaw, pitch: view.self.pitch };
           this.sequence = frame.lastAcceptedSeq; this.retry = 0; this.onState('connected');
         }
-        this.lastTick = view.tick; this.lastRevision = view.revision; this.onView(view);
+        this.lastTick = view.tick; this.lastRevision = view.revision; this.acknowledgedSequence = frame.lastAcceptedSeq; this.onView(view);
         for (const [actionId, pending] of this.pending) if (!pending.sent) this.sendCommand(actionId, pending);
       } else if (frame.type === 'receipt' && this.scope && typeof frame.actionId === 'string') {
         const receipt = frame.result;
@@ -94,14 +98,23 @@ export class KnockConnection {
   }
   private sendCommand(actionId: string, pending: Pending): void {
     if (this.socket?.readyState !== WebSocket.OPEN || !this.scope) return;
+    if (pending.aimSequence !== undefined && this.acknowledgedSequence < pending.aimSequence) return;
     pending.sent = true;
     this.socket.send(JSON.stringify({ ...this.scope, type: 'command', actionId, expectedRevision: pending.expectedRevision, payload: { ...pending.payload, epoch: this.scope.epoch } }));
   }
   command(payload: CommandPayload, expectedRevision?: number): Promise<CommandReceipt> {
     if (this.stopped) return Promise.reject(new Error('CLOSED'));
     if (this.pending.size >= 8) return Promise.reject(new Error('BUSY'));
+    // Keydown/keyup commands precede the next rendered control sample. Keep
+    // the independent input timer in the same hand state, or its old neutral
+    // frame can cancel a rescue/install immediately after the command starts it.
+    if (payload.type === 'hand') this.inputValue = { ...this.inputValue, hand: payload.down };
+    // Sample the action's look before its command. A saturated input window can
+    // discard this extra frame, so a knock also waits for an acknowledged pose.
+    const aimSequence = payload.type === 'knock' && this.scope ? this.sequence + 1 : undefined;
+    this.sendInput();
     return new Promise((resolve, reject) => {
-      const actionId = crypto.randomUUID(), pending: Pending = { payload: { payload, ...(expectedRevision === undefined ? {} : { expectedRevision }) }, expectedRevision: this.lastRevision, resolve, reject, sent: false };
+      const actionId = crypto.randomUUID(), pending: Pending = { payload: { payload, ...(expectedRevision === undefined ? {} : { expectedRevision }) }, expectedRevision: this.lastRevision, aimSequence, resolve, reject, sent: false };
       this.pending.set(actionId, pending); this.sendCommand(actionId, pending);
     });
   }

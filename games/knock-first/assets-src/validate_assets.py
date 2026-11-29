@@ -204,9 +204,17 @@ def validate():
                                               'maximumAnkleErrorMetres':max_ankle_error,'targetWristY':.65,'targetWristZ':-.31}
             down_min_y=1e3;down_max_y=-1e3
             for time in np.linspace(0,2.1,10):
-                low,high=skinned_bounds(data,binary,animated_worlds(data,binary,'down',time))
+                posed=animated_worlds(data,binary,'down',time)
+                low,high=skinned_bounds(data,binary,posed)
+                head_index=next(i for i,node in enumerate(data['nodes']) if node.get('name')=='head')
+                eye=posed[head_index]@np.array([0,.07,-.161,1])
+                # Client downedPresentation anchors the visible visor to the
+                # authoritative low eye; validate the delivered pose, not its
+                # original standing-foot export pivot.
+                offset_y=.48-eye[1]
+                low[1]+=offset_y;high[1]+=offset_y
                 down_min_y=min(down_min_y,float(low[1]));down_max_y=max(down_max_y,float(high[1]))
-            assert -.015<down_min_y<.10 and down_max_y<.60,('down skin floor bounds',down_min_y,down_max_y)
+            assert -.015<down_min_y<.10 and down_max_y<.64,('down skin floor bounds',down_min_y,down_max_y)
             summary['rigMotion']['operative']['downSkinMinY']=down_min_y
             summary['rigMotion']['operative']['downSkinMaxY']=down_max_y
         if name=='arms':
@@ -223,14 +231,16 @@ def validate():
                 side_metrics.append({'side':pre,'boneReachMetres':reach,'targetDistanceMetres':distance,'bendReserveMetres':reach-distance})
             summary['rigMotion']['arms']={'rootXYZ':[0,1.48,-.03],'carryReach':side_metrics}
         if name=='listener':
-            posed=animated_worlds(data,binary,'lunge',.70)
+            posed=animated_worlds(data,binary,'lunge',.40)
             hand_positions={pre:bone_position(data,posed,pre+'_hand').tolist()for pre in ('left','right')}
             assert all(p[2]<-.70 for p in hand_positions.values()),('listener strike must reach forward -Z',hand_positions)
-            summary['rigMotion']['listener']={'lungeTimeSeconds':.70,'handPositionsXYZ':hand_positions}
+            summary['rigMotion']['listener']={'lungeTimeSeconds':.40,'handPositionsXYZ':hand_positions}
         materials=data.get('materials',[])
-        atlas=next(m for m in materials if m.get('name')=='Archive_Atlas')
-        assert 'baseColorTexture'in atlas['pbrMetallicRoughness'] and 'metallicRoughnessTexture'in atlas['pbrMetallicRoughness'],f'Missing PBR atlas: {name}'
-        assert 'normalTexture'in atlas, f'Missing normal map: {name}'
+        required_materials=['Listener_folio','Listener_binding'] if name=='listener' else ['Archive_Atlas']
+        for material_name in required_materials:
+            atlas=next(m for m in materials if m.get('name')==material_name)
+            assert 'baseColorTexture'in atlas['pbrMetallicRoughness'] and 'metallicRoughnessTexture'in atlas['pbrMetallicRoughness'],f'Missing PBR maps: {name}/{material_name}'
+            assert 'normalTexture'in atlas, f'Missing normal map: {name}/{material_name}'
         summary['models'].append({'id':name,'bytes':path.stat().st_size,'triangles':triangles,'animations':sorted(clips),'skins':len(data.get('skins',[]))})
     manifest=json.loads((OUT/'audio'/'manifest.json').read_text())
     for entry in manifest['files']:

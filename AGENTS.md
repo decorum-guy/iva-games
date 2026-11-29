@@ -1,5 +1,25 @@
 # Iva Games — latest project direction
 
+## Knock First — owner rejected 3D, 28 November 2026
+
+Latest owner direction, 29 November: **Terra is explicitly stopped; do not resume her. The coordinator personally owns all remaining game acceptance.** Preserve the improved first-person hands as a starting point, but repair the limp/clawed left relaxed pose, oversized/high framing, floating wrist gadgets, clipping and motion. The hammer needs a forward-facing working head and a thinner handle with visible fingers in actual gameplay. Knock First is explicitly desktop-only: the shared registry device guard must run before creating a live controller/WebSocket/readiness/takeover. Keep the portal accessible on phones. The separate shared mouse sticker is advice, not a device restriction; follow [INPUT_RECOMMENDATIONS](docs/iva-games/INPUT_RECOMMENDATIONS.md). Every new actual-play defect must be fixed and replayed; passing a course or a rig test alone does not accept the whole game.
+
+The owner rejected the actual Terra screenshot of Knock First and explicitly assigned GPT-6.1 Terra to functional browser acceptance and **GPT-6 Astra (not 6.2)** to a substantial 3D/models/materials/lighting/animation rework. Read [the concrete art and integration contract](docs/iva-games/KNOCK_FIRST_3D_REWORK_2026_11_28.md). These are explicitly coordinated parallel assignments, not a second game implementation. Use isolated branches/worktrees and agree on renderer/input files before overlapping edits. Old asset counts, CPU rig checks and pre-rework functional observations do not accept the new visuals. Preserve rules, privacy, collisions, sound, saves and the current main release; Knock First is not accepted or released by these assignments alone.
+
+The owner subsequently liked the external operative/player model seen on the bot teammate. Preserve that visual design; its clipping, lighting and motion are not thereby accepted. First-person hands are a separate model. Fix clipping and animation discontinuities before cosmetic polish. Keep lesson guidance compact on the right and put skipping inside the released-pointer pause menu, not on the active mouse-look HUD.
+
+For visual audits of this and future games, the coordinator must personally inspect actual game frames and motion, compare them with named references from other games, and find defects beyond the owner's list. Check ordinary movement, stopping, turning, interaction and close geometry. An attractive isolated render, asset counts, rig assertions and a successful build cannot substitute for that review. Do not present visibly broken intermediate demonstrations as a finished improvement.
+
+## Chess menus — shared player journey, 28 November 2026
+
+Follow [the chess entry contract](docs/iva-games/CHESS_ENTRY_FLOW.md) for all current and future chess variants: New game / Continue, Tutorial, With a friend, Settings. Preserve each game's visual identity. Put rare options behind an explicit disclosure, protect unfinished saves, and verify desktop/mobile RU/EN entry and recovery before release. Do not add another first-screen section for each new feature.
+
+## Обязательное правило для новых игр
+
+**Одна игра, один ИИ-исполнитель, полный цикл до сайта.** Если владелец поручил сделать игру, прочитай [порядок полного цикла](docs/iva-games/GAME_WORKFLOW.md) и доведи её сам: правила, код, ассеты, интерфейс, звук, тесты, полная браузерная приёмка, исправления, рабочая ветка и PR, разрешённый штатный выпуск, проверка на iva-games.pro. Не отдавай владельцу или следующему чату незакрытые обычные этапы. PR и зелёный CI не равны готовой игре. Недостающий доступ или непройденная обязательная проверка — блокер, а не основание объявлять выпуск.
+
+Это общее правило разработки новых игр; старые задачи и отчёты ниже описывают свои этапы. ТЗ игры может добавлять обязательные проверки. Короткий вход для исполнителя: [GAME_EXECUTOR.md](prompts/GAME_EXECUTOR.md). Для обычных чатов используй [инструкцию проекта ChatGPT](prompts/CHATGPT_PROJECT_INSTRUCTIONS.md).
+
 ## Active release policy: game updates follow main — 28 November 2026
 
 The owner explicitly requested that an ordinary accepted `main` update deliver the current game version through the existing CI/image/deploy pipeline, without a separate manual activation flag. For District, new rooms use the current shipped profile (`district@0.4`); the obsolete `DISTRICT_TERRITORIAL_ENABLED` setting, including an existing `false`, must not select an older profile. This instruction supersedes the previous separate host-activation requirement below. Existing lobbies and matches retain their pinned versions; keep the v0.2/v0.3/v0.4 readers and accepted game rules intact.

@@ -1,4 +1,4 @@
-import { floorAt, floorHeight, PLAYER_RADIUS } from './level';
+import { BATTERY_SIZE, floorAt, floorHeight, PLAYER_HEIGHT, PLAYER_RADIUS } from './level';
 import type { Battery, DoorState, KnockLevel, Vec3 } from './types';
 
 export const distance = (a:Vec3,b:Vec3) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -28,13 +28,23 @@ export function canOccupy(level:KnockLevel,doors:DoorState[],p:Vec3,radius=PLAYE
  return !inDoor(level,doors,{...p,y:cy},radius);
 }
 export function snapToFloor(level:KnockLevel,p:Vec3):Vec3|null {const floor=floorAt(level,p.x,p.z);return floor?{x:p.x,y:floorHeight(floor,p.x,p.z),z:p.z}:null;}
-export function moveCapsule(level:KnockLevel,doors:DoorState[],from:Vec3,dx:number,dz:number,radius=PLAYER_RADIUS):Vec3 {
+export type BatteryBody = Pick<Battery, 'position'|'yaw'>;
+/** Signed separation of the actor capsule from the actual oriented crate body. */
+export function batteryClearance(point:Vec3,battery:BatteryBody,radius=PLAYER_RADIUS):number {
+ if(point.y>=battery.position.y+BATTERY_SIZE.y||point.y+PLAYER_HEIGHT<=battery.position.y)return Infinity;
+ const dx=point.x-battery.position.x,dz=point.z-battery.position.z,c=Math.cos(battery.yaw),s=Math.sin(battery.yaw);
+ const x=Math.abs(dx*c-dz*s)-BATTERY_SIZE.x/2,z=Math.abs(dx*s+dz*c)-BATTERY_SIZE.z/2;
+ return Math.hypot(Math.max(x,0),Math.max(z,0))+Math.min(Math.max(x,z),0)-radius;
+}
+export function moveCapsule(level:KnockLevel,doors:DoorState[],from:Vec3,dx:number,dz:number,radius=PLAYER_RADIUS,batteries:readonly BatteryBody[]=[]):Vec3 {
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.12));let at=copy(from);
+ // Older saves may already overlap: permit escape and sliding, never deepen it.
+ const clear=(to:Vec3)=>batteries.every(b=>{const next=batteryClearance(to,b,radius);return next>=-1e-8||next>=batteryClearance(at,b,radius)-1e-8;});
  for(let i=0;i<steps;i++){
   const full=snapToFloor(level,{x:at.x+dx/steps,y:at.y,z:at.z+dz/steps});
-  if(full&&Math.abs(full.y-at.y)<=0.24&&canOccupy(level,doors,full,radius)){at=full;continue;}
-  const px=snapToFloor(level,{x:at.x+dx/steps,y:at.y,z:at.z});if(px&&Math.abs(px.y-at.y)<=0.24&&canOccupy(level,doors,px,radius))at=px;
-  const pz=snapToFloor(level,{x:at.x,y:at.y,z:at.z+dz/steps});if(pz&&Math.abs(pz.y-at.y)<=0.24&&canOccupy(level,doors,pz,radius))at=pz;
+  if(full&&Math.abs(full.y-at.y)<=0.24&&canOccupy(level,doors,full,radius)&&clear(full)){at=full;continue;}
+  const px=snapToFloor(level,{x:at.x+dx/steps,y:at.y,z:at.z});if(px&&Math.abs(px.y-at.y)<=0.24&&canOccupy(level,doors,px,radius)&&clear(px))at=px;
+  const pz=snapToFloor(level,{x:at.x,y:at.y,z:at.z+dz/steps});if(pz&&Math.abs(pz.y-at.y)<=0.24&&canOccupy(level,doors,pz,radius)&&clear(pz))at=pz;
  }return at;
 }
 export function batteryFits(level:KnockLevel,doors:DoorState[],position:Vec3,yaw:number,holders:[string|null,string|null]):boolean {

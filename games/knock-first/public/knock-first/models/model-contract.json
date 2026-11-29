@@ -4,13 +4,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 3216,
-    "bytes": 173552,
-    "meshPrimitives": 2,
+    "triangles": 5744,
+    "bytes": 331356,
+    "meshPrimitives": 7,
     "dimensionsXYZ": [
-      1.3063,
-      0.4385,
-      0.576
+      1.278,
+      0.4495,
+      0.60292
     ],
     "bodyDimensionsXYZ": [
       0.95,
@@ -80,11 +80,11 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 7132,
-    "bytes": 246268,
-    "meshPrimitives": 2,
+    "triangles": 21104,
+    "bytes": 762832,
+    "meshPrimitives": 5,
     "dimensionsXYZ": [
-      0.32,
+      0.478,
       2.65,
       0.55
     ],
@@ -106,13 +106,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 2488,
-    "bytes": 62912,
+    "triangles": 2804,
+    "bytes": 80304,
     "meshPrimitives": 1,
     "dimensionsXYZ": [
-      0.09,
-      0.3075,
-      0.08
+      0.064,
+      0.277,
+      0.122
     ],
     "bodyDimensionsXYZ": null,
     "collision": null,
@@ -120,7 +120,8 @@
     "skinCount": 0,
     "anchors": [
       "Grip",
-      "StrikeTip"
+      "StrikeTip",
+      "StrikeRear"
     ],
     "notes": ""
   },
@@ -222,7 +223,7 @@
     "meshPrimitives": 2,
     "dimensionsXYZ": [
       9.94,
-      3.42,
+      3.445,
       9.955
     ],
     "bodyDimensionsXYZ": [
@@ -248,7 +249,7 @@
     "up": "+Y",
     "forward": "-Z",
     "triangles": 15032,
-    "bytes": 1151128,
+    "bytes": 1151124,
     "meshPrimitives": 2,
     "dimensionsXYZ": [
       0.75,
@@ -288,13 +289,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 9376,
-    "bytes": 652116,
-    "meshPrimitives": 1,
+    "triangles": 36032,
+    "bytes": 1445188,
+    "meshPrimitives": 4,
     "dimensionsXYZ": [
-      0.92,
-      0.27155,
-      0.82255
+      0.87251,
+      0.21848,
+      0.83669
     ],
     "bodyDimensionsXYZ": null,
     "collision": null,
@@ -311,7 +312,10 @@
     "skinCount": 1,
     "anchors": [
       "Hand_L",
-      "Hand_R"
+      "Hand_R",
+      "ToolGrip_R",
+      "PalmGrip_L",
+      "PalmGrip_R"
     ],
     "notes": "Camera-local origin, forward -Z. Rig shoulder/elbow/wrist chains support per-frame IK to the server-defined handle anchor; use idle/carry animation for fingers and override arm chain only."
   },
@@ -320,13 +324,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 9448,
-    "bytes": 702352,
-    "meshPrimitives": 1,
+    "triangles": 45178,
+    "bytes": 1692292,
+    "meshPrimitives": 4,
     "dimensionsXYZ": [
-      0.99471,
-      2.469,
-      0.75938
+      1.02444,
+      2.45295,
+      0.77226
     ],
     "bodyDimensionsXYZ": [
       1.12,
@@ -352,7 +356,7 @@
       "HearingOrigin",
       "ContactOrigin"
     ],
-    "notes": "Original asymmetric folio mantle, offset hearing bell, barred face cavity, long bound arms. No third-party mesh, animation or character reference is included."
+    "notes": "Original continuous weighted archive mantle, curled folios, hollow hearing bell, recessed face bindings and long bound limbs. No third-party mesh, animation or character reference is included."
   },
   "shelf": {
     "file": "models/shelf.glb",

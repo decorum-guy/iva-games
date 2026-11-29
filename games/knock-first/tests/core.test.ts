@@ -10,6 +10,23 @@ const holdFor=(s:MissionState,a:Actor,seconds:number)=>{for(let i=0;i<Math.ceil(
 const take=(s:MissionState,id='a',batteryIndex=0,handle=0)=>{const b=s.batteries[batteryIndex],a=s.actors.find(a=>a.id===id)!;a.position={...batteryHandlePositions(b,true)[handle]};a.zoneId=b.zoneId;const r=command(s,id,{type:'takeHandle',batteryId:b.id,handle});expect(r.ok,r.code).toBe(true);};
 
 describe('mission commands and invariants',()=>{
+ it('clears an obsolete pickup error after success and does not restore it on receipt replay',()=>{
+  const s=active(make()),a=s.actors[0],b=s.batteries[0];
+  const payload:CommandPayload={type:'takeHandle',batteryId:b.id,handle:0};
+  const failed=command(s,a.id,payload);expect(failed.ok).toBe(false);
+  expect(viewForParticipant(s,a.id).self.notice).toBe(failed.code);
+  expect(command(s,a.id,{type:'hand',down:false}).ok).toBe(true);
+  expect(viewForParticipant(s,a.id).self.notice).toBe(failed.code);
+  take(s);expect(viewForParticipant(s,a.id).self.notice).toBeNull();
+  const replay=applyCommand(s,a.id,{actionId:failed.actionId,controllerEpoch:a.controllerEpoch,payload});
+  expect(replay).toEqual(failed);expect(viewForParticipant(s,a.id).self.notice).toBeNull();
+ });
+ it('does not send the disabled Listener into the safe lesson while retaining the ordinary visible enemy',()=>{
+  const lesson=make({tutorial:true}),ordinary=make();
+  for(const s of [lesson,ordinary])s.actors[0].position={...s.listener.position,x:s.listener.position.x-.14};
+  expect(viewForParticipant(lesson,'a').listener).toBeNull();
+  expect(viewForParticipant(ordinary,'a').listener).not.toBeNull();
+ });
  it('freezes deterministic seed placements across roundtrips; two different sectors',()=>{const a=make(),b=make();expect(a.batteries).toEqual(b.batteries);expect(new Set(a.batteries.map(b=>b.zoneId)).size).toBe(2);expect(JSON.parse(JSON.stringify(a)).batteries).toEqual(a.batteries);});
  it('requires 2–5 unique seats and uses exact difficulty values',()=>{expect(()=>createMission({participants:[{participantId:'a',displayName:'A'}]})).toThrow();expect(DIFFICULTIES.normal).toEqual({hearing:16,chaseSpeed:3.65,charges:2,downedSeconds:25});expect(make({difficulty:'calm'}).charges).toBe(3);});
  it('starts after unanimous ready and never burns reserve during preparation',()=>{const s=make();advanceMission(s,3);expect(s.remaining).toBe(840);command(s,'a',{type:'ready'});stepMission(s);expect(s.phase).toBe('preparation');command(s,'b',{type:'ready'});stepMission(s);expect(s.phase).toBe('active');expect(s.remaining).toBeCloseTo(840-STEP_SECONDS);});
@@ -20,6 +37,14 @@ describe('mission commands and invariants',()=>{
  it('rejects a stale battery revision',()=>{const s=make(),b=s.batteries[0],a=s.actors[0];a.position={...batteryHandlePositions(b,true)[0]};expect(applyCommand(s,'a',{actionId:'stale',controllerEpoch:a.controllerEpoch,expectedRevision:99,payload:{type:'takeHandle',batteryId:b.id,handle:0}}).code).toBe('STALE_ENTITY');});
  it('repeated take/drop/restore cannot duplicate the two persistent batteries',()=>{const s=make();take(s);const id=s.batteries[0].id;command(s,'a',{type:'drop'});command(s,'a',{type:'drop'});expect(s.batteries).toHaveLength(2);expect(s.batteries.filter(b=>b.id===id)).toHaveLength(1);expect(s.batteries[0].holders).toEqual([null,null]);});
  it('pair carry refuses opposed effort and preserves own camera',()=>{const s=active(make());s.listener.position={x:18,y:0,z:0};take(s);take(s,'b',0,1);const b=s.batteries[0],start={...b.position};input(s,s.actors[0],{moveX:1,yaw:0.2});input(s,s.actors[1],{moveX:-1,yaw:-0.8});stepMission(s);expect(b.position).toEqual(start);expect(b.obstruction).toBe('opposed');expect(s.actors[0].yaw).toBeCloseTo(0.2);expect(s.actors[1].yaw).toBeCloseTo(-0.8);});
+ it('does not ask a stationary leader to coordinate while retaining the real opposed-effort warning',()=>{
+  const s=active(make());s.listener.position={x:18,y:0,z:0};take(s);take(s,'b',0,1);
+  const battery=s.batteries[0],start={...battery.position};
+  input(s,s.actors[0],{moveX:0});input(s,s.actors[1],{moveX:1});stepMission(s);
+  expect(battery.position).toEqual(start);expect(battery.obstruction).toBeNull();
+  input(s,s.actors[0],{moveX:-1});input(s,s.actors[1],{moveX:1});stepMission(s);
+  expect(battery.position).toEqual(start);expect(battery.obstruction).toBe('opposed');
+ });
  it('agreed paired effort is faster than a passive follower',()=>{const paired=active(make()),passive=active(make());for(const s of [paired,passive]){take(s);take(s,'b',0,1);s.batteries[0].yaw=0;}const old=paired.batteries[0].position.x;input(paired,paired.actors[0],{moveX:-1});input(paired,paired.actors[1],{moveX:-1});input(passive,passive.actors[0],{moveX:-1});stepMission(paired);stepMission(passive);expect(old-paired.batteries[0].position.x).toBeCloseTo(2.05/30);expect(old-passive.batteries[0].position.x).toBeCloseTo(0.75/30);});
  it('disconnect retains cargo and one reconnect atomically replaces its epoch',()=>{const s=active(make());take(s);const a=s.actors[0],b=s.batteries[0],epoch=a.controllerEpoch;disconnectParticipant(s,a.id,epoch);advanceMission(s,0.4);expect(a.carrying).toBe(b.id);expect(b.holders[0]).toBe(a.id);const next=connectParticipant(s,a.id);expect(next).toBe(epoch+1);disconnectParticipant(s,a.id,epoch);expect(a.connected).toBe(true);expect(applyCommand(s,a.id,{actionId:'old',controllerEpoch:epoch,payload:{type:'drop'}}).code).toBe('STALE_CONTROLLER');});
  it('disconnected seat gains an explicitly labelled assistant after 10s',()=>{const s=active(make()),a=s.actors[0];disconnectParticipant(s,a.id,a.controllerEpoch);advanceMission(s,9.9);expect(a.assistant).toBe(false);advanceMission(s,0.2);expect(a.assistant).toBe(true);expect(viewForParticipant(s,'b').team[0].assistant).toBe(true);connectParticipant(s,a.id);expect(a.assistant).toBe(false);});

@@ -5,6 +5,8 @@ export const STEP_SECONDS = 1 / TICK_RATE;
 export const BATTERY_SIZE = { x: 0.95, y: 0.43, z: 0.55 };
 export const PLAYER_RADIUS = 0.28;
 export const PLAYER_HEIGHT = 1.72;
+/** The physical strike circle sits this far above the pipe's rule origin. */
+export const RESONATOR_STRIKE_HEIGHT_OFFSET = 0.25;
 export const DIFFICULTIES = {
   calm: { hearing: 22, chaseSpeed: 3.3, charges: 3, downedSeconds: 32 },
   normal: { hearing: 16, chaseSpeed: 3.65, charges: 2, downedSeconds: 25 },

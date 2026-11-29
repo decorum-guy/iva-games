@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLevel } from '../core/level';
-import type { Difficulty, KnockSettings, Locale, RouteId } from '../core/types';
+import type { Difficulty, KnockSettings, Locale, RouteId, Vec3 } from '../core/types';
 import { BOT_NAMES, BOT_NAMES_EN, copy, DIFFICULTY_COPY, label, ROUTE_COPY } from './copy';
+import { HudIcon } from './HudIcon';
+import type { HelpSignal } from './helpSignals';
 import './knock-first.css';
 
 export interface KnockRoom {
@@ -18,7 +20,7 @@ export const roomSettings = (value: Record<string, unknown>): KnockSettings => (
   practice: value.practice === true, tutorial: value.tutorial === true,
 });
 
-export function RoutePlan({ route, discovered, current }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string }) {
+export function RoutePlan({ route, discovered, current, viewerYaw, viewerPosition, helpMarkers = [] }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string; viewerYaw?: number; viewerPosition?: Vec3; helpMarkers?: readonly Pick<HelpSignal, 'actorId' | 'position' | 'name'>[] }) {
   const level = getLevel(route), known = (id: string) => !discovered || discovered.includes(id);
   const centers = level.zones.map(z => z.center);
   const minX = Math.min(...centers.map(p => p.x)) - 8, minZ = Math.min(...centers.map(p => p.z)) - 8;
@@ -29,10 +31,20 @@ export function RoutePlan({ route, discovered, current }: { route: RouteId | 'tu
       return <line key={p.id} x1={a.x} y1={a.z} x2={b.x} y2={b.z} stroke={p.channel ? '#e0a15c' : '#91d7ec'} strokeOpacity={p.channel ? 0.5 : 0.75} strokeWidth={p.channel ? 0.6 : 1.2} strokeDasharray={p.channel ? '2 2' : undefined} />;
     })}
     {level.zones.filter(z => known(z.id)).map(z => <g key={z.id}>
-      <rect x={z.center.x - 4} y={z.center.z - 4} width={8} height={8} rx={0.8} fill={z.safe ? '#d9a46e' : current === z.id ? '#91d7ec' : '#1b343d'} stroke={z.safe ? '#eacb98' : '#91d7ec'} strokeWidth={0.5} />
-      <text x={z.center.x} y={z.center.z + 1.5} textAnchor="middle" fontSize={4.3} fill={z.safe || current === z.id ? '#10212a' : '#d4e6e9'}>{z.id}</text>
+      <rect x={z.center.x - z.width / 2} y={z.center.z - z.depth / 2} width={z.width} height={z.depth} rx={0.8} fill={z.safe ? '#d9a46e' : current === z.id ? '#91d7ec' : '#1b343d'} stroke={z.safe ? '#eacb98' : '#91d7ec'} strokeWidth={0.5} />
+      {current === z.id && viewerYaw !== undefined ? <>
+        <text x={z.center.x - z.width / 2 + 0.8} y={z.center.z - z.depth / 2 + 2.8} fontSize={2.6} fill="#10212a">{z.id}</text>
+      </> : <text x={z.center.x} y={z.center.z + 1.5} textAnchor="middle" fontSize={4.3} fill={z.safe || current === z.id ? '#10212a' : '#d4e6e9'}>{z.id}</text>}
       {z.center.y > 0 && <text x={z.center.x + 5} y={z.center.z - 3} fontSize={2.7} fill="#e0a15c">+{z.center.y}</text>}
     </g>)}
+    {helpMarkers.map(mark => <g className="kf-map-help" key={mark.actorId} transform={`translate(${mark.position.x} ${mark.position.z})`}>
+      <title>{mark.name}</title><circle r="2.1" fill="#10212a" stroke="#e6b982" strokeWidth=".3" />
+      <path d="M-1.1 0h2.2M0-1.1v2.2" fill="none" stroke="#f2e5c8" strokeWidth=".65" />
+    </g>)}
+    {viewerPosition && viewerYaw !== undefined && <g className="kf-map-position" transform={'translate(' + viewerPosition.x + ' ' + viewerPosition.z + ') rotate(' + (-viewerYaw * 180 / Math.PI) + ')'}>
+      <circle r="1.9" fill="#10212a" stroke="#d9a46e" strokeWidth=".3" />
+      <path d="M0-1.5 1.1 1.1 0 .55-1.1 1.1Z" fill="#f2e5c8" />
+    </g>}
   </svg>;
 }
 
@@ -52,6 +64,7 @@ export function KnockSettingsFields({ value, onChange, language, disabled = fals
 export function KnockLanding({ language, signedIn, onCreate, onExit }: { language: Locale; signedIn: boolean; onCreate: (settings: KnockSettings, capacity: number) => void; onExit: () => void }) {
   const [settings, setSettings] = useState<KnockSettings>({ route: 'archive', difficulty: 'normal', practice: false, tutorial: false });
   const [capacity, setCapacity] = useState(3);
+  const plan = useRef<HTMLElement>(null);
   const t = (ru: string, en: string) => copy(language, ru, en);
   return <div className="kf kf-landing">
     <div className="kf-cover" /><div className="kf-grain" />
@@ -59,14 +72,18 @@ export function KnockLanding({ language, signedIn, onCreate, onExit }: { languag
     <main className="kf-landing-content"><p className="kf-eyebrow">№ 017 / {t('СЛУЖЕБНЫЙ СПУСК', 'SERVICE DESCENT')}</p><h1>{t('Сначала', 'Knock')}<br /><em>{t('постучи', 'first')}</em></h1>
       <p className="kf-lead">{t('Звук покажет дорогу. И приведёт его.', 'Sound shows you the way. And brings it closer.')}</p>
       <p className="kf-intro">{t('Найдите две батареи в затопленном комплексе. Несите их вдвоём, отвлекайте Слушателя и вернитесь к лифту всей командой.', 'Find two batteries in a flooded complex. Carry together, distract the Listener and bring everyone back to the lift.')}</p>
-      <div className="kf-landing-actions"><button className="kf-button primary" onClick={() => onCreate({ ...settings, practice: true, tutorial: true }, 2)}>{signedIn ? t('Пройти короткий урок', 'Take the short lesson') : t('Войти и начать', 'Sign in and begin')} <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" /></svg></button><span className="kf-small">{t('3D от первого лица · кооператив', 'First-person 3D · co-op')}</span></div>
+      <div className="kf-landing-actions"><button className="kf-button primary" onClick={() => {
+        plan.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        plan.current?.focus({ preventScroll: true });
+      }}>{t('Собрать вылазку', 'Plan an expedition')} <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6" /></svg></button>
+        <button className="kf-button" onClick={() => onCreate({ ...settings, practice: true, tutorial: true }, 2)}>{signedIn ? t('Пройти короткий урок', 'Take the short lesson') : t('Войти и начать урок', 'Sign in for the lesson')}</button></div>
     </main>
-    <section className="kf-expedition-plan"><div className="kf-section-title"><span>{t('Собрать вылазку', 'Plan an expedition')}</span><small>{t('Резерв: 14 минут', 'Reserve: 14 minutes')}</small></div>
+    <section className="kf-expedition-plan" ref={plan} tabIndex={-1} aria-label={t('Собрать вылазку', 'Plan an expedition')}><div className="kf-section-title"><span>{t('Собрать вылазку', 'Plan an expedition')}</span><small>{t('Резерв: 14 минут', 'Reserve: 14 minutes')}</small></div>
       <KnockSettingsFields value={settings} onChange={setSettings} language={language} />
       <div className="kf-expedition-footer"><label>{t('Мест в лифте', 'Places in the lift')}<select aria-label={t('Мест в лифте', 'Places in the lift')} value={capacity} onChange={e => setCapacity(Number(e.target.value))}>{[2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label>
         <button className="kf-button" onClick={() => onCreate({ ...settings, practice: true, tutorial: false }, 2)}>{t('Практика с ботом', 'Practice with a bot')}</button>
         <button className="kf-button primary" onClick={() => onCreate({ ...settings, practice: false, tutorial: false }, capacity)}>{t('Создать комнату', 'Create a room')} →</button>
-      </div><p className="kf-device-note">{t('Клавиатура и мышь или сенсорный экран. Нужен WebGL 2. Звук можно заменить направленными подписями.', 'Keyboard and mouse or touch. Requires WebGL 2. Directional captions can replace sound.')}</p>
+      </div><p className="kf-device-note">{t('Мышь и клавиатура. Можно играть со звуком или направленными подписями.', 'Mouse and keyboard. Play with audio or directional captions.')}</p>
     </section>
   </div>;
 }
@@ -98,7 +115,7 @@ export function KnockLobby({ room, userId, friends, language, request, refresh, 
     <div className="kf-lobby-grid"><section className="kf-panel kf-route-section"><div className="kf-section-title"><h2>{t('Куда спускаемся', 'Where we descend')}</h2><span>{settings.tutorial ? t('Урок', 'Lesson') : settings.practice ? t('Практика', 'Practice') : t('Вылазка', 'Mission')}</span></div>
       {settings.tutorial ? <div className="kf-lesson-preview"><RoutePlan route="tutorial" /><h3>{t('Учебный отсек', 'Training Annex')}</h3><p>{t('Шаг, стук, дверь, две рукояти и помощь. Всё проверите своими руками.', 'Walking, knocking, a door, two handles and a rescue. Try each action yourself.')}</p></div> : <KnockSettingsFields value={draft} onChange={setDraft} language={language} disabled={!editable} />}
       {host && !settings.tutorial && <div className="kf-lobby-edit"><label>{t('Мест в лифте', 'Lift capacity')}<select value={capacity} onChange={e => setCapacity(Number(e.target.value))} disabled={!editable}>{[2, 3, 4, 5].map(n => <option key={n} disabled={n < minimumCapacity}>{n}</option>)}</select></label>{dirty && <button className="kf-button" disabled={!editable} onClick={() => void act('/settings', { settings: draft, capacity, title: room.title, expectedRevision: room.revision })}>{t('Сохранить маршрут', 'Save route')}</button>}</div>}
-      <p className="kf-route-advice">{label(ROUTE_COPY[draft.route].detail, language)}</p><button className="kf-button kf-sound-check" onClick={onSound}>◖ {t('Проверить звук и подписи', 'Check audio and captions')}</button>
+      <p className="kf-route-advice">{label(ROUTE_COPY[draft.route].detail, language)}</p><button className="kf-button kf-sound-check" onClick={onSound}><HudIcon kind="audio" />{t('Проверить звук и подписи', 'Check audio and captions')}</button>
     </section><section className="kf-panel kf-crew-section"><div className="kf-section-title"><h2>{t('Состав смены', 'Shift crew')}</h2><span>{room.members.length}/{room.capacity}</span></div>
       <div className="kf-crew-list">{Array.from({ length: room.capacity }, (_, index) => {
         const m = room.members.find(member => member.seatIndex === index);
