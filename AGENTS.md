@@ -1,5 +1,7 @@
 # Iva Games — latest project direction
 
+Обязательная проектная память о качестве: [решения владельца и уроки критической приёмки](docs/iva-games/GAME_QUALITY_LESSONS.md). Там сохранены работа с GPT‑6 Astra, последующая остановка Terra, реальные отклонённые результаты и требования к собственной проверке. Применяй эти уроки к новым играм; старые назначения агентов не возобновляются автоматически.
+
 ## Knock First — owner rejected 3D, 28 November 2026
 
 Latest owner direction, 29 November: **Terra is explicitly stopped; do not resume her. The coordinator personally owns all remaining game acceptance.** Preserve the improved first-person hands as a starting point, but repair the limp/clawed left relaxed pose, oversized/high framing, floating wrist gadgets, clipping and motion. The hammer needs a forward-facing working head and a thinner handle with visible fingers in actual gameplay. Knock First is explicitly desktop-only: the shared registry device guard must run before creating a live controller/WebSocket/readiness/takeover. Keep the portal accessible on phones. The separate shared mouse sticker is advice, not a device restriction; follow [INPUT_RECOMMENDATIONS](docs/iva-games/INPUT_RECOMMENDATIONS.md). Every new actual-play defect must be fixed and replayed; passing a course or a rig test alone does not accept the whole game.
