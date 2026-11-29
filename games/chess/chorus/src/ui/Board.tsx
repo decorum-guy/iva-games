@@ -1,0 +1,400 @@
+import { Component, Suspense, useEffect, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
+import * as THREE from "three";
+import { file, rank, squareName } from "../core";
+import type { Movement, Piece, State } from "../core";
+import { PieceIcon } from "./PieceIcon";
+import { pieceNames, text } from "./words";
+import type { Language } from "./words";
+interface Props {
+  state: State;
+  selected: string | null;
+  preview: Movement[];
+  targets: number[];
+  flip: boolean;
+  view: "2d" | "3d";
+  language: Language;
+  hint: number[];
+  onSquare: (square: number) => void;
+  onHover: (square: number | null) => void;
+  onFallback: () => void;
+  disabled: boolean;
+}
+const world = (square: number): [number, number, number] => [
+  file(square) - 3.5,
+  0,
+  3.5 - rank(square),
+];
+function Model({
+  piece,
+  selected,
+  onSquare,
+  reduce,
+}: {
+  piece: Piece;
+  selected: boolean;
+  onSquare: (square: number) => void;
+  reduce: boolean;
+}) {
+  const { scene } = useGLTF("/assets/chorus/models/" + piece.type + ".glb");
+  const clone = useMemo(() => {
+    const c = scene.clone(true);
+    c.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        const mat = (o.material as THREE.MeshStandardMaterial).clone();
+        if (mat.name === "porcelain")
+          mat.color.set(piece.side === "white" ? "#eee9da" : "#bd735e");
+        if (mat.name === "brass")
+          mat.color.set(piece.side === "white" ? "#c08b4c" : "#503c2c");
+        o.material = mat;
+      }
+    });
+    return c;
+  }, [scene, piece.side]);
+  useEffect(
+    () => () => {
+      clone.traverse((o) => {
+        if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose();
+      });
+    },
+    [clone],
+  );
+  useEffect(() => {
+    clone.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const m = o.material as THREE.MeshStandardMaterial;
+        m.emissive.set(selected ? "#538c78" : "#000000");
+        m.emissiveIntensity = selected ? 0.18 : 0;
+      }
+    });
+  }, [clone, selected]);
+  const group = useRef<THREE.Group>(null);
+  const target = world(piece.square);
+  useFrame((_, dt) => {
+    if (!group.current) return;
+    const rate = reduce ? 1 : 1 - Math.exp(-dt * 16);
+    group.current.position.x = THREE.MathUtils.lerp(
+      group.current.position.x,
+      target[0],
+      rate,
+    );
+    group.current.position.z = THREE.MathUtils.lerp(
+      group.current.position.z,
+      target[2],
+      rate,
+    );
+  });
+  return (
+    <group
+      ref={group}
+      position={target}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSquare(piece.square);
+      }}
+    >
+      <primitive
+        object={clone}
+        rotation={[0, piece.side === "white" ? Math.PI / 2 : -Math.PI / 2, 0]}
+        scale={0.84}
+      />
+    </group>
+  );
+}
+function Camera() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const cam = camera as THREE.OrthographicCamera;
+    cam.position.set(0, 13, 7.5);
+    cam.lookAt(0, 0, 0);
+    cam.zoom = Math.min(size.width / 10.1, size.height / 9.3);
+    cam.updateProjectionMatrix();
+  }, [camera, size]);
+  return null;
+}
+function BoardScene(p: Props) {
+  const reduce =
+    typeof matchMedia !== "undefined" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <>
+      <Camera />
+      <ambientLight intensity={1.25} />
+      <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={1.25} />
+      <directionalLight
+        castShadow
+        position={[-5, 11, 7]}
+        intensity={3}
+        color="#fff4de"
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-6}
+        shadow-camera-right={6}
+        shadow-camera-top={6}
+        shadow-camera-bottom={-6}
+        shadow-bias={-0.0004}
+      />
+      <directionalLight position={[6, 5, -4]} intensity={1.6} color="#aeced5" />
+      <group rotation={[0, p.flip ? Math.PI : 0, 0]}>
+        <mesh position={[0, -0.27, 0]} receiveShadow>
+          <boxGeometry args={[8.7, 0.42, 8.7]} />
+          <meshStandardMaterial color="#d3cfbd" roughness={0.68} />
+        </mesh>
+        <mesh position={[0, -0.49, 0]}>
+          <boxGeometry args={[8.38, 0.1, 8.38]} />
+          <meshStandardMaterial color="#203d47" roughness={0.4} />
+        </mesh>
+        {Array.from({ length: 64 }, (_, square) => {
+          const pos = world(square),
+            selected = p.state.pieces.find((x) => x.id === p.selected),
+            group =
+              selected &&
+              p.state.pieces.some(
+                (x) =>
+                  x.square === square &&
+                  x.side === selected.side &&
+                  x.type === selected.type,
+              ),
+            destination = p.preview.find((m) => m.to === square),
+            from = p.preview.some((m) => m.from === square),
+            hint = p.hint.includes(square);
+          return (
+            <group key={square}>
+              <mesh
+                position={[pos[0], -0.025, pos[2]]}
+                receiveShadow
+                onClick={(e) => {
+                  e.stopPropagation();
+                  p.onSquare(square);
+                }}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  p.onHover(square);
+                }}
+                onPointerOut={() => p.onHover(null)}
+              >
+                <boxGeometry args={[0.986, 0.08, 0.986]} />
+                <meshStandardMaterial
+                  color={
+                    from
+                      ? "#739d89"
+                      : (file(square) + rank(square)) % 2 === 0
+                        ? "#345763"
+                        : "#d8decf"
+                  }
+                  roughness={0.68}
+                />
+              </mesh>
+              {(group || hint) && (
+                <mesh
+                  position={[pos[0], 0.023, pos[2]]}
+                  rotation={[-Math.PI / 2, 0, 0]}
+                >
+                  <ringGeometry args={[0.34, 0.38, 40]} />
+                  <meshBasicMaterial
+                    color={hint ? "#e9b465" : "#c4b371"}
+                    transparent
+                    opacity={0.85}
+                  />
+                </mesh>
+              )}
+              {(destination || p.targets.includes(square)) && (
+                <mesh
+                  position={[pos[0], 0.035, pos[2]]}
+                  rotation={[-Math.PI / 2, 0, 0]}
+                >
+                  <ringGeometry
+                    args={destination ? [0.29, 0.38, 40] : [0.07, 0.11, 24]}
+                  />
+                  <meshBasicMaterial
+                    color={destination?.captured ? "#ef9b78" : "#f4d39a"}
+                    transparent
+                    opacity={0.95}
+                  />
+                </mesh>
+              )}
+            </group>
+          );
+        })}
+        {p.preview.map((m) => {
+          const a = world(m.from),
+            b = world(m.to),
+            start = new THREE.Vector3(a[0], 0.065, a[2]),
+            end = new THREE.Vector3(b[0], 0.065, b[2]),
+            direction = end.clone().sub(start),
+            len = direction.length();
+          return (
+            <primitive
+              key={m.id}
+              object={
+                new THREE.ArrowHelper(
+                  direction.normalize(),
+                  start,
+                  len,
+                  "#e7ad65",
+                  0.2,
+                  0.12,
+                )
+              }
+            />
+          );
+        })}
+        <Suspense fallback={null}>
+          {p.state.pieces.map((piece) => (
+            <Model
+              key={piece.id}
+              piece={piece}
+              selected={piece.id === p.selected}
+              onSquare={p.onSquare}
+              reduce={reduce}
+            />
+          ))}
+        </Suspense>
+      </group>
+    </>
+  );
+}
+class RenderBoundary extends Component<
+  { children: ReactNode; onError: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+export function Board(props: Props) {
+  const { state, selected, preview, targets, flip, view, language, disabled } =
+    props;
+  const selectedPiece = state.pieces.find((p) => p.id === selected);
+  const last = state.history.at(-1)?.moves ?? [];
+  return (
+    <div className={"board-frame view-" + view} data-testid="chorus-board">
+      <div className="board-inner">
+        {view === "3d" ? (
+          <RenderBoundary onError={props.onFallback}>
+            <Canvas
+              shadows
+              dpr={[1, 1.5]}
+              orthographic
+              camera={{ position: [0, 13, 7.5], near: 0.1, far: 70, zoom: 50 }}
+              gl={{ antialias: true, alpha: true }}
+              onCreated={({ gl }) => {
+                gl.domElement.dataset.chorusRenderer = "webgl";
+                gl.setClearColor("#b8c7c2", 1);
+              }}
+            >
+              <BoardScene {...props} />
+            </Canvas>
+          </RenderBoundary>
+        ) : (
+          <div
+            className="board-grid"
+            role="grid"
+            aria-label={text[language].about}
+          >
+            {Array.from({ length: 64 }, (_, i) => {
+              const square = flip ? i : (7 - Math.floor(i / 8)) * 8 + (i % 8),
+                piece = state.pieces.find((p) => p.square === square),
+                moving = preview.some((m) => m.from === square),
+                dest = preview.find((m) => m.to === square),
+                group =
+                  selectedPiece &&
+                  piece?.side === selectedPiece.side &&
+                  piece?.type === selectedPiece.type;
+              return (
+                <button
+                  key={square}
+                  role="gridcell"
+                  aria-label={`${squareName(square)}${piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""}`}
+                  data-square={squareName(square)}
+                  className={
+                    "square " +
+                    ((file(square) + rank(square)) % 2 === 0
+                      ? "dark"
+                      : "light") +
+                    (selected === piece?.id ? " selected" : "") +
+                    (group ? " group" : "") +
+                    (moving ? " moving" : "") +
+                    (dest ? " destination" : "") +
+                    (last.some((m) => m.from === square || m.to === square)
+                      ? " last"
+                      : "") +
+                    (props.hint.includes(square) ? " hint" : "")
+                  }
+                  disabled={disabled}
+                  onClick={() => props.onSquare(square)}
+                  onMouseEnter={() => props.onHover(square)}
+                  onMouseLeave={() => props.onHover(null)}
+                >
+                  {piece && <PieceIcon type={piece.type} side={piece.side} />}
+                  <span className="square-coordinate">
+                    {squareName(square)}
+                  </span>
+                  {targets.includes(square) && <span className="target-dot" />}
+                  {dest && (
+                    <span
+                      className={
+                        "destination-mark" + (dest.captured ? " capture" : "")
+                      }
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {view === "2d" && preview.length > 0 && (
+          <svg
+            className="order-arrows"
+            viewBox="0 0 800 800"
+            aria-hidden="true"
+          >
+            <defs>
+              <marker
+                id="chorus-arrow"
+                markerWidth="5"
+                markerHeight="5"
+                refX="4"
+                refY="2.5"
+                orient="auto"
+              >
+                <path d="M0 0L5 2.5L0 5Z" fill="#e7ad65" />
+              </marker>
+            </defs>
+            {preview.map((m) => {
+              const coord = (s: number) => [
+                flip ? (7 - file(s)) * 100 + 50 : file(s) * 100 + 50,
+                flip ? rank(s) * 100 + 50 : (7 - rank(s)) * 100 + 50,
+              ];
+              const a = coord(m.from),
+                b = coord(m.to);
+              return (
+                <line
+                  key={m.id}
+                  x1={a[0]}
+                  y1={a[1]}
+                  x2={b[0]}
+                  y2={b[1]}
+                  stroke="#e7ad65"
+                  strokeWidth="6"
+                  opacity=".8"
+                  markerEnd="url(#chorus-arrow)"
+                />
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
