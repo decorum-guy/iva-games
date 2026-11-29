@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
-import { file, frozen, marked, rank, squareAt } from "../core";
+import { file, frozen, marked, pieceAt, rank, squareAt } from "../core";
 import type { Piece } from "../core";
 import type { BoardProps } from "./Board2D";
 const profile = [
@@ -301,6 +301,52 @@ function BoardLabel({
     </mesh>
   );
 }
+/** Unlit, opaque two-tone marks remain readable on either tile and in shadow.
+ * Occupied targets use the square's perimeter, outside the figure's base. */
+function TileMarker({
+  shape,
+  color,
+}: {
+  shape: "dot" | "diamond" | "frame";
+  color: string;
+}) {
+  const frame = shape === "frame",
+    segments = shape === "dot" ? 40 : 4;
+  return (
+    <group>
+      <mesh
+        position={[0, 0.024, 0]}
+        rotation={[-Math.PI / 2, 0, frame ? Math.PI / 4 : 0]}
+      >
+        {frame ? (
+          <ringGeometry args={[0.48, 0.665, 4]} />
+        ) : (
+          <circleGeometry args={[shape === "dot" ? 0.22 : 0.28, segments]} />
+        )}
+        <meshBasicMaterial
+          color="#071f25"
+          toneMapped={false}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh
+        position={[0, 0.025, 0]}
+        rotation={[-Math.PI / 2, 0, frame ? Math.PI / 4 : 0]}
+      >
+        {frame ? (
+          <ringGeometry args={[0.535, 0.615, 4]} />
+        ) : (
+          <circleGeometry args={[shape === "dot" ? 0.14 : 0.18, segments]} />
+        )}
+        <meshBasicMaterial
+          color={color}
+          toneMapped={false}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+}
 function Scene(props: BoardProps) {
   const { size, camera, gl } = useThree();
   useEffect(() => {
@@ -364,6 +410,9 @@ function Scene(props: BoardProps) {
           const x = i % 8,
             y = Math.floor(i / 8),
             s = squareAt(x, y)!,
+            piece = pieceAt(props.view, s),
+            chosen =
+              props.selected === piece?.id || props.chosenSquares?.includes(s),
             target = props.targets.includes(s),
             last = props.lastSquares.includes(s),
             quarantine = props.view.effects.some((e) => e.square === s);
@@ -383,11 +432,21 @@ function Scene(props: BoardProps) {
                   roughness={0.8}
                 />
               </mesh>
-              {target && (
-                <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <ringGeometry args={[0.14, 0.21, 32]} />
-                  <meshBasicMaterial color="#f7e7a5" />
-                </mesh>
+              {chosen ? (
+                <TileMarker shape="frame" color="#ffc45b" />
+              ) : (
+                target && (
+                  <TileMarker
+                    shape={
+                      piece
+                        ? "frame"
+                        : props.targetMode === "card"
+                          ? "diamond"
+                          : "dot"
+                    }
+                    color={props.targetMode === "card" ? "#8eeeff" : "#fff4ca"}
+                  />
+                )
               )}
               {quarantine && (
                 <mesh

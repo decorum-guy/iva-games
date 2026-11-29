@@ -8,6 +8,8 @@ export interface BoardProps {
   lang: Language;
   selected: string | null;
   targets: Square[];
+  targetMode?: "move" | "card";
+  chosenSquares?: Square[];
   onSquare: (square: Square) => void;
   flipped: boolean;
   lastSquares: Square[];
@@ -18,6 +20,8 @@ export function Board2D({
   lang,
   selected,
   targets,
+  targetMode = "move",
+  chosenSquares = [],
   onSquare,
   flipped,
   lastSquares,
@@ -36,16 +40,18 @@ export function Board2D({
           p = pieceAt(view, square),
           effects = view.effects.filter((e) => e.square === square),
           ice = p && frozen(view, p.id),
-          blood = p && marked(view, p.id);
+          blood = p && marked(view, p.id),
+          target = targets.includes(square),
+          chosen = selected === p?.id || chosenSquares.includes(square);
         return (
           <button
             key={square}
             role="gridcell"
             data-square={square}
-            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${ice ? tr(lang, " заморожена", " frozen") : ""}`}
-            aria-selected={selected === p?.id}
+            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${ice ? tr(lang, " заморожена", " frozen") : ""}${target ? (targetMode === "card" ? tr(lang, ", цель карты", ", card target") : p ? tr(lang, ", доступное взятие", ", available capture") : tr(lang, ", доступный ход", ", available move")) : ""}`}
+            aria-selected={chosen}
             disabled={disabled}
-            className={`${(x + y) % 2 ? "light" : "dark"}${selected === p?.id ? " chosen" : ""}${targets.includes(square) ? " target" : ""}${lastSquares.includes(square) ? " last" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
+            className={`${(x + y) % 2 ? "light" : "dark"}${chosen ? " chosen" : ""}${target ? " target" : ""}${targetMode === "card" ? " card-target" : ""}${p ? " occupied" : ""}${lastSquares.includes(square) ? " last" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
             onClick={() => onSquare(square)}
             onKeyDown={(event) => {
               const offsets: Record<string, number> = {
