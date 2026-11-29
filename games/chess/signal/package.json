@@ -1,0 +1,6 @@
+{
+  "name": "@chess-2/signal", "version": "1.0.0", "private": true, "type": "module",
+  "exports": {"./core":"./src/core/index.ts", "./online/protocol":"./src/online/protocol.ts"},
+  "scripts": {"dev":"vite --host 127.0.0.1 --port 5194 --strictPort", "build":"vite build", "test":"vitest run", "balance":"node scripts/balance.mjs"},
+  "dependencies":{"@chess-2/engine-sdk":"1.0.0","@react-three/drei":"^10.7.9","@react-three/fiber":"^9.8.2","react":"^19.3.1","react-dom":"^19.3.1","three":"^0.187.0"}
+}
