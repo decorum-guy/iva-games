@@ -228,6 +228,21 @@
       "roomStatus": "planned"
     },
     {
+      "gameId": "shift",
+      "collectionId": "other",
+      "title": {
+        "ru": "Сдвиг",
+        "en": "Shift"
+      },
+      "description": {
+        "ru": "Пилоты сражаются за батарею. Штурманы передвигают комнаты прямо во время боя.",
+        "en": "Pilots fight for the battery. Navigators move entire rooms during the battle."
+      },
+      "minPlayers": 4,
+      "maxPlayers": 6,
+      "roomStatus": "runtime"
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {
@@ -255,6 +270,21 @@
       },
       "minPlayers": 2,
       "maxPlayers": 4,
+      "roomStatus": "runtime"
+    },
+    {
+      "gameId": "test-bench",
+      "collectionId": "other",
+      "title": {
+        "ru": "Испытательный стенд",
+        "en": "Test Bench"
+      },
+      "description": {
+        "ru": "Собери машину, сохрани груз и пройди три испытания. Две переделки между заездами.",
+        "en": "Build a machine, protect your cargo and take on three trials. Two changes between runs."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
       "roomStatus": "runtime"
     }
   ]

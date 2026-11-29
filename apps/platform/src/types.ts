@@ -48,7 +48,7 @@ export interface GameRuntime {
   }): Promise<unknown>;
   status?(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
 }
-export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion'> {
+export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch'> {
   gameId: string;
   collectionId?: 'chess' | 'other';
   title: string;
@@ -78,6 +78,8 @@ export interface Room {
   matchId: string | null;
   outcome: unknown;
   createdAt: number;
+  /** A definitive pre-create capacity rejection; the room is editable again. */
+  startError?: 'GAME_BUSY';
 }
 export interface Invitation {
   invitationId: string;

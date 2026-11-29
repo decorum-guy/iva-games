@@ -66,10 +66,10 @@ export function Catalogue({ page, games, user, busy, offline, retry, onPlay, onA
         </PortalLink>
       </div> : visibleGames.length ? <div className="game-grid catalogue-games">
         {visibleGames.map(game => {
-          const launch = chessLaunchUrls[game.gameId];
+          const launch = game.gameId === "shift" && game.status === "available" ? "/shift" : chessLaunchUrls[game.gameId];
           const available = game.status === "available";
           return <article className={`game-tile game-${game.gameId}`} key={game.gameId}>
-            <GameCardArt gameId={game.gameId} lang={lang} />
+            {game.gameId === 'test-bench' ? <img className="game-art" src="/test-bench/cover.svg" alt="" style={{width:'100%',aspectRatio:'16/10',objectFit:'cover'}}/> : <GameCardArt gameId={game.gameId} lang={lang} />}
             <div className="game-tile-body">
               <div className="game-topline"><h2>{gameTitle(game, lang)}</h2>
                 <GameCardStatus gameId={game.gameId} lang={lang} playable={available || !!launch} /></div>
@@ -80,7 +80,7 @@ export function Catalogue({ page, games, user, busy, offline, retry, onPlay, onA
                   {game.supportsBots && <span className="bot-capability"><Icon name="robot" size={17} />{t("Боты", "Bots")}</span>}
                 </span>
                 <GameCardAction gameId={game.gameId} lang={lang}>
-                  {launch ? <a className="button small primary" href={launch}>{t("Играть", "Play")}</a>
+                  {game.gameId === 'test-bench' && available ? <a className="button small primary" href="/games/test-bench">{t('В мастерскую', 'Workshop')}</a> : launch ? <a className="button small primary" href={launch}>{t("Играть", "Play")}</a>
                     : <button className={`button small ${available ? "primary" : "secondary"}`} disabled={busy}
                       onClick={() => available ? onPlay(game) : onAbout(game)}>
                       {available ? !user ? t("Войти и играть", "Sign in to play") : !(user.emailVerified || user.telegramVerified)

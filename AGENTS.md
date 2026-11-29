@@ -1,5 +1,11 @@
 # Iva Games — latest project direction
 
+## Shift and Test Bench — authorized completion and release, 29 November 2026
+
+The owner assigned this coordinator to complete **Shift** and **Test Bench** through rigorous game acceptance and the existing main/CI/deploy pipeline, with an intended 5–6 hour working window. Use real subagents; models/graphics are assigned to **GPT-6 Astra**. The coordinator also works directly and personally checks delegated results. Knock First belongs to another agent; do not resume the stopped historical Terra assignment or change the other unpublished games as part of this release.
+
+The owner subsequently clarified: **human playtests, physical-device/Safari checks and the owner's own review are deferred until later**. They are not prerequisites for these two releases. Preserve their original SPEC entries as follow-up requirements and record them as unrun; never label automated clients as humans or emulated viewports as physical devices. All feasible software, native-renderer/browser, gameplay, teaching, recovery, privacy, performance and integration checks still apply. A deadline does not turn a failing check into acceptance. Current work, exact revisions and evidence belong in [the two-game release journal](docs/iva-games/SHIFT_BENCH_RELEASE_2026_11_29.md).
+
 Обязательная проектная память о качестве: [решения владельца и уроки критической приёмки](docs/iva-games/GAME_QUALITY_LESSONS.md). Там сохранены работа с GPT‑6 Astra, последующая остановка Terra, реальные отклонённые результаты и требования к собственной проверке. Применяй эти уроки к новым играм; старые назначения агентов не возобновляются автоматически.
 
 ## Knock First — owner rejected 3D, 28 November 2026

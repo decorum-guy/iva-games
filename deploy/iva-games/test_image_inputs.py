@@ -135,6 +135,38 @@ class ImageInputsTest(unittest.TestCase):
         after = self.hashes()
         self.assertTrue(all(after[name] != self.before[name] for name in self.before))
 
+    def test_shift_state_and_runtime_changes_prevent_automatic_incompatible_rollback(self):
+        package = {'name': '@iva-games/shift', 'dependencies': {'@iva-games/session-kit': '1.0.0'}}
+        self.write('games/shift/package.json', package)
+        self.lock['packages']['games/shift'] = package
+        self.lock['packages']['node_modules/@iva-games/shift'] = {'link': True, 'resolved': 'games/shift'}
+        self.workspaces['apps/platform']['dependencies']['@iva-games/shift'] = '1.0.0'
+        self.lock['packages']['apps/platform'] = copy.deepcopy(self.workspaces['apps/platform'])
+        self.write('apps/platform/package.json', self.workspaces['apps/platform'])
+        self.save_manifests()
+        paths = ['games/shift/src/core/types.ts', 'games/shift/src/core/engine.ts',
+                 'games/shift/src/core/geometry.ts', 'games/shift/src/server/runtime.ts']
+        for path in paths:
+            self.write(path, 'export const fixture = 1;')
+        self.stage()
+        before = {service: self.run_command(sys.executable, '-B', str(SCRIPT), service).split()
+                  for service in ('chess', 'platform')}
+        for path in paths:
+            with self.subTest(path=path):
+                self.write(path, 'export const fixture = 2;')
+                self.stage()
+                after = {service: self.run_command(sys.executable, '-B', str(SCRIPT), service).split()
+                         for service in ('chess', 'platform')}
+                self.assertEqual(after['chess'], before['chess'])
+                self.assertNotEqual(after['platform'][0], before['platform'][0])
+                self.assertNotEqual(after['platform'][1], before['platform'][1])
+                before = after
+        self.write('games/shift/public/shift-assets/art/battery.svg', '<svg/>')
+        self.stage()
+        after_art = self.run_command(sys.executable, '-B', str(SCRIPT), 'platform').split()
+        self.assertNotEqual(after_art[0], before['platform'][0])
+        self.assertEqual(after_art[1], before['platform'][1], 'Art-only updates need no state rollback restriction')
+
     def test_registry_build_validator_is_part_of_both_service_inputs(self):
         self.write('scripts/check-game-registry.mjs', '/* changed registration gate */')
         self.stage()
