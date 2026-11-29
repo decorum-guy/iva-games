@@ -20,6 +20,32 @@ export interface KeyboardTiming {
   nowMs: number;
   delayMs: number;
   sentSteering: readonly SentSteering[];
+  /** Estimated held-command period, never a change to the game's input clock. */
+  commandIntervalMs?: number;
+}
+
+/** Median of the last eight positive, actually observed browser send periods.
+ * The runner's existing connection/phase reset empties this same history.
+ * The fallback is the real client's configured 30 Hz publication period. */
+export function observedKeyboardInputPeriod(history: readonly SentSteering[]): number {
+  const recent = history.slice(-9), intervals: number[] = [];
+  for (let i = 1; i < recent.length; i++) {
+    const interval = recent[i]!.due - recent[i - 1]!.due;
+    if (Number.isFinite(interval) && interval > 0) intervals.push(interval);
+  }
+  intervals.sort((a, b) => a - b);
+  return intervals.length ? intervals[Math.floor(intervals.length / 2)]! : 1000 / 30;
+}
+
+export interface KeyboardDecisionCadence { scope: string; lastAtMs: number; intervals: number[] }
+/** External decision timestamps only. No game state, timer or transport write. */
+export function observeKeyboardDecision(previous: KeyboardDecisionCadence | null, scope: string, nowMs: number) {
+  if (!scope || !Number.isFinite(nowMs)) throw new Error('Invalid keyboard decision observation');
+  const reset = !previous || previous.scope !== scope || nowMs < previous.lastAtMs;
+  const intervalMs = reset ? null : nowMs - previous.lastAtMs;
+  const intervals = intervalMs !== null && intervalMs > 0 ? [...previous!.intervals.slice(-7), intervalMs] : reset ? [] : [...previous.intervals];
+  const sorted = [...intervals].sort((a, b) => a - b);
+  return { state: { scope, lastAtMs: nowMs, intervals }, intervalMs: intervalMs !== null && intervalMs > 0 ? intervalMs : null, periodMs: sorted.length ? sorted[Math.floor(sorted.length / 2)]! : 1000 / 30 };
 }
 
 /** External QA observations only: no simulation object or gameplay mutation. */
@@ -143,6 +169,14 @@ export function chooseBrowserKeyboardInput(lane: Readonly<LaneSnapshot>, track: 
     }
     prediction = { horizonMs, steps, historyFrames: timing.sentSteering.length, observedWheelAngle: lane.car.wheels[0]?.steering ?? 0, estimatedWheelAngle: actual };
   }
+  const commandIntervalMs = timing?.commandIntervalMs ?? 0;
+  if (!Number.isFinite(commandIntervalMs) || commandIntervalMs < 0) throw new Error('Invalid keyboard command interval');
+  if (track.id === 'precision' && commandIntervalMs > 0) {
+    // Aim at the midpoint of the next held-command period. Existing network
+    // prediction still estimates the wheel angle at actual command arrival.
+    const horizon = commandIntervalMs / 2000;
+    planned = { ...planned, car: { ...planned.car, position: { ...planned.car.position, x: planned.car.position.x + lane.car.velocity.x * horizon, z: planned.car.position.z + lane.car.velocity.z * horizon }, yaw: planned.car.yaw + lane.car.angularVelocity.y * horizon } };
+  }
   const decision = chooseBotInput(planned, track, 'normal');
   // A human can reverse after braking beyond the dock. The forward-only bot
   // has a no-load/no-reset gap between its target and its missed-route limit.
@@ -154,6 +188,14 @@ export function chooseBrowserKeyboardInput(lane: Readonly<LaneSnapshot>, track: 
     decision.interact = false;
   }
   const desired = decision.input.steering * limit;
-  const steering = desired > .02 ? actual < desired ? 1 : 0 : desired < -.02 ? actual > desired ? -1 : 0 : 0;
+  let steering = desired > .02 ? actual < desired ? 1 : 0 : desired < -.02 ? actual > desired ? -1 : 0 : 0;
+  if (track.id === 'precision' && commandIntervalMs > 0) {
+    // Choose the legal key whose real 2.8 rad/s actuator is nearest the
+    // requested wheel angle at the next observation, instead of holding full
+    // steering until a small desired angle has already been overshot.
+    const movement = 2.8 * commandIntervalMs / 1000;
+    const error = (command: number) => Math.abs(desired - (actual + Math.max(-movement, Math.min(movement, command * limit - actual))));
+    steering = [0, -1, 1].reduce((best, command) => error(command) < error(best) ? command : best, 0);
+  }
   return { decision, steering, prediction };
 }

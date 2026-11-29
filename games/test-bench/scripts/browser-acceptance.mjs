@@ -66,6 +66,7 @@ const report = {
   controller: {
     method: 'Real keyboard W/S/A/D/Space/E/R, with normal bot decisions, empty-dock reverse recovery and wheel-angle feedback from received own-lane snapshots',
     uprightStall: { track: 'precision', method: 'QA-only public-snapshot stall detector; an accepted trigger requests real R with brake and neutral steering', requestedHoldMs: 750, holdTiming: '750 ms after keyboard-down acknowledgement; actual dispatch/release times are recorded', gameStateMutation: false },
+    precisionKeyboard: { decisionCadence: 'Runner timestamps of valid keyboardDrive calls, including new decisions based on an already received snapshot', inputCadence: 'Positive runner-receipt gaps between actually observed in-scope browser WebSocket input sends; not decision or render cadence', heldPeriodEstimate: 'Larger of the median last eight positive decision intervals and median last eight positive input-send intervals; configured 30 Hz fallback before observations', poseEstimate: 'Existing network-arrival estimate plus half the estimated held-command period', wheelChoice: 'Nearest legal -1/0/1 command after the actual 2.8 rad/s actuator runs for that estimated period', resetScope: 'Connection, match, epoch, stage and phase; stale/inactive lanes also clear decision history', gameStateMutation: false },
     delayedPrecision: { enabled: latencyMs > 0, track: 'precision', configuredPerDirectionMs: latencyMs, horizon: 'Decision wall time plus configured input delay minus snapshot.serverTime', inputHistory: 'Last 30 actually observed browser WebSocket input frames, in send order, including frames preceding the snapshot', deliveryEstimate: 'Runner framesent observation time plus configured relay delay', wheelEstimate: 'Snapshot wheel angle replayed at 60 Hz toward each historical steering target, with rate 2.8 rad/s and the snapshot speed limit', poseEstimate: 'Constant received x/z velocity and yaw angular velocity; y, speed and all other lane fields unchanged', clockAssumption: 'Isolated runner and server share one host wall clock. Snapshot timestamp can be later than its physics step; estimates require real-browser validation.', resetScope: 'Socket connection, match, epoch, stage and phase; only controller history is cleared', gameStateMutation: false },
   },
   transport: { path: latencyMs ? 'Owned loopback TCP delay relay for HTTP and WebSocket bytes' : 'Direct owned loopback', configuredPerDirectionMs: latencyMs, publicInternetMeasurement: false },
@@ -262,7 +263,7 @@ class Account {
 }
 
 function resetKeyboardPrediction(player, reason, scope = null) {
-  player.steeringHistory = []; player.predictionScope = scope;
+  player.steeringHistory = []; player.predictionScope = scope; player.decisionCadence = null;
   clearPrecisionProgress(player, reason, scope);
   player.predictionStats.resets++;
   if (player.predictionStats.resetObservations.length < 40) player.predictionStats.resetObservations.push({ reason, ...(scope ?? {}) });
@@ -400,7 +401,9 @@ function observe(player, page) {
           if (scope?.connection === connection && scope.matchId === frame.matchId && scope.epoch === frame.epoch && scope.phase === 'racing' && scope.phaseId === frame.payload?.phaseId && Number.isFinite(frame.payload?.steering)) {
             // This is an observation of a frame the application really sent,
             // never a synthetic input frame or a mutation of gameplay state.
-            player.steeringHistory.push({ due: Date.now() + latencyMs, steering: frame.payload.steering });
+            const due = Date.now() + latencyMs, previousSend = player.steeringHistory.at(-1)?.due;
+            if (player.snapshot?.view.track.id === 'precision' && previousSend !== undefined && due > previousSend) player.predictionStats.inputIntervals.push(due - previousSend);
+            player.steeringHistory.push({ due, steering: frame.payload.steering });
             if (player.steeringHistory.length > 30) player.steeringHistory.shift();
             player.predictionStats.historyFrames++;
           }
@@ -428,7 +431,7 @@ async function makePlayer(account, name, locale, hasTouch = false) {
   await context.addInitScript(() => performance.setResourceTimingBufferSize(2000));
   const separator = account.cookie.indexOf('=');
   await context.addCookies([{ name: account.cookie.slice(0, separator), value: account.cookie.slice(separator + 1), url: origin }]);
-  const player = { account, name, locale, context, held: new Set(), loadedAssets: new Set(), pendingInputs: new Map(), ackTimings: [], socketConnections: 0, socketCloses: 0, receivedFrames: 0, sentInputs: 0, transportErrors: [], snapshot: null, lastInteract: 0, lastRestore: 0, interactionStop: null, driveRemainder: { throttle: 0, steering: 0 }, steeringHistory: [], predictionScope: null, precisionStall: null, uprightRecovery: null, uprightHoldUntil: 0, uprightKeyRecord: null, predictionStats: { calls: 0, historyFrames: 0, resets: 0, resetObservations: [], horizons: [], samples: [] }, restoreByRequest: new WeakMap(), actionByRequest: new WeakMap(), actionReceiptReads: new Set() };
+  const player = { account, name, locale, context, held: new Set(), loadedAssets: new Set(), pendingInputs: new Map(), ackTimings: [], socketConnections: 0, socketCloses: 0, receivedFrames: 0, sentInputs: 0, transportErrors: [], snapshot: null, lastInteract: 0, lastRestore: 0, interactionStop: null, driveRemainder: { throttle: 0, steering: 0 }, steeringHistory: [], predictionScope: null, decisionCadence: null, precisionStall: null, uprightRecovery: null, uprightHoldUntil: 0, uprightKeyRecord: null, predictionStats: { calls: 0, historyFrames: 0, resets: 0, resetObservations: [], horizons: [], samples: [], decisionIntervals: [], inputIntervals: [], commandPeriods: [] }, restoreByRequest: new WeakMap(), actionByRequest: new WeakMap(), actionReceiptReads: new Set() };
   observe(player, await context.newPage()); players.push(player); return player;
 }
 const label = (player, ru, en) => player.locale === 'ru' ? ru : en;
@@ -1305,12 +1308,21 @@ async function buildStage(alice, bob, stage) {
 
 async function keyboardDrive(player) {
   const snapshot = player.snapshot;
-  if (!fresh(player) || player.snapshotConnection !== player.socketConnections || !player.predictionScope || snapshot.view.phase !== 'racing' || !snapshot.view.you.lane || snapshot.view.you.lane.finished) { clearPrecisionProgress(player, 'Driver has no fresh active racing lane'); player.interactionStop = null; await keys(player); return; }
+  if (!fresh(player) || player.snapshotConnection !== player.socketConnections || !player.predictionScope || snapshot.view.phase !== 'racing' || !snapshot.view.you.lane || snapshot.view.you.lane.finished) { clearPrecisionProgress(player, 'Driver has no fresh active racing lane'); player.decisionCadence = null; player.interactionStop = null; await keys(player); return; }
   const lane = snapshot.view.you.lane, track = snapshot.view.track;
-  const { decision, steering, prediction } = policy.chooseBrowserKeyboardInput(lane, track, { snapshotTimeMs: snapshot.serverTime, nowMs: Date.now(), delayMs: latencyMs, sentSteering: player.steeringHistory });
+  const nowMs = Date.now();
+  let commandIntervalMs = 0;
+  if (track.id === 'precision') {
+    const observed = policy.observeKeyboardDecision(player.decisionCadence, JSON.stringify(player.predictionScope), nowMs);
+    player.decisionCadence = observed.state;
+    if (observed.intervalMs !== null) player.predictionStats.decisionIntervals.push(observed.intervalMs);
+    commandIntervalMs = Math.max(observed.periodMs, policy.observedKeyboardInputPeriod(player.steeringHistory));
+    player.predictionStats.commandPeriods.push(commandIntervalMs);
+  }
+  const { decision, steering, prediction } = policy.chooseBrowserKeyboardInput(lane, track, { snapshotTimeMs: snapshot.serverTime, nowMs, delayMs: latencyMs, sentSteering: player.steeringHistory, commandIntervalMs });
   if (prediction) {
     player.predictionStats.calls++; player.predictionStats.horizons.push(prediction.horizonMs);
-    if (player.predictionStats.samples.length < 12) player.predictionStats.samples.push({ stage: snapshot.view.stage, phaseId: snapshot.view.phaseId, tick: lane.tick, ...prediction });
+    if (player.predictionStats.samples.length < 12) player.predictionStats.samples.push({ stage: snapshot.view.stage, phaseId: snapshot.view.phaseId, tick: lane.tick, estimatedCommandPeriodMs: commandIntervalMs, ...prediction });
   }
   const sent = player.lastSent;
   const sentInput = sent?.matchId === snapshot.matchId && sent.epoch === snapshot.epoch && sent.payload?.phaseId === snapshot.view.phaseId ? sent.payload : { throttle: 0, steering: 0, brake: true };
@@ -1905,8 +1917,8 @@ try {
   if (incompleteColdProfiles.length || report.coldTransfers.length < 2) report.openCoverage.push('A complete browser cold-transfer budget estimate remains unavailable for ' + (incompleteColdProfiles.join(', ') || 'one or both fresh profiles'));
   report.transport.inputToAcknowledgedSnapshotMs = players.map(player => ({ profile: player.name, ...timing(player.ackTimings) }));
   report.controller.profiles = players.map(player => {
-    const { horizons, ...stats } = player.predictionStats;
-    return { profile: player.name, ...stats, predictionHorizonMs: timing(horizons) };
+    const { horizons, decisionIntervals, inputIntervals, commandPeriods, ...stats } = player.predictionStats;
+    return { profile: player.name, ...stats, predictionHorizonMs: timing(horizons), keyboardDecisionIntervalMs: timing(decisionIntervals), browserInputSendIntervalMs: timing(inputIntervals), estimatedCommandPeriodMs: timing(commandPeriods) };
   });
   await Promise.allSettled(players.flatMap(player => [...player.actionReceiptReads]));
   try { await cleanup(); } catch (error) { failure ??= error; report.status = 'failed'; report.cleanupError = error.message; }
