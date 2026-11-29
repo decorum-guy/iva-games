@@ -23,6 +23,7 @@ interface AuditGame<State, Action> {
   turn(state: State): string;
   result(state: State): unknown;
   materialCount(state: State): number;
+  allowedCreation?(state: State, action: Action, next: State): boolean;
   safe(state: State, side: string): boolean;
   special(action: Action): boolean;
 }
@@ -47,7 +48,7 @@ function audit<State, Action>(game: AuditGame<State, Action>, games: number, cap
       const next = game.apply(state, action);
       assert(JSON.stringify(state) === previous, `${game.name}: transition mutated input`);
       assert(game.valid(JSON.parse(JSON.stringify(next))), `${game.name}: invalid saved result at ${sample}/${ply}: ${JSON.stringify(action)}`);
-      assert(game.materialCount(next) <= game.materialCount(state), `${game.name}: created material`);
+      assert(game.materialCount(next) <= game.materialCount(state) || !!game.allowedCreation?.(state, action, next), `${game.name}: unexpected created material`);
       // A draw claim has no board effects; ordinary play must leave its actor safe.
       assert(game.safe(next, actor) || game.result(next), `${game.name}: actor left in check at ${sample}/${ply}`);
       assert(game.turn(next) !== actor || game.result(next), `${game.name}: full action did not advance turn`);
@@ -82,6 +83,14 @@ const reports = [
   audit({ name: 'wildcard', initial: wildcard.createInitialState, legal: s => wildcard.legalActions(s),
     apply: (s, a) => wildcard.applyCommand(s, a).state, valid: wildcard.validateState, turn: s => s.side, result: s => s.outcome,
     materialCount: s => s.pieces.length, safe: (s, side) => !wildcard.inCheck(s, side as wildcard.Side),
+    allowedCreation: (s, action, next) => {
+      if (action.type !== 'play' || !s.hands[s.side].some(card => card.id === action.cardId && card.type === 'duplicate')) return false;
+      const source = s.pieces.find(piece => piece.id === action.targetId);
+      const created = next.pieces.find(piece => piece.id === `${action.cardId}-copy`);
+      return next.pieces.length === s.pieces.length + 1 && !!source && !!created &&
+        created.side === source.side && created.type === source.type && created.square === action.target &&
+        next.pieces.length <= 38;
+    },
     special: a => a.type === 'play' }, samples, cap),
 ];
 console.log(JSON.stringify({ kind: 'transition-invariants', samples, cap, reports }, null, 2));

@@ -21,27 +21,29 @@ async function open(page: import("@playwright/test").Page, state: GameState) {
 const cell = (page: import("@playwright/test").Page, square: string) => page.locator(`.board-wrap>.wc-board-2d [data-square="${square}"]`);
 const saved = (page: import("@playwright/test").Page) => page.evaluate(() => JSON.parse(localStorage.getItem("iva.wildcard.save.v1")!).state as GameState);
 
-test("Double makes a visible, selectable copy and confirms to the saved game", async ({ page }) => {
+test("Double makes a visible, selectable copy and confirms to the saved game", async ({ page }, info) => {
   await open(page, putInHand(createInitialState(9), "white", "duplicate"));
   await page.getByRole("button", { name: /Двойник/ }).click();
   await expect(cell(page, "e2")).toHaveClass(/target/);
   await cell(page, "e2").click();
   await expect(cell(page, "e3")).toHaveClass(/target/);
+  await page.screenshot({ path: info.outputPath("double-targets.png"), scale: "css" });
   await cell(page, "e3").click();
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect.poll(async () => (await saved(page)).pieces.some(piece => piece.square === "e3" && piece.type === "pawn")).toBe(true);
 });
 
-test("Metamorphosis promotes the chosen pawn in place", async ({ page }) => {
+test("Metamorphosis promotes the chosen pawn in place", async ({ page }, info) => {
   await open(page, putInHand(createInitialState(10), "white", "metamorphosis"));
   await page.getByRole("button", { name: /Метаморфоза/ }).click();
   await expect(cell(page, "e2")).toHaveClass(/target/);
+  await page.screenshot({ path: info.outputPath("metamorphosis-targets.png"), scale: "css" });
   await cell(page, "e2").click();
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect.poll(async () => (await saved(page)).pieces.find(piece => piece.square === "e2")?.type).toBe("knight");
 });
 
-test("Mirror reply offers the reflected legal move and nothing else for that pawn", async ({ page }) => {
+test("Mirror reply offers the reflected legal move and nothing else for that pawn", async ({ page }, info) => {
   let state = putInHand(createInitialState(11), "black", "mirror");
   state = applyCommand(state, { type: "move", pieceId: "white-e2", to: "e4" }).state;
   await open(page, state);
@@ -50,6 +52,7 @@ test("Mirror reply offers the reflected legal move and nothing else for that paw
   await cell(page, "e7").click();
   await expect(cell(page, "e5")).toHaveClass(/target/);
   await expect(cell(page, "e6")).not.toHaveClass(/target/);
+  await page.screenshot({ path: info.outputPath("mirror-targets.png"), scale: "css" });
   await cell(page, "e5").click();
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect.poll(async () => (await saved(page)).pieces.find(piece => piece.id === "black-e7")?.square).toBe("e5");
