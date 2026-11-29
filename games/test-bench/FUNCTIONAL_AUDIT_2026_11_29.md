@@ -241,3 +241,65 @@ and all retained failed attempts. The coordinator separately owns the accepted
 four-seat direct-extended CI evidence, building reload and responsive 130%
 inspection, final native gameplay and publication; those are not inferred from
 this load result.
+
+## Startup recovery family: actual CI failure and bounded correction
+
+The first exact-`SQLITE_BUSY` startup retry was insufficient: CI `8f12402`
+failed the actual concurrent-store test with `SQLITE_BUSY_RECOVERY`. The failure
+annotation, round 14 and native stack are preserved in the coordinator's
+ignored `.qa/portfolio/pr46-check-job-8f12402.html`. Later browser/performance
+steps were skipped, not failed performance observations.
+
+Integrated `3fbaad9` gives opening, WAL, idempotent initialization and schema
+validation a single monotonic five-second budget. Each failed native handle is
+closed before reopening; only `SQLITE_BUSY`/`SQLITE_BUSY_*` retries. Normal
+runtime busy timeout returns to 5000 ms; runtime commands, permission, foreign
+key and incompatible-schema errors keep their existing behavior. Twenty-two
+explicitly injected family/stage regressions and four native cases passed
+(26 total), including 32 concurrent real stores and the persistent writer lock.
+The injected recovery code is not called a local native reproduction of CI.
+
+The coordinator rebuilt `9174f52`: full production worker pacing/crash/replay/
+epoch recovery and platform HTTP smoke passed. Its ordinary full CI check,
+workers, both Bench browser jobs and both image jobs then passed. The newer
+UI/profile candidate and main delivery remain separately tracked in the
+central release journal.
+
+## Coordinator native input, result loop and enlarged responsive controls
+
+The coordinator used Chromium 156 with genuine SwiftShader 3D, ordinary UI and
+manually selected keyboard input. The isolated account was registered and
+verified through the normal form/file mailbox. A normal two-seat online cup
+with one labelled normal bot reached all three stages and the final result.
+The bot won 6:0 with nine delivered cargo; the coordinator's stages timed out.
+Own Precision cargo loading, collisions/health feedback and both Uphill gates
+were actually exercised, but no own online finish is claimed. The completed
+result's event details opened normally. Rematch created a different lobby;
+closing that fresh lobby preserved access to the completed original cup.
+Reload during the first workshop retained every selected Berezhnaya part.
+
+Separately, the coordinator drove a whole ordinary Fragile practice manually:
+actual loading, both gates, ribs, bridge, braking and automatic unloading.
+All three capsules were delivered, total integrity **156**, time **40.87 s**.
+The real UI pause held the lane between decisions; no game state/clock writes,
+hidden lane feedback, automatic driving policy or result injection were used.
+The workshop was inspected HIGH; driving used explicit LOW and 130% text.
+
+Native 130% reset feedback was viewed at 1366×900, 844×390 and 390×844. The
+portrait check found the Pause button cut off by the previous single flex row.
+`9d8a878` uses two bounded columns on widths ≤599 px, puts Pause below the timer
+and moves the minimap clear of it. On the rebuilt candidate the entire Pause/
+Resume button was visible and clicked, the real reset showed +5 seconds and
+the toast stayed left of the car/instruments. SVG pause and detail arrows
+rendered without missing-font boxes. Foundation build, scoped lint and native
+repeat passed; no mirrored CSS test was added. These are emulated viewports,
+not physical phones or Safari.
+
+Manual requests/results remain ignored in
+`.qa/portfolio/root-bench-9174f52.ndjson`; captures are under
+`.qa/portfolio/manual-frames-1795950962116/`: workshop reload `0022`, online
+result/rematch `0060`–`0062`, manual delivery `0086`–`0087`, landscape toast
+`0090`, rejected portrait `0092`, corrected portrait/resume `0097`. The browser
+was then navigated to `about:blank` before the combined load window above.
+No actual listening, hardware-GPU FPS, human playtest or public-site gameplay
+is inferred from these observations.
