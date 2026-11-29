@@ -10,6 +10,12 @@ const holdFor=(s:MissionState,a:Actor,seconds:number)=>{for(let i=0;i<Math.ceil(
 const take=(s:MissionState,id='a',batteryIndex=0,handle=0)=>{const b=s.batteries[batteryIndex],a=s.actors.find(a=>a.id===id)!;a.position={...batteryHandlePositions(b,true)[handle]};a.zoneId=b.zoneId;const r=command(s,id,{type:'takeHandle',batteryId:b.id,handle});expect(r.ok,r.code).toBe(true);};
 
 describe('mission commands and invariants',()=>{
+ it('does not send the disabled Listener into the safe lesson while retaining the ordinary visible enemy',()=>{
+  const lesson=make({tutorial:true}),ordinary=make();
+  for(const s of [lesson,ordinary])s.actors[0].position={...s.listener.position,x:s.listener.position.x-.14};
+  expect(viewForParticipant(lesson,'a').listener).toBeNull();
+  expect(viewForParticipant(ordinary,'a').listener).not.toBeNull();
+ });
  it('freezes deterministic seed placements across roundtrips; two different sectors',()=>{const a=make(),b=make();expect(a.batteries).toEqual(b.batteries);expect(new Set(a.batteries.map(b=>b.zoneId)).size).toBe(2);expect(JSON.parse(JSON.stringify(a)).batteries).toEqual(a.batteries);});
  it('requires 2–5 unique seats and uses exact difficulty values',()=>{expect(()=>createMission({participants:[{participantId:'a',displayName:'A'}]})).toThrow();expect(DIFFICULTIES.normal).toEqual({hearing:16,chaseSpeed:3.65,charges:2,downedSeconds:25});expect(make({difficulty:'calm'}).charges).toBe(3);});
  it('starts after unanimous ready and never burns reserve during preparation',()=>{const s=make();advanceMission(s,3);expect(s.remaining).toBe(840);command(s,'a',{type:'ready'});stepMission(s);expect(s.phase).toBe('preparation');command(s,'b',{type:'ready'});stepMission(s);expect(s.phase).toBe('active');expect(s.remaining).toBeCloseTo(840-STEP_SECONDS);});
