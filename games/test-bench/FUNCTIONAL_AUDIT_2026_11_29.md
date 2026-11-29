@@ -148,3 +148,96 @@ Uncaught application errors, failed assets, unexpected action rejections and tra
 **A separate boot defect remains open at this checkpoint:** CI on `8f124023` reproduced extended `SQLITE_BUSY_RECOVERY` during the concurrent-startup unit test. The existing retry caught only exact `SQLITE_BUSY`. The coordinator assigned its bounded open/init and error-family correction to a separate isolated reviewer; no source/build was changed during this six-seat run. This passing steady-gameplay result does not accept the known startup failure. The new constructor still needs targeted startup, full built-worker/restart and CI confirmation.
 
 Remaining feasible software scopes reported to the coordinator: the latest-candidate canonical four-seat direct-extended targets (surviving loose pickup, actual exact tie/shared win and return to saved finished results), browser reconnect while building, and targeted 130% race/toast frames. The historical combined six-room/36-seat load with multiple browsers has not been established by combining separate server-only and one-room browser results. Coordinator native acceptance and authorized publication are tracked separately.
+
+## Final combined six-room browser/worker profile
+
+The dedicated private profiler passed once on the clean frozen coordinator
+revision `cde1fa7f066b52b55af78e4ab719e2b3b357ef35`, after integration of the
+reviewer's extended SQLite busy-family/open correction and the coordinator's
+responsive pause control fix. `node --check` passed; the private SSR entry
+compiled successfully. The coordinator separately reported changed-script
+ESLint and foundation-build success before granting a quiet measurement window.
+No other acceptance browsers or heavy tasks ran during this profile.
+
+The actual command was:
+
+```sh
+node games/test-bench/scripts/runtime-load-profile.mjs --run --source-ref cde1fa7 --label combined-6x6-cde1fa7 --port 4391 --browser /usr/bin/chromium
+```
+
+This was **six ordinary six-seat rooms**, six isolated verified account
+controllers in six Chromium contexts/three browser processes, and thirty
+explicit normal server bots. Real pages confirmed and locked builds through the normal
+UI, waited for the unchanged countdown and sent native Space/brake input using
+the application's own publisher. Both unmodified built production worker
+owners ran their normal automatic clocks, with the actual PlatformService,
+HTTP/WebSocket gateway, IPC, private on-disk SQLite WAL and file mailbox. Only
+presentation preferences and read-only renderer/diagnostic observations were
+instrumented; no gameplay state, input sends, physics or deadlines were replaced.
+
+The full invocation lasted **27.602 seconds**, 11:38:43.310–11:39:10.912 UTC.
+Its actual measured window was **15,005.563 ms**, not sixty seconds. Both owners
+had three active matches and each recorded 2,700 simulation steps and 16,200
+real physics steps. All 36 lanes remained active for the complete window;
+zero bots had finished by its final observation. Six rooms remained in their
+ordinary first Fragile race (three mirrored, three standard), with about
+49.2–49.5 seconds remaining. Each room advanced exactly 900 ticks. The maximum
+final canonical wall-clock debt was 0.334 tick; the additional seventeen-sample
+series had maximum observed debt 1.04 ticks, within the unchanged six-tick gate.
+
+| Actual metric | Owner 0 | Owner 1 |
+| --- | ---: | ---: |
+| Whole-pump samples | 903 | 901 |
+| Whole-pump p95, gate <12.525 ms | 6.528486 ms | 6.779692 ms |
+| Whole-pump p99 | 14.848940 ms | 18.176507 ms |
+| Whole-pump maximum | 31.902219 ms | 34.105042 ms |
+| Actual checkpoint samples | 24 | 24 |
+| SQLite p95 | 18.781029 ms | 18.255066 ms |
+| Overload pause | 0 ms | 0 ms |
+
+Parent event-loop p95 was **9.912319 ms**, below its unchanged 20 ms gate;
+p99 was 18.776063 ms and maximum 52.035583 ms. These occasional pump/write/loop
+peaks remain in the report rather than being hidden by its passing p95.
+
+Each real browser sent 455–456 input frames, 30.262–30.328 frames/s; median
+observed publication gaps were about 33 ms, p95 37.2–38.9 ms. Each received
+221–222 actual snapshots; final input ACK gaps were `[0,1,3,1,1,1]`, within the
+unchanged three-sequence bound, and accepted sequences advanced throughout the
+observed window. Input-to-acknowledged-snapshot p95 was about 60.4–67.7 ms on
+direct isolated loopback, without the separate gameplay suite's delay relay.
+Each page opened exactly one socket with zero closes/reconnects, and page,
+request, console, protocol and worker errors were zero.
+
+All six visible canvases were actual **2D**, 1024×686 backing buffers. They
+recorded 902–904 native full-background draw invocations; this is not completed
+GPU paint timing or 3D FPS. The selected low preference is recorded alongside
+Canvas2D's actual `not-applicable` quality dataset. Chromium was
+`156.0.8078.79`, Node `v24.22.3`; the host exposed five logical CPUs but its
+actual cgroup quota was four CPUs (`400000/100000`), with
+`availableParallelism=4`. This passes the bounded combined cloud-host software
+load case, not production VPS capacity, human driving, consumer-device FPS,
+audible mix, full cups or sixty-second endurance.
+
+Frozen build SHA-256: main
+`92ca3f8f95970394950faebefed7be0730b20c94fd4f758ff713f6b4622c98ac`,
+worker `cf7e4ca7999452bcf2adfe3a8a21dbc725fd4d92e8e5695e277476e4ec0680d9`,
+portal index `43d37454543c6ebfce7d1193ee04061acdfe0cf14bb9138d30f11f764fda524a`.
+Copied source-tree fingerprint was
+`402e57405d74bc9c73f360a15b41ad3c81b1d58344446132442a39ad581d2b8e`;
+copied build-tree fingerprint
+`b12d0bd137850d6cf959dad773c94bdd96020d693a23087225223de2197d04b6`.
+The private copy explicitly used nested Rapier **0.19.3**, verified by package
+version and module hash, rather than the root package's older Rapier. Runner
+hash: `61c170601fd0adaa9284fdee657742591c45d3c328319131df8a54c19c9cbb70`;
+entry-template hash:
+`9236be32cfdf07e47256e64b4be3663ade9fa971087a218e5fad713e9ddd97c8`.
+
+Exit status was zero. All three BrowserServers were killed by their official
+Playwright API, the platform/workers shut down normally, and the private server
+process exited zero. Full sensitive/local data stays ignored at
+`.qa/test-bench-load/combined-6x6-cde1fa7-GfzEaE/report.json` in the coordinator
+checkout. It remains distinct from the previous complete two-/six-seat 3D cups
+and all retained failed attempts. The coordinator separately owns the accepted
+four-seat direct-extended CI evidence, building reload and responsive 130%
+inspection, final native gameplay and publication; those are not inferred from
+this load result.
