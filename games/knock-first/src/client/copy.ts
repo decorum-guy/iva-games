@@ -77,7 +77,7 @@ export const PROMPTS: Record<string, [string, string]> = {
 export const TUTORIAL_COPY: [string, string, string, string][] = [
   ['Верните питание лифту', 'Power the lift', 'Батареи нужны лифту. E или пробел — начать безопасную практику.', 'The lift needs batteries. E or Space — start a safe practice.'],
   ['Двигайтесь тихо', 'Move quietly', 'Слушатель идёт на шум. Зажмите C и двигайтесь клавишей W.', 'Noise attracts the Listener. Hold C and move with W.'],
-  ['Проявите путь звуком', 'Reveal the way with sound', 'Q по кругу на трубе — сильное эхо. Шум привлекает Слушателя.', 'Q at the round pipe boss gives a strong echo. Noise attracts the Listener.'],
+  ['Проявите путь звуком', 'Reveal the way with sound', 'Наведите прицел на круг и нажмите Q. Эхо показывает путь, шум привлекает Слушателя.', 'Aim at the round boss and press Q. Echo reveals the way; noise attracts the Listener.'],
   ['Откройте дверь', 'Open the door', 'Подойдите к двери и нажмите E.', 'Approach the door and press E.'],
   ['Найдите батарею', 'Find the battery', 'Идите через открытую дверь к батарее. Стрелка покажет путь.', 'Walk through the open door to the battery. Follow the arrow.'],
   ['Возьмите батарею вдвоём', 'Carry together', 'E — взять рукоять. G → «Возьми ручку».', 'E — take a handle. G → Take the handle.'],

@@ -53,7 +53,7 @@ describe('lesson orientation without extending ordinary information', () => {
 
   it.each([{ x: 19.5, y: 0, z: -2 }, { x: 4.5, y: 0, z: 4.7 }])('leads a real capsule through the doorway and around the shelf from %j', start => {
     const mission = createMission({ participants, settings: { tutorial: true } }), level = getLevel('tutorial');
-    mission.tutorial!.step = 9; mission.discoveredZones = ['L', 'H', 'T'];
+    mission.tutorial!.step = 9; delete mission.tutorial!.soloDistance; mission.discoveredZones = ['L', 'H', 'T'];
     for (const door of mission.doors) door.open = door.targetOpen = true;
     const view = viewForParticipant(mission, 'learner');
     view.self.position = { ...start }; view.self.yaw = 0;
@@ -62,12 +62,29 @@ describe('lesson orientation without extending ordinary information', () => {
     let stalled = 0;
     for (let tick = 0; tick < 550 && distanceXZ(view.self.position, target) > 0.25; tick++) {
       const guide = lessonGuidance(view, 'en'); expect(guide, JSON.stringify({ tick, at: view.self.position })).not.toBeNull();
+      if (guide!.action === 'aim') break;
       const angle = guide!.rotation * Math.PI / 180;
       const next = moveCapsule(level, view.doors, view.self.position, Math.sin(angle) * 0.1, -Math.cos(angle) * 0.1);
       stalled = distanceXZ(next, view.self.position) < 0.005 ? stalled + 1 : 0;
       expect(stalled).toBeLessThan(5); expect(canOccupy(level, view.doors, next)).toBe(true);
       view.self.position = next;
     }
-    expect(distanceXZ(view.self.position, target)).toBeLessThan(0.3);
+    const pipe = level.resonators.find(pipe => pipe.zoneId === 'H')!, actor = mission.actors[0];
+    actor.position = { ...view.self.position }; actor.zoneId = 'H';
+    actor.yaw = Math.atan2(-(pipe.position.x - actor.position.x), -(pipe.position.z - actor.position.z));
+    actor.pitch = Math.atan2(pipe.position.y + .25 - actor.position.y - 1.58, distanceXZ(actor.position, pipe.position));
+    expect(viewForParticipant(mission, actor.id).knockKind).toBe('resonator');
+    expect(distanceXZ(view.self.position, target)).toBeLessThan(0.9);
+  });
+
+  it('changes from a standing point to the actual pipe direction when close enough to strike', () => {
+    const mission = createMission({ participants, settings: { tutorial: true } }), pipe = getLevel('tutorial').resonators[0], actor = mission.actors[0];
+    mission.tutorial!.step = 2;
+    actor.position = { x: pipe.position.x + pipe.normal.x * .85, y: 0, z: pipe.position.z }; actor.yaw = 0;
+    const guide = lessonGuidance(viewForParticipant(mission, actor.id), 'ru')!;
+    expect(guide.action).toBe('aim'); expect(guide.label).toContain('Круг на трубе'); expect(guide.rotation).toBeCloseTo(90);
+    actor.yaw = -Math.PI / 2; actor.pitch = Math.atan2(pipe.position.y + .25 - 1.58, .85);
+    const aimed = viewForParticipant(mission, actor.id); expect(aimed.knockKind).toBe('resonator');
+    expect(lessonGuidance(aimed, 'en')?.label).toBe('Press Q');
   });
 });
