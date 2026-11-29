@@ -1412,7 +1412,7 @@ export function App() {
                       setScreen("play");
                       setModal(null);
                       setFlipped(previous.side === "black");
-                      localStorage.setItem(ROOM, JSON.stringify(previous));
+                      // Browsing an old result never replaces the active room credential.
                     } catch {
                       setError(
                         t(
@@ -1427,12 +1427,29 @@ export function App() {
                 </button>
                 {session ? (
                   <button
-                    onClick={() => {
-                      setMode("online");
-                      setScreen("play");
-                      setModal(null);
-                      setTraining(null);
-                      setLesson(null);
+                    onClick={async () => {
+                      const savedRoom = readSession();
+                      if (!savedRoom) return;
+                      try {
+                        const snapshot = await readRoom(savedRoom);
+                        activeRoom.current = savedRoom.roomId;
+                        latestRoom.current = snapshot;
+                        setSession(savedRoom);
+                        setRoom(snapshot);
+                        setMode("online");
+                        setScreen("play");
+                        setModal(null);
+                        setTraining(null);
+                        setLesson(null);
+                        setFlipped(savedRoom.side === "black");
+                      } catch {
+                        setError(
+                          t(
+                            "Не удалось восстановить комнату. Попробуй снова.",
+                            "Could not restore the room. Try again.",
+                          ),
+                        );
+                      }
                     }}
                   >
                     {t("Вернуться в комнату", "Return to room")}
