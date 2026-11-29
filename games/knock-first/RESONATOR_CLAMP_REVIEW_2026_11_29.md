@@ -12,7 +12,7 @@ Current SHA256:
 - `resonator-face-normal.png`: `b4d8c2736bfb3b7c8c76d03c3ecaf257a7d23383f4c0ddfbc2c489c93d85f8c1`.
 - `resonator-face-orm.png`: `7d807432acfce0471e68bc9a01f0aa8a382ffce799ba931521211b7a087a7ccd`.
 
-Full original asset validator PASS: 35 models / 23 clips / 47 WAV / 4 fonts / 35 textures. Both manifest copies contain 141 assets with refreshed provenance. All pre-existing 32 texture files, other 34 GLBs, cover/audio and runtime source remain byte-identical. No browser or service was launched for this packaging correction. Root's new CSP/native verification is pending; the below visual evidence describes the same pixels before externalization.
+Full original asset validator PASS: 35 models / 23 clips / 47 WAV / 4 fonts / 35 textures. Both manifest copies contain 141 assets with refreshed provenance. All pre-existing 32 texture files, other 34 GLBs, cover/audio and runtime source remain byte-identical. No browser or service was launched for this packaging correction. Root's independent CSP/native verification is recorded below; the historical visual evidence describes the same pixels before externalization.
 
 ## Original visual checkpoint fe8cc4d (historical packaging)
 
@@ -39,4 +39,10 @@ Construction reference personally viewed: [ASC adjustable pipe saddle](https://w
 - First material iteration was rejected: torch whitened the face and five separate wear marks looked stamped. Final version removes those meshes and uses restrained grain and irregular micro-scuffs; the oblique face is darker than the front, with no lighting change.
 - Temporary portal fixture files moved to ignored `.qa/art/resonator-fixture-source/`; isolated browser closed and own 4192 frontend stopped. Backend4193 was never restarted; root5294/5295 and its QA database untouched.
 
-Parent's independent native prop review remains separate and pending. No main merge or deployment is claimed.
+Parent's subsequent independent native review is recorded below. No main merge or deployment is claimed.
+
+## Independent root repeat on integrated fdc1d8f
+
+Both real Chrome loader paths under the exact platform meta CSP now load5meshes and11 material-map references with zero violations: normal ImageBitmapLoader and a deliberately forced TextureLoader fallback. The rejected embedded artifact loaded only7map references with three blocked blob requests. This repeat is not native Safari or a production release. Root independently verified exact PNG payloads, the unchanged geometry/material graph, both manifest copies, all141 asset SHA/bytes,139 source refs, and HTTP delivery of the corrected GLB/PNGs. No CSP expansion was needed.
+
+Root then personally completed the full native10-action course `b530b6ee-35bc-4033-a661-a54328098c57` on immutable integrated fdc1d8f/backend776 (unchanged core). The actual new prop was viewed frontally and obliquely in the complete gameplay frame; physical ears/bolts/strike boss read clearly, without the old beige square/wire ring. First and final real Q registered pipe strikes. Before the final strike, high65 was confirmed in the actual settings UI; low74 was used for pair-carry/max-down/head180. Door, pickup, Sova grip, movement, release and held help also completed. Lesson result, return and zero console errors were observed. Audio remained muted with directional captions; this is not listening or a performance measurement.
