@@ -34,7 +34,10 @@ for (const game of GAMES) {
       // actual completed evening rather than restore its previous result.
       await page.reload();
       await page.getByRole('button', { name:'Продолжить сохранённый вечер', exact:true }).click();
-      await expect(page.locator('.hotel-results .hotel-eyebrow')).toHaveText('НАСТУПИЛО УТРО');
+      await expect(page.locator('.hotel-results')).toBeVisible();
+      // Do not retry for the automatic ten-second result transition: inspect
+      // the phase that was actually restored.
+      expect(await page.locator('.hotel-results .hotel-eyebrow').innerText()).toBe('НАСТУПИЛО УТРО');
       await expectRenderedScene(page);
     }
     // No assertion assumes that this modest player wins or that a cooperative
