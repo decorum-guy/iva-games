@@ -275,8 +275,8 @@ function ActionMarker({ kind }: { kind: BoardMarker }) {
   </group>;
   if (kind === 'guide') return <group position={[0, .14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
     {[-1, 1].flatMap(x => [-1, 1].flatMap(y => [
-      <group key={`${x}-${y}-h`} position={[x * .30, y * .405, 0]}><mesh renderOrder={120} raycast={noRaycast}><planeGeometry args={[.32, .14]}/>{ink('#112a30')}</mesh><mesh renderOrder={121} raycast={noRaycast}><planeGeometry args={[.27, .075]}/>{ink(color)}</mesh></group>,
-      <group key={`${x}-${y}-v`} position={[x * .405, y * .30, 0]}><mesh renderOrder={120} raycast={noRaycast}><planeGeometry args={[.14, .32]}/>{ink('#112a30')}</mesh><mesh renderOrder={121} raycast={noRaycast}><planeGeometry args={[.075, .27]}/>{ink(color)}</mesh></group>,
+      <group key={`${x}-${y}-h`} position={[x * .30, y * .405, 0]}><mesh renderOrder={120} raycast={noRaycast}><planeGeometry args={[.32, .18]}/>{ink('#112a30')}</mesh><mesh renderOrder={121} raycast={noRaycast}><planeGeometry args={[.27, .075]}/>{ink(color)}</mesh></group>,
+      <group key={`${x}-${y}-v`} position={[x * .405, y * .30, 0]}><mesh renderOrder={120} raycast={noRaycast}><planeGeometry args={[.18, .32]}/>{ink('#112a30')}</mesh><mesh renderOrder={121} raycast={noRaycast}><planeGeometry args={[.075, .27]}/>{ink(color)}</mesh></group>,
     ]))}
   </group>;
   return <group position={[0, .14, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>

@@ -31,9 +31,13 @@ function pixels(png: Buffer) {
 
 async function squareBox(page: Page, view: View, square: string): Promise<Box> {
   if (view === '2d') return (await page.getByTestId('board-2d').locator(`[data-square="${square}"]`).boundingBox())!;
-  const labels = page.locator('.scene-coordinate');
-  const label = async (name: string) => (await labels.filter({ hasText: new RegExp('^' + name + '$') }).boundingBox())!;
-  const f = await label(square[0]), r = await label(square[1]), a = await label('a'), b = await label('b'), one = await label('1'), two = await label('2');
+  // Read the projected grid atomically. Independent locator reads can sample
+  // different frames while the orthographic board is being resized.
+  const labels: Record<string, Box> = await page.getByTestId('board-3d').locator('.scene-coordinate').evaluateAll(elements => Object.fromEntries(elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    return [element.textContent!.trim(), { x: rect.x, y: rect.y, width: rect.width, height: rect.height }];
+  })));
+  const [f, r, a, b, one, two] = [square[0], square[1], 'a', 'b', '1', '2'].map(name => labels[name]);
   const width = b.x + b.width / 2 - a.x - a.width / 2, height = one.y + one.height / 2 - two.y - two.height / 2;
   return { x: f.x + f.width / 2 - width / 2, y: r.y + r.height / 2 - height / 2, width, height };
 }
@@ -126,6 +130,7 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await clickSquare(page, view, 'd1'); await response(page); await nextLesson(page);
 
   const strike = async (from: string, target: string, label: string) => {
+    if (view === '3d') await visibleMarker(page, view, from, 'guide');
     await clickSquare(page, view, from);
     await activate(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true }));
     await visibleMarker(page, view, target, 'gold');
@@ -164,6 +169,9 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await activate(page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true }));
   await response(page); await nextLesson(page);
   await expect(lesson).toContainText('Promotion and victory');
+  // The DOM title can precede the separate Canvas root's lesson commit.
+  // Require the actual new guide paint before this one pointer action.
+  if (view === '3d') await visibleMarker(page, view, 'c7', 'guide');
   await clickSquare(page, view, 'c7'); await visibleMarker(page, view, 'c8', 'move');
   await clickSquare(page, view, 'c8');
   await activate(page.getByRole('dialog', { name: 'Pawn promotion', exact: true }).getByRole('button', { name: 'Queen', exact: true }));
