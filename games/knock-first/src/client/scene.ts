@@ -1,5 +1,5 @@
 import { CarryHead } from './carryHead';
-import { batteryFacing, batteryPresentation } from './batteryPresentation';
+import { advanceBatteryPresentation, batteryFacing } from './batteryPresentation';
 import { anchorDownedOperative } from './downedPresentation';
 import { ReturnPresentation, setReturnBodyVisibility } from './returnPresentation';
 import { CarryCloth } from './carryCloth';
@@ -635,9 +635,7 @@ export class KnockWorld implements SceneHandle {
         });
       }
       model.root.visible = true;
-      const target = batteryPresentation(battery, this.level), blend = 1 - Math.exp(-delta * 28);
-      model.root.position.lerp(target.position, blend);
-      model.root.quaternion.slerp(target.quaternion, blend);
+      advanceBatteryPresentation(model.root, battery, this.level, delta);
     }
     this.socketLights.forEach((light, index) => { const color = this.view.sockets[index] ? '#b2e5ce' : '#d89d51'; light.material.color.set(color); light.material.emissive.set(color); });
     const timerIds = new Set(this.view.timers.map(timer => timer.id));
