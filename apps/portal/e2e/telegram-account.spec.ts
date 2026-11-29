@@ -20,7 +20,7 @@ test('registers through the Telegram code and opens the profile on a narrow scre
       '/friends': { friends: [], incoming: [], outgoing: [], blocked: [] },
       '/invitations': { invitations: [] },
       '/telegram': { available: false, linked: false },
-      '/auth/telegram/start': { attemptId: 'fixture', deepLink: 'https://t.me/iva_fixture_bot?start=fixture' },
+      '/auth/telegram/start': { attemptId: 'fixture', deepLink: 'https://t.me/iva_fixture_bot?start=fixture', delivery: 'open_bot' },
       '/auth/telegram/finish': signedIn ? { user: player } : { profileRequired: true },
     };
     await route.fulfill({ json: replies[path] ?? {} });
@@ -41,6 +41,29 @@ test('registers through the Telegram code and opens the profile on a narrow scre
   await expect(page.locator('.profile-identity .avatar')).toHaveText('♞');
   expect((await page.locator('.profile-identity .avatar-piece').boundingBox())!.height).toBeGreaterThan(40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('shows the Telegram link when repeat delivery fails', async ({ page }) => {
+  const start = 'https://t.me/iva_fixture_bot?start=fixture';
+  let attempts = 0;
+  await page.route('**/api/platform/v1/**', async route => {
+    const endpoint = new URL(route.request().url()).pathname;
+    if (endpoint.endsWith('/session')) {
+      await route.fulfill({ json: { user: null, csrfToken: 'fixture', auth: { email: false, telegram: true } } });
+    } else if (endpoint.endsWith('/auth/telegram/start')) {
+      expect(route.request().postDataJSON().otherAccount).toBe(false);
+      await route.fulfill({ json: { attemptId: 'fixture', deepLink: start, delivery: attempts++ ? 'failed' : 'sent' } });
+    } else if (endpoint.endsWith('/games')) {
+      await route.fulfill({ json: { games: [] } });
+    } else await route.fulfill({ json: {} });
+  });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Продолжить через Telegram' }).click();
+  await expect(page.getByText('Код отправлен в Telegram.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Открыть бота' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Отправить код ещё раз' }).click();
+  await expect(page.getByText('Не удалось отправить код.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Открыть бота' })).toHaveAttribute('href', start);
 });
 
 test('chooses a character and uploads, previews and saves a profile photo', async ({ page }) => {
