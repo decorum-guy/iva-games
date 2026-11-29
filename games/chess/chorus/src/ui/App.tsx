@@ -95,6 +95,9 @@ export function App() {
   const [mode, setMode] = useState<Mode>(loaded?.mode ?? "bot");
   const [human, setHuman] = useState<Side>(loaded?.human ?? "white");
   const [level, setLevel] = useState(loaded?.level ?? 4);
+  const [draftLevel, setDraftLevel] = useState(loaded?.level ?? 4);
+  const [draftHuman, setDraftHuman] = useState<Side>(loaded?.human ?? "white");
+  const [draftMode, setDraftMode] = useState<Mode>("bot");
   const [undo, setUndo] = useState<State[]>(loaded?.undo ?? []);
   const [hasSave, setHasSave] = useState(!!loaded);
   const [page, setPage] = useState<Page>(() =>
@@ -145,7 +148,7 @@ export function App() {
     !visible.result &&
     !lessonDone &&
     (isOnline
-      ? online.status === "active" && online.side === visible.turn
+      ? online.status === "playing" && online.side === visible.turn
       : tutorial !== null || mode === "hotseat" || visible.turn === human);
   const legal = useMemo(
     () =>
@@ -290,6 +293,25 @@ export function App() {
       if (delay) clearTimeout(delay);
     };
   }, [state, page, tutorial, isOnline, mode, human, level, t.cannot]);
+  useEffect(() => {
+    if (!confirm) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const button = document.querySelector<HTMLButtonElement>(
+      ".confirm-dialog button",
+    );
+    button?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setConfirm(null);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      previous?.focus();
+    };
+  }, [confirm]);
   function feedback(next: State) {
     const last = next.history.at(-1);
     playSound(
@@ -365,8 +387,11 @@ export function App() {
     setLessonDone(false);
     setUndo([]);
     setState(createInitialState());
+    setLevel(draftLevel);
+    setHuman(draftHuman);
+    setMode(draftMode);
     setHasSave(true);
-    setFlip(human === "black");
+    setFlip(draftHuman === "black");
     clearSelection();
     setPage("game");
     setConfirm(null);
@@ -506,10 +531,10 @@ export function App() {
                       : tutorial !== null
                         ? t.about
                         : mode === "bot"
-                          ? human === "white"
-                            ? t.bot
-                            : t.you
-                          : t.black}
+                          ? (flip ? "white" : "black") === human
+                            ? t.you
+                            : t.bot
+                          : t[flip ? "white" : "black"]}
                   </strong>
                   <span>
                     {visible.turn === (flip ? "white" : "black") ? t.turn : ""}
@@ -559,10 +584,10 @@ export function App() {
                       : tutorial !== null
                         ? t.you
                         : mode === "bot"
-                          ? human === "white"
+                          ? (flip ? "black" : "white") === human
                             ? t.you
                             : t.bot
-                          : t.white}
+                          : t[flip ? "black" : "white"]}
                   </strong>
                   <span>
                     {visible.turn === (flip ? "black" : "white") ? t.turn : ""}
@@ -617,8 +642,14 @@ export function App() {
                 <section className="result" role="status">
                   <span className="result-symbol">✦</span>
                   <h2>{resultLabel(visible, language)}</h2>
-                  <button className="primary" onClick={() => setPage("new")}>
-                    {t.again}
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      if (isOnline) void connect(false);
+                      else setPage("new");
+                    }}
+                  >
+                    {isOnline ? t.newOnline : t.again}
                   </button>
                   <a href="/">{t.home}</a>
                 </section>
@@ -940,7 +971,7 @@ export function App() {
                           : "primary large"
                       }
                       onClick={() => {
-                        setMode("bot");
+                        setDraftMode("bot");
                         setPage("new");
                       }}
                     >
@@ -958,6 +989,14 @@ export function App() {
                     >
                       {t.settings}
                     </button>
+                    {hasSave && state.result && !online && (
+                      <button
+                        className="text-button"
+                        onClick={() => setPage("game")}
+                      >
+                        {t.lastGame}
+                      </button>
+                    )}
                     {!loaded && read(SAVE) !== null && (
                       <p role="alert">{t.savedError}</p>
                     )}
@@ -966,13 +1005,15 @@ export function App() {
                 {page === "new" && (
                   <>
                     <h2>{t.newGame}</h2>
-                    <p>{mode === "bot" ? t.bot : t.hotseat}</p>
-                    {mode === "bot" && (
+                    <p>{draftMode === "bot" ? t.bot : t.hotseat}</p>
+                    {draftMode === "bot" && (
                       <label className="field">
                         {t.difficulty}
                         <select
-                          value={level}
-                          onChange={(e) => setLevel(Number(e.target.value))}
+                          value={draftLevel}
+                          onChange={(e) =>
+                            setDraftLevel(Number(e.target.value))
+                          }
                         >
                           {PRESETS.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -987,8 +1028,10 @@ export function App() {
                       <label className="field">
                         {t.side}
                         <select
-                          value={human}
-                          onChange={(e) => setHuman(e.target.value as Side)}
+                          value={draftHuman}
+                          onChange={(e) =>
+                            setDraftHuman(e.target.value as Side)
+                          }
                         >
                           <option value="white">{t.white}</option>
                           <option value="black">{t.black}</option>
@@ -1012,7 +1055,7 @@ export function App() {
                     <button
                       className="primary"
                       onClick={() => {
-                        setMode("hotseat");
+                        setDraftMode("hotseat");
                         setPage("new");
                       }}
                     >

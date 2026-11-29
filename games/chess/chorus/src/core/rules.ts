@@ -504,14 +504,32 @@ function effectiveEp(state: State): string[] {
 export function positionKey(state: State): string {
   const pieces = state.pieces
     .map((p) => {
+      const home = p.side === "white" ? 0 : 7;
+      const virgin = (piece: Piece) =>
+        !piece.moved && piece.origin === piece.square;
+      const kingHasRight = state.pieces.some(
+        (q) =>
+          q.side === p.side &&
+          q.type === "K" &&
+          q.square === home * 8 + 4 &&
+          virgin(q),
+      );
+      const rookHasRight = state.pieces.some(
+        (q) =>
+          q.side === p.side &&
+          q.type === "R" &&
+          rank(q.square) === home &&
+          (file(q.square) === 0 || file(q.square) === 7) &&
+          virgin(q),
+      );
       const rights =
-        !p.moved &&
-        p.origin === p.square &&
+        virgin(p) &&
         ((p.type === "P" && rank(p.square) === (p.side === "white" ? 1 : 6)) ||
-          (((p.type === "K" && file(p.square) === 4) ||
-            (p.type === "R" &&
-              (file(p.square) === 0 || file(p.square) === 7))) &&
-            rank(p.square) === (p.side === "white" ? 0 : 7)));
+          (rank(p.square) === home &&
+            ((p.type === "K" && file(p.square) === 4 && rookHasRight) ||
+              (p.type === "R" &&
+                (file(p.square) === 0 || file(p.square) === 7) &&
+                kingHasRight))));
       return `${p.square}:${p.side[0]}${p.type}${rights ? "!" : ""}`;
     })
     .sort();

@@ -1269,3 +1269,15 @@ details summary {
     animation: none !important;
   }
 }
+
+.model-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #d1ddd2d9;
+  color: #315968;
+  font-size: 15px;
+  z-index: 10;
+  backdrop-filter: blur(3px);
+}

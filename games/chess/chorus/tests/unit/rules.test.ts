@@ -8,6 +8,7 @@ import {
   parseSquare,
   positionKey,
   previewAction,
+  representativeActions,
   settleResult,
   validateState,
 } from "../../src/core";
@@ -299,6 +300,81 @@ describe("CHORUS simultaneous authoritative rules", () => {
     expect(legalActions(moved)).toContainEqual({ kind: "accept-draw" });
     expect(applyAction(moved, { kind: "accept-draw" }).result?.reason).toBe(
       "agreement",
+    );
+  });
+  it("bounds transport promotion choices while accepting every independent map", () => {
+    const s = fixture([
+      ["white", "K", "a1"],
+      ["black", "K", "h5"],
+      ...Array.from(
+        { length: 8 },
+        (_, i) =>
+          ["white", "P", String.fromCharCode(97 + i) + "7"] as [
+            Side,
+            PieceType,
+            string,
+          ],
+      ),
+    ]);
+    const actions = representativeActions(s).filter(
+      (a) => a.kind === "order" && a.piece === "P",
+    );
+    expect(actions.length).toBeLessThanOrEqual(28);
+    const promotions = Object.fromEntries(
+      s.pieces
+        .filter((p) => p.type === "P")
+        .map((p, i) => [p.id, (["Q", "R", "B", "N"] as const)[i % 4]]),
+    );
+    expect(
+      isLegalAction(s, {
+        kind: "order",
+        piece: "P",
+        order: "QUIET_1",
+        promotions,
+      }),
+    ).toBe(true);
+    expect(
+      applyAction(s, {
+        kind: "order",
+        piece: "P",
+        order: "QUIET_1",
+        promotions,
+      }).pieces.filter((p) => p.type === "P"),
+    ).toHaveLength(0);
+  });
+  it("rejects nested nulls, bad histories and oversized EP without throwing", () => {
+    const s = createInitialState();
+    for (const value of [
+      { ...s, epOffers: [null] },
+      { ...s, history: [null] },
+      {
+        ...s,
+        history: [
+          {
+            ply: 1,
+            side: "white",
+            action: { kind: "king", to: 0 },
+            check: false,
+            moves: [null],
+            captures: [],
+          },
+        ],
+      },
+      { ...s, epOffers: Array(9).fill({}) },
+    ])
+      expect(validateState(value)).toBe(false);
+  });
+  it("ignores unavailable castling history in the semantic repetition key", () => {
+    const s = fixture([
+      ["white", "K", "e1"],
+      ["black", "K", "e8"],
+    ]);
+    s.pieces = s.pieces.map((p) => ({ ...p, moved: false }));
+    expect(positionKey(s)).toBe(
+      positionKey({
+        ...s,
+        pieces: s.pieces.map((p) => ({ ...p, moved: true })),
+      }),
     );
   });
 });

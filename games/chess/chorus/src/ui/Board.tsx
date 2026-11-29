@@ -1,13 +1,23 @@
 import { Component, Suspense, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import { file, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
 import type { Language } from "./words";
+for (const type of ["P", "N", "B", "R", "Q", "K"])
+  useGLTF.preload("/assets/chorus/models/" + type + ".glb");
+function LoadingModels({ language }: { language: Language }) {
+  const { active, progress } = useProgress();
+  return active && progress < 100 ? (
+    <div className="model-loading" role="status">
+      {text[language].loading3d}
+    </div>
+  ) : null;
+}
 interface Props {
   state: State;
   selected: string | null;
@@ -38,6 +48,18 @@ function Model({
   onSquare: (square: number) => void;
   reduce: boolean;
 }) {
+  const { gl, invalidate } = useThree();
+  useEffect(() => {
+    const canvas = gl.domElement;
+    canvas.dataset.chorusPieces = String(
+      Number(canvas.dataset.chorusPieces ?? 0) + 1,
+    );
+    return () => {
+      canvas.dataset.chorusPieces = String(
+        Math.max(0, Number(canvas.dataset.chorusPieces ?? 0) - 1),
+      );
+    };
+  }, [gl]);
   const { scene } = useGLTF("/assets/chorus/models/" + piece.type + ".glb");
   const clone = useMemo(() => {
     const c = scene.clone(true);
@@ -74,9 +96,11 @@ function Model({
   }, [clone, selected]);
   const group = useRef<THREE.Group>(null);
   const target = world(piece.square);
+  useEffect(() => invalidate(), [piece.square, invalidate]);
+  const initialPosition = useRef(world(piece.square)).current;
   useFrame((_, dt) => {
     if (!group.current) return;
-    const rate = reduce ? 1 : 1 - Math.exp(-dt * 16);
+    const rate = reduce ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 16);
     group.current.position.x = THREE.MathUtils.lerp(
       group.current.position.x,
       target[0],
@@ -87,11 +111,17 @@ function Model({
       target[2],
       rate,
     );
+    if (
+      Math.abs(group.current.position.x - target[0]) +
+        Math.abs(group.current.position.z - target[2]) >
+      0.002
+    )
+      invalidate();
   });
   return (
     <group
       ref={group}
-      position={target}
+      position={initialPosition}
       onClick={(e) => {
         e.stopPropagation();
         onSquare(piece.square);
@@ -99,7 +129,7 @@ function Model({
     >
       <primitive
         object={clone}
-        rotation={[0, piece.side === "white" ? Math.PI / 2 : -Math.PI / 2, 0]}
+        rotation={[0, piece.side === "white" ? 0 : Math.PI, 0]}
         scale={0.84}
       />
     </group>
@@ -109,12 +139,38 @@ function Camera() {
   const { camera, size } = useThree();
   useEffect(() => {
     const cam = camera as THREE.OrthographicCamera;
-    cam.position.set(0, 13, 7.5);
+    cam.position.set(0, 10, 9.3);
     cam.lookAt(0, 0, 0);
     cam.zoom = Math.min(size.width / 10.1, size.height / 9.3);
     cam.updateProjectionMatrix();
   }, [camera, size]);
   return null;
+}
+function Coordinate({
+  label,
+  position,
+}: {
+  label: string;
+  position: [number, number, number];
+}) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#355a60";
+    ctx.font = "44px Georgia";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, 32, 31);
+    return new THREE.CanvasTexture(canvas);
+  }, [label]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <sprite position={position} scale={[0.2, 0.2, 1]}>
+      <spriteMaterial map={texture} transparent depthTest={false} />
+    </sprite>
+  );
 }
 function BoardScene(p: Props) {
   const reduce =
@@ -123,12 +179,12 @@ function BoardScene(p: Props) {
   return (
     <>
       <Camera />
-      <ambientLight intensity={1.25} />
-      <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={1.25} />
+      <ambientLight intensity={0.65} />
+      <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.9} />
       <directionalLight
         castShadow
         position={[-5, 11, 7]}
-        intensity={3}
+        intensity={1.8}
         color="#fff4de"
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-6}
@@ -137,7 +193,7 @@ function BoardScene(p: Props) {
         shadow-camera-bottom={-6}
         shadow-bias={-0.0004}
       />
-      <directionalLight position={[6, 5, -4]} intensity={1.6} color="#aeced5" />
+      <directionalLight position={[6, 5, -4]} intensity={0.9} color="#aeced5" />
       <group rotation={[0, p.flip ? Math.PI : 0, 0]}>
         <mesh position={[0, -0.27, 0]} receiveShadow>
           <boxGeometry args={[8.7, 0.42, 8.7]} />
@@ -147,6 +203,18 @@ function BoardScene(p: Props) {
           <boxGeometry args={[8.38, 0.1, 8.38]} />
           <meshStandardMaterial color="#203d47" roughness={0.4} />
         </mesh>
+        {Array.from({ length: 8 }, (_, i) => (
+          <group key={i}>
+            <Coordinate
+              label={String.fromCharCode(97 + i)}
+              position={[i - 3.5, 0.04, 4.17]}
+            />
+            <Coordinate
+              label={String(i + 1)}
+              position={[-4.17, 0.04, 3.5 - i]}
+            />
+          </group>
+        ))}
         {Array.from({ length: 64 }, (_, square) => {
           const pos = world(square),
             selected = p.state.pieces.find((x) => x.id === p.selected),
@@ -280,13 +348,15 @@ export function Board(props: Props) {
   return (
     <div className={"board-frame view-" + view} data-testid="chorus-board">
       <div className="board-inner">
+        {view === "3d" && <LoadingModels language={language} />}
         {view === "3d" ? (
           <RenderBoundary onError={props.onFallback}>
             <Canvas
+              frameloop="demand"
               shadows
               dpr={[1, 1.5]}
               orthographic
-              camera={{ position: [0, 13, 7.5], near: 0.1, far: 70, zoom: 50 }}
+              camera={{ position: [0, 10, 9.3], near: 0.1, far: 70, zoom: 50 }}
               gl={{ antialias: true, alpha: true }}
               onCreated={({ gl }) => {
                 gl.domElement.dataset.chorusRenderer = "webgl";

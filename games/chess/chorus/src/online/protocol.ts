@@ -6,7 +6,7 @@ export interface Snapshot {
   revision: number;
   state: State;
   players: { white: { name: string } | null; black: { name: string } | null };
-  status: "waiting" | "active" | "finished" | "abandoned";
+  status: "waiting" | "playing" | "finished" | "abandoned";
   legalActions?: Action[];
 }
 export interface Session {

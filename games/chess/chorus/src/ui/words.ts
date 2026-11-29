@@ -7,6 +7,8 @@ export const text = {
     intro:
       "Управляй не фигурой, а целой группой. Найди ход, в котором все голоса звучат вместе.",
     newGame: "Новая партия",
+    lastGame: "Последняя партия",
+    newOnline: "Новая партия по сети",
     start: "Начать партию",
     continue: "Продолжить",
     tutorial: "Обучение",
@@ -102,6 +104,8 @@ export const text = {
     intro:
       "Command a whole group, not a single piece. Find the move that brings every voice together.",
     newGame: "New game",
+    lastGame: "Last game",
+    newOnline: "New online game",
     start: "Start game",
     continue: "Continue",
     tutorial: "Tutorial",
