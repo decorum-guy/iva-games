@@ -84,8 +84,8 @@ TypeScript and focused ESLint passed. The generated asset verifier checked the
 updated GLBs and both manifests; the pegboard and rollbar are the only changed
 model exports. The original generator and MIT permission remain the source/licence.
 No audio file changed and no listening claim is made. Busy software-GL frame
-timings are not physical-device performance acceptance. Final integrated v2
-motion, the responsive viewport pass and coordinator replay remain separate.
+timings are not physical-device performance acceptance. Native v2 motion and responsive evidence are recorded below; coordinator
+acceptance of the final combined build remains separate.
 
 ## Rollbar correction review
 
@@ -96,9 +96,9 @@ diagnostic inspection cameras, labelled as such, under
 `.qa/astra-art/rollbar-v2/`; they do not replace native full-frame review. The
 normal workshop was also viewed at 1366×768 and at 844×390 after selecting the
 game’s 130% text option. The selected-part announcement remains accessible and
-the mass/charge badges are unobstructed. Native loading/motion/reset review is
-still in progress; an initial keyboard capture left focus on the pause button
-and was not accepted as loaded driving evidence.
+the mass/charge badges are unobstructed. Native loading/motion/reset evidence is recorded below. An initial keyboard
+capture left focus on the pause button and was not accepted as loaded driving
+evidence.
 
 ## Settled workshop rendering and gate signs
 
@@ -128,3 +128,40 @@ numerals within that same small sign. An initial mounting attempt hid the lower
 text behind the post and was rejected during close-up review; the corrected
 face and full numeral were inspected in `.qa/astra-art/motion-v2/gate-close.png`.
 No gate collision, width, accepted path or ordered-gate logic changed.
+
+## Parent-clock invalidation and native high-quality motion
+
+The online builder can receive parent clock/snapshot renders even when its
+workshop does not change. The initial demand implementation woke on every such
+render. Invalidation now depends on the actual visual blueprint signature, paint
+identity, selected slot, camera rotation/top view and reduced-motion setting.
+Latest callbacks/state still synchronize on every render; resize and asynchronous
+model completion still invalidate explicitly. Race remains continuous.
+
+A controlled 100 ms parent ticker with a fresh but equivalent blueprint object
+reproduced the issue. Before: parent ticks 16→31 caused scene frames 15→29 over
+2.5 seconds. After: ticks 25→50 left the scene at frame 4. Changing the motor
+advanced it to 6 and rotating to 18; all three resulting frames were viewed.
+This is a renderer regression probe for the online-clock trigger, not a completed
+online game. Evidence: ignored `.qa/astra-art/demand-parent/`.
+
+A fresh native practice session at 1366×768, default high-quality 3D, selected the
+gentle build through the ordinary UI. Native W/Space/E loaded all three capsules
+at 100 integrity; subsequent W driving crossed the ribs and both fragile gates,
+and held R produced the ordinary checkpoint reset with a visible +5 penalty.
+The loaded frame, five movement frames and reset frame were personally opened.
+The empty rack, supported rear stays, carried capsules and car body were coherent
+in the unobstructed movement frames. Hard driving did cause the ordinary damage;
+this was an attachment/motion inspection, not an optimized run or completed cup.
+The visible-HUD driver required longer holds because some 150 ms taps fell between
+software-rendered frames. Screenshot waits and this driving sequence are not a
+real-time FPS benchmark.
+
+Exact native evidence: `.qa/astra-art/native-load-pulsed/loaded.png`,
+`moving-0.png` through `moving-4.png`, `reset.png`, and `final-ui.txt`. The final
+text confirms 2/2 gates, all cargo in the vehicle and the reset penalty. Impact
+and reset notifications obscure the car in some frames; that separate UI defect
+(and square glyphs in pause/notification icons) was sent to the functional owner
+with the actual screenshots. The unobstructed controlled v2 reset frame remains
+`.qa/astra-art/motion-v2/fragile-reset.png`; final native presentation after the
+UI correction belongs in the coordinator's review.

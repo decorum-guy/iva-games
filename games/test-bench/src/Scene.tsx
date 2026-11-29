@@ -261,7 +261,11 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
   const surfaceRef = useRef<HTMLDivElement>(null);
   const latest = useRef(props); const callback = useRef(onFailure);
   const invalidateRef = useRef<(() => void) | null>(null);
-  useEffect(() => { latest.current = props; callback.current = onFailure; invalidateRef.current?.(); });
+  useEffect(() => { latest.current = props; callback.current = onFailure; });
+  const blueprintVisualKey = JSON.stringify(props.blueprint);
+  // Online lobby clocks/snapshots can rerender parents without changing the
+  // workshop. Wake demand rendering only for properties that alter its pixels.
+  useEffect(() => { invalidateRef.current?.(); }, [blueprintVisualKey, props.seatIndex, props.participantId, props.selectedSlot, props.rotation, props.topView, props.reducedMotion]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const surface = surfaceRef.current; if (!surface) return;
