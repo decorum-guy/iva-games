@@ -154,7 +154,9 @@ SHA-256, происхождения и изменений — `assets-manifest.j
 
 Python-зависимости: NumPy, SciPy, Pillow, fontTools и Brotli для WOFF2.
 Модели изготовлены и импортированы Blender 4.3.2. GLB не требует Draco-декодера.
-Проверенные версии записаны в `assets-src/requirements.txt`.
+Проверенные версии Python-пакетов записаны в `assets-src/requirements.txt`:
+это фактическое окружение Python 3.9, использованное для текущей арт-проверки.
+Сборку моделей выполняет отдельный встроенный Python Blender.
 
 ```bash
 python3 games/knock-first/assets-src/generate_media.py --fonts
