@@ -19,6 +19,7 @@ import { OverdriveAudio } from './audio'
 import { canInteractOnline } from './presentation'
 import { Capacitors } from './Capacitors'
 import { QuickTutorial } from './QuickTutorial'
+import { boardTargetKinds } from './boardMarkers'
 
 const Board3D = lazy(()=>import('./Board3D'))
 type Panel = 'setup'|'friends'|'rules'|'settings'|'history'|'online'|null
@@ -248,6 +249,7 @@ export function OverdriveApp() {
   const actionMode:ActionMode=power==='impulse'&&hasForm?'form':power
   const selectedActions=useMemo(()=>allCommands.filter((c):c is Action=>(c.type==='move'||c.type==='ability')&&c.pieceId===selected&&c.mode===actionMode),[allCommands,selected,actionMode])
   const targets=[...new Set(selectedActions.map(c=>targetSquare(c,state)))]
+  const targetKinds=useMemo(()=>boardTargetKinds(state,selectedActions),[state,selectedActions])
   const inputAllowed=(mode==='online'||hasStarted)&&!quickTutorial&&!locked&&!panel&&!confirmResign&&!state.outcome&&!(mode==='bot'&&state.side!==record.humanSide)&&!(mode==='tutorial'&&record.lessonAck)&&(mode!=='online'||canInteractOnline({room,displayedGame:displayedGame.current,side:state.side,transport,queuedActions:queue.current.length}))
   const perform=(command:Command)=>{if(!inputAllowed)return;if(mode==='online'){if(command.type!=='agreeDraw')sendOnline(command)}else applyLocal(command)}
   const onSquare=(square:string)=>{
@@ -304,7 +306,7 @@ export function OverdriveApp() {
   const energy=state.energy[state.side]
   const bank=state.rulesVersion === 'overdrive-v1' ? 5 : 3
   const claim=allCommands.find(c=>c.type==='claimDraw')
-  const boardProps={state,selected,targets,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  const boardProps={state,selected,targets,targetKinds,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
   const focusableBoard=<Board2D {...boardProps} language={language}/>
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}

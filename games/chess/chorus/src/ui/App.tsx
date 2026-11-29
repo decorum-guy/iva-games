@@ -222,12 +222,13 @@ export function App() {
   const t = text[language];
   const visible = online && tutorial === null ? online.state : state;
   const lesson = tutorial === null ? null : lessons[tutorial];
+  const lessonComplete = tutorial !== null && lessonDone;
   const isOnline = !!online && tutorial === null;
   const recoveringOnline = !!session && !online && tutorial === null;
   const humanTurn =
     !recoveringOnline &&
     !visible.result &&
-    !lessonDone &&
+    !lessonComplete &&
     (isOnline
       ? online.status === "playing" && online.side === visible.turn
       : tutorial !== null || mode === "hotseat" || visible.turn === human);
@@ -243,15 +244,19 @@ export function App() {
       const moves = previewAction(visible, a as PlayAction);
       return moves?.some((m) => m.id === selected && m.to === square);
     }) as PlayAction | undefined;
-  const targets = useMemo(() => {
-    if (!selected) return [];
+  const { targets, captureTargets } = useMemo(() => {
+    if (!selected) return { targets: [], captureTargets: [] };
     const values = new Set<number>();
+    const captures = new Set<number>();
     for (const a of legal) {
       if (!["order", "king", "castle"].includes(a.kind)) continue;
       for (const m of previewAction(visible, a as PlayAction) ?? [])
-        if (m.id === selected) values.add(m.to);
+        if (m.id === selected) {
+          values.add(m.to);
+          if (m.captured) captures.add(m.to);
+        }
     }
-    return [...values];
+    return { targets: [...values], captureTargets: [...captures] };
   }, [legal, selected, visible]);
   const activePreview = pending ?? hover;
   const movements = activePreview
@@ -588,6 +593,8 @@ export function App() {
       adopt(result, s);
       setFlip(s.side === "black");
       setTutorial(null);
+      setLessonDone(false);
+      clearSelection();
       setPage("game");
     } catch {
       if (requestGeneration === connectionGeneration.current)
@@ -632,7 +639,13 @@ export function App() {
         >
           {sound ? "♪" : "♩"}
         </button>
-        <button onClick={() => setPage("home")}>{t.menu}</button>
+        <button
+          onClick={() =>
+            tutorial !== null ? leaveTutorial() : setPage("home")
+          }
+        >
+          {t.menu}
+        </button>
       </div>
     </header>
   );
@@ -684,6 +697,7 @@ export function App() {
                   selected={selected}
                   preview={movements}
                   targets={targets}
+                  captureTargets={captureTargets}
                   flip={flip}
                   view={view}
                   language={language}
@@ -807,7 +821,7 @@ export function App() {
                     </span>
                   </div>
                 )}
-                {!lessonDone && !visible.result && (
+                {!lessonComplete && !visible.result && (
                   <section className="order-panel">
                     <h3>
                       {pending

@@ -2,6 +2,8 @@ import { network, pieceAt, squareName } from '../core'
 import type { GameState } from '../core'
 import { visibleEdges } from './networkView'
 import { PieceIcon, pieceNames } from './PieceIcon'
+import { markerImage, markerKind } from './markers'
+import type { Guidance } from './markers'
 export interface BoardProps {
   state: GameState
   selected: number | null
@@ -11,6 +13,7 @@ export interface BoardProps {
   showNetwork: boolean
   lang: 'ru' | 'en'
   reducedMotion: boolean
+  guidance?: Guidance
 }
 export function Board2D({
   state,
@@ -20,6 +23,7 @@ export function Board2D({
   flipped,
   showNetwork,
   lang,
+  guidance,
 }: BoardProps) {
   const white = network(state, 'white'),
     black = network(state, 'black'),
@@ -41,7 +45,8 @@ export function Board2D({
     >
       {cells.map((n) => {
         const piece = pieceAt(state, n),
-          active = piece && all.includes(piece.id)
+          active = piece && all.includes(piece.id),
+          marker = markerKind(n, selected, targets, !!piece, guidance)
         return (
           <button
             key={n}
@@ -50,7 +55,12 @@ export function Board2D({
             aria-pressed={selected === n}
             onClick={() => onSquare(n)}
             onKeyDown={(e) => {
-              const delta = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -8, ArrowDown: 8 }[e.key]
+              const delta = {
+                ArrowRight: 1,
+                ArrowLeft: -1,
+                ArrowUp: -8,
+                ArrowDown: 8,
+              }[e.key]
               if (delta === undefined) return
               e.preventDefault()
               const next = cells.indexOf(n) + delta
@@ -64,6 +74,9 @@ export function Board2D({
             className={`cell ${((n % 8) + Math.floor(n / 8)) % 2 ? 'light' : 'dark'} ${selected === n ? 'selected' : ''} ${targets.includes(n) ? 'target' : ''} ${state.history.at(-1)?.move.to === n ? 'last' : ''}`}
           >
             {piece && <PieceIcon kind={piece.kind} color={piece.color} connected={active} />}
+            {marker && (
+              <img className="square-marker" src={markerImage(marker)} alt="" aria-hidden="true" />
+            )}
             {n % 8 === (flipped ? 7 : 0) && (
               <span className="rank-label">{Math.floor(n / 8) + 1}</span>
             )}

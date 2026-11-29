@@ -4,6 +4,10 @@
   background: #173d39;
   font-synthesis: none;
   color-scheme: dark;
+  --wc-mark-ink: #071f25;
+  --wc-mark-paper: #fff4ca;
+  --wc-mark-card: #8eeeff;
+  --wc-mark-selected: #ffc45b;
 }
 * {
   box-sizing: border-box;
@@ -376,8 +380,7 @@ button.primary:hover:not(:disabled) {
   background: #b9aa6e;
 }
 .wc-board-2d button.chosen {
-  background: #c3ac58;
-  box-shadow: inset 0 0 0 3px #f4e6b6;
+  isolation: isolate;
 }
 .wc-board-2d button.last {
   background: #b8a275;
@@ -391,12 +394,44 @@ button.primary:hover:not(:disabled) {
 .wc-board-2d .target:after {
   content: "";
   position: absolute;
-  width: 23%;
-  height: 23%;
-  border: 3px solid #f4e7af;
+  width: 38%;
+  height: 38%;
+  border: 3px solid var(--wc-mark-ink);
   border-radius: 50%;
-  background: #43614b66;
+  background: var(--wc-mark-paper);
   z-index: 2;
+  pointer-events: none;
+}
+.wc-board-2d .target.card-target:after {
+  background: var(--wc-mark-card);
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.wc-board-2d .target.occupied:after,
+.wc-board-2d button.chosen:before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  width: auto;
+  height: auto;
+  border: 3px solid var(--wc-mark-paper);
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 2px var(--wc-mark-ink),
+    inset 0 0 0 2px var(--wc-mark-ink);
+  background: transparent;
+  transform: none;
+  z-index: 4;
+  pointer-events: none;
+}
+.wc-board-2d .target.occupied.card-target:after {
+  border-color: var(--wc-mark-card);
+}
+.wc-board-2d button.chosen:before {
+  border-color: var(--wc-mark-selected);
+}
+.wc-board-2d button.chosen:after {
+  display: none;
 }
 .wc-board-2d .ice svg {
   filter: drop-shadow(0 0 2px #a7e7ff) sepia(0.1) hue-rotate(120deg)

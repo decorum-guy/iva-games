@@ -122,6 +122,18 @@ const markerStyle = {
 
 function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'], 'check'> } }) {
   const [x, z] = squarePoint(mark.square)
+  if (mark.kind === 'capture') return (
+    <group position={[x, .027, z]}>
+      <mesh rotation={flatRotation}>
+        <ringGeometry args={[.315, .475, 48]} />
+        <meshBasicMaterial color="#111a24" toneMapped={false} />
+      </mesh>
+      <mesh rotation={flatRotation} position-y={.003}>
+        <ringGeometry args={[.355, .435, 48]} />
+        <meshBasicMaterial color="#ffb29a" toneMapped={false} />
+      </mesh>
+    </group>
+  )
   if (mark.kind === 'move') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>

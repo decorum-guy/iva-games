@@ -20,6 +20,7 @@ import {
   pieceAt,
   projectState,
   rank,
+  squareAt,
 } from "../core";
 import type {
   Action,
@@ -51,7 +52,7 @@ import {
   effectDeadline,
 } from "./text";
 import { playEvents, sound, unlockAudio } from "./audio";
-import { LESSONS, lessonState, lessonText } from "./tutorial";
+import { LESSONS, lessonState, lessonText, matchesLesson } from "./tutorial";
 import {
   lastSessionIsOnline,
   rememberSession,
@@ -201,7 +202,7 @@ export default function App() {
       !botThinking &&
       !networkBusy &&
       !onlinePending &&
-      !lessonDone &&
+      !(tutorial && lessonDone) &&
       (mode !== "online" || room?.status === "playing");
   const clearChoice = useCallback(() => {
     setSelected(null);
@@ -341,20 +342,22 @@ export default function App() {
         return;
       }
       if (!state) return;
+      if (tutorial && command.type !== "play") {
+        setToast(
+          tr(
+            lang,
+            "Сначала выберите карту урока.",
+            "Choose the lesson card first.",
+          ),
+        );
+        return;
+      }
       if (tutorial && command.type === "play") {
         const type = state.hands[state.side].find(
           (c) => c.id === command.cardId,
         )?.type;
         const intended =
-          type === LESSONS[lesson!].card &&
-          (lesson !== 1 || command.move?.to === "d3") &&
-          (lesson !== 2 || command.targetId === "br") &&
-          (lesson !== 3 || (command.axis === "rank" && command.line === 2)) &&
-          (lesson !== 4 || command.targetId === "wn") &&
-          (lesson !== 5 || command.line === 2) &&
-          (lesson !== 6 ||
-            ([command.targetId, command.secondId].includes("wp") &&
-              [command.targetId, command.secondId].includes("br")));
+          type === LESSONS[lesson!].card && matchesLesson(lesson!, command);
         if (!intended) {
           setToast(
             tr(
@@ -459,6 +462,8 @@ export default function App() {
     setModal(null);
     setScreen("play");
     clearChoice();
+    setAxis("rank");
+    setShift(1);
     if (prefs.volume) void sound("cardShuffle", prefs.volume * 0.6);
   }
   function startRequest(nextMode: "bot" | "hotseat") {
@@ -489,8 +494,14 @@ export default function App() {
     setModal(null);
     setScreen("play");
     clearChoice();
+    setAxis("rank");
+    setShift(1);
   }
   function continueGame() {
+    setLesson(null);
+    setLessonDone(false);
+    setLastEvents([]);
+    clearChoice();
     if (mode === "online" && credentials) {
       setMode("online");
     } else if (saved) {
@@ -509,15 +520,24 @@ export default function App() {
           a.type === "play" &&
           view.hand.find((c) => c.id === a.cardId)?.type === cardType,
       )
+      .filter((a) => lesson === null || matchesLesson(lesson, a))
       .map((a) => ({ ...a, cardId: cardId! }));
   }
   function chooseResults(choices: Action[]) {
-    if (!choices.length) return;
+    if (!choices.length) return false;
     setPending(choices);
     setPromotion("queen");
+    return true;
   }
   function chooseSquare(square: Square) {
-    if (!canAct) return;
+    // Confirmation is a stable preview. Back explicitly reopens targeting.
+    if (!canAct || pending) return;
+    if (tutorial && !cardType) {
+      setToast(
+        t("Сначала выберите карту урока.", "Choose the lesson card first."),
+      );
+      return;
+    }
     const p = pieceAt(view, square);
     if (cardType) {
       let list = cardActions();
@@ -529,26 +549,32 @@ export default function App() {
         return;
       }
       if (cardType === "cryo" || cardType === "debt") {
-        chooseResults(list.filter((a) => a.targetId === p?.id));
-        setFirstId(p?.id ?? null);
+        if (chooseResults(list.filter((a) => a.targetId === p?.id)))
+          setFirstId(p?.id ?? null);
         return;
       }
       if (cardType === "front") {
-        chooseResults(
-          list.filter(
-            (a) =>
-              a.axis === axis &&
-              a.line === (axis === "file" ? file(square) : rank(square)),
-          ),
-        );
-        setTarget(square);
+        if (
+          chooseResults(
+            list.filter(
+              (a) =>
+                a.axis === axis &&
+                a.line === (axis === "file" ? file(square) : rank(square)),
+            ),
+          )
+        )
+          setTarget(square);
         return;
       }
       if (cardType === "tectonic") {
-        chooseResults(
-          list.filter((a) => a.line === rank(square) && a.direction === shift),
-        );
-        setTarget(square);
+        if (
+          chooseResults(
+            list.filter(
+              (a) => a.line === rank(square) && a.direction === shift,
+            ),
+          )
+        )
+          setTarget(square);
         return;
       }
       if (cardType === "fate") {
@@ -604,6 +630,7 @@ export default function App() {
         .map((a) => (a.type === "move" ? a.to : ""));
     const list = cardActions();
     const preview = pending?.[0];
+    if (preview?.type === "play" && preview.move) return [preview.move.to];
     if (preview?.type === "play" && !preview.move) {
       return view.pieces
         .filter((p) =>
@@ -619,14 +646,19 @@ export default function App() {
     }
     if (cardType === "quarantine" && !target)
       return [...new Set(list.map((a) => a.target!))];
-    if (cardType === "reverse" || cardType === "quarantine")
-      return list
-        .filter(
-          (a) =>
-            (cardType !== "quarantine" || a.target === target) &&
-            a.move?.pieceId === selected,
-        )
+    if (cardType === "reverse" || cardType === "quarantine") {
+      const choices = list.filter(
+        (a) => cardType !== "quarantine" || a.target === target,
+      );
+      // Before choosing a mover, highlight the pieces the next prompt asks for.
+      if (!selected)
+        return view.pieces
+          .filter((p) => choices.some((a) => a.move?.pieceId === p.id))
+          .map((p) => p.square);
+      return choices
+        .filter((a) => a.move?.pieceId === selected)
         .map((a) => a.move!.to);
+    }
     if (cardType === "cryo" || cardType === "debt")
       return list.map(
         (a) => view.pieces.find((p) => p.id === a.targetId)!.square,
@@ -644,16 +676,18 @@ export default function App() {
             ),
         )
         .map((p) => p.square);
-    return view.pieces
-      .filter((p) =>
-        list.some((a) =>
-          cardType === "front"
-            ? a.axis === axis &&
-              a.line === (axis === "file" ? file(p.square) : rank(p.square))
-            : a.direction === shift && a.line === rank(p.square),
-        ),
-      )
-      .map((p) => p.square);
+    // A rank/file card accepts every square in its legal lines, including empty
+    // squares. Show the line, not just the pieces standing on it.
+    return Array.from({ length: 64 }, (_, i) =>
+      squareAt(i % 8, Math.floor(i / 8))!,
+    ).filter((square) =>
+      list.some((a) =>
+        cardType === "front"
+          ? a.axis === axis &&
+            a.line === (axis === "file" ? file(square) : rank(square))
+          : a.direction === shift && a.line === rank(square),
+      ),
+    );
   }, [
     actions,
     selected,
@@ -665,6 +699,7 @@ export default function App() {
     canAct,
     cardId,
     pending,
+    lesson,
   ]);
   const pendingAction =
     pending?.find(
@@ -683,7 +718,13 @@ export default function App() {
     view,
     lang,
     selected: firstId ?? selected,
+    chosenSquares: target ? [target] : [],
     targets,
+    targetMode:
+      cardType &&
+      !((cardType === "reverse" || cardType === "quarantine") && selected)
+        ? ("card" as const)
+        : ("move" as const),
     onSquare: chooseSquare,
     flipped:
       mode === "online"
@@ -692,7 +733,7 @@ export default function App() {
     lastSquares: lastEvents.flatMap((e) =>
       [e.from, e.to].filter((s): s is string => !!s),
     ),
-    disabled: !canAct,
+    disabled: !canAct || !!pending,
   };
   async function connect(join: boolean) {
     setNetworkBusy(true);
@@ -726,6 +767,8 @@ export default function App() {
       setNetworkError("");
       setMode("online");
       setLesson(null);
+      setLessonDone(false);
+      clearChoice();
       setModal(null);
       setScreen("play");
       setCurtain(false);
@@ -1020,19 +1063,23 @@ export default function App() {
                         onClick={() => {
                           setAxis("rank");
                           setPending(null);
+                          setTarget(null);
                         }}
                       >
                         {t("Ряд", "Rank")}
                       </button>
-                      <button
-                        className={axis === "file" ? "active" : ""}
-                        onClick={() => {
-                          setAxis("file");
-                          setPending(null);
-                        }}
-                      >
-                        {t("Вертикаль", "File")}
-                      </button>
+                      {!tutorial && (
+                        <button
+                          className={axis === "file" ? "active" : ""}
+                          onClick={() => {
+                            setAxis("file");
+                            setPending(null);
+                            setTarget(null);
+                          }}
+                        >
+                          {t("Вертикаль", "File")}
+                        </button>
+                      )}
                     </div>
                   )}
                   {cardType === "tectonic" && (
@@ -1042,6 +1089,7 @@ export default function App() {
                         onClick={() => {
                           setShift(-1);
                           setPending(null);
+                          setTarget(null);
                         }}
                       >
                         ← {t("Влево", "Left")}
@@ -1051,6 +1099,7 @@ export default function App() {
                         onClick={() => {
                           setShift(1);
                           setPending(null);
+                          setTarget(null);
                         }}
                       >
                         {t("Вправо", "Right")} →
@@ -1070,28 +1119,43 @@ export default function App() {
                           )
                         : cardType === "quarantine"
                           ? target
-                            ? t(
-                                "Теперь выберите фигуру и её ход.",
-                                "Now choose a piece and its move.",
-                              )
+                            ? selected
+                              ? t(
+                                  "Выберите подсвеченную клетку для хода.",
+                                  "Choose a highlighted destination.",
+                                )
+                              : t(
+                                  "Выберите подсвеченную фигуру.",
+                                  "Choose a highlighted piece.",
+                                )
                             : t(
                                 "Выберите пустую клетку.",
                                 "Choose an empty square.",
                               )
-                          : cardType === "fate"
-                            ? firstId
+                          : cardType === "reverse"
+                            ? selected
                               ? t(
-                                  "Выберите вторую фигуру.",
-                                  "Choose the second piece.",
+                                  "Выберите подсвеченную клетку для отступления.",
+                                  "Choose a highlighted retreat square.",
                                 )
                               : t(
-                                  "Выберите первую фигуру.",
-                                  "Choose the first piece.",
+                                  "Выберите подсвеченную пешку.",
+                                  "Choose a highlighted pawn.",
                                 )
-                            : t(
-                                "Выберите подсвеченную цель.",
-                                "Choose a highlighted target.",
-                              )}
+                            : cardType === "fate"
+                              ? firstId
+                                ? t(
+                                    "Выберите вторую подсвеченную фигуру.",
+                                    "Choose the second highlighted piece.",
+                                  )
+                                : t(
+                                    "Выберите первую подсвеченную фигуру.",
+                                    "Choose the first highlighted piece.",
+                                  )
+                              : t(
+                                  "Выберите подсвеченную цель.",
+                                  "Choose a highlighted target.",
+                                )}
                   </p>
                   <button className="text-button" onClick={clearChoice}>
                     {t("Отменить карту", "Cancel card")}

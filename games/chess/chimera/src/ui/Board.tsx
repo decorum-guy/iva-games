@@ -1,7 +1,14 @@
 import { Component, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CanvasTexture, ExtrudeGeometry, Group, Shape, Vector2 } from "three";
+import {
+  CanvasTexture,
+  ExtrudeGeometry,
+  Group,
+  Shape,
+  SRGBColorSpace,
+  Vector2,
+} from "three";
 import { file, rank, squareName, unitName } from "../core";
 import type { Kind, State, Unit } from "../core";
 import { PieceIcon } from "./PieceIcon";
@@ -10,6 +17,7 @@ export interface BoardProps {
   selected: number | null;
   targets: number[];
   fusionTargets: number[];
+  lessonGuide?: { from: number; to: number };
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
@@ -210,7 +218,8 @@ function DockedHead({
   useFrame((_, delta) => {
     if (!group.current) return;
     group.current.position.x +=
-      (target - group.current.position.x) * Math.min(1, Math.min(delta, 1 / 30) * 12);
+      (target - group.current.position.x) *
+      Math.min(1, Math.min(delta, 1 / 30) * 12);
     if (Math.abs(target - group.current.position.x) > 0.001) invalidate();
   });
   return (
@@ -345,6 +354,217 @@ function EdgeLabel({
     </mesh>
   );
 }
+/** Opaque, dual-tone marks stay readable on both enamels and beyond occupied bases. */
+function TargetMarker({
+  occupied,
+  fusion,
+  guide,
+  flipped = false,
+  overlay = false,
+  onSelect,
+}: {
+  occupied: boolean;
+  fusion: boolean;
+  guide?: "source" | "destination";
+  flipped?: boolean;
+  overlay?: boolean;
+  onSelect?: () => void;
+}) {
+  const screenGuide = !!guide || overlay,
+    layer = guide ? 10 : overlay ? 20 : 0,
+    ink = "#261233",
+    light =
+      guide === "source"
+        ? "#b9f6ff"
+        : guide === "destination"
+          ? "#ffd36a"
+          : fusion
+            ? "#ffe4a0"
+            : "#fff0bc";
+  if (!occupied)
+    return (
+      <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.078, 0]}>
+        <mesh renderOrder={layer}>
+          <circleGeometry args={[0.23, 40]} />
+          <meshBasicMaterial
+            color={ink}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
+        </mesh>
+        <mesh
+          position={[0, 0, 0.001]}
+          renderOrder={screenGuide ? layer + 1 : 0}
+        >
+          <circleGeometry args={[0.185, 40]} />
+          <meshBasicMaterial
+            color={light}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
+        </mesh>
+        <mesh
+          position={[0, 0, 0.002]}
+          renderOrder={screenGuide ? layer + 2 : 0}
+        >
+          <circleGeometry args={[0.125, 40]} />
+          <meshBasicMaterial
+            color={ink}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
+        </mesh>
+      </group>
+    );
+  return (
+    <group>
+      {[-1, 1]
+        .flatMap((side) => [
+          {
+            key: `rank-${side}`,
+            x: 0,
+            z: side * (guide ? 0.455 : 0.405),
+            width: guide ? 1 : 0.94,
+            height: guide ? 0.15 : 0.13,
+            innerWidth: guide ? 0.97 : 0.89,
+            innerHeight: guide ? 0.09 : 0.055,
+          },
+          {
+            key: `file-${side}`,
+            x: side * (guide ? 0.455 : 0.405),
+            z: 0,
+            width: guide ? 0.15 : 0.13,
+            height: guide ? 1 : 0.94,
+            innerWidth: guide ? 0.09 : 0.055,
+            innerHeight: guide ? 0.97 : 0.89,
+          },
+        ])
+        .map((edge) => (
+          <group
+            key={edge.key}
+            position={[edge.x, guide ? 0.072 : 0.078, edge.z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <mesh renderOrder={layer}>
+              <planeGeometry args={[edge.width, edge.height]} />
+              <meshBasicMaterial
+                color={ink}
+                toneMapped={false}
+                depthTest={!screenGuide}
+                depthWrite={!screenGuide}
+              />
+            </mesh>
+            <mesh
+              position={[0, 0, 0.001]}
+              renderOrder={screenGuide ? layer + 1 : 0}
+            >
+              <planeGeometry args={[edge.innerWidth, edge.innerHeight]} />
+              <meshBasicMaterial
+                color={light}
+                toneMapped={false}
+                depthTest={!screenGuide}
+                depthWrite={!screenGuide}
+              />
+            </mesh>
+          </group>
+        ))}
+      {fusion ? (
+        <group position={[-0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh renderOrder={screenGuide ? layer + 2 : 0}>
+            <planeGeometry args={[0.21, 0.21]} />
+            <meshBasicMaterial
+              color={ink}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
+          </mesh>
+          <mesh
+            position={[0, 0, 0.001]}
+            renderOrder={screenGuide ? layer + 3 : 0}
+          >
+            <planeGeometry args={[0.14, 0.04]} />
+            <meshBasicMaterial
+              color={light}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
+          </mesh>
+          <mesh
+            position={[0, 0, 0.002]}
+            renderOrder={screenGuide ? layer + 4 : 0}
+          >
+            <planeGeometry args={[0.04, 0.14]} />
+            <meshBasicMaterial
+              color={light}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
+          </mesh>
+        </group>
+      ) : null}
+      {guide ? (
+        <GuideBadge
+          text={guide === "source" ? "1" : "2"}
+          color={light}
+          flipped={flipped}
+          onSelect={onSelect}
+        />
+      ) : null}
+    </group>
+  );
+}
+function GuideBadge({
+  text,
+  color,
+  flipped,
+  onSelect,
+}: {
+  text: string;
+  color: string;
+  flipped: boolean;
+  onSelect?: () => void;
+}) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#261233";
+    context.fillRect(0, 0, 128, 128);
+    context.fillStyle = color;
+    context.font = "bold 112px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, 64, 68);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
+  }, [text, color]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <sprite
+      position={[flipped ? -0.38 : 0.38, 0.16, flipped ? -0.38 : 0.38]}
+      scale={[0.45, 0.45, 1]}
+      renderOrder={30}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect?.();
+      }}
+    >
+      <spriteMaterial
+        map={texture}
+        toneMapped={false}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </sprite>
+  );
+}
 function BoardScene(props: BoardProps) {
   return (
     <>
@@ -409,14 +629,20 @@ function BoardScene(props: BoardProps) {
             />
           </mesh>
           {props.targets.includes(at) ? (
-            <mesh position={[0, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.24, 0.29, 32]} />
-              <meshBasicMaterial
-                color={props.fusionTargets.includes(at) ? "#f3d08f" : "#fff4cc"}
-                transparent
-                opacity={0.95}
-              />
-            </mesh>
+            <TargetMarker
+              occupied={!!props.state.board[at]}
+              fusion={props.fusionTargets.includes(at)}
+              overlay={!!props.lessonGuide}
+            />
+          ) : null}
+          {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
+            <TargetMarker
+              occupied
+              fusion={false}
+              guide={props.lessonGuide.from === at ? "source" : "destination"}
+              flipped={props.flipped}
+              onSelect={() => props.onSelect(at)}
+            />
           ) : null}
         </group>
       ))}
@@ -484,12 +710,22 @@ function FlatBoard(props: BoardProps) {
                 props.state.board[at]!.color +
                 " " +
                 unitName(props.state.board[at]!)
-              : "")
+              : "") +
+            (props.lessonGuide?.from === at
+              ? props.lang === "ru"
+                ? " — 1, исходная клетка урока"
+                : " — 1, lesson source"
+              : props.lessonGuide?.to === at
+                ? props.lang === "ru"
+                  ? " — 2, целевая клетка урока"
+                  : " — 2, lesson destination"
+                : "")
           }
           className={
             "square " +
             ((file(at) + rank(at)) % 2 ? "light" : "dark") +
             (props.selected === at ? " selected" : "") +
+            (props.state.board[at] ? " occupied" : "") +
             (props.targets.includes(at) ? " target" : "") +
             (props.fusionTargets.includes(at) ? " fusion" : "")
           }
@@ -499,6 +735,28 @@ function FlatBoard(props: BoardProps) {
             <PieceIcon unit={props.state.board[at]!} size={58} />
           ) : null}
           <span className="coordinate">{squareName(at)}</span>
+          {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
+            <>
+              <span
+                className={`lesson-guide ${props.lessonGuide.from === at ? "source" : "destination"}`}
+                aria-label={
+                  props.lessonGuide.from === at
+                    ? props.lang === "ru"
+                      ? "Исходная клетка урока"
+                      : "Lesson source"
+                    : props.lang === "ru"
+                      ? "Целевая клетка урока"
+                      : "Lesson destination"
+                }
+              />
+              <span
+                className={`lesson-guide-number ${props.lessonGuide.from === at ? "source" : "destination"}`}
+                aria-hidden="true"
+              >
+                {props.lessonGuide.from === at ? "1" : "2"}
+              </span>
+            </>
+          ) : null}
         </button>
       ))}
     </div>

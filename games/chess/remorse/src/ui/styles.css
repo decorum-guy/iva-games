@@ -619,7 +619,18 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
 .cell .piece-icon.white { fill: #f3ead6; stroke: #34424a; stroke-width: .9; }
 .cell.mark-lesson::before { background: #315d776b; box-shadow: inset 0 0 0 2px #102633, inset 0 0 0 4px #f5d58b; }
 .cell.mark-selected::before { background: #315d7799; box-shadow: inset 0 0 0 2px #102633, inset 0 0 0 5px #f5d58b; }
-.cell.mark-move::after { inset: 35%; background: #162d3c; border: 2px solid #f4d793; }
+.cell.mark-move::after { inset: 34%; background: #ffe4ac; border: 3px solid #111a24; box-shadow: 0 0 0 1px #ffe4ac; }
+.cell.mark-capture::after, .cell.mark-friendly::after {
+  inset: 8%; border-width: 3px; border-color: #ffb29a;
+  box-shadow: 0 0 0 2px #111a24, inset 0 0 0 1px #111a24;
+}
+.cell.mark-friendly::after { border-color: #ffa5ca; border-style: dashed; }
+.flat-board { position: relative; }
+.flat-lesson-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: visible; }
+.flat-lesson-guide .guide-outline, .flat-lesson-guide .guide-line { fill: none; stroke-linecap: round; stroke-dasharray: .075 .15; }
+.flat-lesson-guide .guide-outline { stroke: #111a24; stroke-width: .12; }
+.flat-lesson-guide .guide-line { stroke: #fff0bb; stroke-width: .065; }
+.flat-lesson-guide .guide-arrow { fill: #fff0bb; stroke: #111a24; stroke-width: .045; stroke-linejoin: round; }
 .cell .piece-icon.guilt { filter: drop-shadow(0 0 2px #593b15); stroke: #8a560f; stroke-width: 1.2; }
 .cell .piece-icon.devastated { fill: #6d9ebd; stroke: #193e5d; stroke-width: 1.1; }
 .cell .piece-icon.berserk { stroke: #aa4726; stroke-width: 1.3; }

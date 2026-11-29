@@ -70,3 +70,12 @@
 .od-friend-options { display:grid;gap:12px;margin:24px 0; }
 .od-setup-links>button { justify-content:center;min-height:48px;font-size:16px; }
 .od-dialog .od-new-options>.od-start { width:100%;margin-top:22px; }
+
+/* Opaque light/dark edges stay readable on either square and around a victim. */
+.od-cell[data-selected=true] { box-shadow:inset 0 0 0 2px #142e40,inset 0 0 0 5px #fff0bb; }
+.od-target { width:32%;height:32%;min-width:13px;min-height:13px;background:#fff0bb;border:3px solid #142e40;box-shadow:0 0 0 1px #fff0bb; }
+.od-cell[data-target-kind=capture] .od-target { width:84%;height:84%;background:none;border:3px solid #ffb788;box-shadow:0 0 0 2px #142e40,inset 0 0 0 1px #142e40; }
+.od-cell[data-target-kind=ability] .od-target { width:84%;height:84%;background:none;border:3px solid #b7edff;box-shadow:0 0 0 2px #142e40,inset 0 0 0 1px #142e40; }
+.od-cell[data-lesson-target=true] { box-shadow:inset 0 0 0 2px #142e40,inset 0 0 0 5px #fff0bb; }
+.od-lesson-destination { position:absolute;top:3px;right:3px;z-index:4;display:grid;place-items:center;width:clamp(14px,28%,22px);height:clamp(14px,28%,22px);border-radius:3px;background:#142e40;color:#fff0bb;border:1px solid #fff0bb;pointer-events:none; }
+.od-lesson-destination svg { width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }

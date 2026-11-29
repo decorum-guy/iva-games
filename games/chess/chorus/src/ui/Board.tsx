@@ -23,6 +23,7 @@ interface Props {
   selected: string | null;
   preview: Movement[];
   targets: number[];
+  captureTargets: number[];
   flip: boolean;
   view: "2d" | "3d";
   language: Language;
@@ -172,6 +173,68 @@ function Coordinate({
     </sprite>
   );
 }
+// Unlit, opaque two-tone geometry stays readable on either board colour.
+// Draw above the tile/model base so a capture remains visible around its piece.
+function GroundMarker({
+  square,
+  kind,
+}: {
+  square: number;
+  kind: "tutorial" | "quiet" | "capture" | "preview";
+}) {
+  const pos = world(square);
+  const frame = kind === "tutorial";
+  const ring = kind === "capture" || kind === "preview";
+  const outline = useMemo(() => {
+    if (!frame) return null;
+    const make = (outer: number, inner: number) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-outer, -outer);
+      shape.lineTo(outer, -outer);
+      shape.lineTo(outer, outer);
+      shape.lineTo(-outer, outer);
+      shape.closePath();
+      const hole = new THREE.Path();
+      hole.moveTo(-inner, -inner);
+      hole.lineTo(-inner, inner);
+      hole.lineTo(inner, inner);
+      hole.lineTo(inner, -inner);
+      hole.closePath();
+      shape.holes.push(hole);
+      return new THREE.ShapeGeometry(shape);
+    };
+    return [make(0.48, 0.35), make(0.445, 0.395)];
+  }, [frame]);
+  useEffect(() => () => outline?.forEach((g) => g.dispose()), [outline]);
+  return (
+    <group position={[pos[0], 0.06, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      {["#102f39", "#fff8df"].map((color, index) => (
+        <mesh
+          key={color}
+          position={[0, 0, index * 0.003]}
+          renderOrder={20 + index}
+          raycast={() => null}
+        >
+          {outline ? (
+            <primitive object={outline[index]} attach="geometry" />
+          ) : ring ? (
+            <ringGeometry
+              args={index ? [0.385, 0.445, 48] : [0.34, 0.48, 48]}
+            />
+          ) : (
+            <circleGeometry args={[index ? 0.14 : 0.21, 32]} />
+          )}
+          <meshBasicMaterial
+            color={color}
+            toneMapped={false}
+            depthTest={false}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 function BoardScene(p: Props) {
   const reduce =
     typeof matchMedia !== "undefined" &&
@@ -256,33 +319,31 @@ function BoardScene(p: Props) {
                   roughness={0.68}
                 />
               </mesh>
-              {(group || hint) && (
+              {group && !hint && (
                 <mesh
                   position={[pos[0], 0.023, pos[2]]}
                   rotation={[-Math.PI / 2, 0, 0]}
                 >
                   <ringGeometry args={[0.34, 0.38, 40]} />
                   <meshBasicMaterial
-                    color={hint ? "#e9b465" : "#c4b371"}
+                    color="#c4b371"
                     transparent
                     opacity={0.85}
                   />
                 </mesh>
               )}
+              {hint && <GroundMarker square={square} kind="tutorial" />}
               {(destination || p.targets.includes(square)) && (
-                <mesh
-                  position={[pos[0], 0.035, pos[2]]}
-                  rotation={[-Math.PI / 2, 0, 0]}
-                >
-                  <ringGeometry
-                    args={destination ? [0.29, 0.38, 40] : [0.07, 0.11, 24]}
-                  />
-                  <meshBasicMaterial
-                    color={destination?.captured ? "#ef9b78" : "#f4d39a"}
-                    transparent
-                    opacity={0.95}
-                  />
-                </mesh>
+                <GroundMarker
+                  square={square}
+                  kind={
+                    destination?.captured || p.captureTargets.includes(square)
+                      ? "capture"
+                      : destination
+                        ? "preview"
+                        : "quiet"
+                  }
+                />
               )}
             </group>
           );
@@ -410,7 +471,29 @@ export function Board(props: Props) {
                   <span className="square-coordinate">
                     {squareName(square)}
                   </span>
-                  {targets.includes(square) && <span className="target-dot" />}
+                  {props.hint.includes(square) && (
+                    <span
+                      className="tutorial-marker"
+                      data-marker="tutorial"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {targets.includes(square) && (
+                    <span
+                      className={
+                        "target-marker " +
+                        (props.captureTargets.includes(square)
+                          ? "target-capture"
+                          : "target-quiet")
+                      }
+                      data-marker={
+                        props.captureTargets.includes(square)
+                          ? "capture"
+                          : "quiet"
+                      }
+                      aria-hidden="true"
+                    />
+                  )}
                   {dest && (
                     <span
                       className={

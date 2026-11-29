@@ -1,5 +1,5 @@
 import { createPosition } from "../core";
-import type { CardType, GameState, PieceInput } from "../core";
+import type { CardAction, CardType, GameState, PieceInput } from "../core";
 import type { Language } from "./text";
 export interface Lesson {
   card: CardType;
@@ -106,6 +106,30 @@ export const LESSONS: Lesson[] = [
     ],
   },
 ];
+/** The displayed choices and the lesson's acceptance gate share one contract. */
+export function matchesLesson(index: number, action: CardAction): boolean {
+  switch (index) {
+    case 0:
+      return action.move?.pieceId === "wn";
+    case 1:
+      return action.move?.pieceId === "wp" && action.move.to === "d3";
+    case 2:
+      return action.targetId === "br";
+    case 3:
+      return action.axis === "rank" && action.line === 2;
+    case 4:
+      return action.targetId === "wn";
+    case 5:
+      return action.line === 2;
+    case 6:
+      return (
+        [action.targetId, action.secondId].includes("wp") &&
+        [action.targetId, action.secondId].includes("br")
+      );
+    default:
+      return false;
+  }
+}
 export function lessonState(index: number): GameState {
   const lesson = LESSONS[index],
     s = createPosition([...common, ...lesson.pieces]);
