@@ -18,28 +18,32 @@ export async function request(
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }).catch(() => {
+    throw new Error('connection')
   })
   if (!response.ok) {
     const data = (await response.json().catch(() => ({ error: 'connection' }))) as {
       error?: string
     }
-    throw new Error(
-      data.error === 'staleRevision'
-        ? 'stale'
-        : data.error === 'roomMissing'
-          ? 'missing'
-          : data.error === 'guestRequired'
-            ? 'expired'
-            : data.error === 'roomFull'
-              ? 'roomFull'
-              : data.error === 'notYourTurn'
-                ? 'notYourTurn'
-                : data.error === 'illegalAction'
-                  ? 'illegalAction'
-                  : 'connection',
-    )
+    const codes: Record<string, string> = {
+      staleRevision: 'stale',
+      roomMissing: 'missing',
+      guestRequired: 'expired',
+      notYourSeat: 'expired',
+      roomFull: 'roomFull',
+      notYourTurn: 'notYourTurn',
+      illegalAction: 'illegalAction',
+      invalidMessage: 'illegalAction',
+      commandConflict: 'stale',
+      protocolMismatch: 'expired',
+      finished: 'finished',
+      notReady: 'waiting',
+    }
+    throw new Error(codes[data.error ?? ''] ?? 'connection')
   }
-  return response.json()
+  return response.json().catch(() => {
+    throw new Error('connection')
+  })
 }
 export const createRoom = (token: string, name: string) => request('', token, { name })
 export const joinRoom = (id: string, token: string, name: string) =>

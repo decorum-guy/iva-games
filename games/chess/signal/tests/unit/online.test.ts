@@ -46,3 +46,23 @@ it('adopts newer matching snapshots and rejects invalid revisions', () => {
   expect(adoptSnapshot(current, next, seat, seat)).toBe(next)
   expect(adoptSnapshot(current, { ...next, revision: NaN }, seat, seat)).toBe(current)
 })
+
+it('classifies a lost response as retryable while a stale revision is definitive', async () => {
+  const { vi } = await import('vitest'),
+    { request } = await import('../../src/online/client')
+  try {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')))
+    await expect(request('/room', seat.token, {})).rejects.toThrow('connection')
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error: 'staleRevision' }), { status: 409 }),
+        ),
+    )
+    await expect(request('/room', seat.token, {})).rejects.toThrow('stale')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

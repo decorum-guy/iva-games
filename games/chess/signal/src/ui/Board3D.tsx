@@ -100,7 +100,7 @@ function PieceModel({
     start.current = performance.now()
     last.current = target
     invalidate()
-  }, [piece.square, flipped, selected, invalidate]) // target follows the committed square only
+  }, [piece.square, flipped, selected, reducedMotion, invalidate]) // committed geometry only
   useFrame(() => {
     if (!group.current) return
     const t = reducedMotion ? 1 : Math.min(1, (performance.now() - start.current) / 330),
@@ -108,7 +108,6 @@ function PieceModel({
     group.current.position.lerpVectors(origin.current, new Vector3(...last.current), smooth)
     if (t < 1) {
       group.current.position.y += Math.sin(t * Math.PI) * 0.2
-      invalidate()
     }
   })
   return (
@@ -455,11 +454,11 @@ export function Board3D(props: BoardProps & { fallback: () => void }) {
       )}
       <WebGLBoundary fallback={props.fallback}>
         <Canvas
-          frameloop="demand"
+          frameloop="always"
           shadows
           orthographic
           camera={{ position: [0, 12, 7], zoom: 60, near: 0.1, far: 50 }}
-          dpr={[1, 1.5]}
+          dpr={1}
           gl={{ antialias: true, alpha: false }}
           onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
         >

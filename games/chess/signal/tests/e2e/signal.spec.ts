@@ -151,3 +151,60 @@ test('delayed room polling never rolls back an acknowledged move', async ({ page
   await expect(page.locator('[data-square="e4"] svg')).toBeVisible()
   await expect(page.locator('[data-square="e2"] svg')).toHaveCount(0)
 })
+
+test('reconnect waits for its snapshot and discards a stale persisted command', async ({
+  page,
+}) => {
+  const { createGame, applyMove, square } = await import('../../src/core')
+  let state = createGame()
+  state = applyMove(state, { from: square('e2'), to: square('e4') })
+  state = applyMove(state, { from: square('e7'), to: square('e5') })
+  const snapshot = {
+    roomId: 'qa-signal',
+    side: 'white',
+    revision: 3,
+    state,
+    players: { white: { name: 'One' }, black: { name: 'Two' } },
+    status: 'playing',
+  }
+  const releases: (() => Promise<void>)[] = []
+  let unlocked = false
+  await page.addInitScript(() => {
+    localStorage.setItem('signal:settings:1', JSON.stringify({ view: '2d', sound: false }))
+    localStorage.setItem(
+      'signal:room:1',
+      JSON.stringify({ roomId: 'qa-signal', token: 'a'.repeat(43), side: 'white' }),
+    )
+    localStorage.setItem(
+      'signal:pending-command:1',
+      JSON.stringify({
+        roomId: 'qa-signal',
+        revision: 0,
+        id: 'old-command',
+        command: { from: 12, to: 28 },
+      }),
+    )
+  })
+  await page.route('**/api/signal/rooms/qa-signal', async (route) => {
+    if (!unlocked) {
+      releases.push(() => route.fulfill({ json: snapshot }))
+      return
+    }
+    await route.fulfill({ json: snapshot })
+  })
+  await page.route('**/api/signal/rooms/qa-signal/commands', (route) =>
+    route.fulfill({ status: 409, json: { error: 'staleRevision' } }),
+  )
+  await page.goto('/')
+  await expect.poll(() => releases.length).toBeGreaterThan(0)
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('signal:pending-command:1')))
+    .toBeNull()
+  await expect(page.locator('.room-loading')).toBeVisible()
+  await expect(page.locator('[data-square]')).toHaveCount(0)
+  unlocked = true
+  await Promise.all(releases.map((release) => release()))
+  await expect(page.getByRole('heading', { name: 'Ход: Белые', exact: true })).toBeVisible()
+  await expect(page.locator('[data-square="e4"] svg')).toBeVisible()
+  await expect(page.locator('[data-square="e5"] svg')).toBeVisible()
+})

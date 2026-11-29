@@ -156,6 +156,7 @@ export function App() {
     [copied, setCopied] = useState(false),
     [drawOffer, setDrawOffer] = useState<Side | null>(null)
   const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const awaitingRoom = !!session && !online && lesson === null
   const state = lessonState ?? online?.state ?? game,
     activeSession = lesson === null ? session : null
   const sessionRef = useRef(session)
@@ -254,7 +255,15 @@ export function App() {
           acceptSnapshot(s, session)
           if (sameSession(sessionRef.current, session)) erase(PENDING)
         })
-        .catch(() => void refreshOnline())
+        .catch((e: unknown) => {
+          if (
+            sameSession(sessionRef.current, session) &&
+            e instanceof Error &&
+            e.message !== 'connection'
+          )
+            erase(PENDING)
+          void refreshOnline()
+        })
     }
   }, [session, refreshOnline])
   function cue(before: GameState, after: GameState) {
@@ -553,8 +562,9 @@ export function App() {
     resultTitle = result ? (result.winner ? `${t[result.winner]} ${t.won}` : t.draw) : ''
   const opponent =
     match.mode === 'bot' ? `${t.bot} · ${t.level.toLowerCase()} ${match.level}/10` : t.black
-  const status =
-    lesson !== null
+  const status = awaitingRoom
+    ? t.connecting
+    : lesson !== null
       ? `${t.lesson} ${lesson + 1}/${lessons.length}`
       : online?.status === 'waiting'
         ? t.waiting
@@ -607,19 +617,24 @@ export function App() {
             <span className={`player-marker ${topSide}`} />
             <strong>{playerNameFor(topSide)}</strong>
             <span className="connection-count">
-              {net[topSide].connected.length}/
-              {state.pieces.filter((p) => p.color === topSide).length} {t.connected}
+              {awaitingRoom
+                ? '—'
+                : `${net[topSide].connected.length}/${state.pieces.filter((p) => p.color === topSide).length} ${t.connected}`}
             </span>
           </div>
           <div className={`board-frame ${prefs.view === '3d' ? 'three' : 'flat'}`}>
-            {prefs.view === '3d' ? (
+            {awaitingRoom ? (
+              <div className="room-loading" role="status">
+                {t.connecting}
+              </div>
+            ) : prefs.view === '3d' ? (
               <Suspense fallback={<Board2D {...boardProps} />}>
                 <Board3D {...boardProps} fallback={() => update('view', '2d')} />
               </Suspense>
             ) : (
               <Board2D {...boardProps} />
             )}
-            {prefs.view === '3d' && (
+            {!awaitingRoom && prefs.view === '3d' && (
               <div className="board-access">
                 <Board2D {...boardProps} />
               </div>
@@ -630,8 +645,9 @@ export function App() {
             <span className={`player-marker ${bottomSide}`} />
             <strong>{playerNameFor(bottomSide)}</strong>
             <span className="connection-count">
-              {net[bottomSide].connected.length}/
-              {state.pieces.filter((p) => p.color === bottomSide).length} {t.connected}
+              {awaitingRoom
+                ? '—'
+                : `${net[bottomSide].connected.length}/${state.pieces.filter((p) => p.color === bottomSide).length} ${t.connected}`}
             </span>
           </div>
           <div className="board-tools">
