@@ -1,1 +1,25 @@
-{"name":"@chess-2/chimera","version":"1.0.0","private":true,"type":"module","exports":{"./core":"./src/core/index.ts","./online/protocol":"./src/online/protocol.ts"},"scripts":{"dev":"vite --host 127.0.0.1 --port 5193 --strictPort","build":"vite build","preview":"vite preview --host 127.0.0.1 --port 5193 --strictPort","test":"vitest run --config vitest.config.ts","balance":"node scripts/balance.mjs"},"dependencies":{"@chess-2/engine-sdk":"1.0.0","@react-three/fiber":"^9.8.2","react":"^19.3.1","react-dom":"^19.3.1","three":"^0.187.0"}}
+{
+  "name": "@chess-2/chimera",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./core": "./src/core/index.ts",
+    "./online/protocol": "./src/online/protocol.ts"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5193 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5193 --strictPort",
+    "test": "vitest run --config vitest.config.ts",
+    "balance": "node scripts/balance.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@chess-2/engine-sdk": "1.0.0",
+    "@react-three/fiber": "^9.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  }
+}
