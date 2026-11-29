@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createMatch } from '../../../../games/chess/remorse/src/session/match';
+import { chessGames } from '@iva-games/game-registry';
 
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
@@ -10,7 +11,7 @@ test.beforeEach(async ({ context }) => {
 test('shows the chess collection and opens each game at its own path', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Шахматы', exact: true })).toBeVisible();
-  for (const [name, path] of [['Remorse', '/remorse/'], ['Форсаж', '/overdrive/'], ['Колосс', '/colossus/']]) {
+  for (const { title: { ru: name }, chess: { route: path } } of chessGames) {
     const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
     await expect(card.getByRole('link', { name: 'Играть' })).toHaveAttribute('href', path);
   }

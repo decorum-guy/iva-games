@@ -93,6 +93,126 @@
       }
     },
     {
+      "gameId": "wildcard",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Джокер",
+        "en": "Wildcard"
+      },
+      "description": {
+        "ru": "Шахматы с тайной рукой карт. Замораживайте фигуры, меняйте позиции и находите неожиданные защиты.",
+        "en": "Chess with a secret hand of cards. Freeze pieces, reshape positions and find unexpected defences."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/wildcard",
+        "source": "games/chess/wildcard",
+        "route": "/wildcard/",
+        "developmentUrl": "http://127.0.0.1:5191/",
+        "health": {
+          "path": "/api/wildcard/health",
+          "protocol": "wildcard-online-v1",
+          "rulesVersion": "wildcard-v1"
+        },
+        "database": {
+          "file": "wildcard.sqlite",
+          "environment": "WILDCARD_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "chorus",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Хор",
+        "en": "Chorus"
+      },
+      "description": {
+        "ru": "Один приказ для всех фигур одного типа. Предвидьте каждый прыжок и ведите армию в унисон.",
+        "en": "One order for every piece of a kind. Anticipate every leap and command your army in unison."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/chorus",
+        "source": "games/chess/chorus",
+        "route": "/chorus/",
+        "developmentUrl": "http://127.0.0.1:5192/",
+        "health": {
+          "path": "/api/chorus/health",
+          "protocol": "chorus-online-v1",
+          "rulesVersion": "chorus-v1"
+        },
+        "database": {
+          "file": "chorus.sqlite",
+          "environment": "CHORUS_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "chimera",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Химера",
+        "en": "Chimera"
+      },
+      "description": {
+        "ru": "Соединяйте фигуры, сочетайте их ходы и разделяйтесь в нужный момент.",
+        "en": "Fuse pieces, combine their movement and split at the right moment."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/chimera",
+        "source": "games/chess/chimera",
+        "route": "/chimera/",
+        "developmentUrl": "http://127.0.0.1:5193/",
+        "health": {
+          "path": "/api/chimera/health",
+          "protocol": "chimera-online-v1",
+          "rulesVersion": "chimera-v1"
+        },
+        "database": {
+          "file": "chimera.sqlite",
+          "environment": "CHIMERA_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "signal",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Связь",
+        "en": "Signal"
+      },
+      "description": {
+        "ru": "Стройте цепь от короля. Сохраняйте связь своих фигур и разрывайте чужую.",
+        "en": "Build a chain from your king. Keep your pieces connected and sever the enemy network."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/signal",
+        "source": "games/chess/signal",
+        "route": "/signal/",
+        "developmentUrl": "http://127.0.0.1:5194/",
+        "health": {
+          "path": "/api/signal/health",
+          "protocol": "signal-online-v1",
+          "rulesVersion": "signal-v1"
+        },
+        "database": {
+          "file": "signal.sqlite",
+          "environment": "SIGNAL_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

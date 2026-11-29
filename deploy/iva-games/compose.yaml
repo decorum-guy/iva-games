@@ -18,6 +18,10 @@ services:
       DATABASE_PATH: /data/remorse.sqlite
       OVERDRIVE_DATABASE_PATH: /data/overdrive.sqlite
       COLOSSUS_DATABASE_PATH: /data/colossus.sqlite
+      WILDCARD_DATABASE_PATH: /data/wildcard.sqlite
+      CHORUS_DATABASE_PATH: /data/chorus.sqlite
+      CHIMERA_DATABASE_PATH: /data/chimera.sqlite
+      SIGNAL_DATABASE_PATH: /data/signal.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data

@@ -7,6 +7,7 @@ import { basename, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as pause } from 'node:timers/promises'
 import ts from 'typescript'
+import { chessGames } from '../packages/game-registry/src/index.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const directory = join(root, '.qa', `workspace-migration-${randomUUID().slice(0, 8)}`)
@@ -16,12 +17,8 @@ if (requestedPort !== null && (!Number.isInteger(requestedPort) || requestedPort
   throw new Error('WORKSPACE_SMOKE_PORT must be an isolated port from 1024–65535, excluding 4173')
 }
 const report = { browser: false, sourceState: 'working tree', status: 'running', checks: [], serverBundles: [], layouts: [] }
-const games = ['remorse', 'overdrive', 'colossus']
-const healthEndpoints = [
-  ['/api/health', 'remorse-online-v1', 'remorse-digital-v1'],
-  ['/api/overdrive/health', 'overdrive-online-v2', 'overdrive-v3'],
-  ['/api/colossus/health', 'colossus-online-v1', 'colossus-v1'],
-]
+const games = chessGames.map(game => game.gameId)
+const healthEndpoints = chessGames.flatMap(game => game.chess.health ? [[game.chess.health.path, game.chess.health.protocol, game.chess.health.rulesVersion]] : [])
 const ownedAssets = {
   remorse: ['remorse.svg', 'assets/chess/chess_set_1k.gltf', 'assets/audio/board.wav'],
   overdrive: ['overdrive.svg', 'assets/overdrive/models/king.glb'],
@@ -97,13 +94,11 @@ async function boot(layout) {
   const origin = `http://127.0.0.1:${port}`
   const data = join(directory, layout.name)
   await mkdir(data, { recursive: true })
-  const database = relative(root, join(data, 'remorse.sqlite'))
-  const overdriveDatabase = relative(root, join(data, 'overdrive.sqlite'))
-  const colossusDatabase = relative(root, join(data, 'colossus.sqlite'))
+  const databases = chessGames.flatMap(game => game.chess.database ? [{ environment: game.chess.database.environment, path: relative(root, join(data, game.chess.database.file)) }] : [])
   const child = spawn(process.execPath, layout.workspace ? ['scripts/start.mjs'] : ['dist-server/main.js'], {
     cwd: layout.workspace ? join(root, 'apps/server') : root,
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production', PUBLIC_ORIGIN: origin,
-      DATABASE_PATH: database, OVERDRIVE_DATABASE_PATH: overdriveDatabase, COLOSSUS_DATABASE_PATH: colossusDatabase, STATIC_DIR: layout.output },
+      ...Object.fromEntries(databases.map(database => [database.environment, database.path])), STATIC_DIR: layout.output },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const state = { child, output: '', error: null }
@@ -121,11 +116,11 @@ async function boot(layout) {
       // Only our child can establish readiness; an existing listener is never accepted.
       const health = await request(origin + '/api/health')
       if (!health.ok || child.exitCode !== null || child.signalCode !== null) throw new Error('Test child health check failed')
-      const paths = [database, overdriveDatabase, colossusDatabase]
+      const paths = databases.map(database => database.path)
       const locations = await Promise.all(paths.map(path => stat(join(root, path)).catch(() => null)))
-      check(new Set(paths).size === 3, `${layout.name}: three games use distinct database paths`)
+      check(new Set(paths).size === databases.length, `${layout.name}: all games use distinct database paths`)
       check(locations.every(info => info?.isFile()), `${layout.name}: relative database paths resolve from repository root`)
-      return { origin, database, overdriveDatabase, colossusDatabase, port }
+      return { origin, databasePaths: paths, port }
     }
     await pause(50)
   }
@@ -192,26 +187,22 @@ try {
   const gameFiles = Object.fromEntries(await Promise.all(games.map(async game => [game, await filesUnder(join(root, 'games', 'chess', game, 'dist'))])))
   const workers = Object.fromEntries(Object.entries(gameFiles).map(([game, files]) => [game, files.filter(path => /(?:^|\/)search\.worker-[\w-]+\.js$/.test(path))]))
   check(games.every(game => workers[game].length === 1) && new Set(games.map(game => workers[game][0])).size === games.length,
-    'Remorse, Overdrive and Colossus emit distinct search Worker bundles')
+    'All chess games emit distinct search Worker bundles')
 
   const layouts = [
     { name: 'combined', output: 'dist', games, workspace: false,
-      entries: [['/', 'chess-home', 'index.html'], ['/remorse/', 'remorse', 'remorse/index.html'], ['/overdrive/', 'overdrive', 'overdrive/index.html'], ['/colossus/', 'colossus', 'colossus/index.html']] },
-    { name: 'standalone-remorse', output: 'games/chess/remorse/dist', games: ['remorse'], workspace: true,
-      entries: [['/', 'remorse', 'index.html']] },
-    { name: 'standalone-overdrive', output: 'games/chess/overdrive/dist', games: ['overdrive'], workspace: true,
-      entries: [['/', 'overdrive', 'index.html'], ['/overdrive/', 'overdrive', 'index.html']] },
-    { name: 'standalone-colossus', output: 'games/chess/colossus/dist', games: ['colossus'], workspace: true,
-      entries: [['/', 'colossus', 'index.html'], ['/colossus/', 'colossus', 'index.html']] },
+      entries: [['/', 'chess-home', 'index.html'], ...chessGames.map(game => [game.chess.route, game.gameId, game.chess.route.slice(1) + 'index.html'])] },
+    ...chessGames.map(game => ({ name: 'standalone-' + game.gameId, output: game.chess.source + '/dist', games: [game.gameId], workspace: true,
+      entries: [['/', game.gameId, 'index.html'], [game.chess.route, game.gameId, 'index.html']] })),
   ]
   for (const layout of layouts) {
     const result = { name: layout.name, output: layout.output, launch: layout.workspace ? 'server workspace launcher' : 'root production entry',
       files: [], entries: [], workers: [], databasePaths: [] }
     report.layouts.push(result)
     try {
-      const { origin, database, overdriveDatabase, colossusDatabase, port } = await boot(layout)
+      const { origin, databasePaths, port } = await boot(layout)
       result.port = port
-      result.databasePaths = [database, overdriveDatabase, colossusDatabase]
+      result.databasePaths = databasePaths
       const files = await filesUnder(join(root, layout.output))
       for (const [route, game, entry] of layout.entries) await inspectEntry(layout, result, origin, route, game, entry, files)
       for (const file of files) {
@@ -244,7 +235,7 @@ try {
       check(true, `${layout.name}: entry modules reference each game’s own intact search Worker`)
       if (layout.games.length === 1) {
         for (const other of games.filter(game => game !== layout.games[0])) {
-          for (const file of ownedAssets[other]) {
+          for (const file of ownedAssets[other] ?? gameFiles[other].filter(path => !/\.(?:js|css|html|md|txt)$/.test(path) && path.startsWith('assets/' + other + '/'))) {
             if (files.includes(file) || (await request(origin + '/' + file)).status !== 404) throw new Error(`${layout.name} contains unrelated ${other} asset ${file}`)
           }
           check(true, `${layout.name}: unrelated ${other} production assets absent`)
@@ -260,7 +251,7 @@ try {
         const health = await response.json()
         if (!response.ok || health.ok !== true || health.protocol !== protocol || health.rulesVersion !== rulesVersion) throw new Error(`Health failed for ${path}`)
       }
-      check(true, `${layout.name}: three independent API health endpoints report their own protocol and rules`)
+      check(true, `${layout.name}: all independent API health endpoints report their own protocol and rules`)
       result.status = 'passed'
     } finally {
       if (running) result.serverOutput = running.output

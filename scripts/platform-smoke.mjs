@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkLiveCatalogue, expectedDistrictProfile } from './check-live-catalogue.mjs';
+import { chessGames } from '../packages/game-registry/src/index.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 for (const path of ['dist-platform/main.js', 'apps/portal/dist/index.html']) {
@@ -151,7 +152,7 @@ try {
   const publicCatalogue = await request(origin + '/api/platform/v1/games');
   assert.equal(publicCatalogue.status, 200);
   const publicGames = (await publicCatalogue.json()).games;
-  assert.deepEqual(publicGames.filter(game => game.collectionId === 'chess').map(game => game.gameId).sort(), ['colossus', 'overdrive', 'remorse']);
+  assert.deepEqual(publicGames.filter(game => game.collectionId === 'chess').map(game => game.gameId).sort(), chessGames.map(game => game.gameId).sort());
   const colossus = publicGames.find(game => game.gameId === 'colossus');
   assert.equal(colossus.minPlayers, 1);
   assert.equal(colossus.maxPlayers, 2);
