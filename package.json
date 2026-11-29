@@ -94,7 +94,8 @@
     "signal:balance": "npm run balance --workspace @chess-2/signal --",
     "build:signal": "npm run build --workspace @chess-2/signal --",
     "signal:e2e": "playwright test --config games/chess/signal/playwright.config.ts",
-    "chess:expansion:audit": "node scripts/chess-expansion-audit.mjs"
+    "chess:expansion:audit": "node scripts/chess-expansion-audit.mjs",
+    "chess:online:e2e": "playwright test --config apps/server/playwright.variants.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
