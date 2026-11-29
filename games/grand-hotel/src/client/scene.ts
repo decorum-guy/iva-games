@@ -17,7 +17,7 @@ interface PropRecord {
   color: string;
   scaleKey: string;
   entity: Entity;
-  highlight?: THREE.Sprite;
+  highlight?: THREE.Group;
 }
 interface GuestRecord {
   rig: CharacterRig;
@@ -411,7 +411,7 @@ export class HotelScene {
     const gameId = view.arena.gameId;
     const root = new THREE.Group();
     let model: THREE.Group;
-    let highlight: THREE.Sprite | undefined;
+    let highlight: THREE.Group | undefined;
     if (e.kind === 'rope') {
       model = new THREE.Group();
       const geometry = new THREE.BufferGeometry();
@@ -442,14 +442,11 @@ export class HotelScene {
       this.normaliseProp(model, e, gameId);
       root.add(model);
       if (gameId === 'silent-cinema' && e.id.startsWith('film-')) {
-        highlight = this.art.label('★', HOTEL_PALETTE.lightGold, '#101c26', 0.65);
+        highlight = this.art.createFilmHint();
         highlight.name = 'film-highlight';
         const bounds = new THREE.Box3().setFromObject(model);
         // Keep the hint beside its prop, below the separate guest-name row.
         highlight.position.set(bounds.min.x - 0.32, (bounds.min.y + bounds.max.y) / 2, 0);
-        // label() owns its material; props keep their shared materials untouched.
-        highlight.material.depthTest = false;
-        highlight.renderOrder = 20;
         highlight.visible = false;
         highlight.raycast = () => {};
         root.add(highlight);
@@ -673,7 +670,10 @@ export class HotelScene {
           root.position.set(owner.x - 0.4, owner.y + 0.08, owner.z + 0.1);
         }
       }
-      if (record.highlight) record.highlight.visible = e.data?.highlight === true;
+      if (record.highlight) {
+        record.highlight.visible = e.data?.highlight === true;
+        root.getWorldQuaternion(record.highlight.quaternion).invert().multiply(this.camera.quaternion);
+      }
     }
     const hovered = this.hovered === e.id;
     if (hovered && e.interactive && !this.reducedMotion)

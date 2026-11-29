@@ -254,6 +254,42 @@ export class HotelArt {
     return s;
   }
 
+  /** Cached, untextured hint: no Sprite texture lifecycle during localization. */
+  createFilmHint(): THREE.Group {
+    const group = new THREE.Group();
+    group.renderOrder = 20;
+    const plate = this.geo('film-hint:plate', () => {
+      const shape = new THREE.Shape();
+      for (const [x, y, angle] of [[0.18, 0.15, 0], [-0.18, 0.15, Math.PI / 2],
+        [-0.18, -0.15, Math.PI], [0.18, -0.15, Math.PI * 1.5]])
+        shape.absarc(x, y, 0.04, angle, angle + Math.PI / 2, false);
+      shape.closePath();
+      return new THREE.ShapeGeometry(shape, 6);
+    });
+    const star = this.geo('film-hint:star', () => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const angle = Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 0.062 : 0.14;
+        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+        if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return new THREE.ShapeGeometry(shape);
+    });
+    for (const [index, geometry] of [plate, star].entries()) {
+      const key = `film-hint:${index}`;
+      if (!this.materials.has(key)) this.materials.set(key, new THREE.MeshBasicMaterial({
+        color: index ? HOTEL_PALETTE.lightGold : '#101c26', transparent: true,
+        depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+      }));
+      const mesh = new THREE.Mesh(geometry, this.materials.get(key)!);
+      mesh.renderOrder = 20 + index;
+      mesh.raycast = () => {};
+      group.add(mesh);
+    }
+    return group;
+  }
+
   /** Repaint an owned caption without replacing its Sprite, material or texture. */
   updateLabel(
     label: THREE.Sprite,
