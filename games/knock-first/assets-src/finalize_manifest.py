@@ -38,7 +38,7 @@ def main():
         if relative.startswith('textures/listener-'):source='assets-src/listener_materials.py'
         if relative=='cover.webp':source='assets-src/cover-source.json' if (ROOT/'assets-src/cover-source.json').is_file() else 'assets-src/generate_models.py'
         if path.name=='listener.glb':source='assets-src/listener_model.py'
-        if path.name=='resonator.glb':source='assets-src/resonator_clamp.py'
+        if path.name=='resonator.glb' or path.name.startswith('resonator-face-'):source='assets-src/resonator_clamp.py'
         entry={'id':relative.rsplit('.',1)[0].replace('/','.'),'file':'public/knock-first/'+relative,'url':'/knock-first/'+relative,
                'bytes':path.stat().st_size,'sha256':digest(path),'author':'Iva Games, original procedural production with AI assistance',
                'license':'Original-project-asset','licenseVersion':'1','sourceFile':source,'sourceUrl':REPO+source,

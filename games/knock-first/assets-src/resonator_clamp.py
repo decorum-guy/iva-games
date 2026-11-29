@@ -24,7 +24,7 @@ def build_strike_clamp(api):
         tree.links.new(normal.outputs['Color'],n.inputs['Color']);tree.links.new(n.outputs['Normal'],p.inputs['Normal'])
         mats['resonator_'+name]=mat
 
-    # Original microstructure, embedded in this prop only. No painted target dots.
+    # Original microstructure, exported as three local resonator-only PNGs. No painted target dots.
     rng=np.random.default_rng(4182);size=512
     yy,xx=np.mgrid[0:size,0:size];grain=rng.normal(0,1,(size,size))
     wear=np.zeros((size,size))
