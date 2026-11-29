@@ -1,3 +1,4 @@
+import { advanceListenerAttack } from './listenerMotion';
 import { buildPracticalLights, type PracticalLight } from './practicalLights';
 import { createOwnBoot, createOwnJacket, createOwnTrouser } from './ownBody';
 import * as THREE from 'three';
@@ -107,6 +108,8 @@ export class KnockWorld implements SceneHandle {
   private actors = new Map<string, ModelInstance>();
   private batteries = new Map<string, ModelInstance>();
   private listenerModel: ModelInstance | null = null;
+  private listenerAttack={remaining:0,wasLunging:false};
+  private listenerMotionSpeed=0;
   private handModel: ModelInstance | null = null;
   private strikerModel: THREE.Object3D | null = null;
   private ownBeacon: THREE.Object3D | null = null;
@@ -565,14 +568,20 @@ export class KnockWorld implements SceneHandle {
     if (this.listenerModel) {
       const listener = this.view.listener;
       this.listenerModel.root.visible = !!listener;
+      const motionDelta=this.view.paused||this.view.resumeRemaining>0?0:delta;
+      this.listenerAttack=advanceListenerAttack(this.listenerAttack,!!listener,listener?.lunging??false,motionDelta);
       if (listener) {
         const previous = this.listenerModel.root.position.clone();
         const target = vector(listener.position);
         if (this.listenerModel.root.position.distanceTo(target) > 6) this.listenerModel.root.position.copy(target);
         else this.listenerModel.root.position.lerp(target, 1 - Math.exp(-delta * 25));
-        this.listenerModel.root.rotation.y = listener.yaw;
+        const yaw=this.listenerModel.root.rotation.y;
+        this.listenerModel.root.rotation.y=yaw+Math.atan2(Math.sin(listener.yaw-yaw),Math.cos(listener.yaw-yaw))*(1-Math.exp(-delta*18));
         const speed = previous.distanceTo(this.listenerModel.root.position) / Math.max(delta, 0.01);
-        this.playClip(this.listenerModel, listener.lunging ? 'lunge' : speed > 2.6 ? 'run' : speed > 0.1 ? 'walk' : 'listen', listener.lunging); this.listenerModel.mixer?.update(delta);
+        this.listenerMotionSpeed=THREE.MathUtils.damp(this.listenerMotionSpeed,speed,10,delta);
+        const attacking=this.listenerAttack.remaining>0;
+        this.playClip(this.listenerModel, attacking?'lunge':this.listenerMotionSpeed>2.6?'run':this.listenerMotionSpeed>.1?'walk':'listen',attacking);
+        this.listenerModel.mixer?.update(motionDelta);
       }
     }
   }
@@ -775,8 +784,10 @@ export class KnockWorld implements SceneHandle {
     let lightClearance=measured,actorExposure=1;
     if(this.controls.pitch<-.8)lightClearance=Math.min(lightClearance,THREE.MathUtils.lerp(1,.65,THREE.MathUtils.smoothstep(-this.controls.pitch,.8,1.2)));
     const gaze=this.camera.getWorldDirection(new THREE.Vector3());
-    for(const actor of this.view.actors){
-      const toward=vector(actor.position).add(new THREE.Vector3(0,1.25,0)).sub(this.camera.position);
+    const nearBodies=this.view.actors.map(actor=>({position:actor.position,height:1.25}));
+    if(this.view.listener&&this.listenerModel?.root.visible)nearBodies.push({position:this.view.listener.position,height:1.65});
+    for(const actor of nearBodies){
+      const toward=vector(actor.position).add(new THREE.Vector3(0,actor.height,0)).sub(this.camera.position);
       if(toward.clone().normalize().dot(gaze)>.45){
         lightClearance=Math.min(lightClearance,Math.max(.15,toward.length()-.28));
         actorExposure=Math.min(actorExposure,THREE.MathUtils.lerp(.25,1,THREE.MathUtils.smoothstep(toward.length(),.7,2.5)));

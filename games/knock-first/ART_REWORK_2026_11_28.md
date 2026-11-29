@@ -10,6 +10,65 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November: Listener shell, observed attack and current-client cover
+
+The Listener now uses a continuous weighted archive mantle with overlapping
+thick folios, bound cloth limbs, unequal fingers, a hollow ear bell and recessed
+face opening. Original editable sources are `assets-src/listener_model.py` and
+`listener_materials.py`, invoked by `generate_models.py` with Blender 4.3.2.
+The six local 1024px textures supply separate folio/binding colour, normal and
+roughness; no external creature mesh or reference photograph is shipped.
+Listener GLB SHA-256: `b2af66eb9f5475b442de968d368232148fe6035ad68c55eb3ec75c809ce2e612`.
+The external operative, anatomical hands, striker and their rig are unchanged.
+
+A concrete motion defect was fixed: the former one-second lunge was interrupted
+when the observed 0.4-second warning flag ended, before its late strike. Contact
+now peaks at 0.4 seconds; a presentation clock completes the 0.85-second action.
+An absent permitted Listener immediately removes that presentation, and pause
+stops the clip clock. Three regressions cover warning/recovery, unchanged
+snapshots and visibility/pause. The asset validator samples the actual 0.4s
+contact peak and still requires both hands to reach forward beyond 0.70m.
+Close permitted Listener bodies also receive the existing torch exposure limit.
+No core targeting, damage, collision radius or visibility interval was changed.
+
+Evidence, all under ignored `.qa/art/`:
+- Actual ordinary full-body movement: `carry-listener-actual-0.png` and
+  `listener-actual-views.json`; minimum sampled distance 5.74m, no lunge there.
+- Actual later near attack/fall at the X/W doorway: recording
+  `jamb-client/page@d9da24194adce31652ca37685cc0ea0a.webm`, inspected at 5fps
+  over 24–29s in `listener-attack-sequence.jpg`. The attack came from the side
+  while looking at the door: this is not a staged frontal attack acceptance.
+  Player hands remain whole through the low camera and subsequent return.
+- Explicitly labelled renderer fixtures: `listener-after-full.png`, `-near.png`,
+  `-down.png`; `listener-motion-0..9.png` and `listener-motion-video/` inspect
+  the warning/contact/recovery with the real GLB and renderer. These are not
+  ordinary gameplay or independent native acceptance.
+- Compared the silhouette/material separation with the previously viewed
+  Amnesia Bunker gameplay frame and Alien Isolation engineering-corridor frame
+  linked below. No reference pixels or geometry are included. The new shell
+  avoids the old rigid overlapping triangles and isolated joint cylinders;
+  final creature art judgement remains with the coordinator/owner.
+
+`cover.webp` is now an unretouched 1600×900 actual ordinary Archive canvas at
+FOV65/high: current hands/tool, visible companion, lift and corridor entrance.
+Only DOM HUD was hidden for capture; the world name tag remains in the image.
+`assets-src/cover-source.json` records source hashes, camera, raw PNG hash and
+MakeHuman CC0 hand provenance. WebP encoding is quality92 without grading or
+compositing. The manifest tool requires explicit `--cover-source` to replace it,
+so normal asset regeneration cannot silently restore an old QA image.
+Both 1280×800 RU/EN hero and catalogue-card crops were visually inspected in
+`cover-hero-{ru,en}.png` and `cover-card-{ru,en}.png`; existing portal gradients,
+copy and layout are unchanged and legible.
+
+Validation: three motion tests, platform TypeScript, scoped ESLint, portal
+build and complete asset byte/rig/PBR validator PASS (35 models, 32 textures).
+QA fixtures were removed from the portal source before build.
+
+The coordinator's complete unchanged c24a33f ten-action course accepted the
+previous technical carry/body fixes (including low74/high65), not this new
+Listener or cover. All-route native art and moving-door echo judgement remains
+his independent pass; this checkpoint does not claim general FPS or release.
+
 ## 29 November: near architecture, own clothing and strict echo interval
 
 This is an intermediate renderer checkpoint, **not final art acceptance**. The

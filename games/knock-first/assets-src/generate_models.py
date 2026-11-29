@@ -20,6 +20,7 @@ from pathlib import Path
 import bpy
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from anatomical_glove import make_glove
+from listener_model import build_listener_shell
 from mathutils import Vector, Quaternion, Matrix
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -953,66 +954,7 @@ def arms():
 
 def listener():
     clear()
-    bones={
-        'root':((0,0,0),(0,.20,0),None),
-        'pelvis':((0,1.04,.08),(0,1.22,.06),'root'),
-        'spine':((0,1.22,.06),(-.04,1.62,-.03),'pelvis'),
-        'chest':((-.04,1.62,-.03),(-.10,1.91,-.16),'spine'),
-        'neck':((-.10,1.91,-.16),(-.17,2.09,-.25),'chest'),
-        'head':((-.17,2.09,-.25),(-.20,2.31,-.29),'neck'),
-    }
-    # Torso is a wrapped, folded archive mantle, not a generic humanoid mask.
-    loft('Wrapped_body',[(0,.94,.08,.17,.12),(0,1.18,.06,.19,.14),(-.04,1.58,-.02,.22,.16),(-.10,1.86,-.13,.27,.19),(-.11,1.97,-.16,.15,.12)],'insulation','spine',sides=20,pleats=.12)
-    loft('Pleated_mantle',[(.015,.67,.08,.27,.19),(0,.98,.08,.24,.19),(-.03,1.25,.06,.22,.17),(-.09,1.75,-.10,.32,.23),(-.11,1.96,-.15,.20,.17)],'paper','chest',sides=24,pleats=.13)
-    # Overlapping vertical sheets produce the asymmetrical paper-shell silhouette.
-    for i in range(9):
-        theta=math.tau*i/9
-        x=-.08+math.cos(theta)*.25; z=-.02+math.sin(theta)*.18
-        top=1.83+(i%3)*.055; bottom=.78+(i%4)*.065
-        sheet=box('Folio_strip_%02d'%i,(x,(top+bottom)/2,z),(.065,top-bottom,.022),'paper',.004,'chest',yaw=-theta+.4)
-        sheet.rotation_euler.y = math.radians((i%3-1)*6)
-    for y in (1.12,1.56,1.85):
-        ring('Binding_cord',(-.06,y,-.035),.23,.014,'XZ','leather','chest')
-    for y in (1.18,1.59):
-        box('Archive_clasp',(-.14,y,-.245),(.13,.07,.036),'brass',.008,'chest')
-    # Featureless hood split by an offset auditory bell. No luminous eyes.
-    loft('Folded_cowl',[(-.15,1.99,-.23,.13,.105),(-.19,2.19,-.28,.18,.14),(-.20,2.34,-.29,.12,.10),(-.19,2.38,-.26,.025,.028)],'paper','head',sides=18,pleats=.13)
-    ellipsoid('Black_face_recess',(-.18,2.18,-.407),(.235,.25,.037),'dark','head',seg=18,rings=10)
-    for i in range(6):
-        x=-.29+i*.043
-        box('Face_lamella',(x,2.18,-.432),(.012,.18+(i%2)*.035,.028),'rust',.005,'head')
-    # Left-side trumpet-like listening cavity is the creature's defining contour.
-    cylinder('Ear_bell_neck',(-.31,2.19,-.28),(-.44,2.23,-.28),.075,'dark','head',vertices=16,r2=.12)
-    cylinder('Ear_bell_shell',(-.44,2.23,-.28),(-.53,2.27,-.28),.12,'paper','head',vertices=18,r2=.19)
-    cylinder('Ear_bell_cavity',(-.534,2.272,-.28),(-.542,2.275,-.28),.155,'dark','head',vertices=18)
-    ring('Ear_bell_rim',(-.546,2.277,-.28),.177,.015,'YZ','brass','head')
-    for side,prefix in [(-1,'left'),(1,'right')]:
-        # Long hanging left arm; higher tense right arm.
-        shoulder=(side*.27-.09,1.90+(side<0)*.09,-.10)
-        elbow=(side*.40-.09,1.39+(side>0)*.08,-.11)
-        wrist=(side*.43-.09,.83+(side>0)*.18,-.17)
-        bones[prefix+'_upper_arm']=(shoulder,elbow,'chest');bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
-        bones[prefix+'_hand']=(wrist,(wrist[0],wrist[1]-.17,wrist[2]-.03),prefix+'_forearm')
-        cylinder(prefix+'_bound_upper',shoulder,elbow,.079,'insulation',prefix+'_upper_arm',vertices=14,r2=.051)
-        cylinder(prefix+'_long_forearm',elbow,wrist,.056,'paper',prefix+'_forearm',vertices=14,r2=.034)
-        ellipsoid(prefix+'_elbow_joint',elbow,(.13,.14,.13),'dark',prefix+'_forearm')
-        for t in (.2,.45,.72):
-            p=tuple(elbow[j]+(wrist[j]-elbow[j])*t for j in range(3))
-            # Small brass cuffs are actual geometry, not an exposed skeleton.
-            ellipsoid(prefix+'_binding',p,(.114,.035,.10),'leather',prefix+'_forearm')
-        ellipsoid(prefix+'_hand_shell',(wrist[0],wrist[1]-.055,wrist[2]),(.10,.16,.064),'rust',prefix+'_hand')
-        for i in range(4):
-            px=wrist[0]+(i-1.5)*.025
-            a=(px,wrist[1]-.11,wrist[2]);b=(px,wrist[1]-.21,wrist[2]-.018);c=(px,wrist[1]-.27,wrist[2]-.057)
-            finger=prefix+'_finger_'+str(i)
-            bones[finger]=(a,c,prefix+'_hand')
-            tube(finger+'_wrap',[a,b,c],.012,'paper',finger)
-        hip=(side*.12,1.06,.08);knee=(side*.15,.59,.11);ankle=(side*.17,.10,-.015)
-        bones[prefix+'_thigh']=(hip,knee,'pelvis');bones[prefix+'_shin']=(knee,ankle,prefix+'_thigh');bones[prefix+'_foot']=(ankle,(side*.17,.07,-.22),prefix+'_shin')
-        cylinder(prefix+'_leg_upper',hip,knee,.084,'insulation',prefix+'_thigh',vertices=14,r2=.062)
-        cylinder(prefix+'_leg_lower',knee,ankle,.065,'paper',prefix+'_shin',vertices=14,r2=.039)
-        box(prefix+'_shin_brace',(side*.17,.34,.005),(.085,.37,.055),'rust',.012,prefix+'_shin')
-        ellipsoid(prefix+'_bound_foot',(side*.17,.075,-.09),(.175,.15,.37),'leather',prefix+'_foot',seg=16,rings=8)
+    bones=build_listener_shell(globals())
     rig=skeleton('Listener',bones)
     anchor('HearingOrigin',(-.54,2.27,-.28),'head',rig);anchor('ContactOrigin',(-.06,1.23,-.16),'spine',rig)
     def pose(u,mode):
@@ -1035,8 +977,9 @@ def listener():
             p['chest']={'rotation':[0,25*math.sin(math.pi*u),0]};p['head']={'rotation':[0,22*math.sin(math.pi*u),-6]}
         if mode=='lunge':
             # 0-.4 sec telegraph in the1s authored clip, then forward reach.
-            charge=math.sin(math.pi*min(u/.4,1))*.45 if u<.4 else 0
-            strike=math.sin(math.pi*min(max((u-.4)/.6,0),1))
+            seconds=u*.85
+            charge=math.sin(math.pi*min(seconds/.32,1))*.45 if seconds<.32 else 0
+            strike=max(0,1-abs(seconds-.4)/(.12 if seconds<.4 else .45))
             p['spine']={'rotation':[8*charge-24*strike,0,0]}
             p['left_upper_arm']={'rotation':[80*strike-15*charge,0,-10*strike]}
             p['right_upper_arm']={'rotation':[72*strike-12*charge,0,12*strike]}
@@ -1045,10 +988,10 @@ def listener():
         if mode=='push':
             p['spine']={'rotation':[-15*pulse,0,0]};p['left_upper_arm']={'rotation':[78*pulse,0,-6]};p['right_upper_arm']={'rotation':[65*pulse,0,9]}
         return p
-    for name,secs,loop in [('idle',3.0,True),('walk',1.5,True),('run',.83,True),('listen',1.5,False),('turn',1.0,False),('lunge',1.0,False),('push',.8,False)]:
+    for name,secs,loop in [('idle',3.0,True),('walk',1.5,True),('run',.83,True),('listen',1.5,False),('turn',1.0,False),('lunge',.85,False),('push',.8,False)]:
         animate(rig,name,secs,lambda u,n=name:pose(u,n),loop)
     return export('listener',[1.12,2.40,.68],{'type':'capsule','radius':.35,'height':2.38},rig,
-                  notes='Original asymmetric folio mantle, offset hearing bell, barred face cavity, long bound arms. No third-party mesh, animation or character reference is included.')
+                  notes='Original continuous weighted archive mantle, curled folios, hollow hearing bell, recessed face bindings and long bound limbs. No third-party mesh, animation or character reference is included.')
 
 
 def shelf():

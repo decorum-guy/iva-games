@@ -324,13 +324,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 9448,
-    "bytes": 702352,
-    "meshPrimitives": 1,
+    "triangles": 35258,
+    "bytes": 1350928,
+    "meshPrimitives": 4,
     "dimensionsXYZ": [
-      0.99471,
-      2.469,
-      0.75938
+      1.01764,
+      2.45295,
+      0.75752
     ],
     "bodyDimensionsXYZ": [
       1.12,
@@ -356,7 +356,7 @@
       "HearingOrigin",
       "ContactOrigin"
     ],
-    "notes": "Original asymmetric folio mantle, offset hearing bell, barred face cavity, long bound arms. No third-party mesh, animation or character reference is included."
+    "notes": "Original continuous weighted archive mantle, curled folios, hollow hearing bell, recessed face bindings and long bound limbs. No third-party mesh, animation or character reference is included."
   },
   "shelf": {
     "file": "models/shelf.glb",
