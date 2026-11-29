@@ -33,9 +33,12 @@ export function ShiftHome() {
   const [p, setP] = usePreferences(); const l = p.lang, t = (ru: string, en: string) => text(l, ru, en);
   const [settings, setSettings] = useState<ShiftSettings>({ arena: 'foundry', teamSize: 2, rotateRoles: true, difficulty: 'normal' });
   const [role, setRole] = useState<Role>('pilot'); const [game, setGame] = useState<LocalGameConfig | null>(null);
-  const [modal, setModal] = useState<'settings' | 'help' | null>(null); const [saved, setSaved] = useState(hasPractice);
+  const [modal, setModal] = useState<'settings' | 'help' | 'new-practice' | null>(null); const [saved, setSaved] = useState(hasPractice);
   const closeModal = useCallback(() => setModal(null), []);
-  const start = (lesson?: Role, resume = false) => { unlockAudio(); setGame({ settings, role, seed: crypto.getRandomValues(new Uint32Array(1))[0], lesson, resume }); };
+  const start = (lesson?: Role, resume = false, replace = false) => {
+    if (!lesson && !resume && !replace && hasPractice()) { setModal('new-practice'); return; }
+    unlockAudio(); setModal(null); setGame({ settings, role, seed: crypto.getRandomValues(new Uint32Array(1))[0], lesson, resume });
+  };
   if (game) return <LocalMatch key={`${game.seed}-${game.lesson || 'match'}`} config={game} preferences={p} change={setP} exit={() => { setGame(null); setSaved(hasPractice()); }} rematch={() => start(game.lesson)} />;
   return <div className="shift-root shift-home" style={{ '--shift-text-scale': p.textScale } as CSSProperties}>
     <FrameHeader preferences={p} change={setP} onSettings={() => setModal('settings')} />
@@ -50,6 +53,7 @@ export function ShiftHome() {
       </section>
       <section className="shift-lessons"><div><p className="shift-eyebrow">{t('ПЕРВЫЙ ВЫЛЕТ', 'FIRST FLIGHT')}</p><h2>{t('Две роли. Два коротких урока.', 'Two roles. Two short lessons.')}</h2></div><button onClick={() => start('pilot', hasLesson('pilot'))}><span>01</span><div><strong>{hasLesson('pilot') ? t('Продолжить урок пилота', 'Continue pilot lesson') : t('Урок пилота', 'Pilot lesson')}</strong><small>{t('Дверь, выстрел, батарея и первая доставка', 'A door, a shot, a battery and your first delivery')}</small></div><b>↗</b></button><button onClick={() => start('navigator', hasLesson('navigator'))}><span>02</span><div><strong>{hasLesson('navigator') ? t('Продолжить урок штурмана', 'Continue navigator lesson') : t('Урок штурмана', 'Navigator lesson')}</strong><small>{t('Перевезите пилота и откройте ему путь', 'Carry a pilot and open their route')}</small></div><b>↗</b></button></section>
     </main><footer className="shift-footer"><span>IVA GAMES / {t('СДВИГ', 'SHIFT')}</span><span>{t('ОДНА БАТАРЕЯ. ОБЩИЙ ПЛАН.', 'ONE BATTERY. A SHARED PLAN.')}</span></footer>
+    {modal === 'new-practice' && <ShiftModal title={t('Начать новую практику?', 'Start a new practice?')} close={closeModal}><p>{t('Незаконченная практика будет заменена. Можно вернуться и продолжить её.', 'Your unfinished practice will be replaced. You can go back and continue it.')}</p><div className="shift-result-actions"><button className="shift-button subtle" onClick={closeModal}>{t('Вернуться', 'Go back')}</button><button className="shift-button primary" onClick={() => start(undefined, false, true)}>{t('Начать новую', 'Start new')}</button></div></ShiftModal>}
     {modal === 'settings' && <Options preferences={p} change={setP} close={closeModal} />}{modal === 'help' && <Help lang={l} close={closeModal} />}
   </div>;
 }

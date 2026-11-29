@@ -207,6 +207,15 @@ async function uiSweep() {
     if (firstResume.tick < firstExit.tick || firstResume.round !== firstExit.round) defect('Immediate practice resume lost progress', { firstExitTick: firstExit.tick, firstResumeTick: firstResume.tick });
     log('Practice resume after first immediate exit', { exitTick: firstExit.tick, resumedTick: firstResume.tick, beforePeriodicCheckpoint: firstExit.tick < 60, pageReloaded: false });
     await page.getByRole('button', { name: 'В меню', exact: true }).click(); await page.locator('.shift-home').waitFor();
+    const retainedPractice = await page.evaluate(() => localStorage.getItem('iva-shift.practice.v1'));
+    await page.getByRole('button', { name: /Начать практику/ }).click();
+    await page.getByRole('dialog', { name: 'Начать новую практику?', exact: true }).waitFor();
+    if (await page.evaluate(() => localStorage.getItem('iva-shift.practice.v1')) !== retainedPractice) defect('New practice prompt overwrote the unfinished save', 'Open replacement prompt without confirming');
+    await page.keyboard.press('Escape');
+    await page.reload(); await page.locator('.shift-home').waitFor();
+    if (await page.evaluate(() => localStorage.getItem('iva-shift.practice.v1')) !== retainedPractice) defect('Cancelling new practice lost the unfinished save', 'Cancel prompt and reload');
+    if (!(await page.getByRole('button', { name: 'Продолжить практику', exact: true }).isVisible())) defect('Cancelling new practice removed Continue', 'Unfinished save must remain available after reload');
+    log('Unfinished practice survives replacement prompt, cancellation and reload');
     await page.getByRole('button', { name: /Как устроен матч/ }).click();
     const dialog = page.getByRole('dialog'); await dialog.waitFor();
     for (let i = 0; i < 14; i++) await page.keyboard.press('Tab');
@@ -221,15 +230,28 @@ async function uiSweep() {
     await page.getByLabel('Floor view').selectOption('2d'); await page.getByLabel('Quality').selectOption('low'); await page.getByLabel('Text size').selectOption('1.3');
     await page.getByLabel('Reduce camera motion').check(); await page.getByLabel('Reduce effects').check();
     for (const label of ['Game sound volume', 'Ambience volume', 'Aim stick sensitivity']) { const slider = page.getByLabel(label, { exact: true }); await slider.focus(); await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight'); }
-    await page.locator('.shift-bindings button').filter({ hasText: 'Battery' }).click(); await page.keyboard.press('f');
+    await page.locator('.shift-bindings button').filter({ hasText: 'Battery' }).click();
+    for (const code of ['Space', 'Enter', 'ArrowUp', 'ArrowDown']) {
+      await page.keyboard.press(code);
+      const storedKey = await page.evaluate(() => JSON.parse(localStorage.getItem('iva-shift.preferences.v1')).keys.interact);
+      if (storedKey !== 'KeyE') defect('Reserved control key accepted as battery binding', { code, storedKey });
+      if (!(await page.getByRole('status').filter({ hasText: 'That key is already used by the controls' }).isVisible())) defect('Reserved key rejection is unexplained', code);
+    }
+    await page.keyboard.press('f');
     if (!(await page.locator('.shift-bindings button').filter({ hasText: 'Battery' }).textContent()).includes('F')) defect('Key rebinding failed', 'Battery→F');
+    if (await page.getByRole('status').filter({ hasText: 'That key is already used by the controls' }).count()) defect('Successful rebinding kept an obsolete warning', 'Battery→F after rejected reserved keys');
+    log('Fixed fire, shift and arrow controls cannot be rebound to battery; free keys remain available');
     await snap(page, 'settings-en-130');
     await page.getByRole('button', { name: 'Reset settings', exact: true }).click(); await page.getByLabel('Floor view').selectOption('2d'); await page.keyboard.press('Escape');
     for (const arena of ['Crane Foundry', 'Calibration', 'Module Depot']) await page.locator('.shift-arena-picker button').filter({ hasText: arena }).click();
     await page.getByRole('button', { name: '3×3', exact: true }).click(); await page.getByLabel(/^Bots/).selectOption('hard'); await page.getByLabel('Rotate roles each round').uncheck();
     await page.locator('.shift-role-picker button').filter({ hasText: 'Navigator' }).click();
     await snap(page, 'home-en-configured');
-    await page.getByRole('button', { name: /Start practice/ }).click(); await page.locator('.shift-match').waitFor();
+    await page.getByRole('button', { name: /Start practice/ }).click();
+    const replacement = page.getByRole('dialog', { name: 'Start a new practice?', exact: true });
+    await replacement.waitFor();
+    await replacement.getByRole('button', { name: 'Start new', exact: true }).click();
+    await page.locator('.shift-match').waitFor();
     const v = await view(page); log('UI configuration reaches match', { settings: v.settings, role: v.self.role, botDifficulties: v.seats.filter(s => s.bot).map(s => s.difficulty) });
     if (v.settings.difficulty === 'hard' && v.seats.some(s => s.bot && s.difficulty !== 'hard')) defect('Practice difficulty ignored by bot seats', 'SelectHard onhome→start;settingshard butseatdifficulty!=hard');
     await page.getByRole('button', { name: 'Pause', exact: true }).click(); const pausedTick = (await view(page)).tick; await sleep(700); const heldTick = (await view(page)).tick;

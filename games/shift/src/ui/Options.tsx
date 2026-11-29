@@ -26,6 +26,7 @@ export function ShiftModal({ title, close, children }: { title: string; close: (
 export function Options({ preferences: p, change, close }: { preferences: Preferences; change: (p: Preferences) => void; close: () => void }) {
   const l = p.lang, t = (ru: string, en: string) => text(l, ru, en);
   const [binding, setBinding] = useState<keyof Preferences['keys'] | null>(null);
+  const [bindingNotice, setBindingNotice] = useState(false);
   return <ShiftModal title={t('Настройки', 'Settings')} close={close}>
     <div className="shift-options">
       <label>{t('Язык', 'Language')}<select value={p.lang} onChange={e => change({ ...p, lang: e.target.value as Language })}><option value="ru">Русский</option><option value="en">English</option></select></label>
@@ -39,7 +40,17 @@ export function Options({ preferences: p, change, close }: { preferences: Prefer
       <label className="shift-check"><input type="checkbox" checked={!p.effects} onChange={e => change({ ...p, effects: !e.target.checked })} />{t('Меньше эффектов', 'Reduce effects')}</label>
     </div>
     <h3>{t('Клавиши', 'Key bindings')}</h3><p className="shift-muted">{t('Выберите действие и нажмите новую клавишу.', 'Select an action and press its new key.')}</p>
-    <div className="shift-bindings">{(Object.keys(p.keys) as (keyof Preferences['keys'])[]).map(key => <button key={key} className={binding === key ? 'selected' : ''} onClick={() => setBinding(key)} onKeyDown={e => { if (binding !== key) return; e.preventDefault(); e.stopPropagation(); if (e.code === 'Escape') { setBinding(null); return; } if (['Tab', 'MetaLeft', 'ControlLeft', 'AltLeft'].includes(e.code)) return; const keys = { ...p.keys }; const duplicate = (Object.keys(keys) as (keyof typeof keys)[]).find(k => k !== key && keys[k] === e.code); if (duplicate) keys[duplicate] = keys[key]; keys[key] = e.code; change({ ...p, keys }); setBinding(null); }}>
+    {bindingNotice && <p className="shift-muted" role="status">{t('Эта клавиша уже нужна для управления. Выберите другую.', 'That key is already used by the controls. Choose another.')}</p>}
+    <div className="shift-bindings">{(Object.keys(p.keys) as (keyof Preferences['keys'])[]).map(key => <button key={key} className={binding === key ? 'selected' : ''} onClick={() => { setBinding(key); setBindingNotice(false); }} onKeyDown={e => {
+      if (binding !== key) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.code === 'Escape') { setBinding(null); setBindingNotice(false); return; }
+      const arrowAction = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, string>)[e.code];
+      if (['Tab', 'Space', 'Enter'].includes(e.code) || /^(Meta|Control|Alt|Shift)/.test(e.code) || (arrowAction && arrowAction !== key)) { setBindingNotice(true); return; }
+      const keys = { ...p.keys }; const duplicate = (Object.keys(keys) as (keyof typeof keys)[]).find(k => k !== key && keys[k] === e.code);
+      if (duplicate) keys[duplicate] = keys[key];
+      keys[key] = e.code; change({ ...p, keys }); setBinding(null); setBindingNotice(false);
+    }}>
       <span>{({ up: t('Вперёд', 'Forward'), down: t('Назад', 'Back'), left: t('Влево', 'Left'), right: t('Вправо', 'Right'), interact: t('Батарея', 'Battery'), ping: t('Метка', 'Ping') })[key]}</span><kbd>{binding === key ? '…' : keyLabel(p.keys[key])}</kbd>
     </button>)}</div>
     <button className="shift-button subtle" onClick={() => change({ ...defaultPreferences, lang: p.lang, keys: { ...defaultPreferences.keys } })}>{t('Вернуть настройки', 'Reset settings')}</button>
