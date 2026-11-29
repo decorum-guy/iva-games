@@ -94,6 +94,7 @@ export function createInitialState(seed: number = Date.now()): GameState {
     hands: { white: decks.white.splice(0, 3), black: decks.black.splice(0, 3) },
     decks,
     discards: { white: [], black: [] },
+    playedCards: [],
     effects: [],
     enPassant: null,
     quietPly: 0,
@@ -185,6 +186,7 @@ function copy(s: GameState): GameState {
     hands: { white: [...s.hands.white], black: [...s.hands.black] },
     decks: { white: [...s.decks.white], black: [...s.decks.black] },
     discards: { white: [...s.discards.white], black: [...s.discards.black] },
+    playedCards: [...(s.playedCards ?? [])],
     effects: s.effects.map((e) => ({ ...e, pieceIds: [...e.pieceIds] })),
     repetition: s.repetition,
   };
@@ -563,6 +565,7 @@ function applyRaw(
   if (used) {
     s.hands[actor] = s.hands[actor].filter((c) => c.id !== used!.id);
     s.discards[actor].push(used);
+    s.playedCards = [...(s.playedCards ?? []), used.id];
   }
   s.quietPly = events.some(
     (e) =>
@@ -851,6 +854,7 @@ export function projectState(s: GameState, viewer: Side | null): PlayerView {
       white: s.discards.white.map((c) => ({ ...c })),
       black: s.discards.black.map((c) => ({ ...c })),
     },
+    playedCards: [...(s.playedCards ?? [])],
     canClaimDraw:
       viewer === s.side
         ? [
@@ -888,6 +892,7 @@ export function validateState(value: unknown): value is GameState {
         "outcome",
         "drawOffer",
         "lastMove",
+        "playedCards",
       ])
     )
       return false;
@@ -1004,6 +1009,12 @@ export function validateState(value: unknown): value is GameState {
           return false;
         allCardIds.add(c.id);
       }
+    }
+    if (s.playedCards !== undefined) {
+      const discardedIds = new Set([...s.discards.white, ...s.discards.black].map(card => card.id));
+      if (!Array.isArray(s.playedCards) || s.playedCards.length > 62 ||
+          new Set(s.playedCards).size !== s.playedCards.length ||
+          s.playedCards.some(id => typeof id !== "string" || !discardedIds.has(id))) return false;
     }
     const effectIds = new Set<string>();
     for (const e of s.effects) {

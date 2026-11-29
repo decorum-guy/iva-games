@@ -86,6 +86,8 @@ export interface GameState {
   hands: Record<Side, Card[]>;
   decks: Record<Side, Card[]>;
   discards: Record<Side, Card[]>;
+  /** Public chronological order of played card IDs. Missing in older saves. */
+  playedCards?: string[];
   effects: Effect[];
   enPassant: EnPassant | null;
   quietPly: number;
@@ -160,6 +162,7 @@ export interface PlayerView {
   handCounts: Record<Side, number>;
   deckCounts: Record<Side, number>;
   discards: Record<Side, Card[]>;
+  playedCards?: string[];
   canClaimDraw: ("repetition" | "fiftyMoves")[];
   /** Only commands belonging to this viewer; never opponent choices. */
   legalActions: Action[];

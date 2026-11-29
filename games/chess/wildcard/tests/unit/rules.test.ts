@@ -230,6 +230,29 @@ describe("Wildcard authoritative cards and complete turns", () => {
     expect(s.hands.white).toHaveLength(5);
     expect(s.discards.white).toContainEqual(incoming);
     expect(s.hands.black).toHaveLength(4);
+    expect(s.playedCards).toEqual([]);
+  });
+  it("keeps both sides' played cards in public order without counting overflow", () => {
+    let s = hand(hand(createInitialState(67), "white", ["metamorphosis"]), "black", ["cryo"]);
+    const whiteCard = card(s, "metamorphosis");
+    s = applyCommand(s, { type: "play", cardId: whiteCard, targetId: "white-e2" }).state;
+    const blackCard = card(s, "cryo");
+    s = applyCommand(s, { type: "play", cardId: blackCard, targetId: "white-e2" }).state;
+    expect(s.playedCards).toEqual([whiteCard, blackCard]);
+    expect(projectState(s, "white").playedCards).toEqual([whiteCard, blackCard]);
+    expect(projectState(s, "black").playedCards).toEqual([whiteCard, blackCard]);
+    expect(validateState(s)).toBe(true);
+    expect(validateState({ ...s, playedCards: [whiteCard, whiteCard] })).toBe(false);
+    expect(validateState({ ...s, playedCards: [s.decks.white[0].id] })).toBe(false);
+  });
+  it("accepts an older save and starts its public pile on the next play", () => {
+    const s = hand(createInitialState(68), "white", ["metamorphosis"]);
+    delete s.playedCards;
+    expect(validateState(s)).toBe(true);
+    const played = card(s, "metamorphosis");
+    const next = applyCommand(s, { type: "play", cardId: played, targetId: "white-e2" }).state;
+    expect(next.playedCards).toEqual([played]);
+    expect(s.playedCards).toBeUndefined();
   });
   it("keeps hidden hands, queues and repeated-position secrets off every projection", () => {
     const s = createInitialState(331);
@@ -336,9 +359,11 @@ describe("new Wildcard cards", () => {
       while (s.hands[side].length < 3) s.hands[side].push(s.decks[side].shift()!);
     }
     delete s.lastMove;
+    delete s.playedCards;
     expect(validateState(s)).toBe(true);
     const after = applyCommand(s, { type: "move", pieceId: "white-e2", to: "e4" }).state;
     expect(validateState(after)).toBe(true);
+    expect(after.playedCards).toEqual([]);
     expect([...after.hands.white, ...after.decks.white, ...after.discards.white]).toHaveLength(25);
   });
 });

@@ -42,7 +42,7 @@ import {
 } from "../online/client";
 import type { RoomCredentials, RoomSnapshot } from "../online/protocol";
 import { Board2D } from "./Board2D";
-import { PlayingCard } from "./Card";
+import { CardArt, PlayingCard } from "./Card";
 import {
   CARD_TEXT,
   PIECES,
@@ -192,6 +192,10 @@ export default function App() {
   const selectedCard = view.hand.find((c) => c.id === cardId),
     cardType = selectedCard?.type,
     cardInfo = cardType ? CARD_TEXT[cardType] : null;
+  const lastPlayedId = view.playedCards?.at(-1),
+    lastPlayedSide = view.discards.white.some(c => c.id === lastPlayedId) ? "white" : "black",
+    lastPlayedCard = view.discards[lastPlayedSide].find(c => c.id === lastPlayedId),
+    playedCount = view.playedCards?.length ?? 0;
   const actions = view.legalActions,
     ours = view.viewer === view.side,
     canAct =
@@ -933,6 +937,26 @@ export default function App() {
               </small>
             </div>
             <div
+              className="played-pile"
+              role="group"
+              aria-live="polite"
+              aria-label={lastPlayedCard
+                ? `${t("Последняя сыгранная карта", "Last played card")}: ${CARD_TEXT[lastPlayedCard.type][lang][0]}, ${sideName(lang, lastPlayedSide)}. ${t("Всего", "Total")}: ${playedCount}`
+                : t("Следующая сыгранная карта появится здесь", "The next played card will appear here")}
+              title={lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][1] : undefined}
+            >
+              <div className={`played-pile-stack${lastPlayedCard ? " has-card" : ""}`} key={lastPlayedId ?? "empty"}>
+                <div className={`played-pile-face${lastPlayedCard ? ` rarity-${CARD_TEXT[lastPlayedCard.type].rarity} side-${lastPlayedSide}` : ""}`} data-card-type={lastPlayedCard?.type ?? ""}>
+                  {lastPlayedCard ? <CardArt type={lastPlayedCard.type} /> : <span>♧</span>}
+                </div>
+              </div>
+              <div className="played-pile-copy">
+                <span>{t("Общая стопка", "Shared pile")}{playedCount > 0 && ` · ${playedCount}`}</span>
+                <strong>{lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][0] : t("Ждём карту", "Waiting for a card")}</strong>
+                {lastPlayedCard && <small>{sideName(lang, lastPlayedSide)}</small>}
+              </div>
+            </div>
+            <div
               className="enemy-cards"
               aria-label={`${t("Карт соперника", "Opponent cards")}: ${view.handCounts[opposite(view.viewer ?? view.side)]}`}
             >
@@ -941,6 +965,9 @@ export default function App() {
                 (_, i) => (
                   <i key={i}>♧</i>
                 ),
+              )}
+              {view.handCounts[opposite(view.viewer ?? view.side)] > 2 && (
+                <b className="enemy-hand-count">×{view.handCounts[opposite(view.viewer ?? view.side)]}</b>
               )}
               <span>
                 {view.deckCounts[opposite(view.viewer ?? view.side)]}{" "}
