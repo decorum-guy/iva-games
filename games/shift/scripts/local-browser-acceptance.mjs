@@ -140,6 +140,12 @@ async function keysFor(page, moveX = 0, moveZ = 0, fire = false) {
 async function stop(page) { await keysFor(page); }
 async function lesson(page, role) {
   await settings(page, '2d');
+  // Exercise a saved custom binding through the real tutorial, not only its options label.
+  if (role === 'pilot') {
+    await page.getByRole('button', { name: /^(Настройки|Settings)$/ }).click();
+    await page.locator('.shift-bindings button').filter({ hasText: /Батарея|Battery/ }).click();
+    await page.keyboard.press('f'); await page.keyboard.press('Escape');
+  }
   await page.getByRole('button', { name: role === 'pilot' ? /Урок пилота|Pilot lesson/ : /Урок штурмана|Navigator lesson/ }).click();
   await page.locator('.shift-match').waitFor(); await focusScene(page);
   const seen = new Set(), started = Date.now(); let lastStep = -1, lastActionTick = -1000, rideObserved = false, arrowFocusChecked = false;
@@ -184,8 +190,9 @@ async function lesson(page, role) {
         else target = { spaceId: 'O', x: 0, z: 1.3 };
       }
       if (step === 2) {
+        if (!(await page.locator('.shift-lesson').innerText()).includes('F')) defect('Pilot lesson ignores the saved interaction key', 'Battery key isF, guidance must showF');
         target = { spaceId: 'O', x: 0, z: 0 };
-        if (lineOfSight(v.settings.arena, v.board, actor, target, v.motion, v.tick, .85) && v.tick - lastActionTick > 4) { await page.keyboard.press('e'); lastActionTick = v.tick; }
+        if (lineOfSight(v.settings.arena, v.board, actor, target, v.motion, v.tick, .85) && v.tick - lastActionTick > 4) { await page.keyboard.press('f'); lastActionTick = v.tick; }
       }
       if (step === 4) target = goalPosition(v.goalSpace);
       const point = target ? pilotWaypoint(v, actor, target) : { x: actor.x, z: actor.z };
@@ -246,6 +253,11 @@ async function uiSweep() {
     if (await page.getByRole('status').filter({ hasText: 'That key is already used by the controls' }).count()) defect('Successful rebinding kept an obsolete warning', 'Battery→F after rejected reserved keys');
     log('Fixed fire, shift and arrow controls cannot be rebound to battery; free keys remain available');
     await snap(page, 'settings-en-130');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /How the match works/ }).click();
+    if (!(await page.locator('.shift-help').innerText()).includes('press F')) defect('Match guide ignores the saved interaction key', 'Battery key isF, guide must showF');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('button', { name: 'Reset settings', exact: true }).click(); await page.getByLabel('Floor view').selectOption('2d'); await page.keyboard.press('Escape');
     for (const arena of ['Crane Foundry', 'Calibration', 'Module Depot']) await page.locator('.shift-arena-picker button').filter({ hasText: arena }).click();
     await page.getByRole('button', { name: '3×3', exact: true }).click(); await page.getByLabel(/^Bots/).selectOption('hard'); await page.getByLabel('Rotate roles each round').uncheck();
