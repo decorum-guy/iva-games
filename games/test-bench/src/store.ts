@@ -5,17 +5,42 @@ import type { BenchState } from './types';
 
 export interface MatchRow { match_id:string;start_command_id:string;room_id:string;request_hash:string;state:string }
 export interface ReceiptRow { request_hash:string;response:string }
+const BUSY_TIMEOUT_MS=5000;
+const startupWait=new Int32Array(new SharedArrayBuffer(4));
 export class BenchStore {
   private readonly db:Database.Database;
   constructor(path:string){
     if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});
-    this.db=new Database(path);if(path!==':memory:')chmodSync(path,0o600);
-    this.db.pragma('busy_timeout = 5000');this.db.pragma('journal_mode = WAL');this.db.pragma('foreign_keys = ON');
-    this.db.exec(`CREATE TABLE IF NOT EXISTS test_bench_schema(singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL);
+    this.db=new Database(path);
+    try{
+      if(path!==':memory:')chmodSync(path,0o600);
+      // Concurrent first-open journal transitions can return SQLITE_BUSY
+      // immediately: SQLite cannot always invoke its busy handler while
+      // upgrading a read lock. Retry the idempotent startup after releasing
+      // that statement, within the same five-second bound used at runtime.
+      this.db.pragma('busy_timeout = 0');
+      const deadline=performance.now()+BUSY_TIMEOUT_MS;
+      for(;;){
+        try{
+          this.db.pragma('journal_mode = WAL');this.db.pragma('foreign_keys = ON');
+          this.db.exec(`CREATE TABLE IF NOT EXISTS test_bench_schema(singleton INTEGER PRIMARY KEY CHECK(singleton=1), version INTEGER NOT NULL);
       INSERT OR IGNORE INTO test_bench_schema VALUES(1,1);
       CREATE TABLE IF NOT EXISTS test_bench_matches(match_id TEXT PRIMARY KEY,start_command_id TEXT NOT NULL UNIQUE,room_id TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL,state TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS test_bench_receipts(match_id TEXT NOT NULL REFERENCES test_bench_matches(match_id),participant_id TEXT NOT NULL,action_id TEXT NOT NULL,request_hash TEXT NOT NULL,response TEXT NOT NULL,PRIMARY KEY(match_id,participant_id,action_id));`);
-    const version=this.db.prepare('SELECT version FROM test_bench_schema WHERE singleton=1').get() as {version:number};if(version.version!==1){this.db.close();throw new Error('Unsupported Test Bench database schema');}
+          break;
+        }catch(error){
+          const remaining=deadline-performance.now();
+          if((error as {code?:string}).code!=='SQLITE_BUSY'||remaining<=0)throw error;
+          Atomics.wait(startupWait,0,0,Math.min(10,remaining));
+        }
+      }
+      this.db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+      const version=this.db.prepare('SELECT version FROM test_bench_schema WHERE singleton=1').get() as {version:number};
+      if(version.version!==1)throw new Error('Unsupported Test Bench database schema');
+    }catch(error){
+      try{this.db.close();}catch{/* Preserve the original startup failure. */}
+      throw error;
+    }
   }
   read(matchId:string):MatchRow|undefined{return this.db.prepare('SELECT * FROM test_bench_matches WHERE match_id=?').get(matchId) as MatchRow|undefined;}
   byStartOrRoom(startId:string,roomId:string):MatchRow|undefined{return this.db.prepare('SELECT * FROM test_bench_matches WHERE start_command_id=? OR room_id=?').get(startId,roomId) as MatchRow|undefined;}
