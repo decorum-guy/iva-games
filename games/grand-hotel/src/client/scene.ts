@@ -17,6 +17,7 @@ interface PropRecord {
   color: string;
   scaleKey: string;
   entity: Entity;
+  highlight?: THREE.Sprite;
 }
 interface GuestRecord {
   rig: CharacterRig;
@@ -405,6 +406,7 @@ export class HotelScene {
     const gameId = view.arena.gameId;
     const root = new THREE.Group();
     let model: THREE.Group;
+    let highlight: THREE.Sprite | undefined;
     if (e.kind === 'rope') {
       model = new THREE.Group();
       const geometry = new THREE.BufferGeometry();
@@ -434,6 +436,17 @@ export class HotelScene {
       if (!['actor', 'squad', 'passenger'].includes(e.kind)) this.art.batchStatic(model);
       this.normaliseProp(model, e, gameId);
       root.add(model);
+      if (gameId === 'silent-cinema' && e.id.startsWith('film-')) {
+        highlight = this.art.label('★', HOTEL_PALETTE.lightGold, '#101c26', 0.65);
+        highlight.name = 'film-highlight';
+        highlight.position.y = new THREE.Box3().setFromObject(model).max.y + 0.3;
+        // label() owns its material; props keep their shared materials untouched.
+        highlight.material.depthTest = false;
+        highlight.renderOrder = 20;
+        highlight.visible = false;
+        highlight.raycast = () => {};
+        root.add(highlight);
+      }
       if (e.label && e.kind !== 'scenery') {
         const levers = view.arena.data.levers;
         const translated = Array.isArray(levers)
@@ -453,6 +466,10 @@ export class HotelScene {
           e.kind === 'hoop' ? 0.6 : e.id.startsWith('lever-') ? 1.35 : 0.65,
         );
         label.position.set(0, (e.sy ?? 1) + 0.2, 0);
+        if (gameId === 'prompter' && e.id.startsWith('lever-')) {
+          label.name = 'prompter-mechanism-caption';
+          label.material.depthTest = false;
+        }
         root.add(label);
       }
       if (e.kind === 'scenery' || e.kind === 'hazard') {
@@ -496,6 +513,7 @@ export class HotelScene {
       color: e.color ?? '',
       scaleKey: `${e.sx}:${e.sy}:${e.sz}`,
       entity: e,
+      highlight,
     };
   }
   private updateProp(record: PropRecord, e: Entity, dt: number, view: HotelView): void {
@@ -512,6 +530,10 @@ export class HotelScene {
     root.rotation.y +=
       Math.atan2(Math.sin(angle - root.rotation.y), Math.cos(angle - root.rotation.y)) * alpha;
     root.visible = e.data?.hidden !== true;
+    if (view.arena.gameId === 'prompter' && e.id.startsWith('lever-')) {
+      const caption = root.getObjectByName('prompter-mechanism-caption');
+      if (caption) caption.visible = view.arena.elapsed >= tNumber(view.arena.data, 'obscuredUntil');
+    }
     if (e.kind === 'rope') {
       const guest = e.owner ? this.guests.get(e.owner) : undefined;
       if (guest) chandelierGripPosition(guest.rig, this.ropeEnd);
@@ -644,8 +666,7 @@ export class HotelScene {
           root.position.set(owner.x - 0.4, owner.y + 0.08, owner.z + 0.1);
         }
       }
-      if (e.data?.highlight === true && !this.reducedMotion)
-        root.position.y += Math.abs(Math.sin(this.time * 4)) * 0.12;
+      if (record.highlight) record.highlight.visible = e.data?.highlight === true;
     }
     const hovered = this.hovered === e.id;
     if (hovered && e.interactive && !this.reducedMotion)

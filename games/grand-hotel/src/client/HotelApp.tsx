@@ -1768,9 +1768,19 @@ function GameControls({
                   {t('Попыток осталось', 'Attempts left')}:{' '}
                   {4 - ((a.data.shownClip as CinemaClip)?.attempts || 0)}
                 </p>
+                {!!props.props?.length && (
+                  <p className="hotel-small-note">
+                    {t('Подсказка зрителю вашего фильма', 'Hint for the viewer of your film')}
+                  </p>
+                )}
                 <div className="hotel-action-row">
                   {props.props?.map((prop) => (
-                    <button key={prop} onClick={() => act({ kind: 'highlight', target: prop })}>
+                    <button
+                      key={prop}
+                      aria-pressed={props.highlight === prop}
+                      className={props.highlight === prop ? 'selected' : ''}
+                      onClick={() => act({ kind: 'highlight', target: prop })}
+                    >
                       {t('Подсветить', 'Highlight')} {label(PROP_NAMES, prop, l)}
                     </button>
                   ))}
