@@ -439,7 +439,9 @@ export class HotelScene {
       if (gameId === 'silent-cinema' && e.id.startsWith('film-')) {
         highlight = this.art.label('★', HOTEL_PALETTE.lightGold, '#101c26', 0.65);
         highlight.name = 'film-highlight';
-        highlight.position.y = new THREE.Box3().setFromObject(model).max.y + 0.3;
+        const bounds = new THREE.Box3().setFromObject(model);
+        // Keep the hint beside its prop, below the separate guest-name row.
+        highlight.position.set(bounds.min.x - 0.32, (bounds.min.y + bounds.max.y) / 2, 0);
         // label() owns its material; props keep their shared materials untouched.
         highlight.material.depthTest = false;
         highlight.renderOrder = 20;
