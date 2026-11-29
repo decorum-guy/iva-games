@@ -22,6 +22,7 @@ import {
   sendCommand,
 } from "../online/client";
 import type { RoomSession, RoomSnapshot } from "../online/protocol";
+import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
@@ -168,6 +169,13 @@ export function App() {
       }
     }
   }, [screen, training, mode]);
+  const activeRoom = useRef<string | null>(session?.roomId ?? null);
+  const receiveSnapshot = useCallback((incoming: RoomSnapshot) => {
+    if (incoming.roomId !== activeRoom.current) return;
+    setRoom((previous) =>
+      adoptSnapshot(previous, incoming, activeRoom.current),
+    );
+  }, []);
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),
@@ -228,17 +236,14 @@ export function App() {
     }
   }, [state, past, saved, mode, lang]);
   useEffect(() => {
+    activeRoom.current = session?.roomId ?? null;
     if (!session) return;
     let cancelled = false;
     async function poll() {
       try {
         const next = await readRoom(session!);
         if (cancelled) return;
-        setRoom((old) =>
-          !old || old.revision !== next.revision || old.status !== next.status
-            ? next
-            : old,
-        );
+        receiveSnapshot(next);
         setConnected(true);
       } catch {
         if (!cancelled) setConnected(false);
@@ -457,6 +462,7 @@ export function App() {
         );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
+      activeRoom.current = s.roomId;
       setSession(s);
       setRoom(next);
       setMode("online");
@@ -1376,6 +1382,7 @@ export function App() {
                         return;
                       }
                       const snapshot = await readRoom(previous);
+                      activeRoom.current = previous.roomId;
                       setSession(previous);
                       setRoom(snapshot);
                       setMode("online");
