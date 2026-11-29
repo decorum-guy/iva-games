@@ -3,9 +3,9 @@
 set -euo pipefail
 umask 077
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-read -r district_rules district_content bench_rules bench_content < <(
+read -r district_rules district_content bench_rules bench_content shift_rules shift_content < <(
   cd "$script_dir/../.."
-  node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion);'
+  node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench, expectedShiftProfile as shift } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion, shift?.rulesVersion ?? "-", shift?.contentVersion ?? "-");'
 )
 fixture="$(mktemp)"
 cleanup() {
@@ -73,12 +73,22 @@ wait_healthy() {
 
 # Passed over stdin to Node in /app so imports resolve to runtime deps.
 cat > "$fixture" <<'NODE'
+// Expected source manifest is embedded as data, not copied into the image's assets.
+const shiftManifest =
+NODE
+if [[ "$shift_rules" != '-' ]]; then
+  cat "$script_dir/../../games/shift/assets-manifest.json" >> "$fixture"
+else
+  printf 'null\n' >> "$fixture"
+fi
+cat >> "$fixture" <<'NODE'
+;
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, constants, readFileSync, writeFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
-const [kind, phase, districtRules, districtContent, benchRules, benchContent] = process.argv.slice(2);
+const [kind, phase, districtRules, districtContent, benchRules, benchContent, shiftRules, shiftContent] = process.argv.slice(2);
 assert.ok(['chess', 'platform'].includes(kind));
 assert.ok(['initial', 'restored'].includes(phase));
 assert.equal(process.env.NODE_ENV, 'production');
@@ -164,6 +174,28 @@ if (kind === 'platform') {
     assert.equal(data.length, asset.bytes, `${asset.id}: production asset size`);
     assert.equal(createHash('sha256').update(data).digest('hex'), asset.sha256, `${asset.id}: production asset hash`);
   }
+  const shiftRegistration = registry.games.find(game => game.gameId === 'shift' && game.roomStatus === 'runtime');
+  if (shiftRegistration) {
+    assert.notEqual(shiftRules, '-', 'The source release must declare Shift versions');
+    const shift = catalogue.games.find(game => game.gameId === 'shift');
+    assert.ok(shift, 'The production image must register Shift');
+    assert.equal(shift.status, 'available');
+    assert.equal(shift.collectionId, shiftRegistration.collectionId);
+    assert.equal(shift.supportsBots, true);
+    assert.equal(shift.minPlayers, shiftRegistration.minPlayers);
+    assert.equal(shift.maxPlayers, shiftRegistration.maxPlayers);
+    assert.equal(shift.rulesVersion, shiftRules);
+    assert.equal(shift.contentVersion, shiftContent);
+    assert.match((await get('/shift')).headers.get('content-type') ?? '', /text\/html/);
+    assert.ok(shiftManifest?.assets.some(asset => asset.path.endsWith('/drone-teal.glb')));
+    assert.ok(shiftManifest.assets.some(asset => asset.path.endsWith('/pickup.wav')));
+    for (const asset of shiftManifest.assets) {
+      assert.ok(asset.path.startsWith('/shift-assets/'), 'Shift assets must remain local');
+      const data = Buffer.from(await (await get(asset.path)).arrayBuffer());
+      assert.equal(data.length, asset.bytes, `${asset.id}: production Shift asset size`);
+      assert.equal(createHash('sha256').update(data).digest('hex'), asset.sha256, `${asset.id}: production Shift asset hash`);
+    }
+  }
   if (phase === 'initial') {
     const response = await get('/api/platform/v1/session');
     assert.match(response.headers.get('set-cookie') ?? '', /__Host-iva_session=/);
@@ -226,7 +258,8 @@ const databases = kind === 'chess'
   ? chess.filter(game => game.chess.database).map(game => [game.chess.database.file, ['guests', 'rooms', 'commands'], 'guests'])
   : [
       ['platform.sqlite', ['players', 'web_sessions', 'rooms', 'invitations'], 'web_sessions'],
-      ['platform-lab.sqlite', ['matches', 'action_receipts', 'district_schema', 'district_matches', 'district_action_receipts', 'test_bench_schema', 'test_bench_matches', 'test_bench_receipts'], 'matches'],
+      ['platform-lab.sqlite', ['matches', 'action_receipts', 'district_schema', 'district_matches', 'district_action_receipts', 'test_bench_schema', 'test_bench_matches', 'test_bench_receipts',
+        ...(registry.games.some(game => game.gameId === 'shift' && game.roomStatus === 'runtime') ? ['shift_schema', 'shift_matches', 'shift_receipts'] : [])], 'matches'],
     ];
 const counts = {};
 for (const [file, expectedTables, countTable] of databases) {
@@ -273,7 +306,7 @@ for attempt in {1..30}; do
   sleep 0.1
 done
 test "$client_ready" = true
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" initial "$district_rules" "$district_content" "$bench_rules" "$bench_content" < "$fixture"
+docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" initial "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" < "$fixture"
 # The client removes this marker on any response, close, error or exit. Check
 # again after the API/static/SQLite fixture, immediately before sending SIGTERM.
 docker exec "$SMOKE_CONTAINER" test -f /tmp/iva-shutdown-client.ready
@@ -284,6 +317,6 @@ docker rm "$SMOKE_CONTAINER" >/dev/null
 # A new container uses the same named volume; no fixture DB is imported.
 start_runtime
 wait_healthy
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" restored "$district_rules" "$district_content" "$bench_rules" "$bench_content" < "$fixture"
+docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" restored "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" < "$fixture"
 docker stop --timeout 60 "$SMOKE_CONTAINER" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$SMOKE_CONTAINER")" = 0
