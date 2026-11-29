@@ -9,10 +9,10 @@ export function createGame(_seed?: number): State {
     const offset = color === 'white' ? 0 : 56, pawnOffset = color === 'white' ? 8 : 48;
     for (let f = 0; f < 8; f++) for (const [at, kind] of [[offset + f, back[f]], [pawnOffset + f, 'P']] as [number, Kind][]) board[at] = { color, components: [{ id: color[0] + squareName(at), kind, moved: false, origin: at }] };
   }
-  return finalizeFixture({ version: 'chimera@1', board, turn: 'white', ply: 0, quietPly: 0, enPassant: null, repetitions: {}, history: [], result: null });
+  return finalizeFixture({ version: 'chimera@1', board, turn: 'white', ply: 0, quietPly: 0, enPassant: null, drawOffer: null, repetitions: {}, history: [], result: null });
 }
 export function finalizeFixture(state: State): State { const copy = structuredClone(state); copy.repetitions = { [positionKey(copy)]: 1 }; return copy; }
-export function actionKey(action: Action): string { return action.kind === 'resign' || action.kind === 'claim-draw' ? action.kind : [action.kind, action.from, action.to, action.componentId ?? '', action.promotion ?? ''].join(':'); }
+export function actionKey(action: Action): string { return !('from' in action) ? action.kind : [action.kind, action.from, action.to, action.componentId ?? '', action.promotion ?? ''].join(':'); }
 function pathClear(board: State['board'], from: number, to: number): boolean {
   const dx = Math.sign(file(to) - file(from)), dy = Math.sign(rank(to) - rank(from)); let x = file(from) + dx, y = rank(from) + dy;
   while (x !== file(to) || y !== rank(to)) { if (board[y * 8 + x]) return false; x += dx; y += dy; } return true;
@@ -92,7 +92,7 @@ function transition(state: State, move: Move): State {
       board[rookAt] = null; board[move.from + side] = { color: rook.color, components: rook.components.map(c => ({ ...c, moved: true })) };
     }
   }
-  return { ...state, board, turn: opposite(state.turn), ply: state.ply + 1, quietPly: pawn || captured ? 0 : state.quietPly + 1, enPassant, result: null };
+  return { ...state, board, turn: opposite(state.turn), ply: state.ply + 1, quietPly: pawn || captured ? 0 : state.quietPly + 1, enPassant, drawOffer: null, result: null };
 }
 export function legalMoves(state: State): Move[] { return state.result ? [] : pseudoActions(state).filter(move => !inCheck(transition(state, move), state.turn)); }
 export function canClaimDraw(state: State): boolean { return !state.result && (state.quietPly >= 100 || (state.repetitions[positionKey(state)] ?? 0) >= 3); }
@@ -107,9 +107,13 @@ export function positionKey(state: State): string {
   return 'chimera@1|' + state.turn + '|' + board + '|' + ep;
 }
 export function resign(state: State, color: Color): State { if (state.result) throw new Error('Game is finished'); return { ...state, result: { winner: opposite(color), reason: 'resignation' } }; }
+export function offerDraw(state: State, color: Color): State { if (state.result) throw new Error('Game is finished'); if (state.drawOffer && state.drawOffer !== color) throw new Error('Respond to the existing offer'); return { ...state, drawOffer: color }; }
+export function acceptDraw(state: State, color: Color): State { if (state.result || state.drawOffer !== opposite(color)) throw new Error('No opponent draw offer'); return { ...state, drawOffer: null, result: { winner: null, reason: 'agreement' } }; }
 export function applyAction(state: State, action: Action): State {
   if (state.result) throw new Error('Game is finished');
   if (action.kind === 'resign') return resign(state, state.turn);
+  if (action.kind === 'offer-draw') return offerDraw(state, state.turn);
+  if (action.kind === 'accept-draw') return acceptDraw(state, state.turn);
   if (action.kind === 'claim-draw') { if (!canClaimDraw(state)) throw new Error('Draw cannot be claimed'); return { ...state, result: { winner: null, reason: state.quietPly >= 100 ? 'quiet' : 'repetition' } }; }
   const chosen = legalMoves(state).find(a => actionKey(a) === actionKey(action)); if (!chosen) throw new Error('Illegal command'); return applyLegalMove(state, chosen);
 }
@@ -131,6 +135,7 @@ export function material(state: State, color: Color): number { return state.boar
 export function validateState(value: unknown): value is State {
   if (!value || typeof value !== 'object') return false; const s = value as State;
   if (s.version !== 'chimera@1' || !['white', 'black'].includes(s.turn) || !Array.isArray(s.board) || s.board.length !== 64 || !Number.isSafeInteger(s.ply) || s.ply < 0 || !Number.isSafeInteger(s.quietPly) || s.quietPly < 0 || !Array.isArray(s.history) || !s.repetitions || typeof s.repetitions !== 'object' || Object.values(s.repetitions).some(n => !Number.isSafeInteger(n) || n < 1)) return false;
+  if (![null, 'white', 'black'].includes(s.drawOffer) || s.history.some(e => !e || !Number.isSafeInteger(e.ply) || e.ply < 1 || typeof e.notation !== 'string' || !Array.isArray(e.captured) || e.captured.some(k => !TYPES.includes(k)) || !e.action || typeof e.action !== 'object' || !['move', 'fuse', 'split', 'resign', 'claim-draw', 'offer-draw', 'accept-draw'].includes(e.action.kind))) return false;
   const ids = new Set<string>(), kings = { white: 0, black: 0 };
   for (let at = 0; at < 64; at++) {
     const unit = s.board[at]; if (unit === null) continue;
@@ -144,7 +149,7 @@ export function validateState(value: unknown): value is State {
   if (s.result !== null && (!s.result || ![null, 'white', 'black'].includes(s.result.winner) || !['checkmate', 'stalemate', 'kings', 'repetition', 'quiet', 'resignation', 'agreement'].includes(s.result.reason))) return false;
   if (s.enPassant !== null) {
     const ep = s.enPassant;
-    if (!ep || !Number.isInteger(ep.target) || !Number.isInteger(ep.victim) || ep.target < 0 || ep.target > 63 || ep.victim < 0 || ep.victim > 63 || s.board[ep.target] || Math.abs(ep.target - ep.victim) !== 8) return false;
+    if (!ep || !Number.isInteger(ep.target) || !Number.isInteger(ep.victim) || ep.target < 0 || ep.target > 63 || ep.victim < 0 || ep.victim > 63 || s.board[ep.target] || ep.target !== ep.victim + (s.turn === 'white' ? 8 : -8) || rank(ep.target) !== (s.turn === 'white' ? 5 : 2)) return false;
     const victim = s.board[ep.victim]; if (victim?.color !== opposite(s.turn) || victim.components.length !== 1 || victim.components[0].id !== ep.id || victim.components[0].kind !== 'P') return false;
   }
   return true;
