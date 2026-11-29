@@ -314,6 +314,12 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   const hazard=a.botThreat,threatDistance=hazard?distanceXZ(a.position,hazard.position):Infinity;
   const down=s.actors.filter(b=>b.id!==a.id&&b.status==='downed'&&isVisible(s,level,a,b.position,0.5)).sort((b,c)=>distance(a.position,b.position)-distance(a.position,c.position))[0];
   if(down)a.botRescue={id:down.id,position:copy(down.position),until:s.time+Math.min(down.downedRemaining,20)};
+  else {
+   // Help marks are public observations, including behind a corner. Keep their
+   // reported point and lifetime; never substitute an unseen teammate position.
+   const help=s.marks.filter(m=>m.kind==='help'&&m.actorId!==a.id&&m.expiresAt>s.time&&actor(s,m.actorId)?.status==='downed').at(-1);
+   if(help)a.botRescue={id:help.actorId,position:copy(help.position),until:help.expiresAt};
+  }
   if(a.botRescue&&(a.botRescue.until<=s.time||actor(s,a.botRescue.id)?.status!=='downed'))a.botRescue=null;
   const rescueUnsafe=Boolean(hazard&&a.botRescue&&distanceXZ(hazard.position,a.botRescue.position)<5.5);
   // A held rescue must be interrupted if the actual permitted threat arrives.
