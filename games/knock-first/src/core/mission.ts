@@ -340,6 +340,15 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   if(battery){
    a.botIntent='deliver';const slot=level.sockets.findIndex((_,i)=>!s.sockets[i]);if(slot<0){botCommand(s,a,{type:'drop'});continue;}
    if(nearSocket(level,battery,slot)>=0){botCommand(s,a,{type:'install',socket:slot});continue;}
+   // Offer the actual empty grip briefly when a visible player approaches it.
+   // Existing danger decisions stay first; a bystander cannot stop delivery forever.
+   const freeHandle=battery.holders.findIndex(id=>id===null);
+   const offerAge=s.time-(a.botGripOfferAt??-Infinity);
+   if(freeHandle>=0&&(offerAge<1.5||offerAge>=8)){
+    const feet=batteryHandlePositions(battery,true)[freeHandle];
+    const partner=s.actors.find(p=>p.kind==='human'&&!p.assistant&&p.connected&&p.status==='active'&&!p.carrying&&distance(p.position,feet)<1.8&&isVisible(s,level,a,p.position,1.2));
+    if(partner){if(offerAge>=8)a.botGripOfferAt=s.time;a.botIntent='offerGrip';botInput(s,a,{x:0,z:0});continue;}
+   }
    steerBot(s,level,a,level.sockets[slot]);continue;
   }
   if(s.sockets.every(Boolean)){const target=level.spawns[a.seatIndex]??level.spawns[0];a.botIntent='return';if(distanceXZ(a.position,target)>0.5)steerBot(s,level,a,target);else botInput(s,a,{x:0,z:0});continue;}
