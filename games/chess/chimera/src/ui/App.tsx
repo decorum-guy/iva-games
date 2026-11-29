@@ -133,7 +133,13 @@ export function App() {
     [screen, setScreen] = useState<"home" | "play">("home");
   const [modal, setModal] = useState<
       "settings" | "friends" | "rules" | "history" | "replace" | null
-    >(new URLSearchParams(location.search).has("room") ? "friends" : null),
+    >(
+      new URLSearchParams(location.search).get("room") &&
+        new URLSearchParams(location.search).get("room") !==
+          readSession()?.roomId
+        ? "friends"
+        : null,
+    ),
     [selected, setSelected] = useState<number | null>(null),
     [operation, setOperation] = useState<Move["kind"]>("move"),
     [componentId, setComponentId] = useState<string | null>(null),
@@ -483,6 +489,7 @@ export function App() {
         );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
+      window.history.replaceState(null, "", location.pathname);
       activeRoom.current = s.roomId;
       setSession(s);
       latestRoom.current = next;

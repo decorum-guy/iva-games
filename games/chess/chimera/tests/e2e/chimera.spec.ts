@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createGame } from "../../src/core";
 async function flat(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
   await page.getByLabel("Вид доски").selectOption("2d");
@@ -127,4 +128,61 @@ test("real WebGL renders original models and can switch to 2D", async ({
   await expect(
     page.getByRole("grid", { name: "Шахматная доска" }),
   ).toBeVisible();
+});
+
+test("a joined invitation reload resumes without opening the join dialog", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "chimera.settings.v1",
+      JSON.stringify({
+        lang: "en",
+        view: "2d",
+        volume: 0,
+        color: "white",
+        level: 4,
+        reduced: true,
+      }),
+    );
+    localStorage.setItem(
+      "chimera.room.v1",
+      JSON.stringify({
+        roomId: "resume-test",
+        token: "test-seat-token",
+        side: "black",
+      }),
+    );
+    localStorage.setItem("chimera.active-mode.v1", "online");
+  });
+  await page.route("**/api/chimera/rooms/resume-test", (route) =>
+    route.fulfill({
+      json: {
+        roomId: "resume-test",
+        side: "black",
+        revision: 2,
+        state: createGame(),
+        players: {
+          white: { name: "White friend" },
+          black: { name: "Black friend" },
+        },
+        status: "playing",
+      },
+    }),
+  );
+  await page.goto("/?room=resume-test");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.locator(".player-strip").first()).toHaveAttribute(
+    "data-player",
+    "white",
+  );
+  await expect(page.locator(".player-strip").last()).toHaveAttribute(
+    "data-player",
+    "black",
+  );
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByText("Black friend", { exact: true })).toBeVisible();
 });
