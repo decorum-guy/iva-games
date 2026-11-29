@@ -252,7 +252,7 @@ button.primary:hover:not(:disabled) {
   padding: 0 28px 12px;
 }
 .opponent-row {
-  height: 57px;
+  height: 70px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -263,6 +263,94 @@ button.primary:hover:not(:disabled) {
   display: grid;
   grid-template-columns: 30px 1fr;
   column-gap: 10px;
+  min-width: 0;
+}
+.played-pile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 260px;
+  min-width: 0;
+  height: 60px;
+  padding: 3px 9px 3px 6px;
+  background: #0e302bb8;
+  border: 1px solid #ae93605e;
+  border-radius: 7px;
+  box-shadow: inset 0 1px #f1d9a019, 0 2px 6px #08231f44;
+}
+.played-pile-stack {
+  position: relative;
+  flex: 0 0 52px;
+  height: 53px;
+}
+.played-pile-stack:before,
+.played-pile-stack:after {
+  content: "";
+  position: absolute;
+  width: 39px;
+  height: 49px;
+  top: 2px;
+  left: 3px;
+  border: 1px solid #b39768;
+  border-radius: 3px;
+  background: #243b35;
+}
+.played-pile-stack:before {
+  transform: rotate(-11deg) translate(-2px, 1px);
+}
+.played-pile-stack:after {
+  transform: rotate(7deg) translate(5px, 1px);
+}
+.played-pile-face {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 50px;
+  top: 1px;
+  left: 5px;
+  color: #d6bd83;
+  background: #284b40;
+  border: 1px solid #d0b475;
+  border-radius: 3px;
+  box-shadow: 0 2px 5px #071a17a8;
+}
+.played-pile-face:not([data-card-type=""]) {
+  color: #536458;
+  background: #233d35;
+}
+.played-pile-face.rarity-0 { background: #f0e1bd; color: #666047; }
+.played-pile-face.rarity-1 { background: #e3e5ce; color: #457785; }
+.played-pile-face.rarity-2 { background: #e6d4cc; color: #8e5c5d; }
+.played-pile-face.rarity-3 { background: #e4c68c; color: #72512f; }
+.played-pile-face.side-black { border-color: #8d4560; }
+.played-pile-face svg { width: 35px; height: 39px; }
+.played-pile-face > span { font-size: 23px; }
+.played-pile-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.1;
+}
+.played-pile-copy span { color: #bbad8d; font-size: 10px; }
+.played-pile-copy strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: #f2dfb9;
+}
+.played-pile-copy small { color: #b9c8b4; font-size: 10px; }
+.played-pile-stack.has-card { animation: wildcard-card-land 0.42s ease-out both; }
+@keyframes wildcard-card-land {
+  from { opacity: 0.45; transform: translateY(-13px) rotate(-8deg) scale(1.15); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
 }
 .opponent-row strong {
   font-size: 14px;
@@ -284,7 +372,9 @@ button.primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
+.enemy-hand-count { display: none; }
 .enemy-cards i {
   display: grid;
   place-items: center;
@@ -1066,8 +1156,11 @@ button.primary:hover:not(:disabled) {
     padding: 0 8px 5px;
   }
   .opponent-row {
-    height: 44px;
+    height: 92px;
     padding: 4px 4px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 38px 46px;
   }
   .opponent-row strong {
     font-size: 12px;
@@ -1075,14 +1168,48 @@ button.primary:hover:not(:disabled) {
   .opponent-row small {
     font-size: 9px;
   }
+  .opponent-row > div:first-child {
+    grid-template-columns: 23px minmax(0, 1fr);
+    column-gap: 5px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .opponent-row > div:first-child strong,
+  .opponent-row > div:first-child small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .played-pile {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    width: 250px;
+    max-width: 100%;
+    height: 45px;
+    gap: 8px;
+    padding: 1px 6px;
+    margin: 0;
+  }
+  .played-pile-stack { flex-basis: 40px; height: 42px; }
+  .played-pile-stack:before,
+  .played-pile-stack:after { width: 31px; height: 39px; }
+  .played-pile-face { width: 32px; height: 40px; left: 4px; }
+  .played-pile-face svg { width: 28px; height: 30px; }
+  .played-pile .played-pile-copy span,
+  .played-pile .played-pile-copy small { font-size: 9px; }
+  .played-pile .played-pile-copy strong { font-size: 14px; }
   .player-token {
     font-size: 25px;
   }
+  .enemy-cards { gap: 2px; grid-column: 2; grid-row: 1; justify-self: end; }
   .enemy-cards i {
     width: 18px;
     height: 24px;
     font-size: 13px;
   }
+  .enemy-cards i:nth-child(n+3) { display: none; }
+  .enemy-hand-count { display: inline; font-size: 10px; color: #d9c899; }
   .enemy-cards span {
     font-size: 9px;
     max-width: 45px;
@@ -1316,6 +1443,14 @@ button.primary:hover:not(:disabled) {
   .opponent-row {
     height: 35px;
   }
+  .played-pile { height: 33px; }
+  .played-pile-stack { flex-basis: 31px; height: 30px; }
+  .played-pile-stack:before,
+  .played-pile-stack:after { width: 24px; height: 27px; }
+  .played-pile-face { width: 25px; height: 28px; left: 4px; }
+  .played-pile-face svg { width: 22px; height: 23px; }
+  .played-pile-copy span,
+  .played-pile-copy small { display: none; }
   .hand-row {
     height: 115px;
     min-height: 115px;

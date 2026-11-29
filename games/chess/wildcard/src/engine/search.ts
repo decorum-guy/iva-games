@@ -53,6 +53,7 @@ export function sampleBelief(view: PlayerView, seed: number): GameState {
     outcome: view.outcome,
     drawOffer: view.drawOffer,
     lastMove: view.lastMove ?? null,
+    playedCards: [...(view.playedCards ?? [])],
     repetition: {},
   });
   for (const side of ["white", "black"] as const) {
