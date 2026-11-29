@@ -80,9 +80,9 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 12532,
-    "bytes": 451280,
-    "meshPrimitives": 2,
+    "triangles": 21104,
+    "bytes": 1756240,
+    "meshPrimitives": 5,
     "dimensionsXYZ": [
       0.478,
       2.65,
