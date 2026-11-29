@@ -1,5 +1,5 @@
 import { DECK, PROMOTIONS, RULES_VERSION, RuleError } from './types'
-import type { Action, Card, CardAction, CardType, Command, Effect, GameEvent, GameState, Move, Piece, PieceInput, PlayerView, Promotion, Side, Square, Transition } from './types'
+import type { Action, Card, CardAction, CardType, Command, Effect, GameEvent, GameState, Move, Piece, PieceInput, PlayerView, Side, Square, Transition } from './types'
 import { DIAG, KING, KNIGHT, ORTHO, direction, file, offset, opposite, rank, squareAt, validSquare } from './geometry'
 const sides:Side[]=['white','black']
 const fail=(code:string):never=>{throw new RuleError(code)}
@@ -190,14 +190,38 @@ export function projectState(s:GameState,viewer:Side|null):PlayerView {
  return{rulesVersion:s.rulesVersion,pieces:s.pieces.map(p=>({...p})),side:s.side,turnSerial:s.turnSerial,effects:s.effects.map(e=>({...e,pieceIds:[...e.pieceIds]})),enPassant:s.enPassant?{...s.enPassant}:null,quietPly:s.quietPly,outcome:s.outcome?{...s.outcome}:null,drawOffer:s.drawOffer,viewer,hand:viewer?s.hands[viewer].map(c=>({...c})):[],handCounts:{white:s.hands.white.length,black:s.hands.black.length},deckCounts:{white:s.decks.white.length,black:s.decks.black.length},discards:{white:s.discards.white.map(c=>({...c})),black:s.discards.black.map(c=>({...c}))},canClaimDraw:viewer===s.side?[...s.quietPly>=100?['fiftyMoves' as const]:[],...(s.repetition[positionKey(s)]??0)>=3?['repetition' as const]:[]]:[],legalActions:viewer===s.side?legalActions(s):[]}
 }
 export function validateState(value:unknown):value is GameState {
+ const object=(v:unknown,keys:string[])=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k))
+ const bounded=(v:unknown,max:number)=>typeof v==='string'&&v.length>0&&v.length<=max
  try{
-  const s=value as GameState;if(!s||s.rulesVersion!==RULES_VERSION||!sides.includes(s.side)||!Number.isSafeInteger(s.turnSerial)||s.turnSerial<0||!Number.isSafeInteger(s.quietPly)||s.quietPly<0||!Array.isArray(s.pieces)||s.pieces.length>32||!Array.isArray(s.effects)||!s.repetition||typeof s.repetition!=='object')return false
+  if(!object(value,['rulesVersion','pieces','side','turnSerial','hands','decks','discards','effects','enPassant','quietPly','repetition','outcome','drawOffer']))return false
+  const s=value as GameState
+  if(s.rulesVersion!==RULES_VERSION||!sides.includes(s.side)||!Number.isSafeInteger(s.turnSerial)||s.turnSerial<0||s.turnSerial>10000||!Number.isSafeInteger(s.quietPly)||s.quietPly<0||s.quietPly>150||!Array.isArray(s.pieces)||s.pieces.length>32||!Array.isArray(s.effects)||s.effects.length>10||!s.repetition||typeof s.repetition!=='object'||Array.isArray(s.repetition)||Object.keys(s.repetition).length>10001)return false
+  if(s.drawOffer!==null&&!sides.includes(s.drawOffer))return false
+  if(s.outcome!==null&&(!object(s.outcome,['winner','reason'])||s.outcome.winner!==null&&!sides.includes(s.outcome.winner)||!['checkmate','stalemate','bareKings','repetition','fiftyMoves','seventyFiveMoves','resignation','agreement'].includes(s.outcome.reason)))return false
   const ids=new Set<string>(),squares=new Set<string>()
-  for(const p of s.pieces){if(!p||typeof p.id!=='string'||ids.has(p.id)||!validSquare(p.square)||squares.has(p.square)||!sides.includes(p.side)||!['pawn','knight','bishop','rook','queen','king'].includes(p.type)||typeof p.castleEligible!=='boolean'||typeof p.pawnDoubleStepEligible!=='boolean'||p.type==='pawn'&&[0,7].includes(rank(p.square)))return false;ids.add(p.id);squares.add(p.square)}
-  for(const side of sides){if(s.pieces.filter(p=>p.type==='king'&&p.side===side).length!==1||!Array.isArray(s.hands[side])||!Array.isArray(s.decks[side])||!Array.isArray(s.discards[side])||s.hands[side].length>5)return false;const cards=[...s.hands[side],...s.decks[side],...s.discards[side]];if(cards.length!==25||new Set(cards.map(c=>c.id)).size!==25)return false;for(const [type,count]of Object.entries(DECK))if(cards.filter(c=>c.type===type).length!==count)return false;for(const c of cards)if(!c.id.startsWith(side+'-')||!(c.type in DECK))return false}
-  for(const e of s.effects)if(!e||!['freeze','debt','quarantine'].includes(e.kind)||!Array.isArray(e.pieceIds)||e.pieceIds.some(id=>!ids.has(id))||!Number.isSafeInteger(e.expires)||e.expires<=s.turnSerial||e.kind==='quarantine'&&(!validSquare(e.square)||!sides.includes(e.affected!)))return false
+  for(const p of s.pieces){
+   if(!object(p,['id','side','type','square','pawnDoubleStepEligible','castleEligible'])||!bounded(p.id,80)||ids.has(p.id)||!validSquare(p.square)||squares.has(p.square)||!sides.includes(p.side)||!['pawn','knight','bishop','rook','queen','king'].includes(p.type)||typeof p.castleEligible!=='boolean'||typeof p.pawnDoubleStepEligible!=='boolean'||p.type==='pawn'&&[0,7].includes(rank(p.square)))return false
+   if(p.pawnDoubleStepEligible&&(p.type!=='pawn'||rank(p.square)!==(p.side==='white'?1:6)))return false
+   if(p.castleEligible&&((p.type!=='king'&&p.type!=='rook')||rank(p.square)!==(p.side==='white'?0:7)||p.type==='king'&&file(p.square)!==4||p.type==='rook'&&![0,7].includes(file(p.square))))return false
+   ids.add(p.id);squares.add(p.square)
+  }
+  for(const zone of [s.hands,s.decks,s.discards])if(!object(zone,['white','black']))return false
+  const allCardIds=new Set<string>()
+  for(const side of sides){
+   if(s.pieces.filter(p=>p.type==='king'&&p.side===side).length!==1||!Array.isArray(s.hands[side])||!Array.isArray(s.decks[side])||!Array.isArray(s.discards[side])||s.hands[side].length>5)return false
+   const cards=[...s.hands[side],...s.decks[side],...s.discards[side]]
+   if(cards.length!==25||new Set(cards.map(c=>c.id)).size!==25)return false
+   for(const [type,count]of Object.entries(DECK))if(cards.filter(c=>c.type===type).length!==count)return false
+   for(const c of cards){if(!object(c,['id','type'])||!bounded(c.id,80)||!c.id.startsWith(side+'-')||!(c.type in DECK)||allCardIds.has(c.id))return false;allCardIds.add(c.id)}
+  }
+  const effectIds=new Set<string>()
+  for(const e of s.effects){
+   if(!object(e,['id','kind','pieceIds','square','affected','expires'])||!bounded(e.id,80)||effectIds.has(e.id)||!allCardIds.has(e.id)||!['freeze','debt','quarantine'].includes(e.kind)||!Array.isArray(e.pieceIds)||e.pieceIds.length>30||new Set(e.pieceIds).size!==e.pieceIds.length||e.pieceIds.some(id=>!ids.has(id)||s.pieces.find(p=>p.id===id)?.type==='king')||!Number.isSafeInteger(e.expires)||e.expires<=s.turnSerial||e.expires>s.turnSerial+3)return false
+   if(e.kind==='quarantine'?(!validSquare(e.square)||!sides.includes(e.affected!)||e.pieceIds.length!==0):(!e.pieceIds.length||e.square!==undefined||e.affected!==undefined))return false
+   effectIds.add(e.id)
+  }
   const kings=s.pieces.filter(p=>p.type==='king');if(Math.max(Math.abs(file(kings[0].square)-file(kings[1].square)),Math.abs(rank(kings[0].square)-rank(kings[1].square)))<=1)return false
-  if(s.enPassant&&(!validSquare(s.enPassant.target)||!sides.includes(s.enPassant.availableTo)||!s.pieces.some(p=>p.id===s.enPassant!.pawnId&&p.type==='pawn')))return false
-  return Object.values(s.repetition).every(n=>Number.isSafeInteger(n)&&n>=1)
+  if(s.enPassant){const ep=s.enPassant,p=s.pieces.find(p=>p.id===ep.pawnId);if(!object(ep,['pawnId','target','availableTo'])||!validSquare(ep.target)||ep.availableTo!==s.side||!p||p.type!=='pawn'||p.side!==opposite(ep.availableTo)||rank(p.square)!==(p.side==='white'?3:4)||ep.target!==offset(p.square,0,-direction(p.side))||pieceAt(s,ep.target))return false}
+  return Object.entries(s.repetition).every(([key,n])=>bounded(key,24000)&&Number.isSafeInteger(n)&&n>=1&&n<=5)
  }catch{return false}
 }
