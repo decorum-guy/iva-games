@@ -604,26 +604,19 @@ details label {
 }
 .cell.selected {
   background: #adcfcf;
-  box-shadow: inset 0 0 0 3px #f1c877;
 }
 .cell:focus-visible {
   outline: 3px solid #e9c166;
   outline-offset: -3px;
   z-index: 2;
 }
-.cell.target:after {
-  content: '';
+.square-marker {
   position: absolute;
-  inset: 35%;
-  border: 3px solid #ebcb85;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #806528;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-}
-.cell.target:has(svg):after {
-  inset: 3%;
-  border-width: 2px;
-  border-radius: 4px;
+  z-index: 1;
 }
 .cell.last:before {
   content: '';
@@ -1272,4 +1265,16 @@ details label {
   font-size: 16px;
   color: #395b6c;
   background: #bcced3;
+}
+
+.lesson-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 50%;
+  background: #082c42;
+  color: #fffdf1;
+  font: bold 0.65em sans-serif;
+  vertical-align: 0.12em;
 }

@@ -550,7 +550,20 @@ export function App() {
   const boardProps = {
     state,
     selected,
-    targets: canAct ? moves.filter((m) => m.from === selected).map((m) => m.to) : [],
+    targets: canAct
+      ? moves
+          .filter(
+            (m) =>
+              m.from === selected &&
+              (lesson === null ||
+                (m.from === square(lessons[lesson].from) && m.to === square(lessons[lesson].to))),
+          )
+          .map((m) => m.to)
+      : [],
+    guidance:
+      lesson !== null && !lessonDone
+        ? { from: square(lessons[lesson].from), to: square(lessons[lesson].to) }
+        : undefined,
     onSquare,
     flipped: prefs.flipped,
     showNetwork,
@@ -893,7 +906,8 @@ export function App() {
                     </button>
                   ) : (
                     <span className="lesson-move">
-                      {lessons[lesson].from} — {lessons[lesson].to}
+                      <span className="lesson-number">1</span> {lessons[lesson].from} →{' '}
+                      <span className="lesson-number">2</span> {lessons[lesson].to}
                     </span>
                   )}
                   <button onClick={finishLesson}>{t.skip}</button>

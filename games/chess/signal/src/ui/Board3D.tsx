@@ -2,12 +2,14 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState } from 're
 import type { ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
-import { CanvasTexture, Group, Shape, SRGBColorSpace, Vector2, Vector3 } from 'three'
+import { CanvasTexture, Group, LinearFilter, Shape, SRGBColorSpace, Vector2, Vector3 } from 'three'
 import { network } from '../core'
 import { visibleEdges } from './networkView'
 import type { Piece } from '../core'
 import { Board2D } from './Board2D'
 import type { BoardProps } from './Board2D'
+import { markerCanvas, markerKind } from './markers'
+import type { MarkerKind } from './markers'
 const brass = '#bb995e',
   ink = '#16405b',
   ivory = '#ede4cc'
@@ -267,6 +269,58 @@ function PieceModel({
     </group>
   )
 }
+function useMarkerTexture(kind: MarkerKind) {
+  const texture = useMemo(() => {
+    const map = new CanvasTexture(markerCanvas(kind))
+    map.colorSpace = SRGBColorSpace
+    map.generateMipmaps = false
+    map.minFilter = LinearFilter
+    return map
+  }, [kind])
+  useEffect(() => () => texture.dispose(), [texture])
+  return texture
+}
+function SourceFlag({
+  piece,
+  flipped,
+  onClick,
+}: {
+  piece: Piece
+  flipped: boolean
+  onClick: () => void
+}) {
+  const texture = useMarkerTexture('source-flag')
+  const at = ground(piece.square, flipped)
+  at[1] = piece.kind === 'pawn' ? 1.45 : 2
+  return (
+    <sprite
+      position={at}
+      scale={[0.48, 0.48, 1]}
+      renderOrder={3}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+    >
+      <spriteMaterial
+        map={texture}
+        transparent
+        toneMapped={false}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </sprite>
+  )
+}
+function SquareMarker({ kind }: { kind: MarkerKind }) {
+  const texture = useMarkerTexture(kind)
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.104, 0]} renderOrder={1}>
+      <planeGeometry args={[0.99, 0.99]} />
+      <meshBasicMaterial map={texture} transparent toneMapped={false} depthWrite={false} />
+    </mesh>
+  )
+}
 function Coordinate({ label, position }: { label: string; position: [number, number, number] }) {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -310,8 +364,12 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null
 }
 function Scene(props: BoardProps) {
-  const { state, selected, targets, onSquare, flipped, showNetwork, reducedMotion } = props
-  const nets = { white: network(state, 'white'), black: network(state, 'black') },
+  const { state, selected, targets, onSquare, flipped, showNetwork, reducedMotion, guidance } =
+    props
+  const nets = {
+      white: network(state, 'white'),
+      black: network(state, 'black'),
+    },
     active = [...nets.white.connected, ...nets.black.connected],
     p = state.pieces.find((p) => p.square === selected),
     edges = p ? visibleEdges(state, p, nets[p.color]) : []
@@ -343,7 +401,13 @@ function Scene(props: BoardProps) {
       </mesh>
       {Array.from({ length: 64 }, (_, n) => {
         const point = ground(n, flipped),
-          hot = targets.includes(n)
+          marker = markerKind(
+            n,
+            selected,
+            targets,
+            state.pieces.some((p) => p.square === n),
+            guidance,
+          )
         return (
           <group key={n} position={[point[0], 0, point[2]]}>
             <mesh
@@ -366,12 +430,7 @@ function Scene(props: BoardProps) {
                 metalness={0.12}
               />
             </mesh>
-            {hot && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.092, 0]}>
-                <ringGeometry args={[0.14, 0.2, 32]} />
-                <meshBasicMaterial color="#e6c173" transparent opacity={0.95} />
-              </mesh>
-            )}
+            {marker && <SquareMarker kind={marker} />}
             {state.history.at(-1)?.move.to === n && (
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.093, 0]}>
                 <ringGeometry args={[0.4, 0.43, 4]} />
@@ -401,6 +460,17 @@ function Scene(props: BoardProps) {
           onClick={() => onSquare(piece.square)}
         />
       ))}
+      {guidance &&
+        state.pieces
+          .filter((piece) => piece.square === guidance.from)
+          .map((piece) => (
+            <SourceFlag
+              key={'guide-' + piece.id}
+              piece={piece}
+              flipped={flipped}
+              onClick={() => onSquare(piece.square)}
+            />
+          ))}
       {showNetwork &&
         p &&
         edges.map(([a, b]) => {
