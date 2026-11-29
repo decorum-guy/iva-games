@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 type Game = 'wildcard' | 'chorus' | 'chimera' | 'signal';
 interface Snapshot { roomId: string; revision: number; status: string; side: string; state: Record<string, unknown>; token?: string }
@@ -36,6 +36,24 @@ async function revealDraw(page: Page, game: Game) {
     if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
   }
 }
+async function holdNextPoll(page: Page, game: Game, roomId: string) {
+  const pattern = '**/api/' + game + '/rooms/' + roomId;
+  let release!: () => void, received!: (revision: number) => void, finished!: () => void, held = false;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const captured = new Promise<number>(resolve => { received = resolve; });
+  const complete = new Promise<void>(resolve => { finished = resolve; });
+  const handler = async (route: Route) => {
+    if (held || route.request().method() !== 'GET') { await route.continue(); return; }
+    held = true;
+    try {
+      const response = await route.fetch(); received((await response.json() as Snapshot).revision);
+      await gate; await route.fulfill({ response });
+    } finally { finished(); }
+  };
+  await page.route(pattern, handler);
+  return { captured, release: async () => { release(); await complete; await page.unroute(pattern, handler); } };
+}
+
 async function resume(page: Page, game: Game) {
   await page.reload();
   if (game !== 'signal') await page.getByRole('button', { name: /^Продолжить/ }).click();
@@ -46,6 +64,7 @@ for (const game of Object.keys(setup) as Game[]) test(game + ': independent desk
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
   const white = await desktop.newPage(), black = await mobile.newPage();
   const errors: string[] = [];
+  let delayed: Awaited<ReturnType<typeof holdNextPoll>> | undefined;
   for (const page of [white, black]) page.on('pageerror', error => errors.push(error.message));
   try {
     await white.goto(baseURL + '/' + game + '/');
@@ -65,8 +84,20 @@ for (const game of Object.keys(setup) as Game[]) test(game + ': independent desk
     const second = await move(black, game, created.roomId, 'e7', blackTarget);
     expect(second.revision).toBe(first.revision + 1);
     await resume(white, game); await expect(cell(white, blackTarget)).toHaveAttribute('aria-label', /Пеш|black/i);
+    delayed = await holdNextPoll(white, game, created.roomId);
+    expect(await delayed.captured).toBe(second.revision);
     await mobile.setOffline(true);
     const third = await move(white, game, created.roomId, 'g1', setup[game].third);
+    await expect(cell(white, setup[game].third)).toHaveAttribute('aria-label', /Кон|white/i);
+    // A delayed response contains the position before the accepted move. Watch the
+    // displayed square through delivery, rather than letting polling hide a rollback.
+    const rollback = white.evaluate(({ square }) => new Promise<boolean>(resolve => {
+      let regressed = false;
+      const inspect = () => { if (!/Кон|white/i.test(document.querySelector('[data-square="' + square + '"]')?.getAttribute('aria-label') ?? '')) regressed = true; };
+      const observer = new MutationObserver(inspect); observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      setTimeout(() => { observer.disconnect(); inspect(); resolve(regressed); }, 450);
+    }), { square: setup[game].third });
+    await delayed.release(); delayed = undefined; expect(await rollback).toBe(false);
     await mobile.setOffline(false);
     await expect(cell(black, setup[game].third)).toHaveAttribute('aria-label', /Кон|white/i);
     await revealDraw(white, game);
@@ -80,5 +111,5 @@ for (const game of Object.keys(setup) as Game[]) test(game + ': independent desk
     expect(fresh.status).toBe('waiting'); expect(fresh.roomId).not.toBe(created.roomId);
     expect(errors).toEqual([]);
     for (const page of [white, black]) expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-  } finally { await desktop.close(); await mobile.close(); }
+  } finally { if (delayed) await delayed.release().catch(() => {}); await desktop.close(); await mobile.close(); }
 });
