@@ -204,9 +204,17 @@ def validate():
                                               'maximumAnkleErrorMetres':max_ankle_error,'targetWristY':.65,'targetWristZ':-.31}
             down_min_y=1e3;down_max_y=-1e3
             for time in np.linspace(0,2.1,10):
-                low,high=skinned_bounds(data,binary,animated_worlds(data,binary,'down',time))
+                posed=animated_worlds(data,binary,'down',time)
+                low,high=skinned_bounds(data,binary,posed)
+                head_index=next(i for i,node in enumerate(data['nodes']) if node.get('name')=='head')
+                eye=posed[head_index]@np.array([0,.07,-.161,1])
+                # Client downedPresentation anchors the visible visor to the
+                # authoritative low eye; validate the delivered pose, not its
+                # original standing-foot export pivot.
+                offset_y=.48-eye[1]
+                low[1]+=offset_y;high[1]+=offset_y
                 down_min_y=min(down_min_y,float(low[1]));down_max_y=max(down_max_y,float(high[1]))
-            assert -.015<down_min_y<.10 and down_max_y<.60,('down skin floor bounds',down_min_y,down_max_y)
+            assert -.015<down_min_y<.10 and down_max_y<.64,('down skin floor bounds',down_min_y,down_max_y)
             summary['rigMotion']['operative']['downSkinMinY']=down_min_y
             summary['rigMotion']['operative']['downSkinMaxY']=down_max_y
         if name=='arms':

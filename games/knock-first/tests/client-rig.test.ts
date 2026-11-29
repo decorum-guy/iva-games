@@ -1,3 +1,4 @@
+import {anchorDownedOperative,OPERATIVE_EYE_LOCAL,OPERATIVE_SOLE_LOCAL} from '../src/client/downedPresentation';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -10,7 +11,7 @@ interface GltfAnimation { name: string; samplers: { input: number; output: numbe
 interface GltfFile { meshes: { primitives: { attributes: Record<string, number> }[] }[]; skins: { joints: number[]; inverseBindMatrices: number }[]; nodes: (GltfNode & { mesh?: number; skin?: number })[]; scenes: { nodes: number[] }[]; scene?: number; accessors: GltfAccessor[]; bufferViews: { byteOffset?: number; byteStride?: number }[]; animations: GltfAnimation[] }
 
 /** Read actual exported joints and animation channels. No GPU, DOM or simulated rendered frames. */
-function actualCarryRig(name: 'arms' | 'operative' | 'striker' | 'resonator', clipName = 'carry', time = 0.5): THREE.Group {
+function actualCarryRig(name: 'arms' | 'operative' | 'striker' | 'resonator', clipName = 'carry', time = 0.5, weight = 1): THREE.Group {
   const bytes = readFileSync(new URL(`../public/knock-first/models/${name}.glb`, import.meta.url));
   const jsonLength = bytes.readUInt32LE(12);
   const file = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString()) as GltfFile;
@@ -44,7 +45,7 @@ function actualCarryRig(name: 'arms' | 'operative' | 'striker' | 'resonator', cl
     const interpolation = sampler.interpolation === 'STEP' ? THREE.InterpolateDiscrete : THREE.InterpolateLinear;
     return path === 'quaternion' ? new THREE.QuaternionKeyframeTrack(name, times, output, interpolation) : new THREE.VectorKeyframeTrack(name, times, output, interpolation);
   });
-  const mixer = new THREE.AnimationMixer(root); mixer.clipAction(new THREE.AnimationClip('carry', -1, tracks)).play(); mixer.setTime(time); root.updateWorldMatrix(true, true);
+  const mixer = new THREE.AnimationMixer(root); mixer.clipAction(new THREE.AnimationClip('carry', -1, tracks)).setEffectiveWeight(weight).play(); mixer.setTime(time); root.updateWorldMatrix(true, true);
   return root;
 }
 
@@ -195,5 +196,39 @@ it('carry shoulder frame keeps actual palms on the bar through turns, ramp lower
       }
     }
     restoreRigPose(rig);expect(rig.getObjectByName('left_upper_arm')!.position.distanceTo(original)).toBeLessThan(.000001);
+  }
+});
+
+
+it('the actual downed operative eye matches the public low eye, with torso and feet behind it',()=>{
+  for(const yaw of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+    const body=actualCarryRig('operative','down',1),root=new THREE.Group();root.position.set(3,2.6,-7);root.rotation.y=yaw;root.add(body);
+    anchorDownedOperative(body,1);
+    const eye=body.getObjectByName('head')!.localToWorld(OPERATIVE_EYE_LOCAL.clone());
+    expect(eye.distanceTo(root.localToWorld(new THREE.Vector3(0,.48,0)))).toBeLessThan(.00001);
+    for(const name of ['chest','pelvis','left_foot','right_foot']){
+      const point=root.worldToLocal(body.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()));
+      expect(point.z,name).toBeGreaterThan(.20);
+      if(name.endsWith('foot')){expect(point.y,name).toBeGreaterThan(.05);expect(point.y,name).toBeLessThan(.30);}
+    }
+    const anchored=body.position.clone();anchorDownedOperative(body,1);expect(body.position.distanceTo(anchored)).toBeLessThan(.00001);
+    anchorDownedOperative(body,0);expect(body.position.toArray()).toEqual([0,0,0]);
+  }
+});
+
+
+it('fall and rescue crossfades keep the actual boot soles above the floor without eye jumps',()=>{
+  let previous:THREE.Vector3|undefined;
+  for(let frame=0;frame<=80;frame++){
+    const weight=frame<=40?frame/40:(80-frame)/40;
+    const body=actualCarryRig('operative','down',1,weight),root=new THREE.Group();root.add(body);
+    anchorDownedOperative(body,weight);
+    const eye=body.getObjectByName('head')!.localToWorld(OPERATIVE_EYE_LOCAL.clone());
+    if(previous)expect(eye.distanceTo(previous)).toBeLessThan(.085);
+    previous=eye;
+    for(const name of ['left_foot','right_foot'])for(const corner of OPERATIVE_SOLE_LOCAL){
+      const sole=body.getObjectByName(name)!.localToWorld(corner.clone());
+      expect(sole.y-.018,`${name} weight ${weight}`).toBeGreaterThanOrEqual(.00399);
+    }
   }
 });
