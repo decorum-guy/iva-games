@@ -61,7 +61,13 @@ export function createEchoMaterial(): THREE.ShaderMaterial {
       // A soft travelling wash on the actual surface, never its triangulation.
       float front=smoothstep(0.,.025,age)*(1.-smoothstep(.055,.22,age));
       float tail=smoothstep(0.,.05,age)*(1.-smoothstep(.12,.6,age));
-      float grain=.88+.12*sin(dot(vWorld,vec3(29.3,17.7,31.1)))*sin(dot(vWorld,vec3(11.1,37.2,7.8)));
+      // Adjacent floor clusters share wall meshes. Each fragment belongs only
+      // to the nearest cell, so their additive passes cannot bleach a wall.
+      vec2 outside=abs(vWorld.xz-clamp(vWorld.xz,uBounds.xy,uBounds.zw));
+      vec2 wallAllowance=.3*abs(normalize(vNormal).xz)+vec2(.001);
+      if(any(greaterThan(outside,wallAllowance)))discard;
+      // Slow phase modulation avoids the former regular crosshatch pattern.
+      float grain=.96+.04*sin(dot(vWorld,vec3(3.13,5.71,2.97))+sin(dot(vWorld,vec3(1.17,2.31,4.13))));
       float incidence=.65+.35*abs(dot(normalize(vNormal),normalize(vWorld-uSource)));
       float alpha=(front*.24+tail*.055)*uStrength*grain*incidence;
       if(abs(vNormal.y)>.5){vec2 edge=min(vWorld.xz-uBounds.xy,uBounds.zw-vWorld.xz);alpha*=smoothstep(0.,.22,min(edge.x,edge.y));}
