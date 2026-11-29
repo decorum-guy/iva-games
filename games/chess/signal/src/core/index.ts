@@ -9,7 +9,7 @@ export interface Result { winner: Side | null; reason: 'checkmate' | 'stalemate'
 export interface GameState {
   gameId: 'signal'; rulesVersion: typeof RULES_VERSION; pieces: Piece[]; turn: Side; ply: number; quietPly: number;
   enPassant: { pawnId: string; square: number; target: number } | null;
-  repetition: Record<string, number>; result: Result | null;
+  repetition: Record<string, number>; result: Result | null; drawOffer: Side | null;
   history: { move: Move; piece: Kind; color: Side; captured?: Kind; connectedBefore: number; connectedAfter: number }[];
 }
 export const opposite = (side: Side): Side => side === 'white' ? 'black' : 'white'
@@ -25,7 +25,7 @@ export function createGame(): GameState {
     pieces.push({id:`${color}-${order[x]}-${x}`,color,kind:order[x],square:x+r*8,virgin:true})
     pieces.push({id:`${color}-pawn-${x}`,color,kind:'pawn',square:x+pawnRank*8,virgin:true})
   }
-  const s:GameState={gameId:'signal',rulesVersion:RULES_VERSION,pieces,turn:'white',ply:0,quietPly:0,enPassant:null,repetition:{},result:null,history:[]}
+  const s:GameState={gameId:'signal',rulesVersion:RULES_VERSION,pieces,turn:'white',ply:0,quietPly:0,enPassant:null,repetition:{},result:null,drawOffer:null,history:[]}
   s.repetition[positionKey(s)]=1
   return s
 }
@@ -79,7 +79,7 @@ export function legalMoves(s:GameState):Move[] {
     for(let to=0;to<64;to++) {
       const target=pieceAt(s,to)
       if(target?.color===p.color||target?.kind==='king') continue
-      let valid=false
+      let valid:boolean
       if(p.kind==='pawn') {
         const direction=p.color==='white'?8:-8, start=p.color==='white'?1:6
         const ep=s.enPassant?.target===to && pieceAt(s,s.enPassant.square)?.id===s.enPassant.pawnId && pieceAt(s,s.enPassant.square)?.color!==p.color
@@ -120,7 +120,7 @@ export function positionKey(s:GameState):string {
 export function transition(s:GameState,m:Move,trackHistory=true):GameState {
   const p=pieceAt(s,m.from)!, captured=pieceAt(s,m.to)??(p.kind==='pawn'&&s.enPassant?.target===m.to&&m.from%8!==m.to%8?pieceAt(s,s.enPassant.square):undefined)
   const after=boardAfter(s,m)
-  after.turn=opposite(s.turn);after.ply=s.ply+1;after.quietPly=p.kind==='pawn'||captured?0:s.quietPly+1
+  after.turn=opposite(s.turn);after.drawOffer=s.drawOffer===s.turn?s.drawOffer:null;after.ply=s.ply+1;after.quietPly=p.kind==='pawn'||captured?0:s.quietPly+1
   const key=positionKey(after)
   after.repetition={...s.repetition,[key]:(s.repetition[key]??0)+1}
   if(trackHistory) after.history=[...s.history,{move:m,piece:p.kind,color:p.color,...(captured?{captured:captured.kind}:{}),connectedBefore:network(s,p.color).connected.length,connectedAfter:network(after,p.color).connected.length}]
@@ -142,6 +142,8 @@ export function applyMove(s:GameState,m:Move):GameState {
 export const canClaimDraw=(s:GameState)=>!s.result&&(s.quietPly>=100||(s.repetition[positionKey(s)]??0)>=3)
 export function claimDraw(s:GameState):GameState {if(!canClaimDraw(s))throw new Error('Draw is unavailable');return {...s,result:{winner:null,reason:s.quietPly>=100?'quiet':'repetition'}}}
 export function resign(s:GameState,side:Side=s.turn):GameState {if(s.result)return s;return {...s,result:{winner:opposite(side),reason:'resign'}}}
+export function offerDraw(s:GameState,side:Side):GameState {if(s.result||s.drawOffer)throw new Error('Draw offer unavailable');return {...s,drawOffer:side}}
+export function acceptDraw(s:GameState,side:Side):GameState {if(s.result||!s.drawOffer||s.drawOffer===side)throw new Error('Draw acceptance unavailable');return {...s,drawOffer:null,result:{winner:null,reason:'agreement'}}}
 export function validateState(value:unknown):value is GameState {
   const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
   const integer=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max
@@ -160,6 +162,7 @@ export function validateState(value:unknown):value is GameState {
     const p=(s.pieces as Piece[]).find(p=>p.id===ep.pawnId)
     if(!p||p.kind!=='pawn'||p.color===s.turn||p.square!==ep.square||p.virgin||Math.floor(p.square/8)!==(p.color==='white'?3:4)||ep.target!==p.square+(p.color==='white'?-8:8)||(s.pieces as Piece[]).some(p=>p.square===ep.target))return false
   }
+  if(s.drawOffer!==null&&!side(s.drawOffer))return false
   if(s.result!==null&&(!object(s.result)||s.result.winner!==null&&!side(s.result.winner)||!['checkmate','stalemate','bare-kings','repetition','quiet','resign','agreement'].includes(String(s.result.reason))))return false
   for(const h of s.history) {
     if(!object(h)||!object(h.move)||!integer(h.move.from,0,63)||!integer(h.move.to,0,63)||h.move.promotion!==undefined&&!['queen','rook','bishop','knight'].includes(String(h.move.promotion))||h.move.castle!==undefined&&!['king','queen'].includes(String(h.move.castle))||!kinds.includes(String(h.piece))||!side(h.color)||h.captured!==undefined&&!kinds.includes(String(h.captured))||!integer(h.connectedBefore,1,16)||!integer(h.connectedAfter,1,16))return false
