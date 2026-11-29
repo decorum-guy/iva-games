@@ -316,16 +316,6 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
             src = temp / uri
             filename = Path(uri).name
             destination = TEX / filename
-            if name == 'resonator' and not destination.exists():
-                binary += b'\0' * ((-len(binary)) % 4)
-                payload = src.read_bytes()
-                image.pop('uri')
-                image['bufferView'] = len(data['bufferViews'])
-                image['mimeType'] = 'image/png'
-                data['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(payload)})
-                binary += payload
-                data['buffers'][0]['byteLength'] = len(binary)
-                continue
             if src.exists() and (not destination.exists() or src.read_bytes() != destination.read_bytes()):
                 shutil.copyfile(src, destination)
             image['uri'] = '../textures/' + filename

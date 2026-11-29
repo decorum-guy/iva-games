@@ -1,5 +1,21 @@
 # Resonator strike saddle — 29 November 2026
 
+## Packaging correction after independent CSP rejection
+
+Root's real Chrome test under the exact platform CSP rejected the three embedded image blob URLs in both ImageBitmapLoader and TextureLoader fallback. The earlier fixture had no platform CSP and did not establish delivery compatibility. `loaded:true` alone was insufficient evidence because the existing maps still loaded.
+
+The accepted image payloads are now three uniquely named local PNGs under `public/knock-first/textures/`, using the established external URI export path. CSP and runtime remain untouched. No Blender re-export or image re-encoding was used for this correction: the exact three PNG payloads were extracted from fe8 GLB; decoded 512×512 pixels and encoded bytes match. Geometry binary prefix, meshes, nodes, accessors, materials, texture/sampler definitions and anchors are identical to fe8. Only image references/buffer packing change. The temporary embedded exporter and validator exceptions are removed; future exports use the original external-image path.
+
+Current SHA256:
+- `resonator.glb`: `831aa1dd329fc45afac1c1ddd8c26ffc1f32e595a5278ee820b8a12058735a87` (762,832 bytes).
+- `resonator-face-color.png`: `208c5e6cfb5b1c4597a5540ffc4d5dfa7d7c51415ea4ebcc91ff1f7bd4a8ab90`.
+- `resonator-face-normal.png`: `b4d8c2736bfb3b7c8c76d03c3ecaf257a7d23383f4c0ddfbc2c489c93d85f8c1`.
+- `resonator-face-orm.png`: `7d807432acfce0471e68bc9a01f0aa8a382ffce799ba931521211b7a087a7ccd`.
+
+Full original asset validator PASS: 35 models / 23 clips / 47 WAV / 4 fonts / 35 textures. Both manifest copies contain 141 assets with refreshed provenance. All pre-existing 32 texture files, other 34 GLBs, cover/audio and runtime source remain byte-identical. No browser or service was launched for this packaging correction. Root's new CSP/native verification is pending; the below visual evidence describes the same pixels before externalization.
+
+## Original visual checkpoint fe8cc4d (historical packaging)
+
 Narrow prop revision from b8538c5. Replaced the beige square strike plate, wire target ring and emissive strip with a split cast saddle, four paired bolted ears and an integral machined strike boss. The existing pipe, gauge, inventory marking, flanges and supports are retained. No new text or emission was added.
 
 The original geometry and deterministic face color/normal/roughness-metal maps are authored in `assets-src/resonator_clamp.py`; the three 512² PNGs are embedded only in `resonator.glb`. Export uses Blender 4.3.2 and `generate_models.py --only resonator`. Editable Blender output remains under ignored `.qa/knock-first/assets/resonator-editable.blend`. The validator now decodes/verifies embedded PNG bufferViews as well as existing local external images.

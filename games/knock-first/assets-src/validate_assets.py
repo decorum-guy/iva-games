@@ -141,13 +141,6 @@ def validate():
         for view in data.get('bufferViews',[]):
             assert view.get('byteOffset',0)+view['byteLength']<=len(binary)
         for image in data.get('images',[]):
-            if 'bufferView' in image:
-                from io import BytesIO
-                assert image.get('mimeType') == 'image/png' and 'uri' not in image
-                view = data['bufferViews'][image['bufferView']]
-                start = view.get('byteOffset', 0)
-                Image.open(BytesIO(binary[start:start+view['byteLength']])).verify()
-                continue
             assert 'uri'in image and not image['uri'].startswith(('http','data:'))
             image_path=(path.parent/image['uri']).resolve()
             assert image_path.is_relative_to(OUT.resolve()) and image_path.is_file()
