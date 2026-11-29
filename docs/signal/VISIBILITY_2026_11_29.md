@@ -27,3 +27,9 @@ Run the focused regression after the workspace build:
 npm run build --workspace @chess-2/signal
 npx playwright test --config games/chess/signal/playwright.config.ts tests/e2e/visibility.spec.ts --project desktop --project mobile --workers 1
 ```
+
+## CI screenshot-comparison correction
+
+PR #68's initial SIGNAL job failed the desktop 3D tutorial poll without reporting deficient pixels. The same complete 27-case command reproduced it locally: 22 passed, four intentionally skipped, one failure on lesson 4. Instrumentation showed the real screenshot completed in 7,103 ms, then PNG decoding/counting sent back into the busy software-WebGL page had not returned before the unchanged 10,000 ms poll deadline. The captured image itself was readable: the source rectangle had 432 navy, 295 ivory and 330 cyan pixels; the target had 701 navy, 729 ivory and 411 coral pixels.
+
+The screenshot is now decoded and counted in the Node test process with `node:zlib`, using the same non-interlaced RGB/RGBA screenshot algorithm as the repository's other visibility checks. All 3,888,000 RGB channel values in the reproduced 1440×900 PNG matched an independent PNG reader. There is no application/rendering change, added dependency, reduced pixel threshold, longer polling timeout or extra settling delay. Failures now print the phase, screenshot/decode timings, exact projected rectangles, screenshot dimensions and numeric color counts; `SIGNAL_PIXEL_DIAGNOSTICS=1` additionally prints successful samples.

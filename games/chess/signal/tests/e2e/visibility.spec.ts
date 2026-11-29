@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
+import { screenshotPixels } from './screenshotPixels'
 
 type View = '2d' | '3d'
 async function point(page: Page, cell: string, dx = 0, height = 0.104, dz = 0) {
@@ -47,52 +48,88 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
       clips.push({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y })
     }
   }
-  await expect
-    .poll(
-      async () => {
-        // Decode a single actual screenshot, never marker assets or DOM attributes.
-        const png = await page.screenshot({ path })
-        const counts = await page.evaluate(
-          async ({ base64, clips }) => {
-            const image = new Image()
-            image.src = `data:image/png;base64,${base64}`
-            await image.decode()
-            const canvas = document.createElement('canvas')
-            canvas.width = image.width
-            canvas.height = image.height
-            const ctx = canvas.getContext('2d')!
-            ctx.drawImage(image, 0, 0)
-            const colors = {
-              ink: [8, 44, 66],
-              paper: [255, 253, 241],
-              cyan: [0, 187, 197],
-              coral: [196, 72, 39],
-            }
-            return clips.map((clip) => {
-              const pixels = ctx.getImageData(clip.x, clip.y, clip.width, clip.height).data
-              const result = { ink: 0, paper: 0, cyan: 0, coral: 0 }
-              for (let i = 0; i < pixels.length; i += 4)
+  let diagnostics: Record<string, unknown> = { view, path, marks, clips }
+  const started = Date.now()
+  try {
+    await expect
+      .poll(
+        async () => {
+          // Decode a single actual screenshot, never marker assets or DOM attributes.
+          const capturing = Date.now()
+          diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
+          const png = await page.screenshot({ path, scale: 'css' })
+          const decoding = Date.now()
+          diagnostics = {
+            ...diagnostics,
+            phase: 'decode',
+            screenshotMs: decoding - capturing,
+            bytes: png.length,
+          }
+          const frame = screenshotPixels(png)
+          const colors = {
+            ink: [8, 44, 66],
+            paper: [255, 253, 241],
+            cyan: [0, 187, 197],
+            coral: [196, 72, 39],
+          }
+          const counts = clips.map((clip) => {
+            const result = { ink: 0, paper: 0, cyan: 0, coral: 0 }
+            // Match CanvasRenderingContext2D.getImageData's integer rectangle.
+            const left = Math.trunc(clip.x),
+              top = Math.trunc(clip.y)
+            for (let y = top; y < top + Math.trunc(clip.height); y++) {
+              for (let x = left; x < left + Math.trunc(clip.width); x++) {
+                if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) continue
+                const row = frame.rows[y],
+                  offset = x * frame.channels
                 for (const name of Object.keys(colors) as (keyof typeof colors)[]) {
-                  if (colors[name].every((v, c) => Math.abs(pixels[i + c] - v) <= 28))
+                  if (colors[name].every((v, c) => Math.abs(row[offset + c] - v) <= 28))
                     result[name]++
                 }
-              return result
-            })
-          },
-          { base64: png.toString('base64'), clips },
-        )
-        return marks.map(({ cell, accent }, i) => ({
-          cell,
-          visible:
-            counts[i].ink >= 5 && counts[i].paper >= 5 && (!accent || counts[i][accent] >= 4),
-        }))
-      },
-      {
-        message: `${view}: actual source/target pixels must retain opaque light/dark contrast and their distinct accent`,
-        timeout: 10000,
-      },
+              }
+            }
+            return result
+          })
+          const evidence = marks.map(({ cell, accent, flagHeight }, i) => ({
+            cell,
+            flagHeight,
+            clip: clips[i],
+            pixels: counts[i],
+            visible:
+              counts[i].ink >= 5 && counts[i].paper >= 5 && (!accent || counts[i][accent] >= 4),
+          }))
+          diagnostics = {
+            ...diagnostics,
+            phase: 'compared',
+            decodeMs: Date.now() - decoding,
+            screenshot: {
+              width: frame.width,
+              height: frame.height,
+              scale: 'css',
+              viewport: page.viewportSize(),
+            },
+            evidence,
+          }
+          return evidence
+        },
+        {
+          message: `${view}: actual source/target pixels must retain opaque light/dark contrast and their distinct accent`,
+          timeout: 10000,
+        },
+      )
+      .toEqual(marks.map(({ cell }) => expect.objectContaining({ cell, visible: true })))
+    if (process.env.SIGNAL_PIXEL_DIAGNOSTICS === '1')
+      console.info(
+        'SIGNAL rendered-marker evidence:',
+        JSON.stringify({ ...diagnostics, totalMs: Date.now() - started }),
+      )
+  } catch (error) {
+    console.error(
+      'SIGNAL rendered-marker evidence:',
+      JSON.stringify({ ...diagnostics, totalMs: Date.now() - started }),
     )
-    .toEqual(marks.map(({ cell }) => ({ cell, visible: true })))
+    throw error
+  }
 }
 async function ready(page: Page, view: View) {
   if (view === '3d') {
