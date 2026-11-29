@@ -234,28 +234,10 @@ export class HotelArt {
     width = 2,
   ): THREE.Sprite {
     const canvas = document.createElement('canvas');
-    const c = canvas.getContext('2d')!;
-    const labelText = text.slice(0, 29);
-    const font = '600 40px Inter, sans-serif';
-    c.font = font;
-    canvas.width = Math.ceil(Math.max(88, Math.min(740, c.measureText(labelText).width + 40)));
+    // Uploaded texture dimensions are immutable. Reserve the existing maximum
+    // caption width, then crop its UVs to the current text's actual width.
+    canvas.width = 740;
     canvas.height = 76;
-    // Constant text density keeps a short object caption and a guest's name
-    // readable at the normal camera distance; the old fixed 512px canvas
-    // squeezed some captions to only three or four display pixels in height.
-    const worldWidth = Math.max(width * 0.35, canvas.width / 200);
-    c.fillStyle = background;
-    c.beginPath();
-    c.roundRect(3, 3, canvas.width - 6, canvas.height - 6, 10);
-    c.fill();
-    c.strokeStyle = color;
-    c.lineWidth = 2;
-    c.stroke();
-    c.fillStyle = color;
-    c.font = font;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(labelText, canvas.width / 2, canvas.height / 2, canvas.width - 32);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     this.textures.add(texture);
@@ -267,9 +249,44 @@ export class HotelArt {
     });
     this.materials.set(`label:${material.uuid}`, material);
     const s = new THREE.Sprite(material);
-    s.scale.set(worldWidth, (worldWidth * canvas.height) / canvas.width, 1);
     s.renderOrder = 10;
+    this.updateLabel(s, text, color, background, width);
     return s;
+  }
+
+  /** Repaint an owned caption without replacing its Sprite, material or texture. */
+  updateLabel(
+    label: THREE.Sprite,
+    text: string,
+    color = HOTEL_PALETTE.ivory,
+    background = '#101c26',
+    width = 2,
+  ): void {
+    const texture = label.material.map as THREE.CanvasTexture;
+    const canvas = texture.image as HTMLCanvasElement;
+    const c = canvas.getContext('2d')!;
+    const labelText = text.slice(0, 29);
+    c.font = '600 40px Inter, sans-serif';
+    const contentWidth = Math.ceil(Math.max(88, Math.min(canvas.width, c.measureText(labelText).width + 40)));
+    // Preserve the original density and short-caption minimum while keeping
+    // the backing canvas stable when a translated name grows or shrinks.
+    const worldWidth = Math.max(width * 0.35, contentWidth / 200);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = background;
+    c.beginPath();
+    c.roundRect(3, 3, contentWidth - 6, canvas.height - 6, 10);
+    c.fill();
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(labelText, contentWidth / 2, canvas.height / 2, contentWidth - 32);
+    texture.repeat.set(contentWidth / canvas.width, 1);
+    texture.updateMatrix();
+    texture.needsUpdate = true;
+    label.scale.set(worldWidth, (worldWidth * canvas.height) / contentWidth, 1);
   }
 
   /** Labels are room/session-specific; dropping the Sprite alone would retain

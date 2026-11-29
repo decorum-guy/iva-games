@@ -22,6 +22,7 @@ interface PropRecord {
 interface GuestRecord {
   rig: CharacterRig;
   label: THREE.Sprite;
+  labelText: string;
   player: GamePlayer;
   deadFor: number;
 }
@@ -210,8 +211,7 @@ export class HotelScene {
   setLocale(locale: Locale): void {
     this.renderRequested = true;
     if (this.locale !== locale) {
-      for (const guest of this.guests.values()) this.removeGuest(guest);
-      this.guests.clear();
+      // Guest captions repaint during update; preserve their rigs and poses.
       // Only captions depend on locale. Keep unlabelled geometry and film
       // hints alive instead of disposing their active GPU resources here.
       for (const [id, prop] of this.props) {
@@ -679,8 +679,18 @@ export class HotelScene {
     if (hovered && e.interactive && !this.reducedMotion)
       root.position.y += Math.sin(this.time * 6) * 0.008;
   }
+  private guestCaption(p: GamePlayer, you: string): string {
+    return `${p.id === you ? '◆ ' : ''}${p.name}${p.bot ? (this.locale === 'ru' ? ' · бот' : ' · bot') : ''}`;
+  }
   private updateGuest(record: GuestRecord, p: GamePlayer, dt: number, view: HotelView): void {
     const { rig } = record;
+    const labelText = this.guestCaption(p, view.you);
+    if (record.labelText !== labelText) {
+      this.art.updateLabel(record.label, labelText, COLORS[p.seat % COLORS.length],
+        p.id === view.you ? '#1b3039' : '#101923', 1.7);
+      if (view.arena.gameId === 'lift') record.label.scale.divideScalar(0.78);
+      record.labelText = labelText;
+    }
     record.player = p;
     const alpha = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 18),
       distance = rig.root.position.distanceToSquared(new THREE.Vector3(p.x, p.y, p.z));
@@ -910,8 +920,9 @@ export class HotelScene {
           saw.position.set(0.38, 0.08, -0.95);
           rig.root.add(saw);
         }
+        const labelText = this.guestCaption(p, view.you);
         const label = this.art.label(
-          `${p.id === view.you ? '◆ ' : ''}${p.name}${p.bot ? (this.locale === 'ru' ? ' · бот' : ' · bot') : ''}`,
+          labelText,
           COLORS[p.seat % COLORS.length],
           p.id === view.you ? '#1b3039' : '#101923',
           1.7,
@@ -922,7 +933,7 @@ export class HotelScene {
         if (view.arena.gameId === 'lift') label.scale.divideScalar(0.78);
         rig.root.add(label);
         this.dynamic.add(rig.root);
-        record = { rig, label, player: p, deadFor: 0 };
+        record = { rig, label, labelText, player: p, deadFor: 0 };
         this.guests.set(p.id, record);
       }
       this.updateGuest(record, p, dt, view);
