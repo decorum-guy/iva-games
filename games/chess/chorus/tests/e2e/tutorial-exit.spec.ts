@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
       JSON.stringify({ language: "ru", sound: false, view: "2d" }),
     ),
   );
-  await page.goto("/");
+  await page.goto("./");
 });
 
 test("Menu exits a completed lesson and Continue restores the playable saved match", async ({
