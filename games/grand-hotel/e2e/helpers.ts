@@ -202,7 +202,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
   const controls = page.locator(`.controls-${gameId}`);
   const game = GAMES.find(game => game.id === gameId)!;
   const deadline = Date.now() + (game.seconds + 8) * 1000;
-  let turns = 0, marked = 0, lastBeat = 0, lastRelay = 0, madeFilm = false, guessed = false, placed = false;
+  let turns = 0, marked = 0, lastBeat = 0, lastRelay = 0, madeFilm = false, filmSceneChecked = false, guessed = false, placed = false;
   while (Date.now() < deadline && await controls.isVisible()) {
     try {
     if (gameId === 'second-take') {
@@ -277,9 +277,6 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон']) await controls.getByRole('button', {name:gesture,exact:true}).click();
         await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Танцевать','Ловить рыбу','Поклон']);
         madeFilm = true;
-        // Verify the same live scene after authoring, preserving the full
-        // 25-second input window instead of spending its start on a PNG.
-        await expectRenderedScene(page);
       }
       if (!guessed && await controls.getByRole('textbox', {name:'Ответ к фильму'}).isVisible()) {
         await controls.getByRole('textbox', {name:'Ответ к фильму'}).fill('Ловит рыбу зонтом');
@@ -292,13 +289,20 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       // transition is harmless; missing controls or errors during play fail.
       if (!await page.locator('.hotel-results').isVisible()) throw error;
     }
+    // This graphical gate must remain outside the natural-transition catch:
+    // a screenshot failure is never accepted just because results appeared.
+    if (gameId === 'silent-cinema' && madeFilm && !filmSceneChecked) {
+      await expect(controls, 'The authored film is inspected during the live round').toBeVisible();
+      await expectRenderedScene(page);
+      filmSceneChecked = true;
+    }
     turns++;
     await page.waitForTimeout(gameId === 'waltz' ? 45 : 150);
   }
   await expect(page.locator('.hotel-results'), 'A real round must reach its results without forcing an outcome').toBeVisible();
   if (gameId === 'second-take') expect(marked, 'The test attempted visible answers').toBeGreaterThan(0);
   if (gameId === 'banquet') expect(placed, 'A real scene click must consume one item from the visible inventory').toBe(true);
-  if (gameId === 'silent-cinema') { expect(madeFilm).toBe(true); expect(guessed).toBe(true); }
+  if (gameId === 'silent-cinema') { expect(madeFilm).toBe(true); expect(filmSceneChecked).toBe(true); expect(guessed).toBe(true); }
 }
 
 export async function finishEvening(page: Page): Promise<void> {
