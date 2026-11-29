@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
@@ -20,10 +21,22 @@ function wildcardAccepts(state: wildcard.GameState, command: unknown): boolean {
   return equalCommand(wildcard.legalActions(state), candidate);
 }
 
+function createPrivateWildcard(): wildcard.GameState {
+  // Deterministic 32-bit seeds are for repeatable simulations, not online secrecy.
+  const state = wildcard.createInitialState(0);
+  for (const side of ['white', 'black'] as const) {
+    const deck = wildcard.createDeck(side, () => 0);
+    for (let i = deck.length - 1; i > 0; i--) { const j = randomInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    state.hands[side] = deck.splice(0, 3); state.decks[side] = deck;
+  }
+  state.repetition = { [wildcard.positionKey(state)]: 1 };
+  return state;
+}
+
 /** Thin adapters only: all movement and outcome decisions remain in the game's rules core. */
 export const variantAdapters: readonly VariantAdapter[] = [
   {
-    id: 'wildcard', rulesVersion: 'wildcard-v1', create: seed => wildcard.createInitialState(seed), valid: wildcard.validateState,
+    id: 'wildcard', rulesVersion: 'wildcard-v1', create: createPrivateWildcard, valid: wildcard.validateState,
     turn: state => (state as wildcard.GameState).side, finished: state => Boolean((state as wildcard.GameState).outcome),
     legal: state => wildcard.legalActions(state as wildcard.GameState),
     accepts: (state, command) => wildcardAccepts(state as wildcard.GameState, command)
@@ -36,7 +49,7 @@ export const variantAdapters: readonly VariantAdapter[] = [
   {
     id: 'chorus', rulesVersion: 'chorus-v1', create: () => chorus.createInitialState(), valid: chorus.validateState,
     turn: state => (state as chorus.State).turn, finished: state => Boolean((state as chorus.State).result),
-    legal: state => chorus.legalActions(state as chorus.State),
+    legal: state => chorus.representativeActions(state as chorus.State),
     accepts: (state, command) => chorus.isLegalAction(state as chorus.State, command as chorus.Action),
     apply: (state, command) => chorus.applyAction(state as chorus.State, command as chorus.Action),
     view: state => state,
@@ -59,9 +72,13 @@ export const variantAdapters: readonly VariantAdapter[] = [
     turn: state => (state as signal.GameState).turn, finished: state => Boolean((state as signal.GameState).result),
     legal: state => signal.legalMoves(state as signal.GameState),
     accepts: (state, command) => equalCommand(signal.legalMoves(state as signal.GameState), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command)
       || (canonical(command) === canonical({ kind: 'claim-draw' }) && signal.canClaimDraw(state as signal.GameState)),
-    apply: (state, command) => canonical(command) === canonical({ kind: 'claim-draw' })
-      ? signal.claimDraw(state as signal.GameState) : signal.applyMove(state as signal.GameState, command as signal.Move),
+    apply: (state, command, viewer) => canonical(command) === canonical({ kind: 'offer-draw' }) ? signal.offerDraw(state as signal.GameState, viewer)
+      : canonical(command) === canonical({ kind: 'accept-draw' }) ? signal.acceptDraw(state as signal.GameState, viewer)
+      : canonical(command) === canonical({ kind: 'claim-draw' }) ? signal.claimDraw(state as signal.GameState)
+      : signal.applyMove(state as signal.GameState, command as signal.Move),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
     view: state => state,
     resign: (state, viewer) => signal.resign(state as signal.GameState, viewer),
   },

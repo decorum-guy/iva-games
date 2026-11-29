@@ -8,7 +8,10 @@ import { once } from 'node:events';
 import { createOnlineServer } from '../src/http';
 import { VariantStore } from '../src/variants/store';
 import type { VariantId, VariantSnapshot } from '../src/variants/types';
+import { createInitialState as wildcardInitial, legalActions as wildcardActions } from '@chess-2/wildcard/core';
 import type { GameState as WildcardState, PlayerView } from '@chess-2/wildcard/core';
+import type { State as ChorusState } from '@chess-2/chorus/core';
+import type { State as ChimeraState } from '@chess-2/chimera/core';
 
 type Snapshot = VariantSnapshot & { token?: string; ack?: { commandId: string; revision: number }; error?: string };
 let app: ReturnType<typeof createOnlineServer>, directory: string, origin: string, now: number;
@@ -114,6 +117,41 @@ for (const game of ['wildcard', 'chorus', 'chimera', 'signal'] as const) describ
 });
 
 describe('variant security and lifecycle', () => {
+  it('executes a simultaneous chorus and a fusion/split through the same authoritative HTTP path', async () => {
+    const chorusRoom = await pair('chorus');
+    const order = await send('chorus', chorusRoom.id, chorusRoom.white, { kind: 'order', piece: 'P', order: 'QUIET_1' });
+    expect(order.response.status).toBe(200);
+    const chorusState = order.data.state as ChorusState;
+    expect(chorusState.pieces.filter(p => p.side === 'white' && p.type === 'P').map(p => Math.floor(p.square / 8))).toEqual(Array(8).fill(2));
+    expect(chorusState.history.at(-1)?.moves).toHaveLength(8);
+    const room = await pair('chimera');
+    const fused = await send('chimera', room.id, room.white, { kind: 'fuse', from: 0, to: 1 });
+    expect(fused.response.status).toBe(200);
+    expect((fused.data.state as ChimeraState).board[1]?.components.map(c => c.kind).sort()).toEqual(['N', 'R']);
+    expect((await send('chimera', room.id, room.black, { kind: 'fuse', from: 56, to: 57 })).response.status).toBe(200);
+    const split = await send('chimera', room.id, room.white, { kind: 'split', from: 1, to: 16, componentId: 'wb1' });
+    expect(split.response.status).toBe(200);
+    const splitState = split.data.state as ChimeraState;
+    expect(splitState.board[1]?.components.map(c => c.kind)).toEqual(['R']);
+    expect(splitState.board[16]?.components.map(c => c.kind)).toEqual(['N']);
+  });
+
+  it('commits a WILDCARD card and its ordinary move once without exposing the next draw', async () => {
+    const room = await pair('wildcard'), service = app.variants.services.get('wildcard')!;
+    const stored = service.store.load(room.id)!;
+    let initial = wildcardInitial(0), action = wildcardActions(initial).find(a => a.type === 'play');
+    for (let seed = 1; !action && seed < 100; seed++) { initial = wildcardInitial(seed); action = wildcardActions(initial).find(a => a.type === 'play'); }
+    expect(action).toBeDefined(); stored.state = initial; service.store.save(stored);
+    const played = await send('wildcard', room.id, room.white, action);
+    expect(played.response.status).toBe(200);
+    expect((played.data.state as PlayerView).handCounts.white).toBe(2);
+    expect((played.data.state as PlayerView).discards.white).toHaveLength(1);
+    expect((played.data.state as PlayerView).turnSerial).toBe(1);
+    const reply = await snapshot('wildcard', room.id, room.black);
+    expect((reply.state as PlayerView).discards.white).toEqual((played.data.state as PlayerView).discards.white);
+    expect(JSON.stringify(reply)).not.toContain('"decks"');
+  });
+
   it('never reveals WILDCARD hidden hands, deck order, repetition or tokens in HTTP snapshots', async () => {
     const room = await pair('wildcard'), white = await snapshot('wildcard', room.id, room.white), black = await snapshot('wildcard', room.id, room.black);
     const privateState = app.variants.services.get('wildcard')!.store.load(room.id)!.state as WildcardState;
@@ -131,6 +169,19 @@ describe('variant security and lifecycle', () => {
     const offered = await send('wildcard', room.id, room.white, { type: 'offerDraw' }); expect(offered.response.status).toBe(200);
     const accepted = await send('wildcard', room.id, room.black, { type: 'acceptDraw' }); expect(accepted.response.status).toBe(200);
     expect((accepted.data.state as PlayerView).outcome).toEqual({ winner: null, reason: 'agreement' });
+  });
+
+  it('accepts side-authenticated draw agreements between turns and never accepts a player’s own offer', async () => {
+    for (const game of ['chimera', 'signal'] as const) {
+      const room = await pair(game);
+      const offer = await send(game, room.id, room.black, { kind: 'offer-draw' });
+      expect(offer.response.status).toBe(200);
+      expect((offer.data.state as { drawOffer: string }).drawOffer).toBe('black');
+      const self = await send(game, room.id, room.black, { kind: 'accept-draw' }); expect(self.response.status).toBe(400);
+      const accept = await send(game, room.id, room.white, { kind: 'accept-draw' });
+      expect(accept.response.status).toBe(200); expect(accept.data.status).toBe('finished');
+      expect((accept.data.state as { result: unknown }).result).toEqual({ winner: null, reason: 'agreement' });
+    }
   });
 
   it('resolves competing joins atomically and rejects cross-game credentials', async () => {
