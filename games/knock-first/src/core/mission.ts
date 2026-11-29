@@ -159,7 +159,10 @@ function doorwayOccupied(s:MissionState,level:KnockLevel,id:string):boolean {con
 function clearSocketBody(s: MissionState, level: KnockLevel, battery: Battery, carriers: readonly (string | null)[]): void {
  const c = Math.cos(battery.yaw), sin = Math.sin(battery.yaw), pad = PLAYER_RADIUS + 0.025;
  for (const a of s.actors) {
-  if (a.status === 'returning' || a.carrying || batteryClearance(a.position, battery) >= 0) continue;
+  const handle = carriers.indexOf(a.id), side = handle === 0 ? -1 : 1;
+  // A carrier can be clear at both endpoints while the load crosses their
+  // stationary feet. Accompany the placement even without final overlap.
+  if (a.status === 'returning' || a.carrying || (handle < 0 && batteryClearance(a.position, battery) >= 0)) continue;
   const dx = a.position.x - battery.position.x, dz = a.position.z - battery.position.z;
   const x = dx * c - dz * sin, z = dx * sin + dz * c;
   const halfX = BATTERY_SIZE.x / 2 + pad, halfZ = BATTERY_SIZE.z / 2 + pad;
@@ -171,14 +174,22 @@ function clearSocketBody(s: MissionState, level: KnockLevel, battery: Battery, c
   candidates.sort((left, right) => distanceXZ(left, a.position) - distanceXZ(right, a.position));
   // Keep a released carrier on the same handle side: the camera/crate motion
   // must not cut diagonally through the body while reconciling the new socket.
-  const handle = carriers.indexOf(a.id);
-  if (handle >= 0) candidates.unshift(batteryHandlePositions(battery, true)[handle]);
+  if (handle >= 0) {
+   // Leave room for the camera (40), crate (28) and remote body (22) to ease
+   // at different rates without clipping during the longest socket placement.
+   const stand = 1.1;
+   for (const tangent of [0.56, -0.56, 0]) candidates.unshift({ x: battery.position.x + side * stand * c + tangent * sin, y: a.position.y, z: battery.position.z - side * stand * sin + tangent * c });
+  }
   for (const candidate of candidates) {
+   if (handle >= 0 && ((candidate.x - battery.position.x) * c - (candidate.z - battery.position.z) * sin) * side < 1.1 - 1e-8) continue;
    const target = snapToFloor(level, candidate);
    if (!target || !pointInLift(level, target) || !s.batteries.every(b => batteryClearance(target, b) >= 0.02)) continue;
    if (s.actors.some(other => other.id !== a.id && other.status !== 'returning' && Math.abs(other.position.y - target.y) < 1 && distanceXZ(other.position, target) < 0.56)) continue;
    if (!canOccupy(level, s.doors, target)) continue;
-   const next = moveCapsule(level, s.doors, a.position, target.x - a.position.x, target.z - a.position.z, PLAYER_RADIUS, s.batteries);
+   // This cell moves WITH its released carriers; treating its destination as a
+   // stationary obstacle would strand a carrier on the opposite handle side.
+   const obstacles = handle >= 0 ? s.batteries.filter(b => b !== battery) : s.batteries;
+   const next = moveCapsule(level, s.doors, a.position, target.x - a.position.x, target.z - a.position.z, PLAYER_RADIUS, obstacles);
    if (distanceXZ(next, target) > 0.01 || s.batteries.some(b => batteryClearance(next, b) < 0.02 - 1e-8)) continue;
    a.position = next; a.zoneId = zoneAt(level, next); break;
   }
