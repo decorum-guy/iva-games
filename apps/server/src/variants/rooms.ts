@@ -111,7 +111,8 @@ export class VariantRooms {
       if (request.expectedRevision !== room.revision) throw new VariantError('staleRevision', 409);
       const resign = canonical(request.command) === canonical({ kind: 'resign' }) && this.adapter.resign;
       if (!resign && this.adapter.turn(room.state) !== side && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
-      if (!resign && !this.adapter.accepts(room.state, request.command)) throw new VariantError('illegalAction');
+      try { if (!resign && !this.adapter.accepts(room.state, request.command)) throw new VariantError('illegalAction'); }
+      catch { throw new VariantError('illegalAction'); }
       try { room.state = resign ? resign(room.state, side) : this.adapter.apply(room.state, request.command, side); }
       catch { throw new VariantError('illegalAction'); }
       if (!this.adapter.valid(room.state)) throw new VariantError('serverError', 500);

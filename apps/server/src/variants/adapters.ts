@@ -50,9 +50,14 @@ export const variantAdapters: readonly VariantAdapter[] = [
     id: 'chorus', rulesVersion: 'chorus-v1', create: () => chorus.createInitialState(), valid: chorus.validateState,
     turn: state => (state as chorus.State).turn, finished: state => Boolean((state as chorus.State).result),
     legal: state => chorus.representativeActions(state as chorus.State),
-    accepts: (state, command) => chorus.isLegalAction(state as chorus.State, command as chorus.Action),
-    apply: (state, command) => chorus.applyAction(state as chorus.State, command as chorus.Action),
+    accepts: (state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command)
+      || chorus.isLegalAction(state as chorus.State, command as chorus.Action),
+    apply: (state, command, viewer) => canonical(command) === canonical({ kind: 'offer-draw' }) ? chorus.offerDraw(state as chorus.State, viewer)
+      : canonical(command) === canonical({ kind: 'accept-draw' }) ? chorus.acceptDraw(state as chorus.State, viewer)
+      : chorus.applyAction(state as chorus.State, command as chorus.Action),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
     view: state => state,
+    resign: (state, viewer) => chorus.resign(state as chorus.State, viewer),
   },
   {
     id: 'chimera', rulesVersion: 'chimera-v1', create: seed => chimera.createGame(seed), valid: chimera.validateState,

@@ -172,7 +172,7 @@ describe('variant security and lifecycle', () => {
   });
 
   it('accepts side-authenticated draw agreements between turns and never accepts a player’s own offer', async () => {
-    for (const game of ['chimera', 'signal'] as const) {
+    for (const game of ['chorus', 'chimera', 'signal'] as const) {
       const room = await pair(game);
       const offer = await send(game, room.id, room.black, { kind: 'offer-draw' });
       expect(offer.response.status).toBe(200);
@@ -182,6 +182,20 @@ describe('variant security and lifecycle', () => {
       expect(accept.response.status).toBe(200); expect(accept.data.status).toBe('finished');
       expect((accept.data.state as { result: unknown }).result).toEqual({ winner: null, reason: 'agreement' });
     }
+  });
+
+  it('rejects malformed Chorus enum values without throwing or changing the position', async () => {
+    const room = await pair('chorus'), before = await snapshot('chorus', room.id, room.white);
+    const commands = [
+      { kind: 'order', piece: 'P', order: ['QUIET_2'] },
+      { kind: 'order', piece: ['P'], order: 'QUIET_2' },
+      { kind: { toString: null } },
+      { kind: ['resign'] },
+      { kind: 'order', piece: 'P', order: { toString: null } },
+      { kind: 'order', piece: 'P', order: 'QUIET_1', promotions: { victim: ['Q'] } },
+    ];
+    for (const command of commands) expect((await send('chorus', room.id, room.white, command, before.revision)).response.status).toBe(400);
+    expect(await snapshot('chorus', room.id, room.white)).toEqual(before);
   });
 
   it('resolves competing joins atomically and rejects cross-game credentials', async () => {
