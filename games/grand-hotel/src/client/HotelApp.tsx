@@ -247,19 +247,21 @@ function Hotel({
   const audioRef = useRef<HotelAudio | null>(null);
   if (!audioRef.current) audioRef.current = new HotelAudio();
   const connectionReadyRef = useRef(!roomId);
+  const obscuredRef = useRef(false);
+  obscuredRef.current = paused || options || help || confirmExit || !!pendingStart || screen === 'setup';
   const syncPresentationActivity = useCallback(() => {
     const suspended = !connectionReadyRef.current || document.hidden;
     audioRef.current?.setSuspended(suspended);
-    sceneRef.current?.setSuspended(suspended);
-  }, []);
+    // Online time and audio continue behind dialogs, but the covered scene
+    // must resume from current events instead of replaying the missed bursts.
+    sceneRef.current?.setSuspended(suspended || (!!roomId && obscuredRef.current));
+  }, [roomId]);
   const keys = useRef(new Set<string>());
   const pointer = useRef({ x: 0, z: 0, held: false, down: 0 });
   const touch = useRef({ x: 0, z: 0, held: false });
   const actRef = useRef<(a: GameAction) => void>(() => {});
   const activeRef = useRef(false);
   activeRef.current = screen === 'play' && !paused && !options && !help && !confirmExit && !pendingStart;
-  const obscuredRef = useRef(false);
-  obscuredRef.current = paused || options || help || confirmExit || !!pendingStart || screen === 'setup';
   const overlayRef = useRef({ options, help, confirmExit, pendingStart, paused, screen });
   overlayRef.current = { options, help, confirmExit, pendingStart, paused, screen };
   const act = useCallback(
@@ -307,6 +309,7 @@ function Hotel({
   );
   actRef.current = act;
   useEffect(() => {
+    syncPresentationActivity();
     if (!options && !help && !confirmExit && !pendingStart && !paused && screen !== 'setup') return;
     keys.current.clear();
     pointer.current.held = false;
@@ -341,7 +344,7 @@ function Hotel({
       document.removeEventListener('keydown', trap);
       previous?.focus();
     };
-  }, [options, help, confirmExit, pendingStart, paused, screen]);
+  }, [options, help, confirmExit, pendingStart, paused, screen, syncPresentationActivity]);
   useEffect(() => {
     const old = document.title;
     document.title = word(
