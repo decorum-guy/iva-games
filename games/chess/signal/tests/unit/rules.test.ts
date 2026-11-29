@@ -19,3 +19,8 @@ describe('SIGNAL authoritative rules',()=>{
  it('terminal bare kings and fivefold draw are computed on committed transitions',()=>{const s=fixture([['white','king','a1'],['black','king','h8']]);expect(go(s,'a1','b1').result?.reason).toBe('bare-kings');let n=createGame();for(let i=0;i<4;i++){n=go(n,'g1','f3');n=go(n,'g8','f6');n=go(n,'f3','g1');n=go(n,'f6','g8')}expect(n.result?.reason).toBe('repetition')})
  it('does not mutate a supplied position in legal generation or transitions',()=>{const s=createGame(),before=JSON.stringify(s);const m=legalMoves(s)[0];transition(s,m);expect(JSON.stringify(s)).toBe(before)})
 })
+describe('untrusted save validation',()=>{
+ it('round-trips legal histories including en passant rights',()=>{let s=createGame();s=go(s,'e2','e4');expect(validateState(JSON.parse(JSON.stringify(s)))).toBe(true)})
+ it.each([{enPassant:{}},{enPassant:3},{result:{}},{result:{winner:'purple',reason:'resign'}},{repetition:{bad:99}},{history:[null]},{history:[{move:null}]}])('rejects malformed nested state %j',bad=>{expect(validateState({...createGame(),...bad})).toBe(false)})
+ it('canonicalizes impossible castling rights after the king moved',()=>{const s=createGame();s.pieces.find(p=>p.id==='white-king-4')!.virgin=false;const n=structuredClone(s);n.pieces.find(p=>p.id==='white-rook-0')!.virgin=false;expect(positionKey(s)).toBe(positionKey(n))})
+})

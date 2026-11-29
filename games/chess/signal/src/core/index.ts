@@ -84,7 +84,7 @@ export function legalMoves(s:GameState):Move[] {
         const direction=p.color==='white'?8:-8, start=p.color==='white'?1:6
         const ep=s.enPassant?.target===to && pieceAt(s,s.enPassant.square)?.id===s.enPassant.pawnId && pieceAt(s,s.enPassant.square)?.color!==p.color
         if(target||ep) valid=connected.has(p.id)&&geometricallyAttacks(s,p,to)
-        else valid=to===p.square+direction || (p.virgin&&Math.floor(p.square/8)===start&&to===p.square+2*direction&&!pieceAt(s,p.square+direction))
+        else valid=to===p.square+direction || (p.virgin&&p.id===`${p.color}-pawn-${p.square%8}`&&Math.floor(p.square/8)===start&&to===p.square+2*direction&&!pieceAt(s,p.square+direction))
       } else valid=geometricallyAttacks(s,p,to)&&(!target||connected.has(p.id))
       if(!valid) continue
       const promotions: (Promotion|undefined)[]=p.kind==='pawn'&&(to<8||to>=56)?['queen','rook','bishop','knight']:[undefined]
@@ -110,7 +110,12 @@ export const moveKey=(m:Move)=>`${m.from}:${m.to}:${m.promotion??''}:${m.castle?
 export function positionKey(s:GameState):string {
   let ep='-'
   if(s.enPassant&&legalMoves({...s,result:null}).some(m=>m.to===s.enPassant?.target&&pieceAt(s,m.from)?.kind==='pawn'&&m.from%8!==m.to%8)) ep=String(s.enPassant.target)
-  return `${RULES_VERSION}|${s.turn}|${s.pieces.map(p=>`${p.color[0]}${p.kind}:${p.square}:${p.virgin&&['pawn','rook','king'].includes(p.kind)?'v':''}`).sort().join(',')}|${ep}`
+  const rights = (['white','black'] as const).map(color=>{
+    const r=color==='white'?0:7, king=pieceAt(s,r*8+4)
+    if(!king?.virgin||king.id!==`${color}-king-4`)return '--'
+    return [7,0].map(x=>{const rook=pieceAt(s,r*8+x);return rook?.virgin&&rook.id===`${color}-rook-${x}`?'v':'-'}).join('')
+  }).join('')
+  return `${RULES_VERSION}|${s.turn}|${s.pieces.map(p=>`${p.color[0]}${p.kind}:${p.square}:${p.kind==='pawn'&&p.virgin&&p.id===`${p.color}-pawn-${p.square%8}`&&Math.floor(p.square/8)===(p.color==='white'?1:6)?'v':''}`).sort().join(',')}|${rights}|${ep}`
 }
 export function transition(s:GameState,m:Move,trackHistory=true):GameState {
   const p=pieceAt(s,m.from)!, captured=pieceAt(s,m.to)??(p.kind==='pawn'&&s.enPassant?.target===m.to&&m.from%8!==m.to%8?pieceAt(s,s.enPassant.square):undefined)
@@ -138,10 +143,26 @@ export const canClaimDraw=(s:GameState)=>!s.result&&(s.quietPly>=100||(s.repetit
 export function claimDraw(s:GameState):GameState {if(!canClaimDraw(s))throw new Error('Draw is unavailable');return {...s,result:{winner:null,reason:s.quietPly>=100?'quiet':'repetition'}}}
 export function resign(s:GameState,side:Side=s.turn):GameState {if(s.result)return s;return {...s,result:{winner:opposite(side),reason:'resign'}}}
 export function validateState(value:unknown):value is GameState {
-  if(!value||typeof value!=='object') return false
-  const s=value as GameState
-  if(s.gameId!=='signal'||s.rulesVersion!==RULES_VERSION||!Array.isArray(s.pieces)||s.pieces.length>32||!['white','black'].includes(s.turn)||!Number.isInteger(s.ply)||s.ply<0||!Number.isInteger(s.quietPly)||s.quietPly<0||!s.repetition||typeof s.repetition!=='object'||!Array.isArray(s.history))return false
+  const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+  const integer=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max
+  const side=(v:unknown)=>v==='white'||v==='black'
+  const kinds=['king','queen','rook','bishop','knight','pawn']
+  if(!object(value))return false
+  const s=value
+  if(s.gameId!=='signal'||s.rulesVersion!==RULES_VERSION||!Array.isArray(s.pieces)||s.pieces.length>32||!side(s.turn)||!integer(s.ply,0,100000)||!integer(s.quietPly,0,150)||!object(s.repetition)||Object.keys(s.repetition).length>5000||!Array.isArray(s.history)||s.history.length>5000)return false
+  if(Object.entries(s.repetition).some(([key,n])=>key.length>4096||!key.startsWith(RULES_VERSION+'|')||!integer(n,1,5)))return false
   const ids=new Set<string>(),cells=new Set<number>()
-  for(const p of s.pieces) {if(!p||typeof p.id!=='string'||ids.has(p.id)||cells.has(p.square)||!Number.isInteger(p.square)||p.square<0||p.square>63||!['white','black'].includes(p.color)||!['king','queen','rook','bishop','knight','pawn'].includes(p.kind)||typeof p.virgin!=='boolean'||p.kind==='pawn'&&(p.square<8||p.square>=56))return false;ids.add(p.id);cells.add(p.square)}
-  return ['white','black'].every(color=>s.pieces.filter(p=>p.color===color&&p.kind==='king').length===1)
+  for(const p of s.pieces) {if(!object(p)||typeof p.id!=='string'||p.id.length>100||ids.has(p.id)||!integer(p.square,0,63)||cells.has(p.square as number)||!side(p.color)||typeof p.kind!=='string'||!kinds.includes(p.kind)||typeof p.virgin!=='boolean'||p.kind==='pawn'&&((p.square as number)<8||(p.square as number)>=56))return false;ids.add(p.id);cells.add(p.square as number)}
+  if(!['white','black'].every(color=>(s.pieces as Piece[]).filter(p=>p.color===color&&p.kind==='king').length===1))return false
+  if(s.enPassant!==null) {
+    const ep=s.enPassant
+    if(!object(ep)||typeof ep.pawnId!=='string'||!integer(ep.square,0,63)||!integer(ep.target,0,63))return false
+    const p=(s.pieces as Piece[]).find(p=>p.id===ep.pawnId)
+    if(!p||p.kind!=='pawn'||p.color===s.turn||p.square!==ep.square||p.virgin||Math.floor(p.square/8)!==(p.color==='white'?3:4)||ep.target!==p.square+(p.color==='white'?-8:8)||(s.pieces as Piece[]).some(p=>p.square===ep.target))return false
+  }
+  if(s.result!==null&&(!object(s.result)||s.result.winner!==null&&!side(s.result.winner)||!['checkmate','stalemate','bare-kings','repetition','quiet','resign','agreement'].includes(String(s.result.reason))))return false
+  for(const h of s.history) {
+    if(!object(h)||!object(h.move)||!integer(h.move.from,0,63)||!integer(h.move.to,0,63)||h.move.promotion!==undefined&&!['queen','rook','bishop','knight'].includes(String(h.move.promotion))||h.move.castle!==undefined&&!['king','queen'].includes(String(h.move.castle))||!kinds.includes(String(h.piece))||!side(h.color)||h.captured!==undefined&&!kinds.includes(String(h.captured))||!integer(h.connectedBefore,1,16)||!integer(h.connectedAfter,1,16))return false
+  }
+  return true
 }
