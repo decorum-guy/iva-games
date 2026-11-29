@@ -206,6 +206,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
   const game = GAMES.find(game => game.id === gameId)!;
   const deadline = Date.now() + (game.seconds + 8) * 1000;
   let turns = 0, marked = 0, lastBeat = 0, lastRelay = 0, madeFilm = false, filmSceneChecked = false, guessed = false, placed = false;
+  let balletCommandsAccepted = 0;
   while (Date.now() < deadline && await controls.isVisible()) {
     try {
     if (gameId === 'second-take') {
@@ -268,9 +269,33 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'ballet') {
       const sequence = ['Шаг','Прыгать','Налево','Пауза'];
       if ((await controls.allTextContents()).join(' ').includes('Составьте программу')) {
-        const slots = await controls.locator('.hotel-program-slots span').allTextContents();
-        const next = slots.findIndex(value => value.trim() === '·');
-        if (next >= 0) await clickIfEnabled(controls.getByRole('button', {name:sequence[next],exact:true}));
+        const slotElements = controls.locator('.hotel-program-slots span');
+        const slots = (await slotElements.allTextContents()).map(value => value.trim());
+        const next = slots.findIndex(value => value === '·');
+        if (next >= 0) {
+          const button = controls.getByRole('button', {name:sequence[next],exact:true});
+          if (await button.isVisible() && await button.evaluateAll(elements => elements.length === 1 && elements[0].matches(':enabled'))) {
+            expect(slots, 'A ballet programme has four visible command slots').toHaveLength(4);
+            const expected = slots.map((value, index) => index === next ? sequence[next] : value);
+            let acknowledgedAfterTimeout = false;
+            try {
+              await button.click();
+            } catch (error) {
+              if (!(error instanceof Error && error.name === 'TimeoutError')) throw error;
+              // A click can be delivered before Chromium acknowledges it. Read
+              // the visible result once; never retry the command or wait longer.
+              const after = (await slotElements.allTextContents()).map(value => value.trim());
+              if (after.length !== 4 || !after.every((value, index) => value === expected[index])) throw error;
+              acknowledgedAfterTimeout = true;
+              console.log('Grand Hotel ballet command acknowledged after click timeout:', JSON.stringify({before:slots,after}));
+            }
+            if (!acknowledgedAfterTimeout) {
+              // An ordinary successful click can precede React's next render.
+              await expect(slotElements, 'The visible programme must acknowledge exactly one chosen command').toHaveText(expected);
+            }
+            balletCommandsAccepted++;
+          }
+        }
       }
     } else if (gameId === 'banquet') {
       if (turns % 5 === 0) {
@@ -320,6 +345,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
   }
   await expect(page.locator('.hotel-results'), 'A real round must reach its results without forcing an outcome').toBeVisible();
   if (gameId === 'second-take') expect(marked, 'The test attempted visible answers').toBeGreaterThan(0);
+  if (gameId === 'ballet') expect(balletCommandsAccepted, 'Each ballet round must visibly accept at least one command').toBeGreaterThan(0);
   if (gameId === 'banquet') expect(placed, 'A real scene click must consume one item from the visible inventory').toBe(true);
   if (gameId === 'silent-cinema') { expect(madeFilm).toBe(true); expect(filmSceneChecked).toBe(true); expect(guessed).toBe(true); }
 }
