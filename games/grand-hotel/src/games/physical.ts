@@ -71,6 +71,58 @@ const ammoStations = [
   { x: 0, z: -3.8 },
 ];
 const ricochetPlayerRadius = 0.3;
+function pushFromSquare(p: GamePlayer, c: { x: number; z: number; r: number }) {
+  const nearestX = clamp(p.x, c.x - c.r, c.x + c.r);
+  const nearestZ = clamp(p.z, c.z - c.r, c.z + c.r);
+  const dx = p.x - nearestX, dz = p.z - nearestZ, distance = Math.hypot(dx, dz);
+  if (distance >= ricochetPlayerRadius) return;
+  if (distance > 1e-9) {
+    p.x = nearestX + dx * ricochetPlayerRadius / distance;
+    p.z = nearestZ + dz * ricochetPlayerRadius / distance;
+  } else if (Math.abs(p.x - c.x) > Math.abs(p.z - c.z)) {
+    p.x = c.x + (p.x < c.x ? -1 : 1) * (c.r + ricochetPlayerRadius);
+  } else {
+    p.z = c.z + (p.z < c.z ? -1 : 1) * (c.r + ricochetPlayerRadius);
+  }
+}
+function ricochetSolids(coverOpen: boolean) {
+  return [...(coverOpen ? [] : covers), ...ammoStations.map((s) => ({ ...s, r: 0.325 }))];
+}
+function resolveRicochetContacts(a: Arena, coverOpen: boolean) {
+  const guests = a.players.filter((p) => p.alive).sort((a, b) => a.seat - b.seat);
+  const solids = ricochetSolids(coverOpen);
+  for (let pass = 0; pass < 12; pass++) {
+    for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) {
+      const a = guests[i], b = guests[j], dx = b.x - a.x, dz = b.z - a.z;
+      const distance = Math.hypot(dx, dz), overlap = ricochetPlayerRadius * 2 - distance;
+      if (overlap <= 0) continue;
+      const nx = distance > 1e-9 ? dx / distance : 1;
+      const nz = distance > 1e-9 ? dz / distance : 0;
+      a.x -= nx * overlap / 2; a.z -= nz * overlap / 2;
+      b.x += nx * overlap / 2; b.z += nz * overlap / 2;
+    }
+    for (const p of guests) {
+      for (const solid of solids) pushFromSquare(p, solid);
+      p.x = clamp(p.x, -4.45, 4.45);
+      p.z = clamp(p.z, -4.45, 4.45);
+    }
+  }
+}
+function segmentHitsSquare(ax: number, az: number, bx: number, bz: number, c: { x: number; z: number; r: number }) {
+  let enter = 0, exit = 1;
+  for (const [start, end, centre] of [[ax, bx, c.x], [az, bz, c.z]]) {
+    const direction = end - start;
+    if (Math.abs(direction) < 1e-9) {
+      if (start < centre - c.r || start > centre + c.r) return false;
+    } else {
+      const a = (centre - c.r - start) / direction, b = (centre + c.r - start) / direction;
+      enter = Math.max(enter, Math.min(a, b));
+      exit = Math.min(exit, Math.max(a, b));
+      if (enter > exit) return false;
+    }
+  }
+  return true;
+}
 function spawnRicochetPlayers(a: Arena) {
   // Equal angular spacing keeps opponents separated. The offset avoids both
   // ammunition pedestals even with six seats, including their full footprint.
@@ -191,21 +243,16 @@ const ricochet: GameModule = {
         if (g.reload === 0) g.ammo = 3;
       } else {
         move(p, { ...inputs[p.id], ...i, phaseId: '', secondary: false }, dt, 3.3, 4.45);
-        if (!d.coverOpen)
-          for (const c of covers) {
-            const dd = dist(p, c),
-              rr = c.r + ricochetPlayerRadius;
-            if (dd < rr) {
-              const t = Math.atan2(p.z - c.z, p.x - c.x);
-              p.x = c.x + Math.cos(t) * rr;
-              p.z = c.z + Math.sin(t) * rr;
-            }
-          }
-        if (i.held) gunFire(a, p, i.aimX, i.aimZ);
       }
       g.survived += dt;
       p.score = g.survived + g.kills * 15;
     }
+    resolveRicochetContacts(a, d.coverOpen);
+    for (const p of a.players) {
+      const i = boundedInput(inputs[p.id]);
+      if (p.alive && i.held) gunFire(a, p, i.aimX, i.aimZ);
+    }
+    const solids = ricochetSolids(d.coverOpen);
     const survivors: Bullet[] = [];
     for (const b of d.bullets) {
       let removed = false;
@@ -226,8 +273,7 @@ const ricochet: GameModule = {
           } else removed = true;
         }
         if (Math.abs(b.z) > 4.8 || b.age > 3) removed = true;
-        if (!d.coverOpen && covers.some((c) => segmentDistance(c.x, c.z, ox, oz, b.x, b.z) < c.r))
-          removed = true;
+        if (solids.some((c) => segmentHitsSquare(ox, oz, b.x, b.z, c))) removed = true;
         if (!removed)
           for (const p of a.players) {
             if (!p.alive || (p.id === b.owner && b.bounce === 0)) continue;
@@ -596,6 +642,88 @@ const SWING_PUMP_ACCELERATION = 1.8;
 const SWING_AIR_ACCELERATION = 2.4;
 const SWING_DRAG = 0.65;
 const BALCONY_TOP = -0.1;
+// Upright capsules cover the guest's torso, head and feet. They are part of the
+// authoritative simulation: shared ropes do not make people pass through people.
+const SWING_BODY_RADIUS = 0.34;
+const SWING_BODY_BOTTOM = 0.34;
+const SWING_BODY_TOP = 1.24;
+function constrainSwingRope(p: GamePlayer, anchors: Anchor[]) {
+  const s = playerData<Swing>(p);
+  const q = anchors.find((anchor) => anchor.id === s.anchor && !anchor.broken);
+  if (!q) return;
+  const dx = p.x - q.x, dy = p.y + SWING_HAND_HEIGHT - q.y, dz = p.z - q.z;
+  const length = Math.hypot(dx, dy, dz) || 1;
+  if (length <= s.length) return;
+  const nx = dx / length, ny = dy / length, nz = dz / length;
+  p.x = q.x + nx * s.length;
+  p.y = q.y + ny * s.length - SWING_HAND_HEIGHT;
+  p.z = q.z + nz * s.length;
+  const outward = Math.max(0, p.vx * nx + p.vy * ny + p.vz * nz);
+  p.vx -= outward * nx;
+  p.vy -= outward * ny;
+  p.vz -= outward * nz;
+}
+function resolveSwingContacts(
+  players: GamePlayer[], anchors: Anchor[],
+  previous: Map<string, { x: number; y: number; z: number }>, dt: number,
+) {
+  const guests = players.filter((p) => p.alive).sort((a, b) => a.seat - b.seat);
+  // Alternate body and unilateral rope constraints for all guests in the same
+  // substep, before evaluating gates or landings. Contact cannot stretch a rope;
+  // stable seat ordering keeps restored and live simulations deterministic.
+  for (let pass = 0; pass < 24; pass++) {
+    for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) {
+      const a = guests[i], b = guests[j];
+      const ma = playerData<Swing>(a).finished ? 0 : 1;
+      const mb = playerData<Swing>(b).finished ? 0 : 1;
+      if (!ma && !mb) continue;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      // Closest points on the capsules' vertical centre segments.
+      const dy = b.y > a.y
+        ? Math.max(0, b.y + SWING_BODY_BOTTOM - a.y - SWING_BODY_TOP)
+        : Math.min(0, b.y + SWING_BODY_TOP - a.y - SWING_BODY_BOTTOM);
+      const distance = Math.hypot(dx, dy, dz);
+      const overlap = SWING_BODY_RADIUS * 2 - distance;
+      if (overlap <= 0) continue;
+      const nx = distance > 1e-9 ? dx / distance : 1;
+      const ny = distance > 1e-9 ? dy / distance : 0;
+      const nz = distance > 1e-9 ? dz / distance : 0;
+      const correction = overlap / (ma + mb);
+      a.x -= nx * correction * ma; a.y -= ny * correction * ma; a.z -= nz * correction * ma;
+      b.x += nx * correction * mb; b.y += ny * correction * mb; b.z += nz * correction * mb;
+      // Inelastic contact transfers closing momentum; it never adds a jump or
+      // bounce impulse that could be farmed with repeated grapples.
+      const closing = Math.min(0, (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz);
+      const impulse = closing / (ma + mb);
+      a.vx += nx * impulse * ma; a.vy += ny * impulse * ma; a.vz += nz * impulse * ma;
+      b.vx -= nx * impulse * mb; b.vy -= ny * impulse * mb; b.vz -= nz * impulse * mb;
+    }
+    for (const p of guests) if (!playerData<Swing>(p).finished) {
+      constrainSwingRope(p, anchors);
+      // A contact correction also obeys the speed budget. In particular, a
+      // crowd cannot push another guest through a hoop in a single tick.
+      const start = previous.get(p.id)!;
+      if (start.y >= BALCONY_TOP && p.y < BALCONY_TOP && Math.abs(p.x) < 4.5
+        && ((p.z >= -5.15 && p.z <= -4.15) || (p.z >= 3.75 && p.z <= 5.05))) {
+        p.y = BALCONY_TOP;
+        p.vy = Math.max(0, p.vy);
+      }
+      const dx = p.x - start.x, dy = p.y - start.y, dz = p.z - start.z;
+      const travel = Math.hypot(dx, dy, dz), maximum = SWING_MAX_SPEED * dt;
+      if (travel > maximum) {
+        p.x = start.x + dx * maximum / travel;
+        p.y = start.y + dy * maximum / travel;
+        p.z = start.z + dz * maximum / travel;
+      }
+      const speed = Math.hypot(p.vx, p.vy, p.vz);
+      if (speed > SWING_MAX_SPEED) {
+        p.vx *= SWING_MAX_SPEED / speed;
+        p.vy *= SWING_MAX_SPEED / speed;
+        p.vz *= SWING_MAX_SPEED / speed;
+      }
+    }
+  }
+}
 function anchorDistance(p: GamePlayer, q: Anchor) {
   return Math.hypot(p.x - q.x, p.y + SWING_HAND_HEIGHT - q.y, p.z - q.z);
 }
@@ -679,7 +807,9 @@ const chandeliers: GameModule = {
         });
     install<ChandelierData>(a, { anchors, gates: [1.5, -1.5, -4.1] });
     for (const p of a.players) {
-      p.x = (p.seat % 2 ? 2 : -2) + (Math.floor(p.seat / 2) - 0.5) * 0.4;
+      const laneGuests = a.players.filter((q) => q.seat % 2 === p.seat % 2);
+      const laneIndex = laneGuests.findIndex((q) => q.id === p.id);
+      p.x = (p.seat % 2 ? 2 : -2) + (laneIndex - (laneGuests.length - 1) / 2) * 0.82;
       p.z = 3.5;
       p.y = 1.7;
       p.vx = 0;
@@ -712,12 +842,15 @@ const chandeliers: GameModule = {
     for (const p of a.players) {
       const s = playerData<Swing>(p);
       s.grappleCooldown = Math.max(0, s.grappleCooldown - dt);
-      if (!p.alive || s.finished) continue;
-      const i = boundedInput(inputs[p.id]);
-      const count = Math.ceil(dt / 0.016);
-      for (let k = 0; k < count; k++) {
-        const h = dt / count;
-        const before = { x: p.x, y: p.y, z: p.z };
+    }
+    const count = Math.ceil(dt / 0.016);
+    for (let k = 0; k < count; k++) {
+      const h = dt / count;
+      const before = new Map(a.players.map((p) => [p.id, { x: p.x, y: p.y, z: p.z }]));
+      for (const p of a.players) {
+        const s = playerData<Swing>(p);
+        if (!p.alive || s.finished) continue;
+        const i = boundedInput(inputs[p.id]);
         const q = d.anchors.find((q) => q.id === s.anchor && !q.broken);
         if (!q) s.anchor = null;
         const acceleration = q ? SWING_PUMP_ACCELERATION : SWING_AIR_ACCELERATION;
@@ -735,31 +868,20 @@ const chandeliers: GameModule = {
         p.x += p.vx * h;
         p.y += p.vy * h;
         p.z += p.vz * h;
-        if (q) {
-          const dx = p.x - q.x,
-            dy = p.y + SWING_HAND_HEIGHT - q.y,
-            dz = p.z - q.z,
-            l = Math.hypot(dx, dy, dz) || 1;
-          if (l > s.length) {
-            const nx = dx / l,
-              ny = dy / l,
-              nz = dz / l;
-            p.x = q.x + nx * s.length;
-            p.y = q.y + ny * s.length - SWING_HAND_HEIGHT;
-            p.z = q.z + nz * s.length;
-            const outward = Math.max(0, p.vx * nx + p.vy * ny + p.vz * nz);
-            p.vx -= outward * nx;
-            p.vy -= outward * ny;
-            p.vz -= outward * nz;
-          }
-        }
+        constrainSwingRope(p, d.anchors);
+      }
+      resolveSwingContacts(a.players, d.anchors, before, h);
+      for (const p of a.players) {
+        const s = playerData<Swing>(p);
+        if (!p.alive || s.finished) continue;
+        const previous = before.get(p.id)!;
         const gate = d.gates[s.gate];
-        if (gate !== undefined && before.z >= gate && p.z < gate) {
+        if (gate !== undefined && previous.z >= gate && p.z < gate) {
           // Interpolate the crossing point of the actual swept trajectory.
           // The ellipse reserves room for the guest's body inside the hoop.
-          const fraction = (before.z - gate) / (before.z - p.z);
-          const x = before.x + (p.x - before.x) * fraction;
-          const bodyY = before.y + (p.y - before.y) * fraction + 0.85;
+          const fraction = (previous.z - gate) / (previous.z - p.z);
+          const x = previous.x + (p.x - previous.x) * fraction;
+          const bodyY = previous.y + (p.y - previous.y) * fraction + 0.85;
           if ((x / 3.35) ** 2 + ((bodyY - 2.6) / 1.75) ** 2 < 1) {
             s.gate++;
             p.progress = s.gate;
@@ -770,7 +892,7 @@ const chandeliers: GameModule = {
         const onStartBalcony = p.z >= 3.75 && p.z <= 5.05;
         if (
           p.vy <= 0 &&
-          before.y >= BALCONY_TOP &&
+          previous.y >= BALCONY_TOP &&
           p.y <= BALCONY_TOP &&
           Math.abs(p.x) < 4.5 &&
           (onStartBalcony || onFinishBalcony)
@@ -785,10 +907,13 @@ const chandeliers: GameModule = {
             p.pose = 'celebrate';
             p.score = 10000 + (40 - s.finishTime) * 10;
             emit(a, 'finish', p.id);
-            break;
           }
         }
       }
+    }
+    for (const p of a.players) {
+      const s = playerData<Swing>(p);
+      if (!p.alive) continue;
       p.angle = Math.atan2(p.vx, p.vz);
       if (!s.finished) {
         p.pose = s.anchor ? 'swing' : 'jump';

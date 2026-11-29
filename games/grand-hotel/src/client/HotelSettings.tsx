@@ -18,10 +18,11 @@ export function HotelSettingsFields({
   );
   return (
     <div className="hotel-settings-fields">
-      <div className="hotel-segment">
+      <div className="hotel-segment" role="group" aria-label={t('Программа', 'Programme')}>
         <button
           type="button"
           className={value.mode === 'standard' ? 'active' : ''}
+          aria-pressed={value.mode === 'standard'}
           onClick={() =>
             onChange({
               mode: 'standard',
@@ -35,6 +36,7 @@ export function HotelSettingsFields({
         <button
           type="button"
           className={value.mode === 'custom' ? 'active' : ''}
+          aria-pressed={value.mode === 'custom'}
           onClick={() => onChange({ ...value, mode: 'custom' })}
         >
           {t('Своя программа', 'Custom programme')}

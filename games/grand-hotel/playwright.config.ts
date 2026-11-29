@@ -26,8 +26,11 @@ export default defineConfig({
     trace: 'off',
     video: 'off',
     screenshot: 'off',
-    // Use the normal installed Chromium. No WebGL fallback, injected renderer,
-    // disabled error checks, acceleration flags or alternate executable.
+    // CI uses Playwright's pinned Chromium. Offline workspaces may select their
+    // installed Chromium explicitly; graphics flags and every check stay intact.
+    ...(process.env.HOTEL_CHROMIUM_EXECUTABLE
+      ? { launchOptions: { executablePath: process.env.HOTEL_CHROMIUM_EXECUTABLE } }
+      : {}),
   },
   webServer: {
     command: 'node games/grand-hotel/e2e/server.mjs',

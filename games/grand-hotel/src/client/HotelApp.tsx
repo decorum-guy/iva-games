@@ -26,7 +26,29 @@ export { HotelSettingsFields } from './HotelSettings';
 const SAVE = 'iva-grand-hotel:practice:v1',
   PREFS = 'iva-grand-hotel:preferences:v1';
 const YOU = 'practice-you';
-const BOT_NAMES = ['Портье', 'Мадам Вельвет', 'Мистер Латунь', 'Госпожа Тень', 'Гость № 6'];
+const BOT_NAMES = [
+  ['Портье', 'The Concierge'],
+  ['Мадам Вельвет', 'Madame Velvet'],
+  ['Мистер Латунь', 'Mr Brass'],
+  ['Госпожа Тень', 'Lady Shadow'],
+  ['Гость № 6', 'Guest No. 6'],
+];
+function guestName(view: HotelView, id: string, locale: Locale): string {
+  const participant = view.roster.find((p) => p.participantId === id);
+  if (id === view.you) return locale === 'ru' ? 'Вы' : 'You';
+  if (view.you === YOU && participant?.controller.kind === 'bot') {
+    const name = BOT_NAMES[participant.seatIndex - 1];
+    if (name) return name[locale === 'ru' ? 0 : 1];
+  }
+  return participant?.displayName || '';
+}
+function scenePresentation(view: HotelView, locale: Locale): HotelView {
+  if (view.you !== YOU) return view;
+  return {
+    ...view,
+    arena: { ...view.arena, players: view.arena.players.map((player) => ({ ...player, name: guestName(view, player.id, locale) })) },
+  };
+}
 function createPractice(settings: HotelSettings, bots: number): HotelState {
   return createHotelState({
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -42,7 +64,7 @@ function createPractice(settings: HotelSettings, bots: number): HotelState {
       ...Array.from({ length: bots }, (_, i) => ({
         participantId: `bot-${i}`,
         playerId: null,
-        displayName: BOT_NAMES[i],
+        displayName: BOT_NAMES[i][0],
         seatIndex: i + 1,
         controller: {
           kind: 'bot' as const,
@@ -117,6 +139,29 @@ const GESTURE_NAMES: Record<string, [string, string]> = {
 const label = (names: Record<string, [string, string]>, v: string, l: Locale) =>
   names[v]?.[l === 'ru' ? 0 : 1] || v;
 
+/** Original linework shares the hotel's brass-and-ink visual language. */
+function HotelIcon({ name }: { name: GameId | 'sound' | 'muted' | 'settings' | 'close' }) {
+  const paths: Record<GameId | 'sound' | 'muted' | 'settings' | 'close', ReactNode> = {
+    'second-take': <><path d="M4 6h16v13H4zM8 3h8M8 10h8M8 14h4" /><path d="m16 13 2 2-2 2" /></>,
+    ricochet: <><path d="m4 18 6-7 5 3 5-9M15 5h5v5M4 5v8" /><circle cx="4" cy="18" r="2" /></>,
+    'full-house': <><path d="M3 19h18M5 19V8h14v11M3 8l9-5 9 5M8 11v5M12 11v5M16 11v5" /></>,
+    chandeliers: <><path d="M12 3v9M5 8v4c0 5 14 5 14 0V8M8 11v3M16 11v3M12 17v4" /><path d="M4 5h2M18 5h2M11 20h2" /></>,
+    lift: <><path d="M5 3h14v18H5zM8 9l4-4 4 4M8 15l4 4 4-4M5 12h14" /></>,
+    prompter: <><path d="M4 18h16v3H4zM8 18V9M16 18V5" /><circle cx="8" cy="6" r="3" /><circle cx="16" cy="4" r="2" /></>,
+    waltz: <><path d="M8 17V6l11-3v12M8 10l11-3" /><ellipse cx="5" cy="18" rx="3" ry="2" /><ellipse cx="16" cy="16" rx="3" ry="2" /></>,
+    shadows: <><circle cx="5" cy="6" r="2" /><path d="m8 7 12 3v11L8 7ZM11 8v9M8 21h13" /></>,
+    billiards: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="m3 21 5-5M17 3l4 4" /></>,
+    ballet: <><circle cx="12" cy="4" r="2" /><path d="m5 10 7-3 7 3M12 7v7m0 0-6 7m6-7 6 7M2 4h3M19 4h3" /></>,
+    banquet: <><path d="M6 7h11v7a5 5 0 0 1-10 0L6 7ZM17 8h2a3 3 0 0 1 0 6h-2M3 21h18M9 3v1M14 3v1" /></>,
+    'silent-cinema': <><path d="M3 8h18v13H3zM3 8l-1-4 18-3 1 4-18 3M7 3l3 4M14 2l3 4" /><path d="m10 12 5 3-5 3z" /></>,
+    sound: <><path d="M4 10h4l5-4v12l-5-4H4zM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14" /></>,
+    muted: <><path d="M4 10h4l5-4v12l-5-4H4zM17 9l5 6M22 9l-5 6" /></>,
+    settings: <><path d="M5 3v18M12 3v18M19 3v18" /><path d="M2 8h6M9 16h6M16 6h6" strokeWidth="3" /></>,
+    close: <path d="m6 6 12 12M18 6 6 18" />,
+  };
+  return <svg className="hotel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
 class HotelBoundary extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -154,6 +199,8 @@ function Hotel({
 }) {
   const [prefs] = useState(readPrefs);
   const [locale, setLocale] = useState<Locale>(initialLocale || prefs.locale || 'ru');
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const t = (ru: string, en: string) => word(locale, ru, en);
   const [view, setView] = useState<HotelView>(previewView);
   const viewRef = useRef(view);
@@ -178,6 +225,7 @@ function Hotel({
   const [options, setOptions] = useState(false);
   const [help, setHelp] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [pendingStart, setPendingStart] = useState<HotelSettings | null>(null);
   const [error, setError] = useState('');
   const [webglError, setWebglError] = useState('');
   const [hasSave, setHasSave] = useState(() => {
@@ -202,9 +250,11 @@ function Hotel({
   const touch = useRef({ x: 0, z: 0, held: false });
   const actRef = useRef<(a: GameAction) => void>(() => {});
   const activeRef = useRef(false);
-  activeRef.current = screen === 'play' && !paused && !options && !help && !confirmExit;
+  activeRef.current = screen === 'play' && !paused && !options && !help && !confirmExit && !pendingStart;
   const obscuredRef = useRef(false);
-  obscuredRef.current = paused || options || help || confirmExit || screen === 'setup';
+  obscuredRef.current = paused || options || help || confirmExit || !!pendingStart || screen === 'setup';
+  const overlayRef = useRef({ options, help, confirmExit, pendingStart, paused, screen });
+  overlayRef.current = { options, help, confirmExit, pendingStart, paused, screen };
   const act = useCallback(
     (action: GameAction) => {
       void audioRef.current?.unlock();
@@ -250,12 +300,15 @@ function Hotel({
   );
   actRef.current = act;
   useEffect(() => {
-    if (!options && !help && !confirmExit && screen !== 'setup') return;
+    if (!options && !help && !confirmExit && !pendingStart && !paused && screen !== 'setup') return;
     keys.current.clear();
     pointer.current.held = false;
     touch.current = { x: 0, z: 0, held: false };
+    // The transport keeps sending its last input while the UI dialog is open.
+    // Release held movement/fire on the authoritative connection as well.
+    connectionRef.current?.input(neutralInput(viewRef.current.phaseId));
     const previous = document.activeElement as HTMLElement | null;
-    const dialog = document.querySelector<HTMLElement>('.hotel-modal-backdrop [role="dialog"]');
+    const dialog = Array.from(document.querySelectorAll<HTMLElement>('.hotel-app [role="dialog"]')).at(-1);
     const items = () =>
       Array.from(
         dialog?.querySelectorAll<HTMLElement>(
@@ -281,7 +334,7 @@ function Hotel({
       document.removeEventListener('keydown', trap);
       previous?.focus();
     };
-  }, [options, help, confirmExit, screen]);
+  }, [options, help, confirmExit, pendingStart, paused, screen]);
   useEffect(() => {
     const old = document.title;
     document.title = word(
@@ -382,6 +435,7 @@ function Hotel({
         localRef.current.phase !== 'finished' &&
         screenRef.current === 'play' &&
         !pausedRef.current &&
+        !obscuredRef.current &&
         document.visibilityState !== 'hidden';
       const { simulationMs } = clock.sample(now, localActive);
       save += simulationMs / 1000;
@@ -415,7 +469,7 @@ function Hotel({
           !obscuredRef.current &&
           (moving || scene.needsRender || phase !== renderedPhase)
         ) {
-          scene.update(current, dt);
+          scene.update(scenePresentation(current, localeRef.current), dt);
           renderedPhase = phase;
         }
       } catch (e) {
@@ -477,11 +531,20 @@ function Hotel({
       pointer.current.held = false;
     };
     const keyDown = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.matches('input,textarea,select')) return;
       if (e.key === 'Escape') {
-        setOptions((v) => !v);
+        e.preventDefault();
+        if (e.repeat) return;
+        const overlay = overlayRef.current;
+        if (overlay.pendingStart) setPendingStart(null);
+        else if (overlay.confirmExit) setConfirmExit(false);
+        else if (overlay.help) setHelp(false);
+        else if (overlay.options) setOptions(false);
+        else if (overlay.screen === 'setup') setScreen('menu');
+        else if (overlay.paused) setPaused(false);
+        else setOptions(true);
         return;
       }
+      if ((e.target as HTMLElement)?.matches('input,textarea,select')) return;
       if (!activeRef.current) return;
       const code = e.code;
       keys.current.add(code);
@@ -561,6 +624,7 @@ function Hotel({
     void audioRef.current?.unlock();
     keys.current.clear();
     pointer.current.held = false;
+    setPendingStart(null);
     const s = createPractice(config, bots);
     localRef.current = s;
     const v = getHotelView(s, YOU);
@@ -574,6 +638,18 @@ function Hotel({
     } catch {
       /* Optional local save. */
     }
+  };
+  const requestStart = (config = settings) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE) || 'null') as HotelState | null;
+      if (saved?.version === HOTEL_RULES && saved.phase !== 'finished') {
+        setPendingStart(structuredClone(config));
+        return;
+      }
+    } catch {
+      // An unreadable save must not prevent starting a playable evening.
+    }
+    start(config);
   };
   const resume = () => {
     try {
@@ -662,18 +738,19 @@ function Hotel({
           <button
             className="hotel-icon-button"
             onClick={() => setMuted(!muted)}
+            aria-pressed={!muted}
             aria-label={
               muted ? t('Включить звук', 'Enable sound') : t('Выключить звук', 'Mute sound')
             }
           >
-            {muted ? '♪̸' : '♪'}
+            <HotelIcon name={muted ? 'muted' : 'sound'} />
           </button>
           <button
             className="hotel-icon-button"
             aria-label={t('Настройки', 'Settings')}
             onClick={() => setOptions(true)}
           >
-            ⚙
+            <HotelIcon name="settings" />
           </button>
           {inPlay && (
             <button
@@ -689,7 +766,7 @@ function Hotel({
       {!inPlay && (
         <>
           <section className="hotel-intro">
-            <p className="hotel-eyebrow">IVA GAMES PRESENTS</p>
+            <p className="hotel-eyebrow">{t('ВЕЧЕРИНКА В ГРАНД-ОТЕЛЕ', 'A GRAND HOTEL PARTY')}</p>
             <h1>
               {t('Гранд-отель', 'Grand Hotel')}
               <span>{t('До утра', 'Until morning')}</span>
@@ -709,19 +786,22 @@ function Hotel({
             <div className="hotel-amenities">
               <span>2–6 {t('гостей', 'guests')}</span>
               <span>12 {t('испытаний', 'trials')}</span>
-              <span>{t('Объёмный беспредел', 'Beautifully ill-advised')}</span>
+              <span>{t('Каждый раунд — новая игра', 'A new game every round')}</span>
             </div>
-            <button className="hotel-primary" onClick={() => setScreen('setup')}>
-              {t('Начать вечер', 'Begin the evening')}
-            </button>
-            {hasSave && (
-              <button className="hotel-link-button" onClick={resume}>
-                {t('Продолжить сохранённый вечер', 'Resume your evening')}
+            <nav className="hotel-menu-actions" aria-label={t('Начать игру', 'Start playing')}>
+              {hasSave && (
+                <button className="hotel-primary" onClick={resume}>
+                  {t('Продолжить сохранённый вечер', 'Resume your evening')}
+                </button>
+              )}
+              <button className={hasSave ? 'hotel-secondary' : 'hotel-primary'} onClick={() => setScreen('setup')}>
+                {t('Начать вечер', 'Begin the evening')}
               </button>
-            )}
-            <a className="hotel-link-button" href="/games">
-              {t('Комната с друзьями на Iva Games', 'Create a room with friends on Iva Games')}
-            </a>
+              <a className="hotel-friends-button" href="/games">
+                {t('С друзьями', 'With friends')}
+                <span>{t('Комната на 2–6 гостей', 'A room for 2–6 guests')}</span>
+              </a>
+            </nav>
             <small className="hotel-age-note">
               {t('Чёрная комедия. Мультяшное насилие.', 'Dark comedy. Cartoon violence.')}
             </small>
@@ -732,7 +812,7 @@ function Hotel({
             <p>{gameDefinition(selected).subtitle[locale]}</p>
             <button
               onClick={() =>
-                start({
+                requestStart({
                   mode: 'custom',
                   playlist: [{ gameId: selected, rounds: 1 }],
                   shuffle: false,
@@ -761,9 +841,10 @@ function Hotel({
                   viewRef.current = v;
                 }}
                 className={selected === g.id ? 'selected' : ''}
+                aria-pressed={selected === g.id}
                 style={{ '--trial-color': g.color } as CSSProperties}
               >
-                <span className="hotel-trial-icon">{g.icon}</span>
+                <span className="hotel-trial-icon"><HotelIcon name={g.id} /></span>
                 <span>
                   {g.name[locale]}
                   <small>{g.cooperative ? t('ВМЕСТЕ', 'CO-OP') : g.skill[locale]}</small>
@@ -773,7 +854,7 @@ function Hotel({
           </nav>
         </>
       )}
-      {screen === 'setup' && (
+      {screen === 'setup' && !pendingStart && (
         <div className="hotel-modal-backdrop">
           <section
             className="hotel-dialog hotel-setup"
@@ -788,7 +869,7 @@ function Hotel({
             >
               ×
             </button>
-            <p className="hotel-eyebrow">CHECK-IN</p>
+            <p className="hotel-eyebrow">{t('ЗАСЕЛЕНИЕ', 'CHECK-IN')}</p>
             <h2>{t('Ваш вечер в отеле', 'Your evening at the hotel')}</h2>
             <p>
               {t(
@@ -819,7 +900,7 @@ function Hotel({
             <button
               className="hotel-primary"
               disabled={!settings.playlist.length}
-              onClick={() => start()}
+              onClick={() => requestStart()}
             >
               {t('Заселиться', 'Check in')}
             </button>
@@ -872,7 +953,7 @@ function Hotel({
                     >
                       <i style={{ background: COLORS[p.seatIndex % 6] }} />
                       <span>
-                        {p.participantId === view.you ? t('Вы', 'You') : p.displayName}
+                        {guestName(view, p.participantId, locale)}
                         {p.controller.kind === 'bot' && <small>{t('БОТ', 'BOT')}</small>}
                       </span>
                       <strong>{state ? Math.round(state.score) : '—'}</strong>
@@ -1048,12 +1129,11 @@ function Hotel({
             <button className="hotel-primary" onClick={() => setOptions(false)}>
               {t('Готово', 'Done')}
             </button>
-            <p className="hotel-small-note">
-              {t(
-                'Модели, музыка и оформление созданы специально для этого отеля.',
-                'Models, music and artwork were made for this hotel.',
-              )}
-            </p>
+            {inPlay && <p className="hotel-small-note">
+              {roomId
+                ? t('Онлайн-раунд продолжается, пока открыты настройки.', 'The online round continues while settings are open.')
+                : t('Тренировка приостановлена. Закройте настройки, чтобы продолжить.', 'Practice is paused. Close settings to continue.')}
+            </p>}
           </section>
         </div>
       )}
@@ -1093,9 +1173,19 @@ function Hotel({
           </section>
         </div>
       )}
+      {pendingStart && (
+        <div className="hotel-modal-backdrop">
+          <section className="hotel-dialog" role="dialog" aria-modal="true" aria-label={t('Начать заново?', 'Start a new evening?')}>
+            <h2>{t('Вечер ещё не закончился', 'Your evening is still in progress')}</h2>
+            <p>{t('Новая игра заменит сохранённый вечер на этом устройстве.', 'A new game will replace the saved evening on this device.')}</p>
+            <button className="hotel-primary" onClick={() => setPendingStart(null)}>{t('Вернуться', 'Go back')}</button>
+            <button className="hotel-secondary" onClick={() => start(pendingStart)}>{t('Заменить и начать', 'Replace and begin')}</button>
+          </section>
+        </div>
+      )}
       {confirmExit && (
         <div className="hotel-modal-backdrop">
-          <section className="hotel-dialog" role="dialog" aria-modal="true">
+          <section className="hotel-dialog" role="dialog" aria-modal="true" aria-label={t('Покинуть сцену?', 'Leave the stage?')}>
             <h2>{t('Покинуть сцену?', 'Leave the stage?')}</h2>
             <p>
               {roomId
@@ -1118,7 +1208,7 @@ function Hotel({
         </div>
       )}
       {paused && inPlay && !options && (
-        <div className="hotel-pause-overlay">
+        <div className="hotel-pause-overlay" role="dialog" aria-modal="true" aria-label={t('Антракт', 'Intermission')}>
           <h2>{t('Антракт', 'Intermission')}</h2>
           <button className="hotel-primary" onClick={() => setPaused(false)}>
             {t('Продолжить', 'Resume')}
@@ -1238,6 +1328,7 @@ function GameControls({
         )}
         {a.gameId === 'ricochet' && (
           <>
+            <p className="hotel-control-goal">{t('Выживайте. Ваша отражённая пуля тоже опасна.', 'Stay alive. Your own reflected bullet can hit you.')}</p>
             <p className="hotel-control-title">
               {t('Барабан', 'Chamber')} <strong>{asNum(p?.data.ammo)}/3</strong>
             </p>
@@ -1274,6 +1365,7 @@ function GameControls({
         )}
         {a.gameId === 'chandeliers' && (
           <>
+            <p className="hotel-control-goal">{t('Три кольца по порядку, затем — посадка на дальнем балконе.', 'Pass all three hoops in order, then land on the far balcony.')}</p>
             <p className="hotel-control-title">
               {t('Кольца', 'Hoops')} {asNum(p?.data.gate)}/3
             </p>
@@ -1310,6 +1402,7 @@ function GameControls({
         )}
         {a.gameId === 'lift' && (
           <>
+            <p className="hotel-control-goal">{t('Тормозите у этажа и дождитесь посадки гостей.', 'Brake at the floor and wait for guests to board.')}</p>
             <p className="hotel-control-title">
               {t('Груз', 'Load')}: {asNum(p?.data.weight)}/6{' '}
               <span>
@@ -1351,11 +1444,7 @@ function GameControls({
               <button className="hotel-cue-card" onClick={() => act({ kind: 'relay' })}>
                 <small>
                   {t('ВАША ПОДСКАЗКА ДЛЯ', 'YOUR CUE FOR')}{' '}
-                  {
-                    v.roster.find(
-                      (p) => p.participantId === (a.data.privateCue as { to: string }).to,
-                    )?.displayName
-                  }
+                  {guestName(v, (a.data.privateCue as { to: string }).to, l)}
                 </small>
                 <strong>{(a.data.privateCue as { ru: string; en: string })[l]}</strong>
                 <span>
@@ -1374,7 +1463,7 @@ function GameControls({
               (a.data.messages || []) as { from: string; to: string; ru: string; en: string }[]
             ).map((m, i) => (
               <div key={i} className="hotel-relay-message">
-                <strong>{v.roster.find((p) => p.participantId === m.from)?.displayName}:</strong>{' '}
+                <strong>{guestName(v, m.from, l)}:</strong>{' '}
                 {m[l]} {m.to === v.you && <b>{t('Это вам!', 'That is for you!')}</b>}
               </div>
             ))}
@@ -1616,7 +1705,7 @@ function GameControls({
               <>
                 <p className="hotel-control-title">
                   {t('Что происходит в фильме', 'What is happening in the film')}{' '}
-                  {v.roster.find((p) => p.participantId === a.data.target)?.displayName}?
+                  {guestName(v, asText(a.data.target), l)}?
                 </p>
                 <p className="hotel-small-note">
                   {t(
@@ -1679,7 +1768,7 @@ function GameControls({
                     }[]
                   ).map((f) => (
                     <div key={f.id}>
-                      <strong>{f.name}</strong>
+                      <strong>{guestName(v, f.id, l) || f.name}</strong>
                       <span>{f.prompt[l]}</span>
                       <small>
                         {f.clip.solved ? '✓ ' : ''}
@@ -1773,7 +1862,9 @@ function Results({
         {final
           ? competitive
             ? winners.length === 1
-              ? `${winners[0].displayName} ${t('побеждает', 'wins')}`
+              ? winners[0].participantId === v.you
+                ? t('Вы побеждаете', 'You win')
+                : `${guestName(v, winners[0].participantId, l)} ${t('побеждает', 'wins')}`
               : t('Победа на двоих. Или больше.', 'A shared victory.')
             : coopPassed === coopTrials.length
               ? t('Вы спасли этот вечер', 'You saved the evening')
@@ -1793,7 +1884,7 @@ function Results({
               <span className="hotel-place">{i + 1}</span>
               <i style={{ background: COLORS[p.seatIndex % 6] }} />
               <span>
-                {p.participantId === v.you ? t('Вы', 'You') : p.displayName}
+                {guestName(v, p.participantId, l)}
                 <small>
                   {p.controller.kind === 'bot'
                     ? t('Компьютерный гость', 'Computer guest')

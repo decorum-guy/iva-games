@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Entity, GameId, GamePlayer, HotelView, Locale } from '../types';
 import { COLORS, clamp } from '../game-utils';
 import { HotelArt, HOTEL_PALETTE, type CharacterRig } from './models';
@@ -29,6 +30,7 @@ interface Burst {
   type: string;
 }
 const UP = new THREE.Vector3(0, 1, 0);
+const SPARK_SIZE = 0.035;
 const MODEL_AT_FOOT = new Set([
   'actor',
   'squad',
@@ -81,6 +83,7 @@ export class HotelScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly keyLight: THREE.DirectionalLight;
   private readonly fillLight: THREE.DirectionalLight;
+  private readonly environment: THREE.WebGLRenderTarget;
   private room: THREE.Group | null = null;
   private gameId: GameId | null = null;
   private phaseId = '';
@@ -150,13 +153,22 @@ export class HotelScene {
     this.canvas.style.touchAction = 'none';
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.35;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = this.quality === 'high';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene.background = new THREE.Color(HOTEL_PALETTE.ink);
     this.scene.fog = new THREE.Fog(HOTEL_PALETTE.ink, 26, 48);
-    this.scene.add(new THREE.HemisphereLight('#dce7de', '#322234', 2.1));
-    this.keyLight = new THREE.DirectionalLight('#ffd4a0', 3.8);
+    // A filtered indoor reflection field makes brass reflect a room instead
+    // of reading as flat yellow paint. Generated locally; no remote HDR asset.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const reflectionRoom = new RoomEnvironment();
+    this.environment = pmrem.fromScene(reflectionRoom, 0.045, 0.1, 100);
+    reflectionRoom.dispose();
+    pmrem.dispose();
+    this.scene.environment = this.environment.texture;
+    this.scene.environmentIntensity = 0.38;
+    this.scene.add(new THREE.HemisphereLight('#afc9cd', '#261726', 1.05));
+    this.keyLight = new THREE.DirectionalLight('#ffe2b4', 3.15);
     this.keyLight.position.set(-7, 13, 7);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
@@ -169,7 +181,7 @@ export class HotelScene {
     this.keyLight.shadow.bias = -0.0006;
     this.keyLight.shadow.normalBias = 0.035;
     this.scene.add(this.keyLight);
-    this.fillLight = new THREE.DirectionalLight('#79d3d2', 1.4);
+    this.fillLight = new THREE.DirectionalLight('#8bb8cf', 0.9);
     this.fillLight.position.set(7, 7, -6);
     this.scene.add(this.fillLight);
     const stageLight = new THREE.PointLight('#f9ba75', 55, 16, 2);
@@ -192,7 +204,7 @@ export class HotelScene {
   setLocale(locale: Locale): void {
     this.renderRequested = true;
     if (this.locale !== locale) {
-      for (const guest of this.guests.values()) this.dynamic.remove(guest.rig.root);
+      for (const guest of this.guests.values()) this.removeGuest(guest);
       this.guests.clear();
       for (const prop of this.props.values()) this.removeProp(prop);
       this.props.clear();
@@ -300,7 +312,7 @@ export class HotelScene {
     this.targets.length = 0;
     for (const burst of this.burstList) this.effects.remove(burst.group);
     this.burstList.length = 0;
-    for (const record of this.guests.values()) this.dynamic.remove(record.rig.root);
+    for (const record of this.guests.values()) this.removeGuest(record);
     this.guests.clear();
     if (gameId === 'lift') {
       this.camera.position.set(8, 9.5, 18);
@@ -312,8 +324,8 @@ export class HotelScene {
       this.camera.position.set(8.7, 12.8, 15.8);
       this.camera.lookAt(0, 1.05, -0.35);
     }
-    this.keyLight.intensity = gameId === 'shadows' ? 2.4 : 3.8;
-    this.fillLight.intensity = gameId === 'silent-cinema' ? 0.65 : 1.4;
+    this.keyLight.intensity = gameId === 'shadows' ? 2.1 : 3.15;
+    this.fillLight.intensity = gameId === 'silent-cinema' ? 0.5 : 0.9;
     this.resize();
   }
   private normaliseProp(model: THREE.Group, e: Entity, gameId: GameId): void {
@@ -771,7 +783,7 @@ export class HotelScene {
     const bad = /fall|death|hit|break|crash|wrong|damage/.test(type),
       color = bad ? HOTEL_PALETTE.red : HOTEL_PALETTE.lightGold;
     for (let i = 0; i < 9; i++) {
-      const spark = this.art.diamond(group, [0, 0, 0], [0.035, 0.035, 0.035], color);
+      const spark = this.art.diamond(group, [0, 0, 0], [SPARK_SIZE, SPARK_SIZE, SPARK_SIZE], color);
       spark.userData.index = i;
     }
     this.effects.add(group);
@@ -858,7 +870,7 @@ export class HotelScene {
     }
     for (const [id, record] of this.guests)
       if (!currentGuests.has(id)) {
-        this.dynamic.remove(record.rig.root);
+        this.removeGuest(record);
         this.guests.delete(id);
       }
     for (const event of view.arena.events)
@@ -885,7 +897,7 @@ export class HotelScene {
           Math.sin(a * 2) * r + burst.age - 3 * burst.age * burst.age,
           Math.cos(a) * r,
         );
-        spark.scale.setScalar(1 - burst.age / burst.lifetime);
+        spark.scale.setScalar(SPARK_SIZE * (1 - burst.age / burst.lifetime));
       });
     }
     const dust = this.scene.getObjectByName('hotel-dust');
@@ -906,8 +918,15 @@ export class HotelScene {
     this.renderer.render(this.scene, this.camera);
     this.renderRequested = false;
   }
+  private removeGuest(record: GuestRecord): void {
+    this.dynamic.remove(record.rig.root);
+    this.art.releaseLabel(record.label);
+  }
   private removeProp(record: PropRecord): void {
     this.dynamic.remove(record.root);
+    record.root.traverse((node) => {
+      if (node instanceof THREE.Sprite) this.art.releaseLabel(node);
+    });
     const footprint = record.root.userData.footprint as THREE.Object3D | undefined;
     if (footprint) this.effects.remove(footprint);
     const beam = record.root.userData.beam as THREE.Mesh | undefined;
@@ -940,6 +959,7 @@ export class HotelScene {
       (dust.material as THREE.Material).dispose();
     }
     this.art.dispose();
+    this.environment.dispose();
     this.renderer.dispose();
     this.canvas.remove();
   }

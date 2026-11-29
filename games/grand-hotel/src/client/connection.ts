@@ -175,6 +175,13 @@ export class HotelConnection {
         matchId: value.matchId,
         epoch: value.epoch,
       };
+      // A new authenticated connection may resume a durable checkpoint after
+      // a server crash. Its first snapshot is authoritative even when its tick
+      // predates the old socket's last transient frame. Ordering applies within
+      // this epoch; old socket messages are already rejected in onmessage.
+      this.view = undefined;
+      this.latestInput = undefined;
+      this.lastInputSentAt = 0;
       this.retries = 0;
       this.seq = 0;
       this.status('connected');

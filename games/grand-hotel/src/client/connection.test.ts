@@ -183,6 +183,31 @@ describe('Grand Hotel client connection', () => {
     expect(c.socket.sent.filter((f) => f.type === 'input')).toHaveLength(count);
   });
 
+  it('accepts the new epoch checkpoint immediately after a server restart', () => {
+    const c = connect();
+    c.socket.message(frame(view(100)));
+    c.connection.input({
+      phaseId: 'round-one', moveX: 1, moveZ: 0, aimX: 1, aimZ: 1,
+      held: true, secondary: false,
+    });
+    c.socket.close(1006);
+    vi.advanceTimersByTime(500);
+    const replacement = SocketDouble.instances[1];
+    // Continuous simulation can be newer than the last durable checkpoint.
+    // The new socket/epoch is authoritative even if its tick has gone back.
+    replacement.message(frame(view(92), 'epoch-restored'));
+    expect(c.connection.view?.tick).toBe(92);
+    expect(c.onView).toHaveBeenLastCalledWith(view(92));
+    expect(replacement.sent.filter((f) => f.type === 'input')).toHaveLength(0);
+    // A late message from the replaced transport cannot undo the checkpoint.
+    c.socket.message(frame(view(101)));
+    expect(c.connection.view?.tick).toBe(92);
+    replacement.message(frame(view(91), 'epoch-restored'));
+    expect(c.connection.view?.tick).toBe(92);
+    replacement.message(frame(view(93), 'epoch-restored'));
+    expect(c.connection.view?.tick).toBe(93);
+  });
+
   it('stops reconnecting after another tab takes the seat', async () => {
     const c = connect();
     c.socket.message(frame(view()));

@@ -56,6 +56,41 @@ describe('Grand Hotel physical geometry', () => {
 });
 
 describe('Ricochet', () => {
+  it('solid ammunition stands stop movement while remaining close enough to reload', () => {
+    const a = arena('ricochet'), p = a.players[0];
+    p.x = 0; p.z = 2.8; p.data.ammo = 0;
+    step(a, 1, { p0: { ...neutralInput(''), moveZ: 1 } });
+    expect(p.z).toBeCloseTo(3.8 - 0.325 - 0.3, 8);
+    expect(act(a, p.id, { kind: 'reload' })).toBe(true);
+  });
+  it('square cover corners stop guests and shots until the cover retracts', () => {
+    const a = arena('ricochet'), p = a.players[0];
+    const c = { x: -1.55, z: -0.7 };
+    p.x = c.x + 0.7; p.z = c.z + 0.7;
+    step(a, 0.05);
+    expect(Math.hypot(p.x - c.x - 0.65, p.z - c.z - 0.65)).toBeCloseTo(0.3, 7);
+    const bullets = a.data.bullets as { id: string; owner: string; x: number; z: number; vx: number; vz: number; age: number; bounce: number }[];
+    // This path cuts the visible square's top corner, outside its old circle.
+    bullets.push({ id: 'corner-shot', owner: p.id, x: c.x + 0.5, z: c.z + 0.8, vx: 0, vz: -11, age: 0, bounce: 0 });
+    step(a, 0.05);
+    expect((a.data.bullets as unknown[])).toHaveLength(0);
+    a.elapsed = 21;
+    p.x = c.x; p.z = c.z;
+    step(a, 0.05);
+    expect([p.x, p.z]).toEqual([c.x, c.z]);
+  });
+  it('opposing guests stop at contact and can shoot the close opponent', () => {
+    const a = arena('ricochet'), [p, q] = a.players;
+    p.x = -0.5; p.z = 2; q.x = 0.5; q.z = 2;
+    step(a, 1, {
+      p0: { ...neutralInput(''), moveX: 1 },
+      p1: { ...neutralInput(''), moveX: -1 },
+    });
+    expect(q.x - p.x).toBeCloseTo(0.6, 7);
+    expect(act(a, p.id, { kind: 'fire', x: q.x, z: q.z })).toBe(true);
+    step(a, 0.05);
+    expect(q.alive).toBe(false);
+  });
   for (const count of [2, 3, 4, 5, 6])
     it(`${count} starting guests clear every pedestal, blocker, each other and the arena boundary`, () => {
       const playerRadius = 0.3;
@@ -186,6 +221,38 @@ describe('Full House', () => {
 });
 
 describe('Chandeliers', () => {
+  it('six guests begin with separate bodies and remain separate on shared ropes', () => {
+    const a = arena('chandeliers', 6);
+    for (let frame = 0; frame < 181; frame++) {
+      for (const [i, p] of a.players.entries()) for (const q of a.players.slice(i + 1)) {
+        // All six are suspended at similar heights; their torso segments overlap.
+        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThanOrEqual(0.679);
+      }
+      step(a, 1 / 60);
+    }
+  });
+  it('head-on airborne contacts keep bodies separate without a velocity boost', () => {
+    const a = arena('chandeliers'), [p, q] = a.players;
+    p.x = -0.36; q.x = 0.36;
+    for (const guest of [p, q]) {
+      guest.y = 2; guest.z = 0; guest.data.anchor = null;
+    }
+    p.vx = 2; q.vx = -2;
+    for (let frame = 0; frame < 12; frame++) {
+      step(a, 1 / 60);
+      expect(q.x - p.x).toBeGreaterThanOrEqual(0.679);
+      for (const guest of [p, q]) expect(Math.hypot(guest.vx, guest.vy, guest.vz)).toBeLessThanOrEqual(2.6 + 1e-9);
+    }
+    expect(Math.abs(p.vx)).toBeLessThan(0.01);
+    expect(Math.abs(q.vx)).toBeLessThan(0.01);
+  });
+  it('guests can pass above each other when their entire bodies are separated', () => {
+    const a = arena('chandeliers'), [p, q] = a.players;
+    for (const guest of [p, q]) { guest.x = 0; guest.z = 0; guest.data.anchor = null; }
+    p.y = 0; q.y = 2;
+    step(a, 0.05);
+    expect([p.x, p.z, q.x, q.z]).toEqual([0, 0, 0, 0]);
+  });
   it('starts on a constrained rope and only permits nearby anchors', () => {
     const a = arena('chandeliers');
     expect(act(a, 'p0', { kind: 'grapple', target: 'anchor-2-0' })).toBe(false);
@@ -504,6 +571,10 @@ describe('Physical match stability', () => {
               Math.hypot(p.x - before[i].x, p.y - before[i].y, p.z - before[i].z),
             ).toBeLessThanOrEqual(2.6 * 0.05 + 1e-8);
             if (p.data.anchor && p.data.anchor !== before[i].anchor) grappleChanges++;
+            for (const q of s.arena.players.slice(i + 1).filter((q) => p.alive && q.alive)) {
+              const verticalGap = Math.max(0, Math.abs(p.y - q.y) - 0.9);
+              expect(Math.hypot(p.x - q.x, verticalGap, p.z - q.z)).toBeGreaterThanOrEqual(0.675);
+            }
           }
         }
         expect(s.phase).toBe('round-result');

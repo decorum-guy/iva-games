@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GameId } from '../types';
 import { batchRigidMeshes } from './rigid-batching';
+import { createHotelSurface, type HotelSurface } from './material-surfaces';
 
 /** Original, code-authored production geometry for Grand Hotel. No downloaded models. */
 export const HOTEL_PALETTE = {
@@ -36,6 +38,7 @@ export class HotelArt {
   private readonly materials = new Map<string, THREE.Material>();
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly textures = new Set<THREE.Texture>();
+  private readonly surfaces = new Map<HotelSurface, ReturnType<typeof createHotelSurface>>();
   readonly palette = HOTEL_PALETTE;
 
   mat(color: string, metal = 0, rough = 0.6, emissive = false): THREE.MeshStandardMaterial {
@@ -50,6 +53,25 @@ export class HotelArt {
           ...(emissive ? { emissive: color, emissiveIntensity: 1.5 } : {}),
         }),
       );
+    return this.materials.get(key) as THREE.MeshStandardMaterial;
+  }
+  private surface(kind: HotelSurface, color: string): THREE.MeshStandardMaterial {
+    const key = `surface:${kind}:${color}`;
+    if (!this.materials.has(key)) {
+      let maps = this.surfaces.get(kind);
+      if (!maps) {
+        maps = createHotelSurface(kind);
+        this.surfaces.set(kind, maps);
+        this.textures.add(maps.color);
+        this.textures.add(maps.relief);
+      }
+      this.materials.set(key, new THREE.MeshStandardMaterial({
+        color, map: maps.color, bumpMap: maps.relief,
+        bumpScale: kind === 'walnut' ? 0.022 : kind === 'wallpaper' ? 0.035 : 0.008,
+        roughness: kind === 'marble' ? 0.32 : kind === 'walnut' ? 0.58 : 0.91,
+        metalness: 0,
+      }));
+    }
     return this.materials.get(key) as THREE.MeshStandardMaterial;
   }
   flat(color: string, opacity = 1): THREE.MeshBasicMaterial {
@@ -93,6 +115,13 @@ export class HotelArt {
     m.scale.set(...size);
     parent.add(m);
     return m;
+  }
+  private softBox(parent: THREE.Object3D, at: Point, size: Point, color: string, metal = 0): THREE.Mesh {
+    const radius = Math.min(...size) * 0.12;
+    const geometry = this.geo(`bevel:${size.join(':')}`, () => new RoundedBoxGeometry(...size, 2, radius));
+    const mesh = this.mesh(geometry, this.mat(color, metal), at);
+    parent.add(mesh);
+    return mesh;
   }
   sphere(parent: THREE.Object3D, at: Point, size: Point, color: string, metal = 0): THREE.Mesh {
     const m = this.mesh(
@@ -228,11 +257,26 @@ export class HotelArt {
       depthWrite: false,
       transparent: true,
     });
-    this.materials.set(`label:${this.materials.size}`, material);
+    this.materials.set(`label:${material.uuid}`, material);
     const s = new THREE.Sprite(material);
     s.scale.set(width, (width * 112) / 512, 1);
     s.renderOrder = 10;
     return s;
+  }
+
+  /** Labels are room/session-specific; dropping the Sprite alone would retain
+   * its canvas texture in the shared art cache for the whole evening. */
+  releaseLabel(label: THREE.Sprite): void {
+    const material = label.material;
+    if (material.map) {
+      this.textures.delete(material.map);
+      material.map.dispose();
+    }
+    for (const [key, cached] of this.materials) {
+      if (cached === material) this.materials.delete(key);
+    }
+    material.dispose();
+    label.removeFromParent();
   }
 
   /** Bake only static meshes into material batches; character joints and interaction roots remain intact. */
@@ -253,14 +297,21 @@ export class HotelArt {
     const hair = ['#24222b', '#683b2c', '#211d25', '#bc9865', '#34282c', '#2c262d'][seat % 6];
     const shirt = HOTEL_PALETTE.white,
       dark = '#20212d';
-    const coat = this.box(body, [0, 0.83, 0], [0.39, 0.48, 0.23], color);
-    coat.rotation.z = -0.018;
-    this.sphere(body, [0, 1.02, 0], [0.235, 0.14, 0.14], color);
+    // A continuous tapered jacket replaces the box chest / separate shoulder blob.
+    // Its hem, shoulders and joints retain the original animated guest envelope.
+    const coat = this.lathe(body, 'tailored-jacket', [
+      [0.181, 0.59], [0.19, 0.62], [0.166, 0.78], [0.195, 0.94],
+      [0.226, 1.035], [0.17, 1.075], [0.082, 1.095],
+    ], color, 0, 16);
+    coat.scale.z = 0.64;
+    coat.material = this.mat(color);
+    const shirtFront = this.softBox(body, [0, 0.925, 0.133], [0.145, 0.245, 0.023], shirt);
+    shirtFront.rotation.x = -0.06;
     this.box(body, [0, 0.82, 0.128], [0.17, 0.37, 0.022], dark);
-    this.box(body, [0, 0.96, 0.146], [0.16, 0.16, 0.025], shirt);
-    const lapelLeft = this.box(body, [-0.105, 0.91, 0.148], [0.09, 0.29, 0.032], color);
+    this.softBox(body, [0, 1.025, 0.145], [0.15, 0.09, 0.025], shirt);
+    const lapelLeft = this.softBox(body, [-0.097, 0.928, 0.15], [0.065, 0.27, 0.026], color);
     lapelLeft.rotation.z = -0.26;
-    const lapelRight = this.box(body, [0.105, 0.91, 0.148], [0.09, 0.29, 0.032], color);
+    const lapelRight = this.softBox(body, [0.097, 0.928, 0.15], [0.065, 0.27, 0.026], color);
     lapelRight.rotation.z = 0.26;
     this.box(body, [0, 1.025, 0.17], [0.13, 0.055, 0.035], dark);
     this.sphere(body, [0, 1.023, 0.19], [0.025, 0.028, 0.018], HOTEL_PALETTE.lightGold, 0.4);
@@ -283,8 +334,8 @@ export class HotelArt {
     this.sphere(head, [0.168, 0.055, 0.003], [0.041, 0.065, 0.033], skin);
     this.sphere(head, [0, 0.057, 0.15], [0.04, 0.055, 0.056], skin);
     for (const side of [-1, 1]) {
-      this.sphere(head, [side * 0.064, 0.096, 0.133], [0.037, 0.022, 0.018], shirt);
-      this.sphere(head, [side * 0.063, 0.094, 0.149], [0.012, 0.015, 0.009], dark);
+      this.sphere(head, [side * 0.064, 0.096, 0.135], [0.03, 0.014, 0.012], shirt);
+      this.sphere(head, [side * 0.063, 0.095, 0.147], [0.01, 0.012, 0.006], dark);
       const brow = this.box(head, [side * 0.065, 0.139, 0.139], [0.07, 0.015, 0.015], hair);
       brow.rotation.z = side * -0.12;
     }
@@ -338,7 +389,9 @@ export class HotelArt {
       this.sphere(group, [0, -0.302, 0.012], [0.058, 0.06, 0.06], color);
       this.cylinder(group, [0, -0.385, 0.025], 0.051, 0.046, 0.17, color, 0, 10);
       this.cylinder(group, [0, -0.472, 0.03], 0.049, 0.05, 0.045, shirt, 0, 10);
-      this.sphere(group, [0, -0.522, 0.036], [0.055, 0.072, 0.045], skin);
+      this.sphere(group, [0, -0.522, 0.036], [0.05, 0.069, 0.041], skin);
+      this.sphere(group, [side * -0.035, -0.505, 0.066], [0.023, 0.036, 0.025], skin);
+      this.sphere(group, [side * 0.047, -0.439, 0.018], [0.009, 0.009, 0.008], HOTEL_PALETTE.lightGold);
       return group;
     };
     const leftArm = arm(-1),
@@ -418,9 +471,10 @@ export class HotelArt {
   }
   createChair(): THREE.Group {
     const g = new THREE.Group();
-    this.box(g, [0, 0.45, 0], [0.5, 0.12, 0.46], HOTEL_PALETTE.wine);
+    this.softBox(g, [0, 0.45, 0], [0.5, 0.12, 0.46], HOTEL_PALETTE.wine);
     this.box(g, [0, 0.84, -0.19], [0.49, 0.69, 0.11], HOTEL_PALETTE.gold, 0.5);
-    this.box(g, [0, 0.85, -0.12], [0.39, 0.54, 0.065], HOTEL_PALETTE.velvet);
+    this.softBox(g, [0, 0.85, -0.12], [0.39, 0.54, 0.065], HOTEL_PALETTE.velvet);
+    for (const y of [0.71, 0.9, 1.06]) this.sphere(g, [0, y, -0.08], [0.018, 0.018, 0.009], HOTEL_PALETTE.gold, 0.6);
     for (const x of [-0.19, 0.19])
       for (const z of [-0.16, 0.16]) {
         const leg = this.box(g, [x, 0.23, z], [0.055, 0.44, 0.055], HOTEL_PALETTE.gold, 0.6);
@@ -882,9 +936,9 @@ export class HotelArt {
         glint.rotation.z = -0.26;
       }
     } else if (kind === 'pedestal') {
-      this.box(g, [0, 0.055, 0], [0.65, 0.11, 0.65], HOTEL_PALETTE.wood);
+      this.softBox(g, [0, 0.055, 0], [0.65, 0.11, 0.65], HOTEL_PALETTE.wood);
       this.cylinder(g, [0, 0.37, 0], 0.22, 0.27, 0.55, HOTEL_PALETTE.teal, 0.2, 8);
-      this.box(g, [0, 0.69, 0], [0.59, 0.13, 0.51], HOTEL_PALETTE.gold, 0.6);
+      this.softBox(g, [0, 0.69, 0], [0.59, 0.13, 0.51], HOTEL_PALETTE.gold, 0.6);
       for (let i = 0; i < 3; i++)
         this.cylinder(
           g,
@@ -896,7 +950,7 @@ export class HotelArt {
           0.7,
         );
     } else if (kind === 'cover' || kind === 'crate' || kind === 'shadow-prop') {
-      this.box(g, [0, 0.48, 0], [0.92, 0.96, 0.65], color ?? HOTEL_PALETTE.wine);
+      this.softBox(g, [0, 0.48, 0], [0.92, 0.96, 0.65], color ?? HOTEL_PALETTE.wine);
       for (const x of [-0.4, 0.4])
         this.box(g, [x, 0.5, 0.34], [0.035, 0.9, 0.025], HOTEL_PALETTE.gold, 0.55);
       this.box(g, [0, 0.9, 0.34], [0.82, 0.035, 0.025], HOTEL_PALETTE.gold, 0.55);
@@ -1196,33 +1250,58 @@ export class HotelArt {
       this.box(g, [0, -1.055, 0], [11.7, 0.04, 11.1], HOTEL_PALETTE.ink);
       return;
     }
-    const size = wood ? 0.68 : 1.04,
-      count = wood ? 17 : 11,
-      depth = wood ? 1.04 : 1.04;
     const geometry = this.geo('floor-tile', () => new THREE.BoxGeometry(1, 1, 1));
     for (let parity = 0; parity < 2; parity++) {
-      const spots: Point[] = [];
-      for (let x = 0; x < count; x++)
-        for (let z = 0; z < 11; z++)
-          if ((x + z) % 2 === parity)
-            spots.push([(x - (count - 1) / 2) * size, -0.015, (z - 5) * depth]);
+      const boards: { at: Point; size: Point; yaw: number }[] = [];
+      if (wood) {
+        // Basket-weave parquet. Hundreds of slats remain two instanced draws;
+        // the little bevel/joints carry scale without a busy carpet overlay.
+        const tile = 0.92;
+        for (let x = 0; x < 12; x++) for (let z = 0; z < 12; z++) {
+          const turned = (x + z) % 2 === 1;
+          for (let slat = 0; slat < 3; slat++) {
+            if ((x * 7 + z * 3 + slat) % 2 !== parity) continue;
+            const offset = (slat - 1) * tile / 3;
+            boards.push({
+              at: [(x - 5.5) * tile + (turned ? 0 : offset), -0.015,
+                (z - 5.5) * tile + (turned ? offset : 0)],
+              size: [tile / 3 - 0.008, 0.03, tile - 0.012],
+              yaw: turned ? Math.PI / 2 : 0,
+            });
+          }
+        }
+      } else {
+        for (let x = 0; x < 11; x++) for (let z = 0; z < 11; z++) {
+          if ((x + z) % 2 !== parity) continue;
+          boards.push({ at: [(x - 5) * 1.04, -0.015, (z - 5) * 1.04],
+            size: [1.025, 0.03, 1.025], yaw: ((x * 7 + z) % 4) * Math.PI / 2 });
+        }
+      }
       const instanced = new THREE.InstancedMesh(
         geometry,
-        this.mat(
-          wood ? (parity ? '#422b2d' : '#35282d') : parity ? '#172d36' : '#70837a',
-          wood ? 0 : 0.22,
-          0.65,
-        ),
-        spots.length,
+        this.surface(wood ? 'walnut' : 'marble',
+          wood ? (parity ? '#72533f' : '#604633') : parity ? '#253e3e' : '#a7ada0'),
+        boards.length,
       );
-      const m = new THREE.Matrix4(),
-        q = new THREE.Quaternion();
-      spots.forEach((p, i) => {
-        m.compose(new THREE.Vector3(...p), q, new THREE.Vector3(size - 0.016, 0.03, depth - 0.016));
-        instanced.setMatrixAt(i, m);
+      const matrix = new THREE.Matrix4(), quaternion = new THREE.Quaternion();
+      boards.forEach((board, i) => {
+        quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), board.yaw);
+        matrix.compose(new THREE.Vector3(...board.at), quaternion, new THREE.Vector3(...board.size));
+        instanced.setMatrixAt(i, matrix);
+        const shade = 0.9 + ((i * 37) % 17) / 100;
+        instanced.setColorAt(i, new THREE.Color(shade, shade, shade));
       });
       instanced.receiveShadow = true;
       g.add(instanced);
+    }
+    // Walnut field border and fine brass inlay stop the tile grid at the walls.
+    for (const x of [-5.66, 5.66]) {
+      const board = this.box(g, [x, -0.015, 0], [0.24, 0.03, 11.55], HOTEL_PALETTE.wood);
+      board.material = this.surface('walnut', '#594232');
+    }
+    for (const z of [-5.66, 5.66]) {
+      const board = this.box(g, [0, -0.015, z], [11.55, 0.03, 0.24], HOTEL_PALETTE.wood);
+      board.material = this.surface('walnut', '#594232');
     }
     for (const x of [-5.75, 5.75])
       this.box(g, [x, 0.005, 0], [0.04, 0.02, 11.6], HOTEL_PALETTE.gold, 0.6);
@@ -1235,12 +1314,28 @@ export class HotelArt {
     const theater = ['second-take', 'prompter', 'ballet', 'silent-cinema'].includes(gameId);
     const voidFloor = ['chandeliers', 'waltz', 'billiards', 'ballet'].includes(gameId);
     this.floor(g, theater || gameId === 'banquet', voidFloor);
-    this.box(
+    const backWall = this.box(
       g,
       [0, 2.45, -5.8],
       [12.25, 5, 0.28],
       theater ? HOTEL_PALETTE.wine : HOTEL_PALETTE.teal,
     );
+    backWall.material = this.surface('wallpaper', theater ? '#713c47' : '#315d5a');
+    // Recessed, framed wainscot and a layered cornice give the cutaway room
+    // architectural depth. All parts stay behind the existing play boundary.
+    for (let panel = 0; panel < 8; panel++) {
+      const x = -5.25 + panel * 1.5;
+      const inset = this.softBox(g, [x, 0.84, -5.61], [1.34, 1.18, 0.09], HOTEL_PALETTE.wood);
+      inset.material = this.surface('walnut', '#48352d');
+      for (const dx of [-0.62, 0.62])
+        this.box(g, [x + dx, 0.84, -5.55], [0.025, 1.09, 0.018], HOTEL_PALETTE.gold, 0.6);
+      for (const y of [0.31, 1.37])
+        this.box(g, [x, y, -5.55], [1.25, 0.025, 0.018], HOTEL_PALETTE.gold, 0.6);
+    }
+    this.box(g, [0, 1.49, -5.54], [12.16, 0.11, 0.17], HOTEL_PALETTE.wood);
+    this.box(g, [0, 1.56, -5.48], [12.16, 0.028, 0.075], HOTEL_PALETTE.gold, 0.65);
+    for (const [y, depth] of [[4.49, 0.28], [4.58, 0.36], [4.66, 0.43]])
+      this.box(g, [0, y, -5.64], [12.3, 0.095, depth], HOTEL_PALETTE.charcoal);
     this.box(g, [0, 0.25, -5.6], [12.2, 0.5, 0.1], HOTEL_PALETTE.wood);
     this.box(g, [-6.05, 1.08, -0.8], [0.22, 2.2, 9.9], HOTEL_PALETTE.charcoal);
     // The fixed gameplay camera looks from +X/+Z. Section the near wall at
@@ -1485,5 +1580,6 @@ export class HotelArt {
     this.geometries.clear();
     this.materials.clear();
     this.textures.clear();
+    this.surfaces.clear();
   }
 }
