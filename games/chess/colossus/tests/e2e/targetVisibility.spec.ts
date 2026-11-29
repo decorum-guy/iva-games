@@ -172,3 +172,33 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await expect(lesson).toContainText('Victory!');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
+
+test('3d: the visible card frame rim selects its own piece', async ({ page }, info) => {
+  await openEnglish(page, '3d'); await beginHunt(page, '3d');
+  await expect(page.locator('.scene-hp').first()).toBeVisible();
+  await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
+  await renderedFrame(page);
+  const box = await squareBox(page, '3d', 'e1');
+  const ideal = { x: box.x + .96 * box.width, y: box.y + .011 * box.height };
+  const screenshot = await page.screenshot({ path: info.outputPath('card-rim-before.png'), scale: 'css' });
+  const image = pixels(screenshot), candidates: { x: number; y: number }[] = [];
+  // Pick a painted pixel center on the bare north-east rim. This avoids an
+  // antialiased fringe moving by a fraction of a CSS pixel at different DPRs.
+  for (let y = Math.floor(ideal.y) - 1; y <= Math.floor(ideal.y) + 1; y++) for (let x = Math.floor(ideal.x) - 1; x <= Math.floor(ideal.x) + 1; x++) {
+    const dx = (x + .5 - box.x) / box.width - .5, dy = (y + .5 - box.y) / box.height - .5;
+    if (dx < .45 || dx > .49 || dy < -.505 || dy > -.465) continue;
+    const at = (y * image.width + x) * image.channels;
+    if (image.data[at] < 45 && image.data[at + 1] < 75 && image.data[at + 2] < 80) candidates.push({ x: x + .5, y: y + .5 });
+  }
+  // This is actual visible dark frame paint, not an arbitrary point outside
+  // the king's cell. A lower tile plane previously sent this click to e2.
+  expect(candidates.length, 'visible north-east frame ink').toBeGreaterThan(0);
+  const point = candidates.sort((a, b) => Math.hypot(a.x - ideal.x, a.y - ideal.y) - Math.hypot(b.x - ideal.x, b.y - ideal.y))[0];
+  if (info.project.use.hasTouch) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await expect(page.locator('.card-target-panel>div>span')).toHaveText('King e1');
+  await page.screenshot({ path: info.outputPath('card-rim-selected.png'), scale: 'css' });
+  await activate(page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true }));
+  await expect(page.getByTestId('board-3d').locator('[data-square="e1"]')).toHaveAttribute('aria-label', /Shield 2/);
+  await expect(page.getByTestId('board-3d').locator('[data-square="e2"]')).not.toHaveAttribute('aria-label', /Shield/);
+});

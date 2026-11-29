@@ -336,7 +336,8 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   const modelSquare: ModelSquareHandler = (fallback, event) => {
     // A tall neighboring model may cover the screen position of a marked cell
     // (the king on e1 covers the tutorial pawn on e2). Its visible action cue
-    // takes precedence; unmarked model clicks keep selecting that model.
+    // takes precedence; unmarked clicks keep the original hit. Tiles use the
+    // same plane so a raised frame edge cannot choose the neighboring tile.
     const point = event.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -.14), new T.Vector3());
     const file = point ? Math.floor(point.x + 4) : -1, rank = point ? Math.floor(4 - point.z) : -1;
     const square = rank * 8 + file;
@@ -352,7 +353,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     {Array.from({ length: 64 }, (_, square) => {
       const position = at(square), selected = selectedSquare === square, fire = p.state.fire.includes(square), marker = boardMarker(p, square);
       return <group key={square} position={[position[0], 0, position[2]]}>
-        <mesh receiveShadow onClick={event => { event.stopPropagation(); if (!p.disabled) p.onSquare(square); }} onPointerOver={event => { event.stopPropagation(); if (!p.disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
+        <mesh receiveShadow onClick={event => { event.stopPropagation(); if (!p.disabled) modelSquare(square, event); }} onPointerOver={event => { event.stopPropagation(); if (!p.disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
           <boxGeometry args={[.976, .18, .976]}/><meshStandardMaterial color={selected ? '#c0a269' : (Math.floor(square / 8) + square % 8) % 2 ? palette.light : palette.dark} roughness={palette.roughness}/>
         </mesh>
         {(threats.has(square) || fire) && <mesh position={[0, .094, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><planeGeometry args={[.91, .91]}/><meshBasicMaterial color={fire ? '#d89652' : '#b96d59'} transparent opacity={fire ? .43 : .27} depthWrite={false}/></mesh>}
