@@ -1,7 +1,14 @@
 import { Component, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { CanvasTexture, ExtrudeGeometry, Group, Shape, Vector2 } from "three";
+import {
+  CanvasTexture,
+  ExtrudeGeometry,
+  Group,
+  Shape,
+  SRGBColorSpace,
+  Vector2,
+} from "three";
 import { file, rank, squareName, unitName } from "../core";
 import type { Kind, State, Unit } from "../core";
 import { PieceIcon } from "./PieceIcon";
@@ -392,26 +399,26 @@ function TargetMarker({
           {
             key: `rank-${side}`,
             x: 0,
-            z: side * (guide ? 0.465 : 0.405),
+            z: side * (guide ? 0.455 : 0.405),
             width: guide ? 1 : 0.94,
-            height: guide ? 0.085 : 0.13,
+            height: guide ? 0.15 : 0.13,
             innerWidth: guide ? 0.97 : 0.89,
-            innerHeight: guide ? 0.045 : 0.055,
+            innerHeight: guide ? 0.09 : 0.055,
           },
           {
             key: `file-${side}`,
-            x: side * (guide ? 0.465 : 0.405),
+            x: side * (guide ? 0.455 : 0.405),
             z: 0,
-            width: guide ? 0.085 : 0.13,
+            width: guide ? 0.15 : 0.13,
             height: guide ? 1 : 0.94,
-            innerWidth: guide ? 0.045 : 0.055,
+            innerWidth: guide ? 0.09 : 0.055,
             innerHeight: guide ? 0.97 : 0.89,
           },
         ])
         .map((edge) => (
           <group
             key={edge.key}
-            position={[edge.x, guide ? 0.086 : 0.078, edge.z]}
+            position={[edge.x, guide ? 0.072 : 0.078, edge.z]}
             rotation={[-Math.PI / 2, 0, 0]}
           >
             <mesh>
@@ -425,7 +432,7 @@ function TargetMarker({
           </group>
         ))}
       {fusion ? (
-        <group position={[0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+        <group position={[-0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh>
             <planeGeometry args={[0.21, 0.21]} />
             <meshBasicMaterial color={ink} toneMapped={false} />
@@ -470,12 +477,14 @@ function GuideBadge({
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(text, 64, 68);
-    return new CanvasTexture(canvas);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
   }, [text, color]);
   useEffect(() => () => texture.dispose(), [texture]);
   return (
     <mesh
-      position={[-0.38, 0.094, -0.38]}
+      position={[flipped ? -0.38 : 0.38, 0.094, flipped ? -0.38 : 0.38]}
       rotation={[-Math.PI / 2, 0, flipped ? Math.PI : 0]}
     >
       <planeGeometry args={[0.26, 0.26]} />
@@ -652,20 +661,26 @@ function FlatBoard(props: BoardProps) {
           ) : null}
           <span className="coordinate">{squareName(at)}</span>
           {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
-            <span
-              className={`lesson-guide ${props.lessonGuide.from === at ? "source" : "destination"}`}
-              aria-label={
-                props.lessonGuide.from === at
-                  ? props.lang === "ru"
-                    ? "Исходная клетка урока"
-                    : "Lesson source"
-                  : props.lang === "ru"
-                    ? "Целевая клетка урока"
-                    : "Lesson destination"
-              }
-            >
-              <b>{props.lessonGuide.from === at ? "1" : "2"}</b>
-            </span>
+            <>
+              <span
+                className={`lesson-guide ${props.lessonGuide.from === at ? "source" : "destination"}`}
+                aria-label={
+                  props.lessonGuide.from === at
+                    ? props.lang === "ru"
+                      ? "Исходная клетка урока"
+                      : "Lesson source"
+                    : props.lang === "ru"
+                      ? "Целевая клетка урока"
+                      : "Lesson destination"
+                }
+              />
+              <span
+                className={`lesson-guide-number ${props.lessonGuide.from === at ? "source" : "destination"}`}
+                aria-hidden="true"
+              >
+                {props.lessonGuide.from === at ? "1" : "2"}
+              </span>
+            </>
           ) : null}
         </button>
       ))}

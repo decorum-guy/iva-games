@@ -397,8 +397,11 @@ p {
   max-height: 65px;
   filter: drop-shadow(1px 3px 1px #241b3b33);
 }
-.lesson-guide {
+.lesson-guide,
+.lesson-guide-number {
   --guide-color: #b9f6ff;
+}
+.lesson-guide {
   position: absolute;
   inset: 1%;
   border: 2px solid var(--guide-color);
@@ -407,21 +410,24 @@ p {
     0 0 0 1px #261233,
     inset 0 0 0 1px #261233;
   pointer-events: none;
-  z-index: 4;
+  z-index: 1;
 }
-.lesson-guide.destination {
+.lesson-guide.destination,
+.lesson-guide-number.destination {
   --guide-color: #ffd36a;
 }
-.lesson-guide b {
+.lesson-guide-number {
   position: absolute;
-  top: -2px;
-  left: -2px;
-  min-width: 13px;
-  padding: 1px 3px;
+  top: 1%;
+  left: 1%;
+  min-width: 11px;
+  padding: 1px 2px;
   border-radius: 2px;
   background: #261233;
   color: var(--guide-color);
-  font: bold 12px/1.1 sans-serif;
+  font: bold 11px/1.1 sans-serif;
+  pointer-events: none;
+  z-index: 4;
 }
 .piece-icon path {
   stroke-width: 1.6;
