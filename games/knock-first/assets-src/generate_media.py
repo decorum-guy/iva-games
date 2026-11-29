@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic original surface atlas, echo mask and dry sound bank.
+"""Deterministic original surface atlas, echo mask and licensed sound-bank build.
 
-No source audio or textures are sampled. Fonts are unmodified upstream glyphs,
+The current audio bank is rebuilt from the selected CC0 sources by prepare_foley.
+Fonts are unmodified upstream glyphs,
 losslessly repackaged as WOFF2 and accompanied by their upstream OFL notices.
 Run from any directory: python3 games/knock-first/assets-src/generate_media.py
 Use --fonts once to fetch the pinned source names described in font-sources.json.
@@ -12,6 +13,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import subprocess
+import sys
 import urllib.request
 import wave
 
@@ -329,7 +332,7 @@ if __name__ == '__main__':
     parser.add_argument('--fonts', action='store_true')
     args = parser.parse_args()
     make_atlas()
-    make_audio()
+    subprocess.run([sys.executable, str(ROOT / 'assets-src/prepare_foley.py')], check=True)
     make_icons()
     if args.fonts:
         get_fonts()

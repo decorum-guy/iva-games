@@ -101,7 +101,7 @@ export class FirstPersonControls {
       try {
         const pending = this.canvas.requestPointerLock();
         if (pending) pending.catch(this.lockError);
-      } catch { this.lockError(); }
+      } catch (reason) { this.lockError(reason); }
     }
   }
 
@@ -173,7 +173,8 @@ export class FirstPersonControls {
     if (this.destroyed) return;
     this.freeLook = true;
     this.canvas.dataset.lookMode = 'free';
-    this.canvas.dataset.pointerError = reason instanceof Error ? `${reason.name}: ${reason.message}` : 'pointerlockerror';
+    if (reason instanceof Error) this.canvas.dataset.pointerError = `${reason.name}: ${reason.message}`;
+    else if (!this.canvas.dataset.pointerError) this.canvas.dataset.pointerError = 'pointerlockerror';
     this.callbacks.pointerLockUnavailable?.();
   };
 }

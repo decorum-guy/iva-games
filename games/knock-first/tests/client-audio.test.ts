@@ -84,4 +84,25 @@ describe('audio event lifetime (mocked Web Audio)', () => {
     expect(Context.latest.sources).toHaveLength(1);
     expect(Context.latest.sources[0].loop).toBe(true);
   });
+
+  it('a real defeat event requests interruption audio rather than a successful lift departure', async () => {
+    audio = new KnockAudio(() => DEFAULT_SCENE_SETTINGS); await audio.unlock();
+    audio.update(view(1, 'finished'));
+    audio.update({ ...view(30, 'finished'), events: [{ id: 'failed', tick: 30, at: 1, type: 'finished', value: 0 }] });
+    await flush();
+    expect(fetch).toHaveBeenCalledWith('/knock-first/audio/ui-defeat.wav');
+    expect(fetch).not.toHaveBeenCalledWith('/knock-first/audio/ui-lift.wav');
+  });
+
+  it('remote grip and fall events do not sound like the local body', async () => {
+    audio = new KnockAudio(() => DEFAULT_SCENE_SETTINGS); await audio.unlock();
+    audio.update(view(1, 'finished'));
+    audio.update({ ...view(30, 'finished'), self: { id: 'local' } as PlayerView['self'], events: [
+      { id: 'remote-grip', tick: 29, at: .97, type: 'handleTaken', actorId: 'remote' },
+      { id: 'remote-down', tick: 30, at: 1, type: 'downed', actorId: 'remote' },
+    ] });
+    await flush(); expect(Context.latest.sources).toHaveLength(0);
+    audio.update({ ...view(31, 'finished'), self: { id: 'local' } as PlayerView['self'], events: [{ id: 'own-grip', tick: 31, at: 31/30, type: 'handleTaken', actorId: 'local' }] });
+    await flush(); expect(fetch).toHaveBeenCalledWith('/knock-first/audio/ui-grab.wav');
+  });
 });

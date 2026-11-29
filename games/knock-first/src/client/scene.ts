@@ -1,4 +1,5 @@
 import { CarryHead } from './carryHead';
+import { batteryFacing, batteryPresentation } from './batteryPresentation';
 import { anchorDownedOperative } from './downedPresentation';
 import { ReturnPresentation, setReturnBodyVisibility } from './returnPresentation';
 import { CarryCloth } from './carryCloth';
@@ -634,9 +635,9 @@ export class KnockWorld implements SceneHandle {
         });
       }
       model.root.visible = true;
-      const target = vector(battery.position); target.y += battery.holders.some(Boolean) ? 0.33 : battery.installed ? 0.14 : 0;
-      model.root.position.lerp(target, 1 - Math.exp(-delta * 28));
-      const yaw=model.root.rotation.y;model.root.rotation.y=yaw+Math.atan2(Math.sin(battery.yaw-yaw),Math.cos(battery.yaw-yaw))*(1-Math.exp(-delta*28));
+      const target = batteryPresentation(battery, this.level), blend = 1 - Math.exp(-delta * 28);
+      model.root.position.lerp(target.position, blend);
+      model.root.quaternion.slerp(target.quaternion, blend);
     }
     this.socketLights.forEach((light, index) => { const color = this.view.sockets[index] ? '#b2e5ce' : '#d89d51'; light.material.color.set(color); light.material.emissive.set(color); });
     const timerIds = new Set(this.view.timers.map(timer => timer.id));
@@ -657,7 +658,8 @@ export class KnockWorld implements SceneHandle {
   private carryFacing(actor: PublicActor): number | null {
     const battery = this.view.batteries.find(b => b.id === actor.carrying);
     const handle = battery?.holders.indexOf(actor.id) ?? -1;
-    return battery && handle >= 0 ? (this.batteries.get(battery.id)?.root.rotation.y??battery.yaw) + (handle === 0 ? -Math.PI / 2 : Math.PI / 2) : null;
+    const root = battery ? this.batteries.get(battery.id)?.root : undefined;
+    return battery && handle >= 0 ? (root ? batteryFacing(root) : battery.yaw) + (handle === 0 ? -Math.PI / 2 : Math.PI / 2) : null;
   }
 
   private batteryFloor(battery: PublicBattery): number {
@@ -667,13 +669,14 @@ export class KnockWorld implements SceneHandle {
   private applyGrip(model: ModelInstance, battery: PublicBattery, handle: number): void {
     const side = handle === 0 ? -1 : 1;
     const root = this.batteries.get(battery.id)?.root;
-    const yaw=root?.rotation.y??battery.yaw,c = Math.cos(yaw), s = Math.sin(yaw);
+    const yaw=root?batteryFacing(root):battery.yaw,c = Math.cos(yaw), s = Math.sin(yaw);
     root?.updateWorldMatrix(true, false);
     // Follow the rendered interpolation of the same authoritative battery transform.
     const center = root ? root.localToWorld(new THREE.Vector3(side * 0.62, 0.32, 0)) : new THREE.Vector3(battery.position.x + side * 0.62 * c, battery.position.y + 0.65, battery.position.z - side * 0.62 * s);
     // The two carriers face each other, so the left/right grip order is reversed.
-    const crossbar = new THREE.Vector3(s, 0, c).multiplyScalar(handle === 0 ? 0.065 : -0.065);
-    const orientation=model===this.handModel?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw+(handle===0?-Math.PI/2:Math.PI/2)):model.root.getWorldQuaternion(new THREE.Quaternion());
+    const crateOrientation = root?.getWorldQuaternion(new THREE.Quaternion()) ?? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    const crossbar = new THREE.Vector3(0, 0, 1).applyQuaternion(crateOrientation).multiplyScalar(handle === 0 ? 0.065 : -0.065);
+    const orientation=crateOrientation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),handle===0?-Math.PI/2:Math.PI/2));
     for(const arm of ['left','right'] as const){
       const target=center.clone().addScaledVector(crossbar,arm==='left'?-1:1);
       if(!solvePalmGrip(model.body,arm,target,orientation,model===this.handModel?new THREE.Vector3(arm==='left'?-.05:.05,-1,.8):undefined)) solveArmGrip(model.body,arm,target);

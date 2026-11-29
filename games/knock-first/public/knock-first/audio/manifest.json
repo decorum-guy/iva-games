@@ -1,9 +1,9 @@
 {
-  "version": 1,
-  "author": "Iva Games original procedural synthesis",
-  "source": "games/knock-first/assets-src/generate_media.py",
+  "version": 2,
+  "author": "Kenney; rubberduck; mujtaba-io; Peludo. Audio edits and mix: Iva Games",
+  "source": "games/knock-first/assets-src/prepare_foley.py",
   "spatialPolicy": "Mono dry source; path filtering, portal location and attenuation are applied by the authoritative-cue client mixer.",
-  "listeningStatus": "No physical-device listening is claimed by this generation manifest.",
+  "listeningStatus": "PCM and source checks only. No device listening or owner timbre acceptance is claimed.",
   "sounds": {
     "quiet-step": {
       "files": [
@@ -295,426 +295,2226 @@
   "files": [
     {
       "file": "foot-concrete-1.wav",
-      "sampleRate": 48000,
+      "sha256": "b26e3c4bf746236f175875a470dd419ece51da2d6f956767cdc9c0540e9be6f2",
+      "bytes": 4990,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.32,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -28.22,
-      "sha256": "2707e8f7e596b0a7f18a46b7cd8ee8e871f269a434390698c3fe0d2b6b072cd8"
+      "durationSeconds": 0.103042,
+      "samplePeakDbfs": -8.548,
+      "rmsDbfs": -23.717,
+      "purpose": "Dry boot contact on concrete",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Dry boot contact on concrete",
+        "maxSeconds": 0.45
+      }
     },
     {
       "file": "foot-metal-1.wav",
-      "sampleRate": 48000,
+      "sha256": "23540756dc6c2f6bf3373e88bf6af3d6f303cc3924d175ee710d88ed1838367f",
+      "bytes": 26444,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.48,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -28.49,
-      "sha256": "8489548c239d21231cb7e62209a4c59d50656fd9ca39e6e7e62001879c2c4afa"
+      "durationSeconds": 0.55,
+      "samplePeakDbfs": -9.938,
+      "rmsDbfs": -31.168,
+      "purpose": "Boot contact with a light steel floor resonance",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_000.ogg",
+          "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c",
+          "bytes": 10474,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_000.ogg",
+            "gain": 0.23,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Boot contact with a light steel floor resonance",
+        "maxSeconds": 0.55
+      }
     },
     {
       "file": "foot-water-1.wav",
-      "sampleRate": 48000,
+      "sha256": "02fe11af629949fdea1fe0c012bfb977162f7526cfb6d30755cbf9c899feea04",
+      "bytes": 31244,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.579979,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -30.19,
-      "sha256": "4968942603f4c22938b8949a7f89726d5eb49d5df99197322c212a949bb1bae6"
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -33.876,
+      "purpose": "Wet footfall in shallow water",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_01.ogg",
+          "sha256": "c2663b62fc7239972c044719b95daec4004976fc9bd0a1678c06170d99a3d408",
+          "bytes": 8079,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_footstep_wet_01.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "water",
+            "file": "splash2_0.wav",
+            "gain": 0.24,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Wet footfall in shallow water",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "listener-step-1.wav",
-      "sampleRate": 48000,
+      "sha256": "454af0be0f12fbafdf8084bdafeab7a5818091b7e0d15569e43f4041ec87145b",
+      "bytes": 6552,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.75,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -26.83,
-      "sha256": "f201453fcec5a8b59eadc5caa6cd1dd8ce74ab7f77c8e8580422fd8a32eaf485"
+      "durationSeconds": 0.135583,
+      "samplePeakDbfs": -11.148,
+      "rmsDbfs": -27.674,
+      "purpose": "Heavy boot impact, not a musical threat sting",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.76
+          }
+        ],
+        "purpose": "Heavy boot impact, not a musical threat sting",
+        "maxSeconds": 0.72,
+        "lowpass": 3200
+      }
     },
     {
       "file": "foot-concrete-2.wav",
-      "sampleRate": 48000,
+      "sha256": "8f08cb850797a8925aa16b47259ba9e7f5226b8a8ce9f2b4ece4a35c5241197d",
+      "bytes": 5072,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.32,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -27.59,
-      "sha256": "c6116fe3b7f911e99ce15d1ebd68f3a0f236f521e6fadcf004936297ea9fada2"
+      "durationSeconds": 0.10475,
+      "samplePeakDbfs": -8.939,
+      "rmsDbfs": -24.268,
+      "purpose": "Dry boot contact on concrete",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Dry boot contact on concrete",
+        "maxSeconds": 0.45
+      }
     },
     {
       "file": "foot-metal-2.wav",
-      "sampleRate": 48000,
+      "sha256": "298abdd71286cb8a3e44a718289505de6a008fd2464a34b2602dcda90938cd86",
+      "bytes": 26444,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.48,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -28.25,
-      "sha256": "0d20ae0e7951bc5497b4b60c29ada52c5e6e8f56f7d9b348c609ec9a34fe6ff5"
+      "durationSeconds": 0.55,
+      "samplePeakDbfs": -8.833,
+      "rmsDbfs": -31.847,
+      "purpose": "Boot contact with a light steel floor resonance",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_001.ogg",
+          "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e",
+          "bytes": 11730,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_001.ogg",
+            "gain": 0.23,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Boot contact with a light steel floor resonance",
+        "maxSeconds": 0.55
+      }
     },
     {
       "file": "foot-water-2.wav",
-      "sampleRate": 48000,
+      "sha256": "997425bda2e4bd23e50b691249ac9e3a5555aa8feb6eb084c8f6ba4d287fb0cc",
+      "bytes": 31244,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.579979,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -31.33,
-      "sha256": "f39cd3e87144264ea96758dedcbec1ccf6e59e71b88889d75a4c09cbfac59aee"
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.024,
+      "purpose": "Wet footfall in shallow water",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_02.ogg",
+          "sha256": "b2cfbdd75ee970dcb68cc157fec818eda2f5802989b0da684aa67817cb914b52",
+          "bytes": 9330,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_footstep_wet_02.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "water",
+            "file": "splash2_0.wav",
+            "gain": 0.24,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Wet footfall in shallow water",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "listener-step-2.wav",
-      "sampleRate": 48000,
+      "sha256": "a8252776619fd297cf9f826ecfd91010348a168d944657f852f19c29ce88a023",
+      "bytes": 6660,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.75,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -26.5,
-      "sha256": "def3ca3b8eb752551d076386fa275eb27d65b0a8e508b6434bc731aa85ab5fcd"
+      "durationSeconds": 0.137833,
+      "samplePeakDbfs": -9.372,
+      "rmsDbfs": -25.474,
+      "purpose": "Heavy boot impact, not a musical threat sting",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.76
+          }
+        ],
+        "purpose": "Heavy boot impact, not a musical threat sting",
+        "maxSeconds": 0.72,
+        "lowpass": 3200
+      }
     },
     {
       "file": "foot-concrete-3.wav",
-      "sampleRate": 48000,
+      "sha256": "3ddd637e8f17bd67d6caba5bf2cb77ee853a077e0da6bd9f13bc3889053d82d5",
+      "bytes": 5318,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.32,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -28.24,
-      "sha256": "950dd95f05163965710980188845c6514d468937b0d4ff8343951d9754f7cb39"
+      "durationSeconds": 0.109875,
+      "samplePeakDbfs": -9.386,
+      "rmsDbfs": -25.474,
+      "purpose": "Dry boot contact on concrete",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_002.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Dry boot contact on concrete",
+        "maxSeconds": 0.45
+      }
     },
     {
       "file": "foot-metal-3.wav",
-      "sampleRate": 48000,
+      "sha256": "5da325a791c844744f9dfdf3ba5deef56ad9fd807301ac52e1aa35e5e2e57c2a",
+      "bytes": 24228,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.48,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -29.31,
-      "sha256": "d224ea06e31fcdcf448f02d36744664c0885ee1cb6e3afc6c0f218d06028e3e7"
+      "durationSeconds": 0.503833,
+      "samplePeakDbfs": -9.029,
+      "rmsDbfs": -31.171,
+      "purpose": "Boot contact with a light steel floor resonance",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_002.ogg",
+          "sha256": "8ac5869ea434cf0d364872774efe70b2d666a4f02ba35ddfc1e051d336721be8",
+          "bytes": 9932,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_002.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_002.ogg",
+            "gain": 0.23,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Boot contact with a light steel floor resonance",
+        "maxSeconds": 0.55
+      }
     },
     {
       "file": "foot-water-3.wav",
-      "sampleRate": 48000,
+      "sha256": "3b574dfcf11e7c408cedc2f43efeb304460bbf8811665652bb5f74ebe50d5fcc",
+      "bytes": 31244,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.579979,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -31.86,
-      "sha256": "35f0331bc5fb8df05de6c2bcc49dee1d5c8845ff301133ded694076800c5a3e5"
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.797,
+      "purpose": "Wet footfall in shallow water",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_03.ogg",
+          "sha256": "4d475dd54d72a862cb72fcff4d1970161e619352f500f8b75755a2f5e987513e",
+          "bytes": 9029,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_footstep_wet_03.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "water",
+            "file": "splash2_0.wav",
+            "gain": 0.12,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Wet footfall in shallow water",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "listener-step-3.wav",
-      "sampleRate": 48000,
+      "sha256": "0bc89f34b03ed8520cf89b5b82e41350a8ba4b73988013fe72205cc66ed7a381",
+      "bytes": 6984,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.75,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -27.11,
-      "sha256": "976bd5abdff68daf4c4ab3b5d4ed6cd5c64208e3421e7c97def0ce8893ef4b4d"
+      "durationSeconds": 0.144583,
+      "samplePeakDbfs": -9.761,
+      "rmsDbfs": -26.975,
+      "purpose": "Heavy boot impact, not a musical threat sting",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_002.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.76
+          }
+        ],
+        "purpose": "Heavy boot impact, not a musical threat sting",
+        "maxSeconds": 0.72,
+        "lowpass": 3200
+      }
     },
     {
       "file": "foot-concrete-4.wav",
-      "sampleRate": 48000,
+      "sha256": "09e6089f4fac1560fe48d84fc462eccee22c60963a73f433a92a8f678057848f",
+      "bytes": 5208,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.32,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -27.97,
-      "sha256": "f140837367adcaf0b561edf71a694183d4a5140900996ad3cc07ab9b0d4fe0e0"
+      "durationSeconds": 0.107583,
+      "samplePeakDbfs": -9.803,
+      "rmsDbfs": -26.011,
+      "purpose": "Dry boot contact on concrete",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_003.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Dry boot contact on concrete",
+        "maxSeconds": 0.45
+      }
     },
     {
       "file": "foot-metal-4.wav",
-      "sampleRate": 48000,
+      "sha256": "abcef3410d45c4e0d28cf2e988c98c3fafcfa453eed0ae7d493cb97b7c9e32ef",
+      "bytes": 26088,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.48,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -28.46,
-      "sha256": "8ce14a3c1798be08526451dc0941af52f064209b9aa071f3c4861d8e6d94f950"
+      "durationSeconds": 0.542583,
+      "samplePeakDbfs": -9.838,
+      "rmsDbfs": -31.108,
+      "purpose": "Boot contact with a light steel floor resonance",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_003.ogg",
+          "sha256": "dbfb7c1d002576696df3e9a43d6639ee3f342068398b5e7b55bc2389d20508a9",
+          "bytes": 10626,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_003.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_003.ogg",
+            "gain": 0.23,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Boot contact with a light steel floor resonance",
+        "maxSeconds": 0.55
+      }
     },
     {
       "file": "foot-water-4.wav",
-      "sampleRate": 48000,
+      "sha256": "e2f5d7e76f9600e98448281fc683f754dbb9fe5e7aad9cccb6c5cd2274b1bea5",
+      "bytes": 31244,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.579979,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -31.17,
-      "sha256": "92db4c22efc7c8836a6156a35dd52e6bd1445feec754291146de24932dec97b4"
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.886,
+      "purpose": "Wet footfall in shallow water",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_01.ogg",
+          "sha256": "c2663b62fc7239972c044719b95daec4004976fc9bd0a1678c06170d99a3d408",
+          "bytes": 8079,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_footstep_wet_01.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.91
+          },
+          {
+            "pack": "water",
+            "file": "splash2_0.wav",
+            "gain": 0.24,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Wet footfall in shallow water",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "listener-step-4.wav",
-      "sampleRate": 48000,
+      "sha256": "e3702d951e2048b378cbc5f7b0d295b0123f437b3e08684ae8a1365dabc4e02f",
+      "bytes": 6840,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.75,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -26.58,
-      "sha256": "7bb92868d1e9a0e1190a55f30be6a5b2327c157e5d7675512ae53cc8102f8f37"
-    },
-    {
-      "file": "click.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 0.18,
-      "samplePeakDbfs": -18.0,
-      "rmsDbfs": -35.28,
-      "sha256": "5e6551dbd9a2bb0ce7a733aeaad944129cb09a112a7e144f2e8f2c9d9319c74e"
+      "durationSeconds": 0.141583,
+      "samplePeakDbfs": -11.128,
+      "rmsDbfs": -27.618,
+      "purpose": "Heavy boot impact, not a musical threat sting",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_003.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.76
+          }
+        ],
+        "purpose": "Heavy boot impact, not a musical threat sting",
+        "maxSeconds": 0.72,
+        "lowpass": 3200
+      }
     },
     {
       "file": "knock-1.wav",
-      "sampleRate": 48000,
+      "sha256": "89262ceb8f9bf8d8ccd3287c7877dd1314e779604cd01951ceef6620518e1162",
+      "bytes": 26368,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.65,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -27.38,
-      "sha256": "967e44db794de66948091b2f43afe874bf3c3820d6e5ca968cd196b8e2ed026a"
+      "durationSeconds": 0.548417,
+      "samplePeakDbfs": -9.863,
+      "rmsDbfs": -33.589,
+      "purpose": "Short tool contact on a hard surface",
+      "sourceFiles": [
+        {
+          "file": "impact/impactGeneric_light_000.ogg",
+          "sha256": "f0e982611e97512fee5f777986b67e8b435434b601f94992ec044f7e89fb5acb",
+          "bytes": 5827,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_000.ogg",
+          "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c",
+          "bytes": 10474,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactGeneric_light_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_000.ogg",
+            "gain": 0.16,
+            "at": 0.006,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Short tool contact on a hard surface",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "resonator-1.wav",
-      "sampleRate": 48000,
+      "sha256": "9b2eb6857d9b2a80ca926c54f7005af8f18afdf3888a50774fe774be5e51b23b",
+      "bytes": 71814,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.8,
-      "samplePeakDbfs": -10.0,
-      "rmsDbfs": -24.94,
-      "sha256": "0551c939ec3b4fa953cf240a175614f93b2fa068a09210c849390a7f3449ae60"
+      "durationSeconds": 1.495208,
+      "samplePeakDbfs": -8.858,
+      "rmsDbfs": -34.031,
+      "purpose": "Metal strike with a ringing pipe tail",
+      "sourceFiles": [
+        {
+          "file": "impact/impactMetal_heavy_000.ogg",
+          "sha256": "e07045693e4a2b3d165c424e3dab4c781d9ff8880a386880ac89a51315d7f831",
+          "bytes": 6110,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_000.ogg",
+          "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
+          "bytes": 13915,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactMetal_heavy_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactBell_heavy_000.ogg",
+            "gain": 0.32,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Metal strike with a ringing pipe tail",
+        "maxSeconds": 1.85,
+        "lowpass": 5800
+      }
     },
     {
       "file": "knock-2.wav",
-      "sampleRate": 48000,
+      "sha256": "0537f58a3036c5460be2b9f81d34fbb935a023250921b4d7449d36f6ccfc9db6",
+      "bytes": 31244,
+      "sampleRate": 24000,
       "channels": 1,
       "durationSeconds": 0.65,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -27.32,
-      "sha256": "d6e31657edc57f1ed441a3826fdddf15e7aae07ee4a1b91eaa19f0b3b3a0eb08"
+      "samplePeakDbfs": -8.825,
+      "rmsDbfs": -32.092,
+      "purpose": "Short tool contact on a hard surface",
+      "sourceFiles": [
+        {
+          "file": "impact/impactGeneric_light_001.ogg",
+          "sha256": "c3cd1c073d186ae8fa35788ba94de581f1826e7427a7bb26490b2695fac18efa",
+          "bytes": 5636,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_001.ogg",
+          "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e",
+          "bytes": 11730,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactGeneric_light_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_001.ogg",
+            "gain": 0.16,
+            "at": 0.006,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Short tool contact on a hard surface",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "resonator-2.wav",
-      "sampleRate": 48000,
+      "sha256": "e0a9204dd47a777d43f98c225e3e77ed2fc5fb3835226ec4beac6e8c668b70a0",
+      "bytes": 84326,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.8,
-      "samplePeakDbfs": -10.0,
-      "rmsDbfs": -25.54,
-      "sha256": "c39b09897cafcc8726bf2f373a7b0c50f314b9a26586684d4dcbed5fc3321221"
+      "durationSeconds": 1.755875,
+      "samplePeakDbfs": -8.859,
+      "rmsDbfs": -33.311,
+      "purpose": "Metal strike with a ringing pipe tail",
+      "sourceFiles": [
+        {
+          "file": "impact/impactMetal_heavy_001.ogg",
+          "sha256": "83554049f81f4db9209379e103c30bfa63f65c42189a03f300b045c2c82e23ae",
+          "bytes": 7279,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_001.ogg",
+          "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+          "bytes": 15577,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactMetal_heavy_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactBell_heavy_001.ogg",
+            "gain": 0.32,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Metal strike with a ringing pipe tail",
+        "maxSeconds": 1.85,
+        "lowpass": 5800
+      }
     },
     {
       "file": "knock-3.wav",
-      "sampleRate": 48000,
+      "sha256": "57102401723f16811f02508e74b8265dd407b1960c1362a5482f402f3efd789d",
+      "bytes": 23796,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.65,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -27.54,
-      "sha256": "559ed45b2ae0956de58f11bd27ba29108b84969816f9a4345383d2931983e927"
+      "durationSeconds": 0.494833,
+      "samplePeakDbfs": -10.207,
+      "rmsDbfs": -32.995,
+      "purpose": "Short tool contact on a hard surface",
+      "sourceFiles": [
+        {
+          "file": "impact/impactGeneric_light_002.ogg",
+          "sha256": "d0bf60905b59ff630ffe01eb0edeeacd2504eaa8fb6523aeef7d2458b78264d3",
+          "bytes": 5795,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_002.ogg",
+          "sha256": "8ac5869ea434cf0d364872774efe70b2d666a4f02ba35ddfc1e051d336721be8",
+          "bytes": 9932,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactGeneric_light_002.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactPlate_light_002.ogg",
+            "gain": 0.16,
+            "at": 0.006,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Short tool contact on a hard surface",
+        "maxSeconds": 0.65
+      }
     },
     {
       "file": "resonator-3.wav",
-      "sampleRate": 48000,
+      "sha256": "8ddb5039a07c26b335f13b82a1900d0f6cc65649d811dc346d34d8e045fea489",
+      "bytes": 34234,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.8,
-      "samplePeakDbfs": -10.0,
-      "rmsDbfs": -25.09,
-      "sha256": "4abb8987866fa1162c6b0f1c1fcb4310de78d68b3c3eaaec05a099fa8462ae81"
+      "durationSeconds": 0.712292,
+      "samplePeakDbfs": -8.839,
+      "rmsDbfs": -31.256,
+      "purpose": "Metal strike with a ringing pipe tail",
+      "sourceFiles": [
+        {
+          "file": "impact/impactMetal_heavy_002.ogg",
+          "sha256": "b914c8f1eb7c0f34bb165d7c77f4be0351f6be0660c13c53e65424e262e2c093",
+          "bytes": 5634,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_002.ogg",
+          "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
+          "bytes": 9252,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactMetal_heavy_002.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "impact",
+            "file": "impactBell_heavy_002.ogg",
+            "gain": 0.32,
+            "at": 0.015,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Metal strike with a ringing pipe tail",
+        "maxSeconds": 1.85,
+        "lowpass": 5800
+      }
+    },
+    {
+      "file": "click.wav",
+      "sha256": "9981be5f4fea1c6670e0374c27f1679bdea15f5a34b0196d320972214eea85b2",
+      "bytes": 10604,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.22,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -35.066,
+      "purpose": "Small pocket mechanism",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Small pocket mechanism",
+        "maxSeconds": 0.22
+      }
     },
     {
       "file": "door.wav",
-      "sampleRate": 48000,
+      "sha256": "80f007672aafe7f15f4c8d1f9c1b81f8a57ca36b1775ba0c587fefa70a603719",
+      "bytes": 52844,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.95,
-      "samplePeakDbfs": -12.0,
-      "rmsDbfs": -27.99,
-      "sha256": "fff388141518b0eb3174fc27bd9b0dd62a90686d2f4c5bead0708b15fecc2c20"
+      "durationSeconds": 1.1,
+      "samplePeakDbfs": -8.879,
+      "rmsDbfs": -23.036,
+      "purpose": "Door mechanism and latch",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_misc_22.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 0.24,
+            "at": 0.34,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Door mechanism and latch",
+        "maxSeconds": 1.1
+      }
     },
     {
       "file": "door-push.wav",
-      "sampleRate": 48000,
+      "sha256": "65ce78fb03f04663a2567c290804a14147c5898d9a396f6b17a484ef0931737b",
+      "bytes": 62444,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.2,
-      "samplePeakDbfs": -10.0,
-      "rmsDbfs": -24.27,
-      "sha256": "1efd303f61572f42d993f91f3789a8a4b4219b4ce25fc939ee11c61ef02f4ef7"
+      "durationSeconds": 1.3,
+      "samplePeakDbfs": -8.875,
+      "rmsDbfs": -23.358,
+      "purpose": "Forced heavy door and rattling plate",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_metal_hit_02.ogg",
+          "sha256": "5ea1f077585fb655220a19bcd5cfaf44d60151652339cdcecc86b1fc3b4fe94d",
+          "bytes": 7136,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_misc_22.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.82
+          },
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_metal_hit_02.ogg",
+            "gain": 0.3,
+            "at": 0.08,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Forced heavy door and rattling plate",
+        "maxSeconds": 1.3
+      }
     },
     {
       "file": "drag.wav",
-      "sampleRate": 48000,
+      "sha256": "67ea512cad9ae75d2a48c473f9990e2d6d96d9b99e2906dce86de2fa74ac85c6",
+      "bytes": 21064,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.02,
-      "samplePeakDbfs": -13.0,
-      "rmsDbfs": -29.47,
-      "sha256": "549b2f1bf1ee49233f8dccbb2ea612a69eda57d88f31350ab7f96e151808dcd7"
+      "durationSeconds": 0.437917,
+      "samplePeakDbfs": -9.455,
+      "rmsDbfs": -26.236,
+      "purpose": "Battery body scraping the floor",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_misc_24.ogg",
+          "sha256": "03c688e64ea8af452773b35c5591c9dbb18deec1cc0d63ec19bd7eb0fb77170b",
+          "bytes": 10758,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_misc_24.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Battery body scraping the floor",
+        "maxSeconds": 0.95
+      }
     },
     {
       "file": "carry.wav",
-      "sampleRate": 48000,
+      "sha256": "e1acdf1eb155ed2b7f7d0b0c4323c8422e40fd5972c89e5685a4bfdb2a20fa7d",
+      "bytes": 24044,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.44,
-      "samplePeakDbfs": -18.0,
-      "rmsDbfs": -35.77,
-      "sha256": "1948a4eadc2b1927cff26e38154f75a4c55c533ec181d804ed2fe51e59524c9d"
+      "durationSeconds": 0.5,
+      "samplePeakDbfs": -8.873,
+      "rmsDbfs": -32.146,
+      "purpose": "Quiet clothing and grip hardware under load",
+      "sourceFiles": [
+        {
+          "file": "rpg/clothBelt.ogg",
+          "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253",
+          "bytes": 21491,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "clothBelt.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 0.12,
+            "at": 0.06,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Quiet clothing and grip hardware under load",
+        "maxSeconds": 0.5
+      }
     },
     {
       "file": "stop.wav",
-      "sampleRate": 48000,
+      "sha256": "b410af2a065bc2442efb1ff1ea311af19f8a36f35e461043ddd559f5e5b60241",
+      "bytes": 15372,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 0.5,
-      "samplePeakDbfs": -12.0,
-      "rmsDbfs": -28.64,
-      "sha256": "cd8a889927091d09fee3e93f7e48a30adc21290c5694e8a8badc4857bef5f766"
+      "durationSeconds": 0.319333,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -28.321,
+      "purpose": "Small shift of the battery body",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_metal_02.ogg",
+          "sha256": "d33548b1b6d977ecd5b8433c305dd99533232a2aad40d2e0bc5bc90e8549cbd2",
+          "bytes": 9891,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_metal_02.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Small shift of the battery body",
+        "maxSeconds": 0.45
+      }
     },
     {
       "file": "drop.wav",
-      "sampleRate": 48000,
+      "sha256": "5353672d68703051e0a77be3b3a08765685f11b1fb9e5070f45fbaffa51094bd",
+      "bytes": 33880,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.1,
-      "samplePeakDbfs": -10.0,
-      "rmsDbfs": -28.62,
-      "sha256": "6d3c090033e5258a41597726a0a1bc4a8c670eb8138379580aeade79d9951991"
+      "durationSeconds": 0.704917,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -27.016,
+      "purpose": "Heavy battery landing and metal rattle",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_metal_01.ogg",
+          "sha256": "c2e97c7a8e7bca13eb3f711d8a9f58aa7f982c69af43af4ce4a151246a42ebee",
+          "bytes": 12444,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_metal_01.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.8
+          },
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_002.ogg",
+            "gain": 0.32,
+            "at": 0.005,
+            "rate": 0.8
+          }
+        ],
+        "purpose": "Heavy battery landing and metal rattle",
+        "maxSeconds": 1.1,
+        "lowpass": 5200
+      }
     },
     {
       "file": "timer.wav",
-      "sampleRate": 48000,
+      "sha256": "f75a79e87ac3b0a5eb9c02977ad001c659886e6e2526c52e0905a3c416b43503",
+      "bytes": 76844,
+      "sampleRate": 24000,
       "channels": 1,
-      "durationSeconds": 1.5,
-      "samplePeakDbfs": -11.0,
-      "rmsDbfs": -24.7,
-      "sha256": "e636d14e6094abdbf85eafd150d486e5a0eec18e93622dfed4c13627de5dfd79"
-    },
-    {
-      "file": "chase.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.2,
-      "samplePeakDbfs": -12.0,
-      "rmsDbfs": -26.81,
-      "sha256": "5741494ee3fcd31a416a0c2a2613cdb3d92a539c68182e5bc5bba8ee578cbe20"
-    },
-    {
-      "file": "chase-end.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 0.7,
-      "samplePeakDbfs": -18.0,
-      "rmsDbfs": -32.83,
-      "sha256": "7c21a7eab3e499667ceee3f64f57371bc8c1adf1484434098709fa5e503ff1a2"
-    },
-    {
-      "file": "call.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 0.65,
-      "samplePeakDbfs": -14.0,
-      "rmsDbfs": -26.4,
-      "sha256": "6fa27ba9208eeef13e3291cc88ea311fd2e8be81ba480e03ac20e8ab0ac3f51a"
-    },
-    {
-      "file": "ui-start.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.1,
-      "samplePeakDbfs": -16.0,
-      "rmsDbfs": -26.9,
-      "sha256": "ebae87ad54e81bf3113bf4c52d7dd58c50bea15b86a6edbed66cbd0c2a2ce459"
-    },
-    {
-      "file": "ui-warning.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.0,
-      "samplePeakDbfs": -15.0,
-      "rmsDbfs": -26.57,
-      "sha256": "b7c2de81252ff8e123e0ea54cff9f8bbd4cf7162a330f56d967fdfa6fce2bb7e"
-    },
-    {
-      "file": "ui-battery.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.0,
-      "samplePeakDbfs": -15.0,
-      "rmsDbfs": -27.76,
-      "sha256": "684ce8dfa4636f11cbf802c16f9691a33b3e1c451f28e476392e70c61184f002"
-    },
-    {
-      "file": "ui-battery-2.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.3,
-      "samplePeakDbfs": -15.0,
-      "rmsDbfs": -26.64,
-      "sha256": "6b0ea28c7f1b5e507db1065b49b7a5997f04f6015501613649f7bc60e9747c74"
-    },
-    {
-      "file": "ui-revive.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.0,
-      "samplePeakDbfs": -15.0,
-      "rmsDbfs": -26.92,
-      "sha256": "119e4487a359a26d3215e2a1d5e77948aad9cea05bcc51c542de317beeac688b"
-    },
-    {
-      "file": "ui-down.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.1,
-      "samplePeakDbfs": -15.0,
-      "rmsDbfs": -26.71,
-      "sha256": "fde2bf0a61d54285fcd9e5bb6402c8e91025acc10f57396ec61ab1360bcbcc16"
-    },
-    {
-      "file": "ui-lift.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 2.1,
-      "samplePeakDbfs": -14.0,
-      "rmsDbfs": -27.02,
-      "sha256": "6d08b3362d68ed7170eb7d818ab41ae04b1040d6bc03fc02cfd4287127e57c62"
-    },
-    {
-      "file": "ui-defeat.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 1.8,
-      "samplePeakDbfs": -17.0,
-      "rmsDbfs": -29.43,
-      "sha256": "56aaff6ea863f2ca599f5d4e4d54d63fdd6a571334ef48ef57c424444284d27d"
-    },
-    {
-      "file": "ui-grab.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 0.23,
-      "samplePeakDbfs": -19.0,
-      "rmsDbfs": -34.37,
-      "sha256": "ae8e20b08660e1fda982d2878933de2b06052ea8ea10b687352d2da04f81bf2b"
-    },
-    {
-      "file": "ui-ready.wav",
-      "sampleRate": 48000,
-      "channels": 1,
-      "durationSeconds": 0.42,
-      "samplePeakDbfs": -19.0,
-      "rmsDbfs": -30.94,
-      "sha256": "05c631650d72a49d0fd916d667a30743012cdc9c0242332f1d63d1c32c9422bf"
+      "durationSeconds": 1.6,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.761,
+      "purpose": "Mechanical decoy chatter",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 0.26,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 0.52,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 0.78,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 1.04,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 1.0,
+            "at": 1.3,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Mechanical decoy chatter",
+        "maxSeconds": 1.6
+      }
     },
     {
       "file": "timer-arm.wav",
-      "sampleRate": 48000,
+      "sha256": "671e30a4fa28946e961b1a235e72c99a3aaa090ab5e1a3128706fa001e7e4703",
+      "bytes": 21644,
+      "sampleRate": 24000,
       "channels": 1,
       "durationSeconds": 0.45,
-      "samplePeakDbfs": -18.0,
-      "rmsDbfs": -30.07,
-      "sha256": "ae33d4f27240a7c5c0447c8e09f106532da6a2ca6ca43b3d3fea23f4ceff0d3c"
+      "samplePeakDbfs": -9.106,
+      "rmsDbfs": -32.601,
+      "purpose": "Arming the physical noise timer",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 0.6,
+            "at": 0.16,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Arming the physical noise timer",
+        "maxSeconds": 0.45
+      }
+    },
+    {
+      "file": "chase.wav",
+      "sha256": "45595c907bc40d350e1fecd1269cf97d393844ada0ed825ef76330a0e2ba4eea",
+      "bytes": 41400,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.861583,
+      "samplePeakDbfs": -10.683,
+      "rmsDbfs": -34.998,
+      "purpose": "Short burst of heavy pursuing steps",
+      "sourceFiles": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_000.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.76
+          },
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_001.ogg",
+            "gain": 1.0,
+            "at": 0.24,
+            "rate": 0.76
+          },
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_002.ogg",
+            "gain": 1.0,
+            "at": 0.48,
+            "rate": 0.76
+          },
+          {
+            "pack": "impact",
+            "file": "footstep_concrete_003.ogg",
+            "gain": 1.0,
+            "at": 0.72,
+            "rate": 0.76
+          }
+        ],
+        "purpose": "Short burst of heavy pursuing steps",
+        "maxSeconds": 1.2,
+        "lowpass": 3200
+      }
+    },
+    {
+      "file": "chase-end.wav",
+      "sha256": "022feead2b880b0000b943aff22ba38eb987793a9721c658d5f2dc54f1b02f14",
+      "bytes": 30512,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.63475,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.201,
+      "purpose": "Low fabric movement after the running cue",
+      "sourceFiles": [
+        {
+          "file": "rpg/cloth1.ogg",
+          "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d",
+          "bytes": 16508,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "cloth1.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Low fabric movement after the running cue",
+        "maxSeconds": 0.65
+      }
+    },
+    {
+      "file": "call.wav",
+      "sha256": "02b88cc6debbdc1d9e7cb716bc6d546337a50e34d75e76a0add8ee00d94b97ff",
+      "bytes": 36878,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.767375,
+      "samplePeakDbfs": -9.934,
+      "rmsDbfs": -25.361,
+      "purpose": "Human attention call: Hey; no unrelated English sentence",
+      "sourceFiles": [
+        {
+          "file": "voice/hey_aggressive_mujtaba.wav",
+          "sha256": "e4b10551b3658c34cd817ae1840bfd2e5b728388d2706d06b35d3c2a0b3c6e22",
+          "bytes": 74054,
+          "license": "CC0-1.0",
+          "author": "mujtaba-io",
+          "url": "https://opengameart.org/content/aggressive-npc-sounds-hey-i-will-kill-you",
+          "downloadUrl": "https://opengameart.org/sites/default/files/hey_aggressive_mujtaba.wav"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "voice",
+            "file": "hey_aggressive_mujtaba.wav",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Human attention call: Hey; no unrelated English sentence",
+        "maxSeconds": 1.1
+      }
+    },
+    {
+      "file": "ui-start.wav",
+      "sha256": "427fbeb9fbd64a02e1ef9e003c08499a499ab5f1320856ecbcf4b70ecd17488d",
+      "bytes": 22116,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.459833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.673,
+      "purpose": "Descent confirmation",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "interface",
+            "file": "confirmation_001.ogg",
+            "gain": 0.24,
+            "at": 0.17,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Descent confirmation",
+        "maxSeconds": 1.1
+      }
+    },
+    {
+      "file": "ui-warning.wav",
+      "sha256": "c78a2bb60894eb43b73efe19f9cc0bfb579e158eca8e70c7623afffc4d7ffb84",
+      "bytes": 52844,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.1,
+      "samplePeakDbfs": -8.866,
+      "rmsDbfs": -26.893,
+      "purpose": "One restrained reserve warning bell",
+      "sourceFiles": [
+        {
+          "file": "impact/impactBell_heavy_001.ogg",
+          "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+          "bytes": 15577,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactBell_heavy_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "One restrained reserve warning bell",
+        "maxSeconds": 1.1,
+        "lowpass": 3400
+      }
+    },
+    {
+      "file": "ui-battery.wav",
+      "sha256": "b054708ed7d942d4fa79f4525a4bb7d5c794a0b23fdb84a8bd70348af30a91a3",
+      "bytes": 19716,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.409833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -30.442,
+      "purpose": "Battery socket locking",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "interface",
+            "file": "confirmation_001.ogg",
+            "gain": 0.3,
+            "at": 0.12,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Battery socket locking",
+        "maxSeconds": 0.85
+      }
+    },
+    {
+      "file": "ui-battery-2.wav",
+      "sha256": "7d075f886514c4a2b0f582385c8fa44a6392740e108ece1bc5aedd4210997ab4",
+      "bytes": 31676,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.659,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.883,
+      "purpose": "Lift power restored",
+      "sourceFiles": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_002.ogg",
+          "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+          "bytes": 14169,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "interface",
+            "file": "confirmation_002.ogg",
+            "gain": 0.3,
+            "at": 0.12,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Lift power restored",
+        "maxSeconds": 1.1
+      }
+    },
+    {
+      "file": "ui-revive.wav",
+      "sha256": "96ea34ab1aabbec3028477122d6243e219f1915aab3a3d210c013d32dd3885a3",
+      "bytes": 21156,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.439833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -27.893,
+      "purpose": "Partner helped up",
+      "sourceFiles": [
+        {
+          "file": "rpg/cloth2.ogg",
+          "sha256": "8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201",
+          "bytes": 11787,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "cloth2.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "interface",
+            "file": "confirmation_001.ogg",
+            "gain": 0.2,
+            "at": 0.15,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Partner helped up",
+        "maxSeconds": 0.85
+      }
+    },
+    {
+      "file": "ui-down.wav",
+      "sha256": "0bba151776011cdaebb868dfc9f609d3699d8681038d3e064b03e0956a9ee0a2",
+      "bytes": 27362,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.569125,
+      "samplePeakDbfs": -8.849,
+      "rmsDbfs": -25.279,
+      "purpose": "Fall with clothing movement",
+      "sourceFiles": [
+        {
+          "file": "impact/impactSoft_heavy_001.ogg",
+          "sha256": "4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6",
+          "bytes": 6689,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "rpg/cloth3.ogg",
+          "sha256": "a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b",
+          "bytes": 12432,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "impact",
+            "file": "impactSoft_heavy_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "cloth3.ogg",
+            "gain": 0.4,
+            "at": 0.08,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Fall with clothing movement",
+        "maxSeconds": 0.85
+      }
+    },
+    {
+      "file": "ui-lift.wav",
+      "sha256": "b0882c383b4a60a6fb2cd31167e2f0dac3269a053c9fde30449a7359657cf17d",
+      "bytes": 86444,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.8,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -23.312,
+      "purpose": "Successful lift departure",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "interface/confirmation_002.ogg",
+          "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+          "bytes": 14169,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_misc_22.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "interface",
+            "file": "confirmation_002.ogg",
+            "gain": 0.25,
+            "at": 0.38,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Successful lift departure",
+        "maxSeconds": 1.8
+      }
+    },
+    {
+      "file": "ui-defeat.wav",
+      "sha256": "792e8fa0129f13eda19fe91935679d1c25e47f65ed5fe8984d11eb2e018a470a",
+      "bytes": 29388,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.611333,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -35.27,
+      "purpose": "Mission interruption; distinct from the success cue",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_metal_06.ogg",
+          "sha256": "3d989232768f98190fbdcfff80f890f476c4d18d7709c5c907b20439bbf70d5a",
+          "bytes": 8154,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_metal_06.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalLatch.ogg",
+            "gain": 0.25,
+            "at": 0.35,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Mission interruption; distinct from the success cue",
+        "maxSeconds": 1.4,
+        "lowpass": 1800
+      }
+    },
+    {
+      "file": "ui-grab.wav",
+      "sha256": "cdb735e8b5dd07d395106cb7930934f444ddf7d29d5bdfc9d0140a5721825762",
+      "bytes": 15404,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.32,
+      "samplePeakDbfs": -8.873,
+      "rmsDbfs": -31.053,
+      "purpose": "Own hands gripping the handle",
+      "sourceFiles": [
+        {
+          "file": "rpg/clothBelt.ogg",
+          "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253",
+          "bytes": 21491,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "rpg",
+            "file": "clothBelt.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "rpg",
+            "file": "metalClick.ogg",
+            "gain": 0.25,
+            "at": 0.05,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Own hands gripping the handle",
+        "maxSeconds": 0.32
+      }
+    },
+    {
+      "file": "ui-ready.wav",
+      "sha256": "d43013af0e125997319480dcb454da1525d51c18da9afb7dacf1aedbaef3e26e",
+      "bytes": 4706,
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.097125,
+      "samplePeakDbfs": -9.845,
+      "rmsDbfs": -31.34,
+      "purpose": "Own ready confirmation",
+      "sourceFiles": [
+        {
+          "file": "interface/click_001.ogg",
+          "sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+          "bytes": 4876,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "interface",
+            "file": "click_001.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Own ready confirmation",
+        "maxSeconds": 0.3
+      }
     },
     {
       "file": "ambience-archive.wav",
+      "sha256": "59c0fac2064d693f7e7871faf942e64e0bf9a49c591aef1e657c139437a743c2",
+      "bytes": 587296,
       "sampleRate": 24000,
-      "channels": 2,
-      "durationSeconds": 8.0,
-      "samplePeakDbfs": -25.0,
-      "rmsDbfs": -37.53,
-      "sha256": "8b43eff41aa4607ee871a73ff5daf7f43054ccd2333084cc887b84b2ba1d0ad3"
+      "channels": 1,
+      "durationSeconds": 12.234417,
+      "samplePeakDbfs": -14.086,
+      "rmsDbfs": -26.572,
+      "purpose": "Distant ventilation and water in the archive",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_04.ogg",
+          "sha256": "a704a39b52999a767e88416fd26cb6d43124b965d4fffd3c37272447bc6382c7",
+          "bytes": 66131,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_loop_water_01.ogg",
+          "sha256": "955a367cf87f150f7868e2ecf5745ef13cec2c78a29304eda27e74f1fea06c57",
+          "bytes": 72644,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_loop_machine_04.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 0.85
+          },
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_loop_water_01.ogg",
+            "gain": 0.18,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Distant ventilation and water in the archive",
+        "loop": true,
+        "lowpass": 1200
+      }
     },
     {
       "file": "ambience-pump.wav",
+      "sha256": "3a9c5f1071a613d478a278d80e1cdf723b8584bf5a3f8686992bd4d76161f3c7",
+      "bytes": 407258,
       "sampleRate": 24000,
-      "channels": 2,
-      "durationSeconds": 8.0,
-      "samplePeakDbfs": -25.0,
-      "rmsDbfs": -36.45,
-      "sha256": "772a44884d59e823b3b07f5dcd47d2612600f08ec2e234c416767e1dccd43a36"
+      "channels": 1,
+      "durationSeconds": 8.483625,
+      "samplePeakDbfs": -14.464,
+      "rmsDbfs": -26.248,
+      "purpose": "Pump machinery and water bed",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_01.ogg",
+          "sha256": "18aa96bda8feb81ffa4158545749a4fddbd419124025832d0014bb0ddfaecc8a",
+          "bytes": 83979,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_loop_water_02.ogg",
+          "sha256": "32bc3462ebd2376d9b84e8f602969f8c2a475f589adee9804207e19116cda768",
+          "bytes": 104892,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_loop_machine_01.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_loop_water_02.ogg",
+            "gain": 0.32,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Pump machinery and water bed",
+        "loop": true,
+        "lowpass": 2600
+      }
     },
     {
       "file": "ambience-relay.wav",
+      "sha256": "da58231b8103d4c82edd2627f9dd13fb035f3375fe46143558c772e61d08014b",
+      "bytes": 415336,
       "sampleRate": 24000,
-      "channels": 2,
-      "durationSeconds": 8.0,
-      "samplePeakDbfs": -25.0,
-      "rmsDbfs": -36.55,
-      "sha256": "bc1764b0d7a6bdaec0ba9af602b99d5dba265045755b5536a7a38da4edd5b990"
+      "channels": 1,
+      "durationSeconds": 8.651917,
+      "samplePeakDbfs": -14.08,
+      "rmsDbfs": -26.096,
+      "purpose": "Relay ventilation and machine hum",
+      "sourceFiles": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_04.ogg",
+          "sha256": "a704a39b52999a767e88416fd26cb6d43124b965d4fffd3c37272447bc6382c7",
+          "bytes": 66131,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_air_01.ogg",
+          "sha256": "bb292a9fc082557e65199d01abe124459d910519b39c913ecb6c6f2207576d6f",
+          "bytes": 35391,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ],
+      "recipe": {
+        "parts": [
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_loop_machine_04.ogg",
+            "gain": 1.0,
+            "at": 0.0,
+            "rate": 1.0
+          },
+          {
+            "pack": "industrial",
+            "file": "sfx100v2_air_01.ogg",
+            "gain": 0.15,
+            "at": 0.0,
+            "rate": 1.0
+          }
+        ],
+        "purpose": "Relay ventilation and machine hum",
+        "loop": true,
+        "lowpass": 1900
+      }
     }
-  ]
+  ],
+  "license": "CC0-1.0"
 }

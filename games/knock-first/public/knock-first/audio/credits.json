@@ -1,0 +1,33 @@
+{
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credits": [
+    {
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio"
+    },
+    {
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/interface-sounds"
+    },
+    {
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2"
+    },
+    {
+      "author": "mujtaba-io",
+      "url": "https://opengameart.org/content/aggressive-npc-sounds-hey-i-will-kill-you",
+      "downloadUrl": "https://opengameart.org/sites/default/files/hey_aggressive_mujtaba.wav"
+    },
+    {
+      "author": "Peludo",
+      "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+      "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+    }
+  ],
+  "modifications": "Selected sources trimmed, resampled, gently filtered, levelled and layered for their documented game events."
+}

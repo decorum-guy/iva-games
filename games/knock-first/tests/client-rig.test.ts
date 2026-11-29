@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { poseHeroCarryShoulders, restoreRigPose, solveArmGrip, solveCarryStance, solvePalmGrip, solveToolContact } from '../src/client/rig';
 import { getLevel, RESONATOR_STRIKE_HEIGHT_OFFSET } from '../src/core/level';
+import { batteryPresentation } from '../src/client/batteryPresentation';
+import type { PublicBattery } from '../src/core/types';
 
 interface GltfNode { name?: string; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
 interface GltfAccessor { bufferView: number; byteOffset?: number; count: number; type: string; componentType: number }
@@ -96,6 +98,34 @@ describe('actual GLB handle reach (CPU joint transforms)', () => {
       for (const [index, name] of ['left_foot', 'right_foot'].entries()) expect(root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).distanceTo(ankles[index])).toBeLessThan(0.005);
     }
     restoreRigPose(root); expect(pelvis.position.distanceTo(original)).toBeLessThan(0.000001);
+  });
+
+  it('lower solo-drag handles remain reachable by actual hero and operative palms', () => {
+    for (const name of ['arms', 'operative'] as const) for (const handle of [0, 1]) for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const level = getLevel('tutorial'), floor = level.floors.find(f => f.zoneId === level.safeZoneId)!;
+      const battery: PublicBattery = { id: 'solo', position: { x: floor.x, y: floor.y, z: floor.z }, yaw: angle, zoneId: floor.zoneId, holders: handle === 0 ? ['carrier', null] : [null, 'carrier'], installed: false, socket: null, revision: 0, obstruction: null };
+      const pose = batteryPresentation(battery, level), side = handle === 0 ? -1 : 1;
+      const lowering = Math.max(0, floor.y - (pose.position.y - .33)), yaw = angle + side * Math.PI / 2;
+      const root = actualCarryRig(name), parent = new THREE.Group(); parent.add(root);
+      parent.position.set(floor.x + side * .93 * Math.cos(angle), floor.y, floor.z - side * .93 * Math.sin(angle)); parent.rotation.y = yaw;
+      if (name === 'arms') {
+        parent.position.y += 1.48 - lowering;
+        parent.position.add(new THREE.Vector3(Math.sin(yaw) * .08, 0, Math.cos(yaw) * .08));
+        poseHeroCarryShoulders(root);
+      } else solveCarryStance(root, lowering);
+      parent.updateWorldMatrix(true, true);
+      const center = new THREE.Vector3(side * .62, .32, 0).applyQuaternion(pose.quaternion).add(pose.position);
+      const crossbar = new THREE.Vector3(0, 0, 1).applyQuaternion(pose.quaternion).multiplyScalar(handle === 0 ? .065 : -.065);
+      const orientation = pose.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * Math.PI / 2));
+      for (const arm of ['left', 'right'] as const) {
+        const target = center.clone().addScaledVector(crossbar, arm === 'left' ? -1 : 1);
+        if (name === 'arms') solvePalmGrip(root, arm, target, orientation);
+        else solveArmGrip(root, arm, target, orientation);
+        const grip = root.getObjectByName(name === 'arms' ? arm === 'left' ? 'PalmGrip_L' : 'PalmGrip_R' : `${arm}_hand`)!;
+        root.updateWorldMatrix(true, true);
+        expect(grip.getWorldPosition(new THREE.Vector3()).distanceTo(target), `${name}/${handle}/${angle}/${arm}`).toBeLessThan(.005);
+      }
+    }
   });
 });
 

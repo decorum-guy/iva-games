@@ -80,6 +80,19 @@ def main():
         if path.name in audio_files:
             item=audio_files[path.name]
             entry.update({key:item[key]for key in ('sampleRate','channels','durationSeconds','samplePeakDbfs','rmsDbfs')})
+            if item.get('sourceFiles'):
+                entry.update({'author':'; '.join(sorted(set(p['author'] for p in item['sourceFiles'])))+'; Iva Games audio edits',
+                              'license':'CC0-1.0','licenseVersion':'1.0',
+                              'sourceFile':'assets-src/prepare_foley.py','sourceSha256':digest(ROOT/'assets-src/prepare_foley.py'),
+                              'sourceUrl':'https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py',
+                              'licenseFile':'assets-src/vendor/audio/LICENSE-CC0.txt',
+                              'additionalSources':['assets-src/vendor/audio/'+p['file'] for p in item['sourceFiles']],
+                              'upstreamSources':item['sourceFiles'],
+                              'changes':'Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: '+item['purpose']+'. Exact recipe is in the audio manifest.'})
+        elif relative in ('audio/manifest.json','audio/credits.json') and audio.get('version',1)>=2:
+            entry.update({'sourceFile':'assets-src/prepare_foley.py','sourceSha256':digest(ROOT/'assets-src/prepare_foley.py'),
+                          'sourceUrl':'https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py',
+                          'changes':'Iva Games metadata for the selected CC0 sound bank; records actual source works and modifications.'})
         files.append(entry)
     manifest={'version':'knock-first-assets@1','units':'metres','upAxis':'+Y','forwardAxis':'-Z',
               'assetCount':len(files),'totalBytes':sum(item['bytes']for item in files),'files':files,

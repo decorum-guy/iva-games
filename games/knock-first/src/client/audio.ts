@@ -124,7 +124,16 @@ export class KnockAudio {
     if (this.heard.size > 512) this.heard = new Set([...this.heard].slice(-256));
     for (const event of view.events) {
       if (event.tick <= this.lastEvent || first || view.time - event.at > 1) continue;
-      const name = event.type === 'batteryInstalled' ? (view.sockets.filter(Boolean).length === 2 ? 'ui-battery-2' : 'ui-battery') : event.type === 'revived' ? 'ui-revive' : event.type === 'downed' ? 'ui-down' : event.type === 'reserveWarning' ? 'ui-warning' : event.type === 'finished' ? 'ui-lift' : event.type === 'missionStarted' ? 'ui-start' : null;
+      const own = event.actorId === view.self?.id;
+      const name = event.type === 'batteryInstalled' ? (view.sockets.filter(Boolean).length === 2 ? 'ui-battery-2' : 'ui-battery')
+        : event.type === 'revived' && (own || event.targetId === view.self?.id) ? 'ui-revive'
+          : event.type === 'downed' && own ? 'ui-down'
+            : event.type === 'handleTaken' && own ? 'ui-grab'
+              : event.type === 'ready' && own ? 'ui-ready'
+                : event.type === 'timerPlaced' && own ? 'timer-arm'
+                  : event.type === 'reserveWarning' ? 'ui-warning'
+                    : event.type === 'finished' ? (event.value === 0 ? 'ui-defeat' : 'ui-lift')
+                      : event.type === 'missionStarted' ? 'ui-start' : null;
       if (name) void this.play(name, 'ui', 0.32);
     }
     this.lastEvent = Math.max(this.lastEvent, ...view.events.map(e => e.tick));
