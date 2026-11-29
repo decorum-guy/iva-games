@@ -130,7 +130,7 @@ async function boot(layout) {
 const mime = {
   '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
   '.json': 'application/json', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
-  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
 }
 async function verifyBytes(origin, pathname, expected) {
   const response = await request(new URL(pathname, origin))
