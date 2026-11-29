@@ -55,3 +55,14 @@ IVA_BROWSER_FULL_REMATCH=1 npm run test-bench:browser
 ```
 
 The renderer assertion checks the actual race canvas, so a fallback cannot count as 3D. A full-rematch run plays all three additional stages through the existing new-room UI, rather than treating a start as a completed replay. Room size, labelled bot counts and completed-cup counts are recorded explicitly. These newly selectable scopes are authored here; their actual execution and final coordinator acceptance must be recorded on the stable integrated candidate.
+
+## Immutable `e1f3db6` RTT/rematch run
+
+The fresh stable-output run at `e1f3db6` (clean working tree at startup, Chromium 156) used two account profiles, two labelled bots, four seats, the nominal 120 ms loopback relay and `IVA_BROWSER_FULL_REMATCH=1`. No served output was rebuilt during it.
+
+- **Two complete ordinary 2D cups passed**, including all three stages of the actual UI-created rematch. Every one of the 24 participant-stage results finished with three delivered cargo items. The original cup and rematch retained independent room/match identities, invited the friend, preserved explicit bots, and exercised the existing reset/reconnect/process-restart checks.
+- Native high-3D home/settings navigation hit the existing eight-second locator deadlines before configuration, so preferences, practice and tutorial scopes failed in this run. Later failure observations still showed the expected home DOM; this is not evidence of missing application markup. The final GLB-coverage scope also failed because the preceding 3D cases had not completed. No timeouts/assertions were relaxed and the aggregate result remains **FAIL**.
+- Uncaught application errors, failed assets and unexpected action errors were zero. Eight console entries were retained around the intentional restart. The browser-measured network/server/body interval proxy was p50 122.8 ms and p95 124.7 ms; this remains a loopback relay measurement, not public-network RTT.
+- Built main: `e4c0800f2e0c5e0e4a8c7c2379abe5e1b0b862584505598c55c2e72166161611`; worker: `a3488a91a4403c7bc28d1066d5a4759172c769c8f0d0657741cc753c6f46d8a5`; frontend index: `8f227a86349c4baa41e4112ca3aa964b698ce07fe0213f8799bc40f40b210fab`.
+
+The failed high-3D entry scopes require a new run after a real resource/renderer correction. The art owner is separately removing continuous idle redraws from static workshops while preserving race animation and explicit quality settings. Sparse idle render statistics must not appear as a zero-millisecond measured p95: the browser reports now preserve absent frame timing as `null` and include actual frame/sample counters when the renderer provides them.
