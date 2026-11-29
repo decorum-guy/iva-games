@@ -121,6 +121,32 @@ async function frame(page: Page, view: View) {
   );
 }
 
+async function clickGuideNumber(page: Page, at: string) {
+  const bounds = (await board(page, "3d").boundingBox())!;
+  const camera = new OrthographicCamera(
+    -bounds.width / 2,
+    bounds.width / 2,
+    bounds.height / 2,
+    -bounds.height / 2,
+    0.1,
+    80,
+  );
+  camera.position.set(7, 11, 9);
+  camera.lookAt(0, 0, 0);
+  camera.zoom = Math.min(bounds.width, bounds.height) / 12.7;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  const point = new Vector3(
+    "abcdefgh".indexOf(at[0]) - 3.5 + 0.38,
+    0.16,
+    3.5 - (Number(at[1]) - 1) + 0.38,
+  ).project(camera);
+  await page.mouse.click(
+    bounds.x + ((point.x + 1) * bounds.width) / 2,
+    bounds.y + ((1 - point.y) * bounds.height) / 2,
+  );
+}
+
 async function visibleTarget(
   page: Page,
   view: View,
@@ -364,7 +390,11 @@ for (const view of ["2d", "3d"] as const) {
       await expect(
         page.getByText("Done. Look at how the board changed."),
       ).toHaveCount(0);
-      await clickSquare(page, view, lesson.from);
+      // In the crowded second lesson, click the visible numbered cue itself,
+      // which overlaps the projected area of neighboring pawns.
+      if (view === "3d" && index === 1)
+        await clickGuideNumber(page, lesson.from);
+      else await clickSquare(page, view, lesson.from);
       if (lesson.kind !== "move")
         await page
           .getByRole("button", {
@@ -386,7 +416,9 @@ for (const view of ["2d", "3d"] as const) {
         contentType: "image/png",
       });
       await visibleTarget(page, view, lesson.to, occupied, before, after);
-      await clickSquare(page, view, lesson.to);
+      if (view === "3d" && (index === 1 || index === 2))
+        await clickGuideNumber(page, lesson.to);
+      else await clickSquare(page, view, lesson.to);
       if (lesson.promotion) {
         await expect(
           page.getByRole("dialog", { name: "Promotion" }),

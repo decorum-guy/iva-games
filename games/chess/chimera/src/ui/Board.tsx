@@ -361,12 +361,14 @@ function TargetMarker({
   guide,
   flipped = false,
   overlay = false,
+  onSelect,
 }: {
   occupied: boolean;
   fusion: boolean;
   guide?: "source" | "destination";
   flipped?: boolean;
   overlay?: boolean;
+  onSelect?: () => void;
 }) {
   const screenGuide = !!guide || overlay,
     layer = guide ? 10 : overlay ? 20 : 0,
@@ -511,6 +513,7 @@ function TargetMarker({
           text={guide === "source" ? "1" : "2"}
           color={light}
           flipped={flipped}
+          onSelect={onSelect}
         />
       ) : null}
     </group>
@@ -520,10 +523,12 @@ function GuideBadge({
   text,
   color,
   flipped,
+  onSelect,
 }: {
   text: string;
   color: string;
   flipped: boolean;
+  onSelect?: () => void;
 }) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -546,6 +551,10 @@ function GuideBadge({
       position={[flipped ? -0.38 : 0.38, 0.16, flipped ? -0.38 : 0.38]}
       scale={[0.45, 0.45, 1]}
       renderOrder={30}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect?.();
+      }}
     >
       <spriteMaterial
         map={texture}
@@ -632,6 +641,7 @@ function BoardScene(props: BoardProps) {
               fusion={false}
               guide={props.lessonGuide.from === at ? "source" : "destination"}
               flipped={props.flipped}
+              onSelect={() => props.onSelect(at)}
             />
           ) : null}
         </group>
