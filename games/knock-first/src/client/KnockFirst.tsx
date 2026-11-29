@@ -146,7 +146,12 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   useEffect(() => {
     setNotice(''); setCaptions([]); viewRef.current = null; setView(null); setControlled(false);
     if (!activeMatch || !room.matchId) return;
-    const channel = new KnockConnection(room.roomId, room.matchId, next => { viewRef.current = next; setView(next); }, setConnection, code => setNotice(noticeText(code, settingsRef.current.language)));
+    const channel = new KnockConnection(room.roomId, room.matchId, next => { viewRef.current = next; setView(next); }, setConnection, code => {
+      // A successful rematch replaces the finished room while its old socket
+      // is still unwinding. That old scope cannot report a new-game failure.
+      if (code === 'MATCH_NOT_STARTED' && (rematchPending.current || viewRef.current?.phase === 'finished')) return;
+      setNotice(noticeText(code, settingsRef.current.language));
+    });
     net.current = channel; channel.start();
     return () => { channel.close(); if (net.current === channel) net.current = null; };
   }, [activeMatch, room.roomId, room.matchId]);
