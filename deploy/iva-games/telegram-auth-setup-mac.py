@@ -104,12 +104,31 @@ def configure_vps(admin_helper, request):
         print(result.stdout.strip())
 
 
+def configure_outbound_vps(token, sha):
+    keychain = subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', 'Iva Games VPS',
+        '-a', 'iva-admin sudo', '-w'], capture_output=True, text=True, timeout=12, check=False)
+    if keychain.returncode or not keychain.stdout.strip():
+        raise RuntimeError('Не удалось получить административный доступ из Связки ключей Mac.')
+    result = subprocess.run(['/usr/bin/ssh', '-T', '-oBatchMode=yes', '-oStrictHostKeyChecking=yes',
+        '-oConnectTimeout=8', 'iva-games', "sudo -k -S -p '' -- /opt/iva-games/deploy/configure-telegram-auth.py"],
+        input=keychain.stdout.rstrip('\n') + '\n' + json.dumps({'outbound': True, 'token': token, 'sha': sha}),
+        capture_output=True, text=True, timeout=240, check=False)
+    if result.returncode:
+        raise RuntimeError('VPS не подтвердил исходящую отправку. Проверьте текущий выпуск и прокси.')
+    print('Бот готов автоматически присылать новые коды входа.')
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--admin-helper', required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--admin-helper', type=Path)
+    mode.add_argument('--outbound-sha', metavar='DEPLOYED_SHA')
     options = parser.parse_args()
     print('Iva Games — подключение выделенного Telegram-бота')
-    print('Введите токен нового бота из @BotFather. Введённые символы скрыты.')
+    if options.outbound_sha and not re.fullmatch(r'[a-f0-9]{40}', options.outbound_sha):
+        raise RuntimeError('Укажите SHA опубликованной версии.')
+    print('Введите токен действующего бота из @BotFather. Введённые символы скрыты.' if options.outbound_sha
+          else 'Введите токен нового бота из @BotFather. Введённые символы скрыты.')
     token = getpass.getpass('Токен бота: ').strip()
     if not re.fullmatch(r'\d{4,}:[A-Za-z0-9_-]{20,}', token):
         raise RuntimeError('Формат токена неверен.')
@@ -119,6 +138,11 @@ def main():
         if not identity.get('is_bot') or not re.fullmatch('[A-Za-z0-9_]{5,32}', identity.get('username', '')):
             raise RuntimeError('Telegram не подтвердил данные бота.')
         webhook = bot_api(port, token, 'getWebhookInfo')
+        if options.outbound_sha:
+            if webhook.get('url') != WEBHOOK:
+                raise RuntimeError('Этот бот ещё не подключён к входу Iva Games.')
+            configure_outbound_vps(token, options.outbound_sha)
+            return
         if webhook.get('url') not in ('', WEBHOOK):
             raise RuntimeError('Этот бот уже подключён к другому адресу. Используйте отдельного бота для Iva Games.')
         request = {'bot_id': str(identity['id']), 'username': identity['username'], 'secret': secrets.token_urlsafe(40)}

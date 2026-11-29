@@ -26,7 +26,9 @@ const telegram = config.telegram && telegramTransport ? new TelegramService({
   proofEncryptionKey: config.telegram.proofEncryptionKey, transport: telegramTransport, sendTimeoutMs: 10_000,
 }) : undefined;
 if (telegram) platform.setInvitationDelivery(invitationId => telegram.enqueueInvitation(invitationId));
-const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth) : undefined;
+const authTransport = config.telegramAuth?.botToken ? createTelegramTransport({ botToken: config.telegramAuth.botToken,
+  proxyUrl: config.telegramAuth.proxyUrl, portalOrigin: config.publicOrigin }) : undefined;
+const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth, Date.now, authTransport) : undefined;
 const server = createPlatformHttpServer(platform, {
   publicOrigin: config.publicOrigin, allowedOrigins: config.allowedOrigins,
   trustedProxyIps: config.trustedProxyIps,
@@ -49,6 +51,7 @@ server.listen(config.port, config.host, () => {
   console.info(`Iva Games platform listening on ${config.host}:${config.port}`);
   if (config.mailMode === 'file') console.info('Development file mailbox active. No email is sent.');
   console.info(telegram ? 'Telegram outbox enabled with an explicit proxy.' : 'Telegram integration is not configured.');
+  if (authTransport) console.info('Telegram login-code delivery enabled with an explicit proxy.');
   runWorkers();
 });
 let stopping = false;
@@ -67,7 +70,7 @@ const stop = (): void => {
     // Accepted HTTP handlers can start adapter work while they drain. Only now
     // is the runtime-work set stable; a response timeout is not cancellation.
     await Promise.all([platform.settle(), telegramWork]);
-    telegramTransport?.close(); platform.close(); lab.close(); district.close(); knock.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); knock.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
   }, () => {
