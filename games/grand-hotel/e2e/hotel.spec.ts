@@ -19,7 +19,7 @@ for (const game of GAMES) {
   test(`guest: ${game.name.en} — visible controls, real round, results and replay`, async ({ page }) => {
     const audit = auditPage(page);
     await beginTrial(page, game.id);
-    await expectRenderedScene(page);
+    if (game.id !== 'silent-cinema') await expectRenderedScene(page);
     await playTrial(page, game.id);
     await expectRenderedScene(page);
     await finishEvening(page);

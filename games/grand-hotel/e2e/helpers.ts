@@ -98,6 +98,8 @@ export async function expectRenderedScene(page: Page): Promise<void> {
     const canvas = element as HTMLCanvasElement;
     const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
     const bounds=canvas.getBoundingClientRect();
+    const layout={x:bounds.left,y:bounds.top,cssWidth:bounds.width,cssHeight:bounds.height,
+      viewportWidth:window.innerWidth,viewportHeight:window.innerHeight};
     const excluded:{left:number;top:number;right:number;bottom:number}[]=[];
     for(const node of canvas.closest('.hotel-app')?.querySelectorAll('*')??[]) {
       if(node===canvas||node.contains(canvas)||node.matches('.hotel-vignette,.hotel-grain'))continue;
@@ -110,18 +112,29 @@ export async function expectRenderedScene(page: Page): Promise<void> {
           right:rect.right-bounds.left+10,bottom:rect.bottom-bounds.top+10});
       }
     }
-    if (!context) return { lost:true,width:0,height:0,cssWidth:bounds.width,cssHeight:bounds.height,excluded };
+    if (!context) return { lost:true,width:0,height:0,...layout,excluded };
     const gl = context as WebGLRenderingContext;
     return {lost:gl.isContextLost(),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
-      cssWidth:bounds.width,cssHeight:bounds.height,excluded};
+      ...layout,excluded};
   });
   const geometry=await inspect();
   expect(geometry.lost, 'WebGL context must remain live').toBe(false);
   expect(geometry.width).toBeGreaterThan(300);
   expect(geometry.height).toBeGreaterThan(200);
-  const buffer=await canvas.screenshot({type:'png',scale:'css'}); // No path or attachment: memory only.
+  expect(geometry.x,'The canvas must fit the visible viewport').toBeGreaterThanOrEqual(0);
+  expect(geometry.y).toBeGreaterThanOrEqual(0);
+  expect(geometry.x+geometry.cssWidth).toBeLessThanOrEqual(geometry.viewportWidth+1);
+  expect(geometry.y+geometry.cssHeight).toBeLessThanOrEqual(geometry.viewportHeight+1);
+  // Capture the actual visible compositor region. Element screenshots add a
+  // scrolling/stability wait that consumed the short live round in slow CI.
+  // No styles, animations, state, graphics quality or test timeouts are changed.
+  const buffer=await page.screenshot({type:'png',scale:'css',clip:{
+    x:geometry.x,y:geometry.y,width:geometry.cssWidth,height:geometry.cssHeight,
+  }}); // No path or attachment: memory only.
   const after=await inspect();
   expect(after.lost,'WebGL must remain live after compositor capture').toBe(false);
+  expect(after.x).toBe(geometry.x);expect(after.y).toBe(geometry.y);
+  expect(after.viewportWidth).toBe(geometry.viewportWidth);expect(after.viewportHeight).toBe(geometry.viewportHeight);
   expect(after.cssWidth).toBe(geometry.cssWidth);expect(after.cssHeight).toBe(geometry.cssHeight);
   const image=decodeScenePng(buffer),scaleX=image.width/geometry.cssWidth,scaleY=image.height/geometry.cssHeight;
   // Result panels can change while Chromium captures a frame. Exclude both
@@ -264,6 +277,9 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон']) await controls.getByRole('button', {name:gesture,exact:true}).click();
         await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Танцевать','Ловить рыбу','Поклон']);
         madeFilm = true;
+        // Verify the same live scene after authoring, preserving the full
+        // 25-second input window instead of spending its start on a PNG.
+        await expectRenderedScene(page);
       }
       if (!guessed && await controls.getByRole('textbox', {name:'Ответ к фильму'}).isVisible()) {
         await controls.getByRole('textbox', {name:'Ответ к фильму'}).fill('Ловит рыбу зонтом');
