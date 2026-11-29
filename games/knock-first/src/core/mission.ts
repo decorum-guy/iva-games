@@ -144,7 +144,11 @@ function moveActors(s:MissionState,level:KnockLevel,dt:number):void {
   const wasMoving=b.moving;b.moving=lm>0.01&&speed>0;for(const id of b.holders){const member=id?actor(s,id):undefined;if(member&&s.time-member.lastRunAt>=0.8)member.stamina=Math.min(5.5,member.stamina+dt*0.9);}
   if(!b.moving){if(lm<=0.01)b.obstruction=null;if(wasMoving)emitNoise(s,'stop',eye(b.position,0.4),48,4,lead.id);continue;}
   if(floorAt(level,b.position.x,b.position.z)?.material==='water')speed*=0.9;
-  const sign=b.holders[0]===lead.id?-1:1;const desiredYaw=Math.atan2(-leading.z*sign,leading.x*sign),yaw=approachAngle(b.yaw,desiredYaw,85*Math.PI/180*dt);const to={x:b.position.x+leading.x*speed*lm*dt,y:b.position.y,z:b.position.z+leading.z*speed*lm*dt};const result=sweepBattery(level,s.doors,b,to,yaw);
+  const sign=b.holders[0]===lead.id?-1:1;const axisYaw=Math.atan2(-leading.z*sign,leading.x*sign);
+  // Translation has two equivalent orientations along its axis. Reversing
+  // effort must not swap carriers around the load or turn it behind the head.
+  const desiredYaw=Math.abs(wrapAngle(axisYaw-b.yaw))<=Math.PI/2?axisYaw:wrapAngle(axisYaw+Math.PI);
+  const yaw=approachAngle(b.yaw,desiredYaw,85*Math.PI/180*dt);const to={x:b.position.x+leading.x*speed*lm*dt,y:b.position.y,z:b.position.z+leading.z*speed*lm*dt};const result=sweepBattery(level,s.doors,b,to,yaw);
   const feet=batteryHandlePositions(result,true);const occupied=s.actors.some(a=>!b.holders.includes(a.id)&&a.status!=='returning'&&Math.abs(a.position.y-result.position.y)<1&&(distanceXZ(a.position,result.position)<0.75||feet.some((p,i)=>b.holders[i]&&distanceXZ(a.position,p)<0.55)));
   if(occupied){b.obstruction='blocked';continue;}const moved=distanceXZ(b.position,result.position);b.position=result.position;b.yaw=result.yaw;b.zoneId=zoneAt(level,b.position);if(result.blocked)b.obstruction='blocked';if(batteryFits(level,s.doors,b.position,b.yaw,[null,null]))b.lastStable=copy(b.position);
   for(let i=0;i<2;i++){const a=b.holders[i]?actor(s,b.holders[i]!):undefined;if(a){a.position=snapToFloor(level,feet[i])??feet[i];a.zoneId=zoneAt(level,a.position);if(!a.seenZones.includes(a.zoneId))a.seenZones.push(a.zoneId);if(!s.discoveredZones.includes(a.zoneId))s.discoveredZones.push(a.zoneId);}}
