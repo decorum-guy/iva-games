@@ -337,3 +337,44 @@ GPU/console ошибок0. Это диагностический renderer fixtur
 игнорируемые `.qa/knock-coordinator/world-marks-review.*`. TypeScript и
 адресный ESLint PASS. Новый native G/схема/помощь проверяются в следующей
 обычной миссии после завершения body/neck-фикса.
+
+## Отдельный переходный blocker после steady head/body исправления
+
+Root объединил опубликованные d49adf8 и5e92758 в runtime-source
+`547f23686e3d85f1597aeacc8379df94b7730056`. Локальный полный check1486/125,
+platform TypeScript, build:platform/build:portal и собственный asset validator
+PASS;35GLB/23clips/47WAV/4fonts/32textures,21083243bytes. GLB и текстуры
+не изменены; manifest7f637ea19b238b32bd187d9bd5c6fc74c43b5b19343d0aa3f1d154343c493139
+обновляет runtime-source provenance. Старый8b3f68d полностью зелёный в
+platform46221348886, images46221348796 и Colossus46221348855.
+
+После144 renderer-поз root самостоятельно просмотрел normal high65,
+side90 и back180 low74/max-down. Тонкие шипы оказались верхом брюк,
+который теперь находится внутри куртки. Чёрный овал ближнего плеча был
+проверен отдельным FrontSide normal/mesh-ID pass: это цельная внешняя
+поверхность, не дырка. Зато тот же pass показал реальные треугольники
+terminal cloth поверх authored cuffs. По отдельному замечанию root последний
+участок плавно сужен с38 до24мм; normal pass и обычные соседние углы
+±.05rad повторно просмотрены root, протыкания больше нет. Нового кольца,
+маски и изменений одобренных кистей не добавляли.
+
+Затем root при чтении source заметил предел статического collar-теста:
+body использует raw carryLowering, глаз — сначала damp14 в CarryHead,
+потом отдельный damp10 eyeHeight. Запрошен адресный adversarial take/slope,
+а не очередное принятие steady картинки. На настоящем renderer с core
+takeHandle, верхним носильщиком и head180/max-down он **RED**:
+
+- 16.7мс: raw lowering.30225, rendered CarryHead.lowering.06290,
+  eyeHeight1.57034, orbit.02081 — открытый воротник;
+- 66.7мс: eyeHeight1.51382, orbit.06068 — отверстие ещё видно;
+- при уже удерживаемом грузе на входе в уклон повторяется отставание глаза
+  от опущенного тела.
+
+Root лично открыл `head-adversarial/take-00.png` и `slope-20.png` и отверг
+оба кадра.60 кадров/параметры остаются в игнорируемой QA Astra, не являются
+нативным матчем. Исправление должно использовать общую непрерывную позу
+eye/neck/jacket/shoulders, включая начало orbit, без snap, крышки и скрытия
+шейного края. Адресный RED→GREEN и повтор release/down обязательны.
+Backend5295 ещё6c, новый курс на547 не начинался и полным не называется.
+Старая практика c1a0cb9f по-прежнему paused13:05. Приёмка не передана
+обратно Terra; root ждёт именно этот узкий фикс, затем повторит игру сам.
