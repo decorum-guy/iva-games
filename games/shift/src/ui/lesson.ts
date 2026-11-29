@@ -65,7 +65,7 @@ export function advanceLesson(state: ShiftState, lesson: Lesson): void {
 export function lessonCopy(lang: Language, lesson: Lesson, interactKey = 'E'): { title: string; body: string } {
   const pilot = [
     ['Пройдите в комнату O', 'Enter room O', 'Идите направо через светлый проём. WASD или стрелки двигают дрон.', 'Move right through the lit doorway. Use WASD or the arrow keys.'],
-    ['Попадите по мишени', 'Hit the target', 'Наведите прицел на янтарный дрон в комнате O и удерживайте выстрел. Три попадания выбивают дрон.', 'Aim at the amber drone in room O and hold fire. Three hits disable a drone.'],
+    ['Попадите по мишени', 'Hit the target', 'Пройдите ниже укрытия, чтобы увидеть янтарную мишень. Наведите прицел и удерживайте огонь: три попадания выбивают дрон.', 'Move below the cover to see the amber target. Aim and hold fire: three hits disable a drone.'],
     ['Заберите батарею', 'Pick up the battery', `Подойдите к светлой батарее в центре O и нажмите ${interactKey} или кнопку действия.`, `Approach the ivory battery in the centre of O and press ${interactKey} or the action button.`],
     ['Поезжайте вместе с комнатой', 'Ride with the room', 'Штурман перевозит комнату O. Двери закрыты, но внутри можно двигаться и стрелять.', 'Your navigator is moving room O. Doors seal, but you can still move and fire inside.'],
     ['Зарядите свои ворота', 'Charge your gate', 'Через западную дверь O выйдите в F, затем в западный шлюз. Обойдите тумбы и удержитесь на бирюзовой площадке.', 'Leave O through its west door into F, then the west airlock. Go around the covers and hold on the teal pad.'],
