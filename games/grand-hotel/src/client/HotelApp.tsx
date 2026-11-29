@@ -1,13 +1,7 @@
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { GAMES, HOTEL_RULES, STANDARD_PLAYLIST, gameDefinition } from '../catalog';
-import {
-  advanceHotel,
-  applyHotelAction,
-  createHotelState,
-  getHotelView,
-  setHotelInput,
-} from '../engine';
+import { applyHotelAction, createHotelState, getHotelView, setHotelInput } from '../engine';
 import { COLORS, neutralInput } from '../game-utils';
 import { BALLET_COMMANDS, CINEMA_GESTURES, CINEMA_PROPS } from '../games/cognitive';
 import type { CinemaClip, RhythmNote } from '../games/cognitive';
@@ -24,7 +18,7 @@ import { HotelConnection } from './connection';
 import type { HotelConnectionStatus } from './connection';
 import { HotelScene } from './scene';
 import { HotelAudio } from './audio';
-import { PracticeClock } from './practice-clock';
+import { advancePractice, PracticeClock } from './practice-clock';
 import { HotelSettingsFields } from './HotelSettings';
 import './hotel.css';
 export { HotelSettingsFields } from './HotelSettings';
@@ -363,24 +357,30 @@ function Hotel({
     const clock = new PracticeClock();
     const visibility = () => clock.reset(performance.now());
     document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('freeze', visibility);
+    document.addEventListener('resume', visibility);
+    window.addEventListener('pagehide', visibility);
+    window.addEventListener('pageshow', visibility);
     // The authoritative local clock and HUD must keep working independently
     // of expensive WebGL frames. No rendering is needed underneath a modal.
     const tick = () => {
       const now = performance.now();
       const localActive =
         !!localRef.current &&
+        localRef.current.phase !== 'briefing' &&
+        localRef.current.phase !== 'finished' &&
         screenRef.current === 'play' &&
         !pausedRef.current &&
         document.visibilityState !== 'hidden';
       const { simulationMs } = clock.sample(now, localActive);
       save += simulationMs / 1000;
       if (localRef.current && localActive && simulationMs > 0) {
-        for (let remaining = simulationMs; remaining > 0; remaining -= 250)
-          advanceHotel(localRef.current, Math.min(250, remaining));
+        const beforePhase = localRef.current.phaseId;
+        advancePractice(localRef.current, simulationMs);
         const v = getHotelView(localRef.current, YOU);
         viewRef.current = v;
         setView(v);
-        if (save > 1) {
+        if (save > 1 || localRef.current.phaseId !== beforePhase) {
           try {
             localStorage.setItem(SAVE, JSON.stringify(localRef.current));
           } catch {
@@ -420,6 +420,10 @@ function Hotel({
       cancelAnimationFrame(handle);
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('freeze', visibility);
+      document.removeEventListener('resume', visibility);
+      window.removeEventListener('pagehide', visibility);
+      window.removeEventListener('pageshow', visibility);
       scene.dispose();
       sceneRef.current = null;
     };
@@ -493,6 +497,10 @@ function Hotel({
     window.addEventListener('keyup', keyUp);
     window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', blur);
+    document.addEventListener('freeze', blur);
+    document.addEventListener('resume', blur);
+    window.addEventListener('pagehide', blur);
+    window.addEventListener('pageshow', blur);
     const timer = setInterval(() => {
       if (
         !activeRef.current ||
@@ -531,6 +539,10 @@ function Hotel({
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', blur);
+      document.removeEventListener('freeze', blur);
+      document.removeEventListener('resume', blur);
+      window.removeEventListener('pagehide', blur);
+      window.removeEventListener('pageshow', blur);
     };
   }, []);
   useEffect(() => () => audioRef.current?.dispose(), []);
