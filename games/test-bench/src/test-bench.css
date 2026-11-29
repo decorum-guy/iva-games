@@ -22,3 +22,13 @@
 .tb-event-pop svg{width:1em;height:1em;flex:none}
 @media(max-width:760px){.tb-app .tb-event-pop{left:12px;max-width:calc(45% - 24px)}}
 @media(max-height:550px) and (min-width:600px){.tb-app .tb-event-pop{left:13px;max-width:240px}}
+
+/* Leave room for the local pause control even with enlarged portrait text. */
+@media(max-width:599px){
+  .tb-race-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1fr);align-items:start}
+  .tb-race-top>div:first-child{min-width:0;grid-row:1 / span 2}
+  .tb-race-timer{margin-left:0;justify-self:end;max-width:100%;flex-wrap:wrap}
+  .tb-race-timer small{flex-basis:100%;text-align:right}
+  .tb-app .tb-pause{grid-column:2;justify-self:end;min-width:64px;min-height:44px}
+  .tb-race-map{top:190px}
+}
