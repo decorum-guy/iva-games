@@ -1,14 +1,104 @@
-import {expect,test} from '@playwright/test'
-import type {Page} from '@playwright/test'
-async function flat(page:Page){const button=page.getByRole('button',{name:'Вид доски: 2D',exact:true});if(await button.count())await button.click()}
-async function clickSquare(page:Page,square:string){await page.locator(`button[data-square="${square}"]`).click()}
-const readSave=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('signal:save:1')??'null'))
-test('3D entry, real move, bot reply, recovery, settings and save protection',async({page})=>{
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await expect(page.getByRole('button',{name:'Начать партию',exact:true})).toBeVisible();await expect(page.locator('canvas')).toBeVisible();await page.getByRole('button',{name:'Начать партию',exact:true}).click();await flat(page);await page.getByRole('button',{name:'Развернуть',exact:true}).click();await expect(page.locator('.player-row strong').first()).toHaveText('Белые');await expect(page.locator('.player-row strong').last()).toHaveText('Чёрные');await page.getByRole('button',{name:'Развернуть',exact:true}).click();await clickSquare(page,'e2');await clickSquare(page,'e4');await expect.poll(async()=>(await readSave(page))?.state.ply).toBe(2);const before=await readSave(page);await page.reload();await expect.poll(async()=>(await readSave(page))?.state.ply).toBe(2);await expect(page.getByRole('heading',{name:'Ход: Белые'})).toBeVisible();await page.getByRole('button',{name:'Меню',exact:true}).click();await page.getByRole('button',{name:'Новая партия',exact:true}).click();await page.getByRole('button',{name:'Начать партию',exact:true}).click();await expect(page.getByRole('dialog',{name:'Новая партия'})).toBeVisible();await page.getByRole('button',{name:'Отмена',exact:true}).click();expect((await readSave(page)).state).toEqual(before.state);await page.getByRole('button',{name:'Продолжить',exact:true}).click();await page.getByRole('button',{name:'Язык',exact:true}).click();await expect(page.getByRole('heading',{name:'To move: White'})).toBeVisible();const dims=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,iw:innerWidth,ih:innerHeight}));expect(dims.w).toBeLessThanOrEqual(dims.iw+1);expect(dims.h).toBeLessThanOrEqual(dims.ih+1);expect(errors).toEqual([])
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+async function flat(page: Page) {
+  const button = page.getByRole('button', { name: 'Вид доски: 2D', exact: true })
+  if (await button.count()) await button.click()
+}
+async function clickSquare(page: Page, square: string) {
+  await page.locator(`button[data-square="${square}"]`).click()
+}
+const readSave = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('signal:save:1') ?? 'null'))
+test('3D entry, real move, bot reply, recovery, settings and save protection', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Начать партию', exact: true })).toBeVisible()
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+  await flat(page)
+  await page.getByRole('button', { name: 'Развернуть', exact: true }).click()
+  await expect(page.locator('.player-row strong').first()).toHaveText('Белые')
+  await expect(page.locator('.player-row strong').last()).toHaveText('Чёрные')
+  await page.getByRole('button', { name: 'Развернуть', exact: true }).click()
+  await clickSquare(page, 'e2')
+  await clickSquare(page, 'e4')
+  await expect.poll(async () => (await readSave(page))?.state.ply).toBe(2)
+  const before = await readSave(page)
+  await page.reload()
+  await expect.poll(async () => (await readSave(page))?.state.ply).toBe(2)
+  await expect(page.getByRole('heading', { name: 'Ход: Белые' })).toBeVisible()
+  await page.getByRole('button', { name: 'Меню', exact: true }).click()
+  await page.getByRole('button', { name: 'Новая партия', exact: true }).click()
+  await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Новая партия' })).toBeVisible()
+  await page.getByRole('button', { name: 'Отмена', exact: true }).click()
+  expect((await readSave(page)).state).toEqual(before.state)
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click()
+  await page.getByRole('button', { name: 'Язык', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'To move: White' })).toBeVisible()
+  const dims = await page.evaluate(() => ({
+    w: document.documentElement.scrollWidth,
+    h: document.documentElement.scrollHeight,
+    iw: innerWidth,
+    ih: innerHeight,
+  }))
+  expect(dims.w).toBeLessThanOrEqual(dims.iw + 1)
+  expect(dims.h).toBeLessThanOrEqual(dims.ih + 1)
+  expect(errors).toEqual([])
 })
-test('all interactive lessons use real moves and preserve normal saves',async({page})=>{
- await page.goto('/');await flat(page);await page.getByRole('button',{name:'Начать партию',exact:true}).click();const before=await readSave(page);await page.getByRole('button',{name:'Меню',exact:true}).click();await page.getByRole('button',{name:'Обучение',exact:true}).click();for(const [i,[from,to]] of [['c3','b1'],['c3','d5'],['h4','f5'],['e2','e4']].entries()){await expect(page.getByRole('heading',{name:`Урок ${i+1}/4`})).toBeVisible();await clickSquare(page,to);await expect(page.getByRole('button',{name:i===3?'Завершить обучение':'Дальше',exact:true})).toBeVisible();expect((await readSave(page)).state).toEqual(before.state);await page.getByRole('button',{name:i===3?'Завершить обучение':'Дальше',exact:true}).click();expect(from).toBeTruthy()}await page.getByRole('button',{name:'Продолжить',exact:true}).click();expect((await readSave(page)).state).toEqual(before.state)
+test('all interactive lessons use real moves and preserve normal saves', async ({ page }) => {
+  await page.goto('/')
+  await flat(page)
+  await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+  const before = await readSave(page)
+  await page.getByRole('button', { name: 'Меню', exact: true }).click()
+  await page.getByRole('button', { name: 'Обучение', exact: true }).click()
+  for (const [i, [from, to]] of [
+    ['c3', 'b1'],
+    ['c3', 'd5'],
+    ['h4', 'f5'],
+    ['e2', 'e4'],
+  ].entries()) {
+    await expect(page.getByRole('heading', { name: `Урок ${i + 1}/4` })).toBeVisible()
+    await clickSquare(page, to)
+    await expect(
+      page.getByRole('button', { name: i === 3 ? 'Завершить обучение' : 'Дальше', exact: true }),
+    ).toBeVisible()
+    expect((await readSave(page)).state).toEqual(before.state)
+    await page
+      .getByRole('button', { name: i === 3 ? 'Завершить обучение' : 'Дальше', exact: true })
+      .click()
+    expect(from).toBeTruthy()
+  }
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click()
+  expect((await readSave(page)).state).toEqual(before.state)
 })
-test('hotseat legal checkmate, final history and another game',async({page})=>{
- await page.goto('/');await flat(page);await page.locator('summary').click();await page.getByRole('combobox',{name:'С другом',exact:true}).selectOption('local');await page.getByRole('button',{name:'Начать партию',exact:true}).click();for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4'],['a2','a3'],['g8','f6']]){await clickSquare(page,from);await clickSquare(page,to)}await expect(page.getByRole('heading',{name:'Чёрные победили',exact:true}).last()).toBeVisible();expect((await readSave(page)).state.result.reason).toBe('checkmate');await page.getByRole('button',{name:'История',exact:true}).click();await expect(page.locator('.history-list li')).toHaveCount(6);await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.getByRole('button',{name:'Ещё партия',exact:true}).click();await page.getByRole('button',{name:'Начать партию',exact:true}).click();expect((await readSave(page)).state.ply).toBe(0)
+test('hotseat legal checkmate, final history and another game', async ({ page }) => {
+  await page.goto('/')
+  await flat(page)
+  await page.locator('summary').click()
+  await page.getByRole('combobox', { name: 'С другом', exact: true }).selectOption('local')
+  await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+  for (const [from, to] of [
+    ['f2', 'f3'],
+    ['e7', 'e5'],
+    ['g2', 'g4'],
+    ['d8', 'h4'],
+    ['a2', 'a3'],
+    ['g8', 'f6'],
+  ]) {
+    await clickSquare(page, from)
+    await clickSquare(page, to)
+  }
+  await expect(
+    page.getByRole('heading', { name: 'Чёрные победили', exact: true }).last(),
+  ).toBeVisible()
+  expect((await readSave(page)).state.result.reason).toBe('checkmate')
+  await page.getByRole('button', { name: 'История', exact: true }).click()
+  await expect(page.locator('.history-list li')).toHaveCount(6)
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await page.getByRole('button', { name: 'Ещё партия', exact: true }).click()
+  await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+  expect((await readSave(page)).state.ply).toBe(0)
 })
