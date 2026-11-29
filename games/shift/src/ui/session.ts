@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LIVE_INPUT_HZ, LIVE_PROTOCOL, LiveRateWindow } from '@iva-games/session-kit';
 import type { ActionEnvelope, LiveClientFrame, LiveScope } from '@iva-games/session-kit';
-import { connectSeat, createMatch, viewForSeat, stepMatch, CONTENT_VERSION, RULES_VERSION, WIRE_VERSION } from '../core/index';
+import { connectSeat, createMatch, viewForSeat, stepMatch, CONTENT_VERSION, RULES_VERSION, TICK_RATE, WIRE_VERSION } from '../core/index';
 import { advanceWithBots } from '../bots/index';
 import type { PilotInput, QueuedCommand, Receipt, Role, ShiftCommandPayload, ShiftSettings, ShiftState, ShiftView, VisibleActor } from '../core/types';
 import { advanceLesson, createLesson, lessonCommands, practiceRoster } from './lesson';
@@ -10,6 +10,8 @@ import { predictPilot } from './prediction';
 export interface LocalGameConfig { settings: ShiftSettings; role: Role; seed: number; lesson?: Role; resume?: boolean; }
 export interface ClientSession { view: ShiftView | null; connected: boolean; status: string; receipt: Receipt | null; lesson?: Lesson; predictSelf?: () => VisibleActor | null; setInput: (input: PilotInput) => void; send: (command: ShiftCommandPayload) => void; setPaused: (paused: boolean) => void; selectLessonRoom: (roomId: string, allowed: boolean) => void; }
 const STOP: PilotInput = { moveX: 0, moveZ: 0, aim: 0, fireHeld: false };
+const LOCAL_STEP_MS = 1000 / TICK_RATE;
+const LOCAL_MAX_BATCH = 8;
 const SAVE = 'iva-shift.practice.v1';
 const lessonSave = (role: Role) => `iva-shift.lesson.v1.${role}`;
 function savedSession(key: string): { state: ShiftState; lesson?: Lesson } | null {
@@ -33,11 +35,20 @@ export function useLocalSession(config: LocalGameConfig): ClientSession {
   const [lesson, setLesson] = useState<Lesson | undefined>(ref.current.lesson ? { ...ref.current.lesson } : undefined);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const input = useRef({ ...STOP });
-  const queue = useRef<QueuedCommand[]>([]);
+  const inputChanges = useRef<{ at: number; value: PilotInput }[]>([]);
+  const queue = useRef<{ at: number; command: QueuedCommand }[]>([]);
   const paused = useRef(false);
-  const setInput = useCallback((value: PilotInput) => { input.current = value; }, []);
-  const send = useCallback((command: ShiftCommandPayload) => { queue.current.push({ seatId: 'self', command }); }, []);
-  const setPaused = useCallback((value: boolean) => { paused.current = value; input.current = { ...STOP }; }, []);
+  const nextTickAt = useRef(0);
+  const resetClock = useCallback(() => {
+    nextTickAt.current = performance.now() + LOCAL_STEP_MS;
+    input.current = { ...STOP }; inputChanges.current = [];
+  }, []);
+  const setInput = useCallback((value: PilotInput) => {
+    const previous = inputChanges.current.at(-1)?.value || input.current;
+    if (value.moveX !== previous.moveX || value.moveZ !== previous.moveZ || value.aim !== previous.aim || value.fireHeld !== previous.fireHeld) inputChanges.current.push({ at: performance.now(), value: { ...value } });
+  }, []);
+  const send = useCallback((command: ShiftCommandPayload) => { queue.current.push({ at: performance.now(), command: { seatId: 'self', command } }); }, []);
+  const setPaused = useCallback((value: boolean) => { if (paused.current !== value) { paused.current = value; resetClock(); } }, [resetClock]);
   const selectLessonRoom = useCallback((roomId: string, allowed: boolean) => {
     const game = ref.current, l = game?.lesson;
     if (!l || !game) return;
@@ -48,22 +59,40 @@ export function useLocalSession(config: LocalGameConfig): ClientSession {
     const save = () => { try { localStorage.setItem(config.lesson ? lessonSave(config.lesson) : SAVE, JSON.stringify(ref.current)); } catch { /* Gameplay continues when storage is full. */ } };
     // The menu checks for a checkpoint before this effect's unmount cleanup runs.
     save();
+    nextTickAt.current = performance.now() + LOCAL_STEP_MS;
     const timer = window.setInterval(() => {
-      if (paused.current || document.hidden) return;
       const game = ref.current!, state = game.state;
-      if (game.lesson && game.lesson.step >= 5) return;
-      const actor = state.actors.self;
-      const commands = queue.current.splice(0);
-      commands.push({ seatId: 'self', command: { type: 'input', ...input.current, seq: actor.lastAcceptedSeq + 1, roundId: state.round, controllerEpoch: actor.controllerEpoch } });
-      const result = game.lesson ? stepMatch(state, [...commands, ...lessonCommands(state, game.lesson)]) : advanceWithBots(state, commands);
-      if (game.lesson) { const old = game.lesson.step; advanceLesson(state, game.lesson); if (old !== game.lesson.step) { setLesson({ ...game.lesson }); save(); } }
-      const last = result.receipts.filter(r => r.seatId === 'self').at(-1); if (last) setReceipt(last);
-      if (state.tick % 2 === 0 || result.checkpoint) setView(viewForSeat(state, 'self'));
-      if (result.checkpoint || state.tick % 60 === 0) save();
-    }, 1000 / 30);
+      const complete = () => state.phase === 'finished' || !!(game.lesson && game.lesson.step >= 5);
+      if (paused.current || document.hidden || complete()) { resetClock(); return; }
+      const now = performance.now();
+      let publish = false, checkpoint = false, lessonChanged = false, last: Receipt | undefined;
+      // A slow WebGL frame can coalesce timer wakes. Every due step still uses
+      // the production 1/30s core; the batch cap yields without deleting debt.
+      for (let n = 0; n < LOCAL_MAX_BATCH && nextTickAt.current <= now + 1e-7; n++) {
+        const at = nextTickAt.current; nextTickAt.current += LOCAL_STEP_MS;
+        // Sample input/actions at their own deadline, never retroactively apply
+        // a newly received keydown to the whole time blocked by the renderer.
+        while (inputChanges.current.length && inputChanges.current[0].at <= at + 1e-7) input.current = inputChanges.current.shift()!.value;
+        const commands: QueuedCommand[] = [];
+        while (queue.current.length && queue.current[0].at <= at + 1e-7) commands.push(queue.current.shift()!.command);
+        const actor = state.actors.self;
+        commands.push({ seatId: 'self', command: { type: 'input', ...input.current, seq: actor.lastAcceptedSeq + 1, roundId: state.round, controllerEpoch: actor.controllerEpoch } });
+        const result = game.lesson ? stepMatch(state, [...commands, ...lessonCommands(state, game.lesson)]) : advanceWithBots(state, commands);
+        if (game.lesson) { const old = game.lesson.step; advanceLesson(state, game.lesson); lessonChanged ||= old !== game.lesson.step; }
+        last = result.receipts.filter(r => r.seatId === 'self').at(-1) || last;
+        publish ||= state.tick % 2 === 0 || result.checkpoint;
+        checkpoint ||= result.checkpoint || state.tick % 60 === 0;
+        if (complete()) break;
+      }
+      if (lessonChanged) setLesson({ ...game.lesson! });
+      if (last) setReceipt(last);
+      if (publish) setView(viewForSeat(state, 'self'));
+      if (checkpoint || lessonChanged) save();
+    }, 8);
     window.addEventListener('pagehide', save);
-    return () => { window.clearInterval(timer); window.removeEventListener('pagehide', save); save(); };
-  }, [config.lesson]);
+    document.addEventListener('visibilitychange', resetClock);
+    return () => { window.clearInterval(timer); window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', resetClock); save(); };
+  }, [config.lesson, resetClock]);
   return { view, connected: true, status: 'local', receipt, lesson, setInput, send, setPaused, selectLessonRoom };
 }
 type DiscreteCommand = Exclude<ShiftCommandPayload, { type: 'input' }>;
