@@ -29,6 +29,8 @@ jobs:
       - run: npx vite build --config games/district/vite.territorial-simulation.config.ts
       - run: node .qa/territorial-runner/simulate.mjs --bot-audit --map=azure-bay --samples=6
       - run: npm run build:all
+      - name: Check real Test Bench worker pacing and crash recovery
+        run: npm run test-bench:workers
       - run: npm run platform:smoke
       - run: npm run test-bench:platform
       - run: npx playwright install --with-deps chromium
