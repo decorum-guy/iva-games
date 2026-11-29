@@ -53,6 +53,7 @@ export class ShiftThreeScene {
   private arena: ArenaId | null = null;
   private high = false;
   private renderKey = '';
+  private geometryKey = '';
   private readonly backgroundObjects: THREE.Object3D[] = [];
 
   constructor(private canvas: HTMLCanvasElement, onReady: () => void, onFailure: () => void) {
@@ -163,26 +164,33 @@ export class ShiftThreeScene {
     this.camera.lookAt(center.x, 0, center.z); this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     if (this.ready) {
       this.style(view.settings.arena);
-      const tiles: Instance[] = [], walls: Instance[] = [], covers: Instance[] = [], pillars: Instance[] = [], doors: Instance[] = [];
-      for (const room of ROOM_IDS) {
-        const o = roomOrigin(view.board, room, view.motion, tick);
-        tiles.push({ x: o.x, y: 0, z: o.z });
-        for (const direction of ['north', 'east', 'south', 'west'] as const) {
-          walls.push({ x: o.x, y: 0, z: o.z, rotation: turns[direction], scaleY: pilot && direction === 'south' ? .5 : 1 });
+      // Pilot prediction changes actors/camera every rendered frame, while the
+      // room geometry is unchanged between accepted board shifts. Avoid uploading
+      // every static instance buffer again for an ordinary movement/aim update.
+      const geometryKey = JSON.stringify([view.settings.arena, pilot, view.board, view.motion ? [view.motion.roomId, tick] : null]);
+      if (geometryKey !== this.geometryKey) {
+        this.geometryKey = geometryKey;
+        const tiles: Instance[] = [], walls: Instance[] = [], covers: Instance[] = [], pillars: Instance[] = [], doors: Instance[] = [];
+        for (const room of ROOM_IDS) {
+          const o = roomOrigin(view.board, room, view.motion, tick);
+          tiles.push({ x: o.x, y: 0, z: o.z });
+          for (const direction of ['north', 'east', 'south', 'west'] as const) {
+            walls.push({ x: o.x, y: 0, z: o.z, rotation: turns[direction], scaleY: pilot && direction === 'south' ? .5 : 1 });
+          }
+          for (const c of arena.covers[room]) (c.kind === 'pillar' ? pillars : covers).push({ x: o.x + c.x, y: .012, z: o.z + c.z, scaleX: c.width, scaleZ: c.depth, scaleY: c.height / (c.kind === 'pillar' ? 1.4325 : .94) });
         }
-        for (const c of arena.covers[room]) (c.kind === 'pillar' ? pillars : covers).push({ x: o.x + c.x, y: .012, z: o.z + c.z, scaleX: c.width, scaleZ: c.depth, scaleY: c.height / (c.kind === 'pillar' ? 1.4325 : .94) });
+        for (const door of getDoors(view.board, view.motion, tick)) {
+          if (door.spaceId === 'west' || door.spaceId === 'east') continue;
+          // The confirmed public door state controls both the shutter and the overlay.
+          if (!door.open) doors.push({ x: door.x, y: 0, z: door.z, rotation: turns[door.direction] });
+        }
+        this.submit('module-slab', tiles); this.submit('wall-profile', walls); this.submit('cover', covers); this.submit('pillar', pillars); this.submit('door', doors);
+        const empty = cellOrigin(view.board.indexOf(null));
+        this.submit('shaft', [{ x: empty.x, y: 0, z: empty.z }]);
+        this.submit('airlock', [{ x: -6, y: 0, z: 8 }, { x: 22, y: 0, z: 8, rotation: Math.PI }]);
+        this.submit('gate', (['west', 'east'] as const).map(side => { const p = worldPosition(view.board, goalPosition(side)); return { x: p.x, y: .01, z: p.z }; }));
+        const pedestal = roomOrigin(view.board, 'O', view.motion, tick); this.submit('pedestal', [{ x: pedestal.x, y: .01, z: pedestal.z }]);
       }
-      for (const door of getDoors(view.board, view.motion, tick)) {
-        if (door.spaceId === 'west' || door.spaceId === 'east') continue;
-        // The confirmed public door state controls both the shutter and the overlay.
-        if (!door.open) doors.push({ x: door.x, y: 0, z: door.z, rotation: turns[door.direction] });
-      }
-      this.submit('module-slab', tiles); this.submit('wall-profile', walls); this.submit('cover', covers); this.submit('pillar', pillars); this.submit('door', doors);
-      const empty = cellOrigin(view.board.indexOf(null));
-      this.submit('shaft', [{ x: empty.x, y: 0, z: empty.z }]);
-      this.submit('airlock', [{ x: -6, y: 0, z: 8 }, { x: 22, y: 0, z: 8, rotation: Math.PI }]);
-      this.submit('gate', (['west', 'east'] as const).map(side => { const p = worldPosition(view.board, goalPosition(side)); return { x: p.x, y: .01, z: p.z }; }));
-      const pedestal = roomOrigin(view.board, 'O', view.motion, tick); this.submit('pedestal', [{ x: pedestal.x, y: .01, z: pedestal.z }]);
       for (const team of ['teal', 'amber'] as const) {
         this.submit(team === 'teal' ? 'drone-teal' : 'drone-amber', actors.filter(a => a.team === team).map(a => {
           const w = worldPosition(view.board, a, view.motion, tick);

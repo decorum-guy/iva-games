@@ -35,3 +35,29 @@ art checkout. TypeScript and focused renderer ESLint passed. Final integrated
 movement/room-shift, expanded map and viewport regression remain separate from
 this first milestone. This work changes no rules, collisions, visibility,
 saves, controls, models or audio.
+
+## Static instance upload cache
+
+Predicted pilot movement/aim previously rebuilt and uploaded every static room,
+wall, cover, gate and airlock instance buffer. Those buffers now update only when
+the public arena, board, pilot/navigator wall treatment or room-motion tick
+changes. Actors and battery remain dynamic; moving rooms still update on every
+presentation tick. No visibility source, clock, collision or input changes.
+
+A diagnostic replay sent identical genuine core/public-view snapshots through
+the previous and revised production renderer at 1366×900/high. All fourteen
+paired full frames (pilot and navigator at ticks 0/2/6/12/24/36/60) were pixel
+identical, measured with image differences. The pilot's wall-buffer version stayed
+1 rather than rising from 1 to 7; its drone-buffer version still rose 1 to 7. The
+navigator's moving-room wall-buffer versions matched the previous renderer at
+every sampled tick. Pilot movement/aim and the room-slide sequence were opened
+with `view_image`, including the settled destination. Evidence is ignored under
+`.qa/astra-art/shift-cache/`, with the precise buffer versions in `report.json`.
+This is an upload reduction, not a claimed software-GL FPS improvement: active
+pilot frames still have 75 high-quality draw calls. Shadows and every mesh remain.
+
+Separately viewed the functional owner's native high-quality lesson frames after
+crossing A→O and after pointer-aimed fire advanced the lesson. These corroborate
+the actual doorway/input flow, while the functional owner's measured software-GL
+slowdown remains a real performance limitation. No hardware/device acceptance
+is inferred from the diagnostic replay.
