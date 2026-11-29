@@ -49,8 +49,19 @@ export function solveArmGrip(root: THREE.Object3D, side: 'left' | 'right', targe
   }
 }
 
+/** Hunched first-person carry shoulders share the jacket frame. Only hero
+ * callers use this; limb lengths and the external operative remain untouched. */
+export function poseHeroCarryShoulders(root:THREE.Object3D):void {
+  for(const [side,name] of [[-1,'left'],[1,'right']] as const){
+    const shoulder=root.getObjectByName(`${name}_upper_arm`),seam=root.getObjectByName(`${name}_jacket_seam`);
+    if(shoulder){remember(root,[shoulder]);shoulder.position.add(new THREE.Vector3(-side*.14,.08,.01));}
+    if(seam){remember(root,[seam]);seam.position.add(new THREE.Vector3(-side*.27,.05,-.05));}
+  }
+  root.updateWorldMatrix(true,true);
+}
+
 /** Match a physical palm contact frame, not merely the wrist joint. */
-export function solvePalmGrip(root: THREE.Object3D, side: 'left'|'right', target: THREE.Vector3, orientation: THREE.Quaternion): boolean {
+export function solvePalmGrip(root: THREE.Object3D, side: 'left'|'right', target: THREE.Vector3, orientation: THREE.Quaternion, pole?:THREE.Vector3): boolean {
   const grip=root.getObjectByName(side==='left'?'PalmGrip_L':'PalmGrip_R');
   const hand=root.getObjectByName(`${side}_hand`);
   if(!grip || !hand || grip.parent!==hand) return false;
@@ -64,7 +75,7 @@ export function solvePalmGrip(root: THREE.Object3D, side: 'left'|'right', target
     const toward=wrist.clone().sub(shoulder),extension=Math.min(.12,Math.max(0,toward.length()-reach+.003));
     if(extension>0){remember(root,[upper]);upper.position.copy(upper.parent.worldToLocal(shoulder.addScaledVector(toward.normalize(),extension)));}
   }
-  solveArmGrip(root,side,wrist,handOrientation,new THREE.Vector3(side==='left'?-.8:.8,-.25,.7));root.updateWorldMatrix(true,true);
+  solveArmGrip(root,side,wrist,handOrientation,pole??new THREE.Vector3(side==='left'?-.8:.8,-.25,.7));root.updateWorldMatrix(true,true);
   return true;
 }
 

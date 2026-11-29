@@ -1,3 +1,4 @@
+import { CarryCloth } from './carryCloth';
 import { advanceListenerAttack } from './listenerMotion';
 import { buildPracticalLights, type PracticalLight } from './practicalLights';
 import { createOwnBoot, createOwnJacket, createOwnTrouser } from './ownBody';
@@ -12,7 +13,7 @@ import type { Floor, KnockLevel, PlayerView, PublicActor, PublicBattery, Vec3 } 
 import { crewName } from './copy';
 import { FirstPersonControls } from './controls';
 import { KnockAudio } from './audio';
-import { restoreRigPose, solveArmGrip, solvePalmGrip, solveCarryStance, solveToolContact } from './rig';
+import { poseHeroCarryShoulders, restoreRigPose, solveArmGrip, solvePalmGrip, solveCarryStance, solveToolContact } from './rig';
 import { viewmodelDepthScale, VIEWMODEL_DEPTH_GLSL } from './viewmodelProjection';
 import { actorWorldBounds } from './actorBounds';
 import { buildArchitecture } from './architecture';
@@ -101,6 +102,8 @@ export class KnockWorld implements SceneHandle {
   private proneBlend = 0;
   private ownInitialised = false;
   private footprint = new THREE.Group();
+  private carryCloth:CarryCloth|null=null;
+  private authoredSleeves:THREE.Mesh[]=[];
   private doorRoots = new Map<string, THREE.Group>();
   private doorPanels = new Map<string, THREE.Group>();
   private doorEchoes = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
@@ -444,6 +447,8 @@ export class KnockWorld implements SceneHandle {
     const [hands, listener] = await Promise.all([this.instance('arms'), this.instance('listener'), this.asset('operative'), this.asset('battery')]);
     if (!this.alive || this.assetsFailed) return;
     this.handModel = hands; this.configureViewmodel(hands.body); this.camera.add(hands.root);
+    hands.body.traverse(object=>{if(object instanceof THREE.Mesh&&!Array.isArray(object.material)&&object.material.name==='Woven_archive_sleeve')this.authoredSleeves.push(object);});
+    if(this.authoredSleeves[0]){this.carryCloth=new CarryCloth(this.authoredSleeves[0].material as THREE.Material);hands.root.add(this.carryCloth.root);this.carryCloth.root.visible=false;}
     hands.root.position.set(0, 0, 0); hands.root.renderOrder = 2;
     this.listenerModel = listener; this.scene.add(listener.root); listener.root.visible = false;
     const [striker, beacon, door, frame] = await Promise.all([this.asset('striker'), this.asset('beacon'), this.asset('door'), this.asset('door-frame')]);
@@ -606,7 +611,7 @@ export class KnockWorld implements SceneHandle {
       if (!model) {
         const root = this.fallbackBattery(); this.scene.add(root);
         const initial: ModelInstance = { root, body: root, mixer: null, actions: new Map(), clip: '', previousPosition: vector(battery.position) };
-        position(root, battery.position); this.batteries.set(battery.id, initial); model = initial;
+        position(root, battery.position); root.rotation.y=battery.yaw; this.batteries.set(battery.id, initial); model = initial;
         void this.instance('battery', () => this.fallbackBattery()).then(loaded => {
           if (!this.alive) return; loaded.root.position.copy(initial.root.position); loaded.root.rotation.copy(initial.root.rotation);
           this.scene.remove(initial.root);
@@ -616,7 +621,8 @@ export class KnockWorld implements SceneHandle {
       }
       model.root.visible = true;
       const target = vector(battery.position); target.y += battery.holders.some(Boolean) ? 0.33 : battery.installed ? 0.14 : 0;
-      model.root.position.lerp(target, 1 - Math.exp(-delta * 28)); model.root.rotation.y = battery.yaw;
+      model.root.position.lerp(target, 1 - Math.exp(-delta * 28));
+      const yaw=model.root.rotation.y;model.root.rotation.y=yaw+Math.atan2(Math.sin(battery.yaw-yaw),Math.cos(battery.yaw-yaw))*(1-Math.exp(-delta*28));
     }
     this.socketLights.forEach((light, index) => { const color = this.view.sockets[index] ? '#b2e5ce' : '#d89d51'; light.material.color.set(color); light.material.emissive.set(color); });
     const timerIds = new Set(this.view.timers.map(timer => timer.id));
@@ -637,7 +643,7 @@ export class KnockWorld implements SceneHandle {
   private carryFacing(actor: PublicActor): number | null {
     const battery = this.view.batteries.find(b => b.id === actor.carrying);
     const handle = battery?.holders.indexOf(actor.id) ?? -1;
-    return battery && handle >= 0 ? battery.yaw + (handle === 0 ? -Math.PI / 2 : Math.PI / 2) : null;
+    return battery && handle >= 0 ? (this.batteries.get(battery.id)?.root.rotation.y??battery.yaw) + (handle === 0 ? -Math.PI / 2 : Math.PI / 2) : null;
   }
 
   private batteryFloor(battery: PublicBattery): number {
@@ -646,17 +652,17 @@ export class KnockWorld implements SceneHandle {
 
   private applyGrip(model: ModelInstance, battery: PublicBattery, handle: number): void {
     const side = handle === 0 ? -1 : 1;
-    const c = Math.cos(battery.yaw), s = Math.sin(battery.yaw);
     const root = this.batteries.get(battery.id)?.root;
+    const yaw=root?.rotation.y??battery.yaw,c = Math.cos(yaw), s = Math.sin(yaw);
     root?.updateWorldMatrix(true, false);
     // Follow the rendered interpolation of the same authoritative battery transform.
     const center = root ? root.localToWorld(new THREE.Vector3(side * 0.62, 0.32, 0)) : new THREE.Vector3(battery.position.x + side * 0.62 * c, battery.position.y + 0.65, battery.position.z - side * 0.62 * s);
     // The two carriers face each other, so the left/right grip order is reversed.
     const crossbar = new THREE.Vector3(s, 0, c).multiplyScalar(handle === 0 ? 0.065 : -0.065);
-    const orientation=model===this.handModel?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),battery.yaw+(handle===0?-Math.PI/2:Math.PI/2)):model.root.getWorldQuaternion(new THREE.Quaternion());
+    const orientation=model===this.handModel?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw+(handle===0?-Math.PI/2:Math.PI/2)):model.root.getWorldQuaternion(new THREE.Quaternion());
     for(const arm of ['left','right'] as const){
       const target=center.clone().addScaledVector(crossbar,arm==='left'?-1:1);
-      if(!solvePalmGrip(model.body,arm,target,orientation)) solveArmGrip(model.body,arm,target);
+      if(!solvePalmGrip(model.body,arm,target,orientation,model===this.handModel?new THREE.Vector3(arm==='left'?-.20:.20,-1,-.6):undefined)) solveArmGrip(model.body,arm,target);
     }
   }
 
@@ -841,18 +847,21 @@ export class KnockWorld implements SceneHandle {
     this.bodyBounce.position.set(0,-.28,-.18).applyAxisAngle(new THREE.Vector3(1,0,0),-input.pitch);
     const fov = Math.max(52, Math.min(74, this.settings.fov)); if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.audio.listener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, input.yaw, input.pitch);
+    this.updateBatteries(delta);
     const bodyYaw=this.carryFacing(this.view.self)??input.yaw;
     this.footprint.position.copy(this.ownPosition);this.footprint.rotation.set(0,bodyYaw,0);
     this.footPhase+=this.motionSpeed*delta*Math.PI*2/1.15;
     this.footMotion=THREE.MathUtils.damp(this.footMotion,moving&&this.view.self.status==='active'?Math.min(1,this.motionSpeed/1.4):0,12,delta);
+    const carriedBattery=this.view.batteries.find(b=>b.id===this.view.self.carrying);
+    const carryLowering=carriedBattery?Math.max(0,this.ownPosition.y-this.batteryFloor(carriedBattery)):0;
     this.footprint.children.forEach((part,index)=>{
       const phase=this.footPhase+(index%2)*Math.PI;
       const stride=Math.sin(phase)*this.footMotion*(1-this.proneBlend),lift=Math.max(0,Math.cos(phase))*this.footMotion*(1-this.proneBlend);
       if(index<2){part.position.y=THREE.MathUtils.lerp(.08,.1,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.18,1.65,this.proneBlend)+stride*.16;part.position.y+=lift*.055;part.rotation.x=-stride*.10;}
       else if(index<4){part.position.y=THREE.MathUtils.lerp(.5,.12,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.19,1.15,this.proneBlend);part.rotation.x=Math.PI/2*this.proneBlend;
-        if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.morphTargetInfluences[0]=Math.max(0,stride);part.morphTargetInfluences[1]=Math.max(0,-stride);part.morphTargetInfluences[2]=lift;}
+        if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.morphTargetInfluences[0]=Math.max(0,stride);part.morphTargetInfluences[1]=Math.max(0,-stride);part.morphTargetInfluences[2]=lift;part.morphTargetInfluences[3]=Math.min(1,carryLowering/.4);}
       }
-      else if(part instanceof THREE.Mesh&&part.morphTargetInfluences)part.morphTargetInfluences[0]=this.proneBlend;
+      else if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.position.y=-carryLowering;part.morphTargetInfluences[0]=this.proneBlend;if(part.morphTargetInfluences.length>1)part.morphTargetInfluences[1]=this.view.self.carrying?1-this.proneBlend:0;}
     });
     this.footprint.visible=input.pitch<-.8;
     const lightGaze=this.camera.getWorldDirection(new THREE.Vector3());
@@ -897,7 +906,7 @@ export class KnockWorld implements SceneHandle {
       if (door.moving) { const remaining = Math.max(0, door.completeAt - this.view.time - Math.min(age, 0.15)); openness = door.targetOpen ? 1 - Math.min(1, remaining / 0.7) : Math.min(1, remaining / 0.7); }
       panel.position.y = 3.06 * openness;
     }
-    this.updateBatteries(delta); this.updateActors(delta); this.updateMarks();
+    this.updateActors(delta); this.updateMarks();
     if (this.handModel) {
       const carryYaw = this.carryFacing(this.view.self);
       if (carryYaw !== null) {
@@ -906,8 +915,8 @@ export class KnockWorld implements SceneHandle {
         if (this.handModel.root.parent !== this.scene) this.scene.add(this.handModel.root);
         const battery = this.view.batteries.find(b => b.id === this.view.self.carrying)!;
         this.handModel.root.position.copy(this.ownPosition); this.handModel.root.position.y = Math.min(this.ownPosition.y, this.batteryFloor(battery));
-        this.handModel.root.position.add(new THREE.Vector3(Math.sin(input.yaw) * .08, 1.48, Math.cos(input.yaw) * .08));
-        this.handModel.root.rotation.set(0, input.yaw, 0);
+        this.handModel.root.position.add(new THREE.Vector3(Math.sin(carryYaw) * .08, 1.48, Math.cos(carryYaw) * .08));
+        this.handModel.root.rotation.set(0, carryYaw, 0);
       } else {
         if (this.handModel.root.parent !== this.camera) this.camera.add(this.handModel.root);
         this.handModel.root.position.set(0, -.015, -.08); this.handModel.root.rotation.set(0, 0, 0);
@@ -916,11 +925,13 @@ export class KnockWorld implements SceneHandle {
       const pulse = now / 1000 - this.handPulseAt < 0.55;
       const clip = this.view.self.status === 'downed' ? 'down' : this.view.self.carrying ? 'carry' : this.view.self.hold?.type === 'revive' ? 'revive' : pulse ? 'knock' : moving ? input.run ? 'run' : input.quiet ? 'crouch' : 'walk' : 'idle';
       this.playClip(this.handModel, clip, clip === 'knock' || clip === 'down'); restoreRigPose(this.handModel.body); this.handModel.mixer?.update(delta);
-      if (this.view.self.carrying) this.gripForActor(this.handModel, this.view.self);
+      if (this.view.self.carrying) {poseHeroCarryShoulders(this.handModel.body);this.gripForActor(this.handModel, this.view.self);}
+      if(this.carryCloth){this.carryCloth.root.visible=!!this.view.self.carrying;for(const mesh of this.authoredSleeves)mesh.visible=!this.view.self.carrying;if(this.view.self.carrying)this.carryCloth.update(this.handModel.body);}
     }
-    this.handFill.position.set(-.2,this.view.self.carrying?0:.15,this.view.self.carrying?-.32:-.1);
+    this.handFill.position.set(-.2,.15,-.1);
+    if(this.view.self.carrying){this.camera.updateWorldMatrix(true,false);this.footprint.updateWorldMatrix(true,false);this.handFill.position.copy(this.camera.worldToLocal(this.footprint.localToWorld(new THREE.Vector3(0,1.40,-.12))));}
     this.handFill.distance=this.view.self.carrying?1.7:1.1;
-    this.handFill.intensity=this.view.self.carrying?1.4:2;
+    this.handFill.intensity=this.view.self.carrying?1.1:2;
     this.tuckHands(delta);
     const strikeAge=now/1000-this.handPulseAt;
     if(this.knockContact && this.handModel && this.strikerModel && !this.view.self.carrying && strikeAge>=0 && strikeAge<.55){
