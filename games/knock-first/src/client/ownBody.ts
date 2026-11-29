@@ -23,6 +23,14 @@ export function createOwnJacket(material: THREE.MeshStandardMaterial): THREE.Mes
   for(let row=0;row<rows;row++)for(let side=0;side<sides;side++){
     const a=row*(sides+1)+side,b=a+sides+1;indices.push(a,a+1,b+1,a,b+1,b);
   }
+  // A shaped shoulder-to-neck transition closes the carry jacket around the
+  // collar. At rest these extra rings collapse into the existing upper seam.
+  const collarStart=points.length/3,collarRings=8;
+  for(let ring=0;ring<collarRings;ring++)for(let side=0;side<=sides;side++){
+    const source=(rows*(sides+1)+side)*3;points.push(points[source],points[source+1],points[source+2]);uvs.push(side/sides,1+ring*.08);
+    if(side<sides){const a=(ring?collarStart+(ring-1)*(sides+1):rows*(sides+1))+side,b=collarStart+ring*(sides+1)+side;indices.push(a,a+1,b+1,a,b+1,b);}
+  }
+  const collarEnd=points.length/3;
   const clothCount=indices.length,placketStart=points.length/3;
   // Sewn overlap follows the real chest surface, not a separate floating plate.
   for(let row=0;row<=rows;row++){
@@ -38,7 +46,23 @@ export function createOwnJacket(material: THREE.MeshStandardMaterial): THREE.Mes
     const y=p.getY(i),depth=p.getZ(i)-.27-Math.max(0,y-1)*.32;
     p.setXYZ(i,p.getX(i),.14+depth*.7,.32+1.5-y);
   }
-  prone.computeVertexNormals();geometry.morphAttributes.position=[p];geometry.morphAttributes.normal=[prone.attributes.normal];
+  prone.computeVertexNormals();
+  // Carry bends the upper jacket toward the handle, keeping the pelvis fixed.
+  // Its collar now meets the lowered, inward shoulders in the body frame.
+  const carry=geometry.clone(),cp=carry.attributes.position;
+  for(let i=0;i<cp.count;i++){
+    const y=cp.getY(i),t=THREE.MathUtils.clamp((y-.78)/.58,0,1);
+    const oldBack=.27+Math.max(0,y-1)*.32;
+    cp.setXYZ(i,cp.getX(i),y-.14*t,cp.getZ(i)-oldBack+THREE.MathUtils.lerp(.27,.28,t));
+  }
+  for(let i=collarStart;i<collarEnd;i++){
+    const ring=Math.floor((i-collarStart)/(sides+1)),side=(i-collarStart)%(sides+1),t=(ring+1)/collarRings;
+    const angle=side/sides*Math.PI*2,sm=Math.sin(angle),cm=Math.cos(angle);
+    const width=THREE.MathUtils.lerp(.165,.055,t),depth=THREE.MathUtils.lerp(.083,.05,t);
+    cp.setXYZ(i,Math.sign(sm)*Math.pow(Math.abs(sm),.7)*width,1.22+.10*t,.28+.10*t+Math.sign(cm)*Math.pow(Math.abs(cm),.7)*depth);
+  }
+  carry.computeVertexNormals();
+  geometry.morphAttributes.position=[p,cp];geometry.morphAttributes.normal=[prone.attributes.normal,carry.attributes.normal];
   const seam=material.clone();seam.color.multiplyScalar(.78);
   const jacket=new THREE.Mesh(geometry,[material,seam]);jacket.updateMorphTargets();jacket.name='own-cloth-body';jacket.castShadow=jacket.receiveShadow=true;
   return jacket;
@@ -97,6 +121,9 @@ export function createOwnTrouser(material:THREE.MeshStandardMaterial):THREE.Mesh
     }
     target.computeVertexNormals();return target;
   });
+  const crouch=geometry.clone(),cp=crouch.attributes.position;
+  for(let i=0;i<cp.count;i++){const t=(cp.getY(i)+.36)/.84;cp.setY(i,cp.getY(i)-.4*t);cp.setZ(i,cp.getZ(i)-.12*Math.sin(t*Math.PI));}
+  crouch.computeVertexNormals();targets.push(crouch);
   geometry.morphAttributes.position=targets.map(t=>t.attributes.position);geometry.morphAttributes.normal=targets.map(t=>t.attributes.normal);
   const mesh=new THREE.Mesh(geometry,material);mesh.updateMorphTargets();mesh.name='own-trouser';mesh.castShadow=mesh.receiveShadow=true;return mesh;
 }

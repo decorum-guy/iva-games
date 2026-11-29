@@ -10,6 +10,69 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November carry shoulder frame and continuous cloth
+
+Root's native low/FOV74/max-down carry exposed the open proximal sleeve end.
+A first extension still failed: the jacket followed the cargo while shoulders
+followed the head, stretching the seam into a bright projecting arc. That
+intermediate attempt is rejected, not an accepted before/after result.
+
+The carry jacket, shoulder origins and palm orientation now share the rendered
+cargo heading. Cargo yaw follows the shortest arc with the same damping rate
+as its rendered position, and updates before both body and hands. Camera yaw,
+server yaw, collision, handle anchors and limb lengths remain unchanged.
+The hero-only elbow pole is narrower and points down; the operative keeps its
+existing solver/design. On an uphill ramp the jacket and upper trousers lower
+with the same shoulder stance; boots remain on their own floor.
+
+The two exported jacket-seam joints drive `src/client/carryCloth.ts`: a continuous
+pose-space sleeve from the jacket through actual shoulder/elbow/wrist frames.
+It replaces only the GLB sleeve surface during carry, preserving the real GLB
+hand anatomy, finger pose, PalmGrip orientation and original non-carry cloth.
+This avoids linear skin blending collapsing the short raglan bend. Geometry,
+index/UV/position buffers and materials are reused; local geometric folds occur
+at elbow and cuff. There are no added caps, hiding panels or deleted hands.
+The carry-only hand fill is attached to the body frame so head rotation cannot
+move the point source inside a shoulder. World/Listener lighting is unchanged.
+The manifest explicitly records the runtime cloth source/hash. MakeHuman data
+provenance remains CC0 and the external operative bytes are unchanged.
+
+Executed checks/evidence (all images/video under ignored `.qa/art/`):
+
+- Fixture before: `shoulder-before-74-right.png`; intermediate FOV52/65/74
+  left/right turns: `shoulder-cloth3-*`. Large head turns include the former
+  +0.6 camera turn after a -0.445 cargo turn, about 60 degrees relative to torso.
+- Real unchanged client code: `carry-shoulder-motion-{right,left,look}.png`,
+  `carry-shoulder-motion-release-{down,idle,walk}.png`; ordinary E/G pair,
+  S400/D300/A600, drag-look, E release and return to the original tool pose.
+  Raw video `jamb-client/page@ef71e8b9caacac5091fa31279b759c39.webm` (15.88s),
+  personally reviewed at 2fps in `shoulder-motion-sequence.jpg` plus full PNGs.
+  Own tutorial room `aed6416f-b773-438e-b307-51429843a1aa` is paused on action08.
+  This is an addressable automated actual-client pass, not root's native acceptance.
+- Pump D–S **renderer fixture**, both real floor directions, +/-0.6 relative
+  body look: `shoulder-ramp-{0,1}-{look}.png`. Actual floor sample is 0.99775m
+  or 1.60225m around a cargo floor at1.3m. This is not a human ramp playthrough.
+- Reopened the full Amnesia Bunker gameplay reference (source below): retained
+  continuous fabric and cuff volume as the comparison; did not copy its raised
+  camera composition. The new shoulder still needs root's independent judgement.
+- 12 rig/projection tests passed using actual exported joints, including both
+  palms/orientations, unchanged segment lengths, ramp offsets and release reset.
+  Platform TypeScript, scoped ESLint, portal build and asset validator passed
+  (35 models /23 clips /47 WAV /4 fonts /32 textures).
+
+Measured separately without video capture, builds or Blender: headed Chromium,
+ANGLE Metal Apple M5,1512x761 DPR1,FOV74, moving renderer fixture with20Hz cargo
+snapshots and continuous head turns,10s per quality. High rAF p50/p95/max:
+8.2/10.1/17.5ms (1263 samples); low8.3/9.9/25.8ms (1222). Cloth CPU update p95
+0.9ms both; max1.0ms high/1.6ms low. Final sampled draws/triangles79/229120 high,
+54/138300 low. Raw `shoulder-perf.json`. These are rAF/CPU timings for this
+fixture, not GPU timer measurements or a frame-rate promise for the whole game.
+
+Current arms SHA256 `500ea500a3e2d12df803b1de4200ae330554fe28943917171dfb8e7510773895`;
+public manifest `402ded9a360b11092536001fb9e923607579f505182c3c26ee0edf08afd839cf`.
+Root native shoulder repeat and final artistic acceptance remain pending.
+No main merge or production deployment is authorized by this checkpoint.
+
 ## 29 November material-only follow-up: painted pump metal
 
 The brighter side-wall pass exposed the previous medium-noise threshold rust

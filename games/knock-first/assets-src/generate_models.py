@@ -873,6 +873,8 @@ def arms():
     bones={'root':((0,-.50,.10),(0,-.30,.10),None)}
     for side,prefix in [(-1,'left'),(1,'right')]:
         shoulder=(side*.34,-.38,.14); elbow=(side*.38,-.43,-.14); wrist=(side*.24,-.30,-.48)
+        seam=(side*.34,-.38,.27)
+        bones[prefix+'_jacket_seam']=(seam,(seam[0],seam[1]+.08,seam[2]),'root')
         bones[prefix+'_upper_arm']=(shoulder,elbow,'root')
         bones[prefix+'_forearm']=(elbow,wrist,prefix+'_upper_arm')
         bones[prefix+'_hand']=(wrist,(side*.24,-.30,-.63),prefix+'_forearm')

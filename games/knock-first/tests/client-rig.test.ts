@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { restoreRigPose, solveArmGrip, solveCarryStance, solvePalmGrip, solveToolContact } from '../src/client/rig';
+import { poseHeroCarryShoulders, restoreRigPose, solveArmGrip, solveCarryStance, solvePalmGrip, solveToolContact } from '../src/client/rig';
 import { getLevel, RESONATOR_STRIKE_HEIGHT_OFFSET } from '../src/core/level';
 
 interface GltfNode { name?: string; children?: number[]; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
@@ -168,5 +168,32 @@ it('the actual striking face reaches the surface with fixed arm segment lengths'
     expect(tip.distanceTo(target), `surface ${distance}m`).toBeLessThan(.003);
     expect(tip.clone().sub(rear).normalize().dot(normal)).toBeLessThan(-.999);
     for (const i of [0, 1]) expect(chain[i].getWorldPosition(new THREE.Vector3()).distanceTo(chain[i + 1].getWorldPosition(new THREE.Vector3()))).toBeCloseTo(lengths[i], 6);
+  }
+});
+
+
+it('carry shoulder frame keeps actual palms on the bar through turns, ramp lowering and release', () => {
+  for(const yaw of [-2.2,-1.57,-.9,.6])for(const floorDelta of [-.31,0,.31]){
+    const rig=actualCarryRig('arms'),parent=new THREE.Group();parent.add(rig);
+    parent.rotation.y=yaw;parent.position.y=Math.min(floorDelta,0)+1.48;
+    parent.position.add(new THREE.Vector3(Math.sin(yaw)*.08,0,Math.cos(yaw)*.08));
+    const original=rig.getObjectByName('left_upper_arm')!.position.clone();
+    for(let frame=0;frame<6;frame++){
+      restoreRigPose(rig);poseHeroCarryShoulders(rig);
+      for(const [side,x] of [['left',-.065],['right',.065]] as const){
+        const target=new THREE.Vector3(x,.65,-.31).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+        const orientation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+        const shoulder=rig.getObjectByName(side+'_upper_arm')!,elbow=rig.getObjectByName(side+'_forearm')!,hand=rig.getObjectByName(side+'_hand')!;
+        const upperLength=shoulder.getWorldPosition(new THREE.Vector3()).distanceTo(elbow.getWorldPosition(new THREE.Vector3()));
+        const lowerLength=elbow.getWorldPosition(new THREE.Vector3()).distanceTo(hand.getWorldPosition(new THREE.Vector3()));
+        solvePalmGrip(rig,side,target,orientation,new THREE.Vector3(side==='left'?-.2:.2,-1,-.6));
+        const palm=rig.getObjectByName(side==='left'?'PalmGrip_L':'PalmGrip_R')!;
+        expect(palm.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(.005);
+        expect(palm.getWorldQuaternion(new THREE.Quaternion()).angleTo(orientation)).toBeLessThan(.00001);
+        expect(shoulder.getWorldPosition(new THREE.Vector3()).distanceTo(elbow.getWorldPosition(new THREE.Vector3()))).toBeCloseTo(upperLength,6);
+        expect(elbow.getWorldPosition(new THREE.Vector3()).distanceTo(hand.getWorldPosition(new THREE.Vector3()))).toBeCloseTo(lowerLength,6);
+      }
+    }
+    restoreRigPose(rig);expect(rig.getObjectByName('left_upper_arm')!.position.distanceTo(original)).toBeLessThan(.000001);
   }
 });

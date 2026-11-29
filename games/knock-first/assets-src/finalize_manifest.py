@@ -42,6 +42,8 @@ def main():
                'bytes':path.stat().st_size,'sha256':digest(path),'author':'Iva Games, original procedural production with AI assistance',
                'license':'Original-project-asset','licenseVersion':'1','sourceFile':source,'sourceUrl':REPO+source,
                'sourceSha256':digest(ROOT/source),'changes':'Created for this game; no imported mesh, image, recording or motion capture.'}
+        if path.name=='arms.glb':
+            entry['runtimeCarryCloth']={'sourceFile':'src/client/carryCloth.ts','sourceSha256':digest(ROOT/'src/client/carryCloth.ts'),'description':'Pose-space continuous cloth driven by exported jacket seam, shoulder, elbow and wrist joints; GLB hand anatomy and original non-carry sleeve remain intact.'}
         if path.name in fonts:
             item=fonts[path.name]
             entry.update({'author':'IBM Corp.'if item['family']=='IBM Plex Mono'else 'ParaType Ltd.',
