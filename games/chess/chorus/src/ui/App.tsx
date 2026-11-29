@@ -222,12 +222,13 @@ export function App() {
   const t = text[language];
   const visible = online && tutorial === null ? online.state : state;
   const lesson = tutorial === null ? null : lessons[tutorial];
+  const lessonComplete = tutorial !== null && lessonDone;
   const isOnline = !!online && tutorial === null;
   const recoveringOnline = !!session && !online && tutorial === null;
   const humanTurn =
     !recoveringOnline &&
     !visible.result &&
-    !lessonDone &&
+    !lessonComplete &&
     (isOnline
       ? online.status === "playing" && online.side === visible.turn
       : tutorial !== null || mode === "hotseat" || visible.turn === human);
@@ -592,6 +593,8 @@ export function App() {
       adopt(result, s);
       setFlip(s.side === "black");
       setTutorial(null);
+      setLessonDone(false);
+      clearSelection();
       setPage("game");
     } catch {
       if (requestGeneration === connectionGeneration.current)
@@ -636,7 +639,13 @@ export function App() {
         >
           {sound ? "♪" : "♩"}
         </button>
-        <button onClick={() => setPage("home")}>{t.menu}</button>
+        <button
+          onClick={() =>
+            tutorial !== null ? leaveTutorial() : setPage("home")
+          }
+        >
+          {t.menu}
+        </button>
       </div>
     </header>
   );
@@ -812,7 +821,7 @@ export function App() {
                     </span>
                   </div>
                 )}
-                {!lessonDone && !visible.result && (
+                {!lessonComplete && !visible.result && (
                   <section className="order-panel">
                     <h3>
                       {pending
