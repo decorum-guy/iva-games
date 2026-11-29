@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { Language, PublicPlayer } from "./types";
 import { PortalLink } from "./navigation";
+import { ChessVariantArt } from './ChessVariantArt';
 
 export const LanguageContext = createContext<{
   lang: Language;
@@ -253,6 +254,7 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
+  if (['wildcard', 'chorus', 'chimera', 'signal'].includes(kind)) return <ChessVariantArt kind={kind} />;
   if (kind === "colossus")
     return (
       <div className="game-art colossus-art" aria-hidden="true">
