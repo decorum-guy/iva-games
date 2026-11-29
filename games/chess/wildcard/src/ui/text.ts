@@ -130,3 +130,21 @@ export const tr = (lang: Language, ru: string, en: string) =>
   lang === "ru" ? ru : en;
 export const sideName = (lang: Language, side: "white" | "black") =>
   side === "white" ? tr(lang, "Белые", "White") : tr(lang, "Чёрные", "Black");
+
+export function turnsLabel(lang: Language, count: number): string {
+  if (lang === "en") return `${count} ${count === 1 ? "turn" : "turns"}`;
+  const last = count % 10,
+    ten = count % 100;
+  return `${count} ${last === 1 && ten !== 11 ? "ход" : last >= 2 && last <= 4 && (ten < 12 || ten > 14) ? "хода" : "ходов"}`;
+}
+export function effectDeadline(
+  lang: Language,
+  expires: number,
+  serial: number,
+): string {
+  const side = expires % 2 ? "white" : "black",
+    second = expires - serial > 2;
+  if (lang === "en")
+    return `Through ${side === "white" ? "White" : "Black"}’s ${second ? "second" : "next"} turn`;
+  return `До конца ${second ? "второго" : "ближайшего"} хода ${side === "white" ? "белых" : "чёрных"}`;
+}

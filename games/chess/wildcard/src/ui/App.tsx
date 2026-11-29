@@ -42,7 +42,14 @@ import {
 import type { RoomCredentials, RoomSnapshot } from "../online/protocol";
 import { Board2D } from "./Board2D";
 import { PlayingCard } from "./Card";
-import { CARD_TEXT, PIECES, sideName, tr } from "./text";
+import {
+  CARD_TEXT,
+  PIECES,
+  sideName,
+  tr,
+  turnsLabel,
+  effectDeadline,
+} from "./text";
 import { playEvents, sound, unlockAudio } from "./audio";
 import { LESSONS, lessonState, lessonText } from "./tutorial";
 import {
@@ -1160,8 +1167,7 @@ export default function App() {
                           (id) => view.pieces.find((p) => p.id === id)?.square,
                         )
                         .join(", ")}{" "}
-                      — {t("до конца хода", "until turn")} {e.expires},{" "}
-                      {sideName(lang, e.expires % 2 ? "white" : "black")}
+                      — {effectDeadline(lang, e.expires, view.turnSerial)}
                     </p>
                   ))}
                 </details>
@@ -1242,8 +1248,8 @@ export default function App() {
                 {t("в колоде", "in deck")}
               </span>
               <small>
-                {t("Добор через", "Next draw in")} {6 - (view.turnSerial % 6)}{" "}
-                {t("хода", "plies")}
+                {t("Добор через", "Next draw in")}{" "}
+                {turnsLabel(lang, 6 - (view.turnSerial % 6))}
               </small>
             </div>
             <div className="hand">
