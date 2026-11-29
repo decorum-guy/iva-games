@@ -4,7 +4,8 @@ export const RULES_VERSION = 'test-bench@1';
 export const CONTENT_VERSION = 'test-bench-content@1';
 export const WIRE_VERSION = 'test-bench-wire@1';
 export const BOT_VERSION = 'test-bench-bot@1';
-export const PHYSICS_VERSION = 'test-bench-rapier@1';
+export const LEGACY_PHYSICS_VERSION = 'test-bench-rapier@1';
+export const PHYSICS_VERSION = 'test-bench-rapier@2';
 export const SNAPSHOT_VERSION = 1;
 export const STEP = 1 / 60;
 export const RACE_TICKS = 65 * 60;
@@ -68,6 +69,8 @@ export interface LaneSnapshot {
   impactWindowStart: number; impactWindowPeak: number; impactWindowDamage: number; impactWindowEjected: boolean; suspensionImpulse: number;
 }
 export interface LaneCheckpoint extends LaneSnapshot {
+  /** Absent only in candidate-v1 checkpoints, which use the legacy tire force. */
+  physicsVersion?: string;
   world: string; terrainHandle: number; chassisHandle: number; cargoHandles: Record<string, number>; cargoColliderHandles: Record<string, number>;
 }
 export type Phase = 'briefing' | 'building' | 'countdown' | 'racing' | 'debrief' | 'finished' | 'recovering';

@@ -8,7 +8,7 @@ import { createBenchState,parseBenchAction,PHASE_SECONDS,rankCup,rankStage } fro
 import { BenchStore } from './store';
 import { WorkerTestBenchRuntime } from './worker-runtime';
 import { getTrack,TRACK_ORDER } from './tracks';
-import { BOT_VERSION,CONTENT_VERSION,PHYSICS_VERSION,RULES_VERSION,WIRE_VERSION,BenchError,STEP } from './types';
+import { BOT_VERSION,CONTENT_VERSION,PHYSICS_VERSION,LEGACY_PHYSICS_VERSION,RULES_VERSION,WIRE_VERSION,BenchError,STEP } from './types';
 import type { BenchAction,BenchState,BenchView,DriveInput,Phase } from './types';
 
 interface Control { epoch:string;seq:number;lastInputAt:number;input:DriveInput;watchParticipantId:string|null }
@@ -68,9 +68,9 @@ export class TestBenchRuntime implements GameRuntime {
       for(const row of this.store.all()){
         const state=JSON.parse(row.state) as BenchState;
         if(options.shard&&(Number(/^tb(\d+)_/.exec(state.matchId)?.[1]??0)!==options.shard.index))continue;
-        if(state.schemaVersion!==1||state.rulesVersion!==RULES_VERSION||state.contentVersion!==CONTENT_VERSION||state.physicsVersion!==PHYSICS_VERSION)throw new Error('Unsupported saved Test Bench match');
+        if(state.schemaVersion!==1||state.rulesVersion!==RULES_VERSION||state.contentVersion!==CONTENT_VERSION||![PHYSICS_VERSION,LEGACY_PHYSICS_VERSION].includes(state.physicsVersion))throw new Error('Unsupported saved Test Bench match');
         if(state.phase==='finished')continue;
-        const lanes=new Map<string,LanePhysics>();for(const [id,snapshot] of Object.entries(state.lanes))lanes.set(id,new LanePhysics({blueprint:snapshot.blueprint,track:getTrack(snapshot.trackId,snapshot.mirrored),participantId:id,snapshot}));
+        const lanes=new Map<string,LanePhysics>();for(const [id,snapshot] of Object.entries(state.lanes))lanes.set(id,new LanePhysics({blueprint:snapshot.blueprint,track:getTrack(snapshot.trackId,snapshot.mirrored),participantId:id,snapshot,physicsVersion:state.physicsVersion}));
         if(state.phase!=='recovering')state.recovery={phase:state.phase,remainingMs:Math.max(0,state.phaseEndsAt-state.savedAt)};
         state.phase='recovering';state.phaseId++;state.phaseEndsAt=this.now()+5000;state.savedAt=this.now();state.revision++;
         const entry={state,lanes,lastStepAt:this.now(),lastSavedTick:state.tick};this.matches.set(state.matchId,entry);this.persist(entry);
@@ -113,7 +113,7 @@ export class TestBenchRuntime implements GameRuntime {
     try{
       const row=this.store.read(entry.state.matchId);if(!row)throw new Error('Missing recovery checkpoint');
       const state=JSON.parse(row.state) as BenchState;
-      for(const [id,snapshot] of Object.entries(state.lanes))lanes.set(id,new LanePhysics({blueprint:snapshot.blueprint,track:getTrack(snapshot.trackId,snapshot.mirrored),participantId:id,snapshot}));
+      for(const [id,snapshot] of Object.entries(state.lanes))lanes.set(id,new LanePhysics({blueprint:snapshot.blueprint,track:getTrack(snapshot.trackId,snapshot.mirrored),participantId:id,snapshot,physicsVersion:state.physicsVersion}));
       if(state.phase!=='finished'){
         if(state.phase!=='recovering')state.recovery={phase:state.phase,remainingMs:Math.max(0,state.phaseEndsAt-state.savedAt)};
         state.phase='recovering';state.phaseId++;state.phaseEndsAt=this.now()+5000;state.savedAt=this.now();state.revision++;
@@ -130,7 +130,7 @@ export class TestBenchRuntime implements GameRuntime {
       for(const participant of state.participants){const build=state.builds[participant.participantId];build.ready=false;if(state.stage>0)build.previous=structuredClone(build.blueprint);if(participant.controller.kind==='bot'){build.blueprint=chooseBotBlueprint(build.previous,state.stage,participant.controller.difficulty);build.ready=true;build.revision++;}}
     }
     if(next==='countdown'){
-      for(const p of state.participants){const build=state.builds[p.participantId];build.blueprint=validateBlueprint(build.blueprint,build.previous);build.ready=true;entry.lanes.set(p.participantId,new LanePhysics({blueprint:build.blueprint,track:getTrack(TRACK_ORDER[state.stage],state.variants[state.stage]),participantId:p.participantId}));}
+      for(const p of state.participants){const build=state.builds[p.participantId];build.blueprint=validateBlueprint(build.blueprint,build.previous);build.ready=true;entry.lanes.set(p.participantId,new LanePhysics({blueprint:build.blueprint,track:getTrack(TRACK_ORDER[state.stage],state.variants[state.stage]),participantId:p.participantId,physicsVersion:state.physicsVersion}));}
     }
     if(next==='racing')for(const p of state.participants)if(p.playerId){const control=this.controls.get(this.controlKey(state.matchId,p.playerId));if(control){control.input={...NEUTRAL_INPUT};control.lastInputAt=0;control.watchParticipantId=null;}}
     if(next==='debrief'){

@@ -2,10 +2,10 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { RigidBody, Collider } from '@dimforge/rapier3d-compat';
 import { axleGrip, blueprintMass, PARTS, validateBlueprint } from './catalog';
 import { CARGO_PROFILES, crossedGate, groundHeight, isWet, terrainMesh } from './tracks';
-import { STEP, RACE_TICKS } from './types';
+import { STEP, RACE_TICKS, PHYSICS_VERSION, LEGACY_PHYSICS_VERSION } from './types';
 import type { BenchEvent, Blueprint, CargoKind, CargoState, DriveInput, LaneCheckpoint, LaneSnapshot, Quaternion, TrackDefinition, Vec3 } from './types';
 
-export interface PhysicsLaneOptions { blueprint: Blueprint; track: TrackDefinition; participantId?: string; snapshot?: LaneCheckpoint; cargoCount?: 1 | 3; raceLimitTicks?: number }
+export interface PhysicsLaneOptions { blueprint: Blueprint; track: TrackDefinition; participantId?: string; snapshot?: LaneCheckpoint; cargoCount?: 1 | 3; raceLimitTicks?: number; physicsVersion?: string }
 export function encodePhysicsSnapshot(bytes:Uint8Array):string {
   if(typeof Buffer!=='undefined')return Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength).toString('base64');
   let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);
@@ -55,8 +55,11 @@ export class LanePhysics {
   private lastRestoreTick=-36;
   private disposed=false;
   private readonly raceLimitTicks:number;
+  private readonly physicsVersion:string;
 
   constructor(options:PhysicsLaneOptions){
+    this.physicsVersion=options.physicsVersion??options.snapshot?.physicsVersion??(options.snapshot?LEGACY_PHYSICS_VERSION:PHYSICS_VERSION);
+    if(![PHYSICS_VERSION,LEGACY_PHYSICS_VERSION].includes(this.physicsVersion)||options.snapshot?.physicsVersion&&options.snapshot.physicsVersion!==this.physicsVersion)throw new Error('Unsupported Test Bench physics checkpoint');
     this.raceLimitTicks=options.raceLimitTicks??RACE_TICKS;
     this.blueprint=validateBlueprint(options.blueprint);this.track=structuredClone(options.track);this.participantId=options.participantId??'practice';
     this.queue=new RAPIER.EventQueue(true);
@@ -65,8 +68,8 @@ export class LanePhysics {
       this.chassis=this.world.getRigidBody(saved.chassisHandle);
       for(const [id,handle] of Object.entries(saved.cargoHandles))this.cargoBodies.set(id,this.world.getRigidBody(handle));
       for(const [id,handle] of Object.entries(saved.cargoColliderHandles))this.cargoColliders.set(id,this.world.getCollider(handle));
-      const {world: _world,terrainHandle:_terrain,chassisHandle:_chassis,cargoHandles:_bodies,cargoColliderHandles:_colliders,...state}=saved;
-      void _world;void _terrain;void _chassis;void _bodies;void _colliders;
+      const {world: _world,terrainHandle:_terrain,chassisHandle:_chassis,cargoHandles:_bodies,cargoColliderHandles:_colliders,physicsVersion:_physics,...state}=saved;
+      void _world;void _terrain;void _chassis;void _bodies;void _colliders;void _physics;
       this.state=structuredClone(state);this.steering=saved.car.wheels[0]?.steering??0;
       this.lastRestoreTick=saved.events.filter(e=>e.kind==='restored').at(-1)?.tick??-36;
       return;
@@ -183,7 +186,11 @@ export class LanePhysics {
         if(!front){const limit=throttle<0?2:motor.maxSpeed!;const fade=clamp((limit-Math.abs(signedSpeed))/(limit*0.12),0,1);longitudinalForce+=throttle*motor.force!*0.5*fade;}
         if(braking){const v=dot(velocity,wheelForward);longitudinalForce=-clamp(v*mass*5,-55/4,55/4);lateralForce=clamp(lateralForce*1.3,-load*lateral,load*lateral);}
         longitudinalForce=clamp(longitudinalForce,-load*longitudinal,load*longitudinal);
-        this.chassis.addForceAtPoint(add(scale(tangentForward,longitudinalForce),scale(wheelRight,lateralForce)),mount,true);
+        // Projection finds the surface direction, but shortens it on a slope.
+        // Keep the requested tire force in newtons: an unnormalized tangent
+        // silently removes drive just when a slowly climbing wheel needs it.
+        const tangentLength=this.physicsVersion===LEGACY_PHYSICS_VERSION?1:Math.hypot(tangentForward.x,tangentForward.y,tangentForward.z);
+        this.chassis.addForceAtPoint(add(scale(tangentForward,tangentLength>1e-6?longitudinalForce/tangentLength:0),scale(wheelRight,lateralForce)),mount,true);
       }
       car.wheels.push({x,y:wheelY,z,radius,compression,steering:front?this.steering:0,grounded:!!hit});
     }
@@ -223,7 +230,7 @@ export class LanePhysics {
   /** In-process read only view; use snapshot() when handing data to callers. */
   observe():Readonly<LaneSnapshot>{return this.state;}
   snapshot():LaneSnapshot{return structuredClone(this.state);}
-  checkpoint():LaneCheckpoint {return {...this.snapshot(),world:encodePhysicsSnapshot(this.world.takeSnapshot()),terrainHandle:this.terrainHandle,chassisHandle:this.chassis.handle,cargoHandles:Object.fromEntries([...this.cargoBodies].map(([id,body])=>[id,body.handle])),cargoColliderHandles:Object.fromEntries([...this.cargoColliders].map(([id,c])=>[id,c.handle]))};}
+  checkpoint():LaneCheckpoint {return {...this.snapshot(),physicsVersion:this.physicsVersion,world:encodePhysicsSnapshot(this.world.takeSnapshot()),terrainHandle:this.terrainHandle,chassisHandle:this.chassis.handle,cargoHandles:Object.fromEntries([...this.cargoBodies].map(([id,body])=>[id,body.handle])),cargoColliderHandles:Object.fromEntries([...this.cargoColliders].map(([id,c])=>[id,c.handle]))};}
   dispose():void {if(this.disposed)return;this.disposed=true;this.queue.free();this.world.free();}
 }
 export async function createPhysicsLane(options:PhysicsLaneOptions):Promise<LanePhysics>{await initPhysics();return new LanePhysics(options);}

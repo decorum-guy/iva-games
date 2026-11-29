@@ -4,6 +4,7 @@ import { PRESETS, blueprintCost, validateBlueprint } from './catalog';
 import { createPhysicsLane } from './physics';
 import type { LanePhysics } from './physics';
 import { getTrack, TRACK_ORDER, CARGO_PROFILES } from './tracks';
+import { createTutorialTrack } from './tutorial';
 import type { BenchView, Blueprint, DriveInput, LaneSnapshot, Locale, TrackDefinition, TrackId } from './types';
 import { BenchHeader, Builder, CupResults, Race, TrackCards, TrackMap, copy, errorText } from './components';
 import { BenchSettings, keyLabel, useBenchPreferences } from './preferences';
@@ -39,7 +40,7 @@ export function TestBenchHome({onCreateRoom,onExit,initialMode}:{onCreateRoom:()
     if(tutorialStep===1||tutorialStep===3)setTrialSerial(value=>value+1);
     setTutorialStep(value=>value+1);
   };
-  const tutorialTrack:TrackDefinition={...getTrack('fragile'),length:28,orderedGates:[{id:'lesson-gate',x:0,z:18,width:7.2}],unload:{minX:-1.8,maxX:1.8,minZ:21,maxZ:25},ribs:[{z:10,height:0.10,smoothSide:-1},{z:11,height:0.10,smoothSide:-1},{z:12,height:0.10,smoothSide:-1}],ramp:undefined,restorePads:[{x:0,z:0,yaw:0},{x:0,z:19,yaw:0}]};
+  const tutorialTrack=createTutorialTrack();
   const activeTrack=mode==='tutorial'?tutorialTrack:getTrack(track);
   return <main className={'tb-app '+(preferences.reducedMotion?'tb-reduced':'')} style={rootStyle(preferences)} lang={locale}>
     <BenchHeader locale={locale} onExit={leave} onSettings={()=>setSettings(true)} status={mode==='home'?t('Мастерская открыта','Workshop open'):mode==='tutorial'?t('Учебный стенд','Learning bench'):t('Тренировка','Practice')}/>
