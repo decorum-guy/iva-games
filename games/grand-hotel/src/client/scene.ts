@@ -659,8 +659,10 @@ export class HotelScene {
           root.position.set(owner.x + 0.65, owner.y + 1.75, owner.z + 0.15);
           root.rotation.z = this.reducedMotion ? 0.25 : Math.sin(this.time * 4) * 0.35;
         }
-        if (e.kind === 'flower' && pose === 'hide') {
-          root.position.set(
+        if (e.kind === 'flower') {
+          // Stage the flower beside the silhouette instead of behind the face.
+          root.position.set(owner.x - 0.65, owner.y + 0.5, owner.z + 0.1);
+          if (pose === 'hide') root.position.set(
             owner.x - 0.4,
             owner.y + 0.8 + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.15),
             owner.z - 0.4,
@@ -838,6 +840,42 @@ export class HotelScene {
     if (view.arena.gameId === 'chandeliers' && p.alive && p.data.anchor && !p.data.finished)
       poseChandelierGrip(rig);
   }
+  private separateFinishLabels(): void {
+    const guests = [...this.guests.values()]
+      .filter(({ rig, label, player }) => rig.root.visible && label.visible && player.data.finished === true)
+      .sort((a, b) => a.player.seat - b.player.seat);
+    if (guests.length === 0) return;
+    this.camera.updateWorldMatrix(true, false);
+    const sx = this.camera.projectionMatrix.elements[0], sy = this.camera.projectionMatrix.elements[5];
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+    const position = new THREE.Vector3(), scale = new THREE.Vector3();
+    const placed: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
+    const gap = 0.07 * sy, margin = 0.04;
+    for (const { label } of guests) {
+      label.getWorldPosition(position);
+      label.getWorldScale(scale);
+      const ndc = position.clone().project(this.camera);
+      const halfWidth = scale.x * sx / 2, halfHeight = scale.y * sy / 2;
+      const minimum = -1 + margin + halfHeight, maximum = 1 - margin - halfHeight;
+      const base = clamp(ndc.y, minimum, maximum);
+      const neighbours = placed.filter((p) => Math.abs(ndc.x - p.x) < halfWidth + p.halfWidth + gap);
+      // Try every previous edge, not just the first collision. Prefer upwards;
+      // if the top edge blocks a stack, use the closest clear position below.
+      const candidates = [base, ...neighbours.flatMap((p) => [
+        p.y + p.halfHeight + halfHeight + gap,
+        p.y - p.halfHeight - halfHeight - gap,
+      ])];
+      const ordered = [
+        ...candidates.filter((y) => y >= base).sort((a, b) => a - b),
+        ...candidates.filter((y) => y < base).sort((a, b) => b - a),
+      ];
+      const y = ordered.find((candidate) => candidate >= minimum && candidate <= maximum &&
+        neighbours.every((p) => Math.abs(candidate - p.y) >= halfHeight + p.halfHeight + gap - 1e-9)) ?? base;
+      position.addScaledVector(up, (y - ndc.y) / sy);
+      label.position.copy(label.parent!.worldToLocal(position));
+      placed.push({ x: ndc.x, y, halfWidth, halfHeight });
+    }
+  }
   private burst(type: string, p: GamePlayer | undefined): void {
     if (this.reducedMotion || !p) return;
     const group = new THREE.Group();
@@ -943,6 +981,8 @@ export class HotelScene {
         this.removeGuest(record);
         this.guests.delete(id);
       }
+    // updateGuest resets each caption to its original anchor before this pass.
+    if (view.arena.gameId === 'chandeliers') this.separateFinishLabels();
     // Pose guests first: a tether must follow this frame's interpolated hands,
     // not the last simulation coordinate or the previous rendered frame.
     for (const record of this.props.values())
