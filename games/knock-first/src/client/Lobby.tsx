@@ -3,6 +3,7 @@ import { getLevel } from '../core/level';
 import type { Difficulty, KnockSettings, Locale, RouteId, Vec3 } from '../core/types';
 import { BOT_NAMES, BOT_NAMES_EN, copy, DIFFICULTY_COPY, label, ROUTE_COPY } from './copy';
 import { HudIcon } from './HudIcon';
+import type { HelpSignal } from './helpSignals';
 import './knock-first.css';
 
 export interface KnockRoom {
@@ -19,7 +20,7 @@ export const roomSettings = (value: Record<string, unknown>): KnockSettings => (
   practice: value.practice === true, tutorial: value.tutorial === true,
 });
 
-export function RoutePlan({ route, discovered, current, viewerYaw, viewerPosition }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string; viewerYaw?: number; viewerPosition?: Vec3 }) {
+export function RoutePlan({ route, discovered, current, viewerYaw, viewerPosition, helpMarkers = [] }: { route: RouteId | 'tutorial'; discovered?: string[]; current?: string; viewerYaw?: number; viewerPosition?: Vec3; helpMarkers?: readonly Pick<HelpSignal, 'actorId' | 'position' | 'name'>[] }) {
   const level = getLevel(route), known = (id: string) => !discovered || discovered.includes(id);
   const centers = level.zones.map(z => z.center);
   const minX = Math.min(...centers.map(p => p.x)) - 8, minZ = Math.min(...centers.map(p => p.z)) - 8;
@@ -35,6 +36,10 @@ export function RoutePlan({ route, discovered, current, viewerYaw, viewerPositio
         <text x={z.center.x - z.width / 2 + 0.8} y={z.center.z - z.depth / 2 + 2.8} fontSize={2.6} fill="#10212a">{z.id}</text>
       </> : <text x={z.center.x} y={z.center.z + 1.5} textAnchor="middle" fontSize={4.3} fill={z.safe || current === z.id ? '#10212a' : '#d4e6e9'}>{z.id}</text>}
       {z.center.y > 0 && <text x={z.center.x + 5} y={z.center.z - 3} fontSize={2.7} fill="#e0a15c">+{z.center.y}</text>}
+    </g>)}
+    {helpMarkers.map(mark => <g className="kf-map-help" key={mark.actorId} transform={`translate(${mark.position.x} ${mark.position.z})`}>
+      <title>{mark.name}</title><circle r="2.1" fill="#10212a" stroke="#e6b982" strokeWidth=".3" />
+      <path d="M-1.1 0h2.2M0-1.1v2.2" fill="none" stroke="#f2e5c8" strokeWidth=".65" />
     </g>)}
     {viewerPosition && viewerYaw !== undefined && <g className="kf-map-position" transform={'translate(' + viewerPosition.x + ' ' + viewerPosition.z + ') rotate(' + (-viewerYaw * 180 / Math.PI) + ')'}>
       <circle r="1.9" fill="#10212a" stroke="#d9a46e" strokeWidth=".3" />

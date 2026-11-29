@@ -119,7 +119,7 @@ export function applyCommand(s:MissionState,id:string,command:MissionCommand):Co
  if(!a||!command||typeof key!=='string'||!key||key.length>160||!command.payload||typeof command.payload!=='object')return fail('INVALID_COMMAND');
  const stamp=fingerprint(command.payload),prior=s.receipts[key];if(prior)return prior.participantId===id&&prior.fingerprint===stamp?{...prior.receipt}:fail('ACTION_ID_REUSED');
  if(command.controllerEpoch!==a.controllerEpoch)return fail('STALE_CONTROLLER');if(s.phase==='finished')return fail('MISSION_FINISHED');
- const code=performCommand(s,a,command.payload,command.expectedRevision);if(code!=='OK')notice(s,a,code);const receipt:CommandReceipt={actionId:key,ok:code==='OK',code,tick:s.tick,revision:s.revision};s.receipts[key]={fingerprint:stamp,participantId:id,receipt};s.revision++;receipt.revision=s.revision;return receipt;
+ const code=performCommand(s,a,command.payload,command.expectedRevision);if(code!=='OK')notice(s,a,code);else if(command.payload.type!=='hand'||command.payload.down){a.notice=null;a.noticedUntil=0;}const receipt:CommandReceipt={actionId:key,ok:code==='OK',code,tick:s.tick,revision:s.revision};s.receipts[key]={fingerprint:stamp,participantId:id,receipt};s.revision++;receipt.revision=s.revision;return receipt;
 }
 
 function moveActors(s:MissionState,level:KnockLevel,dt:number):void {

@@ -10,6 +10,17 @@ const holdFor=(s:MissionState,a:Actor,seconds:number)=>{for(let i=0;i<Math.ceil(
 const take=(s:MissionState,id='a',batteryIndex=0,handle=0)=>{const b=s.batteries[batteryIndex],a=s.actors.find(a=>a.id===id)!;a.position={...batteryHandlePositions(b,true)[handle]};a.zoneId=b.zoneId;const r=command(s,id,{type:'takeHandle',batteryId:b.id,handle});expect(r.ok,r.code).toBe(true);};
 
 describe('mission commands and invariants',()=>{
+ it('clears an obsolete pickup error after success and does not restore it on receipt replay',()=>{
+  const s=active(make()),a=s.actors[0],b=s.batteries[0];
+  const payload:CommandPayload={type:'takeHandle',batteryId:b.id,handle:0};
+  const failed=command(s,a.id,payload);expect(failed.ok).toBe(false);
+  expect(viewForParticipant(s,a.id).self.notice).toBe(failed.code);
+  expect(command(s,a.id,{type:'hand',down:false}).ok).toBe(true);
+  expect(viewForParticipant(s,a.id).self.notice).toBe(failed.code);
+  take(s);expect(viewForParticipant(s,a.id).self.notice).toBeNull();
+  const replay=applyCommand(s,a.id,{actionId:failed.actionId,controllerEpoch:a.controllerEpoch,payload});
+  expect(replay).toEqual(failed);expect(viewForParticipant(s,a.id).self.notice).toBeNull();
+ });
  it('does not send the disabled Listener into the safe lesson while retaining the ordinary visible enemy',()=>{
   const lesson=make({tutorial:true}),ordinary=make();
   for(const s of [lesson,ordinary])s.actors[0].position={...s.listener.position,x:s.listener.position.x-.14};
