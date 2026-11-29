@@ -190,25 +190,65 @@ function Head({ kind, color }: { kind: Kind; color: string }) {
     </group>
   );
 }
+function DockedHead({
+  kind,
+  color,
+  index,
+  animate,
+  reduced,
+}: {
+  kind: Kind;
+  color: string;
+  index: number;
+  animate: boolean;
+  reduced: boolean;
+}) {
+  const group = useRef<Group>(null),
+    invalidate = useThree((s) => s.invalidate);
+  const target = index === 0 ? -0.19 : 0.19;
+  const initial = useRef(animate && !reduced ? target * 2.8 : target);
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    group.current.position.x +=
+      (target - group.current.position.x) * Math.min(1, delta * 12);
+    if (Math.abs(target - group.current.position.x) > 0.001) invalidate();
+  });
+  return (
+    <group
+      ref={group}
+      position={[initial.current, 0.2, 0]}
+      scale={0.67}
+      rotation={[0, index === 0 ? -0.14 : 0.14, 0]}
+    >
+      <Head kind={kind} color={color} />
+    </group>
+  );
+}
 function SculptedUnit({
   unit,
   at,
   onSelect,
   reduced,
-  flipped,
+  spawnAt,
+  docking,
 }: {
   unit: Unit;
   at: number;
   onSelect: () => void;
   reduced: boolean;
-  flipped: boolean;
+  spawnAt?: number;
+  docking: boolean;
 }) {
   const group = useRef<Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const color = unit.color === "white" ? "#f1e8d8" : "#354365";
   const x = file(at) - 3.5,
     z = 3.5 - rank(at);
-  const previous = useRef<[number, number]>([x, z]);
+  const previous = useRef<[number, number]>(
+    spawnAt === undefined || reduced
+      ? [x, z]
+      : [file(spawnAt) - 3.5, 3.5 - rank(spawnAt)],
+  );
   useFrame((_, delta) => {
     const g = group.current;
     if (!g) return;
@@ -246,14 +286,14 @@ function SculptedUnit({
             <Brass />
           </mesh>
           {unit.components.map((c, i) => (
-            <group
+            <DockedHead
               key={c.id}
-              position={[i === 0 ? -0.19 : 0.19, 0.2, 0]}
-              scale={0.67}
-              rotation={[0, (flipped ? -1 : 1) * (i === 0 ? -0.14 : 0.14), 0]}
-            >
-              <Head kind={c.kind} color={color} />
-            </group>
+              kind={c.kind}
+              color={color}
+              index={i}
+              animate={docking}
+              reduced={reduced}
+            />
           ))}
           <mesh position={[0, 0.63, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.095, 0.025, 10, 24]} />
@@ -391,7 +431,16 @@ function BoardScene(props: BoardProps) {
             at={at}
             onSelect={() => props.onSelect(at)}
             reduced={props.reduced}
-            flipped={props.flipped}
+            docking={
+              props.state.history.at(-1)?.action.kind === "fuse" &&
+              (props.state.history.at(-1)!.action as { to: number }).to === at
+            }
+            spawnAt={
+              props.state.history.at(-1)?.action.kind === "split" &&
+              (props.state.history.at(-1)!.action as { to: number }).to === at
+                ? (props.state.history.at(-1)!.action as { from: number }).from
+                : undefined
+            }
           />
         ) : null,
       )}

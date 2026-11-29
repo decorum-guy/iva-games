@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+const port = process.env.CHIMERA_TEST_PORT ?? "5193";
+const origin = "http://127.0.0.1:" + port;
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -9,7 +11,7 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:5193/",
+    baseURL: origin + "/",
     trace: "off",
     video: "off",
     screenshot: "only-on-failure",
@@ -40,9 +42,11 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "node node_modules/vite/bin/vite.js preview --config games/chess/chimera/vite.config.ts --host 127.0.0.1 --port 5193 --strictPort",
+      "node node_modules/vite/bin/vite.js preview --config games/chess/chimera/vite.config.ts --host 127.0.0.1 --port " +
+      port +
+      " --strictPort",
     cwd: root,
-    url: "http://127.0.0.1:5193",
+    url: origin,
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
   },

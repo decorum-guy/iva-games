@@ -109,13 +109,25 @@ function readSession(): RoomSession | null {
     return null;
   }
 }
+function storedMode(fallback: Mode): Mode {
+  try {
+    return localStorage.getItem("chimera.active-mode.v1") === "online" &&
+      readSession()
+      ? "online"
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
 export function App() {
   const initial = useRef(readLocal()),
     [settings, setSettings] = useState<Settings>(readSettings),
     [state, setState] = useState(initial.current?.state ?? createGame()),
     [past, setPast] = useState<State[]>(initial.current?.past ?? []),
     [saved, setSaved] = useState(!!initial.current),
-    [mode, setMode] = useState<Mode>(initial.current?.mode ?? "bot"),
+    [mode, setMode] = useState<Mode>(
+      storedMode(initial.current?.mode ?? "bot"),
+    ),
     [localMode, setLocalMode] = useState<Mode>(initial.current?.mode ?? "bot"),
     [screen, setScreen] = useState<"home" | "play">("home");
   const [modal, setModal] = useState<
@@ -141,10 +153,21 @@ export function App() {
     [connecting, setConnecting] = useState(false),
     [connected, setConnected] = useState(true);
   const [pendingMode, setPendingMode] = useState<Mode>("bot"),
-    [flipped, setFlipped] = useState(false);
+    [flipped, setFlipped] = useState(
+      storedMode("bot") === "online" && readSession()?.side === "black",
+    );
   const worker = useRef<Worker | null>(null),
     engineRequest = useRef(""),
     remoteBusy = useRef(false);
+  useEffect(() => {
+    if (screen === "play" && !training) {
+      try {
+        localStorage.setItem("chimera.active-mode.v1", mode);
+      } catch {
+        /* In-memory play remains available. */
+      }
+    }
+  }, [screen, training, mode]);
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),
@@ -272,8 +295,8 @@ export function App() {
           .catch(() => {
             setError(
               lang === "ru"
-                ? "Ход не отправлен. Дождись соединения и попробуй снова."
-                : "Move was not sent. Wait for the connection and try again.",
+                ? "Не удалось подтвердить ход. Дождись восстановления соединения."
+                : "Could not confirm the move. Wait for the connection to recover.",
             );
           })
           .finally(() => {
@@ -427,6 +450,11 @@ export function App() {
         token: next.token ?? token,
         side: next.side,
       };
+      if (session && room?.state.result)
+        localStorage.setItem(
+          "chimera.previous-room.v1",
+          JSON.stringify(session),
+        );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
       setSession(s);
@@ -537,6 +565,71 @@ export function App() {
       previous?.focus();
     };
   }, [modal, choices.length]);
+  function playerStrip(color: Color, controls = false) {
+    const captured = current.history.flatMap((h, i) =>
+      i % 2 === (color === "white" ? 0 : 1) ? h.captured : [],
+    );
+    const advantage =
+      material(current, color) - material(current, opposite(color));
+    const displayName = training
+      ? color === "white"
+        ? t("Белые", "White")
+        : t("Чёрные", "Black")
+      : mode === "online"
+        ? (room?.players[color]?.name ?? t("Ждём друга", "Waiting for friend"))
+        : mode === "bot" && color !== settings.color
+          ? t("Мастерская", "Atelier") + " " + settings.level
+          : color === "white"
+            ? t("Белые", "White")
+            : t("Чёрные", "Black");
+    return (
+      <div className="player-strip" data-player={color}>
+        <div className={"player-dot " + color} />
+        <strong>{displayName}</strong>
+        <span
+          className="captures"
+          aria-label={t("Взятые фигуры", "Captured pieces")}
+        >
+          {captured.map((kind, i) => (
+            <PieceIcon
+              key={i}
+              size={18}
+              unit={{
+                color: opposite(color),
+                components: [
+                  { id: "captured" + i, kind, moved: true, origin: 0 },
+                ],
+              }}
+            />
+          ))}
+        </span>
+        <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
+        {controls ? (
+          <>
+            <button
+              className="view-toggle"
+              onClick={() =>
+                setSettings((s) => ({
+                  ...s,
+                  view: s.view === "3d" ? "2d" : "3d",
+                }))
+              }
+            >
+              {settings.view === "3d" ? "2D" : "3D"}
+            </button>
+            <button
+              aria-label={t("Повернуть доску", "Flip board")}
+              onClick={() => setFlipped(!flipped)}
+            >
+              ↻
+            </button>
+          </>
+        ) : null}
+      </div>
+    );
+  }
+  const onlineUnfinished =
+    mode === "online" && session && (!room || !room.state.result);
   const showBoard = screen === "play";
   return (
     <main className="chimera-app">
@@ -614,12 +707,14 @@ export function App() {
               )}
             </p>
             <div className="home-buttons">
-              {saved && !state.result ? (
+              {onlineUnfinished || (saved && !state.result) ? (
                 <>
                   <button
                     className="primary"
                     onClick={() => {
-                      setMode(localMode);
+                      setMode(onlineUnfinished ? "online" : localMode);
+                      if (onlineUnfinished && session)
+                        setFlipped(session.side === "black");
                       setTraining(null);
                       setLesson(null);
                       setScreen("play");
@@ -627,7 +722,12 @@ export function App() {
                   >
                     {t("Продолжить", "Continue")}
                     <span>
-                      {t("Ход", "Move")} {Math.floor(state.ply / 2) + 1}
+                      {t("Ход", "Move")}{" "}
+                      {Math.floor(
+                        (onlineUnfinished
+                          ? (room?.state.ply ?? 0)
+                          : state.ply) / 2,
+                      ) + 1}
                     </span>
                   </button>
                   <button onClick={() => requestStart("bot")}>
@@ -664,7 +764,6 @@ export function App() {
                   setSettings((s) => ({ ...s, level: Number(e.target.value) }))
                 }
               />
-              
             </div>
             <button
               className="text-button"
@@ -705,6 +804,7 @@ export function App() {
                       const f = e.target.files?.[0];
                       if (!f) return;
                       try {
+                        if (f.size > 4 * 1024 * 1024) throw new Error();
                         const imported = JSON.parse(await f.text());
                         if (!validateState(imported)) throw new Error();
                         if (saved && !state.result) {
@@ -764,34 +864,7 @@ export function App() {
       ) : (
         <section className="play-layout">
           <div className="match-main">
-            <div className="player-strip">
-              <div className="player-dot black" />
-              <strong>
-                {mode === "bot" && settings.color === "white"
-                  ? t("Мастерская", "Atelier") + " " + settings.level
-                  : mode === "online"
-                    ? (room?.players.black?.name ??
-                      t("Ждём друга", "Waiting for friend"))
-                    : t("Чёрные", "Black")}
-              </strong>
-              <span className="captures">
-                {current.history
-                  .flatMap((h, i) => (i % 2 === 1 ? h.captured : []))
-                  .map((kind, i) => (
-                    <span key={i}>{names[kind][lang][0]}</span>
-                  ))}
-              </span>
-              <span>
-                {material(current, "black") > material(current, "white")
-                  ? "+" +
-                    (
-                      (material(current, "black") -
-                        material(current, "white")) /
-                      100
-                    ).toFixed(1)
-                  : ""}
-              </span>
-            </div>
+            {playerStrip(flipped ? "white" : "black")}
             {training && lesson !== null ? (
               <div className="lesson-box">
                 <div className="lesson-progress">
@@ -838,50 +911,7 @@ export function App() {
               reduced={settings.reduced}
               lang={lang}
             />
-            <div className="player-strip">
-              <div className="player-dot white" />
-              <strong>
-                {mode === "bot" && settings.color === "black"
-                  ? t("Мастерская", "Atelier") + " " + settings.level
-                  : mode === "online"
-                    ? room?.players.white.name
-                    : t("Белые", "White")}
-              </strong>
-              <span className="captures">
-                {current.history
-                  .flatMap((h, i) => (i % 2 === 0 ? h.captured : []))
-                  .map((kind, i) => (
-                    <span key={i}>{names[kind][lang][0]}</span>
-                  ))}
-              </span>
-              <span>
-                {material(current, "white") > material(current, "black")
-                  ? "+" +
-                    (
-                      (material(current, "white") -
-                        material(current, "black")) /
-                      100
-                    ).toFixed(1)
-                  : ""}
-              </span>
-              <button
-                className="view-toggle"
-                onClick={() =>
-                  setSettings((s) => ({
-                    ...s,
-                    view: s.view === "3d" ? "2d" : "3d",
-                  }))
-                }
-              >
-                {settings.view === "3d" ? "2D" : "3D"}
-              </button>
-              <button
-                aria-label={t("Повернуть доску", "Flip board")}
-                onClick={() => setFlipped(!flipped)}
-              >
-                ↻
-              </button>
-            </div>
+            {playerStrip(flipped ? "black" : "white", true)}
           </div>
           <aside className="action-rail">
             <div className="turn-state" aria-live="polite">
@@ -1056,7 +1086,9 @@ export function App() {
                   <button
                     className="primary"
                     onClick={() =>
-                      requestStart(mode === "online" ? "bot" : mode)
+                      mode === "online"
+                        ? void connect(false)
+                        : requestStart(mode)
                     }
                   >
                     {t("Ещё партия", "Play again")}
@@ -1326,6 +1358,42 @@ export function App() {
                   onClick={() => void connect(true)}
                 >
                   {t("Присоединиться", "Join")}
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const previous = JSON.parse(
+                        localStorage.getItem("chimera.previous-room.v1") ??
+                          "null",
+                      ) as RoomSession | null;
+                      if (!previous) {
+                        setError(
+                          t(
+                            "Предыдущей сетевой партии пока нет.",
+                            "There is no previous online game yet.",
+                          ),
+                        );
+                        return;
+                      }
+                      const snapshot = await readRoom(previous);
+                      setSession(previous);
+                      setRoom(snapshot);
+                      setMode("online");
+                      setScreen("play");
+                      setModal(null);
+                      setFlipped(previous.side === "black");
+                      localStorage.setItem(ROOM, JSON.stringify(previous));
+                    } catch {
+                      setError(
+                        t(
+                          "Не удалось открыть предыдущую партию.",
+                          "Could not open the previous game.",
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  {t("Предыдущая сетевая партия", "Previous online game")}
                 </button>
                 {session ? (
                   <button
