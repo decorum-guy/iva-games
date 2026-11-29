@@ -976,7 +976,7 @@ def listener():
         if mode=='turn':
             p['chest']={'rotation':[0,25*math.sin(math.pi*u),0]};p['head']={'rotation':[0,22*math.sin(math.pi*u),-6]}
         if mode=='lunge':
-            # 0-.4 sec telegraph in the1s authored clip, then forward reach.
+            # Contact aligns with the observed .4s warning; recovery ends at .85s.
             seconds=u*.85
             charge=math.sin(math.pi*min(seconds/.32,1))*.45 if seconds<.32 else 0
             strike=max(0,1-abs(seconds-.4)/(.12 if seconds<.4 else .45))

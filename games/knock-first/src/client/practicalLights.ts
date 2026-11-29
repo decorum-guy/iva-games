@@ -12,6 +12,15 @@ export function buildPracticalLights(level:KnockLevel):{group:THREE.Group;source
     const offsets=zone.safe?[-1,1].flatMap(x=>[-1,1].map(z=>[x*3,z*3])):[[0,0]];
     for(const [x,z] of offsets)sources.push({id:`room-${zone.id}-${x}-${z}`,position:new THREE.Vector3(zone.center.x+x,zone.center.y+2.65,zone.center.z+z),intensity:zone.safe?16:12,reach:zone.safe?8:6.4,safe:zone.safe});
   }
+  // Low wall fittings light the nearest side plane and corner of broad halls.
+  // They share the existing 4/2 light slots; no global ambient or entity lookup.
+  for(const zone of level.zones.filter(zone=>!zone.safe)){
+    for(const side of [-1,1]){
+      const at=new THREE.Vector3(zone.center.x+side*4.86,zone.center.y+2.05,zone.center.z+side*2.6);
+      mounts.push({position:at,yaw:-side*Math.PI/2});
+      sources.push({id:`wall-${zone.id}-${side}`,position:at.clone().add(new THREE.Vector3(-side*.18,0,0)),intensity:7.5,reach:6.5,safe:false});
+    }
+  }
   for(const resonator of level.resonators.filter(r=>level.zones.some(z=>z.id===r.zoneId&&z.safe)))
     sources.push({id:`pipe-${resonator.id}`,position:new THREE.Vector3(resonator.position.x-.6,resonator.position.y+1,resonator.position.z+.2),intensity:8,reach:2.6,safe:false});
   for(const portal of level.portals.filter(p=>!p.channel)){

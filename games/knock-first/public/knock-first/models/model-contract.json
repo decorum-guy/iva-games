@@ -324,13 +324,13 @@
     "units": "metres",
     "up": "+Y",
     "forward": "-Z",
-    "triangles": 35258,
-    "bytes": 1350928,
+    "triangles": 45178,
+    "bytes": 1692292,
     "meshPrimitives": 4,
     "dimensionsXYZ": [
-      1.01764,
+      1.02444,
       2.45295,
-      0.75752
+      0.77226
     ],
     "bodyDimensionsXYZ": [
       1.12,

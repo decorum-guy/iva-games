@@ -30,7 +30,7 @@ for kind in ['folio','binding']:
     if kind=='binding':
         weave=(np.sin(x*N*np.pi/2)*np.sin(y*N*np.pi/2))*.009
         h=height*.45+weave
-        col=np.zeros((N,N,3))+[57,65,59];col+=(grain[...,None]-.5)*25+(broad[...,None]-.5)*20
+        col=np.zeros((N,N,3))+[72,79,70];col+=(grain[...,None]-.5)*25+(broad[...,None]-.5)*20
         Image.fromarray(np.uint8(np.clip(col,0,255))).save(OUT/'listener-binding-color.jpg',quality=93)
     else:h=height
     gy,gx=np.gradient(h);normal=np.stack((-gx*5,-gy*5,np.ones_like(gx)),axis=2);normal/=np.linalg.norm(normal,axis=2,keepdims=True)
