@@ -19,7 +19,9 @@ export class ReturnPresentation {
   }
   placeActor(root:THREE.Object3D,actor:{id:string;position:Vec3},delta:number):void {
     const target=new THREE.Vector3(actor.position.x,actor.position.y,actor.position.z);
-    if(this.takeTeleport(actor.id))root.position.copy(target);
+    // A disconnected client may miss all four returning seconds. Like the
+    // local camera, reject a >4 m discontinuity instead of crossing walls.
+    if(this.takeTeleport(actor.id)||root.position.distanceToSquared(target)>16)root.position.copy(target);
     else root.position.lerp(target,1-Math.exp(-delta*22));
   }
 }

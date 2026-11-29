@@ -38,4 +38,13 @@ describe('return presentation lifecycle',()=>{
     presentation.observe([{id:'self',status:'active'}]);expect(presentation.takeTeleport('self')).toBe(true);expect(presentation.takeTeleport('self')).toBe(false);
     presentation.observe([{id:'self',status:'returning'}]);presentation.observe([{id:'self',status:'active'}]);expect(presentation.takeTeleport('self')).toBe(true);
   });
+  it('does not interpolate across the level when reconnection missed the whole return phase',()=>{
+    const presentation=new ReturnPresentation(),root=new THREE.Group();root.position.set(18.27,2.6,-1.2);
+    presentation.observe([{id:'crew',status:'active'}]);
+    presentation.observe([{id:'crew',status:'active'}]);
+    presentation.placeActor(root,{id:'crew',position:{x:0,y:0,z:54}},1/60);
+    expect(root.position.toArray()).toEqual([0,0,54]);
+    presentation.placeActor(root,{id:'crew',position:{x:.1,y:0,z:54}},1/60);
+    expect(root.position.x).toBeGreaterThan(0);expect(root.position.x).toBeLessThan(.1);
+  });
 });
