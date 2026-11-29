@@ -48,6 +48,13 @@ async function noOverflow(page: Page) {
       () => document.documentElement.scrollHeight <= innerHeight,
     ),
   ).toBe(true);
+  const board = await page.locator(".board-frame").boundingBox();
+  expect(board).not.toBeNull();
+  expect(Math.abs(board!.width - board!.height)).toBeLessThan(2);
+  expect(board!.y).toBeGreaterThanOrEqual(0);
+  expect(board!.y + board!.height).toBeLessThanOrEqual(
+    page.viewportSize()!.height,
+  );
 }
 test("entry, worker move, save recovery and protected tutorial", async ({
   page,
@@ -175,6 +182,14 @@ test("real GLB renderer loads and a group order changes the board", async ({
     .click();
   await expect.poll(async () => (await saved(page)).state.ply).toBe(2);
   await noOverflow(page);
+  for (const [width, height] of [
+    [390, 700],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await noOverflow(page);
+    await expect(page.locator(".score-panel")).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 test("a complete UI match reaches a real result", async ({ page }, info) => {
@@ -253,4 +268,87 @@ test("a complete UI match reaches a real result", async ({ page }, info) => {
     .getByRole("button", { name: "Начать партию", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("online recovery waits for authority and stale revision permits a new order", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop",
+    "Transport flow needs one desktop context",
+  );
+  await quiet2D(page);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "iva.chorus.online.v1",
+      JSON.stringify({
+        roomId: "recovery",
+        token: "saved-seat",
+        side: "white",
+      }),
+    ),
+  );
+  const { createInitialState, applyAction } = await import("../../src/core");
+  let authoritative = createInitialState();
+  let revision = 0;
+  let posts = 0;
+  let release!: () => void;
+  const initialRead = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const snapshot = () => ({
+    roomId: "recovery",
+    side: "white",
+    revision,
+    state: authoritative,
+    players: { white: { name: "One" }, black: { name: "Two" } },
+    status: "playing",
+  });
+  await page.route("**/api/chorus/rooms/recovery", async (route) => {
+    await initialRead;
+    await route.fulfill({ json: snapshot() });
+  });
+  await page.route("**/api/chorus/rooms/recovery/commands", async (route) => {
+    posts++;
+    if (posts === 1) {
+      authoritative = applyAction(authoritative, {
+        kind: "order",
+        piece: "P",
+        order: "QUIET_1",
+      });
+      authoritative = applyAction(authoritative, {
+        kind: "order",
+        piece: "P",
+        order: "QUIET_1",
+      });
+      revision = 2;
+      await route.fulfill({ status: 409, json: { error: "staleRevision" } });
+    } else {
+      authoritative = applyAction(
+        authoritative,
+        route.request().postDataJSON().command,
+      );
+      revision++;
+      await route.fulfill({ json: snapshot() });
+    }
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Продолжить", exact: true }).click();
+  await expect(
+    page.getByText("Восстанавливаем позицию комнаты…"),
+  ).toBeVisible();
+  await expect(page.locator(".board-frame")).toHaveCount(0);
+  release();
+  await expect(page.locator(".board-frame")).toBeVisible();
+  await choose(page, "a2", "a4");
+  await confirm(page);
+  await expect(
+    page.getByText("Позиция комнаты обновилась. Выбери приказ заново."),
+  ).toBeVisible();
+  await expect.poll(() => posts).toBe(1);
+  await choose(page, "a3", "a4");
+  await confirm(page);
+  await expect.poll(() => revision).toBe(3);
+  expect(posts).toBe(2);
+  await noOverflow(page);
 });

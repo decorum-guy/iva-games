@@ -1316,3 +1316,30 @@ details summary {
     margin-left: 4px;
   }
 }
+/* Keep the canvas's measured pixel height out of flex min-content sizing.
+   Otherwise rotating an already-open 3D board can preserve its old height. */
+.board-frame {
+  min-height: 0;
+  height: auto;
+}
+.board-inner {
+  position: absolute;
+  inset: 0;
+}
+.board-frame.view-2d .board-inner {
+  inset: 13px;
+  width: auto;
+  height: auto;
+}
+@media (max-width: 650px) {
+  .board-frame.view-2d .board-inner {
+    inset: 8px;
+  }
+}
+
+.recovery-panel {
+  max-width: 38rem;
+  margin: 14vh auto;
+  padding: 2rem;
+  text-align: center;
+}

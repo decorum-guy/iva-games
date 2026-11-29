@@ -22,6 +22,7 @@ import {
 import type { Action, PieceType, PlayAction, Side, State } from "../core";
 import { ENGINE_VERSION, PRESETS, PRESET_VERSION } from "../engine/search";
 import {
+  RoomRequestError,
   createRoom,
   joinRoom,
   readRoom,
@@ -42,7 +43,13 @@ const SAVE = "iva.chorus.save.v1",
   ONLINE = "iva.chorus.online.v1";
 type Mode = "bot" | "hotseat";
 type Page =
-  "home" | "new" | "friends" | "network" | "settings" | "rules" | "game";
+  | "home"
+  | "new"
+  | "friends"
+  | "network"
+  | "settings"
+  | "rules"
+  | "game";
 interface Saved {
   state: State;
   mode: Mode;
@@ -216,7 +223,9 @@ export function App() {
   const visible = online && tutorial === null ? online.state : state;
   const lesson = tutorial === null ? null : lessons[tutorial];
   const isOnline = !!online && tutorial === null;
+  const recoveringOnline = !!session && !online && tutorial === null;
   const humanTurn =
+    !recoveringOnline &&
     !visible.result &&
     !lessonDone &&
     (isOnline
@@ -304,6 +313,7 @@ export function App() {
       page !== "game" ||
       tutorial !== null ||
       isOnline ||
+      recoveringOnline ||
       mode !== "bot" ||
       state.result ||
       state.turn === human
@@ -365,7 +375,17 @@ export function App() {
       worker.terminate();
       if (delay) clearTimeout(delay);
     };
-  }, [state, page, tutorial, isOnline, mode, human, level, t.cannot]);
+  }, [
+    state,
+    page,
+    tutorial,
+    isOnline,
+    recoveringOnline,
+    mode,
+    human,
+    level,
+    t.cannot,
+  ]);
   useEffect(() => {
     if (!confirm) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -421,6 +441,7 @@ export function App() {
     } else clearSelection();
   }
   async function commit(action: Action) {
+    if (networkBusy || recoveringOnline) return;
     const administrative = ["resign", "offer-draw", "accept-draw"].includes(
       action.kind,
     );
@@ -435,13 +456,17 @@ export function App() {
         if (!sameSession(session, sessionRef.current)) return;
         if (adopt(next, session)) feedback(next.state);
         setNetworkError(false);
-      } catch {
+      } catch (error) {
         if (!sameSession(session, sessionRef.current)) return;
-        setNetworkError(true);
+        setNetworkError(!(error instanceof RoomRequestError));
+        if (error instanceof RoomRequestError) setNotice(t.orderRejected);
         try {
-          adopt(await readRoom(session), session);
+          const latest = await readRoom(session);
+          if (!sameSession(session, sessionRef.current)) return;
+          adopt(latest, session);
+          setNetworkError(false);
         } catch {
-          /* next polling cycle retries */
+          if (sameSession(session, sessionRef.current)) setNetworkError(true);
         }
       } finally {
         if (sameSession(session, sessionRef.current)) setNetworkBusy(false);
@@ -616,421 +641,455 @@ export function App() {
       {page === "game" ? (
         <>
           {gameHeader}
-          <main className="play-layout">
-            <section className="stage">
-              <div className="player-row opponent">
-                <span className={"side-stone " + (flip ? "white" : "black")} />
-                <div>
-                  <strong>
-                    {isOnline
-                      ? (flip
-                          ? online.players.white?.name
-                          : online.players.black?.name) || t.waitingFriend
-                      : tutorial !== null
-                        ? t.about
-                        : mode === "bot"
-                          ? (flip ? "white" : "black") === human
-                            ? t.you
-                            : t.bot
-                          : t[flip ? "white" : "black"]}
-                  </strong>
-                  <span>
-                    {visible.turn === (flip ? "white" : "black") ? t.turn : ""}
-                  </span>
-                </div>
-                <Captures
-                  state={visible}
-                  side={flip ? "white" : "black"}
-                  language={language}
-                />
-              </div>
-              <Board
-                state={visible}
-                selected={selected}
-                preview={movements}
-                targets={targets}
-                flip={flip}
-                view={view}
-                language={language}
-                hint={hint}
-                disabled={!humanTurn || !!pending}
-                onSquare={onSquare}
-                onHover={(square) => {
-                  if (!pending && selected && humanTurn)
-                    setHover(
-                      square === null ? null : (orderForSquare(square) ?? null),
-                    );
-                }}
-                onFallback={() => {
-                  setView("2d");
-                  setNotice(t.fallback);
-                }}
-              />
-              <div className="player-row own">
-                <span className={"side-stone " + (flip ? "black" : "white")} />
-                <div>
-                  <strong>
-                    {isOnline
-                      ? (flip
-                          ? online.players.black?.name
-                          : online.players.white?.name) || t.you
-                      : tutorial !== null
-                        ? t.you
-                        : mode === "bot"
-                          ? (flip ? "black" : "white") === human
-                            ? t.you
-                            : t.bot
-                          : t[flip ? "black" : "white"]}
-                  </strong>
-                  <span>
-                    {visible.turn === (flip ? "black" : "white") ? t.turn : ""}
-                  </span>
-                </div>
-                <Captures
-                  state={visible}
-                  side={flip ? "black" : "white"}
-                  language={language}
-                />
-                <button
-                  className="flip-button"
-                  onClick={() => setFlip(!flip)}
-                  aria-label={t.flip}
-                >
-                  ↻
-                </button>
-              </div>
-            </section>
-            <aside className="score-panel">
-              {lesson ? (
-                <section className="lesson">
-                  <div
-                    className="lesson-progress"
-                    aria-label={`${tutorial! + 1} / ${lessons.length}`}
-                  >
-                    {lessons.map((_, i) => (
-                      <i key={i} className={i <= tutorial! ? "complete" : ""} />
-                    ))}
+          {recoveringOnline ? (
+            <main className="recovery-panel" role="status">
+              <h1>{t.connecting}</h1>
+              <p>{networkError ? t.connection : t.restoringRoom}</p>
+            </main>
+          ) : (
+            <main className="play-layout">
+              <section className="stage">
+                <div className="player-row opponent">
+                  <span
+                    className={"side-stone " + (flip ? "white" : "black")}
+                  />
+                  <div>
+                    <strong>
+                      {isOnline
+                        ? (flip
+                            ? online.players.white?.name
+                            : online.players.black?.name) || t.waitingFriend
+                        : tutorial !== null
+                          ? t.about
+                          : mode === "bot"
+                            ? (flip ? "white" : "black") === human
+                              ? t.you
+                              : t.bot
+                            : t[flip ? "white" : "black"]}
+                    </strong>
+                    <span>
+                      {visible.turn === (flip ? "white" : "black")
+                        ? t.turn
+                        : ""}
+                    </span>
                   </div>
-                  <h2>{lessonDone ? t.lessonDone : lesson.title[language]}</h2>
-                  <p>
-                    {lessonDone
-                      ? lesson.after[language]
-                      : lesson.body[language]}
-                  </p>
-                  {lessonDone && (
-                    <button className="primary" onClick={nextLesson}>
-                      {tutorial === lessons.length - 1 ? t.learned : t.next}
-                    </button>
-                  )}
-                  <button className="text-button" onClick={leaveTutorial}>
-                    {t.skip}
-                  </button>
-                </section>
-              ) : visible.result ? (
-                <section className="result" role="status">
-                  <span className="result-symbol">✦</span>
-                  <h2>{resultLabel(visible, language)}</h2>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      if (isOnline) void connect(false);
-                      else setPage("new");
-                    }}
-                  >
-                    {isOnline ? t.newOnline : t.again}
-                  </button>
-                  <a href="/">{t.home}</a>
-                </section>
-              ) : (
-                <div className="turn-heading">
-                  <span className={"side-stone " + visible.turn} />
-                  <h2>
-                    {t[visible.turn]}
-                    <small>
-                      {inCheck(visible)
-                        ? t.check
-                        : thinking
-                          ? t.thinking
-                          : isOnline && online.status === "waiting"
-                            ? t.waitingFriend
-                            : t.turn}
-                    </small>
-                  </h2>
-                  <span className="turn-number">
-                    {Math.floor(visible.ply / 2) + 1}
-                  </span>
+                  <Captures
+                    state={visible}
+                    side={flip ? "white" : "black"}
+                    language={language}
+                  />
                 </div>
-              )}
-              {!lessonDone && !visible.result && (
-                <section className="order-panel">
-                  <h3>
-                    {pending
-                      ? t.preview
-                      : selectedPiece
-                        ? pieceNames[language][selectedPiece.type]
-                        : t.choose}
-                  </h3>
-                  {pending ? (
-                    <>
-                      <p className="order-title">
-                        {orderLabel(pending, language)}
-                      </p>
-                      <div className="order-counts">
-                        <span>
-                          <b>{movements.length}</b> {t.moving}
-                        </span>
-                        <span>
-                          <b>{Math.max(0, group.length - movements.length)}</b>{" "}
-                          {t.waiting}
-                        </span>
-                      </div>
-                      <div className="order-lines">
-                        {movements.map((m) => (
-                          <span key={m.id}>
-                            {squareName(m.from)} <b>→</b> {squareName(m.to)}
-                            {m.captured ? " ×" : ""}
+                <Board
+                  state={visible}
+                  selected={selected}
+                  preview={movements}
+                  targets={targets}
+                  flip={flip}
+                  view={view}
+                  language={language}
+                  hint={hint}
+                  disabled={!humanTurn || !!pending}
+                  onSquare={onSquare}
+                  onHover={(square) => {
+                    if (!pending && selected && humanTurn)
+                      setHover(
+                        square === null
+                          ? null
+                          : (orderForSquare(square) ?? null),
+                      );
+                  }}
+                  onFallback={() => {
+                    setView("2d");
+                    setNotice(t.fallback);
+                  }}
+                />
+                <div className="player-row own">
+                  <span
+                    className={"side-stone " + (flip ? "black" : "white")}
+                  />
+                  <div>
+                    <strong>
+                      {isOnline
+                        ? (flip
+                            ? online.players.black?.name
+                            : online.players.white?.name) || t.you
+                        : tutorial !== null
+                          ? t.you
+                          : mode === "bot"
+                            ? (flip ? "black" : "white") === human
+                              ? t.you
+                              : t.bot
+                            : t[flip ? "black" : "white"]}
+                    </strong>
+                    <span>
+                      {visible.turn === (flip ? "black" : "white")
+                        ? t.turn
+                        : ""}
+                    </span>
+                  </div>
+                  <Captures
+                    state={visible}
+                    side={flip ? "black" : "white"}
+                    language={language}
+                  />
+                  <button
+                    className="flip-button"
+                    onClick={() => setFlip(!flip)}
+                    aria-label={t.flip}
+                  >
+                    ↻
+                  </button>
+                </div>
+              </section>
+              <aside className="score-panel">
+                {lesson ? (
+                  <section className="lesson">
+                    <div
+                      className="lesson-progress"
+                      aria-label={`${tutorial! + 1} / ${lessons.length}`}
+                    >
+                      {lessons.map((_, i) => (
+                        <i
+                          key={i}
+                          className={i <= tutorial! ? "complete" : ""}
+                        />
+                      ))}
+                    </div>
+                    <h2>
+                      {lessonDone ? t.lessonDone : lesson.title[language]}
+                    </h2>
+                    <p>
+                      {lessonDone
+                        ? lesson.after[language]
+                        : lesson.body[language]}
+                    </p>
+                    {lessonDone && (
+                      <button className="primary" onClick={nextLesson}>
+                        {tutorial === lessons.length - 1 ? t.learned : t.next}
+                      </button>
+                    )}
+                    <button className="text-button" onClick={leaveTutorial}>
+                      {t.skip}
+                    </button>
+                  </section>
+                ) : visible.result ? (
+                  <section className="result" role="status">
+                    <span className="result-symbol">✦</span>
+                    <h2>{resultLabel(visible, language)}</h2>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        if (isOnline) void connect(false);
+                        else setPage("new");
+                      }}
+                    >
+                      {isOnline ? t.newOnline : t.again}
+                    </button>
+                    <a href="/">{t.home}</a>
+                  </section>
+                ) : (
+                  <div className="turn-heading">
+                    <span className={"side-stone " + visible.turn} />
+                    <h2>
+                      {t[visible.turn]}
+                      <small>
+                        {inCheck(visible)
+                          ? t.check
+                          : thinking
+                            ? t.thinking
+                            : isOnline && online.status === "waiting"
+                              ? t.waitingFriend
+                              : t.turn}
+                      </small>
+                    </h2>
+                    <span className="turn-number">
+                      {Math.floor(visible.ply / 2) + 1}
+                    </span>
+                  </div>
+                )}
+                {!lessonDone && !visible.result && (
+                  <section className="order-panel">
+                    <h3>
+                      {pending
+                        ? t.preview
+                        : selectedPiece
+                          ? pieceNames[language][selectedPiece.type]
+                          : t.choose}
+                    </h3>
+                    {pending ? (
+                      <>
+                        <p className="order-title">
+                          {orderLabel(pending, language)}
+                        </p>
+                        <div className="order-counts">
+                          <span>
+                            <b>{movements.length}</b> {t.moving}
                           </span>
-                        ))}
-                      </div>
-                      {promotionMoves.length > 0 && (
-                        <fieldset className="promotion-picker">
-                          <legend>{t.promote}</legend>
-                          {promotionMoves.map((m) => (
-                            <label key={m.id}>
-                              {squareName(m.to)}
-                              <select
-                                aria-label={`${t.promote} ${squareName(m.to)}`}
-                                value={m.promotion ?? "Q"}
-                                onChange={(e) => {
-                                  if (
-                                    pending.kind === "order" &&
-                                    pending.piece === "P"
-                                  )
-                                    setPending({
-                                      ...pending,
-                                      promotions: {
-                                        ...pending.promotions,
-                                        [m.id]: e.target.value as
-                                          "Q" | "R" | "B" | "N",
-                                      },
-                                    });
-                                }}
-                              >
-                                {(["Q", "R", "B", "N"] as PieceType[]).map(
-                                  (type) => (
-                                    <option key={type} value={type}>
-                                      {pieceNames[language][type]}
-                                    </option>
-                                  ),
-                                )}
-                              </select>
-                            </label>
+                          <span>
+                            <b>
+                              {Math.max(0, group.length - movements.length)}
+                            </b>{" "}
+                            {t.waiting}
+                          </span>
+                        </div>
+                        <div className="order-lines">
+                          {movements.map((m) => (
+                            <span key={m.id}>
+                              {squareName(m.from)} <b>→</b> {squareName(m.to)}
+                              {m.captured ? " ×" : ""}
+                            </span>
                           ))}
-                        </fieldset>
-                      )}
-                      <button
-                        className="primary"
-                        disabled={
-                          networkBusy || !isLegalAction(visible, pending)
-                        }
-                        onClick={() => void commit(pending)}
-                      >
-                        {t.confirm}
-                      </button>
-                      <button
-                        className="text-button"
-                        onClick={() => setPending(null)}
-                      >
-                        {t.cancel}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="group-selector">
-                        {(["P", "N", "B", "R", "Q", "K"] as PieceType[]).map(
-                          (type) => {
-                            const members = visible.pieces.filter(
-                              (p) => p.side === visible.turn && p.type === type,
-                            );
-                            return (
+                        </div>
+                        {promotionMoves.length > 0 && (
+                          <fieldset className="promotion-picker">
+                            <legend>{t.promote}</legend>
+                            {promotionMoves.map((m) => (
+                              <label key={m.id}>
+                                {squareName(m.to)}
+                                <select
+                                  aria-label={`${t.promote} ${squareName(m.to)}`}
+                                  value={m.promotion ?? "Q"}
+                                  onChange={(e) => {
+                                    if (
+                                      pending.kind === "order" &&
+                                      pending.piece === "P"
+                                    )
+                                      setPending({
+                                        ...pending,
+                                        promotions: {
+                                          ...pending.promotions,
+                                          [m.id]: e.target.value as
+                                            | "Q"
+                                            | "R"
+                                            | "B"
+                                            | "N",
+                                        },
+                                      });
+                                  }}
+                                >
+                                  {(["Q", "R", "B", "N"] as PieceType[]).map(
+                                    (type) => (
+                                      <option key={type} value={type}>
+                                        {pieceNames[language][type]}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+                            ))}
+                          </fieldset>
+                        )}
+                        <button
+                          className="primary"
+                          disabled={
+                            networkBusy || !isLegalAction(visible, pending)
+                          }
+                          onClick={() => void commit(pending)}
+                        >
+                          {t.confirm}
+                        </button>
+                        <button
+                          className="text-button"
+                          onClick={() => setPending(null)}
+                        >
+                          {t.cancel}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="group-selector">
+                          {(["P", "N", "B", "R", "Q", "K"] as PieceType[]).map(
+                            (type) => {
+                              const members = visible.pieces.filter(
+                                (p) =>
+                                  p.side === visible.turn && p.type === type,
+                              );
+                              return (
+                                <button
+                                  key={type}
+                                  aria-label={pieceNames[language][type]}
+                                  aria-pressed={selectedPiece?.type === type}
+                                  disabled={!humanTurn || !members.length}
+                                  onClick={() => {
+                                    const member =
+                                      members.find((p) =>
+                                        legal.some(
+                                          (a) =>
+                                            [
+                                              "order",
+                                              "king",
+                                              "castle",
+                                            ].includes(a.kind) &&
+                                            (
+                                              previewAction(
+                                                visible,
+                                                a as PlayAction,
+                                              ) ?? []
+                                            ).some((m) => m.id === p.id),
+                                        ),
+                                      ) ?? members[0];
+                                    setSelected(member.id);
+                                    setHover(null);
+                                  }}
+                                >
+                                  <PieceIcon type={type} side={visible.turn} />
+                                  <span>{members.length}</span>
+                                </button>
+                              );
+                            },
+                          )}
+                        </div>
+                        <p>
+                          {thinking
+                            ? t.thinking
+                            : selectedPiece
+                              ? t.destination
+                              : t.help}
+                        </p>
+                        {selectedPiece && (
+                          <div className="legal-order-list">
+                            {[
+                              ...new Map(
+                                legal
+                                  .filter(
+                                    (a) =>
+                                      ["order", "king", "castle"].includes(
+                                        a.kind,
+                                      ) &&
+                                      previewAction(
+                                        visible,
+                                        a as PlayAction,
+                                      )?.some((m) => m.id === selected),
+                                  )
+                                  .map((a) => [
+                                    a.kind === "order" && a.piece === "P"
+                                      ? a.order
+                                      : actionKey(a),
+                                    a,
+                                  ]),
+                              ).values(),
+                            ].map((a) => (
                               <button
-                                key={type}
-                                aria-label={pieceNames[language][type]}
-                                aria-pressed={selectedPiece?.type === type}
-                                disabled={!humanTurn || !members.length}
+                                key={actionKey(a)}
+                                onMouseEnter={() => setHover(a as PlayAction)}
+                                onMouseLeave={() => setHover(null)}
                                 onClick={() => {
-                                  const member =
-                                    members.find((p) =>
-                                      legal.some(
-                                        (a) =>
-                                          ["order", "king", "castle"].includes(
-                                            a.kind,
-                                          ) &&
-                                          (
-                                            previewAction(
-                                              visible,
-                                              a as PlayAction,
-                                            ) ?? []
-                                          ).some((m) => m.id === p.id),
-                                      ),
-                                    ) ?? members[0];
-                                  setSelected(member.id);
+                                  setPending(a as PlayAction);
                                   setHover(null);
                                 }}
                               >
-                                <PieceIcon type={type} side={visible.turn} />
-                                <span>{members.length}</span>
+                                {orderLabel(a, language)}
                               </button>
-                            );
-                          },
+                            ))}
+                          </div>
                         )}
-                      </div>
-                      <p>
-                        {thinking
-                          ? t.thinking
-                          : selectedPiece
-                            ? t.destination
-                            : t.help}
-                      </p>
-                      {selectedPiece && (
-                        <div className="legal-order-list">
-                          {[
-                            ...new Map(
-                              legal
-                                .filter(
-                                  (a) =>
-                                    ["order", "king", "castle"].includes(
-                                      a.kind,
-                                    ) &&
-                                    previewAction(
-                                      visible,
-                                      a as PlayAction,
-                                    )?.some((m) => m.id === selected),
-                                )
-                                .map((a) => [
-                                  a.kind === "order" && a.piece === "P"
-                                    ? a.order
-                                    : actionKey(a),
-                                  a,
-                                ]),
-                            ).values(),
-                          ].map((a) => (
-                            <button
-                              key={actionKey(a)}
-                              onMouseEnter={() => setHover(a as PlayAction)}
-                              onMouseLeave={() => setHover(null)}
-                              onClick={() => {
-                                setPending(a as PlayAction);
-                                setHover(null);
-                              }}
-                            >
-                              {orderLabel(a, language)}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </section>
-              )}
-              {isOnline && (
-                <section className="room-panel">
-                  <p>
-                    {t.room}: <strong>{online.roomId}</strong>
-                  </p>
-                  <button
-                    onClick={() => {
-                      void navigator.clipboard
-                        .writeText(
-                          location.origin + "/chorus/?room=" + online.roomId,
-                        )
-                        .then(() => setNotice(t.copied))
-                        .catch(() =>
-                          setNotice(
-                            location.origin + "/chorus/?room=" + online.roomId,
-                          ),
-                        );
-                    }}
-                  >
-                    {t.copy}
-                  </button>
-                  {networkError && <p role="alert">{t.connection}</p>}
-                </section>
-              )}
-              {!lesson && (
-                <details className="history-panel">
-                  <summary>
-                    {t.moves} <span>{visible.history.length}</span>
-                  </summary>
-                  <ol>
-                    {visible.history.slice(-20).map((h, i) => (
-                      <li key={h.ply + "-" + i}>
-                        <span>{h.ply}.</span>
-                        <span>
-                          {orderLabel(h.action, language)}
-                          {h.check ? " +" : ""}
-                        </span>
-                        <span>
-                          {h.moves.length > 1 ? "×" + h.moves.length : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                  {!visible.history.length && <p>{t.emptyHistory}</p>}
-                </details>
-              )}
-              <div className="play-footer">
-                <button onClick={() => open("rules")}>{t.rules}</button>
-                {tutorial === null && !isOnline && undo.length > 0 && (
-                  <button disabled={thinking} onClick={undoTurn}>
-                    {t.undo}
-                  </button>
+                      </>
+                    )}
+                  </section>
                 )}
-                {!lesson &&
-                  !visible.result &&
-                  (!isOnline || online.status === "playing") && (
-                    <details>
-                      <summary>•••</summary>
-                      <button onClick={() => setConfirm("resign")}>
-                        {t.resign}
-                      </button>
-                      {visible.drawOffer !==
-                        (isOnline
-                          ? online.side
-                          : mode === "bot"
-                            ? human
-                            : visible.turn) && (
-                        <button
-                          onClick={() => void commit({ kind: "offer-draw" })}
-                        >
-                          {t.draw}
+                {isOnline && (
+                  <section className="room-panel">
+                    <p>
+                      {t.room}: <strong>{online.roomId}</strong>
+                    </p>
+                    <button
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(
+                            location.origin + "/chorus/?room=" + online.roomId,
+                          )
+                          .then(() => setNotice(t.copied))
+                          .catch(() =>
+                            setNotice(
+                              location.origin +
+                                "/chorus/?room=" +
+                                online.roomId,
+                            ),
+                          );
+                      }}
+                    >
+                      {t.copy}
+                    </button>
+                    {networkError && <p role="alert">{t.connection}</p>}
+                  </section>
+                )}
+                {!lesson && (
+                  <details className="history-panel">
+                    <summary>
+                      {t.moves} <span>{visible.history.length}</span>
+                    </summary>
+                    <ol>
+                      {visible.history.slice(-20).map((h, i) => (
+                        <li key={h.ply + "-" + i}>
+                          <span>{h.ply}.</span>
+                          <span>
+                            {orderLabel(h.action, language)}
+                            {h.check ? " +" : ""}
+                          </span>
+                          <span>
+                            {h.moves.length > 1 ? "×" + h.moves.length : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                    {!visible.history.length && <p>{t.emptyHistory}</p>}
+                  </details>
+                )}
+                <div className="play-footer">
+                  <button onClick={() => open("rules")}>{t.rules}</button>
+                  {tutorial === null && !isOnline && undo.length > 0 && (
+                    <button disabled={thinking} onClick={undoTurn}>
+                      {t.undo}
+                    </button>
+                  )}
+                  {!lesson &&
+                    !visible.result &&
+                    (!isOnline || online.status === "playing") && (
+                      <details>
+                        <summary>•••</summary>
+                        <button onClick={() => setConfirm("resign")}>
+                          {t.resign}
                         </button>
-                      )}
-                      {visible.drawOffer &&
-                        visible.drawOffer !==
+                        {visible.drawOffer !==
                           (isOnline
                             ? online.side
                             : mode === "bot"
                               ? human
                               : visible.turn) && (
                           <button
-                            onClick={() => void commit({ kind: "accept-draw" })}
+                            onClick={() => void commit({ kind: "offer-draw" })}
                           >
-                            {t.acceptDraw}
+                            {t.draw}
                           </button>
                         )}
-                      {humanTurn && canClaimDraw(visible) && (
-                        <button
-                          onClick={() => void commit({ kind: "claim-draw" })}
-                        >
-                          {t.claimDraw}
-                        </button>
-                      )}
-                    </details>
-                  )}
-              </div>
-            </aside>
-          </main>
+                        {visible.drawOffer &&
+                          visible.drawOffer !==
+                            (isOnline
+                              ? online.side
+                              : mode === "bot"
+                                ? human
+                                : visible.turn) && (
+                            <button
+                              onClick={() =>
+                                void commit({ kind: "accept-draw" })
+                              }
+                            >
+                              {t.acceptDraw}
+                            </button>
+                          )}
+                        {humanTurn && canClaimDraw(visible) && (
+                          <button
+                            onClick={() => void commit({ kind: "claim-draw" })}
+                          >
+                            {t.claimDraw}
+                          </button>
+                        )}
+                      </details>
+                    )}
+                </div>
+              </aside>
+            </main>
+          )}
         </>
       ) : (
         <>
@@ -1056,7 +1115,7 @@ export function App() {
               <div className="menu-body">
                 {page === "home" && (
                   <>
-                    {((hasSave && !state.result) || online) && (
+                    {((hasSave && !state.result) || online || session) && (
                       <button
                         className="primary large"
                         onClick={() => setPage("game")}
@@ -1066,7 +1125,7 @@ export function App() {
                     )}
                     <button
                       className={
-                        (hasSave && !state.result) || online
+                        (hasSave && !state.result) || online || session
                           ? "menu-option"
                           : "primary large"
                       }
