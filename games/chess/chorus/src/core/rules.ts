@@ -555,6 +555,34 @@ export function settleResult(state: State): State {
   else if (state.quietPly >= 150) result = { winner: null, reason: "quiet" };
   return result ? { ...state, result, drawOffer: null } : state;
 }
+/** Administrative decisions belong to a player, including while the opponent is moving. */
+function assertPlayer(state: State, side: Side) {
+  if (state.result || !["white", "black"].includes(side))
+    throw new Error("Game is not active");
+}
+export function resign(state: State, side: Side): State {
+  assertPlayer(state, side);
+  return {
+    ...state,
+    result: { winner: other(side), reason: "resignation" },
+    drawOffer: null,
+  };
+}
+export function offerDraw(state: State, side: Side): State {
+  assertPlayer(state, side);
+  if (state.drawOffer === side) throw new Error("Draw already offered");
+  return { ...state, drawOffer: side };
+}
+export function acceptDraw(state: State, side: Side): State {
+  assertPlayer(state, side);
+  if (state.drawOffer !== other(side))
+    throw new Error("No opponent draw offer");
+  return {
+    ...state,
+    result: { winner: null, reason: "agreement" },
+    drawOffer: null,
+  };
+}
 /** Server/local/AI share the same immutable transition. Invalid commands throw before any mutation. */
 export function applyAction(
   state: State,
@@ -562,19 +590,9 @@ export function applyAction(
   options: { record?: boolean; settle?: boolean } = {},
 ): State {
   if (!isLegalAction(state, action)) throw new Error("Illegal chorus command");
-  if (action.kind === "offer-draw") return { ...state, drawOffer: state.turn };
-  if (action.kind === "resign")
-    return {
-      ...state,
-      result: { winner: other(state.turn), reason: "resignation" },
-      drawOffer: null,
-    };
-  if (action.kind === "accept-draw")
-    return {
-      ...state,
-      result: { winner: null, reason: "agreement" },
-      drawOffer: null,
-    };
+  if (action.kind === "offer-draw") return offerDraw(state, state.turn);
+  if (action.kind === "resign") return resign(state, state.turn);
+  if (action.kind === "accept-draw") return acceptDraw(state, state.turn);
   if (action.kind === "claim-draw")
     return {
       ...state,

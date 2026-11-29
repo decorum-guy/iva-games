@@ -3,6 +3,9 @@ import type { EngineSearchResponse, SearchIdentity } from "@chess-2/engine-sdk";
 import { matchesSearchIdentity } from "@chess-2/engine-sdk";
 import {
   actionKey,
+  resign,
+  offerDraw,
+  acceptDraw,
   applyAction,
   canClaimDraw,
   createInitialState,
@@ -87,8 +90,56 @@ function canWebGL() {
     return false;
   }
 }
+function Captures({
+  state,
+  side,
+  language,
+}: {
+  state: State;
+  side: Side;
+  language: Language;
+}) {
+  const captured = state.history.flatMap((h) =>
+    h.side === side ? h.captures : [],
+  );
+  const values: Record<PieceType, number> = {
+    P: 1,
+    N: 3,
+    B: 3,
+    R: 5,
+    Q: 9,
+    K: 0,
+  };
+  const advantage = state.pieces.reduce(
+    (sum, p) => sum + (p.side === side ? 1 : -1) * values[p.type],
+    0,
+  );
+  return (
+    <span className="capture-strip" aria-label={text[language].captured}>
+      {(["Q", "R", "B", "N", "P"] as PieceType[]).map((type) => {
+        const count = captured.filter((p) => p.type === type).length;
+        return count ? (
+          <span
+            className="capture-item"
+            key={type}
+            title={`${pieceNames[language][type]}: ${count}`}
+          >
+            <PieceIcon
+              type={type}
+              side={side === "white" ? "black" : "white"}
+              small
+            />
+            {count > 1 && <span>{count}</span>}
+          </span>
+        ) : null;
+      })}
+      {advantage > 0 && <b className="material-advantage">+{advantage}</b>}
+    </span>
+  );
+}
 export function App() {
   const [loaded] = useState(loadGame);
+  const [hadBadSave] = useState(() => !loadGame() && read(SAVE) !== null);
   const [state, setState] = useState<State>(
     loaded?.state ?? createInitialState(),
   );
@@ -348,7 +399,11 @@ export function App() {
     } else clearSelection();
   }
   async function commit(action: Action) {
-    if (!isLegalAction(visible, action)) return;
+    const administrative = ["resign", "offer-draw", "accept-draw"].includes(
+      action.kind,
+    );
+    if (visible.result || (!administrative && !isLegalAction(visible, action)))
+      return;
     if (lesson && !lesson.accept(action)) return;
     clearSelection();
     if (isOnline && session) {
@@ -370,7 +425,20 @@ export function App() {
       }
       return;
     }
-    const next = applyAction(state, action);
+    const viewer = mode === "bot" ? human : state.turn;
+    let next: State;
+    try {
+      next =
+        action.kind === "resign"
+          ? resign(state, viewer)
+          : action.kind === "offer-draw"
+            ? offerDraw(state, viewer)
+            : action.kind === "accept-draw"
+              ? acceptDraw(state, viewer)
+              : applyAction(state, action);
+    } catch {
+      return;
+    }
     if (tutorial === null && ["order", "king", "castle"].includes(action.kind))
       setUndo((stack) => [...stack, state].slice(-20));
     setState(next);
@@ -540,16 +608,11 @@ export function App() {
                     {visible.turn === (flip ? "white" : "black") ? t.turn : ""}
                   </span>
                 </div>
-                <span className="capture-strip">
-                  {visible.history
-                    .flatMap((h) =>
-                      h.side === (flip ? "white" : "black") ? h.captures : [],
-                    )
-                    .slice(-8)
-                    .map((p, i) => (
-                      <PieceIcon key={i} type={p.type} side={p.side} small />
-                    ))}
-                </span>
+                <Captures
+                  state={visible}
+                  side={flip ? "white" : "black"}
+                  language={language}
+                />
               </div>
               <Board
                 state={visible}
@@ -593,16 +656,11 @@ export function App() {
                     {visible.turn === (flip ? "black" : "white") ? t.turn : ""}
                   </span>
                 </div>
-                <span className="capture-strip">
-                  {visible.history
-                    .flatMap((h) =>
-                      h.side === (flip ? "black" : "white") ? h.captures : [],
-                    )
-                    .slice(-8)
-                    .map((p, i) => (
-                      <PieceIcon key={i} type={p.type} side={p.side} small />
-                    ))}
-                </span>
+                <Captures
+                  state={visible}
+                  side={flip ? "black" : "white"}
+                  language={language}
+                />
                 <button
                   className="flip-button"
                   onClick={() => setFlip(!flip)}
@@ -898,36 +956,48 @@ export function App() {
                     {t.undo}
                   </button>
                 )}
-                {!lesson && !visible.result && humanTurn && (
-                  <details>
-                    <summary>•••</summary>
-                    <button onClick={() => setConfirm("resign")}>
-                      {t.resign}
-                    </button>
-                    {visible.drawOffer !== visible.turn && (
-                      <button
-                        onClick={() => void commit({ kind: "offer-draw" })}
-                      >
-                        {t.draw}
+                {!lesson &&
+                  !visible.result &&
+                  (!isOnline || online.status === "playing") && (
+                    <details>
+                      <summary>•••</summary>
+                      <button onClick={() => setConfirm("resign")}>
+                        {t.resign}
                       </button>
-                    )}
-                    {visible.drawOffer &&
-                      visible.drawOffer !== visible.turn && (
+                      {visible.drawOffer !==
+                        (isOnline
+                          ? online.side
+                          : mode === "bot"
+                            ? human
+                            : visible.turn) && (
                         <button
-                          onClick={() => void commit({ kind: "accept-draw" })}
+                          onClick={() => void commit({ kind: "offer-draw" })}
                         >
-                          {t.acceptDraw}
+                          {t.draw}
                         </button>
                       )}
-                    {canClaimDraw(visible) && (
-                      <button
-                        onClick={() => void commit({ kind: "claim-draw" })}
-                      >
-                        {t.claimDraw}
-                      </button>
-                    )}
-                  </details>
-                )}
+                      {visible.drawOffer &&
+                        visible.drawOffer !==
+                          (isOnline
+                            ? online.side
+                            : mode === "bot"
+                              ? human
+                              : visible.turn) && (
+                          <button
+                            onClick={() => void commit({ kind: "accept-draw" })}
+                          >
+                            {t.acceptDraw}
+                          </button>
+                        )}
+                      {humanTurn && canClaimDraw(visible) && (
+                        <button
+                          onClick={() => void commit({ kind: "claim-draw" })}
+                        >
+                          {t.claimDraw}
+                        </button>
+                      )}
+                    </details>
+                  )}
               </div>
             </aside>
           </main>
@@ -997,9 +1067,7 @@ export function App() {
                         {t.lastGame}
                       </button>
                     )}
-                    {!loaded && read(SAVE) !== null && (
-                      <p role="alert">{t.savedError}</p>
-                    )}
+                    {hadBadSave && <p role="alert">{t.savedError}</p>}
                   </>
                 )}
                 {page === "new" && (

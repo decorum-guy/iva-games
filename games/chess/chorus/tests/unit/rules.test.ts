@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   applyAction,
+  resign,
+  offerDraw,
+  acceptDraw,
   createInitialState,
   inCheck,
   isLegalAction,
@@ -376,5 +379,28 @@ describe("CHORUS simultaneous authoritative rules", () => {
         pieces: s.pieces.map((p) => ({ ...p, moved: true })),
       }),
     );
+  });
+  it("resigns the named player even on the opponent turn", () => {
+    const s = createInitialState();
+    expect(resign(s, "black").result).toEqual({
+      winner: "white",
+      reason: "resignation",
+    });
+    expect(s.result).toBeNull();
+  });
+  it("accepts and declines out-of-turn draw offers without changing the board", () => {
+    const s = createInitialState();
+    const offer = offerDraw(s, "black");
+    expect(offer.turn).toBe("white");
+    expect(offer.ply).toBe(0);
+    expect(acceptDraw(offer, "white").result?.reason).toBe("agreement");
+    expect(() => acceptDraw(offer, "black")).toThrow();
+    expect(() => offerDraw(offer, "black")).toThrow();
+    const declined = applyAction(offer, {
+      kind: "order",
+      piece: "P",
+      order: "QUIET_1",
+    });
+    expect(declined.drawOffer).toBeNull();
   });
 });

@@ -19,7 +19,12 @@ async function quiet2D(page: Page) {
 async function saved(page: Page) {
   return page.evaluate(
     (key) =>
-      JSON.parse(localStorage.getItem(key) ?? "null") as { state: State },
+      JSON.parse(localStorage.getItem(key) ?? "null") as {
+        state: State;
+        mode: string;
+        human: string;
+        level: number;
+      },
     SAVE,
   );
 }
@@ -125,6 +130,7 @@ test("RU/EN settings, hotseat and replacement confirmation", async ({
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Отмена", exact: true }).click();
   expect((await saved(page)).state.ply).toBe(2);
+  expect((await saved(page)).mode).toBe("hotseat");
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(
