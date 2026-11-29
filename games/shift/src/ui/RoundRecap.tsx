@@ -109,7 +109,7 @@ export function RoundRecap({ view, lang, compact = false }: RoundRecapProps) {
       <div className="shift-round-recap__events">
         <h3>{t('Последние события', 'Latest events')}</h3>
         {events.length ? <ol>{events.map(event => <li key={event.id} className={event.team ? `shift-round-recap__${event.team}` : undefined}>
-          <span>{eventCopy(lang, event, names)}</span>
+          <span>{eventCopy(lang, event, names, view.self.seatId)}</span>
         </li>)}</ol> : <p>{t('В этом раунде не было сдвигов или действий с батареей.', 'No shifts or battery actions in this round.')}</p>}
       </div>
     </div>
