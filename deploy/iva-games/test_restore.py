@@ -87,8 +87,8 @@ class RestoreTest(unittest.TestCase):
     def tearDown(self):
         self.work.cleanup()
 
-    def run_restore(self):
-        return subprocess.run(['bash', str(HERE / 'restore-check.sh'), str(self.backup), 'iva-games-restore-test'],
+    def run_restore(self, script=None):
+        return subprocess.run(['bash', str(script or HERE / 'restore-check.sh'), str(self.backup), 'iva-games-restore-test'],
                               env=self.env, capture_output=True, text=True, timeout=10)
 
     def test_every_registered_runtime_database_reads_its_restored_rows(self):
@@ -97,10 +97,15 @@ class RestoreTest(unittest.TestCase):
         self.assertTrue((self.root / 'runtime-checked').exists())
         self.assertIn('Restore and isolated health passed', result.stdout)
 
-    def test_missing_variant_database_cannot_be_accepted_as_an_empty_restore(self):
-        (self.backup / 'data' / 'wildcard.sqlite').unlink()
-        result = self.run_restore()
+    def test_missing_runtime_mapping_is_caught_by_the_regression_fixture(self):
+        script = self.root / 'restore-missing-mapping.sh'
+        original = (HERE / 'restore-check.sh').read_text()
+        changed = original.replace('--env WILDCARD_DATABASE_PATH=/data/wildcard.sqlite', '')
+        self.assertNotEqual(changed, original)
+        script.write_text(changed)
+        result = self.run_restore(script)
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("('wildcard', None)", result.stderr)
         self.assertFalse((self.root / 'runtime-checked').exists())
         self.assertNotIn('Restore and isolated health passed', result.stdout)
 
