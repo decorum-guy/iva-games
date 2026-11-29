@@ -142,5 +142,5 @@ export function TestBenchMatch({roomId,matchId,request,onExit,onRematch}:{roomId
 }
 export type { BenchView, Locale };
 
-export { BenchHeader, TrackCards, copy } from './components';
+export { ArrowUpRightIcon, BenchHeader, TrackCards, copy } from './components';
 export { BenchSettings, useBenchPreferences } from './preferences';
