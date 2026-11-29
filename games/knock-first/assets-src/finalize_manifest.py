@@ -44,6 +44,8 @@ def main():
                'sourceSha256':digest(ROOT/source),'changes':'Created for this game; no imported mesh, image, recording or motion capture.'}
         if path.name=='arms.glb':
             entry['runtimeCarryCloth']={'sourceFile':'src/client/carryCloth.ts','sourceSha256':digest(ROOT/'src/client/carryCloth.ts'),'description':'Pose-space continuous cloth driven by exported jacket seam, shoulder, elbow and wrist joints; GLB hand anatomy and original non-carry sleeve remain intact.'}
+        if path.name=='arms.glb':
+            entry['runtimeCarryBody']={name:{'sourceFile':'src/client/'+name+'.ts','sourceSha256':digest(ROOT/('src/client/'+name+'.ts'))} for name in ('ownBody','carryHead','rig')}
         if path.name in fonts:
             item=fonts[path.name]
             entry.update({'author':'IBM Corp.'if item['family']=='IBM Plex Mono'else 'ParaType Ltd.',

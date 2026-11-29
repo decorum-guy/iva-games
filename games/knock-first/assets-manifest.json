@@ -1269,8 +1269,22 @@
       "changes": "Derived from pinned base.obj and default_weights.mhw CC0 data: extracted continuous hand, mirrored, glove surface and seams, remapped skin weights, original sleeves and animation. See vendor/makehuman/SOURCE.md.",
       "runtimeCarryCloth": {
         "sourceFile": "src/client/carryCloth.ts",
-        "sourceSha256": "f1abadfbbaada13a6c69adae81d0d8746d35a49369a16cf83bbe514b5d92d560",
+        "sourceSha256": "499d9b4952aa17199392bf52bf668586b002f9eaf96306f295b32920191fb738",
         "description": "Pose-space continuous cloth driven by exported jacket seam, shoulder, elbow and wrist joints; GLB hand anatomy and original non-carry sleeve remain intact."
+      },
+      "runtimeCarryBody": {
+        "ownBody": {
+          "sourceFile": "src/client/ownBody.ts",
+          "sourceSha256": "721e5a740fc946a32bfd5419d58581e3778a1cded6c2c92ddd361851456ffebd"
+        },
+        "carryHead": {
+          "sourceFile": "src/client/carryHead.ts",
+          "sourceSha256": "893356814e889972e97df74b4fdb1adfca485499f560f9bc5500eb2f99bb7da6"
+        },
+        "rig": {
+          "sourceFile": "src/client/rig.ts",
+          "sourceSha256": "3409768b71616d5a0ec0cf907eca7791ac1368c25148366bc25975b6d7e8e5ad"
+        }
       },
       "triangles": 36032,
       "meshPrimitives": 4,

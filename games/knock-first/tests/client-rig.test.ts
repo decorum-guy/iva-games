@@ -187,7 +187,7 @@ it('carry shoulder frame keeps actual palms on the bar through turns, ramp lower
         const shoulder=rig.getObjectByName(side+'_upper_arm')!,elbow=rig.getObjectByName(side+'_forearm')!,hand=rig.getObjectByName(side+'_hand')!;
         const upperLength=shoulder.getWorldPosition(new THREE.Vector3()).distanceTo(elbow.getWorldPosition(new THREE.Vector3()));
         const lowerLength=elbow.getWorldPosition(new THREE.Vector3()).distanceTo(hand.getWorldPosition(new THREE.Vector3()));
-        solvePalmGrip(rig,side,target,orientation,new THREE.Vector3(side==='left'?-.2:.2,-1,-.6));
+        solvePalmGrip(rig,side,target,orientation,new THREE.Vector3(side==='left'?-.05:.05,-1,.8));
         const palm=rig.getObjectByName(side==='left'?'PalmGrip_L':'PalmGrip_R')!;
         expect(palm.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(.005);
         expect(palm.getWorldQuaternion(new THREE.Quaternion()).angleTo(orientation)).toBeLessThan(.00001);
