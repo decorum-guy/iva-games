@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { testBenchAssets } from './test-bench-assets';
 import react from "@vitejs/plugin-react";
 import { readFileSync, existsSync, cpSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ export default defineConfig({
     closeBundle() {
       if (existsSync(shiftAssets)) cpSync(shiftAssets, fileURLToPath(new URL("./dist/shift-assets", import.meta.url)), { recursive: true });
     },
-  }],
+  }, testBenchAssets()],
   server: {
     port: 5175,
     strictPort: true,
@@ -36,5 +37,9 @@ export default defineConfig({
     },
   },
   preview: { port: 5175, strictPort: true },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist", emptyOutDir: true,
+    // Font subsets must keep same-origin URLs under the portal's font-src policy.
+    assetsInlineLimit: filePath => /\.(woff2?|ttf|otf)$/i.test(filePath) ? false : undefined,
+  },
 });

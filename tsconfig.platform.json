@@ -28,6 +28,7 @@
     "vite.platform.config.ts",
     "vitest.platform.config.ts",
     "games/district",
-    "games/shift"
+    "games/shift",
+    "games/test-bench"
   ]
 }

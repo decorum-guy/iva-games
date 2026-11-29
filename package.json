@@ -76,7 +76,13 @@
     "prebuild:foundation": "npm run check:registry",
     "shift:test": "vitest run --project shift",
     "shift:assets": "npm run assets --workspace @iva-games/shift",
-    "shift:e2e": "node games/shift/scripts/local-browser-acceptance.mjs"
+    "shift:e2e": "node games/shift/scripts/local-browser-acceptance.mjs",
+    "test-bench:test": "vitest run --project test-bench",
+    "test-bench:assets": "node games/test-bench/scripts/generate-assets.mjs",
+    "test-bench:platform": "node --experimental-strip-types games/test-bench/scripts/platform-acceptance.mjs",
+    "test-bench:browser": "node games/test-bench/scripts/browser-acceptance.mjs",
+    "test-bench:profile": "vitest run --config games/test-bench/vitest.profile.config.ts",
+    "test-bench:workers": "node games/test-bench/tests/worker-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

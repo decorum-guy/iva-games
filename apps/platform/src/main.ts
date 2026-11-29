@@ -1,3 +1,4 @@
+import { createTestBenchRegistration } from '@iva-games/test-bench/runtime';
 import { createDistrictRegistration } from '@iva-games/district/runtime';
 import { createShiftRegistration } from '@iva-games/shift/runtime';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
@@ -14,8 +15,9 @@ const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabase
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath });
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab, district, shift] });
-await platform.ready;
+const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url) });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab, district, shift, testBench] });
+await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
   portalOrigin: config.publicOrigin, timeoutMs: 10_000,
@@ -70,6 +72,7 @@ const stop = (): void => {
     // Accepted HTTP handlers can start adapter work while they drain. Only now
     // is the runtime-work set stable; a response timeout is not cancellation.
     await Promise.all([platform.settle(), telegramWork]);
+    await testBench.close();
     authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); shift.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
