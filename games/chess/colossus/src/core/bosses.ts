@@ -126,9 +126,9 @@ function leviathanPlans(state: GameState, pattern: number): Intent[] {
 function oraclePlans(state: GameState, pattern: number): Intent[] {
   const b = state.boss;
   if (pattern === 1) return DIAGONAL.map(d => intent(pattern, names('Зеркальный луч', 'Mirror Beam'), [rays([ray(b.anchor, d), ray(b.anchor, [-d[0], -d[1]])], 2, names('Отражение', 'Reflection'))]));
-  if (pattern === 2) return [intent(pattern, names('Серебряный венец', 'Silver Halo'), [area(bodyRing(b, 2), 1, names('Венец', 'Halo'))])];
+  if (pattern === 2) return [intent(pattern, names('Серебряный венец', 'Silver Halo'), [area(bodyRing(b, 2), 2, names('Венец', 'Halo'))])];
   return knightSquares(b.anchor).map(to => intent(pattern, names('Смена отражения', 'Shifting Reflection'), [
-    movement(b, [to], 'jump', 1, names('Переход', 'Passage')),
+    movement(b, [to], 'jump', 2, names('Переход', 'Passage')),
     rays(DIAGONAL.map(d => ray(to, d)), b.armor > 0 ? 1 : 2, names('Осколки света', 'Splinters of Light'), 0),
   ]));
 }

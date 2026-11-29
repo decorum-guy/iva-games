@@ -1,5 +1,9 @@
 # COLOSSUS — implementation state
 
+## Три новые охоты — 29 ноября 2026
+
+Левиафан, Сивилла и Горнило реализованы в отдельной ветке `feat/colossus-bosses-20261129` для интеграции координатором: девять паттернов, девять особых карт, свои GLB/SVG и Kenney CC0 подписи намерений. Старые поход/правила/сохранения/звуковой банк не изменены. После критики игровой камеры переделан верх Горнила; исправлена обрезка шестого противника на телефоне. **216 синтетических партий** проверены и replay совпал; 160 unit tests, tsc, ESLint и production build прошли. Три полные практики завершены через видимый интерфейс и worker; native audio decode/start проверены отдельно от прослушивания. [Полный отчёт и ограничения баланса/браузерного повтора](EXPANSION_2026_11_29.md). Ветка и проверки не являются заявлением публичного выпуска.
+
 ## Owner-selected armor and shield — 28 November 2026
 
 The owner supplied `colossus-armor-and-shield-review.md`, selecting **A / Round shield / Круглый щит** for `armour` and **A / Soft block / Мягкий блок** for `shield`. These choices close the two remaining sound decisions. The [decision record](AUDIO_SELECTION_2026_11_28.md) preserves the source, exact SHA-256 values and validation boundaries; this is the owner's listening decision, not a new listening claim by the implementing agent.

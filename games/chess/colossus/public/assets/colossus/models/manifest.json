@@ -205,8 +205,8 @@
     },
     "oracle": {
       "file": "oracle.glb",
-      "bytes": 76572,
-      "sha256": "84aae9862fa1f79a2ee7b1a4da20a07019b6acc4a4b0eb64a7cb16328a564878",
+      "bytes": 76612,
+      "sha256": "3714dc95209fc4e5aefeeb7e9d7c811740d74d6197e5401ceb9b9d3c11e3ce1f",
       "triangles": 3244,
       "meshes": 8,
       "sourceMeshes": 26,
@@ -225,11 +225,11 @@
     },
     "furnace": {
       "file": "furnace.glb",
-      "bytes": 85528,
-      "sha256": "c66aa6c6df3a484598203e55fd90430a1e832a47c16d54d8dcd7d11512fe5e15",
-      "triangles": 2508,
+      "bytes": 154988,
+      "sha256": "58103831e1845d146eab248db9ab2a51fa0291b1ad869551e334013ab9a0b907",
+      "triangles": 5636,
       "meshes": 6,
-      "sourceMeshes": 69,
+      "sourceMeshes": 98,
       "bounds": {
         "min": [
           -0.8706855773925781,

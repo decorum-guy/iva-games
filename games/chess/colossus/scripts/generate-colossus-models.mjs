@@ -23,6 +23,7 @@ const wood = material('training_wood', '#b1a580', .85, .03);
 const verdigris = material('leviathan_patina', '#398b8a', .42, .62);
 const copper = material('leviathan_copper', '#ca9b60', .35, .8);
 const silver = material('oracle_silver', '#b9ccdc', .20, .86);
+const orbitSilver = silver.clone(); orbitSilver.name = 'oracle_orbits';
 const porcelain = material('oracle_porcelain', '#d6d0e9', .34, .25);
 const mirror = material('oracle_mirror', '#648cb5', .13, .91);
 const iron = material('furnace_iron', '#352e30', .69, .77);
@@ -218,7 +219,7 @@ const bosses = {
     const iris=cylinder(group,.113,.13,.045,1.10,mirror,24,0,.20,'iris');iris.rotation.x=Math.PI/2;
     add(group,new T.SphereGeometry(.064,16,10),heart,0,1.10,.23,'oracle_eye');
     for (let i=0;i<3;i++) {
-      const orbit=add(group,new T.TorusGeometry(.30+i*.044,.014,6,48),i===1?bronze:silver,0,1.10,0,'orbital_ring');orbit.rotation.set(.45+i*.50,i*.65,0);
+      const orbit=add(group,new T.TorusGeometry(.30+i*.044,.014,6,48),orbitSilver,0,1.10,0,'orbital_ring');orbit.rotation.set(.45+i*.50,i*.65,0);
     }
     for(let i=0;i<8;i++) {
       const a=i*Math.PI/4;
@@ -237,17 +238,29 @@ const bosses = {
       cylinder(group,.14,.14,.07,.49,bronze,12,x,z,'piston_collar');
     }
     box(group,1.22,.19,1.16,0,.59,0,iron,'forge_floor');
-    box(group,1.07,.68,.87,0,.98,-.07,plate,'armour_firebox');
+    const boiler = cylinder(group,.56,.62,.68,.98,plate,20,0,-.06,'armour_firebox'); boiler.scale.z=.82;
+    const cap=add(group,new T.SphereGeometry(.62,24,12,0,Math.PI*2,0,Math.PI/2),plate,0,1.29,-.06,'arched_boiler');cap.scale.set(1,.42,.82);
+    for(const y of [.70,1.28]) { const belt=ring(group,.59,.025,y,bronze);belt.position.z=-.06;belt.scale.z=.82; }
+    for(let i=0;i<12;i++) {const a=i*Math.PI/6;add(group,new T.SphereGeometry(.033,8,6),bronze,Math.sin(a)*.585,1.30,-.06+Math.cos(a)*.48,'boiler_rivet');}
+    for (const side of [-1,1]) {
+      const rib=new T.CatmullRomCurve3([new T.Vector3(side*.56,1.31,-.06),new T.Vector3(side*.44,1.47,-.06),new T.Vector3(side*.23,1.53,-.06)]);
+      add(group,new T.TubeGeometry(rib,14,.025,6,false),bronze,0,0,0,'boiler_crown_rib');
+    }
+    const hearth=cylinder(group,.24,.26,.07,1.53,iron,24,0,.12,'hearth_mouth');hearth.rotation.x=.12;
+    const hearthRim=ring(group,.25,.028,1.57,bronze);hearthRim.position.z=.12;
+    cylinder(group,.19,.19,.018,1.571,ember,24,0,.12,'overhead_ember');
+    for(let i=0;i<7;i++) {const a=i*Math.PI*2/7;add(group,new T.IcosahedronGeometry(.052,0),heart,Math.sin(a)*.12,1.59,.12+Math.cos(a)*.12,'hearth_coal');}
+    for(const side of [-1,1]) line(group,[side*.19,1.61,-.05],[side*.19,1.61,.29],.018,iron,'hearth_grate');
     box(group,.80,.41,.025,0,.91,.377,iron,'recessed_firebox');
     box(group,.63,.29,.028,0,.91,.397,heart,'living_coals');
     for(let i=-3;i<=3;i++) line(group,[i*.10,.72,.43],[i*.10,1.11,.43],.022,iron,'fire_grate');
     for(const x of [-.47,.47]) for(const y of [.72,1.15]) add(group,new T.SphereGeometry(.042,8,6),bronze,x,y,.43,'firebox_rivet');
-    box(group,1.20,.13,1.06,0,1.36,-.07,iron,'forge_lintel');
+    box(group,.91,.10,.14,0,1.24,.39,bronze,'arched_firebox_lintel');
     for(const x of [-.34,0,.34]) {
-      cylinder(group,.105,.14,x===0?.65:.42,x===0?1.72:1.61,iron,12,x,-.22,'chimney');
-      cylinder(group,.14,.14,.05,x===0?2.05:1.83,bronze,12,x,-.22,'chimney_lip');
-      cylinder(group,.09,.09,.012,x===0?2.075:1.855,ember,12,x,-.22,'chimney_glow');
-      for(let i=0;i<3;i++) cylinder(group,.127,.127,.035,1.45+i*.11,plate,12,x,-.22,'chimney_band');
+      cylinder(group,.105,.14,x===0?.65:.42,x===0?1.72:1.61,iron,12,x,-.40,'chimney');
+      cylinder(group,.14,.14,.05,x===0?2.05:1.83,bronze,12,x,-.40,'chimney_lip');
+      cylinder(group,.09,.09,.012,x===0?2.075:1.855,ember,12,x,-.40,'chimney_glow');
+      for(let i=0;i<3;i++) cylinder(group,.127,.127,.035,1.45+i*.11,plate,12,x,-.40,'chimney_band');
     }
     for(const side of [-1,1]) {
       for(let i=0;i<5;i++) {const fold=box(group,.12,.36+i%2*.045,.54,side*(.58+i*.055),.96,-.03,i%2?iron:bronze,'bellows_fold');fold.rotation.z=side*.06;}
@@ -308,7 +321,9 @@ async function save(id, source) {
   let triangles = 0;
   for (const [name, batch] of batches) {
     const merged = mergeVertices(mergeGeometries(batch.geometries), 1e-6);
-    const mesh = new T.Mesh(merged, batch.material); mesh.name = name; group.add(mesh);
+    const mesh = new T.Mesh(merged, batch.material); mesh.name = name;
+    if (name === 'oracle_orbits') { merged.translate(0, -1.1, 0); mesh.position.y = 1.1; }
+    group.add(mesh);
     triangles += (merged.index?.count ?? merged.attributes.position.count) / 3;
     batch.geometries.forEach(geometry => geometry.dispose());
   }

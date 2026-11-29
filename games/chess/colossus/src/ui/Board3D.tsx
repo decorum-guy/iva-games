@@ -225,6 +225,8 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
       if (boss.id === 'furnace') motion.current.scale.y = 1 + Math.max(0, idle) * .012;
     }
     if (floating.current) { floating.current.style.opacity = String(reduced ? time < .85 ? 1 : 0 : Math.max(0, 1 - time / .95)); floating.current.style.transform = reduced ? 'none' : `translateY(${-time * 17}px)`; }
+    const orbit = model.getObjectByName('oracle_orbits');
+    if (orbit) orbit.rotation.y = reduced || boss.hp <= 0 ? 0 : clock.elapsedTime * (rest ? .12 : .28);
     eachMaterial(model, material => {
       const color = material.userData.baseEmissive as T.Color | undefined;
       if (color) material.emissive.copy(color);

@@ -69,7 +69,7 @@ describe('telegraphed expansion geometry', () => {
     state.intent = planned(state, 3).find(plan => plan.steps[0].path?.[0] === sq('f4'))!;
     expect(state.intent).toBeDefined();
     const preview = previewResponse(state);
-    expect(preview.damage.rook).toBe(1);
+    expect(preview.damage.rook).toBe(2);
     expect(preview.damage.queen).toBe(0);
     expect(preview.state.boss.anchor).toBe(sq('e6'));
     expect(preview.blockedSteps).toEqual([0, 1]);
