@@ -46,12 +46,19 @@ function useLoop(name: string | null, gainValue: number, ready: boolean, playbac
     return () => { active = false; source?.stop(); source?.disconnect(); gain.disconnect(); };
   }, [name, gainValue, ready, playbackRate]);
 }
-export function useShiftAudio(view: ShiftView | null, preferences: Preferences) {
+export function useShiftAudio(view: ShiftView | null, preferences: Preferences, enabled = true) {
   const last = useRef(new Set<string>()), initialized = useRef(false);
   const [ready, setReady] = useState(context?.state === 'running');
+  const [visible, setVisible] = useState(() => !document.hidden);
+  const audible = enabled && visible;
   const owner = useRef<AudioOwner>({ active: false, generation: 0, voices: new Set(), queue: Promise.resolve() });
-  const latest = useRef({ view, volume: preferences.volume, ready });
-  latest.current = { view, volume: preferences.volume, ready };
+  const latest = useRef({ view, volume: preferences.volume, ready, audible });
+  latest.current = { view, volume: preferences.volume, ready, audible };
+  useEffect(() => {
+    const visibility = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, []);
   useEffect(() => {
     const enabled = () => setReady(context?.state === 'running');
     window.addEventListener('shift-audio-ready', enabled);
@@ -63,16 +70,16 @@ export function useShiftAudio(view: ShiftView | null, preferences: Preferences) 
   }, [view?.round, view?.self.controllerEpoch]);
   useEffect(() => {
     const scope = owner.current;
-    if (preferences.volume <= 0) invalidate(scope);
+    if (preferences.volume <= 0 || !audible) invalidate(scope);
     else for (const voice of scope.voices) voice.gain.gain.value = preferences.volume * voice.factor;
-  }, [preferences.volume]);
+  }, [preferences.volume, audible]);
   useEffect(() => {
     if (!view) return;
     if (!initialized.current) { for (const e of view.events) last.current.add(e.id); initialized.current = true; }
     for (const event of view.events) {
       if (last.current.has(event.id)) continue;
       last.current.add(event.id);
-      if (!context || !ready || !preferences.volume || view.tick - event.tick > 20) continue;
+      if (!context || !ready || !audible || !preferences.volume || view.tick - event.tick > 20) continue;
       const name = sounds[event.kind]; if (!name) continue;
       // Only the recipient's permitted event feed supplies audio positions.
       const self = view.actors.find(actor => actor.seatId === view.self.seatId);
@@ -88,7 +95,7 @@ export function useShiftAudio(view: ShiftView | null, preferences: Preferences) 
       const decoded = Promise.all(parts.map(part => buffer(part.name))).catch(() => null);
       const valid = () => {
         const current = latest.current;
-        return scope.active && scope.generation === generation && context?.state === 'running' && current.ready && current.volume > 0 &&
+        return scope.active && scope.generation === generation && context?.state === 'running' && current.ready && current.audible && current.volume > 0 &&
           current.view?.round === event.round && current.view.self.controllerEpoch === epoch &&
           current.view.tick - event.tick <= 20 && performance.now() <= deadline;
       };
@@ -107,11 +114,11 @@ export function useShiftAudio(view: ShiftView | null, preferences: Preferences) 
       }).catch(() => {});
     }
     if (last.current.size > 3000) last.current = new Set(view.events.map(e => e.id));
-  }, [view, preferences.volume, ready]);
+  }, [view, preferences.volume, ready, audible]);
   const active = view?.phase === 'active' && !view.recoveryTicksRemaining;
   const charging = active && view.actors.some(actor => actor.team === view.self.team && actor.chargeTicks > 0);
   const moving = view?.motion && view.phase !== 'finished' && !view.recoveryTicksRemaining;
-  useLoop(view?.settings.arena && view.phase !== 'finished' ? `${view.settings.arena}-loop` : null, preferences.ambience * .3, ready);
-  useLoop(moving ? 'shift-move' : null, preferences.volume * .42, ready, view?.self.role === 'navigator' ? 1.07 : 1);
-  useLoop(charging ? 'charge' : null, preferences.volume * .82, ready);
+  useLoop(view?.settings.arena && view.phase !== 'finished' ? `${view.settings.arena}-loop` : null, preferences.ambience * .3, ready && audible);
+  useLoop(moving ? 'shift-move' : null, preferences.volume * .42, ready && audible, view?.self.role === 'navigator' ? 1.07 : 1);
+  useLoop(charging ? 'charge' : null, preferences.volume * .82, ready && audible);
 }

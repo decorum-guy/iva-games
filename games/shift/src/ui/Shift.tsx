@@ -129,7 +129,7 @@ function MatchShell({ session, preferences: p, change, exit, rematch, rematchRea
   useEffect(() => { setSelected(null); selectedRef.current = null; keys.current.clear(); fire.current = false; input(); }, [view?.round, view?.self.role, input]);
   useEffect(() => { if (session.receipt) setNotice(session.receipt.accepted ? '' : rejectCopy(p.lang, session.receipt.reason)); }, [session.receipt, p.lang]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 3300); return () => clearTimeout(timer); }, [notice]);
-  useShiftAudio(view, p);
+  useShiftAudio(view, p, session.connected && !(local && (paused || !!modal)));
   if (!view) return <div className="shift-root shift-loading"><Logo lang={l} /><span className="shift-loading-mark" /><p>{t('Подключаемся к этажу…', 'Connecting to the floor…')}</p><button className="shift-button subtle" onClick={exit}>{t('К комнатам', 'Back to rooms')}</button></div>;
   const self = view.actors.find(a => a.seatId === view.self.seatId), navigator = view.self.role === 'navigator';
   const seconds = Math.max(0, Math.ceil((view.phaseEndsAtTick - view.tick) / 30));
