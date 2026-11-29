@@ -16,7 +16,7 @@ describe('tutorial-only Warden', () => {
     expect(validateState(state)).toEqual([]);
     expect(planIntent(state)).toEqual(planIntent(publicView(state)));
     expect(restoreGame(JSON.parse(JSON.stringify(state)))).toEqual(state);
-    expect(HUNT_BOSSES).toEqual(['regent', 'spire', 'archivist']);
+    expect(HUNT_BOSSES).toEqual(['regent', 'spire', 'archivist', 'leviathan', 'oracle', 'furnace']);
     expect(CAMPAIGN_BOSSES).not.toContain('sentinel');
     expect(Object.keys(BOSS_BEHAVIORS).sort()).toEqual(Object.keys(BOSSES).sort());
     expect(Object.values(BOSSES).filter(b => !b.tutorialOnly).map(b => b.id)).toEqual(HUNT_BOSSES);

@@ -101,6 +101,42 @@
     "archivist_border": {
       "file": "archivist_border.svg",
       "sha256": "055eceab1de9ad7c5d3870414e360e8454de97e137cfa5c9db8ede71d804b344"
+    },
+    "leviathan_crosswake": {
+      "file": "leviathan_crosswake.svg",
+      "sha256": "4cdc4538f52bcca1c775c189ea4c5d6b4f7292795df51f55eb588c9945263ef0"
+    },
+    "leviathan_riptide": {
+      "file": "leviathan_riptide.svg",
+      "sha256": "dd8d76745a058051cccbb774a68859cd4f01a8ac9d81aea826a7738abc390010"
+    },
+    "leviathan_breach": {
+      "file": "leviathan_breach.svg",
+      "sha256": "beb212fb7b796b143f8bc6e683f9c97108317aae20fc2f6d26679db9d1a1aeff"
+    },
+    "oracle_prism": {
+      "file": "oracle_prism.svg",
+      "sha256": "c9c82a9113ee40148e05002204dddd85dbff521c82aaa95abc295587007288a2"
+    },
+    "oracle_eclipse": {
+      "file": "oracle_eclipse.svg",
+      "sha256": "fa96d0ed127c759f3ca391ddbd8f346048eba68cec30c01b1746545ba9f6fc84"
+    },
+    "oracle_refraction": {
+      "file": "oracle_refraction.svg",
+      "sha256": "e0081bb01dd4797fdbe188a27102884be6da583925e22c996599e8020c8c4872"
+    },
+    "furnace_cinders": {
+      "file": "furnace_cinders.svg",
+      "sha256": "cea3613b1515b5fc76d13b959034f741301d71c091cb28933d50bc141701fc72"
+    },
+    "furnace_bellows": {
+      "file": "furnace_bellows.svg",
+      "sha256": "837d43a802a4c26cb4366e9bd2495e022e0e385f89114a04095327cdf6481399"
+    },
+    "furnace_eruption": {
+      "file": "furnace_eruption.svg",
+      "sha256": "0a057029523a9d8c86eacf397d1332d7b2a01c37b4a134041e9840de189d208a"
     }
   }
 }

@@ -1,0 +1,1661 @@
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+import {
+  applyCommand,
+  createInitialState,
+  file,
+  frozen,
+  inCheck,
+  legalActions,
+  opposite,
+  pieceAt,
+  projectState,
+  rank,
+} from "../core";
+import type {
+  Action,
+  CardAction,
+  Command,
+  GameEvent,
+  GameState,
+  Promotion,
+  Square,
+} from "../core";
+import { LEVELS } from "../engine/search";
+import {
+  adoptRoomSnapshot,
+  createRoom,
+  joinRoom,
+  newToken,
+  readRoom,
+  sendCommand,
+} from "../online/client";
+import type { RoomCredentials, RoomSnapshot } from "../online/protocol";
+import { Board2D } from "./Board2D";
+import { PlayingCard } from "./Card";
+import {
+  CARD_TEXT,
+  PIECES,
+  sideName,
+  tr,
+  turnsLabel,
+  effectDeadline,
+} from "./text";
+import { playEvents, sound, unlockAudio } from "./audio";
+import { LESSONS, lessonState, lessonText } from "./tutorial";
+import {
+  lastSessionIsOnline,
+  rememberSession,
+  readCredentials,
+  readPreferences,
+  readSave,
+  writeCredentials,
+  writePreferences,
+  writeSave,
+} from "./storage";
+import type { Save } from "./storage";
+const Board3D = lazy(() => import("./Board3D"));
+class SceneBoundary extends Component<
+  { children: ReactNode; onError: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+function Modal({
+  children,
+  title,
+  onClose,
+}: {
+  children: ReactNode;
+  title: string;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="wc-modal"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <button onClick={onClose} aria-label="Close / Закрыть">
+          ×
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+export default function App() {
+  const [prefs, setPrefs] = useState(readPreferences),
+    [saved, setSaved] = useState<Save | null>(readSave),
+    [state, setState] = useState<GameState | null>(
+      () => readSave()?.state ?? null,
+    ),
+    [mode, setMode] = useState<"bot" | "hotseat" | "online">(() =>
+      lastSessionIsOnline() ? "online" : (readSave()?.mode ?? "bot"),
+    ),
+    [screen, setScreen] = useState<"home" | "play">("home"),
+    [modal, setModal] = useState<
+      | "settings"
+      | "rules"
+      | "friend"
+      | "new"
+      | "menu"
+      | "replace"
+      | "draw"
+      | null
+    >(null),
+    [history, setHistory] = useState<GameState[]>(
+      () => readSave()?.history ?? [],
+    );
+  const [credentials, setCredentials] = useState<RoomCredentials | null>(
+      readCredentials,
+    ),
+    [room, setRoom] = useState<RoomSnapshot | null>(null),
+    [roomInput, setRoomInput] = useState(
+      () => new URLSearchParams(location.search).get("room") ?? "",
+    ),
+    [networkBusy, setNetworkBusy] = useState(false),
+    [networkError, setNetworkError] = useState(""),
+    [onlinePending, setOnlinePending] = useState<{
+      id: string;
+      revision: number;
+      command: Command;
+    } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null),
+    [cardId, setCardId] = useState<string | null>(null),
+    [target, setTarget] = useState<Square | null>(null),
+    [firstId, setFirstId] = useState<string | null>(null),
+    [axis, setAxis] = useState<"file" | "rank">("rank"),
+    [shift, setShift] = useState<-1 | 1>(1),
+    [pending, setPending] = useState<Action[] | null>(null),
+    [promotion, setPromotion] = useState<Promotion>("queen"),
+    [lastEvents, setLastEvents] = useState<GameEvent[]>([]),
+    [curtain, setCurtain] = useState(false),
+    [hotseatFlipped, setHotseatFlipped] = useState(false),
+    [botThinking, setBotThinking] = useState(false),
+    [lesson, setLesson] = useState<number | null>(null),
+    [lessonDone, setLessonDone] = useState(false),
+    [toast, setToast] = useState("");
+  const activeSession = useRef<RoomCredentials | null>(credentials);
+  const adoptRoom = useCallback(
+    (next: RoomSnapshot, requested: RoomCredentials) => {
+      setRoom((current) =>
+        adoptRoomSnapshot(current, next, activeSession.current, requested),
+      );
+    },
+    [],
+  );
+  const [newMode, setNewMode] = useState<"bot" | "hotseat">("bot");
+  const tutorialReturn = useRef<"bot" | "hotseat" | "online">("bot");
+  const lang = prefs.lang,
+    t = (ru: string, en: string) => tr(lang, ru, en),
+    tutorial = lesson !== null;
+  const activeState = state ?? createInitialState(1);
+  const view = useMemo(
+    () =>
+      mode === "online" && room
+        ? room.state
+        : projectState(
+            activeState,
+            mode === "bot" && !tutorial ? "white" : activeState.side,
+          ),
+    [activeState, mode, room, tutorial],
+  );
+  const selectedCard = view.hand.find((c) => c.id === cardId),
+    cardType = selectedCard?.type,
+    cardInfo = cardType ? CARD_TEXT[cardType] : null;
+  const actions = view.legalActions,
+    ours = view.viewer === view.side,
+    canAct =
+      screen === "play" &&
+      ours &&
+      !view.outcome &&
+      !curtain &&
+      !botThinking &&
+      !networkBusy &&
+      !onlinePending &&
+      !lessonDone &&
+      (mode !== "online" || room?.status === "playing");
+  const clearChoice = useCallback(() => {
+    setSelected(null);
+    setCardId(null);
+    setTarget(null);
+    setFirstId(null);
+    setPending(null);
+    setPromotion("queen");
+  }, []);
+  useEffect(() => {
+    const invitation = new URLSearchParams(location.search).get("room");
+    if (!invitation) return;
+    if (credentials?.roomId === invitation) {
+      setMode("online");
+      setScreen("play");
+    } else setModal("friend");
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    writePreferences(prefs);
+  }, [prefs, lang]);
+  useEffect(() => {
+    if (state && !tutorial && mode !== "online") {
+      const save: Save = {
+        version: 1,
+        state,
+        mode,
+        level: prefs.level,
+        history,
+      };
+      if (!writeSave(save))
+        setToast(
+          tr(
+            prefs.lang,
+            "Не удалось сохранить на устройстве. Освободите место.",
+            "Could not save on this device. Free some storage.",
+          ),
+        );
+      setSaved(save);
+    }
+  }, [state, mode, prefs.level, history, tutorial]);
+  useEffect(() => {
+    const lose = () => {
+      setPrefs((p) => ({ ...p, view: "2d" }));
+      setToast(
+        tr(lang, "Включена плоская доска", "Switched to the flat board"),
+      );
+    };
+    document.addEventListener("wildcard-context-lost", lose);
+    return () => document.removeEventListener("wildcard-context-lost", lose);
+  }, [lang]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 5000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    if (!credentials || mode !== "online" || screen !== "play") return;
+    let disposed = false;
+    const poll = async () => {
+      try {
+        const next = await readRoom(credentials);
+        if (!disposed) {
+          adoptRoom(next, credentials);
+          setNetworkError("");
+        }
+      } catch {
+        if (!disposed) setNetworkError("network");
+      }
+    };
+    void poll();
+    const id = setInterval(() => void poll(), 1100);
+    return () => {
+      disposed = true;
+      clearInterval(id);
+    };
+  }, [credentials, mode, screen]);
+  useEffect(() => {
+    clearChoice();
+  }, [view.turnSerial, clearChoice]);
+  const handleCommandError = useCallback(
+    async (error: unknown, requested: RoomCredentials) => {
+      if (
+        activeSession.current?.token !== requested.token ||
+        activeSession.current?.roomId !== requested.roomId
+      )
+        return;
+      if (error instanceof Error && error.message === "conflict") {
+        try {
+          adoptRoom(await readRoom(requested), requested);
+          setOnlinePending(null);
+          setNetworkError("");
+          setToast(
+            tr(
+              lang,
+              "Позиция обновилась. Выберите ход заново.",
+              "The position changed. Choose your move again.",
+            ),
+          );
+          return;
+        } catch {
+          /* The unacknowledged command remains available for recovery. */
+        }
+      }
+      setNetworkError("network");
+    },
+    [adoptRoom, lang],
+  );
+  const commit = useCallback(
+    async (command: Command) => {
+      unlockAudio();
+      clearChoice();
+      if (mode === "online" && credentials && room) {
+        const item = {
+          id: crypto.randomUUID(),
+          revision: room.revision,
+          command,
+        };
+        setOnlinePending(item);
+        setNetworkBusy(true);
+        try {
+          const next = await sendCommand(
+            credentials,
+            item.revision,
+            item.command,
+            item.id,
+          );
+          adoptRoom(next, credentials);
+          setOnlinePending(null);
+          setNetworkError("");
+          if (prefs.volume) void sound("chipLay1", prefs.volume * 0.6);
+        } catch (error) {
+          await handleCommandError(error, credentials);
+        } finally {
+          setNetworkBusy(false);
+        }
+        return;
+      }
+      if (!state) return;
+      if (tutorial && command.type === "play") {
+        const type = state.hands[state.side].find(
+          (c) => c.id === command.cardId,
+        )?.type;
+        const intended =
+          type === LESSONS[lesson!].card &&
+          (lesson !== 1 || command.move?.to === "d3") &&
+          (lesson !== 2 || command.targetId === "br") &&
+          (lesson !== 3 || (command.axis === "rank" && command.line === 2)) &&
+          (lesson !== 4 || command.targetId === "wn") &&
+          (lesson !== 5 || command.line === 2) &&
+          (lesson !== 6 ||
+            ([command.targetId, command.secondId].includes("wp") &&
+              [command.targetId, command.secondId].includes("br")));
+        if (!intended) {
+          setToast(
+            tr(
+              lang,
+              "Попробуйте действие из подсказки урока.",
+              "Try the action described in the lesson.",
+            ),
+          );
+          return;
+        }
+      }
+      try {
+        const actor =
+          mode === "bot" && command.type === "resign" ? "white" : state.side;
+        const transition = applyCommand(state, command, actor);
+        if (!tutorial) setHistory((h) => [...h, state].slice(-8));
+        setState(transition.state);
+        setLastEvents(transition.events);
+        playEvents(transition.events, prefs.volume);
+        if (tutorial && command.type === "play") setLessonDone(true);
+        if (mode === "hotseat" && !tutorial && !transition.state.outcome)
+          setCurtain(true);
+      } catch {
+        setToast(
+          tr(
+            lang,
+            "Этот ход не разрешён. Выберите другой.",
+            "That action is not legal. Choose another.",
+          ),
+        );
+      }
+    },
+    [
+      mode,
+      credentials,
+      room,
+      state,
+      tutorial,
+      lesson,
+      prefs.volume,
+      lang,
+      clearChoice,
+    ],
+  );
+  useEffect(() => {
+    if (
+      mode !== "bot" ||
+      tutorial ||
+      screen !== "play" ||
+      !state ||
+      state.side !== "black" ||
+      state.outcome ||
+      modal
+    )
+      return;
+    setBotThinking(true);
+    const worker = new Worker(
+        new URL("../engine/search.worker.ts", import.meta.url),
+        { type: "module" },
+      ),
+      id = state.turnSerial;
+    let cancelled = false;
+    worker.onmessage = (event) => {
+      if (cancelled || event.data.id !== id) return;
+      setBotThinking(false);
+      if (event.data.action) void commit(event.data.action);
+    };
+    worker.onerror = () => {
+      if (!cancelled) {
+        setBotThinking(false);
+        const fallback = legalActions(state)[0];
+        if (fallback) void commit(fallback);
+      }
+    };
+    const timer = setTimeout(
+      () =>
+        worker.postMessage({
+          id,
+          view: projectState(state, "black"),
+          level: prefs.level,
+          seed: state.turnSerial * 7919 + 41,
+        }),
+      450,
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      worker.terminate();
+      setBotThinking(false);
+    };
+  }, [state, mode, tutorial, screen, prefs.level, modal, commit]);
+  function newGame(nextMode: "bot" | "hotseat") {
+    rememberSession("local");
+    setHotseatFlipped(false);
+    setMode(nextMode);
+    setState(createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]));
+    setHistory([]);
+    setLesson(null);
+    setLessonDone(false);
+    setCurtain(nextMode === "hotseat");
+    setLastEvents([]);
+    setModal(null);
+    setScreen("play");
+    clearChoice();
+    if (prefs.volume) void sound("cardShuffle", prefs.volume * 0.6);
+  }
+  function startRequest(nextMode: "bot" | "hotseat") {
+    if (saved && !saved.state.outcome) {
+      setNewMode(nextMode);
+      setModal("replace");
+    } else newGame(nextMode);
+  }
+  function leaveTutorial() {
+    setLesson(null);
+    setLessonDone(false);
+    setState(saved?.state ?? null);
+    setMode(
+      tutorialReturn.current === "online" ? "online" : (saved?.mode ?? "bot"),
+    );
+    setHistory(saved?.history ?? []);
+    setScreen(tutorialReturn.current === "online" ? "play" : "home");
+    clearChoice();
+  }
+  function startLesson(index: number) {
+    if (lesson === null) tutorialReturn.current = mode;
+    setMode("hotseat");
+    setLesson(index);
+    setLessonDone(false);
+    setState(lessonState(index));
+    setLastEvents([]);
+    setCurtain(false);
+    setModal(null);
+    setScreen("play");
+    clearChoice();
+  }
+  function continueGame() {
+    if (mode === "online" && credentials) {
+      setMode("online");
+    } else if (saved) {
+      setState(saved.state);
+      setMode(saved.mode);
+      setHistory(saved.history);
+      setCurtain(saved.mode === "hotseat");
+    }
+    setScreen("play");
+    setModal(null);
+  }
+  function cardActions(): CardAction[] {
+    return actions
+      .filter(
+        (a): a is CardAction =>
+          a.type === "play" &&
+          view.hand.find((c) => c.id === a.cardId)?.type === cardType,
+      )
+      .map((a) => ({ ...a, cardId: cardId! }));
+  }
+  function chooseResults(choices: Action[]) {
+    if (!choices.length) return;
+    setPending(choices);
+    setPromotion("queen");
+  }
+  function chooseSquare(square: Square) {
+    if (!canAct) return;
+    const p = pieceAt(view, square);
+    if (cardType) {
+      let list = cardActions();
+      if (cardType === "quarantine" && !target) {
+        if (list.some((a) => a.target === square)) {
+          setTarget(square);
+          setSelected(null);
+        }
+        return;
+      }
+      if (cardType === "cryo" || cardType === "debt") {
+        chooseResults(list.filter((a) => a.targetId === p?.id));
+        setFirstId(p?.id ?? null);
+        return;
+      }
+      if (cardType === "front") {
+        chooseResults(
+          list.filter(
+            (a) =>
+              a.axis === axis &&
+              a.line === (axis === "file" ? file(square) : rank(square)),
+          ),
+        );
+        setTarget(square);
+        return;
+      }
+      if (cardType === "tectonic") {
+        chooseResults(
+          list.filter((a) => a.line === rank(square) && a.direction === shift),
+        );
+        setTarget(square);
+        return;
+      }
+      if (cardType === "fate") {
+        if (!firstId) {
+          if (p && list.some((a) => a.targetId === p.id || a.secondId === p.id))
+            setFirstId(p.id);
+        } else if (p?.id === firstId) {
+          setFirstId(null);
+          setPending(null);
+        } else
+          chooseResults(
+            list.filter(
+              (a) =>
+                (a.targetId === firstId && a.secondId === p?.id) ||
+                (a.secondId === firstId && a.targetId === p?.id),
+            ),
+          );
+        return;
+      }
+      list = list.filter(
+        (a) => cardType !== "quarantine" || a.target === target,
+      );
+      if (selected) {
+        const choices = list.filter(
+          (a) => a.move?.pieceId === selected && a.move.to === square,
+        );
+        if (choices.length) {
+          chooseResults(choices);
+          return;
+        }
+      }
+      if (p?.side === view.side && list.some((a) => a.move?.pieceId === p.id))
+        setSelected(p.id);
+    } else {
+      if (selected) {
+        const choices = actions.filter(
+          (a) => a.type === "move" && a.pieceId === selected && a.to === square,
+        );
+        if (choices.length) {
+          if (choices.length === 1) void commit(choices[0]);
+          else chooseResults(choices);
+          return;
+        }
+      }
+      setSelected(p?.side === view.side && !frozen(view, p.id) ? p.id : null);
+    }
+  }
+  const targets = useMemo(() => {
+    if (!canAct) return [];
+    if (!cardType)
+      return actions
+        .filter((a) => a.type === "move" && a.pieceId === selected)
+        .map((a) => (a.type === "move" ? a.to : ""));
+    const list = cardActions();
+    const preview = pending?.[0];
+    if (preview?.type === "play" && !preview.move) {
+      return view.pieces
+        .filter((p) =>
+          cardType === "front"
+            ? p.type !== "king" &&
+              (preview.axis === "file" ? file(p.square) : rank(p.square)) ===
+                preview.line
+            : cardType === "tectonic"
+              ? rank(p.square) === preview.line
+              : p.id === preview.targetId || p.id === preview.secondId,
+        )
+        .map((p) => p.square);
+    }
+    if (cardType === "quarantine" && !target)
+      return [...new Set(list.map((a) => a.target!))];
+    if (cardType === "reverse" || cardType === "quarantine")
+      return list
+        .filter(
+          (a) =>
+            (cardType !== "quarantine" || a.target === target) &&
+            a.move?.pieceId === selected,
+        )
+        .map((a) => a.move!.to);
+    if (cardType === "cryo" || cardType === "debt")
+      return list.map(
+        (a) => view.pieces.find((p) => p.id === a.targetId)!.square,
+      );
+    if (cardType === "fate")
+      return view.pieces
+        .filter(
+          (p) =>
+            p.id !== firstId &&
+            list.some((a) =>
+              firstId
+                ? (a.targetId === firstId && a.secondId === p.id) ||
+                  (a.secondId === firstId && a.targetId === p.id)
+                : a.targetId === p.id || a.secondId === p.id,
+            ),
+        )
+        .map((p) => p.square);
+    return view.pieces
+      .filter((p) =>
+        list.some((a) =>
+          cardType === "front"
+            ? a.axis === axis &&
+              a.line === (axis === "file" ? file(p.square) : rank(p.square))
+            : a.direction === shift && a.line === rank(p.square),
+        ),
+      )
+      .map((p) => p.square);
+  }, [
+    actions,
+    selected,
+    cardType,
+    target,
+    firstId,
+    axis,
+    shift,
+    canAct,
+    cardId,
+    pending,
+  ]);
+  const pendingAction =
+    pending?.find(
+      (a) =>
+        (a.type === "move"
+          ? a.promotion
+          : (a.move?.promotion ?? Object.values(a.promotions ?? {})[0])) ===
+        promotion,
+    ) ?? pending?.[0];
+  const hasPromotion = !!pending?.some((a) =>
+    a.type === "move"
+      ? a.promotion
+      : a.move?.promotion || Object.keys(a.promotions ?? {}).length,
+  );
+  const boardProps = {
+    view,
+    lang,
+    selected: firstId ?? selected,
+    targets,
+    onSquare: chooseSquare,
+    flipped:
+      mode === "online"
+        ? view.viewer === "black"
+        : mode === "hotseat" && !tutorial && hotseatFlipped,
+    lastSquares: lastEvents.flatMap((e) =>
+      [e.from, e.to].filter((s): s is string => !!s),
+    ),
+    disabled: !canAct,
+  };
+  async function connect(join: boolean) {
+    setNetworkBusy(true);
+    setNetworkError("");
+    try {
+      const pendingKey = "iva.wildcard.pending-room.v1",
+        intent = join ? roomInput.trim() : "create";
+      let savedPending: { intent: string; token: string } | null = null;
+      try {
+        savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
+      } catch {
+        /* A new invitation may be prepared. */
+      }
+      const token =
+        savedPending?.intent === intent ? savedPending.token : newToken();
+      localStorage.setItem(pendingKey, JSON.stringify({ intent, token }));
+      const next = join
+        ? await joinRoom(intent, token)
+        : await createRoom(token);
+      const c = {
+        roomId: next.roomId,
+        token: next.token ?? token,
+        side: next.side,
+      };
+      writeCredentials(c);
+      rememberSession("online");
+      activeSession.current = c;
+      setCredentials(c);
+      adoptRoom(next, c);
+      setOnlinePending(null);
+      setNetworkError("");
+      setMode("online");
+      setLesson(null);
+      setModal(null);
+      setScreen("play");
+      setCurtain(false);
+      localStorage.removeItem(pendingKey);
+    } catch {
+      setNetworkError("network");
+    } finally {
+      setNetworkBusy(false);
+    }
+  }
+  const title = t("Джокер", "Wildcard"),
+    unfinished =
+      (mode === "online" && !!credentials) || (!!saved && !saved.state.outcome);
+  return (
+    <main
+      className={`wc-app ${screen === "home" ? "is-home" : ""}`}
+      onPointerDown={() => unlockAudio()}
+    >
+      <header className="wc-topbar">
+        <a
+          className="wc-back"
+          href="/"
+          aria-label={t("Коллекция шахмат", "Chess collection")}
+        >
+          ‹ <span>Iva Games</span>
+        </a>
+        <button
+          className="wc-brand"
+          onClick={() => (screen === "play" ? setModal("menu") : undefined)}
+        >
+          <span>♧</span>
+          {title}
+        </button>
+        <div className="wc-tools">
+          <button
+            onClick={() =>
+              setPrefs((p) => ({ ...p, volume: p.volume ? 0 : 0.45 }))
+            }
+            aria-label={
+              prefs.volume
+                ? t("Выключить звук", "Mute sound")
+                : t("Включить звук", "Enable sound")
+            }
+          >
+            {prefs.volume ? "♪" : "♩"}
+          </button>
+          <button
+            onClick={() => setModal("settings")}
+            aria-label={t("Настройки", "Settings")}
+          >
+            ⚙
+          </button>
+          <button
+            onClick={() =>
+              setPrefs((p) => ({ ...p, lang: p.lang === "ru" ? "en" : "ru" }))
+            }
+          >
+            {lang === "ru" ? "EN" : "RU"}
+          </button>
+          {screen === "play" && (
+            <button onClick={() => setModal("menu")}>
+              {t("Меню", "Menu")}
+            </button>
+          )}
+        </div>
+      </header>
+      {screen === "home" ? (
+        <section className="wc-home">
+          <div className="wc-home-art" aria-hidden="true">
+            <div className="table-diamond">♧</div>
+            <div className="hero-cards">
+              {(["cryo", "fate", "debt"] as const).map((type) => (
+                <PlayingCard key={type} type={type} lang={lang} disabled />
+              ))}
+            </div>
+          </div>
+          <div className="wc-home-copy">
+            <h1>{t("Ваша следующая\nхитрость.", "Your next\ntrick.")}</h1>
+            <p>
+              {t(
+                "Знакомая доска. Семь карт, которые меняют её судьбу.",
+                "A familiar board. Seven cards that change its fate.",
+              )}
+            </p>
+            <button
+              className="primary"
+              onClick={() => (unfinished ? continueGame() : setModal("new"))}
+            >
+              {unfinished
+                ? t("Продолжить", "Continue")
+                : t("Новая партия", "New game")}
+            </button>
+            <div className="home-links">
+              <button onClick={() => startLesson(0)}>
+                {t("Обучение", "Tutorial")}
+              </button>
+              <button onClick={() => setModal("friend")}>
+                {t("С другом", "With a friend")}
+              </button>
+              <button onClick={() => setModal("settings")}>
+                {t("Настройки", "Settings")}
+              </button>
+            </div>
+            {saved?.state.outcome && (
+              <p className="last-result">
+                {t("Предыдущая партия завершена.", "Previous game finished.")}{" "}
+                <button onClick={continueGame}>
+                  {t("Посмотреть", "Review")}
+                </button>
+              </p>
+            )}
+            <button className="text-button" onClick={() => setModal("rules")}>
+              {t("Как играют в Джокер", "How to play Wildcard")}
+            </button>
+          </div>
+        </section>
+      ) : mode === "online" && !room ? (
+        <section className="online-loading">
+          <h2>{t("Возвращаемся за стол…", "Returning to your table…")}</h2>
+          <p>
+            {networkError
+              ? t(
+                  "Связь прервалась. Повторяем подключение.",
+                  "Connection interrupted. Reconnecting.",
+                )
+              : t("Восстанавливаем вашу партию.", "Restoring your game.")}
+          </p>
+          <button onClick={() => setModal("friend")}>
+            {t("С другом", "With a friend")}
+          </button>
+        </section>
+      ) : (
+        <section className="wc-game">
+          <div className="opponent-row">
+            <div>
+              <span className="player-token">
+                {view.viewer === "black" ? "♙" : "♟"}
+              </span>
+              <strong>
+                {mode === "bot"
+                  ? t("Иллюзионист", "The illusionist")
+                  : sideName(lang, opposite(view.viewer ?? view.side))}
+              </strong>
+              <small>
+                {mode === "bot"
+                  ? `${t("Уровень", "Level")} ${prefs.level}`
+                  : mode === "online"
+                    ? (room?.players[opposite(view.viewer ?? "white")]?.name ??
+                      t("Ожидание друга", "Waiting for friend"))
+                    : t("За одним столом", "At the same table")}
+              </small>
+            </div>
+            <div
+              className="enemy-cards"
+              aria-label={`${t("Карт соперника", "Opponent cards")}: ${view.handCounts[opposite(view.viewer ?? view.side)]}`}
+            >
+              {Array.from(
+                { length: view.handCounts[opposite(view.viewer ?? view.side)] },
+                (_, i) => (
+                  <i key={i}>♧</i>
+                ),
+              )}
+              <span>
+                {view.deckCounts[opposite(view.viewer ?? view.side)]}{" "}
+                {t("в колоде", "in deck")}
+              </span>
+            </div>
+          </div>
+          <div className="table-layout">
+            <div className="board-wrap">
+              {prefs.view === "3d" ? (
+                <SceneBoundary
+                  onError={() => setPrefs((p) => ({ ...p, view: "2d" }))}
+                >
+                  <Suspense
+                    fallback={
+                      <div className="board-loading">
+                        {t("Накрываем стол…", "Setting the table…")}
+                      </div>
+                    }
+                  >
+                    <Board3D {...boardProps} />
+                  </Suspense>
+                </SceneBoundary>
+              ) : (
+                <Board2D {...boardProps} />
+              )}
+              <button
+                className="view-switch"
+                onClick={() =>
+                  setPrefs((p) => ({
+                    ...p,
+                    view: p.view === "3d" ? "2d" : "3d",
+                  }))
+                }
+              >
+                {prefs.view === "3d" ? "2D" : "3D"}
+              </button>
+              {prefs.view === "3d" && (
+                <div className="keyboard-board">
+                  <Board2D {...boardProps} />
+                </div>
+              )}
+            </div>
+            <aside className="action-panel" aria-live="polite">
+              <div className="turn-label">
+                {view.outcome
+                  ? t("Партия завершена", "Game finished")
+                  : botThinking
+                    ? t("Иллюзионист думает…", "The illusionist is thinking…")
+                    : room?.status === "waiting" && mode === "online"
+                      ? t("Ждём друга", "Waiting for a friend")
+                      : sideName(lang, view.side) + t(" ходят", " to move")}
+                {inCheck(view, view.side) && !view.outcome && (
+                  <b>{t("Шах", "Check")}</b>
+                )}
+              </div>
+              {tutorial ? (
+                <div className="lesson">
+                  <span>
+                    {t("Урок", "Lesson")} {lesson! + 1} / {LESSONS.length}
+                  </span>
+                  <p>{lessonText(lesson!, lang, lessonDone)}</p>
+                  {lessonDone && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        lesson! + 1 < LESSONS.length
+                          ? startLesson(lesson! + 1)
+                          : leaveTutorial()
+                      }
+                    >
+                      {lesson! + 1 < LESSONS.length
+                        ? t("Дальше", "Next")
+                        : t("Завершить обучение", "Finish tutorial")}
+                    </button>
+                  )}
+                  <button className="text-button" onClick={leaveTutorial}>
+                    {t("Выйти из обучения", "Leave tutorial")}
+                  </button>
+                </div>
+              ) : null}
+              {view.outcome ? (
+                <div className="result-panel">
+                  <h2>
+                    {view.outcome.winner
+                      ? sideName(lang, view.outcome.winner) +
+                        t(" победили", " win")
+                      : t("Ничья", "Draw")}
+                  </h2>
+                  <p>
+                    {
+                      {
+                        checkmate: t("Мат", "Checkmate"),
+                        stalemate: t("Пат", "Stalemate"),
+                        resignation: t("Партия сдана", "Resignation"),
+                        agreement: t("По соглашению", "By agreement"),
+                        bareKings: t(
+                          "На доске только короли",
+                          "Only kings remain",
+                        ),
+                        repetition: t(
+                          "Повторение позиции",
+                          "Repeated position",
+                        ),
+                        fiftyMoves: t("Правило 50 ходов", "50-move rule"),
+                        seventyFiveMoves: t("Правило 75 ходов", "75-move rule"),
+                      }[view.outcome.reason]
+                    }
+                  </p>
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      mode === "online" ? void connect(false) : setModal("new")
+                    }
+                  >
+                    {t("Ещё партия", "Play again")}
+                  </button>
+                  <button onClick={() => setScreen("home")}>
+                    {t("К началу", "Back home")}
+                  </button>
+                </div>
+              ) : cardInfo && !lessonDone ? (
+                <>
+                  <h2>{cardInfo[lang][0]}</h2>
+                  {!tutorial && <p>{cardInfo[lang][1]}</p>}
+                  <span className="cost">{cardInfo[lang][2]}</span>
+                  {cardType === "front" && (
+                    <div className="segmented">
+                      <button
+                        className={axis === "rank" ? "active" : ""}
+                        onClick={() => {
+                          setAxis("rank");
+                          setPending(null);
+                        }}
+                      >
+                        {t("Ряд", "Rank")}
+                      </button>
+                      <button
+                        className={axis === "file" ? "active" : ""}
+                        onClick={() => {
+                          setAxis("file");
+                          setPending(null);
+                        }}
+                      >
+                        {t("Вертикаль", "File")}
+                      </button>
+                    </div>
+                  )}
+                  {cardType === "tectonic" && (
+                    <div className="segmented">
+                      <button
+                        className={shift === -1 ? "active" : ""}
+                        onClick={() => {
+                          setShift(-1);
+                          setPending(null);
+                        }}
+                      >
+                        ← {t("Влево", "Left")}
+                      </button>
+                      <button
+                        className={shift === 1 ? "active" : ""}
+                        onClick={() => {
+                          setShift(1);
+                          setPending(null);
+                        }}
+                      >
+                        {t("Вправо", "Right")} →
+                      </button>
+                    </div>
+                  )}
+                  <p className="next-action">
+                    {cardActions().length === 0
+                      ? t(
+                          "Сейчас нет допустимых целей.",
+                          "No legal targets right now.",
+                        )
+                      : pending
+                        ? t(
+                            "Проверьте цели и подтвердите карту.",
+                            "Review the targets and confirm the card.",
+                          )
+                        : cardType === "quarantine"
+                          ? target
+                            ? t(
+                                "Теперь выберите фигуру и её ход.",
+                                "Now choose a piece and its move.",
+                              )
+                            : t(
+                                "Выберите пустую клетку.",
+                                "Choose an empty square.",
+                              )
+                          : cardType === "fate"
+                            ? firstId
+                              ? t(
+                                  "Выберите вторую фигуру.",
+                                  "Choose the second piece.",
+                                )
+                              : t(
+                                  "Выберите первую фигуру.",
+                                  "Choose the first piece.",
+                                )
+                            : t(
+                                "Выберите подсвеченную цель.",
+                                "Choose a highlighted target.",
+                              )}
+                  </p>
+                  <button className="text-button" onClick={clearChoice}>
+                    {t("Отменить карту", "Cancel card")}
+                  </button>
+                </>
+              ) : !tutorial && !pending ? (
+                <p className="table-hint">
+                  {ours
+                    ? t(
+                        "Передвиньте фигуру или разыграйте карту из руки.",
+                        "Move a piece or play a card from your hand.",
+                      )
+                    : t(
+                        "Соперник выбирает ход.",
+                        "Your opponent is choosing a move.",
+                      )}
+                </p>
+              ) : null}
+              {pending && (
+                <div className="confirm-action">
+                  {hasPromotion && (
+                    <label>
+                      {t("Превращение", "Promotion")}
+                      <select
+                        aria-label={t("Превращение", "Promotion")}
+                        value={promotion}
+                        onChange={(e) =>
+                          setPromotion(e.target.value as Promotion)
+                        }
+                      >
+                        {(["queen", "rook", "bishop", "knight"] as const).map(
+                          (p) => (
+                            <option key={p} value={p}>
+                              {PIECES[lang][p]}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                  )}
+                  <p>
+                    {pendingAction?.type === "move"
+                      ? pendingAction.to
+                      : pendingAction?.move
+                        ? `${view.pieces.find((p) => p.id === pendingAction.move!.pieceId)?.square} → ${pendingAction.move.to}`
+                        : cardType === "tectonic"
+                          ? `${t("Ряд", "Rank")} ${pendingAction?.type === "play" ? (pendingAction.line ?? 0) + 1 : ""} ${shift === 1 ? "→" : "←"}`
+                          : t("Цель выбрана", "Target selected")}
+                  </p>
+                  {pendingAction?.type === "play" && !pendingAction.move && (
+                    <p className="action-preview">
+                      {view.pieces
+                        .filter((p) =>
+                          cardType === "front"
+                            ? p.type !== "king" &&
+                              (pendingAction.axis === "file"
+                                ? file(p.square)
+                                : rank(p.square)) === pendingAction.line
+                            : cardType === "tectonic"
+                              ? rank(p.square) === pendingAction.line
+                              : p.id === pendingAction.targetId ||
+                                p.id === pendingAction.secondId,
+                        )
+                        .map((p) =>
+                          cardType === "tectonic"
+                            ? `${p.square} → ${String.fromCharCode(p.square.charCodeAt(0) + (pendingAction.direction ?? 0))}${p.square[1]}`
+                            : p.square,
+                        )
+                        .join(" · ")}
+                    </p>
+                  )}
+                  <button
+                    className="primary"
+                    onClick={() => pendingAction && void commit(pendingAction)}
+                  >
+                    {t("Подтвердить", "Confirm")}
+                  </button>
+                  <button onClick={() => setPending(null)}>
+                    {t("Назад", "Back")}
+                  </button>
+                </div>
+              )}
+              {mode === "online" && !view.outcome && view.drawOffer && (
+                <div className="draw-offer">
+                  <p>
+                    {view.drawOffer === view.viewer
+                      ? t("Вы предложили ничью.", "You offered a draw.")
+                      : t(
+                          "Соперник предлагает ничью.",
+                          "Your opponent offers a draw.",
+                        )}
+                  </p>
+                  {view.drawOffer !== view.viewer && (
+                    <button
+                      className="primary"
+                      disabled={networkBusy}
+                      onClick={() => void commit({ type: "acceptDraw" })}
+                    >
+                      {t("Принять ничью", "Accept draw")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {!tutorial && view.effects.length > 0 && (
+                <details className="effects">
+                  <summary>
+                    {t("На доске", "On the board")} · {view.effects.length}
+                  </summary>
+                  {view.effects.map((e) => (
+                    <p key={e.id}>
+                      {e.kind === "quarantine"
+                        ? `◇ ${e.square}`
+                        : e.kind === "freeze"
+                          ? "❄"
+                          : "♠"}{" "}
+                      {e.pieceIds
+                        .map(
+                          (id) => view.pieces.find((p) => p.id === id)?.square,
+                        )
+                        .join(", ")}{" "}
+                      — {effectDeadline(lang, e.expires, view.turnSerial)}
+                    </p>
+                  ))}
+                </details>
+              )}
+              {mode === "online" && room?.status === "waiting" && (
+                <div className="invitation">
+                  <p>
+                    {t(
+                      "Отправьте другу ссылку на стол:",
+                      "Send your friend this table link:",
+                    )}
+                  </p>
+                  <input
+                    readOnly
+                    value={`${location.origin}/wildcard/?room=${room.roomId}`}
+                    aria-label={t("Ссылка приглашения", "Invitation link")}
+                  />
+                  <button
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(
+                          `${location.origin}/wildcard/?room=${room.roomId}`,
+                        )
+                        .then(() =>
+                          setToast(t("Ссылка скопирована", "Link copied")),
+                        )
+                    }
+                  >
+                    {t("Копировать", "Copy")}
+                  </button>
+                </div>
+              )}
+              {networkError && mode === "online" && (
+                <div className="network-error">
+                  <p>
+                    {t(
+                      "Связь прервалась. Партия сохранена.",
+                      "Connection interrupted. Your game is safe.",
+                    )}
+                  </p>
+                  {onlinePending && (
+                    <button
+                      disabled={networkBusy}
+                      onClick={async () => {
+                        if (!credentials) return;
+                        setNetworkBusy(true);
+                        try {
+                          adoptRoom(
+                            await sendCommand(
+                              credentials,
+                              onlinePending.revision,
+                              onlinePending.command,
+                              onlinePending.id,
+                            ),
+                            credentials,
+                          );
+                          setOnlinePending(null);
+                          setNetworkError("");
+                        } catch (error) {
+                          await handleCommandError(error, credentials);
+                        } finally {
+                          setNetworkBusy(false);
+                        }
+                      }}
+                    >
+                      {t("Повторить отправку", "Retry move")}
+                    </button>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+          <div className="hand-row">
+            <div className="hand-caption">
+              <strong>{t("Ваша рука", "Your hand")}</strong>
+              <span>
+                {view.deckCounts[view.viewer ?? view.side]}{" "}
+                {t("в колоде", "in deck")}
+              </span>
+              <small>
+                {t("Добор через", "Next draw in")}{" "}
+                {turnsLabel(lang, 6 - (view.turnSerial % 6))}
+              </small>
+            </div>
+            <div className="hand">
+              {!curtain &&
+                view.hand.map((card) => (
+                  <PlayingCard
+                    key={card.id}
+                    type={card.type}
+                    lang={lang}
+                    selected={cardId === card.id}
+                    disabled={!canAct}
+                    onClick={() => {
+                      clearChoice();
+                      if (cardId !== card.id) setCardId(card.id);
+                      if (prefs.volume)
+                        void sound("cardPlace2", prefs.volume * 0.4);
+                    }}
+                  />
+                ))}
+              {!view.hand.length && !curtain && (
+                <p>
+                  {t(
+                    "Рука пуста. Следите за раздачей.",
+                    "Your hand is empty. Watch for the next draw.",
+                  )}
+                </p>
+              )}
+            </div>
+          </div>
+          {curtain && (
+            <div className="privacy-curtain">
+              <span>♧</span>
+              <h2>{t("Передайте устройство", "Pass the device")}</h2>
+              <p>
+                {t("Следующий ход: ", "Next turn: ")}
+                {sideName(lang, view.side)}
+              </p>
+              <button
+                className="primary"
+                onClick={() => {
+                  setHotseatFlipped(view.side === "black");
+                  setCurtain(false);
+                }}
+              >
+                {t("Показать мою руку", "Show my hand")}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {toast && (
+        <div className="wc-toast" role="status">
+          {toast}
+        </div>
+      )}
+      {modal === "settings" && (
+        <Modal
+          title={t("Настройки", "Settings")}
+          onClose={() => setModal(null)}
+        >
+          <label>
+            {t("Язык", "Language")}
+            <select
+              value={lang}
+              onChange={(e) =>
+                setPrefs((p) => ({ ...p, lang: e.target.value as "ru" | "en" }))
+              }
+            >
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label>
+            {t("Громкость", "Volume")}
+            <input
+              type="range"
+              min="0"
+              max=".8"
+              step=".05"
+              value={prefs.volume}
+              onChange={(e) =>
+                setPrefs((p) => ({ ...p, volume: +e.target.value }))
+              }
+            />
+          </label>
+          <label>
+            {t("Доска", "Board")}
+            <select
+              value={prefs.view}
+              onChange={(e) =>
+                setPrefs((p) => ({ ...p, view: e.target.value as "3d" | "2d" }))
+              }
+            >
+              <option value="3d">3D</option>
+              <option value="2d">2D</option>
+            </select>
+          </label>
+          <button onClick={() => setModal(null)}>{t("Готово", "Done")}</button>
+        </Modal>
+      )}
+      {modal === "new" && (
+        <Modal
+          title={t("Новая партия", "New game")}
+          onClose={() => setModal(null)}
+        >
+          <p>
+            {t(
+              "Против иллюзиониста. Вы играете белыми.",
+              "Against the illusionist. You play White.",
+            )}
+          </p>
+          <label>
+            {t("Сложность", "Difficulty")}
+            <select
+              value={prefs.level}
+              onChange={(e) =>
+                setPrefs((p) => ({ ...p, level: +e.target.value }))
+              }
+            >
+              {LEVELS.map((l) => (
+                <option value={l.level} key={l.level}>
+                  {t("Уровень", "Level")} {l.level}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="primary" onClick={() => startRequest("bot")}>
+            {t("Начать партию", "Start game")}
+          </button>
+        </Modal>
+      )}
+      {modal === "replace" && (
+        <Modal
+          title={t("Начать заново?", "Start over?")}
+          onClose={() => setModal(null)}
+        >
+          <p>
+            {t(
+              "Незаконченная партия будет заменена.",
+              "Your unfinished game will be replaced.",
+            )}
+          </p>
+          <button className="primary" onClick={() => newGame(newMode)}>
+            {t("Начать новую", "Start new game")}
+          </button>
+          <button onClick={continueGame}>
+            {t("Продолжить прежнюю", "Continue previous game")}
+          </button>
+        </Modal>
+      )}
+      {modal === "friend" && (
+        <Modal
+          title={t("С другом", "With a friend")}
+          onClose={() => setModal(null)}
+        >
+          <button className="primary" onClick={() => startRequest("hotseat")}>
+            {t("На одном устройстве", "On one device")}
+          </button>
+          <hr />
+          <h3>{t("За одним столом по сети", "Share a table online")}</h3>
+          <button disabled={networkBusy} onClick={() => void connect(false)}>
+            {t("Создать стол", "Create table")}
+          </button>
+          <label>
+            {t("Код стола", "Table code")}
+            <input
+              value={roomInput}
+              onChange={(e) => {
+                const value = e.target.value;
+                try {
+                  setRoomInput(
+                    new URL(value).searchParams.get("room") ?? value,
+                  );
+                } catch {
+                  setRoomInput(value);
+                }
+              }}
+            />
+          </label>
+          <button
+            disabled={networkBusy || !roomInput.trim()}
+            onClick={() => void connect(true)}
+          >
+            {t("Присоединиться", "Join table")}
+          </button>
+          {credentials && (
+            <button
+              onClick={() => {
+                rememberSession("online");
+                setMode("online");
+                setScreen("play");
+                setModal(null);
+              }}
+            >
+              {t("Вернуться за стол", "Return to table")}
+            </button>
+          )}
+          {networkError && (
+            <p role="alert">
+              {t(
+                "Не удалось подключиться. Проверьте код и повторите.",
+                "Could not connect. Check the code and retry.",
+              )}
+            </p>
+          )}
+        </Modal>
+      )}
+      {modal === "menu" && (
+        <Modal title={title} onClose={() => setModal(null)}>
+          <button className="primary" onClick={() => setModal(null)}>
+            {t("Продолжить", "Continue")}
+          </button>
+          <button onClick={() => setModal("new")}>
+            {t("Новая партия", "New game")}
+          </button>
+          <button onClick={() => startLesson(0)}>
+            {t("Обучение", "Tutorial")}
+          </button>
+          <button onClick={() => setModal("friend")}>
+            {t("С другом", "With a friend")}
+          </button>
+          <button onClick={() => setModal("settings")}>
+            {t("Настройки", "Settings")}
+          </button>
+          <button onClick={() => setModal("rules")}>
+            {t("Правила и карты", "Rules and cards")}
+          </button>
+          {!tutorial &&
+            mode !== "online" &&
+            history.length > 0 &&
+            !view.outcome && (
+              <button
+                onClick={() => {
+                  const count =
+                    mode === "bot" && state?.side === "white" ? 2 : 1;
+                  const previous = history[Math.max(0, history.length - count)];
+                  setState(previous);
+                  setHistory((h) => h.slice(0, Math.max(0, h.length - count)));
+                  setLastEvents([]);
+                  setModal(null);
+                  setCurtain(mode === "hotseat");
+                  clearChoice();
+                }}
+              >
+                {t("Отменить ход", "Undo turn")}
+              </button>
+            )}
+          {!tutorial && !view.outcome && (
+            <button
+              onClick={() => {
+                setModal(null);
+                void commit({ type: "resign" });
+              }}
+            >
+              {t("Сдаться", "Resign")}
+            </button>
+          )}
+          {!tutorial && !view.outcome && mode !== "bot" && (
+            <button
+              onClick={() => {
+                if (mode === "online") {
+                  setModal(null);
+                  void commit({ type: "offerDraw" });
+                } else setModal("draw");
+              }}
+            >
+              {t("Предложить ничью", "Offer draw")}
+            </button>
+          )}
+          {view.canClaimDraw.map((reason) => (
+            <button
+              key={reason}
+              onClick={() => {
+                setModal(null);
+                void commit({ type: "claimDraw", reason });
+              }}
+            >
+              {t("Заявить ничью", "Claim draw")}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              if (tutorial) leaveTutorial();
+              else setScreen("home");
+              setModal(null);
+            }}
+          >
+            {t("К началу", "Back home")}
+          </button>
+        </Modal>
+      )}
+      {modal === "draw" && (
+        <Modal
+          title={t("Ничья по соглашению", "Draw by agreement")}
+          onClose={() => setModal(null)}
+        >
+          <p>
+            {t(
+              "Оба игрока согласны закончить партию вничью?",
+              "Do both players agree to end this game as a draw?",
+            )}
+          </p>
+          <button
+            className="primary"
+            onClick={() => {
+              if (!state) return;
+              const offered = applyCommand(
+                state,
+                { type: "offerDraw" },
+                "white",
+              ).state;
+              const result = applyCommand(
+                offered,
+                { type: "acceptDraw" },
+                "black",
+              );
+              setState(result.state);
+              setLastEvents(result.events);
+              setModal(null);
+              setCurtain(false);
+            }}
+          >
+            {t("Мы согласны", "We agree")}
+          </button>
+        </Modal>
+      )}
+      {modal === "rules" && (
+        <Modal
+          title={t("Правила и карты", "Rules and cards")}
+          onClose={() => setModal(null)}
+        >
+          <p>
+            {t(
+              "Победите матом. За ход можно передвинуть фигуру, сыграть обычную карту вместе с движением или потратить весь ход на сильную карту. Карты в руке соперника скрыты.",
+              "Win by checkmate. Each turn, move a piece, combine a common card with a move, or spend the whole turn on a stronger card. Your opponent’s hand is hidden.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Три карты в начале. По одной новой — каждые три полных раунда. Максимум пять в руке; лишняя карта открыто уходит в сброс. Колода не обновляется.",
+              "Start with three cards. Draw one every three full rounds. Hold at most five: overflow is publicly discarded. Empty decks do not refill.",
+            )}
+          </p>
+          {Object.entries(CARD_TEXT).map(([key, c]) => (
+            <article key={key}>
+              <h3>
+                {c.mark} {c[lang][0]}
+              </h3>
+              <p>
+                {c[lang][1]} <strong>{c[lang][2]}.</strong>
+              </p>
+            </article>
+          ))}
+          <p>
+            {t(
+              "Шах учитывает активные эффекты, мат — все доступные карты защиты. Короли не берутся. Рокировка, взятие на проходе и выбор превращения сохраняются. Три повторения/50 тихих ходов дают право заявить ничью; пять/75 заканчивают её автоматически.",
+              "Check uses active effects; checkmate considers every available defensive card. Kings are never captured. Castling, en passant and promotion choice remain. Three repetitions/50 quiet moves permit a draw claim; five/75 end the game automatically.",
+            )}
+          </p>
+        </Modal>
+      )}
+    </main>
+  );
+}

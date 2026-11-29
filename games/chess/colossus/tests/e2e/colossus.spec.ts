@@ -1,3 +1,4 @@
+import { HUNT_BOSSES } from '../../src/core';
 import type { CommandEnvelope, CommandResponse } from '../../src/online/protocol';
 import {
   activate, chooseMode, audioNames, beginHunt, board, cell, commands, continueLocal, expect, fitsViewport,
@@ -12,7 +13,7 @@ import {
 test('2D movement, cards, mute and saves work at the current viewport', async ({ page }) => {
   await installAudioProbe(page);
   await openEnglish(page);
-  await expect(page.locator('.boss-choices > button')).toHaveCount(3);
+  await expect(page.locator('.boss-choices > button')).toHaveCount(HUNT_BOSSES.length);
   await expect(page.locator('.boss-choices')).not.toContainText('Warden');
   await beginHunt(page);
   await fitsViewport(page);

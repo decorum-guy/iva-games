@@ -4,7 +4,7 @@ Created for the game on 26 November 2026; revised on 27 November 2026 for the co
 
 ## Provenance and reproducibility
 
-All geometry, vector paths and synthesis code are original work for Iva Games. No downloaded character, model, texture, artwork or sound recording is included. The generated content introduces no third-party asset attribution requirement. Three.js is used as the geometry/export tool under its existing dependency licence; dependency notices remain in the build.
+All geometry, vector paths and original-bank synthesis code are original work for Iva Games. The 29 November expansion additionally uses three Kenney CC0 impact recordings for boss signatures; pinned originals, licence and processing are recorded in [the expansion report](EXPANSION_2026_11_29.md). No third-party models, textures or artwork are included. The generated content introduces no third-party asset attribution requirement. Three.js is used as the geometry/export tool under its existing dependency licence; dependency notices remain in the build.
 
 - 10 GLBs: six carved stone/brass army figures, Regent, Spire, Archivist, and the tutorial-only ashwood/brass Warden (`sentinel`). Generator: `games/chess/colossus/scripts/generate-colossus-models.mjs`. All geometry is authored in that reproducible source.
 - 25 SVG engravings: each of sixteen player cards and nine boss cards has its own image. Generator: generate-colossus-cards.mjs.
@@ -49,3 +49,7 @@ Executed asset checks for this revision: all **10 GLBs**, **350,304 bytes** comb
 3. Run the generator. It writes `<id>.glb` and updates the checked manifest with hashes, dimensions and material batches. `Board3D` needs no new boss-specific branch.
 4. Add the corresponding native vector engraving to the single `bossGlyphs` registry in `PieceIcon.tsx`. `Board2D` gets the footprint from the core rather than hardcoded boss cases. A tall rectangular boss may use the board's stretched engraving; selection artwork keeps its natural aspect ratio.
 5. Add card engravings/audio only when the new boss requires them, then verify file integrity and inspect the actual game in both views. Asset generation alone does not validate new rules or balance.
+
+## New hunts — 29 November 2026
+
+The collection now contains 13 GLBs, 34 card SVGs, the unchanged 17-cue bank v3 and three additional Kenney CC0 boss signatures. New geometry and vector art remain original. `generate-boss-audio.py` recreates the signatures from the three pinned originals; it does not touch the owner's accepted v3 cues. The Oracle has a separate `oracle_orbits` material/mesh with a centre pivot, used for its actual rotating armillary. The Crucible's revised round boiler and overhead hearth were accepted as an improvement after the coordinator rejected its first flat top. [Rules, sources and executed evidence](EXPANSION_2026_11_29.md).

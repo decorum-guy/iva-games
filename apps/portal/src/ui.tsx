@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { Language, PublicPlayer } from "./types";
 import { PortalLink } from "./navigation";
+import { ChessVariantArt } from './ChessVariantArt';
 
 export const LanguageContext = createContext<{
   lang: Language;
@@ -253,6 +254,8 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
+  if (['wildcard', 'chorus', 'chimera', 'signal'].includes(kind)) return <ChessVariantArt kind={kind} />;
+
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "colossus")
     return (

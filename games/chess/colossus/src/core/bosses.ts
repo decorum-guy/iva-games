@@ -1,6 +1,6 @@
 import { BOSS_CARDS, BOSSES } from './data';
 import { cloneGame, resolveResponse } from './combat';
-import { allLines, bodyDistance, bodyRing, bossCells, DIRECTIONS, file, frontRays, knightSquares, ORTHOGONAL, rank, ray, shift, unique } from './geometry';
+import { allLines, bodyDistance, bodyRing, bossCells, DIAGONAL, DIRECTIONS, file, frontRays, knightSquares, ORTHOGONAL, rank, ray, shift, unique } from './geometry';
 import type { Boss, BossId, GameState, Intent, IntentStep, Localized, MoveMode, ResponsePreview } from './types';
 
 const names = (ru: string, en: string): Localized => ({ ru, en });
@@ -109,6 +109,66 @@ function archivistPlans(state: GameState, pattern: number): Intent[] {
   return result;
 }
 
+/** Tide alternates a screened broadside with an outer wave, leaving a close safe pocket. */
+function leviathanPlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 2) return [intent(pattern, names('Прилив', 'Rising Tide'), [area(bodyRing(b, 2), b.armor > 0 ? 1 : 2, names('Дальняя волна', 'Outer Wave'))])];
+  return ORTHOGONAL.flatMap(d => {
+    if (pattern === 1) return [intent(pattern, names('Бортовой залп', 'Broadside'), [rays(frontRays(b, d), 2, names('Бортовой залп', 'Broadside'))])];
+    const to = shift(b.anchor, d[0], d[1]);
+    if (!validAnchor(b, to)) return [];
+    return [intent(pattern, names('Ход киля', 'Keel Advance'), [movement(b, [to], 'ram', 1, names('Киль', 'Keel')),
+      rays(frontRays({ ...b, anchor: to }, [-d[0], -d[1]]), 2, names('Кормовой залп', 'Stern Volley'), 0)])];
+  });
+}
+
+/** The oracle's narrow footprint trades staying power for geometry and blocked landings. */
+function oraclePlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 1) return DIAGONAL.map(d => intent(pattern, names('Зеркальный луч', 'Mirror Beam'), [rays([ray(b.anchor, d), ray(b.anchor, [-d[0], -d[1]])], 2, names('Отражение', 'Reflection'))]));
+  if (pattern === 2) return [intent(pattern, names('Серебряный венец', 'Silver Halo'), [area(bodyRing(b, 2), 2, names('Венец', 'Halo'))])];
+  return knightSquares(b.anchor).map(to => intent(pattern, names('Смена отражения', 'Shifting Reflection'), [
+    movement(b, [to], 'jump', 2, names('Переход', 'Passage')),
+    rays(DIAGONAL.map(d => ray(to, d)), b.armor > 0 ? 1 : 2, names('Осколки света', 'Splinters of Light'), 0),
+  ]));
+}
+
+const cornerCells = (b: Boss) => bodyRing(b).filter(cell => {
+  const cells = bossCells(b);
+  return cells.every(body => file(body) !== file(cell) && rank(body) !== rank(cell));
+});
+function furnacePlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 2) return [intent(pattern, names('Жар горнила', 'Furnace Heat'), [area(bodyRing(b), 1, names('Жар', 'Heat'))])];
+  return ORTHOGONAL.flatMap(d => {
+    if (pattern === 1) return [intent(pattern, names('Выдох кузницы', 'Forge Breath'), [rays(frontRays(b, d).map(line => line.slice(0, 3)), 2, names('Раскалённый веер', 'Heated Fan'))])];
+    const to = shift(b.anchor, d[0], d[1]);
+    if (!validAnchor(b, to)) return [];
+    return [intent(pattern, names('Угольный шаг', 'Cinder Step'), [movement(b, [to], 'contact', 2, names('Шаг', 'Step')),
+      fire(cornerCells({ ...b, anchor: to }), 0)])];
+  });
+}
+
+function expansionCardPlans(state: GameState, _base: Intent[], cardId: string, pattern: number): Intent[] {
+  const b = state.boss, label = BOSS_CARDS[cardId]?.name;
+  if (!label) return [];
+  const wrap = (steps: IntentStep[]) => intent(pattern, label, steps, cardId);
+  if (cardId === 'leviathan_crosswake') return ORTHOGONAL.map((d, i) => wrap([rays([...frontRays(b, d), ...frontRays(b, ORTHOGONAL[(i + 1) % 4])], 1, label)]));
+  if (cardId === 'leviathan_riptide') return [wrap([area(bodyRing(b), 2, label), area(bodyRing(b, 2), 1, label)])];
+  if (cardId === 'oracle_prism') return [wrap([rays(DIAGONAL.map(d => ray(b.anchor, d)), 1, label)])];
+  if (cardId === 'oracle_eclipse') return [wrap([area(knightSquares(b.anchor), 2, label)])];
+  if (cardId === 'oracle_refraction') return knightSquares(b.anchor).map(to => wrap([movement(b, [to], 'jump', 1, label), rays(ORTHOGONAL.map(d => ray(to, d)), 1, label, 0)]));
+  if (cardId === 'furnace_cinders') return [wrap([fire(cornerCells(b))])];
+  if (cardId === 'furnace_bellows') return ORTHOGONAL.slice(0, 2).map(d => wrap([rays([...frontRays(b, d), ...frontRays(b, [-d[0], -d[1]])], 2, label)]));
+  if (cardId === 'leviathan_breach' || cardId === 'furnace_eruption') return ORTHOGONAL.flatMap(d => {
+    const leap = cardId === 'leviathan_breach', to = shift(b.anchor, d[0] * (leap ? 2 : 1), d[1] * (leap ? 2 : 1));
+    if (!validAnchor(b, to)) return [];
+    const destination = { ...b, anchor: to };
+    return [wrap([movement(b, [to], leap ? 'jump' : 'contact', 2, label), leap ? area(bodyRing(destination), 1, label, 0) : fire(bodyRing(destination), 0)])];
+  });
+  return [];
+}
+
 function sentinelPlans(state: GameState, pattern: number): Intent[] {
   const b = state.boss;
   if (pattern === 1) return [intent(pattern, names('Указующий луч', 'Guiding ray'), [rays(frontRays(b, [0, -1]).slice(-1), 1, names('Луч на 1', 'Ray of 1'))])];
@@ -131,6 +191,9 @@ export const BOSS_BEHAVIORS: Record<BossId, BossBehavior> = {
   regent: { plans: regentPlans, cardPlans: builtInCardPlans, recoveryName: names('Пролом', 'Recovery'), approachDirections: ORTHOGONAL, approachMode: 'ram', approachDamage: 2 },
   spire: { plans: spirePlans, cardPlans: builtInCardPlans, recoveryName: names('Сломанный ритм', 'Recovery'), approachDirections: DIRECTIONS, approachMode: 'contact', approachDamage: 1 },
   archivist: { plans: archivistPlans, cardPlans: builtInCardPlans, recoveryName: names('Пустая страница', 'Recovery'), approachDirections: ORTHOGONAL, approachMode: 'contact', approachDamage: 2 },
+  leviathan: { plans: leviathanPlans, cardPlans: expansionCardPlans, recoveryName: names('Отлив', 'Low Tide'), approachDirections: ORTHOGONAL, approachMode: 'ram', approachDamage: 1 },
+  oracle: { plans: oraclePlans, cardPlans: expansionCardPlans, recoveryName: names('Тусклое зеркало', 'Dimmed Mirror'), approachDirections: DIRECTIONS, approachMode: 'contact', approachDamage: 1 },
+  furnace: { plans: furnacePlans, cardPlans: expansionCardPlans, recoveryName: names('Остывание', 'Cooling'), approachDirections: ORTHOGONAL, approachMode: 'contact', approachDamage: 2 },
   sentinel: { plans: sentinelPlans, recoveryName: names('Открытый механизм', 'Open mechanism'), approachDirections: [], approachMode: 'step', approachDamage: 0, fixedTrainingPattern: true },
 };
 

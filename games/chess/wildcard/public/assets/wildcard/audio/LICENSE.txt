@@ -1,0 +1,7 @@
+Casino Audio by Kenney (Kenney Vleugels)
+Source: https://kenney.nl/assets/casino-audio
+License: Creative Commons Zero 1.0 Universal (CC0)
+https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded individual original OGG files from the CC0 Sounds mirror:
+https://cc0-sounds.exi.software/collection/kenney_casinoaudio/
+No audio files were edited. In-game playback applies gain and occasional pitch changes.

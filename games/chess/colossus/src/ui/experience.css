@@ -377,3 +377,17 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 .setup-more .coop-choice { margin-bottom:18px; }
 .setup-current-mode { color:#d6c190;font-size:.875rem;margin-top:8px; }
 .friend-options { display:grid;gap:12px;margin-top:20px; }
+
+/* Six encounters remain readable and reachable in the compact entry layout. */
+@media(max-width:1050px) {
+ .boss-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .boss-choices button { width:100%; max-width:none; min-width:0; min-height:78px; }
+ .boss-choices button span { overflow-wrap:anywhere; }
+}
+.boss-icon[data-boss="leviathan"] { color:#377f7c; }
+.boss-icon[data-boss="leviathan"] .boss-facet { fill:#488f88; }
+.boss-icon[data-boss="oracle"] { color:#a2aac1; }
+.boss-icon[data-boss="oracle"] .boss-inlay { stroke:#cbd6e4; }
+.boss-icon[data-boss="oracle"] .boss-facet { fill:#a7b5d7; }
+.boss-icon[data-boss="furnace"] { color:#725448; }
+.boss-icon[data-boss="furnace"] .boss-core { fill:#ee8b38; }

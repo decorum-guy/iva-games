@@ -54,6 +54,33 @@ const bossGlyphs: Record<BossId, ReactNode> = {
     <path d="M50 4c-1 10-10 12-10 19a10 10 0 0 0 20 0c0-6-5-8-5-13-1 7-4 8-5 10 1-5 2-9 0-16Z" className="boss-core"/>
     <path d="M33 88h34l6 7H27Z" className="boss-recess"/><path d="M38 91h24" className="boss-inlay"/>
   </>,
+  leviathan: <>
+    <path d="m10 67 7-23 14-8 38 0 14 8 7 23-14 8H24Z"/>
+    <path d="m13 44-10-8 7 26 12 8M87 44l10-8-7 26-12 8M29 69l-9 16 13-4M71 69l9 16-13-4" className="boss-blade"/>
+    <path d="M25 59q-7-30 5-36 10 2 10 36M40 59q-6-37 10-44 16 7 10 44M60 59q0-34 10-36 12 6 5 36" className="boss-facet"/>
+    <path d="m30 56 8-12h24l8 12-9 19H39Z"/><path d="M36 61h28v7H36Z" className="boss-recess"/>
+    <path d="m36 49-8-18 4-12M64 49l8-18-4-12M26 49l-7 12M74 49l7 12M39 68l3 7 3-7m10 0 3 7 3-7" className="boss-inlay"/>
+    <path d="M37 54h8m10 0h8" className="boss-eye"/><path d="m50 23 5 7-5 7-5-7Z" className="boss-core"/>
+  </>,
+  oracle: <>
+    <path d="M31 91h38l-6-8H37ZM42 82l8-19 8 19Z" className="boss-recess"/>
+    <path d="M40 79C15 59 18 28 40 15M60 79C85 59 82 28 60 15" className="boss-inlay"/>
+    <ellipse cx="50" cy="47" rx="30" ry="19" className="boss-inlay"/><ellipse cx="50" cy="47" rx="18" ry="31" className="boss-inlay"/>
+    <path d="m50 8 5 8-5 8-5-8ZM24 30l8 3-1 9-8-3ZM76 30l-8 3 1 9 8-3ZM28 60l8-2 3 9-8 3ZM72 60l-8-2-3 9 8 3Z" className="boss-facet"/>
+    <path d="M30 47q20-23 40 0-20 23-40 0Z"/><circle cx="50" cy="47" r="10" className="boss-recess"/><circle cx="50" cy="47" r="5" className="boss-core"/>
+    <path d="M50 4v9M43 9h14" className="boss-eye"/>
+  </>,
+  furnace: <>
+    <path d="M17 77h18v16H13ZM65 77h18l4 16H65Z" className="boss-recess"/>
+    <path d="M27 37V13h13v24M44 37V6h13v31M63 37V17h13v20"/>
+    <path d="M25 15h17M42 8h17M61 19h17M26 24h15M44 20h13M64 28h11" className="boss-inlay"/>
+    <path d="M19 36h62v47H19Z"/><path d="M17 34h66v9H17Z" className="boss-recess"/>
+    <path d="m18 49-12 4v22l12 3M82 49l12 4v22l-12 3" className="boss-blade"/>
+    <path d="M10 53v21M14 51v25M86 51v25M90 53v21" className="boss-inlay"/>
+    <path d="M29 53h42v24H29Z" className="boss-core"/>
+    <path d="M33 52v26M41 52v26M50 52v26M59 52v26M67 52v26" className="boss-inlay"/>
+    <path d="M39 46h22" className="boss-eye"/><circle cx="24" cy="48" r="2" className="boss-core"/><circle cx="76" cy="48" r="2" className="boss-core"/>
+  </>,
   sentinel: <>
     <path d="M37 74h10v17H32ZM53 74h10l5 17H53Z" className="boss-recess"/>
     <path d="M32 32h36l-4 42-14 9-14-9Z" className="boss-wood"/>

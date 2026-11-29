@@ -189,7 +189,8 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   useEffect(() => {
     eachMaterial(model, material => {
       if (material.name === 'boss_armour') {
-        material.color.set(rest ? '#647f74' : boss.armor ? '#53666b' : '#4e4842');
+        const armour = { leviathan: '#397b7b', oracle: '#8993b1', furnace: '#654a3a' }[boss.id as string] ?? '#53666b';
+        material.color.set(rest ? '#647f74' : boss.armor ? armour : '#4e4842');
         material.roughness = boss.armor ? .55 : .95;
         material.emissive.set(rest ? '#304c3e' : '#000000'); material.emissiveIntensity = rest ? .18 : 0;
       }
@@ -204,7 +205,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
       material.userData.baseEmissive = material.emissive.clone(); material.userData.baseIntensity = material.emissiveIntensity;
     });
   }, [model, boss.armor, boss.hp, rest]);
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!group.current) return;
     age.current += delta;
     const time = age.current, smooth = reduced ? 1 : 1 - Math.exp(-delta * 8);
@@ -216,9 +217,16 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
     if (motion.current) {
       motion.current.rotation.z = hit ? pulse * .075 : 0;
       motion.current.rotation.x = feedback?.bossStrike ? pulse * .11 : 0;
-      motion.current.position.y = feedback?.bossStrike ? pulse * .07 : 0;
+      const alive = boss.hp > 0 && !reduced;
+      const idle = alive ? Math.sin(clock.elapsedTime * (rest ? .8 : 1.5)) : 0;
+      motion.current.position.y = (feedback?.bossStrike ? pulse * .07 : 0) + (boss.id === 'oracle' ? idle * .035 : 0);
+      if (boss.id === 'leviathan') motion.current.rotation.z += idle * .015;
+      if (boss.id === 'oracle') motion.current.rotation.y = alive ? Math.sin(clock.elapsedTime * .55) * .13 : 0;
+      if (boss.id === 'furnace') motion.current.scale.y = 1 + Math.max(0, idle) * .012;
     }
     if (floating.current) { floating.current.style.opacity = String(reduced ? time < .85 ? 1 : 0 : Math.max(0, 1 - time / .95)); floating.current.style.transform = reduced ? 'none' : `translateY(${-time * 17}px)`; }
+    const orbit = model.getObjectByName('oracle_orbits');
+    if (orbit) orbit.rotation.y = reduced || boss.hp <= 0 ? 0 : clock.elapsedTime * (rest ? .12 : .28);
     eachMaterial(model, material => {
       const color = material.userData.baseEmissive as T.Color | undefined;
       if (color) material.emissive.copy(color);

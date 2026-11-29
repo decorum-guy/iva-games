@@ -96,9 +96,12 @@ assert.notEqual(process.getuid(), 0, 'Application must run as a non-root user');
 const base = kind === 'chess' ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4310';
 const registry = JSON.parse(readFileSync('/app/game-registry.json', 'utf8'));
 const chess = registry.games.filter(game => game.chess);
+// Explicit transports: adding a registry entry never implies a legacy cookie API.
+const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal']);
 const marker = '/data/ci-persistence.json';
 const persisted = phase === 'restored' ? JSON.parse(readFileSync(marker, 'utf8')) : null;
 let colossusRoom = null;
+const variantRooms = {};
 const get = async (path, options = {}, expectedStatus = 200) => {
   const response = await fetch(new URL(path, base), {
     ...options, signal: AbortSignal.timeout(5000), redirect: 'error',
@@ -209,7 +212,7 @@ if (kind === 'platform') {
   }
 } else if (phase === 'initial') {
   const guests = {};
-  for (const entry of chess.filter(game => game.chess.health)) {
+  for (const entry of chess.filter(game => game.chess.health && !bearerGames.has(game.gameId))) {
     const path = entry.chess.health.path.replace(/health$/, 'guest');
     const protocol = entry.chess.health.protocol;
     const cookieName = entry.gameId + '_guest';
@@ -254,15 +257,77 @@ if (kind === 'platform') {
   assert.deepEqual(replay.snapshot.state, saved.state, 'Retry after restart must not spend another command');
 }
 
+// Exercise the actual credential-based transport through both independent seats.
+// The marker is an isolated, mode-0600 test fixture removed with its Docker volume.
+if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(game.gameId))) {
+  const prefix = '/api/' + entry.gameId;
+  const post = (path, data, token, status = 200) => get(prefix + path, {
+    method: 'POST', body: JSON.stringify(data), headers: {
+      Origin: 'https://chess.iva-games.pro', 'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+    },
+  }, status);
+  const snapshot = (id, token) => get(prefix + '/rooms/' + id, { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json());
+  const checkView = value => {
+    assert.equal(value.game, entry.gameId);
+    assert.equal(value.protocol, entry.chess.health.protocol);
+    assert.equal(value.rulesVersion, entry.chess.health.rulesVersion);
+    assert.ok(!('token' in value), 'Routine snapshots must not return credentials');
+    assert.ok(!JSON.stringify(value).includes('"tokenHash"'), 'Seat hashes must remain private');
+    if (entry.gameId === 'wildcard') {
+      assert.equal(value.state.viewer, value.side);
+      assert.ok(Array.isArray(value.state.hand));
+      for (const key of ['hands', 'decks', 'repetition', 'seed']) assert.ok(!(key in value.state), 'WILDCARD leaked ' + key);
+    }
+  };
+  if (phase === 'initial') {
+    const created = await (await post('/rooms', { name: 'CI White' }, undefined, 201)).json();
+    assert.match(created.token, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(created.side, 'white'); assert.equal(created.status, 'waiting');
+    const joined = await (await post('/rooms/' + created.roomId + '/join', { name: 'CI Black' })).json();
+    assert.match(joined.token, /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(created.token, joined.token, 'Players require independent opaque credentials');
+    assert.equal(joined.side, 'black'); assert.equal(joined.status, 'playing');
+    const current = await snapshot(created.roomId, created.token); checkView(current);
+    assert.ok(current.legalActions.length > 0, 'The creator must receive playable actions after joining');
+    const command = { commandId: randomUUID(), expectedRevision: current.revision, command: current.legalActions[0] };
+    const accepted = await (await post('/rooms/' + created.roomId + '/commands', command, created.token)).json();
+    checkView(accepted); assert.equal(accepted.revision, current.revision + 1);
+    assert.deepEqual(accepted.ack, { commandId: command.commandId, revision: accepted.revision });
+    const other = await snapshot(created.roomId, joined.token); checkView(other);
+    assert.equal(other.revision, accepted.revision);
+    if (entry.gameId !== 'wildcard') assert.deepEqual(other.state, accepted.state, 'Both players must agree on public state');
+    else {
+      for (const card of accepted.state.hand) assert.ok(!other.state.hand.some(candidate => candidate.id === card.id), 'The opponent cannot receive the creator’s hand');
+      assert.deepEqual(other.state.pieces, accepted.state.pieces);
+    }
+    variantRooms[entry.gameId] = { id: created.roomId, whiteToken: created.token, blackToken: joined.token,
+      command, ack: accepted.ack, whiteState: accepted.state, blackState: other.state, revision: accepted.revision };
+  } else {
+    const saved = persisted.variants?.[entry.gameId]; assert.ok(saved, 'Missing persisted ' + entry.gameId + ' room');
+    const white = await snapshot(saved.id, saved.whiteToken), black = await snapshot(saved.id, saved.blackToken);
+    checkView(white); checkView(black);
+    assert.deepEqual(white.state, saved.whiteState, entry.gameId + ': white state changed after replacement');
+    assert.deepEqual(black.state, saved.blackState, entry.gameId + ': black view changed after replacement');
+    assert.equal(white.revision, saved.revision); assert.equal(black.revision, saved.revision);
+    const replay = await (await post('/rooms/' + saved.id + '/commands', saved.command, saved.whiteToken)).json();
+    checkView(replay); assert.deepEqual(replay.ack, saved.ack, entry.gameId + ': receipt did not survive replacement');
+    assert.deepEqual(replay.state, saved.whiteState, entry.gameId + ': retry applied the action twice');
+    assert.equal(replay.revision, saved.revision);
+  }
+}
+
 const databases = kind === 'chess'
-  ? chess.filter(game => game.chess.database).map(game => [game.chess.database.file, ['guests', 'rooms', 'commands'], 'guests'])
+  ? chess.filter(game => game.chess.database).map(game => bearerGames.has(game.gameId)
+      ? [game.chess.database.file, ['metadata', 'rooms', 'receipts'], 'rooms', game.gameId]
+      : [game.chess.database.file, ['guests', 'rooms', 'commands'], 'guests'])
   : [
       ['platform.sqlite', ['players', 'web_sessions', 'rooms', 'invitations'], 'web_sessions'],
       ['platform-lab.sqlite', ['matches', 'action_receipts', 'district_schema', 'district_matches', 'district_action_receipts', 'test_bench_schema', 'test_bench_matches', 'test_bench_receipts',
         ...(registry.games.some(game => game.gameId === 'shift' && game.roomStatus === 'runtime') ? ['shift_schema', 'shift_matches', 'shift_receipts'] : [])], 'matches'],
     ];
 const counts = {};
-for (const [file, expectedTables, countTable] of databases) {
+for (const [file, expectedTables, countTable, variantId] of databases) {
   const path = `/data/${file}`;
   accessSync(path, constants.R_OK | constants.W_OK);
   const db = new Database(path, { readonly: true, fileMustExist: true });
@@ -274,6 +339,19 @@ for (const [file, expectedTables, countTable] of databases) {
     for (const table of expectedTables) assert.ok(tables.has(table), `${file}: missing ${table}`);
     counts[file] = db.prepare(`SELECT count(*) AS count FROM ${countTable}`).get().count;
     if (countTable !== 'matches') assert.ok(counts[file] > 0, `${file}: API session was not persisted`);
+    if (variantId) {
+      assert.equal(db.pragma('application_id', { simple: true }), 0x56415231);
+      assert.equal(db.pragma('user_version', { simple: true }), 1);
+      assert.deepEqual(db.prepare('SELECT game FROM metadata').all(), [{ game: variantId }]);
+      counts[file + '/receipts'] = db.prepare('SELECT count(*) AS count FROM receipts').get().count;
+      assert.ok(counts[file + '/receipts'] > 0, variantId + ': no durable action receipt');
+      const room = JSON.parse(db.prepare('SELECT data FROM rooms LIMIT 1').get().data);
+      for (const seat of ['white', 'black']) assert.match(room.players[seat].tokenHash, /^[a-f0-9]{64}$/);
+      if (variantId === 'wildcard') {
+        assert.ok(room.state.hands.white && room.state.hands.black && room.state.decks.white && room.state.decks.black,
+          'The private authoritative WILDCARD state must remain durable on the server');
+      }
+    }
     if (file === 'colossus.sqlite') {
       assert.equal(db.pragma('application_id', { simple: true }), 0x434f4c53);
       for (const table of ['rooms', 'commands']) {
@@ -283,13 +361,13 @@ for (const [file, expectedTables, countTable] of databases) {
     }
   } finally { db.close(); }
 }
-if (phase === 'initial') writeFileSync(marker, JSON.stringify({ kind, counts, ...(colossusRoom ? { colossus: colossusRoom } : {}) }), { flag: 'wx', mode: 0o600 });
+if (phase === 'initial') writeFileSync(marker, JSON.stringify({ kind, counts, ...(colossusRoom ? { colossus: colossusRoom } : {}), ...(kind === 'chess' ? { variants: variantRooms } : {}) }), { flag: 'wx', mode: 0o600 });
 else {
   const before = JSON.parse(readFileSync(marker, 'utf8'));
   assert.equal(before.kind, kind);
   assert.deepEqual(counts, before.counts, 'Application data changed after container replacement');
 }
-console.log(`${kind}/${phase}: health, HTML, JS/CSS, API sessions and ${databases.length} SQLite databases passed.`);
+console.log(`${kind}/${phase}: health, HTML, JS/CSS, API sessions/commands and ${databases.length} SQLite databases passed.`);
 NODE
 
 start_runtime

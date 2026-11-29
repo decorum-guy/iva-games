@@ -193,6 +193,12 @@ class ImageInputsTest(unittest.TestCase):
         after = self.hashes()
         self.assertTrue(all(after[name] != self.before[name] for name in self.before))
 
+    def test_chess_catalogue_illustrations_invalidate_both_images(self):
+        self.write('apps/portal/src/ChessVariantArt.tsx', 'export const fixture = 2;')
+        self.stage()
+        after = self.hashes()
+        self.assertTrue(all(after[name] != self.before[name] for name in self.before))
+
     def test_portal_only_navigation_does_not_invalidate_chess(self):
         self.write('apps/portal/src/links.ts', 'export const fixture = 2;')
         self.assert_platform_only()

@@ -17,6 +17,10 @@
     "better-sqlite3": "13.2.0",
     "ws": "8.23.0",
     "@chess-2/colossus": "1.0.0",
-    "@iva-games/game-registry": "0.1.0"
+    "@iva-games/game-registry": "0.1.0",
+    "@chess-2/wildcard": "1.0.0",
+    "@chess-2/chorus": "1.0.0",
+    "@chess-2/chimera": "1.0.0",
+    "@chess-2/signal": "1.0.0"
   }
 }

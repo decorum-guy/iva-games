@@ -22,7 +22,9 @@ export default defineConfig({
     env: { HOST: '127.0.0.1', PORT: port, PUBLIC_ORIGIN: origin,
       DATABASE_PATH: `.qa/chess-home-${port}-${process.pid}.sqlite`,
       OVERDRIVE_DATABASE_PATH: `.qa/chess-home-overdrive-${port}-${process.pid}.sqlite`,
-      COLOSSUS_DATABASE_PATH: `.qa/chess-home-colossus-${port}-${process.pid}.sqlite` },
+      COLOSSUS_DATABASE_PATH: `.qa/chess-home-colossus-${port}-${process.pid}.sqlite`,
+      ...Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal'].map(game =>
+        [`${game.toUpperCase()}_DATABASE_PATH`, `.qa/chess-home-${game}-${port}-${process.pid}.sqlite`])) },
     url: `${origin}/api/health`, reuseExistingServer: false, timeout: 30_000,
   }, {
     cwd: root,
