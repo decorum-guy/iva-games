@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Record actual bytes, provenance and delivery locations for every game asset."""
 from __future__ import annotations
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -14,11 +15,13 @@ def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
-    cover_source=ROOT.parent.parent/'.qa'/'knock-first'/'assets'/'cover-source.png'
-    if cover_source.is_file():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--cover-source',type=Path,help='Explicit clean client capture; never silently reuse an old QA render')
+    args=parser.parse_args()
+    if args.cover_source:
         from PIL import Image
-        with Image.open(cover_source)as image:
-            image.save(OUT/'cover.webp',format='WEBP',quality=90,method=6)
+        with Image.open(args.cover_source) as image:
+            image.convert('RGB').save(OUT/'cover.webp',format='WEBP',quality=92,method=6)
     fonts={entry['file']:entry for entry in json.loads((OUT/'fonts'/'font-sources.json').read_text())}
     models=json.loads((OUT/'models'/'model-contract.json').read_text())
     audio=json.loads((OUT/'audio'/'manifest.json').read_text())
@@ -31,7 +34,9 @@ def main():
         if path.suffix=='.glb'or path.name=='model-contract.json':source='assets-src/generate_models.py'
         if relative.startswith('textures/') and any(path.name.startswith(k+'-') for k in ('concrete','metal','floor','archive','glove-leather','glove-fabric')) and '-atlas' not in path.name:source='assets-src/generate_surfaces.py'
         if relative.startswith('textures/battery-enamel-'):source='assets-src/battery_materials.py'
-        if relative=='cover.webp':source='assets-src/generate_models.py'
+        if relative.startswith('textures/listener-'):source='assets-src/listener_materials.py'
+        if relative=='cover.webp':source='assets-src/cover-source.json' if (ROOT/'assets-src/cover-source.json').is_file() else 'assets-src/generate_models.py'
+        if path.name=='listener.glb':source='assets-src/listener_model.py'
         entry={'id':relative.rsplit('.',1)[0].replace('/','.'),'file':'public/knock-first/'+relative,'url':'/knock-first/'+relative,
                'bytes':path.stat().st_size,'sha256':digest(path),'author':'Iva Games, original procedural production with AI assistance',
                'license':'Original-project-asset','licenseVersion':'1','sourceFile':source,'sourceUrl':REPO+source,
@@ -52,6 +57,13 @@ def main():
         if path.suffix=='.glb':
             item=models[path.stem]
             entry.update({key:item[key]for key in ('triangles','meshPrimitives','dimensionsXYZ','bodyDimensionsXYZ','collision','animations','skinCount','anchors')})
+        if relative=='cover.webp' and source=='assets-src/cover-source.json':
+            entry.update({'author':'Iva Games client-render capture; MakeHuman community CC0 hand foundation',
+                          'license':'Original-project-asset composition; CC0-1.0 derived hand foundation',
+                          'licenseFile':'assets-src/vendor/makehuman/LICENSE.ASSETS.md',
+                          'changes':'Unretouched real client canvas capture of current game assets; encoded as WebP. No downloaded image or generated illustration. Capture provenance and asset hashes are in cover-source.json.'})
+        if path.name=='listener.glb':
+            entry['additionalSources']=['assets-src/generate_models.py','assets-src/listener_materials.py']
         if path.name=='arms.glb':
             entry.update({'author':'MakeHuman community (CC0 anatomical data); Iva Games (derived gloves, sleeves, rig and animation)',
                           'license':'CC0-1.0 anatomical foundation; Original-project-asset additions','licenseVersion':'1.0',
