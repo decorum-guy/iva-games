@@ -73,6 +73,7 @@ interface Vehicle {
   modules: Map<SlotId, T.Group>;
   wheels: { steer: T.Object3D; spin: T.Object3D; suspension?: T.Object3D; index: number }[];
   ownedMaterials: T.Material[];
+  posed: boolean;
 }
 async function vehicle(blueprint: Blueprint, paint: string): Promise<Vehicle> {
   const group = new T.Group(); group.name = 'test-bench-vehicle';
@@ -100,7 +101,7 @@ async function vehicle(blueprint: Blueprint, paint: string): Promise<Vehicle> {
       }
     }
   }));
-  return { group, modules, wheels, ownedMaterials };
+  return { group, modules, wheels, ownedMaterials, posed: false };
 }
 
 function textPlate(text: string, color = '#263944', background = '#f4f1e9', width = 1.6, height = .40): T.Mesh {
@@ -116,8 +117,8 @@ function textPlate(text: string, color = '#263944', background = '#f4f1e9', widt
 
 function paintedLine(start: T.Vector3, end: T.Vector3, width: number, color: number): T.Mesh {
   const delta = end.clone().sub(start);
-  const mesh = new T.Mesh(new T.PlaneGeometry(width, delta.length()), new T.MeshStandardMaterial({ color, roughness: .9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
-  mesh.rotation.x = -Math.PI / 2; mesh.rotation.z = -Math.atan2(delta.x, delta.z); mesh.position.copy(start).add(end).multiplyScalar(.5); mesh.position.y += .008;
+  const mesh = new T.Mesh(new T.PlaneGeometry(width, delta.length()), new T.MeshStandardMaterial({ name: `test-bench-marking-${color}`, color, roughness: .9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+  mesh.rotation.x = -Math.PI / 2; mesh.rotation.z = Math.atan2(delta.x, delta.z); mesh.position.copy(start).add(end).multiplyScalar(.5); mesh.position.y += .008;
   return mesh;
 }
 
@@ -128,7 +129,7 @@ function batchEnvironment(source: T.Group): T.Group {
   source.traverse(node => {
     if (!(node instanceof T.Mesh) || Array.isArray(node.material)) return;
     const material = node.material as T.MeshStandardMaterial;
-    const key = material.name.startsWith('workshop-palette') ? material.name : material.uuid;
+    const key = material.name.startsWith('workshop-palette') || material.name.startsWith('test-bench-marking-') ? material.name : material.uuid;
     const geometry = node.geometry.clone().applyMatrix4(node.matrixWorld);
     if (!batches.has(key)) batches.set(key, { material, geometries: [] });
     batches.get(key)!.geometries.push(geometry.index ? geometry.toNonIndexed() : geometry);
@@ -145,6 +146,7 @@ function batchEnvironment(source: T.Group): T.Group {
 async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{ gates: T.Mesh[]; slotTargets: T.Mesh[] }> {
   const { mode, track, locale } = props;
   const staticModels = new T.Group();
+  const paintedMarkings = new T.Group();
   const put = async (id: string, x: number, y: number, z: number, angle = 0, scale?: [number, number, number]) => {
     const model = await asset(id); model.position.set(x, y, z); model.rotation.y = angle; if (scale) model.scale.set(...scale); staticModels.add(model); return model;
   };
@@ -154,7 +156,19 @@ async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, mode === 'workshop' ? -1.02 : -.66, 25); floor.receiveShadow = true; scene.add(floor);
   const gates: T.Mesh[] = []; const slotTargets: T.Mesh[] = [];
   if (mode === 'workshop') {
-    const bench = new T.Mesh(new T.BoxGeometry(6.4, .20, 5.1), new T.MeshStandardMaterial({ color: '#e6dcc4', roughness: .86 })); bench.position.y = -.55; bench.receiveShadow = true; scene.add(bench);
+    const bench = new T.Mesh(new T.BoxGeometry(6.4, .20, 5.1), new T.MeshStandardMaterial({ color: '#e6dcc4', roughness: .86 })); bench.position.y = -.55; bench.castShadow = true; bench.receiveShadow = true; scene.add(bench);
+    const benchFrame = new T.MeshStandardMaterial({ color: '#51605b', roughness: .68, metalness: .28 });
+    const supports = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), benchFrame, 6);
+    const supportPose = new T.Object3D(); let supportIndex = 0;
+    for (const x of [-2.8, 2.8]) for (const z of [-2.1, 2.1]) {
+      supportPose.position.set(x, -.835, z); supportPose.scale.set(.16, .37, .16); supportPose.updateMatrix();
+      supports.setMatrixAt(supportIndex++, supportPose.matrix);
+    }
+    for (const x of [-2.8, 2.8]) {
+      supportPose.position.set(x, -.70, 0); supportPose.scale.set(.12, .12, 4.35); supportPose.updateMatrix();
+      supports.setMatrixAt(supportIndex++, supportPose.matrix);
+    }
+    supports.castShadow = true; supports.receiveShadow = true; scene.add(supports);
     const mat = new T.Mesh(new T.BoxGeometry(3.7, .025, 3.6), new T.MeshStandardMaterial({ color: '#a7b4a5', roughness: 1 })); mat.position.y = -.435; mat.receiveShadow = true; scene.add(mat);
     const grid = new T.GridHelper(3.6, 18, '#d8dfcf', '#c2cebb'); grid.position.y = -.419; scene.add(grid);
     jobs.push(put('toolbox', 2.1, -.44, -1.5, -.25, [.7, .7, .7]), put('stool', -3.8, -1, .3), put('drawer-cabinet', -3.7, -1, -2.3), put('pegboard', 0, -1, -3.1), put('lamp', 3.9, -1, -1.5), put('crate', -2.5, -.44, -.5, .15, [.7, .7, .7]), put('cable-spool', 2.4, -.44, .3, 0, [.7, .7, .7]), put('plant', -3.8, .07, -2.3), put('fire-extinguisher', 3.8, -1, 1.4));
@@ -177,7 +191,7 @@ async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{
     }
     for (let z = -3; z <= 50; z += 3) {
       const y = groundHeight(track, 0, z);
-      for (const side of [-1, 1]) scene.add(paintedLine(new T.Vector3(side * 3.18, y, z), new T.Vector3(side * 3.18, groundHeight(track, side * 3.18, z + 1), z + 1), .07, 0xf4f1e9));
+      for (const side of [-1, 1]) paintedMarkings.add(paintedLine(new T.Vector3(side * 3.18, y, z), new T.Vector3(side * 3.18, groundHeight(track, side * 3.18, z + 1), z + 1), .07, 0xf4f1e9));
     }
     for (const [i, gate] of track.orderedGates.entries()) {
       jobs.push(put('gate', gate.x, groundHeight(track, gate.x, gate.z), gate.z, 0, [gate.width / 2.1, 1, 1]));
@@ -192,6 +206,10 @@ async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{
     // Dock artwork stays beside the driving line. The loading area itself is painted below.
     jobs.push(put('loading-dock', -2.3, .0, track.loadingDock.z, Math.PI / 2), put('start-light', 2.5, .0, -.8, Math.PI));
     const loading = new T.Mesh(new T.RingGeometry(.9, 1.04, 40), new T.MeshBasicMaterial({ color: '#ffbd49', side: T.DoubleSide })); loading.rotation.x = -Math.PI / 2; loading.position.set(track.loadingDock.x, .012, track.loadingDock.z); scene.add(loading);
+    // Floor chevrons connect the supply rack to the driving/interaction ring.
+    for (const x of [-1.8, -1.5, -1.2]) for (const side of [-1, 1]) {
+      paintedMarkings.add(paintedLine(new T.Vector3(x - .12, .01, track.loadingDock.z + side * .12), new T.Vector3(x, .01, track.loadingDock.z), .045, 0xffbd49));
+    }
     const dockLabel = textPlate(locale === 'ru' ? 'ЗАГРУЗКА' : 'LOAD', '#263944', '#ffbd49', 1.55, .33); dockLabel.rotation.x = -Math.PI / 2; dockLabel.rotation.z = Math.PI; dockLabel.position.set(0, .015, 1.6); scene.add(dockLabel);
     const finishZ = (track.unload.minZ + track.unload.maxZ) / 2;
     jobs.push(put('unload-pad', 0, groundHeight(track, 0, finishZ) + .005, finishZ, 0, [(track.unload.maxX - track.unload.minX) / 3.6, 1, (track.unload.maxZ - track.unload.minZ) / 3]));
@@ -222,8 +240,11 @@ async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{
   }
   await Promise.all(jobs);
   scene.add(batchEnvironment(staticModels));
+  const markings = batchEnvironment(paintedMarkings);
+  markings.traverse(node => { if (node instanceof T.Mesh) { node.castShadow = false; node.receiveShadow = false; } });
+  scene.add(markings);
   if (mode === 'race') scene.traverse(node => { if (node.userData.textPlate) node.scale.x = -1; });
-  // Line meshes are static too. Consolidate their equal materials outside dynamic gate indicators.
+  // Static paint is two batches, while the gate indicators retain their own state.
   return { gates, slotTargets };
 }
 
@@ -269,6 +290,8 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
     Object.assign(camera, { manual: true });
     const fiberRoot = createRoot(canvas); let fiberStore: RootStore | null = null;
     const target = new T.Vector3(); const desired = new T.Vector3(); const forward = new T.Vector3(); const targetQuat = new T.Quaternion();
+    const authoritativePosition = new T.Vector3(); const attachmentOffset = new T.Vector3(); const inverseBodyRotation = new T.Quaternion();
+    let lastResets: number | undefined;
     let width = 1, height = 1; let currentVehicle: Vehicle | null = null; let blueprintKey = ''; let carBuild = 0;
     let gates: T.Mesh[] = []; let slotTargets: T.Mesh[] = []; const cargo = new Map<string, { key: string; model: T.Group }>(); const cargoLoading = new Set<string>();
     const frames: number[] = []; let lastTime = 0; let metricTime = 0; let spin = 0;
@@ -321,9 +344,23 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
           void asset(key).then(model => { if (alive) { world.add(model); cargo.set(item.id, { key, model }); } }).catch(() => callback.current()).finally(() => cargoLoading.delete(item.id));
         }
         const loaded = cargo.get(item.id); if (!loaded) continue;
-        loaded.model.visible = item.status !== 'deposited';
-        const p = item.position; loaded.model.position.set(p.x, p.y, p.z);
+        loaded.model.visible = item.status !== 'deposited' && (item.status !== 'secured' || !!currentVehicle);
+        const p = item.position;
         loaded.model.quaternion.set(item.rotation.x, item.rotation.y, item.rotation.z, item.rotation.w);
+        if (item.status === 'at-dock') {
+          // At-dock entries are static inventory, not rigid bodies. Present them
+          // in the rack's three cups instead of floating over the driving ring.
+          loaded.model.position.set(-2.3, .35, latest.current.track.loadingDock.z - (item.slot - 1) * .43);
+          loaded.model.rotation.set(0, Math.PI / 2, 0);
+        } else if (item.status === 'secured' && lane && currentVehicle) {
+          // Cargo and chassis must share one displayed pose. Raw cargo snapshots
+          // above a smoothed chassis visibly slid out of the cups at 15 Hz.
+          authoritativePosition.set(lane.car.position.x, lane.car.position.y, lane.car.position.z);
+          inverseBodyRotation.set(lane.car.rotation.x, lane.car.rotation.y, lane.car.rotation.z, lane.car.rotation.w).invert();
+          attachmentOffset.set(p.x, p.y, p.z).sub(authoritativePosition).applyQuaternion(inverseBodyRotation);
+          loaded.model.position.copy(attachmentOffset).applyQuaternion(currentVehicle.group.quaternion).add(currentVehicle.group.position);
+          loaded.model.quaternion.premultiply(inverseBodyRotation).premultiply(currentVehicle.group.quaternion);
+        } else loaded.model.position.set(p.x, p.y, p.z);
       }
       for (const [id, value] of cargo) if (!current.some(item => item.id === id)) { world.remove(value.model); cargo.delete(id); }
     };
@@ -344,9 +381,14 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
       if (lastTime) frames.push(time - lastTime); if (frames.length > 240) frames.shift(); lastTime = time;
       updateCar();
       const lane = state.lane; const race = state.mode === 'race';
+      const resetPose = race && lane && lastResets !== lane.resets;
+      if (race && lane) lastResets = lane.resets;
       const carPos = lane?.car.position ?? { x: 0, y: 0, z: 0 };
       const aspect = width / height;
-      const span = race ? Math.max(7.0, 5.8 / Math.max(.6, aspect)) : Math.max(2.9, 2.8 / Math.max(.6, aspect));
+      // The builder is an inspection view. Keep the wider home tableau, while
+      // the selected component and its neighbours occupy a useful part of the editor.
+      const workshopSpan = state.selectedSlot ? 2.15 : 2.9;
+      const span = race ? Math.max(5.8, 5.0 / Math.max(.6, aspect)) : Math.max(workshopSpan, 2.3 / Math.max(.6, aspect));
       camera.left = -span * aspect; camera.right = span * aspect; camera.top = span; camera.bottom = -span; camera.updateProjectionMatrix();
       const rotation = state.rotation ?? 0;
       const lookZ = race ? carPos.z + 3.6 : 0;
@@ -354,12 +396,15 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
       if (state.topView) desired.set(target.x, target.y + 22, target.z - .01);
       else if (race) desired.set(target.x + Math.sin(rotation) * 12, target.y + 15.36, target.z - Math.cos(rotation) * 12);
       else desired.set(target.x + Math.sin(rotation + .58) * 7, target.y + 5.7, target.z + Math.cos(rotation + .58) * 7);
-      camera.position.lerp(desired, !lastTime || state.reducedMotion ? 1 : 1 - Math.exp(-dt * 8)); camera.lookAt(target);
+      camera.position.lerp(desired, resetPose || state.reducedMotion ? 1 : 1 - Math.exp(-dt * 8)); camera.lookAt(target);
       key.position.set(target.x - 6, target.y + 12, target.z - 7); key.target.position.copy(target);
       if (currentVehicle) {
         if (race && lane) {
-          desired.set(carPos.x, carPos.y, carPos.z); currentVehicle.group.position.lerp(desired, state.reducedMotion ? 1 : 1 - Math.exp(-dt * 22));
-          targetQuat.set(lane.car.rotation.x, lane.car.rotation.y, lane.car.rotation.z, lane.car.rotation.w); currentVehicle.group.quaternion.slerp(targetQuat, 1 - Math.exp(-dt * 22));
+          desired.set(carPos.x, carPos.y, carPos.z);
+          const snap = !currentVehicle.posed || resetPose || state.reducedMotion;
+          currentVehicle.group.position.lerp(desired, snap ? 1 : 1 - Math.exp(-dt * 22));
+          targetQuat.set(lane.car.rotation.x, lane.car.rotation.y, lane.car.rotation.z, lane.car.rotation.w); currentVehicle.group.quaternion.slerp(targetQuat, snap ? 1 : 1 - Math.exp(-dt * 22));
+          currentVehicle.posed = true;
           forward.set(0, 0, 1).applyQuaternion(targetQuat);
           spin += (lane.car.velocity.x * forward.x + lane.car.velocity.y * forward.y + lane.car.velocity.z * forward.z) * dt;
           for (const wheel of currentVehicle.wheels) {
@@ -370,7 +415,9 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
             }
           }
           const cradle = currentVehicle.modules.get('cargo')?.getObjectByName('cargo-bed');
-          if (cradle && state.blueprint.cargo === 'cradle') cradle.position.y = .16 + (state.reducedMotion ? 0 : Math.max(-.035, Math.min(.035, lane.car.velocity.y * -.02)));
+          // The tray and its cargo share the fixed authoritative socket. Chassis
+          // suspension/tilt supplies motion; a separate tray bob broke contact.
+          if (cradle && state.blueprint.cargo === 'cradle') cradle.position.y = .16;
           const clamp = currentVehicle.modules.get('cargo');
           if (clamp && state.blueprint.cargo === 'clamp') for (const side of ['left', 'right']) { const jaw = clamp.getObjectByName(`clamp-${side}`); if (jaw) jaw.rotation.z = lane.car.charge <= 0 ? (side === 'left' ? .55 : -.55) : 0; }
         } else {
@@ -523,7 +570,7 @@ export function TestBenchScene(props: TestBenchSceneProps) {
   return <div className="tb-scene" data-scene-mode={props.mode} data-scene-renderer={use2d ? '2d' : '3d'} data-participant-paint={participantPaint(props.seatIndex, props.participantId)} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 160, overflow: 'hidden' }}>
     {use2d ? <CanvasScene {...props} /> : <ThreeScene {...props} onFailure={() => setLost(true)} />}
     {lost && props.renderer !== '2d' && <button type="button" className="tb-restore-renderer" onClick={() => setLost(false)} style={{ position: 'absolute', top: 8, left: 8, zIndex: 4 }}>{props.locale === 'ru' ? 'Вернуть 3D' : 'Restore 3D'}</button>}
-    {props.mode === 'workshop' && props.selectedSlot && <div className="tb-scene-slot-label" aria-live="polite" style={{ position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', color: '#263944', background: '#f4f1e9e8', borderRadius: 6, padding: '6px 12px', fontSize: 12, pointerEvents: 'none', whiteSpace: 'nowrap' }}>{SLOT_NAMES[props.selectedSlot][props.locale]}</div>}
+    {props.mode === 'workshop' && props.selectedSlot && <div className="tb-scene-slot-label" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, padding: 0, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>{SLOT_NAMES[props.selectedSlot][props.locale]}</div>}
   </div>;
 }
 

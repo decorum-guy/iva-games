@@ -142,6 +142,15 @@ export class ShiftThreeScene {
     // snapping the pilot camera between local spaces.
     const aspect = this.width / this.height;
     const halfHeight = pilot && !props.reducedMotion ? Math.max(8.1, 9.7 / aspect) : Math.max(13.5, 17 / aspect);
+    if (pilot && !props.reducedMotion) {
+      // Keep the public arena in view at the perimeter. Following the gate's
+      // centre literally spent almost half the frame on empty space outside it.
+      const halfWidth = halfHeight * aspect;
+      const groundHalfDepth = halfHeight / Math.cos(28 * Math.PI / 180);
+      const fit = (value: number, low: number, high: number, extent: number) =>
+        extent * 2 >= high - low ? (low + high) / 2 : THREE.MathUtils.clamp(value, low + extent, high - extent);
+      center = { x: fit(center.x, -9, 25, halfWidth), z: fit(center.z, -5, 21, groundHalfDepth) };
+    }
     const key = JSON.stringify([this.width, this.height, this.high, this.ready, view.settings.arena, pilot, props.reducedMotion,
       view.board, view.motion ? [view.motion.roomId, tick] : null, center,
       actors.map(a => [a.seatId, a.spaceId, a.x, a.z, a.aim, a.hp, a.carrying]), view.battery]);

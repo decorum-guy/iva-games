@@ -855,8 +855,8 @@
       "id": "model-inventory",
       "path": "public/test-bench/model-inventory.json",
       "servedUrl": "/test-bench/model-inventory.json",
-      "sha256": "1f0b4cf84b7eccd83a0536f83be71b72691f697d7684937da8ae5b6a503efa2f",
-      "bytes": 12694,
+      "sha256": "a3520d17cf612d6f51c53e2313d050ef961c9eac768391cc4cd5852c95c0b385",
+      "bytes": 12693,
       "sourceUrl": null,
       "author": "Iva Games — original procedural production",
       "license": "MIT",
@@ -1804,8 +1804,8 @@
       "id": "models/pegboard",
       "path": "public/test-bench/models/pegboard.glb",
       "servedUrl": "/test-bench/models/pegboard.glb",
-      "sha256": "1191d1a5161c1fb92c74179b347a6819211205aadfde4d61c95cfec8216222ff",
-      "bytes": 49684,
+      "sha256": "c590c661b2fde9d48a6a9a6de5de770037b29904dae99dd294e99950c4145aac",
+      "bytes": 68092,
       "sourceUrl": null,
       "author": "Iva Games — original procedural production",
       "license": "MIT",
@@ -1813,12 +1813,12 @@
       "checkedOn": "2026-11-28",
       "source": "assets-source/generate-models.mjs",
       "changes": "Generated from original source; no external mesh, texture pixels or audio recording.",
-      "triangles": 1004,
+      "triangles": 1532,
       "drawCalls": 2,
       "dimensionsM": [
         1.75,
-        1.1499998569488525,
-        0.16999999433755875
+        2.2249999037384987,
+        0.7200000286102295
       ],
       "connectors": []
     },

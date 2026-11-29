@@ -1,0 +1,83 @@
+# Test Bench — model and scene review, 29 November 2026
+
+This is an art integration milestone, not acceptance of the complete game. The
+coordinator owns the final combined build and gameplay review. The initial art
+checkout was `756c2b8`; the baseline browser used the original `8de8f28` candidate.
+The physics-v2 correction is being integrated separately and must receive a new
+motion pass with this scene.
+
+## Visual decision and references
+
+The existing open carrier, distinct tyre families, enamel colours and warm
+workshop form a coherent identity. They are retained. The problems found in
+actual frames concern support, scale, attachment and presentation, rather than a
+need to replace the car with an unrelated design.
+
+Viewed complete race images from the official SuperTuxKart website repository:
+[1.3 race](https://github.com/supertuxkart/stk-website/blob/3f010fc8282f9cd74c08eb2430f2b371cb8be33c/assets/gallery/STK1.3_3.jpg)
+and [1.5 arena](https://github.com/supertuxkart/stk-website/blob/3f010fc8282f9cd74c08eb2430f2b371cb8be33c/assets/gallery/SuperTuxKart_1.5_1.jpg).
+The useful comparison is the separation of tyre, body and carried/attached forms,
+contact with the road, readable vehicle direction, and leaving the next action
+visible. Test Bench keeps its higher orthographic workshop view and miniature
+scale. These were static reference images, not a claim of playing those games or
+viewing their movement. Steam reference access was denied by the environment
+network policy; no proxy/mirror was used to bypass that restriction. No reference
+artwork is included in the product.
+
+## Observed defects and changes
+
+- The tool panel floated without a wall or stand. Its generated GLB now has feet,
+  uprights, a cross-member and rear braces, so the same prop works beside the
+  lane and behind the bench. The worktop now has legs and rails reaching its
+  floor, instanced in one batch.
+- The builder spent most of its scene on peripheral props. A closer inspection
+  camera makes the selected component and adjoining parts readable. The home
+  tableau retains its wider composition. Race framing is modestly closer while
+  preserving the fixed direction, track width and look-ahead.
+- At-dock capsules floated over the driving ring while the side rack stood
+  empty. They now sit in the actual rack cups. Floor arrows lead to the existing
+  interaction ring. This is the presentation of static inventory only: no body,
+  collider, loading threshold or driving coordinate changes. The functional
+  owner confirmed that at-dock entries are not Rapier bodies.
+- Secured cargo used raw snapshots while the car was smoothed. During movement,
+  the capsules slid ahead of their cups. Cargo now derives its local attachment
+  from the authoritative body pose and uses the same displayed body transform.
+  Loose/broken bodies continue to use their own snapshots. The independent tray
+  bob was removed because it separated the tray from its fixed cargo sockets.
+  Initial creation and a confirmed reset snap the assembly together, instead of
+  drawing a car travelling from its old position through the course.
+- The selected-slot caption overlapped the builder's mass/charge badges. The
+  redundant visual caption is removed; its polite live announcement remains,
+  alongside the visible selected navigation item and inspector title.
+- Road dashes and transfer arrows were individual draw calls. They are merged
+  into two static paint batches, retaining geometry, colours, polygon offset and
+  the separate dynamic gate indicators.
+
+## Evidence and limits
+
+Actual Chromium/Three.js frames were opened with `view_image`: home, builder,
+rotated builder, race start, driving over ribs, stopping, and the corrected rack.
+Baseline and follow-up full frames are in ignored `.qa/astra-art/baseline/` and
+`.qa/astra-art/review1/`. One early follow-up race image was captured before the
+asset-loading overlay disappeared and was rejected; `bench-race-ready.png` is
+the fully loaded replacement.
+
+The attachment diagnosis also replayed genuine Rapier physics snapshots at
+15 Hz through the production scene, with a diagnostic page outside the product.
+Ninety measured attachment positions during acceleration/turning/ribs had a
+maximum body-local error of 0.09522 m before the correction and 2.61e-9 m after it.
+Selected whole frames from the screenshot sequence were viewed; the numerical
+check supplements that attachment diagnosis.
+It is a controlled renderer/physics test, not a native completed match.
+
+At the same fully loaded fragile-race start view (1366×768, high), static paint
+batching reduced observed draw calls from 107 to 93; the post-batch full frame
+was inspected. Frame timings varied with software-GL contention and do not
+establish a comparative FPS result.
+
+TypeScript and focused ESLint passed. The generated asset verifier checked the
+updated GLB and both manifests; only the pegboard model changed among the
+exports. The original generator and MIT permission remain the source/licence.
+No audio file changed and no listening claim is made. Busy software-GL frame
+timings are not physical-device performance acceptance. Final integrated v2
+motion, the responsive viewport pass and coordinator replay remain separate.

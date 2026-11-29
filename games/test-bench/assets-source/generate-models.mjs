@@ -250,6 +250,14 @@ function prop(kind){
   }else if(kind==='crate'){
     box(g,.64,.60,.64,0,.30,0,'wood',.025);for(const s of [-1,1])for(const y of [.10,.49])box(g,.70,.10,.06,0,y,s*.33,'darkConcrete',.01);box(g,.25,.005,.25,0,.605,0,'ivory',.005);
   }else if(kind==='pegboard'){
+    // A freestanding rack: the same prop appears away from walls along the lane.
+    // Feet, uprights and a rear brace make the elevated tool panel load-bearing.
+    for(const side of [-1,1]){
+      box(g,.13,.08,.72,side*.73,.04,0,'graphite',.018);
+      box(g,.075,2.08,.075,side*.73,1.08,-.085,'steel',.012,'metal');
+      rod(g,[side*.73,.12,-.28],[side*.73,.70,-.085],.024,'steel');
+    }
+    rod(g,[-.73,.65,-.085],[.73,.65,-.085],.028,'steel');
     box(g,1.75,1.15,.08,0,1.65,0,'wood',.035);for(let i=0;i<7;i++)for(let j=0;j<4;j++)box(g,.025,.025,.008,(i-3)*.23,1.28+j*.23,.048,'graphite',0);
     for(let i=0;i<4;i++){rod(g,[-.55+i*.35,1.35,.08],[-.55+i*.35,1.88,.08],.027,'steel');box(g,.09,.16,.08,-.55+i*.35,1.32,.09,'coral');}
   }else if(kind==='cable-spool'){

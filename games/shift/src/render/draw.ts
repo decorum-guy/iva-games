@@ -42,6 +42,7 @@ function batterySymbol(ctx: CanvasRenderingContext2D, point: ScreenPoint, size: 
 
 export function drawPlan(ctx: CanvasRenderingContext2D, props: ShiftRendererProps, tick: number, project: Project, actors: VisibleActor[]) {
   const view = props.view, theme = ARENA_COLORS[view.settings.arena], arena = getArena(view.settings.arena);
+  const compact = Math.abs(project(8, 0).x - project(0, 0).x) < 90;
   // The 2D projection and WebGL scene use the same authoritative arena and local spaces.
   for (const side of ['west', 'east'] as const) {
     const o = roomOrigin(view.board, side), a = project(o.x - 2, o.z - 12), b = project(o.x + 2, o.z + 12);
@@ -82,10 +83,10 @@ export function drawPlan(ctx: CanvasRenderingContext2D, props: ShiftRendererProp
   const battery = view.battery;
   if (battery.mode !== 'carried' && battery.spaceId && battery.x !== undefined && battery.z !== undefined) {
     const p = worldPosition(view.board, { spaceId: battery.spaceId, x: battery.x, z: battery.z }, view.motion, tick);
-    ring(ctx, project, p.x, p.z, .44, '#d8bf7d'); batterySymbol(ctx, project(p.x, p.z), 12);
+    ring(ctx, project, p.x, p.z, .44, '#d8bf7d'); batterySymbol(ctx, project(p.x, p.z), compact ? 7 : 12);
   }
   for (const actor of actors) {
-    const p = worldPosition(view.board, actor, view.motion, tick), q = project(p.x, p.z), unit = Math.max(6, Math.abs(project(p.x + .28, p.z).x - q.x));
+    const p = worldPosition(view.board, actor, view.motion, tick), q = project(p.x, p.z), unit = Math.max(compact ? 3.5 : 6, Math.abs(project(p.x + .28, p.z).x - q.x));
     ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(actor.aim); ctx.fillStyle = actor.hp <= 0 ? '#3c4649' : TEAM_COLORS[actor.team]; ctx.strokeStyle = '#d8e5df'; ctx.lineWidth = 1.25;
     if (actor.team === 'teal') { ctx.beginPath(); ctx.ellipse(0, 0, unit, unit * .85, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     else { ctx.beginPath(); ctx.moveTo(unit * 1.1, 0); ctx.lineTo(-unit * .7, unit); ctx.lineTo(-unit * .35, 0); ctx.lineTo(-unit * .7, -unit); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -97,11 +98,14 @@ export function drawPlan(ctx: CanvasRenderingContext2D, props: ShiftRendererProp
 
 export function drawOverlay(ctx: CanvasRenderingContext2D, props: ShiftRendererProps, tick: number, project: Project, actors: VisibleActor[], is2d: boolean, effectTick = tick) {
   const view = props.view, color = TEAM_COLORS[view.self.team], lang = props.lang ?? 'ru';
+  // The same renderer serves the full tactical map and the 230px pilot inset.
+  // A room ID survives at inset scale; serial numbers, names and captions do not.
+  const compact = Math.abs(project(8, 0).x - project(0, 0).x) < 90;
   ctx.save();
   for (const room of ROOM_IDS) {
     const origin = roomOrigin(view.board, room, view.motion, tick), q = project(origin.x - 3.25, origin.z - 2.9, .02);
-    ctx.font = '15px "Russo One", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#d2ddd8';
-    ctx.shadowColor = '#101820'; ctx.shadowBlur = 3; ctx.fillText(room === 'O' ? 'O / 08' : room + ' / 0' + (ROOM_IDS.indexOf(room) + 1), q.x, q.y); ctx.shadowBlur = 0;
+    ctx.font = `${compact ? 10 : 15}px "Russo One", monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#d2ddd8';
+    ctx.shadowColor = '#101820'; ctx.shadowBlur = 3; ctx.fillText(compact ? room : room === 'O' ? 'O / 08' : room + ' / 0' + (ROOM_IDS.indexOf(room) + 1), q.x, q.y); ctx.shadowBlur = 0;
     const option = view.shiftOptions.find(o => o.roomId === room);
     if (view.self.role === 'navigator' && option?.allowed) plateOutline(ctx, project, origin.x, origin.z, 7.62, color + '77', 1.3);
     if (props.selectedRoomId === room) {
@@ -121,7 +125,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, props: ShiftRendererP
     if (view.motion?.roomId === room) {
       plateOutline(ctx, project, origin.x, origin.z, 7.94, TEAM_COLORS[view.motion.team], 2.5);
       const m = project(origin.x, origin.z + 3.15, .1); ctx.font = '10px "Onest", sans-serif'; ctx.fillStyle = '#ecf4e9'; ctx.textAlign = 'center';
-      ctx.fillText(lang === 'ru' ? 'КОМНАТА ЕДЕТ' : 'ROOM MOVING', m.x, m.y);
+      if (!compact) ctx.fillText(lang === 'ru' ? 'КОМНАТА ЕДЕТ' : 'ROOM MOVING', m.x, m.y);
       if (props.reducedMotion) {
         const destination = cellOrigin(view.motion.to);
         ctx.setLineDash([4, 5]); plateOutline(ctx, project, destination.x, destination.z, 7.94, TEAM_COLORS[view.motion.team], 2); ctx.setLineDash([]);
@@ -146,7 +150,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, props: ShiftRendererP
     ctx.strokeStyle = c; ctx.lineWidth = 1;
     polygon(ctx, [[-.8, -.9], [.8, -.9], [.8, .9], [-.8, .9]].map(([x, z]) => project(goal.x + x, goal.z + z, .05)));
     const p = project(goal.x, goal.z + 1.7); ctx.font = '10px "Onest", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c;
-    ctx.fillText(own ? lang === 'ru' ? 'ВАШИ ВОРОТА' : 'YOUR GATE' : lang === 'ru' ? 'ВОРОТА' : 'GATE', p.x, p.y);
+    if (!compact) ctx.fillText(own ? lang === 'ru' ? 'ВАШИ ВОРОТА' : 'YOUR GATE' : lang === 'ru' ? 'ВОРОТА' : 'GATE', p.x, p.y);
   }
   for (const ghost of view.ghosts) {
     const age = Math.max(0, effectTick - ghost.seenAtTick), p = project(ghost.worldX, ghost.worldZ, .04);
@@ -159,8 +163,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, props: ShiftRendererP
     if (own) ring(ctx, project, w.x, w.z, .52, '#f4f6dd');
     if (actor.shieldUntilTick > effectTick) ring(ctx, project, w.x, w.z, .65, '#bfe8fa', [4, 3]);
     // Small health bars are visible only because the server included this actor.
-    for (let i = 0; i < 3; i++) { ctx.fillStyle = i < actor.hp ? TEAM_COLORS[actor.team] : '#18242b'; ctx.fillRect(p.x - 10 + i * 7, p.y - 15, 5, 3); }
-    if (ally && view.self.role === 'navigator') {
+    if (!compact) for (let i = 0; i < 3; i++) { ctx.fillStyle = i < actor.hp ? TEAM_COLORS[actor.team] : '#18242b'; ctx.fillRect(p.x - 10 + i * 7, p.y - 15, 5, 3); }
+    if (!compact && ally && view.self.role === 'navigator') {
       const name = view.seats.find(s => s.seatId === actor.seatId)?.displayName ?? '';
       ctx.font = '10px "Onest", sans-serif'; ctx.fillStyle = '#e1ece6'; ctx.textAlign = 'center'; ctx.fillText(name.length > 13 ? name.slice(0, 12) + '…' : name, p.x, p.y + 17);
     }

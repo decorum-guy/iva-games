@@ -119,3 +119,8 @@ the rails, tyres, mass markers and cargo colours stay independent of that tint.
 
 `BenchAudio.resetEvents(runIdentity)` starts a fresh effect-ID history for a new
 practice run or match, while reconnecting to the same run keeps its history.
+
+The 29 November support, attachment, rack presentation and camera corrections are
+recorded in [the scene review](ART_REVIEW_2026_11_29.md). The pegboard generator
+now includes its freestanding supports; its updated hash and bounds are in both
+asset manifests. Original source and licence ownership are unchanged.
