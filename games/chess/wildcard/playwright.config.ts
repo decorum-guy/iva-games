@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 const root = fileURLToPath(new URL("../../../", import.meta.url)),
-  port = process.env.WILDCARD_TEST_PORT ?? "5291";
+  port = process.env.WILDCARD_TEST_PORT ?? "5291",
+  external = process.env.WILDCARD_E2E_ORIGIN;
 export default defineConfig({
   testDir: fileURLToPath(new URL("./tests/e2e", import.meta.url)),
   outputDir: root + "/.qa/wildcard-playwright",
@@ -9,7 +10,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: external ?? `http://127.0.0.1:${port}`,
     headless: true,
     launchOptions: { args: ["--mute-audio", "--enable-unsafe-swiftshader"] },
     screenshot: "only-on-failure",
@@ -34,11 +35,13 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: `npx vite --config games/chess/wildcard/vite.config.ts --host 127.0.0.1 --port ${port} --strictPort`,
-    cwd: root,
-    url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: false,
-    timeout: 60000,
-  },
+  webServer: external
+    ? undefined
+    : {
+        command: `npx vite --config games/chess/wildcard/vite.config.ts --host 127.0.0.1 --port ${port} --strictPort`,
+        cwd: root,
+        url: `http://127.0.0.1:${port}`,
+        reuseExistingServer: false,
+        timeout: 60000,
+      },
 });
