@@ -954,6 +954,11 @@ export class HotelScene {
         mark.visible = view.arena.elapsed >= tNumber(view.arena.data, 'windowOpens');
       }
     }
+    // The memory round already hides its props for one authoritative second.
+    // Make that scene change read as lights out, without another clock or flash.
+    const blackout = view.phase === 'playing' && view.arena.gameId === 'second-take'
+      && view.arena.data.stage === 'blackout';
+    this.renderer.toneMappingExposure = blackout ? 0.035 : 1.12;
     this.renderer.render(this.scene, this.camera);
     this.renderRequested = false;
   }
