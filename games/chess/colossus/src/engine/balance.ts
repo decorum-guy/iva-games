@@ -1,7 +1,8 @@
-import { applyAction, createGame, getActiveActor, legalActions, restoreGame, validateState } from '../core';
+import { HUNT_BOSSES, applyAction, createGame, getActiveActor, legalActions, restoreGame, validateState } from '../core';
 import type { Action, Difficulty, GameState, HuntBossId } from '../core';
 import { suggestAction } from './search';
 
+export const balanceBosses = HUNT_BOSSES;
 export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign' }
 export function playBalanceGame(options: BalanceOptions) {
   const initial = createGame({ ...options, mode: options.mode ?? 'hunt' });

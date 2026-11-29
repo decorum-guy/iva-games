@@ -20,6 +20,13 @@ const heart = material('boss_heart', '#e2aa6b', .32, .3, { emissive: '#bc7339', 
 const mint = material('ward', '#b6d6bd', .32, .32, { emissive: '#668f7d', emissiveIntensity: .45 });
 const crack = material('armour_fracture', '#2b4149', .88, .1);
 const wood = material('training_wood', '#b1a580', .85, .03);
+const verdigris = material('leviathan_patina', '#398b8a', .42, .62);
+const copper = material('leviathan_copper', '#ca9b60', .35, .8);
+const silver = material('oracle_silver', '#b9ccdc', .20, .86);
+const porcelain = material('oracle_porcelain', '#d6d0e9', .34, .25);
+const mirror = material('oracle_mirror', '#648cb5', .13, .91);
+const iron = material('furnace_iron', '#352e30', .69, .77);
+const ember = material('furnace_ember', '#e05b26', .51, .4, { emissive: '#e84d12', emissiveIntensity: .55 });
 const grain = material('training_wood_dark', '#766f53', .92, .02);
 function add(group, geometry, mat, x = 0, y = 0, z = 0, name = 'carving') {
   const mesh = new T.Mesh(geometry, mat); mesh.position.set(x, y, z); mesh.name = name; group.add(mesh); return mesh;
@@ -162,6 +169,96 @@ const bosses = {
     }
     cylinder(group, .13, .20, .18, 1.33, bronze, 8); add(group, new T.OctahedronGeometry(.16), heart, 0, 1.52, 0, 'flame');
     ring(group, .17, .014, 1.42, bronze); return group;
+  },
+  leviathan() {
+    const group = new T.Group();
+    // Low, broad nautical silhouette: a scalloped carapace, copper ribs, jaws and fins.
+    const body = add(group, new T.SphereGeometry(1, 24, 14), dark, 0, .62, 0, 'hull'); body.scale.set(.70, .40, .30);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * .24, scale = 1 - Math.abs(i) * .10;
+      const shell = add(group, new T.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * .57), plate, x, .67, -.025, 'armour_scale'); shell.scale.set(.24, .38 * scale, .34 * scale);
+      const rib = add(group, new T.TorusGeometry(.31 * scale, .022, 6, 24, Math.PI), copper, x, .70, -.015, 'shell_rib'); rib.rotation.y = Math.PI / 2;
+      line(group, [x-.08, .92 * scale, .20], [x+.04, 1.02 * scale, .10], .012, crack, 'hull_fracture');
+    }
+    for (const side of [-1, 1]) {
+      // Three connected fluted fins on each side, with a broad jaw guard in front.
+      for (let i = 0; i < 3; i++) {
+        const fin = relief(group, [[0,.36],[side*.30,.30],[side*.38,.58],[side*.12,.80]], .075, i === 1 ? copper : verdigris, 'tidal_fin');
+        fin.position.set(side * .54, 0, -.25 + i * .25); fin.rotation.x = -.13 + i * .1;
+        line(group, [side*.52,.49,-.25+i*.25],[side*.86,.43,-.25+i*.25], .024, copper, 'fin_ray');
+      }
+      for (const z of [-.25, .25]) {
+        line(group, [side*.45,.48,z], [side*.68,.23,z], .065, plate, 'jointed_leg');
+        line(group, [side*.68,.23,z], [side*.77,.10,z+.05], .048, copper, 'talon');
+        box(group,.17,.07,.16,side*.79,.045,z+.06,dark,'claw_pad');
+      }
+      const horn = new T.CatmullRomCurve3([new T.Vector3(side*.18,.75,.20),new T.Vector3(side*.30,.87,.30),new T.Vector3(side*.32,1.05,.20)]);
+      add(group,new T.TubeGeometry(horn,12,.032,7,false),copper,0,0,0,'swept_horn');
+      add(group,new T.SphereGeometry(.053,12,8),heart,side*.13,.71,.336,'tidal_eye');
+    }
+    const head=add(group,new T.IcosahedronGeometry(1,1),verdigris,0,.59,.21,'armoured_head');head.scale.set(.30,.25,.20);
+    box(group,.30,.055,.09,0,.49,.39,dark,'jaw_gap');
+    for (let i=-2;i<=2;i++) add(group,new T.ConeGeometry(.026,.105,5),copper,i*.06,.48,.40,'fang');
+    const keel = relief(group, [[-.47,.28],[-.32,.18],[.32,.18],[.47,.28],[0,.44]],.18,copper,'keel');keel.position.z=.02;
+    ring(group,.17,.025,.98,copper); add(group,new T.OctahedronGeometry(.11),heart,0,1.08,0,'pressure_pearl');
+    return group;
+  },
+  oracle() {
+    const group = new T.Group();
+    cylinder(group,.27,.35,.09,.045,dark,12); cylinder(group,.20,.27,.06,.12,silver,12);
+    cylinder(group,.07,.19,.28,.29,porcelain,8); add(group,new T.OctahedronGeometry(.12),mirror,0,.51,0,'levitation_anchor');
+    // The eye is visibly suspended within two open structural crescents.
+    for (const side of [-1,1]) {
+      const path=new T.CatmullRomCurve3([new T.Vector3(side*.12,.25,0),new T.Vector3(side*.35,.72,0),new T.Vector3(side*.37,1.30,0),new T.Vector3(side*.15,1.73,0)]);
+      add(group,new T.TubeGeometry(path,24,.035,8,false),silver,0,0,0,'crescent_support');
+      const facet=add(group,new T.OctahedronGeometry(.16,0),plate,side*.31,.74,0,'armour_facet');facet.scale.set(.48,1.8,.65);
+      line(group,[side*.31,.59,.055],[side*.28,.82,.055],.009,crack,'mirror_fracture');
+    }
+    add(group,new T.IcosahedronGeometry(.215,1),porcelain,0,1.10,0,'eye_shell');
+    const iris=cylinder(group,.113,.13,.045,1.10,mirror,24,0,.20,'iris');iris.rotation.x=Math.PI/2;
+    add(group,new T.SphereGeometry(.064,16,10),heart,0,1.10,.23,'oracle_eye');
+    for (let i=0;i<3;i++) {
+      const orbit=add(group,new T.TorusGeometry(.30+i*.044,.014,6,48),i===1?bronze:silver,0,1.10,0,'orbital_ring');orbit.rotation.set(.45+i*.50,i*.65,0);
+    }
+    for(let i=0;i<8;i++) {
+      const a=i*Math.PI/4;
+      const petal=add(group,new T.OctahedronGeometry(.11),i%2?porcelain:mirror,Math.sin(a)*.29,1.10+Math.cos(a)*.43,-.09,'mirror_petal');petal.scale.set(.65,1.3,.35);petal.rotation.z=-a;
+    }
+    add(group,new T.OctahedronGeometry(.085),heart,0,1.75,0,'crown_star');
+    line(group,[0,1.65,0],[0,1.92,0],.012,silver,'crown_spike');
+    return group;
+  },
+  furnace() {
+    const group = new T.Group();
+    // A grounded four-legged kiln, with a recessed firebox and mechanically attached bellows.
+    for (const x of [-.56,.56]) for(const z of [-.53,.53]) {
+      box(group,.38,.13,.39,x,.065,z,iron,'forge_foot');
+      box(group,.24,.38,.25,x,.32,z,plate,'armour_piston');
+      cylinder(group,.14,.14,.07,.49,bronze,12,x,z,'piston_collar');
+    }
+    box(group,1.22,.19,1.16,0,.59,0,iron,'forge_floor');
+    box(group,1.07,.68,.87,0,.98,-.07,plate,'armour_firebox');
+    box(group,.80,.41,.025,0,.91,.377,iron,'recessed_firebox');
+    box(group,.63,.29,.028,0,.91,.397,heart,'living_coals');
+    for(let i=-3;i<=3;i++) line(group,[i*.10,.72,.43],[i*.10,1.11,.43],.022,iron,'fire_grate');
+    for(const x of [-.47,.47]) for(const y of [.72,1.15]) add(group,new T.SphereGeometry(.042,8,6),bronze,x,y,.43,'firebox_rivet');
+    box(group,1.20,.13,1.06,0,1.36,-.07,iron,'forge_lintel');
+    for(const x of [-.34,0,.34]) {
+      cylinder(group,.105,.14,x===0?.65:.42,x===0?1.72:1.61,iron,12,x,-.22,'chimney');
+      cylinder(group,.14,.14,.05,x===0?2.05:1.83,bronze,12,x,-.22,'chimney_lip');
+      cylinder(group,.09,.09,.012,x===0?2.075:1.855,ember,12,x,-.22,'chimney_glow');
+      for(let i=0;i<3;i++) cylinder(group,.127,.127,.035,1.45+i*.11,plate,12,x,-.22,'chimney_band');
+    }
+    for(const side of [-1,1]) {
+      for(let i=0;i<5;i++) {const fold=box(group,.12,.36+i%2*.045,.54,side*(.58+i*.055),.96,-.03,i%2?iron:bronze,'bellows_fold');fold.rotation.z=side*.06;}
+      const pipe=new T.CatmullRomCurve3([new T.Vector3(side*.68,.90,-.35),new T.Vector3(side*.72,1.25,-.44),new T.Vector3(side*.45,1.43,-.42)]);
+      add(group,new T.TubeGeometry(pipe,16,.055,8,false),bronze,0,0,0,'air_pipe');
+      line(group,[side*.49,.77,.45],[side*.39,.95,.45],.014,crack,'kiln_fracture');
+      line(group,[side*.39,.95,.45],[side*.45,1.14,.45],.014,crack,'kiln_fracture');
+    }
+    for(let i=-2;i<=2;i++) {const coal=add(group,new T.IcosahedronGeometry(.06),ember,i*.11,.76,.44,'coal');coal.scale.y=.6;}
+    box(group,.35,.11,.11,0,1.23,.45,bronze,'visor');box(group,.24,.025,.02,0,1.24,.516,heart,'forge_eyes');
+    return group;
   },
   sentinel() {
     const group = new T.Group();

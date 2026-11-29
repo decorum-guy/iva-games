@@ -32,7 +32,17 @@ const arts={
  spire_bent_dash:'<path d="M25 132V41h104M113 25l16 16-16 16"/><path d="M43 126V59h75M61 120V77h50"/><path d="m91 104 16-7 22 35-24-24Z"/>',
  archivist_parallel:'<path d="M48 17v126M112 17v126"/><path d="M36 37q12-22 24 0M100 65q12-22 24 0M36 93q12-22 24 0M100 121q12-22 24 0"/><path d="M24 17h112M24 143h112" stroke-dasharray="2 7"/>',
  archivist_cross:'<path d="M80 17v126M17 80h126"/><path d="M66 40q14-24 28 0M40 66q-24 14 0 28M120 66q-24 14 0 28M66 120q14-24 28 0"/><circle cx="80" cy="80" r="15"/>',
- archivist_border:'<rect x="28" y="28" width="104" height="104"/><path d="M28 117h104M36 117q-7-18 1-31 12 17 14 31M64 117q-7-25 1-40 12 25 14 40M92 117q-7-18 1-31 12 17 14 31M120 117q-7-25 1-40 8 25 9 40"/><path d="M44 44h72M44 60h72" opacity=".4"/>'
+ archivist_border:'<rect x="28" y="28" width="104" height="104"/><path d="M28 117h104M36 117q-7-18 1-31 12 17 14 31M64 117q-7-25 1-40 12 25 14 40M92 117q-7-18 1-31 12 17 14 31M120 117q-7-25 1-40 8 25 9 40"/><path d="M44 44h72M44 60h72" opacity=".4"/>',
+ leviathan_crosswake:'<path d="M43 119V43h76M103 29l16 14-16 14M29 103l14 16 14-16"/><path d="M64 95V64h31"/><path d="M15 140q16-14 32 0t32 0t32 0t32 0"/>',
+ leviathan_riptide:'<circle cx="80" cy="80" r="22"/><circle cx="80" cy="80" r="43"/><circle cx="80" cy="80" r="65" stroke-dasharray="5 5"/><path d="m69 30 11-9 11 9M69 130l11 9 11-9M30 69l-9 11 9 11M130 69l9 11-9 11"/>',
+ leviathan_breach:'<path d="M20 112q60-140 120 0M125 104l15 8 4-18"/><path d="M17 124q16-15 32 0t32 0t32 0t32 0M30 138q16-15 32 0t32 0t32 0"/><path d="m68 69 12-24 12 24-12 16Z"/>',
+ oracle_prism:'<path d="m80 43 27 37-27 37-27-37Z"/><path d="M58 58 24 24M102 58l34-34M102 102l34 34M58 102l-34 34"/><circle cx="80" cy="80" r="10"/><path d="m22 38 2-14 14-2M122 22l14 2 2 14M138 122l-2 14-14 2M38 138l-14-2-2-14"/>',
+ oracle_eclipse:'<circle cx="80" cy="80" r="25"/><path d="M85 57a24 24 0 0 0 0 46"/><path d="M80 45V22h28M115 80h23v28M80 115v23H52M45 80H22V52"/><path d="m103 17 5 5-5 5M133 103l5 5 5-5M57 133l-5 5 5 5M17 57l5-5 5 5"/>',
+ oracle_refraction:'<path d="M30 130V47h55M72 34l13 13-13 13"/><circle cx="85" cy="47" r="18"/><path d="M85 20V7M112 47h35M85 74v65M58 47H17"/><path d="m73 94 12-9 12 9M128 35l9 12-9 12"/>',
+ furnace_cinders:'<rect x="54" y="54" width="52" height="52"/><path d="m27 21 10 14-10 15-10-15ZM133 21l10 14-10 15-10-15ZM27 110l10 14-10 15-10-15ZM133 110l10 14-10 15-10-15Z"/><path d="M65 72h30M65 88h30"/>',
+ furnace_bellows:'<path d="M56 45h48v70H56ZM44 54H12l10-10M44 80H12M44 106H12l10 10M116 54h32l-10-10M116 80h32M116 106h32l-10 10M67 45v70M80 45v70M93 45v70"/>',
+ furnace_eruption:'<path d="M31 123h98V91H31ZM47 91V64h66v27M65 64V45h30v19M80 45V12M52 51 29 28M108 51l23-23"/><path d="m72 22 8-10 8 10M19 112l-9-22 15 8M141 112l9-22-15 8M63 110l6-12 7 12M87 110l6-12 7 12"/>'
+
 }
 const manifest={}
 for(const [id,art] of Object.entries(arts)){

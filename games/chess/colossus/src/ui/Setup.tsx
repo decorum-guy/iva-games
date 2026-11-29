@@ -33,13 +33,13 @@ export interface SetupProps {
 const modeDescriptions = {
   ru: {
     hunt: 'Один бой с выбранным боссом.',
-    campaign: 'Поход через всех боссов с передышками у костра.',
+    campaign: 'Поход против Регента, Шпиля и Архивариуса с передышками у костра.',
     coop: 'Управляйте одной армией вдвоём, по очереди.',
     practice: 'Свободная тренировка с подсказками и редактором поля.',
   },
   en: {
     hunt: 'A single battle against your chosen boss.',
-    campaign: 'Face every boss, with camp stops along the way.',
+    campaign: 'Face the Regent, Spire and Archivist, with camp stops along the way.',
     coop: 'Share an army and take turns with another commander.',
     practice: 'Train freely with hints and a board editor.',
   },
