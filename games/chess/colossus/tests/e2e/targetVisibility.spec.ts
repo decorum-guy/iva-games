@@ -82,10 +82,10 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await visibleMarker(page, view, 'a2', 'move', unselected); // Light tile, under a raised HP badge in 3D.
   await visibleMarker(page, view, 'a3', 'move', unselected); // Dark tile.
   await visibleMarker(page, view, 'a1', 'gold');
-  await page.screenshot({ path: info.outputPath('legal-and-selected.png'), scale: 'css' });
+  const beforeCard = await page.screenshot({ path: info.outputPath('legal-and-selected.png'), scale: 'css' });
   await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
-  await visibleMarker(page, view, 'e1', 'frame');
-  await visibleMarker(page, view, 'c2', 'frame');
+  await visibleMarker(page, view, 'e1', 'frame', beforeCard);
+  await visibleMarker(page, view, 'c2', 'frame', beforeCard);
   await page.screenshot({ path: info.outputPath('occupied-card-targets.png'), scale: 'css' });
   await clickSquare(page, view, 'e1');
   await visibleMarker(page, view, 'e1', 'gold');
