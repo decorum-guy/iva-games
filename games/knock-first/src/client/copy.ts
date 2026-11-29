@@ -88,7 +88,7 @@ export const TUTORIAL_COPY: [string, string, string, string][] = [
   ['Запитайте лифт', 'Power the lift', 'Принесите батарею в лифт. У гнезда удерживайте E.', 'Bring a battery to the lift. Hold E beside a socket.'],
 ];
 
-/** Old saved courses keep their ten steps; new courses add solo practice and a real delivery. */
+/** New courses replace the redundant pipe repeat with a real battery delivery. */
 export function lessonCopy(view: PlayerView): [string, string, string, string] {
   const course = view.tutorial, step = course?.step ?? 0;
   if (step === 5 && course?.soloDistance !== undefined) {

@@ -391,11 +391,11 @@ function advanceTutorial(s:MissionState):void {
  else if(t.step===6&&!human.carrying&&!t.released&&s.batteries.some(b=>!b.installed)){t.step=5;t.hadPair=false;}
  else if(t.step===6&&t.released){t.step=7;if(bot){releaseHandle(s,bot);downActor(s,bot);bot.downedRemaining=90;}}
  else if(t.step===7&&s.events.some(e=>e.type==='revived'&&e.actorId===human.id)){t.step=8;t.lastEvent=null;}
- else if(t.step===8&&t.lastEvent==='knock'){t.step=9;t.lastEvent=null;}
- else if(t.step===9&&t.lastEvent==='resonator'){
-  if(t.soloDistance===undefined){t.step=10;t.completed=true;finish(s,'full','tutorialComplete');}
-  else {t.step=10;t.lastEvent=null;}
- }
+ else if(t.step===8&&t.lastEvent==='knock'){t.step=t.soloDistance===undefined?9:10;t.lastEvent=null;}
+ // Older in-progress new courses may still be at the redundant pipe repeat.
+ // They already performed the wall strike; continue to the real delivery.
+ else if(t.step===9&&t.soloDistance!==undefined){t.step=10;t.lastEvent=null;}
+ else if(t.step===9&&t.lastEvent==='resonator'){t.step=10;t.completed=true;finish(s,'full','tutorialComplete');}
  else if(t.step===10&&t.installedByLearner){t.step=11;t.completed=true;finish(s,'full','tutorialComplete');}
 }
 export function stepMission(s:MissionState,dt=STEP_SECONDS):MissionState {

@@ -50,7 +50,9 @@ describe('learner-first battery practice', () => {
   it('keeps the ten-step completion of a legacy saved course', () => {
     const state = lesson(), course = state.tutorial!;
     delete course.soloDistance; delete course.helpRequested;
-    course.step = 9; course.lastEvent = 'resonator';
+    course.step = 8; course.lastEvent = 'knock'; stepMission(state);
+    expect(course.step).toBe(9); expect(course.completed).toBe(false);
+    course.lastEvent = 'resonator';
     stepMission(state);
     expect(course.step).toBe(10); expect(course.completed).toBe(true);
     expect(state.outcome?.reason).toBe('tutorialComplete');
@@ -58,7 +60,7 @@ describe('learner-first battery practice', () => {
 
   it('finishes a new course only after a real learner-held installation', () => {
     const state = lesson(), course = state.tutorial!, battery = state.batteries[0];
-    course.step = 9; course.lastEvent = 'resonator'; stepMission(state);
+    course.step = 8; course.lastEvent = 'knock'; stepMission(state);
     expect(course.step).toBe(10); expect(state.outcome).toBeNull();
     battery.position = { ...getLevel('tutorial').sockets[0] }; battery.lastStable = { ...battery.position }; battery.zoneId = 'L';
     take(state);
@@ -68,6 +70,13 @@ describe('learner-first battery practice', () => {
     expect(course.installedByLearner).toBe(true); expect(course.step).toBe(11);
     expect(state.outcome?.reason).toBe('tutorialComplete');
     expect(state.outcome?.batteries).toBe(1);
+  });
+
+  it('recovers an in-progress new course at the removed repeat without awarding delivery', () => {
+    const state = lesson(), course = state.tutorial!;
+    course.step = 9; course.lastEvent = null; stepMission(state);
+    expect(course.step).toBe(10); expect(course.completed).toBe(false);
+    expect(state.outcome).toBeNull(); expect(state.sockets).toEqual([null, null]);
   });
 
   it('a tutorial helper waits with released cargo rather than stealing the installation', () => {
