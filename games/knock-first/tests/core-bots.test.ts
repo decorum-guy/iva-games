@@ -4,6 +4,10 @@ import type { MissionState } from '../src';
 function mixed(route:'archive'|'pump'|'relay'='archive',count=2):MissionState {const s=createMission({seed:31,settings:{route,difficulty:'calm'},participants:Array.from({length:count},(_,i)=>({participantId:`p${i}`,displayName:i===0?'Human':`BOT ${i}`,kind:i===0?'human' as const:'bot' as const}))});connectParticipant(s,'p0');applyCommand(s,'p0',{actionId:'ready',controllerEpoch:s.actors[0].controllerEpoch,payload:{type:'ready'}});stepMission(s);return s;}
 
 describe('bots use the same controller, handles and geometry',()=>{
+ it('finishes the first exploration waypoint instead of oscillating across it between calm decisions',()=>{
+  const s=mixed();for(let i=0;i<900;i++)stepMission(s);
+  expect(s.actors[1].seenZones.length).toBeGreaterThan(2);
+ });
  it('joins a visible human-held battery through the actual free handle',()=>{const s=mixed(),l=getLevel('archive'),b=s.batteries[0],a=s.actors[0];b.position={...l.zones.find(z=>z.id==='L')!.center};b.zoneId='L';b.lastStable={...b.position};a.position=batteryHandlePositions(b,true)[0];a.zoneId='L';expect(applyCommand(s,a.id,{actionId:'take',controllerEpoch:a.controllerEpoch,payload:{type:'takeHandle',batteryId:b.id,handle:0}}).ok).toBe(true);for(let i=0;i<180;i++)stepMission(s);expect(b.holders).toContain('p1');expect(b.leader).toBe('p0');expect(viewForParticipant(s,'p0').team.find(t=>t.id==='p1')!.kind).toBe('bot');});
  it('revives a visible downed teammate through a sustained two-second hold',()=>{const s=mixed(),human=s.actors[0],bot=s.actors[1];human.position={...bot.position,x:bot.position.x+0.7};human.status='downed';human.downedRemaining=32;for(let i=0;i<100;i++)stepMission(s);expect(human.status).toBe('active');expect(bot.saves).toBe(1);expect(s.events.filter(e=>e.type==='revived')).toHaveLength(1);});
  it('does not receive an unseen battery coordinate in its comparable view',()=>{const s=mixed();const v=viewForParticipant(s,'p1');expect(v.batteries).toEqual([]);expect(v.listener).toBeNull();expect(s.actors[1].knownBatteries).toEqual([]);});
