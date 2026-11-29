@@ -9,6 +9,8 @@ import type { BenchPreferences } from './preferences';
 import { keyLabel } from './preferences';
 import { useDrivingControls } from './controls';
 
+export function ArrowUpRightIcon(){return <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width:'1em',height:'1em',display:'inline-block',verticalAlign:'-.12em'}}><path d="m6 18 12-12M6 6h12v12"/></svg>;}
+
 export function copy(locale:Locale,ru:string,en:string){return locale==='ru'?ru:en;}
 export function errorText(code:string,locale:Locale){const errors:Record<string,[string,string]>={
   OVER_BUDGET:['Бюджет — 16 жетонов. Предыдущая сборка сохранена.','The budget is 16 tokens. Your previous build is saved.'],
