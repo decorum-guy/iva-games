@@ -64,7 +64,7 @@ const report = {
   controls: { keyboardEvents: 0, touchGestures: 0, acceptedUiActions: 0 },
   roomResponses: [], roomKeyboardActivations: [], restoreChecks: [], restoreCommands: [], uprightStallRecoveries: [], interactionStops: [], restartChecks: [], driveStages: [], localDriverTraces: [], tutorialRetries: [],
   controller: {
-    method: 'Real keyboard W/A/D/Space/E/R, with normal bot decisions and wheel-angle feedback from received own-lane snapshots',
+    method: 'Real keyboard W/S/A/D/Space/E/R, with normal bot decisions, empty-dock reverse recovery and wheel-angle feedback from received own-lane snapshots',
     uprightStall: { track: 'precision', method: 'QA-only public-snapshot stall detector; an accepted trigger requests real R with brake and neutral steering', requestedHoldMs: 750, holdTiming: '750 ms after keyboard-down acknowledgement; actual dispatch/release times are recorded', gameStateMutation: false },
     delayedPrecision: { enabled: latencyMs > 0, track: 'precision', configuredPerDirectionMs: latencyMs, horizon: 'Decision wall time plus configured input delay minus snapshot.serverTime', inputHistory: 'Last 30 actually observed browser WebSocket input frames, in send order, including frames preceding the snapshot', deliveryEstimate: 'Runner framesent observation time plus configured relay delay', wheelEstimate: 'Snapshot wheel angle replayed at 60 Hz toward each historical steering target, with rate 2.8 rad/s and the snapshot speed limit', poseEstimate: 'Constant received x/z velocity and yaw angular velocity; y, speed and all other lane fields unchanged', clockAssumption: 'Isolated runner and server share one host wall clock. Snapshot timestamp can be later than its physics step; estimates require real-browser validation.', resetScope: 'Socket connection, match, epoch, stage and phase; only controller history is cleared', gameStateMutation: false },
   },
@@ -130,7 +130,7 @@ function compactFinalReport() {
     uprightStallRecoveries: report.uprightStallRecoveries,
     interactionStops: report.interactionStops,
     restartChecks: report.restartChecks,
-    driveStages: report.driveStages.map(({ profiles, ...stage }) => ({ ...stage, profiles: profiles.map(({ firstObservations, trajectory, ...profile }) => ({ ...profile, firstObservationCount: firstObservations.length, retainedTrajectoryCount: trajectory.length })) })),
+    driveStages: report.driveStages.map(({ profiles, ...stage }) => ({ ...stage, profiles: profiles.map(({ firstObservations, trajectory, dockObservations, ...profile }) => ({ ...profile, firstObservationCount: firstObservations.length, retainedTrajectoryCount: trajectory.length, recordedDockObservationCount: dockObservations.length })) })),
     localDriverTraces: report.localDriverTraces.map(({ observations, keyTransitions, ...trace }) => ({ ...trace, recordedObservations: observations.length, recordedKeyTransitions: keyTransitions.length })),
     tutorialAxleChoice: report.tutorialAxleChoice ?? null,
     tutorialRetries: report.tutorialRetries,
@@ -1361,6 +1361,7 @@ async function keyboardDrive(player) {
   const wanted = [];
   if (decision.input.brake) wanted.push('Space');
   else if (decision.input.throttle > .05) wanted.push('KeyW');
+  else if (decision.input.throttle < -.05) wanted.push('KeyS');
   if (steering > 0) wanted.push('KeyD'); else if (steering < 0) wanted.push('KeyA');
   if (decision.restore && Date.now() - player.lastRestore > 2400) { player.restoreUntil = Date.now() + 750; player.lastRestore = Date.now(); }
   if (player.restoreUntil > Date.now()) wanted.push('KeyR');
@@ -1391,6 +1392,10 @@ function captureDriveStage(trace, participants, force = false) {
     if (observation.matchId === trace.matchId && observation.stage === trace.stage && observation.phase === 'racing' && observation.lane) profile.lastRacingObservation = observation;
     if (previous?.receivedFrameCount === observation.receivedFrameCount && !force) continue;
     profile.sampledSnapshotCount++;
+    if (observation.lane?.cargo.every(item => item.status === 'at-dock') && observation.lane.position.z >= 1 && observation.lane.position.z <= 6) {
+      if (profile.dockObservations.length < 96) profile.dockObservations.push(observation);
+      else profile.droppedDockObservations++;
+    }
     if (profile.firstObservations.length < 4) profile.firstObservations.push(observation);
     const last = profile.trajectory.at(-1);
     if (force || !last || observation.readAtMs - last.readAtMs >= 500 || last.phase !== observation.phase || last.epoch !== observation.epoch) {
@@ -1457,7 +1462,7 @@ async function restartDuringRace(alice, bob) {
 
 async function driveStage(alice, bob, roomId, stage) {
   const saved = { stage, track: view(alice).track.id, mirrored: view(alice).track.mirrored, events: {}, disconnect: null, restart: null, reset: null };
-  const trace = { scopeId: 'normalCup', roomId, matchId: view(alice).matchId, stage, track: saved.track, mirrored: saved.mirrored, mode: report.fullCupsMode, status: 'running', startedAtMs: Date.now(), observationMethod: 'Read-only own public snapshots and actual last sent input at driver-loop boundaries; first four and last 32 trajectory samples, at most twice per second except phase/epoch transitions', profiles: [alice, bob].map(player => ({ profile: player.name, participantId: view(player).you.participantId, renderer: report.onlineRenderers?.profiles.find(profile => profile.profile === player.name)?.renderer ?? null, readCount: 0, sampledSnapshotCount: 0, evictedTrajectorySamples: 0, firstObservations: [], trajectory: [] })) };
+  const trace = { scopeId: 'normalCup', roomId, matchId: view(alice).matchId, stage, track: saved.track, mirrored: saved.mirrored, mode: report.fullCupsMode, status: 'running', startedAtMs: Date.now(), observationMethod: 'Read-only own public snapshots and actual last sent input at driver-loop boundaries; first four and last 32 trajectory samples, at most twice per second except phase/epoch transitions', profiles: [alice, bob].map(player => ({ profile: player.name, participantId: view(player).you.participantId, renderer: report.onlineRenderers?.profiles.find(profile => profile.profile === player.name)?.renderer ?? null, readCount: 0, sampledSnapshotCount: 0, evictedTrajectorySamples: 0, firstObservations: [], trajectory: [], dockObservations: [], droppedDockObservations: 0 })) };
   report.driveStages.push(trace); captureDriveStage(trace, [alice, bob], true);
   try {
     const result = await exerciseDriveStage(alice, bob, roomId, stage, saved, trace);

@@ -144,6 +144,15 @@ export function chooseBrowserKeyboardInput(lane: Readonly<LaneSnapshot>, track: 
     prediction = { horizonMs, steps, historyFrames: timing.sentSteering.length, observedWheelAngle: lane.car.wheels[0]?.steering ?? 0, estimatedWheelAngle: actual };
   }
   const decision = chooseBotInput(planned, track, 'normal');
+  // A human can reverse after braking beyond the dock. The forward-only bot
+  // has a no-load/no-reset gap between its target and its missed-route limit.
+  // Recover that external keyboard approach with actual S/Space inputs; the
+  // game's observed interaction still decides when E may load the cargo.
+  const pastEmptyDock = lane.cargo.every(item => item.status === 'at-dock') && lane.interaction === 'none' && lane.car.position.z > track.loadingDock.z + .12;
+  if (pastEmptyDock && !decision.restore && Math.abs(lane.car.yaw) <= Math.PI / 6 && lane.car.charge > 0) {
+    decision.input = { throttle: lane.car.speed > .3 ? 0 : -1, steering: 0, brake: lane.car.speed > .3 };
+    decision.interact = false;
+  }
   const desired = decision.input.steering * limit;
   const steering = desired > .02 ? actual < desired ? 1 : 0 : desired < -.02 ? actual > desired ? -1 : 0 : 0;
   return { decision, steering, prediction };
