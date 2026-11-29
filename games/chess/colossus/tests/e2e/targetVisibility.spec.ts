@@ -34,7 +34,7 @@ async function squareBox(page: Page, view: View, square: string): Promise<Box> {
   const labels = page.locator('.scene-coordinate');
   const label = async (name: string) => (await labels.filter({ hasText: new RegExp('^' + name + '$') }).boundingBox())!;
   const f = await label(square[0]), r = await label(square[1]), a = await label('a'), b = await label('b'), one = await label('1'), two = await label('2');
-  const width = b.x - a.x, height = one.y - two.y;
+  const width = b.x + b.width / 2 - a.x - a.width / 2, height = one.y + one.height / 2 - two.y - two.height / 2;
   return { x: f.x + f.width / 2 - width / 2, y: r.y + r.height / 2 - height / 2, width, height };
 }
 async function clickSquare(page: Page, view: View, square: string) {
@@ -54,8 +54,8 @@ async function markerBaseline(page: Page, view: View, squares: string[], path?: 
   const boxes = Object.fromEntries(await Promise.all(squares.map(async square => [square, await squareBox(page, view, square)])));
   return { png: await page.screenshot({ scale: 'css', path }), boxes };
 }
-async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Baseline) {
-  await expect(async () => {
+async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Baseline, retry = true) {
+  const verify = async () => {
     if (view === '3d') await renderedFrame(page);
     const box = await squareBox(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
     if (before && oldBox) {
@@ -81,12 +81,14 @@ async function visibleMarker(page: Page, view: View, square: string, kind: 'move
       if (kind === 'gold' || kind === 'guide' ? r > 220 && g > 170 && g < 225 && b > 80 && b < 170 : r > 235 && g > 215 && b > 155) light++;
       if (r < 45 && g < 75 && b < 80) dark++;
     }
-    // Both contrasting paints must be visible together. A transparent ring, a
-    // model's unmarked base, or a board-color change cannot satisfy this check.
+    // Both contrasting paints must be visible together. Initial move/card
+    // checks additionally exclude existing model/HP paint through the baseline.
     expect(light / sampled, `${view} ${square} ${kind}: visible light paint`).toBeGreaterThan(kind === 'move' ? .025 : kind === 'guide' ? .07 : .12);
     expect(dark, `${view} ${square} ${kind}: opaque backing pixels`).toBeGreaterThanOrEqual(6);
     expect(dark / sampled, `${view} ${square} ${kind}: visible dark backing`).toBeGreaterThan(kind === 'move' ? .02 : .06);
-  }).toPass({ timeout: 7000, intervals: [100, 200, 400] });
+  };
+  if (retry) await expect(verify).toPass({ timeout: 7000, intervals: [100, 200, 400] });
+  else await verify();
 }
 
 for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all seven Warden prompts agree with playable actions`, async ({ page }, info) => {
@@ -113,9 +115,10 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await expect(lesson).toContainText('Read the intention');
   await visibleMarker(page, view, 'd1', 'guide');
   await visibleMarker(page, view, 'd2', 'guide');
-  // The cue remains visible, including reduced motion, without waiting for a pulse.
+  // Once settled, sample again at a fixed later time without retrying to catch
+  // a pulse. Constant-opacity source and these sampled frames are distinct evidence.
   await page.waitForTimeout(1800);
-  await visibleMarker(page, view, 'd1', 'guide');
+  await visibleMarker(page, view, 'd1', 'guide', undefined, false);
   await clickSquare(page, view, 'e1');
   await visibleMarker(page, view, 'd1', 'move');
   await visibleMarker(page, view, 'd2', 'move');
