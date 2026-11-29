@@ -170,9 +170,10 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
     </group>
     {reaction && (reaction.damage > 0 || reaction.absorbed > 0 || reaction.invulnerable || reaction.promotion) && <Html portal={htmlPortal} position={[0, 2.05, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}><span className={`scene-impact ${reaction.promotion ? 'promotion' : reaction.damage ? 'wound' : 'ward'}`} ref={floating}>{reaction.promotion ? '✦' : <>{reaction.damage ? `−${reaction.damage}` : ''}{reaction.absorbed ? ` ⬡${reaction.absorbed}` : ''}{reaction.invulnerable ? '◇' : ''}</>}</span></Html>}
     {unit.hp > 0 && <>
-      {/* Keep the badge inside its piece's footprint. A raised badge can hide
-          the legal destination on the next rank, especially on small boards. */}
-      <Html portal={htmlPortal} position={[.22, .18, .31]} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
+      {/* Keep the badge at the center of its own base and scale it with the
+          orthographic board. Fixed-size, offset labels cover target frames
+          when the card panel makes the board smaller. */}
+      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
       {(selected || unit.shield > 0 || unit.invulnerable > 0) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .015, 0]} raycast={noRaycast}><ringGeometry args={[.38, .42, 32]}/><meshBasicMaterial color={unit.invulnerable ? '#a4e6e4' : unit.shield ? '#b4d7b2' : '#f1d393'} transparent opacity={.9}/></mesh>}
     </>}
   </group>;
