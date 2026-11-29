@@ -161,6 +161,7 @@ export default function App() {
     [curtain, setCurtain] = useState(false),
     [hotseatFlipped, setHotseatFlipped] = useState(false),
     [botThinking, setBotThinking] = useState(false),
+    [showBotHand, setShowBotHand] = useState(false),
     [lesson, setLesson] = useState<number | null>(null),
     [lessonDone, setLessonDone] = useState(false),
     [toast, setToast] = useState("");
@@ -456,6 +457,7 @@ export default function App() {
   function newGame(nextMode: "bot" | "hotseat") {
     rememberSession("local");
     setHotseatFlipped(false);
+    setShowBotHand(false);
     setMode(nextMode);
     setState(createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]));
     setHistory([]);
@@ -973,6 +975,27 @@ export default function App() {
                 {view.deckCounts[opposite(view.viewer ?? view.side)]}{" "}
                 {t("в колоде", "in deck")}
               </span>
+              {mode === "bot" && !tutorial && state && (
+                <>
+                  <button
+                    className="enemy-hand-toggle"
+                    aria-expanded={showBotHand}
+                    aria-label={showBotHand ? t("Скрыть карты ИИ", "Hide AI cards") : t("Показать карты ИИ", "Show AI cards")}
+                    onClick={() => setShowBotHand((shown) => !shown)}
+                  >
+                    {showBotHand ? t("Скрыть", "Hide") : t("Карты ИИ", "AI cards")}
+                  </button>
+                  {showBotHand && (
+                    <div className="enemy-hand-reveal" role="group" aria-label={t("Рука ИИ", "AI hand")}>
+                      {state.hands.black.length
+                        ? state.hands.black.map((card) => (
+                            <span key={card.id}>{CARD_TEXT[card.type][lang][0]}</span>
+                          ))
+                        : t("Нет карт", "No cards")}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
           <div className="table-layout">
@@ -1024,6 +1047,70 @@ export default function App() {
                   <b>{t("Шах", "Check")}</b>
                 )}
               </div>
+              {pending && (
+                <div className="confirm-action">
+                  {hasPromotion && (
+                    <label>
+                      {t("Превращение", "Promotion")}
+                      <select
+                        aria-label={t("Превращение", "Promotion")}
+                        value={promotion}
+                        onChange={(e) =>
+                          setPromotion(e.target.value as Promotion)
+                        }
+                      >
+                        {(["queen", "rook", "bishop", "knight"] as const).map(
+                          (p) => (
+                            <option key={p} value={p}>
+                              {PIECES[lang][p]}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                  )}
+                  <p>
+                    {pendingAction?.type === "move"
+                      ? pendingAction.to
+                      : pendingAction?.move
+                        ? `${view.pieces.find((p) => p.id === pendingAction.move!.pieceId)?.square} → ${pendingAction.move.to}`
+                        : cardType === "tectonic"
+                          ? `${t("Ряд", "Rank")} ${pendingAction?.type === "play" ? (pendingAction.line ?? 0) + 1 : ""} ${shift === 1 ? "→" : "←"}`
+                          : t("Цель выбрана", "Target selected")}
+                  </p>
+                  {pendingAction?.type === "play" && !pendingAction.move && (
+                    <p className="action-preview">
+                      {view.pieces
+                        .filter((p) =>
+                          cardType === "front"
+                            ? p.type !== "king" &&
+                              (pendingAction.axis === "file"
+                                ? file(p.square)
+                                : rank(p.square)) === pendingAction.line
+                            : cardType === "tectonic"
+                              ? rank(p.square) === pendingAction.line
+                              : p.id === pendingAction.targetId ||
+                                p.id === pendingAction.secondId,
+                        )
+                        .map((p) =>
+                          cardType === "tectonic"
+                            ? `${p.square} → ${String.fromCharCode(p.square.charCodeAt(0) + (pendingAction.direction ?? 0))}${p.square[1]}`
+                            : p.square,
+                        )
+                        .join(" · ")}
+                    </p>
+                  )}
+                  <button
+                    className="primary"
+                    onClick={() => pendingAction && void commit(pendingAction)}
+                  >
+                    {t("Подтвердить", "Confirm")}
+                  </button>
+                  <button onClick={() => setPending(null)}>
+                    {t("Назад", "Back")}
+                  </button>
+                </div>
+              )}
               {tutorial ? (
                 <div className="lesson">
                   <span>
@@ -1061,6 +1148,7 @@ export default function App() {
                     {
                       {
                         checkmate: t("Мат", "Checkmate"),
+                        thawMate: t("Мат после оттаивания", "Checkmate on thaw"),
                         stalemate: t("Пат", "Stalemate"),
                         resignation: t("Партия сдана", "Resignation"),
                         agreement: t("По соглашению", "By agreement"),
@@ -1220,70 +1308,6 @@ export default function App() {
                       )}
                 </p>
               ) : null}
-              {pending && (
-                <div className="confirm-action">
-                  {hasPromotion && (
-                    <label>
-                      {t("Превращение", "Promotion")}
-                      <select
-                        aria-label={t("Превращение", "Promotion")}
-                        value={promotion}
-                        onChange={(e) =>
-                          setPromotion(e.target.value as Promotion)
-                        }
-                      >
-                        {(["queen", "rook", "bishop", "knight"] as const).map(
-                          (p) => (
-                            <option key={p} value={p}>
-                              {PIECES[lang][p]}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </label>
-                  )}
-                  <p>
-                    {pendingAction?.type === "move"
-                      ? pendingAction.to
-                      : pendingAction?.move
-                        ? `${view.pieces.find((p) => p.id === pendingAction.move!.pieceId)?.square} → ${pendingAction.move.to}`
-                        : cardType === "tectonic"
-                          ? `${t("Ряд", "Rank")} ${pendingAction?.type === "play" ? (pendingAction.line ?? 0) + 1 : ""} ${shift === 1 ? "→" : "←"}`
-                          : t("Цель выбрана", "Target selected")}
-                  </p>
-                  {pendingAction?.type === "play" && !pendingAction.move && (
-                    <p className="action-preview">
-                      {view.pieces
-                        .filter((p) =>
-                          cardType === "front"
-                            ? p.type !== "king" &&
-                              (pendingAction.axis === "file"
-                                ? file(p.square)
-                                : rank(p.square)) === pendingAction.line
-                            : cardType === "tectonic"
-                              ? rank(p.square) === pendingAction.line
-                              : p.id === pendingAction.targetId ||
-                                p.id === pendingAction.secondId,
-                        )
-                        .map((p) =>
-                          cardType === "tectonic"
-                            ? `${p.square} → ${String.fromCharCode(p.square.charCodeAt(0) + (pendingAction.direction ?? 0))}${p.square[1]}`
-                            : p.square,
-                        )
-                        .join(" · ")}
-                    </p>
-                  )}
-                  <button
-                    className="primary"
-                    onClick={() => pendingAction && void commit(pendingAction)}
-                  >
-                    {t("Подтвердить", "Confirm")}
-                  </button>
-                  <button onClick={() => setPending(null)}>
-                    {t("Назад", "Back")}
-                  </button>
-                </div>
-              )}
               {mode === "online" && !view.outcome && view.drawOffer && (
                 <div className="draw-offer">
                   <p>
@@ -1738,8 +1762,8 @@ export default function App() {
         >
           <p>
             {t(
-              "Победите матом. За ход можно передвинуть фигуру, сыграть обычную карту вместе с движением или потратить весь ход на сильную карту. Карты в руке соперника скрыты.",
-              "Win by checkmate. Each turn, move a piece, combine a common card with a move, or spend the whole turn on a stronger card. Your opponent’s hand is hidden.",
+              "Победите матом. За ход можно передвинуть фигуру, сыграть обычную карту вместе с движением или потратить весь ход на сильную карту. Карты соперника скрыты; в партии против ИИ их можно открыть по желанию.",
+              "Win by checkmate. Each turn, move a piece, combine a common card with a move, or spend the whole turn on a stronger card. Opponent cards are hidden; you can reveal the AI hand if you wish.",
             )}
           </p>
           <p>

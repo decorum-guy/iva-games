@@ -40,12 +40,12 @@ export const CARD_TEXT: Record<
   cryo: {
     ru: [
       "Криостаз",
-      "Заморозьте чужую фигуру, кроме короля, до конца ближайшего хода её владельца.",
+      "Заморозьте чужую фигуру, кроме короля, на два её хода. Между ними вы успеете сделать ход.",
       "Весь ход",
     ],
     en: [
       "Cryostasis",
-      "Freeze an enemy piece, except the king, until the end of its owner’s next turn.",
+      "Freeze an enemy piece, except the king, for its next two turns. You get a move between them.",
       "Whole turn",
     ],
     rarity: 1,

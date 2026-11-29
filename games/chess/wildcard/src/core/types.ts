@@ -70,6 +70,7 @@ export interface Outcome {
   winner: Side | null;
   reason:
     | "checkmate"
+    | "thawMate"
     | "stalemate"
     | "bareKings"
     | "repetition"

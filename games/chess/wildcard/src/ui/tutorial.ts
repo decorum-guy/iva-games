@@ -45,9 +45,9 @@ export const LESSONS: Lesson[] = [
     ru: "Ваш король под шахом. Выберите «Криостаз» и заморозьте ладью a6. Подтвердите карту.",
     en: "Your king is in check. Choose Cryostasis and freeze the a6 rook. Confirm the card.",
     afterRu:
-      "Замороженная ладья не атакует, но по-прежнему закрывает клетку. Она оттает после ближайшего хода чёрных. Карта может спасти от мата.",
+      "Замороженная ладья не атакует, но по-прежнему закрывает клетку. Она оттает после второго хода чёрных: у вас будет ход, чтобы уйти из-под удара.",
     afterEn:
-      "A frozen rook cannot attack but still blocks its square. It thaws after Black’s next turn. A card can save checkmate.",
+      "A frozen rook cannot attack but still blocks its square. It thaws after Black’s second turn, giving you a move to escape.",
     pieces: [
       { id: "br", side: "black", type: "rook", square: "a6" },
       { id: "wp", side: "white", type: "pawn", square: "b2" },

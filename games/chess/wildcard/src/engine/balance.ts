@@ -6,15 +6,18 @@ import {
 } from "../core";
 import { chooseAction } from "./search";
 const count = Number(process.env.WILDCARD_BALANCE_GAMES ?? 12),
-  limit = Number(process.env.WILDCARD_BALANCE_PLIES ?? 240);
+  limit = Number(process.env.WILDCARD_BALANCE_PLIES ?? 240),
+  lowerLevel = Number(process.env.WILDCARD_BALANCE_LOWER_LEVEL ?? 2),
+  higherLevel = Number(process.env.WILDCARD_BALANCE_HIGHER_LEVEL ?? 3),
+  nodeLimit = Number(process.env.WILDCARD_BALANCE_NODES ?? 80);
 const rows: Record<string, unknown>[] = [],
   cards: Record<string, number> = {};
 let totalNodes = 0;
 for (let i = 0; i < count; i++) {
   let state = createInitialState(74000 + Math.floor(i / 2));
   const seed = i % 2 ? 91 : 37,
-    firstLevel = i % 2 ? 3 : 2,
-    secondLevel = i % 2 ? 2 : 3;
+    firstLevel = i % 2 ? higherLevel : lowerLevel,
+    secondLevel = i % 2 ? lowerLevel : higherLevel;
   let moves = 0;
   // Paired seeds swap the two bot strengths; actual hidden cards never enter either search.
   while (!state.outcome && moves < limit) {
@@ -22,7 +25,7 @@ for (let i = 0; i < count; i++) {
       level = state.side === "white" ? firstLevel : secondLevel,
       result = chooseAction(view, level, seed + moves * 321, {
         timeLimitMs: Infinity,
-        nodeLimit: 80,
+        nodeLimit,
       });
     if (!result.action) throw new Error("Missing legal action");
     const before = JSON.stringify(state);

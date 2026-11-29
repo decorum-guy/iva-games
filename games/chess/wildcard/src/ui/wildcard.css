@@ -373,6 +373,42 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  position: relative;
+}
+.enemy-hand-toggle {
+  margin-left: 5px;
+  padding: 5px 7px;
+  border: 1px solid #bda77b;
+  color: #e9d6a8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.enemy-hand-reveal {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 20px));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  background: #173b35;
+  border: 1px solid #d7bd8a;
+  border-radius: 7px;
+  box-shadow: 0 8px 20px #071b18b3;
+  color: #f1e3c5;
+  font-size: 12px;
+}
+.enemy-cards .enemy-hand-reveal span {
+  display: inline-block;
+  margin: 0;
+  padding: 5px 7px;
+  background: #d8d4b6;
+  color: #24443b;
+  border-radius: 3px;
+  font-size: 11px;
 }
 .enemy-hand-count { display: none; }
 .enemy-cards i {
@@ -399,7 +435,7 @@ button.primary:hover:not(:disabled) {
 }
 .table-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px);
   gap: 25px;
   min-height: 0;
   flex: 1;
@@ -643,10 +679,12 @@ button.primary:hover:not(:disabled) {
 }
 .confirm-action {
   margin-top: 10px;
-  background: #0c2d284d;
-  border: 1px solid #b2996355;
-  padding: 12px;
-  border-radius: 5px;
+  margin-bottom: 14px;
+  background: #21443e;
+  border: 1px solid #d7bd8a;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 5px 18px #061b1833;
 }
 .confirm-action label {
   display: flex;
@@ -1025,7 +1063,7 @@ button.primary:hover:not(:disabled) {
     padding: 0 12px 8px;
   }
   .table-layout {
-    grid-template-columns: minmax(0, 1fr) 215px;
+    grid-template-columns: minmax(0, 1fr) clamp(235px, 32vw, 275px);
     gap: 14px;
   }
   .action-panel {
@@ -1215,6 +1253,9 @@ button.primary:hover:not(:disabled) {
     max-width: 45px;
     margin-left: 4px;
   }
+  .enemy-hand-toggle { font-size: 9px; padding: 3px 4px; margin-left: 2px; }
+  .enemy-hand-reveal { max-width: min(280px, calc(100vw - 20px)); }
+  .enemy-cards .enemy-hand-reveal span { max-width: none; margin: 0; font-size: 10px; }
   .table-layout {
     display: flex;
     flex-direction: column;
@@ -1222,9 +1263,9 @@ button.primary:hover:not(:disabled) {
     min-height: 0;
   }
   .board-wrap {
-    height: min(48dvh, 390px);
+    height: min(44dvh, 370px);
     flex: 0 1 390px;
-    max-height: 390px;
+    max-height: 370px;
     min-height: 200px;
   }
   .wc-board-2d {
@@ -1480,7 +1521,7 @@ button.primary:hover:not(:disabled) {
     font-size: 11px;
   }
   .table-layout {
-    grid-template-columns: minmax(0, 1fr) 250px;
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 28vw, 300px);
     gap: 10px;
   }
   .action-panel {

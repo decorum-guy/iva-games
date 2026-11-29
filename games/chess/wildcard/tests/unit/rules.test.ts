@@ -85,7 +85,7 @@ describe("Wildcard authoritative cards and complete turns", () => {
     s = applyCommand(s, { type: "move", pieceId: "br", to: "c3" }).state;
     expect(s.effects).toHaveLength(0);
   });
-  it("freezes attacks but retains a blocking body and expires after the owner turn", () => {
+  it("freezes attacks through the owner's next turn, allowing one escape move", () => {
     let s = empty(
       [
         { id: "br", side: "black", type: "rook", square: "a6" },
@@ -105,8 +105,30 @@ describe("Wildcard authoritative cards and complete turns", () => {
       legalActions(s).some((a) => a.type === "move" && a.pieceId === "br"),
     ).toBe(false);
     s = applyCommand(s, { type: "move", pieceId: "bp", to: "g6" }).state;
+    expect(frozen(s, "br")).toBe(true);
+    expect(inCheck(s, "white")).toBe(false);
+    s = applyCommand(s, { type: "move", pieceId: "wk", to: "b1" }).state;
+    expect(frozen(s, "br")).toBe(true);
+    s = applyCommand(s, { type: "move", pieceId: "bp", to: "g5" }).state;
     expect(frozen(s, "br")).toBe(false);
+    expect(inCheck(s, "white")).toBe(false);
+  });
+  it("Cryostasis against a bishop and knight gives the defender a turn to escape", () => {
+    let s = empty([
+      { id: "bb", side: "black", type: "bishop", square: "c3" },
+      { id: "bn", side: "black", type: "knight", square: "e4" },
+      { id: "bp", side: "black", type: "pawn", square: "h7" },
+    ], ["cryo"]);
     expect(inCheck(s, "white")).toBe(true);
+    s = applyCommand(s, { type: "play", cardId: card(s, "cryo"), targetId: "bb" }).state;
+    expect(s.outcome).toBeNull();
+    s = applyCommand(s, { type: "move", pieceId: "bp", to: "h6" }).state;
+    expect(frozen(s, "bb")).toBe(true);
+    expect(legalActions(s).some((a) => a.type === "move" && a.pieceId === "wk" && a.to === "b1")).toBe(true);
+    s = applyCommand(s, { type: "move", pieceId: "wk", to: "b1" }).state;
+    s = applyCommand(s, { type: "move", pieceId: "bp", to: "h5" }).state;
+    expect(frozen(s, "bb")).toBe(false);
+    expect(inCheck(s, "white")).toBe(false);
   });
   it("front captures IDs, not a permanent line aura, and spans both future turns", () => {
     let s = empty(

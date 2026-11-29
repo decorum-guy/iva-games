@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createInitialState } from "../../src/core";
 async function flat(page: Page) {
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -20,6 +21,23 @@ async function cell(page: Page, square: string) {
 async function confirm(page: Page) {
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
 }
+test("AI hand is revealed only when the player asks", async ({ page }, info) => {
+  const state = createInitialState(81);
+  await page.addInitScript(saved => {
+    localStorage.setItem("iva.wildcard.preferences.v1", JSON.stringify({ lang: "ru", view: "2d", volume: 0, level: 10 }));
+    localStorage.setItem("iva.wildcard.save.v1", JSON.stringify({ version: 1, mode: "bot", level: 10, history: [], state: saved }));
+  }, state);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Продолжить", exact: true }).click();
+  const reveal = page.getByRole("group", { name: "Рука ИИ" });
+  await expect(reveal).toHaveCount(0);
+  await page.getByRole("button", { name: "Показать карты ИИ" }).click();
+  await expect(reveal).toBeVisible();
+  await expect(reveal.locator("span")).toHaveCount(state.hands.black.length);
+  await page.screenshot({ path: info.outputPath("ai-hand-assist.png"), scale: "css" });
+  await page.getByRole("button", { name: "Скрыть карты ИИ" }).click();
+  await expect(reveal).toHaveCount(0);
+});
 test("new game, legal move, bot, reload, RU/EN and protected replacement", async ({
   page,
 }) => {
