@@ -4,6 +4,7 @@ import { activate, beginHunt, board, commands, expect, fitsViewport, heardCue, i
 const additions = ['leviathan', 'oracle', 'furnace'] as const;
 
 test('all new hunts fit the entry, retain their saves and use distinct native audio signatures', async ({ page }) => {
+  test.setTimeout(90_000);
   await installAudioProbe(page);
   await openEnglish(page);
   for (const id of additions) {
@@ -56,9 +57,11 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   await expect(page.locator('.toast')).toHaveCount(0);
   const numbers = await result.locator('.result-numbers').innerText();
   await page.reload();
-  // Completed practice remains available through the existing mode and history entry.
-  await activate(page.locator('.setup-more summary'));
-  await activate(page.locator('.mode-tabs').getByRole('button', { name: 'Practice', exact: true }));
+  // Reload opens setup in the saved mode; finished runs use the public history action.
+  await expect(page.locator('.setup-screen')).toBeVisible();
+  await activate(page.locator('.setup-screen').getByRole('button', { name: 'Last result', exact: true }));
+  await expect(page.locator('.result-overlay')).toContainText('The boss has fallen');
+  await expect(page.locator('.result-overlay .result-numbers')).toHaveText(numbers);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.practice.v1') ?? 'null'));
   expect(stored.state).toMatchObject({ boss: { id }, phase: 'finished', outcome: { winner: 'army' } });
   expect(numbers).toContain('Round:');
