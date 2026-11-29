@@ -1,3 +1,5 @@
+import { anchorDownedOperative } from './downedPresentation';
+import { ReturnPresentation, setReturnBodyVisibility } from './returnPresentation';
 import { CarryCloth } from './carryCloth';
 import { advanceListenerAttack } from './listenerMotion';
 import { buildPracticalLights, type PracticalLight } from './practicalLights';
@@ -101,6 +103,7 @@ export class KnockWorld implements SceneHandle {
   private eyeHeight = 1.58;
   private proneBlend = 0;
   private ownInitialised = false;
+  private returnPresentation=new ReturnPresentation();
   private footprint = new THREE.Group();
   private carryCloth:CarryCloth|null=null;
   private authoredSleeves:THREE.Mesh[]=[];
@@ -145,7 +148,7 @@ export class KnockWorld implements SceneHandle {
   private modelsLoading = true;
 
   constructor(private container: HTMLDivElement, view: PlayerView, settings: SceneSettings, private callbacks: WorldCallbacks) {
-    this.view = view; this.settings = settings; this.level = getLevel(view.levelId);
+    this.view = view; this.returnPresentation.observe([view.self,...view.team]); this.settings = settings; this.level = getLevel(view.levelId);
     this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality === 'high', powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.setClearColor('#03090d', 1); this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.25;
@@ -197,7 +200,9 @@ export class KnockWorld implements SceneHandle {
   }
 
   update(view: PlayerView): void {
-    if (view.self.controllerEpoch !== this.view.self.controllerEpoch || vector(view.self.position).distanceTo(this.lastServerPosition) > 4) {
+    this.returnPresentation.observe([view.self,...view.team]);
+    const returned=this.returnPresentation.takeTeleport(view.self.id);
+    if (returned || view.self.controllerEpoch !== this.view.self.controllerEpoch || vector(view.self.position).distanceTo(this.lastServerPosition) > 4) {
       this.ownInitialised = false; this.controls.setLook(view.self.yaw, view.self.pitch);
     }
     const knownEvents = new Set(this.view.events.map(event => event.id));
@@ -538,18 +543,22 @@ export class KnockWorld implements SceneHandle {
         this.actors.set(actor.id, placeholder);
         void this.instance('operative').then(loaded => {
           if (!this.alive) return;
-          loaded.previousPosition.copy(vector(actor.position)); position(loaded.root, actor.position); loaded.root.visible = this.view.actors.some(current => current.id === actor.id); this.actors.set(actor.id, loaded); this.scene.add(loaded.root);
+          const current=this.view.actors.find(current=>current.id===actor.id);
+          loaded.previousPosition.copy(vector(current?.position??actor.position)); position(loaded.root,current?.position??actor.position); loaded.root.visible=!!current;setReturnBodyVisibility(loaded.body,current?.status??actor.status); this.actors.set(actor.id, loaded); this.scene.add(loaded.root);
           void this.asset('beacon').then(asset => { if (!asset || !this.alive) return; const beacon = asset.scene.clone(true); beacon.name = 'rescue-beacon'; beacon.position.set(0.22, 0.05, 0.08); loaded.root.add(beacon); });
         });
         model = placeholder;
       }
       const old = model.root.position.clone(); model.root.visible = true;
-      model.root.position.lerp(vector(actor.position), 1 - Math.exp(-delta * 22));
+      this.returnPresentation.placeActor(model.root,actor,delta);
+      setReturnBodyVisibility(model.body,actor.status);
       model.root.rotation.y = this.carryFacing(actor) ?? actor.yaw;
       const moving = old.distanceToSquared(model.root.position) > 0.000001;
       const pose = actor.pose === 'quiet' ? 'crouch' : actor.pose;
       this.playClip(model, pose ?? (actor.status === 'downed' ? 'down' : actor.carrying ? 'carry' : actor.botIntent.includes('help') ? 'revive' : moving ? 'walk' : 'idle'), actor.status === 'downed');
       restoreRigPose(model.body); model.mixer?.update(delta);
+      const downAction=model.actions.get('down');
+      anchorDownedOperative(model.body,downAction?.isScheduled()?downAction.getEffectiveWeight():0);
       this.updateActorTag(model, actor);
       const label = model.root.getObjectByName('player-label');
       if (label) {
@@ -764,7 +773,7 @@ export class KnockWorld implements SceneHandle {
     // be represented by a standing capsule. Include the full lower viewmodel
     // cone, not just its centre ray (which misses shoulders beside the striker).
     const inverse=this.camera.matrixWorldInverse;
-    const visibleModels=this.view.actors.filter(actor=>actor.id!==this.view.self.id).map(actor=>this.actors.get(actor.id));
+    const visibleModels=this.view.actors.filter(actor=>actor.id!==this.view.self.id&&actor.status!=='returning').map(actor=>this.actors.get(actor.id));
     if(this.view.listener&&this.listenerModel?.root.visible)visibleModels.push(this.listenerModel);
     for(const model of visibleModels){
       if(!model?.root.visible||model.root.position.distanceTo(this.camera.position)>3)continue;
@@ -790,7 +799,7 @@ export class KnockWorld implements SceneHandle {
     let lightClearance=measured,actorExposure=1;
     if(this.controls.pitch<-.8)lightClearance=Math.min(lightClearance,THREE.MathUtils.lerp(1,.65,THREE.MathUtils.smoothstep(-this.controls.pitch,.8,1.2)));
     const gaze=this.camera.getWorldDirection(new THREE.Vector3());
-    const nearBodies=this.view.actors.map(actor=>({position:actor.position,height:1.25}));
+    const nearBodies=this.view.actors.filter(actor=>actor.status!=='returning').map(actor=>({position:actor.position,height:1.25}));
     if(this.view.listener&&this.listenerModel?.root.visible)nearBodies.push({position:this.view.listener.position,height:1.65});
     for(const actor of nearBodies){
       const toward=vector(actor.position).add(new THREE.Vector3(0,actor.height,0)).sub(this.camera.position);
@@ -863,7 +872,7 @@ export class KnockWorld implements SceneHandle {
       }
       else if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.position.y=-carryLowering;part.morphTargetInfluences[0]=this.proneBlend;if(part.morphTargetInfluences.length>1)part.morphTargetInfluences[1]=this.view.self.carrying?1-this.proneBlend:0;}
     });
-    this.footprint.visible=input.pitch<-.8;
+    this.footprint.visible=this.view.self.status!=='returning'&&input.pitch<-.8;
     const lightGaze=this.camera.getWorldDirection(new THREE.Vector3());
     const nearest=this.practicalSources.map(source=>{
       const offset=source.position.clone().sub(this.camera.position),distance=offset.length();

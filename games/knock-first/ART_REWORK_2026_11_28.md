@@ -10,6 +10,62 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## Return bodies and grounded downed pose — 29 November
+
+Renderer-only follow-up to root's native Pump observation: during emergency
+return the low camera was inside a still-rendered yellow/blue operative.
+`returnPresentation.ts` hides only the returning body (including self footprint),
+retaining the rescue beacon and public crew status. Active and downed bodies stay
+visible. An observed returning→active transition is retained across successive
+snapshots until consumed; the destination is placed without interpolation,
+including short returns and paused/recovery snapshots. Initial reload does not
+invent a return. The existing self reset for displacement above 4 m remains;
+no previously observed self-camera flight is claimed.
+
+The downed control exposed a separate foot-pivot mismatch: the previous actual
+GLB down head joint was (0, .310, -1.527) relative to actor root, whereas the
+public low eye is (0, .48, 0). The same model now faces forward near the floor:
+only its down spine/head rotations change. `downedPresentation.ts` anchors the
+actual visor centre through the animation crossfade, leaving torso and feet
+behind the public eye. Rounded boot-sole support prevents intermediate sinking;
+at zero down weight the original active placement is restored. Core positions,
+collision radii, timers, camera eye height and other character designs are intact.
+The validator checks final anchored skin bounds (helmet crown below .64 m,
+visor at .48 m), rather than the obsolete exported foot-pivot bound.
+
+Checks executed on this working stage:
+- 16 targeted return/actual-GLB rig tests pass, including 81 fall/rescue blend
+  samples, sole support, continuous eye movement, repeated snapshots, initial
+  reload, short return, ordinary movement and downed→active rescue controls.
+- Asset validator PASS: 35 models / 23 clips / 47 WAV / 4 fonts / 32 textures;
+  platform TypeScript, scoped ESLint, portal build and diff whitespace pass.
+- Isolated headed Chromium renderer fixtures, 1512×761 low/FOV74: returning,
+  downed and active controls; first rendered post-return frame at Lift; opposite
+  facing downed pairs at 1.86 m and .54 m. No page errors. These are synthetic
+  public-view renderer fixtures, not new native gameplay acceptance.
+- Full-frame captures directly after the final WebGL pass sample actual normal
+  speed fall weights .246/.476/.716/1 and rescue .693/.462/.235/0. Source and
+  raw evidence are ignored under `.qa/art/return-fixture-source`,
+  `down-crossfade*.png/json`, `down-pair*.png/json`, `return-fixture.json` and
+  `down-crossfade-video/page@d1b2222db14dafbaa2a6d87f3057f2c8.webm`.
+  Root independently viewed the intermediate frames; native return/lesson/ramp
+  repetition remains root's next acceptance step.
+
+Export compatibility against the preceding operative: same vertex counts and
+triangle vertex sets; position maximum delta 1.20e-7 m, UV 9.32e-9, normal
+1.27e-4 from Blender export ordering/numerics. Joint indices/weights, skins,
+materials and embedded images match; all seven non-down clips match exactly.
+The whole GLB hash intentionally changes; no byte-identical mesh claim is made.
+Generator remains editable; existing licensed provenance is retained.
+
+Operative SHA-256:
+`7bb4b49ad1623327e349b3bdf319d384755b979e2b9ebc693e804ecb57eef831`.
+Manifest SHA-256:
+`a40555ec55655df30a44c212eefa1d93d56265ef398248187d577b6d08193c3b`.
+No core/UI/network/CI/requirements changes; parent stand 5294/5295 and its
+saved Pump room were not operated. This checkpoint is for independent review,
+not authorization for production.
+
 ## Integrated echo correction from root
 
 Applied only the `src/client/materials.ts` diff of root commit

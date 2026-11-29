@@ -839,8 +839,8 @@ def operative():
         if mode=='revive':
             p.update({'pelvis':{'location':[0,-.40,0]},'spine':{'rotation':[-15,0,0]},'head':{'rotation':[-20,0,0]}})
         if mode=='down':
-            p.update({'root':{'rotation':[-88,0,0],'location':[0,.22,0]},'spine':{'rotation':[4+s*.5,0,0]},
-                      'head':{'rotation':[12,0,0]}})
+            p.update({'root':{'rotation':[-88,0,0],'location':[0,.22,0]},'spine':{'rotation':[17+s*.5,0,0]},
+                      'head':{'rotation':[65,0,0]}})
         if mode=='support':
             p.update({'spine':{'rotation':[-9,0,0]},'left_upper_arm':{'rotation':[70,0,-10]},'left_forearm':{'rotation':[20,0,0]},'right_upper_arm':{'rotation':[30,0,10]}})
         return p
