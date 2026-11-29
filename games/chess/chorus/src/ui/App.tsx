@@ -243,15 +243,19 @@ export function App() {
       const moves = previewAction(visible, a as PlayAction);
       return moves?.some((m) => m.id === selected && m.to === square);
     }) as PlayAction | undefined;
-  const targets = useMemo(() => {
-    if (!selected) return [];
+  const { targets, captureTargets } = useMemo(() => {
+    if (!selected) return { targets: [], captureTargets: [] };
     const values = new Set<number>();
+    const captures = new Set<number>();
     for (const a of legal) {
       if (!["order", "king", "castle"].includes(a.kind)) continue;
       for (const m of previewAction(visible, a as PlayAction) ?? [])
-        if (m.id === selected) values.add(m.to);
+        if (m.id === selected) {
+          values.add(m.to);
+          if (m.captured) captures.add(m.to);
+        }
     }
-    return [...values];
+    return { targets: [...values], captureTargets: [...captures] };
   }, [legal, selected, visible]);
   const activePreview = pending ?? hover;
   const movements = activePreview
@@ -684,6 +688,7 @@ export function App() {
                   selected={selected}
                   preview={movements}
                   targets={targets}
+                  captureTargets={captureTargets}
                   flip={flip}
                   view={view}
                   language={language}
