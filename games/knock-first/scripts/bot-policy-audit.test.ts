@@ -2,9 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { applyCommand, connectParticipant, createMission, stepMission } from '../src/core/mission';
 
+interface AuditRow { route: 'archive' | 'pump' | 'relay'; seed: number; bots: number; seconds: number;
+  outcome: 'full' | 'partial' | 'defeat' | undefined; reason: string | undefined; installed: number; saves: number; charges: number }
+
 /** Offline policies only: the connected human deliberately stays in the lift. */
 it('records 24 complete calm missions with the real permitted bot policies', () => {
-  const rows = [];
+  const rows: AuditRow[] = [];
   for (const route of ['archive', 'pump', 'relay'] as const) {
     for (const seed of [724081080, 31, 7, 71]) for (const bots of [1, 4]) {
       const state = createMission({ seed, settings: { route, difficulty: 'calm' },
