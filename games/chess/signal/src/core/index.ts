@@ -93,7 +93,7 @@ export function legalMoves(s:GameState):Move[] {
         if(!inCheck(boardAfter(s,move),p.color)) out.push(move)
       }
     }
-    if(p.kind==='king'&&p.virgin&&p.square===(p.color==='white'?4:60)&&!inCheck(s,p.color)) {
+    if(p.kind==='king'&&p.id===`${p.color}-king-4`&&p.virgin&&p.square===(p.color==='white'?4:60)&&!inCheck(s,p.color)) {
       const r=p.color==='white'?0:7
       for(const castle of ['king','queen'] as const) {
         const rook=pieceAt(s,r*8+(castle==='king'?7:0)), walk=castle==='king'?[5,6]:[1,2,3]
@@ -164,6 +164,7 @@ export function validateState(value:unknown):value is GameState {
   }
   if(s.drawOffer!==null&&!side(s.drawOffer))return false
   if(s.result!==null&&(!object(s.result)||s.result.winner!==null&&!side(s.result.winner)||!['checkmate','stalemate','bare-kings','repetition','quiet','resign','agreement'].includes(String(s.result.reason))))return false
+  if(object(s.result)&&(['checkmate','resign'].includes(String(s.result.reason))?s.result.winner===null:s.result.winner!==null))return false
   for(const h of s.history) {
     if(!object(h)||!object(h.move)||!integer(h.move.from,0,63)||!integer(h.move.to,0,63)||h.move.promotion!==undefined&&!['queen','rook','bishop','knight'].includes(String(h.move.promotion))||h.move.castle!==undefined&&!['king','queen'].includes(String(h.move.castle))||!kinds.includes(String(h.piece))||!side(h.color)||h.captured!==undefined&&!kinds.includes(String(h.captured))||!integer(h.connectedBefore,1,16)||!integer(h.connectedAfter,1,16))return false
   }

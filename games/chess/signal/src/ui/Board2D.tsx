@@ -1,5 +1,6 @@
 import {network,pieceAt,squareName} from '../core'
 import type {GameState} from '../core'
+import {visibleEdges} from './networkView'
 import {PieceIcon,pieceNames} from './PieceIcon'
 export interface BoardProps{state:GameState;selected:number|null;targets:number[];onSquare:(n:number)=>void;flipped:boolean;showNetwork:boolean;lang:'ru'|'en';reducedMotion:boolean}
 export function Board2D({state,selected,targets,onSquare,flipped,showNetwork,lang}:BoardProps){
@@ -7,9 +8,9 @@ export function Board2D({state,selected,targets,onSquare,flipped,showNetwork,lan
  const cells=Array.from({length:64},(_,i)=>flipped?7-i%8+Math.floor(i/8)*8:i%8+(7-Math.floor(i/8))*8)
  const pos=(n:number)=>({x:(flipped?7-n%8:n%8)*12.5+6.25,y:(flipped?Math.floor(n/8):7-Math.floor(n/8))*12.5+6.25})
  const p=selected===null?undefined:pieceAt(state,selected)
- const edges=p?(p.color==='white'?white:black).edges:[]
+ const edges=p?visibleEdges(state,p,p.color==='white'?white:black):[]
  return <div className="board2d" role="group" aria-label={lang==='ru'?'Шахматная доска':'Chess board'}>
-  {cells.map(n=>{const piece=pieceAt(state,n),active=piece&&all.includes(piece.id);return <button key={n} data-square={squareName(n)} aria-label={`${squareName(n)}${piece?' '+pieceNames[lang][piece.kind]+(active?' '+(lang==='ru'?'подключена':'connected'):' '+(lang==='ru'?'без связи':'disconnected')):''}`} aria-pressed={selected===n} onClick={()=>onSquare(n)} className={`cell ${(n%8+Math.floor(n/8))%2?'light':'dark'} ${selected===n?'selected':''} ${targets.includes(n)?'target':''} ${state.history.at(-1)?.move.to===n?'last':''}`}>
+  {cells.map(n=>{const piece=pieceAt(state,n),active=piece&&all.includes(piece.id);return <button key={n} data-square={squareName(n)} aria-label={`${squareName(n)}${piece?' '+pieceNames[lang][piece.kind]+(active?' '+(lang==='ru'?'подключена':'connected'):' '+(lang==='ru'?'без связи':'disconnected')):''}`} aria-pressed={selected===n} onClick={()=>onSquare(n)} onKeyDown={e=>{const delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:-8,ArrowDown:8}[e.key];if(delta===undefined)return;e.preventDefault();const next=cells.indexOf(n)+delta;if(next>=0&&next<64){const board=e.currentTarget.parentElement;board?.querySelector<HTMLButtonElement>(`[data-square="${squareName(cells[next])}"]`)?.focus()}}} className={`cell ${(n%8+Math.floor(n/8))%2?'light':'dark'} ${selected===n?'selected':''} ${targets.includes(n)?'target':''} ${state.history.at(-1)?.move.to===n?'last':''}`}>
    {piece&&<PieceIcon kind={piece.kind} color={piece.color} connected={active}/>}
    {n%8===(flipped?7:0)&&<span className="rank-label">{Math.floor(n/8)+1}</span>}
    {Math.floor(n/8)===(flipped?7:0)&&<span className="file-label">{squareName(n)[0]}</span>}

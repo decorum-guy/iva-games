@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {applyMove,createGame,inCheck,legalMoves,network,pieceAt,positionKey,square,transition,validateState} from '../../src/core'
+import {acceptDraw,applyMove,createGame,offerDraw,inCheck,legalMoves,network,pieceAt,positionKey,square,transition,validateState} from '../../src/core'
 import type {GameState,Kind,Side} from '../../src/core'
 function fixture(list:[Side,Kind,string][],turn:Side='white'):GameState {
  const s=createGame();s.pieces=list.map(([color,kind,cell],i)=>({id:`p${i}`,color,kind,square:square(cell),virgin:false}));s.turn=turn;s.repetition={};s.history=[];return s
@@ -23,4 +23,8 @@ describe('untrusted save validation',()=>{
  it('round-trips legal histories including en passant rights',()=>{let s=createGame();s=go(s,'e2','e4');expect(validateState(JSON.parse(JSON.stringify(s)))).toBe(true)})
  it.each([{enPassant:{}},{enPassant:3},{result:{}},{result:{winner:'purple',reason:'resign'}},{repetition:{bad:99}},{history:[null]},{history:[{move:null}]}])('rejects malformed nested state %j',bad=>{expect(validateState({...createGame(),...bad})).toBe(false)})
  it('canonicalizes impossible castling rights after the king moved',()=>{const s=createGame();s.pieces.find(p=>p.id==='white-king-4')!.virgin=false;const n=structuredClone(s);n.pieces.find(p=>p.id==='white-rook-0')!.virgin=false;expect(positionKey(s)).toBe(positionKey(n))})
+})
+
+describe('draw agreement',()=>{
+ it('requires a separate opponent acceptance and preserves an offer through the proposer move',()=>{let s=offerDraw(createGame(),'white');expect(()=>acceptDraw(s,'white')).toThrow();s=go(s,'e2','e4');expect(s.drawOffer).toBe('white');expect(acceptDraw(s,'black').result).toEqual({winner:null,reason:'agreement'});s=go(s,'e7','e5');expect(s.drawOffer).toBeNull();expect(()=>acceptDraw(s,'white')).toThrow()})
 })
