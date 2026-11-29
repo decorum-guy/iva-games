@@ -1,0 +1,26 @@
+# Resonator strike saddle — 29 November 2026
+
+Narrow prop revision from b8538c5. Replaced the beige square strike plate, wire target ring and emissive strip with a split cast saddle, four paired bolted ears and an integral machined strike boss. The existing pipe, gauge, inventory marking, flanges and supports are retained. No new text or emission was added.
+
+The original geometry and deterministic face color/normal/roughness-metal maps are authored in `assets-src/resonator_clamp.py`; the three 512² PNGs are embedded only in `resonator.glb`. Export uses Blender 4.3.2 and `generate_models.py --only resonator`. Editable Blender output remains under ignored `.qa/knock-first/assets/resonator-editable.blend`. The validator now decodes/verifies embedded PNG bufferViews as well as existing local external images.
+
+Construction reference personally viewed: [ASC adjustable pipe saddle](https://www.asc-es.com/products/265-adjustable-pipe-saddle-support-with-u-bolt), official product photograph. Gameplay material/composition comparison: Alien Isolation Engineering screenshot from [Paul David Abbott's portfolio](https://www.pauldavidabbott.co.uk/alien-isolation). These inform construction/readability only; no reference pixels or meshes are shipped. License remains Original-project-asset.
+
+## Contract and isolation
+
+- GLB SHA256: `8154e568ec4d8fbae4a0fe092eb86e4b4041bb9dff5d35ede8506add55347d71`.
+- Global dimensions unchanged: 0.478 × 2.65 × 0.55 m. Capsule unchanged: radius .16, height 2.65.
+- KnockPoint remains (0, 1.30, −.137); decoded float32 position (0, 1.29999995, −.13699999). Strike disk radius .075, front plane exactly −.137 in authored Y-up space. Core target, aim tolerances, world yaw and contact code unchanged.
+- 21,104 triangles, 5 material primitives; three embedded 512² maps. This increases the single prop's asset size; no FPS claim is made.
+- SHA comparison against b853: all other 34 GLBs, all 32 shared textures, audio, cover and every game runtime source file remain byte-identical. Only public resonator GLB, its contract entry and manifest changed. Both manifest copies refreshed with actual bytes/source provenance.
+
+## Executed evidence
+
+- Asset validator PASS: 35 models / 23 clips / 47 WAV / 4 fonts / 32 external textures, plus embedded PNG verification.
+- Existing client rig/contact suite: 12/12 PASS, including physical resonator contact.
+- Three CPU Cycles renders of the actual exported GLB, 1200×1000: ignored `.qa/art/resonator-front.png`, `resonator-three-quarter.png`, `resonator-side.png`. Personally inspected all angles. Parent independently inspected the earlier identical clamp shape.
+- Actual unchanged KnockWorld fixture, public tutorial view and staged camera: high65, 1512×761, near .65 m / ordinary 1.4 m / oblique .65 m+.4 m. Ignored `.qa/art/resonator-client-{near,normal,side}.png`, metadata `resonator-client.json`; all three personally inspected, zero page errors. Runtime was headless ANGLE SwiftShader, not native Metal, and this is not a completed gameplay/Q or performance acceptance.
+- First material iteration was rejected: torch whitened the face and five separate wear marks looked stamped. Final version removes those meshes and uses restrained grain and irregular micro-scuffs; the oblique face is darker than the front, with no lighting change.
+- Temporary portal fixture files moved to ignored `.qa/art/resonator-fixture-source/`; isolated browser closed and own 4192 frontend stopped. Backend4193 was never restarted; root5294/5295 and its QA database untouched.
+
+Parent's independent native prop review remains separate and pending. No main merge or deployment is claimed.

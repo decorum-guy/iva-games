@@ -21,6 +21,7 @@ import bpy
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from anatomical_glove import make_glove
 from listener_model import build_listener_shell
+from resonator_clamp import build_strike_clamp
 from mathutils import Vector, Quaternion, Matrix
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -315,6 +316,16 @@ def export(name, dimensions=None, collider=None, rig=None, notes=None):
             src = temp / uri
             filename = Path(uri).name
             destination = TEX / filename
+            if name == 'resonator' and not destination.exists():
+                binary += b'\0' * ((-len(binary)) % 4)
+                payload = src.read_bytes()
+                image.pop('uri')
+                image['bufferView'] = len(data['bufferViews'])
+                image['mimeType'] = 'image/png'
+                data['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(payload)})
+                binary += payload
+                data['buffers'][0]['byteLength'] = len(binary)
+                continue
             if src.exists() and (not destination.exists() or src.read_bytes() != destination.read_bytes()):
                 shutil.copyfile(src, destination)
             image['uri'] = '../textures/' + filename
@@ -449,9 +460,7 @@ def resonator():
         for a in range(6):
             angle=math.tau*a/6
             bolt((math.cos(angle)*.13,y+.03,math.sin(angle)*.13),'Y',.014)
-    box('Strike_plate',(0,1.30,-.116),(.31,.27,.04),'brass',.02)
-    ring('Strike_groove',(0,1.30,-.141),.075,.006,'XY','dark')
-    cylinder('Hot_indicator',(-.12,1.56,-.1),(.12,1.56,-.1),.012,material='warm')
+    build_strike_clamp(globals())
     for y in (.35,1.95):
         box('Wall_standoff',(0,y,.19),(.30,.07,.4),'dark',.008)
     anchor('KnockPoint',(0,1.30,-.137))
