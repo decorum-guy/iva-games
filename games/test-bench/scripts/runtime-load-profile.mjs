@@ -36,7 +36,7 @@ const report = { label, classification: 'Automated combined server/browser load;
   sourceSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
   acceptedProductSource: execFileSync('git', ['rev-parse', acceptedSource], { cwd: ROOT, encoding: 'utf8' }).trim(), productMatchesAcceptedSource: true, dirtyFiles,
   startedAt: new Date().toISOString(), settings: { rooms: 6, seats: 36, bots: 30, accounts: 6, browserProcesses: 3, browserContexts: 6,
-    sampleMs, renderer: 'Actual Canvas2D', selectedQualityPreference: 'low (Canvas2D reports not-applicable)', hostInput: 'Normal native Space/neutral brake on the starting pad; cargo remains at the loading rack', setupUsesNormalApi: true,
+    sampleMs, renderer: 'Actual Canvas2D', selectedQualityPreference: 'low (Canvas2D reports not-applicable)', network: 'Isolated loopback without latency injection', hostInput: 'Normal native Space/neutral brake on the starting pad; cargo remains at the loading rack', setupUsesNormalApi: true,
     manualTicks: 0, gameplayStateWritesFromInstrumentation: 0, replacedWebSocketSends: false,
     renderInstrumentation: 'Native Canvas2D full-background fillRect invocation counter; unchanged parameters/ordering, not completed GPU paints or device FPS' },
   sourceHashes: {}, buildHashes: {}, checks: [], failures: [], directory };
@@ -185,7 +185,7 @@ try {
   }
   check('Six ordinary verified accounts and six prepared six-seat lobbies with thirty explicit bots');
   const browsers = [];
-  for (let index = 0; index < 3; index++) { const server = await chromium.launchServer({ headless: true, ...(browserPath ? { executablePath: resolve(ROOT, browserPath) } : {}),
+  for (let index = 0; index < 3; index++) { const server = await chromium.launchServer({ headless: true, host: '127.0.0.1', ...(browserPath ? { executablePath: resolve(ROOT, browserPath) } : {}),
     args: ['--mute-audio', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] }); browserServers.push(server); browsers.push(await chromium.connect(server.wsEndpoint())); }
   report.chromiumVersion = browsers[0].version();
   // Start all rooms before navigating. Briefing/building clocks remain normal;
@@ -221,7 +221,7 @@ try {
       acceptedInputSequenceAdvanced: a.lastAcceptedSeq - b.lastAcceptedSeq, ackGap: a.lastSentSeq - a.lastAcceptedSeq,
       inputReceiptIntervalsMs: timing(intervals), inputToAcknowledgedSnapshotMs: timing(peer.ackDelays.slice(b.ackDelays, a.ackDelays)),
       canvasDrawInvocations: afterRender[index].drawInvocations - beforeRender[index].drawInvocations, renderBefore: beforeRender[index], renderAfter: afterRender[index], renderer: afterRender[index].renderer, visibility: afterRender[index].visibility,
-      socketCloses: a.closes - b.closes, socketsOpened: a.sockets - b.sockets, consoleErrors: peer.errors, failure: peer.failure?.message ?? null }; });
+      initialSocketCloses: b.closes, initialSocketsOpened: b.sockets, socketCloses: a.closes - b.closes, socketsOpened: a.sockets - b.sockets, consoleErrors: peer.errors, failure: peer.failure?.message ?? null }; });
   const m = report.measurement;
   assert.ok(m.complete && m.elapsedMs >= sampleMs, 'All six rooms must remain racing at every observation throughout the actual fifteen-second sample');
   assert.equal(m.workerErrors.length, 0); assert.ok(m.parentEventLoopP95Ms < 20, 'Parent event-loop p95 must remain below20ms');
