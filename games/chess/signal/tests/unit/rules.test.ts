@@ -28,3 +28,5 @@ describe('untrusted save validation',()=>{
 describe('draw agreement',()=>{
  it('requires a separate opponent acceptance and preserves an offer through the proposer move',()=>{let s=offerDraw(createGame(),'white');expect(()=>acceptDraw(s,'white')).toThrow();s=go(s,'e2','e4');expect(s.drawOffer).toBe('white');expect(acceptDraw(s,'black').result).toEqual({winner:null,reason:'agreement'});s=go(s,'e7','e5');expect(s.drawOffer).toBeNull();expect(()=>acceptDraw(s,'white')).toThrow()})
 })
+
+it('a disconnected geometric Fool’s check becomes mate only when the relay reconnects',()=>{let s=createGame();for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])s=go(s,from,to);expect(inCheck(s)).toBe(false);expect(s.result).toBeNull();s=go(s,'a2','a3');s=go(s,'g8','f6');expect(s.result).toEqual({winner:'black',reason:'checkmate'})})
