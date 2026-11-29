@@ -1,7 +1,7 @@
 import { KNOCK_CONTENT, KNOCK_RULES, KNOCK_WIRE } from './version';
 import { acousticCostLowerBound, acousticPath, cueForNoise } from './acoustics';
-import { approachAngle, batteryFits, batteryHandlePositions, canOccupy, clamp, copy, distance, distanceXZ, lineOfSight, moveCapsule, navigationPath, normalize, pointInLift, snapToFloor, sweepBattery, wrapAngle } from './geometry';
-import { DIFFICULTIES, floorAt, levelForMission, PLAYER_RADIUS, RESONATOR_STRIKE_HEIGHT_OFFSET, STEP_SECONDS, zoneAt, zoneById } from './level';
+import { approachAngle, batteryClearance, batteryFits, batteryHandlePositions, canOccupy, clamp, copy, distance, distanceXZ, lineOfSight, moveCapsule, navigationPath, normalize, pointInLift, snapToFloor, sweepBattery, wrapAngle } from './geometry';
+import { BATTERY_SIZE, DIFFICULTIES, floorAt, levelForMission, PLAYER_RADIUS, RESONATOR_STRIKE_HEIGHT_OFFSET, STEP_SECONDS, zoneAt, zoneById } from './level';
 import type { ActionPrompt, Actor, Battery, CommandPayload, CommandReceipt, KnockLevel, KnockSettings, MissionCommand, MissionEvent, MissionParticipant, MissionState, NoiseType, PlayerInput, PlayerView, PublicActor, Vec3 } from './types';
 
 const NEUTRAL=(epoch=0,seq=-1):PlayerInput=>({seq,controllerEpoch:epoch,moveX:0,moveZ:0,yaw:0,pitch:0,run:false,quiet:false,hand:false});
@@ -156,13 +156,41 @@ function moveActors(s:MissionState,level:KnockLevel,dt:number):void {
  }
 }
 function doorwayOccupied(s:MissionState,level:KnockLevel,id:string):boolean {const p=level.portals.find(p=>p.id===id)!;const overlap=(position:Vec3,radius:number)=>{const dx=position.x-p.position.x,dz=position.z-p.position.z;return Math.abs(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))<p.width/2+radius&&Math.abs(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw))<0.22+radius&&Math.abs(position.y-p.position.y)<1;};return s.actors.some(a=>a.status!=='returning'&&overlap(a.position,0.28))||s.batteries.some(b=>!b.installed&&overlap(b.position,0.55))||overlap(s.listener.position,0.45);}
+function clearSocketBody(s: MissionState, level: KnockLevel, battery: Battery, carriers: readonly (string | null)[]): void {
+ const c = Math.cos(battery.yaw), sin = Math.sin(battery.yaw), pad = PLAYER_RADIUS + 0.025;
+ for (const a of s.actors) {
+  if (a.status === 'returning' || a.carrying || batteryClearance(a.position, battery) >= 0) continue;
+  const dx = a.position.x - battery.position.x, dz = a.position.z - battery.position.z;
+  const x = dx * c - dz * sin, z = dx * sin + dz * c;
+  const halfX = BATTERY_SIZE.x / 2 + pad, halfZ = BATTERY_SIZE.z / 2 + pad;
+  const local = [[-halfX, z], [halfX, z], [x, -halfZ], [x, halfZ], [-halfX, -halfZ], [-halfX, halfZ], [halfX, -halfZ], [halfX, halfZ]];
+  const candidates = local.map(([px, pz]) => ({ x: battery.position.x + px * c + pz * sin, y: a.position.y, z: battery.position.z - px * sin + pz * c }));
+  // Face exits are normally enough. A few nearby alternatives keep a busy lift
+  // from placing a released carrier into a teammate or the other socket.
+  for (const radius of [0.75, 1.1, 1.5, 2]) for (let angle = 0; angle < 12; angle++) candidates.push({ x: a.position.x + Math.cos(angle * Math.PI / 6) * radius, y: a.position.y, z: a.position.z + Math.sin(angle * Math.PI / 6) * radius });
+  candidates.sort((left, right) => distanceXZ(left, a.position) - distanceXZ(right, a.position));
+  // Keep a released carrier on the same handle side: the camera/crate motion
+  // must not cut diagonally through the body while reconciling the new socket.
+  const handle = carriers.indexOf(a.id);
+  if (handle >= 0) candidates.unshift(batteryHandlePositions(battery, true)[handle]);
+  for (const candidate of candidates) {
+   const target = snapToFloor(level, candidate);
+   if (!target || !pointInLift(level, target) || !s.batteries.every(b => batteryClearance(target, b) >= 0.02)) continue;
+   if (s.actors.some(other => other.id !== a.id && other.status !== 'returning' && Math.abs(other.position.y - target.y) < 1 && distanceXZ(other.position, target) < 0.56)) continue;
+   if (!canOccupy(level, s.doors, target)) continue;
+   const next = moveCapsule(level, s.doors, a.position, target.x - a.position.x, target.z - a.position.z, PLAYER_RADIUS, s.batteries);
+   if (distanceXZ(next, target) > 0.01 || s.batteries.some(b => batteryClearance(next, b) < 0.02 - 1e-8)) continue;
+   a.position = next; a.zoneId = zoneAt(level, next); break;
+  }
+ }
+}
 function advanceDoorsAndHolds(s:MissionState,level:KnockLevel,dt:number):void {
  for(const door of s.doors){if(!door.moving||s.time<door.completeAt)continue;if(!door.targetOpen&&doorwayOccupied(s,level,door.id)){door.blockedUntil??=s.time+1;if(s.time<door.blockedUntil)continue;door.moving=false;door.targetOpen=door.open;door.blockedUntil=null;door.revision++;s.doorRevision++;if(door.actorId){const a=actor(s,door.actorId);if(a)notice(s,a,'DOOR_BLOCKED');}addEvent(s,'doorBlocked',{targetId:door.id});continue;}
   door.open=door.targetOpen;door.moving=false;door.blockedUntil=null;door.revision++;s.doorRevision++;const p=level.portals.find(p=>p.id===door.id)!;emitNoise(s,door.actorId==='listener'?'door-push':'door',eye(p.position,0.8),door.actorId==='listener'?53:32,2,door.actorId??undefined);addEvent(s,door.open?'doorOpened':'doorClosed',{targetId:door.id});
  }
  for(const a of s.actors){const hold=a.hold;if(!hold)continue;if(!a.input.hand||a.status!=='active'||distanceXZ(a.position,hold.origin)>0.4){a.hold=null;continue;}
   if(hold.type==='install'){const b=heldBattery(s,a),slot=Number(hold.targetId.split('-')[1]);if(!b||!Number.isInteger(slot)||slot<0||slot>1||s.sockets[slot]||nearSocket(level,b,slot)<0){a.hold=null;continue;}hold.progress+=dt;if(hold.progress+1e-8<0.8)continue;
-   s.sockets[slot]=b.id;b.installed=true;b.socket=slot;b.position=copy(level.sockets[slot]);b.zoneId=level.safeZoneId;b.revision++;for(const id of b.holders){const carrier=id?actor(s,id):undefined;if(carrier){carrier.carrying=null;carrier.hold=null;}}b.holders=[null,null];b.leader=null;b.moving=false;addEvent(s,'batteryInstalled',{actorId:a.id,targetId:b.id,value:slot});
+   const carriers=[...b.holders];s.sockets[slot]=b.id;b.installed=true;b.socket=slot;b.position=copy(level.sockets[slot]);b.zoneId=level.safeZoneId;b.revision++;for(const id of b.holders){const carrier=id?actor(s,id):undefined;if(carrier){carrier.carrying=null;carrier.hold=null;}}b.holders=[null,null];b.leader=null;b.moving=false;clearSocketBody(s,level,b,carriers);addEvent(s,'batteryInstalled',{actorId:a.id,targetId:b.id,value:slot});
   }else{const target=actor(s,hold.targetId);if(!target||target.status!=='downed'||distance(a.position,target.position)>1||!lineOfSight(level,s.doors,actorEye(a),actorEye(target))){a.hold=null;continue;}hold.progress+=dt;if(hold.progress+1e-8<2)continue;target.status='active';target.downedRemaining=0;target.protectedUntil=s.time+4;target.input={...target.input,moveX:0,moveZ:0};a.saves++;a.hold=null;addEvent(s,'revived',{actorId:a.id,targetId:target.id});}
  }
 }
