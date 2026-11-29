@@ -99,3 +99,32 @@ game’s 130% text option. The selected-part announcement remains accessible and
 the mass/charge badges are unobstructed. Native loading/motion/reset review is
 still in progress; an initial keyboard capture left focus on the pause button
 and was not accepted as loaded driving evidence.
+
+## Settled workshop rendering and gate signs
+
+The static home/workshop previously rendered its full scene and shadow map every
+frame. It now uses R3F demand scheduling: actual prop changes, asynchronous model
+completion and resize invalidate the view, and ordinary camera rotations keep
+rendering until their existing tween settles. The first camera pose snaps to its
+intended position instead of moving from the world origin through the workbench.
+Race rendering remains continuous. High-quality materials, antialiasing, buffer
+size and shadows are unchanged.
+
+A native high-quality builder check observed frame count 7 before and after two
+idle seconds. Rotate/top/selected slot/new motor/resize subsequently advanced it
+to 20/34/35/37/39, and each relevant full frame was inspected. It reported 90–91
+high draw calls. The low-quality 844×390 check used the real 130% text preference
+(root scale confirmed 1.3), rendered 50 calls into a 460×367 buffer, and was viewed.
+A real WEBGL_lose_context event displayed the existing 2D fallback; clicking
+Restore 3D rebuilt the scene and settled again. Both frames were inspected.
+Artifacts and counts: ignored `.qa/astra-art/demand/`. Draw-call metadata is
+published after a completed render even when fewer than 30 frames are needed;
+frame/sample counts are explicit. Idle gaps are excluded from active-frame
+interval samples, and no fictitious idle FPS or percentile is reported.
+
+The gate number previously floated in the middle of its opening. It now mounts
+on the near face of an existing upright sign, clear of the post, with larger
+numerals within that same small sign. An initial mounting attempt hid the lower
+text behind the post and was rejected during close-up review; the corrected
+face and full numeral were inspected in `.qa/astra-art/motion-v2/gate-close.png`.
+No gate collision, width, accepted path or ordered-gate logic changed.

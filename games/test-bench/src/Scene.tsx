@@ -104,12 +104,12 @@ async function vehicle(blueprint: Blueprint, paint: string): Promise<Vehicle> {
   return { group, modules, wheels, ownedMaterials, posed: false };
 }
 
-function textPlate(text: string, color = '#263944', background = '#f4f1e9', width = 1.6, height = .40): T.Mesh {
+function textPlate(text: string, color = '#263944', background = '#f4f1e9', width = 1.6, height = .40, fontSize = 48): T.Mesh {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
   const context = canvas.getContext('2d')!;
   context.fillStyle = background; context.fillRect(0, 0, 512, 128);
   context.strokeStyle = color; context.lineWidth = 3; context.strokeRect(10, 10, 492, 108);
-  context.font = '600 48px "Golos Text", sans-serif'; context.fillStyle = color; context.textAlign = 'center'; context.textBaseline = 'middle'; context.fillText(text, 256, 67, 470);
+  context.font = `600 ${fontSize}px "Golos Text", sans-serif`; context.fillStyle = color; context.textAlign = 'center'; context.textBaseline = 'middle'; context.fillText(text, 256, 67, 470);
   const texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshBasicMaterial({ map: texture, transparent: false, side: T.DoubleSide });
   const mesh = new T.Mesh(new T.PlaneGeometry(width, height), material); mesh.userData.textPlate = true; return mesh;
@@ -195,7 +195,10 @@ async function buildWorld(scene: T.Group, props: TestBenchSceneProps): Promise<{
     }
     for (const [i, gate] of track.orderedGates.entries()) {
       jobs.push(put('gate', gate.x, groundHeight(track, gate.x, gate.z), gate.z, 0, [gate.width / 2.1, 1, 1]));
-      const label = textPlate(String(i + 1).padStart(2, '0'), '#263944', '#ffbd49', .50, .30); label.position.set(gate.x, groundHeight(track, gate.x, gate.z) + 1.7, gate.z); label.rotation.y = Math.PI; scene.add(label);
+      const label = textPlate(String(i + 1).padStart(2, '0'), '#263944', '#ffbd49', Math.min(.62, .32 * gate.width / 2.1), .26, 96);
+      // Attach the number to the near-facing sign plate on the left upright;
+      // the previous centre label floated above the driving line without support.
+      label.position.set(gate.x - 1.12 * gate.width / 2.1, groundHeight(track, gate.x, gate.z) + 1.56, gate.z - .075); label.rotation.y = Math.PI; scene.add(label);
       const line = new T.Mesh(new T.PlaneGeometry(gate.width, .12), new T.MeshBasicMaterial({ color: '#ffbd49', side: T.DoubleSide })); line.rotation.x = -Math.PI / 2; line.position.set(gate.x, groundHeight(track, gate.x, gate.z) + .02, gate.z); gates.push(line); scene.add(line);
       if (track.id === 'precision') for (const side of [-1, 1]) {
         const edge = gate.x + side * gate.width / 2;
@@ -257,7 +260,8 @@ function BenchFrame({ update }: { update: (time: number) => void }) {
 function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: () => void }) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const latest = useRef(props); const callback = useRef(onFailure);
-  useEffect(() => { latest.current = props; callback.current = onFailure; });
+  const invalidateRef = useRef<(() => void) | null>(null);
+  useEffect(() => { latest.current = props; callback.current = onFailure; invalidateRef.current?.(); });
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const surface = surfaceRef.current; if (!surface) return;
@@ -291,10 +295,17 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
     const fiberRoot = createRoot(canvas); let fiberStore: RootStore | null = null;
     const target = new T.Vector3(); const desired = new T.Vector3(); const forward = new T.Vector3(); const targetQuat = new T.Quaternion();
     const authoritativePosition = new T.Vector3(); const attachmentOffset = new T.Vector3(); const inverseBodyRotation = new T.Quaternion();
-    let lastResets: number | undefined;
+    let lastResets: number | undefined; let cameraPosed = false;
     let width = 1, height = 1; let currentVehicle: Vehicle | null = null; let blueprintKey = ''; let carBuild = 0;
     let gates: T.Mesh[] = []; let slotTargets: T.Mesh[] = []; const cargo = new Map<string, { key: string; model: T.Group }>(); const cargoLoading = new Set<string>();
-    const frames: number[] = []; let lastTime = 0; let metricTime = 0; let spin = 0;
+    const frames: number[] = []; let lastTime = 0; let metricTime = 0; let spin = 0; let renderedFrames = 0;
+    const invalidate = () => {
+      // An idle workshop has no animation clock to catch up. Race scheduling
+      // remains continuous; only static workshop/home scenes use demand frames.
+      if (props.mode === 'workshop') lastTime = 0;
+      fiberStore?.getState().invalidate();
+    };
+    invalidateRef.current = invalidate;
     const recordBufferSize = () => {
       const context = renderer.getContext();
       canvas.dataset.quality = props.quality === 'low' ? 'low' : 'high';
@@ -320,7 +331,7 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
       }
       // R3F synchronizes the backing buffer; the CSS canvas continues to fill its container.
       canvas.style.width = '100%'; canvas.style.height = '100%';
-      recordBufferSize();
+      recordBufferSize(); invalidate();
     };
     const observer = new ResizeObserver(resize); observer.observe(surface); resize();
     const onContextLost = (event: Event) => { event.preventDefault(); callback.current(); };
@@ -371,10 +382,10 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
       void vehicle(bp, paint).then(value => {
         if (!alive || build !== carBuild) { value.ownedMaterials.forEach(material => material.dispose()); return; }
         if (currentVehicle) { world.remove(currentVehicle.group); currentVehicle.ownedMaterials.forEach(material => material.dispose()); }
-        currentVehicle = value; world.add(value.group);
+        currentVehicle = value; world.add(value.group); invalidate();
       }).catch(() => callback.current());
     };
-    void buildWorld(world, props).then(value => { if (alive) { gates = value.gates; slotTargets = value.slotTargets; setReady(true); } }).catch(() => { if (alive) callback.current(); });
+    void buildWorld(world, props).then(value => { if (alive) { gates = value.gates; slotTargets = value.slotTargets; setReady(true); invalidate(); } }).catch(() => { if (alive) callback.current(); });
     const render = (time: number) => {
       if (!alive) return;
       const state = latest.current; const dt = lastTime ? Math.min(.10, (time - lastTime) / 1000) : 1 / 60;
@@ -396,7 +407,8 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
       if (state.topView) desired.set(target.x, target.y + 22, target.z - .01);
       else if (race) desired.set(target.x + Math.sin(rotation) * 12, target.y + 15.36, target.z - Math.cos(rotation) * 12);
       else desired.set(target.x + Math.sin(rotation + .58) * 7, target.y + 5.7, target.z + Math.cos(rotation + .58) * 7);
-      camera.position.lerp(desired, resetPose || state.reducedMotion ? 1 : 1 - Math.exp(-dt * 8)); camera.lookAt(target);
+      camera.position.lerp(desired, !cameraPosed || resetPose || state.reducedMotion ? 1 : 1 - Math.exp(-dt * 8)); camera.lookAt(target); cameraPosed = true;
+      const cameraMoving = camera.position.distanceToSquared(desired) > 1e-6;
       key.position.set(target.x - 6, target.y + 12, target.z - 7); key.target.position.copy(target);
       if (currentVehicle) {
         if (race && lane) {
@@ -457,18 +469,22 @@ function ThreeScene({ onFailure, ...props }: TestBenchSceneProps & { onFailure: 
         (ring.material as T.MeshBasicMaterial).color.set(selected ? '#ffbd49' : '#33b99e'); (ring.material as T.MeshBasicMaterial).opacity = selected ? 1 : .30; ring.scale.setScalar(selected ? 1.15 : 1);
         if (currentVehicle) { const point = slots[ring.userData.slot as SlotId]; ring.position.set(point[0], .52, point[2]).applyQuaternion(currentVehicle.group.quaternion).add(currentVehicle.group.position); ring.rotation.x = -Math.PI / 2 + currentVehicle.group.rotation.x; }
       });
+      canvas.dataset.frameCount = String(++renderedFrames); canvas.dataset.frameSamples = String(frames.length);
+      queueMicrotask(() => { if (alive) canvas.dataset.drawCalls = String(renderer.info.render.calls); });
+      // Continue the normal camera tween, then let an unchanged workshop sleep.
+      if (!race && cameraMoving) fiberStore?.getState().invalidate();
       if (time - metricTime > 2000 && frames.length > 30) {
         recordBufferSize();
         metricTime = time; const sorted = [...frames].sort((a, b) => a - b); const metrics = { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frameP95Ms: sorted[Math.floor(sorted.length * .95)], renderer: '3d' as const };
         canvas.dataset.drawCalls = String(metrics.drawCalls); canvas.dataset.frameP95 = metrics.frameP95Ms.toFixed(2); state.onMetrics?.(metrics);
       }
     };
-    void fiberRoot.configure({ gl: renderer, scene, camera, frameloop: 'always', dpr, shadows: props.quality !== 'low', size: { width, height, top: 0, left: 0 } }).then(() => {
+    void fiberRoot.configure({ gl: renderer, scene, camera, frameloop: props.mode === 'workshop' ? 'demand' : 'always', dpr, shadows: props.quality !== 'low', size: { width, height, top: 0, left: 0 } }).then(() => {
       if (!alive) { fiberRoot.unmount(); return; }
       fiberStore = fiberRoot.render(<BenchFrame update={render} />); resize();
     }).catch(() => { if (alive) callback.current(); });
     return () => {
-      alive = false; observer.disconnect(); canvas.removeEventListener('webglcontextlost', onContextLost); canvas.removeEventListener('pointerup', onClick);
+      alive = false; if (invalidateRef.current === invalidate) invalidateRef.current = null; observer.disconnect(); canvas.removeEventListener('webglcontextlost', onContextLost); canvas.removeEventListener('pointerup', onClick);
       fiberRoot.unmount(); renderer.dispose(); canvas.remove();
       currentVehicle?.ownedMaterials.forEach(material => material.dispose());
       particleMesh.geometry.dispose(); (particleMesh.material as T.Material).dispose();
