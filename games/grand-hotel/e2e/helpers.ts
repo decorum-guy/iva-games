@@ -230,7 +230,12 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'lift') {
       if (turns % 20 === 0) await clickIfEnabled(controls.getByRole('button', {name:`Этаж ${turns % 40 === 0 ? 4 : 0}`,exact:true}));
     } else if (gameId === 'prompter') {
-      if (Date.now() - lastRelay > 800 && await clickIfEnabled(controls.locator('.hotel-cue-card'))) lastRelay = Date.now();
+      const cueCard = controls.locator('.hotel-cue-card');
+      const cueText = (await cueCard.allTextContents())[0];
+      // Relay the cue actually read. The generic card locator can otherwise
+      // chase a new actor's cue after its original short window has ended.
+      if (cueText && Date.now() - lastRelay > 800 &&
+        await clickIfEnabled(cueCard.filter({hasText:cueText}))) lastRelay = Date.now();
       const message = await controls.locator('.hotel-relay-message').allTextContents();
       if (message.some(text => text.includes('Это вам!'))) {
         for (const button of await controls.locator('.hotel-action-row button:not(:disabled)').all()) {

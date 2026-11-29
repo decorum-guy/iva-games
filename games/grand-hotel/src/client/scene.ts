@@ -888,6 +888,9 @@ export class HotelScene {
           p.id === view.you ? '#1b3039' : '#101923',
           1.7,
         );
+        // Guest names are HUD annotations; projection screens must not cut
+        // their text. Prop captions still use the scene's ordinary depth test.
+        label.material.depthTest = false;
         if (view.arena.gameId === 'lift') label.scale.divideScalar(0.78);
         rig.root.add(label);
         this.dynamic.add(rig.root);
