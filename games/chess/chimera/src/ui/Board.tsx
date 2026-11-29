@@ -210,7 +210,7 @@ function DockedHead({
   useFrame((_, delta) => {
     if (!group.current) return;
     group.current.position.x +=
-      (target - group.current.position.x) * Math.min(1, delta * 12);
+      (target - group.current.position.x) * Math.min(1, Math.min(delta, 1 / 30) * 12);
     if (Math.abs(target - group.current.position.x) > 0.001) invalidate();
   });
   return (
@@ -252,7 +252,7 @@ function SculptedUnit({
   useFrame((_, delta) => {
     const g = group.current;
     if (!g) return;
-    const k = reduced ? 1 : Math.min(1, delta * 16);
+    const k = reduced ? 1 : Math.min(1, Math.min(delta, 1 / 30) * 16);
     g.position.x += (x - g.position.x) * k;
     g.position.z += (z - g.position.z) * k;
     const remaining = Math.hypot(x - g.position.x, z - g.position.z);
