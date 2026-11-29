@@ -1730,11 +1730,15 @@ async function zeroScoreTieCup(alice, bob) {
 }
 
 async function returnToOriginalCup(alice, bob, original) {
-  const observations = [];
+  const observations = [], rendererRestorations = [];
   for (const player of [alice, bob]) {
+    // Extended pickup/tie targets deliberately use 2D. Restore an explicitly
+    // selected 3D online mode through normal settings before the original
+    // cup's rematch, so that option cannot silently run in the target's mode.
+    if (onlineRenderer === '3d') rendererRestorations.push(await prepareProfile(player, player.locale, onlineRenderer));
     const priorConnection = player.socketConnections;
     await keys(player); await player.page.goto(origin + '/rooms/' + original.roomId);
-    await waitView(player, current => player.snapshotConnection > priorConnection && current.matchId === original.matchId && current.roomId === original.roomId && current.phase === 'finished', 'a new room connection restores the original finished four-seat cup');
+    await waitView(player, current => player.snapshotConnection > priorConnection && current.matchId === original.matchId && current.roomId === original.roomId && current.phase === 'finished', 'a new room connection restores the original finished cup');
     assert.deepEqual(view(player).standings, original.standings);
     assert.deepEqual(view(player).stages, original.stages);
     assert.equal(view(player).players.length, cupSeats);
@@ -1743,7 +1747,7 @@ async function returnToOriginalCup(alice, bob, original) {
     await assertVisibleStandings(player, original.standings);
     observations.push({ profile: player.name, priorConnection, restoredSnapshotConnection: player.snapshotConnection, restoredEpoch: player.snapshot.epoch });
   }
-  return { originalRoomId: original.roomId, originalMatchId: original.matchId, profiles: 2, observations, savedStandingsIdentical: true, savedStagesIdentical: true, normalFourSeatCup: cupSeats === 4, normalCupSeats: cupSeats, readyForOriginalRematch: true };
+  return { originalRoomId: original.roomId, originalMatchId: original.matchId, profiles: 2, observations, rendererRestorations, savedStandingsIdentical: true, savedStagesIdentical: true, normalFourSeatCup: cupSeats === 4, normalCupSeats: cupSeats, readyForOriginalRematch: true };
 }
 
 async function rematch(alice, bob, prior) {

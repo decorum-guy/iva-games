@@ -56,6 +56,8 @@ IVA_BROWSER_FULL_REMATCH=1 npm run test-bench:browser
 
 The renderer assertion checks the actual race canvas, so a fallback cannot count as 3D. A full-rematch run plays all three additional stages through the existing new-room UI, rather than treating a start as a completed replay. Room size, labelled bot counts and completed-cup counts are recorded explicitly. These newly selectable scopes are authored here; their actual execution and final coordinator acceptance must be recorded on the stable integrated candidate.
 
+If extended pickup/tie targets are combined with selected 3D online mode, the runner restores 3D through the ordinary settings UI before returning to the original cup. Those targets intentionally use 2D, and must not leak that setting into the subsequent explicitly 3D rematch. This optional combination is authored coverage; it has not yet completed a browser run here.
+
 ## Immutable `e1f3db6` RTT/rematch run
 
 The fresh stable-output run at `e1f3db6` (clean working tree at startup, Chromium 156) used two account profiles, two labelled bots, four seats, the nominal 120 ms loopback relay and `IVA_BROWSER_FULL_REMATCH=1`. No served output was rebuilt during it.
