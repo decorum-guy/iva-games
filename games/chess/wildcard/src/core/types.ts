@@ -1,0 +1,34 @@
+export const RULES_VERSION = 'wildcard-v1' as const
+export type Side = 'white' | 'black'
+export type Square = string
+export type PieceType = 'pawn'|'knight'|'bishop'|'rook'|'queen'|'king'
+export type Promotion = 'queen'|'rook'|'bishop'|'knight'
+export const PROMOTIONS: readonly Promotion[] = ['queen','rook','bishop','knight']
+export type CardType = 'quarantine'|'reverse'|'cryo'|'front'|'debt'|'tectonic'|'fate'
+export const DECK: Readonly<Record<CardType,number>> = {quarantine:6,reverse:6,cryo:4,front:3,debt:3,tectonic:2,fate:1}
+export interface Card { id: string; type: CardType }
+export interface Piece { id:string; side:Side; type:PieceType; square:Square; pawnDoubleStepEligible:boolean; castleEligible:boolean }
+export type PieceInput = Pick<Piece,'side'|'type'|'square'> & Partial<Piece>
+export interface Effect { id:string; kind:'freeze'|'debt'|'quarantine'; pieceIds:string[]; square?:Square; affected?:Side; expires:number }
+export interface EnPassant {pawnId:string;target:Square;availableTo:Side}
+export interface Outcome {winner:Side|null;reason:'checkmate'|'stalemate'|'bareKings'|'repetition'|'fiftyMoves'|'seventyFiveMoves'|'resignation'|'agreement'}
+export interface GameState {
+ rulesVersion:typeof RULES_VERSION;pieces:Piece[];side:Side;turnSerial:number;
+ hands:Record<Side,Card[]>;decks:Record<Side,Card[]>;discards:Record<Side,Card[]>;
+ effects:Effect[];enPassant:EnPassant|null;quietPly:number;repetition:Record<string,number>;
+ outcome:Outcome|null;drawOffer:Side|null
+}
+export interface Move {pieceId:string;to:Square;promotion?:Promotion}
+export interface MoveAction extends Move {type:'move'}
+export interface CardAction {type:'play';cardId:string;target?:Square;targetId?:string;secondId?:string;axis?:'file'|'rank';line?:number;direction?:-1|1;move?:Move;promotions?:Record<string,Promotion>}
+export type Action=MoveAction|CardAction
+export type Command=Action|{type:'resign'}|{type:'claimDraw';reason:'repetition'|'fiftyMoves'}|{type:'offerDraw'}|{type:'acceptDraw'}
+export interface GameEvent {type:'move'|'capture'|'card'|'draw'|'overflow'|'promotion'|'thaw'|'outcome';side?:Side;pieceId?:string;from?:Square;to?:Square;cardType?:CardType;pieceType?:PieceType;outcome?:Outcome}
+export interface Transition {state:GameState;events:GameEvent[]}
+export interface PlayerView {
+ rulesVersion:typeof RULES_VERSION;pieces:Piece[];side:Side;turnSerial:number;effects:Effect[];enPassant:EnPassant|null;quietPly:number;outcome:Outcome|null;drawOffer:Side|null;
+ viewer:Side|null;hand:Card[];handCounts:Record<Side,number>;deckCounts:Record<Side,number>;discards:Record<Side,Card[]>;canClaimDraw:('repetition'|'fiftyMoves')[];
+ /** Only commands belonging to this viewer; never opponent choices. */
+ legalActions:Action[]
+}
+export class RuleError extends Error {constructor(readonly code:string){super(code);this.name='WildcardRuleError'}}
