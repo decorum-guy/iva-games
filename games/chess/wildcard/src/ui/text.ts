@@ -107,6 +107,21 @@ export const CARD_TEXT: Record<
     rarity: 3,
     mark: "∞",
   },
+  mirror: {
+    ru: ["Зеркальный ответ", "Повторите последний обычный ход соперника своей фигурой того же типа, развернув направление на 180°. Ход должен быть законным.", "Карта + ход"],
+    en: ["Mirror reply", "Echo the opponent’s last ordinary move with your piece of the same type, reversing its direction by 180°. The move must be legal.", "Card + move"],
+    rarity: 1, mark: "◈",
+  },
+  duplicate: {
+    ru: ["Двойник", "Скопируйте свою пешку, коня или слона на свободную соседнюю клетку. Копия не получает право первого хода пешкой. Максимум 38 фигур на доске.", "Весь ход"],
+    en: ["Double", "Copy your pawn, knight or bishop onto an empty neighboring square. A pawn copy cannot double-step. At most 38 pieces may occupy the board.", "Whole turn"],
+    rarity: 2, mark: "✥",
+  },
+  metamorphosis: {
+    ru: ["Метаморфоза", "Превратите свою пешку в коня на той же клетке. Король после превращения должен остаться в безопасности.", "Весь ход"],
+    en: ["Metamorphosis", "Turn your pawn into a knight on the same square. Your king must remain safe after the transformation.", "Whole turn"],
+    rarity: 1, mark: "♞",
+  },
 };
 export const PIECES: Record<Language, Record<PieceType, string>> = {
   ru: {
