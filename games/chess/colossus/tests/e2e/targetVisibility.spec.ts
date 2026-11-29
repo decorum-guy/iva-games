@@ -4,6 +4,7 @@ import { activate, beginHunt, expect, mobileIntent, nextLesson, openEnglish, res
 
 type View = '2d' | '3d';
 type Box = { x: number; y: number; width: number; height: number };
+type Baseline = { png: Buffer; boxes: Record<string, Box> };
 
 /** Decode actual RGB/RGBA browser pixels, not computed styles or scene metadata. */
 function pixels(png: Buffer) {
@@ -48,19 +49,35 @@ async function renderedFrame(page: Page) {
   // Drei has updated the projected coordinate labels after a board resize.
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
-async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Buffer) {
+async function markerBaseline(page: Page, view: View, squares: string[], path?: string): Promise<Baseline> {
+  if (view === '3d') await renderedFrame(page);
+  const boxes = Object.fromEntries(await Promise.all(squares.map(async square => [square, await squareBox(page, view, square)])));
+  return { png: await page.screenshot({ scale: 'css', path }), boxes };
+}
+async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Baseline) {
   await expect(async () => {
     if (view === '3d') await renderedFrame(page);
-    const box = await squareBox(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline);
+    const box = await squareBox(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
+    if (before && oldBox) {
+      expect(oldBox.x).toBeGreaterThanOrEqual(0); expect(oldBox.y).toBeGreaterThanOrEqual(0);
+      expect(oldBox.x + oldBox.width).toBeLessThanOrEqual(before.width + 1);
+      expect(oldBox.y + oldBox.height).toBeLessThanOrEqual(before.height + 1);
+    }
     let light = 0, dark = 0, sampled = 0;
     for (let y = Math.ceil(box.y); y < box.y + box.height; y++) for (let x = Math.ceil(box.x); x < box.x + box.width; x++) {
       const dx = Math.abs((x - box.x) / box.width - .5), dy = Math.abs((y - box.y) / box.height - .5);
       if (kind === 'move' ? Math.max(dx, dy) > .49 : Math.max(dx, dy) < .32 || Math.max(dx, dy) > .49) continue;
       const at = (y * image.width + x) * image.channels, r = image.data[at], g = image.data[at + 1], b = image.data[at + 2];
       sampled++;
-      // Exclude paint that was already present before selecting the piece. HP
-      // badges and model highlights cannot masquerade as a newly visible marker.
-      if (before && Math.abs(r - before.data[at]) + Math.abs(g - before.data[at + 1]) + Math.abs(b - before.data[at + 2]) < 50) continue;
+      // Opening the mobile card panel moves/resizes the board. Compare the same
+      // normalized position within the old cell, never the same page pixel.
+      // Existing HP/model highlights must not count as newly drawn markers.
+      if (before && oldBox) {
+        const oldX = Math.min(before.width - 1, Math.floor(oldBox.x + (x + .5 - box.x) / box.width * oldBox.width));
+        const oldY = Math.min(before.height - 1, Math.floor(oldBox.y + (y + .5 - box.y) / box.height * oldBox.height));
+        const oldAt = (oldY * before.width + oldX) * before.channels;
+        if (Math.abs(r - before.data[oldAt]) + Math.abs(g - before.data[oldAt + 1]) + Math.abs(b - before.data[oldAt + 2]) < 50) continue;
+      }
       if (kind === 'gold' || kind === 'guide' ? r > 220 && g > 170 && g < 225 && b > 80 && b < 170 : r > 235 && g > 215 && b > 155) light++;
       if (r < 45 && g < 75 && b < 80) dark++;
     }
@@ -77,12 +94,12 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await openEnglish(page, view);
   await beginHunt(page, view);
   if (view === '3d') await expect(page.locator('.scene-hp').first()).toBeVisible();
-  const unselected = await page.screenshot({ scale: 'css' });
+  const unselected = await markerBaseline(page, view, ['a2', 'a3']);
   await clickSquare(page, view, 'a1');
   await visibleMarker(page, view, 'a2', 'move', unselected); // Light tile, under a raised HP badge in 3D.
   await visibleMarker(page, view, 'a3', 'move', unselected); // Dark tile.
   await visibleMarker(page, view, 'a1', 'gold');
-  const beforeCard = await page.screenshot({ path: info.outputPath('legal-and-selected.png'), scale: 'css' });
+  const beforeCard = await markerBaseline(page, view, ['e1', 'c2'], info.outputPath('legal-and-selected.png'));
   await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
   await visibleMarker(page, view, 'e1', 'frame', beforeCard);
   await visibleMarker(page, view, 'c2', 'frame', beforeCard);
