@@ -41,9 +41,35 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build --workspace @chess-2/${{ matrix.game }}
       - run: npx playwright install --with-deps chromium
-      - name: Play the tutorial and verify entry, recovery and board rendering
+      - name: Play tutorials and verify visible targets, entry and recovery
         run: npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts --workers=1
       # Screenshots and traces remain local; no QA artifacts are uploaded.
+
+  legacy-targets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - game: remorse
+            project: chromium
+            mobile-project: mobile-chromium
+          - game: overdrive
+            project: desktop-chromium
+            mobile-project: mobile-chromium
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Verify tutorial and legal-target pixels on desktop and phone layouts
+        run: >-
+          npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts
+          visibility.spec.ts --project ${{ matrix.project }} --project ${{ matrix.mobile-project }} --workers=1
 
   online:
     runs-on: ubuntu-latest
