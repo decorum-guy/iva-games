@@ -842,17 +842,18 @@ export class KnockWorld implements SceneHandle {
     else this.ownPosition.lerp(predicted, 1 - Math.exp(-delta * 40));
     this.updateBatteries(delta);
     const carriedBattery=this.view.batteries.find(b=>b.id===this.view.self.carrying);
-    const carryLowering=carriedBattery?Math.max(0,this.ownPosition.y-this.batteryFloor(carriedBattery)):0;
-    this.carryHead.update(!!carriedBattery,carryLowering,input.yaw,delta);
+    const targetCarryLowering=carriedBattery?Math.max(0,this.ownPosition.y-this.batteryFloor(carriedBattery)):0;
+    this.carryHead.update(!!carriedBattery,targetCarryLowering,input.yaw,delta);
     const prone=this.view.self.status==='downed'||this.view.self.status==='returning';
-    const targetEye = prone ? 0.48 : 1.58-this.carryHead.lowering;
+    const targetEye = prone ? 0.48 : 1.58;
     this.proneBlend=this.settings.reducedMotion?Number(prone):THREE.MathUtils.damp(this.proneBlend,Number(prone),10,delta);
+    const carryLowering=this.carryHead.lowering*(1-this.proneBlend);
     this.eyeHeight = this.settings.reducedMotion ? targetEye : THREE.MathUtils.damp(this.eyeHeight, targetEye, 10, delta);
     const travelled=this.ownInitialised?this.ownPosition.distanceTo(previousPosition)/Math.max(delta,.001):0;
     this.motionSpeed=THREE.MathUtils.damp(this.motionSpeed,Math.min(5,travelled),14,delta);
     const moving=this.motionSpeed>.18 && Math.hypot(input.moveX,input.moveZ)>.05;
     const bob = moving && !this.settings.reducedMotion && !this.view.self.carrying ? Math.sin(now * (input.run ? 0.012 : 0.008)) * 0.004 : 0;
-    this.camera.position.copy(this.ownPosition).add(new THREE.Vector3(this.carryHead.offset.x, this.eyeHeight + bob, this.carryHead.offset.z));
+    this.camera.position.copy(this.ownPosition).add(new THREE.Vector3(this.carryHead.offset.x, this.eyeHeight + bob-carryLowering, this.carryHead.offset.z));
     this.camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
     // The lamp is fixed ahead of the upper body. Looking down aims the beam,
     // but must not rotate its source behind the chest and cast a false halo.
@@ -862,6 +863,7 @@ export class KnockWorld implements SceneHandle {
     const fov = Math.max(52, Math.min(74, this.settings.fov)); if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.audio.listener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, input.yaw, input.pitch);
     const bodyYaw=this.carryFacing(this.view.self)??input.yaw;
+    const neckLocal=this.carryHead.neckOffset.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-bodyYaw);
     this.footprint.position.copy(this.ownPosition);this.footprint.rotation.set(0,bodyYaw,0);
     this.footPhase+=this.motionSpeed*delta*Math.PI*2/1.15;
     this.footMotion=THREE.MathUtils.damp(this.footMotion,moving&&this.view.self.status==='active'?Math.min(1,this.motionSpeed/1.4):0,12,delta);
@@ -872,7 +874,7 @@ export class KnockWorld implements SceneHandle {
       else if(index<4){part.position.y=THREE.MathUtils.lerp(.5,.12,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.19,1.15,this.proneBlend);part.rotation.x=Math.PI/2*this.proneBlend;
         if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.morphTargetInfluences[0]=Math.max(0,stride);part.morphTargetInfluences[1]=Math.max(0,-stride);part.morphTargetInfluences[2]=lift;part.morphTargetInfluences[3]=Math.min(1,carryLowering/.4);}
       }
-      else if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.position.y=-carryLowering;part.morphTargetInfluences[0]=this.proneBlend;if(part.morphTargetInfluences.length>1)part.morphTargetInfluences[1]=this.view.self.carrying?1-this.proneBlend:0;}
+      else if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.position.y=-carryLowering;part.morphTargetInfluences[0]=this.proneBlend;if(part.morphTargetInfluences.length>1)part.morphTargetInfluences[1]=this.view.self.carrying?1-this.proneBlend:0;part.morphTargetInfluences[2]=neckLocal.x/.1;part.morphTargetInfluences[3]=neckLocal.z/.1;}
     });
     this.footprint.visible=this.view.self.status!=='returning'&&input.pitch<-.8;
     const lightGaze=this.camera.getWorldDirection(new THREE.Vector3());
@@ -924,8 +926,7 @@ export class KnockWorld implements SceneHandle {
         // Shoulder origins stay behind the eye plane as the player looks around.
         // Palms retain independent world orientation/contact on the carried bar.
         if (this.handModel.root.parent !== this.scene) this.scene.add(this.handModel.root);
-        const battery = this.view.batteries.find(b => b.id === this.view.self.carrying)!;
-        this.handModel.root.position.copy(this.ownPosition); this.handModel.root.position.y = Math.min(this.ownPosition.y, this.batteryFloor(battery));
+        this.handModel.root.position.copy(this.ownPosition).add(this.carryHead.neckOffset); this.handModel.root.position.y -= carryLowering;
         this.handModel.root.position.add(new THREE.Vector3(Math.sin(carryYaw) * .08, 1.48, Math.cos(carryYaw) * .08));
         this.handModel.root.rotation.set(0, carryYaw, 0);
       } else {

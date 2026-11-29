@@ -1275,11 +1275,11 @@
       "runtimeCarryBody": {
         "ownBody": {
           "sourceFile": "src/client/ownBody.ts",
-          "sourceSha256": "721e5a740fc946a32bfd5419d58581e3778a1cded6c2c92ddd361851456ffebd"
+          "sourceSha256": "e0dc03e74242f70d8456e6f50c9e504f34df3714140a2ac5e7c1bd665fdcd071"
         },
         "carryHead": {
           "sourceFile": "src/client/carryHead.ts",
-          "sourceSha256": "893356814e889972e97df74b4fdb1adfca485499f560f9bc5500eb2f99bb7da6"
+          "sourceSha256": "e639e70a2d6eedbf14697ef1171dd1e93de21deffbb368032b71352ff5b6f7c0"
         },
         "rig": {
           "sourceFile": "src/client/rig.ts",

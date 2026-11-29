@@ -65,7 +65,7 @@ Validation is diagnostic renderer evidence, not native player acceptance:
   use the actual new own-arm pole.
 - Full-frame matrix uses real core takeHandle and public views from synthetic
   initial layouts: both handles, flat/lower/upper Pump ramp, low74/high65,
-  relative yaw0/±.6/±π/2/π, pitch−.66/−1.34. Raw frames and world-contact measures
+  relative yaw 0/±.6/±π/2/π, pitch−.66/−1.34. Raw frames and world-contact measures
   are under ignored `.qa/art/head-matrix/` and `head-matrix.json`.
 - Actual core W117/S117 movement and continuous head orbit were recorded in
   `.qa/art/carry-head-motion-video/`; entry/release/retake and staged down control
@@ -115,3 +115,50 @@ its addressed repeat is `head-final-cuff-minus/plus.png`, updated
 Final portal build (including portal TypeScript), platform TypeScript, scoped
 ESLint, diff whitespace and asset validator35/23/47/4/32 PASS. Final manifest
 SHA256: `7f637ea19b238b32bd187d9bd5c6fc74c43b5b19343d0aa3f1d154343c493139`.
+
+## Entry and slope transient correction
+
+The settled matrix did not cover a real transient defect in 5e92758. A fresh
+active/free upper carrier taking the handle while looking 180° back/down exposed
+the collar during the first frames: jacket/shoulders used raw lowering .30225 m,
+while the eye first damped lowering at 14 and then eyeHeight at 10. At 16.7 ms the
+eye had lowered only .00966 m and its orbit was .02081 m. The same mismatch
+appeared when an already-held load entered the ramp. Baseline was reproduced
+again from exact 5e source and retained under `.qa/art/head-transition-red-5e/`.
+
+Eye, jacket, trousers and shoulder root now share one rendered lowering value.
+The independent standing/downed eye-height transition remains, but carry lowering
+is subtracted once. Entry orbit and neck translation are complementary: the eye
+moves smoothly toward its 10 cm offset while the upper neck/shoulder frame settles
+from the opposite side, maintaining the anatomical eye-to-neck offset throughout.
+Only the upper jacket deforms; its waistband/pelvis stays fixed. Prone transition
+fades the shared lowering with the same prone blend. No collar cap, hidden body,
+camera snap, core change or new asset was added.
+
+Targeted proof:
+- Two actual-renderer sequences with legal core takeHandle/stepMission and a
+  controlled 16.667 ms render clock: 30 frames after take and 30 after entering the
+  slope. Synthetic initial layout, not native browser play. Green full frames:
+  `.qa/art/head-transition-green/take-00.png`, `take-03.png`, `slope-20.png` and
+  the other frames in that directory. The previously exposed collar is closed.
+- Exact first 30-frame PalmGrip errors: take max 8.63e−8 m; slope max 8.73e−8 m.
+  Both hands retain contact throughout; no separate reach phase is claimed.
+  Maximum consecutive camera step: take .06625 m at the first 16.667 ms step;
+  slope .04581 m including ordinary world movement, with relative pose step
+  .01148 m. These are sampled displacement, not FPS. Full measurements are in
+  `.qa/art/head-entry-metrics.json`.
+- New regression projects the actual morphed collar through all 60 entry/ramp
+  transition frames at yaw 0/90/180 and FOV 65/74, verifies the constant eye/neck
+  offset, and complements the existing settled/framing tests.
+- 208 tests / 27 files PASS, platform TypeScript and scoped ESLint PASS.
+  Addressed steady 0/90/180 low74/high65 repeats are `head-steady-*.png`;
+  ordinary high65 is `head-final-ordinary.png`. Release/retake/down were also
+  re-recorded in `carry-head-transition-video/` with corresponding full frames.
+
+Root's independent native acceptance is still required. Its services, paused
+room and database were untouched. This follow-up changes only renderer pose,
+its regression, runtime-source provenance and this report.
+
+Follow-up portal build/TypeScript, platform TypeScript, scoped ESLint, diff and
+asset validator35/23/47/4/32 PASS. Manifest SHA256:
+`87cdb2cde8867d6c4561de2055df4b17fe545987c42f494137e30ccbc8f957ad`.

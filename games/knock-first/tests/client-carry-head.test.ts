@@ -51,3 +51,21 @@ it('trouser waistband sits inside the jacket instead of protruding as open spike
  const trouser=createOwnTrouser(new THREE.MeshStandardMaterial()),p=trouser.geometry.attributes.position;
  for(let i=0;i<p.count;i++)if(p.getY(i)>.47)expect(Math.abs(p.getX(i))+.12).toBeLessThan(.18);
 });
+
+it('entry and ramp changes keep the rendered neck below the eye at every transitional frame',()=>{
+ const mesh=createOwnJacket(new THREE.MeshStandardMaterial()),targets=mesh.geometry.morphAttributes.position!,base=mesh.geometry.attributes.position;
+ for(const yaw of [0,Math.PI/2,Math.PI])for(const fov of [65,74]){
+  const head=new CarryHead();
+  for(let frame=0;frame<60;frame++){
+   head.update(true,frame<30?.30225:.30225+(frame-30)*.002,yaw,1/60);
+   const camera=new THREE.PerspectiveCamera(fov,1512/761,.04,110);camera.position.copy(head.offset);camera.position.y=1.58-head.lowering;camera.rotation.set(-1.34,yaw,0,'YXZ');camera.updateMatrixWorld();
+   expect(head.offset.distanceTo(head.neckOffset)).toBeCloseTo(.1,8);
+   for(let i=0;i<targets[1].count;i++)if(targets[1].getY(i)>1.499){
+    const vertex=new THREE.Vector3().fromBufferAttribute(targets[1],i);
+    for(const [index,weight]of [[2,head.neckOffset.x/.1],[3,head.neckOffset.z/.1]])vertex.addScaledVector(new THREE.Vector3().fromBufferAttribute(targets[index],i).sub(new THREE.Vector3().fromBufferAttribute(base,i)),weight);
+    vertex.y-=head.lowering;const projected=vertex.project(camera);
+    expect(Math.abs(projected.x)>1||Math.abs(projected.y)>1||projected.z>1,`entry rim frame${frame} yaw${yaw}`).toBe(true);
+   }
+  }
+ }
+});

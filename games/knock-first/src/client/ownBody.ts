@@ -62,7 +62,15 @@ export function createOwnJacket(material: THREE.MeshStandardMaterial): THREE.Mes
     cp.setXYZ(i,Math.sign(sm)*Math.pow(Math.abs(sm),.7)*width,1.22+.28*t,.05-.05*t+Math.sign(cm)*Math.pow(Math.abs(cm),.7)*depth);
   }
   carry.computeVertexNormals();
-  geometry.morphAttributes.position=[p,cp];geometry.morphAttributes.normal=[prone.attributes.normal,carry.attributes.normal];
+  const neckTranslations=['x','z'].map(axis=>{
+    const target=geometry.clone(),positions=target.attributes.position;
+    for(let i=0;i<positions.count;i++){
+      const shift=.1*THREE.MathUtils.smoothstep(positions.getY(i),1.0,1.2);
+      if(axis==='x')positions.setX(i,positions.getX(i)+shift);else positions.setZ(i,positions.getZ(i)+shift);
+    }
+    target.computeVertexNormals();return target;
+  });
+  geometry.morphAttributes.position=[p,cp,...neckTranslations.map(t=>t.attributes.position)];geometry.morphAttributes.normal=[prone.attributes.normal,carry.attributes.normal,...neckTranslations.map(t=>t.attributes.normal)];
   const seam=material.clone();seam.color.multiplyScalar(.78);
   const jacket=new THREE.Mesh(geometry,[material,seam]);jacket.updateMorphTargets();jacket.name='own-cloth-body';jacket.castShadow=jacket.receiveShadow=true;
   return jacket;
