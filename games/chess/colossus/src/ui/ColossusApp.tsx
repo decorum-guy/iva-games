@@ -94,7 +94,7 @@ export default function ColossusApp(){
   if(selectedCard){if(CARDS[selectedCard].target==='move'&&cardTargets.length)return cardActions.filter(a=>sameTargets(a.targets,cardTargets)).flatMap(a=>a.to===undefined?[]:[a.to]);return cardActions.flatMap(a=>(a.targets??[]).map(id=>game.units.find(u=>u.id===id)?.square).filter((s):s is number=>s!==null&&s!==undefined));}
   return actionMode==='move'?unitActions.filter((a):a is Extract<Action,{type:'move'}>=>a.type==='move').map(a=>a.to):[];
  },[pendingAttack,selectedCard,cardTargets,cardActions,game.units,actionMode,unitActions]);
- const attackTargets=selectedCard&&CARDS[selectedCard].target==='boss'?bossCells(game.boss):actionMode==='attack'&&!selectedCard?unitActions.filter((a):a is Extract<Action,{type:'attack'}>=>a.type==='attack').map(a=>a.target):[];
+ const attackTargets=pendingAttack.length?[]:selectedCard&&CARDS[selectedCard].target==='boss'?bossCells(game.boss):actionMode==='attack'&&!selectedCard?unitActions.filter((a):a is Extract<Action,{type:'attack'}>=>a.type==='attack').map(a=>a.target):[];
  const currentUnit=game.units.find(u=>u.id===selected);
  const selectedDefinition=selectedCard?CARDS[selectedCard]:null;
  let cardUnavailable=c.unavailable as string;
@@ -106,7 +106,7 @@ export default function ColossusApp(){
  else if(validCard.length)cardHint=c.applyCard;
  else if(selectedDefinition?.target==='intent')cardHint=c.chooseAttack;
  else if(selectedDefinition?.target==='move'&&cardTargets.length)cardHint=c.chooseCardSquare;
- const selectionHint=lessonDone?c.correct:pendingAttack.length?c.chooseRetreat:selectedCard?cardHint:selected?actionMode==='move'?c.chooseSquare:c.chooseTarget:c.choosePiece;
+ const selectionHint=lessonDone?c.correct:guidance?.actions.length&&guidance.actions.every(action=>action.type==='end')?c.responseReady:pendingAttack.length?c.chooseRetreat:selectedCard?cardHint:selected?actionMode==='move'?c.chooseSquare:c.chooseTarget:c.choosePiece;
  const isInteractive=!busy&&!paused&&game.phase==='army'&&!game.mustDiscard&&!setup&&!lessonDone;
  const hintEnabled=game.mode==='practice'&&!game.coop&&!snapshot&&!setup&&game.phase==='army'&&!game.mustDiscard;
  const hint=useHint(game,hintEnabled,()=>setGame(old=>({...old,assisted:true})));
@@ -181,7 +181,7 @@ export default function ColossusApp(){
  function nextLesson(){hint.cancel();if(lesson===null)return;stopSounds();if(lesson===3&&!fireComparison){beginLesson(3,true);return;}if(lesson<LESSONS.length-1){beginLesson(lesson+1);return;}setTutorialDone(true);try{localStorage.setItem(TUTORIAL,'true');}catch{/* tutorial completion remains in session */}const previous=tutorialReturn.current;if(previous){setLesson(null);setLessonDone(false);setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setHasStarted(true);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');setHistory([]);clearSelection();setError('');}else void start({...options,coop:false,mode:'hunt',boss:'regent'});}
  function undo(){if(lesson!==null||snapshot||game.coop)return;const previous=history.at(-1);if(!previous)return;stopSounds();try{setGame(undoGame(game,previous));setHistory(old=>old.slice(0,-1));clearSelection();}catch(e){setError(errorText(e,lang));}}
  function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
- const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,guideSquares:guidance?.focusSquares??[],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
+ const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,guideSquares:lessonDone?[]:pendingAttack.length?targetSquares:guidance?.focusSquares??[],selectedTargets:[...cardTargets.flatMap(id=>{const square=game.units.find(unit=>unit.id===id)?.square;return square===null||square===undefined?[]:[square];}),...(cardTo===null?[]:[cardTo])],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
  const wins=records.filter(r=>r.winner==='army'&&!r.assisted&&(r.mode==='hunt'||r.mode==='campaign'));const life=game.units.find(u=>u.type==='K')!;
  const resultTitle=game.outcome?.winner==='army'?(game.mode==='campaign'?c.campaignComplete:c.victory):game.outcome?.reason==='limit'?c.limit:c.defeat;
  const upcoming=[3,8,13].find(r=>r>game.round);

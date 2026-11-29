@@ -14,6 +14,16 @@ export interface BoardProps {
   theme?: 'ivory' | 'jade' | 'bronze';
   disabled?: boolean;
   guideSquares?: number[];
+  selectedTargets?: number[];
+}
+
+export type BoardMarker = 'move' | 'target' | 'attack' | 'selected' | 'guide';
+/** Action cues sit above models; the boss forecast remains a separate striped layer. */
+export function boardMarker(p: BoardProps, square: number): BoardMarker | null {
+  if (p.selectedTargets?.includes(square) || p.state.units.some(unit => unit.square === square && unit.id === p.selected)) return 'selected';
+  if (p.attackTargets.includes(square)) return 'attack';
+  if (p.targets.includes(square)) return p.state.units.some(unit => unit.square === square) || bossCells(p.state.boss).includes(square) ? 'target' : 'move';
+  return p.guideSquares?.includes(square) ? 'guide' : null;
 }
 
 export function squareLabel(p: BoardProps, square: number) {

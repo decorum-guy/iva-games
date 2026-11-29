@@ -90,9 +90,15 @@
 @media(max-width:600px){.board-flat-frame{border-width:4px}.board-flat-frame:before{inset:-3px}.flat-file-label{bottom:-18px}.flat-rank-label{left:-19px}.flat-coordinates{font-size:11px}.scene-hp{padding:3px 4px;gap:2px}.scene-hp b{font-size:11px}.scene-hp em{font-size:9px}.flat-impact{font-size:12px}.flat-impact.boss-impact{font-size:13px}.board-scene{border-radius:6px}}
 @media(prefers-reduced-motion:reduce){.flat-piece-position,.flat-boss-footprint{transition:none}.flat-impact{animation:colossus-impact-static .85s linear both!important}}
 
-.board-flat .square.guide-square{z-index:2;outline:3px solid #f6d085;outline-offset:-4px;box-shadow:inset 0 0 15px #f6d08566;animation:colossus-guide 1.7s ease-in-out infinite}
-.board-reduced .square.guide-square{animation:none}
-@keyframes colossus-guide{0%,100%{outline-color:#d9b773;box-shadow:inset 0 0 8px #f6d08522}50%{outline-color:#fff0bb;box-shadow:inset 0 0 18px #f6d08577}}
+.board-marker-layer{position:absolute;inset:0;z-index:7;pointer-events:none}
+.board-marker{position:absolute;width:12.5%;height:12.5%;pointer-events:none}
+.board-marker svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.board-marker .marker-outer{fill:#112a30;stroke:#fff0c4;stroke-width:2}
+.board-marker .marker-inner{fill:#fff0c4}
+.board-marker .marker-shadow{fill:none;stroke:#112a30;stroke-width:10;stroke-linejoin:round;stroke-linecap:square}
+.board-marker .marker-line{fill:none;stroke:#fff0c4;stroke-width:5;stroke-linejoin:round;stroke-linecap:square}
+.board-marker.marker-selected .marker-line,.board-marker.marker-guide .marker-line,.board-marker.marker-attack .marker-line{stroke:#f6cf7a}
+.board-marker .marker-attack-notch{fill:none;stroke:#f6cf7a;stroke-width:5;stroke-linejoin:round}
 
 .board-compact .flat-unit{width:96%;height:98%}
 .board-compact .flat-unit>.piece-icon{width:91%;height:91%;margin-bottom:5%;transform:translateX(-4%)}

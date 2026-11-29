@@ -1,0 +1,154 @@
+import { inflateSync } from 'node:zlib';
+import type { Page } from '@playwright/test';
+import { activate, beginHunt, expect, mobileIntent, nextLesson, openEnglish, response, test } from './helpers';
+
+type View = '2d' | '3d';
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Decode actual RGB/RGBA browser pixels, not computed styles or scene metadata. */
+function pixels(png: Buffer) {
+  let width = 0, height = 0, channels = 0;
+  const chunks: Buffer[] = [];
+  for (let at = 8; at < png.length;) {
+    const size = png.readUInt32BE(at), kind = png.toString('ascii', at + 4, at + 8), data = png.subarray(at + 8, at + 8 + size);
+    if (kind === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); channels = data[9] === 6 ? 4 : 3; }
+    if (kind === 'IDAT') chunks.push(data);
+    at += size + 12;
+  }
+  const raw = inflateSync(Buffer.concat(chunks)), stride = width * channels, output = new Uint8Array(width * height * channels);
+  const paeth = (a: number, b: number, c: number) => { const n = a + b - c, x = Math.abs(n - a), y = Math.abs(n - b), z = Math.abs(n - c); return x <= y && x <= z ? a : y <= z ? b : c; };
+  let at = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[at++];
+    for (let x = 0; x < stride; x++) {
+      const index = y * stride + x, a = x >= channels ? output[index - channels] : 0, b = y ? output[index - stride] : 0, c = y && x >= channels ? output[index - stride - channels] : 0;
+      output[index] = (raw[at++] + (filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b : filter === 3 ? Math.floor((a + b) / 2) : paeth(a, b, c))) & 255;
+    }
+  }
+  return { width, height, channels, data: output };
+}
+
+async function squareBox(page: Page, view: View, square: string): Promise<Box> {
+  if (view === '2d') return (await page.getByTestId('board-2d').locator(`[data-square="${square}"]`).boundingBox())!;
+  const labels = page.locator('.scene-coordinate');
+  const label = async (name: string) => (await labels.filter({ hasText: new RegExp('^' + name + '$') }).boundingBox())!;
+  const f = await label(square[0]), r = await label(square[1]), a = await label('a'), b = await label('b'), one = await label('1'), two = await label('2');
+  const width = b.x - a.x, height = one.y - two.y;
+  return { x: f.x + f.width / 2 - width / 2, y: r.y + r.height / 2 - height / 2, width, height };
+}
+async function clickSquare(page: Page, view: View, square: string) {
+  await mobileIntent(page, false);
+  if (view === '3d') await renderedFrame(page);
+  const box = await squareBox(page, view, square);
+  if (view === '2d') await activate(page.getByTestId('board-2d').locator(`[data-square="${square}"]`));
+  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+async function renderedFrame(page: Page) {
+  // React can publish the new lesson/action before Fiber has rendered it and
+  // Drei has updated the projected coordinate labels after a board resize.
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+}
+async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Buffer) {
+  await expect(async () => {
+    if (view === '3d') await renderedFrame(page);
+    const box = await squareBox(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline);
+    let light = 0, dark = 0, sampled = 0;
+    for (let y = Math.ceil(box.y); y < box.y + box.height; y++) for (let x = Math.ceil(box.x); x < box.x + box.width; x++) {
+      const dx = Math.abs((x - box.x) / box.width - .5), dy = Math.abs((y - box.y) / box.height - .5);
+      if (kind === 'move' ? Math.max(dx, dy) > .49 : Math.max(dx, dy) < .32 || Math.max(dx, dy) > .49) continue;
+      const at = (y * image.width + x) * image.channels, r = image.data[at], g = image.data[at + 1], b = image.data[at + 2];
+      sampled++;
+      // Exclude paint that was already present before selecting the piece. HP
+      // badges and model highlights cannot masquerade as a newly visible marker.
+      if (before && Math.abs(r - before.data[at]) + Math.abs(g - before.data[at + 1]) + Math.abs(b - before.data[at + 2]) < 50) continue;
+      if (kind === 'gold' || kind === 'guide' ? r > 220 && g > 170 && g < 225 && b > 80 && b < 170 : r > 235 && g > 215 && b > 155) light++;
+      if (r < 45 && g < 75 && b < 80) dark++;
+    }
+    // Both contrasting paints must be visible together. A transparent ring, a
+    // model's unmarked base, or a board-color change cannot satisfy this check.
+    expect(light / sampled, `${view} ${square} ${kind}: visible light paint`).toBeGreaterThan(kind === 'move' ? .025 : kind === 'guide' ? .07 : .12);
+    expect(dark, `${view} ${square} ${kind}: opaque backing pixels`).toBeGreaterThanOrEqual(6);
+    expect(dark / sampled, `${view} ${square} ${kind}: visible dark backing`).toBeGreaterThan(kind === 'move' ? .02 : .06);
+  }).toPass({ timeout: 7000, intervals: [100, 200, 400] });
+}
+
+for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all seven Warden prompts agree with playable actions`, async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await openEnglish(page, view);
+  await beginHunt(page, view);
+  if (view === '3d') await expect(page.locator('.scene-hp').first()).toBeVisible();
+  const unselected = await page.screenshot({ scale: 'css' });
+  await clickSquare(page, view, 'a1');
+  await visibleMarker(page, view, 'a2', 'move', unselected); // Light tile, under a raised HP badge in 3D.
+  await visibleMarker(page, view, 'a3', 'move', unselected); // Dark tile.
+  await visibleMarker(page, view, 'a1', 'gold');
+  await page.screenshot({ path: info.outputPath('legal-and-selected.png'), scale: 'css' });
+  await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
+  await visibleMarker(page, view, 'e1', 'frame');
+  await visibleMarker(page, view, 'c2', 'frame');
+  await page.screenshot({ path: info.outputPath('occupied-card-targets.png'), scale: 'css' });
+  await clickSquare(page, view, 'e1');
+  await visibleMarker(page, view, 'e1', 'gold');
+  await activate(page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true }));
+  await activate(page.getByRole('button', { name: 'Rules', exact: true }));
+  await activate(page.getByRole('dialog', { name: 'Rules', exact: true }).getByRole('button', { name: 'Replay tutorial', exact: true }));
+  const lesson = page.locator('.tutorial-banner');
+  await expect(lesson).toContainText('Read the intention');
+  await visibleMarker(page, view, 'd1', 'guide');
+  await visibleMarker(page, view, 'd2', 'guide');
+  // The cue remains visible, including reduced motion, without waiting for a pulse.
+  await page.waitForTimeout(1800);
+  await visibleMarker(page, view, 'd1', 'guide');
+  await clickSquare(page, view, 'e1');
+  await visibleMarker(page, view, 'd1', 'move');
+  await visibleMarker(page, view, 'd2', 'move');
+  await page.screenshot({ path: info.outputPath('lesson-1-ray-and-moves.png'), scale: 'css' });
+  await clickSquare(page, view, 'd1'); await response(page); await nextLesson(page);
+
+  const strike = async (from: string, target: string, label: string) => {
+    await clickSquare(page, view, from);
+    await activate(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true }));
+    await visibleMarker(page, view, target, 'gold');
+    await page.screenshot({ path: info.outputPath(label + '.png'), scale: 'css' });
+    await clickSquare(page, view, target);
+  };
+  await expect(lesson).toContainText('Break the armor');
+  await strike('a6', 'd6', 'lesson-2-armor-target');
+  await expect(lesson).toContainText('Armor broken');
+  await strike('c5', 'd6', 'lesson-2-health-target'); await nextLesson(page);
+  await expect(lesson).toContainText('Strike and retreat');
+  await strike('f5', 'd6', 'lesson-3-strike-target');
+  await expect(page.locator('.target-instruction')).toContainText('Choose the knight’s retreat');
+  await visibleMarker(page, view, 'e4', 'move');
+  await page.screenshot({ path: info.outputPath('lesson-3-retreat.png'), scale: 'css' });
+  // The e8 marker lies behind the boss silhouette: its model must not steal
+  // the click intended for a visible legal retreat.
+  await clickSquare(page, view, 'e8'); await nextLesson(page);
+  await expect(lesson).toContainText('Ray or fire');
+  await expect(page.locator('.selection-hint')).toHaveText('Press Boss response');
+  await page.screenshot({ path: info.outputPath('lesson-4-ray.png'), scale: 'css' });
+  await response(page); await nextLesson(page, 'Compare with fire');
+  await page.screenshot({ path: info.outputPath('lesson-4-fire.png'), scale: 'css' });
+  await response(page); await nextLesson(page);
+  await expect(lesson).toContainText('A shield is consumed');
+  await visibleMarker(page, view, 'e2', 'guide');
+  // The tall e1 king overlaps this screen position in 3D.
+  await clickSquare(page, view, 'e2');
+  await activate(page.locator('.piece-actions').getByRole('button', { name: 'Guard', exact: true }));
+  await response(page); await nextLesson(page);
+  await expect(lesson).toContainText('A protective card');
+  await activate(page.locator('.hand-cards [data-card="marble-vow"]'));
+  await visibleMarker(page, view, 'e1', 'frame');
+  await page.screenshot({ path: info.outputPath('lesson-6-card-target.png'), scale: 'css' });
+  await clickSquare(page, view, 'e1');
+  await activate(page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true }));
+  await response(page); await nextLesson(page);
+  await expect(lesson).toContainText('Promotion and victory');
+  await clickSquare(page, view, 'c7'); await visibleMarker(page, view, 'c8', 'move');
+  await clickSquare(page, view, 'c8');
+  await activate(page.getByRole('dialog', { name: 'Pawn promotion', exact: true }).getByRole('button', { name: 'Queen', exact: true }));
+  await response(page);
+  await strike('c8', 'd7', 'lesson-7-winning-target');
+  await expect(lesson).toContainText('Victory!');
+  await expect(page.locator('.toast')).toHaveCount(0);
+});

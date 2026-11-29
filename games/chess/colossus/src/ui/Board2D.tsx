@@ -3,7 +3,7 @@ import { bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
 import { battleFeedback } from './battleFeedback';
-import { nextBoardSquare, squareLabel } from './boardHelpers';
+import { boardMarker, nextBoardSquare, squareLabel } from './boardHelpers';
 import type { BoardProps } from './boardHelpers';
 import './board.css';
 
@@ -62,8 +62,6 @@ export function Board2D(p: BoardProps) {
               }}>
               {(threat || fire) && <span className="threat-pattern" aria-hidden="true"/>}
               {fire && <span className="flat-fire" aria-hidden="true">♨</span>}
-              {target && !unit && <span className="legal-dot" aria-hidden="true"/>}
-              {attack && <span className="attack-mark" aria-hidden="true"/>}
             </button>;
           })}
         </div>)}
@@ -85,6 +83,20 @@ export function Board2D(p: BoardProps) {
                 {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}
               </span>
             </div>;
+          })}
+        </div>
+        <div className="board-marker-layer" aria-hidden="true">
+          {Array.from({ length: 64 }, (_, square) => {
+            const marker = boardMarker(p, square);
+            return marker && <span key={square} className={`board-marker marker-${marker}`} data-marker={marker} data-marker-square={squareName(square)} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
+              <svg viewBox="0 0 100 100">
+                {marker === 'move' ? <><circle className="marker-outer" cx="50" cy="50" r="19"/><circle className="marker-inner" cx="50" cy="50" r="13"/></> : <>
+                  <path className="marker-shadow" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
+                  <path className="marker-line" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
+                  {marker === 'attack' && <path className="marker-attack-notch" d="M38 8L50 20L62 8 M38 92L50 80L62 92"/>}
+                </>}
+              </svg>
+            </span>;
           })}
         </div>
       </div>
