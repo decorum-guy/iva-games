@@ -462,7 +462,7 @@ function applyRaw(
         effect(
           type === "cryo" ? "freeze" : "debt",
           [p!.id],
-          next + (type === "cryo" ? 1 : 2),
+          next + (type === "cryo" ? 3 : 2),
         );
       } else if (type === "front") {
         if (
@@ -819,11 +819,17 @@ export function applyCommand(
     ...original.repetition,
     [key]: (original.repetition[key] ?? 0) + 1,
   };
-  if (!legalActions(s, true).length)
+  if (!legalActions(s, true).length) {
+    const check = inCheck(s, s.side);
+    const thawCheck = !check && inCheck({
+      ...s,
+      effects: s.effects.filter((effect) => effect.expires > s.turnSerial + 1),
+    }, s.side);
     s.outcome = {
-      winner: inCheck(s, s.side) ? opposite(s.side) : null,
-      reason: inCheck(s, s.side) ? "checkmate" : "stalemate",
+      winner: check || thawCheck ? opposite(s.side) : null,
+      reason: check ? "checkmate" : thawCheck ? "thawMate" : "stalemate",
     };
+  }
   else if (s.pieces.every((p) => p.type === "king"))
     s.outcome = { winner: null, reason: "bareKings" };
   else if (s.repetition[key] >= 5)
@@ -928,6 +934,7 @@ export function validateState(value: unknown): value is GameState {
         (s.outcome.winner !== null && !sides.includes(s.outcome.winner)) ||
         ![
           "checkmate",
+          "thawMate",
           "stalemate",
           "bareKings",
           "repetition",

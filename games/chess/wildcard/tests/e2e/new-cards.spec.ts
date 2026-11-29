@@ -43,6 +43,24 @@ test("Metamorphosis promotes the chosen pawn in place", async ({ page }, info) =
   await expect.poll(async () => (await saved(page)).pieces.find(piece => piece.square === "e2")?.type).toBe("knight");
 });
 
+test("card confirmation remains fully visible beside the board", async ({ page }, info) => {
+  await open(page, putInHand(createInitialState(12), "white", "cryo"));
+  await page.getByRole("button", { name: /Криостаз/ }).first().click();
+  await cell(page, "e7").click();
+  const button = page.getByRole("button", { name: "Подтвердить", exact: true });
+  await expect(button).toBeVisible();
+  const buttonBox = await button.boundingBox();
+  const panelBox = await page.locator(".action-panel").boundingBox();
+  expect(buttonBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  expect(buttonBox!.x).toBeGreaterThanOrEqual(panelBox!.x);
+  expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width);
+  expect(buttonBox!.y).toBeGreaterThanOrEqual(panelBox!.y);
+  expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+  expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.screenshot({ path: info.outputPath("card-confirmation.png"), scale: "css" });
+});
+
 test("Mirror reply offers the reflected legal move and nothing else for that pawn", async ({ page }, info) => {
   let state = putInHand(createInitialState(11), "black", "mirror");
   state = applyCommand(state, { type: "move", pieceId: "white-e2", to: "e4" }).state;
