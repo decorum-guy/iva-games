@@ -200,6 +200,73 @@ async function visibleTarget(
     ).toBeGreaterThanOrEqual(2);
 }
 
+async function visibleGuide(
+  page: Page,
+  view: View,
+  at: string,
+  role: "source" | "destination",
+  screenshot: string,
+) {
+  const quad = await targetQuad(page, view, at);
+  const result = await page.evaluate(
+    async ({ quad, role, screenshot }) => {
+      const bitmap = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(screenshot), (c) => c.charCodeAt(0))], {
+          type: "image/png",
+        }),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const { data, width, height } = context.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      const [p, right, down] = quad;
+      const ux = right.x - p.x,
+        uy = right.y - p.y,
+        vx = down.x - p.x,
+        vy = down.y - p.y;
+      const determinant = ux * vy - uy * vx;
+      const wanted = role === "source" ? [185, 246, 255] : [255, 211, 106];
+      const corners = [0, 0, 0, 0];
+      let pixels = 0;
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const dx = x + 0.5 - p.x,
+            dy = y + 0.5 - p.y;
+          const u = (dx * vy - dy * vx) / determinant - 0.5;
+          const v = (dy * ux - dx * uy) / determinant - 0.5;
+          const radius = Math.max(Math.abs(u), Math.abs(v));
+          if (radius < 0.42 || radius > 0.51) continue;
+          const offset = (y * width + x) * 4;
+          if (
+            !wanted.every(
+              (channel, i) => Math.abs(data[offset + i] - channel) <= 35,
+            )
+          )
+            continue;
+          pixels++;
+          if (Math.abs(u) > 0.35 && Math.abs(v) > 0.35)
+            corners[(u > 0 ? 1 : 0) + (v > 0 ? 2 : 0)]++;
+        }
+      return { pixels, corners };
+    },
+    { quad, role, screenshot },
+  );
+  expect(
+    result.pixels,
+    `${view} ${at}: persistent ${role} guide must be painted outside the piece`,
+  ).toBeGreaterThanOrEqual(6);
+  expect(
+    result.corners.filter((count) => count >= 1).length,
+    `${view} ${at}: ${role} guide must occupy multiple corners`,
+  ).toBeGreaterThanOrEqual(2);
+}
+
 function ordinaryPosition(split = false) {
   const state = createGame();
   state.board = Array(64).fill(null);
@@ -229,11 +296,74 @@ for (const view of ["2d", "3d"] as const) {
   test(`${view}: every tutorial target is visibly rendered before completing its real action`, async ({
     page,
   }, info) => {
-    test.skip(info.project.name === "short-mobile");
     test.setTimeout(120_000);
     await enter(page, view);
     for (const [index, lesson] of lessons.entries()) {
       const before = await frame(page, view);
+      await visibleGuide(page, view, lesson.from, "source", before);
+      await visibleGuide(page, view, lesson.to, "destination", before);
+      await clickSquare(page, view, lesson.to);
+      await expect(page.locator(".match-main .square.target")).toHaveCount(0);
+      await expect(
+        page.getByText("Done. Look at how the board changed."),
+      ).toHaveCount(0);
+      const wrongPiece = lesson.pieces.find(
+        ([at, color]) => color === "white" && at !== lesson.from,
+      )![0];
+      await clickSquare(page, view, wrongPiece);
+      await expect(page.locator(".match-main .square.target")).toHaveCount(0);
+      await clickSquare(page, view, lesson.from);
+      await clickSquare(page, view, lesson.from);
+      await expect(page.locator(".match-main .square.target")).toHaveCount(0);
+      const deselected = await frame(page, view);
+      await visibleGuide(page, view, lesson.from, "source", deselected);
+      await visibleGuide(page, view, lesson.to, "destination", deselected);
+      await clickSquare(page, view, lesson.from);
+      for (const [kind, label] of [
+        ["move", "Move"],
+        ["fuse", "Fuse"],
+        ["split", "Split"],
+      ])
+        if (kind !== lesson.kind)
+          await expect(
+            page.getByRole("button", { name: label, exact: true }),
+          ).toBeDisabled();
+      if (lesson.kind !== "move")
+        await page
+          .getByRole("button", {
+            name: lesson.kind === "fuse" ? "Fuse" : "Split",
+            exact: true,
+          })
+          .click();
+      if (lesson.component) {
+        for (const kind of lesson.pieces.find(([at]) => at === lesson.from)![2])
+          if (kind !== lesson.component)
+            await expect(
+              page.getByRole("button", {
+                name: partNames[kind as keyof typeof partNames],
+                exact: true,
+              }),
+            ).toBeDisabled();
+        await page
+          .getByRole("button", {
+            name: partNames[lesson.component as keyof typeof partNames],
+            exact: true,
+          })
+          .click();
+      }
+      await expect(page.locator(".match-main .square.target")).toHaveCount(1);
+      await expect(page.locator(".match-main .square.target")).toHaveAttribute(
+        "data-square",
+        lesson.to,
+      );
+      await clickSquare(
+        page,
+        view,
+        ["d2", "d2", "f5", "d2", "c3", "b6", "g5"][index],
+      );
+      await expect(
+        page.getByText("Done. Look at how the board changed."),
+      ).toHaveCount(0);
       await clickSquare(page, view, lesson.from);
       if (lesson.kind !== "move")
         await page
@@ -257,11 +387,28 @@ for (const view of ["2d", "3d"] as const) {
       });
       await visibleTarget(page, view, lesson.to, occupied, before, after);
       await clickSquare(page, view, lesson.to);
-      if (lesson.promotion)
+      if (lesson.promotion) {
+        await expect(
+          page.getByRole("dialog", { name: "Promotion" }),
+        ).toBeVisible();
+        for (const name of ["Queen", "Rook", "Bishop"])
+          await expect(
+            page.getByRole("button", { name, exact: true }),
+          ).toBeDisabled();
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(
+          page.getByRole("dialog", { name: "Promotion" }),
+        ).toHaveCount(0);
+        const cancelled = await frame(page, view);
+        await visibleGuide(page, view, lesson.from, "source", cancelled);
+        await visibleGuide(page, view, lesson.to, "destination", cancelled);
+        await clickSquare(page, view, lesson.to);
         await page.getByRole("button", { name: "Knight", exact: true }).click();
+      }
       await expect(
         page.getByText("Done. Look at how the board changed."),
       ).toBeVisible();
+      await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
       await page
         .getByRole("button", {
           name: index === 6 ? "Finish tutorial" : "Next",
@@ -317,3 +464,26 @@ for (const view of ["2d", "3d"] as const) {
       await visibleTarget(page, view, at, true, before, after);
   });
 }
+
+test("leaving a completed lesson through Menu does not block the saved ordinary game", async ({
+  page,
+}) => {
+  await enter(page, "2d", createGame());
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: /Tutorial/ }).click();
+  await clickSquare(page, "2d", "d1");
+  await page.getByRole("button", { name: "Fuse", exact: true }).click();
+  await clickSquare(page, "2d", "d3");
+  await expect(
+    page.getByText("Done. Look at how the board changed."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await clickSquare(page, "2d", "e2");
+  await clickSquare(page, "2d", "e4");
+  await expect(page.locator('.match-main [data-square="e4"]')).toHaveAttribute(
+    "aria-label",
+    /white P/,
+  );
+  await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
+});

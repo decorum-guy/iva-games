@@ -397,6 +397,32 @@ p {
   max-height: 65px;
   filter: drop-shadow(1px 3px 1px #241b3b33);
 }
+.lesson-guide {
+  --guide-color: #b9f6ff;
+  position: absolute;
+  inset: 1%;
+  border: 2px solid var(--guide-color);
+  border-radius: 5%;
+  box-shadow:
+    0 0 0 1px #261233,
+    inset 0 0 0 1px #261233;
+  pointer-events: none;
+  z-index: 4;
+}
+.lesson-guide.destination {
+  --guide-color: #ffd36a;
+}
+.lesson-guide b {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  min-width: 13px;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: #261233;
+  color: var(--guide-color);
+  font: bold 12px/1.1 sans-serif;
+}
 .piece-icon path {
   stroke-width: 1.6;
   stroke-linejoin: round;
@@ -629,6 +655,11 @@ p {
   font-size: 13px;
   line-height: 1.35;
 }
+.lesson-box .lesson-step {
+  margin-top: 4px;
+  font-weight: bold;
+  color: #34243e;
+}
 .lesson-progress {
   font-size: 11px;
   color: #897296;
@@ -648,7 +679,7 @@ p {
   font-size: 12px;
 }
 .match-main:has(.lesson-box) .board-shell {
-  width: min(100%, calc(100dvh - 335px));
+  width: min(100%, calc(100dvh - 355px));
 }
 .notice {
   position: fixed;
@@ -1111,7 +1142,7 @@ p {
     font-size: 11px;
   }
   .match-main:has(.lesson-box) .board-shell {
-    width: min(100%, calc(100dvh - 380px));
+    width: min(100%, calc(100dvh - 400px));
   }
   .match-main:has(.lesson-box) .player-strip {
     height: 25px;
@@ -1179,7 +1210,7 @@ p {
     padding: 5px 0;
   }
   .match-main:has(.lesson-box) .board-shell {
-    width: min(100%, calc(100dvh - 330px));
+    width: min(100%, calc(100dvh - 350px));
   }
   .lesson-box h2 {
     font-size: 15px;

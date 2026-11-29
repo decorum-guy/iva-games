@@ -10,6 +10,7 @@ import {
   offerDraw,
   opposite,
   resign,
+  square,
   squareName,
   validateState,
 } from "../core";
@@ -26,7 +27,7 @@ import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
-import { lessons, lessonAccepts, lessonState } from "./tutorial";
+import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
 import "./chimera.css";
 type Lang = "ru" | "en";
 type Mode = "bot" | "hotseat" | "online";
@@ -199,7 +200,7 @@ export function App() {
     screen === "play" &&
     !current.result &&
     !thinking &&
-    !lessonDone &&
+    !(training && lessonDone) &&
     (training !== null ||
       mode === "hotseat" ||
       (mode === "bot" && current.turn === settings.color) ||
@@ -208,9 +209,18 @@ export function App() {
         current.turn === session?.side &&
         connected));
   const actions = useMemo(() => legalActions(current), [current]);
+  const activeLesson =
+    training && lesson !== null && !lessonDone ? lessons[lesson] : null;
+  const lessonGuide = activeLesson
+    ? { from: square(activeLesson.from), to: square(activeLesson.to) }
+    : undefined;
   const selectedUnit = selected === null ? null : current.board[selected];
   const available = actions.filter(
-    (a): a is Move => "from" in a && a.from === selected,
+    (a): a is Move =>
+      "from" in a &&
+      a.from === selected &&
+      (!training ||
+        (!lessonDone && lesson !== null && lessonOffers(lesson, current, a))),
   );
   const selectedMoves = available.filter(
     (a) =>
@@ -220,6 +230,27 @@ export function App() {
   );
   const targets = [...new Set(selectedMoves.map((a) => a.to))];
   const fusionTargets = operation === "fuse" ? targets : [];
+  const lessonPrompt = activeLesson
+    ? selected !== lessonGuide?.from
+      ? t(
+          `Выбери клетку 1: ${activeLesson.from}.`,
+          `Select square 1: ${activeLesson.from}.`,
+        )
+      : operation !== activeLesson.kind
+        ? t(
+            `Выбери «${activeLesson.kind === "fuse" ? "Соединить" : "Разделить"}».`,
+            `Choose ${activeLesson.kind === "fuse" ? "Fuse" : "Split"}.`,
+          )
+        : activeLesson.component && !selectedMoves.length
+          ? t(
+              `Выбери часть: ${names[activeLesson.component].ru}.`,
+              `Choose the ${names[activeLesson.component].en.toLowerCase()} component.`,
+            )
+          : t(
+              `Теперь выбери клетку 2: ${activeLesson.to}.`,
+              `Now select square 2: ${activeLesson.to}.`,
+            )
+    : "";
   const resetSelection = useCallback(() => {
     setSelected(null);
     setOperation("move");
@@ -411,6 +442,7 @@ export function App() {
   }, [screen, training, mode, state, settings.color, settings.level]);
   function select(at: number) {
     if (!canAct) return;
+    setError("");
     const possible = selectedMoves.filter((a) => a.to === at);
     if (possible.length === 1) {
       commit(possible[0]);
@@ -418,6 +450,10 @@ export function App() {
     }
     if (possible.length > 1) {
       setChoices(possible);
+      return;
+    }
+    if (activeLesson && (at !== lessonGuide?.from || at === selected)) {
+      resetSelection();
       return;
     }
     if (current.board[at]?.color === current.turn) {
@@ -449,6 +485,7 @@ export function App() {
     } else start(nextMode);
   }
   function startLesson() {
+    setError("");
     setLesson(0);
     setTraining(lessonState(0));
     setLessonDone(false);
@@ -458,6 +495,7 @@ export function App() {
     resetSelection();
   }
   function finishLesson() {
+    setError("");
     setTraining(null);
     setLesson(null);
     setLessonDone(false);
@@ -676,13 +714,7 @@ export function App() {
         >
           Iva Games
         </a>
-        <button
-          className="wordmark"
-          onClick={() => {
-            setScreen("home");
-            resetSelection();
-          }}
-        >
+        <button className="wordmark" onClick={finishLesson}>
           {t("Химера", "Chimera")}
           <span>♜ + ♞</span>
         </button>
@@ -702,9 +734,7 @@ export function App() {
             {t("Настройки", "Settings")}
           </button>
           {showBoard ? (
-            <button onClick={() => setScreen("home")}>
-              {t("Меню", "Menu")}
-            </button>
+            <button onClick={finishLesson}>{t("Меню", "Menu")}</button>
           ) : null}
         </div>
       </header>
@@ -752,6 +782,9 @@ export function App() {
                         setFlipped(session.side === "black");
                       setTraining(null);
                       setLesson(null);
+                      setLessonDone(false);
+                      resetSelection();
+                      setError("");
                       setScreen("play");
                     }}
                   >
@@ -915,10 +948,16 @@ export function App() {
                       )
                     : lessons[lesson].text[lang]}
                 </p>
+                {!lessonDone ? (
+                  <p className="lesson-step" aria-live="polite">
+                    {lessonPrompt}
+                  </p>
+                ) : null}
                 {lessonDone ? (
                   <button
                     className="primary"
                     onClick={() => {
+                      setError("");
                       if (lesson === lessons.length - 1) finishLesson();
                       else {
                         setLesson(lesson + 1);
@@ -940,6 +979,7 @@ export function App() {
               selected={selected}
               targets={targets}
               fusionTargets={fusionTargets}
+              lessonGuide={lessonGuide}
               onSelect={select}
               view={settings.view}
               flipped={flipped}
@@ -952,28 +992,40 @@ export function App() {
             <div className="turn-state" aria-live="polite">
               <span className="status-stroke" />
               <h2>
-                {current.result
-                  ? resultText
-                  : thinking
-                    ? t("Обдумывает ход…", "Thinking…")
-                    : turnName}
+                {training && lessonDone
+                  ? t("Получилось", "Done")
+                  : current.result
+                    ? resultText
+                    : thinking
+                      ? t("Обдумывает ход…", "Thinking…")
+                      : turnName}
               </h2>
               <p>
-                {current.result
-                  ? reasonText[current.result.reason]
-                  : mode === "online" && !connected
-                    ? t("Восстанавливаем соединение…", "Reconnecting…")
-                    : mode === "online" && room?.status === "waiting"
-                      ? t(
-                          "Отправь другу ссылку на комнату",
-                          "Send your friend the room link",
-                        )
-                      : inCheck(current, current.turn)
-                        ? t("Шах. Защити короля.", "Check. Protect your king.")
-                        : t(
-                            "Выбери фигуру на поле",
-                            "Choose a piece on the board",
-                          )}
+                {training
+                  ? lessonDone
+                    ? t(
+                        "Продолжи обучение кнопкой над доской.",
+                        "Continue with the button above the board.",
+                      )
+                    : lessonPrompt
+                  : current.result
+                    ? reasonText[current.result.reason]
+                    : mode === "online" && !connected
+                      ? t("Восстанавливаем соединение…", "Reconnecting…")
+                      : mode === "online" && room?.status === "waiting"
+                        ? t(
+                            "Отправь другу ссылку на комнату",
+                            "Send your friend the room link",
+                          )
+                        : inCheck(current, current.turn)
+                          ? t(
+                              "Шах. Защити короля.",
+                              "Check. Protect your king.",
+                            )
+                          : t(
+                              "Выбери фигуру на поле",
+                              "Choose a piece on the board",
+                            )}
               </p>
             </div>
             {mode === "online" && session ? (
@@ -1025,8 +1077,14 @@ export function App() {
                       <button
                         key={kind}
                         disabled={!available.some((a) => a.kind === kind)}
-                        className={operation === kind ? "active" : ""}
+                        className={
+                          operation === kind &&
+                          available.some((a) => a.kind === kind)
+                            ? "active"
+                            : ""
+                        }
                         onClick={() => {
+                          setError("");
                           setOperation(kind);
                           setChoices([]);
                           setHint(null);
@@ -1051,13 +1109,27 @@ export function App() {
                       {selectedUnit.components.map((c, i) => (
                         <button
                           key={c.id}
+                          disabled={
+                            !!training &&
+                            !available.some(
+                              (a) =>
+                                a.kind === "split" && a.componentId === c.id,
+                            )
+                          }
                           className={
+                            available.some(
+                              (a) =>
+                                a.kind === "split" && a.componentId === c.id,
+                            ) &&
                             (componentId ?? selectedUnit.components[0].id) ===
-                            c.id
+                              c.id
                               ? "active"
                               : ""
                           }
-                          onClick={() => setComponentId(c.id)}
+                          onClick={() => {
+                            setError("");
+                            setComponentId(c.id);
+                          }}
                         >
                           {names[c.kind][lang]}{" "}
                           {selectedUnit.components[0].kind ===
@@ -1069,20 +1141,22 @@ export function App() {
                     </div>
                   ) : (
                     <p className="operation-help">
-                      {operation === "fuse"
-                        ? t(
-                            "Выбери подсвеченного союзника. Король, ферзь и пешка не соединяются.",
-                            "Choose a highlighted ally. Kings, queens and pawns cannot fuse.",
-                          )
-                        : selectedUnit.components.length === 2
+                      {activeLesson
+                        ? lessonPrompt
+                        : operation === "fuse"
                           ? t(
-                              "Обе части перемещаются вместе.",
-                              "Both parts travel together.",
+                              "Выбери подсвеченного союзника. Король, ферзь и пешка не соединяются.",
+                              "Choose a highlighted ally. Kings, queens and pawns cannot fuse.",
                             )
-                          : t(
-                              "Выбери подсвеченную клетку.",
-                              "Choose a highlighted square.",
-                            )}
+                          : selectedUnit.components.length === 2
+                            ? t(
+                                "Обе части перемещаются вместе.",
+                                "Both parts travel together.",
+                              )
+                            : t(
+                                "Выбери подсвеченную клетку.",
+                                "Choose a highlighted square.",
+                              )}
                     </p>
                   )}
                 </>
@@ -1238,7 +1312,15 @@ export function App() {
             <h2>{t("Кем станет пешка?", "Choose the promotion")}</h2>
             <div className="promotion-options">
               {choices.map((a) => (
-                <button key={actionKey(a)} onClick={() => commit(a)}>
+                <button
+                  key={actionKey(a)}
+                  disabled={
+                    !!training &&
+                    lesson !== null &&
+                    !lessonAccepts(lesson, current, a)
+                  }
+                  onClick={() => commit(a)}
+                >
                   <PieceIcon
                     unit={{
                       color: current.turn,

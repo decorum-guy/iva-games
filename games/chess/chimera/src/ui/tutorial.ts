@@ -144,3 +144,13 @@ export function lessonAccepts(index: number, state: State, action: Move) {
     (!l.promotion || action.promotion === l.promotion)
   );
 }
+
+/** Keep the promotion chooser, while limiting board actions to the lesson. */
+export function lessonOffers(index: number, state: State, action: Move) {
+  const promotion = lessons[index].promotion;
+  return lessonAccepts(
+    index,
+    state,
+    promotion ? { ...action, promotion } : action,
+  );
+}

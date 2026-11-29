@@ -10,6 +10,7 @@ export interface BoardProps {
   selected: number | null;
   targets: number[];
   fusionTargets: number[];
+  lessonGuide?: { from: number; to: number };
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
@@ -350,12 +351,23 @@ function EdgeLabel({
 function TargetMarker({
   occupied,
   fusion,
+  guide,
+  flipped = false,
 }: {
   occupied: boolean;
   fusion: boolean;
+  guide?: "source" | "destination";
+  flipped?: boolean;
 }) {
   const ink = "#261233",
-    light = fusion ? "#ffe4a0" : "#fff0bc";
+    light =
+      guide === "source"
+        ? "#b9f6ff"
+        : guide === "destination"
+          ? "#ffd36a"
+          : fusion
+            ? "#ffe4a0"
+            : "#fff0bc";
   if (!occupied)
     return (
       <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.078, 0]}>
@@ -380,26 +392,26 @@ function TargetMarker({
           {
             key: `rank-${side}`,
             x: 0,
-            z: side * 0.405,
-            width: 0.94,
-            height: 0.13,
-            innerWidth: 0.89,
-            innerHeight: 0.055,
+            z: side * (guide ? 0.465 : 0.405),
+            width: guide ? 1 : 0.94,
+            height: guide ? 0.085 : 0.13,
+            innerWidth: guide ? 0.97 : 0.89,
+            innerHeight: guide ? 0.045 : 0.055,
           },
           {
             key: `file-${side}`,
-            x: side * 0.405,
+            x: side * (guide ? 0.465 : 0.405),
             z: 0,
-            width: 0.13,
-            height: 0.94,
-            innerWidth: 0.055,
-            innerHeight: 0.89,
+            width: guide ? 0.085 : 0.13,
+            height: guide ? 1 : 0.94,
+            innerWidth: guide ? 0.045 : 0.055,
+            innerHeight: guide ? 0.97 : 0.89,
           },
         ])
         .map((edge) => (
           <group
             key={edge.key}
-            position={[edge.x, 0.078, edge.z]}
+            position={[edge.x, guide ? 0.086 : 0.078, edge.z]}
             rotation={[-Math.PI / 2, 0, 0]}
           >
             <mesh>
@@ -428,7 +440,47 @@ function TargetMarker({
           </mesh>
         </group>
       ) : null}
+      {guide ? (
+        <GuideBadge
+          text={guide === "source" ? "1" : "2"}
+          color={light}
+          flipped={flipped}
+        />
+      ) : null}
     </group>
+  );
+}
+function GuideBadge({
+  text,
+  color,
+  flipped,
+}: {
+  text: string;
+  color: string;
+  flipped: boolean;
+}) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#261233";
+    context.fillRect(0, 0, 128, 128);
+    context.fillStyle = color;
+    context.font = "bold 112px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, 64, 68);
+    return new CanvasTexture(canvas);
+  }, [text, color]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh
+      position={[-0.38, 0.094, -0.38]}
+      rotation={[-Math.PI / 2, 0, flipped ? Math.PI : 0]}
+    >
+      <planeGeometry args={[0.26, 0.26]} />
+      <meshBasicMaterial map={texture} toneMapped={false} />
+    </mesh>
   );
 }
 function BoardScene(props: BoardProps) {
@@ -500,6 +552,14 @@ function BoardScene(props: BoardProps) {
               fusion={props.fusionTargets.includes(at)}
             />
           ) : null}
+          {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
+            <TargetMarker
+              occupied
+              fusion={false}
+              guide={props.lessonGuide.from === at ? "source" : "destination"}
+              flipped={props.flipped}
+            />
+          ) : null}
         </group>
       ))}
       {props.state.board.map((unit, at) =>
@@ -566,7 +626,16 @@ function FlatBoard(props: BoardProps) {
                 props.state.board[at]!.color +
                 " " +
                 unitName(props.state.board[at]!)
-              : "")
+              : "") +
+            (props.lessonGuide?.from === at
+              ? props.lang === "ru"
+                ? " — 1, исходная клетка урока"
+                : " — 1, lesson source"
+              : props.lessonGuide?.to === at
+                ? props.lang === "ru"
+                  ? " — 2, целевая клетка урока"
+                  : " — 2, lesson destination"
+                : "")
           }
           className={
             "square " +
@@ -582,6 +651,22 @@ function FlatBoard(props: BoardProps) {
             <PieceIcon unit={props.state.board[at]!} size={58} />
           ) : null}
           <span className="coordinate">{squareName(at)}</span>
+          {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
+            <span
+              className={`lesson-guide ${props.lessonGuide.from === at ? "source" : "destination"}`}
+              aria-label={
+                props.lessonGuide.from === at
+                  ? props.lang === "ru"
+                    ? "Исходная клетка урока"
+                    : "Lesson source"
+                  : props.lang === "ru"
+                    ? "Целевая клетка урока"
+                    : "Lesson destination"
+              }
+            >
+              <b>{props.lessonGuide.from === at ? "1" : "2"}</b>
+            </span>
+          ) : null}
         </button>
       ))}
     </div>
