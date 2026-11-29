@@ -176,6 +176,27 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
   }
   await page.mouse.click(point.x,point.y);
 }
+/** Observe the actual DOM event target, not just the pre-click hit test.
+ * This test-owned handle never reads or changes engine/private state. */
+async function fullHouseSceneClick(page: Page, x: number, y: number): Promise<boolean> {
+  const observation = await page.locator('.hotel-canvas canvas').evaluateHandle(canvas => {
+    const observed = { canvasWhilePlaying: false };
+    const listener = (event: MouseEvent) => {
+      observed.canvasWhilePlaying = event.target === canvas &&
+        !!document.querySelector('.controls-full-house')?.getClientRects().length;
+    };
+    document.addEventListener('click', listener, { capture: true, once: true });
+    return { observed, dispose: () => document.removeEventListener('click', listener, true) };
+  });
+  try {
+    await pointOnScene(page, x, y, true);
+    return await observation.evaluate(value => value.observed.canvasWhilePlaying);
+  } finally {
+    try { await observation.evaluate(value => value.dispose()); }
+    finally { await observation.dispose(); }
+  }
+}
+
 export async function pressFor(page: Page, key: string, milliseconds: number): Promise<void> {
   await page.keyboard.down(key);
   try { await page.waitForTimeout(milliseconds); } finally { await page.keyboard.up(key); }
@@ -231,6 +252,8 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
   const deadline = Date.now() + (game.seconds + 8) * 1000;
   let turns = 0, marked = 0, lastBeat = 0, lastRelay = 0, madeFilm = false, filmSceneChecked = false, guessed = false, placed = false;
   let balletCommandsAccepted = 0;
+  let fullHouseSelection: Locator | null = null;
+  let fullHouseSelected = false, fullHouseCanvasClicks = 0;
   while (Date.now() < deadline && await controls.isVisible()) {
     try {
     if (gameId === 'second-take') {
@@ -242,11 +265,34 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         await pointOnScene(page, turns % 8 === 0 ? .56 : .44, .48);
       }
     } else if (gameId === 'full-house') {
+      // A modest player stops issuing orders near the end. Keep the normal
+      // 10-second click limit plus a 2-second margin; the round still runs its
+      // full duration and must expose its actual result. No clock is changed.
+      const remainingSeconds = () => controls.evaluateAll(elements => {
+        const clock = elements[0]?.closest('.hotel-app')?.querySelector('.hotel-clock');
+        const text = clock?.getClientRects().length ? clock.textContent?.trim() : '';
+        const value = text?.match(/^(\d+)\s*(?:сек|sec)$/)?.[1];
+        const seconds = value === undefined ? NaN : Number(value);
+        return Number.isInteger(seconds) && seconds > 0 ? seconds : null;
+      });
+      // React may show the selected class on the next loop. This immediate
+      // observation adds no acknowledgement wait near a phase boundary.
+      if (fullHouseSelection && await fullHouseSelection.evaluateAll(elements =>
+        elements.length === 1 && elements[0].matches('.selected'))) fullHouseSelected = true;
       const troupe = controls.getByRole('button', {name:/^Труппа /});
       const troupeCount = await troupe.count();
-      if (turns % 8 === 0 && troupeCount) {
-        if(await clickIfEnabled(troupe.nth(Math.floor(turns / 8) % troupeCount)))
-          await pointOnScene(page, [.43,.5,.57][Math.floor(turns / 8) % 3], .49);
+      if (turns % 8 === 0 && troupeCount && (await remainingSeconds() ?? 0) > 12) {
+        const unselectedIndex = await troupe.evaluateAll(elements => elements.findIndex(element => !element.matches('.selected')));
+        const button = troupe.nth(!fullHouseSelected && unselectedIndex >= 0
+          ? unselectedIndex : Math.floor(turns / 8) % troupeCount);
+        if (await clickIfEnabled(button)) {
+          fullHouseSelection = button;
+          if (await button.evaluateAll(elements => elements.length === 1 && elements[0].matches('.selected'))) fullHouseSelected = true;
+          // Selection itself can consume the remaining input window. Recheck
+          // the visible clock before starting the separate canvas action.
+          if ((await remainingSeconds() ?? 0) > 12 &&
+              await fullHouseSceneClick(page, [.43,.5,.57][Math.floor(turns / 8) % 3], .49)) fullHouseCanvasClicks++;
+        }
       }
     } else if (gameId === 'chandeliers') {
       const anchors = controls.getByRole('button', {name:/^Люстра /}).and(controls.locator('button:enabled'));
@@ -369,6 +415,10 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
   }
   await expect(page.locator('.hotel-results'), 'A real round must reach its results without forcing an outcome').toBeVisible();
   if (gameId === 'second-take') expect(marked, 'The test attempted visible answers').toBeGreaterThan(0);
+  if (gameId === 'full-house') {
+    expect(fullHouseSelected, 'Each Full House round must show a selected troupe after an ordinary selection click').toBe(true);
+    expect(fullHouseCanvasClicks, 'Each Full House round must receive a real canvas click while playing; this does not prove order acceptance').toBeGreaterThan(0);
+  }
   if (gameId === 'ballet') expect(balletCommandsAccepted, 'Each ballet round must visibly accept at least one command').toBeGreaterThan(0);
   if (gameId === 'banquet') expect(placed, 'A real scene click must consume one item from the visible inventory').toBe(true);
   if (gameId === 'silent-cinema') { expect(madeFilm).toBe(true); expect(filmSceneChecked).toBe(true); expect(guessed).toBe(true); }
