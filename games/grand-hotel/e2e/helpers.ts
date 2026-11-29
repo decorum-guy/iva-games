@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { GAMES } from '../src/catalog';
 import type { GameId, HotelView } from '../src/types';
 import { decodeScenePng,measureScenePixels,scenePixelFailures } from './scene-pixels';
+import { balletCommandAcknowledged, balletCycle } from './ballet-ack';
+import type { BalletSnapshot } from './ballet-ack';
 
 const observedErrors = new WeakMap<Page,string[]>();
 interface FrameSample { frames:number;medianIntervalMs:number|null;maxIntervalMs:number|null }
@@ -197,6 +199,28 @@ async function clickIfEnabled(button: Locator): Promise<boolean> {
   }
 }
 
+async function readBalletSnapshot(page: Page): Promise<BalletSnapshot | null> {
+  // One DOM read keeps the programme, countdown and round identity together.
+  // Reading them separately can straddle the ordinary 15-second cycle reset.
+  return page.evaluate<BalletSnapshot | null>(() => {
+    const controls = document.querySelector('.controls-ballet');
+    const clock = document.querySelector('.hotel-clock');
+    if (!controls?.getClientRects().length || !clock?.getClientRects().length) return null;
+    const stageText = controls.querySelector('.hotel-control-title')?.textContent?.trim() ?? '';
+    const stage = /^(Составьте программу|Queue your moves)/.test(stageText) ? 'plan'
+      : /^(Механизм запущен|The machine is running)/.test(stageText) ? 'execute' : null;
+    const seconds = clock.textContent?.trim().match(/^(\d+)\s*(?:сек|sec)$/);
+    if (!stage || !seconds) return null;
+    const heading = document.querySelector('.hotel-match-heading');
+    return {
+      slots: [...controls.querySelectorAll('.hotel-program-slots span')].map(slot => slot.textContent?.trim() ?? ''),
+      remainingSeconds: Number(seconds[1]), stage,
+      gameName: heading?.querySelector('h1')?.textContent?.trim() ?? '',
+      roundLabel: heading?.querySelector('p:not(.hotel-eyebrow)')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    };
+  });
+}
+
 /** A deliberately modest player using only DOM-visible instructions and real
  * keyboard/pointer controls. Losing is a valid result. No engine imports, clock
  * injection, storage mutation or network gameplay commands are used here.
@@ -268,15 +292,13 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       if (turns % 12 === 0) await pressFor(page, 'Space', 250);
     } else if (gameId === 'ballet') {
       const sequence = ['Шаг','Прыгать','Налево','Пауза'];
-      if ((await controls.allTextContents()).join(' ').includes('Составьте программу')) {
-        const slotElements = controls.locator('.hotel-program-slots span');
-        const slots = (await slotElements.allTextContents()).map(value => value.trim());
-        const next = slots.findIndex(value => value === '·');
+      const before = await readBalletSnapshot(page);
+      if (before?.stage === 'plan' && balletCycle(before, game.seconds) !== null) {
+        const next = before.slots.findIndex(value => value === '·');
         if (next >= 0) {
-          const button = controls.getByRole('button', {name:sequence[next],exact:true});
+          const chosen = sequence[next];
+          const button = controls.getByRole('button', {name:chosen,exact:true});
           if (await button.isVisible() && await button.evaluateAll(elements => elements.length === 1 && elements[0].matches(':enabled'))) {
-            expect(slots, 'A ballet programme has four visible command slots').toHaveLength(4);
-            const expected = slots.map((value, index) => index === next ? sequence[next] : value);
             let acknowledgedAfterTimeout = false;
             try {
               await button.click();
@@ -284,14 +306,16 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
               if (!(error instanceof Error && error.name === 'TimeoutError')) throw error;
               // A click can be delivered before Chromium acknowledges it. Read
               // the visible result once; never retry the command or wait longer.
-              const after = (await slotElements.allTextContents()).map(value => value.trim());
-              if (after.length !== 4 || !after.every((value, index) => value === expected[index])) throw error;
+              const after = await readBalletSnapshot(page);
+              if (!balletCommandAcknowledged(before, after, chosen, game.seconds)) throw error;
               acknowledgedAfterTimeout = true;
-              console.log('Grand Hotel ballet command acknowledged after click timeout:', JSON.stringify({before:slots,after}));
+              console.log('Grand Hotel ballet command acknowledged after click timeout:', JSON.stringify({before,after,chosen}));
             }
             if (!acknowledgedAfterTimeout) {
               // An ordinary successful click can precede React's next render.
-              await expect(slotElements, 'The visible programme must acknowledge exactly one chosen command').toHaveText(expected);
+              await expect.poll(async () => balletCommandAcknowledged(before, await readBalletSnapshot(page), chosen, game.seconds), {
+                message: 'The visible programme and cycle must acknowledge exactly one chosen command',
+              }).toBe(true);
             }
             balletCommandsAccepted++;
           }
