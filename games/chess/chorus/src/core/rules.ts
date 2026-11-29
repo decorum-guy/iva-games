@@ -137,6 +137,7 @@ export function actionKey(action: Action): string {
 function validAction(value: unknown): value is Action {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const a = value as Record<string, unknown>;
+  if (typeof a.kind !== "string") return false;
   const fields = (keys: string[]) =>
     Object.keys(a).every((k) => keys.includes(k));
   if (a.kind === "king") return fields(["kind", "to"]) && squareValid(a.to);
@@ -144,19 +145,14 @@ function validAction(value: unknown): value is Action {
     return (
       fields(["kind", "wing"]) && (a.wing === "king" || a.wing === "queen")
     );
-  if (
-    ["claim-draw", "resign", "offer-draw", "accept-draw"].includes(
-      String(a.kind),
-    )
-  )
+  if (["claim-draw", "resign", "offer-draw", "accept-draw"].includes(a.kind))
     return fields(["kind"]);
   if (a.kind !== "order") return false;
   if (a.piece === "P") {
     if (
       !fields(["kind", "piece", "order", "promotions"]) ||
-      !["QUIET_1", "QUIET_2", "CAPTURE_LEFT", "CAPTURE_RIGHT"].includes(
-        String(a.order),
-      )
+      typeof a.order !== "string" ||
+      !["QUIET_1", "QUIET_2", "CAPTURE_LEFT", "CAPTURE_RIGHT"].includes(a.order)
     )
       return false;
     return (
@@ -165,13 +161,17 @@ function validAction(value: unknown): value is Action {
         typeof a.promotions === "object" &&
         !Array.isArray(a.promotions) &&
         Object.entries(a.promotions).every(
-          ([id, t]) => id.length < 100 && promoTypes.includes(t as Promotion),
+          ([id, t]) =>
+            id.length < 100 &&
+            typeof t === "string" &&
+            promoTypes.includes(t as Promotion),
         ))
     );
   }
   return (
     fields(["kind", "piece", "dx", "dy"]) &&
-    ["N", "B", "R", "Q"].includes(String(a.piece)) &&
+    typeof a.piece === "string" &&
+    ["N", "B", "R", "Q"].includes(a.piece) &&
     Number.isInteger(a.dx) &&
     Number.isInteger(a.dy) &&
     geometry(a.piece as PieceType, Number(a.dx), Number(a.dy))

@@ -15,7 +15,7 @@ import {
   settleResult,
   validateState,
 } from "../../src/core";
-import type { PieceType, Side, State } from "../../src/core";
+import type { Action, PieceType, Side, State } from "../../src/core";
 function fixture(
   entries: [Side, PieceType, string][],
   turn: Side = "white",
@@ -402,5 +402,31 @@ describe("CHORUS simultaneous authoritative rules", () => {
       order: "QUIET_1",
     });
     expect(declined.drawOffer).toBeNull();
+  });
+  it("rejects coerced JSON enums and unknown fields without mutation or throwing", () => {
+    const s = createInitialState(),
+      before = JSON.stringify(s);
+    const bad = [
+      { kind: ["resign"] },
+      { kind: { toString: null } },
+      { kind: "order", piece: "P", order: ["QUIET_2"] },
+      { kind: "order", piece: ["P"], order: "QUIET_2" },
+      { kind: "order", piece: ["N"], dx: 1, dy: 2 },
+      { kind: "order", piece: "P", order: { toString: null } },
+      { kind: "order", piece: "P", order: "QUIET_2", extra: true },
+      {
+        kind: "order",
+        piece: "P",
+        order: "QUIET_2",
+        promotions: { wP0: ["Q"] },
+      },
+      { kind: "resign", side: "black" },
+    ];
+    for (const value of bad) {
+      expect(() => isLegalAction(s, value as Action)).not.toThrow();
+      expect(isLegalAction(s, value as Action)).toBe(false);
+      expect(() => applyAction(s, value as Action)).toThrow();
+      expect(JSON.stringify(s)).toBe(before);
+    }
   });
 });
