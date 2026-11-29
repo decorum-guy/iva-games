@@ -32,6 +32,12 @@ const players = [];
 const latencyMs = Number(process.env.IVA_BROWSER_LATENCY_MS ?? 0);
 assert.ok(Number.isFinite(latencyMs) && latencyMs >= 0 && latencyMs <= 1000, 'IVA_BROWSER_LATENCY_MS must be between 0 and 1000');
 const extended = process.env.IVA_BROWSER_EXTENDED === '1';
+const onlineRenderer = process.env.IVA_BROWSER_ONLINE_RENDERER ?? '2d';
+assert.ok(['2d', '3d'].includes(onlineRenderer), 'IVA_BROWSER_ONLINE_RENDERER must be 2d or 3d');
+const cupSeats = Number(process.env.IVA_BROWSER_SEATS ?? 4);
+assert.ok([2, 4, 6].includes(cupSeats), 'IVA_BROWSER_SEATS must be 2, 4 or 6');
+const cupBotSeats = cupSeats - 2;
+const fullRematch = process.env.IVA_BROWSER_FULL_REMATCH === '1';
 let fixtureDirectory;
 let policy;
 let browser;
@@ -41,9 +47,10 @@ let port = 0;
 let relay;
 const report = {
   status: 'running', method: 'Automated Chromium UI against production client/server bundles',
-  scope: 'Automated 2D online protocol/controller diagnostic with two isolated account contexts and two explicit bots; separate 3D practice, tutorial and fault checks',
+  scope: `Automated ${onlineRenderer.toUpperCase()} online cup with two isolated account contexts and ${cupBotSeats} explicit bots; separate 3D practice, tutorial and fault checks`,
   humanPlaytest: false, audioListening: false, physicalDevice: false, mockedGameApi: false,
-  directGameplayApiCommands: 0, externalMessages: 0, fullCups: 0, fullCupsMode: '2D browser automation; neither human play nor 3D online acceptance', tutorial: 'not started',
+  directGameplayApiCommands: 0, externalMessages: 0, fullCups: 0, fullCupsMode: `${onlineRenderer.toUpperCase()} browser automation; not human play or hardware-performance acceptance`, tutorial: 'not started',
+  configuration: { onlineRenderer, cupSeats, cupBotSeats, fullRematch },
   extendedCoverage: {
     enabled: extended, flag: 'IVA_BROWSER_EXTENDED=1', targetedZeroScoreTieCups: 0,
     looseCargoPickup: { status: extended ? 'not started' : 'disabled' },
@@ -62,7 +69,7 @@ const report = {
     delayedPrecision: { enabled: latencyMs > 0, track: 'precision', configuredPerDirectionMs: latencyMs, horizon: 'Decision wall time plus configured input delay minus snapshot.serverTime', inputHistory: 'Last 30 actually observed browser WebSocket input frames, in send order, including frames preceding the snapshot', deliveryEstimate: 'Runner framesent observation time plus configured relay delay', wheelEstimate: 'Snapshot wheel angle replayed at 60 Hz toward each historical steering target, with rate 2.8 rad/s and the snapshot speed limit', poseEstimate: 'Constant received x/z velocity and yaw angular velocity; y, speed and all other lane fields unchanged', clockAssumption: 'Isolated runner and server share one host wall clock. Snapshot timestamp can be later than its physics step; estimates require real-browser validation.', resetScope: 'Socket connection, match, epoch, stage and phase; only controller history is cleared', gameStateMutation: false },
   },
   transport: { path: latencyMs ? 'Owned loopback TCP delay relay for HTTP and WebSocket bytes' : 'Direct owned loopback', configuredPerDirectionMs: latencyMs, publicInternetMeasurement: false },
-  openCoverage: ['Actual listening', 'Physical touch hardware', 'Human browser play', '3D online driving/performance remains unaccepted: candidate 7 Direct Alice did not finish Precision with SwiftShader; this run uses 2D online without replacing that failure'],
+  openCoverage: ['Actual listening', 'Physical touch hardware', 'Human browser play', onlineRenderer === '3d' ? 'This run explicitly exercises 3D online; completed-cup results and coordinator visual acceptance remain separate' : '3D online driving/performance remains unaccepted: candidate 7 Direct Alice did not finish Precision with SwiftShader; this run uses 2D online without replacing that failure'],
 };
 const http = (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(8000), redirect: 'error' });
 
@@ -109,7 +116,7 @@ function compactFinalReport() {
     status: report.status, method: report.method, scope: report.scope, ...buildIdentity(),
     humanPlaytest: report.humanPlaytest, audioListening: report.audioListening, physicalDevice: report.physicalDevice,
     directGameplayApiCommands: report.directGameplayApiCommands, externalMessages: report.externalMessages,
-    fullCups: report.fullCups, fullCupsMode: report.fullCupsMode, tutorial: report.tutorial,
+    fullCups: report.fullCups, fullCupsMode: report.fullCupsMode, tutorial: report.tutorial, configuration: report.configuration,
     extendedCoverage: { enabled: extended, flag: report.extendedCoverage.flag, targetedZeroScoreTieCups: report.extendedCoverage.targetedZeroScoreTieCups, ...Object.fromEntries(['looseCargoPickup', 'zeroScoreTieCup', 'originalFinishedCupReturn'].map(key => [key, { status: report.extendedCoverage[key].status, error: report.extendedCoverage[key].error }])) },
     scopes: report.scopes.map(verdict), requiredScopeFailures: report.requiredScopeFailures, scenarios: report.scenarios.map(verdict),
     cups: report.cups.map(cup => ({ roomId: cup.roomId, matchId: cup.matchId, mode: cup.mode, renderers: cup.renderers, status: cup.status, completedStages: cup.stages.length, stages: cup.stages.map(stage => ({ stage: stage.stage, track: stage.track, mirrored: stage.mirrored, results: stage.results, sameProtocol: stage.sameProtocol, reset: stage.reset, disconnect: stage.disconnect, restart: stage.restart })), standings: cup.standings })),
@@ -548,7 +555,7 @@ async function inspect(player, name, { race = false, low = false } = {}) {
       assert.ok(metrics.bufferPixels <= 230400 && metrics.pixelRatio <= 1.25, `${name}: low-quality drawing buffer exceeds the controlled 230400-pixel / 1.25-DPR cap`);
     }
   }
-  await page.screenshot({ path: join(output, `${player.name}-${name}.png`), fullPage: false });
+  await page.screenshot({ path: join(output, `${player.name}-${player.capturePrefix ?? ''}${name}.png`), fullPage: false });
 }
 
 async function failureScreen(player) {
@@ -711,6 +718,8 @@ async function settings(player, { locale = player.locale, renderer = '3d', quali
     await dialog.getByRole('button', { name: label(player, 'Готово', 'Done'), exact: true }).click();
     await inspect(player, 'settings-130-text');
     await page.getByRole('button', { name: label(player, 'Настройки', 'Settings'), exact: true }).click(); dialog = page.locator('dialog[open]');
+    await expect(dialog.getByLabel(label(player, 'Звук', 'Sound'), { exact: true })).toHaveValue('0.05');
+    await expect(dialog.getByLabel(label(player, 'Музыка', 'Music'), { exact: true })).toHaveValue('0');
     await dialog.getByLabel(label(player, 'Размер текста', 'Text size'), { exact: true }).selectOption('100');
     await dialog.getByLabel(label(player, 'Уменьшить движение', 'Reduce motion'), { exact: true }).uncheck();
     await dialog.getByLabel(label(player, 'Пыль и брызги', 'Dust and spray'), { exact: true }).check();
@@ -1178,14 +1187,14 @@ async function createCup(alice, bob) {
   await expect(dialog.getByLabel('Мест в комнате', { exact: true })).toBeVisible();
   const options = await dialog.getByLabel('Мест в комнате', { exact: true }).locator('option').allTextContents();
   assert.deepEqual(options, ['2', '3', '4', '5', '6']);
-  await dialog.getByLabel('Мест в комнате', { exact: true }).selectOption('4');
+  await dialog.getByLabel('Мест в комнате', { exact: true }).selectOption(String(cupSeats));
   let room = (await roomAction(alice, dialog.getByRole('button', { name: /^Создать комнату/ }), '/rooms')).room;
   await expect(alice.page.locator('.tb-lobby')).toBeVisible();
   await expect(alice.page.getByRole('button', { name: /Начать кубок/ })).toBeDisabled();
   await alice.page.getByRole('button', { name: 'Настроить комнату', exact: true }).click();
   const roomDialog = alice.page.locator('dialog[open]');
   await roomDialog.getByLabel('Название', { exact: true }).fill('Browser acceptance cup');
-  await roomDialog.getByLabel('Число мест', { exact: true }).selectOption('4');
+  await roomDialog.getByLabel('Число мест', { exact: true }).selectOption(String(cupSeats));
   room = (await roomAction(alice, roomDialog.getByRole('button', { name: 'Сохранить', exact: true }), '/settings')).room;
   const inviteAndJoin = async () => {
     await alice.page.getByRole('button', { name: /^Пригласить друга/ }).click();
@@ -1205,18 +1214,21 @@ async function createCup(alice, bob) {
   await alice.page.reload(); await bob.page.goto(origin + '/rooms/' + room.roomId);
   await expect(alice.page.locator('.tb-seat-list')).toContainText(bob.account.user.displayName);
   await expect(bob.page.locator('.tb-lobby')).toBeVisible();
-  await alice.page.getByLabel('Сложность бота', { exact: true }).selectOption('normal');
-  room = (await roomAction(alice, alice.page.getByRole('button', { name: /Добавить бота/ }), '/bots')).room;
-  const bot = room.members.find(member => member.controller.kind === 'bot');
-  room = (await roomAction(alice, alice.page.getByRole('button', { name: 'Убрать участника ' + bot.displayName, exact: true }), '/remove')).room;
-  assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, 0);
-  room = (await roomAction(alice, alice.page.getByRole('button', { name: /Добавить бота/ }), '/bots')).room;
-  await alice.page.getByLabel('Сложность бота', { exact: true }).selectOption('easy');
-  room = (await roomAction(alice, alice.page.getByRole('button', { name: /Добавить бота/ }), '/bots')).room;
-  assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, 2);
+  if (cupBotSeats) {
+    await alice.page.getByLabel('Сложность бота', { exact: true }).selectOption('normal');
+    room = (await roomAction(alice, alice.page.getByRole('button', { name: /Добавить бота/ }), '/bots')).room;
+    const bot = room.members.find(member => member.controller.kind === 'bot');
+    room = (await roomAction(alice, alice.page.getByRole('button', { name: 'Убрать участника ' + bot.displayName, exact: true }), '/remove')).room;
+    assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, 0);
+    for (let index = 0; index < cupBotSeats; index++) {
+      await alice.page.getByLabel('Сложность бота', { exact: true }).selectOption(['normal', 'easy', 'hard'][index % 3]);
+      room = (await roomAction(alice, alice.page.getByRole('button', { name: /Добавить бота/ }), '/bots')).room;
+    }
+  }
+  assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, cupBotSeats);
   await expect(alice.page.getByRole('button', { name: /Добавить бота/ })).toBeDisabled();
   await expect(alice.page.getByLabel('Сложность бота', { exact: true })).toBeDisabled();
-  await expect(alice.page.locator('.tb-seat-list')).toContainText('БОТ');
+  if (cupBotSeats) await expect(alice.page.locator('.tb-seat-list')).toContainText('БОТ');
   await roomAction(alice, alice.page.getByRole('button', { name: /^Я готов/ }), '/ready', 'Space');
   await roomAction(alice, alice.page.getByRole('button', { name: /^Пока не готов/ }), '/ready');
   await expect(alice.page.getByRole('button', { name: /Начать кубок/ })).toBeDisabled();
@@ -1224,12 +1236,12 @@ async function createCup(alice, bob) {
   // Bob's portal view polls independently. Wait for the final roster to be
   // visible before its ready action uses that roster's revision.
   const bobSeats = bob.page.locator('.tb-seat-list .tb-seat');
-  await expect(bobSeats).toHaveCount(4);
-  await expect(bobSeats.filter({ hasText: 'BOT ·' })).toHaveCount(2);
+  await expect(bobSeats).toHaveCount(cupSeats);
+  await expect(bobSeats.filter({ hasText: 'BOT ·' })).toHaveCount(cupBotSeats);
   await expect(bob.page.locator('.tb-seat-list .tb-seat.vacant')).toHaveCount(0);
   await roomAction(bob, bob.page.getByRole('button', { name: /^I’m ready/ }), '/ready');
   await expect(alice.page.getByRole('button', { name: /Начать кубок/ })).toBeEnabled({ timeout: 8000 });
-  await inspect(alice, 'ru-four-seat-lobby'); await inspect(bob, 'en-four-seat-lobby');
+  await inspect(alice, `ru-${cupSeats}-seat-lobby`); await inspect(bob, `en-${cupSeats}-seat-lobby`);
   const priorConnections = [alice, bob].map(player => player.socketConnections);
   room = (await roomAction(alice, alice.page.getByRole('button', { name: /Начать кубок/ }), '/start')).room;
   // The start response can still be in 'starting' with a null matchId. Bind
@@ -1239,7 +1251,7 @@ async function createCup(alice, bob) {
   const matchId = view(alice).matchId;
   await waitView(bob, current => bob.snapshotConnection > priorConnections[1] && current.roomId === room.roomId && current.matchId === matchId, 'second profile receives the same newly created cup');
   assert.notEqual(view(alice).you.participantId, view(bob).you.participantId);
-  return { roomId: room.roomId, matchId, labelledBotSeats: 2, capacities: options, readyUnready: true, initialConnections: [alice, bob].map((player, index) => ({ profile: player.name, prior: priorConnections[index], observed: player.snapshotConnection })) };
+  return { roomId: room.roomId, matchId, seats: cupSeats, labelledBotSeats: cupBotSeats, capacities: options, readyUnready: true, initialConnections: [alice, bob].map((player, index) => ({ profile: player.name, prior: priorConnections[index], observed: player.snapshotConnection })) };
 }
 
 async function buildStage(alice, bob, stage) {
@@ -1522,6 +1534,7 @@ async function exerciseDriveStage(alice, bob, roomId, stage, saved, trace) {
       for (const player of [alice, bob]) await keys(player, ['Space']);
       for (const player of [alice, bob]) {
         const renderer = await player.page.locator('canvas.tb-scene-canvas').getAttribute('data-renderer');
+        assert.equal(renderer, onlineRenderer, `${player.name}: stage ${stage + 1} must really use the selected online renderer`);
         await inspect(player, `stage-${stage + 1}-race-${renderer}`, { race: true, low: true });
       }
       for (const player of [alice, bob]) await focusLane(player);
@@ -1540,7 +1553,7 @@ async function exerciseDriveStage(alice, bob, roomId, stage, saved, trace) {
   for (const player of [alice, bob]) await waitView(player, current => current.phase === 'debrief' && current.stage === stage, `stage ${stage + 1} completed`, 3000);
   const resultA = view(alice).stages[stage]; const resultB = view(bob).stages[stage];
   assert.deepEqual(resultA, resultB, 'Both browser profiles must see the same committed stage protocol');
-  assert.equal(resultA.results.length, 4);
+  assert.equal(resultA.results.length, cupSeats);
   for (const player of [alice, bob]) {
     const result = resultA.results.find(row => row.participantId === view(player).you.participantId);
     assert.equal(result.finished, true, `${player.name}: keyboard-driven ${saved.track} trial did not finish: ${JSON.stringify(result)}`);
@@ -1566,17 +1579,17 @@ async function exerciseDriveStage(alice, bob, roomId, stage, saved, trace) {
   return saved;
 }
 
-async function cup(alice, bob) {
-  const created = await scenario('Create four-seat room, invite/kick/reinvite, bots, ready and start through UI', () => createCup(alice, bob));
+async function cup(alice, bob, startedCup) {
+  const created = startedCup ?? await scenario(`Create ${cupSeats}-seat room, invite/kick/reinvite, ${cupBotSeats} bots, ready and start through UI`, () => createCup(alice, bob));
   const record = { ...created, mode: report.fullCupsMode, renderers: structuredClone(report.onlineRenderers.profiles), stages: [] }; report.cups.push(record);
   for (let stage = 0; stage < 3; stage++) {
     const builds = await scenario(`Cup stage ${stage + 1}: briefing and legal build controls`, () => buildStage(alice, bob, stage));
-    const raced = await scenario(`Cup stage ${stage + 1}: two keyboard drivers and two bots`, () => driveStage(alice, bob, created.roomId, stage));
+    const raced = await scenario(`Cup stage ${stage + 1}: two keyboard drivers and ${cupBotSeats} bots`, () => driveStage(alice, bob, created.roomId, stage));
     record.stages.push({ ...raced, builds });
   }
   await Promise.all([alice, bob].map(player => waitView(player, current => current.phase === 'finished', 'committed final cup results')));
   assert.deepEqual(view(alice).standings, view(bob).standings);
-  assert.equal(view(alice).stages.length, 3); assert.equal(view(alice).standings.length, 4);
+  assert.equal(view(alice).stages.length, 3); assert.equal(view(alice).standings.length, cupSeats);
   for (const player of [alice, bob]) {
     await expect(player.page.locator('.tb-results h1')).toHaveText(label(player, 'Кубок завершён', 'Cup complete'));
     const tabs = player.page.locator('.tb-stage-tabs button'); assert.equal(await tabs.count(), 3);
@@ -1724,13 +1737,13 @@ async function returnToOriginalCup(alice, bob, original) {
     await waitView(player, current => player.snapshotConnection > priorConnection && current.matchId === original.matchId && current.roomId === original.roomId && current.phase === 'finished', 'a new room connection restores the original finished four-seat cup');
     assert.deepEqual(view(player).standings, original.standings);
     assert.deepEqual(view(player).stages, original.stages);
-    assert.equal(view(player).players.length, 4);
-    assert.equal(view(player).players.filter(value => value.controller.kind === 'bot').length, 2);
+    assert.equal(view(player).players.length, cupSeats);
+    assert.equal(view(player).players.filter(value => value.controller.kind === 'bot').length, cupBotSeats);
     await expect(player.page.locator('.tb-results h1')).toHaveText(label(player, 'Кубок завершён', 'Cup complete'));
     await assertVisibleStandings(player, original.standings);
     observations.push({ profile: player.name, priorConnection, restoredSnapshotConnection: player.snapshotConnection, restoredEpoch: player.snapshot.epoch });
   }
-  return { originalRoomId: original.roomId, originalMatchId: original.matchId, profiles: 2, observations, savedStandingsIdentical: true, savedStagesIdentical: true, normalFourSeatCup: true, readyForOriginalRematch: true };
+  return { originalRoomId: original.roomId, originalMatchId: original.matchId, profiles: 2, observations, savedStandingsIdentical: true, savedStagesIdentical: true, normalFourSeatCup: cupSeats === 4, normalCupSeats: cupSeats, readyForOriginalRematch: true };
 }
 
 async function rematch(alice, bob, prior) {
@@ -1738,7 +1751,8 @@ async function rematch(alice, bob, prior) {
   await expect(alice.page.locator('.tb-lobby')).toBeVisible();
   const roomId = result.room.roomId; assert.notEqual(roomId, prior.roomId);
   const room = (await alice.account.request('/rooms/' + roomId)).room;
-  assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, 2);
+  assert.equal(room.capacity, cupSeats);
+  assert.equal(room.members.filter(member => member.controller.kind === 'bot').length, cupBotSeats);
   const invitations = (await bob.account.request('/invitations')).invitations;
   const invitation = invitations.find(value => value.roomId === roomId && value.status === 'pending');
   assert.ok(invitation, 'The UI rematch must invite the human friend');
@@ -1749,7 +1763,14 @@ async function rematch(alice, bob, prior) {
   await expect(alice.page.getByRole('button', { name: /Начать кубок/ })).toBeEnabled();
   await roomAction(alice, alice.page.getByRole('button', { name: /Начать кубок/ }), '/start');
   await waitView(alice, current => current.roomId === roomId && current.matchId !== prior.matchId, 'new rematch begins');
-  return { newRoom: true, newMatch: view(alice).matchId !== prior.matchId, botSeatsPreserved: 2, friendInvited: true, startedFromUi: true, fullRematchCupPlayed: false };
+  const matchId = view(alice).matchId;
+  await waitView(bob, current => current.roomId === roomId && current.matchId === matchId, 'friend enters the same rematch');
+  if (fullRematch) {
+    for (const player of [alice, bob]) player.capturePrefix = 'rematch-';
+    try { await cup(alice, bob, { roomId, matchId, seats: cupSeats, labelledBotSeats: cupBotSeats, rematchOf: prior.matchId }); }
+    finally { for (const player of [alice, bob]) delete player.capturePrefix; }
+  }
+  return { newRoom: true, newMatch: matchId !== prior.matchId, roomId, matchId, botSeatsPreserved: cupBotSeats, friendInvited: true, startedFromUi: true, fullRematchCupPlayed: fullRematch };
 }
 
 let cleanupPromise;
@@ -1818,13 +1839,14 @@ try {
   });
   if (!lesson.ok) report.tutorial = 'failed';
   await requiredScope('onlinePreparation', 'Configure both online renderers through normal settings UI', async () => {
-    const renderers = [await prepareProfile(alice, 'ru', '2d'), await prepareProfile(bob, 'en', '2d')];
-    report.onlineRenderers = { mode: '2D protocol/controller diagnostic', reason: 'Both profiles use 2D after the observed candidate 7 Direct 3D Precision failure; separate 3D practice, tutorial and fault checks remain required', prior3dFailure: { candidate: 7, jobId: 141033750423, profile: 'alice', track: 'precision', result: 'Not finished at the real 3900-tick deadline', hardwarePerformanceAccepted: false }, profiles: renderers };
+    const renderers = [await prepareProfile(alice, 'ru', onlineRenderer), await prepareProfile(bob, 'en', onlineRenderer)];
+    for (const player of [alice, bob]) await expect(player.page.locator('canvas.tb-scene-canvas')).toHaveAttribute('data-renderer', onlineRenderer);
+    report.onlineRenderers = { mode: `${onlineRenderer.toUpperCase()} online browser automation`, reason: onlineRenderer === '3d' ? 'Explicit 3D online cup; an automatic Canvas fallback cannot satisfy this scope' : '2D protocol/controller diagnostic; separate 3D practice and tutorial remain required', prior3dFailure: { candidate: 7, jobId: 141033750423, profile: 'alice', track: 'precision', result: 'Not finished at the real 3900-tick deadline', hardwarePerformanceAccepted: false }, profiles: renderers };
   });
   await requiredScope('browserNetwork', 'Resource Timing path interval and separate JavaScript completion after renderer settings', () => browserPathProbe(alice), ['onlinePreparation']);
   // A failed measurement/practice/tutorial still makes the overall run fail,
   // but does not suppress independent online evidence through normal UI.
-  const finished = await requiredScope('normalCup', 'Automated 2D normal three-stage cup: two keyboard drivers and two explicit bots', () => cup(alice, bob), ['onlinePreparation']);
+  const finished = await requiredScope('normalCup', `Automated ${onlineRenderer.toUpperCase()} normal ${cupSeats}-seat three-stage cup: two keyboard drivers and ${cupBotSeats} explicit bots`, () => cup(alice, bob), ['onlinePreparation']);
   const original = finished.ok ? { ...finished.value, standings: structuredClone(view(alice).standings), stages: structuredClone(view(alice).stages) } : null;
   if (extended) {
     const pickup = await requiredScope('looseCargoPickup', 'Independent extended surviving loose-cargo pickup after the normal cup attempt', async () => {

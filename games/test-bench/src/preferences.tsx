@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SetStateAction } from 'react';
 import type { Locale } from './types';
 
 export type Control = 'throttle' | 'reverse' | 'left' | 'right' | 'brake' | 'interact' | 'restore';
@@ -11,8 +12,10 @@ const arrows:Record<string,Control>={ArrowUp:'throttle',ArrowDown:'reverse',Arro
 function validKey(control:Control,code:unknown):code is string{return typeof code==='string'&&/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space)$/.test(code)&&(!arrows[code]||arrows[code]===control);}
 function savedKeys(input:Partial<Record<Control,string>>|undefined):Record<Control,string>{const keys={...defaultKeys};for(const key of Object.keys(keys) as Control[])if(validKey(key,input?.[key]))keys[key]=input[key]!;return new Set(Object.values(keys)).size===Object.keys(keys).length?keys:{...defaultKeys};}
 const base: BenchPreferences = {locale:'ru',renderer:'3d',quality:'high',volume:0.6,music:0.15,reducedMotion:false,effects:true,textScale:100,keys:defaultKeys};
+let volatilePreferences: BenchPreferences | undefined;
 const level=(value:unknown,fallback:number)=>Number.isFinite(Number(value))?Math.max(0,Math.min(1,Number(value))):fallback;
 export function readPreferences(): BenchPreferences {
+  if (volatilePreferences) return volatilePreferences;
   try {
     const raw = JSON.parse(localStorage.getItem('iva.test-bench.preferences.v1') || '{}') as Partial<BenchPreferences>;
     return {...base, ...raw, locale:raw.locale === 'en' ? 'en':'ru',renderer:raw.renderer === '2d'?'2d':'3d',
@@ -24,9 +27,26 @@ export function readPreferences(): BenchPreferences {
 }
 export function useBenchPreferences() {
   const [preferences,setPreferences] = useState<BenchPreferences>(readPreferences);
-  useEffect(()=>{try{localStorage.setItem('iva.test-bench.preferences.v1',JSON.stringify(preferences));window.dispatchEvent(new Event('iva-test-bench-preferences'));}catch{/* Keep current settings usable when storage is unavailable. */}},[preferences]);
-  useEffect(()=>{const sync=()=>{const next=readPreferences();setPreferences(current=>JSON.stringify(current)===JSON.stringify(next)?current:next);};window.addEventListener('iva-test-bench-preferences',sync);return()=>window.removeEventListener('iva-test-bench-preferences',sync);},[]);
-  return [preferences,setPreferences] as const;
+  // The landing page and its game both subscribe. Only an explicit user edit
+  // writes storage; persisting every synchronized render lets a subscriber's
+  // queued old effect overwrite a newer slider/key/language change.
+  const updatePreferences=useCallback((update:SetStateAction<BenchPreferences>)=>{
+    const next=typeof update==='function'?update(readPreferences()):update;
+    try{localStorage.setItem('iva.test-bench.preferences.v1',JSON.stringify(next));volatilePreferences=undefined;}
+    catch{volatilePreferences=next;}
+    setPreferences(next);
+    window.dispatchEvent(new CustomEvent<BenchPreferences>('iva-test-bench-preferences',{detail:next}));
+  },[]);
+  useEffect(()=>{
+    const sync=(event:Event)=>{
+      if(event.type==='storage'&&(event as StorageEvent).key!=='iva.test-bench.preferences.v1')return;
+      const next=event.type==='iva-test-bench-preferences'?(event as CustomEvent<BenchPreferences>).detail??readPreferences():readPreferences();
+      setPreferences(current=>JSON.stringify(current)===JSON.stringify(next)?current:next);
+    };
+    window.addEventListener('iva-test-bench-preferences',sync);window.addEventListener('storage',sync);
+    return()=>{window.removeEventListener('iva-test-bench-preferences',sync);window.removeEventListener('storage',sync);};
+  },[]);
+  return [preferences,updatePreferences] as const;
 }
 export function keyLabel(code: string) {return code.replace(/^Key/,'').replace('Arrow','').replace('Space','␣');}
 export function BenchSettings({preferences,onChange,onClose}:{preferences:BenchPreferences;onChange:(p:BenchPreferences)=>void;onClose:()=>void}) {

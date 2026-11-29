@@ -26,3 +26,32 @@ Fixtures confirm that an old SQLite cup restores its pose/charge/cargo, resumes 
 - Full production-browser validation of the corrected source, two-worker profiling, the remaining room/rematch/3D matrices and coordinator visual/gameplay acceptance are pending at this checkpoint.
 
 Detailed logs, original observations, screenshots and diagnostic reports remain ignored under `.qa/bench-function/` and `.qa/test-bench-browser/`. They are not uploaded as repository or CI artifacts.
+
+## Tutorial calibration and synchronized settings
+
+The first corrected 3D/120 ms relay tutorial attempt still failed honestly: its fast run retained 91 HP and both slow attempts retained no more than that. The stalled wheel was fixed, but tightly clustered bumps could let the fast car skip a contact while the slow car received each one. Renderer contention also produced coarse 439–695 ms decision intervals in that run. Its failed comparison is retained, not replaced by a repeat of the same command.
+
+The local teaching course now spaces three 0.08 m ribs at 8, 10 and 12 m, and explicitly asks for short throttle presses and about 1 m/s. These are ordinary data-driven physical surfaces, not generated damage or a speed limit. The normal cup tracks and all success assertions are unchanged. A calibration matrix used eight ordinary loading positions and several feedback intervals; both permitted front axles were then checked separately. Regular regression coverage now requires all twelve terrain/high-axle cases at 50–500 ms feedback to cross the ribs with secured cargo and **more** integrity than their real fast reference. All 96 regular game tests pass. The frozen old-course/v1 fixture remains separate.
+
+Another real UI defect was reproduced while testing the actual portal: rapid native Sound slider Home → ArrowRight could revert to 0 or 0.6 instead of 0.05 despite document focus. The portal landing and game home both mount `useBenchPreferences`; both were publishing synchronized state from effects, so a queued old subscriber effect could overwrite a newer user edit. Only explicit user edits now write storage. Subscribers read updates without republishing stale state, and unavailable-storage edits remain usable in memory. On the actual built portal, the first pre-fix native-key probe failed; after the change all thirty rapid repetitions across other setting changes retained 0.05. The existing browser assertions are preserved and now also check volume/music after reopening settings.
+
+One ongoing full RTT run had already recorded a settings failure when the agent rebuilt the portal for that isolated settings diagnosis. It was stopped, with its logs and an explicit abort note retained. Its later observations are **not** a final immutable-build acceptance result; a fresh whole run is required after all served outputs are stable.
+
+## Actual whole-worker gate
+
+After coordinator/artist/Shift browsers and builds were paused, the unchanged built-worker fixture passed with two owners, six six-seat rooms, thirty bots and real on-disk SQLite/IPC. During 10,172.7 ms it recorded 631/632 actual pump samples and p95 2.380507/3.180254 ms against the unchanged 12.525 ms gate. Parent-loop p95 was 5.578751 ms; overload pause was zero. All six rooms advanced 610–611 ticks against 610.36 expected. Crash recovery, receipt replay, a new epoch and resumed racing passed. Worker SHA-256 was `a3488a91a4403c7bc28d1066d5a4759172c769c8f0d0657741cc753c6f46d8a5`. This is fresh cloud-host software evidence, not a measurement of VPS or consumer-device capacity. The historical failed profile remains historical evidence.
+
+The 54-combination real-physics matrix (three builds × three tracks × three difficulties × both mirrors) also passed on v2. No performance threshold or scoring/cargo assertion was changed.
+
+## Expanded browser coverage commands
+
+The original runner still defaults to a four-seat 2D diagnostic. Its optional settings now permit the actual missing matrices without changing app state or suppressing assertions:
+
+```sh
+IVA_BROWSER_SEATS=2 npm run test-bench:browser
+IVA_BROWSER_SEATS=6 npm run test-bench:browser
+IVA_BROWSER_ONLINE_RENDERER=3d npm run test-bench:browser
+IVA_BROWSER_FULL_REMATCH=1 npm run test-bench:browser
+```
+
+The renderer assertion checks the actual race canvas, so a fallback cannot count as 3D. A full-rematch run plays all three additional stages through the existing new-room UI, rather than treating a start as a completed replay. Room size, labelled bot counts and completed-cup counts are recorded explicitly. These newly selectable scopes are authored here; their actual execution and final coordinator acceptance must be recorded on the stable integrated candidate.
