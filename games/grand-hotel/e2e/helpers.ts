@@ -368,7 +368,17 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         }
       }
     } else if (gameId === 'banquet') {
-      if (turns % 5 === 0) {
+      // Leave the final five-second placement lock plus the normal ten-second
+      // click limit and a two-second margin. The round still runs for 40 seconds.
+      const placementWindow = () => controls.evaluateAll(elements => {
+        const panel = elements[0];
+        const clock = panel?.closest('.hotel-app')?.querySelector('.hotel-clock');
+        if (!panel?.getClientRects().length || !clock?.getClientRects().length) return false;
+        const value = clock.textContent?.trim().match(/^(\d+)\s*(?:сек|sec)$/)?.[1];
+        const seconds = value === undefined ? NaN : Number(value);
+        return Number.isInteger(seconds) && seconds > 17 && seconds <= 40;
+      });
+      if (turns % 5 === 0 && await placementWindow()) {
         const dish = controls.getByRole('button', {name:placed ? /^Чашка / : /^Тарелка /});
         if (await clickIfEnabled(dish)) {
           const count=dish.locator('strong');
@@ -376,11 +386,14 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
           if (!inventory.length && await page.locator('.hotel-results').isVisible()) break;
           expect(inventory, 'A live selected dish must expose its inventory').toHaveLength(1);
           const before=Number(inventory[0]);
-          // .60 is inside player 0's sector. The previous initial .54 click
-          // projected inside the forbidden central radius, so it was invalid.
-          await pointOnScene(page, .5, [.60,.57,.63][Math.floor(turns / 5) % 3],true);
-          await expect(count,'A valid scene placement consumes exactly one item from the visible inventory').toHaveText(String(before-1));
-          placed=true;
+          // Selection can consume the input window; recheck before placing.
+          if (await placementWindow()) {
+            // .60 is inside player 0's sector. The previous initial .54 click
+            // projected inside the forbidden central radius, so it was invalid.
+            await pointOnScene(page, .5, [.60,.57,.63][Math.floor(turns / 5) % 3],true);
+            await expect(count,'A valid scene placement consumes exactly one item from the visible inventory').toHaveText(String(before-1));
+            placed=true;
+          }
         }
       }
     } else if (gameId === 'silent-cinema') {
