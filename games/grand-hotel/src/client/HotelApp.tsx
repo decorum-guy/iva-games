@@ -226,8 +226,19 @@ function Hotel({
           );
       } else if (localRef.current) {
         try {
-          applyHotelAction(localRef.current, v.you, { phaseId: v.phaseId, action });
-          setView(getHotelView(localRef.current, v.you));
+          const state = localRef.current;
+          const beforePhase = state.phaseId;
+          applyHotelAction(state, v.you, { phaseId: v.phaseId, action });
+          const nextView = getHotelView(state, v.you);
+          viewRef.current = nextView;
+          setView(nextView);
+          if (state.phaseId !== beforePhase) {
+            try {
+              localStorage.setItem(SAVE, JSON.stringify(state));
+            } catch {
+              /* Play remains usable if storage is full. */
+            }
+          }
         } catch {
           setError(
             word(locale, 'Сейчас это действие недоступно.', 'That action is unavailable now.'),

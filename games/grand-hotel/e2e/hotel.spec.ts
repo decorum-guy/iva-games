@@ -29,6 +29,14 @@ for (const game of GAMES) {
       expect(points.length, 'The real human and computer guests have scores').toBeGreaterThanOrEqual(2);
       for (const point of points) expect(Number.isFinite(Number.parseFloat(point))).toBe(true);
     }
+    if (game.id === 'second-take') {
+      // Ready can enter a non-ticking final phase. Reload must retain that
+      // actual completed evening rather than restore its previous result.
+      await page.reload();
+      await page.getByRole('button', { name:'Продолжить сохранённый вечер', exact:true }).click();
+      await expect(page.locator('.hotel-results .hotel-eyebrow')).toHaveText('НАСТУПИЛО УТРО');
+      await expectRenderedScene(page);
+    }
     // No assertion assumes that this modest player wins or that a cooperative
     // round succeeds. Both genuine outcomes must have a functioning next step.
     await page.getByRole('button', { name:'Ещё один вечер', exact:true }).click();
