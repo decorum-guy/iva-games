@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_PROTOCOL } from '@iva-games/session-kit';
+import { LIVE_PROTOCOL, LiveRateWindow } from '@iva-games/session-kit';
 import { KnockConnection } from '../src/client/network';
+import { FirstPersonControls } from '../src/client/controls';
+import { DEFAULT_SCENE_SETTINGS } from '../src/client/sceneTypes';
 import { applyCommand, connectParticipant, createMission, setInput, stepMission, viewForParticipant } from '../src/core/mission';
 import { KNOCK_CONTENT, KNOCK_RULES, KNOCK_WIRE } from '../src/core/version';
 import type { CommandPayload, CommandReceipt, PlayerInput, PlayerView } from '../src/core/types';
@@ -72,6 +74,67 @@ describe('Knock connection lifecycle and outbox (mocked WebSocket)', () => {
     Object.assign((restored.view as PlayerView).self, { yaw: -2.1, pitch: 0.4 });
     second.receive(restored); vi.advanceTimersByTime(34);
     expect(second.sent[0].payload).toMatchObject({ moveX: 0, moveZ: 0, hand: false, yaw: -2.1, pitch: 0.4 });
+  });
+
+  it('uses a fresh flick aim for Q even when its immediate input exceeds the actual gateway rate window', async () => {
+    class ElementTarget extends EventTarget { focus = vi.fn(); closest(): null { return null; } }
+    class DocumentTarget extends EventTarget { hidden = false; pointerLockElement = null; exitPointerLock = vi.fn(); }
+    const win = new EventTarget(), canvas = new ElementTarget();
+    vi.stubGlobal('window', win); vi.stubGlobal('document', new DocumentTarget()); vi.stubGlobal('HTMLElement', ElementTarget);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const state = createMission({ settings: { tutorial: true }, participants: [
+      { participantId: 'seat-a', displayName: 'A', kind: 'human' },
+      { participantId: 'seat-b', displayName: 'B', kind: 'human' },
+    ] });
+    const epoch = connectParticipant(state, 'seat-a');
+    state.phase = 'active'; state.tutorial!.step = 2;
+    state.actors[0].position = { x: .75, y: 0, z: 16.8 };
+    connection.start(); const socket = MockWebSocket.instances[0], window = new LiveRateWindow(30);
+    const deliverSnapshot = () => {
+      const view = viewForParticipant(state, 'seat-a');
+      socket.receive({ ...snapshot(), tick: state.tick, lastAcceptedSeq: view.self.acknowledgedSeq, view });
+    };
+    deliverSnapshot();
+    // Thirty normal timer frames already occupy the real sliding gateway window.
+    vi.advanceTimersByTime(1020);
+    for (const frame of socket.sent) {
+      expect(window.take((Number(frame.seq) + 1) * 34)).toBe(true);
+      setInput(state, 'seat-a', { ...(frame.payload as PlayerInput), seq: Number(frame.seq), controllerEpoch: epoch });
+    }
+    deliverSnapshot();
+    let consumed = socket.sent.length;
+    let command: Promise<CommandReceipt> | undefined;
+    const controls = new FirstPersonControls(canvas as unknown as HTMLCanvasElement, () => ({ ...DEFAULT_SCENE_SETTINGS, pointerLock: false }), {
+      beforeAction: value => connection.input({ ...value, hand: value.interact }),
+      action: kind => { if (kind === 'knock') command = connection.command({ type: 'knock' }); },
+      pointerLock: () => {}, gesture: () => {},
+    });
+    try {
+      controls.setActive(true);
+      controls.look(Math.PI / 2 / .0022, 170);
+      const key = new Event('keydown', { cancelable: true }); Object.assign(key, { code: 'KeyQ' }); win.dispatchEvent(key);
+      // No rAF/input timer has sampled the flick. Its immediate extra input is
+      // dropped by the real rate limiter; the command must not use the old yaw.
+      const immediate = socket.sent.slice(consumed);
+      expect(immediate).toHaveLength(1); expect(immediate[0].type).toBe('input');
+      expect(window.take(1020)).toBe(false); consumed = socket.sent.length;
+      vi.advanceTimersByTime(34);
+      for (const frame of socket.sent.slice(consumed)) {
+        expect(frame.type).toBe('input'); expect(window.take(1054)).toBe(true);
+        setInput(state, 'seat-a', { ...(frame.payload as PlayerInput), seq: Number(frame.seq), controllerEpoch: epoch });
+      }
+      consumed = socket.sent.length; deliverSnapshot();
+      for (const frame of socket.sent.slice(consumed)) {
+        if (frame.type === 'command') {
+          const result = applyCommand(state, 'seat-a', { actionId: String(frame.actionId), controllerEpoch: epoch,
+            payload: (frame.payload as { payload: CommandPayload }).payload });
+          socket.receive({ ...base, epoch: 'epoch-first-0001', type: 'receipt', actionId: frame.actionId, result });
+        }
+      }
+      await expect(command).resolves.toMatchObject({ ok: true });
+      expect(state.events.some(event => event.type === 'resonator' && event.actorId === 'seat-a')).toBe(true);
+      stepMission(state); expect(state.tutorial!.step).toBe(3);
+    } finally { controls.destroy(); }
   });
 
   it('does not establish scope from non-object, inconsistent or incomplete snapshots', () => {

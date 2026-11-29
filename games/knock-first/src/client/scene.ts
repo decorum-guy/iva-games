@@ -171,6 +171,7 @@ export class KnockWorld implements SceneHandle {
     this.scene.add(this.doorLight);
     this.audio = new KnockAudio(() => this.settings, caption => this.callbacks.caption(caption));
     this.controls = new FirstPersonControls(this.renderer.domElement, () => this.settings, {
+      beforeAction: input => this.callbacks.input(input),
       action: (action, down) => this.callbacks.action(action, down),
       pointerLock: locked => this.callbacks.pointerLock(locked),
       gesture: () => { void this.audio.unlock(); },

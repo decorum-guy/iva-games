@@ -198,7 +198,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   const otherHolder = heldBattery?.holders.find(holder => holder && holder !== view?.self.id);
   const otherCarrier = view?.team.find(member => member.id === otherHolder);
   const carryFeedback = heldBattery?.obstruction ? label(CARRY_FEEDBACK[heldBattery.obstruction], lang)
-    : heldBattery ? otherHolder ? `${t('Вторая рукоять: ', 'Other handle: ')}${otherCarrier?.name ?? t('Напарник', 'Partner')}` : t('Свободна дальняя рукоять', 'Far handle is free') : '';
+    : heldBattery ? otherHolder ? `${t('Вторая рукоять: ', 'Other handle: ')}${otherCarrier ? crewName(otherCarrier, lang) : t('Напарник', 'Partner')}` : t('Свободна дальняя рукоять', 'Far handle is free') : '';
   const tutorialSenses = view?.tutorial?.step === 0;
   const touchLesson: [string, string][] = [
     ['Включите звук или подписи.', 'Enable sound or captions.'],
