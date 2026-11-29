@@ -1,3 +1,5 @@
+import { buildPracticalLights, type PracticalLight } from './practicalLights';
+import { createOwnBoot, createOwnJacket, createOwnTrouser } from './ownBody';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -113,6 +115,9 @@ export class KnockWorld implements SceneHandle {
   private resonatorContacts = new Map<string, THREE.Object3D>();
   private socketLights: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] = [];
   private lamps: THREE.PointLight[] = [];
+  private practicalSources:PracticalLight[]=[];
+  private lampAssignments:string[]=[];
+  private bodyBounce=new THREE.PointLight('#b7c7c5',.35,1.8,2);
   private handFill=new THREE.PointLight('#e2d2ba',2,1.1,2);
   private doorLight=new THREE.PointLight('#d9a46e',0,2.4,2);
   private torchSpill=new THREE.PointLight('#c4cfca',1.2,2.1,2);
@@ -122,6 +127,8 @@ export class KnockWorld implements SceneHandle {
   private handPulseAt = -10;
   private knockContact: { position: THREE.Vector3; normal: THREE.Vector3 } | null = null;
   private motionSpeed = 0;
+  private footPhase=0;
+  private footMotion=0;
   private handClearance = 1;
   private viewmodelDepthScale = { value: 1 };
   private clearanceRay = new THREE.Ray();
@@ -137,7 +144,7 @@ export class KnockWorld implements SceneHandle {
     this.renderer.setClearColor('#03090d', 1); this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.25;
     this.renderer.info.autoReset = false;
-    this.renderer.shadowMap.enabled = settings.quality === 'high'; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = settings.quality === 'high'; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.tabIndex = 0;
     this.renderer.domElement.setAttribute('aria-label', settings.language === 'ru' ? 'Вид от первого лица. WASD — движение, мышь — обзор.' : 'First-person view. WASD to move, mouse to look.');
     this.renderer.domElement.dataset.knockScene = 'true';
@@ -149,12 +156,14 @@ export class KnockWorld implements SceneHandle {
     this.scene.add(new THREE.HemisphereLight('#6c9499', '#101d20', 0.15));
     const fill = this.handFill; fill.position.set(-0.2, 0.15, -0.1); fill.layers.set(1); this.camera.add(fill); const handAmbient=new THREE.HemisphereLight('#adc1c7','#243139',.65); handAmbient.layers.set(1); this.scene.add(handAmbient);
     this.flashlight.position.set(0.1, -0.15, -0.1); this.flashlight.target.position.set(0, -0.1, -1);
-    this.flashlight.castShadow = settings.quality === 'high'; this.flashlight.shadow.mapSize.set(512, 512);
+    this.flashlight.castShadow = settings.quality === 'high'; this.flashlight.shadow.mapSize.set(1024, 1024);
     this.flashlight.shadow.camera.near = 0.04; this.flashlight.shadow.bias = -0.001;
     this.camera.add(this.flashlight, this.flashlight.target);
     // Diffuse spill from the same near torch: below the narrow beam, inside its
     // existing 2.6m reach. It never makes an absent PlayerView model visible.
     this.torchSpill.position.set(.1,-.38,-.12);this.camera.add(this.torchSpill);
+    // Weak reflected light below the near torch, within its existing reach.
+    this.camera.add(this.bodyBounce);
     for (let i = 0; i < 4; i++) { const lamp = new THREE.PointLight('#d9a46e', 0, 6, 2); this.scene.add(lamp); this.lamps.push(lamp); }
     this.scene.add(this.doorLight);
     this.audio = new KnockAudio(() => this.settings, caption => this.callbacks.caption(caption));
@@ -165,6 +174,7 @@ export class KnockWorld implements SceneHandle {
     });
     this.controls.setLook(view.self.yaw, view.self.pitch);
     this.buildGeometry(); this.scene.add(buildArchitecture(this.level, this.worldMaterials)); this.buildSigns(); this.buildFootprint();
+    const practical=buildPracticalLights(this.level);this.scene.add(practical.group);this.practicalSources=practical.sources;
     void document.fonts.ready.then(() => { if (this.alive) this.buildSigns(); });
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
@@ -340,10 +350,10 @@ export class KnockWorld implements SceneHandle {
       const there = this.level.zones.find(z => z.id === (fromA ? portal.b : portal.a))!;
       const entry = fromA ? portal.aPoint : portal.bPoint;
       const inward = vector(here.center).sub(vector(entry)).normalize();
-      const sign = makePhysicalSign(`${there.id}  ${there.name[this.settings.language]}`, there.safe ? (ru ? 'БЕЗОПАСНАЯ ГРАНИЦА' : 'SAFE BOUNDARY') : (ru ? 'АРХИВНЫЙ КОМПЛЕКС' : 'ARCHIVE COMPLEX'), there.safe ? '#e6be80' : '#d5e0d6');
+      const sign = makePhysicalSign(`${there.id}  ${there.name[this.settings.language]}`, there.safe ? (ru ? 'БЕЗОПАСНАЯ ГРАНИЦА' : 'SAFE BOUNDARY') : (ru ? 'АРХИВНЫЙ КОМПЛЕКС' : 'ARCHIVE COMPLEX'), there.safe ? '#e6be80' : '#d5e0d6',1.15,`${here.id}  ${here.name[this.settings.language]}`);
       sign.position.set(entry.x + inward.x * 0.25, entry.y + 2.62, entry.z + inward.z * 0.25);
       sign.rotation.y = Math.atan2(inward.x, inward.z);
-      for(const x of [-.62,.62]) this.addBox(sign,{x:.035,y:.23,z:.035},{x,y:.43,z:-.045},this.worldMaterials.dark);
+      for(const x of [-.42,.42]) this.addBox(sign,{x:.035,y:.23,z:.035},{x,y:.34,z:-.045},this.worldMaterials.dark);
       this.signs.add(sign);
     }
     for (const resonator of this.level.resonators) {
@@ -362,25 +372,13 @@ export class KnockWorld implements SceneHandle {
   }
 
   private buildFootprint(): void {
-    for (const x of [-0.11, 0.11]) this.addBox(this.footprint, { x: 0.14, y: 0.12, z: 0.3 }, { x, y: 0.08, z: 0.06 }, this.worldMaterials.dark);
+    for(const x of [-.11,.11]){
+      const boot=createOwnBoot();boot.position.set(x,.08,.18);this.footprint.add(boot);
+    }
     for (const x of [-0.12, 0.12]) {
-      const trouser = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.72, 16, 1, true), this.worldMaterials.cloth); trouser.position.set(x, 0.5, 0.07); this.footprint.add(trouser);
+      const trouser = createOwnTrouser(this.worldMaterials.cloth); trouser.position.set(x, 0.5, 0.19); this.footprint.add(trouser);
     }
-    // A rounded cloth waist behind the eye plane; the old metal box exposed
-    // a bright flat roof across the camera whenever the player looked down.
-    const waistProfile=[[0,.78],[.22,.78],[.23,.84],[.20,.94],[.168,.99],[.18,1.08],[.18,1.2],[.17,1.32],[.14,1.43],[.10,1.50],[0,1.50]].map(([r,y])=>new THREE.Vector2(r,y));
-    const waist=new THREE.Mesh(new THREE.LatheGeometry(waistProfile,24),this.worldMaterials.cloth);
-    const clothVertices=waist.geometry.attributes.position;
-    for(let i=0;i<clothVertices.count;i++){const y=clothVertices.getY(i);clothVertices.setZ(i,clothVertices.getZ(i)*.58+.08+Math.max(0,y-1.0)*.55);}
-    waist.geometry.computeVertexNormals();
-    const proneGeometry=waist.geometry.clone(),proneVertices=proneGeometry.attributes.position;
-    for(let i=0;i<proneVertices.count;i++){
-      const y=clothVertices.getY(i),depth=clothVertices.getZ(i)-.08-Math.max(0,y-1)*.55;
-      proneVertices.setXYZ(i,clothVertices.getX(i),.14+depth*.7,.32+1.5-y);
-    }
-    proneGeometry.computeVertexNormals();
-    waist.geometry.morphAttributes.position=[proneVertices];waist.geometry.morphAttributes.normal=[proneGeometry.attributes.normal];waist.updateMorphTargets();
-    waist.name='own-cloth-body';waist.castShadow=waist.receiveShadow=true;this.footprint.add(waist);
+    this.footprint.add(createOwnJacket(this.worldMaterials.cloth));
     this.scene.add(this.footprint);
   }
 
@@ -656,9 +654,9 @@ export class KnockWorld implements SceneHandle {
     for (const line of this.echoSurfaces.values()) line.visible = false;
     for (const line of this.doorEchoes.values()) line.visible = false;
     for (const echo of this.view.echoes) for (const cluster of echo.clusters) {
-      const line = this.echoSurfaces.get(cluster.id); if (!line || time < cluster.arrivalAt - 0.2 || time > cluster.expiresAt + 0.15) continue;
+      const line = this.echoSurfaces.get(cluster.id); if (!line || time < cluster.arrivalAt || time > cluster.expiresAt) continue;
       if (line.visible && line.material.uniforms.uArrival.value > cluster.arrivalAt) continue;
-      line.visible = true; line.material.uniforms.uTime.value = time; line.material.uniforms.uArrival.value = cluster.arrivalAt;
+      line.visible = true; line.material.uniforms.uTime.value = time; line.material.uniforms.uArrival.value = cluster.arrivalAt; line.material.uniforms.uExpiry.value=cluster.expiresAt;
       line.material.uniforms.uSource.value.copy(vector(echo.source));
       line.material.uniforms.uStrength.value = this.settings.softEcho ? (this.settings.contrast ? 0.85 : 0.65) : (this.settings.contrast ? 1.25 : 1);
     }
@@ -666,9 +664,9 @@ export class KnockWorld implements SceneHandle {
       const portal = this.level.portals.find(p => p.id === id)!;
       const near = this.level.echoClusters.filter(c => Math.hypot(c.center.x - portal.position.x, c.center.z - portal.position.z) < 2.6).map(c => c.id);
       for (const echo of this.view.echoes) {
-        const cluster = echo.clusters.find(c => near.includes(c.id) && time >= c.arrivalAt - 0.2 && time <= c.expiresAt);
+        const cluster = echo.clusters.find(c => near.includes(c.id) && time >= c.arrivalAt && time <= c.expiresAt);
         if (!cluster) continue;
-        line.visible = true; line.material.uniforms.uTime.value = time; line.material.uniforms.uArrival.value = cluster.arrivalAt;
+        line.visible = true; line.material.uniforms.uTime.value = time; line.material.uniforms.uArrival.value = cluster.arrivalAt; line.material.uniforms.uExpiry.value=cluster.expiresAt;
         line.material.uniforms.uSource.value.copy(vector(echo.source)); line.material.uniforms.uStrength.value = this.settings.softEcho ? 0.8 : 1;
       }
     }
@@ -824,24 +822,52 @@ export class KnockWorld implements SceneHandle {
     const bob = moving && !this.settings.reducedMotion && !this.view.self.carrying ? Math.sin(now * (input.run ? 0.012 : 0.008)) * 0.004 : 0;
     this.camera.position.copy(this.ownPosition).add(new THREE.Vector3(0, this.eyeHeight + bob, 0));
     this.camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
+    // The lamp is fixed ahead of the upper body. Looking down aims the beam,
+    // but must not rotate its source behind the chest and cast a false halo.
+    this.flashlight.position.set(.1,-.15,-.12).applyAxisAngle(new THREE.Vector3(1,0,0),-input.pitch);
+    this.torchSpill.position.set(.1,-.38,-.12).applyAxisAngle(new THREE.Vector3(1,0,0),-input.pitch);
+    this.bodyBounce.position.set(0,-.28,-.18).applyAxisAngle(new THREE.Vector3(1,0,0),-input.pitch);
     const fov = Math.max(52, Math.min(74, this.settings.fov)); if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.audio.listener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, input.yaw, input.pitch);
     const bodyYaw=this.carryFacing(this.view.self)??input.yaw;
     this.footprint.position.copy(this.ownPosition);this.footprint.rotation.set(0,bodyYaw,0);
+    this.footPhase+=this.motionSpeed*delta*Math.PI*2/1.15;
+    this.footMotion=THREE.MathUtils.damp(this.footMotion,moving&&this.view.self.status==='active'?Math.min(1,this.motionSpeed/1.4):0,12,delta);
     this.footprint.children.forEach((part,index)=>{
-      if(index<2){part.position.y=THREE.MathUtils.lerp(.08,.1,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.06,1.65,this.proneBlend);}
-      else if(index<4){part.position.y=THREE.MathUtils.lerp(.5,.12,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.07,1.15,this.proneBlend);part.rotation.x=Math.PI/2*this.proneBlend;}
+      const phase=this.footPhase+(index%2)*Math.PI;
+      const stride=Math.sin(phase)*this.footMotion*(1-this.proneBlend),lift=Math.max(0,Math.cos(phase))*this.footMotion*(1-this.proneBlend);
+      if(index<2){part.position.y=THREE.MathUtils.lerp(.08,.1,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.18,1.65,this.proneBlend)+stride*.16;part.position.y+=lift*.055;part.rotation.x=-stride*.10;}
+      else if(index<4){part.position.y=THREE.MathUtils.lerp(.5,.12,this.proneBlend);part.position.z=THREE.MathUtils.lerp(.19,1.15,this.proneBlend);part.rotation.x=Math.PI/2*this.proneBlend;
+        if(part instanceof THREE.Mesh&&part.morphTargetInfluences){part.morphTargetInfluences[0]=Math.max(0,stride);part.morphTargetInfluences[1]=Math.max(0,-stride);part.morphTargetInfluences[2]=lift;}
+      }
       else if(part instanceof THREE.Mesh&&part.morphTargetInfluences)part.morphTargetInfluences[0]=this.proneBlend;
     });
     this.footprint.visible=input.pitch<-.8;
-    const nearest = this.level.zones.flatMap(zone => zone.safe
-      ? [-1,1].flatMap(x=>[-1,1].map(z=>({zone,at:new THREE.Vector3(zone.center.x+x*3,zone.center.y+2.8,zone.center.z+z*3)})))
-      : [{zone,at:vector(zone.center).add(new THREE.Vector3(0,2.65,0))}])
-      .map(light=>({...light,distance:light.at.distanceTo(this.camera.position)})).sort((a,b)=>a.distance-b.distance);
+    const lightGaze=this.camera.getWorldDirection(new THREE.Vector3());
+    const nearest=this.practicalSources.map(source=>{
+      const offset=source.position.clone().sub(this.camera.position),distance=offset.length();
+      const facing=offset.dot(lightGaze)/Math.max(.01,distance);
+      // Keep a nearby visible practical in the low-quality budget instead of
+      // spending both slots behind the player. Assignment hysteresis avoids
+      // flickering between equidistant fittings during small head movements.
+      const score=distance*(1+1.8*Math.max(0,-facing))*(this.lampAssignments.includes(source.id)?.88:1);
+      return {source,distance,score};
+    }).filter(light=>light.distance<14).sort((a,b)=>a.score-b.score);
+    const desired=nearest.slice(0,this.settings.quality==='high'?4:2);
+    const reserved=new Set(this.lampAssignments.filter(id=>desired.some(light=>light.source.id===id)));
     this.lamps.forEach((lamp,index)=>{
-      const light=nearest[index]; const active=!!light && light.distance<14 && (this.settings.quality==='high'||index<2);
-      lamp.intensity=active?(light.zone.safe?16:10):0;
-      if(light){lamp.position.copy(light.at);lamp.distance=light.zone.safe?8:5;}
+      let selected=desired.find(light=>light.source.id===this.lampAssignments[index]);
+      if(!selected){selected=desired.find(light=>!reserved.has(light.source.id));if(selected)reserved.add(selected.source.id);}
+      const enabled=!!selected;
+      if(!selected||!enabled){lamp.intensity=THREE.MathUtils.damp(lamp.intensity,0,12,delta);return;}
+      const source=selected.source;
+      if(this.lampAssignments[index]!==source.id){
+        lamp.intensity=THREE.MathUtils.damp(lamp.intensity,0,18,delta);
+        if(lamp.intensity>.03)return;
+        this.lampAssignments[index]=source.id;lamp.position.copy(source.position);lamp.distance=source.reach;
+      }
+      const fade=source.safe?1:1-THREE.MathUtils.smoothstep(selected.distance,10,14);
+      lamp.intensity=THREE.MathUtils.damp(lamp.intensity,source.intensity*fade,10,delta);
     });
     const nearDoor=this.view.doors.map(door=>this.level.portals.find(p=>p.id===door.id)!).filter(Boolean)
       .map(portal=>({portal,distance:Math.hypot(portal.position.x-this.ownPosition.x,portal.position.z-this.ownPosition.z)})).sort((a,b)=>a.distance-b.distance)[0];
@@ -850,8 +876,6 @@ export class KnockWorld implements SceneHandle {
       const toward=this.ownPosition.clone().sub(vector(nearDoor.portal.position));toward.y=0;toward.normalize();
       this.doorLight.position.copy(vector(nearDoor.portal.position)).addScaledVector(toward,.35);this.doorLight.position.y+=2.35;
     }
-    const closeResonator=this.level.resonators.find(r=>vector(r.position).distanceTo(this.camera.position)<4 && this.level.zones.find(z=>z.id===r.zoneId)?.safe);
-    if(closeResonator){const lamp=this.lamps[3];lamp.position.copy(vector(closeResonator.position)).add(new THREE.Vector3(-.6,1,.2));lamp.intensity=8;lamp.distance=2.6;}
     for (const [id, group] of this.propZones) {
       const zone = this.level.zones.find(z => z.id === id)!; group.visible = Math.hypot(zone.center.x - this.ownPosition.x, zone.center.z - this.ownPosition.z) < (this.settings.quality === 'low' ? 23 : 35);
     }

@@ -16,7 +16,7 @@ export function createWorldMaterials(): Record<string, THREE.MeshStandardMateria
   const clothNormal=loader.load('/knock-first/textures/glove-fabric-normal.png');
   for(const texture of [clothColor,clothNormal]){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,2);}
   return {
-    cloth:new THREE.MeshStandardMaterial({map:clothColor,normalMap:clothNormal,normalScale:new THREE.Vector2(.35,.35),color:'#20353d',roughness:.96,metalness:0}),
+    cloth:new THREE.MeshStandardMaterial({map:clothColor,normalMap:clothNormal,normalScale:new THREE.Vector2(.35,.35),color:'#72878b',roughness:.96,metalness:0}),
     concrete: surface('concrete', .02), metal: surface('metal', .45),
     archive: surface('archive', .03), floor: surface('floor', .1),
     water: new THREE.MeshStandardMaterial({ color: '#24464b', roughness: 0.28, metalness: 0.28, transparent: true, opacity: 0.75 }),
@@ -54,10 +54,10 @@ export function makeActorCaption(text: string): THREE.Mesh<THREE.PlaneGeometry, 
 export function createEchoMaterial(): THREE.ShaderMaterial {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: -100 }, uArrival: { value: 1000 }, uSource: { value: new THREE.Vector3() }, uCenter: { value: new THREE.Vector3() }, uStrength: { value: 0.8 }, uBounds: { value: new THREE.Vector4(-1e5,-1e5,1e5,1e5) }, uMask: { value: white } },
+    uniforms: { uTime: { value: -100 }, uArrival: { value: 1000 }, uExpiry: { value: -1000 }, uSource: { value: new THREE.Vector3() }, uCenter: { value: new THREE.Vector3() }, uStrength: { value: 0.8 }, uBounds: { value: new THREE.Vector4(-1e5,-1e5,1e5,1e5) }, uMask: { value: white } },
     vertexShader: `varying vec3 vWorld; varying vec3 vNormal; void main(){vec4 world=modelMatrix*vec4(position,1.);vWorld=world.xyz;vNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*world;}`,
-    fragmentShader: `varying vec3 vWorld; varying vec3 vNormal; uniform float uTime; uniform float uArrival; uniform float uStrength; uniform vec3 uSource; uniform vec3 uCenter; uniform sampler2D uMask; uniform vec4 uBounds;
-      void main(){float offset=(length(vWorld-uSource)-length(uCenter-uSource))/18.;float age=uTime-uArrival-offset;
+    fragmentShader: `varying vec3 vWorld; varying vec3 vNormal; uniform float uTime; uniform float uArrival; uniform float uExpiry; uniform float uStrength; uniform vec3 uSource; uniform vec3 uCenter; uniform sampler2D uMask; uniform vec4 uBounds;
+      void main(){if(uTime<uArrival||uTime>uExpiry)discard;float offset=(length(vWorld-uSource)-length(uCenter-uSource))/18.;float age=uTime-uArrival-offset;
       // A soft travelling wash on the actual surface, never its triangulation.
       float front=smoothstep(0.,.025,age)*(1.-smoothstep(.055,.22,age));
       float tail=smoothstep(0.,.05,age)*(1.-smoothstep(.12,.6,age));
@@ -76,7 +76,7 @@ export function createEchoMaterial(): THREE.ShaderMaterial {
 }
 
 /** Enamel label with thickness, rolled rim and fasteners; not a floating HUD. */
-export function makePhysicalSign(text: string, small = '', color = '#e9dcc3', width = 1.7): THREE.Group {
+export function makePhysicalSign(text: string, small = '', color = '#e9dcc3', width = 1.7, backText?: string): THREE.Group {
   const root=new THREE.Group(); const height=width*192/512;
   const face=makeSign(text,small,color); const map=face.material.map;
   face.material.dispose();
@@ -89,6 +89,11 @@ export function makePhysicalSign(text: string, small = '', color = '#e9dcc3', wi
   for(const x of [-1,1]) for(const y of [-1,1]){
     const screw=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.008,8),screwMaterial);
     screw.rotation.x=Math.PI/2;screw.position.set(x*(width/2-.018),y*(height/2-.017),.022);root.add(screw);
+  }
+  if(backText){
+    const rear=makeSign(backText,'',color),rearMap=rear.material.map;rear.material.dispose();rear.geometry.dispose();
+    const printedBack=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshStandardMaterial({map:rearMap,roughness:.78,metalness:.1}));
+    printedBack.position.z=-.0185;printedBack.rotation.y=Math.PI;root.add(printedBack);
   }
   return root;
 }

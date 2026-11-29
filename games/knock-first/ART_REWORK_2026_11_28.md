@@ -10,6 +10,95 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November: near architecture, own clothing and strict echo interval
+
+This is an intermediate renderer checkpoint, **not final art acceptance**. The
+coordinator separately completed an ordinary Archive/Calm expedition on
+`ac9046f`: full/allEvacuated, 2/2 batteries and 2/2 people, including his own
+second delivery. That historical functional pass used the earlier b50 light.
+The present branch imports his battery collision, tutorial Listener removal,
+waypoint effort, stale-feedback and idle-carry corrections through `7ad9e49`.
+
+- Added instanced caged lamps on public corridor architecture. Four high / two
+  low local sources are selected by distance and facing, with stable assignments
+  and fading. A low-quality comparison caught both slots being spent behind the
+  camera; the corrected selection keeps the nearby visible fitting effective.
+  No hidden entity position, view distance or server rule is changed.
+- The near torch source stays ahead of the body when looking down, while its
+  aim follows pitch. A weak short-range reflected source preserves own cloth
+  readability near an actor. High shadows use PCF soft filtering and a 1024 map.
+  This addresses the previous body-shaped floor shadow; it does not disable
+  actor contact or remove the first-person body.
+- Replaced the smooth rotational torso with an open-neck flattened sewn jacket,
+  then reduced its forward extent after reviewing the extreme downward view.
+  Replaced rectangular soles and capped leg cylinders with rounded boot lasts,
+  toe seams/laces and continuous ankle-to-hip cloth. Separate foot/leg morphs
+  follow measured movement and settle on stopping; the camera does not ride on
+  this gait. External operative, hero hands, striker and their GLBs are intact.
+- Overhead signs are smaller physical double-sided labels; their back no longer
+  presents a large blank green rectangle.
+- Echo meshes and the fragment shader both enforce exact supplied arrival and
+  expiry. Softness remains inside that interval. A real GPU pixel probe tested
+  before/inside/after the interval on stationary and translated surfaces: zero
+  non-black pixels outside in all four boundary cases, nonzero inside. This is
+  an isolated shader test, **not a successful live moving-door test**.
+
+Actual-client evidence in ignored `.qa/art`, 1280×800, ANGLE Metal Apple M5:
+`carry-new-core-pair.png`, `carry-new-core-carry.png`,
+`carry-new-core-fall-0.png` through `-7.png`, `carry-new-core-rescue.png` and
+`jamb-client/page@f7ff3f812217305915b78907fc69c418.webm`. A fresh real lesson
+reached 09/10 through paired carry, movement, release, fall and E2700 rescue;
+this was an addressed contact repeat, not another full lesson. Full frames and
+an extracted motion contact sheet were inspected; hands/tool stayed whole.
+The later `carry-body-final-{idle,walk,stop,side,down}.png` and its recording
+repeat downward view, backward movement, stop and turn after the own-body edits.
+A door/echo navigation attempt hit the side geometry and produced wall Q;
+it is explicitly not counted as moving-door acceptance.
+
+`route-light-{archive,pump,relay}-{high,low}.png` are labelled renderer fixtures
+with public geometry, a synthetic camera and no actors. They exercise all three
+route ramps/passages, not three completed live expeditions. Prone helper and
+Listener fixtures separately inspect the new own clothing at low camera height.
+The earlier large black cap did not recur in the inspected floor/side views.
+
+Addressed validation: 26 rig/projection/acoustics tests passed; TypeScript,
+scoped ESLint, portal/platform builds and diff checks passed. A first test invocation used the platform
+config (which excludes Knock) and found no files; the reported 26 uses the proper
+Knock config. Temporary fixture entrypoints are removed from the product tree.
+
+Limited performance probe: Chromium, **ANGLE Metal Apple M5**, 1280×800;
+2.3-second warm-up then eight seconds per static fixture, no concurrent Blender
+or other game browser. Values below are maximum observed draw/triangle counts
+(including passes) and maximum rolling rAF frame-p95, not GPU timer queries or
+an all-game FPS guarantee. No page errors were observed. Raw samples:
+`.qa/art/light-perf.json`.
+
+| Fixture | Quality | Draw calls | Triangles | rAF p95 ms |
+| --- | --- | ---: | ---: | ---: |
+| Archive passage | high | 228 | 664724 | 16.8 |
+| Archive passage | low | 202 | 383100 | 16.8 |
+| Pump ramp | high | 188 | 837134 | 16.8 |
+| Pump ramp | low | 142 | 441550 | 16.8 |
+| Relay ramp | high | 85 | 637192 | 16.8 |
+| Relay ramp | low | 75 | 382108 | 16.8 |
+| Prone, close helper | high | 38 | 616612 | 16.8 |
+| Prone, permitted Listener | high | 38 | 606236 | 16.8 |
+
+Final own-body motion recording:
+`.qa/art/jamb-client/page@25341a361f80d7ddc3041b0e7fa1c718.webm`.
+The full down/stop frame and extracted sequence were inspected after the boot
+and continuous-leg edits. This short backward step is not all locomotion modes.
+
+Reference audit: re-opened the full Engineering Corridor gameplay image from
+[Paul David Abbott's Alien Isolation portfolio](https://www.pauldavidabbott.co.uk/alien-isolation)
+and the existing Amnesia/Metro references. Our nearby doorway and wall now have
+physical light and readable edges, but distant composition, surface variety and
+room lighting still do not meet that reference quality. No reference assets were
+copied. **Open:** independent review of this checkpoint, full actual route/low
+passes, moving-door echo, Listener art/motion review, honest new landing cover,
+and the remaining environment finish. Do not describe this checkpoint as a
+finished game or authorize main/production from it.
+
 ## 29 November: battery materials and surface echo — first follow-up
 
 Historical acceptance evidence: the coordinator personally completed all ten
