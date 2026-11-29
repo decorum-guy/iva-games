@@ -77,7 +77,9 @@
     "knock-first:test": "vitest run --project knock-first",
     "knock-first:load": "vitest run --config games/knock-first/vitest.load.config.ts",
     "knock-first:assets": "python3 games/knock-first/assets-src/generate_media.py",
-    "knock-first:assets:check": "python3 games/knock-first/assets-src/validate_assets.py"
+    "knock-first:assets:check": "python3 games/knock-first/assets-src/validate_assets.py",
+    "knock-first:audio:review": "vite --config games/knock-first/vite.audio-review.config.ts",
+    "knock-first:audio:build": "vite build --config games/knock-first/vite.audio-review.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
