@@ -234,21 +234,28 @@ export class HotelArt {
     width = 2,
   ): THREE.Sprite {
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 112;
     const c = canvas.getContext('2d')!;
+    const labelText = text.slice(0, 29);
+    const font = '600 40px Inter, sans-serif';
+    c.font = font;
+    canvas.width = Math.ceil(Math.max(88, Math.min(740, c.measureText(labelText).width + 40)));
+    canvas.height = 76;
+    // Constant text density keeps a short object caption and a guest's name
+    // readable at the normal camera distance; the old fixed 512px canvas
+    // squeezed some captions to only three or four display pixels in height.
+    const worldWidth = Math.max(width * 0.35, canvas.width / 200);
     c.fillStyle = background;
     c.beginPath();
-    c.roundRect(6, 10, 500, 90, 16);
+    c.roundRect(3, 3, canvas.width - 6, canvas.height - 6, 10);
     c.fill();
     c.strokeStyle = color;
     c.lineWidth = 2;
     c.stroke();
     c.fillStyle = color;
-    c.font = '600 34px Georgia, serif';
+    c.font = font;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(text.slice(0, 29), 256, 56, 464);
+    c.fillText(labelText, canvas.width / 2, canvas.height / 2, canvas.width - 32);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     this.textures.add(texture);
@@ -256,10 +263,11 @@ export class HotelArt {
       map: texture,
       depthWrite: false,
       transparent: true,
+      toneMapped: false,
     });
     this.materials.set(`label:${material.uuid}`, material);
     const s = new THREE.Sprite(material);
-    s.scale.set(width, (width * 112) / 512, 1);
+    s.scale.set(worldWidth, (worldWidth * canvas.height) / canvas.width, 1);
     s.renderOrder = 10;
     return s;
   }

@@ -8,6 +8,7 @@ import {
   emit,
   entity,
   move,
+  publicArena,
   random,
   spreadPlayers,
 } from '../game-utils';
@@ -634,8 +635,13 @@ interface Swing {
 interface ChandelierData {
   anchors: Anchor[];
   gates: number[];
+  handHeight?: number;
 }
-const SWING_HAND_HEIGHT = 0.65;
+// The rope meets the raised palms, not the guest's waist. Keep this exported
+// attachment shared with the presentation pose; feet remain the player origin.
+export const CHANDELIER_HAND_HEIGHT = 1.48;
+const LEGACY_SWING_HAND_HEIGHT = 0.65;
+const SWING_ANCHOR_HEIGHT = 4.6 + CHANDELIER_HAND_HEIGHT - LEGACY_SWING_HAND_HEIGHT;
 const SWING_GRAPPLE_REACH = 3.4;
 const SWING_MAX_SPEED = 2.6;
 const SWING_PUMP_ACCELERATION = 1.8;
@@ -647,16 +653,27 @@ const BALCONY_TOP = -0.1;
 const SWING_BODY_RADIUS = 0.34;
 const SWING_BODY_BOTTOM = 0.34;
 const SWING_BODY_TOP = 1.24;
+function chandelierData(a: Arena): ChandelierData {
+  const d = data<ChandelierData>(a);
+  // Old local/server checkpoints store the lower suspension points. Translating
+  // both ends equally preserves their saved positions, lengths and momentum.
+  if (d.handHeight !== CHANDELIER_HAND_HEIGHT) {
+    const offset = CHANDELIER_HAND_HEIGHT - (d.handHeight ?? LEGACY_SWING_HAND_HEIGHT);
+    for (const anchor of d.anchors) anchor.y += offset;
+    d.handHeight = CHANDELIER_HAND_HEIGHT;
+  }
+  return d;
+}
 function constrainSwingRope(p: GamePlayer, anchors: Anchor[]) {
   const s = playerData<Swing>(p);
   const q = anchors.find((anchor) => anchor.id === s.anchor && !anchor.broken);
   if (!q) return;
-  const dx = p.x - q.x, dy = p.y + SWING_HAND_HEIGHT - q.y, dz = p.z - q.z;
+  const dx = p.x - q.x, dy = p.y + CHANDELIER_HAND_HEIGHT - q.y, dz = p.z - q.z;
   const length = Math.hypot(dx, dy, dz) || 1;
   if (length <= s.length) return;
   const nx = dx / length, ny = dy / length, nz = dz / length;
   p.x = q.x + nx * s.length;
-  p.y = q.y + ny * s.length - SWING_HAND_HEIGHT;
+  p.y = q.y + ny * s.length - CHANDELIER_HAND_HEIGHT;
   p.z = q.z + nz * s.length;
   const outward = Math.max(0, p.vx * nx + p.vy * ny + p.vz * nz);
   p.vx -= outward * nx;
@@ -725,11 +742,11 @@ function resolveSwingContacts(
   }
 }
 function anchorDistance(p: GamePlayer, q: Anchor) {
-  return Math.hypot(p.x - q.x, p.y + SWING_HAND_HEIGHT - q.y, p.z - q.z);
+  return Math.hypot(p.x - q.x, p.y + CHANDELIER_HAND_HEIGHT - q.y, p.z - q.z);
 }
 function grapple(a: Arena, p: GamePlayer, target: string) {
   const s = playerData<Swing>(p),
-    d = data<ChandelierData>(a),
+    d = chandelierData(a),
     anchor = d.anchors.find((q) => q.id === target && !q.broken);
   if (
     !anchor ||
@@ -748,7 +765,7 @@ function grapple(a: Arena, p: GamePlayer, target: string) {
   return true;
 }
 function renderChandeliers(a: Arena) {
-  const d = data<ChandelierData>(a);
+  const d = chandelierData(a);
   a.entities = [
     entity('start-platform', 'platform', 0, -0.1, 4.4, {
       sx: 9,
@@ -783,7 +800,7 @@ function renderChandeliers(a: Arena) {
         ? [
             entity(`rope-${p.id}`, 'rope', q.x, q.y, q.z, {
               owner: p.id,
-              data: { toX: p.x, toY: p.y + SWING_HAND_HEIGHT, toZ: p.z },
+              data: { toX: p.x, toY: p.y + CHANDELIER_HAND_HEIGHT, toZ: p.z },
             }),
           ]
         : [];
@@ -799,13 +816,13 @@ const chandeliers: GameModule = {
         anchors.push({
           id: `anchor-${row}-${col}`,
           x: col ? 2 : -2,
-          y: 4.6,
+          y: SWING_ANCHOR_HEIGHT,
           z: 3 - row * 3,
           strength: 1,
           load: 0,
           broken: false,
         });
-    install<ChandelierData>(a, { anchors, gates: [1.5, -1.5, -4.1] });
+    install<ChandelierData>(a, { anchors, gates: [1.5, -1.5, -4.1], handHeight: CHANDELIER_HAND_HEIGHT });
     for (const p of a.players) {
       const laneGuests = a.players.filter((q) => q.seat % 2 === p.seat % 2);
       const laneIndex = laneGuests.findIndex((q) => q.id === p.id);
@@ -828,7 +845,7 @@ const chandeliers: GameModule = {
     return a;
   },
   step(a, dt, inputs) {
-    const d = data<ChandelierData>(a);
+    const d = chandelierData(a);
     for (const q of d.anchors) {
       q.load = a.players.filter((p) => p.alive && playerData<Swing>(p).anchor === q.id).length;
       if (!q.broken && q.load) {
@@ -944,7 +961,7 @@ const chandeliers: GameModule = {
     const p = living(a, id);
     if (!p) return {};
     const s = playerData<Swing>(p),
-      d = data<ChandelierData>(a);
+      d = chandelierData(a);
     if (s.finished) return {};
     if (s.gate === d.gates.length) {
       return {
@@ -978,6 +995,14 @@ const chandeliers: GameModule = {
       input: { moveX: clamp((targetX - p.x) * 0.5, -1, 1), moveZ: -1 },
       action: attached && p.z < attached.z - 1.4 && p.vz < -0.3 ? { kind: 'release' } : undefined,
     };
+  },
+  view(a) {
+    const view = publicArena(a);
+    // Results and finished saves do not advance the simulation. Present their
+    // legacy suspension correctly on the first snapshot without mutating the
+    // durable authoritative arena or exposing its private store.
+    if (view.data.handHeight !== CHANDELIER_HAND_HEIGHT) renderChandeliers(view);
+    return view;
   },
 };
 

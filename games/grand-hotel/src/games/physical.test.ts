@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Arena, GameId, GamePlayer, HotelInput } from '../types';
 import { neutralInput } from '../game-utils';
 import { physicalInternals, physicalModules } from './physical';
-import { advanceHotel, applyHotelAction, createHotelState } from '../engine';
+import { advanceHotel, applyHotelAction, createHotelState, getHotelView } from '../engine';
 
 function players(n = 2): GamePlayer[] {
   return Array.from({ length: n }, (_, seat) => ({
@@ -221,6 +221,82 @@ describe('Full House', () => {
 });
 
 describe('Chandeliers', () => {
+  it('presents old active and terminal saves at the raised grip before any simulation step', () => {
+    const state = createHotelState({
+      seed: 21,
+      participants: [0, 1].map((seatIndex) => ({
+        participantId: `bot-${seatIndex}`,
+        playerId: null,
+        displayName: 'Computer',
+        seatIndex,
+        controller: {
+          kind: 'bot' as const,
+          botProfileId: 'hotel',
+          botVersion: 'v1',
+          difficulty: 'normal' as const,
+        },
+      })),
+      settings: { mode: 'custom', playlist: [{ gameId: 'chandeliers', rounds: 1 }] },
+    });
+    applyHotelAction(state, 'bot-0', { phaseId: state.phaseId, action: { kind: 'ready' } });
+    const snapshots = [structuredClone(state)];
+    for (let tick = 0; tick < 801 && state.phase === 'playing'; tick++) advanceHotel(state, 50);
+    expect(state.phase).toBe('round-result');
+    snapshots.push(structuredClone(state));
+    for (let transition = 0; transition < 3 && state.phase !== 'finished'; transition++)
+      applyHotelAction(state, 'bot-0', { phaseId: state.phaseId, action: { kind: 'ready' } });
+    expect(state.phase).toBe('finished');
+    snapshots.push(structuredClone(state));
+
+    for (const saved of snapshots) {
+      delete saved.arena.data.handHeight;
+      for (const anchor of saved.arena.data.anchors as { y: number }[]) anchor.y -= 0.83;
+      for (const e of saved.arena.entities) {
+        if (e.kind === 'chandelier' || e.kind === 'rope') e.y -= 0.83;
+        if (e.kind === 'rope') e.data!.toY = Number(e.data!.toY) - 0.83;
+      }
+      saved.arena.secrets = { privateMarker: 'must never reach the client' };
+      const before = structuredClone(saved);
+      const first = getHotelView(saved, 'bot-0');
+      expect(first.phase).toBe(saved.phase);
+      expect(first.arena.seed).toBe(0);
+      expect(first.arena.secrets).toEqual({});
+      expect(first.arena.data.handHeight).toBe(1.48);
+      for (const e of first.arena.entities) {
+        if (e.kind === 'chandelier') expect(e.y).toBeCloseTo(5.43, 10);
+        if (e.kind === 'rope') {
+          const owner = first.arena.players.find((p) => p.id === e.owner)!;
+          expect(e.y).toBeCloseTo(5.43, 10);
+          expect(e.data?.toY).toBeCloseTo(owner.y + 1.48, 10);
+        }
+      }
+      expect(first.arena.players).toEqual(before.arena.players);
+      expect(getHotelView(saved, 'bot-0')).toEqual(first);
+      expect(saved).toEqual(before);
+    }
+  });
+  it('restores legacy suspension checkpoints without moving guests or changing their rope lengths', () => {
+    const current = arena('chandeliers', 6);
+    step(current, 0.6);
+    const restored = structuredClone(current);
+    const anchors = restored.data.anchors as { y: number }[];
+    for (const anchor of anchors) anchor.y -= 0.83;
+    delete restored.data.handHeight;
+    for (let frame = 0; frame < 60; frame++) {
+      step(current, 1 / 60);
+      step(restored, 1 / 60);
+      for (const [i, p] of restored.players.entries()) {
+        const expected = current.players[i];
+        for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const)
+          expect(p[key]).toBeCloseTo(expected[key], 10);
+        expect(p.data.length).toBe(expected.data.length);
+        const rope = restored.entities.find((e) => e.id === `rope-${p.id}`)!;
+        expect(rope.data?.toY).toBeCloseTo(p.y + 1.48, 9);
+      }
+      // Reading and advancing the recovered checkpoint cannot translate it twice.
+      for (const anchor of anchors) expect(anchor.y).toBeCloseTo(5.43, 10);
+    }
+  });
   it('six guests begin with separate bodies and remain separate on shared ropes', () => {
     const a = arena('chandeliers', 6);
     for (let frame = 0; frame < 181; frame++) {
@@ -262,7 +338,9 @@ describe('Chandeliers', () => {
         (q) => q.id === p.data.anchor,
       )!;
     // The simulation uses the same attachment point as the rendered rope.
-    expect(Math.hypot(p.x - anchor.x, p.y + 0.65 - anchor.y, p.z - anchor.z)).toBeCloseTo(
+    const rope = a.entities.find((e) => e.id === `rope-${p.id}`)!;
+    expect(rope.data?.toY).toBeCloseTo(p.y + 1.48, 9);
+    expect(Math.hypot(p.x - anchor.x, p.y + 1.48 - anchor.y, p.z - anchor.z)).toBeCloseTo(
       p.data.length as number,
       3,
     );
@@ -274,7 +352,7 @@ describe('Chandeliers', () => {
     p.y = 1.75;
     p.z = 2.5;
     const before = { x: p.x, y: p.y, z: p.z };
-    const capturedLength = Math.hypot(p.x + 2, p.y + 0.65 - 4.6, p.z);
+    const capturedLength = Math.hypot(p.x + 2, p.y + 1.48 - 5.43, p.z);
     expect(capturedLength).toBeGreaterThan(3.15);
     expect(act(a, p.id, { kind: 'grapple', target: 'anchor-1-0' })).toBe(true);
     expect({ x: p.x, y: p.y, z: p.z }).toEqual(before);
@@ -298,7 +376,7 @@ describe('Chandeliers', () => {
     const before = { x: p.x, y: p.y, z: p.z };
     step(a, 0.05);
     expect(Math.hypot(p.x - before.x, p.y - before.y, p.z - before.z)).toBeLessThan(0.03);
-    expect(Math.hypot(p.x + 2, p.y + 0.65 - 4.6, p.z)).toBeLessThan(length - 0.2);
+    expect(Math.hypot(p.x + 2, p.y + 1.48 - 5.43, p.z)).toBeLessThan(length - 0.2);
   });
   it('releasing preserves momentum instead of adding a repeatable jump boost', () => {
     const a = arena('chandeliers'),

@@ -4,6 +4,7 @@ import type { Entity, GameId, GamePlayer, HotelView, Locale } from '../types';
 import { COLORS, clamp } from '../game-utils';
 import { HotelArt, HOTEL_PALETTE, type CharacterRig } from './models';
 import { banquetSurfacePlane, banquetSurfaceQuaternion } from './banquet-surface';
+import { chandelierGripPosition, poseChandelierGrip } from './chandelier-grip';
 
 interface SceneOptions {
   quality?: 'high' | 'low';
@@ -26,6 +27,7 @@ interface GuestRecord {
 interface Burst {
   group: THREE.Group;
   age: number;
+  startedAt: number;
   lifetime: number;
   type: string;
 }
@@ -78,6 +80,7 @@ export class HotelScene {
   private readonly plane = new THREE.Plane(UP.clone(), 0);
   private readonly pointer = new THREE.Vector2();
   private readonly intersection = new THREE.Vector3();
+  private readonly ropeEnd = new THREE.Vector3();
   private readonly surfaceYaw = new THREE.Quaternion();
   private readonly burstList: Burst[] = [];
   private readonly resizeObserver: ResizeObserver;
@@ -88,6 +91,8 @@ export class HotelScene {
   private gameId: GameId | null = null;
   private phaseId = '';
   private eventSeq = 0;
+  private suspended = false;
+  private synchronizeEvents = true;
   private time = 0;
   private quality: 'high' | 'low';
   private reducedMotion: boolean;
@@ -228,6 +233,16 @@ export class HotelScene {
     this.reducedMotion = value;
     this.renderRequested = true;
   }
+  setSuspended(value: boolean): void {
+    if (value === this.suspended) return;
+    this.suspended = value;
+    this.synchronizeEvents = true;
+    this.renderRequested = true;
+    // A resumed connection/visible tab must not replay retained particles or
+    // keep a pre-disconnect burst hanging over a restored checkpoint.
+    for (const burst of this.burstList) this.effects.remove(burst.group);
+    this.burstList.length = 0;
+  }
   get needsRender(): boolean {
     return this.renderRequested;
   }
@@ -239,7 +254,7 @@ export class HotelScene {
       height = Math.max(1, rect.height),
       aspect = width / height;
     this.renderer.setSize(width, height, false);
-    const frame = Math.max(this.gameId === 'lift' ? 13.8 : 12.4, 14.6 / aspect);
+    const frame = Math.max(this.gameId === 'lift' ? 13.8 : this.gameId === 'chandeliers' ? 13.4 : 12.4, 14.6 / aspect);
     this.camera.left = (-frame * aspect) / 2;
     this.camera.right = (frame * aspect) / 2;
     this.camera.top = frame / 2;
@@ -322,7 +337,7 @@ export class HotelScene {
       this.camera.lookAt(0, 1.1, -0.4);
     } else {
       this.camera.position.set(8.7, 12.8, 15.8);
-      this.camera.lookAt(0, 1.05, -0.35);
+      this.camera.lookAt(0, gameId === 'chandeliers' ? 1.35 : 1.05, -0.35);
     }
     this.keyLight.intensity = gameId === 'shadows' ? 2.1 : 3.15;
     this.fillLight.intensity = gameId === 'silent-cinema' ? 0.5 : 0.9;
@@ -498,9 +513,12 @@ export class HotelScene {
       Math.atan2(Math.sin(angle - root.rotation.y), Math.cos(angle - root.rotation.y)) * alpha;
     root.visible = e.data?.hidden !== true;
     if (e.kind === 'rope') {
-      const tx = tNumber(e.data, 'toX', e.x) - e.x,
-        ty = tNumber(e.data, 'toY', e.y) - e.y,
-        tz = tNumber(e.data, 'toZ', e.z) - e.z;
+      const guest = e.owner ? this.guests.get(e.owner) : undefined;
+      if (guest) chandelierGripPosition(guest.rig, this.ropeEnd);
+      else this.ropeEnd.set(tNumber(e.data, 'toX', e.x), tNumber(e.data, 'toY', e.y), tNumber(e.data, 'toZ', e.z));
+      const tx = this.ropeEnd.x - root.position.x,
+        ty = this.ropeEnd.y - root.position.y,
+        tz = this.ropeEnd.z - root.position.z;
       const line = model.getObjectByName('rope-line') as THREE.Line;
       const positions = line.geometry.getAttribute('position') as THREE.BufferAttribute;
       positions.setXYZ(0, 0, 0, 0);
@@ -655,6 +673,10 @@ export class HotelScene {
     rig.rightArm.rotation.x = -rig.leftArm.rotation.x;
     rig.leftArm.rotation.z = 0.07;
     rig.rightArm.rotation.z = -0.07;
+    rig.leftArm.rotation.y = 0;
+    rig.rightArm.rotation.y = 0;
+    rig.leftArm.scale.setScalar(1);
+    rig.rightArm.scale.setScalar(1);
     rig.body.position.y = moving && !this.reducedMotion ? Math.abs(gait) * 0.025 : 0;
     rig.body.rotation.z = 0;
     rig.body.rotation.x = 0;
@@ -775,6 +797,8 @@ export class HotelScene {
     if (view.arena.gameId === 'waltz' && p.alive && !this.reducedMotion) {
       rig.body.rotation.z = Math.sin(view.arena.elapsed * Math.PI * 4) * 0.04;
     }
+    if (view.arena.gameId === 'chandeliers' && p.alive && p.data.anchor && !p.data.finished)
+      poseChandelierGrip(rig);
   }
   private burst(type: string, p: GamePlayer | undefined): void {
     if (this.reducedMotion || !p) return;
@@ -787,7 +811,7 @@ export class HotelScene {
       spark.userData.index = i;
     }
     this.effects.add(group);
-    this.burstList.push({ group, age: 0, lifetime: 0.7, type });
+    this.burstList.push({ group, age: 0, startedAt: this.time, lifetime: 0.7, type });
     while (this.burstList.length > 12) {
       const old = this.burstList.shift()!;
       this.effects.remove(old.group);
@@ -795,8 +819,11 @@ export class HotelScene {
   }
   update(view: HotelView, dt: number): void {
     if (this.disposed) return;
-    dt = clamp(Number.isFinite(dt) ? dt : 0.016, 0, 0.1);
-    this.time += dt;
+    const elapsed = Math.max(0, Number.isFinite(dt) ? dt : 0.016);
+    dt = Math.min(elapsed, 0.1);
+    // Interpolation remains bounded, but a low frame rate must not turn a
+    // 0.7-second spark into a multi-second obstruction or slow the scene clock.
+    this.time += elapsed;
     if (this.gameId !== view.arena.gameId) this.changeRoom(view.arena.gameId);
     if (view.arena.gameId === 'banquet') {
       const table = view.arena.entities.find((entity) => entity.kind === 'table');
@@ -827,7 +854,8 @@ export class HotelScene {
         this.normaliseProp(record.model, e, view.arena.gameId);
         record.scaleKey = scaleKey;
       }
-      this.updateProp(record, e, dt, view);
+      record.entity = e;
+      if (e.kind !== 'rope') this.updateProp(record, e, dt, view);
       if (e.interactive && record.root.visible) this.targets.push(record.root);
     }
     for (const [id, record] of this.props)
@@ -873,7 +901,15 @@ export class HotelScene {
         this.removeGuest(record);
         this.guests.delete(id);
       }
-    for (const event of view.arena.events)
+    // Pose guests first: a tether must follow this frame's interpolated hands,
+    // not the last simulation coordinate or the previous rendered frame.
+    for (const record of this.props.values())
+      if (record.kind === 'rope') this.updateProp(record, record.entity, dt, view);
+    if (!this.suspended && this.synchronizeEvents) {
+      this.eventSeq = view.arena.eventSeq;
+      this.synchronizeEvents = false;
+    }
+    for (const event of this.suspended ? [] : view.arena.events)
       if (event.id > this.eventSeq) {
         this.eventSeq = event.id;
         this.burst(
@@ -883,7 +919,7 @@ export class HotelScene {
       }
     for (let i = this.burstList.length - 1; i >= 0; i--) {
       const burst = this.burstList[i];
-      burst.age += dt;
+      burst.age = this.time - burst.startedAt;
       if (burst.age > burst.lifetime) {
         this.effects.remove(burst.group);
         this.burstList.splice(i, 1);

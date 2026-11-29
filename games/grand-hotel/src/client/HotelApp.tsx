@@ -5,6 +5,7 @@ import { applyHotelAction, createHotelState, getHotelView, setHotelInput } from 
 import { COLORS, neutralInput } from '../game-utils';
 import { BALLET_COMMANDS, CINEMA_GESTURES, CINEMA_PROPS } from '../games/cognitive';
 import type { CinemaClip, RhythmNote } from '../games/cognitive';
+import { CHANDELIER_HAND_HEIGHT } from '../games/physical';
 import type {
   GameAction,
   GameId,
@@ -245,6 +246,12 @@ function Hotel({
   const connectionRef = useRef<HotelConnection | null>(null);
   const audioRef = useRef<HotelAudio | null>(null);
   if (!audioRef.current) audioRef.current = new HotelAudio();
+  const connectionReadyRef = useRef(!roomId);
+  const syncPresentationActivity = useCallback(() => {
+    const suspended = !connectionReadyRef.current || document.hidden;
+    audioRef.current?.setSuspended(suspended);
+    sceneRef.current?.setSuspended(suspended);
+  }, []);
   const keys = useRef(new Set<string>());
   const pointer = useRef({ x: 0, z: 0, held: false, down: 0 });
   const touch = useRef({ x: 0, z: 0, held: false });
@@ -371,14 +378,18 @@ function Hotel({
         setView(v);
         viewRef.current = v;
       },
-      setStatus,
+      (next) => {
+        connectionReadyRef.current = next.state === 'connected';
+        syncPresentationActivity();
+        setStatus(next);
+      },
     );
     connectionRef.current = c;
     return () => {
       c.dispose();
       connectionRef.current = null;
     };
-  }, [roomId]);
+  }, [roomId, syncPresentationActivity]);
   useEffect(() => {
     if (!canvasRef.current) return;
     let scene: HotelScene;
@@ -410,6 +421,7 @@ function Hotel({
       );
       sceneRef.current = scene;
       scene.setLocale(locale);
+      syncPresentationActivity();
     } catch (e) {
       setWebglError(e instanceof Error ? e.message : 'WebGL unavailable');
       return;
@@ -419,7 +431,10 @@ function Hotel({
       renderedPhase = '',
       save = 0;
     const clock = new PracticeClock();
-    const visibility = () => clock.reset(performance.now());
+    const visibility = () => {
+      clock.reset(performance.now());
+      syncPresentationActivity();
+    };
     document.addEventListener('visibilitychange', visibility);
     document.addEventListener('freeze', visibility);
     document.addEventListener('resume', visibility);
@@ -458,12 +473,12 @@ function Hotel({
     };
     const timer = setInterval(tick, 50);
     const frame = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
+      const dt = Math.max(0, now - lastFrame) / 1000;
       lastFrame = now;
       try {
         const current = viewRef.current;
         const phase = `${current.arena.gameId}:${current.phaseId}`;
-        const moving = activeRef.current && current.phase === 'playing';
+        const moving = activeRef.current && connectionReadyRef.current && current.phase === 'playing';
         if (
           document.visibilityState !== 'hidden' &&
           !obscuredRef.current &&
@@ -492,7 +507,7 @@ function Hotel({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [prefs.quality, prefs.reduced]);
+  }, [prefs.quality, prefs.reduced, syncPresentationActivity]);
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const rect = canvasRef.current?.getBoundingClientRect();
@@ -1387,9 +1402,9 @@ function GameControls({
                       p.data.anchor === e.id ||
                       asNum(p.data.grappleCooldown) > 0 ||
                       !!e.data?.broken ||
-                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + 0.65 - e.y, (p?.z || 0) - e.z) >
+                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + CHANDELIER_HAND_HEIGHT - e.y, (p?.z || 0) - e.z) >
                         3.4 ||
-                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + 0.65 - e.y, (p?.z || 0) - e.z) <
+                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + CHANDELIER_HAND_HEIGHT - e.y, (p?.z || 0) - e.z) <
                         0.35
                     }
                     onClick={() => act({ kind: 'grapple', target: e.id })}
