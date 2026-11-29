@@ -54,8 +54,8 @@ export function solveArmGrip(root: THREE.Object3D, side: 'left' | 'right', targe
 export function poseHeroCarryShoulders(root:THREE.Object3D):void {
   for(const [side,name] of [[-1,'left'],[1,'right']] as const){
     const shoulder=root.getObjectByName(`${name}_upper_arm`),seam=root.getObjectByName(`${name}_jacket_seam`);
-    if(shoulder){remember(root,[shoulder]);shoulder.position.add(new THREE.Vector3(-side*.14,.08,.01));}
-    if(seam){remember(root,[seam]);seam.position.add(new THREE.Vector3(-side*.27,.05,-.05));}
+    if(shoulder){remember(root,[shoulder]);shoulder.position.add(new THREE.Vector3(-side*.14,.08,-.22));}
+    if(seam){remember(root,[seam]);seam.position.add(new THREE.Vector3(-side*.24,.05,-.28));}
   }
   root.updateWorldMatrix(true,true);
 }

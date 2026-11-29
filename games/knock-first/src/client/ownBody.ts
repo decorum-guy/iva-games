@@ -53,13 +53,13 @@ export function createOwnJacket(material: THREE.MeshStandardMaterial): THREE.Mes
   for(let i=0;i<cp.count;i++){
     const y=cp.getY(i),t=THREE.MathUtils.clamp((y-.78)/.58,0,1);
     const oldBack=.27+Math.max(0,y-1)*.32;
-    cp.setXYZ(i,cp.getX(i),y-.14*t,cp.getZ(i)-oldBack+THREE.MathUtils.lerp(.27,.28,t));
+    cp.setXYZ(i,cp.getX(i),y-.14*t,cp.getZ(i)-oldBack+THREE.MathUtils.lerp(.27,.28,t)-.23*THREE.MathUtils.smoothstep(t,0,1));
   }
   for(let i=collarStart;i<collarEnd;i++){
     const ring=Math.floor((i-collarStart)/(sides+1)),side=(i-collarStart)%(sides+1),t=(ring+1)/collarRings;
     const angle=side/sides*Math.PI*2,sm=Math.sin(angle),cm=Math.cos(angle);
-    const width=THREE.MathUtils.lerp(.165,.055,t),depth=THREE.MathUtils.lerp(.083,.05,t);
-    cp.setXYZ(i,Math.sign(sm)*Math.pow(Math.abs(sm),.7)*width,1.22+.10*t,.28+.10*t+Math.sign(cm)*Math.pow(Math.abs(cm),.7)*depth);
+    const width=THREE.MathUtils.lerp(.165,.045,t),depth=THREE.MathUtils.lerp(.083,.04,t);
+    cp.setXYZ(i,Math.sign(sm)*Math.pow(Math.abs(sm),.7)*width,1.22+.28*t,.05-.05*t+Math.sign(cm)*Math.pow(Math.abs(cm),.7)*depth);
   }
   carry.computeVertexNormals();
   geometry.morphAttributes.position=[p,cp];geometry.morphAttributes.normal=[prone.attributes.normal,carry.attributes.normal];
@@ -105,10 +105,10 @@ export function createOwnBoot():THREE.Group {
 export function createOwnTrouser(material:THREE.MeshStandardMaterial):THREE.Mesh {
   const positions:number[]=[],uv:number[]=[],indices:number[]=[];const rows=18,sides=24;
   for(let row=0;row<=rows;row++){
-    const t=row/rows,width=.064+.026*t+.006*Math.sin(t*Math.PI*2),y=-.36+t*.84;
+    const t=row/rows,width=.064+.026*t+.006*Math.sin(t*Math.PI*2)-.04*THREE.MathUtils.smoothstep(t,.75,1),y=-.36+t*.84;
     for(let i=0;i<=sides;i++){
       const a=i/sides*Math.PI*2,fold=.0028*Math.sin(t*34+a*3)*Math.sin(t*Math.PI);
-      positions.push(Math.sin(a)*(width+fold),y,Math.cos(a)*(width*.88+fold)+.08*t*t);uv.push(i/sides,t);
+      positions.push(Math.sin(a)*(width+fold),y,Math.cos(a)*(width*.88+fold)+.08*t*t-.025*THREE.MathUtils.smoothstep(t,.75,1));uv.push(i/sides,t);
     }
   }
   for(let row=0;row<rows;row++)for(let i=0;i<sides;i++){const a=row*(sides+1)+i,b=a+sides+1;indices.push(a,a+1,b+1,a,b+1,b);}

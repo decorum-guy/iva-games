@@ -1,3 +1,4 @@
+import { CarryHead } from './carryHead';
 import { anchorDownedOperative } from './downedPresentation';
 import { ReturnPresentation, setReturnBodyVisibility } from './returnPresentation';
 import { CarryCloth } from './carryCloth';
@@ -102,6 +103,7 @@ export class KnockWorld implements SceneHandle {
   private lastServerPosition = new THREE.Vector3();
   private eyeHeight = 1.58;
   private proneBlend = 0;
+  private carryHead=new CarryHead();
   private ownInitialised = false;
   private returnPresentation=new ReturnPresentation();
   private footprint = new THREE.Group();
@@ -671,7 +673,7 @@ export class KnockWorld implements SceneHandle {
     const orientation=model===this.handModel?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw+(handle===0?-Math.PI/2:Math.PI/2)):model.root.getWorldQuaternion(new THREE.Quaternion());
     for(const arm of ['left','right'] as const){
       const target=center.clone().addScaledVector(crossbar,arm==='left'?-1:1);
-      if(!solvePalmGrip(model.body,arm,target,orientation,model===this.handModel?new THREE.Vector3(arm==='left'?-.20:.20,-1,-.6):undefined)) solveArmGrip(model.body,arm,target);
+      if(!solvePalmGrip(model.body,arm,target,orientation,model===this.handModel?new THREE.Vector3(arm==='left'?-.05:.05,-1,.8):undefined)) solveArmGrip(model.body,arm,target);
     }
   }
 
@@ -839,15 +841,19 @@ export class KnockWorld implements SceneHandle {
     const previousPosition=this.ownPosition.clone();
     if (!this.ownInitialised) { this.ownPosition.copy(predicted); this.ownInitialised = true; }
     else this.ownPosition.lerp(predicted, 1 - Math.exp(-delta * 40));
+    this.updateBatteries(delta);
+    const carriedBattery=this.view.batteries.find(b=>b.id===this.view.self.carrying);
+    const carryLowering=carriedBattery?Math.max(0,this.ownPosition.y-this.batteryFloor(carriedBattery)):0;
+    this.carryHead.update(!!carriedBattery,carryLowering,input.yaw,delta);
     const prone=this.view.self.status==='downed'||this.view.self.status==='returning';
-    const targetEye = prone ? 0.48 : 1.58;
+    const targetEye = prone ? 0.48 : 1.58-this.carryHead.lowering;
     this.proneBlend=this.settings.reducedMotion?Number(prone):THREE.MathUtils.damp(this.proneBlend,Number(prone),10,delta);
     this.eyeHeight = this.settings.reducedMotion ? targetEye : THREE.MathUtils.damp(this.eyeHeight, targetEye, 10, delta);
     const travelled=this.ownInitialised?this.ownPosition.distanceTo(previousPosition)/Math.max(delta,.001):0;
     this.motionSpeed=THREE.MathUtils.damp(this.motionSpeed,Math.min(5,travelled),14,delta);
     const moving=this.motionSpeed>.18 && Math.hypot(input.moveX,input.moveZ)>.05;
     const bob = moving && !this.settings.reducedMotion && !this.view.self.carrying ? Math.sin(now * (input.run ? 0.012 : 0.008)) * 0.004 : 0;
-    this.camera.position.copy(this.ownPosition).add(new THREE.Vector3(0, this.eyeHeight + bob, 0));
+    this.camera.position.copy(this.ownPosition).add(new THREE.Vector3(this.carryHead.offset.x, this.eyeHeight + bob, this.carryHead.offset.z));
     this.camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
     // The lamp is fixed ahead of the upper body. Looking down aims the beam,
     // but must not rotate its source behind the chest and cast a false halo.
@@ -856,13 +862,10 @@ export class KnockWorld implements SceneHandle {
     this.bodyBounce.position.set(0,-.28,-.18).applyAxisAngle(new THREE.Vector3(1,0,0),-input.pitch);
     const fov = Math.max(52, Math.min(74, this.settings.fov)); if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.audio.listener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, input.yaw, input.pitch);
-    this.updateBatteries(delta);
     const bodyYaw=this.carryFacing(this.view.self)??input.yaw;
     this.footprint.position.copy(this.ownPosition);this.footprint.rotation.set(0,bodyYaw,0);
     this.footPhase+=this.motionSpeed*delta*Math.PI*2/1.15;
     this.footMotion=THREE.MathUtils.damp(this.footMotion,moving&&this.view.self.status==='active'?Math.min(1,this.motionSpeed/1.4):0,12,delta);
-    const carriedBattery=this.view.batteries.find(b=>b.id===this.view.self.carrying);
-    const carryLowering=carriedBattery?Math.max(0,this.ownPosition.y-this.batteryFloor(carriedBattery)):0;
     this.footprint.children.forEach((part,index)=>{
       const phase=this.footPhase+(index%2)*Math.PI;
       const stride=Math.sin(phase)*this.footMotion*(1-this.proneBlend),lift=Math.max(0,Math.cos(phase))*this.footMotion*(1-this.proneBlend);
