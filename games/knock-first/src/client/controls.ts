@@ -4,6 +4,7 @@ export interface ControlCallbacks {
   beforeAction?(input: KnockControlInput): void;
   action(action: SceneAction, down: boolean): void;
   pointerLock(locked: boolean): void;
+  pointerLockUnavailable?(): void;
   gesture(): void;
 }
 
@@ -92,11 +93,12 @@ export class FirstPersonControls {
     if (this.destroyed) return;
     this.callbacks.gesture();
     this.canvas.focus({ preventScroll: true });
-    if (this.settings().pointerLock && document.pointerLockElement !== this.canvas && matchMedia('(pointer:fine)').matches) {
+    if (this.settings().pointerLock && document.pointerLockElement !== this.canvas) {
+      if (!matchMedia('(pointer:fine)').matches || typeof this.canvas.requestPointerLock !== 'function') { this.lockError(); return; }
       try {
         const pending = this.canvas.requestPointerLock();
-        if (pending) pending.catch(() => this.callbacks.pointerLock(false));
-      } catch { this.callbacks.pointerLock(false); }
+        if (pending) pending.catch(this.lockError);
+      } catch { this.lockError(); }
     }
   }
 
@@ -161,5 +163,5 @@ export class FirstPersonControls {
     if (!locked) this.release();
     this.callbacks.pointerLock(locked);
   };
-  private lockError = (): void => this.callbacks.pointerLock(false);
+  private lockError = (): void => { if (!this.destroyed) this.callbacks.pointerLockUnavailable?.(); };
 }

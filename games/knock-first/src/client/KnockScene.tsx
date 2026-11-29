@@ -10,6 +10,7 @@ export interface SceneProps {
   onInput(input: KnockControlInput): void;
   onAction(action: SceneAction, down: boolean): void;
   onPointerLockChange?(locked: boolean): void;
+  onPointerLockUnavailable?(): void;
   onContextStatus?(status: SceneContextStatus): void;
   onReady?(): void;
   onCaption?(caption: SoundCaption): void;
@@ -38,6 +39,7 @@ export const KnockScene = forwardRef<SceneHandle, SceneProps>(function KnockScen
       world.current = new KnockWorld(host.current, current.current.view, current.current.settings, {
         input: input => current.current.onInput(input), action: (action, down) => current.current.onAction(action, down),
         pointerLock: locked => current.current.onPointerLockChange?.(locked), context: status => current.current.onContextStatus?.(status),
+        pointerLockUnavailable: () => current.current.onPointerLockUnavailable?.(),
         ready: () => current.current.onReady?.(), caption: caption => current.current.onCaption?.(caption),
         stats: stats => current.current.onStats?.(stats), assetError: file => current.current.onAssetError?.(file),
       });

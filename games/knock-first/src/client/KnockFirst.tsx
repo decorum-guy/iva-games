@@ -196,6 +196,11 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   const toggleLocale = () => setSettings(previous => ({ ...previous, language: previous.language === 'ru' ? 'en' : 'ru' }));
   const caption = useCallback((value: SoundCaption) => setCaptions(previous => [...previous.filter(c => c.id !== value.id && !(c.label === value.label && c.direction === value.direction && c.vertical === value.vertical && c.occluded === value.occluded && c.strength === value.strength)).slice(-3), value]), []);
   const pointer = useCallback((locked: boolean) => { if (!locked && settingsRef.current.pointerLock && !settingsRef.current.touch) setControlled(false); }, []);
+  const pointerUnavailable = useCallback(() => {
+    if (!settingsRef.current.pointerLock) return;
+    setSettings(previous => ({ ...previous, pointerLock: false }));
+    setNotice(copy(settingsRef.current.language, 'Для обзора зажмите левую кнопку мыши', 'Hold the left mouse button to look around'));
+  }, []);
   const result = view?.outcome;
   const initialSceneLoad = context === 'restoring' && !contextWasLost.current;
   const lessonResult = result?.reason === 'tutorialSkipped' ? 'skipped' : result?.reason === 'tutorialComplete' ? 'complete' : null;
@@ -235,7 +240,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   };
   return <div className={`kf ${activeMatch ? 'kf-match' : 'kf-room'} ${settings.reducedMotion ? 'kf-reduced' : ''}`} style={{ '--kf-hud': settings.hudScale / 100, '--kf-reticle': settings.crosshair } as CSSProperties}>
     {!activeMatch ? <KnockLobby room={room} userId={userId} friends={friends} language={lang} request={request} refresh={refresh} onExit={onExit} onLanguage={toggleLocale} onSound={() => openMenu('hearing')} /> : <>
-      {view && <KnockScene ref={scene} view={view} settings={settings} enabled={controlled && menu === 'none' && connection === 'connected' && context === 'ready' && view.phase !== 'finished'} onInput={input} onAction={action} onPointerLockChange={pointer} onContextStatus={contextChanged} onCaption={caption} onStats={setStats} />}
+      {view && <KnockScene ref={scene} view={view} settings={settings} enabled={controlled && menu === 'none' && connection === 'connected' && context === 'ready' && view.phase !== 'finished'} onInput={input} onAction={action} onPointerLockChange={pointer} onPointerLockUnavailable={pointerUnavailable} onContextStatus={contextChanged} onCaption={caption} onStats={setStats} />}
       {!view ? <div className="kf-loading"><div className="kf-loader" /><p>{t('Проверяем лифт…', 'Checking the lift…')}</p><button className="kf-button" onClick={onExit}>{t('Вернуться в комнату', 'Back to rooms')}</button></div> : <>
         <div className="kf-hud-top"><div className={`kf-reserve ${view.remaining < 60 ? 'urgent' : ''}`}><small>{view.phase === 'preparation' ? t('ДО СПУСКА', 'UNTIL DESCENT') : t('РЕЗЕРВ', 'RESERVE')}</small><strong>{timeLabel(view.phase === 'preparation' ? view.preparationRemaining : view.remaining)}</strong><div className="kf-reserve-bar"><i style={{ width: `${Math.max(0, view.remaining / 840 * 100)}%` }} /></div></div>
           <div className="kf-objective"><span className="kf-sockets">{view.sockets.map((socket, i) => <i key={i} className={socket ? 'filled' : ''} />)}<b>{view.sockets.filter(Boolean).length}/2</b></span><strong>{view.sockets.every(Boolean) ? t('Вернитесь в лифт', 'Return to the lift') : view.sockets.some(Boolean) ? t('Доставьте вторую батарею', 'Deliver the second battery') : t('Доставьте две батареи', 'Deliver two batteries')}</strong><small>{getLevel(view.levelId).name[lang]} · {getLevel(view.levelId).zones.find(z => z.id === view.self.zoneId)?.name[lang]}</small></div>

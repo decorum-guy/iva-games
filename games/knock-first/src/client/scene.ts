@@ -40,6 +40,7 @@ export interface WorldCallbacks {
   input(input: KnockControlInput): void;
   action(action: SceneAction, down: boolean): void;
   pointerLock(locked: boolean): void;
+  pointerLockUnavailable?(): void;
   context(status: SceneContextStatus): void;
   ready(): void;
   caption(caption: SoundCaption): void;
@@ -183,6 +184,7 @@ export class KnockWorld implements SceneHandle {
       beforeAction: input => this.callbacks.input(input),
       action: (action, down) => this.callbacks.action(action, down),
       pointerLock: locked => this.callbacks.pointerLock(locked),
+      pointerLockUnavailable: () => this.callbacks.pointerLockUnavailable?.(),
       gesture: () => { void this.audio.unlock(); },
     });
     this.controls.setLook(view.self.yaw, view.self.pitch);
