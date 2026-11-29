@@ -53,6 +53,6 @@ export function Options({ preferences: p, change, close }: { preferences: Prefer
     }}>
       <span>{({ up: t('Вперёд', 'Forward'), down: t('Назад', 'Back'), left: t('Влево', 'Left'), right: t('Вправо', 'Right'), interact: t('Батарея', 'Battery'), ping: t('Метка', 'Ping') })[key]}</span><kbd>{binding === key ? '…' : keyLabel(p.keys[key])}</kbd>
     </button>)}</div>
-    <button className="shift-button subtle" onClick={() => change({ ...defaultPreferences, lang: p.lang, keys: { ...defaultPreferences.keys } })}>{t('Вернуть настройки', 'Reset settings')}</button>
+    <button className="shift-button subtle" onClick={() => { change({ ...defaultPreferences, lang: p.lang, keys: { ...defaultPreferences.keys } }); setBinding(null); setBindingNotice(false); }}>{t('Вернуть настройки', 'Reset settings')}</button>
   </ShiftModal>;
 }
