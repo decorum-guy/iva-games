@@ -61,7 +61,7 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   await expect(page.locator('.setup-screen')).toBeVisible();
   await activate(page.locator('.setup-screen').getByRole('button', { name: 'Last result', exact: true }));
   await expect(page.locator('.result-overlay')).toContainText('The boss has fallen');
-  await expect(page.locator('.result-overlay .result-numbers')).toHaveText(numbers);
+  await expect(page.locator('.result-overlay .result-numbers')).toHaveText(numbers, { useInnerText: true });
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.practice.v1') ?? 'null'));
   expect(stored.state).toMatchObject({ boss: { id }, phase: 'finished', outcome: { winner: 'army' } });
   expect(numbers).toContain('Round:');
