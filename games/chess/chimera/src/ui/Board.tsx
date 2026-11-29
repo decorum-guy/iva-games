@@ -210,7 +210,8 @@ function DockedHead({
   useFrame((_, delta) => {
     if (!group.current) return;
     group.current.position.x +=
-      (target - group.current.position.x) * Math.min(1, Math.min(delta, 1 / 30) * 12);
+      (target - group.current.position.x) *
+      Math.min(1, Math.min(delta, 1 / 30) * 12);
     if (Math.abs(target - group.current.position.x) > 0.001) invalidate();
   });
   return (
@@ -345,6 +346,91 @@ function EdgeLabel({
     </mesh>
   );
 }
+/** Opaque, dual-tone marks stay readable on both enamels and beyond occupied bases. */
+function TargetMarker({
+  occupied,
+  fusion,
+}: {
+  occupied: boolean;
+  fusion: boolean;
+}) {
+  const ink = "#261233",
+    light = fusion ? "#ffe4a0" : "#fff0bc";
+  if (!occupied)
+    return (
+      <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.078, 0]}>
+        <mesh>
+          <circleGeometry args={[0.23, 40]} />
+          <meshBasicMaterial color={ink} toneMapped={false} />
+        </mesh>
+        <mesh position={[0, 0, 0.001]}>
+          <circleGeometry args={[0.185, 40]} />
+          <meshBasicMaterial color={light} toneMapped={false} />
+        </mesh>
+        <mesh position={[0, 0, 0.002]}>
+          <circleGeometry args={[0.125, 40]} />
+          <meshBasicMaterial color={ink} toneMapped={false} />
+        </mesh>
+      </group>
+    );
+  return (
+    <group>
+      {[-1, 1]
+        .flatMap((side) => [
+          {
+            key: `rank-${side}`,
+            x: 0,
+            z: side * 0.405,
+            width: 0.94,
+            height: 0.13,
+            innerWidth: 0.89,
+            innerHeight: 0.055,
+          },
+          {
+            key: `file-${side}`,
+            x: side * 0.405,
+            z: 0,
+            width: 0.13,
+            height: 0.94,
+            innerWidth: 0.055,
+            innerHeight: 0.89,
+          },
+        ])
+        .map((edge) => (
+          <group
+            key={edge.key}
+            position={[edge.x, 0.078, edge.z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <mesh>
+              <planeGeometry args={[edge.width, edge.height]} />
+              <meshBasicMaterial color={ink} toneMapped={false} />
+            </mesh>
+            <mesh position={[0, 0, 0.001]}>
+              <planeGeometry args={[edge.innerWidth, edge.innerHeight]} />
+              <meshBasicMaterial color={light} toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
+      {fusion ? (
+        <group position={[0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh>
+            <planeGeometry args={[0.21, 0.21]} />
+            <meshBasicMaterial color={ink} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.001]}>
+            <planeGeometry args={[0.14, 0.04]} />
+            <meshBasicMaterial color={light} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.002]}>
+            <planeGeometry args={[0.04, 0.14]} />
+            <meshBasicMaterial color={light} toneMapped={false} />
+          </mesh>
+        </group>
+      ) : null}
+    </group>
+  );
+}
 function BoardScene(props: BoardProps) {
   return (
     <>
@@ -409,14 +495,10 @@ function BoardScene(props: BoardProps) {
             />
           </mesh>
           {props.targets.includes(at) ? (
-            <mesh position={[0, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.24, 0.29, 32]} />
-              <meshBasicMaterial
-                color={props.fusionTargets.includes(at) ? "#f3d08f" : "#fff4cc"}
-                transparent
-                opacity={0.95}
-              />
-            </mesh>
+            <TargetMarker
+              occupied={!!props.state.board[at]}
+              fusion={props.fusionTargets.includes(at)}
+            />
           ) : null}
         </group>
       ))}
@@ -490,6 +572,7 @@ function FlatBoard(props: BoardProps) {
             "square " +
             ((file(at) + rank(at)) % 2 ? "light" : "dark") +
             (props.selected === at ? " selected" : "") +
+            (props.state.board[at] ? " occupied" : "") +
             (props.targets.includes(at) ? " target" : "") +
             (props.fusionTargets.includes(at) ? " fusion" : "")
           }

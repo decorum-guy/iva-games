@@ -343,19 +343,52 @@ p {
 .square.selected {
   background: #b99b61;
 }
-.square.target:after {
+.square.target::after {
   content: "";
   position: absolute;
-  width: 44%;
-  height: 44%;
+  width: 26%;
+  height: 26%;
   border-radius: 50%;
-  border: 3px solid #fff3cd;
+  background: #261233;
+  border: 2px solid #fff0bc;
+  box-shadow: 0 0 0 2px #261233;
   pointer-events: none;
   z-index: 2;
 }
-.square.fusion:after {
-  border-style: dashed;
-  border-width: 4px;
+.square.target.occupied::after {
+  inset: 7%;
+  width: auto;
+  height: auto;
+  border-radius: 5%;
+  background: transparent;
+  border: 3px solid #fff0bc;
+  box-shadow:
+    0 0 0 2px #261233,
+    inset 0 0 0 2px #261233;
+}
+.square.target.fusion::after {
+  border-color: #ffe4a0;
+}
+.square.target.fusion.occupied::before {
+  content: "+";
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 4%;
+  right: 4%;
+  width: 20%;
+  height: 20%;
+  min-width: 11px;
+  min-height: 11px;
+  border: 1px solid #ffe4a0;
+  border-radius: 3px;
+  background: #261233;
+  color: #ffe4a0;
+  font:
+    bold 14px/1 "Trebuchet MS",
+    sans-serif;
+  pointer-events: none;
+  z-index: 3;
 }
 .square .piece-icon {
   width: 86%;
