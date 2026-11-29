@@ -202,7 +202,7 @@ export default function App() {
       !botThinking &&
       !networkBusy &&
       !onlinePending &&
-      !lessonDone &&
+      !(tutorial && lessonDone) &&
       (mode !== "online" || room?.status === "playing");
   const clearChoice = useCallback(() => {
     setSelected(null);
@@ -498,6 +498,10 @@ export default function App() {
     setShift(1);
   }
   function continueGame() {
+    setLesson(null);
+    setLessonDone(false);
+    setLastEvents([]);
+    clearChoice();
     if (mode === "online" && credentials) {
       setMode("online");
     } else if (saved) {
@@ -763,6 +767,8 @@ export default function App() {
       setNetworkError("");
       setMode("online");
       setLesson(null);
+      setLessonDone(false);
+      clearChoice();
       setModal(null);
       setScreen("play");
       setCurtain(false);

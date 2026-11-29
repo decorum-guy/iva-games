@@ -98,6 +98,52 @@ const lessons = [
   },
 ];
 
+test("returning to the previous game from a completed lesson restores playable targets", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "iva.wildcard.preferences.v1",
+      JSON.stringify({ lang: "ru", view: "2d", volume: 0, level: 1 }),
+    ),
+  );
+  await page.goto("/");
+  await button(page, "С другом").click();
+  await button(page, "На одном устройстве").click();
+  await button(page, "Показать мою руку").click();
+  const saved = await page.evaluate(() =>
+    localStorage.getItem("iva.wildcard.save.v1"),
+  );
+  await button(page, "Меню").click();
+  await button(page, "Обучение").click();
+  await card(page, "Карантин").click();
+  for (const square of ["b4", "c3", "d5"]) await cell(page, square).click();
+  await button(page, "Подтвердить").click();
+  await expect(button(page, "Дальше")).toBeVisible();
+  await button(page, "Меню").click();
+  await button(page, "Новая партия").click();
+  await button(page, "Начать партию").click();
+  await button(page, "Продолжить прежнюю").click();
+  await expect(page.locator(".lesson")).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem("iva.wildcard.save.v1")),
+  ).toBe(saved);
+  await button(page, "Показать мою руку").click();
+  await cell(page, "e2").click();
+  await targets(page, ["e3", "e4"]);
+  await cell(page, "e4").click();
+  await expect(button(page, "Показать мою руку")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("iva.wildcard.save.v1")!).state
+            .turnSerial,
+      ),
+    )
+    .toBe(1);
+});
+
 test("all seven lessons keep legal hints, previews and cancellation coherent", async ({
   page,
 }) => {
