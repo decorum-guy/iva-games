@@ -5,6 +5,7 @@ import { Color, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { isInCheck, PIECE_TYPES, type GameEvent, type GameState, type Piece, type PieceType, type Side } from '../core'
 import { fallAngles, planKingFall, rimPose, stepFall, type FallPlayback, type KingFall } from './finale'
 import { activationPulseAt, effectStrengthAt, motionTrails, piecePoseAt, progressAt, sceneTiming, squarePoint, type BoardMotion, type MotionTrail } from './motion'
+import type { BoardTargetKind } from './boardMarkers'
 
 const WHITE = new Color('#eef1eb'), BLUE = new Color('#245b86'), ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
 const FRAME_WIDTH = 9.12
@@ -12,9 +13,26 @@ const CAMERA_POSITION = new Vector3(1.2, 17, 8.4)
 const projectedWidth = FRAME_WIDTH * (CAMERA_POSITION.x + CAMERA_POSITION.z) / Math.hypot(CAMERA_POSITION.x, CAMERA_POSITION.z)
 const projectedHeight = projectedWidth * CAMERA_POSITION.y / CAMERA_POSITION.length() + .45
 const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.07,point.z] }
+function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) {
+  const frame = kind === 'selected' || kind === 'focus'
+  const perimeter = kind === 'capture' || kind === 'ability'
+  return <group position-y={.065}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]}>
+      {frame ? <ringGeometry args={[.53,.69,4,1,Math.PI / 4]}/>
+        : perimeter ? <ringGeometry args={[.315,.475,48]}/> : <circleGeometry args={[.24,32]}/>}
+      <meshBasicMaterial color="#142e40" toneMapped={false}/>
+    </mesh>
+    <mesh position-y={.003} rotation={[-Math.PI / 2, 0, 0]}>
+      {frame ? <ringGeometry args={[.575,.645,4,1,Math.PI / 4]}/>
+        : perimeter ? <ringGeometry args={[.355,.435,48]}/> : <circleGeometry args={[.155,32]}/>}
+      <meshBasicMaterial color={kind === 'capture' ? '#ffb788' : kind === 'ability' ? '#b7edff' : '#fff0bb'} toneMapped={false}/>
+    </mesh>
+  </group>
+}
 export interface Board3DProps {
   playback: FallPlayback | null; onArenaMounted(ready: boolean): void
   state: GameState; selected: string | null; targets: readonly string[]; focusSquares: readonly string[]
+  targetKinds?: Readonly<Record<string, BoardTargetKind>>
   onSquare(square: string): void; flipped: boolean; motion: BoardMotion | null; reduced: boolean
 }
 function ArenaCamera() {
@@ -225,9 +243,9 @@ function Arena(props:Board3DProps) {
       const color=kingInCheck?'#cf3f39':chosen?'#c88753':(x+y)%2===0?'#456578':'#b4c7ce'
       return <group key={square} position={[p[0],0,p[2]]}>
         <mesh receiveShadow onClick={e=>{e.stopPropagation();props.onSquare(square)}}><boxGeometry args={[.982,.10,.982]}/><meshStandardMaterial color={color} metalness={.25} roughness={.33}/></mesh>
-        {(targets.has(square)||focus.has(square))&&<mesh position={[0,.057,0]} rotation={[-Math.PI/2,0,0]}>
-          {targets.has(square)?<circleGeometry args={[.105,24]}/>:<ringGeometry args={[.37,.39,4,1,Math.PI/4]}/>}<meshBasicMaterial color={targets.has(square)?'#e95e25':'#f7cb8c'} transparent opacity={.9} depthWrite={false}/>
-        </mesh>}
+        {chosen && <TileMarker kind="selected"/>}
+        {!chosen && targets.has(square) && <TileMarker kind={props.targetKinds?.[square] ?? (props.state.pieces.some(piece=>piece.square===square) ? 'ability' : 'move')}/>}
+        {!chosen && !targets.has(square) && focus.has(square) && <TileMarker kind="focus"/>}
       </group>
     })}
     {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={`${x}/${z}`} position={[x*4.38,-.025,z*4.38]} rotation={[-Math.PI/2,0,0]}><cylinderGeometry args={[.09,.09,.03,6]}/><meshStandardMaterial color="#294960" metalness={.9} roughness={.21}/></mesh>))}
