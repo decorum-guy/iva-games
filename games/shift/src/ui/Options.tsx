@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { text } from './copy';
 import type { Language } from './copy';
 import type { Preferences } from './preferences';
-import { defaultPreferences, keyLabel } from './preferences';
+import { defaultPreferences, isAllowedKeyBinding, keyLabel } from './preferences';
 export function ShiftModal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -45,8 +45,7 @@ export function Options({ preferences: p, change, close }: { preferences: Prefer
       if (binding !== key) return;
       e.preventDefault(); e.stopPropagation();
       if (e.code === 'Escape') { setBinding(null); setBindingNotice(false); return; }
-      const arrowAction = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, string>)[e.code];
-      if (['Tab', 'Space', 'Enter'].includes(e.code) || /^(Meta|Control|Alt|Shift)/.test(e.code) || (arrowAction && arrowAction !== key)) { setBindingNotice(true); return; }
+      if (!isAllowedKeyBinding(key, e.code)) { setBindingNotice(true); return; }
       const keys = { ...p.keys }; const duplicate = (Object.keys(keys) as (keyof typeof keys)[]).find(k => k !== key && keys[k] === e.code);
       if (duplicate) keys[duplicate] = keys[key];
       keys[key] = e.code; change({ ...p, keys }); setBinding(null); setBindingNotice(false);
