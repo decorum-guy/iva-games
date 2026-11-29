@@ -10,6 +10,29 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November material-only follow-up: painted pump metal
+
+The brighter side-wall pass exposed the previous medium-noise threshold rust
+mask as large repeated orange camouflage islands. `painted_metal.py` replaces
+only the three shared metal maps with original deterministic 1024px enamel:
+a quiet broad colour field, fine paint texture, narrow chipped edges, a darker
+lower damp band and sparse vertical runoff. Roughness changes locally around
+wear; normal amplitude is restrained. There are no painted fake bolt heads.
+The actual mesh seams, frames and fasteners remain unchanged. Because these
+maps serve the shared architectural metal material, other routes' metal
+surfaces receive the same correction; GLB character/hero maps are separate.
+
+`generate_surfaces.py` calls this independent recipe after its legacy bulk
+pass, preserving the other deterministic maps and preventing future overwrite.
+The manifest records the dedicated editable source and current byte hashes.
+`pump-side-enamel-{high,low}.png` matches the former
+`pump-side-after-{high,low}.png` camera; `pump-near-enamel-{high,low}.png`
+inspects the real close-range shader. These are labelled renderer fixtures.
+The Alien Isolation reference criterion was applied to the location and scale
+of wear, without copying its textures. No lighting, geometry, rig, operative,
+controls, visibility or rules changed in this follow-up. Asset validation,
+portal build and diff check PASS; no code behavior changed or new FPS claimed.
+
 ## 29 November follow-up: folded silhouette and local hall light
 
 After the coordinator rejected the still-smooth mannequin-like shell in c5f5f3a,

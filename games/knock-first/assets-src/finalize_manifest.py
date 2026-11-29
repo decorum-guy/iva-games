@@ -33,6 +33,7 @@ def main():
         source='assets-src/generate_media.py'
         if path.suffix=='.glb'or path.name=='model-contract.json':source='assets-src/generate_models.py'
         if relative.startswith('textures/') and any(path.name.startswith(k+'-') for k in ('concrete','metal','floor','archive','glove-leather','glove-fabric')) and '-atlas' not in path.name:source='assets-src/generate_surfaces.py'
+        if relative in ('textures/metal-color.jpg','textures/metal-normal.png','textures/metal-roughness.png'):source='assets-src/painted_metal.py'
         if relative.startswith('textures/battery-enamel-'):source='assets-src/battery_materials.py'
         if relative.startswith('textures/listener-'):source='assets-src/listener_materials.py'
         if relative=='cover.webp':source='assets-src/cover-source.json' if (ROOT/'assets-src/cover-source.json').is_file() else 'assets-src/generate_models.py'
