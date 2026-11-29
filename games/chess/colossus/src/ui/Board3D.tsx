@@ -279,8 +279,8 @@ function ActionMarker({ kind }: { kind: BoardMarker }) {
     ]))}
   </group>;
   return <group position={[0, .14, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-    <mesh renderOrder={120} raycast={noRaycast}><ringGeometry args={[.46, .70, 4]}/>{ink('#112a30')}</mesh>
-    <mesh renderOrder={121} raycast={noRaycast}><ringGeometry args={[.51, .655, 4]}/>{ink(color)}</mesh>
+    <mesh renderOrder={120} raycast={noRaycast}><ringGeometry args={[.40, .70, 4]}/>{ink('#112a30')}</mesh>
+    <mesh renderOrder={121} raycast={noRaycast}><ringGeometry args={[.52, .63, 4]}/>{ink(color)}</mesh>
     {kind === 'attack' && <mesh renderOrder={122} rotation={[0, 0, -Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.20, .25, 4]}/>{ink(color)}</mesh>}
   </group>;
 }
