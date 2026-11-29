@@ -1,6 +1,7 @@
 import { anchorDownedOperative } from './downedPresentation';
 import { ReturnPresentation, setReturnBodyVisibility } from './returnPresentation';
 import { CarryCloth } from './carryCloth';
+import { createWorldMark, placeWorldMark } from './worldMarks';
 import { advanceListenerAttack } from './listenerMotion';
 import { buildPracticalLights, type PracticalLight } from './practicalLights';
 import { createOwnBoot, createOwnJacket, createOwnTrouser } from './ownBody';
@@ -703,12 +704,10 @@ export class KnockWorld implements SceneHandle {
     for (const mark of this.view.marks) {
       let group = this.marks.get(mark.id);
       if (!group) {
-        group = new THREE.Group();
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 4, 16), new THREE.MeshBasicMaterial({ color: mark.kind === 'danger' ? '#e0a15c' : '#91d7ec', depthTest: true })); ring.rotation.x = Math.PI / 2; group.add(ring);
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 5), new THREE.MeshBasicMaterial({ color: '#91d7ec' })); stem.position.y = 0.3; group.add(stem);
+        group = createWorldMark(mark.kind);
         this.marks.set(mark.id, group); this.scene.add(group);
       }
-      position(group, { ...mark.position, y: mark.position.y + 0.06 });
+      placeWorldMark(group, mark, this.level, this.view.time);
     }
   }
 
