@@ -29,17 +29,17 @@ export function eventCopy(lang: Language, event: GameEvent, names: Record<string
   const who = event.seatId ? names[event.seatId] || roleName(lang, 'pilot') : '';
   const self = !!event.seatId && event.seatId === selfSeatId;
   switch (event.kind) {
-    case 'shift-start': return text(lang, `${who} передвигает ${event.roomId}`, `${who} is shifting ${event.roomId}`);
+    case 'shift-start': return self ? text(lang, `Вы передвигаете ${event.roomId}`, `You are shifting ${event.roomId}`) : text(lang, `${who} передвигает ${event.roomId}`, `${who} is shifting ${event.roomId}`);
     case 'shift-end': return text(lang, `Комната ${event.roomId} на месте`, `Room ${event.roomId} docked`);
     case 'pickup': return text(lang, `Батарея у команды ${event.team ? teamName(lang, event.team) : ''}`, `${event.team ? teamName(lang, event.team) : ''} team carrying`);
     case 'drop': return text(lang, 'Батарея на полу', 'Battery dropped');
     case 'return': return text(lang, 'Батарея вернулась в O', 'Battery returned to O');
     case 'delivered': return self ? text(lang, 'Вы доставили батарею', 'You delivered the battery') : who ? text(lang, `${who} доставил батарею`, `${who} delivered the battery`) : text(lang, `Команда ${event.team ? teamName(lang, event.team) : ''} доставила батарею`, `${event.team ? teamName(lang, event.team) : 'A'} team delivered the battery`);
-    case 'down': return text(lang, `${who} возвращается на базу`, `${who} is returning to base`);
-    case 'respawn': return text(lang, `${who} снова в строю`, `${who} is back`);
+    case 'down': return self ? text(lang, 'Вы возвращаетесь на базу', 'You are returning to base') : text(lang, `${who} возвращается на базу`, `${who} is returning to base`);
+    case 'respawn': return self ? text(lang, 'Вы снова в строю', 'You are back') : text(lang, `${who} снова в строю`, `${who} is back`);
     case 'round-end': return text(lang, event.reason === 'timeout' ? 'Время вышло' : 'Доставлено', event.reason === 'timeout' ? 'Time is up' : 'Delivered');
     case 'recovery': return text(lang, 'Матч восстановлен. Приготовьтесь.', 'Match restored. Get ready.');
-    case 'ping': return text(lang, `${who} поставил метку`, `${who} marked a position`);
+    case 'ping': return self ? text(lang, 'Вы поставили метку', 'You marked a position') : text(lang, `${who} поставил метку`, `${who} marked a position`);
     default: return '';
   }
 }
