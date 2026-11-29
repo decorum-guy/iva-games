@@ -15,3 +15,10 @@
 .tb-recovery-seconds{font:700 72px Roboto Condensed,sans-serif;color:var(--tb-teal)}
 
 @media(pointer:coarse){.tb-app button,.tb-app select,.tb-app input:not([type=checkbox]):not([type=range]){min-height:44px}.tb-app .tb-icon{min-width:44px}.tb-app .tb-steering{min-height:44px}}
+
+/* Keep transient feedback beside the instruments, clear of the loaded vehicle. */
+.tb-pause .tb-pause-icon{display:block;width:1em;height:1em;margin:0 auto 3px}
+.tb-app .tb-event-pop{left:25px;max-width:280px;transform:none;display:flex;align-items:center;gap:6px;text-align:left}
+.tb-event-pop svg{width:1em;height:1em;flex:none}
+@media(max-width:760px){.tb-app .tb-event-pop{left:12px;max-width:calc(45% - 24px)}}
+@media(max-height:550px) and (min-width:600px){.tb-app .tb-event-pop{left:13px;max-width:240px}}
