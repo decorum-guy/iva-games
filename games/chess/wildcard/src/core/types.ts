@@ -22,7 +22,10 @@ export type CardType =
   | "front"
   | "debt"
   | "tectonic"
-  | "fate";
+  | "fate"
+  | "mirror"
+  | "duplicate"
+  | "metamorphosis";
 export const DECK: Readonly<Record<CardType, number>> = {
   quarantine: 6,
   reverse: 6,
@@ -31,7 +34,11 @@ export const DECK: Readonly<Record<CardType, number>> = {
   debt: 3,
   tectonic: 2,
   fate: 1,
+  mirror: 2,
+  duplicate: 2,
+  metamorphosis: 2,
 };
+export const LEGACY_DECK = { quarantine: 6, reverse: 6, cryo: 4, front: 3, debt: 3, tectonic: 2, fate: 1 } as const;
 export interface Card {
   id: string;
   type: CardType;
@@ -85,6 +92,8 @@ export interface GameState {
   repetition: Record<string, number>;
   outcome: Outcome | null;
   drawOffer: Side | null;
+  /** Last ordinary move, public knowledge; absent in saves from the original deck. */
+  lastMove?: { side: Side; type: PieceType; from: Square; to: Square } | null;
 }
 export interface Move {
   pieceId: string;
@@ -145,6 +154,7 @@ export interface PlayerView {
   quietPly: number;
   outcome: Outcome | null;
   drawOffer: Side | null;
+  lastMove?: GameState["lastMove"];
   viewer: Side | null;
   hand: Card[];
   handCounts: Record<Side, number>;

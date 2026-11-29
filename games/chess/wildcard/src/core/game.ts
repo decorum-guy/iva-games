@@ -1,4 +1,4 @@
-import { DECK, PROMOTIONS, RULES_VERSION, RuleError } from "./types";
+import { DECK, LEGACY_DECK, PROMOTIONS, RULES_VERSION, RuleError } from "./types";
 import type {
   Action,
   Card,
@@ -100,6 +100,7 @@ export function createInitialState(seed: number = Date.now()): GameState {
     repetition: {},
     outcome: null,
     drawOffer: null,
+    lastMove: null,
   };
   state.repetition[positionKey(state)] = 1;
   return state;
@@ -410,7 +411,7 @@ function applyRaw(
   else if (action.type === "play") {
     used = cardOf(s, action);
     const type = used.type,
-      common = type === "quarantine" || type === "reverse";
+      common = type === "quarantine" || type === "reverse" || type === "mirror";
     if (common !== !!action.move) fail("cardCost");
     const effect = (
       kind: Effect["kind"],
@@ -441,6 +442,11 @@ function applyRaw(
       )
         fail("invalidTarget");
       executeMove(s, action.move!, events, true);
+    } else if (type === "mirror") {
+      const previous = original.lastMove, mover = s.pieces.find(p => p.id === action.move?.pieceId);
+      if (!previous || previous.side === actor || !mover || mover.side !== actor || mover.type !== previous.type ||
+          action.move?.to !== offset(mover.square, file(previous.from) - file(previous.to), rank(previous.from) - rank(previous.to))) fail("invalidTarget");
+      executeMove(s, action.move!, events);
     } else {
       s.enPassant = null;
       if (type === "cryo" || type === "debt") {
@@ -505,6 +511,19 @@ function applyRaw(
         const from = first!.square;
         relocate(s, first!, second!.square, events);
         relocate(s, second!, from, events);
+      } else if (type === "duplicate") {
+        const source = s.pieces.find(p => p.id === action.targetId);
+        if (!source || source.side !== actor || !["pawn", "knight", "bishop"].includes(source.type) ||
+            !action.target || !validSquare(action.target) || pieceAt(s, action.target) ||
+            Math.max(Math.abs(file(source.square) - file(action.target)), Math.abs(rank(source.square) - rank(action.target))) !== 1 ||
+            (source.type === "pawn" && [0, 7].includes(rank(action.target))) || s.pieces.length >= 38) fail("invalidTarget");
+        if (forbidden(s, actor, action.target!)) fail("quarantine");
+        s.pieces.push({ ...source!, id: `${used.id}-copy`, square: action.target!, castleEligible: false, pawnDoubleStepEligible: false });
+      } else if (type === "metamorphosis") {
+        const source = s.pieces.find(p => p.id === action.targetId);
+        if (!source || source.side !== actor || source.type !== "pawn") fail("invalidTarget");
+        source!.type = "knight";
+        source!.pawnDoubleStepEligible = false;
       }
     }
     events.unshift({ type: "card", side: actor, cardType: type });
@@ -552,6 +571,10 @@ function applyRaw(
     ? 0
     : s.quietPly + 1;
   s.side = opposite(actor);
+  s.lastMove = action.type === "move" ? {
+    side: actor, type: original.pieces.find(p => p.id === action.pieceId)!.type,
+    from: original.pieces.find(p => p.id === action.pieceId)!.square, to: action.to,
+  } : null;
   s.drawOffer = original.drawOffer === actor ? actor : null;
   return { state: s, events };
 }
@@ -631,13 +654,29 @@ export function legalActions(s: GameState, firstOnly = false): Action[] {
         for (const move of movesFor(s, p, true))
           if (accept({ ...a, targetId: p.id, move }) && firstOnly)
             return result;
-    } else if (card.type === "cryo" || card.type === "debt") {
+    } else if (card.type === "mirror") {
+      const previous = s.lastMove;
+      if (previous && previous.side !== s.side)
+        for (const p of s.pieces.filter(p => p.side === s.side && p.type === previous.type)) {
+          const to = offset(p.square, file(previous.from) - file(previous.to), rank(previous.from) - rank(previous.to));
+          if (!to) continue;
+          for (const move of movesFor(s, p).filter(m => m.to === to))
+            if (accept({ ...a, move }) && firstOnly) return result;
+        }
+    } else if (card.type === "cryo" || card.type === "debt" || card.type === "metamorphosis") {
       for (const p of s.pieces.filter(
         (p) =>
-          p.type !== "king" &&
+          (card.type === "metamorphosis" ? p.type === "pawn" : p.type !== "king") &&
           p.side === (card.type === "cryo" ? opposite(s.side) : s.side),
       ))
         if (accept({ ...a, targetId: p.id }) && firstOnly) return result;
+    } else if (card.type === "duplicate") {
+      for (const p of s.pieces.filter(p => p.side === s.side && ["pawn", "knight", "bishop"].includes(p.type)))
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          if (!dx && !dy) continue;
+          const target = offset(p.square, dx, dy);
+          if (target && accept({ ...a, targetId: p.id, target }) && firstOnly) return result;
+        }
     } else if (card.type === "front") {
       for (const axis of ["rank", "file"] as const)
         for (let line = 0; line < 8; line++)
@@ -661,6 +700,7 @@ export function legalActions(s: GameState, firstOnly = false): Action[] {
   return result;
 }
 export function positionKey(s: GameState): string {
+  const expandedDeck = s.hands.white.length + s.decks.white.length + s.discards.white.length > 25;
   const status = (p: Piece) =>
     s.effects
       .filter((e) => e.pieceIds.includes(p.id))
@@ -697,6 +737,7 @@ export function positionKey(s: GameState): string {
     s.side,
     pieces,
     ep,
+    ...(expandedDeck ? [s.lastMove ? [s.lastMove.side, s.lastMove.type, s.lastMove.from, s.lastMove.to] : null] : []),
     s.effects
       .filter((e) => e.kind === "quarantine")
       .map((e) => [e.square, e.affected, e.expires - s.turnSerial])
@@ -801,6 +842,7 @@ export function projectState(s: GameState, viewer: Side | null): PlayerView {
     quietPly: s.quietPly,
     outcome: s.outcome ? { ...s.outcome } : null,
     drawOffer: s.drawOffer,
+    lastMove: s.lastMove ?? null,
     viewer,
     hand: viewer ? s.hands[viewer].map((c) => ({ ...c })) : [],
     handCounts: { white: s.hands.white.length, black: s.hands.black.length },
@@ -845,6 +887,7 @@ export function validateState(value: unknown): value is GameState {
         "repetition",
         "outcome",
         "drawOffer",
+        "lastMove",
       ])
     )
       return false;
@@ -859,7 +902,7 @@ export function validateState(value: unknown): value is GameState {
       s.quietPly < 0 ||
       s.quietPly > 150 ||
       !Array.isArray(s.pieces) ||
-      s.pieces.length > 32 ||
+      s.pieces.length > 38 ||
       !Array.isArray(s.effects) ||
       s.effects.length > 10 ||
       !s.repetition ||
@@ -869,6 +912,11 @@ export function validateState(value: unknown): value is GameState {
     )
       return false;
     if (s.drawOffer !== null && !sides.includes(s.drawOffer)) return false;
+    if (s.lastMove !== undefined && s.lastMove !== null &&
+        (!object(s.lastMove, ["side", "type", "from", "to"]) ||
+         !sides.includes(s.lastMove.side) ||
+         !["pawn", "knight", "bishop", "rook", "queen", "king"].includes(s.lastMove.type) ||
+         !validSquare(s.lastMove.from) || !validSquare(s.lastMove.to))) return false;
     if (
       s.outcome !== null &&
       (!object(s.outcome, ["winner", "reason"]) ||
@@ -940,9 +988,10 @@ export function validateState(value: unknown): value is GameState {
       )
         return false;
       const cards = [...s.hands[side], ...s.decks[side], ...s.discards[side]];
-      if (cards.length !== 25 || new Set(cards.map((c) => c.id)).size !== 25)
+      const deck = cards.length === 25 ? LEGACY_DECK : DECK;
+      if (cards.length !== Object.values(deck).reduce((sum, count) => sum + count, 0) || new Set(cards.map((c) => c.id)).size !== cards.length)
         return false;
-      for (const [type, count] of Object.entries(DECK))
+      for (const [type, count] of Object.entries(deck))
         if (cards.filter((c) => c.type === type).length !== count) return false;
       for (const c of cards) {
         if (
@@ -972,7 +1021,7 @@ export function validateState(value: unknown): value is GameState {
         !allCardIds.has(e.id) ||
         !["freeze", "debt", "quarantine"].includes(e.kind) ||
         !Array.isArray(e.pieceIds) ||
-        e.pieceIds.length > 30 ||
+        e.pieceIds.length > 38 ||
         new Set(e.pieceIds).size !== e.pieceIds.length ||
         e.pieceIds.some(
           (id) =>

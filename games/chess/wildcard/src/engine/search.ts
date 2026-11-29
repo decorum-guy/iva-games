@@ -5,6 +5,7 @@ import {
   applyCommand,
   createInitialState,
   DECK,
+  LEGACY_DECK,
   frozen,
   inCheck,
   legalActions,
@@ -51,10 +52,12 @@ export function sampleBelief(view: PlayerView, seed: number): GameState {
     quietPly: view.quietPly,
     outcome: view.outcome,
     drawOffer: view.drawOffer,
+    lastMove: view.lastMove ?? null,
     repetition: {},
   });
   for (const side of ["white", "black"] as const) {
-    const pool: CardType[] = Object.entries(DECK).flatMap(([type, n]) =>
+    const total = view.handCounts[side] + view.deckCounts[side] + view.discards[side].length;
+    const pool: CardType[] = Object.entries(total === 25 ? LEGACY_DECK : DECK).flatMap(([type, n]) =>
       Array<CardType>(n).fill(type as CardType),
     );
     const revealed = [

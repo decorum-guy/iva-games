@@ -548,7 +548,7 @@ export default function App() {
         }
         return;
       }
-      if (cardType === "cryo" || cardType === "debt") {
+      if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis") {
         if (chooseResults(list.filter((a) => a.targetId === p?.id)))
           setFirstId(p?.id ?? null);
         return;
@@ -592,6 +592,13 @@ export default function App() {
                 (a.secondId === firstId && a.targetId === p?.id),
             ),
           );
+        return;
+      }
+      if (cardType === "duplicate") {
+        if (!firstId) {
+          if (p?.side === view.side && list.some(a => a.targetId === p.id)) setFirstId(p.id);
+        } else if (p?.id === firstId) setFirstId(null);
+        else if (chooseResults(list.filter(a => a.targetId === firstId && a.target === square))) setTarget(square);
         return;
       }
       list = list.filter(
@@ -646,7 +653,7 @@ export default function App() {
     }
     if (cardType === "quarantine" && !target)
       return [...new Set(list.map((a) => a.target!))];
-    if (cardType === "reverse" || cardType === "quarantine") {
+    if (cardType === "reverse" || cardType === "quarantine" || cardType === "mirror") {
       const choices = list.filter(
         (a) => cardType !== "quarantine" || a.target === target,
       );
@@ -659,7 +666,7 @@ export default function App() {
         .filter((a) => a.move?.pieceId === selected)
         .map((a) => a.move!.to);
     }
-    if (cardType === "cryo" || cardType === "debt")
+    if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis")
       return list.map(
         (a) => view.pieces.find((p) => p.id === a.targetId)!.square,
       );
@@ -676,6 +683,10 @@ export default function App() {
             ),
         )
         .map((p) => p.square);
+    if (cardType === "duplicate")
+      return firstId
+        ? [...new Set(list.filter(a => a.targetId === firstId).map(a => a.target!))]
+        : view.pieces.filter(p => list.some(a => a.targetId === p.id)).map(p => p.square);
     // A rank/file card accepts every square in its legal lines, including empty
     // squares. Show the line, not just the pieces standing on it.
     return Array.from({ length: 64 }, (_, i) =>
@@ -722,7 +733,7 @@ export default function App() {
     targets,
     targetMode:
       cardType &&
-      !((cardType === "reverse" || cardType === "quarantine") && selected)
+      !((cardType === "reverse" || cardType === "quarantine" || cardType === "mirror") && selected)
         ? ("card" as const)
         : ("move" as const),
     onSquare: chooseSquare,
@@ -850,7 +861,7 @@ export default function App() {
             <p>
               {t(
                 "Знакомая доска. Семь карт, которые меняют её судьбу.",
-                "A familiar board. Seven cards that change its fate.",
+                "A familiar board. Ten cards that change its fate.",
               )}
             </p>
             <button
@@ -1142,6 +1153,14 @@ export default function App() {
                                   "Выберите подсвеченную пешку.",
                                   "Choose a highlighted pawn.",
                                 )
+                            : cardType === "duplicate"
+                              ? firstId
+                                ? t("Выберите подсвеченную пустую клетку для копии.", "Choose a highlighted empty square for the copy.")
+                                : t("Выберите пешку, коня или слона.", "Choose a pawn, knight or bishop.")
+                            : cardType === "mirror"
+                              ? selected
+                                ? t("Выберите зеркальный ход.", "Choose the mirrored move.")
+                                : t("Выберите подсвеченную фигуру того же типа.", "Choose a highlighted piece of the same type.")
                             : cardType === "fate"
                               ? firstId
                                 ? t(

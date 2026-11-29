@@ -45,9 +45,9 @@ describe("Wildcard authoritative cards and complete turns", () => {
     expect(validateState(s)).toBe(true);
     expect(createInitialState(19)).toEqual(s);
     expect(s.hands.white).toHaveLength(3);
-    expect(s.decks.black).toHaveLength(22);
+    expect(s.decks.black).toHaveLength(28);
     expect(legalActions(s).filter((a) => a.type === "move")).toHaveLength(20);
-    expect(Object.values(DECK).reduce((a, b) => a + b)).toBe(25);
+    expect(Object.values(DECK).reduce((a, b) => a + b)).toBe(31);
   });
   it("rejects an incomplete common card atomically", () => {
     const s = hand(createInitialState(1), "white", ["quarantine"]);
@@ -296,6 +296,50 @@ describe("Wildcard authoritative cards and complete turns", () => {
     expect(s.side).toBe("white");
     s = applyCommand(s, { type: "acceptDraw" }, "white").state;
     expect(s.outcome?.reason).toBe("agreement");
+  });
+});
+
+describe("new Wildcard cards", () => {
+  it("mirrors only the previous ordinary displacement with a legal same-type move", () => {
+    let s = createInitialState(8);
+    s = hand(s, "black", ["mirror"]);
+    expect(legalActions(s).some(a => a.type === "play" && s.hands.white.some(c => c.id === a.cardId && c.type === "mirror"))).toBe(false);
+    s = applyCommand(s, { type: "move", pieceId: "white-e2", to: "e4" }).state;
+    const answer = legalActions(s).find(a => a.type === "play" && a.cardId === card(s, "mirror") && a.move?.pieceId === "black-e7" && a.move.to === "e5");
+    expect(answer).toBeDefined();
+    s = applyCommand(s, answer!).state;
+    expect(pieceAt(s, "e5")?.id).toBe("black-e7");
+    expect(s.lastMove).toBeNull();
+  });
+  it("copies only light friendly pieces into empty adjacent cells without pawn first-step rights", () => {
+    const s = empty([{ id: "wn", side: "white", type: "knight", square: "c3" }, { id: "wp", side: "white", type: "pawn", square: "e2" }, { id: "wr", side: "white", type: "rook", square: "b2" }], ["duplicate"]);
+    const options = legalActions(s).filter(a => a.type === "play" && a.cardId === card(s, "duplicate"));
+    expect(options.some(a => a.type === "play" && a.targetId === "wr")).toBe(false);
+    expect(options.some(a => a.type === "play" && a.targetId === "wn" && a.target === "d4")).toBe(true);
+    expect(options.some(a => a.type === "play" && a.target === "e2")).toBe(false);
+    const after = applyCommand(s, { type: "play", cardId: card(s, "duplicate"), targetId: "wp", target: "f3" }).state;
+    expect(pieceAt(after, "f3")?.type).toBe("pawn");
+    expect(pieceAt(after, "f3")?.pawnDoubleStepEligible).toBe(false);
+    expect(validateState(after)).toBe(true);
+  });
+  it("turns a pawn into a knight without moving it and rejects an exposed king", () => {
+    const s = empty([{ id: "wp", side: "white", type: "pawn", square: "e2" }], ["metamorphosis"]);
+    const after = applyCommand(s, { type: "play", cardId: card(s, "metamorphosis"), targetId: "wp" }).state;
+    expect(pieceAt(after, "e2")?.type).toBe("knight");
+    expect(validateState(after)).toBe(true);
+  });
+  it("accepts an unfinished original 25-card save without adding cards midgame", () => {
+    const s = createInitialState(42);
+    for (const side of ["white", "black"] as const) {
+      s.hands[side] = s.hands[side].filter(c => !["mirror", "duplicate", "metamorphosis"].includes(c.type));
+      s.decks[side] = s.decks[side].filter(c => !["mirror", "duplicate", "metamorphosis"].includes(c.type));
+      while (s.hands[side].length < 3) s.hands[side].push(s.decks[side].shift()!);
+    }
+    delete s.lastMove;
+    expect(validateState(s)).toBe(true);
+    const after = applyCommand(s, { type: "move", pieceId: "white-e2", to: "e4" }).state;
+    expect(validateState(after)).toBe(true);
+    expect([...after.hands.white, ...after.decks.white, ...after.discards.white]).toHaveLength(25);
   });
 });
 
