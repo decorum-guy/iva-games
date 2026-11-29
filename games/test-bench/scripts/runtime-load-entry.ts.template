@@ -1,0 +1,121 @@
+/** Private load entry. Tokens resolve only into an immutable copied tree.
+ * The production worker bytes and normal pool/HTTP timers are unchanged.
+ * Measurement IPC reads snapshots/ownerMetrics; there are no test HTTP routes.
+ */
+import { mkdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
+import { PlatformService } from '__PLATFORM_SERVICE__';
+import { createPlatformHttpServer } from '__PLATFORM_HTTP__';
+import { loadPlatformConfig } from '__PLATFORM_CONFIG__';
+import { createTestBenchRegistration } from '__BENCH_RUNTIME__';
+
+process.umask(0o077);
+const [directory, portText, portal, builtWorker] = process.argv.slice(2);
+const port = Number(portText), origin = `http://127.0.0.1:${port}`;
+if (!directory || !portal || !builtWorker || !Number.isInteger(port) || port <= 1024 || port >= 65536) throw new Error('Invalid private profile configuration');
+await mkdir(directory, { recursive: true, mode: 0o700 });
+const config = loadPlatformConfig({ NODE_ENV: 'development', PLATFORM_HOST: '127.0.0.1', PLATFORM_PORT: String(port),
+  PORTAL_ORIGIN: origin, PLATFORM_ALLOWED_HOSTS: `127.0.0.1:${port}`, PLATFORM_ALLOWED_ORIGINS: origin, TRUSTED_PROXY_IPS: '',
+  PLATFORM_DATABASE_PATH: join(directory, 'platform.sqlite'), PLATFORM_LAB_DATABASE_PATH: join(directory, 'runtime.sqlite'),
+  MAIL_MODE: 'file', MAIL_FILE_DIRECTORY: join(directory, 'mail'), TELEGRAM_ENABLED: 'false', TELEGRAM_AUTH_ENABLED: 'false', PORTAL_DIST_DIRECTORY: portal });
+const bench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: pathToFileURL(builtWorker) });
+type Stats = { samples: number; p95Ms: number; p99Ms: number; maxMs: number };
+type OwnerMetrics = { owner: number; activeMatches: number; windowMs: number; pump: Stats; checkpoint: Stats; sqlite: Stats; simulationSteps: number; physicsSteps: number; overloadPauseMs: number };
+type Watched = { matchId: string; playerId: string; epoch: string };
+type Snapshot = { tick: number; serverTime: number; lastAcceptedSeq: number; view: { phase: string; phaseEndsAt: number; stage: number;
+  track: { id: string; mirrored: boolean; spawn: { x: number; z: number } }; players: { controller: { kind: string }; progress: { finished: boolean } | null }[];
+  you: { lane: { tick: number; finished: boolean; car: { position: { x: number; z: number } }; cargo: { status: string }[] } | null } } };
+type Inspector = { call<T>(index: number, method: string, args: unknown[]): Promise<T>; liveSnapshot(matchId: string, playerId: string, epoch: string): Promise<Snapshot>;
+  slots: { worker: { on(event: 'error', handler: (error: Error & { code?: string }) => void): void; on(event: 'exit', handler: (code: number) => void): void } }[] };
+// TypeScript-private pool access is confined to this unshipped measurement
+// entry. Use the pool's own request IDs and read-only worker RPC, not a second
+// message protocol or replacement pump/physics implementation.
+const pool = bench.runtime as unknown as Inspector;
+const workerErrors: { code?: string; message: string }[] = [];
+let stopping = false;
+for (const [index, slot] of pool.slots.entries()) {
+  slot.worker.on('error', error => { workerErrors.push({ code: error.code, message: error.message }); console.error('Private profile worker error', error); });
+  slot.worker.on('exit', code => { if (!stopping) workerErrors.push({ message: `Production owner${index} exited unexpectedly with code${code}` }); });
+}
+await bench.ready;
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [bench] });
+await platform.ready;
+const server = createPlatformHttpServer(platform, { publicOrigin: config.publicOrigin, allowedOrigins: config.allowedOrigins,
+  allowedHosts: config.allowedHosts, trustedProxyIps: config.trustedProxyIps, secureCookies: false, serveDirectory: portal });
+const loop = monitorEventLoopDelay({ resolution: 5 });
+let measuring = false, started = 0, watched: Watched[] = [], baseline: Awaited<ReturnType<typeof cohort>> = [];
+let samples: { elapsedMs: number; matches: Awaited<ReturnType<typeof cohort>> }[] = [], reasons: string[] = [];
+let sampleTask = Promise.resolve(), sampleBusy = false;
+const mark = (message: string) => { if (!reasons.includes(message)) reasons.push(message); };
+const metrics = (reset = false) => Promise.all([0, 1].map(index => pool.call<OwnerMetrics>(index, 'ownerMetrics', [reset])));
+async function cohort() {
+  return Promise.all(watched.map(async ({ matchId, playerId, epoch }, index) => {
+    const snap = await pool.liveSnapshot(matchId, playerId, epoch);
+    const lane = snap.view.you.lane, bots = snap.view.players.filter(player => player.controller.kind === 'bot');
+    return { label: `M${index + 1}`, tick: snap.tick, serverTime: snap.serverTime, laneTick: snap.view.you.lane?.tick ?? null,
+      phase: snap.view.phase, laneFinished: snap.view.you.lane?.finished ?? true, lastAcceptedSeq: snap.lastAcceptedSeq,
+      stage: snap.view.stage, track: snap.view.track.id, mirrored: snap.view.track.mirrored, remainingRaceMs: snap.view.phaseEndsAt - snap.serverTime,
+      seats: snap.view.players.length, bots: bots.length, finishedBots: bots.filter(player => player.progress?.finished).length,
+      hostCargoAtDock: lane?.cargo.every(item => item.status === 'at-dock') ?? false,
+      hostDistanceFromStart: lane ? Math.hypot(lane.car.position.x - snap.view.track.spawn.x, lane.car.position.z - snap.view.track.spawn.z) : null };
+  }));
+}
+const allRacing = (states: Awaited<ReturnType<typeof cohort>>) => states.length === 6 && states.every(state => state.phase === 'racing' && !state.laneFinished && state.seats === 6 && state.bots === 5 && state.stage === 0 && state.hostCargoAtDock && state.hostDistanceFromStart !== null && state.hostDistanceFromStart < .5);
+const reconciliation = setInterval(() => { void platform.reconcile().catch(() => mark('Normal platform reconciliation failed')); }, 1000);
+const sampler = setInterval(() => {
+  if (!measuring || sampleBusy) return;
+  sampleBusy = true;
+  sampleTask = (async () => { try { const matches = await cohort(); if (measuring) { samples.push({ elapsedMs: performance.now() - started, matches }); if (!allRacing(matches)) mark('A watched room ceased to be a six-seat racing room'); } } catch (error) { mark(`Snapshot read failed: ${error instanceof Error ? error.message : String(error)}`); } finally { sampleBusy = false; } })();
+}, 1000);
+await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', () => { server.removeListener('error', reject); resolve(); }); });
+async function begin(records: Watched[]) {
+  if (measuring || records.length !== 6 || new Set(records.map(record => record.matchId)).size !== 6) throw new Error('Six distinct current browser matches are required');
+  if (reasons.length || workerErrors.length) throw new Error('The private server reported an error before measurement');
+  watched = records; const states = await cohort();
+  if (!allRacing(states) || states.some(state => state.lastAcceptedSeq < 0)) throw new Error('All six actual browser controllers must be racing and acknowledged');
+  if (states.some(state => state.remainingRaceMs < 20000)) throw new Error('Start the fifteen-second measurement before any unchanged race deadline is within twenty seconds');
+  const owners = await metrics(true);
+  if (owners.some(owner => owner.activeMatches !== 3)) throw new Error('Both production owners must contain three active rooms');
+  baseline = await cohort(); samples = []; reasons = []; started = performance.now(); loop.reset(); loop.enable(); measuring = true;
+  samples.push({ elapsedMs: 0, matches: baseline });
+  return { started: true, normalAutoTick: true, baseline, owners: owners.map(owner => ({ owner: owner.owner, activeMatches: owner.activeMatches })) };
+}
+async function finish() {
+  if (!measuring) throw new Error('Measurement has not started');
+  const elapsedMs = performance.now() - started; measuring = false; loop.disable(); await sampleTask;
+  const final = await cohort(), owners = await metrics();
+  if (!allRacing(final)) mark('A watched room ceased racing before the final read');
+  samples.push({ elapsedMs, matches: final });
+  const tickAdvancement = final.map((state, index) => ({ ...state, advanced: state.tick - baseline[index]!.tick,
+    expectedAt60Hz: elapsedMs * .06, lagTicks: elapsedMs * .06 - (state.tick - baseline[index]!.tick) }));
+  // Each worker supplies its own actual read time, so RPC ordering cannot be
+  // mistaken for simulation debt in the one-second observation series.
+  const tickSeries = samples.map(sample => ({ elapsedMs: sample.elapsedMs, matches: sample.matches.map((state, index) => ({ label: state.label,
+    advanced: state.tick - baseline[index]!.tick, observedWorkerElapsedMs: state.serverTime - baseline[index]!.serverTime,
+    lagTicks: (state.serverTime - baseline[index]!.serverTime) * .06 - (state.tick - baseline[index]!.tick) })) }));
+  const files: Record<string, number> = {};
+  for (const file of ['platform.sqlite', 'runtime.sqlite']) for (const suffix of ['', '-wal', '-shm']) files[file + suffix] = (await stat(join(directory, file + suffix)).catch(() => null))?.size ?? 0;
+  return { elapsedMs, owners, tickAdvancement, complete: reasons.length === 0 && allRacing(final), incompleteReasons: reasons,
+    parentEventLoopP95Ms: loop.percentile(95) / 1e6, parentEventLoopP99Ms: loop.percentile(99) / 1e6, parentEventLoopMaxMs: loop.max / 1e6,
+    sampleMethod: 'Read-only private liveSnapshot calls once per second, in addition to the six real browser streams', samples, tickSeries,
+    maximumSampledLagTicks: Math.max(...tickSeries.flatMap(sample => sample.matches.map(state => state.lagTicks))),
+    workerErrors, processMemory: process.memoryUsage(), sqliteBytes: files };
+}
+let closePromise: Promise<void> | null = null;
+function close() {
+  closePromise ??= (async () => { stopping = true; measuring = false; loop.disable(); clearInterval(sampler); clearInterval(reconciliation);
+    await sampleTask; platform.stopReconciliation(); await server.shutdown(); await platform.settle(); await bench.close(); platform.close(); })();
+  return closePromise;
+}
+process.on('message', async (message: { id?: number; type?: string; records?: Watched[] } | null) => {
+  if (!message || !Number.isSafeInteger(message.id)) return;
+  try {
+    const result = message.type === 'begin' ? await begin(message.records ?? []) : message.type === 'end' ? await finish() : message.type === 'stop' ? await close().then(() => ({ stopped: true })) : (() => { throw new Error('Unknown private measurement request'); })();
+    process.send?.({ id: message.id, ok: true, result }); if (message.type === 'stop') process.disconnect?.();
+  } catch (error) { process.send?.({ id: message.id, ok: false, error: error instanceof Error ? error.message : String(error) }); }
+});
+process.once('SIGTERM', () => { void close().then(() => process.exit(0), () => process.exit(1)); });
+process.once('disconnect', () => { void close().then(() => process.exit(0), () => process.exit(1)); });
+process.send?.({ type: 'ready', origin, normalAutoTick: true, productionWorker: builtWorker });
