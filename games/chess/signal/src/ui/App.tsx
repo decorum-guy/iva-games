@@ -17,6 +17,7 @@ import type { GameState, Move, Side } from '../core'
 import { presets } from '../engine/search'
 import type { EngineAction } from '../engine/search'
 import { createRoom, createToken, getRoom, joinRoom, sendCommand } from '../online/client'
+import { adoptSnapshot, sameSession } from '../online/adoption'
 import type { Command, OnlineSession, OnlineSnapshot } from '../online/protocol'
 import { Board2D } from './Board2D'
 import { PieceIcon, pieceNames } from './PieceIcon'
@@ -210,21 +211,22 @@ export function App() {
       setNotice('saveError')
     }
   }
+  const acceptSnapshot = useCallback((next: OnlineSnapshot, requested: OnlineSession) => {
+    setOnline((current) => adoptSnapshot(current, next, requested, sessionRef.current))
+  }, [])
   const refreshOnline = useCallback(async () => {
     if (!session) return
     try {
       const next = await getRoom(session)
-      if (
-        sessionRef.current?.roomId === session.roomId &&
-        sessionRef.current.token === session.token
-      ) {
-        setOnline(next)
+      if (sameSession(sessionRef.current, session)) {
+        acceptSnapshot(next, session)
         setOnlineError('')
       }
     } catch (e) {
-      setOnlineError(e instanceof Error ? e.message : 'connection')
+      if (sameSession(sessionRef.current, session))
+        setOnlineError(e instanceof Error ? e.message : 'connection')
     }
-  }, [session])
+  }, [session, acceptSnapshot])
   useEffect(() => {
     if (!session) return
     void refreshOnline()
@@ -249,8 +251,8 @@ export function App() {
     ) {
       void sendCommand(session, pending.revision, pending.command, pending.id)
         .then((s) => {
-          setOnline(s)
-          erase(PENDING)
+          acceptSnapshot(s, session)
+          if (sameSession(sessionRef.current, session)) erase(PENDING)
         })
         .catch(() => void refreshOnline())
     }
@@ -302,18 +304,20 @@ export function App() {
     setOnlineBusy(true)
     try {
       const next = await sendCommand(session, online.revision, command, id)
-      setOnline(next)
+      acceptSnapshot(next, session)
+      if (!sameSession(sessionRef.current, session)) return
       erase(PENDING)
       setOnlineError('')
       setSelected(null)
       setPromotion(null)
     } catch (e) {
+      if (!sameSession(sessionRef.current, session)) return
       const message = e instanceof Error ? e.message : 'connection'
       setOnlineError(message)
       if (message !== 'connection') erase(PENDING)
       await refreshOnline()
     } finally {
-      setOnlineBusy(false)
+      if (sameSession(sessionRef.current, session)) setOnlineBusy(false)
     }
   }
   function execute(move: Move) {
@@ -414,6 +418,7 @@ export function App() {
     setStarted(true)
     setMenu(null)
     setModal(null)
+    sessionRef.current = null
     setSession(null)
     setOnline(null)
     erase(ROOM)
@@ -471,8 +476,9 @@ export function App() {
       try {
         const snapshot = await getRoom(previous)
         persist(ROOM, previous)
+        sessionRef.current = previous
         setSession(previous)
-        setOnline(snapshot)
+        acceptSnapshot(snapshot, previous)
         setMenu(null)
         update('flipped', snapshot.side === 'black')
         setOnlineBusy(false)
@@ -504,8 +510,9 @@ export function App() {
         ),
       )
       erase(tokenKey)
+      sessionRef.current = nextSession
       setSession(nextSession)
-      setOnline(snapshot)
+      acceptSnapshot(snapshot, nextSession)
       setMenu(null)
       setSelected(null)
       setLesson(null)
@@ -518,6 +525,7 @@ export function App() {
     }
   }
   function leaveRoom() {
+    sessionRef.current = null
     setSession(null)
     setOnline(null)
     setOnlineError('')

@@ -102,3 +102,52 @@ test('hotseat legal checkmate, final history and another game', async ({ page })
   await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
   expect((await readSave(page)).state.ply).toBe(0)
 })
+
+test('delayed room polling never rolls back an acknowledged move', async ({ page }) => {
+  const { createGame, applyMove, square } = await import('../../src/core')
+  const base = {
+    roomId: 'qa-signal',
+    side: 'white',
+    revision: 1,
+    state: createGame(),
+    players: { white: { name: 'One' }, black: { name: 'Two' } },
+    status: 'playing',
+  }
+  let latest = base,
+    gets = 0,
+    release: (() => Promise<void>) | undefined
+  await page.addInitScript(() => {
+    localStorage.setItem('signal:settings:1', JSON.stringify({ view: '2d', sound: false }))
+    localStorage.setItem(
+      'signal:room:1',
+      JSON.stringify({ roomId: 'qa-signal', token: 'a'.repeat(43), side: 'white' }),
+    )
+  })
+  await page.route('**/api/signal/rooms/qa-signal', async (route) => {
+    gets++
+    if (gets === 2) {
+      release = () => route.fulfill({ json: base })
+      return
+    }
+    await route.fulfill({ json: latest })
+  })
+  await page.route('**/api/signal/rooms/qa-signal/commands', async (route) => {
+    latest = {
+      ...base,
+      revision: 2,
+      state: applyMove(base.state, { from: square('e2'), to: square('e4') }),
+    }
+    await route.fulfill({ json: latest })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Ход: Белые', exact: true })).toBeVisible()
+  await expect.poll(() => !!release).toBe(true)
+  await clickSquare(page, 'e2')
+  await clickSquare(page, 'e4')
+  await expect(page.getByRole('heading', { name: 'Ход: Чёрные', exact: true })).toBeVisible()
+  await release!()
+  await page.waitForTimeout(100)
+  await expect(page.getByRole('heading', { name: 'Ход: Чёрные', exact: true })).toBeVisible()
+  await expect(page.locator('[data-square="e4"] svg')).toBeVisible()
+  await expect(page.locator('[data-square="e2"] svg')).toHaveCount(0)
+})
