@@ -10,6 +10,47 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## 29 November follow-up: folded silhouette and local hall light
+
+After the coordinator rejected the still-smooth mannequin-like shell in c5f5f3a,
+the mantle gained broad geometric tension folds under its binding, individually
+curled edges and variable paper thickness. Arms now have a bowed centreline,
+elbow compression folds and tapered wrists. Fingers have unequal curved,
+tapered profiles with enlarged knuckle sections. Shin bindings separate the
+lower silhouette from the floor without emissive material. The original cloth
+albedo is modestly lighter; it remains rough cloth with the same local maps.
+The new GLB has 45,178 triangles / 4 material primitives / one skin, SHA-256
+`41bbe2f70a8faa144838da49a4379617fe3cbdae9c146cee0d85c2c4eaf5d5ef`.
+
+The motion audit caught two additional fit errors and corrected them before
+publication: forearm bindings now follow the actual bent elliptical surface;
+torso cords use the corresponding mantle skin blend instead of rigid spine
+weights, so they remain on the shell during the strike. Full/near/down frames
+are `listener-fold-{full,near,down}.png`. The last cord correction is visible in
+`listener-motion-0..9.png` and the inspected fixture recording
+`listener-motion-video/page@dfe8764feaa966700f5621fc33be3958.webm`.
+These staged views use the real renderer, light and GLB, not a new native attack
+claim. The previous ordinary side-attack recording remains evidence only for
+its earlier geometry. The coordinator will repeat an ordinary encounter.
+
+The side of Pump D was reproduced as nearly black at its centre looking west.
+Small caged wall fittings now give that wall, corner and adjacent floor a local
+physical source. They reuse the same instanced fitting and existing high4/low2
+light slots; ambient, personal entity visibility and all core rules are unchanged.
+`pump-side-before-{high,low}.png` and `pump-side-after-{high,low}.png` share the
+same 1280×800/FOV65 fixture camera. `side-light-{archive,pump,relay}-{high,low}.png`
+checks the other route/quality cases. These are labelled synthetic cameras,
+not completed routes. Existing light-slot transitions remain damped.
+
+The full Alien Isolation engineering reference and Amnesia Bunker frame were
+opened again during this iteration: the useful criterion is local wall/edge
+readability and material folds, not equal scene brightness. Remaining shadows
+and limited reach are intentional; this is not an all-room ambient fill.
+Final asset byte/rig/PBR validation (35 models, 23 clips, 32 textures),
+platform TypeScript, scoped ESLint, portal build and diff check PASS.
+No new general FPS result is claimed. Cover and accepted operative/hero assets
+remain byte-identical to the preceding published checkpoint.
+
 ## 29 November: Listener shell, observed attack and current-client cover
 
 The Listener now uses a continuous weighted archive mantle with overlapping
