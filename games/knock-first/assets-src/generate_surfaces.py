@@ -57,3 +57,6 @@ for kind,color in [('glove-leather',(83,73,61)),('glove-fabric',(72,79,78))]:
  Image.fromarray(np.uint8((normal*.5+.5)*255)).save(ROOT/f'{kind}-normal.png',optimize=True)
  orm=np.zeros((N,N,3),dtype=np.uint8);orm[:,:,0]=255;orm[:,:,1]=np.uint8(np.clip(.79+fine*.15,0,1)*255)
  Image.fromarray(orm).save(ROOT/f'{kind}-orm.png',optimize=True)
+# The pump panel has its own edge-localised recipe; preserve this after bulk generation.
+from painted_metal import generate as generate_painted_metal
+generate_painted_metal()

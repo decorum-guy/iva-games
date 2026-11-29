@@ -4,7 +4,7 @@
   "upAxis": "+Y",
   "forwardAxis": "-Z",
   "assetCount": 138,
-  "totalBytes": 20251227,
+  "totalBytes": 20937012,
   "files": [
     {
       "id": "audio.ambience-archive",
@@ -2524,7 +2524,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2538,7 +2538,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2552,7 +2552,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2608,7 +2608,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2622,7 +2622,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2636,7 +2636,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2664,7 +2664,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2678,7 +2678,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2692,7 +2692,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2706,7 +2706,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2720,7 +2720,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2734,7 +2734,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2748,7 +2748,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2762,7 +2762,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2776,7 +2776,7 @@
       "licenseVersion": "1",
       "sourceFile": "assets-src/generate_surfaces.py",
       "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
@@ -2867,42 +2867,42 @@
       "id": "textures.metal-color",
       "file": "public/knock-first/textures/metal-color.jpg",
       "url": "/knock-first/textures/metal-color.jpg",
-      "bytes": 58867,
-      "sha256": "15a555f72e21dfcc050379d3d3c6baa1a6cf9d98ea80ed3b3906999f929293ab",
+      "bytes": 144637,
+      "sha256": "d9650016852c36a6b9fbfcd06cecddf9bc43d06b2a7cf13abd49ebd0c6bc7a87",
       "author": "Iva Games, original procedural production with AI assistance",
       "license": "Original-project-asset",
       "licenseVersion": "1",
-      "sourceFile": "assets-src/generate_surfaces.py",
-      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
       "id": "textures.metal-normal",
       "file": "public/knock-first/textures/metal-normal.png",
       "url": "/knock-first/textures/metal-normal.png",
-      "bytes": 341817,
-      "sha256": "77797a5e7af896af38307a31575c12b3a24a5cb707acfde114147056f97a1875",
+      "bytes": 689593,
+      "sha256": "394b01689cd216fb28eb3ce962b28acca97d3ae29dfc1173dd3654a43bee4109",
       "author": "Iva Games, original procedural production with AI assistance",
       "license": "Original-project-asset",
       "licenseVersion": "1",
-      "sourceFile": "assets-src/generate_surfaces.py",
-      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
       "id": "textures.metal-roughness",
       "file": "public/knock-first/textures/metal-roughness.png",
       "url": "/knock-first/textures/metal-roughness.png",
-      "bytes": 53660,
-      "sha256": "a1ad9599e0c87d58a6e1448da8e23676054929db58cbce82178f371e41be6b3c",
+      "bytes": 305899,
+      "sha256": "228ba1b75125ae4c126431854aac8f3adfeffc6ff5711fa6cf44d858d7c87983",
       "author": "Iva Games, original procedural production with AI assistance",
       "license": "Original-project-asset",
       "licenseVersion": "1",
-      "sourceFile": "assets-src/generate_surfaces.py",
-      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
-      "sourceSha256": "e6d74503ca0c4da329bf53a8b6c6d797bb2a923bee04eb5ff3bd4d364b0dcacb",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
       "changes": "Created for this game; no imported mesh, image, recording or motion capture."
     },
     {
