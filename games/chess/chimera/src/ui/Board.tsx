@@ -360,13 +360,17 @@ function TargetMarker({
   fusion,
   guide,
   flipped = false,
+  overlay = false,
 }: {
   occupied: boolean;
   fusion: boolean;
   guide?: "source" | "destination";
   flipped?: boolean;
+  overlay?: boolean;
 }) {
-  const ink = "#261233",
+  const screenGuide = !!guide || overlay,
+    layer = guide ? 10 : overlay ? 20 : 0,
+    ink = "#261233",
     light =
       guide === "source"
         ? "#b9f6ff"
@@ -378,17 +382,38 @@ function TargetMarker({
   if (!occupied)
     return (
       <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.078, 0]}>
-        <mesh>
+        <mesh renderOrder={layer}>
           <circleGeometry args={[0.23, 40]} />
-          <meshBasicMaterial color={ink} toneMapped={false} />
+          <meshBasicMaterial
+            color={ink}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
         </mesh>
-        <mesh position={[0, 0, 0.001]}>
+        <mesh
+          position={[0, 0, 0.001]}
+          renderOrder={screenGuide ? layer + 1 : 0}
+        >
           <circleGeometry args={[0.185, 40]} />
-          <meshBasicMaterial color={light} toneMapped={false} />
+          <meshBasicMaterial
+            color={light}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
         </mesh>
-        <mesh position={[0, 0, 0.002]}>
+        <mesh
+          position={[0, 0, 0.002]}
+          renderOrder={screenGuide ? layer + 2 : 0}
+        >
           <circleGeometry args={[0.125, 40]} />
-          <meshBasicMaterial color={ink} toneMapped={false} />
+          <meshBasicMaterial
+            color={ink}
+            toneMapped={false}
+            depthTest={!screenGuide}
+            depthWrite={!screenGuide}
+          />
         </mesh>
       </group>
     );
@@ -421,29 +446,63 @@ function TargetMarker({
             position={[edge.x, guide ? 0.072 : 0.078, edge.z]}
             rotation={[-Math.PI / 2, 0, 0]}
           >
-            <mesh>
+            <mesh renderOrder={layer}>
               <planeGeometry args={[edge.width, edge.height]} />
-              <meshBasicMaterial color={ink} toneMapped={false} />
+              <meshBasicMaterial
+                color={ink}
+                toneMapped={false}
+                depthTest={!screenGuide}
+                depthWrite={!screenGuide}
+              />
             </mesh>
-            <mesh position={[0, 0, 0.001]}>
+            <mesh
+              position={[0, 0, 0.001]}
+              renderOrder={screenGuide ? layer + 1 : 0}
+            >
               <planeGeometry args={[edge.innerWidth, edge.innerHeight]} />
-              <meshBasicMaterial color={light} toneMapped={false} />
+              <meshBasicMaterial
+                color={light}
+                toneMapped={false}
+                depthTest={!screenGuide}
+                depthWrite={!screenGuide}
+              />
             </mesh>
           </group>
         ))}
       {fusion ? (
         <group position={[-0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
-          <mesh>
+          <mesh renderOrder={screenGuide ? layer + 2 : 0}>
             <planeGeometry args={[0.21, 0.21]} />
-            <meshBasicMaterial color={ink} toneMapped={false} />
+            <meshBasicMaterial
+              color={ink}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
           </mesh>
-          <mesh position={[0, 0, 0.001]}>
+          <mesh
+            position={[0, 0, 0.001]}
+            renderOrder={screenGuide ? layer + 3 : 0}
+          >
             <planeGeometry args={[0.14, 0.04]} />
-            <meshBasicMaterial color={light} toneMapped={false} />
+            <meshBasicMaterial
+              color={light}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
           </mesh>
-          <mesh position={[0, 0, 0.002]}>
+          <mesh
+            position={[0, 0, 0.002]}
+            renderOrder={screenGuide ? layer + 4 : 0}
+          >
             <planeGeometry args={[0.04, 0.14]} />
-            <meshBasicMaterial color={light} toneMapped={false} />
+            <meshBasicMaterial
+              color={light}
+              toneMapped={false}
+              depthTest={!screenGuide}
+              depthWrite={!screenGuide}
+            />
           </mesh>
         </group>
       ) : null}
@@ -483,13 +542,18 @@ function GuideBadge({
   }, [text, color]);
   useEffect(() => () => texture.dispose(), [texture]);
   return (
-    <mesh
-      position={[flipped ? -0.38 : 0.38, 0.094, flipped ? -0.38 : 0.38]}
-      rotation={[-Math.PI / 2, 0, flipped ? Math.PI : 0]}
+    <sprite
+      position={[flipped ? -0.38 : 0.38, 0.16, flipped ? -0.38 : 0.38]}
+      scale={[0.45, 0.45, 1]}
+      renderOrder={30}
     >
-      <planeGeometry args={[0.26, 0.26]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
-    </mesh>
+      <spriteMaterial
+        map={texture}
+        toneMapped={false}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </sprite>
   );
 }
 function BoardScene(props: BoardProps) {
@@ -559,6 +623,7 @@ function BoardScene(props: BoardProps) {
             <TargetMarker
               occupied={!!props.state.board[at]}
               fusion={props.fusionTargets.includes(at)}
+              overlay={!!props.lessonGuide}
             />
           ) : null}
           {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
