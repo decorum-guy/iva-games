@@ -855,8 +855,8 @@
       "id": "model-inventory",
       "path": "public/test-bench/model-inventory.json",
       "servedUrl": "/test-bench/model-inventory.json",
-      "sha256": "a3520d17cf612d6f51c53e2313d050ef961c9eac768391cc4cd5852c95c0b385",
-      "bytes": 12693,
+      "sha256": "8a794ecdd54cf45e9dda7fa6472be6d3f0046bb90aca786a96f7c4712ccc1406",
+      "bytes": 12676,
       "sourceUrl": null,
       "author": "Iva Games — original procedural production",
       "license": "MIT",
@@ -913,8 +913,8 @@
       "id": "models/aux-rollbar",
       "path": "public/test-bench/models/aux-rollbar.glb",
       "servedUrl": "/test-bench/models/aux-rollbar.glb",
-      "sha256": "1ed7ab251c7f5812d92be7722a192913bada514200e3d9164753426b4c74470a",
-      "bytes": 13064,
+      "sha256": "7ad09dd4e6a249767ebc95fd2e9ff803dc196610027ed16e9f0a904607a6df54",
+      "bytes": 34936,
       "sourceUrl": null,
       "author": "Iva Games — original procedural production",
       "license": "MIT",
@@ -922,12 +922,12 @@
       "checkedOn": "2026-11-28",
       "source": "assets-source/generate-models.mjs",
       "changes": "Generated from original source; no external mesh, texture pixels or audio recording.",
-      "triangles": 268,
+      "triangles": 844,
       "drawCalls": 2,
       "dimensionsM": [
-        0.9539999961853027,
-        0.7226013727486134,
-        0.6638656407594681
+        1,
+        0.6883398965001106,
+        0.5399999916553497
       ],
       "connectors": []
     },

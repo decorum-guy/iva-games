@@ -3,8 +3,8 @@
 This is an art integration milestone, not acceptance of the complete game. The
 coordinator owns the final combined build and gameplay review. The initial art
 checkout was `756c2b8`; the baseline browser used the original `8de8f28` candidate.
-The physics-v2 correction is being integrated separately and must receive a new
-motion pass with this scene.
+The physics-v2 correction is now merged into the art checkout (`d929210`);
+combined native motion and responsive review continue below.
 
 ## Visual decision and references
 
@@ -52,6 +52,11 @@ artwork is included in the product.
 - Road dashes and transfer arrows were individual draw calls. They are merged
   into two static paint batches, retaining geometry, colours, polygon offset and
   the separate dynamic gate indicators.
+- Close front/side inspection found the rollbar’s forward braces intersecting
+  both outer cargo cups. The coordinator rejected that geometry. The arch now
+  stands behind the tray and its stays descend rearward to visible chassis feet.
+  Every cargo module keeps its original sockets and collider. The car’s overall
+  envelope, tyre positions and original open-carrier identity are preserved.
 
 ## Evidence and limits
 
@@ -76,8 +81,21 @@ was inspected. Frame timings varied with software-GL contention and do not
 establish a comparative FPS result.
 
 TypeScript and focused ESLint passed. The generated asset verifier checked the
-updated GLB and both manifests; only the pegboard model changed among the
-exports. The original generator and MIT permission remain the source/licence.
+updated GLBs and both manifests; the pegboard and rollbar are the only changed
+model exports. The original generator and MIT permission remain the source/licence.
 No audio file changed and no listening claim is made. Busy software-GL frame
 timings are not physical-device performance acceptance. Final integrated v2
 motion, the responsive viewport pass and coordinator replay remain separate.
+
+## Rollbar correction review
+
+Eighteen new production-renderer close-ups on physics v2 cover platform, cradle
+and clamp, each empty and loaded, from front, side and top. Each was opened with
+`view_image`; the rear stays clear the cups and loaded capsule bodies. These are
+diagnostic inspection cameras, labelled as such, under
+`.qa/astra-art/rollbar-v2/`; they do not replace native full-frame review. The
+normal workshop was also viewed at 1366×768 and at 844×390 after selecting the
+game’s 130% text option. The selected-part announcement remains accessible and
+the mass/charge badges are unobstructed. Native loading/motion/reset review is
+still in progress; an initial keyboard capture left focus on the pause button
+and was not accepted as loaded driving evidence.

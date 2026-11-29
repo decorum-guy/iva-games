@@ -165,10 +165,15 @@ function aux(kind){
     rod(g,[0,-.1,0],[0,.34,0],.025,'steel');spring(g,0,-.06,0,.071,.31,5);
     for(const y of [-.11,.35]){cyl(g,.09,.04,0,y,0,'coral');}
   }else{
-    rod(g,[-.43,.07,-.47],[-.43,.72,-.47],.047,'graphite');rod(g,[.43,.07,-.47],[.43,.72,-.47],.047,'graphite');
-    rod(g,[-.43,.72,-.47],[.43,.72,-.47],.047,'graphite');
-    rod(g,[-.43,.62,-.47],[-.43,.07,.12],.035,'graphite');rod(g,[.43,.62,-.47],[.43,.07,.12],.035,'graphite');
-    box(g,.88,.055,.10,0,.73,-.47,'amber');
+    // Keep the arch behind the rear wall of every cargo module. Forward stays
+    // used to run through the two outer cups and through loaded capsules.
+    for(const x of [-.43,.43]){
+      rod(g,[x,.10,-.54],[x,.72,-.54],.047,'graphite');
+      rod(g,[x,.62,-.54],[x,.10,-.94],.035,'graphite');
+      for(const z of [-.54,-.94]){box(g,.14,.03,.14,x,.105,z,'steel',.012,'metal');bolt(g,x,.132,z,.021);}
+    }
+    rod(g,[-.43,.72,-.54],[.43,.72,-.54],.047,'graphite');
+    box(g,.88,.055,.10,0,.73,-.54,'amber');
   }return g;
 }
 function cargo(kind,state){
