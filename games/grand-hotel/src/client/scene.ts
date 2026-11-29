@@ -212,8 +212,13 @@ export class HotelScene {
     if (this.locale !== locale) {
       for (const guest of this.guests.values()) this.removeGuest(guest);
       this.guests.clear();
-      for (const prop of this.props.values()) this.removeProp(prop);
-      this.props.clear();
+      // Only captions depend on locale. Keep unlabelled geometry and film
+      // hints alive instead of disposing their active GPU resources here.
+      for (const [id, prop] of this.props) {
+        if (!prop.entity.label) continue;
+        this.removeProp(prop);
+        this.props.delete(id);
+      }
     }
     this.locale = locale;
     this.canvas.setAttribute(
