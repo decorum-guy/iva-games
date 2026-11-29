@@ -197,3 +197,75 @@ test("3D renderer mounts, draws and recovers to 2D on context loss", async ({
     )
     .toBeGreaterThanOrEqual(1);
 });
+
+test("an outdated online command refreshes the board and allows another legal move", async ({
+  page,
+}) => {
+  const { createInitialState, applyCommand, projectState } = await import(
+    "../../src/core"
+  );
+  let state = createInitialState(19),
+    revision = 0,
+    rejected = false;
+  const reply = () => ({
+    roomId: "stale-table",
+    side: "white",
+    revision,
+    state: projectState(state, "white"),
+    players: { white: { name: "A" }, black: { name: "B" } },
+    status: "playing",
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "iva.wildcard.preferences.v1",
+      JSON.stringify({ lang: "en", view: "2d", volume: 0, level: 1 }),
+    );
+    localStorage.setItem(
+      "iva.wildcard.room.v1",
+      JSON.stringify({
+        roomId: "stale-table",
+        token: "test-seat",
+        side: "white",
+      }),
+    );
+    localStorage.setItem("iva.wildcard.last-session", "online");
+  });
+  await page.route("**/api/wildcard/rooms/stale-table**", async (route) => {
+    if (route.request().method() === "POST") {
+      if (!rejected) {
+        rejected = true;
+        state = applyCommand(state, {
+          type: "move",
+          pieceId: "white-e2",
+          to: "e4",
+        }).state;
+        state = applyCommand(state, {
+          type: "move",
+          pieceId: "black-e7",
+          to: "e5",
+        }).state;
+        revision = 2;
+        await route.fulfill({ status: 409, json: { error: "staleRevision" } });
+        return;
+      }
+      state = applyCommand(state, route.request().postDataJSON().command).state;
+      revision++;
+    }
+    await route.fulfill({ json: reply() });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator(".board-wrap>.wc-board-2d")).toBeVisible();
+  await cell(page, "d2");
+  await cell(page, "d4");
+  await expect(page.getByRole("status")).toContainText("The position changed");
+  await expect(
+    page.getByRole("button", { name: "Retry move", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("gridcell", { name: "e4 White pawn", exact: true }),
+  ).toBeVisible();
+  await cell(page, "d2");
+  await cell(page, "d4");
+  await expect.poll(() => revision).toBe(3);
+});

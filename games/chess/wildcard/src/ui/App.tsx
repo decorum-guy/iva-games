@@ -282,6 +282,34 @@ export default function App() {
   useEffect(() => {
     clearChoice();
   }, [view.turnSerial, clearChoice]);
+  const handleCommandError = useCallback(
+    async (error: unknown, requested: RoomCredentials) => {
+      if (
+        activeSession.current?.token !== requested.token ||
+        activeSession.current?.roomId !== requested.roomId
+      )
+        return;
+      if (error instanceof Error && error.message === "conflict") {
+        try {
+          adoptRoom(await readRoom(requested), requested);
+          setOnlinePending(null);
+          setNetworkError("");
+          setToast(
+            tr(
+              lang,
+              "Позиция обновилась. Выберите ход заново.",
+              "The position changed. Choose your move again.",
+            ),
+          );
+          return;
+        } catch {
+          /* The unacknowledged command remains available for recovery. */
+        }
+      }
+      setNetworkError("network");
+    },
+    [adoptRoom, lang],
+  );
   const commit = useCallback(
     async (command: Command) => {
       unlockAudio();
@@ -305,8 +333,8 @@ export default function App() {
           setOnlinePending(null);
           setNetworkError("");
           if (prefs.volume) void sound("chipLay1", prefs.volume * 0.6);
-        } catch {
-          setNetworkError("network");
+        } catch (error) {
+          await handleCommandError(error, credentials);
         } finally {
           setNetworkBusy(false);
         }
@@ -694,6 +722,8 @@ export default function App() {
       activeSession.current = c;
       setCredentials(c);
       adoptRoom(next, c);
+      setOnlinePending(null);
+      setNetworkError("");
       setMode("online");
       setLesson(null);
       setModal(null);
@@ -811,6 +841,21 @@ export default function App() {
               {t("Как играют в Джокер", "How to play Wildcard")}
             </button>
           </div>
+        </section>
+      ) : mode === "online" && !room ? (
+        <section className="online-loading">
+          <h2>{t("Возвращаемся за стол…", "Returning to your table…")}</h2>
+          <p>
+            {networkError
+              ? t(
+                  "Связь прервалась. Повторяем подключение.",
+                  "Connection interrupted. Reconnecting.",
+                )
+              : t("Восстанавливаем вашу партию.", "Restoring your game.")}
+          </p>
+          <button onClick={() => setModal("friend")}>
+            {t("С другом", "With a friend")}
+          </button>
         </section>
       ) : (
         <section className="wc-game">
@@ -1226,8 +1271,8 @@ export default function App() {
                           );
                           setOnlinePending(null);
                           setNetworkError("");
-                        } catch {
-                          setNetworkError("network");
+                        } catch (error) {
+                          await handleCommandError(error, credentials);
                         } finally {
                           setNetworkBusy(false);
                         }

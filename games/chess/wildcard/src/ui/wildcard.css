@@ -1377,3 +1377,18 @@ button.primary:hover:not(:disabled) {
     opacity: 1;
   }
 }
+
+.online-loading {
+  margin: auto;
+  text-align: center;
+  padding: 24px;
+}
+.online-loading h2 {
+  font:
+    400 32px Georgia,
+    serif;
+}
+.online-loading p {
+  margin: 20px 0;
+  color: #c2cfb7;
+}
