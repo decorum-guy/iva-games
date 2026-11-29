@@ -1,10 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { goalPosition, lineOfSight, stepMatch, viewForSeat, worldPosition } from '../src/core';
-import type { Pose, QueuedCommand, ShiftCommandPayload } from '../src/core';
+import type { Pose, QueuedCommand, RoomId, ShiftCommandPayload } from '../src/core';
 import { pilotWaypoint } from '../src/bots';
 import { advanceLesson, createLesson, lessonCommands } from '../src/ui/lesson';
 
 describe('real lesson progression through production rules', () => {
+  it('navigator credits the actual pilot ride and requires a new route after the pilot exits', () => {
+    const { state, lesson } = createLesson('navigator');
+    lesson.selected = true;
+    advanceLesson(state, lesson);
+    expect(lesson.step).toBe(1);
+    const tick = (extra: QueuedCommand[] = []) => { stepMatch(state, [...lessonCommands(state, lesson), ...extra]); advanceLesson(state, lesson); };
+    let action = 0;
+    const shift = (roomId: RoomId) => {
+      for (let n = 0; n < 1000 && !viewForSeat(state, 'self').shiftOptions.find(option => option.roomId === roomId)?.allowed; n++) tick();
+      expect(viewForSeat(state, 'self').shiftOptions.find(option => option.roomId === roomId)?.allowed).toBe(true);
+      tick([{ seatId: 'self', command: { type: 'shift', actionId: `detour-${++action}`, roomId, expectedBoardRevision: state.boardRevision, controllerEpoch: state.actors.self.controllerEpoch, roundId: state.round } }]);
+      for (let n = 0; n < 100 && state.motion; n++) tick();
+    };
+    // A learner can select another legal room after the instruction selects O.
+    // Moving an empty room must not claim that the pilot has been carried.
+    shift('F');
+    expect(state.stats.self.shifts).toBe(1);
+    expect(state.stats.self.allyTransfers).toBe(0);
+    expect(lesson.step).toBe(1);
+    shift('A');
+    expect(lesson.step).toBe(1);
+    shift('O');
+    expect(state.stats.self.allyTransfers).toBe(1);
+    expect(lesson.step).toBe(2);
+    for (let n = 0; n < 1000 && lesson.step === 2; n++) tick();
+    expect(lesson.step).toBe(3);
+    const shiftsBeforeRoute = state.stats.self.shifts;
+    for (let n = 0; n < 1000 && !viewForSeat(state, 'self').shiftOptions.some(option => option.allowed); n++) tick();
+    expect(lesson.step).toBe(3);
+    const nextRoom = viewForSeat(state, 'self').shiftOptions.find(option => option.allowed)!.roomId;
+    shift(nextRoom);
+    expect(state.stats.self.shifts).toBe(shiftsBeforeRoute + 1);
+    expect(lesson.step).toBe(4);
+  });
   it('pilot walks, fires three hits, picks up, rides O and delivers without fixture teleporting', () => {
     const { state, lesson } = createLesson('pilot');
     const steps = new Set<number>();

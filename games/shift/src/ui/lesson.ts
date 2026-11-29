@@ -3,7 +3,7 @@ import { pilotWaypoint } from '../bots/index';
 import type { Difficulty, QueuedCommand, Role, Seat, ShiftState } from '../core/types';
 import type { Language } from './copy';
 import { text } from './copy';
-export interface Lesson { role: Role; step: number; startedTick: number; stepTick: number; shifted: boolean; selected: boolean; rejected: boolean; }
+export interface Lesson { role: Role; step: number; startedTick: number; stepTick: number; shifted: boolean; selected: boolean; rejected: boolean; shiftsAtStepStart?: number; }
 export function practiceRoster(role: Role, teamSize: 2 | 3, difficulty: Difficulty = 'normal'): Seat[] {
   return (['teal', 'amber'] as const).flatMap(team => Array.from({ length: teamSize }, (_, i): Seat => ({
     seatId: team === 'teal' && i === 0 ? 'self' : `${team}-${i}`, displayName: team === 'teal' && i === 0 ? 'Вы / You' : `${team === 'teal' ? 'T' : 'A'}-${i + 1}`,
@@ -51,13 +51,13 @@ export function advanceLesson(state: ShiftState, lesson: Lesson): void {
     if (lesson.step === 4 && state.stats.self.deliveries > 0) next = true;
   } else {
     if (lesson.step === 0 && lesson.selected) next = true;
-    if (lesson.step === 1 && state.stats.self.shifts >= 1 && !state.motion) next = true;
+    if (lesson.step === 1 && state.stats.self.allyTransfers >= 1 && !state.motion) next = true;
     if (lesson.step === 2 && state.actors['teal-1'].spaceId !== 'O') next = true;
-    if (lesson.step === 3 && state.stats.self.shifts >= 2 && !state.motion) next = true;
+    if (lesson.step === 3 && state.stats.self.shifts > (lesson.shiftsAtStepStart ?? 1) && !state.motion) next = true;
     if (lesson.step === 4 && lesson.rejected) next = true;
   }
   if (next) {
-    lesson.step++; lesson.stepTick = state.tick;
+    lesson.step++; lesson.stepTick = state.tick; lesson.shiftsAtStepStart = state.stats.self.shifts;
     // Keep the target safely down after the shooting exercise. It is a lesson target.
     if (lesson.role === 'pilot' && lesson.step === 2) state.actors['amber-1'].respawnAtTick = 54_000;
   }

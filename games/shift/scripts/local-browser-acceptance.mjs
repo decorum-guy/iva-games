@@ -156,7 +156,11 @@ async function lesson(page, role) {
       await stop(page);
       if (step === 0) {
         if (!arrowFocusChecked) {
-          await page.locator('.shift-room-keys').getByRole('button', { name: 'A', exact: true }).click(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+          await page.locator('.shift-room-keys').getByRole('button', { name: 'A', exact: true }).click();
+          if (!(await page.locator('.shift-notice').count())) defect('Unavailable selection has no feedback', 'Select non-adjacent roomA in navigator lesson');
+          await page.keyboard.press('ArrowUp');
+          if (await page.locator('.shift-notice').count()) defect('Legal selection kept an obsolete rejection', 'Select invalid roomA, then useArrowUp to select legal roomO');
+          await page.keyboard.press('Enter');
           const until = Date.now() + 2000; let after = await view(page); while ((after.stats[after.self.seatId]?.shifts || 0) === 0 && Date.now() < until) { await sleep(50); after = await view(page); }
           if ((after.stats[after.self.seatId]?.shifts || 0) === 0) { defect('Navigator Enter does not confirm arrow-selected room', 'Focus roomA, pressArrowUp to selectO, thenEnter: no shift accepted.'); await focusScene(page); await page.keyboard.press('ArrowUp'); }
           arrowFocusChecked = true;

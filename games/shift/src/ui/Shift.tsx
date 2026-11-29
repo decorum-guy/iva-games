@@ -99,7 +99,7 @@ function MatchShell({ session, preferences: p, change, exit, rematch, rematchRea
     setSelected(roomId); selectedRef.current = roomId;
     const option = v.shiftOptions.find(o => o.roomId === roomId);
     latest.current.session.selectLessonRoom(roomId, !!option?.allowed);
-    if (v.self.role === 'navigator' && option && !option.allowed) setNotice(rejectCopy(latest.current.p.lang, option.reason));
+    setNotice(v.self.role === 'navigator' && option && !option.allowed ? rejectCopy(latest.current.p.lang, option.reason) : '');
   }, []);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -127,7 +127,7 @@ function MatchShell({ session, preferences: p, change, exit, rematch, rematchRea
   }, [action, choose, input]);
   useEffect(() => { session.setPaused(local && (paused || !!modal)); input(); }, [paused, modal, session.setPaused, local, input]);
   useEffect(() => { setSelected(null); selectedRef.current = null; keys.current.clear(); fire.current = false; input(); }, [view?.round, view?.self.role, input]);
-  useEffect(() => { if (session.receipt && !session.receipt.accepted) setNotice(rejectCopy(p.lang, session.receipt.reason)); }, [session.receipt, p.lang]);
+  useEffect(() => { if (session.receipt) setNotice(session.receipt.accepted ? '' : rejectCopy(p.lang, session.receipt.reason)); }, [session.receipt, p.lang]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 3300); return () => clearTimeout(timer); }, [notice]);
   useShiftAudio(view, p);
   if (!view) return <div className="shift-root shift-loading"><Logo lang={l} /><span className="shift-loading-mark" /><p>{t('Подключаемся к этажу…', 'Connecting to the floor…')}</p><button className="shift-button subtle" onClick={exit}>{t('К комнатам', 'Back to rooms')}</button></div>;
