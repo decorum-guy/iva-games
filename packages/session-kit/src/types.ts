@@ -41,6 +41,8 @@ export interface GameRegistration {
   minPlayers: number;
   maxPlayers: number;
   supportsBots: boolean;
+  /** Opt in only when the runtime preserves old matches while starting another in the same room. */
+  supportsRoomRematch?: boolean;
   rulesVersion: string;
   contentVersion: string;
   status: 'available' | 'unavailable' | 'planned';

@@ -174,7 +174,7 @@ export class ShiftRuntime implements RealtimeGameRuntime {
   }
 
   registration(): GameRegistration {
-    return { gameId: 'shift', collectionId: 'other', title: 'Сдвиг', minPlayers: 4, maxPlayers: 6, supportsBots: true,
+    return { gameId: 'shift', collectionId: 'other', title: 'Сдвиг', minPlayers: 4, maxPlayers: 6, supportsBots: true, supportsRoomRematch: true,
       rulesVersion: RULES_VERSION, contentVersion: CONTENT_VERSION, status: 'available', runtime: this,
       normalizeSettings: input => ({ ...shiftRoomSettings(input) }), validateRoom: validateShiftRoom,
       reconcileRoster: reconcileShiftRoster,
