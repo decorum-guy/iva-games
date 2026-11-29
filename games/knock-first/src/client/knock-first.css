@@ -13,6 +13,15 @@
 .kf-hud-top{z-index:13}
 .kf-preparation{z-index:13;pointer-events:none}
 .kf-return-panel{max-height:calc(100dvh - 32px);overflow-y:auto;touch-action:pan-y}
+.kf-controlled canvas{cursor:none}
+.kf .kf-menu-hint{margin-top:14px;color:#afc3c7;font:11px/1.5 Knock Mono,monospace}
+.kf-mark-options kbd{margin-left:auto;border:1px solid #8aa5ac66;padding:2px 6px;font-size:11px;color:#d9a46e}
+.kf-team-log{position:absolute;left:28px;top:calc(146px + var(--kf-team-count,2)*18px);width:min(310px,35vw);display:grid;gap:6px;pointer-events:none}
+.kf-team-log>div{background:#122731eb;border-left:3px solid #d9a46e;padding:9px 12px;box-shadow:0 3px 14px #0004}
+.kf-team-log small{display:block;font-size:10px;color:#b2c6c9;margin-bottom:4px}
+.kf-team-log strong{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:500}
+.kf-team-log strong>span{color:#e0b580;font-size:19px;min-width:18px}
+@media(max-height:500px){.kf-team-log{left:15px;top:calc(94px + var(--kf-team-count,2)*14px);width:min(270px,30vw);gap:4px}.kf-team-log>div{padding:5px 9px}.kf-team-log strong{font-size:12px}.kf-team-log small{font-size:9px}}
 .kf-return-panel>.kf-return-main-actions{flex-wrap:wrap;gap:10px;margin-top:0}
 .kf-return-main-actions .kf-button{flex:1 1 180px}
 .kf-return-panel>.kf-return-options{flex-wrap:wrap;gap:4px 14px}

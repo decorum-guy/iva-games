@@ -77,7 +77,7 @@ describe('Knock connection lifecycle and outbox (mocked WebSocket)', () => {
   });
 
   it('uses a fresh flick aim for Q even when its immediate input exceeds the actual gateway rate window', async () => {
-    class ElementTarget extends EventTarget { focus = vi.fn(); closest(): null { return null; } }
+    class ElementTarget extends EventTarget { dataset: Record<string, string> = {}; focus = vi.fn(); closest(): null { return null; } }
     class DocumentTarget extends EventTarget { hidden = false; pointerLockElement = null; exitPointerLock = vi.fn(); }
     const win = new EventTarget(), canvas = new ElementTarget();
     vi.stubGlobal('window', win); vi.stubGlobal('document', new DocumentTarget()); vi.stubGlobal('HTMLElement', ElementTarget);

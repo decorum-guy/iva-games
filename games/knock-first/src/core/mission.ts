@@ -17,7 +17,7 @@ export function createMission(input:{participants:MissionParticipant[];settings?
  const settings=normalizeSettings(input.settings),level=levelForMission(settings),seed=(input.seed??1)>>>0||1;
  const actors:Actor[]=input.participants.map((p,i)=>{const kind=p.controller?.kind??p.kind??'human',position=copy(level.spawns[i]);return {id:p.participantId,name:p.displayName,playerId:p.playerId??null,seatIndex:p.seatIndex??i,kind,assistant:false,position,yaw:0,pitch:0,zoneId:level.safeZoneId,status:'active',stamina:5.5,carrying:null,timer:false,connected:kind==='bot',controllerEpoch:0,input:NEUTRAL(),lastInputAt:0,disconnectedAt:kind==='bot'?null:0,lastRunAt:-1,lastStepAt:-1,lastKnockAt:-3,downedRemaining:0,protectedUntil:0,returnAt:null,ready:kind==='bot',hold:null,saves:0,knownBatteries:[],seenZones:[level.safeZoneId],botIntent:'follow',botNextAt:0.5+i*0.1,botTarget:null,botStuckAt:0,botPrevious:copy(position),botThreat:null,botRescue:null,markTimes:[],notice:null,noticedUntil:0};});
  const spawn=zoneById(level,level.patrol[0]).center;
- const state:MissionState={version:KNOCK_RULES,contentVersion:KNOCK_CONTENT,wireVersion:KNOCK_WIRE,settings,seed,random:seed,tick:0,time:0,phase:'preparation',preparationRemaining:20,remaining:840,resumeRemaining:0,paused:false,revision:0,actors,doors:level.portals.filter(p=>p.door).map(p=>({id:p.id,open:!p.initiallyClosed,moving:false,targetOpen:!p.initiallyClosed,completeAt:0,blockedUntil:null,actorId:null,revision:0})),doorRevision:0,batteries:[],sockets:[null,null],cabinetTimers:2,timers:[],listener:{position:copy(spawn),yaw:0,zoneId:level.patrol[0],mode:'patrol',target:null,targetActorId:null,path:[],pathIndex:0,patrolIndex:0,lastHeardAt:-10,lastHeardPower:0,lastSeenAt:-10,searchUntil:0,pauseUntil:0,lungeAt:null,lungeTargetId:null,cooldownUntil:0,lastStepAt:0,cause:'patrol',searchIndex:0},noises:[],echoes:[],discoveredZones:[level.safeZoneId],marks:[],events:[],charges:DIFFICULTIES[settings.difficulty].charges,evacuationSince:null,receipts:{},resonanceReady:{},outcome:null,tutorial:settings.tutorial?{step:0,completed:false,distanceQuiet:0,origin:copy(actors[0].position),hadPair:false,released:false,lastEvent:null}:null,nextEvent:1,warningFlags:[]};
+ const state:MissionState={version:KNOCK_RULES,contentVersion:KNOCK_CONTENT,wireVersion:KNOCK_WIRE,settings,seed,random:seed,tick:0,time:0,phase:'preparation',preparationRemaining:20,remaining:840,resumeRemaining:0,paused:false,revision:0,actors,doors:level.portals.filter(p=>p.door).map(p=>({id:p.id,open:!p.initiallyClosed,moving:false,targetOpen:!p.initiallyClosed,completeAt:0,blockedUntil:null,actorId:null,revision:0})),doorRevision:0,batteries:[],sockets:[null,null],cabinetTimers:2,timers:[],listener:{position:copy(spawn),yaw:0,zoneId:level.patrol[0],mode:'patrol',target:null,targetActorId:null,path:[],pathIndex:0,patrolIndex:0,lastHeardAt:-10,lastHeardPower:0,lastSeenAt:-10,searchUntil:0,pauseUntil:0,lungeAt:null,lungeTargetId:null,cooldownUntil:0,lastStepAt:0,cause:'patrol',searchIndex:0},noises:[],echoes:[],discoveredZones:[level.safeZoneId],marks:[],events:[],charges:DIFFICULTIES[settings.difficulty].charges,evacuationSince:null,receipts:{},resonanceReady:{},outcome:null,tutorial:settings.tutorial?{step:0,completed:false,distanceQuiet:0,origin:copy(actors[0].position),hadPair:false,released:false,lastEvent:null,soloDistance:0,helpRequested:false}:null,nextEvent:1,warningFlags:[]};
  for(const group of [0,1] as const){const candidates=level.pedestals.filter(p=>p.group===group);const pedestal=candidates[Math.floor(random(state)*candidates.length)];state.batteries.push({id:`battery-${group+1}`,group,position:copy(pedestal.position),yaw:0,zoneId:pedestal.zoneId,holders:[null,null],leader:null,installed:false,socket:null,revision:0,lastStable:copy(pedestal.position),lastNoiseAt:0,moving:false,obstruction:null});}
  addEvent(state,'preparation');return state;
 }
@@ -89,7 +89,7 @@ function performCommand(s:MissionState,a:Actor,p:CommandPayload,revision?:number
  if(p.type==='ready'){a.ready=true;addEvent(s,'ready',{actorId:a.id});return 'OK';}
  if(p.type==='pause'){if(!s.settings.practice)return 'NOT_PRACTICE';s.paused=p.paused===true;s.revision++;return 'OK';}
  if(p.type==='tutorial'){if(!s.tutorial)return 'NOT_TUTORIAL';if(p.action==='sound'&&s.tutorial.step===0)s.tutorial.step=1;else if(p.action==='skip'){s.tutorial.completed=true;finish(s,'full','tutorialSkipped');}else if(p.action==='restart')return 'NEW_MATCH_REQUIRED';else if(p.action!=='sound')return 'INVALID_COMMAND';s.revision++;return 'OK';}
- if(p.type==='mark'){if(a.status==='returning')return 'RETURNING';const kinds=['battery','here','danger','handle','help'];if(!kinds.includes(p.kind))return 'INVALID_MARK';a.markTimes=a.markTimes.filter(t=>s.time-t<10);if(a.markTimes.length>=3)return 'MARK_LIMIT';const position=p.position&&vec(p.position)?copy(p.position):copy(a.position);const z=zoneAt(level,position);if(!floorAt(level,position.x,position.z)||distanceXZ(a.position,position)>30||!isVisible(s,level,a,position,0.1)&&!s.discoveredZones.includes(z))return 'NOT_DISCOVERED';a.markTimes.push(s.time);s.marks.push({id:`mark-${s.nextEvent++}`,actorId:a.id,kind:p.kind,position,zoneId:z,expiresAt:s.time+10});addEvent(s,'mark',{actorId:a.id,zoneId:z});return 'OK';}
+ if(p.type==='mark'){if(a.status==='returning')return 'RETURNING';const kinds=['battery','here','danger','handle','help'];if(!kinds.includes(p.kind))return 'INVALID_MARK';a.markTimes=a.markTimes.filter(t=>s.time-t<10);if(a.markTimes.length>=3)return 'MARK_LIMIT';const position=p.position&&vec(p.position)?copy(p.position):copy(a.position);const z=zoneAt(level,position);if(!floorAt(level,position.x,position.z)||distanceXZ(a.position,position)>30||!isVisible(s,level,a,position,0.1)&&!s.discoveredZones.includes(z))return 'NOT_DISCOVERED';if(p.kind==='handle'&&a.kind==='human'&&a.carrying&&s.tutorial?.soloDistance!==undefined&&s.tutorial.soloDistance>=1.5)s.tutorial.helpRequested=true;a.markTimes.push(s.time);s.marks.push({id:`mark-${s.nextEvent++}`,actorId:a.id,kind:p.kind,position,zoneId:z,expiresAt:s.time+10});addEvent(s,'mark',{actorId:a.id,zoneId:z});return 'OK';}
  if(a.status!=='active')return 'NOT_ACTIVE';
  if(p.type==='drop'){releaseHandle(s,a);return 'OK';}
  if(p.type==='takeHandle')return takeHandle(s,a,p.batteryId,p.handle,revision);
@@ -337,6 +337,7 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   }
   if(a.hold){botInput(s,a,{x:0,z:0},{hand:true});continue;}
   if(battery&&battery.leader!==a.id){const leader=actor(s,battery.leader!);if(leader){a.botIntent='carry';botInput(s,a,{x:leader.input.moveX,z:leader.input.moveZ});a.botNextAt=s.time+0.4;}continue;}
+  if(battery&&s.settings.tutorial){a.botIntent='waitForLearner';botInput(s,a,{x:0,z:0});continue;}
   if(battery){
    a.botIntent='deliver';const slot=level.sockets.findIndex((_,i)=>!s.sockets[i]);if(slot<0){botCommand(s,a,{type:'drop'});continue;}
    if(nearSocket(level,battery,slot)>=0){botCommand(s,a,{type:'install',socket:slot});continue;}
@@ -360,6 +361,9 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
   if(hazard&&heard&&threatDistance<8){a.botIntent='avoid';botInput(s,a,{x:0,z:0},{quiet:true});continue;}
   const visibleBatteries=s.batteries.filter(b=>!b.installed&&isVisible(s,level,a,b.position,0.65));for(const b of visibleBatteries)if(!a.knownBatteries.includes(b.id))a.knownBatteries.push(b.id);
   const carried=visibleBatteries.find(b=>b.holders.some(Boolean)&&b.holders.some(id=>!id));const free=visibleBatteries.find(b=>b.holders.every(id=>!id));const human=s.actors.find(b=>b.kind==='human'&&!b.assistant&&b.status==='active');
+  // New lessons let the learner feel solo dragging before a real, explicit call.
+  // Legacy saved lessons retain their original automatic helper behavior.
+  if(s.tutorial?.soloDistance!==undefined&&s.tutorial.step===5&&!s.tutorial.helpRequested&&human?.carrying){a.botIntent='waitForCall';botInput(s,a,{x:0,z:0});continue;}
   const desired=carried??(!s.settings.tutorial?free:undefined);
   if(desired){const feet=batteryHandlePositions(desired,true);const h=([0,1] as const).filter(i=>desired.holders[i]===null).sort((i,j)=>distanceXZ(a.position,feet[i])-distanceXZ(a.position,feet[j]))[0];const point=feet[h];a.botIntent='takeHandle';if(distance(eye(a.position,0.65),batteryHandlePositions(desired)[h])<=1.05){botCommand(s,a,{type:'takeHandle',batteryId:desired.id,handle:h});continue;}steerBot(s,level,a,point);continue;}
   const mark=s.marks.filter(m=>m.kind==='handle'&&m.expiresAt>s.time).at(-1);if(mark&&distanceXZ(a.position,mark.position)>1){a.botIntent='takeHandle';steerBot(s,level,a,mark.position);continue;}
@@ -376,25 +380,33 @@ function advanceBots(s:MissionState,level:KnockLevel):void {
 }
 function advanceTutorial(s:MissionState):void {
  const t=s.tutorial;if(!t||t.completed)return;const human=s.actors.find(a=>a.kind==='human')!,bot=s.actors.find(a=>a.kind==='bot');
+ if(t.soloDistance!==undefined&&s.events.some(e=>e.type==='batteryInstalled'&&e.actorId===human.id))t.installedByLearner=true;
  if(t.step===1&&t.distanceQuiet>=1.5)t.step=2;
  else if(t.step===2&&s.events.some(e=>e.type==='resonator'&&e.actorId===human.id))t.step=3;
  else if(t.step===3&&s.events.some(e=>e.type==='doorOpened'))t.step=4;
  else if(t.step===4&&human.zoneId==='T')t.step=5;
- else if(t.step===5&&t.hadPair)t.step=6;
+ else if(t.step===5&&t.hadPair&&(t.soloDistance===undefined||t.soloDistance>=1.5&&t.helpRequested))t.step=6;
  // Recover a course saved by the older auto-helper after it installed the
  // held battery. Retry the remaining real carry exercise; never award release.
  else if(t.step===6&&!human.carrying&&!t.released&&s.batteries.some(b=>!b.installed)){t.step=5;t.hadPair=false;}
  else if(t.step===6&&t.released){t.step=7;if(bot){releaseHandle(s,bot);downActor(s,bot);bot.downedRemaining=90;}}
  else if(t.step===7&&s.events.some(e=>e.type==='revived'&&e.actorId===human.id)){t.step=8;t.lastEvent=null;}
  else if(t.step===8&&t.lastEvent==='knock'){t.step=9;t.lastEvent=null;}
- else if(t.step===9&&t.lastEvent==='resonator'){t.step=10;t.completed=true;finish(s,'full','tutorialComplete');}
+ else if(t.step===9&&t.lastEvent==='resonator'){
+  if(t.soloDistance===undefined){t.step=10;t.completed=true;finish(s,'full','tutorialComplete');}
+  else {t.step=10;t.lastEvent=null;}
+ }
+ else if(t.step===10&&t.installedByLearner){t.step=11;t.completed=true;finish(s,'full','tutorialComplete');}
 }
 export function stepMission(s:MissionState,dt=STEP_SECONDS):MissionState {
  if(s.phase==='finished'||s.paused)return s;if(!finite(dt)||dt<=0||dt>0.101)throw new Error('Fixed mission step must be at most 100 ms.');
  s.tick++;if(s.resumeRemaining>0){s.resumeRemaining=Math.max(0,s.resumeRemaining-dt);if(s.resumeRemaining<1e-8)s.resumeRemaining=0;return s;}s.time+=dt;const level=levelForMission(s.settings);
  s.noises=s.noises.filter(n=>s.time-n.at<3);s.echoes=s.echoes.filter(w=>w.clusters.some(c=>c.expiresAt>s.time));s.marks=s.marks.filter(m=>m.expiresAt>s.time);
  if(s.phase==='preparation'){s.preparationRemaining=Math.max(0,s.preparationRemaining-dt);if(s.preparationRemaining<=0||s.actors.every(a=>a.ready)){s.phase='active';s.preparationRemaining=0;addEvent(s,'missionStarted');}}
+ const soloBattery=s.tutorial?.soloDistance!==undefined&&s.tutorial.step===5?s.batteries.find(b=>!b.installed&&b.holders.filter(Boolean).length===1&&s.actors.some(a=>a.kind==='human'&&b.holders.includes(a.id))):undefined;
+ const soloOrigin=soloBattery?copy(soloBattery.position):null;
  advanceBots(s,level);moveActors(s,level,dt);advanceDoorsAndHolds(s,level,dt);
+ if(soloBattery&&soloOrigin&&soloBattery.holders.filter(Boolean).length===1)s.tutorial!.soloDistance!+=distanceXZ(soloOrigin,soloBattery.position);
  const fired=s.timers.filter(t=>t.firesAt<=s.time);s.timers=s.timers.filter(t=>t.firesAt>s.time);for(const timer of fired){emitNoise(s,'timer',eye(timer.position,0.15),78,13,timer.ownerId);addEvent(s,'timerFired',{actorId:timer.ownerId,zoneId:timer.zoneId});}
  if(s.phase==='active'){
   advanceListener(s,level,dt);advanceReturns(s,level,dt);if(s.phase!=='active')return s;advanceTutorial(s);if(s.phase!=='active')return s;

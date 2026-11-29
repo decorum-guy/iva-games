@@ -8,11 +8,12 @@ import { KnockConnection } from './network';
 import type { ConnectionState } from './network';
 import { DEFAULT_SCENE_SETTINGS } from './sceneTypes';
 import type { KnockControlInput, SceneAction, SceneContextStatus, SceneHandle, SceneSettings, SceneStats, SoundCaption, SoundTestKind } from './sceneTypes';
-import { CARRY_FEEDBACK, copy, crewName, formatMissionTime, KNOCK_ACTION_COPY, label, noticeText, PROMPTS, TUTORIAL_COPY } from './copy';
+import { CARRY_FEEDBACK, copy, crewName, formatMissionTime, KNOCK_ACTION_COPY, label, lessonCopy, noticeText, PROMPTS } from './copy';
 import { KnockLobby, RoutePlan } from './Lobby';
 import { HudIcon } from './HudIcon';
 import { lessonGuidance } from './lessonGuidance';
 import { helpSignals } from './helpSignals';
+import { createMenuKeyboard } from './menuKeyboard';
 import type { KnockFriend, KnockRoom, PortalRequest } from './Lobby';
 import './knock-first.css';
 
@@ -22,7 +23,9 @@ function readPreferences(language: Locale): Preferences {
   const defaults: Preferences = { ...DEFAULT_SCENE_SETTINGS, language, hudScale: 100, crosshair: 1, touch: false };
   try {
     const stored = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Record<string, unknown>;
-    for (const key of ['pointerLock', 'reducedMotion', 'softEcho', 'contrast', 'muted', 'mono', 'quietAudio', 'captions'] as const) if (typeof stored[key] === 'boolean') defaults[key] = stored[key];
+    // The old capture-error fallback persisted drag mode. Every desktop entry
+    // now retries ordinary capture; a transient denial never changes this preference.
+    for (const key of ['reducedMotion', 'softEcho', 'contrast', 'muted', 'mono', 'quietAudio', 'captions'] as const) if (typeof stored[key] === 'boolean') defaults[key] = stored[key];
     for (const [key, low, high] of [['sensitivity', 0.2, 3], ['fov', 52, 74], ['volume', 0, 1], ['hudScale', 80, 130], ['crosshair', 0.7, 2]] as const) if (typeof stored[key] === 'number' && Number.isFinite(stored[key])) defaults[key] = Math.max(low, Math.min(high, stored[key]));
     if (stored.quality === 'high' || stored.quality === 'low') defaults.quality = stored.quality;
     if (stored.language === 'ru' || stored.language === 'en') defaults.language = stored.language;
@@ -30,12 +33,13 @@ function readPreferences(language: Locale): Preferences {
   return defaults;
 }
 const timeLabel = formatMissionTime;
+const MARK_CHOICES = [['here', 'Сюда', 'This way', '↗'], ['battery', 'Батарея', 'Battery', '▰'], ['danger', 'Опасно', 'Danger', '!'], ['handle', 'Возьми ручку', 'Take the handle', '⌁'], ['help', 'Нужна помощь', 'Need help', '+']] as const;
 
-function Dialog({ title, onClose, children, language }: { title: string; onClose: () => void; children: ReactNode; language: Locale }) {
+function Dialog({ title, onClose, children, language, initialFocus, keyboardHint = true }: { title: string; onClose: () => void; children: ReactNode; language: Locale; initialFocus?: string; keyboardHint?: boolean }) {
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const root = dialog.current; root?.querySelector<HTMLElement>('button,input,select')?.focus();
+    const root = dialog.current; root?.querySelector<HTMLElement>(initialFocus ?? 'button,input,select')?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       if (e.key !== 'Tab' || !root) return;
@@ -46,8 +50,8 @@ function Dialog({ title, onClose, children, language }: { title: string; onClose
     };
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); previous?.focus(); };
-  }, [onClose]);
-  return <div className="kf-modal-shade"><div className="kf-dialog" ref={dialog} role="dialog" aria-modal="true" aria-label={title}><div className="kf-section-title"><h2>{title}</h2><button className="kf-close" aria-label={copy(language, 'Закрыть', 'Close')} onClick={onClose}>×</button></div>{children}</div></div>;
+  }, [onClose, initialFocus]);
+  return <div className="kf-modal-shade"><div className="kf-dialog" ref={dialog} role="dialog" aria-modal="true" aria-label={title}><div className="kf-section-title"><h2>{title}</h2><button className="kf-close" aria-label={copy(language, 'Закрыть', 'Close')} onClick={onClose}>×</button></div>{children}{keyboardHint && <p className="kf-menu-hint">{copy(language, 'Tab — поле · E — готово · Esc — назад', 'Tab — field · E — done · Esc — back')}</p>}</div></div>;
 }
 
 function HearingPanel({ settings, setSettings, language, audio }: { settings: Preferences; setSettings: (p: Preferences) => void; language: Locale; audio: KnockAudio }) {
@@ -75,7 +79,6 @@ function PreferencesPanel({ settings, update, language, audio }: { settings: Pre
     <label>{t('Размер интерфейса', 'HUD scale')}<output>{settings.hudScale}%</output><input type="range" min="80" max="130" value={settings.hudScale} onChange={e => update({ ...settings, hudScale: Number(e.target.value) })} /></label>
     <label>{t('Размер прицела', 'Reticle size')}<input type="range" min="0.7" max="2" step="0.1" value={settings.crosshair} onChange={e => update({ ...settings, crosshair: Number(e.target.value) })} /></label>
     <label>{t('Качество', 'Quality')}<select value={settings.quality} onChange={e => update({ ...settings, quality: e.target.value as Preferences['quality'] })}><option value="high">{t('Высокое', 'High')}</option><option value="low">{t('Экономное', 'Low')}</option></select></label>
-    <label className="kf-check"><input type="checkbox" checked={settings.pointerLock} onChange={e => update({ ...settings, pointerLock: e.target.checked })} />{t('Захватывать мышь', 'Lock the mouse')}</label>
     <label className="kf-check"><input type="checkbox" checked={settings.reducedMotion} onChange={e => update({ ...settings, reducedMotion: e.target.checked })} />{t('Уменьшить движение камеры', 'Reduce camera motion')}</label>
     <label className="kf-check"><input type="checkbox" checked={settings.softEcho} onChange={e => update({ ...settings, softEcho: e.target.checked })} />{t('Мягкая яркость эха', 'Soft echo brightness')}</label>
     <label className="kf-check"><input type="checkbox" checked={settings.contrast} onChange={e => update({ ...settings, contrast: e.target.checked })} />{t('Контрастные контуры', 'High-contrast outlines')}</label>
@@ -104,6 +107,8 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   room: KnockRoom; userId: string; friends?: KnockFriend[]; language: Locale; request: PortalRequest; refresh: () => Promise<void>; onExit: () => void; onChooseMission: () => void;
 }) {
   const [settings, setSettings] = useState(() => readPreferences(language)), settingsRef = useRef(settings); settingsRef.current = settings;
+  const uiRoot = useRef<HTMLDivElement>(null);
+  const keyboardContext = useRef<Parameters<typeof createMenuKeyboard>[0]>(() => null);
   const lang = settings.language, t = (ru: string, en: string) => copy(lang, ru, en);
   const [view, setView] = useState<PlayerView | null>(null), viewRef = useRef<PlayerView | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
@@ -180,9 +185,12 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     else if (kind === 'pause') { setControlled(false); scene.current?.releaseControl(); }
   }, [command, openMenu]);
   const enter = () => {
-    void audio.current?.unlock(); void scene.current?.unlockAudio();
-    if (view?.tutorial?.step === 0) command({ type: 'tutorial', action: 'sound' });
+    // Keep requestPointerLock inside the actual click/key gesture.
     setControlled(true); setMenu('none'); scene.current?.requestControl();
+    void audio.current?.unlock(); void scene.current?.unlockAudio();
+    if (!settingsRef.current.captions && (settingsRef.current.muted || settingsRef.current.volume === 0)) setSettings(previous => ({ ...previous, captions: true }));
+    if (view?.tutorial?.step === 0) command({ type: 'tutorial', action: 'sound' });
+    if (view?.phase === 'preparation' && !view.team.find(member => member.id === view.self.id)?.ready) command({ type: 'ready' });
     if (view?.paused) command({ type: 'pause', paused: false });
   };
   const contextChanged = useCallback((state: SceneContextStatus) => {
@@ -197,9 +205,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   const caption = useCallback((value: SoundCaption) => setCaptions(previous => [...previous.filter(c => c.id !== value.id && !(c.label === value.label && c.direction === value.direction && c.vertical === value.vertical && c.occluded === value.occluded && c.strength === value.strength)).slice(-3), value]), []);
   const pointer = useCallback((locked: boolean) => { if (!locked && settingsRef.current.pointerLock && !settingsRef.current.touch) setControlled(false); }, []);
   const pointerUnavailable = useCallback(() => {
-    if (!settingsRef.current.pointerLock) return;
-    setSettings(previous => ({ ...previous, pointerLock: false }));
-    setNotice(copy(settingsRef.current.language, 'Для обзора зажмите левую кнопку мыши', 'Hold the left mouse button to look around'));
+    setNotice(copy(settingsRef.current.language, 'Мышь — обзор · Esc — меню', 'Mouse — look · Esc — menu'));
   }, []);
   const result = view?.outcome;
   const initialSceneLoad = context === 'restoring' && !contextWasLost.current;
@@ -222,8 +228,11 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     ['Постучите по стене и посмотрите на эхо.', 'Knock on a wall and watch the echo.'],
     ['Подойдите к трубе и ударьте ещё раз.', 'Approach the pipe and strike again.'],
   ];
-  const sensesAvailable = settings.captions || (!settings.muted && settings.volume > 0);
   const guide = view ? lessonGuidance(view, lang) : null;
+  const lesson = view ? lessonCopy(view) : null;
+  const guidedTutorial = view?.tutorial?.soloDistance !== undefined;
+  const objectiveSockets = guidedTutorial ? [view?.sockets.find(Boolean) ?? null] : view?.sockets ?? [];
+  const activeMarks = view?.marks.filter(mark => mark.expiresAt > view.time).slice(-3) ?? [];
   const help = view ? helpSignals(view, lang) : [];
   const nearestHelp = view?.self.status === 'active' && (!view.tutorial || view.tutorial.completed) ? help[0] : undefined;
   const soundOn = !settings.muted && settings.volume > 0;
@@ -238,12 +247,25 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     catch { setNotice(t('Обновите комнату и повторите', 'Refresh the room and retry')); }
     finally { rematchPending.current = false; setRematchBusy(false); }
   };
-  return <div className={`kf ${activeMatch ? 'kf-match' : 'kf-room'} ${settings.reducedMotion ? 'kf-reduced' : ''}`} style={{ '--kf-hud': settings.hudScale / 100, '--kf-reticle': settings.crosshair } as CSSProperties}>
+  keyboardContext.current = () => {
+    if (!view || controlled && menu === 'none' && !result && context === 'ready' && connection === 'connected') return null;
+    const panel = uiRoot.current?.querySelector<HTMLElement>(menu !== 'none' ? '.kf-dialog' : result ? '.kf-result' : context !== 'ready' ? '.kf-recovery' : connection !== 'connected' ? '.kf-network' : '.kf-return-panel');
+    if (!panel) return null;
+    return { panel, numbered: menu === 'marks',
+      cancel: menu !== 'none' ? closeMenu : result ? onChooseMission : tutorialSenses || context !== 'ready' || connection !== 'connected' ? onExit : enter,
+      confirm: menu === 'map' || menu === 'settings' || menu === 'hearing' ? closeMenu : undefined };
+  };
+  useEffect(() => {
+    const keys = createMenuKeyboard(() => keyboardContext.current());
+    window.addEventListener('keydown', keys.down, true); window.addEventListener('keyup', keys.up, true); window.addEventListener('blur', keys.reset);
+    return () => { window.removeEventListener('keydown', keys.down, true); window.removeEventListener('keyup', keys.up, true); window.removeEventListener('blur', keys.reset); };
+  }, []);
+  return <div ref={uiRoot} className={`kf ${activeMatch ? 'kf-match' : 'kf-room'} ${controlled && menu === 'none' ? 'kf-controlled' : ''} ${settings.reducedMotion ? 'kf-reduced' : ''}`} style={{ '--kf-hud': settings.hudScale / 100, '--kf-reticle': settings.crosshair, '--kf-team-count': view?.team.length ?? 2 } as CSSProperties}>
     {!activeMatch ? <KnockLobby room={room} userId={userId} friends={friends} language={lang} request={request} refresh={refresh} onExit={onExit} onLanguage={toggleLocale} onSound={() => openMenu('hearing')} /> : <>
       {view && <KnockScene ref={scene} view={view} settings={settings} enabled={controlled && menu === 'none' && connection === 'connected' && context === 'ready' && view.phase !== 'finished'} onInput={input} onAction={action} onPointerLockChange={pointer} onPointerLockUnavailable={pointerUnavailable} onContextStatus={contextChanged} onCaption={caption} onStats={setStats} />}
       {!view ? <div className="kf-loading"><div className="kf-loader" /><p>{t('Проверяем лифт…', 'Checking the lift…')}</p><button className="kf-button" onClick={onExit}>{t('Вернуться в комнату', 'Back to rooms')}</button></div> : <>
         <div className="kf-hud-top"><div className={`kf-reserve ${view.remaining < 60 ? 'urgent' : ''}`}><small>{view.phase === 'preparation' ? t('ДО СПУСКА', 'UNTIL DESCENT') : t('РЕЗЕРВ', 'RESERVE')}</small><strong>{timeLabel(view.phase === 'preparation' ? view.preparationRemaining : view.remaining)}</strong><div className="kf-reserve-bar"><i style={{ width: `${Math.max(0, view.remaining / 840 * 100)}%` }} /></div></div>
-          <div className="kf-objective"><span className="kf-sockets">{view.sockets.map((socket, i) => <i key={i} className={socket ? 'filled' : ''} />)}<b>{view.sockets.filter(Boolean).length}/2</b></span><strong>{view.sockets.every(Boolean) ? t('Вернитесь в лифт', 'Return to the lift') : view.sockets.some(Boolean) ? t('Доставьте вторую батарею', 'Deliver the second battery') : t('Доставьте две батареи', 'Deliver two batteries')}</strong><small>{getLevel(view.levelId).name[lang]} · {getLevel(view.levelId).zones.find(z => z.id === view.self.zoneId)?.name[lang]}</small></div>
+          <div className="kf-objective"><span className="kf-sockets">{objectiveSockets.map((socket, i) => <i key={i} className={socket ? 'filled' : ''} />)}<b>{objectiveSockets.filter(Boolean).length}/{objectiveSockets.length}</b></span><strong>{guidedTutorial ? t('Принесите учебную батарею в лифт', 'Bring a training battery to the lift') : view.sockets.every(Boolean) ? t('Вернитесь в лифт', 'Return to the lift') : view.sockets.some(Boolean) ? t('Доставьте вторую батарею', 'Deliver the second battery') : t('Доставьте две батареи', 'Deliver two batteries')}</strong><small>{getLevel(view.levelId).name[lang]} · {getLevel(view.levelId).zones.find(z => z.id === view.self.zoneId)?.name[lang]}</small></div>
           <div className="kf-hud-buttons">
             <button aria-label={t('Схема комплекса', 'Complex map')} title={t('Схема комплекса', 'Complex map')} onClick={() => openMenu('map')}><HudIcon kind="map" /></button>
             <button aria-label={t('Настройки', 'Settings')} title={t('Настройки', 'Settings')} onClick={() => openMenu('settings')}><HudIcon kind="settings" /></button>
@@ -253,6 +275,11 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
           </div>
         </div>
         <div className="kf-team-strip">{view.team.map(m => <div key={m.id} className={`kf-team-seat seat-${m.seatIndex} ${m.status}`}><span className="kf-team-dot" /><strong>{crewName(m, lang)}</strong>{(m.kind === 'bot' || m.assistant) && <small>{t('бот', 'bot')}</small>}<span>{m.status === 'downed' ? `${Math.ceil(m.downedRemaining)}s` : m.status === 'returning' ? '↩' : m.inLift ? '⌂' : m.carrying ? '▰' : m.connected ? '·' : '…'}</span></div>)}</div>
+        {activeMarks.length > 0 && <aside className="kf-team-log" role="log" aria-live="polite" aria-label={t('Команды команде', 'Crew signals')}>{activeMarks.map(mark => {
+          const sender = view.team.find(member => member.id === mark.actorId);
+          const choice = MARK_CHOICES.find(item => item[0] === mark.kind);
+          return <div key={mark.id}><small>{mark.actorId === view.self.id ? t('Вы', 'You') : sender ? crewName(sender, lang) : t('Напарник', 'Partner')} → {t('всей команде', 'whole crew')}</small><strong><span aria-hidden="true">{choice?.[3]}</span>{choice ? choice[lang === 'ru' ? 1 : 2] : t('Метка', 'Signal')}</strong></div>;
+        })}</aside>}
         {view.self.status === 'downed' && view.phase !== 'finished' && <aside className="kf-downed"><strong>{t('Вам нужна помощь', 'You need help')}</strong><b>{Math.ceil(view.self.downedRemaining)} {t('с', 's')}</b><p>{t('Вы можете отползти в укрытие.', 'You can crawl to cover.')}</p><button className="kf-button" onClick={() => command({ type: 'mark', kind: 'help' })}>{t('Позвать на помощь', 'Call for help')}</button></aside>}
         {view.self.status === 'returning' && <div className="kf-returning"><strong>{t('Маяк возвращает вас в лифт', 'Your beacon is returning you to the lift')}</strong><p>{t('Груз остался на месте', 'Your cargo stayed where it fell')}</p></div>}
         {nearestHelp && <section className="kf-tutorial kf-help-guide" aria-label={t('Сигнал помощи', 'Help signal')}>
@@ -271,17 +298,17 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
         </div>
         {settings.captions && <div className="kf-captions" aria-live="polite">{captions.map(c => <div key={c.id} className={`kf-caption ${c.strength}`}><b>{({ left: '←', right: '→', front: '↑', behind: '↓', near: '◉' })[c.direction]}</b><span>{c.label}<small>{c.occluded ? t('за преградой · ', 'behind an obstacle · ') : ''}{c.vertical === 'above' ? t('выше · ', 'above · ') : c.vertical === 'below' ? t('ниже · ', 'below · ') : ''}{c.strength === 'loud' ? t('громко', 'loud') : c.strength === 'clear' ? t('отчётливо', 'clear') : t('тихо', 'faint')}</small></span></div>)}</div>}
         {settings.touch && controlled && menu === 'none' && <TouchControls scene={scene} language={lang} view={view} onKnock={() => action('knock')} onTimer={() => action('timer')} onMark={() => openMenu('marks')} onMenu={() => { setControlled(false); scene.current?.releaseControl(); }} />}
-        {view.tutorial && !view.tutorial.completed && <section className="kf-tutorial"><span>{String(view.tutorial.step + 1).padStart(2, '0')} / 10</span><div><h2>{TUTORIAL_COPY[Math.min(view.tutorial.step, 9)][lang === 'ru' ? 0 : 1]}</h2><p>{settings.touch ? touchLesson[Math.min(view.tutorial.step, 9)][lang === 'ru' ? 0 : 1] : TUTORIAL_COPY[Math.min(view.tutorial.step, 9)][lang === 'ru' ? 2 : 3]}</p>{guide && <small className="kf-lesson-guide"><svg viewBox="0 0 20 20" aria-hidden="true" style={{ transform: 'rotate(' + guide.rotation + 'deg)' }}><path d="M10 2 17 10h-4v8H7v-8H3Z" /></svg>{guide.label}</small>}</div></section>}
+        {view.tutorial && !view.tutorial.completed && lesson && <section className="kf-tutorial"><span>{String(view.tutorial.step + 1).padStart(2, '0')} / {guidedTutorial ? 11 : 10}</span><div><h2>{lesson[lang === 'ru' ? 0 : 1]}</h2><p>{settings.touch ? touchLesson[Math.min(view.tutorial.step, 9)][lang === 'ru' ? 0 : 1] : lesson[lang === 'ru' ? 2 : 3]}</p>{guide && <small className="kf-lesson-guide"><svg viewBox="0 0 20 20" aria-hidden="true" style={{ transform: 'rotate(' + guide.rotation + 'deg)' }}><path d="M10 2 17 10h-4v8H7v-8H3Z" /></svg>{guide.label}</small>}</div></section>}
         {view.phase === 'preparation' && controlled && <div className="kf-preparation"><strong>{t('Готовы к спуску: ', 'Ready to descend: ')}{view.team.filter(member => member.ready).length}/{view.team.length}</strong><p>{t('В шкафу два шумовых таймера. Они сработают через 4 секунды после установки.', 'There are two noise timers in the cabinet. Each sounds 4 seconds after placement.')}</p><small>{settings.touch ? t('Готовность можно подтвердить в меню.', 'Confirm readiness in the menu.') : t('Esc — подтвердить готовность в меню.', 'Esc — confirm readiness in the menu.')}</small></div>}
         {view.resumeRemaining > 0 && !view.paused && <div className="kf-recovery"><strong>{t('Вылазка восстановлена', 'Mission restored')}</strong><b>{Math.ceil(view.resumeRemaining)}</b><span>{t('Продолжаем с того же места', 'Continuing where you left off')}</span></div>}
         {!controlled && !result && menu === 'none' && context === 'ready' && connection === 'connected' && <div className="kf-return-panel">
           <p className="kf-eyebrow">{view.phase === 'preparation' ? t('КАБИНА ЛИФТА', 'LIFT CABIN') : t('ВЫЛАЗКА ПРОДОЛЖАЕТСЯ', 'MISSION IN PROGRESS')}</p>
-          <h2>{tutorialSenses ? t('Начнём со звука', 'Start with sound') : view.paused ? t('Практика на паузе', 'Practice paused') : view.phase === 'preparation' ? t('Готовы к спуску?', 'Ready to descend?') : t('Продолжим?', 'Continue?')}</h2>
-          <p>{tutorialSenses ? t('Включите звук или направленные подписи в настройках. Нажмите «Начать урок», когда будете готовы.', 'Enable audio or directional captions in Settings. Choose Start lesson when ready.') : settings.touch ? t('Левый стик — движение · правая область — обзор · кнопка руки — действие', 'Left stick — move · right area — look · hand button — interact') : t('WASD — движение · мышь — обзор · E — рука · Q — стук', 'WASD — move · mouse — look · E — hand · Q — knock')}</p>
-          <div className="kf-return-main-actions"><button className="kf-button primary" disabled={tutorialSenses && !sensesAvailable} onClick={enter}>{tutorialSenses ? t('Начать урок', 'Start lesson') : t('Продолжить', 'Continue')} →</button>
-            {view.phase === 'preparation' && <button className="kf-button" disabled={view.team.find(member => member.id === view.self.id)?.ready} onClick={() => command({ type: 'ready' })}>{view.team.find(member => member.id === view.self.id)?.ready ? t('Готовность подтверждена', 'Readiness confirmed') : t('К спуску готов', 'Ready to descend')}</button>}
+          <h2>{tutorialSenses ? t('Верните питание лифту', 'Restore power to the lift') : view.paused ? t('Практика на паузе', 'Practice paused') : view.phase === 'preparation' ? t('Готовы к спуску?', 'Ready to descend?') : t('Продолжим?', 'Continue?')}</h2>
+          <p>{tutorialSenses ? guidedTutorial ? t('Лифт без питания. В обычной вылазке нужны две батареи и вся команда в лифте. В уроке доставьте одну — без спешки и Слушателя.', 'The lift has no power. A regular mission needs two batteries and the whole crew in the lift. In this lesson, deliver one — no rush and no Listener.') : t('Найдите две батареи, принесите их в лифт и вернитесь всей командой. Сейчас попробуем стук, переноску и помощь без опасности.', 'Find two batteries, bring them to the lift and return with the whole crew. First, practise knocking, carrying and helping without danger.') : settings.touch ? t('Левый стик — движение · правая область — обзор · кнопка руки — действие', 'Left stick — move · right area — look · hand button — interact') : t('WASD — движение · мышь — обзор · E — взять или отпустить · Q — стук', 'WASD — move · mouse — look · E — take or release · Q — knock')}</p>
+          <div className="kf-return-main-actions"><button className="kf-button primary" onClick={enter}>{tutorialSenses ? t('Начать урок', 'Start lesson') : view.phase === 'preparation' ? t('К спуску готов', 'Ready to descend') : t('Продолжить', 'Continue')} →</button>
           </div>
           <div className="kf-return-options"><button className="kf-text-button" onClick={() => openMenu('settings')}>{t('Настройки', 'Settings')}</button>{view.settings.practice && <button className="kf-text-button" onClick={() => command({ type: 'pause', paused: !view.paused })}>{view.paused ? t('Снять паузу', 'Unpause') : t('Пауза практики', 'Pause practice')}</button>}{view.tutorial && !view.tutorial.completed && <button className="kf-text-button" onClick={() => command({ type: 'tutorial', action: 'skip' })}>{t('Пропустить урок', 'Skip lesson')}</button>}<button className="kf-text-button" onClick={onExit}>{t('К комнатам', 'Rooms')}</button></div>
+          <p className="kf-menu-hint">{t('↑↓ — выбор · E / Enter / пробел — продолжить · Esc — назад', '↑↓ — choose · E / Enter / Space — continue · Esc — back')}</p>
         </div>}
         {connection !== 'connected' && context === 'ready' && <div className="kf-network" role="status"><strong>{connection === 'superseded' ? t('Вы продолжили в другом окне', 'You continued in another window') : connection === 'closed' ? t('Соединение закрыто', 'Connection closed') : t('Восстанавливаем связь…', 'Reconnecting…')}</strong><span>{t('Ваше место и груз сохранены', 'Your place and cargo are kept')}</span>{connection === 'closed' && <button className="kf-button" onClick={() => location.reload()}>{t('Обновить', 'Reload')}</button>}{connection === 'superseded' && <button className="kf-button" onClick={() => net.current?.reclaim()}>{t('Продолжить здесь', 'Continue here')}</button>}</div>}
         {context !== 'ready' && <div className="kf-recovery" role="status">
@@ -290,7 +317,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
           {!initialSceneLoad && <button className="kf-button" onClick={() => location.reload()}>{t('Повторить', 'Retry')}</button>}
           <button className="kf-button" onClick={onExit}>{t('Вернуться в комнату', 'Back to rooms')}</button>
         </div>}
-        {result && <div className="kf-result"><div className="kf-result-paper"><p className="kf-eyebrow">№ 017 / {lessonResult ? t('ЖУРНАЛ ОБУЧЕНИЯ', 'TRAINING LOG') : t('ЖУРНАЛ СМЕНЫ', 'SHIFT LOG')}</p><span className={`kf-result-seal ${lessonResult ?? result.kind}`}>{lessonResult === 'skipped' ? '↗' : result.kind === 'full' ? '✓' : result.kind === 'partial' ? '◒' : '×'}</span><h1>{lessonResult === 'skipped' ? t('Урок пропущен', 'Lesson skipped') : lessonResult === 'complete' ? t('Урок пройден', 'Lesson complete') : result.kind === 'full' ? t('Все вышли', 'Everyone made it') : result.kind === 'partial' ? t('Вышли не все', 'Partial evacuation') : t('Вылазка прервана', 'Mission interrupted')}</h1><p>{lessonResult === 'skipped' ? t('Вы можете повторить урок или выбрать маршрут обычной вылазки.', 'You can repeat the lesson or choose a regular mission route.') : lessonResult === 'complete' ? t('Стук, дверь, две рукояти и помощь — вы проверили каждое действие. Выберите маршрут или повторите урок.', 'You tried knocking, doors, both handles and helping a partner. Choose a route or repeat the lesson.') : getLevel(view.levelId).name[lang]}</p>
+        {result && <div className="kf-result"><div className="kf-result-paper"><p className="kf-eyebrow">№ 017 / {lessonResult ? t('ЖУРНАЛ ОБУЧЕНИЯ', 'TRAINING LOG') : t('ЖУРНАЛ СМЕНЫ', 'SHIFT LOG')}</p><span className={`kf-result-seal ${lessonResult ?? result.kind}`}>{lessonResult === 'skipped' ? '↗' : result.kind === 'full' ? '✓' : result.kind === 'partial' ? '◒' : '×'}</span><h1>{lessonResult === 'skipped' ? t('Урок пропущен', 'Lesson skipped') : lessonResult === 'complete' ? t('Урок пройден', 'Lesson complete') : result.kind === 'full' ? t('Все вышли', 'Everyone made it') : result.kind === 'partial' ? t('Вышли не все', 'Partial evacuation') : t('Вылазка прервана', 'Mission interrupted')}</h1><p>{lessonResult === 'skipped' ? t('Вы можете повторить урок или выбрать маршрут обычной вылазки.', 'You can repeat the lesson or choose a regular mission route.') : lessonResult === 'complete' ? guidedTutorial ? t('Вы доставили батарею: сначала волокли сами, затем позвали напарника. В вылазке нужны две батареи и вся команда в лифте.', 'You delivered a battery: dragged it alone, then called a partner. A mission needs two batteries and the whole crew in the lift.') : t('Стук, дверь, две рукояти и помощь — вы проверили каждое действие. Выберите маршрут или повторите урок.', 'You tried knocking, doors, both handles and helping a partner. Choose a route or repeat the lesson.') : getLevel(view.levelId).name[lang]}</p>
           {!lessonResult && <><div className="kf-result-numbers"><div><strong>{result.batteries}/2</strong><span>{t('Батареи', 'Batteries')}</span></div><div><strong>{result.evacuated.length}/{view.team.length}</strong><span>{t('В лифте', 'In the lift')}</span></div><div><strong>{timeLabel(result.remaining)}</strong><span>{t('Остаток', 'Remaining')}</span></div><div><strong>{result.saves}</strong><span>{t('Спасения', 'Rescues')}</span></div></div>
             <ul className="kf-evacuated">{view.team.map(m => <li key={m.id}><span>{result.evacuated.includes(m.id) ? '✓' : '—'}</span>{crewName(m, lang)}{(m.kind === 'bot' || m.assistant) && <small>{t('бот', 'bot')}</small>}<b>{result.evacuated.includes(m.id) ? t('Вернулся', 'Returned') : t('Остался внизу', 'Left below')}</b></li>)}</ul>
             <div className="kf-key-echoes"><h3>{t('Эхо этой смены', 'Echoes of this shift')}</h3>{result.echoes.map(e => <p key={e.id}><time>{timeLabel(e.at)}</time><span>{e.type.toLowerCase().includes('reson') ? t('Сильный удар', 'Resonant strike') : e.type.toLowerCase().includes('reviv') ? t('Напарник поднят', 'Partner rescued') : e.type.toLowerCase().includes('install') ? t('Батарея установлена', 'Battery installed') : t('Сигнал команды', 'Crew signal')}</span>{e.zoneId && <b>{e.zoneId}</b>}</p>)}</div>
@@ -303,7 +330,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     {menu === 'settings' && audio.current && <Dialog title={t('Настройки вылазки', 'Mission settings')} language={lang} onClose={closeMenu}><PreferencesPanel settings={settings} update={setSettings} language={lang} audio={audio.current} />{stats && <p className="kf-device-note">{stats.width} × {stats.height} · {settings.quality === 'high' ? t('Высокое качество', 'High quality') : t('Экономное качество', 'Low quality')}</p>}</Dialog>}
     {menu === 'hearing' && audio.current && <Dialog title={t('Проверка слуха', 'Hearing check')} language={lang} onClose={closeMenu}><HearingPanel settings={settings} setSettings={setSettings} language={lang} audio={audio.current} /></Dialog>}
     {menu === 'map' && view && <Dialog title={t('Проявленная схема', 'Revealed plan')} language={lang} onClose={closeMenu}><div className="kf-map"><RoutePlan route={view.levelId} discovered={view.discoveredZones} current={view.self.zoneId} viewerYaw={view.self.yaw} viewerPosition={view.self.position} helpMarkers={help} /><div><h3>{t('Секторы батарей', 'Battery sectors')}</h3>{view.objectiveSectors.map((zones, i) => <p key={i} className={view.objectiveCompleted?.[i] ? 'kf-objective-done' : undefined}>{view.objectiveCompleted?.[i] && <span role="img" aria-label={t('Батарея установлена', 'Battery installed')} title={t('Батарея установлена', 'Battery installed')}><HudIcon kind="check" /></span>}0{i + 1} · {zones.map(zone => getLevel(view.levelId).zones.find(z => z.id === zone)?.name[lang] ?? zone).join(' / ')}</p>)}<p>{t('Схема запоминает пройденный путь.', 'The plan remembers your route.')}</p><p>{t('Вы здесь: ', 'You are here: ')}{getLevel(view.levelId).zones.find(zone => zone.id === view.self.zoneId)?.name[lang] ?? view.self.zoneId}<br />{t('Стрелка отмечает ваше место и направление взгляда.', 'The arrow marks your position and viewing direction.')}</p>{help.length > 0 && <div className="kf-map-help-list"><h3>{t('Метки помощи', 'Help signals')}</h3>{help.map(signal => <p key={signal.actorId}><strong>+ {signal.name}</strong><span>{signal.zoneLabel ?? signal.direction} · {Math.round(signal.distance)} {t('м', 'm')}</span></p>)}</div>}</div></div></Dialog>}
-    {menu === 'marks' && view && <Dialog title={t('Метка команде', 'Mark for the crew')} language={lang} onClose={closeMenu}><div className="kf-mark-options">{([['here', 'Сюда', 'This way', '↗'], ['battery', 'Батарея', 'Battery', '▰'], ['danger', 'Опасно', 'Danger', '!'], ['handle', 'Возьми ручку', 'Take the handle', '⌁'], ['help', 'Нужна помощь', 'Need help', '+']] as const).map(([kind, ru, en, symbol]) => <button className="kf-button" key={kind} onClick={() => { command({ type: 'mark', kind }); closeMenu(); }}><b>{symbol}</b>{t(ru, en)}</button>)}{view.self.carrying && <button className="kf-button" onClick={() => { command({ type: 'call' }); closeMenu(); }}>{t('Позвать голосом', 'Call out')}</button>}</div></Dialog>}
+    {menu === 'marks' && view && <Dialog title={t('Метка команде', 'Mark for the crew')} language={lang} onClose={closeMenu} initialFocus=".kf-mark-options button" keyboardHint={false}><p>{t('Метки видны всей команде. Бот подходит по команде «Возьми ручку».', 'The whole crew sees these marks. Take the handle calls the bot to your cargo.')}</p><div className="kf-mark-options">{MARK_CHOICES.map(([kind, ru, en, symbol], index) => <button className="kf-button" key={kind} onClick={() => { command({ type: 'mark', kind }); closeMenu(); }}><b>{symbol}</b>{t(ru, en)}<kbd aria-hidden="true">{index + 1}</kbd></button>)}{view.self.carrying && <button className="kf-button" onClick={() => { command({ type: 'call' }); closeMenu(); }}>{t('Позвать голосом', 'Call out')}</button>}</div><p className="kf-menu-hint">{t('↑↓ — выбор · E — отправить · 1–5 — сразу отправить', '↑↓ — choose · E — send · 1–5 — send directly')}</p></Dialog>}
   </div>;
 }
 

@@ -19,7 +19,7 @@ export class FirstPersonControls {
   private touchRun = false;
   private touchQuiet = false;
   private touchInteract = false;
-  private dragging = false;
+  private freeLook = false;
   private active = false;
   private destroyed = false;
   yaw = 0;
@@ -28,7 +28,6 @@ export class FirstPersonControls {
   constructor(private canvas: HTMLCanvasElement, private settings: () => SceneSettings, private callbacks: ControlCallbacks) {
     canvas.addEventListener('pointerdown', this.pointerDown);
     canvas.addEventListener('contextmenu', this.contextMenu);
-    window.addEventListener('pointerup', this.pointerUp);
     window.addEventListener('mousemove', this.mouseMove);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
@@ -42,6 +41,7 @@ export class FirstPersonControls {
     if (this.active === active) return;
     this.active = active;
     if (!active) this.release();
+    else this.canvas.dataset.lookMode = document.pointerLockElement === this.canvas ? 'captured' : this.freeLook || !this.settings().pointerLock ? 'free' : 'awaiting-gesture';
   }
 
   setLook(yaw: number, pitch: number): void {
@@ -93,6 +93,9 @@ export class FirstPersonControls {
     if (this.destroyed) return;
     this.callbacks.gesture();
     this.canvas.focus({ preventScroll: true });
+    this.freeLook = !this.settings().pointerLock;
+    this.canvas.dataset.pointerError = '';
+    this.canvas.dataset.lookMode = document.pointerLockElement === this.canvas ? 'captured' : this.freeLook ? 'free' : 'requesting';
     if (this.settings().pointerLock && document.pointerLockElement !== this.canvas) {
       if (!matchMedia('(pointer:fine)').matches || typeof this.canvas.requestPointerLock !== 'function') { this.lockError(); return; }
       try {
@@ -107,7 +110,8 @@ export class FirstPersonControls {
     this.keys.clear();
     this.touchX = this.touchZ = 0;
     this.touchRun = this.touchQuiet = this.touchInteract = false;
-    this.dragging = false;
+    this.freeLook = false;
+    this.canvas.dataset.lookMode = 'inactive';
     if (handHeld) this.emitAction('interact', false);
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
@@ -117,7 +121,6 @@ export class FirstPersonControls {
     this.release();
     this.canvas.removeEventListener('pointerdown', this.pointerDown);
     this.canvas.removeEventListener('contextmenu', this.contextMenu);
-    window.removeEventListener('pointerup', this.pointerUp);
     window.removeEventListener('mousemove', this.mouseMove);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
@@ -135,11 +138,14 @@ export class FirstPersonControls {
     }
     if (event.button !== 0) return;
     this.request();
-    if (!this.settings().pointerLock) this.dragging = true;
   };
-  private pointerUp = (): void => { this.dragging = false; };
   private mouseMove = (event: MouseEvent): void => {
-    if (document.pointerLockElement === this.canvas || this.dragging) this.look(event.movementX, event.movementY);
+    if (!this.active || document.hidden) return;
+    const locked = document.pointerLockElement === this.canvas;
+    // A browser which declines capture still permits button-free look over the
+    // canvas. Menu controls never turn the player; the next entry retries capture.
+    if (!locked && event.target instanceof HTMLElement && event.target !== this.canvas) return;
+    if (locked || this.freeLook || !this.settings().pointerLock) this.look(event.movementX, event.movementY);
   };
   private keyDown = (event: KeyboardEvent): void => {
     if (!this.active || editable(event.target) || event.metaKey || event.altKey) return;
@@ -160,8 +166,14 @@ export class FirstPersonControls {
   private visibility = (): void => { if (document.hidden) this.blur(); };
   private lockChanged = (): void => {
     const locked = document.pointerLockElement === this.canvas;
-    if (!locked) this.release();
+    if (!locked) this.release(); else { this.freeLook = false; this.canvas.dataset.lookMode = 'captured'; }
     this.callbacks.pointerLock(locked);
   };
-  private lockError = (): void => { if (!this.destroyed) this.callbacks.pointerLockUnavailable?.(); };
+  private lockError = (reason?: unknown): void => {
+    if (this.destroyed) return;
+    this.freeLook = true;
+    this.canvas.dataset.lookMode = 'free';
+    this.canvas.dataset.pointerError = reason instanceof Error ? `${reason.name}: ${reason.message}` : 'pointerlockerror';
+    this.callbacks.pointerLockUnavailable?.();
+  };
 }

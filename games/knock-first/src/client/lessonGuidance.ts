@@ -26,13 +26,20 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
   } else if (step === 4) {
     target = level.zones.find(zone => zone.id === 'T')?.center;
     name = language === 'ru' ? 'За дверью' : 'Through the door';
-  } else if (step === 5 && !view.self.carrying) {
+  } else if (step === 10 && view.self.carrying) {
+    const held = view.batteries.find(battery => battery.id === view.self.carrying);
+    const socket = level.sockets.filter((_, index) => !view.sockets[index]).sort((a, b) => distance(a) - distance(b))[0];
+    if (socket && held) target = { x: socket.x + self.x - held.position.x, y: socket.y, z: socket.z + self.z - held.position.z };
+    name = language === 'ru' ? 'Гнездо в лифте' : 'Lift socket';
+  } else if ((step === 5 || step === 10) && !view.self.carrying) {
     target = view.batteries.filter(battery => !battery.installed).flatMap(battery =>
       batteryHandlePositions(battery, true).filter((_, index) => !battery.holders[index]))
       .sort((a, b) => distance(a) - distance(b))[0];
     name = language === 'ru' ? 'Батарея' : 'Battery';
     if (!target) {
-      const sector = level.zones.find(zone => zone.id === 'T');
+      const pendingZones = view.objectiveSectors.flatMap((zones, index) => view.objectiveCompleted?.[index] ? [] : zones);
+      const sector = step === 10 ? level.zones.filter(zone => pendingZones.includes(zone.id) && view.discoveredZones.includes(zone.id))
+        .sort((a, b) => distance(a.center) - distance(b.center))[0] : level.zones.find(zone => zone.id === 'T');
       target = sector?.center;
       name = sector?.name[language] ?? name;
     }
@@ -41,7 +48,8 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
     name = language === 'ru' ? 'Напарник' : 'Partner';
   }
   if (!target) return null;
-  let waypoint = lessonWaypoint(level, view.doors, self, target, view.batteries);
+  const obstacles = view.batteries.filter(battery => !battery.holders.includes(view.self.id));
+  let waypoint = lessonWaypoint(level, view.doors, self, target, obstacles);
   if (!waypoint) {
     const route = navigationPath(level, self, target, { allowClosed: true, doors: view.doors });
     const door = level.portals.find(portal => view.doors.some(state => state.id === portal.id && (!state.open || state.moving))
@@ -50,7 +58,7 @@ export function lessonGuidance(view: PlayerView, language: Locale): { label: str
       const x = Math.sin(door.yaw), z = Math.cos(door.yaw), side = Math.sign((self.x - door.position.x) * x + (self.z - door.position.z) * z) || 1;
       target = { x: door.position.x + x * side * 0.85, y: door.position.y, z: door.position.z + z * side * 0.85 };
       name = language === 'ru' ? 'Дверь' : 'Door';
-      waypoint = lessonWaypoint(level, view.doors, self, target, view.batteries);
+      waypoint = lessonWaypoint(level, view.doors, self, target, obstacles);
     }
   }
   if (!waypoint) return null;

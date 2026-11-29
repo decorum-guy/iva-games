@@ -75,14 +75,28 @@ export const PROMPTS: Record<string, [string, string]> = {
   revive: ['Помочь напарнику', 'Help your partner'], takeTimer: ['Взять шумовой таймер', 'Take a noise timer'], none: ['Осмотритесь', 'Look around'],
 };
 export const TUTORIAL_COPY: [string, string, string, string][] = [
-  ['Проверьте связь', 'Check your senses', 'Включите звук или выберите подписи. Оба способа покажут направление.', 'Enable audio or choose captions. Both show you the direction.'],
-  ['Пройдите тихо', 'Walk quietly', 'Удерживайте C и пройдите несколько шагов.', 'Hold C and take a few steps.'],
-  ['Стукните по трубе', 'Strike the pipe', 'Наведите на круг пластины и нажмите Q.', 'Aim at the circle on the plate and press Q.'],
+  ['Верните питание лифту', 'Power the lift', 'Батареи нужны лифту. E или пробел — начать безопасную практику.', 'The lift needs batteries. E or Space — start a safe practice.'],
+  ['Двигайтесь тихо', 'Move quietly', 'Слушатель идёт на шум. Зажмите C и двигайтесь клавишей W.', 'Noise attracts the Listener. Hold C and move with W.'],
+  ['Проявите путь звуком', 'Reveal the way with sound', 'Q по кругу на трубе — сильное эхо. Шум привлекает Слушателя.', 'Q at the round pipe boss gives a strong echo. Noise attracts the Listener.'],
   ['Откройте дверь', 'Open the door', 'Подойдите к двери и нажмите E.', 'Approach the door and press E.'],
-  ['Пройдите дальше', 'Go through', 'Пройдите через открытую дверь.', 'Walk through the open door.'],
+  ['Найдите батарею', 'Find the battery', 'Идите через открытую дверь к батарее. Стрелка покажет путь.', 'Walk through the open door to the battery. Follow the arrow.'],
   ['Возьмите батарею вдвоём', 'Carry together', 'E — взять рукоять. G → «Возьми ручку».', 'E — take a handle. G → Take the handle.'],
-  ['Отпустите рукоять', 'Release your handle', 'Нажмите E ещё раз.', 'Press E again.'],
-  ['Помогите напарнику', 'Help your partner', 'Подойдите к сбитому боту и удерживайте E две секунды.', 'Approach the downed bot and hold E for two seconds.'],
-  ['Постучите по стене', 'Knock on a wall', 'Подойдите к стене, наведите на неё и нажмите Q.', 'Approach a wall, aim at it and press Q.'],
-  ['Снова резонатор', 'The resonator again', 'Подойдите к трубе и нажмите Q. Сравните дальность и силу с обычным стуком.', 'Approach the pipe and press Q. Compare its reach and strength with a plain knock.'],
+  ['Положите батарею', 'Put the battery down', 'Вдвоём быстрее и тише. E — отпустить свою рукоять.', 'Two carriers move faster and quieter. E — release your handle.'],
+  ['Поднимите напарника', 'Help your partner up', 'В вылазке его может сбить Слушатель. Рядом с ботом держите E две секунды.', 'The Listener can knock a teammate down. Stand beside the bot and hold E for two seconds.'],
+  ['Попробуйте стук по стене', 'Try knocking on a wall', 'Подойдите к стене и нажмите Q. Это эхо слабее, чем от трубы.', 'Approach a wall and press Q. Its echo is weaker than a pipe strike.'],
+  ['Сравните с трубой', 'Compare with the pipe', 'Q по трубе проявляет больше пути, но слышен дальше.', 'Q on the pipe reveals more of the way, but carries farther.'],
+  ['Запитайте лифт', 'Power the lift', 'Принесите батарею в лифт. У гнезда удерживайте E.', 'Bring a battery to the lift. Hold E beside a socket.'],
 ];
+
+/** Old saved courses keep their ten steps; new courses add solo practice and a real delivery. */
+export function lessonCopy(view: PlayerView): [string, string, string, string] {
+  const course = view.tutorial, step = course?.step ?? 0;
+  if (step === 5 && course?.soloDistance !== undefined) {
+    if (!view.self.carrying) return ['Возьмите рукоять', 'Take a handle', 'E — взять батарею. Её можно волочить одному.', 'E — take the battery. You can drag it alone.'];
+    if (course.soloDistance < 1.5) return ['Попробуйте тащить одному', 'Try dragging alone', 'Удерживайте S и протащите батарею пару шагов.', 'Hold S and drag the battery a few steps.'];
+    if (!course.helpRequested) return ['Позовите напарника', 'Call your partner', 'G, затем 4 — «Возьми ручку». Команду увидите вы и вся команда.', 'G, then 4 — Take the handle. You and the whole crew will see it.'];
+    return ['Дождитесь второй рукояти', 'Wait for the other grip', 'Напарник подходит. Когда он возьмётся, нести станет быстрее.', 'Your partner is coming. Once they take the other grip, carrying is faster.'];
+  }
+  if (step === 10 && !view.self.carrying) return ['Возьмите батарею для лифта', 'Take a battery for the lift', 'E — взять рукоять. Можно тянуть одному или позвать напарника через G.', 'E — take a handle. Drag alone or call your partner with G.'];
+  return TUTORIAL_COPY[Math.min(step, TUTORIAL_COPY.length - 1)];
+}

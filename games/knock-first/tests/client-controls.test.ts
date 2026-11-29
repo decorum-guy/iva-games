@@ -4,6 +4,7 @@ import { DEFAULT_SCENE_SETTINGS } from '../src/client/sceneTypes';
 
 // Unit-only EventTargets. These tests do not exercise a browser or real pointer lock.
 class ElementTarget extends EventTarget {
+  dataset: Record<string, string> = {};
   focus = vi.fn();
   requestPointerLock = vi.fn((): void | Promise<void> => Promise.resolve());
   closest(): null { return null; }
@@ -66,12 +67,11 @@ describe('controls release and lifecycle (mocked DOM)', () => {
     expect(callbacks.action).toHaveBeenLastCalledWith('interact', false);
   });
 
-  it('drag look works without pointer lock and stops on pointer-up', () => {
-    dispatch(canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+  it('looks without holding a mouse button and stops as soon as the menu opens', () => {
     dispatch(win, 'mousemove', { movementX: 100, movementY: -100 });
     const moved = controls.input();
     expect(moved.yaw).toBeLessThan(0); expect(moved.pitch).toBeGreaterThan(0);
-    dispatch(win, 'pointerup'); dispatch(win, 'mousemove', { movementX: 100, movementY: 100 });
+    controls.setActive(false); dispatch(win, 'mousemove', { movementX: 100, movementY: 100 });
     expect(controls.input()).toEqual(moved);
   });
 
@@ -82,7 +82,7 @@ describe('controls release and lifecycle (mocked DOM)', () => {
     expect(controls.input()).toMatchObject({ moveX: 0, moveZ: 0 });
   });
 
-  it('reports a rejected capture separately from Esc and keeps keyboard plus drag fallback usable', async () => {
+  it('a rejected capture keeps keyboard and button-free look usable without changing the capture setting', async () => {
     settings.pointerLock = true;
     canvas.requestPointerLock.mockRejectedValueOnce(new Error('denied'));
     dispatch(win, 'keydown', { code: 'KeyW' });
@@ -90,10 +90,9 @@ describe('controls release and lifecycle (mocked DOM)', () => {
     expect(callbacks.pointerLockUnavailable).toHaveBeenCalledOnce();
     expect(callbacks.pointerLock).not.toHaveBeenCalled();
     expect(controls.input().moveZ).toBe(1);
-    settings.pointerLock = false;
-    dispatch(canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
     dispatch(win, 'mousemove', { movementX: 100, movementY: 0 });
     expect(controls.input().yaw).toBeCloseTo(-.22);
+    expect(settings.pointerLock).toBe(true);
   });
 
   it('offers the same fallback for a synchronous or browser-event capture failure', () => {
