@@ -1,3 +1,3 @@
-export * from './types'
-export * from './geometry'
-export * from './game'
+export * from "./types";
+export * from "./geometry";
+export * from "./game";
