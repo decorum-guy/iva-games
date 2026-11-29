@@ -170,11 +170,17 @@ export function App() {
     }
   }, [screen, training, mode]);
   const activeRoom = useRef<string | null>(session?.roomId ?? null);
+  const latestRoom = useRef<RoomSnapshot | null>(null);
   const receiveSnapshot = useCallback((incoming: RoomSnapshot) => {
-    if (incoming.roomId !== activeRoom.current) return;
-    setRoom((previous) =>
-      adoptSnapshot(previous, incoming, activeRoom.current),
+    const next = adoptSnapshot(
+      latestRoom.current,
+      incoming,
+      activeRoom.current,
     );
+    if (next === latestRoom.current) return false;
+    latestRoom.current = next;
+    setRoom(next);
+    return true;
   }, []);
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
@@ -268,6 +274,22 @@ export function App() {
         settings.volume,
       );
   };
+  const lastAudibleRoom = useRef<RoomSnapshot | null>(null);
+  useEffect(() => {
+    const previous = lastAudibleRoom.current;
+    lastAudibleRoom.current = room;
+    if (
+      !room ||
+      previous?.roomId !== room.roomId ||
+      room.revision <= previous.revision
+    )
+      return;
+    const last = room.state.history.at(-1);
+    if (room.state.ply > previous.state.ply && last)
+      cue(previous.state, room.state, last.action);
+    else if (room.state.result && !previous.state.result)
+      playCue("result", settings.volume);
+  }, [room]);
   const commit = useCallback(
     (action: Action) => {
       setError("");
@@ -292,9 +314,8 @@ export function App() {
         remoteBusy.current = true;
         void sendCommand(session, room.revision, action)
           .then((next) => {
-            cue(room.state, next.state, action);
-            setRoom(next);
-            resetSelection();
+            if (activeRoom.current !== session.roomId) return;
+            if (receiveSnapshot(next)) resetSelection();
             setConnected(true);
           })
           .catch(() => {
@@ -464,6 +485,7 @@ export function App() {
       localStorage.removeItem(key);
       activeRoom.current = s.roomId;
       setSession(s);
+      latestRoom.current = next;
       setRoom(next);
       setMode("online");
       setScreen("play");
@@ -1384,6 +1406,7 @@ export function App() {
                       const snapshot = await readRoom(previous);
                       activeRoom.current = previous.roomId;
                       setSession(previous);
+                      latestRoom.current = snapshot;
                       setRoom(snapshot);
                       setMode("online");
                       setScreen("play");
