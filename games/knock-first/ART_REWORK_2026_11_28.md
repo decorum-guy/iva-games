@@ -10,6 +10,18 @@ Every visual audit must compare full frames with real game references, with
 quality taking precedence over speed. Clay anatomy, grasp, and first-person
 composition require review before calling the gloves finished.
 
+## Integrated echo correction from root
+
+Applied only the `src/client/materials.ts` diff of root commit
+`c50c834b77cf07c4f8144adcf2956a7bd945cfa4`. Root owns its non-periodic wash,
+wall-cell ownership clipping and strict timing checks; root's GPU/native Relay
+observations are independent evidence, not a new native pass by this executor.
+Platform TypeScript, shader-file ESLint and portal build passed after applying
+that exact diff. No new GLB or material-map export accompanies this integration.
+The4193 backend remains the existing43b97ce build; its core/platform source is
+unchanged by these later art commits. Frontend4192 and product assets are frozen
+at the published integration head for root's next independent repeat.
+
 ## 29 November carry shoulder frame and continuous cloth
 
 Root's native low/FOV74/max-down carry exposed the open proximal sleeve end.
