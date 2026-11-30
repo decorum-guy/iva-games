@@ -301,6 +301,12 @@ a {
   font-size: 13px;
   color: var(--muted);
 }
+.engine-elo-note {
+  margin: 6px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
 select,
 input {
   border: 1px solid #9fb8c3;

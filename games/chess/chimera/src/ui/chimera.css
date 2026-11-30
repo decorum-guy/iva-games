@@ -205,8 +205,10 @@ p {
   margin: 12px 0 5px;
 }
 .difficulty > span {
-  font-size: 11px;
-  color: #7b6e86;
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #59476b;
 }
 .text-button {
   padding: 12px 0;

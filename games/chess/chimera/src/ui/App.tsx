@@ -27,6 +27,7 @@ import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
+import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
 import "./chimera.css";
 type Lang = "ru" | "en";
@@ -832,6 +833,7 @@ export function App() {
                   setSettings((s) => ({ ...s, level: Number(e.target.value) }))
                 }
               />
+              <span>≈{levels[settings.level - 1].elo} {t("Elo Химеры", "Chimera Elo")} · {t("условная шкала, не FIDE", "provisional scale, not FIDE")}</span>
             </div>
             <button
               className="text-button"

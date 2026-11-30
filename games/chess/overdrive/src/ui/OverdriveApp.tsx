@@ -368,8 +368,8 @@ export function OverdriveApp() {
           <div className="od-setup-tabs"><button aria-pressed={setupMode==='bot'} onClick={()=>setSetupMode('bot')}>{tr(language,'С ИИ','With AI')}</button><button aria-pressed={setupMode==='local'} onClick={()=>setSetupMode('local')}>{tr(language,'На одном устройстве','On one device')}</button></div>
           {setupMode==='bot'&&<>
             <label className="od-level-label">{tr(language,'Сложность','Difficulty')}<strong>{setupLevel}<span>/10</span></strong><input type="range" min="1" max="10" value={setupLevel} onChange={e=>setSetupLevel(Number(e.target.value))}/></label>
-            <details className="od-more-options"><summary>{tr(language,'Цвет и рейтинг бота','Side and bot rating')}</summary>
-              <div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span><small>{tr(language,'Предварительная внутренняя шкала','Provisional internal scale')}</small></div>
+            <div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span><small>{tr(language,'Предварительная внутренняя шкала, не FIDE','Provisional internal scale, not FIDE')}</small></div>
+            <details className="od-more-options"><summary>{tr(language,'Ваш цвет','Your side')}</summary>
               <div className="od-side-choice"><span>{tr(language,'Ваша сторона','Your side')}</span><button aria-pressed={setupSide==='white'} onClick={()=>setSetupSide('white')}><i className="white"/>{tr(language,'Белые','White')}</button><button aria-pressed={setupSide==='black'} onClick={()=>setSetupSide('black')}><i className="black"/>{tr(language,'Синие','Blue')}</button></div>
             </details>
           </>}

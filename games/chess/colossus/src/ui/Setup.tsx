@@ -135,8 +135,8 @@ export function Setup(p: SetupProps) {
         </select>
         <p className="difficulty-explainer" id="colossus-difficulty-description">
           {p.lang === 'ru'
-            ? `${DIFFICULTIES[difficulty].commands} команды за раунд. Босс отдыхает после 3 боевых ответов.`
-            : `${DIFFICULTIES[difficulty].commands} commands per round. The boss rests after 3 combat responses.`}
+            ? `${DIFFICULTIES[difficulty].commands} команды за раунд. Босс отдыхает после 3 боевых ответов. Elo здесь не применяется: сложность меняет силы босса и число команд.`
+            : `${DIFFICULTIES[difficulty].commands} commands per round. The boss rests after 3 combat responses. Elo does not apply here: difficulty changes the boss and your commands.`}
         </p>
       </div>
       <details className="setup-more">

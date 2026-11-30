@@ -931,7 +931,7 @@ export default function App() {
               </strong>
               <small>
                 {mode === "bot"
-                  ? `${t("Уровень", "Level")} ${prefs.level}`
+                  ? `${t("Уровень", "Level")} ${prefs.level} · ≈${LEVELS[prefs.level - 1].elo} Elo`
                   : mode === "online"
                     ? (room?.players[opposite(view.viewer ?? "white")]?.name ??
                       t("Ожидание друга", "Waiting for friend"))
@@ -1550,11 +1550,12 @@ export default function App() {
             >
               {LEVELS.map((l) => (
                 <option value={l.level} key={l.level}>
-                  {t("Уровень", "Level")} {l.level}
+                  {t("Уровень", "Level")} {l.level}/10 · ≈{l.elo} {t("Elo Джокера", "Joker Elo")}
                 </option>
               ))}
             </select>
           </label>
+          <p>{t("Условная внутренняя оценка силы движка, не рейтинг FIDE.", "A provisional internal engine estimate, not a FIDE rating.")}</p>
           <button className="primary" onClick={() => startRequest("bot")}>
             {t("Начать партию", "Start game")}
           </button>

@@ -1188,7 +1188,7 @@ export function App() {
                         >
                           {PRESETS.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.id} · {t.approx} {p.anchor}
+                              {p.id}/10 · ≈{p.anchor} {t.approx}
                             </option>
                           ))}
                         </select>
