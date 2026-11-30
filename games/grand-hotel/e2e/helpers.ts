@@ -176,7 +176,7 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
   }
   await page.mouse.click(point.x,point.y);
 }
-async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
+export async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
   const box = await button.boundingBox();
   expect(box, 'The game button has visible geometry').not.toBeNull();
   const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2;
