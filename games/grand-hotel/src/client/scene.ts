@@ -77,6 +77,11 @@ export class HotelScene {
   private readonly art = new HotelArt();
   private readonly dynamic = new THREE.Group();
   private readonly effects = new THREE.Group();
+  private readonly guidance = new THREE.Group();
+  private banquetGuide?: THREE.Mesh;
+  private banquetGuideEdge?: THREE.LineLoop;
+  private balletRoute?: THREE.Line;
+  private balletFacing?: THREE.ArrowHelper;
   private readonly props = new Map<string, PropRecord>();
   private readonly guests = new Map<string, GuestRecord>();
   private readonly raycaster = new THREE.Raycaster();
@@ -195,7 +200,7 @@ export class HotelScene {
     const stageLight = new THREE.PointLight('#f9ba75', 55, 16, 2);
     stageLight.position.set(0, 4.2, -4);
     this.scene.add(stageLight);
-    this.scene.add(this.dynamic, this.effects);
+    this.scene.add(this.dynamic, this.effects, this.guidance);
     this.addDust();
     this.container.appendChild(this.canvas);
     this.canvas.addEventListener('pointerdown', this.downHandler);
@@ -325,6 +330,7 @@ export class HotelScene {
     this.scene.add(dust);
   }
   private changeRoom(gameId: GameId): void {
+    this.clearGuidance();
     if (this.room) this.scene.remove(this.room);
     this.room = this.art.createRoom(gameId);
     this.scene.add(this.room);
@@ -349,6 +355,102 @@ export class HotelScene {
     this.keyLight.intensity = gameId === 'shadows' ? 2.1 : 3.15;
     this.fillLight.intensity = gameId === 'silent-cinema' ? 0.5 : 0.9;
     this.resize();
+  }
+  private clearGuidance(): void {
+    this.guidance.traverse((node) => {
+      if (node instanceof THREE.Mesh || node instanceof THREE.Line)
+        node.geometry.dispose();
+      if (node instanceof THREE.ArrowHelper) {
+        node.line.geometry.dispose();
+        node.cone.geometry.dispose();
+      }
+    });
+    this.guidance.clear();
+    this.banquetGuide = undefined;
+    this.banquetGuideEdge = undefined;
+    this.balletRoute = undefined;
+    this.balletFacing = undefined;
+  }
+  private updateGuidance(view: HotelView): void {
+    const own = view.arena.players.find((p) => p.id === view.you);
+    if (view.arena.gameId === 'banquet' && own) {
+      const segments = 32;
+      if (!this.banquetGuide) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((segments + 1) * 2 * 3), 3));
+        const indices: number[] = [];
+        for (let i = 0; i < segments; i++) {
+          const j = i * 2;
+          indices.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
+        }
+        geometry.setIndex(indices);
+        this.banquetGuide = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+          color: COLORS[own.seat % COLORS.length], transparent: true, opacity: 0.13,
+          depthWrite: false, side: THREE.DoubleSide,
+        }));
+        const edgeGeometry = new THREE.BufferGeometry();
+        edgeGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((segments + 1) * 2 * 3), 3));
+        this.banquetGuideEdge = new THREE.LineLoop(edgeGeometry, new THREE.LineBasicMaterial({
+          color: COLORS[own.seat % COLORS.length], transparent: true, opacity: 0.7,
+          depthWrite: false,
+        }));
+        this.guidance.add(this.banquetGuide, this.banquetGuideEdge);
+      }
+      const sector = Math.PI * 2 / view.arena.players.length;
+      const centre = own.seat * sector;
+      const half = sector * 0.46;
+      const fill = this.banquetGuide.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const edge = this.banquetGuideEdge!.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const at = (radius: number, angle: number, lift: number): [number, number, number] => {
+        const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
+        return [x, 1 + Math.sin(this.banquetTiltX) * z - Math.sin(this.banquetTiltZ) * x + lift, z];
+      };
+      for (let i = 0; i <= segments; i++) {
+        const angle = centre - half + 2 * half * i / segments;
+        fill.setXYZ(i * 2, ...at(0.7, angle, 0.025));
+        fill.setXYZ(i * 2 + 1, ...at(3.35, angle, 0.025));
+        edge.setXYZ(i, ...at(3.35, angle, 0.035));
+        edge.setXYZ(2 * segments + 1 - i, ...at(0.7, angle, 0.035));
+      }
+      fill.needsUpdate = true;
+      edge.needsUpdate = true;
+      this.banquetGuide.geometry.computeBoundingSphere();
+      this.banquetGuideEdge!.geometry.computeBoundingSphere();
+      const visible = own.alive && view.phase === 'playing' && view.arena.elapsed < 35;
+      this.banquetGuide.visible = visible;
+      this.banquetGuideEdge!.visible = visible;
+    }
+    if (view.arena.gameId === 'ballet' && own) {
+      if (!this.balletRoute) {
+        this.balletRoute = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+          color: COLORS[own.seat % COLORS.length], depthTest: false, transparent: true, opacity: 0.9,
+        }));
+        this.balletFacing = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1),
+          new THREE.Vector3(), 0.85, COLORS[own.seat % COLORS.length], 0.3, 0.18);
+        this.guidance.add(this.balletRoute, this.balletFacing);
+      }
+      const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      let direction = ((tNumber(own.data, 'direction') % 4) + 4) % 4;
+      let x = tNumber(own.data, 'gx'), z = tNumber(own.data, 'gz');
+      const points = [new THREE.Vector3(x * 1.25, 0.12, z * 1.25)];
+      for (const command of Array.isArray(own.data.plan) ? own.data.plan.slice(0, 4) : []) {
+        if (command === 'left') direction = (direction + 3) % 4;
+        else if (command === 'right') direction = (direction + 1) % 4;
+        else if (command === 'forward' || command === 'jump') {
+          const length = command === 'jump' ? 2 : 1;
+          x += directions[direction][0] * length;
+          z += directions[direction][1] * length;
+          points.push(new THREE.Vector3(x * 1.25, 0.12, z * 1.25));
+        }
+      }
+      this.balletRoute.geometry.setFromPoints(points);
+      this.balletRoute.geometry.computeBoundingSphere();
+      const facing = directions[((tNumber(own.data, 'direction') % 4) + 4) % 4];
+      this.balletFacing!.position.set(own.x, 0.22, own.z);
+      this.balletFacing!.setDirection(new THREE.Vector3(facing[0], 0, facing[1]));
+      this.balletRoute.visible = own.alive && view.phase === 'playing' && points.length > 1;
+      this.balletFacing!.visible = own.alive && view.phase === 'playing';
+    }
   }
   private normaliseProp(model: THREE.Group, e: Entity, gameId: GameId): void {
     model.position.set(0, 0, 0);
@@ -996,6 +1098,7 @@ export class HotelScene {
         this.removeGuest(record);
         this.guests.delete(id);
       }
+    this.updateGuidance(view);
     // updateGuest resets each caption to its original anchor before this pass.
     if (view.arena.gameId === 'chandeliers') this.separateFinishLabels();
     // Pose guests first: a tether must follow this frame's interpolated hands,
@@ -1082,6 +1185,7 @@ export class HotelScene {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearGuidance();
     this.resizeObserver.disconnect();
     window.removeEventListener('resize', this.resizeHandler);
     this.canvas.removeEventListener('pointerdown', this.downHandler);
