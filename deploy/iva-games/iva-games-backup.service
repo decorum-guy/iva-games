@@ -1,0 +1,18 @@
+[Unit]
+Description=Verified local Iva Games backups with owned retention
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=7
+
+[Service]
+Type=oneshot
+ExecStart=/opt/iva-games/deploy/scheduled-backup.py backup
+UMask=0077
+TimeoutStartSec=450s
+TimeoutStopSec=35s
+KillMode=mixed
+# Retry only a busy deployment lock. A real backup error stays failed for review.
+Restart=no
+RestartForceExitStatus=75
+RestartSec=300s

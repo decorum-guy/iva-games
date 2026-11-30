@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServerDiagnostics } from '@iva-games/session-kit/http';
+import type { ServerDiagnostics } from '@iva-games/session-kit/http';
 import { RULES_VERSION } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
 import { ColossusRooms } from './rooms';
@@ -11,6 +13,7 @@ const MAX_BODY = 16_384;
 interface GatewayOptions extends ServiceOptions {
   databasePath: string; secureCookies: boolean; validOrigin(request: IncomingMessage): boolean;
   clientAddress(request: IncomingMessage): string;
+  diagnostics?: ServerDiagnostics;
 }
 function cookie(request: IncomingMessage) {
   return request.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
@@ -31,6 +34,7 @@ async function body(request: IncomingMessage): Promise<unknown> {
 export function createColossusGateway(options: GatewayOptions) {
   const store = new ColossusStore(options.databasePath);
   const service = new ColossusRooms(store, options);
+  const diagnostics = options.diagnostics ?? createServerDiagnostics('chess');
   let closing = false;
   let closeWork: Promise<void> | undefined;
   const counts = new Map<string, { at: number; count: number }>();
@@ -43,7 +47,10 @@ export function createColossusGateway(options: GatewayOptions) {
     }
     counts.set(key, { at: now, count: 1 }); return true;
   };
-  const cleanup = setInterval(() => { try { service.cleanup(); } catch { /* Durable state is retained; next sweep retries. */ } }, 5000);
+  const cleanup = setInterval(() => {
+    try { service.cleanup(); }
+    catch (error) { diagnostics.report('CLEANUP_FAILED', error, { gameId: 'colossus' }); }
+  }, 5000);
   cleanup.unref();
   return {
     service, store,
@@ -53,7 +60,12 @@ export function createColossusGateway(options: GatewayOptions) {
         if (closing) throw new ColossusError('serverError', 503);
         if (!allow('ip/' + options.clientAddress(request), 600)) throw new ColossusError('rateLimited', 429);
         if (pathname === '/api/colossus/health' && request.method === 'GET') {
-          store.health(); json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION }); return true;
+          try { store.health(); }
+          catch (error) {
+            diagnostics.report('READINESS_FAILED', error, { route: '/api/colossus/health', method: 'GET', gameId: 'colossus' });
+            json(response, 503, { ok: false, error: 'serverError', diagnostics: diagnostics.snapshot() }); return true;
+          }
+          json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION, diagnostics: diagnostics.snapshot() }); return true;
         }
         if (request.method === 'POST' && !options.validOrigin(request)) throw new ColossusError('notYourSeat', 403);
         if (pathname === '/api/colossus/guest' && request.method === 'POST') {
@@ -78,10 +90,11 @@ export function createColossusGateway(options: GatewayOptions) {
         else if (match[2] === 'invite' && request.method === 'POST') { emptyRequest(await body(request)); json(response, 200, { invite: service.invite(id, guest) }); }
         else throw new ColossusError('invalidMessage', 405);
       } catch (error) {
+        const failure = error instanceof ColossusError ? error : new ColossusError('serverError', 500);
+        if (failure.status === 500) diagnostics.report('HTTP_FAILED', error, { route: 'api', method: request.method, gameId: 'colossus' });
         if (!response.headersSent && !response.destroyed) {
-          const failure = error instanceof ColossusError ? error : new ColossusError('serverError', 500);
           json(response, failure.status, { error: failure.code });
-        }
+        } else if (!response.destroyed) response.destroy();
       }
       return true;
     },

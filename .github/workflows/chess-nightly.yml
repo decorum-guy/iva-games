@@ -1,0 +1,67 @@
+name: Nightly full chess regression
+
+on:
+  schedule:
+    # 04:47 Europe/Moscow. Schedule execution is subject to runner availability.
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+  pull_request:
+    # Exercise this new workflow before merge without adding it to every PR.
+    paths:
+      - '.github/workflows/chess-nightly.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chess-nightly-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-suite:
+    name: ${{ matrix.game }} / ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - game: remorse
+            project: chromium
+            timeout: 35
+          - game: remorse
+            project: mobile-chromium
+            timeout: 35
+          - game: overdrive
+            project: desktop-chromium
+            timeout: 20
+          - game: overdrive
+            project: mobile-chromium
+            timeout: 20
+          - game: overdrive
+            project: landscape-chromium
+            timeout: 20
+    env:
+      CI: 'true'
+      REMORSE_REUSE_TEST_SERVER: '0'
+      OVERDRIVE_E2E_PREBUILT: '0'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: List the complete selected suite
+        run: >-
+          npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts
+          --project ${{ matrix.project }} --workers=1 --retries=0 --list
+      - name: Run the complete selected suite against its isolated local server
+        run: >-
+          npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts
+          --project ${{ matrix.project }} --workers=1 --retries=0 --trace=off --reporter=line
+      # Each checked-in config builds and starts its own localhost chess server
+      # with disposable SQLite files. No production credentials or recipients.
+      # Existing test screenshots stay on the disposable runner; no QA uploads.
+      # This monitoring workflow does not replace or relax main release gates.

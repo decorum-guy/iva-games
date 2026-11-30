@@ -1,0 +1,17 @@
+[Unit]
+Description=Weekly isolated restore of the latest complete Iva Games backup
+After=docker.service
+Requires=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=7
+
+[Service]
+Type=oneshot
+ExecStart=/opt/iva-games/deploy/scheduled-backup.py restore-check
+UMask=0077
+TimeoutStartSec=450s
+TimeoutStopSec=35s
+KillMode=mixed
+Restart=no
+RestartForceExitStatus=75
+RestartSec=300s

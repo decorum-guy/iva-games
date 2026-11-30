@@ -1,5 +1,6 @@
 import { createHash,randomBytes,randomUUID } from 'node:crypto';
 import { canonicalJson,SessionError } from '@iva-games/session-kit';
+import { createServerDiagnostics, type ServerDiagnostics } from '@iva-games/session-kit/http';
 import type { ActionEnvelope,GameRegistration,GameRuntime,Participant,StartMatchRequest } from '@iva-games/session-kit';
 import { blueprintCost,blueprintEdits,validateBlueprint } from './catalog';
 import { chooseBotBlueprint,chooseBotInput } from './bots';
@@ -12,7 +13,7 @@ import { BOT_VERSION,CONTENT_VERSION,PHYSICS_VERSION,LEGACY_PHYSICS_VERSION,RULE
 import type { BenchAction,BenchState,BenchView,DriveInput,Phase } from './types';
 
 interface Control { epoch:string;seq:number;lastInputAt:number;input:DriveInput;watchParticipantId:string|null }
-interface LiveMatch { state:BenchState;lanes:Map<string,LanePhysics>;lastStepAt:number;lastSavedTick:number;quarantined?:boolean }
+interface LiveMatch { state:BenchState;lanes:Map<string,LanePhysics>;lastStepAt:number;lastSavedTick:number;quarantined?:boolean;recoveryReported?:boolean }
 interface LiveSnapshot { tick:number;serverTime:number;lastAcceptedSeq:number;view:BenchView }
 interface LiveInput { epoch:string;seq:number;payload:unknown }
 const digest=(value:unknown)=>createHash('sha256').update(canonicalJson(value)).digest('hex');
@@ -42,6 +43,7 @@ export class TestBenchRuntime implements GameRuntime {
   readonly wireVersion=WIRE_VERSION;
   private readonly store:BenchStore;
   private readonly now:()=>number;
+  private readonly diagnostics:ServerDiagnostics;
   private readonly shard:{index:number;count:number}|undefined;
   private readonly matches=new Map<string,LiveMatch>();
   private readonly controls=new Map<string,Control>();
@@ -61,8 +63,9 @@ export class TestBenchRuntime implements GameRuntime {
   }
   private timedWrite(write:()=>void):void{const started=performance.now();try{write();}finally{this.sample(this.profile.sqliteMs,performance.now()-started);}}
 
-  constructor(options:{databasePath:string;now?:()=>number;autoTick?:boolean;shard?:{index:number;count:number}}){
+  constructor(options:{databasePath:string;now?:()=>number;autoTick?:boolean;shard?:{index:number;count:number};diagnostics?:ServerDiagnostics}){
     this.shard=options.shard;
+    this.diagnostics=options.diagnostics??createServerDiagnostics('test-bench');
     this.now=options.now??Date.now;this.store=new BenchStore(options.databasePath);
     this.ready=initPhysics().then(()=>{
       for(const row of this.store.all()){
@@ -75,7 +78,7 @@ export class TestBenchRuntime implements GameRuntime {
         state.phase='recovering';state.phaseId++;state.phaseEndsAt=this.now()+5000;state.savedAt=this.now();state.revision++;
         const entry={state,lanes,lastStepAt:this.now(),lastSavedTick:state.tick};this.matches.set(state.matchId,entry);this.persist(entry);
       }
-      if(options.autoTick!==false){this.timer=setInterval(()=>{try{this.pump(this.now());}catch(error){this.failure=error;if(this.timer)clearInterval(this.timer);}},1000/60);this.timer.unref?.();}
+      if(options.autoTick!==false){this.timer=setInterval(()=>{try{this.pump(this.now());}catch(error){this.diagnostics.report('RUNTIME_TICK_FAILED',error,{gameId:'test-bench'});this.failure=error;if(this.timer)clearInterval(this.timer);}},1000/60);this.timer.unref?.();}
     });
   }
   registration():GameRegistration{return {gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime:this,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};}
@@ -99,10 +102,11 @@ export class TestBenchRuntime implements GameRuntime {
   private persist(entry:LiveMatch):void{
     const started=performance.now();
     try{this.capture(entry);this.timedWrite(()=>this.store.save(entry.state));}
-    catch{this.quarantine(entry);throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}
+    catch(error){this.quarantine(entry,error);throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}
     finally{this.sample(this.profile.checkpointMs,performance.now()-started);}
   }
-  private quarantine(entry:LiveMatch):void {
+  private quarantine(entry:LiveMatch,error:unknown):void {
+    if(!entry.quarantined)this.diagnostics.report('RUNTIME_MATCH_FAILED',error,{gameId:'test-bench',matchId:entry.state.matchId,roomId:entry.state.roomId});
     entry.quarantined=true;
     for(const p of entry.state.participants)if(p.playerId)this.controls.delete(this.controlKey(entry.state.matchId,p.playerId));
     for(const lane of entry.lanes.values())lane.dispose();entry.lanes.clear();
@@ -119,8 +123,8 @@ export class TestBenchRuntime implements GameRuntime {
         state.phase='recovering';state.phaseId++;state.phaseEndsAt=this.now()+5000;state.savedAt=this.now();state.revision++;
       }
       this.store.save(state);
-      entry.state=state;entry.lanes=lanes;entry.lastStepAt=this.now();entry.lastSavedTick=state.tick;entry.quarantined=false;
-    }catch{for(const lane of lanes.values())lane.dispose();throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}
+      entry.state=state;entry.lanes=lanes;entry.lastStepAt=this.now();entry.lastSavedTick=state.tick;entry.quarantined=false;entry.recoveryReported=false;
+    }catch(error){if(!entry.recoveryReported){this.diagnostics.report('RUNTIME_RECOVERY_FAILED',error,{gameId:'test-bench',matchId:entry.state.matchId});entry.recoveryReported=true;}for(const lane of lanes.values())lane.dispose();throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}
   }
   private phase(entry:LiveMatch,next:Phase,now:number):void{
     const state=entry.state;state.phase=next;state.phaseId++;state.revision++;state.confirmations=[];
@@ -174,7 +178,7 @@ export class TestBenchRuntime implements GameRuntime {
       while(now-entry.lastStepAt>=STEP*1000&&count<12){entry.lastStepAt+=STEP*1000;this.step(entry,entry.lastStepAt);count++;}
       // An overloaded owner pauses the match instead of silently consuming racing time.
       if(now-entry.lastStepAt>250){const skipped=now-entry.lastStepAt;this.profile.overloadPauseMs+=skipped;entry.state.phaseEndsAt+=skipped;entry.lastStepAt=now;this.persist(entry);}
-      }catch{this.quarantine(entry);}
+      }catch(error){this.quarantine(entry,error);}
     }
     if(this.profile.simulationSteps>stepsBefore)this.sample(this.profile.pumpMs,performance.now()-started);
   }
@@ -209,7 +213,7 @@ export class TestBenchRuntime implements GameRuntime {
     if(receipt){if(receipt.request_hash!==hash)throw new SessionError('ACTION_CONFLICT','Повторите действие с новым запросом.',409);return this.view(entry,playerId);}
     try{
       const action=parseBenchAction(command.payload);this.perform(entry,participant.participantId,action);
-      let response:BenchView;const started=performance.now();try{this.capture(entry);response=this.view(entry,playerId);this.timedWrite(()=>this.store.saveWithReceipt(entry.state,participant.participantId,command.actionId,hash,{accepted:true,revision:entry.state.revision}));}catch{this.quarantine(entry);throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}finally{this.sample(this.profile.checkpointMs,performance.now()-started);}
+      let response:BenchView;const started=performance.now();try{this.capture(entry);response=this.view(entry,playerId);this.timedWrite(()=>this.store.saveWithReceipt(entry.state,participant.participantId,command.actionId,hash,{accepted:true,revision:entry.state.revision}));}catch(error){this.quarantine(entry,error);throw new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);}finally{this.sample(this.profile.checkpointMs,performance.now()-started);}
       this.advancePhase(entry,this.now());return response.phaseId===entry.state.phaseId?response:this.view(entry,playerId);
     }catch(error){return sessionError(error);}
   }
@@ -222,8 +226,8 @@ export class TestBenchRuntime implements GameRuntime {
   async liveDisconnect(matchId:string,playerId:string,epoch:string):Promise<void>{await this.ready;const key=this.controlKey(matchId,playerId),control=this.controls.get(key);if(control?.epoch===epoch){control.input={...NEUTRAL_INPUT};control.lastInputAt=0;}}
   async close():Promise<void>{if(this.closed)return;if(this.timer)clearInterval(this.timer);await this.ready;for(const entry of this.matches.values()){if(!entry.quarantined)this.persist(entry);for(const lane of entry.lanes.values())lane.dispose();}this.matches.clear();this.store.close();this.closed=true;}
 }
-export function createTestBenchRegistration(options:{databasePath:string;now?:()=>number;autoTick?:boolean;workerUrl?:URL}):GameRegistration&{ready:Promise<void>;close:()=>Promise<void>}{
-  const runtime=options.workerUrl?new WorkerTestBenchRuntime({databasePath:options.databasePath,workerUrl:options.workerUrl}):new TestBenchRuntime(options);
+export function createTestBenchRegistration(options:{databasePath:string;now?:()=>number;autoTick?:boolean;workerUrl?:URL;diagnostics?:ServerDiagnostics}):GameRegistration&{ready:Promise<void>;close:()=>Promise<void>}{
+  const runtime=options.workerUrl?new WorkerTestBenchRuntime({databasePath:options.databasePath,workerUrl:options.workerUrl,diagnostics:options.diagnostics}):new TestBenchRuntime(options);
   const registration:GameRegistration={gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};
   return {...registration,ready:runtime.ready,close:()=>runtime.close()};
 }

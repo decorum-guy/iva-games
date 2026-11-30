@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { parseTrustedProxyIps } from '@iva-games/session-kit/http'
+import { createServerDiagnostics, parseTrustedProxyIps } from '@iva-games/session-kit/http'
 import { createOnlineServer } from './http'
 
 function positive(value: string | undefined, fallback: number) {
@@ -9,8 +9,10 @@ function positive(value: string | undefined, fallback: number) {
 }
 
 const publicOrigin = process.env.PUBLIC_ORIGIN
+const diagnostics = createServerDiagnostics('chess')
 if (process.env.NODE_ENV === 'production' && !publicOrigin) throw new Error('PUBLIC_ORIGIN is required in production')
 const app = createOnlineServer({
+  diagnostics,
   databasePath: resolve(process.env.DATABASE_PATH ?? 'data/remorse.sqlite'),
   overdriveDatabasePath: process.env.OVERDRIVE_DATABASE_PATH ? resolve(process.env.OVERDRIVE_DATABASE_PATH) : undefined,
   colossusDatabasePath: process.env.COLOSSUS_DATABASE_PATH ? resolve(process.env.COLOSSUS_DATABASE_PATH) : undefined,
@@ -32,14 +34,14 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => 
   if (stopping) return
   stopping = true
   const deadline = setTimeout(() => {
-    console.error('Chess shutdown exceeded 30s; durable state retained for recovery.')
+    diagnostics.report('SHUTDOWN_TIMEOUT', new Error())
     process.exit(1)
   }, 30_000)
   void app.close().then(() => {
     clearTimeout(deadline); process.exit(0)
-  }, () => {
+  }, error => {
     clearTimeout(deadline)
-    console.error('Chess shutdown failed; durable state retained for recovery.')
+    diagnostics.report('SHUTDOWN_FAILED', error)
     process.exit(1)
   })
 })

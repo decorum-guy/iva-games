@@ -17,6 +17,10 @@ export interface GameRegistration {
   maxPlayers: number;
   /** Guest launch and platform-account rooms are independent capabilities. */
   roomStatus: 'planned' | 'unavailable' | 'runtime';
+  /** Hide technical fixtures from discovery without deleting their rooms. */
+  catalogueVisibility?: 'hidden';
+  /** Release contract checked against the actual platform HTTP catalogue. */
+  platform?: { rulesVersion: string; contentVersion: string; supportsBots: boolean };
   /** Optional comfort advice for catalogue cards; never an input requirement. */
   inputRecommendation?: 'mouse';
   /** Omit for all devices. Independent of optional input comfort advice. */
@@ -38,10 +42,18 @@ export function validateRegistry(input: unknown): Registry {
   const ids = new Set<string>(), routes = new Set<string>(), sources = new Set<string>(), workspaces = new Set<string>();
   const healthPaths = new Set<string>(), databaseFiles = new Set<string>(), databaseEnvs = new Set<string>();
   for (const game of value.games) {
-    objectFields(game, ['gameId', 'collectionId', 'title', 'description', 'minPlayers', 'maxPlayers', 'roomStatus', 'inputRecommendation', 'deviceAvailability', 'chess'], 'game');
+    objectFields(game, ['gameId', 'collectionId', 'title', 'description', 'minPlayers', 'maxPlayers', 'roomStatus', 'catalogueVisibility', 'platform', 'inputRecommendation', 'deviceAvailability', 'chess'], 'game');
     if (typeof game.gameId !== 'string' || !/^[a-z][a-z0-9-]*$/.test(game.gameId) || ids.has(game.gameId)) throw new Error('Invalid/duplicate game ID');
     ids.add(game.gameId);
     if (!['chess', 'other'].includes(game.collectionId) || !['planned', 'unavailable', 'runtime'].includes(game.roomStatus)) throw new Error(`Invalid game capabilities: ${game.gameId}`);
+    if (game.catalogueVisibility !== undefined && game.catalogueVisibility !== 'hidden') throw new Error(`Invalid catalogue visibility: ${game.gameId}`);
+    if (game.roomStatus === 'runtime') {
+      objectFields(game.platform, ['rulesVersion', 'contentVersion', 'supportsBots'], 'platform release');
+      if (typeof game.platform?.supportsBots !== 'boolean' ||
+          ![game.platform.rulesVersion, game.platform.contentVersion].every(version => typeof version === 'string' && /^[a-z][a-z0-9.@_-]{0,95}$/.test(version))) {
+        throw new Error(`Invalid platform release: ${game.gameId}`);
+      }
+    } else if (game.platform !== undefined) throw new Error(`Unexpected platform release: ${game.gameId}`);
     if (game.inputRecommendation !== undefined && game.inputRecommendation !== 'mouse') throw new Error(`Invalid input recommendation: ${game.gameId}`);
     if (game.deviceAvailability !== undefined && game.deviceAvailability !== 'desktop-only') throw new Error(`Invalid device availability: ${game.gameId}`);
     for (const field of ['title', 'description'] as const) {
@@ -76,6 +88,7 @@ export function chessRegistrations(registry: Registry = gameRegistry) {
 }
 export const chessGames = chessRegistrations();
 export function registration(gameId: string) { return gameRegistry.games.find(game => game.gameId === gameId); }
+export function isListedGame(gameId: string): boolean { return registration(gameId)?.catalogueVisibility !== 'hidden'; }
 export interface GameDeviceInfo {
   userAgent?: string;
   platform?: string;

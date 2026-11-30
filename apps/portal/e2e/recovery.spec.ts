@@ -12,7 +12,6 @@ for (const language of ['ru', 'en'] as const) {
     await page.setViewportSize(language === 'en' ? { width: 320, height: 640 } : { width: 1280, height: 800 });
     await page.addInitScript(lang => {
       localStorage.setItem('iva.portal.language', lang);
-      localStorage.setItem('recovery-existing-save', 'keep-this-save');
     }, language);
     await catalogue(page);
     const module = '**/src/App.tsx';
@@ -20,6 +19,8 @@ for (const language of ['ru', 'en'] as const) {
     await page.goto('/games');
     await expect(page.getByRole('heading', { name: language === 'en' ? 'This page could not open' : 'Не удалось открыть страницу' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Seed once: an init script would silently recreate a deleted save on reload.
+    await page.evaluate(() => localStorage.setItem('recovery-existing-save', 'keep-this-save'));
     await page.unroute(module);
     await page.getByRole('button', { name: language === 'en' ? 'Refresh page' : 'Обновить страницу' }).click();
     await expect(page.getByRole('heading', { name: language === 'en' ? 'Other games' : 'Другие игры', exact: true })).toBeVisible();

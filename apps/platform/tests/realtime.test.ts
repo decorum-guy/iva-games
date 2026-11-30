@@ -24,6 +24,7 @@ class FixtureRuntime implements RealtimeGameRuntime {
   disconnects: { playerId: string; epoch: string }[] = [];
   connectGate: (() => Promise<void>) | undefined;
   actionGate: (() => Promise<void>) | undefined;
+  snapshotGate: (() => Promise<void>) | undefined;
   tick = 0;
   snapshots = 0;
   constructor(path: string) {
@@ -68,6 +69,7 @@ class FixtureRuntime implements RealtimeGameRuntime {
   async liveSnapshot(matchId: string, playerId: string, epoch: string): Promise<RealtimeSnapshot> {
     if (this.epochs.get(playerId) !== epoch) throw new Error('stale epoch');
     this.snapshots++;
+    if (this.snapshotGate) await this.snapshotGate();
     const lastAcceptedSeq = this.inputs.filter(v => v.playerId === playerId && v.input.epoch === epoch).at(-1)?.input.seq ?? -1;
     return { tick: ++this.tick, serverTime: Date.now(), lastAcceptedSeq, view: await this.viewForPlayer(matchId, playerId) };
   }
@@ -242,6 +244,71 @@ describe('shared realtime gateway with real HTTP, sockets and SQLite', () => {
     f.platform.revokeAllSessions(f.players[0].playerId);
     expect(await a.closed).toBe(4003);
     await vi.waitFor(() => expect(f.runtime.disconnects).toHaveLength(1));
+  });
+  it('does not publish a private view completed after session revocation', async () => {
+    const f = await fixture(); const a = await peer(f); await a.scope();
+    const before = a.frames.length;
+    let release!: () => void;
+    let entered = false;
+    f.runtime.snapshotGate = () => { entered = true; return new Promise<void>(resolve => { release = resolve; }); };
+    await vi.waitFor(() => expect(entered).toBe(true));
+    f.platform.revokeAllSessions(f.players[0].playerId);
+    release();
+    expect(await a.closed).toBe(4003);
+    expect(a.frames.slice(before).some(frame => frame.type === 'snapshot')).toBe(false);
+    expect(await denied(f, {})).toBe(401);
+  });
+  it('denies input immediately after membership removal without retaining cached access', async () => {
+    const f = await fixture(); const a = await peer(f); const scope = await a.scope();
+    f.platform.db.prepare('DELETE FROM room_members WHERE room_id=? AND player_id=?').run(f.roomId, f.players[0].playerId);
+    a.send({ ...scope, type: 'input', seq: 77, payload: {} });
+    expect(await a.closed).toBe(4003);
+    expect(f.runtime.inputs).toHaveLength(0);
+    expect(await denied(f, {})).toBe(403);
+  });
+  it('reauthorizes queued commands after an earlier asynchronous action', async () => {
+    const f = await fixture(); const a = await peer(f); const scope = await a.scope();
+    let release!: () => void;
+    let entered = false;
+    f.runtime.actionGate = () => {
+      if (entered) return Promise.resolve();
+      entered = true; return new Promise<void>(resolve => { release = resolve; });
+    };
+    a.send({ ...scope, type: 'command', actionId: 'before-revoke', expectedRevision: 0, payload: {} });
+    await vi.waitFor(() => expect(entered).toBe(true));
+    a.send({ ...scope, type: 'command', actionId: 'queued-after-revoke', expectedRevision: 0, payload: {} });
+    f.platform.revokeAllSessions(f.players[0].playerId);
+    release();
+    expect(await a.closed).toBe(4003);
+    await vi.waitFor(() => expect((f.runtime.db.prepare('SELECT COUNT(*) AS n FROM receipts').get() as { n: number }).n).toBe(1));
+    expect(f.runtime.db.prepare('SELECT action_id FROM receipts').all()).toEqual([{ action_id: 'before-revoke' }]);
+    expect(a.frames.some(frame => frame.type === 'receipt')).toBe(false);
+  });
+  it('records repeated runtime snapshot faults once until the connection recovers', async () => {
+    const f = await fixture(); const a = await peer(f); await a.scope();
+    const report = vi.spyOn(f.platform.diagnostics, 'report');
+    const failure = new Error('a private runtime failure');
+    const broken = vi.spyOn(f.runtime, 'liveSnapshot').mockRejectedValue(failure);
+    await a.frame('error');
+    await vi.waitFor(() => expect(broken.mock.calls.length).toBeGreaterThanOrEqual(3));
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('REALTIME_SNAPSHOT_FAILED', failure, { gameId: 'live-fixture', roomId: f.roomId, matchId: f.matchId });
+    const before = a.frames.length;
+    broken.mockRestore();
+    await a.frame('snapshot', before);
+    vi.spyOn(f.runtime, 'liveSnapshot').mockRejectedValue(failure);
+    await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
+  });
+  it('reports an unexpected upgrade exception as 500 and excludes ordinary access denials', async () => {
+    const f = await fixture();
+    const report = vi.spyOn(f.platform.diagnostics, 'report');
+    expect(await denied(f, { Cookie: '' })).toBe(401);
+    expect(report).not.toHaveBeenCalled();
+    const failure = new Error('private database exception');
+    vi.spyOn(f.platform, 'realtimeAccess').mockImplementation(() => { throw failure; });
+    expect(await denied(f, {})).toBe(500);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('REALTIME_UPGRADE_FAILED', failure, { route: 'realtime-upgrade', method: 'GET' });
   });
   it('coalesces snapshot backpressure while retaining a committed receipt for a retry', async () => {
     const f = await fixture(); const a = await peer(f); const scope = await a.scope();

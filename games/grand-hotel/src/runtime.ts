@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { canonicalJson, SessionError } from '@iva-games/session-kit';
+import { createServerDiagnostics, type ServerDiagnostics } from '@iva-games/session-kit/http';
 import type {
   ActionEnvelope,
   GameRegistration,
@@ -50,6 +51,7 @@ export interface HotelRuntimeOptions {
   databasePath: string;
   now?: () => number;
   autoTick?: boolean;
+  diagnostics?: ServerDiagnostics;
 }
 const digest = (value: unknown) => createHash('sha256').update(canonicalJson(value)).digest('hex');
 
@@ -114,12 +116,14 @@ export class HotelRuntime implements RealtimeGameRuntime {
   readonly wireVersion = HOTEL_WIRE;
   private readonly db: Database.Database;
   private readonly now: () => number;
+  private readonly diagnostics: ServerDiagnostics;
   private readonly matches = new Map<string, CachedMatch>();
   private readonly timer?: ReturnType<typeof setInterval>;
   private closed = false;
 
   constructor(options: HotelRuntimeOptions) {
     this.now = options.now ?? Date.now;
+    this.diagnostics = options.diagnostics ?? createServerDiagnostics('grand-hotel');
     if (options.databasePath !== ':memory:')
       mkdirSync(dirname(options.databasePath), { recursive: true, mode: 0o700 });
     this.db = new Database(options.databasePath);
@@ -275,6 +279,7 @@ export class HotelRuntime implements RealtimeGameRuntime {
       try {
         this.advance(matchId, entry);
       } catch (error) {
+        this.diagnostics.report('RUNTIME_MATCH_FAILED', error, { gameId: 'grand-hotel', matchId });
         entry.fault = error;
         entry.state.inputs = {};
         entry.state.inputAge = {};

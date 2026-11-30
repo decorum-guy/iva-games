@@ -176,14 +176,37 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
   }
   await page.mouse.click(point.x,point.y);
 }
-export async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
-  const box = await button.boundingBox();
-  expect(box, 'The game button has visible geometry').not.toBeNull();
-  const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2;
-  const receivesPointer = await button.evaluate((element,point) =>
-    element.matches(':enabled') && element.contains(document.elementFromPoint(point.x,point.y)),{x,y});
-  expect(receivesPointer, 'The game button receives a real pointer at its centre').toBe(true);
-  await page.mouse.click(x,y);
+export async function clickVisibleGameButton(button: Locator): Promise<void> {
+  // A HUD update can move a control between boundingBox(), a separate hit test
+  // and mouse.click(). Let the locator resolve its current actionable position.
+  // Observe the delivered events as well: a pre-click hit test proves no click.
+  const observation = await button.evaluateHandle(element => {
+    const events: { type: string; intendedTarget: boolean; trusted: boolean; enabled: boolean }[] = [];
+    const listener = (event: MouseEvent) => events.push({
+      type: event.type,
+      intendedTarget: event.button === 0 && event.target instanceof Node && element.contains(event.target),
+      trusted: event.isTrusted,
+      enabled: element.matches(':enabled'),
+    });
+    document.addEventListener('pointerdown', listener, true);
+    document.addEventListener('click', listener, true);
+    return { events, dispose: () => {
+      document.removeEventListener('pointerdown', listener, true);
+      document.removeEventListener('click', listener, true);
+    } };
+  });
+  try {
+    // Preserve visibility, enabled, stability and hit-target checks, the normal
+    // action timeout, and real pointer input. These controls never navigate.
+    await button.click({ noWaitAfter: true });
+    expect(await observation.evaluate(value => value.events), 'The intended enabled control receives a trusted pointer click').toEqual([
+      { type: 'pointerdown', intendedTarget: true, trusted: true, enabled: true },
+      { type: 'click', intendedTarget: true, trusted: true, enabled: true },
+    ]);
+  } finally {
+    try { await observation.evaluate(value => value.dispose()); }
+    finally { await observation.dispose(); }
+  }
 }
 /** Observe the actual DOM event target, not just the pre-click hit test.
  * This test-owned handle never reads or changes engine/private state. */
@@ -413,18 +436,19 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'silent-cinema') {
       if (await controls.locator('.hotel-cinema-prompt').isVisible() && !madeFilm) {
         // A short authored attempt; it need not solve the randomly assigned prompt.
-        await clickVisibleGameButton(page,controls.getByRole('button', {name:'Зонт',exact:true}));
-        await clickVisibleGameButton(page,controls.getByRole('button', {name:'Рыба',exact:true}));
+        await clickVisibleGameButton(controls.getByRole('button', {name:'Зонт',exact:true}));
+        await clickVisibleGameButton(controls.getByRole('button', {name:'Рыба',exact:true}));
         for (const gesture of ['Прыгать','Ловить рыбу'])
-          await clickVisibleGameButton(page,controls.getByRole('button', {name:gesture,exact:true}));
+          await clickVisibleGameButton(controls.getByRole('button', {name:gesture,exact:true}));
         await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Ловить рыбу','·','·']);
         madeFilm = true;
       }
       if (!guessed && await controls.getByRole('textbox', {name:'Ответ к фильму'}).isVisible()) {
-        await clickVisibleGameButton(page,controls.getByRole('textbox', {name:'Ответ к фильму'}));
+        await clickVisibleGameButton(controls.getByRole('textbox', {name:'Ответ к фильму'}));
         await page.keyboard.insertText('Ловит рыбу зонтом');
-        await page.keyboard.press('Enter'); guessed = true;
+        await page.keyboard.press('Enter');
         await expect(controls).toContainText(/Попыток осталось: 3|Угадано!/);
+        guessed = true;
       }
     }
     } catch (error) {
