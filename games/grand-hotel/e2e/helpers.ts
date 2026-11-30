@@ -209,7 +209,7 @@ async function clickIfEnabled(button: Locator): Promise<boolean> {
   try {
     // Use the suite's ordinary actionability timeout. A custom 1-second limit
     // was shorter than real Chromium's visible/enabled/stable checks in CI.
-    await button.click(); return true;
+    await button.click({noWaitAfter:true}); return true;
   } catch(error) {
     // Troupes can die, grapples leave range, and private cues change while the
     // driver is about to click. A no-longer-available choice is not a click
@@ -279,7 +279,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       // observation adds no acknowledgement wait near a phase boundary.
       if (fullHouseSelection && await fullHouseSelection.evaluateAll(elements =>
         elements.length === 1 && elements[0].matches('.selected'))) fullHouseSelected = true;
-      const troupe = controls.getByRole('button', {name:/^Труппа /});
+      const troupe = controls.getByRole('button', {name:/^Группа /});
       const troupeCount = await troupe.count();
       if (turns % 8 === 0 && troupeCount && (await remainingSeconds() ?? 0) > 12) {
         const unselectedIndex = await troupe.evaluateAll(elements => elements.findIndex(element => !element.matches('.selected')));
@@ -337,13 +337,18 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       if (turns % 4 === 0) await pressFor(page, turns % 8 === 0 ? 'ArrowLeft' : 'ArrowRight', 160);
       if (turns % 12 === 0) await pressFor(page, 'Space', 250);
     } else if (gameId === 'ballet') {
-      const sequence = ['Шаг','Прыгать','Налево','Пауза'];
+      const sequence = [
+        {button:/Шаг$/, slot:'Шаг'},
+        {button:'Прыжок', slot:'Прыгать'},
+        {button:/Влево$/, slot:'Повернуть налево'},
+        {button:'Пауза', slot:'Пауза'},
+      ];
       const before = await readBalletSnapshot(page);
       if (before?.stage === 'plan' && balletCycle(before, game.seconds) !== null) {
         const next = before.slots.findIndex(value => value === '·');
         if (next >= 0) {
-          const chosen = sequence[next];
-          const button = controls.getByRole('button', {name:chosen,exact:true});
+          const {button: buttonName, slot: chosen} = sequence[next];
+          const button = controls.getByRole('button', {name:buttonName,exact:true});
           if (await button.isVisible() && await button.evaluateAll(elements => elements.length === 1 && elements[0].matches(':enabled'))) {
             let acknowledgedAfterTimeout = false;
             try {
@@ -399,9 +404,9 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'silent-cinema') {
       if (await controls.locator('.hotel-cinema-prompt').isVisible() && !madeFilm) {
         // A short authored attempt; it need not solve the randomly assigned prompt.
-        await controls.getByRole('button', {name:'Зонт',exact:true}).click();
-        await controls.getByRole('button', {name:'Рыба',exact:true}).click();
-        for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон']) await controls.getByRole('button', {name:gesture,exact:true}).click();
+        await controls.getByRole('button', {name:'Зонт',exact:true}).click({noWaitAfter:true});
+        await controls.getByRole('button', {name:'Рыба',exact:true}).click({noWaitAfter:true});
+        for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон']) await controls.getByRole('button', {name:gesture,exact:true}).click({noWaitAfter:true});
         await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Танцевать','Ловить рыбу','Поклон']);
         madeFilm = true;
       }

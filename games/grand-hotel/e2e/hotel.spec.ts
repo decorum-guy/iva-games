@@ -82,7 +82,7 @@ test('guest: programme validation, modal keyboard focus, real pause and saved-ro
   await rounds.fill('1');
   await programme.getByRole('button',{name:'Заселиться',exact:true}).click();
   await page.getByRole('button',{name:'Я готов. Открывайте!',exact:true}).click();
-  await page.getByRole('button',{name:'Этаж 4',exact:true}).click();
+  await page.getByRole('button',{name:'Этаж 4',exact:true}).click({noWaitAfter:true});
   await expect.poll(()=>secondsRemaining(page)).toBeLessThanOrEqual(51);
 
   const settingsButton = page.getByRole('button',{name:'Настройки',exact:true});
@@ -139,7 +139,7 @@ test.describe('narrow touch viewport',()=>{
     await programme.getByRole('button',{name:'Заселиться',exact:true}).tap();
     await page.getByRole('button',{name:'Я готов. Открывайте!',exact:true}).tap();
     const controls=page.locator('.controls-ballet');
-    await controls.getByRole('button',{name:'Шаг',exact:true}).tap();
+    await controls.getByRole('button',{name:/Шаг$/}).tap();
     await expect(controls.locator('.hotel-program-slots span').first()).toHaveText('Шаг');
     await controls.getByRole('button',{name:'Отменить',exact:true}).tap();
     await expect(controls.locator('.hotel-program-slots span').first()).toHaveText('·');
