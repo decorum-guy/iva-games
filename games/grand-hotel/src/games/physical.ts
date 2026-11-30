@@ -226,7 +226,7 @@ const ricochet: GameModule = {
     });
     for (const p of a.players) {
       p.health = 1;
-      p.data = { ammo: 3, reload: 0, cooldown: 0.8, kills: 0, survived: 0 };
+      p.data = { ammo: 3, reload: 0, cooldown: 0, kills: 0, survived: 0 };
     }
     renderRicochet(a);
     return a;

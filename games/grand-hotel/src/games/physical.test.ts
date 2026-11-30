@@ -56,6 +56,12 @@ describe('Grand Hotel physical geometry', () => {
 });
 
 describe('Ricochet', () => {
+  it('accepts the first aimed shot as soon as play begins', () => {
+    const a = arena('ricochet'), p = a.players[0];
+    expect(act(a, p.id, { kind: 'fire', x: -p.x, z: -p.z })).toBe(true);
+    expect(p.data.ammo).toBe(2);
+    expect(a.events.some((event) => event.type === 'shot' && event.playerId === p.id)).toBe(true);
+  });
   it('solid ammunition stands stop movement while remaining close enough to reload', () => {
     const a = arena('ricochet'), p = a.players[0];
     p.x = 0; p.z = 2.8; p.data.ammo = 0;
