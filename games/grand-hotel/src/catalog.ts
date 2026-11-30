@@ -103,7 +103,7 @@ export const GAMES: GameDefinition[] = [
       'Grab a chandelier, swing, then release to pass three hoops and land on the far balcony.'
     ),
     instructions: [
-      t('Нажмите на люстру, чтобы зацепить трос.', 'Click a chandelier to attach your cable.'),
+      t('Вы начинаете на тросе. Когда приблизитесь к другой люстре, нажмите на неё, чтобы перехватить трос.', 'You start attached to a cable. Click another chandelier when you get close enough to grab its cable.'),
       t(
         'Раскачивайтесь стрелками или WASD. Пробел отпускает трос.',
         'Pump your swing with arrows or WASD. Space releases the cable.'
@@ -114,8 +114,8 @@ export const GAMES: GameDefinition[] = [
       ),
     ],
     controls: t(
-      'Люстра — зацепиться · WASD — качаться · пробел — отпустить',
-      'Chandelier attach · WASD swing · Space release'
+      'Близкая люстра — сменить трос · WASD — качаться · пробел — отпустить',
+      'Nearby chandelier — switch cable · WASD swing · Space release'
     ),
     skill: t('Инерция и траектории', 'Momentum & trajectories'),
     seconds: 40,
