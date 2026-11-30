@@ -1,5 +1,9 @@
 import type { CardType, PieceType } from "../core";
 export type Language = "ru" | "en";
+export const RARITIES = {
+  ru: ["Обычная", "Редкая", "Эпическая", "Легендарная"],
+  en: ["Common", "Rare", "Epic", "Legendary"],
+} as const;
 export const CARD_TEXT: Record<
   CardType,
   {
@@ -106,6 +110,26 @@ export const CARD_TEXT: Record<
     ],
     rarity: 3,
     mark: "∞",
+  },
+  royal_swap: {
+    ru: ["Подмена короны", "Поменяйте короля местами со своей незамороженной фигурой, кроме пешки. Король должен оказаться в безопасности. Обе фигуры теряют право на рокировку.", "Весь ход"],
+    en: ["Royal decoy", "Swap your king with an unfrozen allied non-pawn piece. The king must land safely. Both pieces lose castling rights.", "Whole turn"],
+    rarity: 1, mark: "♔",
+  },
+  jester_leap: {
+    ru: ["Прыжок шута", "Прыгните пешкой, слоном, ладьёй или ферзём как конём на пустую клетку. На последней горизонтали пешка превращается.", "Карта + прыжок"],
+    en: ["Jester’s leap", "Jump a pawn, bishop, rook or queen like a knight onto an empty square. A pawn promotes on its last rank.", "Card + jump"],
+    rarity: 0, mark: "♘",
+  },
+  phase: {
+    ru: ["Сквозной шаг", "Проведите слона, ладью или ферзя по обычной линии сквозь одну фигуру на пустую клетку. Через короля пройти нельзя.", "Карта + ход"],
+    en: ["Phase step", "Move a bishop, rook or queen along its usual line through exactly one piece onto an empty square. Kings block the path.", "Card + move"],
+    rarity: 0, mark: "⟐",
+  },
+  harpoon: {
+    ru: ["Гарпун", "Выберите своего слона, ладью или ферзя. Притяните первую фигуру на его линии на соседнюю пустую клетку. Королей притягивать нельзя.", "Весь ход"],
+    en: ["Harpoon", "Choose your bishop, rook or queen. Pull the first piece on its line onto the adjacent empty square. Kings cannot be pulled.", "Whole turn"],
+    rarity: 1, mark: "⇤",
   },
   mirror: {
     ru: ["Зеркальный ответ", "Повторите последний обычный ход соперника своей фигурой того же типа, развернув направление на 180°. Ход должен быть законным.", "Карта + ход"],

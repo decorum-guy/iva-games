@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import {
   applyCommand,
   createInitialState,
+  deckForSize,
   file,
   frozen,
   inCheck,
@@ -45,6 +46,7 @@ import { Board2D } from "./Board2D";
 import { CardArt, PlayingCard } from "./Card";
 import {
   CARD_TEXT,
+  RARITIES,
   PIECES,
   sideName,
   tr,
@@ -197,6 +199,8 @@ export default function App() {
     lastPlayedSide = view.discards.white.some(c => c.id === lastPlayedId) ? "white" : "black",
     lastPlayedCard = view.discards[lastPlayedSide].find(c => c.id === lastPlayedId),
     playedCount = view.playedCards?.length ?? 0;
+  const composition = deckForSize(view.handCounts.white + view.deckCounts.white + view.discards.white.length);
+  const usesMove = cardType === "reverse" || cardType === "quarantine" || cardType === "mirror" || cardType === "phase" || cardType === "jester_leap";
   const actions = view.legalActions,
     ours = view.viewer === view.side,
     canAct =
@@ -554,7 +558,7 @@ export default function App() {
         }
         return;
       }
-      if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis") {
+      if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis" || cardType === "royal_swap") {
         if (chooseResults(list.filter((a) => a.targetId === p?.id)))
           setFirstId(p?.id ?? null);
         return;
@@ -598,6 +602,15 @@ export default function App() {
                 (a.secondId === firstId && a.targetId === p?.id),
             ),
           );
+        return;
+      }
+      if (cardType === "harpoon") {
+        if (!firstId || p?.id === firstId) {
+          setFirstId(!firstId && list.some(a => a.targetId === p?.id) ? p!.id : null);
+        } else {
+          const choices = list.filter(a => a.targetId === firstId && a.secondId === p?.id);
+          if (chooseResults(choices)) setTarget(choices[0].target!);
+        }
         return;
       }
       if (cardType === "duplicate") {
@@ -659,7 +672,7 @@ export default function App() {
     }
     if (cardType === "quarantine" && !target)
       return [...new Set(list.map((a) => a.target!))];
-    if (cardType === "reverse" || cardType === "quarantine" || cardType === "mirror") {
+    if (usesMove) {
       const choices = list.filter(
         (a) => cardType !== "quarantine" || a.target === target,
       );
@@ -672,7 +685,7 @@ export default function App() {
         .filter((a) => a.move?.pieceId === selected)
         .map((a) => a.move!.to);
     }
-    if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis")
+    if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis" || cardType === "royal_swap")
       return list.map(
         (a) => view.pieces.find((p) => p.id === a.targetId)!.square,
       );
@@ -689,6 +702,10 @@ export default function App() {
             ),
         )
         .map((p) => p.square);
+    if (cardType === "harpoon")
+      return view.pieces.filter(p => list.some(a => firstId
+        ? a.targetId === firstId && a.secondId === p.id
+        : a.targetId === p.id)).map(p => p.square);
     if (cardType === "duplicate")
       return firstId
         ? [...new Set(list.filter(a => a.targetId === firstId).map(a => a.target!))]
@@ -739,7 +756,7 @@ export default function App() {
     targets,
     targetMode:
       cardType &&
-      !((cardType === "reverse" || cardType === "quarantine" || cardType === "mirror") && selected)
+      !(usesMove && selected)
         ? ("card" as const)
         : ("move" as const),
     onSquare: chooseSquare,
@@ -866,8 +883,8 @@ export default function App() {
             <h1>{t("Ваша следующая\nхитрость.", "Your next\ntrick.")}</h1>
             <p>
               {t(
-                "Знакомая доска. Семь карт, которые меняют её судьбу.",
-                "A familiar board. Ten cards that change its fate.",
+                "Знакомая доска. Следующий ход может быть картой.",
+                "A familiar board. Your next move could be a card.",
               )}
             </p>
             <button
@@ -937,26 +954,6 @@ export default function App() {
                       t("Ожидание друга", "Waiting for friend"))
                     : t("За одним столом", "At the same table")}
               </small>
-            </div>
-            <div
-              className="played-pile"
-              role="group"
-              aria-live="polite"
-              aria-label={lastPlayedCard
-                ? `${t("Последняя сыгранная карта", "Last played card")}: ${CARD_TEXT[lastPlayedCard.type][lang][0]}, ${sideName(lang, lastPlayedSide)}. ${t("Всего", "Total")}: ${playedCount}`
-                : t("Следующая сыгранная карта появится здесь", "The next played card will appear here")}
-              title={lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][1] : undefined}
-            >
-              <div className={`played-pile-stack${lastPlayedCard ? " has-card" : ""}`} key={lastPlayedId ?? "empty"}>
-                <div className={`played-pile-face${lastPlayedCard ? ` rarity-${CARD_TEXT[lastPlayedCard.type].rarity} side-${lastPlayedSide}` : ""}`} data-card-type={lastPlayedCard?.type ?? ""}>
-                  {lastPlayedCard ? <CardArt type={lastPlayedCard.type} /> : <span>♧</span>}
-                </div>
-              </div>
-              <div className="played-pile-copy">
-                <span>{t("Общая стопка", "Shared pile")}{playedCount > 0 && ` · ${playedCount}`}</span>
-                <strong>{lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][0] : t("Ждём карту", "Waiting for a card")}</strong>
-                {lastPlayedCard && <small>{sideName(lang, lastPlayedSide)}</small>}
-              </div>
             </div>
             <div
               className="enemy-cards"
@@ -1095,7 +1092,9 @@ export default function App() {
                         .map((p) =>
                           cardType === "tectonic"
                             ? `${p.square} → ${String.fromCharCode(p.square.charCodeAt(0) + (pendingAction.direction ?? 0))}${p.square[1]}`
-                            : p.square,
+                            : cardType === "harpoon" && p.id === pendingAction.secondId
+                              ? `${p.square} → ${pendingAction.target}`
+                              : cardType === "royal_swap" ? `${view.pieces.find(q => q.type === "king" && q.side === view.side)?.square} ⇄ ${p.square}` : p.square,
                         )
                         .join(" · ")}
                     </p>
@@ -1181,7 +1180,7 @@ export default function App() {
                 <>
                   <h2>{cardInfo[lang][0]}</h2>
                   {!tutorial && <p>{cardInfo[lang][1]}</p>}
-                  <span className="cost">{cardInfo[lang][2]}</span>
+                  <span className="cost">{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</span>
                   {cardType === "front" && (
                     <div className="segmented">
                       <button
@@ -1272,6 +1271,10 @@ export default function App() {
                               ? firstId
                                 ? t("Выберите подсвеченную пустую клетку для копии.", "Choose a highlighted empty square for the copy.")
                                 : t("Выберите пешку, коня или слона.", "Choose a pawn, knight or bishop.")
+                            : cardType === "harpoon"
+                              ? firstId ? t("Выберите фигуру, которую притянуть.", "Choose the piece to pull.") : t("Выберите слона, ладью или ферзя.", "Choose a bishop, rook or queen.")
+                            : cardType === "phase" || cardType === "jester_leap"
+                              ? selected ? t("Выберите пустую клетку.", "Choose an empty square.") : t("Выберите подсвеченную фигуру.", "Choose a highlighted piece.")
                             : cardType === "mirror"
                               ? selected
                                 ? t("Выберите зеркальный ход.", "Choose the mirrored move.")
@@ -1419,45 +1422,67 @@ export default function App() {
               )}
             </aside>
           </div>
-          <div className="hand-row">
-            <div className="hand-caption">
-              <strong>{t("Ваша рука", "Your hand")}</strong>
-              <span>
-                {view.deckCounts[view.viewer ?? view.side]}{" "}
-                {t("в колоде", "in deck")}
-              </span>
-              <small>
-                {t("Добор через", "Next draw in")}{" "}
-                {turnsLabel(lang, 6 - (view.turnSerial % 6))}
-              </small>
+          <footer className="table-footer">
+            <div className="hand-row">
+              <div className="hand-caption">
+                <strong>{t("Ваша рука", "Your hand")}</strong>
+                <span>
+                  {view.deckCounts[view.viewer ?? view.side]}{" "}
+                  {t("в колоде", "in deck")}
+                </span>
+                <small>
+                  {t("Добор через", "Next draw in")}{" "}
+                  {turnsLabel(lang, 6 - (view.turnSerial % 6))}
+                </small>
+              </div>
+              <div className="hand">
+                {!curtain &&
+                  view.hand.map((card) => (
+                    <PlayingCard
+                      key={card.id}
+                      type={card.type}
+                      lang={lang}
+                      selected={cardId === card.id}
+                      disabled={!canAct}
+                      onClick={() => {
+                        clearChoice();
+                        if (cardId !== card.id) setCardId(card.id);
+                        if (prefs.volume)
+                          void sound("cardPlace2", prefs.volume * 0.4);
+                      }}
+                    />
+                  ))}
+                {!view.hand.length && !curtain && (
+                  <p>
+                    {t(
+                      "Рука пуста. Следите за раздачей.",
+                      "Your hand is empty. Watch for the next draw.",
+                    )}
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="hand">
-              {!curtain &&
-                view.hand.map((card) => (
-                  <PlayingCard
-                    key={card.id}
-                    type={card.type}
-                    lang={lang}
-                    selected={cardId === card.id}
-                    disabled={!canAct}
-                    onClick={() => {
-                      clearChoice();
-                      if (cardId !== card.id) setCardId(card.id);
-                      if (prefs.volume)
-                        void sound("cardPlace2", prefs.volume * 0.4);
-                    }}
-                  />
-                ))}
-              {!view.hand.length && !curtain && (
-                <p>
-                  {t(
-                    "Рука пуста. Следите за раздачей.",
-                    "Your hand is empty. Watch for the next draw.",
-                  )}
-                </p>
-              )}
+            <div
+              className="played-pile"
+              role="group"
+              aria-live="polite"
+              aria-label={lastPlayedCard
+                ? `${t("Последняя сыгранная карта", "Last played card")}: ${CARD_TEXT[lastPlayedCard.type][lang][0]}, ${sideName(lang, lastPlayedSide)}. ${t("Всего", "Total")}: ${playedCount}`
+                : t("Следующая сыгранная карта появится здесь", "The next played card will appear here")}
+              title={lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][1] : undefined}
+            >
+              <div className={`played-pile-stack${lastPlayedCard ? " has-card" : ""}`} key={lastPlayedId ?? "empty"}>
+                <div className={`played-pile-face${lastPlayedCard ? ` rarity-${CARD_TEXT[lastPlayedCard.type].rarity} side-${lastPlayedSide}` : ""}`} data-card-type={lastPlayedCard?.type ?? ""}>
+                  {lastPlayedCard ? <CardArt type={lastPlayedCard.type} /> : <span>♧</span>}
+                </div>
+              </div>
+              <div className="played-pile-copy">
+                <span>{t("Общая стопка", "Shared pile")}{playedCount > 0 && ` · ${playedCount}`}</span>
+                <strong>{lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][0] : t("Ждём карту", "Waiting for a card")}</strong>
+                {lastPlayedCard && <small>{sideName(lang, lastPlayedSide)}</small>}
+              </div>
             </div>
-          </div>
+          </footer>
           {curtain && (
             <div className="privacy-curtain">
               <span>♧</span>
@@ -1773,10 +1798,10 @@ export default function App() {
               "Start with three cards. Draw one every three full rounds. Hold at most five: overflow is publicly discarded. Empty decks do not refill.",
             )}
           </p>
-          {Object.entries(CARD_TEXT).map(([key, c]) => (
+          {Object.entries(CARD_TEXT).filter(([key]) => (composition[key as keyof typeof composition] ?? 0) > 0).map(([key, c]) => (
             <article key={key}>
               <h3>
-                {c.mark} {c[lang][0]}
+                {c.mark} {c[lang][0]} · {RARITIES[lang][c.rarity]}
               </h3>
               <p>
                 {c[lang][1]} <strong>{c[lang][2]}.</strong>

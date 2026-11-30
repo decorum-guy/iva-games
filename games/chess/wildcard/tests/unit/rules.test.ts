@@ -4,6 +4,8 @@ import {
   createInitialState,
   createPosition,
   DECK,
+  LEGACY_DECK,
+  PREVIOUS_DECK,
   frozen,
   inCheck,
   legalActions,
@@ -45,9 +47,9 @@ describe("Wildcard authoritative cards and complete turns", () => {
     expect(validateState(s)).toBe(true);
     expect(createInitialState(19)).toEqual(s);
     expect(s.hands.white).toHaveLength(3);
-    expect(s.decks.black).toHaveLength(28);
+    expect(s.decks.black).toHaveLength(29);
     expect(legalActions(s).filter((a) => a.type === "move")).toHaveLength(20);
-    expect(Object.values(DECK).reduce((a, b) => a + b)).toBe(31);
+    expect(Object.values(DECK).reduce((a, b) => a + b)).toBe(32);
   });
   it("rejects an incomplete common card atomically", () => {
     const s = hand(createInitialState(1), "white", ["quarantine"]);
@@ -346,7 +348,7 @@ describe("Wildcard authoritative cards and complete turns", () => {
 
 describe("new Wildcard cards", () => {
   it("mirrors only the previous ordinary displacement with a legal same-type move", () => {
-    let s = createInitialState(8);
+    let s = createInitialState(8, PREVIOUS_DECK);
     s = hand(s, "black", ["mirror"]);
     expect(legalActions(s).some(a => a.type === "play" && s.hands.white.some(c => c.id === a.cardId && c.type === "mirror"))).toBe(false);
     s = applyCommand(s, { type: "move", pieceId: "white-e2", to: "e4" }).state;
@@ -374,12 +376,7 @@ describe("new Wildcard cards", () => {
     expect(validateState(after)).toBe(true);
   });
   it("accepts an unfinished original 25-card save without adding cards midgame", () => {
-    const s = createInitialState(42);
-    for (const side of ["white", "black"] as const) {
-      s.hands[side] = s.hands[side].filter(c => !["mirror", "duplicate", "metamorphosis"].includes(c.type));
-      s.decks[side] = s.decks[side].filter(c => !["mirror", "duplicate", "metamorphosis"].includes(c.type));
-      while (s.hands[side].length < 3) s.hands[side].push(s.decks[side].shift()!);
-    }
+    const s = createInitialState(42, LEGACY_DECK);
     delete s.lastMove;
     delete s.playedCards;
     expect(validateState(s)).toBe(true);
@@ -560,4 +557,55 @@ it("keeps a draw offer through the offering player move, declines it when the op
   expect(accepted.outcome?.reason).toBe("agreement");
   s = applyCommand(s, { type: "move", pieceId: "black-e7", to: "e5" }).state;
   expect(s.drawOffer).toBeNull();
+});
+
+describe("thirteen-type deck", () => {
+  it("leaps without capturing en passant or opening a double-step window, and offers four promotions", () => {
+    const s = empty([
+      { id: "pawn", type: "pawn", side: "white", square: "c4", pawnDoubleStepEligible: false },
+      { id: "enemy", type: "pawn", side: "black", square: "d5" },
+    ], ["jester_leap"]);
+    s.enPassant = { target: "d6", pawnId: "enemy", availableTo: "white" };
+    const action = { type: "play", cardId: card(s, "jester_leap"), move: { pieceId: "pawn", to: "d6" } } as const;
+    const next = applyCommand(s, action).state;
+    expect(pieceAt(next, "d5")?.id).toBe("enemy");
+    expect(next.enPassant).toBeNull();
+    expect(next.quietPly).toBe(0);
+    s.pieces.find(p => p.id === "pawn")!.square = "c6";
+    const promotions = legalActions(s).filter(a => a.type === "play" && a.move?.to === "d8");
+    expect(promotions).toHaveLength(4);
+  });
+  it("phases through exactly one non-king blocker and only onto empty squares", () => {
+    const s = empty([
+      { id: "r", type: "rook", side: "white", square: "d2" },
+      { id: "p", type: "pawn", side: "white", square: "d3" },
+      { id: "b", type: "bishop", side: "black", square: "d6" },
+    ], ["phase"]);
+    const targets = legalActions(s).flatMap(a => a.type === "play" && a.move ? [a.move.to] : []);
+    expect(targets.sort()).toEqual(["d4", "d5"]);
+    expect(() => applyCommand(s, { type: "play", cardId: card(s, "phase"), move: { pieceId: "r", to: "d6" } })).toThrow();
+    s.pieces.find(p => p.id === "wk")!.square = "d4";
+    expect(legalActions(s).filter(a => a.type === "play")).toHaveLength(0);
+  });
+  it("swaps king and rook atomically, loses castling rights and rejects an attacked destination", () => {
+    const s = empty([{ id: "r", side: "white", type: "rook", square: "b1", castleEligible: true }], ["royal_swap"]);
+    const swap = { type: "play", cardId: card(s, "royal_swap"), targetId: "r" } as const;
+    expect(applyCommand(s, swap).state.pieces.filter(p => p.side === "white").map(p => [p.id, p.square, p.castleEligible]))
+      .toEqual([["wk", "b1", false], ["r", "a1", false]]);
+    s.pieces.push({ ...s.pieces[2], id: "enemy", side: "black", type: "rook", square: "b6" });
+    expect(() => applyCommand(s, swap)).toThrow("kingSafety");
+  });
+  it("pulls only the first target on an unobstructed ray", () => {
+    const s = empty([
+      { id: "b", type: "bishop", side: "white", square: "e7" },
+      { id: "r", type: "rook", side: "white", square: "b8" },
+      { id: "pawn", type: "pawn", side: "white", square: "b5" },
+    ], ["harpoon"]);
+    const pull = { type: "play", cardId: card(s, "harpoon"), targetId: "r", secondId: "pawn", target: "b7" } as const;
+    expect(pieceAt(applyCommand(s, pull).state, "b7")?.id).toBe("pawn");
+    s.pieces.find(p => p.id === "r")!.square = "a8";
+    s.pieces.find(p => p.id === "pawn")!.square = "a5";
+    s.pieces.find(p => p.id === "b")!.square = "a6";
+    expect(legalActions(s).some(a => a.type === "play" && a.targetId === "r" && a.secondId === "pawn")).toBe(false);
+  });
 });
