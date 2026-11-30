@@ -205,8 +205,8 @@ export const GAMES: GameDefinition[] = [
       ),
       t('A / ← — левая нота. D / → — правая.', 'A / ← hits left. D / → hits right.'),
       t(
-        'Пять промахов обрушат площадку. Серия точных ударов даёт больше очков.',
-        'Five misses collapse your platform. Accurate streaks earn more.'
+        'Первые 8 нот — тренировка: ошибки не ломают пол. Потом пять промахов выбивают вас из раунда.',
+        'The first 8 notes are practice: misses do not break the floor. After that, five misses knock you out.'
       ),
     ],
     controls: t('A / ← и D / → · на телефоне — две площадки', 'A / ← and D / → · two touch pads'),
