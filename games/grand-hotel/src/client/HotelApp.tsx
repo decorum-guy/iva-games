@@ -119,6 +119,12 @@ const PROP_NAMES: Record<string, [string, string]> = {
   candle: ['Свеча', 'Candle'],
   portrait: ['Портрет', 'Portrait'],
 };
+// The answer buttons refer to the positions the player memorized. A changed
+// object's new kind must not rename its button or duplicate another label.
+const SECOND_TAKE_ORIGINAL_KINDS = [
+  'vase', 'gramophone', 'suitcase', 'mask', 'candle',
+  'teapot', 'portrait', 'clock', 'chair', 'umbrella',
+];
 const GESTURE_NAMES: Record<string, [string, string]> = {
   walk: ['Идти', 'Walk'],
   run: ['Бежать', 'Run'],
@@ -1355,7 +1361,7 @@ function GameControls({
                         key={e.id}
                         onClick={() => act({ kind: 'mark', target: e.id })}
                       >
-                        {i + 1}. {label(PROP_NAMES, e.kind, l)}
+                        {i + 1}. {label(PROP_NAMES, SECOND_TAKE_ORIGINAL_KINDS[Number(e.id.slice(5))] ?? e.kind, l)}
                       </button>
                     ))}
                 </div>
@@ -1379,7 +1385,7 @@ function GameControls({
         {a.gameId === 'full-house' && (
           <>
             <p className="hotel-control-title">
-              {t('1. Выберите свою труппу. 2. Отправьте её на золотую площадку. Она пойдёт и сразится сама.', '1. Choose your troupe. 2. Send it to a gold stage. It moves and fights on its own.')}
+              {t('1. Выберите группу актёров. 2. Отправьте её на золотую площадку. Она пойдёт и сразится сама.', '1. Choose an actor team. 2. Send it to a gold stage. It moves and fights on its own.')}
             </p>
             <div className="hotel-action-row">
               {ownSquads.map((e) => (
@@ -1392,11 +1398,11 @@ function GameControls({
                     }
                     onClick={() => act({ kind: 'select', target: e.id })}
                   >
-                    {t('Труппа', 'Troupe')} {Number(e.id.split('-').at(-1)) + 1} · {Math.ceil(asNum(e.data?.health, 1) * 100)}%
+                    {t('Группа', 'Team')} {Number(e.id.split('-').at(-1)) + 1} · {Math.ceil(asNum(e.data?.health, 1) * 100)}%
                   </button>
                 ))}
             </div>
-            <p className="hotel-control-title">{selectedSquadAlive ? t('Куда отправить выбранную труппу?', 'Where should the selected troupe go?') : t('Выберите живую труппу.', 'Choose a surviving troupe.')}</p>
+            <p className="hotel-control-title">{selectedSquadAlive ? t('Куда отправить выбранную группу?', 'Where should the selected team go?') : t('Выберите группу, которая ещё в игре.', 'Choose a team still in play.')}</p>
             <div className="hotel-action-row">
               {a.entities.filter((e) => e.kind === 'control-point').map((e, i) => (
                 <button key={e.id} disabled={!selectedSquadAlive} onClick={() => act({ kind: 'command', target: selectedSquad, x: e.x, z: e.z })}>
@@ -1925,7 +1931,7 @@ function Results({
               ? winners[0].participantId === v.you
                 ? t('Вы побеждаете', 'You win')
                 : `${guestName(v, winners[0].participantId, l)} ${t('побеждает', 'wins')}`
-              : t('Победа на двоих. Или больше.', 'A shared victory.')
+              : t('Несколько гостей набрали поровну очков', 'Several guests tied for first place')
             : coopPassed === coopTrials.length
               ? t('Вы спасли этот вечер', 'You saved the evening')
               : t('Отель ждёт реванша', 'The hotel awaits a rematch')

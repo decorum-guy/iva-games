@@ -576,6 +576,17 @@ describe('Billiards', () => {
 });
 
 describe('Banquet', () => {
+  it('gives a new player time to place a dish before practice bots stack theirs', () => {
+    const a = arena('banquet');
+    const bot = physicalModules.banquet!.bot!;
+    expect(bot(a, 'p1').action).toBeUndefined();
+    a.elapsed = 2.5;
+    expect(bot(a, 'p1').action?.kind).toBe('place');
+    a.elapsed = 5.4;
+    expect(bot(a, 'p1').action).toBeUndefined();
+    a.elapsed = 5.5;
+    expect(bot(a, 'p1').action?.kind).toBe('place');
+  });
   it('enforces ownership sectors, inventory, and the last-five-seconds lock', () => {
     const a = arena('banquet');
     expect(act(a, 'p0', { kind: 'place', target: 'cup', x: 0, z: -2 })).toBe(false);

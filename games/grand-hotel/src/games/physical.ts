@@ -1510,6 +1510,7 @@ interface BanquetPlayer {
   cooldown: number;
   danger: number;
   best: number;
+  nextBotPlace?: number;
 }
 const dishSizes: Record<DishKind, { radius: number; height: number; mass: number }> = {
   cup: { radius: 0.24, height: 0.43, mass: 0.55 },
@@ -1758,13 +1759,16 @@ const banquet: GameModule = {
     if (!p) return {};
     const d = data<TableData>(a),
       b = playerData<BanquetPlayer>(p);
-    if (d.locked || b.cooldown > 0) return {};
+    // Practice bots need time between decisions so a new player can inspect
+    // the sector, choose a dish, and see the effect of the first placement.
+    if (d.locked || b.cooldown > 0 || a.elapsed < (b.nextBotPlace ?? 2.5)) return {};
     const sector = (p.seat / a.players.length) * TAU;
     const base = d.dishes.filter((q) => q.owner === id && !q.fallen).sort((x, y) => y.y - x.y)[0];
     let kind: DishKind = b.inventory.plate > 0 && (!base || base.kind === 'cup') ? 'plate' : 'cup';
     if (b.inventory[kind] === 0)
       kind = b.inventory.cup > 0 ? 'cup' : b.inventory.plate > 0 ? 'plate' : 'teapot';
     if (b.inventory[kind] === 0) return {};
+    b.nextBotPlace = a.elapsed + 3;
     const radius = base && base.y < 3.6 ? Math.hypot(base.x, base.z) : 1.8;
     const t =
       base && base.y < 3.6

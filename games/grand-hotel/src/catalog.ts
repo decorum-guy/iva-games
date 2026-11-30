@@ -67,26 +67,26 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'full-house',
     name: t('Аншлаг', 'Full House'),
-    subtitle: t('Отправьте труппы на золотые площадки', 'Send your troupes to the gold stages'),
+    subtitle: t('Отправьте группы на золотые площадки', 'Send your teams to the gold stages'),
     description: t(
-      'У вас три маленькие труппы. Отправляйте их на золотые площадки: пока ваши люди стоят там, вы набираете очки. С соперниками они дерутся сами.',
+      'У вас три группы актёров. Отправляйте их на золотые площадки: пока ваши люди стоят там, вы набираете очки. С соперниками они дерутся сами.',
       'You control three small troupes. Send them to the gold stages to earn points while they hold them. They fight opponents automatically.'
     ),
     instructions: [
       t(
-        'Выберите «Труппа 1», 2 или 3 справа. Затем нажмите на золотую площадку на поле или кнопку её направления.',
+        'Выберите «Группа 1», 2 или 3 справа. Затем нажмите на золотую площадку на поле или кнопку её направления.',
         'Choose Troupe 1, 2 or 3 on the right. Then click a gold stage in the scene or its destination button.'
       ),
       t(
-        'Труппа сама дойдёт до площадки и будет сражаться. Площадка приносит очки, пока вы её удерживаете.',
+        'Группа сама дойдёт до площадки и будет сражаться. Площадка приносит очки, пока вы её удерживаете.',
         'Your troupe moves and fights on its own. A stage earns points while your troupe holds it.'
       ),
       t(
-        'Если появилась красная разметка, отправьте труппу в сторону: туда скоро упадёт декорация.',
+        'Если появилась красная разметка, отправьте группу в сторону: туда скоро упадёт декорация.',
         'When a red mark appears, move your troupe away: scenery will fall there soon.'
       ),
     ],
-    controls: t('Выбрать труппу справа → указать золотую площадку', 'Choose a troupe → send it to a gold stage'),
+    controls: t('Выбрать группу справа → указать золотую площадку', 'Choose a team → send it to a gold stage'),
     skill: t('Стратегия в реальном времени', 'Real-time strategy'),
     seconds: 60,
     rounds: 2,
