@@ -272,7 +272,7 @@ export class HotelScene {
       height = Math.max(1, rect.height),
       aspect = width / height;
     this.renderer.setSize(width, height, false);
-    const frame = Math.max(this.gameId === 'lift' ? 13.8 : this.gameId === 'chandeliers' ? 13.4 : 12.4, 14.6 / aspect);
+    const frame = Math.max(this.gameId === 'lift' ? 12.7 : this.gameId === 'chandeliers' ? 12.3 : 11.3, 14.6 / aspect);
     this.camera.left = (-frame * aspect) / 2;
     this.camera.right = (frame * aspect) / 2;
     this.camera.top = frame / 2;
