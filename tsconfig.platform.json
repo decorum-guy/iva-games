@@ -29,6 +29,7 @@
     "vitest.platform.config.ts",
     "games/district",
     "games/shift",
-    "games/test-bench"
+    "games/test-bench",
+    "games/grand-hotel"
   ]
 }
