@@ -10,10 +10,10 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   outputDir: `${repository}/.qa/grand-hotel/playwright`,
   fullyParallel: true,
-  workers: 2,
+  workers: 1,
   retries: 0,
   timeout: 110_000,
-  globalTimeout: 12 * 60_000,
+  globalTimeout: 18 * 60_000,
   expect: { timeout: 12_000 },
   reporter: 'list',
   use: {
