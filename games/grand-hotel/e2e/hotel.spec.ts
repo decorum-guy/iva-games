@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { GAMES } from '../src/catalog';
 import {
-  accountFixture, auditPage, beginTrial, expectRenderedScene, finishEvening,
+  accountFixture, auditPage, beginTrial, clickVisibleGameButton, expectRenderedScene, finishEvening,
   hotelDiagnostics, login, observeViews, playTrial, post, sampleHotelFrames, selectOnlyGame,
 } from './helpers';
 
@@ -214,8 +214,8 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
     void sampleHotelFrames(a,'online-alice');
     void sampleHotelFrames(b,'online-boris');
-    await a.getByRole('button',{name:'Этаж 4',exact:true}).click({noWaitAfter:true});
-    await b.getByRole('button',{name:'Этаж 2',exact:true}).click({noWaitAfter:true});
+    await clickVisibleGameButton(a,a.getByRole('button',{name:'Этаж 4',exact:true}));
+    await clickVisibleGameButton(b,b.getByRole('button',{name:'Этаж 2',exact:true}));
     await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
     await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     await expect.poll(()=>aViews.latest()?.phase).toBe('playing');
@@ -235,8 +235,10 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     auditsB.push(auditPage(b));
     bViews=observeViews(b);
     await b.goto(roomURL);
-    await expect(b.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
+    // The wire snapshot is authoritative and can precede React's visible
+    // status update on a slow software renderer. Check both in that order.
     await expect.poll(()=>bViews.latest()?.phase).toBe('playing');
+    await expect(b.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
     expect(bViews.latest()!.you).toBe(seatB);
     expect(bViews.latest()!.tick).toBeGreaterThanOrEqual(beforeReconnect.tick);
     expect(bViews.latest()!.arena.elapsed).toBeGreaterThanOrEqual(beforeReconnect.arena.elapsed);

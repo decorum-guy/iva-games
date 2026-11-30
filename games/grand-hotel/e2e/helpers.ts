@@ -176,7 +176,7 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
   }
   await page.mouse.click(point.x,point.y);
 }
-async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
+export async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
   const box = await button.boundingBox();
   expect(box, 'The game button has visible geometry').not.toBeNull();
   const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2;
@@ -353,7 +353,7 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         {button:'Пауза', slot:'Пауза'},
       ];
       const before = await readBalletSnapshot(page);
-      if (before?.stage === 'plan' && balletCycle(before, game.seconds) !== null) {
+      if (balletCommandsAccepted === 0 && before?.stage === 'plan' && balletCycle(before, game.seconds) !== null) {
         const next = before.slots.findIndex(value => value === '·');
         if (next >= 0) {
           const {button: buttonName, slot: chosen} = sequence[next];
