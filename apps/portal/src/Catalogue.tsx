@@ -88,6 +88,7 @@ export function Catalogue({ page, games, user, busy, offline, retry, onPlay, onA
                     </button>}
                 </GameCardAction>
               </div>
+              {game.gameId === "grand-hotel" && <a className="button small secondary" style={{marginTop:14,width:"100%"}} href="/grand-hotel">{t("Попробовать без регистрации", "Try without signing in")}</a>}
             </div>
           </article>;
         })}
