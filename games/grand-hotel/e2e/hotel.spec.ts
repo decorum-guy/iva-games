@@ -214,17 +214,19 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
     void sampleHotelFrames(a,'online-alice');
     void sampleHotelFrames(b,'online-boris');
-    const floorA=a.getByRole('button',{name:'Этаж 4',exact:true});
-    const floorB=b.getByRole('button',{name:'Этаж 2',exact:true});
-    await floorA.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));
-    await clickVisibleGameButton(a,floorA);
-    await floorB.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));
-    await clickVisibleGameButton(b,floorB);
-    await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
-    await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     await expect.poll(()=>aViews.latest()?.phase).toBe('playing');
     await expect.poll(()=>bViews.latest()?.phase).toBe('playing');
     const seatA=aViews.latest()!.you,seatB=bViews.latest()!.you;
+    const floorA=a.getByRole('button',{name:'Этаж 4',exact:true});
+    const floorB=b.getByRole('button',{name:'Этаж 2',exact:true});
+    await Promise.all([
+      (async()=>{await floorA.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));await clickVisibleGameButton(a,floorA);})(),
+      (async()=>{await floorB.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));await clickVisibleGameButton(b,floorB);})(),
+    ]);
+    await expect.poll(()=>aViews.latest()?.arena.players.find(p=>p.id===seatA)?.data.target).toBe(4);
+    await expect.poll(()=>bViews.latest()?.arena.players.find(p=>p.id===seatB)?.data.target).toBe(2);
+    await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
+    await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     expect(seatA).not.toBe(seatB);
     expect(aViews.latest()!.roster).toHaveLength(3);
     expect(aViews.latest()!.roster.filter(p=>p.controller.kind==='bot')).toHaveLength(1);
