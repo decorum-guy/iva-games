@@ -7,7 +7,7 @@ export const GAMES: GameDefinition[] = [
     subtitle: t('Запомните предметы и найдите перемены', 'Remember the objects and spot what changed'),
     description: t(
       'Сначала запомните предметы на сцене. После короткого затемнения нажмите на те, что изменились. Успейте до пилы.',
-      'Remember the objects on stage. After a short blackout, click the ones that changed. Find them before the saw reaches you.'
+      'Remember the objects on stage. After a short blackout, click the ones that changed. Find them before your chair reaches the saw.'
     ),
     instructions: [
       t(
