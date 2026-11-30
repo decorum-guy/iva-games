@@ -389,6 +389,7 @@ export interface RhythmNote {
   time: number;
   lane: 0 | 1;
 }
+const waltzPracticeNotes = 8;
 const waltz: GameModule = {
   create(seed, players, variant) {
     const a = baseArena('waltz', seed, players, variant, 35);
@@ -423,7 +424,7 @@ const waltz: GameModule = {
       for (const n of notes)
         if (a.elapsed > n.time + 0.48 && !judged.includes(n.id)) {
           judged.push(n.id);
-          p.health--;
+          if (n.id >= waltzPracticeNotes) p.health--;
           p.data.combo = 0;
           p.data.feedback = 'miss';
           p.data.feedbackAt = a.elapsed;
@@ -458,7 +459,8 @@ const waltz: GameModule = {
       emit(a, perfect ? 'perfect' : 'correct', id);
     } else {
       if (a.elapsed - Number(p.data.feedbackAt) < 0.12) return false;
-      p.health--;
+      if (notes.filter((note) => note.time <= a.elapsed).length >= waltzPracticeNotes)
+        p.health--;
       p.data.combo = 0;
       p.data.feedback = 'miss';
       p.data.feedbackAt = a.elapsed;
@@ -899,20 +901,18 @@ export interface CinemaPrompt {
 }
 export const CINEMA_PROMPTS: CinemaPrompt[] = [
   {
-    ru: 'Ловит рыбу под дождём',
-    en: 'Fishing in the rain',
+    ru: 'Ловит рыбу с зонтом',
+    en: 'Fishing with an umbrella',
     props: ['fish', 'umbrella'],
     gestures: ['fish', 'shiver'],
     answers: [
-      ['рыб', 'дожд'],
       ['рыб', 'зонт'],
-      ['fish', 'rain'],
       ['fish', 'umbrella'],
     ],
   },
   {
-    ru: 'Прячет торт в чемодан',
-    en: 'Hiding a cake in a suitcase',
+    ru: 'Прячет торт и дарит чемодан',
+    en: 'Hiding a cake and giving away a suitcase',
     props: ['cake', 'suitcase'],
     gestures: ['hide', 'give'],
     answers: [
@@ -921,8 +921,8 @@ export const CINEMA_PROMPTS: CinemaPrompt[] = [
     ],
   },
   {
-    ru: 'Засыпает на танцах',
-    en: 'Falling asleep at a dance',
+    ru: 'Танцует, потом засыпает',
+    en: 'Dancing, then falling asleep',
     props: ['chair'],
     gestures: ['dance', 'sleep'],
     answers: [
@@ -933,15 +933,15 @@ export const CINEMA_PROMPTS: CinemaPrompt[] = [
     ],
   },
   {
-    ru: 'Опаздывает на поезд',
-    en: 'Running late for a train',
+    ru: 'Бежит с часами и чемоданом, потом падает',
+    en: 'Running with a clock and suitcase, then falling',
     props: ['clock', 'suitcase'],
     gestures: ['run', 'fall'],
     answers: [
-      ['опазд', 'поезд'],
-      ['опозд', 'поезд'],
-      ['late', 'train'],
-      ['miss', 'train'],
+      ['беж', 'час'],
+      ['час', 'чемод'],
+      ['run', 'clock'],
+      ['clock', 'suitcase'],
     ],
   },
   {
@@ -956,8 +956,8 @@ export const CINEMA_PROMPTS: CinemaPrompt[] = [
     ],
   },
   {
-    ru: 'Прыгает через стул',
-    en: 'Jumping over a chair',
+    ru: 'Бежит со стулом и прыгает',
+    en: 'Running with a chair and jumping',
     props: ['chair'],
     gestures: ['run', 'jump'],
     answers: [
@@ -977,19 +977,20 @@ export const CINEMA_PROMPTS: CinemaPrompt[] = [
     ],
   },
   {
-    ru: 'Ест торт во сне',
-    en: 'Eating cake while asleep',
+    ru: 'Ест торт, потом засыпает',
+    en: 'Eating cake, then falling asleep',
     props: ['cake'],
     gestures: ['eat', 'sleep'],
     answers: [
       ['торт', 'сне'],
       ['торт', 'сп'],
+      ['торт', 'засып'],
       ['cake', 'sleep'],
     ],
   },
   {
-    ru: 'Прячет цветок в шляпу',
-    en: 'Hiding a flower in a hat',
+    ru: 'Прячется с цветком и шляпой',
+    en: 'Hiding with a flower and a hat',
     props: ['flower', 'hat'],
     gestures: ['hide', 'bow'],
     answers: [
@@ -998,37 +999,39 @@ export const CINEMA_PROMPTS: CinemaPrompt[] = [
     ],
   },
   {
-    ru: 'Боится тикающих часов',
-    en: 'Afraid of a ticking clock',
+    ru: 'Дрожит и прячется с часами',
+    en: 'Shivering and hiding with a clock',
     props: ['clock'],
     gestures: ['shiver', 'hide'],
     answers: [
-      ['бо', 'час'],
-      ['стра', 'час'],
-      ['afraid', 'clock'],
-      ['scared', 'clock'],
+      ['дрож', 'час'],
+      ['пряч', 'час'],
+      ['shiver', 'clock'],
+      ['hid', 'clock'],
     ],
   },
   {
-    ru: 'Ловит улетающую шляпу',
-    en: 'Chasing a flying hat',
+    ru: 'Бежит и прыгает с шляпой и зонтом',
+    en: 'Running and jumping with a hat and umbrella',
     props: ['hat', 'umbrella'],
     gestures: ['run', 'jump'],
     answers: [
-      ['шляп', 'лов'],
-      ['шляп', 'лет'],
-      ['hat', 'catch'],
-      ['hat', 'chas'],
+      ['шляп', 'зонт'],
+      ['шляп', 'прыг'],
+      ['hat', 'umbrella'],
+      ['hat', 'jump'],
     ],
   },
   {
-    ru: 'Несёт тяжёлый чемодан',
-    en: 'Carrying a heavy suitcase',
+    ru: 'Идёт с чемоданом, потом падает',
+    en: 'Walking with a suitcase, then falling',
     props: ['suitcase'],
     gestures: ['walk', 'fall'],
     answers: [
-      ['тяж', 'чемод'],
-      ['heavy', 'suitcase'],
+      ['ид', 'чемод'],
+      ['пад', 'чемод'],
+      ['walk', 'suitcase'],
+      ['fall', 'suitcase'],
     ],
   },
 ];

@@ -3,7 +3,7 @@ import type { Participant } from '@iva-games/session-kit';
 import type { Arena, Entity, GameId, GamePlayer, HotelInput } from '../types';
 import { neutralInput } from '../game-utils';
 import { applyHotelAction, advanceHotel, createHotelState, getHotelView } from '../engine';
-import { cognitiveModules, CINEMA_PROMPTS, cinemaAnswerMatches } from './cognitive';
+import { cognitiveModules, CINEMA_GESTURES, CINEMA_PROPS, CINEMA_PROMPTS, cinemaAnswerMatches } from './cognitive';
 
 function players(n = 2): GamePlayer[] {
   return Array.from({ length: n }, (_, seat) => ({
@@ -227,11 +227,14 @@ describe('Waltz: authored chart and authoritative timing', () => {
     expect(a.players[0].score).toBe(score);
     expect(act(a, 'p1', { kind: 'beat', value: 1 })).toBe(true);
     expect(a.players[1].score).toBe(0);
-    expect(a.players[1].health).toBe(4);
+    expect(a.players[1].health).toBe(5);
   });
-  it('misses cause actual platform loss and freeze the dead dancer’s score', () => {
+  it('lets newcomers hear the first eight notes without losing the floor, then applies misses', () => {
     const a = create('waltz');
     step(a, 7);
+    expect(a.players[0].alive).toBe(true);
+    expect(a.players[0].health).toBe(5);
+    step(a, 15);
     expect(a.players[0].alive).toBe(false);
     const score = a.players[0].score;
     expect(act(a, 'p0', { kind: 'beat', value: 0 })).toBe(false);
@@ -360,6 +363,21 @@ describe('Clockwork Ballet: secret programs and execution', () => {
 });
 
 describe('Silent Cinema: simultaneous construction, decoding and privacy', () => {
+  it('accepts plain descriptions of the props and gestures actually available to the author', () => {
+    const visibleDescriptions = [
+      'ловит рыбу с зонтом', 'торт и чемодан', 'танцует и засыпает',
+      'бежит с часами', 'дарит цветок и падает', 'прыгает со стулом',
+      'танцует с рыбой', 'ест торт и засыпает', 'цветок и шляпа',
+      'дрожит с часами', 'шляпа и зонт', 'идёт с чемоданом',
+    ];
+    expect(CINEMA_PROMPTS).toHaveLength(visibleDescriptions.length);
+    for (const [index, description] of visibleDescriptions.entries()) {
+      const prompt = CINEMA_PROMPTS[index];
+      expect(prompt.props.every((prop) => CINEMA_PROPS.includes(prop as typeof CINEMA_PROPS[number]))).toBe(true);
+      expect(prompt.gestures.every((gesture) => CINEMA_GESTURES.includes(gesture as typeof CINEMA_GESTURES[number]))).toBe(true);
+      expect(cinemaAnswerMatches(prompt, description), prompt.ru).toBe(true);
+    }
+  });
   it.each(CINEMA_PROMPTS.map((p) => [p.ru, p] as const))(
     'accepts its exact canonical prompt: %s',
     (_name, prompt) => {
