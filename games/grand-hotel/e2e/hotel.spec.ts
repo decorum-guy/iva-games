@@ -212,12 +212,6 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await expect(b.getByRole('button',{name:'Я готов. Открывайте!',exact:true})).toBeEnabled();
     await b.getByRole('button',{name:'Я готов. Открывайте!',exact:true}).click();
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
-    void sampleHotelFrames(a,'online-alice');
-    void sampleHotelFrames(b,'online-boris');
-    await a.getByRole('button',{name:'Этаж 4',exact:true}).click({noWaitAfter:true});
-    await b.getByRole('button',{name:'Этаж 2',exact:true}).click({noWaitAfter:true});
-    await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
-    await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     await expect.poll(()=>aViews.latest()?.phase).toBe('playing');
     await expect.poll(()=>bViews.latest()?.phase).toBe('playing');
     const seatA=aViews.latest()!.you,seatB=bViews.latest()!.you;
@@ -235,12 +229,22 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     auditsB.push(auditPage(b));
     bViews=observeViews(b);
     await b.goto(roomURL);
-    await expect(b.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
+    // The wire snapshot is authoritative and can precede React's visible
+    // status update on a slow software renderer. Check both in that order.
     await expect.poll(()=>bViews.latest()?.phase).toBe('playing');
+    await expect(b.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
     expect(bViews.latest()!.you).toBe(seatB);
     expect(bViews.latest()!.tick).toBeGreaterThanOrEqual(beforeReconnect.tick);
     expect(bViews.latest()!.arena.elapsed).toBeGreaterThanOrEqual(beforeReconnect.arena.elapsed);
     await expectRenderedScene(b);
+    // Reconnect before graphics sampling and floor orders consume the short
+    // round. Both guests still issue and visibly receive independent orders.
+    void sampleHotelFrames(a,'online-alice');
+    void sampleHotelFrames(b,'online-boris');
+    await a.getByRole('button',{name:'Этаж 4',exact:true}).click({noWaitAfter:true});
+    await b.getByRole('button',{name:'Этаж 2',exact:true}).click({noWaitAfter:true});
+    await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
+    await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     const beforeReload=aViews.latest()!;
     await a.reload();
     await expect(a.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
