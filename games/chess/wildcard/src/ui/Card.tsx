@@ -2,7 +2,7 @@ import type { CardType } from "../core";
 import { CARD_TEXT } from "./text";
 import type { Language } from "./text";
 export function CardArt({ type }: { type: CardType }) {
-  const mark = CARD_TEXT[type].mark;
+  const { mark, rarity } = CARD_TEXT[type];
   return (
     <svg viewBox="0 0 100 95" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeWidth=".7">
@@ -14,6 +14,17 @@ export function CardArt({ type }: { type: CardType }) {
           <path key={i} d="M50 6v5" transform={`rotate(${i * 30} 50 47)`} />
         ))}
       </g>
+      {rarity > 0 && (
+        <g fill="none" stroke="currentColor" strokeWidth={rarity === 3 ? 1.35 : 0.95}>
+          {[0, 90, 180, 270].map(angle => (
+            <g key={angle} transform={`rotate(${angle} 50 47)`}>
+              <path d="M42 13 Q46 11 50 5 Q54 11 58 13" />
+              {rarity >= 2 && <path d="M33 17 Q34 8 42 11 Q39 17 33 17 M67 17 Q66 8 58 11 Q61 17 67 17" />}
+              {rarity === 3 && <path d="M27 23 Q23 12 32 10 Q30 16 35 18 M73 23 Q77 12 68 10 Q70 16 65 18 M47 10 L50 3 L53 10 L50 13 Z" />}
+            </g>
+          ))}
+        </g>
+      )}
       <text
         x="50"
         y="61"
@@ -49,7 +60,7 @@ export function PlayingCard({
       onClick={onClick}
       title={text[lang][1]}
     >
-      <span className="card-corner">{text.mark}</span>
+      <span className="card-corner" aria-hidden="true">{text.mark}</span>
       <CardArt type={type} />
       <strong>{text[lang][0]}</strong>
       <small>{text[lang][2]}</small>

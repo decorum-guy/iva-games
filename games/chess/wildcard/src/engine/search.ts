@@ -2,10 +2,10 @@ import { searchGame } from "@chess-2/engine-sdk";
 import type { GameAdapter, SearchOptions } from "@chess-2/engine-sdk";
 import {
   actionKey,
+  attacks,
   applyCommand,
   createInitialState,
-  DECK,
-  LEGACY_DECK,
+  deckForSize,
   frozen,
   inCheck,
   legalActions,
@@ -58,7 +58,7 @@ export function sampleBelief(view: PlayerView, seed: number): GameState {
   });
   for (const side of ["white", "black"] as const) {
     const total = view.handCounts[side] + view.deckCounts[side] + view.discards[side].length;
-    const pool: CardType[] = Object.entries(total === 25 ? LEGACY_DECK : DECK).flatMap(([type, n]) =>
+    const pool: CardType[] = Object.entries(deckForSize(total)).flatMap(([type, n]) =>
       Array<CardType>(n).fill(type as CardType),
     );
     const revealed = [
@@ -105,6 +105,27 @@ export function evaluate(s: GameState, perspective: Side): number {
           : center * 5) -
         (frozen(s, p.id) ? worth[p.type] * 0.12 : 0));
   }
+  // At a shallow leaf, account for an immediate recapture before valuing a material gain.
+  let bestCapture = 0;
+  for (const target of s.pieces) {
+    if (target.side === s.side || target.type === "king") continue;
+    const attackers = s.pieces.filter(p => p.side === s.side && attacks(s, p, target.square));
+    if (!attackers.length) continue;
+    const defended = s.pieces.some(p => p.side === target.side && attacks(s, p, target.square));
+    const cost = defended ? Math.min(...attackers.map(p => p.type === "king" ? 2000 : worth[p.type])) : 0;
+    bestCapture = Math.max(bestCapture, worth[target.type] - cost);
+  }
+  score += (s.side === perspective ? 1 : -1) * bestCapture * 0.8;
+  // With mating material left, coordinate the king and drive the lone king to the edge.
+  for (const side of ["white", "black"] as const) {
+    const defenders = s.pieces.filter(p => p.side !== side);
+    if (defenders.length !== 1 || !s.pieces.some(p => p.side === side && (p.type === "rook" || p.type === "queen"))) continue;
+    const enemy = defenders[0].square;
+    const king = s.pieces.find(p => p.side === side && p.type === "king")!.square;
+    const edge = Math.min(file(enemy), 7 - file(enemy), rank(enemy), 7 - rank(enemy));
+    const distance = Math.max(Math.abs(file(king) - file(enemy)), Math.abs(rank(king) - rank(enemy)));
+    score += (side === perspective ? 1 : -1) * (72 - edge * 16 - distance * 8);
+  }
   score +=
     (s.hands[perspective].length -
       s.hands[perspective === "white" ? "black" : "white"].length) *
@@ -146,6 +167,11 @@ function priority(s: GameState, a: Action): number {
       );
       v += close.length * 8;
     }
+    if (type === "harpoon") {
+      const victim = s.pieces.find(p => p.id === a.secondId);
+      if (victim && victim.side !== s.side) v += 20 + worth[victim.type] * 0.04;
+    }
+    if (type === "duplicate" || type === "metamorphosis") v += 28;
     if (type === "fate") v += 30;
   }
   return v;
@@ -169,9 +195,17 @@ export function chooseAction(
     player: (s) => s.side,
     legalActions: (s) => {
       const list = s === belief ? view.legalActions : legalActions(s);
+      const placements = new Map<string, number>();
       return list
         .map((a) => ({ a, p: priority(s, a) }))
         .sort((a, b) => b.p - a.p)
+        .filter(({ a }) => {
+          if (a.type !== "play" || !a.move || !a.target) return true;
+          const key = JSON.stringify(a.move);
+          const count = placements.get(key) ?? 0;
+          placements.set(key, count + 1);
+          return count < 2;
+        })
         .slice(0, beam)
         .map((x) => x.a);
     },

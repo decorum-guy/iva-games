@@ -25,8 +25,12 @@ export type CardType =
   | "fate"
   | "mirror"
   | "duplicate"
-  | "metamorphosis";
-export const DECK: Readonly<Record<CardType, number>> = {
+  | "metamorphosis"
+  | "royal_swap"
+  | "jester_leap"
+  | "phase"
+  | "harpoon";
+export const PREVIOUS_DECK = {
   quarantine: 6,
   reverse: 6,
   cryo: 4,
@@ -39,6 +43,16 @@ export const DECK: Readonly<Record<CardType, number>> = {
   metamorphosis: 2,
 };
 export const LEGACY_DECK = { quarantine: 6, reverse: 6, cryo: 4, front: 3, debt: 3, tectonic: 2, fate: 1 } as const;
+export const DECK: Readonly<Record<CardType, number>> = {
+  ...PREVIOUS_DECK,
+  quarantine: 4, reverse: 4, cryo: 3, front: 2, mirror: 0, duplicate: 1,
+  royal_swap: 2, jester_leap: 3, phase: 3, harpoon: 2,
+};
+export function deckForSize(total: number) {
+  if (total === 25) return LEGACY_DECK;
+  if (total === 31) return PREVIOUS_DECK;
+  return DECK;
+}
 export interface Card {
   id: string;
   type: CardType;

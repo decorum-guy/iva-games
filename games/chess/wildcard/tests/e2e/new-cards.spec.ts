@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { applyCommand, createInitialState } from "../../src/core";
+import { applyCommand, createInitialState, PREVIOUS_DECK } from "../../src/core";
 import type { CardType, GameState } from "../../src/core";
 
 function putInHand(state: GameState, side: "white" | "black", type: CardType) {
@@ -62,7 +62,7 @@ test("card confirmation remains fully visible beside the board", async ({ page }
 });
 
 test("Mirror reply offers the reflected legal move and nothing else for that pawn", async ({ page }, info) => {
-  let state = putInHand(createInitialState(11), "black", "mirror");
+  let state = putInHand(createInitialState(11, PREVIOUS_DECK), "black", "mirror");
   state = applyCommand(state, { type: "move", pieceId: "white-e2", to: "e4" }).state;
   await open(page, state);
   await page.getByRole("button", { name: /Зеркальный ответ/ }).click();
@@ -74,4 +74,52 @@ test("Mirror reply offers the reflected legal move and nothing else for that paw
   await cell(page, "e5").click();
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await expect.poll(async () => (await saved(page)).pieces.find(piece => piece.id === "black-e7")?.square).toBe("e5");
+});
+
+for (const [type, title, rarity, path] of [
+  ["royal_swap", "Подмена короны", "Редкая", ["b1"]],
+  ["phase", "Сквозной шаг", "Обычная", ["a1", "a4"]],
+  ["jester_leap", "Прыжок шута", "Обычная", ["e2", "f4"]],
+  ["harpoon", "Гарпун", "Редкая", ["a1", "a7"]],
+] as const) {
+  test(`${title} exposes its rarity in the details and commits from the board`, async ({ page }) => {
+    const state = putInHand(createInitialState(9), "white", type);
+    if (type === "harpoon") state.pieces = state.pieces.filter(p => p.id !== "white-a2");
+    await open(page, state);
+    const button = page.locator(".hand").getByRole("button", { name: new RegExp(title) });
+    await expect(button).not.toContainText(rarity);
+    await button.click();
+    await expect(page.locator(".action-panel .cost")).toContainText(rarity);
+    for (const square of path) {
+      await expect(cell(page, square)).toHaveClass(/target/);
+      await cell(page, square).click();
+    }
+    await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
+    await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", type);
+    const after = await saved(page);
+    const destinations = { royal_swap: ["white-e1", "b1"], phase: ["white-a1", "a4"], jester_leap: ["white-e2", "f4"], harpoon: ["black-a7", "a2"] };
+    const [id, dest] = destinations[type];
+    expect(after.pieces.find(p => p.id === id)?.square).toBe(dest);
+  });
+}
+
+test("the four finishes stay distinct in hand and the played pile fits the lower right", async ({ page }, info) => {
+  const state = createInitialState(17);
+  const cards = [...state.hands.white, ...state.decks.white];
+  state.hands.white = (["jester_leap", "cryo", "duplicate", "fate"] as const).map(type => cards.find(c => c.type === type)!);
+  state.decks.white = cards.filter(c => !state.hands.white.includes(c));
+  await open(page, state);
+  for (const [tier, label] of ["Обычная", "Редкая", "Эпическая", "Легендарная"].entries()) {
+    const button = page.locator(`.hand .rarity-${tier}`);
+    await expect(button).not.toContainText(label);
+    await button.click();
+    await expect(page.locator(".action-panel .cost")).toContainText(label);
+  }
+  const pile = (await page.locator(".played-pile").boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(pile.x + pile.width / 2).toBeGreaterThan(width / 2);
+  expect(pile.y + pile.height / 2).toBeGreaterThan(height / 2);
+  expect(pile.x + pile.width).toBeLessThan(width);
+  expect(pile.y + pile.height).toBeLessThan(height);
+  await page.screenshot({ path: info.outputPath("rarities-and-pile.png") });
 });

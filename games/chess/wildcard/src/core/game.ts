@@ -1,4 +1,4 @@
-import { DECK, LEGACY_DECK, PROMOTIONS, RULES_VERSION, RuleError } from "./types";
+import { DECK, deckForSize, PROMOTIONS, RULES_VERSION, RuleError } from "./types";
 import type {
   Action,
   Card,
@@ -43,8 +43,8 @@ export function seededRandom(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function createDeck(side: Side, random: () => number): Card[] {
-  const cards = Object.entries(DECK).flatMap(([type, n]) =>
+export function createDeck(side: Side, random: () => number, composition: Readonly<Partial<Record<CardType, number>>> = DECK): Card[] {
+  const cards = Object.entries(composition).flatMap(([type, n]) =>
     Array.from({ length: n }, (_, i) => ({
       id: `${side}-${type}-${i}`,
       type: type as CardType,
@@ -56,7 +56,7 @@ export function createDeck(side: Side, random: () => number): Card[] {
   }
   return cards;
 }
-export function createInitialState(seed: number = Date.now()): GameState {
+export function createInitialState(seed: number = Date.now(), composition: Readonly<Partial<Record<CardType, number>>> = DECK): GameState {
   const pieces: Piece[] = [];
   const back = [
     "rook",
@@ -83,8 +83,8 @@ export function createInitialState(seed: number = Date.now()): GameState {
       }
   const random = seededRandom(seed),
     decks = {
-      white: createDeck("white", random),
-      black: createDeck("black", random),
+      white: createDeck("white", random, composition),
+      black: createDeck("black", random, composition),
     };
   const state: GameState = {
     rulesVersion: RULES_VERSION,
@@ -191,7 +191,11 @@ function copy(s: GameState): GameState {
     repetition: s.repetition,
   };
 }
-function movesFor(s: GameState, p: Piece, reverse = false): Move[] {
+type Movement = "ordinary" | "reverse" | "jester_leap" | "phase";
+function rays(p: Piece) {
+  return p.type === "rook" ? ORTHO : p.type === "bishop" ? DIAG : p.type === "queen" ? KING : [];
+}
+function movesFor(s: GameState, p: Piece, mode: Movement = "ordinary"): Move[] {
   if (p.side !== s.side || frozen(s, p.id)) return [];
   const result: Move[] = [];
   const add = (to: Square | null) => {
@@ -204,6 +208,28 @@ function movesFor(s: GameState, p: Piece, reverse = false): Move[] {
         result.push({ pieceId: p.id, to, promotion });
     } else result.push({ pieceId: p.id, to });
   };
+  if (mode === "jester_leap") {
+    if (p.type !== "king" && p.type !== "knight")
+      for (const [dx, dy] of KNIGHT) {
+        const to = offset(p.square, dx, dy);
+        if (to && !pieceAt(s, to)) add(to);
+      }
+    return result;
+  }
+  if (mode === "phase") {
+    for (const [dx, dy] of rays(p)) {
+      let crossed = false;
+      for (let to = offset(p.square, dx, dy); to; to = offset(to, dx, dy)) {
+        const blocker = pieceAt(s, to);
+        if (blocker) {
+          if (crossed || blocker.type === "king") break;
+          crossed = true;
+        } else if (crossed) add(to);
+      }
+    }
+    return result;
+  }
+  const reverse = mode === "reverse";
   if (p.type === "pawn") {
     const dy = direction(p.side) * (reverse ? -1 : 1),
       one = offset(p.square, 0, dy);
@@ -313,12 +339,12 @@ function executeMove(
   s: GameState,
   m: Move,
   events: GameEvent[],
-  reverse = false,
+  mode: Movement = "ordinary",
 ) {
   const p = s.pieces.find((q) => q.id === m.pieceId);
   if (
     !p ||
-    !movesFor(s, p, reverse).some((candidate) => sameMove(candidate, m))
+    !movesFor(s, p, mode).some((candidate) => sameMove(candidate, m))
   )
     fail("illegalMovement");
   const moving = p!,
@@ -326,13 +352,14 @@ function executeMove(
   let victim = pieceAt(s, m.to);
   if (
     moving.type === "pawn" &&
+    mode === "ordinary" &&
     !victim &&
     file(from) !== file(m.to) &&
     s.enPassant?.target === m.to
   )
     victim = s.pieces.find((q) => q.id === s.enPassant!.pawnId);
   const double =
-    moving.type === "pawn" && Math.abs(rank(m.to) - rank(from)) === 2;
+    mode === "ordinary" && moving.type === "pawn" && Math.abs(rank(m.to) - rank(from)) === 2;
   if (victim) {
     if (victim.type === "king") fail("kingCapture");
     s.pieces = s.pieces.filter((q) => q.id !== victim!.id);
@@ -399,6 +426,19 @@ function cardOf(s: GameState, a: CardAction) {
   if (!card) fail("invalidCard");
   return card!;
 }
+function* harpoonTargets(s: GameState, source: Piece) {
+  if (source.side !== s.side || frozen(s, source.id)) return;
+  for (const [dx, dy] of rays(source)) {
+    const dest = offset(source.square, dx, dy);
+    if (!dest || pieceAt(s, dest)) continue;
+    for (let square = offset(dest, dx, dy); square; square = offset(square, dx, dy)) {
+      const victim = pieceAt(s, square);
+      if (!victim) continue;
+      if (victim.type !== "king") yield { victim, dest };
+      break;
+    }
+  }
+}
 function applyRaw(
   original: GameState,
   action: Action,
@@ -413,7 +453,7 @@ function applyRaw(
   else if (action.type === "play") {
     used = cardOf(s, action);
     const type = used.type,
-      common = type === "quarantine" || type === "reverse" || type === "mirror";
+      common = type === "quarantine" || type === "reverse" || type === "mirror" || type === "phase" || type === "jester_leap";
     if (common !== !!action.move) fail("cardCost");
     const effect = (
       kind: Effect["kind"],
@@ -443,7 +483,9 @@ function applyRaw(
         action.move!.pieceId !== p.id
       )
         fail("invalidTarget");
-      executeMove(s, action.move!, events, true);
+      executeMove(s, action.move!, events, "reverse");
+    } else if (type === "phase" || type === "jester_leap") {
+      executeMove(s, action.move!, events, type);
     } else if (type === "mirror") {
       const previous = original.lastMove, mover = s.pieces.find(p => p.id === action.move?.pieceId);
       if (!previous || previous.side === actor || !mover || mover.side !== actor || mover.type !== previous.type ||
@@ -499,6 +541,20 @@ function applyRaw(
         );
         if (destinations.some((x) => !x)) fail("boardEdge");
         targets.forEach((p, i) => relocate(s, p, destinations[i]!, events));
+      } else if (type === "harpoon") {
+        const source = s.pieces.find(p => p.id === action.targetId);
+        const pull = source && [...harpoonTargets(s, source)].find(({ victim, dest }) =>
+          victim.id === action.secondId && dest === action.target);
+        if (!pull) fail("invalidTarget");
+        relocate(s, pull!.victim, pull!.dest, events);
+      } else if (type === "royal_swap") {
+        const king = s.pieces.find(p => p.type === "king" && p.side === actor)!;
+        const ally = s.pieces.find(p => p.id === action.targetId);
+        if (!ally || ally.side !== actor || ally.type === "king" || ally.type === "pawn" || frozen(s, ally.id))
+          fail("invalidTarget");
+        const home = king.square;
+        relocate(s, king, ally!.square, events);
+        relocate(s, ally!, home, events);
       } else if (type === "fate") {
         const first = s.pieces.find((p) => p.id === action.targetId),
           second = s.pieces.find((p) => p.id === action.secondId);
@@ -586,10 +642,10 @@ function promotionsFor(s: GameState, a: CardAction): CardAction[] {
   const p = s.pieces.find((p) => p.id === a.targetId),
     q = s.pieces.find((p) => p.id === a.secondId);
   if (!p || !q) return [a];
-  const candidates = [
-    { p, to: q.square },
-    { p: q, to: p.square },
-  ].filter(
+  const destinations = [
+    { p, to: q.square }, { p: q, to: p.square },
+  ];
+  const candidates = destinations.filter(
     (x) =>
       x.p.side === s.side &&
       x.p.type === "pawn" &&
@@ -654,9 +710,20 @@ export function legalActions(s: GameState, firstOnly = false): Action[] {
       for (const p of s.pieces.filter(
         (p) => p.side === s.side && p.type === "pawn",
       ))
-        for (const move of movesFor(s, p, true))
+        for (const move of movesFor(s, p, "reverse"))
           if (accept({ ...a, targetId: p.id, move }) && firstOnly)
             return result;
+    } else if (card.type === "phase" || card.type === "jester_leap") {
+      for (const p of s.pieces)
+        for (const move of movesFor(s, p, card.type))
+          if (accept({ ...a, move }) && firstOnly) return result;
+    } else if (card.type === "royal_swap") {
+      for (const ally of s.pieces.filter(p => p.side === s.side && p.type !== "pawn" && p.type !== "king"))
+        if (accept({ ...a, targetId: ally.id }) && firstOnly) return result;
+    } else if (card.type === "harpoon") {
+      for (const source of s.pieces)
+        for (const { victim, dest } of harpoonTargets(s, source))
+          if (accept({ ...a, targetId: source.id, secondId: victim.id, target: dest }) && firstOnly) return result;
     } else if (card.type === "mirror") {
       const previous = s.lastMove;
       if (previous && previous.side !== s.side)
@@ -1000,7 +1067,7 @@ export function validateState(value: unknown): value is GameState {
       )
         return false;
       const cards = [...s.hands[side], ...s.decks[side], ...s.discards[side]];
-      const deck = cards.length === 25 ? LEGACY_DECK : DECK;
+      const deck = deckForSize(cards.length);
       if (cards.length !== Object.values(deck).reduce((sum, count) => sum + count, 0) || new Set(cards.map((c) => c.id)).size !== cards.length)
         return false;
       for (const [type, count] of Object.entries(deck))
@@ -1019,7 +1086,7 @@ export function validateState(value: unknown): value is GameState {
     }
     if (s.playedCards !== undefined) {
       const discardedIds = new Set([...s.discards.white, ...s.discards.black].map(card => card.id));
-      if (!Array.isArray(s.playedCards) || s.playedCards.length > 62 ||
+      if (!Array.isArray(s.playedCards) || s.playedCards.length > discardedIds.size ||
           new Set(s.playedCards).size !== s.playedCards.length ||
           s.playedCards.some(id => typeof id !== "string" || !discardedIds.has(id))) return false;
     }
