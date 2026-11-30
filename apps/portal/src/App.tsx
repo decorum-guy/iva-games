@@ -1,9 +1,7 @@
-import { STANDARD_PLAYLIST } from "@iva-games/grand-hotel";
 import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
 import { AvatarPicker } from "./AvatarPicker";
 import { DISTRICT_ISLAND_MAPS, DISTRICT_MAP_CATALOG, DISTRICT_MAPS, DISTRICT_RULES_VERSION } from "@iva-games/district";
-import { DistrictPanel } from "./District";
 import { TERRITORY_RULES, territoryMaps } from "@iva-games/district/territorial";
 import { districtPreset, TerritorialLobby, TerritorialSettingsFields } from "./TerritorialLobby";
 import { districtBotName } from "./districtCopy";
@@ -48,7 +46,8 @@ import type {
 
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
-const HotelSettingsFields = lazy(() => import("@iva-games/grand-hotel/settings").then(module => ({ default: module.HotelSettingsFields })));
+const HotelSettingsFields = lazy(() => import("./HotelSettings"));
+const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
@@ -1405,7 +1404,7 @@ function CreateRoom({
   const game = games.find((item) => item.gameId === gameId);
   const [capacity, setCapacity] = useState(Math.min(game?.maxPlayers || 4, 4));
   const [title, setTitle] = useState("");
-  const [hotelSettings, setHotelSettings] = useState<HotelSettings>({mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings>();
   const [districtMap, setDistrictMap] = useState<DistrictMap>(DISTRICT_ISLAND_MAPS[0]);
   const [territorialMap, setTerritorialMap] = useState(territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(undefined));
@@ -1495,7 +1494,7 @@ function CreateRoom({
         </p>
         <button
           className="button primary wide"
-          disabled={busy || !game || (gameId === "grand-hotel" && !hotelSettings.playlist.length)}
+          disabled={busy || !game || (gameId === "grand-hotel" && hotelSettings?.playlist.length === 0)}
           type="submit"
         >
           {t("Создать комнату", "Create room")}
@@ -1851,7 +1850,7 @@ function RoomDetail({
         </aside>
       </div>
       {["playing", "finished"].includes(room.state) && room.matchId && (
-        room.gameId === "district" ? <DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
+        room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
       )}{" "}
       {host && lobby && roomInvites.length > 0 && (
         <section className="list-section room-invite-list">
@@ -1985,7 +1984,7 @@ function RoomSettings({
   const { t, lang } = useLanguage();
   const [title, setTitle] = useState(room.title);
   const [capacity, setCapacity] = useState(room.capacity);
-  const [hotelSettings, setHotelSettings] = useState<HotelSettings>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : {mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings | undefined>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : undefined);
   const territorial = room.rulesVersion === TERRITORY_RULES;
   const [territorialMap, setTerritorialMap] = useState(territoryMaps.find(item => item.id === room.settings.mapId) ?? territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(room.settings.newsPreset));
