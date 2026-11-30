@@ -155,7 +155,7 @@ export async function beginTrial(page: Page, gameId: GameId): Promise<void> {
   await page.getByRole('button', {name:'Попробовать испытание',exact:true}).click();
   await expect(page.locator('.hotel-match-heading h1')).toHaveText(game.name.ru);
   await expect(page.locator('.hotel-match-heading')).toContainText('Раунд 1/1');
-  await page.getByRole('button', {name:'Я готов. Открывайте!',exact:true}).click();
+  await page.getByRole('button', {name:'Я готов. Открывайте!',exact:true}).click({noWaitAfter:true});
   await expect(page.locator(`.controls-${gameId}`)).toBeVisible();
   void sampleHotelFrames(page,gameId);
 }
@@ -175,6 +175,15 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
     console.log('Grand Hotel scene click:',JSON.stringify({x,y,...receiver}));
   }
   await page.mouse.click(point.x,point.y);
+}
+async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
+  const box = await button.boundingBox();
+  expect(box, 'The game button has visible geometry').not.toBeNull();
+  const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2;
+  const receivesPointer = await button.evaluate((element,point) =>
+    element.matches(':enabled') && element.contains(document.elementFromPoint(point.x,point.y)),{x,y});
+  expect(receivesPointer, 'The game button receives a real pointer at its centre').toBe(true);
+  await page.mouse.click(x,y);
 }
 /** Observe the actual DOM event target, not just the pre-click hit test.
  * This test-owned handle never reads or changes engine/private state. */
@@ -228,7 +237,7 @@ async function readBalletSnapshot(page: Page): Promise<BalletSnapshot | null> {
     const clock = document.querySelector('.hotel-clock');
     if (!controls?.getClientRects().length || !clock?.getClientRects().length) return null;
     const stageText = controls.querySelector('.hotel-control-title')?.textContent?.trim() ?? '';
-    const stage = /^(Составьте программу|Queue your moves)/.test(stageText) ? 'plan'
+    const stage = /^(Выберите до 4 команд|Queue up to 4 moves)/.test(stageText) ? 'plan'
       : /^(Механизм запущен|The machine is running)/.test(stageText) ? 'execute' : null;
     const seconds = clock.textContent?.trim().match(/^(\d+)\s*(?:сек|sec)$/);
     if (!stage || !seconds) return null;
@@ -404,9 +413,10 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
     } else if (gameId === 'silent-cinema') {
       if (await controls.locator('.hotel-cinema-prompt').isVisible() && !madeFilm) {
         // A short authored attempt; it need not solve the randomly assigned prompt.
-        await controls.getByRole('button', {name:'Зонт',exact:true}).click({noWaitAfter:true});
-        await controls.getByRole('button', {name:'Рыба',exact:true}).click({noWaitAfter:true});
-        for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон']) await controls.getByRole('button', {name:gesture,exact:true}).click({noWaitAfter:true});
+        await clickVisibleGameButton(page,controls.getByRole('button', {name:'Зонт',exact:true}));
+        await clickVisibleGameButton(page,controls.getByRole('button', {name:'Рыба',exact:true}));
+        for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон'])
+          await clickVisibleGameButton(page,controls.getByRole('button', {name:gesture,exact:true}));
         await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Танцевать','Ловить рыбу','Поклон']);
         madeFilm = true;
       }

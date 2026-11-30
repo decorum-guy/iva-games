@@ -19,7 +19,9 @@ for (const game of GAMES) {
   test(`guest: ${game.name.en} — visible controls, real round, results and replay`, async ({ page }) => {
     const audit = auditPage(page);
     await beginTrial(page, game.id);
-    if (game.id !== 'silent-cinema') await expectRenderedScene(page);
+    // Ballet has an eight-second planning window; Banquet has a placement
+    // lock near the end. Probe their rendered scenes after real input.
+    if (!['silent-cinema','ballet','banquet'].includes(game.id)) await expectRenderedScene(page);
     await playTrial(page, game.id);
     await expectRenderedScene(page);
     await finishEvening(page);
@@ -212,8 +214,8 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
     void sampleHotelFrames(a,'online-alice');
     void sampleHotelFrames(b,'online-boris');
-    await a.getByRole('button',{name:'Этаж 4',exact:true}).click();
-    await b.getByRole('button',{name:'Этаж 2',exact:true}).click();
+    await a.getByRole('button',{name:'Этаж 4',exact:true}).click({noWaitAfter:true});
+    await b.getByRole('button',{name:'Этаж 2',exact:true}).click({noWaitAfter:true});
     await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
     await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     await expect.poll(()=>aViews.latest()?.phase).toBe('playing');
