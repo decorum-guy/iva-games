@@ -79,7 +79,7 @@ export const text = {
     savedError:
       "Сохранение повреждено. Новая партия доступна; исходная запись сохранена.",
     localNotice: "Партия сохраняется на этом устройстве",
-    approx: "≈ Elo Хора",
+    approx: "Elo Хора",
     player: "Игрок",
     friendName: "Друг",
     you: "Ты",
@@ -178,7 +178,7 @@ export const text = {
     savedError:
       "The save is damaged. You can start a new game; the original record was preserved.",
     localNotice: "Saved on this device",
-    approx: "≈ Chorus Elo",
+    approx: "Chorus Elo",
     player: "Player",
     friendName: "Friend",
     you: "You",

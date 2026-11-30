@@ -79,3 +79,4 @@
 .od-cell[data-lesson-target=true] { box-shadow:inset 0 0 0 2px #142e40,inset 0 0 0 5px #fff0bb; }
 .od-lesson-destination { position:absolute;top:3px;right:3px;z-index:4;display:grid;place-items:center;width:clamp(14px,28%,22px);height:clamp(14px,28%,22px);border-radius:3px;background:#142e40;color:#fff0bb;border:1px solid #fff0bb;pointer-events:none; }
 .od-lesson-destination svg { width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round; }
+.od-level-caption{align-items:flex-start;flex-direction:column;gap:4px;font-size:12px;color:#355d76}.od-level-caption small{font-size:11px;color:#506f83;text-align:left}

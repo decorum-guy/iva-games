@@ -737,19 +737,22 @@ export function App() {
               {menu === 'new' && (
                 <>
                   <p className="intro">{t.how}</p>
-                  <label>
-                    {t.level}
-                    <select
-                      value={prefs.level}
-                      onChange={(e) => update('level', Number(e.target.value))}
-                    >
-                      {presets.map((p) => (
-                        <option value={p.level} key={p.level}>
-                          {p.level}/10
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {prefs.mode === 'bot' && <>
+                    <label>
+                      {t.level}
+                      <select
+                        value={prefs.level}
+                        onChange={(e) => update('level', Number(e.target.value))}
+                      >
+                        {presets.map((p) => (
+                          <option value={p.level} key={p.level}>
+                            {p.level}/10 · ≈{p.elo} {t.engineElo}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="engine-elo-note">{t.eloNote}</p>
+                  </>}
                   <details>
                     <summary>{t.other}</summary>
                     <label>
