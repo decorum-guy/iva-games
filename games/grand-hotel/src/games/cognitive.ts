@@ -646,6 +646,7 @@ interface BalletDancer {
   plan: string[];
   lastStep: number;
   jumpUntil: number;
+  visitedGoals?: string[];
 }
 const dancer = (p: GamePlayer) => p.data as unknown as BalletDancer;
 function balletBoard(a: Arena, cycle: number) {
@@ -702,6 +703,7 @@ function balletStep(a: Arena, index: number) {
     const target = proposals.get(p.id);
     if (!target || !p.alive) continue;
     const d = dancer(p);
+    const beforeX = d.gx, beforeZ = d.gz;
     if (Math.abs(target.x) > 3 || Math.abs(target.z) > 3) {
       p.x = target.x * 1.25;
       p.z = target.z * 1.25;
@@ -729,7 +731,8 @@ function balletStep(a: Arena, index: number) {
     }
     const goals = a.data.goals as string[];
     const key = `${d.gx},${d.gz}`;
-    if (goals.includes(key)) {
+    if ((d.gx !== beforeX || d.gz !== beforeZ) && goals.includes(key) && !d.visitedGoals?.includes(key)) {
+      (d.visitedGoals ??= []).push(key);
       p.score += 10;
       emit(a, 'correct', p.id);
     }
@@ -750,7 +753,7 @@ const ballet: GameModule = {
     ];
     for (const p of a.players) {
       const [gx, gz] = starts[p.seat];
-      p.data = { gx, gz, direction: gx < 0 ? 1 : 3, plan: [], lastStep: -1, jumpUntil: 0 };
+      p.data = { gx, gz, direction: gx < 0 ? 1 : 3, plan: [], lastStep: -1, jumpUntil: 0, visitedGoals: [] };
       p.x = gx * 1.25;
       p.z = gz * 1.25;
       p.angle = Math.atan2(dir(dancer(p).direction).x, dir(dancer(p).direction).z);
@@ -764,7 +767,10 @@ const ballet: GameModule = {
     if (cycle !== a.data.cycle) {
       a.data.cycle = cycle;
       a.data.executed = -1;
-      for (const p of a.players) dancer(p).plan = [];
+      for (const p of a.players) {
+        dancer(p).plan = [];
+        dancer(p).visitedGoals = [];
+      }
       balletBoard(a, cycle);
     }
     const t = a.elapsed - cycle * 15;

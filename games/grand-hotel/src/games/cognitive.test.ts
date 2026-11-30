@@ -293,6 +293,18 @@ describe('Shadow Theatre: geometric cover', () => {
 });
 
 describe('Clockwork Ballet: secret programs and execution', () => {
+  it('awards a gold tile only when the dancer reaches it, not for waiting or turning there', () => {
+    const a = create('ballet'), p = a.players[0];
+    a.data.goals = ['-2,2'];
+    a.data.hazards = [];
+    for (const command of ['forward', 'wait', 'left', 'right'])
+      expect(act(a, p.id, { kind: 'program', target: command })).toBe(true);
+    step(a, 8.1);
+    expect(p.score).toBe(10);
+    step(a, 5.1);
+    expect(p.score).toBe(10);
+    expect(p.data.visitedGoals).toEqual(['-2,2']);
+  });
   it('seed 6559 builds unique legal goal cells even when a whole candidate row is hazardous', () => {
     const a = create('ballet', 2, 6559),
       goals = a.data.goals as string[],
