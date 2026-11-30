@@ -7,15 +7,38 @@ test.use({ viewport: { width: 1280, height: 900 }, launchOptions: {
 } });
 
 const games = ['remorse', 'overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal'] as const;
-type PolicyWindow = Window & { __httpPolicyViolations?: string[] };
+interface PolicyViolation {
+  directive: string;
+  blockedURI: string;
+  sourceFile: string;
+  line: number;
+  column: number;
+  disposition: string;
+}
+type PolicyWindow = Window & { __httpPolicyViolations?: PolicyViolation[] };
+
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
+  const violations = await page.evaluate(() => (window as PolicyWindow).__httpPolicyViolations ?? []).catch(() => null);
+  console.log('Production CSP violation details:', JSON.stringify(violations));
+});
 
 for (const game of games) test(`${game}: production policy permits real 3D modules and assets`, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
-    const target = Object.assign(window, { __httpPolicyViolations: [] as string[] });
+    const target = Object.assign(window, { __httpPolicyViolations: [] as PolicyViolation[] });
+    // Keep the resource origin/path or data MIME, never a full embedded payload.
+    const resource = (uri: string) => uri.startsWith('data:') ? uri.split(',')[0] + ',[payload omitted]' : uri;
     window.addEventListener('securitypolicyviolation', event => {
-      target.__httpPolicyViolations.push(event.effectiveDirective);
+      target.__httpPolicyViolations.push({
+        directive: event.effectiveDirective,
+        blockedURI: resource(event.blockedURI),
+        sourceFile: resource(event.sourceFile),
+        line: event.lineNumber,
+        column: event.columnNumber,
+        disposition: event.disposition,
+      });
     });
     // Presentation preferences only; every game still starts through its public UI.
     const preferences: Record<string, unknown> = {
@@ -32,6 +55,7 @@ for (const game of games) test(`${game}: production policy permits real 3D modul
   const response = await page.goto(`/${game}/`);
   expect(response?.status()).toBe(200);
   expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
+  expect(response?.headers()['content-security-policy']?.split(';').map(value => value.trim())).toContain("font-src 'self' data:");
   expect(response?.headers()['cache-control']).toBe('no-cache');
   if (game === 'remorse') await page.getByTestId('mode-learn').click();
   else if (game === 'colossus') await page.getByTestId('start-game').click();

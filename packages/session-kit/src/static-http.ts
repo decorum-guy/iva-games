@@ -51,5 +51,6 @@ export function staticCacheControl(pathname: string, file: string): string {
   return 'public, max-age=3600';
 }
 
-/** Local modules, textures, audio and workers; no JavaScript eval or inline scripts. */
-export const GAME_CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+/** Local modules, textures, audio and workers; no JavaScript eval or inline scripts.
+ * Vite embeds small bundled WOFF2 subsets as data URLs in the production CSS. */
+export const GAME_CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";

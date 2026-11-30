@@ -522,17 +522,37 @@ test('real captures by either side show the committed 3D die in 2D, without repl
   await expect(page.getByTestId('tutorial')).toHaveAttribute('data-step', 'faces-and-material')
 })
 
-test('the short introduction explains reactions, the die and bishops in both languages', async ({ page }) => {
+test('the compact home opens rules about reactions, the die and bishops in both languages', async ({ page }) => {
   await open(page, 'ru')
   const intro = page.getByTestId('home-introduction')
-  await expect(intro).toContainText(/кубик.*фигура её запоминает/i)
-  await expect(intro).toContainText(/ярости взятие первым действием/i)
-  await expect(intro).toContainText(/слоны лечат/i)
-  await page.getByTestId('lang-en').click()
-  await expect(intro).toContainText(/a die sets the reaction.*the piece remembers/i)
-  await expect(intro).toContainText(/berserk piece that captures on its first action/i)
-  await expect(intro).toContainText(/bishops heal/i)
-  await expect(page.getByTestId('mode-ai')).toBeVisible()
+  for (const locale of ['ru', 'en'] as const) {
+    if (locale === 'en') await page.getByTestId('lang-en').click()
+    const t = translator(locale)
+    await expect(intro).toHaveText(locale === 'ru'
+      ? 'Поставьте мат. Взятия меняют характер фигур.'
+      : 'Checkmate the king. Captures change your pieces.')
+    // The compact home delegates the detailed explanation to its Rules entry.
+    await page.getByRole('button', { name: t('nav.rules'), exact: true }).click()
+    const rules = page.getByRole('dialog', { name: t('nav.rules'), exact: true })
+    await expect(rules).toBeVisible()
+    const quickstart = rules.getByRole('region', { name: locale === 'ru' ? 'Главное перед партией' : 'Before you play' })
+    await expect(quickstart).toBeVisible()
+    await expect(quickstart).toContainText(locale === 'ru'
+      ? /первое обычное взятие — бросок кубика/i : /the first ordinary capture rolls a die/i)
+    await expect(quickstart).toContainText(locale === 'ru'
+      ? /результат кубика запоминается/i : /the die result is remembered/i)
+    await expect(quickstart.getByRole('row').filter({ hasText: t('state.berserk') })).toContainText(locale === 'ru'
+      ? /взятие первым действием даёт второе той же фигурой/i
+      : /a first-action capture earns a second action with the same piece/i)
+    await expect(quickstart).toContainText(locale === 'ru'
+      ? /свой слон лечит за цикл/i : /a friendly bishop heals after a cycle/i)
+    await rules.getByRole('button', { name: t('nav.close'), exact: true }).click()
+    await expect(rules).toHaveCount(0)
+    await expect(page.getByTestId('mode-ai')).toBeVisible()
+    await expect(page.getByTestId('mode-learn')).toBeVisible()
+  }
+  await page.getByTestId('mode-learn').click()
+  await expect(page.getByTestId('tutorial')).toBeVisible()
 })
 
 interface AudioProbe {

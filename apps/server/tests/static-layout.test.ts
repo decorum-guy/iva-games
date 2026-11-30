@@ -76,6 +76,7 @@ describe('workspace production entry points', () => {
       expect(entry.headers.get('cache-control')).toBe('no-cache')
       const policy = entry.headers.get('content-security-policy')!
       expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'")
+      expect(policy.split(';').map(value => value.trim())).toContain("font-src 'self' data:")
       expect(policy).toContain("worker-src 'self'")
       expect(policy).toContain("object-src 'none'")
       expect(policy).toContain("frame-ancestors 'none'")

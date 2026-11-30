@@ -60,6 +60,7 @@ describe('platform HTTP recovery contract', () => {
       const response = await f.request(path);
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-cache');
+      expect(response.headers.get('content-security-policy')?.split(';').map(value => value.trim())).toContain("font-src 'self' data:");
       expect(await response.text()).toBe('<title>Portal</title>');
     }
     for (const path of ['/assets/missing.js', '/assets/missing', '/assets', '/assets/', '/missing.glb', '/shift-assets/missing.glb', '/missing.json?token=private']) {
