@@ -221,8 +221,11 @@ export default function App() {
 
   useEffect(() => {
     let live = true;
-    const update = () => {
-      if (busyRef.current) return;
+    const update = (initial = false) => {
+      // A slow refresh must be allowed to finish. Starting another background
+      // request would invalidate its result every four seconds. A new route or
+      // language still starts immediately and supersedes the previous request.
+      if (busyRef.current || (!initial && refreshPending.current)) return;
       void refresh().catch((error) => {
         if (!live) return;
         setOffline(true);
@@ -240,7 +243,7 @@ export default function App() {
           });
       });
     };
-    update();
+    update(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") update();
     }, 4000);

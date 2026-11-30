@@ -24,6 +24,16 @@ async function ready(page: Page) {
   await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
 }
 
+async function fullQualityCanvas(page: Page) {
+  await expect.poll(async () => scene(page).locator('canvas').evaluate(element => {
+    const canvas = element as HTMLCanvasElement
+    const bounds = canvas.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0) return Infinity
+    const ratio = Math.min(1.75, Math.max(1, window.devicePixelRatio))
+    return Math.max(Math.abs(canvas.width - bounds.width * ratio), Math.abs(canvas.height - bounds.height * ratio))
+  }), { message: 'actual 3D canvas retains the high-quality pixel ratio', timeout: 5000 }).toBeLessThanOrEqual(2)
+}
+
 async function savedLearning(page: Page): Promise<ReturnType<typeof saveLearning>> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -67,7 +77,11 @@ async function restoreLesson(page: Page, learning: Learning) {
 async function open(page: Page, locale: 'ru' | 'en', board: '2d' | '3d') {
   await page.addInitScript(({ locale, board }) => {
     if (!localStorage.getItem('remorse-settings-v1')) {
-      localStorage.setItem('remorse-settings-v1', JSON.stringify({ locale, board, reduce: board === '2d', sound: true }))
+      localStorage.setItem('remorse-settings-v1', JSON.stringify({
+        locale, board, reduce: board === '2d', sound: true,
+        // Keep the same full-quality 3D path at the phone's actual viewport.
+        ...(board === '3d' ? { quality: 'high' } : {}),
+      }))
     }
     // Observe actual native playback calls, without replacing their audio path.
     const observed = window as Window & { teachingAudioStarts?: number }
@@ -95,12 +109,13 @@ test.describe('the actual 3D reaction starts its explanation', () => {
   test.use({ reducedMotion: 'no-preference' })
 
   for (const locale of ['ru', 'en'] as const) {
-    test(`${locale}: guilt is explained on reveal and waits for acknowledgement before the demonstration`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 1280, height: 800 })
+    test(`${locale}: guilt is explained on reveal and waits for acknowledgement before the demonstration`, async ({ page, isMobile }, testInfo) => {
+      if (!isMobile) await page.setViewportSize({ width: 1280, height: 800 })
       await page.clock.install({ time: new Date('2030-01-01T08:00:00Z') })
       await open(page, locale, '3d')
       await restoreLesson(page, startLesson(1))
       await expect(scene(page)).toBeVisible({ timeout: 15_000 })
+      await fullQualityCanvas(page)
       await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
       // Keyboard operates the same live 3D board; no private app controller is used.
       await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
@@ -130,8 +145,18 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'c4')
       const boardBounds = (await stage(page).boundingBox())!
       const dieBounds = (await page.getByTestId('dice-reveal').boundingBox())!
-      expect(dieBounds.x).toBeGreaterThanOrEqual(boardBounds.x + boardBounds.width)
+      const viewport = page.viewportSize()!
+      if (viewport.width <= 740 && viewport.height >= viewport.width) {
+        expect(dieBounds.y).toBeGreaterThanOrEqual(boardBounds.y + boardBounds.height)
+      } else {
+        expect(dieBounds.x).toBeGreaterThanOrEqual(boardBounds.x + boardBounds.width)
+      }
       await expect(page.getByTestId('dice-dock')).toBeInViewport({ ratio: 1 })
+      if (isMobile) {
+        await expect(page.getByTestId('teaching-cause')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByTestId('teaching-rule')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByTestId('lesson-next')).toBeInViewport({ ratio: 1 })
+      }
       await expect(stage(page).getByTestId('dice-reveal')).toHaveCount(0)
       await expect(page.getByTestId('lesson-next')).toBeDisabled()
       // The reveal boundaries above render every frame. This unobserved hold
@@ -220,12 +245,13 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     })
   }
 
-  test('restarting the lesson during a roll and leaving during the return cancel the old presentation', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
+  test('restarting the lesson during a roll and leaving during the return cancel the old presentation', async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 800 })
     await page.clock.install({ time: new Date('2030-01-01T08:00:00Z') })
     await open(page, 'en', '3d')
     await restoreLesson(page, startLesson(1))
     await expect(scene(page)).toBeVisible({ timeout: 15_000 })
+    await fullQualityCanvas(page)
     await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
 
     await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
