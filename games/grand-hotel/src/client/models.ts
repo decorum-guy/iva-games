@@ -1069,20 +1069,27 @@ export class HotelArt {
       }
     } else if (kind === 'scenery' || kind === 'hazard' || kind === 'saw') {
       if (kind === 'saw') {
-        const disk = this.cylinder(g, [0, 0.5, 0], 0.47, 0.47, 0.055, '#a4b0b2', 0.8, 32);
+        // Keep the motor fixed while the blade turns in the vertical plane
+        // facing the approaching chair.
+        this.box(g, [0, 0.3, -0.22], [0.18, 0.6, 0.22], HOTEL_PALETTE.charcoal, 0.65);
+        const wheel = new THREE.Group();
+        wheel.name = 'saw-wheel';
+        wheel.position.y = 0.55;
+        g.add(wheel);
+        const disk = this.cylinder(wheel, [0, 0, 0], 0.47, 0.47, 0.055, '#a4b0b2', 0.8, 32);
         disk.rotation.x = Math.PI / 2;
         for (let i = 0; i < 16; i++) {
           const a = (i * Math.PI) / 8;
           const tooth = this.box(
-            g,
-            [Math.sin(a) * 0.47, 0.5 + Math.cos(a) * 0.47, 0],
+            wheel,
+            [Math.sin(a) * 0.47, Math.cos(a) * 0.47, 0],
             [0.1, 0.14, 0.05],
             HOTEL_PALETTE.ivory,
             0.75,
           );
           tooth.rotation.z = -a;
         }
-        this.sphere(g, [0, 0.5, 0.05], [0.08, 0.08, 0.025], HOTEL_PALETTE.gold, 0.7);
+        this.sphere(wheel, [0, 0, 0.05], [0.08, 0.08, 0.025], HOTEL_PALETTE.gold, 0.7);
       } else {
         this.box(g, [0, 0.3, 0], [0.96, 0.6, 0.96], HOTEL_PALETTE.charcoal, 0.3);
         for (const x of [-0.34, 0.34])
@@ -1240,7 +1247,10 @@ export class HotelArt {
       this.diamond(g, [0, 0.42, 0], [0.18, 0.22, 0.18], HOTEL_PALETTE.gold);
       g.userData.unknownKind = kind;
     }
-    if (kind === 'saw') this.batchStatic(g);
+    if (kind === 'saw') {
+      const wheel = g.getObjectByName('saw-wheel');
+      if (wheel instanceof THREE.Group) this.batchStatic(wheel);
+    }
     return g;
   }
 

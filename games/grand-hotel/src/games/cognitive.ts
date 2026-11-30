@@ -70,7 +70,11 @@ const secondTake: GameModule = {
     }
     for (const p of a.players) {
       p.progress = (p.data.found as string[]).length / sec.answers.length;
-      p.z = 4 - (3 - p.health) * 0.3;
+      // The chair travels toward a fixed blade during the search. A mistake
+      // moves it closer, while finding every change ends the round safely.
+      const searchTime = Math.max(0, Math.min(1, (a.elapsed - 9) / (a.duration - 9)));
+      p.z = 4 - searchTime * 1.55 - (3 - p.health) * 0.3;
+      if (a.elapsed >= a.duration && p.alive && p.progress < 1) eliminate(a, p, 'saw');
     }
     if (a.elapsed > 9 && a.players.every((p) => !p.alive || p.progress === 1)) a.complete = true;
   },

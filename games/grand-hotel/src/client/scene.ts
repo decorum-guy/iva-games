@@ -21,6 +21,7 @@ interface PropRecord {
 }
 interface GuestRecord {
   rig: CharacterRig;
+  fixedSaw?: THREE.Group;
   label: THREE.Sprite;
   labelText: string;
   player: GamePlayer;
@@ -576,7 +577,10 @@ export class HotelScene {
         : Math.sin(this.time * 2.4 + e.x) * 0.025 * (1 + load);
       if (strength < 0.3 && !this.reducedMotion) root.rotation.x = Math.sin(this.time * 16) * 0.022;
     }
-    if (e.kind === 'saw' && !this.reducedMotion) root.rotation.z = this.time * 9;
+    if (e.kind === 'saw') {
+      const wheel = model.getObjectByName('saw-wheel');
+      if (wheel) wheel.rotation.z = this.reducedMotion ? 0 : this.time * 9;
+    }
     if (e.kind === 'squad') {
       const selected = root.getObjectByName('squad-selection');
       if (selected) selected.visible = e.data?.selected === true && e.owner === view.you;
@@ -686,6 +690,8 @@ export class HotelScene {
   }
   private updateGuest(record: GuestRecord, p: GamePlayer, dt: number, view: HotelView): void {
     const { rig } = record;
+    const sawWheel = record.fixedSaw?.getObjectByName('saw-wheel');
+    if (sawWheel) sawWheel.rotation.z = this.reducedMotion ? 0 : this.time * 9;
     const labelText = this.guestCaption(p, view.you);
     if (record.labelText !== labelText) {
       this.art.updateLabel(record.label, labelText, COLORS[p.seat % COLORS.length],
@@ -770,6 +776,13 @@ export class HotelScene {
       rig.leftLeg.rotation.x = -1.2;
       rig.rightLeg.rotation.x = -1.2;
       rig.body.position.y = -0.12;
+      if (view.arena.gameId === 'second-take' && p.alive) {
+        // Hands stay on the armrests instead of spreading into a victory pose.
+        rig.leftArm.rotation.x = -0.65;
+        rig.rightArm.rotation.x = -0.65;
+        rig.leftArm.rotation.z = -0.12;
+        rig.rightArm.rotation.z = 0.12;
+      }
     }
     if (pose === 'eat') {
       rig.rightArm.rotation.x = -1.85 + (this.reducedMotion ? 0 : Math.sin(this.time * 4) * 0.25);
@@ -951,12 +964,13 @@ export class HotelScene {
         if (view.arena.gameId === 'second-take') {
           const chair = this.art.createChair();
           chair.position.z = -0.04;
-          chair.rotation.y = p.angle;
           rig.root.add(chair);
           const saw = this.art.createProp('saw');
-          saw.scale.setScalar(0.48);
-          saw.position.set(0.38, 0.08, -0.95);
-          rig.root.add(saw);
+          saw.scale.setScalar(0.9);
+          // The blade belongs to the room, not the moving guest/chair rig.
+          saw.position.set(p.x, 0, 2.05);
+          this.dynamic.add(saw);
+          rig.root.userData.fixedSaw = saw;
         }
         const labelText = this.guestCaption(p, view.you);
         const label = this.art.label(
@@ -971,7 +985,8 @@ export class HotelScene {
         if (view.arena.gameId === 'lift') label.scale.divideScalar(0.78);
         rig.root.add(label);
         this.dynamic.add(rig.root);
-        record = { rig, label, labelText, player: p, deadFor: 0 };
+        record = { rig, fixedSaw: rig.root.userData.fixedSaw as THREE.Group | undefined,
+          label, labelText, player: p, deadFor: 0 };
         this.guests.set(p.id, record);
       }
       this.updateGuest(record, p, dt, view);
@@ -1043,6 +1058,7 @@ export class HotelScene {
   }
   private removeGuest(record: GuestRecord): void {
     this.dynamic.remove(record.rig.root);
+    if (record.fixedSaw) this.dynamic.remove(record.fixedSaw);
     this.art.releaseLabel(record.label);
   }
   private removeProp(record: PropRecord): void {

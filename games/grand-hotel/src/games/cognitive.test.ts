@@ -72,6 +72,18 @@ function simulate(id: GameId, n: number, seed: number, variant: number) {
 }
 
 describe('Second Take: observation and private responses', () => {
+  it('moves an unfinished chair toward the blade and eliminates at contact', () => {
+    const a = create('second-take');
+    step(a, 9);
+    expect(a.players[0].z).toBeCloseTo(4);
+    step(a, 13);
+    expect(a.players[0].z).toBeLessThan(3.3);
+    expect(a.players[0].z).toBeGreaterThan(3.1);
+    step(a, 13);
+    expect(a.players[0].alive).toBe(false);
+    expect(a.players[1].alive).toBe(false);
+    expect(a.complete).toBe(true);
+  });
   it('accepts observed changes only after the blackout, not during study', () => {
     const a = create('second-take');
     const original = structuredClone(a.entities);
