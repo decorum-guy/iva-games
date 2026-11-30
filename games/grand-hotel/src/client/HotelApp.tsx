@@ -133,8 +133,8 @@ const GESTURE_NAMES: Record<string, [string, string]> = {
   eat: ['Есть', 'Eat'],
   bow: ['Поклон', 'Bow'],
   forward: ['Шаг', 'Step'],
-  left: ['Налево', 'Turn left'],
-  right: ['Направо', 'Turn right'],
+  left: ['Повернуть налево', 'Turn left'],
+  right: ['Повернуть направо', 'Turn right'],
   wait: ['Пауза', 'Wait'],
 };
 const label = (names: Record<string, [string, string]>, v: string, l: Locale) =>
@@ -1288,6 +1288,19 @@ function GameControls({
   const [guess, setGuess] = useState('');
   const stage = asText(a.data.stage);
   const props = (a.data.ownClip || {}) as CinemaClip;
+  const nearAmmo = a.gameId === 'ricochet' && !!p && a.entities.some(
+    (e) => e.kind === 'pedestal' && Math.hypot(e.x - p.x, e.z - p.z) < 1.05,
+  );
+  const ownSquads = a.gameId === 'full-house'
+    ? a.entities.filter((e) => e.kind === 'squad' && e.owner === v.you)
+    : [];
+  const selectedSquad = (a.data.selected as Record<string, string>)?.[v.you];
+  const selectedSquadAlive = ownSquads.some((e) => e.id === selectedSquad);
+  const cabinDestinations = a.gameId === 'lift'
+    ? [0, 1, 2, 3, 4].map((floor) => ({ floor, count: a.entities.filter(
+      (e) => e.kind === 'passenger' && e.owner === v.you && Number(e.data?.destination) === floor,
+    ).length })).filter((item) => item.count > 0)
+    : [];
   const hold = (key: 'x' | 'z' | 'held', value: number | boolean) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1352,38 +1365,44 @@ function GameControls({
         )}
         {a.gameId === 'ricochet' && (
           <>
-            <p className="hotel-control-goal">{t('Выживайте. Ваша отражённая пуля тоже опасна.', 'Stay alive. Your own reflected bullet can hit you.')}</p>
+            <p className="hotel-control-goal">{t('WASD — идти. Наведите мышь на соперника и нажмите левую кнопку на сцене, чтобы стрелять.', 'WASD to move. Aim at an opponent and left-click the scene to fire.')}</p>
             <p className="hotel-control-title">
-              {t('Барабан', 'Chamber')} <strong>{asNum(p?.data.ammo)}/3</strong>
+              {t('Патроны', 'Bullets')} <strong>{asNum(p?.data.ammo)}/3</strong>
             </p>
-            <button disabled={!p?.alive} onClick={() => act({ kind: 'reload' })}>
+            <button disabled={!p?.alive || !nearAmmo || asNum(p?.data.ammo) >= 3 || asNum(p?.data.reload) > 0} onClick={() => act({ kind: 'reload' })}>
               {asNum(p?.data.reload) > 0
                 ? t('Перезаряжаемся…', 'Reloading…')
-                : t('Перезарядить у стойки · R', 'Reload at a stand · R')}
+                : nearAmmo ? t('Взять патроны · R', 'Reload · R') : t('Подойдите к золотой стойке', 'Move beside a gold ammo stand')}
             </button>
           </>
         )}
         {a.gameId === 'full-house' && (
           <>
             <p className="hotel-control-title">
-              {t('Выберите труппу. Укажите место.', 'Select a troupe. Choose a destination.')}
+              {t('1. Выберите свою труппу. 2. Отправьте её на золотую площадку. Она пойдёт и сразится сама.', '1. Choose your troupe. 2. Send it to a gold stage. It moves and fights on its own.')}
             </p>
             <div className="hotel-action-row">
-              {a.entities
-                .filter((e) => e.kind === 'squad' && e.owner === v.you)
-                .map((e, i) => (
+              {ownSquads.map((e) => (
                   <button
                     key={e.id}
                     className={
-                      (a.data.selected as Record<string, string>)?.[v.you] === e.id
+                      selectedSquad === e.id
                         ? 'selected'
                         : ''
                     }
                     onClick={() => act({ kind: 'select', target: e.id })}
                   >
-                    {t('Труппа', 'Troupe')} {i + 1} · {Math.ceil(asNum(e.data?.health, 1) * 100)}
+                    {t('Труппа', 'Troupe')} {Number(e.id.split('-').at(-1)) + 1} · {Math.ceil(asNum(e.data?.health, 1) * 100)}%
                   </button>
                 ))}
+            </div>
+            <p className="hotel-control-title">{selectedSquadAlive ? t('Куда отправить выбранную труппу?', 'Where should the selected troupe go?') : t('Выберите живую труппу.', 'Choose a surviving troupe.')}</p>
+            <div className="hotel-action-row">
+              {a.entities.filter((e) => e.kind === 'control-point').map((e, i) => (
+                <button key={e.id} disabled={!selectedSquadAlive} onClick={() => act({ kind: 'command', target: selectedSquad, x: e.x, z: e.z })}>
+                  {i === 0 ? t('Левая площадка', 'Left stage') : i === 1 ? t('Центр', 'Centre stage') : t('Правая площадка', 'Right stage')}
+                </button>
+              ))}
             </div>
           </>
         )}
@@ -1426,12 +1445,17 @@ function GameControls({
         )}
         {a.gameId === 'lift' && (
           <>
-            <p className="hotel-control-goal">{t('Тормозите у этажа и дождитесь посадки гостей.', 'Brake at the floor and wait for guests to board.')}</p>
+            <p className="hotel-control-goal">{t('Выберите этаж. У отметки удерживайте тормоз, пока гости не войдут или не выйдут.', 'Choose a floor. Hold the brake at its marker until guests board or leave.')}</p>
             <p className="hotel-control-title">
               {t('Груз', 'Load')}: {asNum(p?.data.weight)}/6{' '}
               <span>
                 {t('Доставлено', 'Delivered')}: {asNum(p?.data.delivered)}
               </span>
+            </p>
+            <p className="hotel-small-note">
+              {cabinDestinations.length
+                ? `${t('В кабине до этажей', 'In the cabin, going to floors')}: ${cabinDestinations.map(({ floor, count }) => `${floor} × ${count}`).join(', ')}`
+                : t('В кабине пока нет гостей. Остановитесь у ожидающих.', 'No passengers aboard. Stop beside waiting guests.')}
             </p>
             <div className="hotel-action-row">
               {[0, 1, 2, 3, 4].map((f) => (
@@ -1584,8 +1608,10 @@ function GameControls({
           <>
             <p className="hotel-control-title">
               {p?.data.covered
-                ? t('Силуэт укрыт', 'Silhouette covered')
-                : t('Поправьте ширму', 'Adjust your screen')}{' '}
+                ? t('Гость полностью в тени — ждите вспышки', 'Guest fully covered — wait for the flash')
+                : asNum(p?.data.shadowX) < asNum(p?.data.targetX)
+                  ? t('Тень левее гостя: сдвиньте ширму вправо', 'Shadow is left of your guest: move the screen right')
+                  : t('Тень правее гостя: сдвиньте ширму влево', 'Shadow is right of your guest: move the screen left')}{' '}
               <span>
                 {t('Вспышка через', 'Flash in')}{' '}
                 {Math.max(0, Math.ceil(asNum(a.data.nextPulse) - a.elapsed))}
@@ -1599,11 +1625,11 @@ function GameControls({
         {a.gameId === 'billiards' && (
           <>
             <p className="hotel-control-title">
-              {t('Защитите свои ворота', 'Defend your goal')} · {asNum(p?.data.blocks)}{' '}
+              {t('Двигайте ракетку стрелками / A D, чтобы отбить шар', 'Move the paddle with arrows / A D to block the ball')} · {asNum(p?.data.blocks)}{' '}
               {t('отбито', 'blocks')}
             </p>
             <button className="hotel-charge" {...hold('held', true)}>
-              {t('Удерживать заряд', 'Hold to charge')}{' '}
+              {t('Дополнительно: зажать и отпустить для сильного удара', 'Optional: hold and release for a stronger hit')}{' '}
               <span style={{ width: `${(asNum(p?.data.charge) / 1.5) * 100}%` }} />
             </button>
           </>
@@ -1612,7 +1638,7 @@ function GameControls({
           <>
             <p className="hotel-control-title">
               {stage === 'plan'
-                ? t('Составьте программу', 'Queue your moves')
+                ? t('Выберите до 4 команд. Шаг — вперёд; поворот не двигает.', 'Queue up to 4 moves. Step goes forward; turning does not move you.')
                 : t('Механизм запущен', 'The machine is running')}{' '}
               · {Math.ceil(asNum(a.data.remaining))}
               {t('с', 's')}

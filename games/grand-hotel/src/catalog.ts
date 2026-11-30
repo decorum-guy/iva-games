@@ -4,10 +4,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'second-take',
     name: t('Второй дубль', 'Second Take'),
-    subtitle: t('У отеля отличная память. А у вас?', 'The hotel remembers. Do you?'),
+    subtitle: t('Запомните предметы и найдите перемены', 'Remember the objects and spot what changed'),
     description: t(
-      'Запомните сцену. Во втором дубле найдите изменившиеся предметы, пока ваше кресло не доехало до пилы.',
-      'Memorise the scene. Find changed objects in its second take before your chair reaches the saw.'
+      'Сначала запомните предметы на сцене. После короткого затемнения нажмите на те, что изменились. Успейте до пилы.',
+      'Remember the objects on stage. After a short blackout, click the ones that changed. Find them before the saw reaches you.'
     ),
     instructions: [
       t(
@@ -19,8 +19,8 @@ export const GAMES: GameDefinition[] = [
         'After the blackout, select only the changed objects.'
       ),
       t(
-        'Верный ответ даёт очко. Три ошибки — кресло уезжает под сцену.',
-        'A correct answer earns a point. Three mistakes send your chair below the stage.'
+        'За верную находку дают очко. После трёх ошибок вы выбываете из раунда.',
+        'Each correct find earns a point. Three mistakes knock you out of the round.'
       ),
     ],
     controls: t('Нажимайте на предметы', 'Click the objects'),
@@ -34,28 +34,28 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'ricochet',
     name: t('Рикошетный зал', 'Ricochet Lounge'),
-    subtitle: t('Зеркала помнят каждую пулю', 'Every bullet finds a reflection'),
+    subtitle: t('Выживите в перестрелке с рикошетами', 'Survive a shootout with ricochets'),
     description: t(
-      'Уклоняйтесь, цельтесь через зеркала и перезаряжайтесь у стойки. Отражённая собственная пуля тоже опасна.',
-      'Dodge, aim through mirrors and reload at the bar. Your own reflected bullet is dangerous too.'
+      'Двигайтесь, стреляйте в соперников и прячьтесь за укрытиями. Пули отскакивают от боковых зеркал и могут попасть в вас.',
+      'Move, shoot at opponents and use cover. Bullets bounce off the side mirrors and can hit you too.'
     ),
     instructions: [
       t(
-        'Двигайтесь и цельтесь. У револьвера три патрона.',
-        'Move and aim. Your revolver holds three rounds.'
+        'WASD — движение. Наведите мышь на соперника и нажмите левую кнопку, чтобы стрелять. Можно удерживать её.',
+        'Move with WASD. Aim the pointer at an opponent and left-click to fire. You can hold the button.'
       ),
       t(
-        'Зеркальная стена отражает пулю один раз. Стреляйте из-за укрытия.',
-        'A mirrored wall reflects a bullet once. Shoot around cover.'
+        'У вас три патрона. Боковое зеркало отражает пулю один раз; берегитесь своего рикошета.',
+        'You have three bullets. A side mirror reflects each bullet once; watch out for your own ricochet.'
       ),
       t(
-        'Перезаряжайтесь у золотой стойки. Выживание важнее числа выстрелов.',
-        'Reload beside a golden stand. Survival matters more than shooting.'
+        'Подойдите к золотой стойке и нажмите R для перезарядки. За попадания и выживание дают очки.',
+        'Stand beside a gold ammo stand and press R to reload. Hits and survival earn points.'
       ),
     ],
     controls: t(
-      'WASD — идти · мышь — цель · удержание — огонь · R — перезарядка',
-      'WASD move · pointer aim · hold fire · R reload'
+      'WASD — идти · мышь — прицел · левая кнопка — огонь · R у стойки — патроны',
+      'WASD move · pointer aim · left-click fire · R at ammo stand reload'
     ),
     skill: t('Прицел и движение', 'Aim & movement'),
     seconds: 40,
@@ -67,26 +67,26 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'full-house',
     name: t('Аншлаг', 'Full House'),
-    subtitle: t('Весь зал — под вашим командованием', 'Command the entire stage'),
+    subtitle: t('Отправьте труппы на золотые площадки', 'Send your troupes to the gold stages'),
     description: t(
-      'Отправляйте три труппы занимать сцены. Они дерутся сами — вы выбираете маршрут, подкрепление и момент отхода.',
-      'Send three troupes to occupy stages. They fight on their own; you choose routes, reinforcements and retreats.'
+      'У вас три маленькие труппы. Отправляйте их на золотые площадки: пока ваши люди стоят там, вы набираете очки. С соперниками они дерутся сами.',
+      'You control three small troupes. Send them to the gold stages to earn points while they hold them. They fight opponents automatically.'
     ),
     instructions: [
       t(
-        'Выберите свою труппу, затем нажмите на место назначения.',
-        'Select your troupe, then click its destination.'
+        'Выберите «Труппа 1», 2 или 3 справа. Затем нажмите на золотую площадку на поле или кнопку её направления.',
+        'Choose Troupe 1, 2 or 3 on the right. Then click a gold stage in the scene or its destination button.'
       ),
       t(
-        'Удерживайте золотые площадки: каждая приносит очки.',
-        'Hold the golden stages to earn points.'
+        'Труппа сама дойдёт до площадки и будет сражаться. Площадка приносит очки, пока вы её удерживаете.',
+        'Your troupe moves and fights on its own. A stage earns points while your troupe holds it.'
       ),
       t(
-        'Красная разметка предупреждает о падающей декорации. Отводите людей.',
-        'Red markings warn of falling scenery. Pull your people out.'
+        'Если появилась красная разметка, отправьте труппу в сторону: туда скоро упадёт декорация.',
+        'When a red mark appears, move your troupe away: scenery will fall there soon.'
       ),
     ],
-    controls: t('Нажать на труппу, затем на сцену', 'Click a troupe, then its destination'),
+    controls: t('Выбрать труппу справа → указать золотую площадку', 'Choose a troupe → send it to a gold stage'),
     skill: t('Стратегия в реальном времени', 'Real-time strategy'),
     seconds: 60,
     rounds: 2,
@@ -97,10 +97,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'chandeliers',
     name: t('Через люстры', 'Chandelier Run'),
-    subtitle: t('Пол сегодня необязателен', 'The floor is optional tonight'),
+    subtitle: t('Пройдите три кольца и приземлитесь', 'Pass three hoops and land'),
     description: t(
-      'Раскачивайтесь на люстрах, отпускайте трос в нужный момент и пройдите кольца по порядку.',
-      'Swing from chandeliers, release at the right moment and pass the hoops in order.'
+      'Зацепитесь за люстру, раскачайтесь и отпустите трос так, чтобы пролететь через три кольца и попасть на дальний балкон.',
+      'Grab a chandelier, swing, then release to pass three hoops and land on the far balcony.'
     ),
     instructions: [
       t('Нажмите на люстру, чтобы зацепить трос.', 'Click a chandelier to attach your cable.'),
@@ -127,10 +127,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'lift',
     name: t('Лифт без страховки', 'Uninsured Lift'),
-    subtitle: t('Ваш этаж. Ваш тормозной путь.', 'Your floor. Your stopping distance.'),
+    subtitle: t('Доставьте гостей на их этажи', 'Deliver guests to their floors'),
     description: t(
-      'Развозите гостей по этажам, планируйте остановки и тормозите заранее. Полная кабина тяжелее пустой.',
-      'Deliver guests, plan stops and brake early. A full cabin is heavier than an empty one.'
+      'Выберите этаж, подвезите к нему кабину и удерживайте тормоз у отметки. Так гости войдут или выйдут. Полная кабина тормозит дольше.',
+      'Choose a floor, move the cabin there and hold the brake at its marker to board or deliver guests. A full cabin takes longer to stop.'
     ),
     instructions: [
       t(
@@ -160,10 +160,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'prompter',
     name: t('Суфлёрская', 'The Prompter Booth'),
-    subtitle: t('Вы знаете что. Друг знает где.', 'You know what. Your friend knows where.'),
+    subtitle: t('Передайте подсказку другу у нужного рычага', 'Tell your teammate which lever to use'),
     description: t(
-      'Спасите спектакль вместе. Подсказка о чужом механизме находится на вашем пульте — передайте её тому, кто может действовать.',
-      'Save the show together. Your desk holds a clue for someone else’s mechanism; tell the person who can operate it.'
+      'У каждого игрока свои рычаги и подсказка для другого. Скажите другу, какой рычаг нажать, а сами слушайте подсказку для своего.',
+      'Each player has their own levers and a clue meant for someone else. Tell your teammate which lever to pull and listen for the clue to yours.'
     ),
     instructions: [
       t(
@@ -193,10 +193,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'waltz',
     name: t('Последний вальс', 'The Last Waltz'),
-    subtitle: t('Не сбейтесь. Под вами пустота.', 'Keep time. There is nothing below.'),
+    subtitle: t('Нажимайте A и D в такт нотам', 'Hit A and D in time with the notes'),
     description: t(
-      'Попадайте в ритм двумя клавишами. Каждая ошибка разбивает часть танцпола; музыка не ждёт.',
-      'Play two keys in time. Every mistake cracks the dance floor; the music will not wait.'
+      'Нажимайте A или D, когда нота касается золотой линии. За пять промахов танцпол под вами ломается.',
+      'Press A or D when its note reaches the gold line. Five misses break your part of the dance floor.'
     ),
     instructions: [
       t(
@@ -220,10 +220,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'shadows',
     name: t('Театр теней', 'Shadow Theatre'),
-    subtitle: t('Свет здесь совсем не тёплый', 'This light will not warm you'),
+    subtitle: t('Спрячьте силуэт за тенью ширмы', 'Hide your silhouette in the screen’s shadow'),
     description: t(
-      'Переставляйте ширмы между лампой и своим силуэтом. Во время вспышки ваша тень должна полностью скрыть гостя.',
-      'Move screens between the lamp and your silhouette. Your shadow must cover the guest when the light flashes.'
+      'Передвигайте свою ширму так, чтобы её тень закрыла вашего гостя до вспышки лампы.',
+      'Move your screen until its shadow covers your guest before the lamp flashes.'
     ),
     instructions: [
       t(
@@ -240,7 +240,7 @@ export const GAMES: GameDefinition[] = [
       ),
     ],
     controls: t(
-      'WASD / стрелки — ширма · нажать в своей зоне — передвинуть',
+      'WASD / стрелки — двигать ширму · нажать в своей зоне — поставить',
       'WASD / arrows move screen · click your area to reposition'
     ),
     skill: t('Пространственное мышление', 'Spatial reasoning'),
@@ -253,16 +253,16 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'billiards',
     name: t('Бильярд навылет', 'Last Pocket'),
-    subtitle: t('Луза — это ваше место', 'Your seat is the pocket'),
+    subtitle: t('Отбивайте шар от своих ворот', 'Keep the ball out of your pocket'),
     description: t(
-      'Закрывайте свои ворота ракеткой, заряжайте удар и отправляйте шар к друзьям. Два пропущенных — площадка исчезает.',
-      'Defend your pocket, charge a strike and send the ball at your friends. Concede twice and your platform disappears.'
+      'Двигайте ракетку вдоль своих ворот и отбивайте шар. Пропустите дважды — вы выбываете.',
+      'Move your paddle along your pocket and hit the ball away. Concede two goals and you are out.'
     ),
     instructions: [
       t('Передвигайте ракетку вдоль своих ворот.', 'Move your paddle across your goal.'),
       t(
-        'Удерживайте удар, затем отпустите перед касанием шара.',
-        'Hold to charge, then release just before ball contact.'
+        'Ракетка отбивает шар сама при касании. Дополнительно можно зажать пробел и отпустить для сильного удара.',
+        'Your paddle blocks the ball on contact. You can also hold and release Space for a stronger hit.'
       ),
       t(
         'После двух пропущенных ваши ворота станут стеной. Остальные продолжают.',
@@ -283,23 +283,23 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'ballet',
     name: t('Заводной балет', 'Clockwork Ballet'),
-    subtitle: t('Четыре команды. Никаких извинений.', 'Four commands. No apologies.'),
+    subtitle: t('Составьте четыре команды для танцора', 'Queue four moves for your dancer'),
     description: t(
-      'Запрограммируйте танцора на четыре действия. Затем все планы исполняются одновременно среди движущихся декораций.',
-      'Program four moves. Everyone’s plans execute at once among moving stage machinery.'
+      'Выберите танцору четыре действия. После отсчёта он выполнит их по порядку; заходите на золотые клетки и избегайте красных.',
+      'Queue four moves for your dancer. After the countdown they run in order; step onto gold tiles and avoid red ones.'
     ),
     instructions: [
       t(
-        'За 8 секунд составьте четыре команды: вперёд, влево, вправо, прыжок или пауза.',
-        'In 8 seconds queue four commands: forward, left, right, jump or wait.'
+        'За 8 секунд выберите до четырёх команд. «Шаг» идёт вперёд; «Повернуть» только меняет направление.',
+        'In 8 seconds queue up to four moves. Step goes forward; Turn only changes your direction.'
       ),
       t(
-        'За следующие 7 секунд танцоры исполнят всё одновременно.',
-        'During the next 7 seconds everyone executes their plans.'
+        'Следующие 7 секунд танцор выполняет команды по порядку. Затем вы выбираете новый план.',
+        'For the next 7 seconds the dancer runs the moves in order. Then you choose a new plan.'
       ),
       t(
-        'Посещайте золотые клетки, обходите опасные. В раунде три цикла.',
-        'Visit golden tiles and avoid hazards. Each round has three cycles.'
+        'Заходите на золотые клетки и избегайте красных. За раунд план составляется трижды.',
+        'Step onto gold tiles and avoid red ones. You make three plans each round.'
       ),
     ],
     controls: t('Четыре карточки команд · отмена последней', 'Four command cards · undo last'),
@@ -313,10 +313,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'banquet',
     name: t('Последний банкет', 'The Last Banquet'),
-    subtitle: t('Один стол. Слишком много амбиций.', 'One table. Too many ambitions.'),
+    subtitle: t('Постройте башню, которая устоит', 'Build a tower that stays standing'),
     description: t(
-      'Стройте башню из фарфора на общем столе. Масса наклоняет стол, а соседний чайник может испортить ваш сервиз.',
-      'Stack china on a shared table. Weight tilts it; a neighbour’s teapot can ruin your service.'
+      'Выберите посуду и нажмите в своём секторе стола, чтобы поставить её. Чем выше и тяжелее башня, тем легче она падает.',
+      'Choose a dish and click your part of the table to place it. Taller, heavier towers are easier to knock over.'
     ),
     instructions: [
       t(
@@ -343,10 +343,10 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'silent-cinema',
     name: t('Немое кино', 'Silent Cinema'),
-    subtitle: t('Покажите. Пока плёнка цела.', 'Show it before the film tears'),
+    subtitle: t('Покажите свой сюжет и угадайте чужой', 'Act out your prompt and guess another'),
     description: t(
-      'Соберите короткую пантомиму из жестов и реквизита, затем разгадайте фильм другого игрока. Все снимают и угадывают одновременно.',
-      'Make a short pantomime using gestures and props, then decipher another player’s film. Everyone creates and guesses at once.'
+      'По своему секретному заданию выберите реквизит и жесты. Затем посмотрите фильм другого игрока и напишите, что он показывает.',
+      'Use props and gestures to show your secret prompt. Then watch another player’s film and type what they are acting out.'
     ),
     instructions: [
       t(
