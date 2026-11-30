@@ -162,17 +162,17 @@ export const GAMES: GameDefinition[] = [
     name: t('Суфлёрская', 'The Prompter Booth'),
     subtitle: t('Передайте подсказку другу у нужного рычага', 'Tell your teammate which lever to use'),
     description: t(
-      'У каждого игрока свои рычаги и подсказка для другого. Скажите другу, какой рычаг нажать, а сами слушайте подсказку для своего.',
-      'Each player has their own levers and a clue meant for someone else. Tell your teammate which lever to pull and listen for the clue to yours.'
+      'У каждого свои рычаги. Если вам досталась карточка, нажмите её, чтобы передать подсказку указанному игроку. Когда подсказка придёт вам, нажмите названный рычаг на золотой метке.',
+      'Each player has their own levers. Click your cue card to send its clue to the named teammate. When you receive a clue, pull the named lever at the gold mark.'
     ),
     instructions: [
       t(
-        'Читайте личную карточку и сообщайте указание нужному игроку.',
-        'Read your private cue and relay it to its operator.'
+        'Карточка для другого игрока: нажмите её, чтобы отправить подсказку. Свои рычаги пока не трогайте.',
+        'A card for another player? Click it to send the clue. Leave your own levers alone for now.'
       ),
       t(
-        'Нажимайте только нужный рычаг. Ошибки закрывают сцену и ранят актёров.',
-        'Operate the correct lever. Mistakes obscure the stage and injure actors.'
+        'Получили подсказку для себя? Нужный рычаг подсветится. Нажмите его, когда откроется золотая метка. Ошибка ранит актёра.',
+        'Received a clue for yourself? The matching lever lights up. Pull it when the gold mark opens. A mistake hurts the actor.'
       ),
       t(
         'Аварийная остановка даётся одна на сценку. Призраки продолжают подсказывать.',
@@ -180,8 +180,8 @@ export const GAMES: GameDefinition[] = [
       ),
     ],
     controls: t(
-      'Личные рычаги · карточка — передать подсказку · стоп — 3 секунды',
-      'Your levers · cue card relay · emergency stop 3 seconds'
+      'Нажать карточку — передать · нажать свой рычаг по подсказке · стоп — 3 секунды',
+      'Click card to send · click your named lever · emergency stop for 3 seconds'
     ),
     skill: t('Коммуникация и кооперация', 'Communication & cooperation'),
     seconds: 45,
@@ -231,8 +231,8 @@ export const GAMES: GameDefinition[] = [
         'Move the screen left/right and toward/away from the lamp.'
       ),
       t(
-        'Смотрите на проекцию. При смене лампы прежнее укрытие не спасёт.',
-        'Watch the projection. A new lamp position changes the safe cover.'
+        'Рамка вашего цвета — гость, бирюзовая — тень ширмы. Совместите их. При смене лампы тень сдвинется.',
+        'Your colour marks the guest; turquoise marks the screen shadow. Overlap them. The shadow moves when the lamp changes.'
       ),
       t(
         'На вспышке силуэт должен оказаться внутри тени. Три ожога — конец.',
@@ -259,10 +259,10 @@ export const GAMES: GameDefinition[] = [
       'Move your paddle along your pocket and hit the ball away. Concede two goals and you are out.'
     ),
     instructions: [
-      t('Передвигайте ракетку вдоль своих ворот.', 'Move your paddle across your goal.'),
+      t('У вас есть 3 секунды до первого удара. Передвиньте ракетку вдоль подсвеченных ворот.', 'You have 3 seconds before the first serve. Move your paddle along your highlighted goal.'),
       t(
-        'Ракетка отбивает шар сама при касании. Дополнительно можно зажать пробел и отпустить для сильного удара.',
-        'Your paddle blocks the ball on contact. You can also hold and release Space for a stronger hit.'
+        'Стрелка у шара показывает направление. Ракетка отбивает шар сама при касании; пробел можно зажать и отпустить для сильного удара.',
+        'The arrow shows the ball direction. Your paddle blocks on contact; hold and release Space for a stronger hit.'
       ),
       t(
         'После двух пропущенных ваши ворота станут стеной. Остальные продолжают.',
@@ -302,7 +302,7 @@ export const GAMES: GameDefinition[] = [
         'Step onto gold tiles and avoid red ones. You make three plans each round.'
       ),
     ],
-    controls: t('Четыре карточки команд · отмена последней', 'Four command cards · undo last'),
+    controls: t('Четыре команды · Backspace стирает последнюю', 'Four moves · Backspace removes the last one'),
     skill: t('Планирование последовательностей', 'Sequence planning'),
     seconds: 45,
     rounds: 2,

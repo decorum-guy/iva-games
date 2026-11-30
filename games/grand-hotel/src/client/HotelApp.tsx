@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { GAMES, HOTEL_RULES, STANDARD_PLAYLIST, gameDefinition } from '../catalog';
 import { applyHotelAction, createHotelState, getHotelView, setHotelInput } from '../engine';
 import { COLORS, neutralInput } from '../game-utils';
-import { BALLET_COMMANDS, CINEMA_GESTURES, CINEMA_PROPS } from '../games/cognitive';
+import { CINEMA_GESTURES, CINEMA_PROPS } from '../games/cognitive';
 import type { CinemaClip, RhythmNote } from '../games/cognitive';
 import { CHANDELIER_HAND_HEIGHT } from '../games/physical';
 import type {
@@ -583,6 +583,11 @@ function Hotel({
       if (e.repeat) return;
       const v = viewRef.current;
       if (v.phase !== 'playing') return;
+      if (v.arena.gameId === 'ballet' && code === 'Backspace') {
+        e.preventDefault();
+        if (v.arena.data.stage === 'plan') actRef.current({ kind: 'undo' });
+        return;
+      }
       if (v.arena.gameId === 'waltz' && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(code))
         actRef.current({ kind: 'beat', value: ['KeyA', 'ArrowLeft'].includes(code) ? 0 : 1 });
       if (v.arena.gameId === 'ricochet' && code === 'KeyR') actRef.current({ kind: 'reload' });
@@ -974,35 +979,28 @@ function Hotel({
           {view.phase === 'playing' && (
             <>
               <div className="hotel-roster">
-                {view.roster.map((p) => {
-                  const state = view.arena.players.find((x) => x.id === p.participantId);
-                  return (
-                    <div
+                {own && <div className={`hotel-guest you ${!own.alive ? 'out' : ''}`}>
+                  <i style={{ background: COLORS[own.seat % 6] }} />
+                  <span>{t('ВЫ', 'YOU')}</span>
+                  <strong>{view.arena.gameId === 'chandeliers' && own.data.finished
+                    ? `${word(locale, 'Финиш', 'Finish')} ${Math.round(asNum(own.data.finishTime))}${word(locale, 'с', 's')}`
+                    : Math.round(own.score)}</strong>
+                  <em>{own.alive ? '♥'.repeat(Math.max(0, Math.min(5, Math.ceil(own.health)))) : '✝'}</em>
+                </div>}
+                {view.roundIndex === 0 && view.arena.elapsed < 3.5 && view.roster
+                  .filter((p) => p.participantId !== view.you)
+                  .map((p) => {
+                    const state = view.arena.players.find((x) => x.id === p.participantId);
+                    return <div
                       key={p.participantId}
-                      className={`hotel-guest ${state && !state.alive ? 'out' : ''} ${p.participantId === view.you ? 'you' : ''}`}
+                      className={`hotel-guest ${state && !state.alive ? 'out' : ''}`}
+                      style={{ opacity: Math.max(0, Math.min(1, (3.5 - view.arena.elapsed) / 1.2)) }}
                     >
                       <i style={{ background: COLORS[p.seatIndex % 6] }} />
-                      <span>
-                        {guestName(view, p.participantId, locale)}
-                        {p.controller.kind === 'bot' && <small>{t('БОТ', 'BOT')}</small>}
-                      </span>
-                      <strong>
-                        {state
-                          ? view.arena.gameId === 'chandeliers' && state.data.finished
-                            ? `${word(locale, 'Финиш', 'Finish')} ${Math.round(asNum(state.data.finishTime))}${word(locale, 'с', 's')}`
-                            : Math.round(state.score)
-                          : '—'}
-                      </strong>
-                      {state && (
-                        <em>
-                          {state.alive
-                            ? '♥'.repeat(Math.max(0, Math.min(5, Math.ceil(state.health))))
-                            : '✝'}
-                        </em>
-                      )}
-                    </div>
-                  );
-                })}
+                      <span>{guestName(view, p.participantId, locale)}</span>
+                      <strong>{state ? Math.round(state.score) : '—'}</strong>
+                    </div>;
+                  })}
               </div>
               <GameControls
                 view={view}
@@ -1668,22 +1666,26 @@ function GameControls({
                 </span>
               ))}
             </div>
-            <div className="hotel-action-row">
-              {BALLET_COMMANDS.map((cmd) => (
-                <button
-                  key={cmd}
-                  disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
-                  onClick={() => act({ kind: 'program', target: cmd })}
-                >
-                  {label(GESTURE_NAMES, cmd, l)}
-                </button>
-              ))}
-              <button
-                disabled={stage !== 'plan' || !((p?.data.plan as string[]) || []).length}
-                onClick={() => act({ kind: 'undo' })}
-              >
-                {t('Отменить', 'Undo')}
-              </button>
+            <div className="hotel-ballet-backspace">
+              <button disabled={stage !== 'plan' || !((p?.data.plan as string[]) || []).length}
+                onClick={() => act({ kind: 'undo' })} aria-label={t('Стереть последнюю команду', 'Remove last command')}
+                title="Backspace">⌫ <span>Backspace</span></button>
+            </div>
+            <div className="hotel-ballet-pad">
+              <button disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
+                onClick={() => act({ kind: 'program', target: 'forward' })}>↑ <span>{t('Шаг', 'Step')}</span></button>
+              <div className="hotel-ballet-turns">
+                <button disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
+                  onClick={() => act({ kind: 'program', target: 'left' })}>← <span>{t('Влево', 'Left')}</span></button>
+                <button disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
+                  onClick={() => act({ kind: 'program', target: 'right' })}>→ <span>{t('Вправо', 'Right')}</span></button>
+              </div>
+              <button disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
+                onClick={() => act({ kind: 'program', target: 'jump' })}>{t('Прыжок', 'Jump')}</button>
+              <button disabled={stage !== 'plan' || !p?.alive || (p.data.plan as string[]).length === 4}
+                onClick={() => act({ kind: 'program', target: 'wait' })}>{t('Пауза', 'Pause')}</button>
+              <button disabled={stage !== 'plan' || !((p?.data.plan as string[]) || []).length}
+                onClick={() => act({ kind: 'undo' })}>{t('Отменить', 'Undo')}</button>
             </div>
           </>
         )}
@@ -1926,7 +1928,7 @@ function Results({
   const max = Math.max(...Object.values(v.scores));
   const winners = sorted.filter((p) => Math.abs(v.scores[p.participantId] - max) < 0.0001);
   return (
-    <section className="hotel-phase-panel hotel-results">
+    <section className={`hotel-phase-panel hotel-results ${round && v.arena.gameId === 'second-take' && v.arena.events.some((event) => event.type === 'saw') ? 'hotel-saw-impact-result' : ''}`}>
       <p className="hotel-eyebrow">
         {final
           ? t('НАСТУПИЛО УТРО', 'MORNING HAS COME')

@@ -339,7 +339,8 @@ const ricochet: GameModule = {
         moveZ: clamp(-(target.x - p.x) * 0.3 * side, -1, 1),
         aimX: target.x + target.vx * 0.12,
         aimZ: target.z + target.vz * 0.12,
-        held: a.elapsed > 1.5,
+        // Give a first-time guest a few seconds to read the room and fire.
+        held: a.elapsed > 5,
       },
     };
   },
@@ -1248,6 +1249,7 @@ const lift: GameModule = {
 };
 
 // BILLIARDS — radial paddles, charged release and genuinely colliding balls.
+const BILLIARDS_FIRST_SERVE_AT = 3;
 interface BilliardBall {
   id: string;
   x: number;
@@ -1382,6 +1384,8 @@ const billiards: GameModule = {
     for (let k = 0; k < count; k++) {
       const h = dt / count;
       for (const b of d.balls) {
+        // Let a new guest find their paddle and see the ball's starting direction.
+        if (a.elapsed < BILLIARDS_FIRST_SERVE_AT) continue;
         b.cooldown = Math.max(0, b.cooldown - h);
         b.x += b.vx * h;
         b.z += b.vz * h;

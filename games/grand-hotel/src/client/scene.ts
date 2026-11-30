@@ -82,6 +82,12 @@ export class HotelScene {
   private banquetGuideEdge?: THREE.LineLoop;
   private balletRoute?: THREE.Line;
   private balletFacing?: THREE.ArrowHelper;
+  private prompterLeverGuide?: THREE.Mesh;
+  private shadowTargetGuide?: THREE.Line;
+  private shadowCastGuide?: THREE.Line;
+  private billiardsGoalGuide?: THREE.Mesh;
+  private billiardsPaddleGuide?: THREE.Mesh;
+  private billiardsBallGuide?: THREE.ArrowHelper;
   private readonly props = new Map<string, PropRecord>();
   private readonly guests = new Map<string, GuestRecord>();
   private readonly raycaster = new THREE.Raycaster();
@@ -256,7 +262,7 @@ export class HotelScene {
     this.burstList.length = 0;
   }
   get needsRender(): boolean {
-    return this.renderRequested;
+    return this.renderRequested || this.burstList.length > 0;
   }
   resize(): void {
     if (this.disposed) return;
@@ -345,6 +351,11 @@ export class HotelScene {
     if (gameId === 'lift') {
       this.camera.position.set(8, 9.5, 18);
       this.camera.lookAt(0, 2.5, 0);
+    } else if (gameId === 'second-take') {
+      // Look straight down the chair rails. An oblique camera makes a blade
+      // directly in front of a guest appear to be beside the next chair.
+      this.camera.position.set(0, 14.5, 17.8);
+      this.camera.lookAt(0, 1.05, 0);
     } else if (gameId === 'shadows') {
       this.camera.position.set(7.4, 11.2, 16.4);
       this.camera.lookAt(0, 1.1, -0.4);
@@ -370,9 +381,112 @@ export class HotelScene {
     this.banquetGuideEdge = undefined;
     this.balletRoute = undefined;
     this.balletFacing = undefined;
+    this.prompterLeverGuide = undefined;
+    this.shadowTargetGuide = undefined;
+    this.shadowCastGuide = undefined;
+    this.billiardsGoalGuide = undefined;
+    this.billiardsPaddleGuide = undefined;
+    this.billiardsBallGuide = undefined;
   }
   private updateGuidance(view: HotelView): void {
     const own = view.arena.players.find((p) => p.id === view.you);
+    if (view.arena.gameId === 'prompter' && own) {
+      if (!this.prompterLeverGuide) {
+        this.prompterLeverGuide = new THREE.Mesh(
+          new THREE.RingGeometry(0.48, 0.61, 36),
+          new THREE.MeshBasicMaterial({ color: COLORS[own.seat % COLORS.length], side: THREE.DoubleSide,
+            transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }),
+        );
+        this.prompterLeverGuide.rotation.x = -Math.PI / 2;
+        this.guidance.add(this.prompterLeverGuide);
+      }
+      // Only the delivered, addressed message may identify the correct lever.
+      const messages = Array.isArray(view.arena.data.messages) ? view.arena.data.messages : [];
+      const message = messages.find((item) => !!item && typeof item === 'object'
+        && (item as { to?: string }).to === view.you) as { lever?: string } | undefined;
+      const leverList = Array.isArray(view.arena.data.levers) ? view.arena.data.levers : [];
+      const ownLever = leverList.some((item) => !!item && typeof item === 'object'
+        && (item as { id?: string; owner?: string }).id === message?.lever
+        && (item as { owner?: string }).owner === view.you);
+      const lever = ownLever && view.arena.entities.find((e) => e.id === message?.lever);
+      this.prompterLeverGuide.visible = !!lever && own.alive && view.phase === 'playing';
+      if (lever) this.prompterLeverGuide.position.set(lever.x, 0.09, lever.z);
+    }
+    if (view.arena.gameId === 'shadows' && own) {
+      const makeFrame = (color: string) => new THREE.Line(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 }),
+      );
+      if (!this.shadowTargetGuide) {
+        this.shadowTargetGuide = makeFrame(COLORS[own.seat % COLORS.length]);
+        this.shadowCastGuide = makeFrame('#55e0d0');
+        this.guidance.add(this.shadowTargetGuide, this.shadowCastGuide);
+      }
+      const projection = view.arena.entities.find((e) => e.kind === 'projection' && e.owner === view.you);
+      const frame = (line: THREE.Line, x: number, width: number, z: number) => {
+        const half = width / 2;
+        line.geometry.setFromPoints([
+          new THREE.Vector3(x - half, 0.1, z), new THREE.Vector3(x + half, 0.1, z),
+          new THREE.Vector3(x + half, 2.05, z), new THREE.Vector3(x - half, 2.05, z),
+          new THREE.Vector3(x - half, 0.1, z),
+        ]);
+        line.geometry.computeBoundingSphere();
+      };
+      this.shadowTargetGuide.visible = !!projection && own.alive && view.phase === 'playing';
+      this.shadowCastGuide!.visible = this.shadowTargetGuide.visible;
+      if (projection) {
+        frame(this.shadowTargetGuide, own.x, 0.48, -2.75);
+        frame(this.shadowCastGuide!, projection.x, projection.sx ?? 1, -2.7);
+      }
+    }
+    if (view.arena.gameId === 'billiards' && own) {
+      const color = COLORS[own.seat % COLORS.length];
+      if (!this.billiardsGoalGuide) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(25 * 2 * 3), 3));
+        const indices: number[] = [];
+        for (let i = 0; i < 24; i++) {
+          const j = i * 2;
+          indices.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
+        }
+        geometry.setIndex(indices);
+        this.billiardsGoalGuide = new THREE.Mesh(geometry,
+          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true,
+            opacity: 0.48, depthTest: false, depthWrite: false }));
+        this.billiardsPaddleGuide = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.91, 32),
+          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true,
+            opacity: 0.95, depthTest: false, depthWrite: false }));
+        this.billiardsPaddleGuide.rotation.x = -Math.PI / 2;
+        this.billiardsBallGuide = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1),
+          new THREE.Vector3(), 1.3, '#fff4c7', 0.32, 0.19);
+        (this.billiardsBallGuide.line.material as THREE.Material).depthTest = false;
+        (this.billiardsBallGuide.cone.material as THREE.Material).depthTest = false;
+        this.guidance.add(this.billiardsGoalGuide, this.billiardsPaddleGuide, this.billiardsBallGuide);
+      }
+      const sector = Math.PI * 2 / view.arena.players.length;
+      const positions = this.billiardsGoalGuide.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i <= 24; i++) {
+        const angle = own.seat * sector + (i / 24 - 0.5) * sector;
+        positions.setXYZ(i * 2, Math.sin(angle) * 4.46, 0.31, Math.cos(angle) * 4.46);
+        positions.setXYZ(i * 2 + 1, Math.sin(angle) * 4.82, 0.31, Math.cos(angle) * 4.82);
+      }
+      positions.needsUpdate = true;
+      this.billiardsGoalGuide.geometry.computeBoundingSphere();
+      const paddle = view.arena.entities.find((e) => e.id === `paddle-${view.you}`);
+      this.billiardsPaddleGuide!.visible = !!paddle && own.alive && view.phase === 'playing';
+      this.billiardsGoalGuide.visible = own.alive && view.phase === 'playing';
+      if (paddle) this.billiardsPaddleGuide!.position.set(paddle.x, 0.35, paddle.z);
+      const ball = view.arena.entities.find((e) => e.kind === 'ball');
+      const vx = ball ? tNumber(ball.data, 'vx') : 0;
+      const vz = ball ? tNumber(ball.data, 'vz') : 0;
+      this.billiardsBallGuide!.visible = !!ball && view.phase === 'playing' && Math.hypot(vx, vz) > 0.01;
+      if (ball) {
+        // A short direction cue uses current public velocity, never a future bounce.
+        this.billiardsBallGuide!.position.set(ball.x, 0.4, ball.z);
+        if (Math.hypot(vx, vz) > 0.01)
+          this.billiardsBallGuide!.setDirection(new THREE.Vector3(vx, 0, vz).normalize());
+      }
+    }
     if (view.arena.gameId === 'banquet' && own) {
       const segments = 32;
       if (!this.banquetGuide) {
@@ -788,7 +902,7 @@ export class HotelScene {
       root.position.y += Math.sin(this.time * 6) * 0.008;
   }
   private guestCaption(p: GamePlayer, you: string): string {
-    return `${p.id === you ? '◆ ' : ''}${p.name}${p.bot ? (this.locale === 'ru' ? ' · бот' : ' · bot') : ''}`;
+    return p.id === you ? (this.locale === 'ru' ? '◆ ВЫ' : '◆ YOU') : p.name;
   }
   private updateGuest(record: GuestRecord, p: GamePlayer, dt: number, view: HotelView): void {
     const { rig } = record;
@@ -878,12 +992,13 @@ export class HotelScene {
       rig.leftLeg.rotation.x = -1.2;
       rig.rightLeg.rotation.x = -1.2;
       rig.body.position.y = -0.12;
-      if (view.arena.gameId === 'second-take' && p.alive) {
-        // Hands stay on the armrests instead of spreading into a victory pose.
+      if (view.arena.gameId === 'second-take') {
+        // Hands stay on the armrests, including when the saw hits.
         rig.leftArm.rotation.x = -0.65;
         rig.rightArm.rotation.x = -0.65;
         rig.leftArm.rotation.z = -0.12;
         rig.rightArm.rotation.z = 0.12;
+        if (!p.alive) rig.body.rotation.x = 0.35;
       }
     }
     if (pose === 'eat') {
@@ -924,26 +1039,43 @@ export class HotelScene {
     if (!p.alive) {
       record.deadFor += dt;
       const fall = this.reducedMotion ? 1 : Math.min(1, record.deadFor * 3);
-      rig.body.rotation.z = fall * Math.PI * 0.47;
-      rig.body.position.y = 0.18 * fall;
-      rig.leftArm.rotation.z = -0.9;
-      rig.rightArm.rotation.z = 1.4;
-      rig.leftLeg.rotation.x = -0.35;
-      rig.rightLeg.rotation.x = 0.6;
+      if (view.arena.gameId === 'second-take') {
+        rig.body.rotation.z = 0;
+        rig.body.rotation.x = fall * 0.4;
+        rig.body.position.y = -0.12 - fall * 0.08;
+        rig.leftArm.rotation.x = -0.65;
+        rig.rightArm.rotation.x = -0.65;
+        rig.leftArm.rotation.z = -0.12;
+        rig.rightArm.rotation.z = 0.12;
+        rig.leftLeg.rotation.x = -1.2;
+        rig.rightLeg.rotation.x = -1.2;
+      } else {
+        rig.body.rotation.z = fall * Math.PI * 0.47;
+        rig.body.position.y = 0.18 * fall;
+        rig.leftArm.rotation.z = -0.9;
+        rig.rightArm.rotation.z = 1.4;
+        rig.leftLeg.rotation.x = -0.35;
+        rig.rightLeg.rotation.x = 0.6;
+      }
       rig.ring.visible = false;
       if (view.arena.gameId === 'prompter') {
         rig.body.position.y = 0.2 + Math.sin(this.time * 2) * 0.08;
         rig.body.rotation.z = 0;
-        rig.ring.visible = true;
+        rig.ring.visible = p.id === view.you;
       }
     } else {
       record.deadFor = 0;
-      rig.ring.visible = true;
+      rig.ring.visible = p.id === view.you;
     }
-    rig.ring.scale.setScalar(p.id === view.you ? 1.15 : 1);
+    rig.ring.scale.setScalar(1.4);
     rig.shadow.visible = p.y < 0.5;
     record.label.position.set(0, (p.alive ? 1.92 : 1.25) / (view.arena.gameId === 'lift' ? 0.78 : 1), 0);
-    record.label.visible = view.arena.gameId !== 'silent-cinema' || p.data.hidden !== true;
+    const introductionOpacity = view.roundIndex === 0
+      ? clamp((3.5 - view.arena.elapsed) / 1.2, 0, 1)
+      : 0;
+    record.label.visible = (p.id === view.you || introductionOpacity > 0)
+      && (view.arena.gameId !== 'silent-cinema' || p.data.hidden !== true);
+    record.label.material.opacity = p.id === view.you ? 1 : introductionOpacity;
     rig.root.visible = p.data.hidden !== true;
     if (view.arena.gameId === 'ricochet' && p.alive) {
       rig.rightArm.rotation.x = -1.15;
@@ -994,15 +1126,19 @@ export class HotelScene {
   private burst(type: string, p: GamePlayer | undefined): void {
     if (this.reducedMotion || !p) return;
     const group = new THREE.Group();
-    group.position.set(p.x, Math.max(0.1, p.y) + 0.7, p.z);
-    const bad = /fall|death|hit|break|crash|wrong|damage/.test(type),
+    const sawHit = type === 'saw' && this.gameId === 'second-take';
+    group.position.set(p.x, sawHit ? 0.95 : Math.max(0.1, p.y) + 0.7, sawHit ? 2.05 : p.z);
+    const bad = sawHit || /fall|death|hit|break|crash|wrong|damage/.test(type),
       color = bad ? HOTEL_PALETTE.red : HOTEL_PALETTE.lightGold;
-    for (let i = 0; i < 9; i++) {
-      const spark = this.art.diamond(group, [0, 0, 0], [SPARK_SIZE, SPARK_SIZE, SPARK_SIZE], color);
+    const count = sawHit ? 36 : 9;
+    const size = sawHit ? 0.14 : SPARK_SIZE;
+    for (let i = 0; i < count; i++) {
+      const spark = this.art.diamond(group, [0, 0, 0], [size, size, size], color);
       spark.userData.index = i;
+      spark.userData.baseSize = size;
     }
     this.effects.add(group);
-    this.burstList.push({ group, age: 0, startedAt: this.time, lifetime: 0.7, type });
+    this.burstList.push({ group, age: 0, startedAt: this.time, lifetime: sawHit ? 1.1 : 0.7, type });
     while (this.burstList.length > 12) {
       const old = this.burstList.shift()!;
       this.effects.remove(old.group);
@@ -1022,8 +1158,15 @@ export class HotelScene {
       this.banquetTiltZ = tNumber(table?.data, 'tiltZ');
     }
     if (this.phaseId !== view.phaseId) {
+      const sawImpactTransition = this.phaseId.endsWith(':playing')
+        && view.phase === 'round-result'
+        && view.arena.gameId === 'second-take'
+        && view.arena.events.some((event) => event.type === 'saw' && event.id > this.eventSeq);
       this.phaseId = view.phaseId;
-      this.eventSeq = view.arena.eventSeq;
+      // This fatal event and the result arrive in the same authoritative
+      // update. Keep it once so the saw impact is not swallowed by the phase
+      // reset; normal transitions still discard old events on reconnect.
+      if (!sawImpactTransition) this.eventSeq = view.arena.eventSeq;
       for (const g of this.guests.values()) g.deadFor = 0;
     }
     const currentEntities = new Set<string>();
@@ -1071,6 +1214,17 @@ export class HotelScene {
           saw.scale.setScalar(0.9);
           // The blade belongs to the room, not the moving guest/chair rig.
           saw.position.set(p.x, 0, 2.05);
+          const rails = new THREE.Group();
+          for (const side of [-0.33, 0.33]) {
+            const rail = new THREE.Mesh(
+              new THREE.BoxGeometry(0.055, 0.025, 2.05),
+              new THREE.MeshBasicMaterial({ color: '#c6a360' }),
+            );
+            rail.position.set(side, 0.035, 1.03);
+            rails.add(rail);
+          }
+          saw.add(rails);
+          saw.userData.chairRails = rails;
           this.dynamic.add(saw);
           rig.root.userData.fixedSaw = saw;
         }
@@ -1081,8 +1235,7 @@ export class HotelScene {
           p.id === view.you ? '#1b3039' : '#101923',
           1.7,
         );
-        // Guest names are HUD annotations; projection screens must not cut
-        // their text. Prop captions still use the scene's ordinary depth test.
+        // The local marker must stay readable in front of the scene.
         label.material.depthTest = false;
         if (view.arena.gameId === 'lift') label.scale.divideScalar(0.78);
         rig.root.add(label);
@@ -1126,14 +1279,15 @@ export class HotelScene {
         continue;
       }
       burst.group.children.forEach((spark, j) => {
-        const a = (j / 9) * Math.PI * 2,
-          r = burst.age * 1.5;
+        const a = (j / burst.group.children.length) * Math.PI * 2,
+          r = burst.age * (burst.type === 'saw' ? 2.6 : 1.5);
         spark.position.set(
           Math.sin(a) * r,
           Math.sin(a * 2) * r + burst.age - 3 * burst.age * burst.age,
           Math.cos(a) * r,
         );
-        spark.scale.setScalar(SPARK_SIZE * (1 - burst.age / burst.lifetime));
+        spark.scale.setScalar(Number(spark.userData.baseSize ?? SPARK_SIZE)
+          * Math.max(0, 1 - burst.age / burst.lifetime));
       });
     }
     const dust = this.scene.getObjectByName('hotel-dust');
@@ -1161,7 +1315,16 @@ export class HotelScene {
   }
   private removeGuest(record: GuestRecord): void {
     this.dynamic.remove(record.rig.root);
-    if (record.fixedSaw) this.dynamic.remove(record.fixedSaw);
+    if (record.fixedSaw) {
+      const rails = record.fixedSaw.userData.chairRails as THREE.Group | undefined;
+      rails?.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          node.geometry.dispose();
+          if (node.material instanceof THREE.Material) node.material.dispose();
+        }
+      });
+      this.dynamic.remove(record.fixedSaw);
+    }
     this.art.releaseLabel(record.label);
   }
   private removeProp(record: PropRecord): void {

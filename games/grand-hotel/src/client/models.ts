@@ -1071,10 +1071,10 @@ export class HotelArt {
       if (kind === 'saw') {
         // Keep the motor fixed while the blade turns in the vertical plane
         // facing the approaching chair.
-        this.box(g, [0, 0.3, -0.22], [0.18, 0.6, 0.22], HOTEL_PALETTE.charcoal, 0.65);
+        this.box(g, [0, 0.57, -0.22], [0.18, 1.14, 0.22], HOTEL_PALETTE.charcoal, 0.65);
         const wheel = new THREE.Group();
         wheel.name = 'saw-wheel';
-        wheel.position.y = 0.55;
+        wheel.position.y = 1.05;
         g.add(wheel);
         const disk = this.cylinder(wheel, [0, 0, 0], 0.47, 0.47, 0.055, '#a4b0b2', 0.8, 32);
         disk.rotation.x = Math.PI / 2;
@@ -1089,6 +1089,10 @@ export class HotelArt {
           );
           tooth.rotation.z = -a;
         }
+        // Two red teeth project from the blade housing toward the approaching
+        // chair (+Z), so its dangerous front reads even from the hotel camera.
+        for (const x of [-0.28, 0.28])
+          this.diamond(g, [x, 0.74, 0.37], [0.12, 0.12, 0.38], HOTEL_PALETTE.red);
         this.sphere(wheel, [0, 0, 0.05], [0.08, 0.08, 0.025], HOTEL_PALETTE.gold, 0.7);
       } else {
         this.box(g, [0, 0.3, 0], [0.96, 0.6, 0.96], HOTEL_PALETTE.charcoal, 0.3);

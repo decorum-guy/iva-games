@@ -50,7 +50,7 @@ const secondTake: GameModule = {
     for (const p of a.players) {
       p.z = 4;
       p.x = (p.seat - (players.length - 1) / 2) * 1.5;
-      p.data = { found: [], wrong: [], lastTry: -1 };
+      p.data = { found: [], wrong: [], lastTry: 7 };
     }
     return a;
   },
@@ -70,6 +70,10 @@ const secondTake: GameModule = {
     }
     for (const p of a.players) {
       p.progress = (p.data.found as string[]).length / sec.answers.length;
+      if (!p.alive) {
+        p.z = 2.45;
+        continue;
+      }
       // The chair travels toward a fixed blade during the search. A mistake
       // moves it closer, while finding every change ends the round safely.
       const searchTime = Math.max(0, Math.min(1, (a.elapsed - 9) / (a.duration - 9)));
@@ -98,13 +102,16 @@ const secondTake: GameModule = {
       wrong.push(act.target!);
       p.health--;
       emit(a, 'wrong', id);
-      if (p.health <= 0) eliminate(a, p, 'saw');
+      if (p.health <= 0) {
+        p.z = 2.45;
+        eliminate(a, p, 'saw');
+      }
     }
     return true;
   },
   bot(a, id) {
     const p = a.players.find((p) => p.id === id)!;
-    if (a.data.stage !== 'find' || a.elapsed - Number(p.data.lastTry) < 1.6 || !p.alive) return {};
+    if (a.data.stage !== 'find' || a.elapsed - Number(p.data.lastTry) < 3.5 || !p.alive) return {};
     p.data.lastTry = a.elapsed;
     const remembered = memorySecret(a).memory[id] || [];
     const marked = [...(p.data.found as string[]), ...(p.data.wrong as string[])];

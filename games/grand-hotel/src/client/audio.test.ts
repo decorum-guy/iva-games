@@ -104,6 +104,8 @@ it('gives distinct feedback for real billiard paddle contact and a conceded goal
   await audio.unlock();
   audio.update(getHotelView(state, 'human'));
   tone.mockClear();
+  // The first serve waits three seconds so a new player can find their goal.
+  state.arena.elapsed = 3;
   const ball = (state.arena.data.balls as { x: number; z: number; vx: number; vz: number; cooldown: number }[])[0];
   Object.assign(ball, { x: 0, z: 3.8, vx: 0, vz: 4, cooldown: 0 });
   state.arena.elapsed += 0.1;

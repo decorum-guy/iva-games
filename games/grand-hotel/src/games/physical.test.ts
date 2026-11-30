@@ -56,6 +56,15 @@ describe('Grand Hotel physical geometry', () => {
 });
 
 describe('Ricochet', () => {
+  it('does not let practice bots shoot before a new guest can move and fire', () => {
+    const a = arena('ricochet');
+    const bot = physicalModules.ricochet!.bot!;
+    expect(bot(a, 'p1').input?.held).toBe(false);
+    a.elapsed = 4.9;
+    expect(bot(a, 'p1').input?.held).toBe(false);
+    a.elapsed = 5.1;
+    expect(bot(a, 'p1').input?.held).toBe(true);
+  });
   it('accepts the first aimed shot as soon as play begins', () => {
     const a = arena('ricochet'), p = a.players[0];
     expect(act(a, p.id, { kind: 'fire', x: -p.x, z: -p.z })).toBe(true);
@@ -527,8 +536,19 @@ describe('Lift', () => {
 });
 
 describe('Billiards', () => {
+  it('holds the first serve for three seconds so the guest can find the paddle', () => {
+    const a = arena('billiards');
+    const b = (a.data.balls as { x: number; z: number }[])[0];
+    const start = [b.x, b.z];
+    step(a, 2.9);
+    expect([b.x, b.z]).toEqual(start);
+    expect(a.players.every((p) => p.health === 2)).toBe(true);
+    step(a, 0.2);
+    expect([b.x, b.z]).not.toEqual(start);
+  });
   it('paddle contact reverses a moving ball and counts a real block', () => {
     const a = arena('billiards');
+    a.elapsed = 3;
     const b = (a.data.balls as { x: number; z: number; vx: number; vz: number }[])[0];
     b.x = 0;
     b.z = 3.8;
@@ -540,6 +560,7 @@ describe('Billiards', () => {
   });
   it('missing the paddle costs lives; eliminated goal becomes a wall', () => {
     const a = arena('billiards', 3);
+    a.elapsed = 3;
     const b = (
       a.data.balls as {
         x: number;

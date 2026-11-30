@@ -72,6 +72,18 @@ function simulate(id: GameId, n: number, seed: number, variant: number) {
 }
 
 describe('Second Take: observation and private responses', () => {
+  it('lets a new player inspect the changed scene before a practice bot answers', () => {
+    const a = create('second-take');
+    const bot = cognitiveModules['second-take']!.bot!;
+    step(a, 9.5);
+    expect(bot(a, 'p1').action).toBeUndefined();
+    step(a, 1);
+    expect(bot(a, 'p1').action?.kind).toBe('mark');
+    step(a, 3.4);
+    expect(bot(a, 'p1').action).toBeUndefined();
+    step(a, 0.1);
+    expect(bot(a, 'p1').action?.kind).toBe('mark');
+  });
   it('moves an unfinished chair toward the blade and eliminates at contact', () => {
     const a = create('second-take');
     step(a, 9);
@@ -82,6 +94,7 @@ describe('Second Take: observation and private responses', () => {
     step(a, 13);
     expect(a.players[0].alive).toBe(false);
     expect(a.players[1].alive).toBe(false);
+    expect(a.events.some((event) => event.type === 'saw')).toBe(true);
     expect(a.complete).toBe(true);
   });
   it('accepts observed changes only after the blackout, not during study', () => {
