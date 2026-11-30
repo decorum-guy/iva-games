@@ -172,15 +172,31 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await page.getByTestId('lesson-next').click()
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'none')
-      await page.clock.runFor(CAMERA_TRAVEL_MS - 100)
+      // Sample the same pre-return boundary without drawing every travel frame.
+      await page.clock.fastForward(CAMERA_TRAVEL_MS - 100 - 32)
+      await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
-      await page.clock.runFor(200)
+      // Release at the actual return deadline: its callback schedules the script.
+      await page.clock.fastForward(100)
+      await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
-      await page.clock.runFor(320)
+      // Of the script's 320 ms delay, 100 ms has elapsed. Wait for its real
+      // IndexedDB commit before advancing the presentation that commit starts.
+      await page.clock.fastForward(320 - 100)
       await expect(playfield(page)).toHaveAttribute('data-revision', '2')
-      await page.clock.runFor(330)
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
+      await expect(playfield(page)).toHaveAttribute('data-revision', '2')
+      // Likewise finish the 330 ms presentation at its own deadline, then keep
+      // the original check 100 ms later. No intermediate camera pose is asserted.
+      await page.clock.fastForward(330 - 100)
+      await ready(page)
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
       await ready(page)
       await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-forbids-capture')
 
@@ -195,7 +211,8 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-quiet-move')
       await keyboardPath(page, ['ArrowLeft', 'Enter', 'ArrowUp', 'Enter'])
       await expect(playfield(page)).toHaveAttribute('data-revision', '3')
-      await page.clock.runFor(330)
+      await page.clock.fastForward(330 - 32)
+      await page.clock.runFor(32)
       await ready(page)
       await expect(tutorial(page)).toHaveAttribute('data-kind', 'position-complete')
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'none')
@@ -249,7 +266,14 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await page.getByTestId('mode-learn').click()
     await expect(playfield(page)).toHaveAttribute('data-view', 'learn')
     await ready(page)
-    await page.clock.runFor(1000)
+    // Keep the chained script and presentation deadlines separate: advancing
+    // the whole second at once would delay the script's async commit to its end.
+    await page.clock.fastForward(320)
+    await expect(playfield(page)).toHaveAttribute('data-revision', '2')
+    await page.clock.fastForward(330)
+    await ready(page)
+    await page.clock.fastForward(1000 - 320 - 330 - 32)
+    await page.clock.runFor(32)
     await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-forbids-capture')
     const resumed = await savedLearning(page)
     expect(resumed.match.actions).toHaveLength(2)

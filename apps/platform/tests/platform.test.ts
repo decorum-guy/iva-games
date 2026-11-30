@@ -158,7 +158,7 @@ describe('Iva Games platform: independent HTTP clients and persistent authority'
     expect(directives.get('connect-src')).toEqual(["'self'"]);
     expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
     expect(directives.get('img-src')).toEqual(["'self'", 'data:']);
-    expect(directives.get('font-src')).toEqual(["'self'"]);
+    expect(directives.get('font-src')).toEqual(["'self'", 'data:']);
     expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
     expect(directives.get('base-uri')).toEqual(["'none'"]);
     expect(directives.get('form-action')).toEqual(["'self'"]);
