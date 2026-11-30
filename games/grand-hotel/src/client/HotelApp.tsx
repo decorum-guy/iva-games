@@ -986,7 +986,13 @@ function Hotel({
                         {guestName(view, p.participantId, locale)}
                         {p.controller.kind === 'bot' && <small>{t('БОТ', 'BOT')}</small>}
                       </span>
-                      <strong>{state ? Math.round(state.score) : '—'}</strong>
+                      <strong>
+                        {state
+                          ? view.arena.gameId === 'chandeliers' && state.data.finished
+                            ? `${word(locale, 'Финиш', 'Finish')} ${Math.round(asNum(state.data.finishTime))}${word(locale, 'с', 's')}`
+                            : Math.round(state.score)
+                          : '—'}
+                      </strong>
                       {state && (
                         <em>
                           {state.alive
@@ -1307,6 +1313,12 @@ function GameControls({
       (e) => e.kind === 'passenger' && e.owner === v.you && Number(e.data?.destination) === floor,
     ).length })).filter((item) => item.count > 0)
     : [];
+  const reachableChandeliers = a.gameId === 'chandeliers' && p?.alive
+    ? a.entities.filter((e) => e.kind === 'chandelier' && e.interactive &&
+      p.data.anchor !== e.id && asNum(p.data.grappleCooldown) <= 0 &&
+      Math.hypot(p.x - e.x, p.y + CHANDELIER_HAND_HEIGHT - e.y, p.z - e.z) <= 3.4 &&
+      Math.hypot(p.x - e.x, p.y + CHANDELIER_HAND_HEIGHT - e.y, p.z - e.z) >= 0.35)
+    : [];
   const hold = (key: 'x' | 'z' | 'held', value: number | boolean) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1414,9 +1426,15 @@ function GameControls({
         )}
         {a.gameId === 'chandeliers' && (
           <>
-            <p className="hotel-control-goal">{t('Три кольца по порядку, затем — посадка на дальнем балконе.', 'Pass all three hoops in order, then land on the far balcony.')}</p>
+            <p className="hotel-control-goal">{asNum(p?.data.gate) < 3
+              ? `${t('Следующее кольцо', 'Next hoop')} ${asNum(p?.data.gate) + 1}/3. ${t('W — качаться вперёд, A/D — в стороны. Отпустите трос в полёте.', 'W swings forward, A/D moves sideways. Release the cable in flight.')}`
+              : t('Все кольца пройдены. Приземлитесь на дальнем балконе.', 'All hoops passed. Land on the far balcony.')}</p>
             <p className="hotel-control-title">
-              {t('Кольца', 'Hoops')} {asNum(p?.data.gate)}/3
+              {t('Кольца', 'Hoops')} {asNum(p?.data.gate)}/3 · {p?.data.finished
+                ? t('Финиш', 'Finish')
+                : p?.data.anchor
+                  ? t('Вы уже висите на тросе', 'You are attached to a cable')
+                  : t('Трос отпущен', 'Cable released')}
             </p>
             <div className="hotel-action-row">
               <button
@@ -1425,28 +1443,20 @@ function GameControls({
               >
                 {t('Отпустить трос · пробел', 'Release cable · Space')}
               </button>
-              {a.entities
-                .filter((e) => e.kind === 'chandelier' && e.interactive)
-                .map((e, i) => (
+              {reachableChandeliers.map((e) => (
                   <button
                     key={e.id}
-                    className={p?.data.anchor === e.id ? 'selected' : ''}
-                    disabled={
-                      !p?.alive ||
-                      p.data.anchor === e.id ||
-                      asNum(p.data.grappleCooldown) > 0 ||
-                      !!e.data?.broken ||
-                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + CHANDELIER_HAND_HEIGHT - e.y, (p?.z || 0) - e.z) >
-                        3.4 ||
-                      Math.hypot((p?.x || 0) - e.x, (p?.y || 0) + CHANDELIER_HAND_HEIGHT - e.y, (p?.z || 0) - e.z) <
-                        0.35
-                    }
                     onClick={() => act({ kind: 'grapple', target: e.id })}
                   >
-                    {t('Люстра', 'Chandelier')} {i + 1}
+                    {t('Зацепиться: люстра', 'Grab chandelier')} {Number(e.id.split('-')[1]) + 1} ·
+                    {e.id.endsWith('-0') ? t(' слева', ' left') : t(' справа', ' right')}
                   </button>
                 ))}
             </div>
+            {p?.alive && reachableChandeliers.length === 0 && !p.data.finished && (
+              <p className="hotel-small-note">{t('Пока не дотянуться до следующей люстры. Качайтесь к кольцу; кнопка захвата появится рядом с люстрой.',
+                'No other chandelier in reach yet. Swing toward the hoop; a grab button appears when you get close.')}</p>
+            )}
           </>
         )}
         {a.gameId === 'lift' && (

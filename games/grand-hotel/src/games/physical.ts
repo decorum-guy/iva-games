@@ -922,7 +922,9 @@ const chandeliers: GameModule = {
             s.anchor = null;
             p.vx = p.vz = 0;
             p.pose = 'celebrate';
-            p.score = 10000 + (40 - s.finishTime) * 10;
+            // A finish outranks every partial route (at most 3*100 + 9),
+            // while the displayed score remains on the same human scale.
+            p.score = 400 + (40 - s.finishTime);
             emit(a, 'finish', p.id);
           }
         }

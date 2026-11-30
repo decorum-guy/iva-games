@@ -428,8 +428,11 @@ describe('Chandeliers', () => {
     expect(p.data.gate).toBe(3);
     expect(p.data.finished).toBe(false);
     expect(p.y).toBeGreaterThan(1.6);
+    expect(p.score).toBeLessThan(400);
     step(a, 1.5);
     expect(p.data.finished).toBe(true);
+    expect(p.score).toBeGreaterThan(400);
+    expect(p.score).toBeLessThan(440);
     expect(p.y).toBe(-0.1);
     expect(p.z).toBeGreaterThanOrEqual(-5.15);
     expect(p.z).toBeLessThanOrEqual(-4.15);
