@@ -795,7 +795,7 @@ export class HotelScene {
     }
     if (e.kind === 'saw') {
       const wheel = model.getObjectByName('saw-wheel');
-      if (wheel) wheel.rotation.z = this.reducedMotion ? 0 : this.time * 9;
+      if (wheel) wheel.rotation.y = this.reducedMotion ? 0 : this.time * 9;
     }
     if (e.kind === 'squad') {
       const selected = root.getObjectByName('squad-selection');
@@ -907,7 +907,7 @@ export class HotelScene {
   private updateGuest(record: GuestRecord, p: GamePlayer, dt: number, view: HotelView): void {
     const { rig } = record;
     const sawWheel = record.fixedSaw?.getObjectByName('saw-wheel');
-    if (sawWheel) sawWheel.rotation.z = this.reducedMotion ? 0 : this.time * 9;
+    if (sawWheel) sawWheel.rotation.y = this.reducedMotion ? 0 : this.time * 9;
     const labelText = this.guestCaption(p, view.you);
     if (record.labelText !== labelText) {
       this.art.updateLabel(record.label, labelText, COLORS[p.seat % COLORS.length],
