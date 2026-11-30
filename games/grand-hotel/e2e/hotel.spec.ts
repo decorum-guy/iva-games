@@ -214,8 +214,12 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([a,b].map(page=>expect(page.locator('.controls-lift')).toBeVisible()));
     void sampleHotelFrames(a,'online-alice');
     void sampleHotelFrames(b,'online-boris');
-    await clickVisibleGameButton(a,a.getByRole('button',{name:'Этаж 4',exact:true}));
-    await clickVisibleGameButton(b,b.getByRole('button',{name:'Этаж 2',exact:true}));
+    const floorA=a.getByRole('button',{name:'Этаж 4',exact:true});
+    const floorB=b.getByRole('button',{name:'Этаж 2',exact:true});
+    await floorA.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));
+    await clickVisibleGameButton(a,floorA);
+    await floorB.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));
+    await clickVisibleGameButton(b,floorB);
     await expect(a.getByRole('button',{name:'Этаж 4',exact:true})).toHaveClass(/selected/);
     await expect(b.getByRole('button',{name:'Этаж 2',exact:true})).toHaveClass(/selected/);
     await expect.poll(()=>aViews.latest()?.phase).toBe('playing');

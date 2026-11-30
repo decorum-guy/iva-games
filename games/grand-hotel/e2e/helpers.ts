@@ -415,14 +415,15 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
         // A short authored attempt; it need not solve the randomly assigned prompt.
         await clickVisibleGameButton(page,controls.getByRole('button', {name:'Зонт',exact:true}));
         await clickVisibleGameButton(page,controls.getByRole('button', {name:'Рыба',exact:true}));
-        for (const gesture of ['Прыгать','Танцевать','Ловить рыбу','Поклон'])
+        for (const gesture of ['Прыгать','Ловить рыбу'])
           await clickVisibleGameButton(page,controls.getByRole('button', {name:gesture,exact:true}));
-        await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Танцевать','Ловить рыбу','Поклон']);
+        await expect(controls.locator('.hotel-film-timeline span')).toHaveText(['Прыгать','Ловить рыбу','·','·']);
         madeFilm = true;
       }
       if (!guessed && await controls.getByRole('textbox', {name:'Ответ к фильму'}).isVisible()) {
-        await controls.getByRole('textbox', {name:'Ответ к фильму'}).fill('Ловит рыбу зонтом');
-        await controls.getByRole('button', {name:'Ответить',exact:true}).click(); guessed = true;
+        await clickVisibleGameButton(page,controls.getByRole('textbox', {name:'Ответ к фильму'}));
+        await page.keyboard.insertText('Ловит рыбу зонтом');
+        await page.keyboard.press('Enter'); guessed = true;
         await expect(controls).toContainText(/Попыток осталось: 3|Угадано!/);
       }
     }
