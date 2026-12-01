@@ -1,3 +1,4 @@
+import { builderPressure, builderPulsarStyle } from './builder';
 import { pulsarStyle } from './formations';
 import { pulsarPhase, BOSS_CARDS, BOSSES } from './data';
 import { cloneGame, resolveResponse } from './combat';
@@ -173,7 +174,7 @@ function expansionCardPlans(state: GameState, _base: Intent[], cardId: string, p
 // All footprints lock when the intent is announced, including across phase changes.
 function pulsarPlans(state: GameState, pattern: number): Intent[] {
   const boss = state.boss, phase = pulsarPhase(boss);
-  const style = pulsarStyle(state.formation ?? []);
+  const style = state.deployment ? builderPulsarStyle(state.deployment) : pulsarStyle(state.formation ?? []);
   const damage = 4 + phase;
   const radius = phase < 2 ? 2 : 3;
   const speed = Math.min(4, 2 + phase + Number(state.difficulty === 'abyss'));
@@ -386,12 +387,16 @@ export function planIntent(state: GameState): Intent {
   let patterns = state.difficulty === 'abyss' ? [1, 2, 3] : state.difficulty === 'veteran' ? [pointer, pointer % 3 + 1] : [pointer];
   if (state.difficulty === 'veteran' || state.difficulty === 'abyss') patterns = patterns.filter(p => p !== state.boss.lastPattern);
   if (!patterns.length) patterns = [pointer];
-  if (state.boss.id === 'pulsar' && state.formation && state.boss.combatCount === 1) patterns = [3];
+  if (state.boss.id === 'pulsar' && (state.deployment || state.formation) && state.boss.combatCount === 1) patterns = [3];
   let candidates: Intent[] = patterns.flatMap(p => basePlans(state, p));
   if (state.bossCardsEnabled) for (const card of state.bossHand) {
     const modified = patterns.flatMap(p => behavior.cardPlans?.(state, basePlans(state, p), card, p) ?? []);
     if (modified.length) { candidates = modified; break; }
   }
+  const extraDamage = state.mode === 'builder' ? builderPressure(state.boss.id, state.difficulty).extraDamage : 0;
+  if (extraDamage) candidates = candidates.map(candidate => ({
+    ...candidate, steps: candidate.steps.map(step => step.damage > 0 ? { ...step, damage: step.damage + extraDamage } : step),
+  }));
   let best = candidates[0] ?? intent(pointer, BOSSES[state.boss.id].name, []);
   let score = scorePlan(state, best), key = stablePlanKey(best);
   for (let i = 1; i < candidates.length; i++) {

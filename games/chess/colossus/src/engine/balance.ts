@@ -1,10 +1,10 @@
 import { HUNT_BOSSES, bodyDistance, applyAction, createGame, getActiveActor, legalActions, restoreGame, validateState } from '../core';
-import type { Action, Difficulty, GameState, HuntBossId } from '../core';
+import type { Action, DeploymentPiece, Difficulty, GameState, HuntBossId } from '../core';
 import { suggestAction } from './search';
 
-export { bossDifficulties, huntFormation } from '../core';
+export { bossDifficulties, huntFormation, BOSSES, bossCells, BUILDER_PRICES, BUILDER_CAPS, builderBudget, BUILDER_MAX_PURCHASES, builderCanPlace } from '../core';
 export const balanceBosses = HUNT_BOSSES;
-export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; armyCards?: boolean; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign'; policy?: 'sdk' | 'reckless' | 'random' }
+export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; armyCards?: boolean; deployment?: DeploymentPiece[]; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign' | 'builder'; policy?: 'sdk' | 'reckless' | 'random' }
 export function playBalanceGame(options: BalanceOptions) {
   const initial = createGame({ ...options, mode: options.mode ?? 'hunt' });
   let state = initial;

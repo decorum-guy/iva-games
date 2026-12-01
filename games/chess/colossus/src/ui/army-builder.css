@@ -1,0 +1,48 @@
+.army-builder-dialog { width: min(100%, 740px); max-width: 740px; }
+.army-builder-dialog > .modal-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.builder-heading { margin-bottom: .65rem; color: #b6c1b6; }
+.builder-heading b { color: #f0dfb8; }
+.builder-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(165px,.85fr); gap: 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.builder-board { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); align-self: start; border: 2px solid #a08858; }
+.builder-board button { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; width: 100%; aspect-ratio: 1; background: #52716e; color: #172826; }
+.builder-board button[data-tone="1"] { background: #abae98; }
+.builder-board button[data-closed] { background: repeating-linear-gradient(135deg,#3c4f50,#3c4f50 4px,#344849 4px,#344849 6px); cursor: default; }
+.builder-board button[data-closed][data-tone="1"] { background: repeating-linear-gradient(135deg,#4c5c58,#4c5c58 4px,#43544f 4px,#43544f 6px); }
+.builder-board button[data-closed] small { color:#e4e6d9; }
+.builder-zone-note { display:flex; align-items:center; gap:5px; font-size:.75rem; color:#b6c1b6; margin-bottom:.45rem; }
+.builder-zone-note i { width:14px; height:12px; border:1px solid #81908c; background:repeating-linear-gradient(135deg,#53605b,#53605b 3px,#374a4a 3px,#374a4a 5px); }
+.builder-board button[data-closed][data-boss] { background: repeating-linear-gradient(45deg,#784741,#784741 4px,#6f403c 4px,#6f403c 8px); }
+.builder-board button[data-open=true]::after { content: ''; width: 23%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #293d37; background: #e8dfb2; }
+.builder-board button[aria-pressed=true] { box-shadow: inset 0 0 0 3px #ffd783; }
+.builder-board button:focus-visible { z-index: 1; outline: 2px solid #fbe09d; outline-offset: -2px; }
+.builder-board svg { width: 70%; height: auto; max-height: 77%; }
+.builder-board small { position: absolute; font: bold .55rem/1 sans-serif; color: #172826; }
+.builder-rank { top: 2px; left: 2px; }.builder-file { bottom: 1px; right: 2px; }
+.builder-funds { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; color: #e9dcba; }
+.builder-shop { display: grid; gap: 4px; }
+.builder-shop button { display: grid; grid-template-columns: 24px minmax(0,1fr) auto auto; align-items: center; gap: 6px; min-height: 37px; padding: 4px 8px; border: 1px solid #647775; border-radius: 4px; background: #23383e; color: #e4dcc7; text-align: left; }
+.builder-shop svg { width: 24px; height: 24px; }
+.builder-shop b { font-size: .82rem; }.builder-shop small,.builder-shop span { font-size: .74rem; }
+.builder-shop button[aria-pressed=true] { border-color: #dbb26e; background: #45534a; }
+.builder-rules,.builder-action,.builder-apply small { font-size: .81rem; line-height: 1.35; }
+.builder-rules { margin-top: .6rem; color: #c1ccc4; }
+.builder-action { display: grid; gap: 5px; margin-top: .6rem; color: #ead9b2; }
+.builder-action button { justify-self: start; border: 1px solid #a98d65; padding: 5px; }
+.builder-apply { flex-shrink: 0; margin-top: .8rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.builder-apply .primary-button { min-width: 95px; }
+@media(max-width:620px){
+ .army-builder-dialog > .modal-body { padding: 10px 12px; }
+ .builder-layout { display: flex; flex-direction: column; gap: 8px; }
+ .builder-board { width: min(100%,45svh); align-self: center; }
+ .builder-shop { grid-template-columns: repeat(5,minmax(0,1fr)); }
+ .builder-shop button { display:flex; flex-direction: column; justify-content:center; gap: 2px; padding: 5px 1px; min-height: 44px; }
+ .builder-shop b { font-size: .7rem; }
+ .builder-shop small,.builder-shop span { font-size:.65rem; }
+ .builder-shop svg { width: 18px; height: 18px; }
+ .builder-action { margin-top:.3rem; }
+}
+
+.builder-rules summary { cursor: pointer; color: #d6c6a5; }
+.builder-rules p { margin: .4rem 0 0; }
+.builder-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; text-align: left; }
+.builder-entry small { font-size: .75rem; }

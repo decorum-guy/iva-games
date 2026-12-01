@@ -3,7 +3,7 @@ export const copy = {
  ru: {
   solo:'Соло',army:'Армия',bestHunts:'Лучшие охоты',assistedHunts:'С помощью',history:'История попыток',rankingRule:'В каждой категории: меньше раундов, меньше потерь, больше HP короля, затем армии.',bestiary:'Бестиарий',defeatedOn:'Побеждён на сложности',notDefeated:'Ещё не побеждён',earned:'Пройдено',themeAll:'Материал армии и доски',title:'Колосс', tagline:'Армия против великана', newHunt:'Новая охота', continue:'Продолжить', play:'Начать охоту', learn:'Пройти обучение',
   hint:'Подсказка',hintThinking:'Ищем ход…',hintUnavailable:'Подсказка сейчас недоступна.',hintAssisted:'С подсказкой — тренировочная попытка.',hintScope:'По текущему намерению',fallback3d:'3D недоступен. Включён 2D.',
-  hunt:'Охота', campaign:'Поход', practice:'Практика', coop:'Союз двух', localCoop:'На одном устройстве', online:'По сети',
+  builder:'Конструктор',hunt:'Охота', campaign:'Поход', practice:'Практика', coop:'Союз двух', localCoop:'На одном устройстве', online:'По сети',
   boss:'Противник', difficulty:'Сложность', deck:'Колода', collection:'Все карты', start:'Начать', menu:'Меню', close:'Закрыть', back:'Назад',
   round:'Раунд', commands:'Команды', focus:'Фокус', armour:'Броня', health:'Здоровье', intent:'Намерение', rest:'Восстановление',
   end:'Ответ босса', guard:'Оборона', move:'Ход', attack:'Удар', cancel:'Отмена', apply:'Применить', selected:'Выбрано',
@@ -45,7 +45,7 @@ export const copy = {
  en: {
   solo:'Solo',army:'Army',bestHunts:'Best hunts',assistedHunts:'Assisted hunts',history:'Attempt history',rankingRule:'Within each category: fewer rounds, fewer losses, more king HP, then army HP.',bestiary:'Bestiary',defeatedOn:'Defeated on',notDefeated:'Not yet defeated',earned:'Completed',themeAll:'Army and board material',title:'Colossus', tagline:'An army against a giant', newHunt:'New hunt', continue:'Continue', play:'Begin hunt', learn:'Learn to play',
   hint:'Hint',hintThinking:'Finding a move…',hintUnavailable:'No hint is available right now.',hintAssisted:'Using a hint marks this attempt as training.',hintScope:'Based on the current intent',fallback3d:'3D is unavailable. Using 2D.',
-  hunt:'Hunt', campaign:'Campaign', practice:'Practice', coop:'Two commanders', localCoop:'On one device', online:'Online',
+  builder:'Army builder',hunt:'Hunt', campaign:'Campaign', practice:'Practice', coop:'Two commanders', localCoop:'On one device', online:'Online',
   boss:'Opponent', difficulty:'Difficulty', deck:'Deck', collection:'All cards', start:'Begin', menu:'Menu', close:'Close', back:'Back',
   round:'Round', commands:'Commands', focus:'Focus', armour:'Armor', health:'Health', intent:'Intent', rest:'Recovery',
   end:'Boss response', guard:'Guard', move:'Move', attack:'Strike', cancel:'Cancel', apply:'Apply', selected:'Selected',

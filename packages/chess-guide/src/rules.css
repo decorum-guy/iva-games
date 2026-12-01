@@ -1,0 +1,5 @@
+.iva-chess-rules { box-sizing: border-box; width: 100%; max-width: 67ch; margin-inline: auto; min-width: 0; overflow-wrap: break-word; text-align: start; }
+.iva-chess-rules > section { margin-block: 1.15rem; }
+.iva-chess-rules > section + section { border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); padding-top: .9rem; }
+.iva-chess-rules > .iva-chess-rules-intro, .iva-chess-rules > section > p { margin: .4rem 0; font-size: 1rem; line-height: 1.5; }
+.iva-chess-rules > section > h3 { margin: 0 0 .4rem; font-size: 1.1rem; line-height: 1.3; }

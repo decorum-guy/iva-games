@@ -1284,3 +1284,5 @@ details label {
   font: bold 0.65em sans-serif;
   vertical-align: 0.12em;
 }
+
+.signal-modal:has(.rules-copy) > header { position:sticky; top:-1px; z-index:1; padding-block:8px; background:#eaf0ed; }

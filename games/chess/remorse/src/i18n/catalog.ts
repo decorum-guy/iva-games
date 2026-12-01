@@ -4,6 +4,7 @@ type Pair = readonly [ru: string, en: string];
 export const messages = {
   'home.shortPrompt': ['Поставьте мат. Взятия меняют характер фигур.', 'Checkmate the king. Captures change your pieces.'],
   'home.continue': ['Продолжить', 'Continue'],
+  'home.readRules': ['Прочитать правила', 'Read the rules'],
   'home.tutorial': ['Обучение', 'Tutorial'],
   'home.friend': ['С другом', 'With a friend'],
   'home.sameDevice': ['На одном устройстве', 'On one device'],

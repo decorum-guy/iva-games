@@ -3,7 +3,7 @@ import { DIAGONAL, ORTHOGONAL, hashSeed, ray } from './geometry';
 import type { GameState } from './types';
 
 export function eclipseAnnounced(state: GameState): boolean {
-  return state.mode === 'hunt' && state.boss.id === 'pulsar' && !!state.formation && state.round === 7
+  return (state.mode === 'builder' || state.mode === 'hunt' && !!state.formation) && state.boss.id === 'pulsar' && state.round === 7
     && state.phase === 'army' && !state.mustDiscard;
 }
 

@@ -84,12 +84,6 @@ export const text = {
     friendName: "Друг",
     you: "Ты",
     help: "Один приказ двигает все твои фигуры выбранного типа. Заблокированные остаются. Победа — мат.",
-    help2:
-      "Кликни свою фигуру, затем клетку назначения. Перед подтверждением посмотри, что произойдёт со всей группой.",
-    help3:
-      "Пешки вместе идут на один или два шага либо берут по одной диагонали. Препятствия проверяются до движения. Король ходит отдельно; рокировка — только с одной ладьёй.",
-    help4:
-      "Любой приказ обязан оставить короля в безопасности. При превращении выбери фигуру для каждой дошедшей пешки. На проходе можно взять сразу несколько пешек, но только следующим приказом.",
     about: "Хор — шахматы общего сознания",
     hover: "Наведи на клетку, чтобы увидеть всю группу",
     lost: "Поражение",
@@ -183,12 +177,6 @@ export const text = {
     friendName: "Friend",
     you: "You",
     help: "One order moves all your pieces of the chosen type. Blocked pieces stay. Win by checkmate.",
-    help2:
-      "Choose one of your pieces, then its destination. Review the whole group before confirming.",
-    help3:
-      "Pawns move one or two steps together, or capture along one diagonal. Paths use the original position. The king moves alone; castling uses only one rook.",
-    help4:
-      "Every order must keep your king safe. Choose a new type for each pawn reaching the last rank. En passant can capture several pawns, only on the immediately following order.",
     about: "Chorus — chess with one shared mind",
     hover: "Hover a destination to preview the group",
     lost: "Defeat",

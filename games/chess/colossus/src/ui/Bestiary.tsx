@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { bossDifficulties, BOSSES, BOSS_CARD_LIST, DIFFICULTIES, HUNT_BOSSES } from '../core';
+import { bossMaxHealth, bossDifficulties, BOSSES, BOSS_CARD_LIST, DIFFICULTIES, HUNT_BOSSES } from '../core';
 import type { Difficulty, HuntBossId, Language } from '../core';
 import { Card } from './Card';
 import { copy } from './i18n';
@@ -16,6 +16,7 @@ export interface BestiaryProps {
   initialBoss: HuntBossId;
   onClose: () => void;
   reducedMotion?: boolean;
+  builder?: boolean;
 }
 
 type Direction = -1 | 1;
@@ -29,7 +30,7 @@ function Portrait({ boss, language, titleId }: { boss: HuntBossId; language: Lan
 }
 
 /** The roster is shared with the hunt menu; tutorial guardians never enter this browser. */
-export function Bestiary({ language, difficulty, records, initialBoss, onClose, reducedMotion = false }: BestiaryProps) {
+export function Bestiary({ language, difficulty, records, initialBoss, onClose, builder = false, reducedMotion = false }: BestiaryProps) {
   const c = copy[language];
   const [selection, setSelection] = useState<Selection>(() => ({
     index: Math.max(0, HUNT_BOSSES.indexOf(initialBoss)), previous: null, direction: 1, revision: 0,
@@ -42,7 +43,8 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
   const bossId = HUNT_BOSSES[selection.index];
   const boss = BOSSES[bossId];
   const levels = bossDifficulties(bossId);
-  const level = DIFFICULTIES[levels.includes(difficulty) ? difficulty : levels[0]];
+  const selectedDifficulty = levels.includes(difficulty) ? difficulty : levels[0];
+  const level = DIFFICULTIES[selectedDifficulty];
   const wins = bossWinDifficulties(records, bossId);
   const cards = BOSS_CARD_LIST.filter(card => card.boss === bossId);
   const previousLabel = language === 'ru' ? 'Предыдущий босс' : 'Previous boss';
@@ -125,7 +127,7 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
             <div><dt>{c.difficulty}</dt><dd>{level.name[language]}</dd></div>
             <div><dt>{language === 'ru' ? 'Размер' : 'Size'}</dt><dd>{boss.width} × {boss.height}</dd></div>
             <div><dt>{c.armour}</dt><dd>{Math.ceil(boss.armor * level.numerator / level.denominator)}</dd></div>
-            <div><dt>{c.health}</dt><dd>{Math.ceil(boss.hp * level.numerator / level.denominator)} <small>HP</small></dd></div>
+            <div><dt>{c.health}</dt><dd>{bossMaxHealth(bossId, selectedDifficulty, builder)} <small>HP</small></dd></div>
           </dl>
           {cards.length > 0 && <section className="bestiary-card-section" aria-labelledby={`${id}-cards`}>
             <h3 id={`${id}-cards`}>{c.bossCards}</h3>

@@ -1,3 +1,5 @@
+import { RulesText } from '@iva-games/chess-guide'
+import { guide } from './rules'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyMove,
@@ -727,10 +729,10 @@ export function App() {
                   )}
                   <div className="menu-list">
                     {started && <button onClick={() => setMenu('new')}>{t.newGame}</button>}
+                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                     <button onClick={startLesson}>{t.tutorial}</button>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
-                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                   </div>
                 </>
               )}
@@ -780,6 +782,7 @@ export function App() {
                     {t.start}
                   </button>
                   <div className="menu-list compact">
+                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                     <button onClick={startLesson}>{t.tutorial}</button>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
@@ -1107,9 +1110,7 @@ export function App() {
         >
           {modal === 'rules' && (
             <div className="rules-copy">
-              {t.rulesBody.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+              <RulesText {...guide[prefs.lang]} />
               <p className="credits">
                 {prefs.lang === 'ru' ? 'Звуки' : 'Audio'}: Kenney · CC0.{' '}
                 {prefs.lang === 'ru' ? 'Модели и оформление' : 'Models and design'}: Iva Games.
