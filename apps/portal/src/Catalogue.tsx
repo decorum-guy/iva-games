@@ -1,4 +1,4 @@
-import { launchUrls } from '@iva-games/game-registry';
+import { isListedGame, launchUrls } from '@iva-games/game-registry';
 import { Avatar, Brand, Empty, GameArt, Icon, useLanguage } from "./ui";
 import { PortalLink } from "./navigation";
 import type { Game, User } from "./types";
@@ -21,6 +21,7 @@ export function Catalogue({ page, games, user, busy, offline, retry, onPlay, onA
 }) {
   const { t, lang } = useLanguage();
   const visibleGames = games.filter(game => {
+    if (!isListedGame(game.gameId)) return false;
     const chess = game.collectionId === "chess" || (!game.collectionId && !!chessLaunchUrls[game.gameId]);
     return page === "chess" ? chess : !chess;
   });

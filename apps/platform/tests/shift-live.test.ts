@@ -225,7 +225,7 @@ describe('shared authenticated live gateway with Shift', () => {
     f.shift.runtime.advanceTicks(16_000);
     const final = await first.wait(frame => frame.type === 'snapshot' && frame.view?.phase === 'finished');
     expect(final).not.toHaveProperty('finished'); // The published contract has no transport terminal hint.
-    const callsAtFinal = snapshots.mock.calls.length, auth = vi.spyOn(f.platform, 'getSession');
+    const callsAtFinal = snapshots.mock.calls.length, auth = vi.spyOn(f.platform, 'realtimeAccess');
     await new Promise(resolve => setTimeout(resolve, 250));
     const repeats = first.frames.filter(frame => frame.type === 'snapshot' && frame.view?.phase === 'finished');
     expect(repeats.length).toBeGreaterThan(1);

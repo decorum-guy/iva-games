@@ -1,4 +1,4 @@
-import { expect, request as playwrightRequest } from '@playwright/test';
+import { expect, request as playwrightRequest, test } from '@playwright/test';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -176,14 +176,98 @@ export async function pointOnScene(page: Page, x: number, y: number, audit=false
   }
   await page.mouse.click(point.x,point.y);
 }
+type HotelPointerWindow = Window & {
+  __hotelPointerObservations?: Map<string, { events: unknown[]; dispose: () => void }>;
+};
+
 export async function clickVisibleGameButton(page: Page, button: Locator): Promise<void> {
-  const box = await button.boundingBox();
-  expect(box, 'The game button has visible geometry').not.toBeNull();
-  const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2;
-  const receivesPointer = await button.evaluate((element,point) =>
-    element.matches(':enabled') && element.contains(document.elementFromPoint(point.x,point.y)),{x,y});
-  expect(receivesPointer, 'The game button receives a real pointer at its centre').toBe(true);
-  await page.mouse.click(x,y);
+  const timeout = test.info().project.use.actionTimeout ?? 10_000;
+  const deadline = performance.now() + timeout;
+  const id = randomUUID();
+  let active = true, prepared = false;
+  let expected: unknown = null, delivered: unknown[] | null = null;
+  const collect = async () => {
+    const events = await page.evaluate(id => {
+      const observations = (window as HotelPointerWindow).__hotelPointerObservations;
+      const observation = observations?.get(id);
+      if (!observation) return null;
+      observation.dispose();
+      observations!.delete(id);
+      return observation.events;
+    }, id);
+    if (events) delivered = events;
+    return events;
+  };
+  try {
+    await test.step('Click a visible Hotel control with a real pointer', async () => {
+      try {
+        // Inspect one current layout and arm the observer in the same DOM turn.
+        // Separate geometry/hit reads race HUD reflow; repeated renderer-frame
+        // stabilization can consume a short live input window on software WebGL.
+        const pointer = await button.evaluate((element, id) => {
+          element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+          const inspect = (x: number, y: number) => {
+            const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
+            return {
+              bounds: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+              visible: element.isConnected && rect.width > 0 && rect.height > 0 && style.visibility === 'visible',
+              enabled: element.matches(':enabled') && !element.closest('[inert]'),
+              inBounds: x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom,
+              hitTarget: element.contains(document.elementFromPoint(x, y)),
+            };
+          };
+          const rect = element.getBoundingClientRect();
+          const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+          const initial = inspect(point.x, point.y), started = performance.now();
+          const events: unknown[] = [];
+          const listener = (event: MouseEvent) => events.push({
+            ...inspect(event.clientX, event.clientY),
+            type: event.type, trusted: event.isTrusted, primary: event.button === 0,
+            intendedTarget: event.target instanceof Node && element.contains(event.target),
+            targetTag: event.target instanceof Element ? event.target.tagName : null,
+            point: { x: event.clientX, y: event.clientY },
+            elapsedMs: Math.round(performance.now() - started),
+          });
+          document.addEventListener('pointerdown', listener, true);
+          document.addEventListener('click', listener, true);
+          const target = window as HotelPointerWindow;
+          target.__hotelPointerObservations ??= new Map();
+          target.__hotelPointerObservations.set(id, { events, dispose: () => {
+            document.removeEventListener('pointerdown', listener, true);
+            document.removeEventListener('click', listener, true);
+          } });
+          return { ...initial, point, tag: element.tagName };
+        }, id, { timeout });
+        prepared = true;
+        expected = pointer;
+        expect(pointer, 'The control is currently visible, enabled and receives the pointer').toMatchObject({
+          visible: true, enabled: true, inBounds: true, hitTarget: true,
+        });
+        // test.step bounds all RPCs but does not cancel its body. A late DOM read
+        // must never start new native input after the same action budget expired.
+        if (!active || performance.now() >= deadline) throw new Error('Hotel pointer deadline expired before dispatch');
+        await page.mouse.click(pointer.point.x, pointer.point.y);
+        const events = await collect();
+        prepared = false;
+        expect(events, 'The intended actionable control receives a trusted primary pointer click').toMatchObject([
+          { type: 'pointerdown', intendedTarget: true, trusted: true, primary: true, visible: true, enabled: true, inBounds: true, hitTarget: true },
+          { type: 'click', intendedTarget: true, trusted: true, primary: true, visible: true, enabled: true, inBounds: true, hitTarget: true },
+        ]);
+        expect(performance.now(), 'Input and its evidence stay within the original action budget').toBeLessThan(deadline);
+      } finally {
+        if (prepared) await collect().catch(() => null);
+      }
+    }, { timeout });
+  } catch (error) {
+    active = false;
+    // A renderer RPC after a step timeout must not extend the action deadline.
+    // Cleanup is best-effort; report only evidence already received in budget.
+    if (prepared) void collect().catch(() => null);
+    console.log('Grand Hotel pointer failure:', JSON.stringify({ expected, delivered }));
+    throw error;
+  } finally {
+    active = false;
+  }
 }
 /** Observe the actual DOM event target, not just the pre-click hit test.
  * This test-owned handle never reads or changes engine/private state. */
@@ -423,8 +507,9 @@ export async function playTrial(page: Page, gameId: GameId): Promise<void> {
       if (!guessed && await controls.getByRole('textbox', {name:'Ответ к фильму'}).isVisible()) {
         await clickVisibleGameButton(page,controls.getByRole('textbox', {name:'Ответ к фильму'}));
         await page.keyboard.insertText('Ловит рыбу зонтом');
-        await page.keyboard.press('Enter'); guessed = true;
+        await page.keyboard.press('Enter');
         await expect(controls).toContainText(/Попыток осталось: 3|Угадано!/);
+        guessed = true;
       }
     }
     } catch (error) {

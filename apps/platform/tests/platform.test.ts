@@ -158,7 +158,7 @@ describe('Iva Games platform: independent HTTP clients and persistent authority'
     expect(directives.get('connect-src')).toEqual(["'self'"]);
     expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
     expect(directives.get('img-src')).toEqual(["'self'", 'data:']);
-    expect(directives.get('font-src')).toEqual(["'self'"]);
+    expect(directives.get('font-src')).toEqual(["'self'", 'data:']);
     expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
     expect(directives.get('base-uri')).toEqual(["'none'"]);
     expect(directives.get('form-action')).toEqual(["'self'"]);
@@ -583,7 +583,10 @@ describe('Iva Games platform: independent HTTP clients and persistent authority'
     expect((await host.client.request('/telegram')).body).toEqual({ available: false, linked: false, reason: 'not_configured' });
     expect(f.platform.db.prepare('SELECT COUNT(*) AS count FROM integration_outbox').get()).toEqual({ count: 0 });
     const games = await host.client.request<{ games: { gameId: string; status: string }[] }>('/games');
-    expect(games.body.games.find(game => game.gameId === 'district')?.status).toBe('planned');
+    // This fixture intentionally registers only the lab. Shipped runtimes are
+    // not advertised as planned games when omitted from a test installation.
+    expect(games.body.games.find(game => game.gameId === 'district')).toBeUndefined();
+    expect(games.body.games.find(game => game.gameId === 'harbor')?.status).toBe('planned');
     expect(games.body.games.find(game => game.gameId === 'remorse')?.status).toBe('unavailable');
   });
 

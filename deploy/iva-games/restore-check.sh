@@ -18,8 +18,45 @@ image="$(cat "$backup/image-reference.txt")"
 [[ "$image" =~ ^ghcr.io/decorum-guy/iva-games-(chess|platform)@sha256:[0-9a-f]{64}$ ]]
 [[ "$image" == *"iva-games-$service@sha256:"* ]]
 docker image inspect "$image" >/dev/null
+# Reserve names before either Docker request. A lost reply/timeout must still
+# identify only our disposable verifier containers for bounded cleanup.
+copy_container="${volume}-copy"
+container="${volume}-runtime"
+if ! existing_names="$(docker ps --all --filter "name=${volume}-" --format '{{.Names}}')"; then
+  echo 'Could not inspect restore container names; refusing to start' >&2
+  exit 1
+fi
+if [[ -n "$existing_names" ]]; then
+  echo 'Restore container name already exists; refusing to touch it' >&2
+  exit 1
+fi
+copy_started=false
+runtime_started=false
+cleanup() {
+  local result=$? names name
+  trap - EXIT
+  trap '' INT TERM
+  if [[ "$copy_started" == true || "$runtime_started" == true ]]; then
+    if names="$(timeout --foreground --kill-after=1s 3s docker ps --all --filter "name=${volume}-" --format '{{.Names}}')"; then
+      while IFS= read -r name; do
+        if [[ "$name" == "$copy_container" && "$copy_started" == true ||
+              "$name" == "$container" && "$runtime_started" == true ]]; then
+          timeout --foreground --kill-after=1s 5s docker rm --force "$name" >/dev/null 2>&1 || result=1
+        fi
+      done <<< "$names"
+    else
+      result=1
+    fi
+  fi
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 docker volume create "$volume" >/dev/null
-docker run --rm --network none --user 0:0 \
+copy_started=true
+docker run --name "$copy_container" --rm --network none --user 0:0 \
   --mount "type=bind,src=$backup/data,dst=/backup,readonly" \
   --mount "type=volume,src=$volume,dst=/data" \
   --entrypoint sh "$image" -ceu 'cp -a /backup/. /data/; chown -R node:node /data'
@@ -38,10 +75,10 @@ case "$service" in
           --env SMTP_HOST=mail.invalid --env SMTP_FROM=restore@example.invalid --env TELEGRAM_ENABLED=false)
     ;;
 esac
-container="$(docker run -d --init --network none --read-only --tmpfs /tmp \
+runtime_started=true
+docker run --name "$container" -d --init --network none --read-only --tmpfs /tmp \
   --mount "type=volume,src=$volume,dst=/data" --health-interval 2s \
-  --health-start-period 5s "${args[@]}" "$image")"
-trap 'docker rm -f "$container" >/dev/null' EXIT
+  --health-start-period 5s "${args[@]}" "$image" >/dev/null
 for attempt in {1..25}; do
   health="$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$container")"
   if [[ "$health" != running/starting ]]; then break; fi

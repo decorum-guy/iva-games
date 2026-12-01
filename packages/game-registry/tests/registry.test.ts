@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { catalogueDefaults, chessEntryForPath, chessRegistrations, gameRegistry, isGameAvailableOnDevice, isMobileDevice, launchUrls, validateRegistry } from '../src/index';
+import { catalogueDefaults, chessEntryForPath, chessRegistrations, gameRegistry, isGameAvailableOnDevice, isListedGame, isMobileDevice, launchUrls, validateRegistry } from '../src/index';
 import type { Registry } from '../src/index';
 
 function future(): Registry {
@@ -36,6 +36,9 @@ describe('declarative game registration', () => {
     expect(chessEntryForPath('/colossus/')).toBe('colossus/index.html');
     expect(catalogueDefaults().find(game => game.gameId === 'colossus')?.status).toBe('unavailable');
     expect(catalogueDefaults().some(game => game.gameId === 'platform-lab')).toBe(false);
+    expect(gameRegistry.games.find(game => game.gameId === 'district')?.roomStatus).toBe('runtime');
+    expect(isListedGame('platform-lab')).toBe(false);
+    expect(isListedGame('district')).toBe(true);
   });
   it('opts into mouse advice per registration without changing launch or room capabilities', () => {
     const registry = future();

@@ -220,8 +220,8 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     const floorA=a.getByRole('button',{name:'Этаж 4',exact:true});
     const floorB=b.getByRole('button',{name:'Этаж 2',exact:true});
     await Promise.all([
-      (async()=>{await floorA.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));await clickVisibleGameButton(a,floorA);})(),
-      (async()=>{await floorB.evaluate(element=>element.scrollIntoView({block:'center',inline:'center'}));await clickVisibleGameButton(b,floorB);})(),
+      clickVisibleGameButton(a,floorA),
+      clickVisibleGameButton(b,floorB),
     ]);
     await expect.poll(()=>aViews.latest()?.arena.players.find(p=>p.id===seatA)?.data.target).toBe(4);
     await expect.poll(()=>bViews.latest()?.arena.players.find(p=>p.id===seatB)?.data.target).toBe(2);

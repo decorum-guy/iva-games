@@ -19,16 +19,27 @@ FAKE_DOCKER = r'''#!/usr/bin/env python3
 import json, os, pathlib, shutil, sqlite3, sys
 root = pathlib.Path(os.environ['RESTORE_TEST_ROOT'])
 args = sys.argv[1:]
+containers = root / 'containers'
 if args[:2] == ['volume', 'inspect']:
     sys.exit(1)
 elif args[:2] == ['volume', 'create']:
     (root / 'volume').mkdir()
 elif args[:2] == ['image', 'inspect']:
     pass
+elif args[0] == 'ps':
+    prefix = args[args.index('--filter') + 1].removeprefix('name=')
+    for path in containers.iterdir():
+        if prefix in path.name: print(path.name)
 elif args[0] == 'run':
+    assert '--name' in args
+    name = args[args.index('--name') + 1]
+    assert name in ('iva-games-restore-test-copy', 'iva-games-restore-test-runtime')
+    marker = containers / name
+    marker.write_text('running')
     assert args[args.index('--network') + 1] == 'none'
     if '--entrypoint' in args:
         shutil.copytree(root / 'backup' / 'data', root / 'volume', dirs_exist_ok=True)
+        marker.unlink()  # --rm copy container exits after copying the actual files.
     else:
         assert '--read-only' in args
         env = {'DATABASE_PATH': '/data/remorse.sqlite'}  # Existing image default.
@@ -46,7 +57,7 @@ elif args[0] == 'run':
             with sqlite3.connect((root / 'volume' / database['file']).as_uri() + '?mode=ro', uri=True) as db:
                 assert db.execute('SELECT value FROM durable').fetchall() == [(game['gameId'],)]
         (root / 'runtime-checked').touch()
-        print('isolated-restore-container')
+        print(name)
 elif args[0] == 'inspect':
     print('0' if 'ExitCode' in args[2] else 'running/healthy')
 elif args[0] == 'exec':
@@ -54,8 +65,13 @@ elif args[0] == 'exec':
     # targets whether the launched process receives the restored file mappings.
     assert (root / 'runtime-checked').exists()
     sys.stdin.read()
-elif args[0] in ('stop', 'rm'):
-    assert args[-1] == 'isolated-restore-container'
+elif args[0] == 'stop':
+    assert args[-1] == 'iva-games-restore-test-runtime'
+    assert (containers / args[-1]).exists()
+elif args[0] == 'rm':
+    assert args[1] == '--force'
+    assert args[-1] in ('iva-games-restore-test-copy', 'iva-games-restore-test-runtime')
+    (containers / args[-1]).unlink()
 else:
     raise AssertionError('Unexpected Docker action: ' + repr(args))
 '''
@@ -66,6 +82,8 @@ class RestoreTest(unittest.TestCase):
         self.work = tempfile.TemporaryDirectory(prefix='iva-restore-test-')
         self.root = pathlib.Path(self.work.name)
         (self.root / 'bin').mkdir()
+        (self.root / 'containers').mkdir()
+        (self.root / 'containers' / 'production-chess').write_text('running')
         self.backup = self.root / 'backup'
         (self.backup / 'data').mkdir(parents=True)
         self.backup.joinpath('service.txt').write_text('chess\n')
@@ -96,6 +114,7 @@ class RestoreTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'runtime-checked').exists())
         self.assertIn('Restore and isolated health passed', result.stdout)
+        self.assertEqual([path.name for path in (self.root / 'containers').iterdir()], ['production-chess'])
 
     def test_missing_runtime_mapping_is_caught_by_the_regression_fixture(self):
         script = self.root / 'restore-missing-mapping.sh'

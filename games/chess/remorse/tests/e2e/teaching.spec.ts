@@ -24,6 +24,16 @@ async function ready(page: Page) {
   await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
 }
 
+async function fullQualityCanvas(page: Page) {
+  await expect.poll(async () => scene(page).locator('canvas').evaluate(element => {
+    const canvas = element as HTMLCanvasElement
+    const bounds = canvas.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0) return Infinity
+    const ratio = Math.min(1.75, Math.max(1, window.devicePixelRatio))
+    return Math.max(Math.abs(canvas.width - bounds.width * ratio), Math.abs(canvas.height - bounds.height * ratio))
+  }), { message: 'actual 3D canvas retains the high-quality pixel ratio', timeout: 5000 }).toBeLessThanOrEqual(2)
+}
+
 async function savedLearning(page: Page): Promise<ReturnType<typeof saveLearning>> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -67,7 +77,11 @@ async function restoreLesson(page: Page, learning: Learning) {
 async function open(page: Page, locale: 'ru' | 'en', board: '2d' | '3d') {
   await page.addInitScript(({ locale, board }) => {
     if (!localStorage.getItem('remorse-settings-v1')) {
-      localStorage.setItem('remorse-settings-v1', JSON.stringify({ locale, board, reduce: board === '2d', sound: true }))
+      localStorage.setItem('remorse-settings-v1', JSON.stringify({
+        locale, board, reduce: board === '2d', sound: true,
+        // Keep the same full-quality 3D path at the phone's actual viewport.
+        ...(board === '3d' ? { quality: 'high' } : {}),
+      }))
     }
     // Observe actual native playback calls, without replacing their audio path.
     const observed = window as Window & { teachingAudioStarts?: number }
@@ -95,12 +109,13 @@ test.describe('the actual 3D reaction starts its explanation', () => {
   test.use({ reducedMotion: 'no-preference' })
 
   for (const locale of ['ru', 'en'] as const) {
-    test(`${locale}: guilt is explained on reveal and waits for acknowledgement before the demonstration`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 1280, height: 800 })
+    test(`${locale}: guilt is explained on reveal and waits for acknowledgement before the demonstration`, async ({ page, isMobile }, testInfo) => {
+      if (!isMobile) await page.setViewportSize({ width: 1280, height: 800 })
       await page.clock.install({ time: new Date('2030-01-01T08:00:00Z') })
       await open(page, locale, '3d')
       await restoreLesson(page, startLesson(1))
       await expect(scene(page)).toBeVisible({ timeout: 15_000 })
+      await fullQualityCanvas(page)
       await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
       // Keyboard operates the same live 3D board; no private app controller is used.
       await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
@@ -130,11 +145,24 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'c4')
       const boardBounds = (await stage(page).boundingBox())!
       const dieBounds = (await page.getByTestId('dice-reveal').boundingBox())!
-      expect(dieBounds.x).toBeGreaterThanOrEqual(boardBounds.x + boardBounds.width)
+      const viewport = page.viewportSize()!
+      if (viewport.width <= 740 && viewport.height >= viewport.width) {
+        expect(dieBounds.y).toBeGreaterThanOrEqual(boardBounds.y + boardBounds.height)
+      } else {
+        expect(dieBounds.x).toBeGreaterThanOrEqual(boardBounds.x + boardBounds.width)
+      }
       await expect(page.getByTestId('dice-dock')).toBeInViewport({ ratio: 1 })
+      if (isMobile) {
+        await expect(page.getByTestId('teaching-cause')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByTestId('teaching-rule')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByTestId('lesson-next')).toBeInViewport({ ratio: 1 })
+      }
       await expect(stage(page).getByTestId('dice-reveal')).toHaveCount(0)
       await expect(page.getByTestId('lesson-next')).toBeDisabled()
-      await page.clock.runFor(guiltPlan.end - guiltThrow.reveal + 5000)
+      // The reveal boundaries above render every frame. This unobserved hold
+      // need not replay hundreds of idle 3D focus frames on a software renderer.
+      await page.clock.fastForward(guiltPlan.end - guiltThrow.reveal + 5000)
+      await page.clock.runFor(32)
       await ready(page)
       await expect(page.getByTestId('dice-reveal')).toHaveCount(0)
       const held = await savedLearning(page)
@@ -169,15 +197,31 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await page.getByTestId('lesson-next').click()
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'none')
-      await page.clock.runFor(CAMERA_TRAVEL_MS - 100)
+      // Sample the same pre-return boundary without drawing every travel frame.
+      await page.clock.fastForward(CAMERA_TRAVEL_MS - 100 - 32)
+      await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
-      await page.clock.runFor(200)
+      // Release at the actual return deadline: its callback schedules the script.
+      await page.clock.fastForward(100)
+      await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
-      await page.clock.runFor(320)
+      // Of the script's 320 ms delay, 100 ms has elapsed. Wait for its real
+      // IndexedDB commit before advancing the presentation that commit starts.
+      await page.clock.fastForward(320 - 100)
       await expect(playfield(page)).toHaveAttribute('data-revision', '2')
-      await page.clock.runFor(330)
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
+      await expect(playfield(page)).toHaveAttribute('data-revision', '2')
+      // Likewise finish the 330 ms presentation at its own deadline, then keep
+      // the original check 100 ms later. No intermediate camera pose is asserted.
+      await page.clock.fastForward(330 - 100)
+      await ready(page)
+      await page.clock.fastForward(100 - 32)
+      await page.clock.runFor(32)
       await ready(page)
       await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-forbids-capture')
 
@@ -192,7 +236,8 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-quiet-move')
       await keyboardPath(page, ['ArrowLeft', 'Enter', 'ArrowUp', 'Enter'])
       await expect(playfield(page)).toHaveAttribute('data-revision', '3')
-      await page.clock.runFor(330)
+      await page.clock.fastForward(330 - 32)
+      await page.clock.runFor(32)
       await ready(page)
       await expect(tutorial(page)).toHaveAttribute('data-kind', 'position-complete')
       await expect(scene(page)).toHaveAttribute('data-camera-focus', 'none')
@@ -200,12 +245,13 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     })
   }
 
-  test('restarting the lesson during a roll and leaving during the return cancel the old presentation', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
+  test('restarting the lesson during a roll and leaving during the return cancel the old presentation', async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 800 })
     await page.clock.install({ time: new Date('2030-01-01T08:00:00Z') })
     await open(page, 'en', '3d')
     await restoreLesson(page, startLesson(1))
     await expect(scene(page)).toBeVisible({ timeout: 15_000 })
+    await fullQualityCanvas(page)
     await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
 
     await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
@@ -216,7 +262,9 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await page.getByTestId('confirm-action').click()
     await expect(playfield(page)).toHaveAttribute('data-revision', '0')
     await expect(page.getByTestId('dice-reveal')).toHaveCount(0)
-    await page.clock.runFor(3000)
+    // Let every cancelled deadline elapse without replaying idle GPU frames.
+    await page.clock.fastForward(3000)
+    await page.clock.runFor(32)
     await ready(page)
     await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-roll')
     expect((await savedLearning(page)).match.cursor).toBe(0)
@@ -226,14 +274,16 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await expect(playfield(page)).toHaveAttribute('data-revision', '1')
     await page.clock.runFor(guiltThrow.start)
     await expect(playfield(page)).toHaveAttribute('data-dice', 'throwing')
-    await page.clock.runFor(guiltPlan.end - guiltThrow.start)
+    await page.clock.fastForward(guiltPlan.end - guiltThrow.start)
+    await page.clock.runFor(32)
     await expect(page.getByTestId('lesson-next')).toBeEnabled()
     await page.getByTestId('lesson-next').click()
     await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
     await page.getByTestId('leave-game').click()
     await page.getByRole('dialog').getByRole('button', { name: translator('en')('nav.menu'), exact: true }).click()
     await expect(playfield(page)).toHaveAttribute('data-view', 'home')
-    await page.clock.runFor(3000)
+    await page.clock.fastForward(3000)
+    await page.clock.runFor(32)
     const parked = await savedLearning(page)
     expect(parked.match.cursor).toBe(1)
     expect(parked.pendingTeaching).toBeUndefined()
@@ -242,7 +292,14 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await page.getByTestId('mode-learn').click()
     await expect(playfield(page)).toHaveAttribute('data-view', 'learn')
     await ready(page)
-    await page.clock.runFor(1000)
+    // Keep the chained script and presentation deadlines separate: advancing
+    // the whole second at once would delay the script's async commit to its end.
+    await page.clock.fastForward(320)
+    await expect(playfield(page)).toHaveAttribute('data-revision', '2')
+    await page.clock.fastForward(330)
+    await ready(page)
+    await page.clock.fastForward(1000 - 320 - 330 - 32)
+    await page.clock.runFor(32)
     await expect(tutorial(page)).toHaveAttribute('data-step', 'guilt-forbids-capture')
     const resumed = await savedLearning(page)
     expect(resumed.match.actions).toHaveLength(2)

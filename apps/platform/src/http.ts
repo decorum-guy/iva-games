@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
-import { createClientAddressReader, createHttpLifecycle } from '@iva-games/session-kit/http';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import { createClientAddressReader, createHttpLifecycle, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from '@iva-games/session-kit/http';
+import type { ServerDiagnostics } from '@iva-games/session-kit/http';
 import { PlatformError } from './types.js';
 import { MAX_PROFILE_BODY } from './avatar-photo.js';
 import type { SessionRecord, TelegramIntegration } from './types.js';
@@ -25,6 +27,7 @@ export interface HttpOptions {
   telegramAuth?: TelegramAuth;
   telegramAuthWebhookSecret?: string;
   shutdownGraceMs?: number;
+  diagnostics?: ServerDiagnostics;
 }
 function error(code: string, message: string, status = 400): never { throw new PlatformError(code, message, status); }
 function only(body: Record<string, unknown>, fields: string[]): void {
@@ -63,6 +66,8 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
   const cookieName = secure ? '__Host-iva_session' : 'iva_dev_session';
   const deviceCookieName = secure ? '__Host-iva_telegram_device' : 'iva_dev_telegram_device';
   const staticRoot = options.serveDirectory ? resolve(options.serveDirectory) : null;
+  const diagnostics = options.diagnostics ?? service.diagnostics;
+  const databaseReady = service.db.prepare('SELECT 1 FROM players LIMIT 1');
   if (options.telegram && (!options.telegramWebhookSecret || !/^[A-Za-z0-9_-]{32,256}$/.test(options.telegramWebhookSecret))) throw new Error('Telegram webhook secret is required');
   const setCookie = (res: ServerResponse, token: string, expires: number): void => {
     const maxAge = Math.max(0, Math.floor((expires - Date.now()) / 1000));
@@ -81,12 +86,13 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
   };
 
   const server = createServer((request, response) => { void lifecycle.run(async () => {
+    let diagnosticRoute = 'http';
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     // Rapier compiles packaged WebAssembly; JavaScript eval remains disallowed.
-    response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    response.setHeader('Content-Security-Policy', GAME_CONTENT_SECURITY_POLICY);
     response.setHeader('X-Frame-Options', 'DENY');
     if (secure) response.setHeader('Strict-Transport-Security', 'max-age=31536000');
     try {
@@ -99,12 +105,23 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       if (!request.url?.startsWith('/') || request.url.startsWith('//')) error('INVALID_URL', 'Неверный адрес');
       const url = new URL(request.url, origin);
       const path = url.pathname;
+      let decoded: string;
+      try { decoded = decodeURIComponent(path); } catch { error('INVALID_URL', 'Неверный адрес'); }
+      if (decoded.includes('\0')) error('INVALID_URL', 'Неверный адрес');
       const method = request.method ?? 'GET';
       const client = clientAddress(request);
       // Reverse proxies and household NAT legitimately share one source address.
       service.rateLimit(`http:${client}`, 3000);
       if (method === 'GET' && (path === '/health/live' || path === '/health/ready')) {
-        await service.ready; send(response, 200, { ok: true, service: 'iva-platform' }); return;
+        diagnosticRoute = path;
+        if (path === '/health/ready') {
+          try { await service.ready; databaseReady.get(); }
+          catch (caught) {
+            diagnostics.report('READINESS_FAILED', caught, { route: diagnosticRoute, method });
+            send(response, 503, { ok: false, service: 'iva-platform', diagnostics: diagnostics.snapshot() }); return;
+          }
+        }
+        send(response, 200, { ok: true, service: 'iva-platform', diagnostics: diagnostics.snapshot() }); return;
       }
       if (path === '/integrations/telegram/auth-webhook') {
         if (method !== 'POST') error('METHOD_NOT_ALLOWED', 'Действие недоступно', 405);
@@ -126,26 +143,41 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         send(response, 200, options.telegram.handleUpdate(supplied, body)); return;
       }
       if (!path.startsWith(`${PREFIX}/`)) {
+        diagnosticRoute = 'static';
         if (method !== 'GET' && method !== 'HEAD') error('METHOD_NOT_ALLOWED', 'Действие недоступно', 405);
         if (!staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
-        let decoded: string;
-        try { decoded = decodeURIComponent(path); } catch { error('INVALID_URL', 'Неверный адрес'); }
         const candidate = resolve(staticRoot, `.${decoded}`);
         if (!candidate.startsWith(`${staticRoot}${sep}`) && candidate !== staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
-        const file = existsSync(candidate) && statSync(candidate).isFile() ? candidate : resolve(staticRoot, 'index.html');
-        if (!existsSync(file)) error('NOT_FOUND', 'Сайт пока недоступен', 404);
-        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.wav': 'audio/wav' };
-        response.setHeader('Content-Type', mime[extname(file)] ?? 'application/octet-stream');
-        if (extname(file) !== '.html') response.setHeader('Cache-Control', 'public, max-age=3600');
+        let file = candidate;
+        let info = await stat(file).catch(caught => {
+          if (caught?.code === 'ENOENT' || caught?.code === 'ENOTDIR') return null;
+          throw caught;
+        });
+        if (!info?.isFile()) {
+          if (isStaticAssetPath(decoded)) error('NOT_FOUND', 'Файл не найден', 404);
+          file = resolve(staticRoot, 'index.html');
+          info = await stat(file).catch(caught => {
+            if (caught?.code === 'ENOENT' || caught?.code === 'ENOTDIR') return null;
+            throw caught;
+          });
+        }
+        if (!info?.isFile()) error('NOT_FOUND', 'Сайт пока недоступен', 404);
+        response.setHeader('Content-Type', staticContentType(file));
+        response.setHeader('Content-Length', info.size);
+        response.setHeader('Cache-Control', staticCacheControl(decoded, file));
         if (method === 'HEAD') response.end();
         else {
           const stream = createReadStream(file);
           response.once('close', () => stream.destroy());
-          stream.on('error', () => response.destroy()).pipe(response);
+          stream.on('error', caught => {
+            diagnostics.report('STATIC_READ_FAILED', caught, { route: 'static', method });
+            response.destroy();
+          }).pipe(response);
         }
         return;
       }
       const route = path.slice(PREFIX.length);
+      diagnosticRoute = 'api';
       await service.ready;
       let session = service.getSession(cookieValue(request, cookieName));
       if (method === 'GET' && route === '/session') {
@@ -325,13 +357,18 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       } else error('NOT_FOUND', 'Не найдено', 404);
       send(response, 200, result);
     } catch (caught) {
+      const runtimeFailure = caught && typeof caught === 'object' && 'code' in caught && 'statusCode' in caught &&
+        typeof caught.code === 'string' && typeof caught.statusCode === 'number' && Number.isInteger(caught.statusCode) && caught.statusCode >= 400 && caught.statusCode <= 599
+        ? { code: caught.code, status: caught.statusCode } : null;
+      const status = caught instanceof PlatformError ? caught.status : runtimeFailure?.status ?? 500;
+      if (status === 500) diagnostics.report('HTTP_FAILED', caught, { route: diagnosticRoute, method: request.method });
       if (response.destroyed) return;
       if (response.headersSent) { response.destroy(); return; }
       if (caught instanceof PlatformError) {
         if (caught.status === 429) response.setHeader('Retry-After', '60');
         send(response, caught.status, { error: { code: caught.code, message: caught.message } });
-      } else if (caught && typeof caught === 'object' && 'code' in caught && 'statusCode' in caught && typeof caught.code === 'string' && typeof caught.statusCode === 'number' && caught.statusCode >= 400 && caught.statusCode <= 599) {
-        send(response, caught.statusCode, { error: { code: caught.code, message: caught instanceof Error ? caught.message : 'Игровое действие отклонено' } });
+      } else if (runtimeFailure) {
+        send(response, runtimeFailure.status, { error: { code: runtimeFailure.code, message: caught instanceof Error ? caught.message : 'Игровое действие отклонено' } });
       } else {
         send(response, 500, { error: { code: 'INTERNAL_ERROR', message: 'Не удалось выполнить действие. Попробуйте ещё раз' } });
       }

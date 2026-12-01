@@ -63,4 +63,37 @@ describe('workspace production entry points', () => {
       }
     })
   })
+
+  it('sets a restrictive game policy and gives only fingerprinted assets immutable caching', async () => {
+    await withStaticFiles({
+      'index.html': '<title>Chess catalogue</title>',
+      'assets/entry-aB3dEf_9.js': 'export const ready = true',
+      'assets/remorse/model.glb': 'model bytes',
+      'assets/remorse/manifest.json': '{"version":1}',
+      'assets/physics.wasm': 'wasm bytes',
+    }, async origin => {
+      const entry = await fetch(origin + '/')
+      expect(entry.headers.get('cache-control')).toBe('no-cache')
+      const policy = entry.headers.get('content-security-policy')!
+      expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'")
+      expect(policy.split(';').map(value => value.trim())).toContain("font-src 'self' data:")
+      expect(policy).toContain("worker-src 'self'")
+      expect(policy).toContain("object-src 'none'")
+      expect(policy).toContain("frame-ancestors 'none'")
+      expect(policy).not.toContain("'unsafe-eval'")
+      const compiled = await fetch(origin + '/assets/entry-aB3dEf_9.js')
+      expect(compiled.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+      for (const [path, type] of [['model.glb', 'model/gltf-binary'], ['manifest.json', 'application/json']]) {
+        const response = await fetch(origin + '/assets/remorse/' + path)
+        expect(response.status).toBe(200)
+        expect(response.headers.get('content-type')).toContain(type)
+        expect(response.headers.get('cache-control')).not.toContain('immutable')
+      }
+      expect((await fetch(origin + '/assets/physics.wasm')).headers.get('content-type')).toBe('application/wasm')
+      expect((await fetch(origin + '/assets')).status).toBe(404)
+      for (const path of ['/%E0%A4%A', '/%FF', '/%00', '/api/overdrive/%E0%A4%A']) {
+        expect((await fetch(origin + path)).status, path).toBe(400)
+      }
+    })
+  })
 })

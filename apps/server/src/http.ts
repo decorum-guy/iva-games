@@ -4,9 +4,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { extname, resolve, sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
-import { createClientAddressReader, createHttpLifecycle } from '@iva-games/session-kit/http'
+import { createClientAddressReader, createHttpLifecycle, createServerDiagnostics, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from '@iva-games/session-kit/http'
+import type { ServerDiagnostics } from '@iva-games/session-kit/http'
 import { RULES_VERSION } from '@chess-2/remorse/core'
 import { ONLINE_PROTOCOL } from '@chess-2/remorse/online/protocol'
 import type { OnlineServerMessage } from '@chess-2/remorse/online/protocol'
@@ -36,6 +37,7 @@ export interface OnlineServerOptions extends RoomOptions {
   colossusDatabasePath?: string
   colossusPresenceTimeoutMs?: number
   variantDatabasePaths?: Partial<Record<VariantId, string>>
+  diagnostics?: ServerDiagnostics
 }
 
 class RateLimit {
@@ -80,11 +82,16 @@ async function body(request: IncomingMessage): Promise<unknown> {
   catch { throw new OnlineError('invalidMessage') }
 }
 
-const contentTypes: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
-  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.ico': 'image/x-icon',
+function requestPath(request: IncomingMessage): { pathname: string; decoded: string } {
+  try {
+    if (!request.url?.startsWith('/') || request.url.startsWith('//')) throw new OnlineError('invalidMessage')
+    const pathname = new URL(request.url, 'http://localhost').pathname
+    const decoded = decodeURIComponent(pathname)
+    if (decoded.includes('\0')) throw new OnlineError('invalidMessage')
+    return { pathname, decoded }
+  } catch {
+    throw new OnlineError('invalidMessage', 400)
+  }
 }
 
 export function createOnlineServer(options: OnlineServerOptions) {
@@ -96,6 +103,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
   const allowed = new Set([...(origin ? [origin] : []), ...(options.allowedOrigins ?? []).map(value => new URL(value).origin)])
   const secure = options.secureCookies ?? origin?.startsWith('https:') ?? false
   const root = options.staticDir ? resolve(options.staticDir) : null
+  const diagnostics = options.diagnostics ?? createServerDiagnostics('chess')
   let closing = false
 
   function validOrigin(request: IncomingMessage): boolean {
@@ -112,12 +120,12 @@ export function createOnlineServer(options: OnlineServerOptions) {
 
   const overdrive = createOverdriveGateway({
     databasePath: options.overdriveDatabasePath ?? (options.databasePath === ':memory:' ? ':memory:' : options.databasePath + '.overdrive.sqlite'),
-    secureCookies: secure, validOrigin, clientAddress, heartbeatMs: options.heartbeatMs,
+    secureCookies: secure, validOrigin, clientAddress, heartbeatMs: options.heartbeatMs, diagnostics,
     now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs,
   })
   const colossus = createColossusGateway({
     databasePath: options.colossusDatabasePath ?? (options.databasePath === ':memory:' ? ':memory:' : options.databasePath + '.colossus.sqlite'),
-    secureCookies: secure, validOrigin, clientAddress, now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs,
+    secureCookies: secure, validOrigin, clientAddress, now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs, diagnostics,
     presenceTimeoutMs: options.colossusPresenceTimeoutMs,
   })
 
@@ -125,27 +133,46 @@ export function createOnlineServer(options: OnlineServerOptions) {
     adapters: variantAdapters, databasePaths: Object.fromEntries(variantAdapters.map(adapter => [adapter.id,
       options.variantDatabasePaths?.[adapter.id] ?? (options.databasePath === ':memory:' ? ':memory:' : options.databasePath + '.' + adapter.id + '.sqlite'),
     ])) as Record<VariantId, string>,
-    validOrigin, clientAddress, now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs,
+    validOrigin, clientAddress, now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs, diagnostics,
   })
 
   const server = createServer((request, response) => { void lifecycle.run(async () => {
+    let diagnosticRoute = 'http'
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     response.setHeader('X-Frame-Options', 'DENY')
+    response.setHeader('Content-Security-Policy', GAME_CONTENT_SECURITY_POLICY)
     try {
       if (closing) throw new OnlineError('serverError', 503)
-      const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
+      const { pathname, decoded } = requestPath(request)
+      if ((pathname === '/health/live' || pathname === '/health/ready') && request.method === 'GET') {
+        if (pathname === '/health/ready') {
+          try {
+            store.health(); overdrive.store.health(); colossus.store.health()
+            for (const variant of variants.services.values()) variant.store.health()
+          } catch (error) {
+            diagnostics.report('READINESS_FAILED', error, { route: '/health/ready', method: 'GET' })
+            json(response, 503, { ok: false, service: 'iva-chess', diagnostics: diagnostics.snapshot() }); return
+          }
+        }
+        json(response, 200, { ok: true, service: 'iva-chess', diagnostics: diagnostics.snapshot() }); return
+      }
       if (/^\/api\/(wildcard|chorus|chimera|signal)(?:\/|$)/.test(pathname)) {
         await variants.handle(request, response, pathname); return
       }
       if (await overdrive.handle(request, response, pathname)) return
       if (await colossus.handle(request, response, pathname)) return
       if (pathname === '/api/health' && request.method === 'GET') {
-        store.health()
-        json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION })
+        try { store.health() }
+        catch (error) {
+          diagnostics.report('READINESS_FAILED', error, { route: '/api/health', method: 'GET', gameId: 'remorse' })
+          json(response, 503, { ok: false, error: 'serverError', diagnostics: diagnostics.snapshot() }); return
+        }
+        json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION, diagnostics: diagnostics.snapshot() })
         return
       }
       if (pathname.startsWith('/api/')) {
+        diagnosticRoute = 'api'
         const address = clientAddress(request)
         if (!limits.allow('http/' + address, 180)) throw new OnlineError('rateLimited', 429)
         if (request.method === 'POST' && !validOrigin(request)) throw new OnlineError('notYourSeat', 403)
@@ -185,37 +212,44 @@ export function createOnlineServer(options: OnlineServerOptions) {
         json(response, 404, { error: 'roomMissing' })
         return
       }
-      const decoded = decodeURIComponent(pathname)
-      if (decoded.includes('\0')) throw new OnlineError('invalidMessage')
+      diagnosticRoute = 'static'
       let file = resolve(root, '.' + decoded)
       if (file !== root && !file.startsWith(root + sep)) throw new OnlineError('notYourSeat', 403)
-      let info = await stat(file).catch(() => null)
+      const fileInfo = (path: string) => stat(path).catch(error => {
+        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null
+        throw error
+      })
+      let info = await fileInfo(file)
       if (!info?.isFile()) {
-        if (extname(decoded) || /(?:^|\/)assets\//.test(decoded)) { json(response, 404, { error: 'roomMissing' }); return }
+        if (isStaticAssetPath(decoded)) { json(response, 404, { error: 'roomMissing' }); return }
         const entry = chessEntryForPath(decoded)
         file = resolve(root, entry)
-        info = await stat(file).catch(() => null)
+        info = await fileInfo(file)
         // A separately built game has its entry at the static root. The combined
         // build retains the dedicated game entries, which take precedence.
         if ((entry !== 'index.html') && !info?.isFile()) {
           file = resolve(root, 'index.html')
-          info = await stat(file).catch(() => null)
+          info = await fileInfo(file)
         }
       }
       if (!info?.isFile()) { json(response, 503, { error: 'serverError' }); return }
-      response.writeHead(200, { 'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
-        'Content-Length': info.size, 'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' })
+      response.writeHead(200, { 'Content-Type': staticContentType(file),
+        'Content-Length': info.size, 'Cache-Control': staticCacheControl(decoded, file) })
       if (request.method === 'HEAD') response.end()
       else {
         const stream = createReadStream(file)
         response.once('close', () => stream.destroy())
-        stream.on('error', () => response.destroy()).pipe(response)
+        stream.on('error', error => {
+          diagnostics.report('STATIC_READ_FAILED', error, { route: 'static', method: request.method })
+          response.destroy()
+        }).pipe(response)
       }
     } catch (error) {
+      const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
+      if (failure.status === 500) diagnostics.report('HTTP_FAILED', error, { route: diagnosticRoute, method: request.method, gameId: 'remorse' })
       if (!response.headersSent && !response.destroyed) {
-        const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
         json(response, failure.status, { error: failure.code })
-      }
+      } else if (!response.destroyed) response.destroy()
     }
   }) })
   const lifecycle = createHttpLifecycle(server, options.shutdownGraceMs)
@@ -226,12 +260,13 @@ export function createOnlineServer(options: OnlineServerOptions) {
   const identities = new WeakMap<WebSocket, string>()
   const alive = new WeakSet<WebSocket>()
   server.on('upgrade', (request, socket, head) => {
-    if (new URL(request.url ?? '/', 'http://localhost').pathname === '/overdrive-online') {
-      overdrive.upgrade(request, socket, head)
-      return
-    }
     try {
-      if (closing || new URL(request.url ?? '/', 'http://localhost').pathname !== '/ws' || !validOrigin(request)) {
+      const { pathname } = requestPath(request)
+      if (pathname === '/overdrive-online') {
+        overdrive.upgrade(request, socket, head)
+        return
+      }
+      if (closing || pathname !== '/ws' || !validOrigin(request)) {
         throw new OnlineError('notYourSeat', 403)
       }
       if (sockets.clients.size >= 1000 || !limits.allow('upgrade/' + clientAddress(request), 60)) throw new OnlineError('rateLimited', 429)
@@ -242,6 +277,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
       })
     } catch (error) {
       const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
+      if (failure.status === 500) diagnostics.report('WEBSOCKET_UPGRADE_FAILED', error, { route: 'websocket', gameId: 'remorse' })
       socket.write('HTTP/1.1 ' + failure.status + ' Rejected\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
       socket.destroy()
     }
@@ -282,7 +318,8 @@ export function createOnlineServer(options: OnlineServerOptions) {
           send(service.execute(roomId, identity, connectionId, input))
         }
       } catch (error) {
-        const failure = error instanceof OnlineError ? error : new OnlineError(error instanceof SyntaxError ? 'invalidMessage' : 'serverError', 500)
+        const failure = error instanceof OnlineError ? error : new OnlineError(error instanceof SyntaxError ? 'invalidMessage' : 'serverError', error instanceof SyntaxError ? 400 : 500)
+        if (failure.status === 500) diagnostics.report('WEBSOCKET_MESSAGE_FAILED', error, { route: 'websocket', gameId: 'remorse', ...(roomId ? { roomId } : {}) })
         send({ type: 'error', code: failure.code, ...(commandId ? { commandId } : {}) })
         if (failure.code === 'protocolMismatch' || failure.code === 'replaced') ws.close(4001, failure.code)
       }
@@ -302,7 +339,10 @@ export function createOnlineServer(options: OnlineServerOptions) {
     }
   }, options.heartbeatMs ?? 15_000)
   heartbeat.unref()
-  const cleanup = setInterval(() => { try { service.cleanup() } catch { /* Retry on the next bounded sweep. */ } }, 60_000)
+  const cleanup = setInterval(() => {
+    try { service.cleanup() }
+    catch (error) { diagnostics.report('CLEANUP_FAILED', error, { gameId: 'remorse' }) }
+  }, 60_000)
   cleanup.unref()
 
   let closeWork: Promise<void> | undefined

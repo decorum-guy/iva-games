@@ -3,6 +3,9 @@ import { isIP } from 'node:net';
 import type { IncomingHttpHeaders } from 'node:http';
 
 export { createHttpLifecycle } from './http-lifecycle.js';
+export { GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from './static-http.js';
+export { createServerDiagnostics, forwardServerDiagnostic } from './server-diagnostics.js';
+export type { ServerDiagnostics, ServerDiagnosticContext } from './server-diagnostics.js';
 
 export const CLIENT_IP_HEADER = 'x-iva-client-ip';
 interface AddressRequest {
