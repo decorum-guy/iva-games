@@ -1,0 +1,54 @@
+{
+  "pack": "grass.story-study/1",
+  "rules": "grass.herding-study/1",
+  "start": "gate",
+  "initial": {"shelter":"none","market":"none","agreedTerms":false,"summerBreach":false,"autumnBreach":false,"tikhLeft":false,"trainedPair":false,"detaConsents":false},
+  "scenes": {
+    "gate": {"title":{"ru":"Чужие ягнята","en":"Someone Else’s Lambs"},"position":"ford","choices":{
+      "share":{"label":{"ru":"Провести в общий загон","en":"Lead them into the common fold"},"exit":"e3","set":{"shelter":"common"},"to":"firstWinter"},
+      "lendHayloft":{"label":{"ru":"Отдать ключ от сеновала","en":"Hand over the hayloft key"},"exit":"c5","set":{"shelter":"hayloft"},"to":"firstWinter"}
+    }},
+    "firstWinter":{"title":{"ru":"Чёрный наст","en":"Black Crust"},"boss":"storm","choices":{
+      "leadHome":{"exit":"e3","to":"market"},
+      "takeLongRoad":{"result":"assisted","to":"market"}
+    }},
+    "market":{"title":{"ru":"Шесть лет спустя","en":"Six Years Later"},"choices":{
+      "askAssembly":{"when":{"shelter":"common"},"set":{"market":"assembly"},"to":"lesson"},
+      "negotiateHire":{"when":{"shelter":"hayloft"},"set":{"market":"hire"},"to":"lesson"}
+    }},
+    "lesson":{"title":{"ru":"Детина плата","en":"Deta’s Fee"},"choices":{
+      "acceptTerms":{"set":{"agreedTerms":true},"to":"summer"},
+      "workSeparately":{"to":"summer"}
+    }},
+    "summer":{"title":{"ru":"Летняя смена","en":"Summer Shift"},"choices":{
+      "keepSummerPromise":{"to":"autumn"},
+      "leaveSummerPupils":{"set":{"summerBreach":true},"to":"autumn"}
+    }},
+    "autumn":{"title":{"ru":"Осенняя смена","en":"Autumn Shift"},"choices":{
+      "keepAutumnPromise":{"to":"cloak"},
+      "leaveAutumnPupils":{"set":{"autumnBreach":true},"to":"cloak"}
+    }},
+    "cloak":{"title":{"ru":"Пустой плащ","en":"The Empty Coat"},"choices":{
+      "walkItYourself":{"to":"practice"},
+      "signWithCover":{"when":{"summerBreach":false},"to":"practice"},
+      "signAfterOneBreach":{"when":{"summerBreach":true,"autumnBreach":false},"to":"practice"},
+      "signAfterTwoBreaches":{"when":{"summerBreach":true,"autumnBreach":true},"set":{"tikhLeft":true},"to":"practice"}
+    }},
+    "practice":{"title":{"ru":"Две ведущие","en":"Two at the Front"},"choices":{
+      "rehearseBoth":{"set":{"trainedPair":true},"to":"invitation"},
+      "walkSingleFile":{"to":"invitation"}
+    }},
+    "invitation":{"title":{"ru":"Чей колокол","en":"Whose Bell"},"choices":{
+      "detaAccepts":{"when":{"agreedTerms":true},"set":{"detaConsents":true},"to":"descent"},
+      "detaDeclines":{"when":{"agreedTerms":false},"to":"descent"}
+    }},
+    "descent":{"title":{"ru":"Первый снег","en":"First Snow"},"choices":{
+      "giveBell":{"when":{"detaConsents":true},"to":"detaLeads"},
+      "returnForWalkers":{"to":"likaReturns"},
+      "splitColumns":{"when":{"trainedPair":true},"to":"twoLeaders"}
+    }},
+    "detaLeads":{"title":{"ru":"Детин колокол","en":"Deta’s Bell"},"ending":true},
+    "likaReturns":{"title":{"ru":"Вторая ходка","en":"The Return Trip"},"ending":true},
+    "twoLeaders":{"title":{"ru":"Два следа","en":"Two Tracks"},"ending":true}
+  }
+}
