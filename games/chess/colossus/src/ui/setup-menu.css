@@ -129,7 +129,6 @@
     display: flex;
     overflow-x: auto;
     justify-content: flex-start;
-    scroll-snap-type: x proximity;
     scrollbar-width: thin;
     scrollbar-color: #757f70 transparent;
     padding: 2px;
@@ -145,7 +144,6 @@
     width: auto;
     max-width: 12em;
     align-items: center;
-    scroll-snap-align: start;
   }
   .setup-world .boss-choices > button .boss-icon { flex: 0 0 auto; width: 26px; height: 26px; }
   .setup-world .boss-choices > button .selection-check { margin-inline-start: auto; }
