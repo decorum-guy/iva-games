@@ -5,7 +5,7 @@ import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
 import { planIntent } from './bosses';
 import { bossCells, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
 import { RULES_VERSION, RuleError } from './types';
-import type { Action, Actor, BossId, CardId, CreateOptions, GameState, PracticePatch, PromotionType, Seat, Unit, UnitType } from './types';
+import type { Action, Actor, BossId, CardId, CreateOptions, GameState, PracticePatch, PromotionType, Seat, Unit } from './types';
 
 const PROMOTIONS: PromotionType[] = ['Q', 'R', 'B', 'N'];
 const emptyIntent = () => ({ name: { ru: 'Выберите карту для сброса', en: 'Choose a card to discard' }, pattern: 0, rest: false, steps: [], cancelledStep: null, bossCard: null });

@@ -194,7 +194,6 @@ function pulsarPlans(state: GameState, pattern: number): Intent[] {
         steps = [area(bodyRing(boss, radius), damage, names('Первое эхо', 'First echo')), leap,
           area(bodyRing(landing), damage, names('Второе эхо', 'Second echo'), 1)];
       } else {
-        name = names('Звёздный разлом', 'Stellar rift');
         if (style === 'knight') {
           name = names('Конный разлом', 'Knightfall');
           steps = [leap, area(knightSquares(to), damage, name, 0)];
