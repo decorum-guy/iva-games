@@ -1,3 +1,5 @@
+import { RulesText } from "@iva-games/chess-guide";
+import { guide } from "./rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EngineSearchResponse, SearchIdentity } from "@chess-2/engine-sdk";
 import { matchesSearchIdentity } from "@chess-2/engine-sdk";
@@ -163,6 +165,16 @@ export function App() {
     new URLSearchParams(location.search).has("room") ? "network" : "home",
   );
   const [returnPage, setReturnPage] = useState<Page>("home");
+  const rulesHeading = useRef<HTMLHeadingElement>(null);
+  const rulesButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (page === "rules") rulesHeading.current?.focus();
+  }, [page]);
+  function closeRules() {
+    setPage(returnPage);
+    requestAnimationFrame(() => rulesButton.current?.focus());
+  }
+
   const [language, setLanguage] = useState<Language>(() =>
     read<{ language?: Language }>(PREFS)?.language === "en" ? "en" : "ru",
   );
@@ -564,7 +576,7 @@ export function App() {
     clearSelection();
   }
   function open(next: Page) {
-    setReturnPage(page === "game" ? "game" : "home");
+    setReturnPage(page);
     setPage(next);
   }
   async function connect(join: boolean) {
@@ -1050,7 +1062,7 @@ export function App() {
                   </details>
                 )}
                 <div className="play-footer">
-                  <button onClick={() => open("rules")}>{t.rules}</button>
+                  <button ref={rulesButton} onClick={() => open("rules")}>{t.rules}</button>
                   {tutorial === null && !isOnline && undo.length > 0 && (
                     <button disabled={thinking} onClick={undoTurn}>
                       {t.undo}
@@ -1118,14 +1130,13 @@ export function App() {
               {language === "ru" ? "EN" : "RU"}
             </button>
           </header>
-          <main className="menu-layout">
+          <main className={page === "rules" ? "menu-layout chorus-rules-page" : "menu-layout"}>
             <div className="menu-copy">
               <a className="menu-wordmark" href="/chorus/">
                 {t.title}
                 <span>≋</span>
               </a>
-              <h1>{t.tagline}</h1>
-              <p>{t.intro}</p>
+              {page !== "rules" && <><h1>{t.tagline}</h1><p>{t.intro}</p></>}
               <div className="menu-body">
                 {page === "home" && (
                   <>
@@ -1150,6 +1161,7 @@ export function App() {
                     >
                       {t.newGame}
                     </button>
+                    <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <div className="menu-pairs">
                       <button onClick={startTutorial}>{t.tutorial}</button>
                       <button onClick={() => setPage("friends")}>
@@ -1212,6 +1224,7 @@ export function App() {
                     <button className="primary large" onClick={requestStart}>
                       {t.start}
                     </button>
+                    <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <button
                       className="text-button"
                       onClick={() => setPage("home")}
@@ -1324,19 +1337,11 @@ export function App() {
                 )}
                 {page === "rules" && (
                   <>
-                    <h2>{t.rules}</h2>
-                    <div className="rules-copy">
-                      <p>{t.help}</p>
-                      <p>{t.help2}</p>
-                      <p>{t.help3}</p>
-                      <p>{t.help4}</p>
-                    </div>
-                    <button
-                      className="primary"
-                      onClick={() => setPage(returnPage)}
-                    >
-                      {t.back}
-                    </button>
+                    <header className="chorus-rules-bar">
+                      <h1 ref={rulesHeading} tabIndex={-1}>{t.rules}</h1>
+                      <button type="button" className="menu-option" onClick={closeRules}>{t.back}</button>
+                    </header>
+                    <RulesText {...guide[language]} />
                   </>
                 )}
               </div>

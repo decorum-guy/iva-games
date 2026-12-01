@@ -4,7 +4,7 @@ import type { GameState, Intent, IntentStep, Unit } from './types';
 
 export function cloneGame(state: GameState): GameState {
   return {
-    ...state, ...(state.formation && { formation: [...state.formation] }), units: state.units.map(u => ({ ...u })), boss: { ...state.boss },
+    ...state, ...(state.deployment && { deployment: state.deployment.map(p => ({ ...p })) }), ...(state.formation && { formation: [...state.formation] }), units: state.units.map(u => ({ ...u })), boss: { ...state.boss },
     intent: { ...state.intent, steps: state.intent.steps.map(s => ({ ...s, cells: [...s.cells], rays: s.rays?.map(r => [...r]), path: s.path && [...s.path] })) },
     fire: [...state.fire], hand: [...state.hand], discard: [...state.discard], selectedDeck: [...state.selectedDeck],
     pendingPromotions: [...state.pendingPromotions], bossHand: [...state.bossHand], bossDiscard: [...state.bossDiscard],

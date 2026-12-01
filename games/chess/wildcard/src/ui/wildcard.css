@@ -1606,3 +1606,7 @@ button.primary:hover:not(:disabled) {
   .played-pile-face svg { width: 30px; height: 36px; }
   .played-pile-copy span, .played-pile-copy small { font-size: 11px; }
 }
+
+.wc-catalogue-link { display:inline-block; padding:.5rem 0; color:#e4d7a1; font-weight:600; text-underline-offset:.2em; }
+.wc-modal:has(.iva-chess-rules) { width:min(42rem,92vw); max-height:85dvh; overflow-y:auto; overscroll-behavior:contain; }
+.wc-modal:has(.iva-chess-rules) header { position:sticky; top:0; z-index:1; background:#1d302d; }

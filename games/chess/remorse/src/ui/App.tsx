@@ -513,6 +513,9 @@ export function App() {
             <button type="button" className="button mode-button" data-testid="mode-learn" disabled={!snap.durable} onClick={() => { void cabinet.learn(); setFlip(false); }}>
               <Icon name="bookOpen" /><span>{t('home.tutorial')}</span><Icon name="right" />
             </button>
+            <button type="button" className="button mode-button" data-testid="home-rules" onClick={() => setModal({ kind: 'rules' })}>
+              <Icon name="bookOpen" /><span>{t('home.readRules')}</span><Icon name="right" />
+            </button>
             <button type="button" className="button mode-button" data-testid="mode-friend" onClick={() => setModal({ kind: 'friends' })}>
               <Icon name="local" /><span>{t('home.friend')}</span><Icon name="right" />
             </button>
