@@ -1,6 +1,6 @@
 # Art and sound
 
-The six original illustrations were produced for the game using the built-in ImageGen tool. The selected raster outputs are under src/art, encoded as WebP. No reference-game image, video or commercial illustration ships in the game. The move indicators, fingerprint, press handle, signatures and paper layout are drawn specifically for these forms.
+The seven original illustrations were produced for the game using the built-in ImageGen tool. The selected raster outputs are under src/art, encoded as WebP. No reference-game image, video or commercial illustration ships in the game. The move indicators, press handle, signatures and paper layout are drawn specifically for these forms.
 
 The brass rook, silver knight and animated tamping head are original Blender geometry, exported with materials and a named Impression animation to src/art/pieces.glb. From the repository root run Blender 4.3.2 with `blender -b -P games/proof/tools/make_pieces.py`. The transparent orthographic WebGL layer leaves the actual interactive squares usable with mouse, keyboard and touch. Without WebGL, the same rules use the ink-cut silhouettes.
 
@@ -13,6 +13,10 @@ Generate the MIDI tracks with `node games/proof/tools/compose-score.mjs /tmp/pro
 Three impact samples by Kenney, CC0 1.0, are filtered and mixed with original synthesized paper, ink and carriage sounds. type.mp3 derives from impactMetal_light_000.ogg, lever.mp3 from impactMetal_heavy_004.ogg, wood.mp3 from impactWood_medium_000.ogg. The source recordings are already distributed with District/COLOSSUS in this repository. [Impact Sounds](https://kenney.nl/assets/impact-sounds)
 
 ## Illustration prompts
+
+### thumbprint.webp
+
+A single large forensic thumbprint as a beautiful isolated old letterpress woodcut on warm unmarked bone paper, square composition centered, portrait oval print occupies 72 percent of image height. Intricate but clean bold dark blue-black concentric whorl ridges matching human fingerprint anatomy, slight natural broken dry ink at the lower edge. A distinct slender pale crescent-shaped healed scar cuts through the ridges just below the center, clearly visible even from a distance. Entire fingerprint is visible, separated from edges by clean ivory paper. Fine subtle paper fibers, matt surface. This physical clue from an original graphic novel will be carried from a child's inked slip to a printed newspaper and must remain recognizable at small sizes. No hands, no type, no letters, no seals, no objects or shadows, no other marks.
 
 ### press.webp
 
