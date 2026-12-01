@@ -10,7 +10,7 @@ export function playBalanceGame(options: BalanceOptions) {
   let state = initial;
   const allowAction = options.armyCards === false ? (a: Action) => a.type !== 'card' : undefined;
   const shadows = { waves: 0, pawns: 0, captures: 0, kingHits: 0, kingHpLost: 0 };
-  let countedWave = 0;
+  let lastWave: string | null = null;
   let ignitions = 0, burnsCleansed = 0;
   let eclipse: string | null = null;
   let randomState = (options.seed || 1) >>> 0;
@@ -19,10 +19,13 @@ export function playBalanceGame(options: BalanceOptions) {
   const fail = (errors: string[], s: GameState) => { if (errors.length) throw new Error(`Invalid state at revision ${s.revision}: ${errors.join(',')}`); };
   for (let i = 0; i < (options.maxActions ?? 240) && state.phase !== 'finished'; i++) {
     fail(validateState(state), state);
-    if (state.shadowPawns?.length && countedWave !== state.round) {
-      shadows.waves++;
-      shadows.pawns += state.shadowPawns.length;
-      countedWave = state.round;
+    if (state.shadowPawns?.length) {
+      const wave = `${state.campaignIndex}/${state.round}`;
+      if (wave !== lastWave) {
+        shadows.waves++;
+        shadows.pawns += state.shadowPawns.length;
+        lastWave = wave;
+      }
     }
     // Deliberately weak control policy: no cards, no threat forecast, only immediate damage and approach.
     // It measures whether carelessly walking into an announced attack has consequences.
