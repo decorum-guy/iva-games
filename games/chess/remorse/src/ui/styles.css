@@ -843,3 +843,74 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
 .setup-more>summary { cursor:pointer;padding:10px 0;color:var(--quiet);font-size:.9rem; }
 .setup-more[open] { display:block; }
 .setup-more[open]>.field { margin-top:14px; }
+
+/* Keep the home commands within reach; the preview board takes the remaining space. */
+#root:has(> .view-home) { height: 100dvh; display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
+.view-home {
+  height: 100%; min-height: 0; margin-block: 0; align-items: center;
+}
+.view-home .table-column { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.view-home .board-stage { min-height: 0; height: 100%; aspect-ratio: auto; container-type: size; }
+.view-home .flat-board { width: min(calc(100cqw - 24px), calc(100cqh - 24px)); height: min(calc(100cqw - 24px), calc(100cqh - 24px)); }
+.view-home .game-aside { margin-top: 0; }
+.in-match #root { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 740px) and (orientation: portrait) {
+  .view-home { grid-template-rows: minmax(0, 1fr) auto; gap: 4px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .view-home .table-column { grid-template-rows: minmax(0, 1fr) 36px; }
+  .view-home .table-column .player-row { display: none; }
+  .view-home .board-toolbar { bottom: 0; right: 6px; }
+  .view-home .game-aside { align-self: end; padding-block: 0; }
+}
+@media (max-width: 365px) {
+  .top-bar { padding-inline: 6px; gap: 4px; }
+  .brand { gap: 3px; }
+  .brand span { font-size: 19px; letter-spacing: .04em; }
+  .brand .seal { width: 21px; height: 21px; }
+  .top-actions .icon-button { width: 36px; }
+}
+@media (max-width: 740px) and (max-height: 700px) and (orientation: portrait) {
+  .in-match .view-game { grid-template-rows: minmax(0, 1fr) min(235px, 40dvh); }
+  .view-game .table-column { grid-template-rows: 36px minmax(0, 1fr) 36px; }
+  .view-game .player-row { padding-block: 0; }
+  .view-game .decision-row { --dock-width: 142px; gap: 4px; padding: 4px 6px; }
+  .view-game .roll-dock { --dock-width: 142px; --dock-height: 77px; --die-width: 61px; --die-height: 67px; }
+  .view-game .compact-inspector { padding-block: 4px; }
+  .view-game .compact-inspector .piece-icon { width: 28px; height: 28px; }
+  .view-game .side-actions { flex-wrap: nowrap; }
+  .view-game .side-actions .text-button { padding-inline: 3px; }
+  .in-match .view-game:has(.online-waiting) { grid-template-rows: minmax(0, 1fr) auto; }
+  .view-game:has(.online-waiting) .game-aside { max-height: none; }
+}
+@media (orientation: landscape) and (max-height: 535px) {
+  .view-home { width: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(220px, 38%); padding-block: 4px; }
+  .view-home .game-aside { margin-top: 0; }
+  .view-home .home-intro { padding: 0 0 5px; }
+  .view-home .home-intro h1 { font-size: 1.7rem; line-height: 1.05; }
+  .view-home .home-intro p { margin-top: 4px; font-size: .75rem; }
+  .view-home .play-options { gap: 4px; }
+  .view-home .mode-button { min-height: 36px; padding-block: 4px; }
+  .view-home .home-footer { margin-top: 4px; }
+  .view-home .home-footer .text-button { min-height: 30px; }
+  .dialog:has(.setup-form, .online-setup) { width: min(660px, calc(100vw - 32px)); padding: 0; }
+  .dialog:has(.setup-form, .online-setup) .dialog-title { padding-block: 4px; }
+  .dialog:has(.setup-form, .online-setup) .dialog-body { padding-block: 8px; }
+  .setup-form { grid-template-columns: 1fr 1fr; gap: 6px 16px; align-items: start; }
+  .setup-form > :is(.setup-more,.resume-warning,.dialog-actions) { grid-column: 1 / -1; }
+  .setup-form > .dialog-actions { margin-top: 0; }
+  .online-setup { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: end; }
+  .online-setup > :is(p, .field-note) { grid-column: 1 / -1; }
+  .online-panel:has(.online-waiting) { padding: 5px 8px; gap: 3px; }
+  .online-waiting, .online-seats, .online-invitation { gap: 4px; }
+  .online-waiting h3, .online-invitation p { font-size: .84rem; line-height: 1.15; }
+  .online-invitation { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .online-invitation :is(p, small) { grid-column: 1 / -1; }
+}
+@media (max-width: 740px) and (max-height: 375px) and (orientation: landscape) {
+  .view-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 54%); }
+  .view-home .play-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view-home .mode-button { grid-template-columns: 16px minmax(0, 1fr); padding-inline: 6px; gap: 4px; font-size: .76rem; }
+  .view-home .mode-button > .icon:last-child { display: none; }
+  .dialog:has(.setup-form) .dialog-body { padding-block: 3px; }
+  .setup-form { gap: 3px 10px; }
+  .setup-form .setup-more > summary { padding-block: 5px; }
+}

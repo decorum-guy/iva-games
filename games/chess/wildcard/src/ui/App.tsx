@@ -129,6 +129,7 @@ export default function App() {
       | "settings"
       | "rules"
       | "catalogue"
+      | "card-info"
       | "friend"
       | "new"
       | "menu"
@@ -228,6 +229,7 @@ export default function App() {
       !(tutorial && lessonDone) &&
       (mode !== "online" || room?.status === "playing");
   const clearChoice = useCallback(() => {
+    setModal(current => current === "card-info" ? null : current);
     setSelected(null);
     setCardId(null);
     setTarget(null);
@@ -1008,6 +1010,17 @@ export default function App() {
                 </>
               )}
             </div>
+            <button
+              className="view-switch"
+              onClick={() =>
+                setPrefs((p) => ({
+                  ...p,
+                  view: p.view === "3d" ? "2d" : "3d",
+                }))
+              }
+            >
+              {prefs.view === "3d" ? "2D" : "3D"}
+            </button>
           </div>
           <div className="table-layout">
             <div className="board-wrap">
@@ -1028,24 +1041,17 @@ export default function App() {
               ) : (
                 <Board2D {...boardProps} />
               )}
-              <button
-                className="view-switch"
-                onClick={() =>
-                  setPrefs((p) => ({
-                    ...p,
-                    view: p.view === "3d" ? "2d" : "3d",
-                  }))
-                }
-              >
-                {prefs.view === "3d" ? "2D" : "3D"}
-              </button>
               {prefs.view === "3d" && (
                 <div className="keyboard-board">
                   <Board2D {...boardProps} />
                 </div>
               )}
             </div>
-            <aside className="action-panel" aria-live="polite">
+            <aside
+              className="action-panel"
+              data-card-selected={cardInfo && !lessonDone ? true : undefined}
+              aria-live="polite"
+            >
               <div className="turn-label">
                 {view.outcome
                   ? t("Партия завершена", "Game finished")
@@ -1192,8 +1198,16 @@ export default function App() {
                 </div>
               ) : cardInfo && !lessonDone ? (
                 <>
-                  <h2>{cardInfo[lang][0]}</h2>
-                  {!tutorial && <p>{cardInfo[lang][1]}</p>}
+                  <button
+                    className="card-info-button"
+                    aria-haspopup="dialog"
+                    onClick={() => setModal("card-info")}
+                    aria-label={t("Описание карты", "Card details") + ": " + cardInfo[lang][0]}
+                  >
+                    {cardInfo[lang][0]} <span aria-hidden="true">ⓘ</span>
+                  </button>
+                  <h2 className="card-info-title">{cardInfo[lang][0]}</h2>
+                  {!tutorial && <p className="card-description">{cardInfo[lang][1]}</p>}
                   <span className="cost">{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</span>
                   {cardType === "front" && (
                     <div className="segmented">
@@ -1522,6 +1536,16 @@ export default function App() {
         <div className="wc-toast" role="status">
           {toast}
         </div>
+      )}
+      {modal === "card-info" && cardInfo && (
+        <Modal title={cardInfo[lang][0]} onClose={() => setModal(null)}>
+          <p>{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</p>
+          <p>{cardInfo[lang][1]}</p>
+          {tutorial && <>
+            <p>{lessonText(lesson!, lang, lessonDone)}</p>
+            <button onClick={() => { setModal(null); leaveTutorial(); }}>{t("Выйти из обучения", "Leave tutorial")}</button>
+          </>}
+        </Modal>
       )}
       {modal === "settings" && (
         <Modal

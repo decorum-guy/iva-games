@@ -230,3 +230,61 @@ for (const view of ["2d", "3d"] as const) {
     });
   });
 }
+
+for (const view of ["2d", "3d"] as const) {
+  test(`${view}: the board and order controls stay within reach on short screens`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "This test exercises its own five viewport sizes.");
+    test.setTimeout(120_000);
+    const sizes = [[390, 600], [390, 844], [320, 568], [844, 390], [1366, 768]];
+    await page.setViewportSize({ width: 390, height: 600 });
+    await settings(page, view);
+    await page.goto("./");
+    await page.getByRole("button", { name: "Tutorial", exact: true }).click();
+    const board = page.locator(".board-frame");
+    if (view === "3d") await expect(page.locator("canvas")).toHaveAttribute("data-chorus-pieces", "32");
+    const lesson = lessons[0];
+    const action = representativeActions(lesson.state()).find(lesson.accept)!;
+    const choices = [
+      page.getByRole("button", { name: "Pawns", exact: true }),
+      page.getByRole("button", { name: orderLabel(action, "en"), exact: true }),
+      page.getByRole("button", { name: "Give the order", exact: true }),
+    ];
+    for (const choice of choices) {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await expect(board).toBeInViewport({ ratio: 0.99 });
+        await expect(choice).toBeInViewport({ ratio: 0.99 });
+        expect(await page.locator(".score-panel").evaluate(el => el.scrollTop)).toBe(0);
+      }
+      await page.setViewportSize({ width: 390, height: 600 });
+      await choice.click();
+    }
+    await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+  });
+}
+
+test("touch landscape can start a game and the tutorial without scrolling", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "This test uses Pixel 7 touch emulation.");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await settings(page, "2d");
+  const tap = async (button: ReturnType<Page["locator"]>) => {
+    await expect(button).toBeInViewport({ ratio: 0.99 });
+    expect(await button.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
+    await button.tap();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("./");
+  await tap(button("New game"));
+  await tap(button("Start game"));
+  await expect(page.locator(".board-frame")).toBeInViewport({ ratio: 0.99 });
+  await page.goto("./");
+  await tap(button("Tutorial"));
+  await tap(page.locator('[data-square="a2"]'));
+  await tap(page.locator('[data-square="a4"]'));
+  await tap(button("Give the order"));
+  await tap(button("Next"));
+});

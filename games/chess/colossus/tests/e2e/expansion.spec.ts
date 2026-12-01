@@ -35,8 +35,7 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   test.setTimeout(180_000);
   await openEnglish(page);
   await activate(page.locator('.boss-choices').getByRole('button', { name: BOSSES[id].name.en, exact: true }));
-  await activate(page.locator('.setup-more summary'));
-  await activate(page.locator('.mode-tabs').getByRole('button', { name: 'Practice', exact: true }));
+  await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('practice');
   await beginHunt(page);
   let decisions = 0;
   for (; decisions < 120 && !await page.locator('.result-overlay').isVisible(); decisions++) {

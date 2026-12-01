@@ -677,14 +677,6 @@ details summary {
 .order-lines b {
   color: #a67c43;
 }
-.order-panel > .primary {
-  width: 100%;
-  margin-bottom: 5px;
-}
-.order-panel > .text-button {
-  width: 100%;
-  padding: 8px;
-}
 .legal-order-list {
   display: flex;
   flex-wrap: wrap;
@@ -1104,14 +1096,6 @@ details summary {
     padding: 3px 7px;
     font-size: 11px;
   }
-  .order-panel > .primary {
-    min-height: 42px;
-    padding: 10px;
-  }
-  .order-panel > .text-button {
-    min-height: 30px;
-    padding: 5px;
-  }
   .lesson {
     padding-left: 11px;
     margin: 3px 0 12px;
@@ -1352,3 +1336,65 @@ details summary {
 .chorus-rules-bar { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.65rem 0; background:#e9eee8; }
 .chorus-rules-bar h1 { margin:0; font-size:clamp(1.7rem,5vw,2.4rem); }
 .chorus-rules-bar .menu-option { width:auto; }
+
+.order-actions { display:flex; gap:8px; margin:0 0 12px; align-items:center; }
+.order-actions > .primary { flex:1; }
+.order-actions > .text-button { padding:8px; }
+
+@media (max-width:650px), (max-height:550px) {
+  .order-panel { padding:8px 10px; }
+  .order-panel h3 { margin-bottom:3px; }
+  .order-title { font-size:16px !important; margin-bottom:5px !important; }
+  .order-actions { margin-bottom:5px; }
+  .order-actions > button { min-height:36px; padding:5px 10px; }
+  .order-panel:has(.legal-order-list) { display:flex; flex-direction:column; }
+  .order-panel:has(.legal-order-list) > p { order:1; }
+  .legal-order-list, .order-lines { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:5px; margin:3px 0; }
+  .legal-order-list button, .order-lines > span { flex:none; }
+  .promotion-picker { display:flex; gap:6px; overflow-x:auto; margin-bottom:4px; }
+  .promotion-picker label { flex:none; margin-top:0; }
+  .promotion-picker legend { margin-bottom:2px; }
+}
+@media (max-width:650px) and (max-height:700px) {
+  .board-frame, .board-frame.view-3d, .player-row { width:min(100%,calc(100dvh - 310px)); }
+  .score-panel { padding-top:0; }
+  .turn-heading { padding-bottom:3px; }
+  .group-selector { margin:2px 0; }
+}
+@media (min-width:651px) and (max-height:550px) {
+  .turn-heading { padding-bottom:6px; }
+}
+@media (max-width:650px) and (max-height:700px), (min-width:651px) and (max-height:550px) {
+  .lesson { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 7px; margin:0 0 5px; padding-left:7px; }
+  .lesson-progress { grid-column:1/-1; grid-row:1; margin:0; }
+  .lesson h2 { grid-column:1; grid-row:2; font-size:17px; margin:0; }
+  .lesson p { grid-column:1/-1; grid-row:3; font-size:12px; line-height:1.3; margin:0; }
+  .lesson .text-button { grid-column:2; grid-row:2; padding:2px; min-height:25px; }
+  .lesson .primary { grid-column:1/-1; grid-row:4; min-height:32px; margin:2px 0; padding:4px; }
+}
+@media (max-width:650px) and (max-height:700px) {
+  .play-layout:has(.lesson) :is(.board-frame,.player-row) { width:min(100%,calc(100dvh - 349px)); }
+}
+
+@media (min-width:651px) and (max-height:550px) {
+  .menu-header { padding:5px 4vw; }
+  .menu-layout:not(.chorus-rules-page) { display:block; min-height:0; padding:10px 4vw; }
+  .menu-layout:not(.chorus-rules-page) .menu-copy {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr;
+    column-gap:5vw;
+    max-width:940px;
+    margin:auto;
+  }
+  .menu-body { gap:6px; }
+  .menu-layout:not(.chorus-rules-page) .menu-body { grid-column:2; grid-row:1/5; width:100%; max-width:none; }
+  .menu-wordmark, .menu-wordmark span { font-size:44px; margin-bottom:5px; }
+  .menu-copy h1 { font-size:32px; }
+  .menu-copy > p { font-size:14px; margin:8px 0; }
+  .menu-art { display:none; }
+  .menu-body button, .menu-pairs button, .menu-body .primary.large { min-height:36px; padding:6px 10px; }
+  .menu-body .field { gap:4px; }
+  .menu-body .field select { padding-block:5px; }
+  .menu-body > h2 { font-size:22px; margin-bottom:0; }
+}

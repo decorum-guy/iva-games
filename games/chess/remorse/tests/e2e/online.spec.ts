@@ -138,6 +138,13 @@ for (const scenario of [{ locale: 'ru', mobile: false }, { locale: 'en', mobile:
         await expect(host.page.getByTestId('turn-panel')).not.toBeVisible();
         await expect(host.page.getByTestId('online-copy')).toBeInViewport({ ratio: 1 });
         await expect(host.page.getByTestId('online-ready')).toBeInViewport({ ratio: 1 });
+        if (scenario.mobile) {
+          for (const [width, height] of [[320, 568], [390, 600], [844, 390], [390, 844]]) {
+            await host.page.setViewportSize({ width, height });
+            await expect(host.page.getByTestId('online-ready')).toBeInViewport({ ratio: 1 });
+            await expect(host.page.getByTestId('online-copy')).toBeInViewport({ ratio: 1 });
+          }
+        }
         const invitation = await host.page.getByTestId('online-invite').inputValue();
         expect(new URL(invitation).origin).toBe(liveServer.url);
         await noPageOverflow(host.page);

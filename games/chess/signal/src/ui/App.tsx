@@ -591,6 +591,33 @@ export function App() {
   const selectedConnected =
     selectedPiece && net[selectedPiece.color].connected.includes(selectedPiece.id)
   const noticeText = notice ? (notice in t ? t[notice as keyof typeof t] : notice) : ''
+  const matchSummary = (
+    <div className="match-summary">
+      <div className="move-caption">
+        {last ? (
+          <>
+            <span>
+              {t.moveCount} {Math.ceil(state.ply / 2)}
+            </span>
+            <strong>
+              {squareName(last.move.from)} — {squareName(last.move.to)}
+            </strong>
+            <small>
+              {last.connectedAfter - last.connectedBefore > 0 ? '+' : ''}
+              {last.connectedAfter - last.connectedBefore} {t.connected}
+            </small>
+          </>
+        ) : (
+          <span>{t.how}</span>
+        )}
+      </div>
+      {!online && (
+        <p className="opponent-label">
+          {match.mode === 'bot' ? opponent : t.local}
+        </p>
+      )}
+    </div>
+  )
   return (
     <div className="signal-app">
       <header className="topbar">
@@ -626,7 +653,7 @@ export function App() {
           </button>
         </nav>
       </header>
-      <main className="play-layout">
+      <main className="play-layout" data-menu={menu || undefined}>
         <section className="table-area" aria-label={t.view}>
           <div className="player-row">
             <span className={`player-marker ${topSide}`} />
@@ -738,7 +765,6 @@ export function App() {
               )}
               {menu === 'new' && (
                 <>
-                  <p className="intro">{t.how}</p>
                   {prefs.mode === 'bot' && <>
                     <label>
                       {t.level}
@@ -753,8 +779,10 @@ export function App() {
                         ))}
                       </select>
                     </label>
-                    <p className="engine-elo-note">{t.eloNote}</p>
                   </>}
+                  <button className="primary" onClick={startNew}>
+                    {t.start}
+                  </button>
                   <details>
                     <summary>{t.other}</summary>
                     <label>
@@ -777,10 +805,9 @@ export function App() {
                         <option value="local">{t.local}</option>
                       </select>
                     </label>
+                    <p className="intro">{t.how}</p>
+                    {prefs.mode === 'bot' && <p className="engine-elo-note">{t.eloNote}</p>}
                   </details>
-                  <button className="primary" onClick={startNew}>
-                    {t.start}
-                  </button>
                   <div className="menu-list compact">
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
                     <button onClick={startLesson}>{t.tutorial}</button>
@@ -998,29 +1025,7 @@ export function App() {
                           </>
                         )}
                       </section>
-                      <div className="move-caption">
-                        {last ? (
-                          <>
-                            <span>
-                              {t.moveCount} {Math.ceil(state.ply / 2)}
-                            </span>
-                            <strong>
-                              {squareName(last.move.from)} — {squareName(last.move.to)}
-                            </strong>
-                            <small>
-                              {last.connectedAfter - last.connectedBefore > 0 ? '+' : ''}
-                              {last.connectedAfter - last.connectedBefore} {t.connected}
-                            </small>
-                          </>
-                        ) : (
-                          <span>{t.how}</span>
-                        )}
-                      </div>
-                      {!online && (
-                        <p className="opponent-label">
-                          {match.mode === 'bot' ? opponent : t.local}
-                        </p>
-                      )}
+                      {matchSummary}
                     </>
                   )}
                   {drawOffer && (
@@ -1118,19 +1123,22 @@ export function App() {
             </div>
           )}
           {modal === 'history' && (
-            <ol className="history-list">
-              {state.history.map((h, i) => (
-                <li key={i}>
-                  <span>{t[h.color]}</span>
-                  <PieceIcon kind={h.piece} color={h.color} />
-                  <strong>
-                    {squareName(h.move.from)} — {squareName(h.move.to)}
-                  </strong>
-                  {h.captured && <span>× {pieceNames[prefs.lang][h.captured]}</span>}
-                  {h.move.promotion && <span>↑ {pieceNames[prefs.lang][h.move.promotion]}</span>}
-                </li>
-              ))}
-            </ol>
+            <>
+              {matchSummary}
+              <ol className="history-list">
+                {state.history.map((h, i) => (
+                  <li key={i}>
+                    <span>{t[h.color]}</span>
+                    <PieceIcon kind={h.piece} color={h.color} />
+                    <strong>
+                      {squareName(h.move.from)} — {squareName(h.move.to)}
+                    </strong>
+                    {h.captured && <span>× {pieceNames[prefs.lang][h.captured]}</span>}
+                    {h.move.promotion && <span>↑ {pieceNames[prefs.lang][h.move.promotion]}</span>}
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
           {modal === 'replace' && (
             <>

@@ -847,25 +847,6 @@ export function App() {
                         <p className="order-title">
                           {orderLabel(pending, language)}
                         </p>
-                        <div className="order-counts">
-                          <span>
-                            <b>{movements.length}</b> {t.moving}
-                          </span>
-                          <span>
-                            <b>
-                              {Math.max(0, group.length - movements.length)}
-                            </b>{" "}
-                            {t.waiting}
-                          </span>
-                        </div>
-                        <div className="order-lines">
-                          {movements.map((m) => (
-                            <span key={m.id}>
-                              {squareName(m.from)} <b>→</b> {squareName(m.to)}
-                              {m.captured ? " ×" : ""}
-                            </span>
-                          ))}
-                        </div>
                         {promotionMoves.length > 0 && (
                           <fieldset className="promotion-picker">
                             <legend>{t.promote}</legend>
@@ -905,21 +886,42 @@ export function App() {
                             ))}
                           </fieldset>
                         )}
-                        <button
-                          className="primary"
-                          disabled={
-                            networkBusy || !isLegalAction(visible, pending)
-                          }
-                          onClick={() => void commit(pending)}
-                        >
-                          {t.confirm}
-                        </button>
-                        <button
-                          className="text-button"
-                          onClick={() => setPending(null)}
-                        >
-                          {t.cancel}
-                        </button>
+                        <div className="order-actions">
+                          <button
+                            className="primary"
+                            disabled={
+                              networkBusy || !isLegalAction(visible, pending)
+                            }
+                            onClick={() => void commit(pending)}
+                          >
+                            {t.confirm}
+                          </button>
+                          <button
+                            className="text-button"
+                            onClick={() => setPending(null)}
+                          >
+                            {t.cancel}
+                          </button>
+                        </div>
+                        <div className="order-counts">
+                          <span>
+                            <b>{movements.length}</b> {t.moving}
+                          </span>
+                          <span>
+                            <b>
+                              {Math.max(0, group.length - movements.length)}
+                            </b>{" "}
+                            {t.waiting}
+                          </span>
+                        </div>
+                        <div className="order-lines">
+                          {movements.map((m) => (
+                            <span key={m.id}>
+                              {squareName(m.from)} <b>→</b> {squareName(m.to)}
+                              {m.captured ? " ×" : ""}
+                            </span>
+                          ))}
+                        </div>
                       </>
                     ) : (
                       <>

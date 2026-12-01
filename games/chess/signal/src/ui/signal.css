@@ -1286,3 +1286,59 @@ details label {
 }
 
 .signal-modal:has(.rules-copy) > header { position:sticky; top:-1px; z-index:1; padding-block:8px; background:#eaf0ed; }
+
+@media (max-width: 650px) and (min-height: 550px) {
+  .play-layout[data-menu] .table-area {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr auto;
+    gap: 2px 9px;
+  }
+  .play-layout[data-menu] .board-frame {
+    grid-area: 1/1/4/2;
+    height: min(28vw, 112px);
+    width: min(28vw, 112px);
+  }
+  .play-layout[data-menu] .player-row {
+    align-self: center;
+    height: auto;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .play-layout[data-menu] .board-tools { justify-content: flex-start; gap: 2px; }
+  .play-layout[data-menu] .board-tools button { padding: 5px 6px; }
+  .play-layout[data-menu] .command-panel { padding-top: 12px; }
+}
+
+@media (max-height: 550px) and (min-width: 651px) {
+  .play-layout[data-menu] .panel-heading { margin-bottom: 0; }
+}
+
+.command-panel .match-summary { display: contents; }
+
+@media (max-width: 650px) and (min-height: 550px) and (max-height: 700px) {
+  .signal-app:has(.play-layout:not([data-menu])) .topbar { height: 44px; flex-basis: 44px; }
+  .play-layout:not([data-menu]) { gap: 4px; padding: 5px 8px 6px; }
+  .play-layout:not([data-menu]) .board-frame {
+    height: min(calc(100vw - 16px), calc(100dvh - 257px));
+    max-width: min(100%, calc(100dvh - 257px));
+  }
+  .play-layout:not([data-menu]) .table-area { gap: 2px; }
+  .play-layout:not([data-menu]) .player-row { height: 17px; flex-basis: 17px; }
+  .play-layout:not([data-menu]) .command-panel { gap: 4px; padding: 4px 2px 0; }
+  .play-layout:not([data-menu]) .command-panel > * { flex-shrink: 0; }
+  .play-layout:not([data-menu]) .match-summary { display: none; }
+  .command-panel .status { padding-bottom: 4px; }
+  .inspector-piece svg {
+    height: 30px;
+    width: 28px;
+    flex-basis: 28px;
+  }
+  .move-caption { padding: 3px 0; }
+  .move-caption strong { font-size: 14px; }
+  .game-actions { gap: 3px 8px; }
+  .game-actions button { min-height: 30px; }
+  .lesson-card { gap: 4px; }
+  .lesson-card h2 { font-size: 17px; }
+  .lesson-card p { line-height: 1.32; }
+}

@@ -100,20 +100,16 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   await activate(opponents.first());
   await expect(difficulty).toHaveValue('initiate');
   await activate(page.locator('.setup-more>summary'));
-  const modes = page.locator('.mode-tabs');
+  const modes = page.getByRole('combobox', { name: 'Mode', exact: true });
+  await expect(modes).toHaveCount(1);
   const start = page.getByTestId('start-game');
   for (const [mode, action] of [
     ['Hunt', 'Start game'], ['Campaign', 'Begin campaign'],
     ['Two commanders', 'Play together'], ['Practice', 'Open practice'],
   ]) {
-    const selected = modes.getByRole('button', { name: mode, exact: true });
-    await activate(selected);
-    await expect(selected).toHaveAttribute('aria-pressed', 'true');
-    await expect(modes.locator('[aria-pressed="true"]')).toHaveCount(1);
-    await expect(selected.locator('.mode-check')).toHaveText('✓');
-    const other = modes.getByRole('button', { name: mode === 'Hunt' ? 'Practice' : 'Hunt', exact: true });
-    expect(await controlPaint(selected), 'Selected mode remains distinct after pointer activation')
-      .not.toEqual(await controlPaint(other));
+    await modes.selectOption({ label: mode });
+    await expect(modes.locator('option:checked')).toHaveText(mode);
+    await expect(page.locator('.setup-more .mode-description')).toBeVisible();
     await expect(start).toHaveText(action);
     await reachable(start);
     await difficultyHasRoom(page);
@@ -129,6 +125,33 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   await activate(start);
   await expect(board(page)).toBeVisible();
   await expect(page.locator('.mode-caption')).toContainText('Practice · Initiation');
+});
+
+test('opponent, mode, difficulty and start fit short screens without menu scrolling', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Check the exact portrait and landscape dimensions once.');
+  await openEnglish(page);
+  for (const viewport of [
+    { width: 320, height: 568 }, { width: 568, height: 320 },
+    { width: 640, height: 360 }, { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await activate(page.locator('.boss-choices > button').last());
+    for (const mode of ['hunt', 'builder', 'campaign', 'coop', 'practice']) {
+      await page.getByLabel('Mode', { exact: true }).selectOption(mode);
+      await expect.poll(() => page.evaluate(() => {
+        const controls = document.querySelector<HTMLElement>('.setup-controls')!;
+        return {
+          pageFits: document.documentElement.scrollHeight <= innerHeight + 1,
+          menuFits: controls.scrollHeight <= controls.clientHeight + 1,
+          unreachable: ['.boss-choices > button.active', '#colossus-mode', '#colossus-difficulty', '.tutorial-invitation', '[data-testid="start-game"]'].filter(selector => {
+            const element = document.querySelector(selector)!;
+            const r = element.getBoundingClientRect();
+            return !element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }),
+        };
+      }), { message: `All menu actions fit ${viewport.width} × ${viewport.height} in ${mode}` }).toEqual({ pageFits: true, menuFits: true, unreachable: [] });
+    }
+  }
 });
 
 test('deck effects fit a 320px menu at 130% text and Start stays reachable', async ({ page }, info) => {

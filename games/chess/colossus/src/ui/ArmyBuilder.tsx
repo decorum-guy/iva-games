@@ -24,6 +24,8 @@ export function ArmyBuilder({ boss, difficulty, value, lang, coop, onApply, onCl
   onApply: (pieces: DeploymentPiece[]) => void; onClose: () => void;
 }) {
   const [pieces, setPieces] = useState(value);
+  const [showRules, setShowRules] = useState(false);
+  const rulesButton = useRef<HTMLButtonElement>(null);
   const [selection, select] = useState<Selection>(null);
   const [focus, setFocus] = useState(4);
   const ref = useRef<HTMLDivElement>(null);
@@ -52,9 +54,18 @@ export function ArmyBuilder({ boss, difficulty, value, lang, coop, onApply, onCl
     : kind ? (ru ? 'Поставить' : 'Place') + ' · ' + UNIT_NAMES[kind][lang]
       : ru ? 'Выбери фигуру для покупки или коснись своей на доске.' : 'Buy a piece or select one already on the board.';
   return <Modal title={ru ? 'Расстановка' : 'Deployment'} onClose={onClose} className="army-builder-dialog">
-    <div className="builder-heading"><b>{definition.name[lang]}</b> · {DIFFICULTIES[difficulty].name[lang]} · {bossMaxHealth(boss, difficulty, true)} HP{pressure.extraDamage > 0 && <> · +{pressure.extraDamage} {ru ? 'к урону' : 'damage'}</>}</div>
+    <div className="builder-heading"><span><b>{definition.name[lang]}</b> · {DIFFICULTIES[difficulty].name[lang]}</span>
+      <button type="button" className="builder-help" ref={rulesButton} aria-expanded={showRules} onClick={() => setShowRules(!showRules)}>{ru ? 'Правила' : 'Rules'}</button>
+    </div>
+    {showRules ? <section className="builder-instructions" aria-label={ru ? 'Правила расстановки' : 'Deployment rules'}>
+      <p>{bossMaxHealth(boss, difficulty, true)} HP{pressure.extraDamage > 0 && <> · +{pressure.extraDamage} {ru ? 'к урону' : 'damage'}</>}</p>
+      <p>{ru ? 'Король бесплатен. Его и старшие фигуры можно переставлять в рядах 1–3, пешки — в рядах 2–3.' : 'The king is free. Place your king and other major or minor pieces on ranks 1–3, and pawns on ranks 2–3.'}</p>
+      <p>{ru ? 'Числа под ценой показывают, сколько фигур этого типа куплено и сколько разрешено. Всего можно купить до' : 'The counts show how many units of each type you own and how many you may buy. Total purchase limit'} {BUILDER_MAX_PURCHASES}.</p>
+      {boss === 'pulsar' && <p className="builder-rules">{styleDescription[builderPulsarStyle(pieces)][lang]}</p>}
+      <button type="button" className="secondary-button" onClick={() => { setShowRules(false); rulesButton.current?.focus(); }}>{ru ? 'К расстановке' : 'Back to board'}</button>
+    </section> : <>
     <div className="builder-layout">
-      <div className="builder-board" ref={ref} role="group" aria-label={ru ? 'Доска расстановки' : 'Deployment board'}
+      <div className="builder-arena"><div className="builder-board" ref={ref} role="group" aria-label={ru ? 'Доска расстановки' : 'Deployment board'}
         onKeyDown={e => {
           const next = nextBoardSquare(focus, e.key, e.ctrlKey);
           if (next === null) return;
@@ -74,9 +85,10 @@ export function ArmyBuilder({ boss, difficulty, value, lang, coop, onApply, onCl
           </button>;
         })}
       </div>
+      </div>
       <div className="builder-tools">
-        <p className="builder-zone-note"><i aria-hidden="true"/>{ru ? 'Ряды 4–8 закрыты' : 'Ranks 4–8 closed'}</p>
-        <p className="builder-funds">{ru ? 'Очки армии' : 'Army points'} <b data-testid="builder-balance">{balance} / {budget}</b></p>
+        <div className="builder-ledger"><p className="builder-zone-note"><i aria-hidden="true"/>{ru ? 'Ряды 4–8 закрыты' : 'Ranks 4–8 closed'}</p>
+        <p className="builder-funds">{ru ? 'Очки армии' : 'Army points'} <b data-testid="builder-balance">{balance} / {budget}</b></p></div>
         <div className="builder-shop" role="group" aria-label={ru ? 'Купить фигуру' : 'Buy a piece'}>
           {shop.map(type => {
             const count = pieces.filter(p => p.type === type).length;
@@ -89,21 +101,16 @@ export function ArmyBuilder({ boss, difficulty, value, lang, coop, onApply, onCl
             </button>;
           })}
         </div>
-        <details className="builder-rules"><summary>{ru ? 'Правила расстановки' : 'Deployment rules'}</summary>
-          <p>{ru ? 'Король бесплатен. Его и старшие фигуры можно переставлять в рядах 1–3, пешки — в рядах 2–3.' : 'The king is free. Place your king and other major or minor pieces on ranks 1–3, and pawns on ranks 2–3.'}</p>
-          <p>{ru ? 'Числа под ценой показывают, сколько фигур этого типа куплено и сколько разрешено. Всего можно купить до' : 'The counts show how many units of each type you own and how many you may buy. Total purchase limit'} {BUILDER_MAX_PURCHASES}.</p>
-        </details>
-        {boss === 'pulsar' && <p className="builder-rules">{styleDescription[builderPulsarStyle(pieces)][lang]}</p>}
-        <div className="builder-action" role="status">{action}
+      </div>
+    </div>
+    <div className="builder-apply">
+        <div className="builder-action" role="status"><span>{issues.length ? (errors[issues[0] as keyof typeof errors] ?? errors.army)[ru ? 0 : 1] : action}</span>
           {selectedPiece && selectedPiece.type !== 'K' && <button type="button" onClick={() => {
             setPieces(pieces.filter(p => p !== selectedPiece)); select(null);
           }}>{ru ? 'Снять и вернуть очки' : 'Remove and refund'}</button>}
         </div>
-      </div>
-    </div>
-    <div className="builder-apply">
-      <small role="status">{issues.length ? (errors[issues[0] as keyof typeof errors] ?? errors.army)[ru ? 0 : 1] : ''}</small>
       <button type="button" className="primary-button" disabled={issues.length > 0} onClick={() => onApply(pieces)}>{ru ? 'Готово' : 'Done'}</button>
     </div>
+    </>}
   </Modal>;
 }
