@@ -5,7 +5,7 @@ export function Card({card,lang,onClick,selected=false,unavailable=false,compact
  card:CardDefinition|BossCardDefinition;lang:Language;onClick?:()=>void;selected?:boolean;unavailable?:boolean;compact?:boolean;status?:string;children?:React.ReactNode;
 }){
  const boss='boss' in card;
- return <button type="button" className={['relic-card',card.rarity,selected?'chosen':'',unavailable?'unavailable':'',compact?'compact':'',boss?'boss-relic':''].join(' ')}
+ return <button type="button" className={['relic-card',card.rarity,selected?'chosen':'',unavailable?'unavailable':'',compact?'compact':'',boss?'boss-relic':'ability-card'].join(' ')}
  aria-label={card.name[lang]+', '+rarityNames[card.rarity][lang]+('cost' in card?', '+card.cost+' '+(lang==='ru'?'фокус':'focus'):'')+': '+card.description[lang]}
  aria-pressed={onClick?selected:undefined} onClick={onClick} data-card={card.id} data-rarity={card.rarity}>
  <span className="card-grain" aria-hidden="true"/><span className="card-corner top-left" aria-hidden="true"/><span className="card-corner top-right" aria-hidden="true"/>
