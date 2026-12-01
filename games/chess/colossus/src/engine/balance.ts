@@ -2,6 +2,7 @@ import { HUNT_BOSSES, bodyDistance, applyAction, createGame, getActiveActor, leg
 import type { Action, Difficulty, GameState, HuntBossId } from '../core';
 import { suggestAction } from './search';
 
+export { bossDifficulties } from '../core';
 export const balanceBosses = HUNT_BOSSES;
 export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign'; policy?: 'sdk' | 'reckless' | 'random' }
 export function playBalanceGame(options: BalanceOptions) {

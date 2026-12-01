@@ -243,6 +243,26 @@
         ]
       }
     },
+    "pulsar": {
+      "file": "pulsar.glb",
+      "bytes": 49676,
+      "sha256": "08dbaaf5be8ef3ff43505b8b29cbb28555ea14ab0a9b2315e2b5e2d835665ff9",
+      "triangles": 1376,
+      "meshes": 5,
+      "sourceMeshes": 22,
+      "bounds": {
+        "min": [
+          -0.4352363646030426,
+          -7.450580707946131e-10,
+          -0.4011814296245575
+        ],
+        "max": [
+          0.4352363646030426,
+          1.3489999771118164,
+          0.4011814296245575
+        ]
+      }
+    },
     "sentinel": {
       "file": "sentinel.glb",
       "bytes": 44112,

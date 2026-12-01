@@ -1,4 +1,4 @@
-import { BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
+import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
 import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
 import { planIntent } from './bosses';
 import { bossCells, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
@@ -57,9 +57,9 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
 }
 
 export function createGame(options: CreateOptions = {}): GameState {
-  const boss = options.boss ?? 'regent', difficulty = options.difficulty ?? 'knight', mode = options.mode ?? 'hunt';
+  const boss = options.boss ?? 'regent', difficulty = options.difficulty ?? (boss === 'pulsar' ? 'veteran' : 'knight'), mode = options.mode ?? 'hunt';
   ensure(HUNT_BOSSES.includes(boss), 'invalid-boss');
-  ensure(Object.keys(DIFFICULTIES).includes(difficulty), 'invalid-difficulty');
+  ensure(bossDifficulties(boss).includes(difficulty), 'invalid-difficulty');
   ensure(['hunt', 'campaign', 'practice'].includes(mode), 'invalid-mode');
   const deck = options.deck ?? BASE_DECK;
   ensure(validateDeck(deck).length === 0, 'invalid-deck');
@@ -459,6 +459,7 @@ function validateStateUnchecked(value: unknown): string[] {
   if (s.roundLimit !== null && !integer(s.roundLimit, 1, 1000)) errors.push('invalid-limit');
   if (s.mode !== 'practice' && s.mode !== 'tutorial' && s.roundLimit !== 24) errors.push('invalid-limit');
   if (!s.boss || !Object.keys(BOSSES).includes(s.boss.id)) return [...errors, 'invalid-boss'];
+  if (!bossDifficulties(s.boss.id).includes(s.difficulty)) errors.push('invalid-difficulty');
   if (BOSSES[s.boss.id].tutorialOnly !== (s.mode === 'tutorial' ? true : undefined)
     || (s.mode === 'tutorial' && (s.coop || !s.assisted || s.bossCardsEnabled || s.roundLimit !== null))) errors.push('tutorial-only');
   if (!bossCells(s.boss).length || !integer(s.boss.hp, 0, s.boss.maxHp) || !integer(s.boss.armor, 0, s.boss.maxArmor)
@@ -493,7 +494,7 @@ function validateStateUnchecked(value: unknown): string[] {
   if (!s.intent || !Array.isArray(s.intent.steps) || s.intent.steps.length > 8 || typeof s.intent.rest !== 'boolean'
     || !s.intent.name || typeof s.intent.name.ru !== 'string' || typeof s.intent.name.en !== 'string') errors.push('invalid-intent');
   else for (const step of s.intent.steps) if (!['move', 'rays', 'area', 'fire'].includes(step.kind) || !Array.isArray(step.cells) || !step.cells.every(isSquare)
-    || !integer(step.damage, 0, 3) || (step.path && (!step.path.every(isSquare) || step.path.some(anchor => !bossCells({ ...s.boss, anchor }).length)))
+    || !integer(step.damage, 0, s.boss.id === 'pulsar' ? 7 : 3) || (step.path && (!step.path.every(isSquare) || step.path.some(anchor => !bossCells({ ...s.boss, anchor }).length)))
     || (step.rays && !step.rays.every(r => Array.isArray(r) && r.every(isSquare)))) errors.push('invalid-intent');
   if (s.secret !== null) {
     if (!s.secret || !integer(s.secret.runSeed, 0, 0xffffffff) || !Array.isArray(s.secret.playerDeck) || !s.secret.playerDeck.every(validCardId)

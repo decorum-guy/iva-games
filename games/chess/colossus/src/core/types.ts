@@ -3,7 +3,7 @@ export type Language = 'ru' | 'en';
 export type Localized = Record<Language, string>;
 export type UnitType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
 export type PromotionType = 'Q' | 'R' | 'B' | 'N';
-export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'sentinel';
+export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'pulsar' | 'sentinel';
 /** Tutorial opponents never enter the hunt/campaign/network creation contract. */
 export type HuntBossId = Exclude<BossId, 'sentinel'>;
 export type Difficulty = 'initiate' | 'knight' | 'veteran' | 'abyss';

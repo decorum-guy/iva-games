@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
+import { bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
 import { copy } from './i18n';
 import { Bestiary } from './Bestiary';
@@ -48,7 +48,7 @@ const modeDescriptions = {
 export function Setup(p: SetupProps) {
   const c = copy[p.lang];
   const [boss, setBoss] = useState<HuntBossId>(p.initial.boss ?? 'regent');
-  const [difficulty, setDifficulty] = useState<Difficulty>(p.initial.difficulty ?? 'knight');
+  const [preferredDifficulty, setDifficulty] = useState<Difficulty>(p.initial.difficulty ?? 'knight');
   const [mode, setMode] = useState<'hunt' | 'campaign' | 'practice' | 'coop'>(p.initial.coop ? 'coop' : p.initial.mode ?? 'hunt');
   const [network, setNetwork] = useState(false);
   const [deck, setDeck] = useState<CardId[]>(p.initial.deck ?? BASE_DECK);
@@ -79,6 +79,8 @@ export function Setup(p: SetupProps) {
   }, []);
 
   const campaign = mode === 'campaign' || mode === 'coop' && coopCampaign;
+  const levels = bossDifficulties(campaign ? CAMPAIGN_BOSSES[0] : boss);
+  const difficulty = levels.includes(preferredDifficulty) ? preferredDifficulty : levels[0];
   const option: CreateOptions = {
     boss: campaign ? CAMPAIGN_BOSSES[0] : boss,
     difficulty,
@@ -131,7 +133,7 @@ export function Setup(p: SetupProps) {
       <div className="difficulty-field">
         <label className="field-label" htmlFor="colossus-difficulty">{c.difficulty}</label>
         <select id="colossus-difficulty" className="difficulty-select" value={difficulty} aria-describedby="colossus-difficulty-description" onChange={event => setDifficulty(event.target.value as Difficulty)}>
-          {Object.entries(DIFFICULTIES).map(([id, d]) => <option value={id} key={id}>{d.name[p.lang]}</option>)}
+          {levels.map(id => <option value={id} key={id}>{DIFFICULTIES[id].name[p.lang]}</option>)}
         </select>
         <p className="difficulty-explainer" id="colossus-difficulty-description">
           {p.lang === 'ru'

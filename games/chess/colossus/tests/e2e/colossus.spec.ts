@@ -102,11 +102,13 @@ test('seven Warden lessons finish with a real promotion and victory, then restor
   await nextLesson(page);
 
   await expect(lesson(page)).toContainText('Break the armor');
-  await strike(page, 'a6', 'd6');
+  await strike(page, 'a5', 'd5');
   await expect(page.getByRole('meter', { name: 'Armor', exact: true })).toHaveAttribute('aria-valuenow', '0');
   await expect(page.getByRole('meter', { name: 'Health', exact: true })).toHaveAttribute('aria-valuenow', '12');
   await heardCue(page, 'armor-break');
-  await strike(page, 'c5', 'd6');
+  await move(page, 'd1', 'd3');
+  await response(page);
+  await strike(page, 'd3', 'd5');
   await expect(page.getByRole('meter', { name: 'Health', exact: true })).toHaveAttribute('aria-valuenow', '9');
   await nextLesson(page);
 

@@ -391,3 +391,9 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 .boss-icon[data-boss="oracle"] .boss-facet { fill:#a7b5d7; }
 .boss-icon[data-boss="furnace"] { color:#725448; }
 .boss-icon[data-boss="furnace"] .boss-core { fill:#ee8b38; }
+
+.boss-icon[data-boss="pulsar"] { color: #854858; }
+.boss-icon[data-boss="pulsar"] .boss-core { fill: #ff755d; }
+.pulsar-phase { color: #f3bba4; }
+
+.queen-reach { font-size: .75rem; line-height: 1.25; color: #d7cead; max-width: 24ch; }

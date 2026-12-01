@@ -1,5 +1,5 @@
 import type { Action, CardId, PromotionType } from '@chess-2/colossus/core';
-import { CARDS, HUNT_BOSSES } from '@chess-2/colossus/core';
+import { bossDifficulties, CARDS, HUNT_BOSSES } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
 import type { CommandEnvelope, CreateRoomRequest, JoinRoomRequest, OnlineCommand, RoomOptions } from '@chess-2/colossus/online/protocol';
 
@@ -76,6 +76,7 @@ export function createRequest(input: unknown): CreateRoomRequest {
   const options: RoomOptions = {};
   if (o.boss !== undefined) options.boss = choice(o.boss, HUNT_BOSSES);
   if (o.difficulty !== undefined) options.difficulty = choice(o.difficulty, ['initiate', 'knight', 'veteran', 'abyss'] as const);
+  if (options.boss && options.difficulty && !bossDifficulties(options.boss).includes(options.difficulty)) return fail();
   if (o.mode !== undefined) options.mode = choice(o.mode, ['hunt', 'campaign'] as const);
   if (o.bossCards !== undefined) options.bossCards = bool(o.bossCards);
   if (o.deck !== undefined) { if (!Array.isArray(o.deck) || o.deck.length > 16) return fail(); options.deck = o.deck.map(card); }

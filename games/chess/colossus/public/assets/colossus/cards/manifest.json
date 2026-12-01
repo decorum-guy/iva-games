@@ -126,6 +126,18 @@
       "file": "oracle_refraction.svg",
       "sha256": "e0081bb01dd4797fdbe188a27102884be6da583925e22c996599e8020c8c4872"
     },
+    "pulsar_afterglow": {
+      "file": "pulsar_afterglow.svg",
+      "sha256": "e9a78470fa470ca61227dc2991c7c3ed210045ff8f20c48574bf7d0753c720c5"
+    },
+    "pulsar_spikes": {
+      "file": "pulsar_spikes.svg",
+      "sha256": "196c3f49738e4229a53c8d3ba008d822a9fedd65016e022e35f260655603fb47"
+    },
+    "pulsar_corona": {
+      "file": "pulsar_corona.svg",
+      "sha256": "e8dc7a2094d6944bcd6e9d32e0ad59a290f74e59f56d77efee0ddb5eeeada43d"
+    },
     "furnace_cinders": {
       "file": "furnace_cinders.svg",
       "sha256": "cea3613b1515b5fc76d13b959034f741301d71c091cb28933d50bc141701fc72"

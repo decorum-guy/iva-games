@@ -138,9 +138,14 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
     await clickSquare(page, view, target);
   };
   await expect(lesson).toContainText('Break the armor');
-  await strike('a6', 'd6', 'lesson-2-armor-target');
+  await strike('a5', 'd5', 'lesson-2-armor-target');
   await expect(lesson).toContainText('Armor broken');
-  await strike('c5', 'd6', 'lesson-2-health-target'); await nextLesson(page);
+  await clickSquare(page, view, 'd1');
+  await expect(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true })).toBeDisabled();
+  await visibleMarker(page, view, 'd3', 'move');
+  await clickSquare(page, view, 'd3');
+  await response(page);
+  await strike('d3', 'd5', 'lesson-2-health-target'); await nextLesson(page);
   await expect(lesson).toContainText('Strike and retreat');
   await strike('f5', 'd6', 'lesson-3-strike-target');
   await expect(page.locator('.target-instruction')).toContainText('Choose the knight’s retreat');

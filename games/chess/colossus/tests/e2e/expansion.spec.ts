@@ -66,3 +66,18 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   expect(stored.state).toMatchObject({ boss: { id }, phase: 'finished', outcome: { winner: 'army' } });
   expect(numbers).toContain('Round:');
 });
+
+test('Crimson Pulsar offers just two difficulties and declares a playable opening', async ({ page }) => {
+  await openEnglish(page);
+  await activate(page.locator('.boss-choices').getByRole('button', { name: 'Crimson Pulsar' }));
+  const levels = page.locator('#colossus-difficulty');
+  await expect(levels.locator('option')).toHaveText(['Veteran', 'Abyss']);
+  await expect(levels).toHaveValue('veteran');
+  await levels.selectOption('abyss');
+  await beginHunt(page);
+  await expect(board(page).locator('[data-boss="pulsar"].flat-boss-footprint')).toBeVisible();
+  await expect(page.locator('.pulsar-phase')).toHaveText('Phase 1/4 · Sealed core');
+  await response(page);
+  await expect(page.locator('.round-counter b')).toContainText('2');
+  await fitsViewport(page);
+});

@@ -193,7 +193,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   useEffect(() => {
     eachMaterial(model, material => {
       if (material.name === 'boss_armour') {
-        const armour = { leviathan: '#397b7b', oracle: '#8993b1', furnace: '#654a3a' }[boss.id as string] ?? '#53666b';
+        const armour = { leviathan: '#397b7b', oracle: '#8993b1', furnace: '#654a3a', pulsar: '#8b4857' }[boss.id as string] ?? '#53666b';
         material.color.set(rest ? '#647f74' : boss.armor ? armour : '#4e4842');
         material.roughness = boss.armor ? .55 : .95;
         material.emissive.set(rest ? '#304c3e' : '#000000'); material.emissiveIntensity = rest ? .18 : 0;
@@ -226,6 +226,10 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
       motion.current.position.y = (feedback?.bossStrike ? pulse * .07 : 0) + (boss.id === 'oracle' ? idle * .035 : 0);
       if (boss.id === 'leviathan') motion.current.rotation.z += idle * .015;
       if (boss.id === 'oracle') motion.current.rotation.y = alive ? Math.sin(clock.elapsedTime * .55) * .13 : 0;
+      if (boss.id === 'pulsar') {
+        motion.current.rotation.y = alive ? clock.elapsedTime * (.18 + .6 * (1 - boss.hp / boss.maxHp)) : 0;
+        motion.current.position.y += idle * .035;
+      }
       if (boss.id === 'furnace') motion.current.scale.y = 1 + Math.max(0, idle) * .012;
     }
     if (floating.current) { floating.current.style.opacity = String(reduced ? time < .85 ? 1 : 0 : Math.max(0, 1 - time / .95)); floating.current.style.transform = reduced ? 'none' : `translateY(${-time * 17}px)`; }

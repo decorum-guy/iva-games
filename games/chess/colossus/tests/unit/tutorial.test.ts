@@ -16,7 +16,7 @@ describe('tutorial-only Warden', () => {
     expect(validateState(state)).toEqual([]);
     expect(planIntent(state)).toEqual(planIntent(publicView(state)));
     expect(restoreGame(JSON.parse(JSON.stringify(state)))).toEqual(state);
-    expect(HUNT_BOSSES).toEqual(['regent', 'spire', 'archivist', 'leviathan', 'oracle', 'furnace']);
+    expect(HUNT_BOSSES).toEqual(['regent', 'spire', 'archivist', 'leviathan', 'oracle', 'furnace', 'pulsar']);
     expect(CAMPAIGN_BOSSES).not.toContain('sentinel');
     expect(Object.keys(BOSS_BEHAVIORS).sort()).toEqual(Object.keys(BOSSES).sort());
     expect(Object.values(BOSSES).filter(b => !b.tutorialOnly).map(b => b.id)).toEqual(HUNT_BOSSES);
@@ -86,11 +86,15 @@ describe('short playable tutorial', () => {
 
   it('breaks armor before exposing HP without changing the announced intent', () => {
     let state = lessonState(1); const intent = structuredClone(state.intent);
-    state = step(state, { type: 'attack', unitId: 'rook', target: 43 });
+    state = step(state, { type: 'attack', unitId: 'rook', target: 35 });
     expect([state.boss.armor, state.boss.hp]).toEqual([0, 12]);
     expect(state.intent).toEqual(intent);
-    expect(lessonGuidance(1, state).actions.every(a => a.type === 'attack' && a.unitId === 'queen')).toBe(true);
-    state = step(state, { type: 'attack', unitId: 'queen', target: 43 });
+    expect(legalActions(state, 'queen').some(a => a.type === 'attack')).toBe(false);
+    state = step(state, { type: 'move', unitId: 'queen', to: 19 });
+    expect(legalActions(state, 'queen')).toEqual([]);
+    state = step(state, { type: 'end' });
+    expect(lessonGuidance(1, state).actions).toContainEqual({ type: 'attack', unitId: 'queen', target: 35 });
+    state = step(state, { type: 'attack', unitId: 'queen', target: 35 });
     expect(state.boss.hp).toBe(9);
   });
 
