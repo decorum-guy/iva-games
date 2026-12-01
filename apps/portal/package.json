@@ -18,6 +18,7 @@
     "@iva-games/game-registry": "0.1.0",
     "@iva-games/shift": "0.1.0",
     "@iva-games/test-bench": "1.0.0",
+    "@iva-games/proof": "1.0.0",
     "@iva-games/grand-hotel": "0.1.0"
   },
   "devDependencies": {
