@@ -3422,42 +3422,6 @@ button {
   line-height: 1.6;
   max-width: 620px;
 }
-.collection-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 26px;
-}
-.collection-card {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 19px;
-  box-shadow: 0 4px 0 #dfe7de88;
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-.collection-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 7px 0 #dfe7de88;
-}
-.collection-card .game-art { height: 235px; }
-.collection-copy { padding: 28px; }
-.collection-copy h2 {
-  font-size: 28px;
-  letter-spacing: -.8px;
-  margin-bottom: 12px;
-}
-.collection-copy p { font-size: 14px; line-height: 1.65; }
-.collection-copy > span {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 25px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--orange);
-}
 .catalogue-games .game-tile,
 .catalogue-games .game-tile:first-child {
   grid-column: auto;
@@ -3505,16 +3469,9 @@ button {
   .catalogue-account { gap: 9px; }
   .catalogue-main { padding-top: 34px; }
   .catalogue-heading { margin-bottom: 27px; }
-  .collection-grid, .catalogue-games { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .collection-card .game-art { height: 180px; }
-  .collection-copy { padding: 23px; }
-  .collection-copy h2 { font-size: 25px; }
+  .catalogue-games { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .catalogue-games .game-bottom { flex-wrap: wrap; }
   .catalogue-footer { margin-top: 36px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .collection-card { transition: none; }
-  .collection-card:hover { transform: none; }
 }
 
 .telegram-sign-in {
