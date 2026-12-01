@@ -5,6 +5,7 @@ export const ONLINE_SAVE_VERSION = 1 as const;
 export const PRESENCE_TIMEOUT_MS = 15_000;
 export const TAKEOVER_AFTER_MS = 60_000;
 export interface RoomOptions {
+  formation?: string[];
   boss?: HuntBossId;
   difficulty?: Difficulty;
   mode?: 'hunt' | 'campaign';

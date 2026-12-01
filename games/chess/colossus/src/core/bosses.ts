@@ -1,4 +1,5 @@
-import { BOSS_CARDS, BOSSES } from './data';
+import { pulsarStyle } from './formations';
+import { pulsarPhase, BOSS_CARDS, BOSSES } from './data';
 import { cloneGame, resolveResponse } from './combat';
 import { allLines, bodyDistance, bodyRing, bossCells, DIAGONAL, DIRECTIONS, file, frontRays, knightSquares, ORTHOGONAL, rank, ray, shift, unique } from './geometry';
 import type { Boss, BossId, GameState, Intent, IntentStep, Localized, MoveMode, ResponsePreview } from './types';
@@ -169,6 +170,70 @@ function expansionCardPlans(state: GameState, _base: Intent[], cardId: string, p
   return [];
 }
 
+// All footprints lock when the intent is announced, including across phase changes.
+function pulsarPlans(state: GameState, pattern: number): Intent[] {
+  const boss = state.boss, phase = pulsarPhase(boss);
+  const style = pulsarStyle(state.formation ?? []);
+  const damage = 4 + phase;
+  const radius = phase < 2 ? 2 : 3;
+  const speed = Math.min(4, 2 + phase + Number(state.difficulty === 'abyss'));
+  const plans: Intent[] = [];
+  for (const [dx, dy] of DIRECTIONS) {
+    for (let distance = 2; distance <= speed; distance++) {
+      const to = shift(boss.anchor, dx * distance, dy * distance);
+      if (to === null) break;
+      const landing = { ...boss, anchor: to };
+      const leap = movement(boss, [to], 'jump', damage, names('Падение ядра', 'Core impact'));
+      let name: Localized;
+      let steps: IntentStep[];
+      if (pattern === 1) {
+        name = names('Ударная волна', 'Shock front');
+        steps = [leap, area(bodyRing(landing, radius), damage, name, 0)];
+      } else if (pattern === 2) {
+        name = names('Двойное эхо', 'Double echo');
+        steps = [area(bodyRing(boss, radius), damage, names('Первое эхо', 'First echo')), leap,
+          area(bodyRing(landing), damage, names('Второе эхо', 'Second echo'), 1)];
+      } else {
+        if (style === 'knight') {
+          name = names('Конный разлом', 'Knightfall');
+          steps = [leap, area(knightSquares(to), damage, name, 0)];
+        } else {
+          const diagonal = style === 'diagonal' || (style === 'mixed' && dx !== 0 && dy !== 0);
+          const axes = diagonal ? DIAGONAL : ORTHOGONAL;
+          name = diagonal ? names('Косой разлом', 'Diagonal rift') : names('Крест разлома', 'Cross rift');
+          steps = [leap, rays(axes.map(axis => ray(to, axis)), damage, name, 0)];
+        }
+        steps[1].ignites = true;
+      }
+      if (phase >= 1) {
+        const wake = bodyRing(boss, phase === 1 ? 1 : 2);
+        steps.push(area(wake, phase + 1, names('Обратный импульс', 'Backpulse')), fire(wake, steps.indexOf(leap)));
+      }
+      if (phase >= 2) {
+        // The diagonal seams are safe routes through the outer corona.
+        const corona = bodyRing(landing, radius).filter(s => Math.abs(file(s) - file(to)) !== Math.abs(rank(s) - rank(to)));
+        steps.push(area(corona, damage, names('Выброс короны', 'Coronal ejection'), steps.indexOf(leap)));
+      }
+      if (phase === 3) steps.push(area(bodyRing(landing, 2), damage, names('Вспышка сверхновой', 'Supernova flash'), steps.indexOf(leap)));
+      plans.push(intent(pattern, name, steps));
+    }
+  }
+  return plans;
+}
+
+function pulsarCardPlans(state: GameState, base: Intent[], cardId: string): Intent[] {
+  const boss = state.boss, label = BOSS_CARDS[cardId].name;
+  return base.map(plan => {
+    const leap = plan.steps.findIndex(step => step.kind === 'move');
+    const to = plan.steps[leap].path!.at(-1)!;
+    let steps = [...plan.steps];
+    if (cardId === 'pulsar_corona') {
+      steps = [area(bodyRing(boss), 2, label), ...steps.map(s => s.requires === undefined ? s : { ...s, requires: s.requires + 1 })];
+    } else if (cardId === 'pulsar_spikes') steps.push(area(knightSquares(to), 2, label, leap));
+    else steps.push(fire(allLines('rank')[rank(boss.anchor)], leap));
+    return { ...plan, steps, bossCard: cardId };
+  });
+}
 function sentinelPlans(state: GameState, pattern: number): Intent[] {
   const b = state.boss;
   if (pattern === 1) return [intent(pattern, names('Указующий луч', 'Guiding ray'), [rays(frontRays(b, [0, -1]).slice(-1), 1, names('Луч на 1', 'Ray of 1'))])];
@@ -194,6 +259,7 @@ export const BOSS_BEHAVIORS: Record<BossId, BossBehavior> = {
   leviathan: { plans: leviathanPlans, cardPlans: expansionCardPlans, recoveryName: names('Отлив', 'Low Tide'), approachDirections: ORTHOGONAL, approachMode: 'ram', approachDamage: 1 },
   oracle: { plans: oraclePlans, cardPlans: expansionCardPlans, recoveryName: names('Тусклое зеркало', 'Dimmed Mirror'), approachDirections: DIRECTIONS, approachMode: 'contact', approachDamage: 1 },
   furnace: { plans: furnacePlans, cardPlans: expansionCardPlans, recoveryName: names('Остывание', 'Cooling'), approachDirections: ORTHOGONAL, approachMode: 'contact', approachDamage: 2 },
+  pulsar: { plans: pulsarPlans, cardPlans: pulsarCardPlans, recoveryName: names('Остывание ядра', 'Core cooldown'), approachDirections: DIRECTIONS, approachMode: 'jump', approachDamage: 3 },
   sentinel: { plans: sentinelPlans, recoveryName: names('Открытый механизм', 'Open mechanism'), approachDirections: [], approachMode: 'step', approachDamage: 0, fixedTrainingPattern: true },
 };
 
@@ -320,6 +386,7 @@ export function planIntent(state: GameState): Intent {
   let patterns = state.difficulty === 'abyss' ? [1, 2, 3] : state.difficulty === 'veteran' ? [pointer, pointer % 3 + 1] : [pointer];
   if (state.difficulty === 'veteran' || state.difficulty === 'abyss') patterns = patterns.filter(p => p !== state.boss.lastPattern);
   if (!patterns.length) patterns = [pointer];
+  if (state.boss.id === 'pulsar' && state.formation && state.boss.combatCount === 1) patterns = [3];
   let candidates: Intent[] = patterns.flatMap(p => basePlans(state, p));
   if (state.bossCardsEnabled) for (const card of state.bossHand) {
     const modified = patterns.flatMap(p => behavior.cardPlans?.(state, basePlans(state, p), card, p) ?? []);

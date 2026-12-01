@@ -4,7 +4,7 @@ import type { GameState, Intent, IntentStep, Unit } from './types';
 
 export function cloneGame(state: GameState): GameState {
   return {
-    ...state, units: state.units.map(u => ({ ...u })), boss: { ...state.boss },
+    ...state, ...(state.formation && { formation: [...state.formation] }), units: state.units.map(u => ({ ...u })), boss: { ...state.boss },
     intent: { ...state.intent, steps: state.intent.steps.map(s => ({ ...s, cells: [...s.cells], rays: s.rays?.map(r => [...r]), path: s.path && [...s.path] })) },
     fire: [...state.fire], hand: [...state.hand], discard: [...state.discard], selectedDeck: [...state.selectedDeck],
     pendingPromotions: [...state.pendingPromotions], bossHand: [...state.bossHand], bossDiscard: [...state.bossDiscard],
@@ -32,21 +32,26 @@ export function checkOutcome(state: GameState): boolean {
 }
 
 /** One simultaneous packet; targets are resolved before any death removes a blocker. */
-export function hitUnits(state: GameState, targets: Unit[], damage: number, step?: number): void {
+export function hitUnits(state: GameState, targets: Unit[], damage: number, step?: number, effect?: 'ignite' | 'burn-tick'): void {
   for (const id of new Set(targets.map(u => u.id))) {
     const unit = state.units.find(u => u.id === id)!;
     if (unit.hp <= 0) continue;
     const before = unit.hp, square = unit.square!;
+    const ignites = effect === 'ignite' && !unit.invulnerable && unit.shield < 2;
     const absorbed = unit.invulnerable > 0 ? 0 : Math.min(unit.shield, damage);
     if (!unit.invulnerable) {
       unit.shield -= absorbed;
       unit.hp = Math.max(0, unit.hp - damage + absorbed);
     }
-    state.events.push({ type: 'damage', unitId: unit.id, amount: before - unit.hp, absorbed, to: square, step, key: unit.invulnerable > 0 ? 'invulnerable' : undefined });
+    const caughtFire = ignites && unit.hp > 0;
+    if (caughtFire) unit.burn = 2;
+    const key = unit.invulnerable ? 'invulnerable' : caughtFire ? 'ignited' : effect === 'burn-tick' ? 'burn-tick' : undefined;
+    state.events.push({ type: 'damage', unitId: unit.id, amount: before - unit.hp, absorbed, to: square, step, key });
   }
   for (const unit of state.units) if (unit.hp <= 0 && unit.square !== null) {
     state.events.push({ type: 'death', unitId: unit.id, from: unit.square, step });
     unit.square = null;
+    delete unit.burn;
     unit.shield = 0;
     unit.invulnerable = 0;
   }
@@ -102,6 +107,15 @@ function resolveMove(state: GameState, step: IntentStep, index: number): boolean
 /** Mutates a private copy. Does not draw, replan or enter a future army phase. */
 export function resolveResponse(state: GameState, intent: Intent = state.intent): void {
   if (checkOutcome(state)) return;
+  const burning = state.units.filter(unit => unit.hp > 0 && unit.burn);
+  if (burning.length) {
+    for (const unit of burning) {
+      if (unit.burn === 2) unit.burn = 1;
+      else delete unit.burn;
+    }
+    hitUnits(state, burning, 1, -1, 'burn-tick');
+    if (checkOutcome(state)) return;
+  }
   if (state.fire.length) {
     const cells = [...state.fire];
     state.fire = [];
@@ -122,9 +136,9 @@ export function resolveResponse(state: GameState, intent: Intent = state.intent)
       else state.events.push({ type: 'blocked', step: index, key: 'movement-blocked' });
     } else if (step.kind === 'rays') {
       const targets = (step.rays ?? []).map(r => r.map(s => unitAt(state, s)).find(Boolean)).filter((u): u is Unit => !!u);
-      hitUnits(state, targets, step.damage, index);
+      hitUnits(state, targets, step.damage, index, step.ignites ? 'ignite' : undefined);
     } else {
-      hitUnits(state, state.units.filter(u => u.hp > 0 && u.square !== null && step.cells.includes(u.square)), step.damage, index);
+      hitUnits(state, state.units.filter(u => u.hp > 0 && u.square !== null && step.cells.includes(u.square)), step.damage, index, step.ignites ? 'ignite' : undefined);
       if (step.kind === 'fire') {
         state.fire = [...new Set(step.cells)].sort((a, b) => a - b);
         state.events.push({ type: 'fire', cells: [...state.fire], step: index, key: 'new-fire' });

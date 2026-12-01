@@ -173,7 +173,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
       {/* Keep the badge at the center of its own base and scale it with the
           orthographic board. Fixed-size, offset labels cover target frames
           when the card panel makes the board smaller. */}
-      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
+      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
       {(selected || unit.shield > 0 || unit.invulnerable > 0) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .015, 0]} raycast={noRaycast}><ringGeometry args={[.38, .42, 32]}/><meshBasicMaterial color={unit.invulnerable ? '#a4e6e4' : unit.shield ? '#b4d7b2' : '#f1d393'} transparent opacity={.9}/></mesh>}
     </>}
   </group>;
@@ -193,7 +193,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   useEffect(() => {
     eachMaterial(model, material => {
       if (material.name === 'boss_armour') {
-        const armour = { leviathan: '#397b7b', oracle: '#8993b1', furnace: '#654a3a' }[boss.id as string] ?? '#53666b';
+        const armour = { leviathan: '#397b7b', oracle: '#8993b1', furnace: '#654a3a', pulsar: '#8b4857' }[boss.id as string] ?? '#53666b';
         material.color.set(rest ? '#647f74' : boss.armor ? armour : '#4e4842');
         material.roughness = boss.armor ? .55 : .95;
         material.emissive.set(rest ? '#304c3e' : '#000000'); material.emissiveIntensity = rest ? .18 : 0;
@@ -226,6 +226,10 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
       motion.current.position.y = (feedback?.bossStrike ? pulse * .07 : 0) + (boss.id === 'oracle' ? idle * .035 : 0);
       if (boss.id === 'leviathan') motion.current.rotation.z += idle * .015;
       if (boss.id === 'oracle') motion.current.rotation.y = alive ? Math.sin(clock.elapsedTime * .55) * .13 : 0;
+      if (boss.id === 'pulsar') {
+        motion.current.rotation.y = alive ? clock.elapsedTime * (.18 + .6 * (1 - boss.hp / boss.maxHp)) : 0;
+        motion.current.position.y += idle * .035;
+      }
       if (boss.id === 'furnace') motion.current.scale.y = 1 + Math.max(0, idle) * .012;
     }
     if (floating.current) { floating.current.style.opacity = String(reduced ? time < .85 ? 1 : 0 : Math.max(0, 1 - time / .95)); floating.current.style.transform = reduced ? 'none' : `translateY(${-time * 17}px)`; }

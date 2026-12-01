@@ -96,6 +96,9 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   expect(await controlPaint(chosenBoss), 'Selected boss has a distinct border/background treatment')
     .not.toEqual(await controlPaint(opponents.first()));
 
+  // Mode switching below exercises Initiation, which the Pulsar deliberately does not offer.
+  await activate(opponents.first());
+  await expect(difficulty).toHaveValue('initiate');
   await activate(page.locator('.setup-more>summary'));
   const modes = page.locator('.mode-tabs');
   const start = page.getByTestId('start-game');
@@ -126,6 +129,28 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   await activate(start);
   await expect(board(page)).toBeVisible();
   await expect(page.locator('.mode-caption')).toContainText('Practice · Initiation');
+});
+
+test('deck effects fit a 320px menu at 130% text and Start stays reachable', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'The explicit narrow viewport is covered once.');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openEnglish(page);
+  await activate(page.locator('.language-switch'));
+  await page.addStyleTag({ content: 'html { font-size: 130%; }' });
+  const start = page.getByTestId('start-game');
+  await expect(start).toBeInViewport({ ratio: 0.99 });
+  await activate(page.locator('.setup-more > summary'));
+  await activate(page.locator('.deck-button'));
+  const cards = page.locator('.collection-modal .card-collection .relic-card');
+  expect(await cards.count()).toBeGreaterThan(10);
+  const clipped = await cards.evaluateAll(elements => elements.filter(element => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('.card-name, .card-description, .card-rarity, .card-status')).some(child => {
+      const area = child.getBoundingClientRect();
+      return area.left < bounds.left - 1 || area.right > bounds.right + 1 || area.top < bounds.top - 1 || area.bottom > bounds.bottom + 1;
+    });
+  }).map(element => element.getAttribute('data-card')));
+  expect(clipped).toEqual([]);
 });
 
 async function fixedControls(dialog: Locator) {
@@ -168,6 +193,7 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await expect(close).toBeFocused();
   await expect(browser).toHaveAttribute('data-reduced-motion', 'true');
   const original = await fixedControls(dialog);
+  expect(original[1].height, 'The boss selector leaves room for cards').toBeLessThan(90);
 
   const selectedBoss = async (index: number) => {
     await expect(browser).toHaveAttribute('data-boss', roster[index].id);
@@ -179,7 +205,17 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await selectedBoss(roster.length - 1);
   await details.focus();
   await expect(details).toBeFocused();
-  expect(await details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  const cards = dialog.locator('.bestiary-cards [data-card]');
+  for (const card of await cards.all()) {
+    const fits = await card.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return ['.card-name', '.card-description', '.card-rarity'].every(selector => {
+        const child = element.querySelector(selector)!.getBoundingClientRect();
+        return child.left >= rect.left && child.right <= rect.right + 1 && child.top >= rect.top && child.bottom <= rect.bottom + 1;
+      });
+    });
+    expect(fits, 'Each card contains its complete title, rarity and effect').toBe(true);
+  }
   await page.keyboard.press('End');
   await expect.poll(() => details.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop),
     { message: 'End reaches the bottom of the focused details pane' }).toBeLessThanOrEqual(1);

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
+import { HOMES, UNIT_NAMES, formationClue, huntFormation, pulsarStyle, styleDescription, validDraft, bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
 import { copy } from './i18n';
 import { Bestiary } from './Bestiary';
 import type { SaveNotice } from './localSaves';
 import { Card } from './Card';
-import { BossIcon } from './PieceIcon';
+import { BossIcon, PieceIcon } from './PieceIcon';
 import { Modal } from './Modal';
+import './setup-menu.css';
 import type { ResultRecord } from './records';
 
 export interface SetupProps {
@@ -48,8 +49,12 @@ const modeDescriptions = {
 export function Setup(p: SetupProps) {
   const c = copy[p.lang];
   const [boss, setBoss] = useState<HuntBossId>(p.initial.boss ?? 'regent');
-  const [difficulty, setDifficulty] = useState<Difficulty>(p.initial.difficulty ?? 'knight');
+  const [preferredDifficulty, setDifficulty] = useState<Difficulty>(p.initial.difficulty ?? 'knight');
   const [mode, setMode] = useState<'hunt' | 'campaign' | 'practice' | 'coop'>(p.initial.coop ? 'coop' : p.initial.mode ?? 'hunt');
+  const [drafts, setDrafts] = useState<Partial<Record<Difficulty, string[]>>>(() => {
+    const level = p.initial.difficulty ?? 'veteran';
+    return p.initial.boss === 'pulsar' && validDraft(p.initial.formation, level) ? { [level]: p.initial.formation } : {};
+  });
   const [network, setNetwork] = useState(false);
   const [deck, setDeck] = useState<CardId[]>(p.initial.deck ?? BASE_DECK);
   const [cards, setCards] = useState(p.initial.bossCards ?? true);
@@ -79,7 +84,16 @@ export function Setup(p: SetupProps) {
   }, []);
 
   const campaign = mode === 'campaign' || mode === 'coop' && coopCampaign;
+  const levels = bossDifficulties(campaign ? CAMPAIGN_BOSSES[0] : boss);
+  const difficulty = levels.includes(preferredDifficulty) ? preferredDifficulty : levels[0];
+  const hunt = mode === 'hunt' || (mode === 'coop' && !coopCampaign);
+  const drafting = hunt && boss === 'pulsar';
+  const formation = drafting ? drafts[difficulty] ?? huntFormation(boss, difficulty) : huntFormation(boss, difficulty);
+  const selectedHomes = HOMES.filter(([id]) => formation.includes(id));
+  const usableDraft = !drafting || validDraft(formation, difficulty);
+  const ru = p.lang === 'ru';
   const option: CreateOptions = {
+    ...(drafting ? { formation } : {}),
     boss: campaign ? CAMPAIGN_BOSSES[0] : boss,
     difficulty,
     mode: mode === 'coop' ? (coopCampaign ? 'campaign' : 'hunt') : mode,
@@ -100,12 +114,13 @@ export function Setup(p: SetupProps) {
   const begin = () => { if ((mode === 'practice' ? canContinue : p.hasUnfinishedLocalSave) && !(mode === 'coop' && network)) setReplaceOpen(true); else p.onStart(option, mode === 'coop' && network); };
 
   return <section className="setup-screen" data-focus-modality={keyboardFocus ? 'keyboard' : 'pointer'}>
+    <div className="setup-scroll">
     <div className="setup-world">
       <div className="reliquary-ring" aria-hidden="true" />
       <BossIcon id={chosen.id} className="setup-monument" />
-      <h1>{c.title}</h1><p>{c.tagline}</p>
+
       <div className="setup-boss-name">
-        <h2>{chosen.name[p.lang]}</h2><p>{chosen.description[p.lang]}</p>
+        <h1>{chosen.name[p.lang]}</h1><p>{chosen.description[p.lang]}</p>
         <div className="boss-vitals">
           <span>⬡ {Math.ceil(chosen.armor * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} {c.armour.toLowerCase()}</span>
           <span>♥ {Math.ceil(chosen.hp * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} HP</span>
@@ -126,17 +141,16 @@ export function Setup(p: SetupProps) {
       <header className="setup-heading">
         <h2>{p.lang === 'ru' ? 'Новая партия' : 'New game'}</h2>
         {mode !== 'hunt' && <p className="setup-current-mode">{c[mode]} · {modeDescriptions[p.lang][mode]}</p>}
-        <p className="setup-premise">{p.lang === 'ru' ? 'Восемь фигур против великана. Его следующий удар известен заранее.' : 'Eight pieces against a giant. See its next strike before you act.'}</p>
       </header>
       <div className="difficulty-field">
         <label className="field-label" htmlFor="colossus-difficulty">{c.difficulty}</label>
         <select id="colossus-difficulty" className="difficulty-select" value={difficulty} aria-describedby="colossus-difficulty-description" onChange={event => setDifficulty(event.target.value as Difficulty)}>
-          {Object.entries(DIFFICULTIES).map(([id, d]) => <option value={id} key={id}>{d.name[p.lang]}</option>)}
+          {levels.map(id => <option value={id} key={id}>{DIFFICULTIES[id].name[p.lang]}</option>)}
         </select>
         <p className="difficulty-explainer" id="colossus-difficulty-description">
           {p.lang === 'ru'
-            ? `${DIFFICULTIES[difficulty].commands} команды за раунд. Босс отдыхает после 3 боевых ответов. Elo здесь не применяется: сложность меняет силы босса и число команд.`
-            : `${DIFFICULTIES[difficulty].commands} commands per round. The boss rests after 3 combat responses. Elo does not apply here: difficulty changes the boss and your commands.`}
+            ? `Команд за раунд — ${DIFFICULTIES[difficulty].commands}. Босс отдыхает после третьей атаки.`
+            : `${DIFFICULTIES[difficulty].commands} commands per round. The boss rests after its third attack.`}
         </p>
       </div>
       <details className="setup-more">
@@ -169,16 +183,33 @@ export function Setup(p: SetupProps) {
         </button>
       </div>
       </details>
+      {hunt && <details className="hunt-formation" key={boss}>
+        <summary>{drafting ? (ru ? 'Выставить отряд' : 'Deploy squad') : (ru ? 'Стартовый отряд' : 'Starting squad')} · {formation.length}</summary>
+        <p>{formationClue[boss][p.lang]}</p>
+        {drafting ? <>
+          <p>{ru ? 'Король на e1. Выбери' : 'The king starts on e1. Select'} {difficulty === 'abyss' ? (ru ? '2–3 фигуры и 1 пешку.' : '2–3 pieces and 1 pawn.') : (ru ? '2–4 фигуры и 1–2 пешки.' : '2–4 pieces and 1–2 pawns.')}</p>
+          <div className="deployment-board" role="group" aria-label={ru ? 'Стартовые клетки' : 'Starting squares'}>
+            {[...Array.from({ length: 8 }, (_, i) => i + 8), ...Array.from({ length: 8 }, (_, i) => i)].map(square => {
+              const home = HOMES.find(h => h[2] === square);
+              if (!home) return <span key={square} aria-hidden="true"/>;
+              const [id, type] = home, selected = formation.includes(id);
+              const coord = String.fromCharCode(97 + square % 8) + (square < 8 ? '1' : '2');
+              return <button type="button" key={square} disabled={type === 'K'} aria-pressed={selected}
+                aria-label={UNIT_NAMES[type][p.lang] + ' ' + coord} title={UNIT_NAMES[type][p.lang] + ' ' + coord}
+                onClick={() => setDrafts({ ...drafts, [difficulty]: selected ? formation.filter(x => x !== id) : [...formation, id] })}>
+                <PieceIcon kind={type}/><small>{coord}{selected ? ' ✓' : ''}</small>
+              </button>;
+            })}
+          </div>
+          <p role="status">{usableDraft ? styleDescription[pulsarStyle(formation)][p.lang] : ru ? 'Измени число выбранных фигур и пешек, чтобы начать.' : 'Adjust the selected pieces and pawns to start.'}</p>
+        </> : <div className="formation-preview">{selectedHomes.map(([id,type,square]) => <span key={id}><PieceIcon kind={type}/>{UNIT_NAMES[type][p.lang]} {String.fromCharCode(97 + square % 8)}{1 + Math.floor(square / 8)}</span>)}</div>}
+      </details>}
       {!valid && <p className="error-text">{c.deckError}</p>}
       {p.error && <p className="error-text" role="alert">{p.error}</p>}
       {(saveNotice.damaged || saveNotice.archived) && <div className="save-notice">
         <p role={saveNotice.damaged ? 'alert' : 'status'}>{saveNotice.damaged ? c.invalidSave : c.recoveredSave}</p>
         <button type="button" className="secondary-button" onClick={() => p.onDownloadSave(mode === 'practice')}>{c.downloadSave}</button>
       </div>}
-      <div className="start-actions">
-        {canContinue && <button type="button" className="primary-button" disabled={p.busy} onClick={() => p.onContinue(mode === 'practice')}>{c.continue}</button>}
-        <button type="button" data-testid="start-game" className={canContinue ? 'secondary-button' : 'primary-button'} disabled={!valid || p.busy} onClick={begin}>{canContinue ? (p.lang === 'ru' ? 'Новая партия' : 'New game') : startLabel}</button>
-      </div>
       <button type="button" className="tutorial-invitation" aria-label={p.lang === 'ru' ? 'Обучение' : 'Tutorial'} onClick={p.onTutorial}>
         <span className="training-emblem" aria-hidden="true">◇</span>
         <span><b>{p.lang === 'ru' ? 'Обучение' : 'Tutorial'}</b><small>{p.lang === 'ru' ? 'Смотритель · короткий учебный бой' : 'The Warden · a short guided battle'}</small></span>
@@ -186,6 +217,11 @@ export function Setup(p: SetupProps) {
       {hasCurrent && !canContinue && <button type="button" className="secondary-button" onClick={() => p.onContinue(mode === 'practice')}>{p.lang === 'ru' ? 'Последний результат' : 'Last result'}</button>}
       <div className="setup-links"><button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{p.lang === 'ru' ? 'С другом' : 'With a friend'}</button></div>
     </div>
+    </div>
+      <div className="start-actions">
+        {canContinue && <button type="button" className="primary-button" disabled={p.busy} onClick={() => p.onContinue(mode === 'practice')}>{c.continue}</button>}
+        <button type="button" data-testid="start-game" className={canContinue ? 'secondary-button' : 'primary-button'} disabled={!valid || !usableDraft || p.busy} onClick={begin}>{canContinue ? (p.lang === 'ru' ? 'Новая партия' : 'New game') : startLabel}</button>
+      </div>
     {bestiary && <Bestiary language={p.lang} difficulty={difficulty} records={p.records} initialBoss={bestiary} onClose={() => setBestiary(null)} reducedMotion={p.reducedMotion} />}
     {deckOpen && <Modal title={c.deck} onClose={() => setDeckOpen(false)} className="collection-modal">
       <p>{c.deckHint}</p><div className="collection-counter">{c.chosenDeck}: <b>{deck.length}/12</b></div>

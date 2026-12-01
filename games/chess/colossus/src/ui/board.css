@@ -108,3 +108,9 @@
 .board-compact .flat-unit .activated-dot{top:1px;bottom:auto;left:-2px;width:10px;height:10px;font-size:8px}
 .board-compact .flat-unit .unit-boost{top:0;right:-2px;font-size:9px}
 .board-compact .flat-impact{font-size:11px;padding:2px 3px}
+
+.unit-health .burn-counter, .scene-hp .burn-counter {color:#ffd4a5;background:#733326;}
+
+.eclipse-afterimage { position:absolute; inset:3%; z-index:2; border:2px solid #e8a9ff; background:#ab6bcb66; pointer-events:none; animation:eclipse-fade 1.2s ease-out both; }
+@keyframes eclipse-fade { 0%,35% {opacity:1} 100% {opacity:0} }
+.board-reduced .eclipse-afterimage { animation-timing-function:steps(1,end); }

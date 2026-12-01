@@ -2,11 +2,15 @@ import { HUNT_BOSSES, bodyDistance, applyAction, createGame, getActiveActor, leg
 import type { Action, Difficulty, GameState, HuntBossId } from '../core';
 import { suggestAction } from './search';
 
+export { bossDifficulties, huntFormation } from '../core';
 export const balanceBosses = HUNT_BOSSES;
-export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign'; policy?: 'sdk' | 'reckless' | 'random' }
+export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; armyCards?: boolean; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign'; policy?: 'sdk' | 'reckless' | 'random' }
 export function playBalanceGame(options: BalanceOptions) {
   const initial = createGame({ ...options, mode: options.mode ?? 'hunt' });
   let state = initial;
+  const allowAction = options.armyCards === false ? (a: Action) => a.type !== 'card' : undefined;
+  let ignitions = 0, burnsCleansed = 0;
+  let eclipse: string | null = null;
   let randomState = (options.seed || 1) >>> 0;
   const random = () => { randomState ^= randomState << 13; randomState ^= randomState >>> 17; randomState ^= randomState << 5; return (randomState >>> 0) / 4294967296; };
   const log: Array<{ action: Action; revision: number; round: number; bossHp: number; bossArmor: number; depth: number; nodes: number }> = [];
@@ -15,10 +19,15 @@ export function playBalanceGame(options: BalanceOptions) {
     fail(validateState(state), state);
     // Deliberately weak control policy: no cards, no threat forecast, only immediate damage and approach.
     // It measures whether carelessly walking into an announced attack has consequences.
-    const result = options.policy === 'reckless' ? reckless(state) : options.policy === 'random' ? randomChoice(state, random) : suggestAction(state, { maxDepth: 2, maxNodes: options.nodeCap ?? 300, maxTimeMs: Infinity, temperature: 0 });
+    const result = options.policy === 'reckless' ? reckless(state) : options.policy === 'random' ? randomChoice(state, random) : suggestAction(state, { maxDepth: 2, maxNodes: options.nodeCap ?? 300, maxTimeMs: Infinity, temperature: 0 }, allowAction);
     const action = result.action ?? legalActions(state).find(a => a.type === 'end');
     if (!action) break;
+    if (action.type === 'card' && action.cardId === 'bandage'
+      && state.units.some(unit => unit.burn && action.targets?.includes(unit.id))) burnsCleansed++;
     state = applyAction(state, action, getActiveActor(state));
+    ignitions += state.events.filter(event => event.key === 'ignited').length;
+    const pulse = state.events.find(event => event.type === 'eclipse');
+    if (pulse?.key) eclipse = pulse.key;
     fail(validateState(state), state);
     log.push({ action, revision: state.revision, round: state.round, bossHp: state.boss.hp, bossArmor: state.boss.armor, depth: result.diagnostics.depth, nodes: result.diagnostics.nodes });
   }
@@ -30,6 +39,9 @@ export function playBalanceGame(options: BalanceOptions) {
     bossHp: state.boss.hp, bossArmor: state.boss.armor, kingHp: state.units.find(u => u.type === 'K')!.hp,
     survivors: state.units.filter(u => u.hp > 0).length, bossCardsPlayed: state.bossDiscard.length,
     depths: log.reduce<Record<string, number>>((r, e) => { r[e.depth] = (r[e.depth] ?? 0) + 1; return r; }, {}),
+    ignitions, burnsCleansed, eclipse,
+    armyCardsPlayed: log.filter(entry => entry.action.type === 'card').length,
+    movesPlayed: log.filter(entry => entry.action.type === 'move').length,
     replayVerified: true, log, finalState: state,
   };
 }

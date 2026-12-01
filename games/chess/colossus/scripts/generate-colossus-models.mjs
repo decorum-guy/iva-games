@@ -273,6 +273,25 @@ const bosses = {
     box(group,.35,.11,.11,0,1.23,.45,bronze,'visor');box(group,.24,.025,.02,0,1.24,.516,heart,'forge_eyes');
     return group;
   },
+  pulsar() {
+    const group = new T.Group();
+    cylinder(group, .31, .40, .1, .05, dark, 8);
+    ring(group, .30, .024, .13);
+    const core = add(group, new T.OctahedronGeometry(.25), heart, 0, .73, 0, 'stellar_core');
+    core.scale.y = 1.65;
+    for (let i = 0; i < 6; i++) {
+      const petal = new T.Group();
+      petal.rotation.y = Math.PI * i / 3;
+      group.add(petal);
+      relief(petal, [[.10,.15],[.29,.21],[.42,.70],[.34,1.14],[.25,.78],[.30,.60],[.22,.36]], .09, plate, 'broken_crown');
+      line(petal, [.26,.33,.06],[.36,.70,.06], .014, bronze);
+      const shard = add(petal, new T.OctahedronGeometry(.055), ember, .35, 1.25, 0);
+      shard.scale.y = 1.8;
+    }
+    const halo = add(group, new T.TorusGeometry(.44, .016, 6, 48), bronze, 0, .76, 0);
+    halo.rotation.set(1.05, .3, -.35);
+    return group;
+  },
   sentinel() {
     const group = new T.Group();
     for (const x of [-.48, .48]) for (const z of [-.44, .44]) {

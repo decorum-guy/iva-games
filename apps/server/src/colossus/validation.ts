@@ -1,5 +1,5 @@
 import type { Action, CardId, PromotionType } from '@chess-2/colossus/core';
-import { CARDS, HUNT_BOSSES } from '@chess-2/colossus/core';
+import { validDraft, bossDifficulties, CARDS, HUNT_BOSSES } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
 import type { CommandEnvelope, CreateRoomRequest, JoinRoomRequest, OnlineCommand, RoomOptions } from '@chess-2/colossus/online/protocol';
 
@@ -72,12 +72,17 @@ function action(input: unknown): Action {
 }
 export function createRequest(input: unknown): CreateRoomRequest {
   const v = object(input, ['protocol', 'requestId', 'name', 'options']); protocol(v.protocol);
-  const o = object(v.options ?? {}, ['boss', 'difficulty', 'mode', 'deck', 'bossCards']);
+  const o = object(v.options ?? {}, ['boss', 'difficulty', 'mode', 'deck', 'bossCards', 'formation']);
   const options: RoomOptions = {};
   if (o.boss !== undefined) options.boss = choice(o.boss, HUNT_BOSSES);
   if (o.difficulty !== undefined) options.difficulty = choice(o.difficulty, ['initiate', 'knight', 'veteran', 'abyss'] as const);
+  if (options.boss && options.difficulty && !bossDifficulties(options.boss).includes(options.difficulty)) return fail();
   if (o.mode !== undefined) options.mode = choice(o.mode, ['hunt', 'campaign'] as const);
   if (o.bossCards !== undefined) options.bossCards = bool(o.bossCards);
+  if (o.formation !== undefined) {
+    if (options.boss !== 'pulsar' || options.mode === 'campaign' || !validDraft(o.formation, options.difficulty ?? 'veteran')) return fail();
+    options.formation = [...o.formation];
+  }
   if (o.deck !== undefined) { if (!Array.isArray(o.deck) || o.deck.length > 16) return fail(); options.deck = o.deck.map(card); }
   return { protocol: ONLINE_PROTOCOL, requestId: identifier(v.requestId), name: name(v.name), options };
 }

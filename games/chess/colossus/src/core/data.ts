@@ -20,6 +20,22 @@ export const DIFFICULTIES: Record<Difficulty, { name: Localized; numerator: numb
   veteran: { name: { ru: 'Ветеран', en: 'Veteran' }, numerator: 23, denominator: 20, commands: 3 },
   abyss: { name: { ru: 'Бездна', en: 'Abyss' }, numerator: 27, denominator: 20, commands: 3 },
 };
+const standardDifficulties: readonly Difficulty[] = ['initiate', 'knight', 'veteran', 'abyss'];
+const pulsarDifficulties: readonly Difficulty[] = ['veteran', 'abyss'];
+export function bossDifficulties(boss: BossId): readonly Difficulty[] {
+  return boss === 'pulsar' ? pulsarDifficulties : standardDifficulties;
+}
+export const PULSAR_PHASES = [
+  {ru: 'В оболочке', en: 'Sealed core'},
+  {ru: 'Пробуждение', en: 'Awakening'},
+  {ru: 'Красное смещение', en: 'Redshift'},
+  {ru: 'Сверхновая', en: 'Supernova'},
+] as const;
+export function pulsarPhase(boss: { armor: number; hp: number; maxHp: number }) {
+  if (boss.hp * 4 <= boss.maxHp) return 3;
+  if (boss.hp * 2 <= boss.maxHp) return 2;
+  return boss.armor === 0 ? 1 : 0;
+}
 export const BOSSES: Record<BossId, BossDefinition> = {
   regent: { id: 'regent', name: { ru: 'Каменный Регент', en: 'The Stone Regent' }, description: { ru: 'Таран, лучи и круговой удар.', en: 'Charges, rays and a surrounding shockwave.' }, width: 2, height: 2, anchor: 43, armor: 12, hp: 28 },
   spire: { id: 'spire', name: { ru: 'Шпиль', en: 'The Spire' }, description: { ru: 'Рывки, насечки и прыжки.', en: 'Dashes, slashes and leaps.' }, width: 1, height: 1, anchor: 44, armor: 6, hp: 24 },
@@ -27,6 +43,7 @@ export const BOSSES: Record<BossId, BossDefinition> = {
   leviathan: { id: 'leviathan', name: { ru: 'Латунный Левиафан', en: 'The Brass Leviathan' }, description: { ru: 'Широкий морской зверь. Бортовые залпы перекрывают линии, прилив бьёт по дальнему кольцу. Подойдите вплотную, когда волна уходит наружу.', en: 'A broad sea beast. Broadsides close lanes; the tide strikes the outer ring. Move close when the wave rolls outward.' }, width: 2, height: 1, anchor: 43, armor: 9, hp: 26 },
   oracle: { id: 'oracle', name: { ru: 'Зеркальная Сивилла', en: 'The Mirror Oracle' }, description: { ru: 'Парящий глаз в серебряных кольцах. Отражённые лучи и прыжки меняют линии атаки. Перекройте луч и сорвите посадку.', en: 'A floating eye in silver rings. Reflected beams and leaps change the attack lanes. Screen its rays and block its landing.' }, width: 1, height: 1, anchor: 44, armor: 8, hp: 30 },
   furnace: { id: 'furnace', name: { ru: 'Горнило', en: 'The Crucible' }, description: { ru: 'Живая кузница на четырёх опорах. Выпускает жар веером и оставляет огонь у нового места. Заранее выбирайте путь отхода.', en: 'A living forge on four supports. Vents heat in a fan and leaves fire beside its new position. Plan your escape before it advances.' }, width: 2, height: 2, anchor: 43, armor: 10, hp: 26 },
+  pulsar: { id: 'pulsar', name: { ru: 'Багровый Пульсар', en: 'Crimson Pulsar' }, description: { ru: 'Звёздное ядро в расколотой короне. Прыгает и бьёт кольцами: внутри волны можно укрыться. Потеря брони, половины и трёх четвертей HP усиливает следующие атаки.', en: 'A stellar core in a fractured crown. It leaps and strikes in rings. Take shelter inside the wave. Breaking its armor and reaching half and quarter health empower its next attacks.' }, width: 1, height: 1, anchor: 43, armor: 10, hp: 32 },
   sentinel: { id: 'sentinel', name: { ru: 'Смотритель', en: 'The Warden' }, description: { ru: 'Учебный страж для первых ходов.', en: 'A training guardian for your first moves.' }, width: 2, height: 2, anchor: 43, armor: 4, hp: 12, tutorialOnly: true },
 };
 /** The public roster is derived once, so every menu can share the same boundary. */
@@ -37,8 +54,8 @@ const card = (id: CardId, ru: string, en: string, descriptionRu: string, descrip
   ({ id, name: { ru, en }, description: { ru: descriptionRu, en: descriptionEn }, rarity, cost, icon: id, target, maxTargets });
 
 export const CARD_LIST: CardDefinition[] = [
-  card('bandage', 'Перевязка', 'Bandage', 'Восстановить 2 HP живой фигуре, кроме короля.', 'Restore 2 HP to a living non-king piece.', 'common', 1, 'unit'),
-  card('stone-skin', 'Каменная кожа', 'Stone Skin', 'Щит 2 одной фигуре на ближайший ответ босса.', 'Shield 2 for one piece through the next boss response.', 'common', 1, 'unit'),
+  card('bandage', 'Перевязка', 'Bandage', 'Снять ожог. Фигуре, кроме короля, также восстановить 2 HP.', 'Clear burn. Also restore 2 HP to a non-king piece.', 'common', 1, 'unit'),
+  card('stone-skin', 'Каменная кожа', 'Stone Skin', 'Щит 2 на ближайший ответ. Если к моменту попадания осталось 2 щита, разлом не подожжёт фигуру.', 'Shield 2 for the next response. Two shield at impact prevent rift burn.', 'common', 1, 'unit'),
   card('sharp-edge', 'Острый край', 'Sharp Edge', 'Готовой фигуре: +1 урона к следующему удару в этом раунде.', 'A ready piece’s next strike this round deals +1 damage.', 'common', 1, 'unit'),
   card('armor-tip', 'Бронебойный наконечник', 'Armor-Piercing Tip', 'После следующего удара готовой фигуры в этом раунде снять ещё до 2 брони.', 'After a ready piece’s next strike this round, remove up to 2 remaining armor.', 'common', 1, 'unit'),
   card('focus', 'Сосредоточение', 'Concentration', 'Фокус +2, максимум 5. Использует карту раунда.', 'Gain 2 focus, up to 5. Uses this round’s card play.', 'common', 0, 'none', 0),
@@ -76,6 +93,9 @@ export const BOSS_CARD_LIST: BossCardDefinition[] = [
   bossCard('oracle_prism', 'oracle', 'rare', 'Призма', 'Prism', 'Четыре диагональных луча по 1. Фигура заслоняет остальные фигуры на своём луче.', 'Four diagonal rays of 1. A piece screens the others on its ray.'),
   bossCard('oracle_eclipse', 'oracle', 'epic', 'Затмение', 'Eclipse', 'Удар 2 по клеткам хода коня. Ближние клетки и прямые линии безопасны.', 'Deal 2 on knight-move destinations. Adjacent squares and straight lanes are safe.'),
   bossCard('oracle_refraction', 'oracle', 'legendary', 'Преломление', 'Refraction', 'Прыжок конём с контактом 1, затем четыре прямых луча по 1 при успешной посадке.', 'Knight leap with contact 1, then four orthogonal rays of 1 if the landing succeeds.'),
+  bossCard('pulsar_afterglow', 'pulsar', 'rare', 'След кометы', 'Comet trail', 'После прыжка загораются клетки прежней горизонтали ядра.', 'After landing, the old rank catches fire.'),
+  bossCard('pulsar_spikes', 'pulsar', 'epic', 'Звёздные иглы', 'Star needles', 'После прыжка осколки поражают клетки на ходе коня на 2 урона.', 'After landing, shards hit the knight-move squares for 2 damage.'),
+  bossCard('pulsar_corona', 'pulsar', 'legendary', 'Венец короны', 'Crown of light', 'До прыжка старое ядро бьёт на 2 по соседним клеткам.', 'Before leaping, the old core deals 2 damage to adjacent squares.'),
   bossCard('furnace_cinders', 'furnace', 'rare', 'Угольная решётка', 'Cinder Grate', 'Огонь на четырёх углах ближнего кольца: по 1 сейчас и в следующем ответе.', 'Fire at the four corners of the adjacent ring: 1 now and on the next response.'),
   bossCard('furnace_bellows', 'furnace', 'epic', 'Кузнечные мехи', 'Bellows', 'Залп по 2 в две противоположные стороны; каждый луч останавливается на первой фигуре.', 'Two opposing volleys of 2; every ray stops at the first piece.'),
   bossCard('furnace_eruption', 'furnace', 'legendary', 'Извержение', 'Eruption', 'Шаг с контактом 2, затем огонь на ближнем кольце при успешном движении. Огонь наносит 1 сейчас и 1 в следующем ответе.', 'Step with contact 2, then ignite the adjacent ring if the move succeeds. Fire deals 1 now and 1 on the next response.'),

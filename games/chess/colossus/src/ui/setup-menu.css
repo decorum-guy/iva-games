@@ -1,0 +1,129 @@
+.setup-screen {
+  grid-template: auto auto / minmax(0, 1fr) minmax(295px, .76fr);
+  align-content: safe center;
+  align-items: start;
+  gap: 12px clamp(28px, 5vw, 72px);
+  max-width: 1080px;
+}
+.setup-scroll { display: contents; }
+.setup-world {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-columns: clamp(62px, 8vw, 96px) minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+  align-items: center;
+  text-align: left;
+}
+.setup-world::before, .setup-world .reliquary-ring { display: none; }
+.setup-world .setup-monument { width: 100%; height: auto; grid-area: 1 / 1; }
+.setup-boss-name { grid-area: 1 / 2; margin: 0; max-width: none; }
+.setup-world .setup-boss-name h1 {
+  display: block;
+  margin: 0 0 .4rem;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.setup-boss-name p { line-height: 1.4; }
+.setup-boss-name .boss-vitals { justify-content: flex-start; }
+.setup-boss-name .bestiary-button { min-height: 36px; margin-top: 2px; }
+.setup-world .boss-choices {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+}
+.setup-world .boss-choices > button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 12px;
+  align-items: center;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  min-height: 47px;
+  height: auto;
+  width: 100%;
+  max-width: none;
+  padding: 6px 9px;
+  text-align: left;
+  font-size: .8125rem;
+  line-height: 1.2;
+}
+.setup-world .boss-choices > button .boss-icon { width: 30px; height: 30px; }
+.setup-world .boss-choices > button .selection-check { position: static; place-self: center; }
+.setup-controls { grid-column: 2; gap: 13px; max-width: none; width: 100%; }
+.setup-controls .setup-heading h2 { font-size: 1.6rem; }
+.setup-controls .hunt-formation { border-block: 0; }
+.setup-controls .hunt-formation summary, .setup-controls .setup-more > summary {
+  padding: .65rem 0;
+  min-height: 44px;
+}
+.setup-controls .setup-more, .setup-controls .hunt-formation { padding: 0; border-top: 1px solid #70817955; }
+.setup-controls .tutorial-invitation { min-height: 44px; padding: 8px 12px; }
+.setup-screen > .start-actions { grid-column: 2; align-self: start; }
+
+@media (max-width: 760px) {
+  .setup-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .setup-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 14px 6px 20px;
+  }
+  .setup-world { grid-template-columns: 60px minmax(0, 1fr); gap: 8px 12px; }
+  .setup-controls { gap: 8px; }
+  .setup-controls .setup-heading h2 { font-size: 1.35rem; }
+  .setup-screen > .start-actions {
+    position: static;
+    align-self: stretch;
+    flex: 0 0 auto;
+    padding: 8px 6px max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid #70817966;
+    background: #101d24;
+  }
+  .setup-screen > .start-actions button { min-height: 44px; }
+}
+
+@media (max-width: 460px) {
+  .collection-modal .card-collection { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .collection-modal .relic-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 3px 8px;
+    align-content: center;
+    max-width: none;
+    min-height: 0;
+    height: auto;
+    padding: 11px 12px;
+    text-align: left;
+  }
+  .collection-modal .card-illustration { grid-area: 1 / 1 / span 4; width: 100%; height: 48px; padding: 0; align-self: center; }
+  .collection-modal .card-name, .collection-modal .card-rarity, .collection-modal .card-description, .collection-modal .card-status {
+    grid-column: 2;
+    justify-content: flex-start;
+    justify-self: start;
+    min-height: 0;
+    max-width: 100%;
+    margin: 0;
+    padding-block: 0;
+    overflow-wrap: anywhere;
+  }
+  .collection-modal .card-name { font-size: .9375rem; }
+  .collection-modal .card-description { font-size: .8125rem; line-height: 1.4; }
+}

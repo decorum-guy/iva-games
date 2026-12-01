@@ -3,7 +3,7 @@ export type Language = 'ru' | 'en';
 export type Localized = Record<Language, string>;
 export type UnitType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
 export type PromotionType = 'Q' | 'R' | 'B' | 'N';
-export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'sentinel';
+export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'pulsar' | 'sentinel';
 /** Tutorial opponents never enter the hunt/campaign/network creation contract. */
 export type HuntBossId = Exclude<BossId, 'sentinel'>;
 export type Difficulty = 'initiate' | 'knight' | 'veteran' | 'abyss';
@@ -28,6 +28,8 @@ export interface Unit {
   activated: boolean;
   firstMove: boolean;
   shield: number;
+  /** Remaining boss responses that begin with an ember hit. Absent when clear. */
+  burn?: 1 | 2;
   invulnerable: number;
   attackBonus: number;
   armorTip: boolean;
@@ -52,6 +54,8 @@ export interface IntentStep {
   /** Area/fire cells, or all geometric cells of rays/contact for visual highlighting. */
   cells: number[];
   damage: number;
+  /** Ignites surviving targets without immunity or at least two shield at impact. */
+  ignites?: true;
   /** Each ray stops at its first living unit; all rays in a step are simultaneous. */
   rays?: number[][];
   /** A frozen ordered list of future boss anchors. */
@@ -104,6 +108,7 @@ export interface BossDefinition {
 }
 
 export interface CreateOptions {
+  formation?: string[];
   boss?: HuntBossId;
   difficulty?: Difficulty;
   mode?: Exclude<Mode, 'tutorial'>;
@@ -115,7 +120,7 @@ export interface CreateOptions {
 }
 
 export interface GameEvent {
-  type: 'move' | 'attack' | 'damage' | 'death' | 'shield' | 'heal' | 'card' | 'boss-card'
+  type: 'eclipse' | 'move' | 'attack' | 'damage' | 'death' | 'shield' | 'heal' | 'card' | 'boss-card'
     | 'blocked' | 'fire' | 'promote' | 'round' | 'victory' | 'defeat' | 'camp' | 'transfer' | 'consent';
   unitId?: string;
   from?: number;
@@ -144,6 +149,8 @@ export interface SecretState {
 }
 
 export interface GameState {
+  /** Home slots chosen for this hunt. Older saves and campaigns use the classic army. */
+  formation?: string[];
   version: typeof RULES_VERSION;
   revision: number;
   mode: Mode;

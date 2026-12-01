@@ -39,6 +39,9 @@ const arts={
  oracle_prism:'<path d="m80 43 27 37-27 37-27-37Z"/><path d="M58 58 24 24M102 58l34-34M102 102l34 34M58 102l-34 34"/><circle cx="80" cy="80" r="10"/><path d="m22 38 2-14 14-2M122 22l14 2 2 14M138 122l-2 14-14 2M38 138l-14-2-2-14"/>',
  oracle_eclipse:'<circle cx="80" cy="80" r="25"/><path d="M85 57a24 24 0 0 0 0 46"/><path d="M80 45V22h28M115 80h23v28M80 115v23H52M45 80H22V52"/><path d="m103 17 5 5-5 5M133 103l5 5 5-5M57 133l-5 5 5 5M17 57l5-5 5 5"/>',
  oracle_refraction:'<path d="M30 130V47h55M72 34l13 13-13 13"/><circle cx="85" cy="47" r="18"/><path d="M85 20V7M112 47h35M85 74v65M58 47H17"/><path d="m73 94 12-9 12 9M128 35l9 12-9 12"/>',
+ pulsar_afterglow:'<path d="M25 95h106M32 106h75M45 117h45M40 77l62-41-34 47Z"/><circle cx="109" cy="33" r="13"/>',
+ pulsar_spikes:'<path d="m80 53 15 27-15 28-15-28ZM42 28l9 23-19-9ZM118 28l10 14-19 9ZM42 132l9-23-19 9ZM118 132l10-14-19-9Z"/>',
+ pulsar_corona:'<path d="m25 58 26 15 7-35 22 28 22-28 7 35 26-15-20 51H45Z"/><ellipse cx="80" cy="107" rx="35" ry="8"/>',
  furnace_cinders:'<rect x="54" y="54" width="52" height="52"/><path d="m27 21 10 14-10 15-10-15ZM133 21l10 14-10 15-10-15ZM27 110l10 14-10 15-10-15ZM133 110l10 14-10 15-10-15Z"/><path d="M65 72h30M65 88h30"/>',
  furnace_bellows:'<path d="M56 45h48v70H56ZM44 54H12l10-10M44 80H12M44 106H12l10 10M116 54h32l-10-10M116 80h32M116 106h32l-10 10M67 45v70M80 45v70M93 45v70"/>',
  furnace_eruption:'<path d="M31 123h98V91H31ZM47 91V64h66v27M65 64V45h30v19M80 45V12M52 51 29 28M108 51l23-23"/><path d="m72 22 8-10 8 10M19 112l-9-22 15 8M141 112l9-22-15 8M63 110l6-12 7 12M87 110l6-12 7 12"/>'

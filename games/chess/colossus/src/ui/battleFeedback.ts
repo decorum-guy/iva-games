@@ -1,4 +1,4 @@
-import { bossCells } from '../core';
+import { bossCells, DIAGONAL, ORTHOGONAL, ray } from '../core';
 import type { GameState, PromotionType } from '../core';
 
 export interface UnitFeedback {
@@ -33,7 +33,10 @@ export function battleFeedback(before:GameState,after:GameState):BattleFeedback|
  }
  const response=events.some(e=>e.type==='damage'||e.type==='fire'||e.type==='round'||e.type==='blocked'||e.type==='move'&&e.unitId==='boss');
  const blocked=new Set(events.filter(e=>e.type==='blocked').map(e=>e.step));
- const rays:number[][]=[];
+ const eclipse=events.find(event=>event.type==='eclipse');
+ const rays:number[][]=eclipse?.from!==undefined
+  ? (eclipse.key==='diagonal'?DIAGONAL:ORTHOGONAL).map(axis=>ray(eclipse.from!,axis,3))
+  : [];
  if(response&&!before.intent.rest)before.intent.steps.forEach((step,index)=>{
   if(step.kind!=='rays'||before.intent.cancelledStep===index||blocked.has(index))return;
   for(const ray of step.rays??[]){
