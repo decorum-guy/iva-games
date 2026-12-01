@@ -57,6 +57,9 @@ describe('shadow waves', () => {
     state.hand = ['reposition'];
     const card = legalCardActions(state, 'reposition').find(a => a.type === 'card' && a.targets?.includes('rook') && a.to === sq('a2'))!;
     const afterCard = previewResponse(applyAction(state, card));
+    const flight = afterCard.events.find(e => e.key === 'shadow-miss');
+    expect(flight?.from).toBe(sq('b2'));
+    expect([sq('a1'), sq('c1')]).toContain(flight?.to);
     expect(afterCard.deaths).toEqual([]);
     expect(afterCard.state.shadowPawns).toEqual([]);
   });

@@ -109,7 +109,7 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   ]) {
     await modes.selectOption({ label: mode });
     await expect(modes.locator('option:checked')).toHaveText(mode);
-    await expect(page.locator('.setup-more .mode-description')).toBeVisible();
+    await expect(page.locator('#colossus-mode-description')).toBeVisible();
     await expect(start).toHaveText(action);
     await reachable(start);
     await difficultyHasRoom(page);
@@ -136,8 +136,13 @@ test('opponent, mode, difficulty and start fit short screens without menu scroll
   ]) {
     await page.setViewportSize(viewport);
     await activate(page.locator('.boss-choices > button').last());
-    for (const mode of ['hunt', 'builder', 'campaign', 'coop', 'practice']) {
-      await page.getByLabel('Mode', { exact: true }).selectOption(mode);
+    for (const mode of ['hunt', 'builder', 'campaign', 'coop', 'practice'] as const) {
+      const picker = page.getByLabel('Mode', { exact: true });
+      await picker.selectOption(mode);
+      await expect(picker).toHaveAccessibleDescription({
+        hunt: /single battle/, builder: /Buy pieces/, campaign: /three bosses/, coop: /Share an army/, practice: /board editor/,
+      }[mode]);
+      await expect(page.locator('#colossus-mode-description')).toBeInViewport({ ratio: 1 });
       await expect.poll(() => page.evaluate(() => {
         const controls = document.querySelector<HTMLElement>('.setup-controls')!;
         return {
@@ -400,5 +405,24 @@ test('desktop menu presents every boss and its portrait without scrolling the ro
     const rail = page.locator('.boss-choices');
     expect(await rail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('start-game')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('switching bosses keeps menu buttons in place as translated text wraps', async ({ page }) => {
+  await openEnglish(page);
+  const choices = page.locator('.boss-choices button');
+  const controls = page.locator('.boss-choices button, .setup-encounter .bestiary-button, #colossus-mode, [data-testid="start-game"]');
+  const bounds = () => controls.evaluateAll(items => items.map(item => {
+    const rect = item.getBoundingClientRect();
+    return [rect.top, rect.height];
+  }));
+  for (const language of ['en', 'ru']) {
+    if (language === 'ru') await activate(page.locator('.language-switch'));
+    const expected = await bounds();
+    for (const choice of await choices.all()) {
+      await activate(choice);
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
+      expect(await bounds()).toEqual(expected);
+    }
   }
 });
