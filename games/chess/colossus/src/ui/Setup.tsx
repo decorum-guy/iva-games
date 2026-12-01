@@ -135,18 +135,20 @@ export function Setup(p: SetupProps) {
   return <>
   <section className="setup-screen" data-focus-modality={keyboardFocus ? 'keyboard' : 'pointer'}>
     <div className="setup-world">
-      <div className="reliquary-ring" aria-hidden="true" />
-      <BossIcon id={chosen.id} className="setup-monument" />
+      <div className="setup-encounter">
+        <div className="reliquary-ring" aria-hidden="true" />
+        <BossIcon id={chosen.id} className="setup-monument" />
 
-      <div className="setup-boss-name">
-        <h1>{chosen.name[p.lang]}</h1>
-        <p className="setup-boss-description">{chosen.description[p.lang]}</p>
-        <div className="boss-vitals">
-          <span>⬡ {Math.ceil(chosen.armor * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} {c.armour.toLowerCase()}</span>
-          <span>♥ {bossMaxHealth(chosen.id, difficulty, building)} HP</span>
-          {extraDamage > 0 && <span>+{extraDamage} {ru ? 'к урону' : 'damage'}</span>}
+        <div className="setup-boss-name">
+          <h1>{chosen.name[p.lang]}</h1>
+          <p className="setup-boss-description">{chosen.description[p.lang]}</p>
+          <div className="boss-vitals">
+            <span>⬡ {Math.ceil(chosen.armor * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} {c.armour.toLowerCase()}</span>
+            <span>♥ {bossMaxHealth(chosen.id, difficulty, building)} HP</span>
+            {extraDamage > 0 && <span>+{extraDamage} {ru ? 'к урону' : 'damage'}</span>}
+          </div>
+          <button type="button" className="bestiary-button" onClick={() => setBestiary(chosen.id as HuntBossId)}>{c.bestiary}</button>
         </div>
-        <button type="button" className="bestiary-button" onClick={() => setBestiary(chosen.id as HuntBossId)}>{c.bestiary}</button>
       </div>
       <div className="boss-choices" role="group" aria-label={p.lang === 'ru' ? 'Противник' : 'Opponent'}>
         {HUNT_BOSSES.map(id => BOSSES[id]).map(b => <button

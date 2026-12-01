@@ -382,3 +382,23 @@ test('bestiary renders both slide directions and stops CSS animations when motio
   expect(await browser.evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
   expect(await page.evaluate(() => (window as MotionWindow).__colossusMenuMotion!.length)).toBe(4);
 });
+
+test('desktop menu presents every boss and its portrait without scrolling the roster', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium');
+  await openEnglish(page);
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 1280, height: 540 }]) {
+    await page.setViewportSize(viewport);
+    const choices = page.locator('.boss-choices button');
+    for (const choice of await choices.all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      await choice.click();
+      await expect(page.locator('.setup-boss-name h1')).toHaveText(await choice.getAttribute('title') ?? '');
+      await expect(page.locator('.setup-monument')).toHaveAttribute('data-boss', await choice.locator('svg').getAttribute('data-boss') ?? '');
+      expect((await page.locator('.setup-monument').boundingBox())!.width).toBeGreaterThanOrEqual(150);
+      await expect(page.locator('.setup-boss-description')).toBeInViewport({ ratio: 1 });
+    }
+    const rail = page.locator('.boss-choices');
+    expect(await rail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('start-game')).toBeInViewport({ ratio: 1 });
+  }
+});
