@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import piecesUrl from './art/pieces.glb?url';
 import type { Role, State } from './rules';
 
-type Props = { state:State; still:boolean; onVisible:(v:boolean)=>void };
+type Props = { state:State; moving:boolean; still:boolean; onVisible:(v:boolean)=>void };
 const roles: Role[]=['ruta','lev'];
 const px=(n:number)=>n%5-2;
 const py=(n:number)=>2-Math.floor(n/5)-.32;
@@ -38,11 +38,11 @@ export default function Pieces(props: Props){
         started=now;lastTurn=s.turn;
         for(const who of roles){
           const n=s.pieces[who];
-          origins[who]=s.last?.role===who ? s.last.from : n??0;
+          origins[who]=current.current.moving && s.last?.role===who ? s.last.from : n??0;
         }
         if(!still && s.last?.role==='ruta') mixer?.setTime(0);
       }
-      const t=still?1:Math.min(1,(now-started)/340), eased=t*t*(3-2*t);
+      const t=still?1:Math.min(1,(now-started)/270), eased=t*t*(3-2*t);
       for(const who of roles){
         const h=holders[who], n=s.pieces[who];
         if(!h)continue;

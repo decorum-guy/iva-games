@@ -1,3 +1,4 @@
+import { coord, forms, ready, secured } from './rules';
 import type { Evidence, State } from './rules';
 export type Lang='ru'|'en';
 export type Pair=readonly [string,string];
@@ -15,16 +16,16 @@ export function line(s:State):Line {
   const pages:Line[][]=[
     [{who:'lev',words:['Вы напечатали «Берег пуст». Моя сестра прочла. Велела спросить, кто тогда держал газету.','You printed “Shore evacuated.” My sister read it. She’d like to know who you think was holding the paper.'],action:['Посмотреть листок','Look at the slip']},
     {who:'ruta',words:['Большой палец в краске. И завиток цел. Дай сюда, Лев. Катер ещё у буя. Успеем напечатать поправку.','A thumb in printer’s ink. The whorl’s still sharp. Give it here, Lev. The launch hasn’t passed the buoy. There’s time for a correction.'],action:['Вставить оттиск в раму','Set the thumbprint']}],
-    [{who:'lev',words:['Вот её палец. А куда плыть? Мне бы самому дали руль, я бы и в темноте Аду нашёл.','There’s her thumb. Where do they steer? Give me the wheel and I could find Ada in the dark.'],action:['Развернуть карту','Unfold the chart']},
-    {who:'ruta',words:['У прачечной длинный сход. Катер постоит. У литейной сухая бумага под жестью. Бери свой конь, Лев. Один причал в строку.','The washhouse has a long slip. The boat can linger. The foundry keeps dry paper under tin. Take your knight, Lev. We can set one landing.'],action:['Набрать адрес','Set the address']}],
-    [{who:'lev',words:laundry?['На сходнях горит фонарь. Они нас ждут. Но после вашей первой газеты капитан потребует подпись.','There’s a lamp on the slip. They’re waiting. After your first edition, though, the skipper will want a signature.']:['У литейной ещё сухо. Под жестью лежал последний лист. Капитан спросит, кто отвечает за поправку.','The foundry’s still dry. One good sheet under the tin. The skipper will ask who stands behind the correction.'],action:['Открыть кассу','Open the type case']},
-    {who:'ruta',words:['Портовая печать у меня. С ней приказ уйдёт сразу. Или возьмём Адин росчерк и рядом поставим моё имя. Тогда спросят с меня.','I have the harbour seal. Stamp it and the order goes straight through. Or set Ada’s mark and my name beside it. Then they can come to me.'],action:['Собрать последнюю форму','Set the last form']}],
+    [{who:'lev',words:['Я оба причала обежал. На каждом ждут. А капитан сказал: «Пока в газете берег пуст, на мель я за вами не полезу».','I ran to both landings. People at both. The skipper said, “So long as the paper says the shore is clear, I won’t risk the shoals.”'],action:['Развернуть карту','Unfold the chart']},
+    {who:'ruta',words:['Только один адрес. У прачечной катер подождёт у сходней. Название литейной — на сухом картоне. Срежем край на прокладку. Вместе справимся. Ты держишь педаль, я жму рукоять. Или наоборот.','Room for one address. At the washhouse the boat can wait by the slip. The foundry card is dry. We could trim it for packing. We can do this together. You hold the treadle, I pull the handle. Or we swap.'],action:['Набрать адрес','Set the address']}],
+    [{who:'lev',words:laundry?['Сходни длинные. Есть ещё минута. Скажите честно: куда из вчерашней газеты делись их имена?','It’s a long slip. We have a minute. Tell me the truth. What happened to their names in yesterday’s edition?']:['Край карты я срезал. Вот, сухой. Скажите честно: куда из вчерашней газеты делись их имена?','I trimmed the card. Here. Bone dry. Tell me the truth. What happened to their names in yesterday’s edition?'],action:['Открыть кассу','Open the type case']},
+    {who:'ruta',words:['Вчера я сняла с полосы имена. Не хотела, чтоб капитан сел на мель. Можем поставить портовую печать. А можем вернуть Адину подпись. Моё имя пойдёт рядом.','Yesterday I took the names out. I couldn’t bear to put his boat on the shoals. We can stamp the harbour seal. Or put Ada’s name back. Mine will go beside it.'],action:['Собрать последнюю форму','Set the last form']}],
   ];
   return pages[s.chapter][s.page];
 }
 export function printed(s:State):Pair {
   if(s.chapter===0)return ['Ада жива. На большом пальце белый серп от старого пореза. Лев узнаёт его раньше, чем высохнет краска.','Ada is alive. An old cut leaves a white crescent across the whorl. Lev knows it before the ink dries.'];
-  if(s.chapter===1)return s.found.includes('laundry')?['У прачечной спускают длинные сходни. Катер сможет подождать ещё три хода.','They lower the long slip at the washhouse. The launch can wait three more turns.']:['В литейной из-под жести достают сухой лист. В последней форме он примет ещё один удар.','At the foundry they pull a dry sheet from under the tin. It can take one more strike in the last form.'];
+  if(s.chapter===1)return s.found.includes('laundry')?['У прачечной спускают длинные сходни. Катер сможет подождать ещё три хода.','They lower the long gangway at the washhouse. The launch can wait three more turns.']:['Лев срезает край картонной адресной карточки. Эта прокладка выдержит ещё один удар последней формы.','Lev trims a strip from the dry address card. The packing will take one more strike in the last form.'];
   return s.found.includes('seal')?['На полях отпечатался портовый якорь. Теперь это приказ. Лев сворачивает лист печатью наружу.','The harbour anchor bites into the margin. It’s an order now. Lev rolls the sheet with the seal facing out.']:['Под отпечатком стоят два имени. Лев сдувает с них бумажную пыль и берёт лист обеими руками.','Two names beneath the thumbprint. Lev blows the paper dust off them and takes the sheet in both hands.'];
 }
 export function goal(s:State):Pair {
@@ -32,5 +33,13 @@ export function goal(s:State):Pair {
   if(s.chapter===1 && !s.found.length)return ['Выберите причал. Прачечная B5 или литейная E3.','Choose a landing. Washhouse B5 or foundry E3.'];
   if(s.chapter===2 && !s.found.length)return ['Возьмите печать C5 или обе подписи A5 и E3.','Take the seal on C5 or both signatures on A5 and E3.'];
   if(s.chapter===2 && !s.found.includes('seal') && s.found.length===1)return s.found.includes('ada')?['Доберите подпись Руты на E3.','Get Ruta’s signature on E3.']:['Доберите подпись Ады на A5.','Get Ada’s signature on A5.'];
-  return s.chapter===0?['Проведите фигуру к прессу на E4.','Move a piece to the press on E4.']:['Проведите любую фигуру к прессу на E5.','Move either piece to the press on E5.'];
+  if(!secured(s))return ['Снимите кляксу на C4. Она держит пресс.','Capture the blot on C4. It has jammed the press.'];
+  const f=forms[s.chapter],occupied=Object.values(s.pieces);
+  if(ready(s) && f.treadle!==undefined){
+    const pedal=coord(f.treadle);
+    if(occupied.includes(f.treadle))return ['Педаль зажата. Второй фигурой встаньте на пресс E5.','Treadle held. Bring the other piece to the press on E5.'];
+    if(occupied.includes(f.press))return ['Пресс готов. Второй фигурой зажмите педаль '+pedal+'.','Press ready. Hold the treadle on '+pedal+' with the other piece.'];
+    return ['Нужны обе фигуры. Одна на педаль '+pedal+', другая на пресс E5.','Use both pieces. One on treadle '+pedal+', one on press E5.'];
+  }
+  return ['Проведите Руту к прессу на E4.','Move Ruta to the press on E4.'];
 }
