@@ -411,3 +411,9 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 .deployment-board button:disabled { opacity: 1; }
 .deployment-board svg { width: 1.5rem; height: 1.5rem; }
 .deployment-board small { font-size: .65rem; }
+
+@media (max-width: 760px) {
+  .colossus-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .top-rail { flex-wrap: wrap; row-gap: 0; }
+  .top-tools { max-width: 100%; margin-inline-start: auto; flex-wrap: wrap; }
+}

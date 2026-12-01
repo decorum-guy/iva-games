@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Action, UnitType } from '@chess-2/colossus/core';
+import type { Action, DeploymentPiece, UnitType } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
 import type { CommandEnvelope, CommandResponse, CreateRoomResponse, OnlineCommand, RoomOptions, RoomSnapshot } from '@chess-2/colossus/online/protocol';
 import { createOnlineServer } from '../src/http';
@@ -89,6 +89,40 @@ describe('Colossus real HTTP cooperative rooms', () => {
     const refused = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem',
       options: { boss: 'pulsar', difficulty: 'abyss', formation: [...formation, 'pawn-c'] } }, a);
     expect(refused.status).toBe(400);
+  });
+
+  it('keeps an edited builder army separate from hunts for both commanders and after restart', async () => {
+    const deployment: DeploymentPiece[] = [{ type: 'K', square: 17 }, { type: 'N', square: 16 }, { type: 'P', square: 13 }];
+    const { a, b, id } = await pair({ boss: 'regent', difficulty: 'knight', mode: 'builder', deployment });
+    for (const cookie of [a, b]) {
+      const room = await snapshot(id, cookie);
+      expect(room.state.mode).toBe('builder');
+      expect(room.state.secret).toBeNull();
+      expect(room.state.units.map(({ type, square }) => ({ type, square }))).toEqual(expect.arrayContaining(deployment));
+      expect(room.state.units).toHaveLength(deployment.length);
+      expect(room.state.units.some(u => u.owner === room.you)).toBe(true);
+    }
+    const before = await snapshot(id, a);
+    await act(id, a, { type: 'guard', unitId: before.state.units.find(u => u.owner === 'A')!.id });
+    await app.close(); await boot();
+    const restored = await snapshot(id, b);
+    expect(restored.state.mode).toBe('builder');
+    expect(restored.state.units.find(u => u.type === 'K')?.square).toBe(17);
+    expect(restored.state.revision).toBe(before.state.revision + 1);
+
+    for (const options of [
+      { mode: 'builder' },
+      { mode: 'builder', deployment: [{ type: 'K', square: 4 }] },
+      { mode: 'builder', deployment: deployment.map(p => p.type === 'K' ? { ...p, square: 24 } : p) },
+      { mode: 'hunt', deployment },
+      { mode: 'campaign', deployment },
+      { mode: 'builder', deployment: [...deployment, deployment[0]] },
+      { mode: 'builder', deployment: deployment.map(p => ({ ...p, hp: 100 })) },
+      { mode: 'builder', difficulty: 'knight', deployment: ['K', 'Q', 'R', 'R', 'B', 'B'].map((type, square) => ({ type, square })) },
+    ]) {
+      const response = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem', options }, a);
+      expect(response.status).toBe(400);
+    }
   });
 
   it('serves its own entry and health with distinct protocol and asset misses', async () => {

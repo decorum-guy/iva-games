@@ -29,6 +29,7 @@ import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
+import { ChimeraRules } from "./Rules";
 import "./chimera.css";
 type Lang = "ru" | "en";
 type Mode = "bot" | "hotseat" | "online";
@@ -818,6 +819,7 @@ export function App() {
                   <small>{t("Рядом или по сети", "Local or online")}</small>
                 </button>
               </div>
+              <button onClick={() => setModal("rules")}>{t("Правила", "Rules")}</button>
             </div>
             <div className="difficulty">
               <label htmlFor="level">
@@ -859,9 +861,7 @@ export function App() {
                     <option value="black">{t("Чёрные", "Black")}</option>
                   </select>
                 </label>
-                <button onClick={() => setModal("rules")}>
-                  {t("Правила", "Rules")}
-                </button>
+
                 <button onClick={exportGame}>
                   {t("Скачать партию", "Download game")}
                 </button>
@@ -1571,51 +1571,7 @@ export function App() {
             {modal === "rules" ? (
               <>
                 <h2>{t("Как играть", "How to play")}</h2>
-                <p>
-                  {t(
-                    "Побеждай матом. Короля нельзя оставлять под шахом, даже ради соединения.",
-                    "Win by checkmate. Never leave your king in check, including after fusion.",
-                  )}
-                </p>
-                <dl>
-                  <dt>{t("Соединение", "Fusion")}</dt>
-                  <dd>
-                    {t(
-                      "Свои одиночные ладьи, слоны и кони соединяются ходом одной фигуры на клетку другой. Допустимы и одинаковые пары. Это весь ход.",
-                      "Your single rooks, bishops and knights fuse by moving one onto another. Identical pairs are allowed. Fusion takes the entire turn.",
-                    )}
-                  </dd>
-                  <dt>{t("Химера", "Chimera")}</dt>
-                  <dd>
-                    {t(
-                      "Имеет оба способа движения, но использует один за ход. Максимум две части. При взятии исчезают обе.",
-                      "Has both movement patterns, using one per turn. At most two components. A capture removes both.",
-                    )}
-                  </dd>
-                  <dt>{t("Разделение", "Splitting")}</dt>
-                  <dd>
-                    {t(
-                      "Одна часть делает свой обычный ход или взятие. Вторая остаётся. Это тоже весь ход.",
-                      "One component makes its own ordinary move or capture. The other stays. This also takes the whole turn.",
-                    )}
-                  </dd>
-                  <dt>{t("Обычные правила", "Ordinary rules")}</dt>
-                  <dd>
-                    {t(
-                      "Рокировка, взятие на проходе и выбор превращения сохраняются. Ладья после соединения навсегда теряет право рокировки. Третье повторение или 50 тихих ходов позволяют заявить ничью; пятое повторение или 75 ходов завершают её автоматически.",
-                      "Castling, en passant and promotion choices remain. A rook permanently loses castling rights after fusion. Claim a draw after three repetitions or 50 quiet moves; five repetitions or 75 moves draw automatically.",
-                    )}
-                  </dd>
-                </dl>
-                <button className="primary" onClick={startLesson}>
-                  {t("Попробовать в обучении", "Try the tutorial")}
-                </button>
-                <p className="muted">
-                  {t(
-                    "Уровни ботов — внутренние ориентиры, не рейтинг FIDE.",
-                    "Bot levels are internal estimates, not FIDE ratings.",
-                  )}
-                </p>
+                <ChimeraRules lang={settings.lang} />
               </>
             ) : null}
           </section>

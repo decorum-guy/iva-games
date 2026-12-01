@@ -1,4 +1,5 @@
 // Reproducible positional games. Full logs stay ignored; these are not human win-rate estimates.
+import { builderTrials, shadowTrials } from './builder-trials.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +8,8 @@ const repository = fileURLToPath(new URL('../../../../', import.meta.url));
 const output = resolve(repository, '.qa/colossus-balance');
 mkdirSync(output, { recursive: true });
 execFileSync(process.execPath, [resolve(repository, 'node_modules/vite/bin/vite.js'), 'build', '--ssr', 'src/engine/balance.ts', '--outDir', `${output}/engine`, '--emptyOutDir'], { cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: 'inherit' });
-const { playBalanceGame, balanceBosses, bossDifficulties, huntFormation } = await import(pathToFileURL(`${output}/engine/balance.js`).href);
+const engine = await import(pathToFileURL(`${output}/engine/balance.js`).href);
+const { playBalanceGame, balanceBosses, bossDifficulties, huntFormation } = engine;
 const quick = process.argv.includes('--quick');
 const campaignOnly = process.argv.includes('--campaign-only');
 const newOnly = process.argv.includes('--new-bosses');
@@ -22,7 +24,13 @@ const seeds = pulsarOnly && multiSeed ? Array.from({ length: 16 }, (_, i) => 740
 // Formation matrix: identical public search, seeds, enemy cards and node budget in each pair.
 const holdout = process.argv.includes('--holdout');
 const formationMatrix = process.argv.includes('--formations') || holdout;
-if (formationMatrix) {
+const builderMatrix = process.argv.includes('--builder');
+const shadowMatrix = process.argv.includes('--shadows');
+if (shadowMatrix) {
+  configurations.push(...shadowTrials(engine));
+} else if (builderMatrix) {
+  configurations.push(...builderTrials(engine, pulsarOnly));
+} else if (formationMatrix) {
   for (const boss of balanceBosses) for (const difficulty of bossDifficulties(boss)) {
     if (boss !== 'pulsar') {
       if (holdout) continue;
@@ -53,14 +61,15 @@ if (formationMatrix) {
 }
 for (const options of configurations) {
   const result = playBalanceGame(options);
-  if (formationMatrix && (!result.finished || !result.replayVerified || (options.armyCards === false && result.armyCardsPlayed > 0))) {
+  if ((formationMatrix || builderMatrix || shadowMatrix) && (!result.finished || !result.replayVerified || (options.armyCards === false && result.armyCardsPlayed > 0))) {
     throw new Error('Invalid formation run: ' + JSON.stringify(options));
   }
   const name = options.mode === 'campaign' ? 'campaign-knight' : `${options.boss}-${options.difficulty}-${options.bossCards ? 'cards' : 'base'}-${options.seed}-${options.policy}`;
-  const variant = options.style ? '-' + options.style + (options.armyCards ? '-army-cards' : '-without-army-cards') : '';
-  writeFileSync(`${output}/${name}${variant}.json`, JSON.stringify(result, null, 2));
+  const variant = options.scenario ? '-builder-' + options.scenario : options.style ? '-' + options.style + (options.armyCards ? '-army-cards' : '-without-army-cards') : '';
+  const shadowVariant = shadowMatrix ? '-shadows-' + (options.shadowPawns ? 'on' : 'off') + (options.budget ? '-' + options.budget : '') : '';
+  writeFileSync(`${output}/${name}${variant}${shadowVariant}.json`, JSON.stringify(result, null, 2));
   const summary = Object.fromEntries(Object.entries(result).filter(([key]) => !['log', 'finalState'].includes(key)));
   summaries.push(summary);
-  writeFileSync(`${output}/summary${holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
+  writeFileSync(`${output}/summary${shadowMatrix ? '-shadows' : builderMatrix ? '-builder' : holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
   process.stdout.write(`${JSON.stringify(summary)}\n`);
 }

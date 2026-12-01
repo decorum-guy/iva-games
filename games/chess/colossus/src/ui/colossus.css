@@ -44,3 +44,9 @@
 
 @layer colossus {.scene-impact{display:inline-block;white-space:nowrap;background:#263431ec;color:#f4d29a;border:1px solid #cfb882b3;border-radius:5px;padding:4px 7px;font:bold 14px "Trebuchet MS",sans-serif;box-shadow:0 3px 8px #0006;pointer-events:none;}.scene-impact.wound{background:#572f28eb;color:#ffd5bd;border-color:#d88f6c;}.scene-impact.ward{background:#254847eb;color:#ccf5e3;border-color:#86c7af;}.scene-impact.boss-impact{font-size:15px;color:#ffe0a4;}.boss-square .flat-boss.resting{color:#6c9a84;filter:drop-shadow(0 0 5px #70b59066)}
 @media(max-width:760px){.scene-impact{font-size:12px;padding:3px 5px}.scene-impact.boss-impact{font-size:13px}}}
+
+.colossus-rules-cards { margin-block: 1rem; }
+.colossus-rules-cards summary { cursor: pointer; padding: .5rem 0; }
+.colossus-rules-cards dl div { margin-block: .8rem; }
+.colossus-rules-cards dt { font-weight: 600; }
+.colossus-rules-cards dd { margin: .25rem 0; }

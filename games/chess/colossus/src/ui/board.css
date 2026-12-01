@@ -114,3 +114,20 @@
 .eclipse-afterimage { position:absolute; inset:3%; z-index:2; border:2px solid #e8a9ff; background:#ab6bcb66; pointer-events:none; animation:eclipse-fade 1.2s ease-out both; }
 @keyframes eclipse-fade { 0%,35% {opacity:1} 100% {opacity:0} }
 .board-reduced .eclipse-afterimage { animation-timing-function:steps(1,end); }
+
+.board-flat .square[data-shadow-threat] { box-shadow: inset 0 0 0 2px #785091; }
+.flat-shadow-pawn { position:absolute; inset:6%; display:grid; place-items:center; pointer-events:none; }
+.flat-shadow-pawn::before { content:''; position:absolute; inset:62% 7% 3%; border-radius:50%; background:#443050b3; border:1px solid #e6bef4; }
+.flat-shadow-pawn .piece-icon { position:relative; height:100%; width:90%; color:#613879; --piece-highlight:#c4a4dc; --piece-shadow:#281633; --piece-outline:#2d183c; }
+.flat-shadow-pawn .icon-brass { fill:#d5b1e9; stroke:#594366; }
+.flat-shadow-pawn .icon-gem { fill:#eec5ff; stroke:#74448b; }
+.flat-shadow-pawn .icon-engraving { stroke:#dbc6e4; }
+.shadow-arrows { position:absolute; inset:0; z-index:2; height:100%; width:100%; pointer-events:none; }
+.shadow-arrows path { fill:#e9c5fa; stroke:#452851; stroke-width:2.5; stroke-linejoin:round; }
+.shadow-intent { margin:8px 0; border-inline-start:3px solid #ba8cd3; padding:6px 10px; background:#66497726; }
+.shadow-intent h3 { margin:0; color:#f0d7ff; font-size:.9375rem; }
+.shadow-intent ul { display:flex; flex-wrap:wrap; gap:.3rem .9rem; list-style:none; padding:0; margin:.35rem 0; font-variant-numeric:tabular-nums; color:#f0d7ff; }
+.shadow-intent p { font-size:.8125rem; line-height:1.4; color:#d5d4dc; }
+.shadow-badge { flex:0 0 auto; margin-inline-start:auto; padding-inline:5px; font-size:.75rem; color:#f2d2ff; }
+
+.bestiary-shadow-rule,.shadow-resolution { font-size:.8125rem; line-height:1.4; color:#d5c3de; }

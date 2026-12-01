@@ -7,7 +7,7 @@ export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' |
 /** Tutorial opponents never enter the hunt/campaign/network creation contract. */
 export type HuntBossId = Exclude<BossId, 'sentinel'>;
 export type Difficulty = 'initiate' | 'knight' | 'veteran' | 'abyss';
-export type Mode = 'hunt' | 'campaign' | 'practice' | 'tutorial';
+export type Mode = 'builder' | 'hunt' | 'campaign' | 'practice' | 'tutorial';
 export type Seat = 'A' | 'B';
 export type Actor = Seat | 'solo';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -107,7 +107,12 @@ export interface BossDefinition {
   tutorialOnly?: true;
 }
 
+export interface DeploymentPiece { type: UnitType; square: number }
+
 export interface CreateOptions {
+  /** Optional switch for deterministic balance controls. */
+  shadowPawns?: boolean;
+  deployment?: DeploymentPiece[];
   formation?: string[];
   boss?: HuntBossId;
   difficulty?: Difficulty;
@@ -149,6 +154,10 @@ export interface SecretState {
 }
 
 export interface GameState {
+  /** Squares occupied until the next boss reply. Older encounters omit this field. */
+  shadowPawns?: number[];
+  /** Original purchased army and home squares, retained through movement and promotion. */
+  deployment?: DeploymentPiece[];
   /** Home slots chosen for this hunt. Older saves and campaigns use the classic army. */
   formation?: string[];
   version: typeof RULES_VERSION;

@@ -94,14 +94,6 @@ export const text = {
     moves: 'Ходы',
     moveCount: 'Ход',
     how: 'Связь с королём позволяет атаковать. Отрезанная фигура ещё может переместиться и восстановить контакт.',
-    rulesBody: [
-      'Каждая фигура связана с союзником, если хотя бы одна геометрически защищает клетку другой. Цепь от короля подключает всех её участников.',
-      'Подключённые фигуры ходят, берут и дают шах. Отключённые ходят только на свободные клетки; король всегда подключён.',
-      'Право взятия проверяется до хода. После хода пересчитываются обе сети: можно снять шах, отрезав связного. Подключённая связанная фигура всё ещё угрожает королю.',
-      'Обычные движения, рокировка, взятие на проходе и выбор превращения сохраняются. Рокировка проверяет безопасность в исходной позиции, на проходе и после перемещения ладьи.',
-      'Победа — мат или сдача. Пат, два короля, пятикратное повторение или 75 тихих ходов каждой стороны дают ничью. После третьего повторения или 50 тихих ходов можно заявить ничью.',
-      'Десять уровней задают время и глубину поиска компьютера. В тренировке можно вернуть ход. Обучение не заменяет вашу сохранённую партию.',
-    ],
   },
   en: {
     title: 'Signal',
@@ -198,13 +190,5 @@ export const text = {
     moves: 'Moves',
     moveCount: 'Move',
     how: 'A path to your king lets a piece attack. An isolated piece can still move and restore contact.',
-    rulesBody: [
-      'Two allies share a link if either one geometrically defends the square of the other. Every piece reachable from the king is connected.',
-      'Connected pieces move, capture and give check. Disconnected pieces can only move to empty squares. The king is always connected.',
-      'Capture permission is checked before a move. Both networks are rebuilt afterward: cutting a relay can escape check. A pinned connected piece still threatens the king.',
-      'Normal movement, castling, en passant and promotion choices remain. Castling checks the starting position, the transit square and the final position with the rook moved.',
-      'Checkmate or resignation wins. Stalemate, bare kings, fivefold repetition or 75 quiet moves per side draw automatically. A draw can be claimed after three repetitions or 50 quiet moves.',
-      'Ten difficulty levels control the computer’s search time and depth. Practice allows undo. The tutorial never replaces your saved game.',
-    ],
   },
 }

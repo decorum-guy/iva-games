@@ -1,3 +1,4 @@
+import { RulesText } from '@iva-games/chess-guide';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { PROMOTIONS } from '../core';
@@ -5,7 +6,7 @@ import type { CaptureEvent, Promotion, Side } from '../core';
 import { DEFAULT_LEVEL, PRESETS } from '../engine/presets';
 import { countText, dateText, numberText } from '../i18n/catalog';
 import type { Locale, Translate } from '../i18n/catalog';
-import { digitalRules, quickRules, reactionRules, rulesMeta, sourceRules } from '../i18n/rules';
+import { digitalRules, openingGuide, quickRules, reactionRules, rulesMeta, sourceRules } from '../i18n/rules';
 import './rules.css';
 import { displayDelta } from '../rating/elo';
 import type { Profile, RatingEntry } from '../rating/elo';
@@ -217,7 +218,9 @@ export function RulesDialog({ t, locale, onClose }: { t: Translate; locale: Loca
     <div className="reading">
       <section className="rules-quickstart" aria-label={quickRules.title[locale]}>
         <h3>{quickRules.title[locale]}</h3>
-        <p>{quickRules.intro[locale]}</p>
+        <RulesText intro={quickRules.intro[locale]} sections={openingGuide.map(section => ({
+          title: section.title[locale], lines: section.body.map(copy => copy[locale]),
+        }))} />
         <table className="rules-reactions">
           <caption>{quickRules.die[locale]}</caption>
           <thead><tr><th scope="col">{rulesMeta.face[locale]}</th><th scope="col">{rulesMeta.effect[locale]}</th></tr></thead>

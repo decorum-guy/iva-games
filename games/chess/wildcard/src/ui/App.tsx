@@ -1,3 +1,4 @@
+import { WildcardRules, CardCatalogue } from "./Rules";
 import {
   Component,
   Suspense,
@@ -127,16 +128,29 @@ export default function App() {
     [modal, setModal] = useState<
       | "settings"
       | "rules"
+      | "catalogue"
       | "friend"
       | "new"
       | "menu"
       | "replace"
       | "draw"
       | null
-    >(null),
+    >(() => location.hash === "#wildcard-cards" ? "catalogue" : null),
     [history, setHistory] = useState<GameState[]>(
       () => readSave()?.history ?? [],
     );
+  useEffect(() => {
+    const navigate = () => {
+      if (location.hash === "#wildcard-cards") setModal("catalogue");
+      else setModal(previous => previous === "catalogue" ? "rules" : previous);
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  const closeCatalogue = (returnToRules: boolean) => {
+    if (location.hash === "#wildcard-cards") window.history.replaceState(window.history.state, "", location.pathname + location.search);
+    setModal(returnToRules ? "rules" : null);
+  };
   const [credentials, setCredentials] = useState<RoomCredentials | null>(
       readCredentials,
     ),
@@ -915,7 +929,7 @@ export default function App() {
               </p>
             )}
             <button className="text-button" onClick={() => setModal("rules")}>
-              {t("Как играют в Джокер", "How to play Wildcard")}
+              {t("Правила игры", "Game rules")}
             </button>
           </div>
         </section>
@@ -1680,7 +1694,7 @@ export default function App() {
             {t("Настройки", "Settings")}
           </button>
           <button onClick={() => setModal("rules")}>
-            {t("Правила и карты", "Rules and cards")}
+            {t("Правила игры", "Game rules")}
           </button>
           {!tutorial &&
             mode !== "online" &&
@@ -1782,38 +1796,15 @@ export default function App() {
         </Modal>
       )}
       {modal === "rules" && (
-        <Modal
-          title={t("Правила и карты", "Rules and cards")}
-          onClose={() => setModal(null)}
-        >
-          <p>
-            {t(
-              "Победите матом. За ход можно передвинуть фигуру, сыграть обычную карту вместе с движением или потратить весь ход на сильную карту. Карты соперника скрыты; в партии против ИИ их можно открыть по желанию.",
-              "Win by checkmate. Each turn, move a piece, combine a common card with a move, or spend the whole turn on a stronger card. Opponent cards are hidden; you can reveal the AI hand if you wish.",
-            )}
-          </p>
-          <p>
-            {t(
-              "Три карты в начале. По одной новой — каждые три полных раунда. Максимум пять в руке; лишняя карта открыто уходит в сброс. Колода не обновляется.",
-              "Start with three cards. Draw one every three full rounds. Hold at most five: overflow is publicly discarded. Empty decks do not refill.",
-            )}
-          </p>
-          {Object.entries(CARD_TEXT).filter(([key]) => (composition[key as keyof typeof composition] ?? 0) > 0).map(([key, c]) => (
-            <article key={key}>
-              <h3>
-                {c.mark} {c[lang][0]} · {RARITIES[lang][c.rarity]}
-              </h3>
-              <p>
-                {c[lang][1]} <strong>{c[lang][2]}.</strong>
-              </p>
-            </article>
-          ))}
-          <p>
-            {t(
-              "Шах учитывает активные эффекты, мат — все доступные карты защиты. Короли не берутся. Рокировка, взятие на проходе и выбор превращения сохраняются. Три повторения/50 тихих ходов дают право заявить ничью; пять/75 заканчивают её автоматически.",
-              "Check uses active effects; checkmate considers every available defensive card. Kings are never captured. Castling, en passant and promotion choice remain. Three repetitions/50 quiet moves permit a draw claim; five/75 end the game automatically.",
-            )}
-          </p>
+        <Modal title={t("Правила Джокера", "Wildcard rules")} onClose={() => setModal(null)}>
+          <a className="wc-catalogue-link" href="#wildcard-cards">{t("Полный каталог карт", "Full card catalogue")}</a>
+          <WildcardRules lang={lang}/>
+        </Modal>
+      )}
+      {modal === "catalogue" && (
+        <Modal title={t("Каталог карт Джокера", "Wildcard card catalogue")} onClose={() => closeCatalogue(false)}>
+          <button onClick={() => closeCatalogue(true)}>{t("Назад к правилам", "Back to rules")}</button>
+          <CardCatalogue lang={lang} composition={composition}/>
         </Modal>
       )}
     </main>

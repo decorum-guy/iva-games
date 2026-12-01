@@ -37,6 +37,27 @@ export const quickRules = {
   },
 } satisfies Record<string, Copy>;
 
+export const openingGuide: readonly RuleSection[] = [
+  {
+    id: 'turn',
+    title: { ru: 'Твой ход', en: 'Your turn' },
+    body: [{
+      ru: 'Выбери свою фигуру и клетку назначения. Ладья ходит по прямой, слон по диагонали, ферзь в обоих направлениях. Им нужен свободный путь. Конь прыгает буквой Г, король ходит на соседнюю безопасную клетку. Пешка идёт вперёд и берёт наискосок.',
+      en: 'Select a piece and a destination. Rooks move along ranks and files, bishops along diagonals, and queens in either direction. They need a clear path. Knights jump in an L. A king steps to a safe neighboring square. Pawns move forward and capture diagonally.',
+    }, {
+      ru: 'Белые начинают. После твоего хода отвечает соперник. Если под ударом твой король, выбери ход, который его спасает. Слон здесь служит лекарем и никогда не берёт.',
+      en: 'White plays first. After your move it is your opponent’s turn. If your king is under attack, choose a move that keeps it safe. In this game the bishop is a healer and can never capture.',
+    }],
+  }, {
+    id: 'first-capture-example',
+    title: { ru: 'Что может случиться после взятия', en: 'What can happen after a capture' },
+    body: [{
+      ru: 'Представь, что ладья впервые берёт обычную пешку и выпадает 2. Пешка снята, а ладья чувствует вину. На следующем ходу ладья ещё может перекрыть линию перед своим королём, но взять следующую пешку уже не сможет. Подведи к ней своего короля, чтобы вылечить её сразу.',
+      en: 'Suppose your rook takes an ordinary pawn on its first capture and rolls a 2. The pawn leaves the board and the rook feels guilty. Next turn the rook can still block a line in front of your king, but it cannot take another pawn. Bring your king next to it to heal it immediately.',
+    }],
+  },
+];
+
 export const reactionRules: readonly {
   readonly faces: readonly DieFace[];
   readonly reaction: Exclude<CaptureReaction, 'unassigned'>;

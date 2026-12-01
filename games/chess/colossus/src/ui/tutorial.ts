@@ -10,7 +10,7 @@ export const LESSONS: Lesson[] = [
   {
     title: text('Прочитай замысел', 'Read the intention'),
     text: text('Луч Смотрителя нацелен на e1. Уведи короля на подсвеченную клетку.', 'The Warden’s ray targets e1. Move your king to a highlighted square.'),
-    done: text('Луч прошёл мимо. Босс следует показанному плану. Король жив, пока у него есть HP.', 'The ray missed. The boss follows its announced plan. Your king survives while it has HP.'),
+    done: text('Луч прошёл мимо. В охоте так же уходи с сиреневых стрелок теневых пешек. Оставшуюся там фигуру тень может забрать за один ответ.', 'The ray missed. In a hunt, dodge the violet arrows of shadow pawns the same way. A shadow can capture a piece left on an arrow in one response.'),
   },
   {
     title: text('Сначала броня', 'Break the armor'),

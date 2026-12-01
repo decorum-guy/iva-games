@@ -1,7 +1,9 @@
+import { bossMaxHealth, BUILDER_CAPS, builderPressure, builderErrors, builderHomes } from './builder';
 import { resolveEclipse } from './eclipse';
 import { formationHomes, huntFormation, validDraft } from './formations';
 import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
 import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
+import { declareShadows, validShadows } from './shadows';
 import { planIntent } from './bosses';
 import { bossCells, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
 import { RULES_VERSION, RuleError } from './types';
@@ -23,7 +25,7 @@ export function validateDeck(deck: unknown): string[] {
 }
 
 function initialUnits(state: GameState): Unit[] {
-  const homes = formationHomes(state.formation, state.coop && state.boss.id === 'pulsar');
+  const homes = state.deployment ? builderHomes(state.deployment) : formationHomes(state.formation, state.coop && state.boss.id === 'pulsar');
   return homes.map(([id, type, square, owner]) => ({ id, type, square, startSquare: square, owner,
     hp: UNIT_HP[type], maxHp: UNIT_HP[type], activated: false, firstMove: type === 'P', shield: 0,
     invulnerable: 0, attackBonus: 0, armorTip: false }));
@@ -33,7 +35,7 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
   ensure(state.secret, 'private-state-required');
   const seed = hashSeed(`${state.secret!.runSeed}:${state.campaignIndex}:${RULES_VERSION}`);
   const def = BOSSES[bossId], difficulty = DIFFICULTIES[state.difficulty];
-  const maxHp = Math.ceil(def.hp * difficulty.numerator / difficulty.denominator);
+  const maxHp = bossMaxHealth(bossId, state.difficulty, state.mode === 'builder');
   const maxArmor = Math.ceil(def.armor * difficulty.numerator / difficulty.denominator);
   state.boss = { id: bossId, anchor: def.anchor, hp: maxHp, maxHp, armor: maxArmor, maxArmor, nextPattern: 1, lastPattern: null, combatCount: 0 };
   if (freshArmy) state.units = initialUnits(state);
@@ -53,6 +55,7 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
   state.commands = difficulty.commands; state.commandIndex = 0; state.slotTransferred = false;
   state.cardPlayed = false; state.huntMark = 0; state.mustDiscard = false; state.outcome = null;
   state.consents = { end: [], surrender: [] };
+  declareShadows(state);
   state.intent = planIntent(state);
 }
 
@@ -60,8 +63,12 @@ export function createGame(options: CreateOptions = {}): GameState {
   const boss = options.boss ?? 'regent', difficulty = options.difficulty ?? (boss === 'pulsar' ? 'veteran' : 'knight'), mode = options.mode ?? 'hunt';
   ensure(HUNT_BOSSES.includes(boss), 'invalid-boss');
   ensure(bossDifficulties(boss).includes(difficulty), 'invalid-difficulty');
-  ensure(['hunt', 'campaign', 'practice'].includes(mode), 'invalid-mode');
+  ensure(['hunt', 'campaign', 'practice', 'builder'].includes(mode), 'invalid-mode');
   if (options.formation !== undefined) ensure(mode === 'hunt' && boss === 'pulsar' && validDraft(options.formation, difficulty), 'invalid-formation');
+  if (mode === 'builder') {
+    ensure(builderErrors(options.deployment, boss, difficulty).length === 0, 'invalid-deployment');
+    ensure(!options.coop || options.deployment!.length > 1, 'empty-coop-army');
+  } else ensure(options.deployment === undefined, 'invalid-deployment');
   const formation = mode === 'hunt' ? options.formation ?? huntFormation(boss, difficulty) : undefined;
   const deck = options.deck ?? BASE_DECK;
   ensure(validateDeck(deck).length === 0, 'invalid-deck');
@@ -71,7 +78,11 @@ export function createGame(options: CreateOptions = {}): GameState {
   ensure(roundLimit === null || (Number.isInteger(roundLimit) && roundLimit > 0 && roundLimit <= 1000), 'invalid-limit');
   const seed = options.seed ?? 1;
   ensure(typeof seed === 'string' || (typeof seed === 'number' && Number.isFinite(seed)), 'invalid-seed');
+  ensure(options.shadowPawns === undefined || typeof options.shadowPawns === 'boolean', 'invalid-shadows');
+  const actualBoss = mode === 'campaign' ? CAMPAIGN_BOSSES[0] : boss;
   const state: GameState = {
+    ...(actualBoss !== 'pulsar' && options.shadowPawns !== false ? { shadowPawns: [] } : {}),
+    ...(options.deployment && { deployment: options.deployment.map(piece => ({ ...piece })) }),
     ...(formation ? { formation: [...formation] } : {}),
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
     campaignIndex: 0, units: [], boss: { id: boss, anchor: 0, hp: 1, maxHp: 1, armor: 0, maxArmor: 0, nextPattern: 1, lastPattern: null, combatCount: 0 },
@@ -80,13 +91,13 @@ export function createGame(options: CreateOptions = {}): GameState {
     bossHand: [], bossDiscard: [], bossDeckRemaining: 0, secret: { runSeed: hashSeed(seed), playerDeck: [], bossDeck: [] }, control: 'shared',
     assisted: mode === 'practice', consents: { end: [], surrender: [] }, outcome: null, events: [],
   };
-  resetBattle(state, mode === 'campaign' ? CAMPAIGN_BOSSES[0] : boss, true);
+  resetBattle(state, actualBoss, true);
   return state;
 }
 
 /** The sole constructor for the isolated teaching opponent. Not a room option. */
 export function createTutorialGame(seed: number | string = 'warden-tutorial'): GameState {
-  const state = createGame({ mode: 'practice', bossCards: false, roundLimit: null, seed });
+  const state = createGame({ mode: 'practice', bossCards: false, shadowPawns: false, roundLimit: null, seed });
   state.mode = 'tutorial';
   resetBattle(state, 'sentinel', true);
   state.assisted = true;
@@ -130,6 +141,11 @@ function canActUnit(state: GameState, unit: Unit, actor: Actor): boolean {
   return actorExists(state, actor) && actor === getActiveActor(state) && (!state.coop || state.control !== 'shared' || unit.owner === actor);
 }
 
+function promotionChoices(state: GameState, pending: PromotionType[] = []): PromotionType[] {
+  if (state.mode !== 'builder') return PROMOTIONS;
+  return PROMOTIONS.filter(type => state.units.filter(u => u.hp > 0 && u.type === type).length + pending.filter(p => p === type).length < BUILDER_CAPS[type]);
+}
+
 function moveActions(state: GameState, unit: Unit): Action[] {
   const from = unit.square!;
   const moves: number[] = [];
@@ -146,7 +162,7 @@ function moveActions(state: GameState, unit: Unit): Action[] {
     const directions = unit.type === 'B' ? DIAGONAL : unit.type === 'R' ? ORTHOGONAL : DIRECTIONS;
     for (const d of directions) for (const to of ray(from, d)) { if (!isFree(state, to)) break; moves.push(to); }
   }
-  return moves.flatMap(to => unit.type === 'P' && rank(to) === 7 ? PROMOTIONS.map(promotion => ({ type: 'move' as const, unitId: unit.id, to, promotion })) : [{ type: 'move' as const, unitId: unit.id, to }]);
+  return moves.flatMap(to => unit.type === 'P' && rank(to) === 7 ? promotionChoices(state).map(promotion => ({ type: 'move' as const, unitId: unit.id, to, promotion })) : [{ type: 'move' as const, unitId: unit.id, to }]);
 }
 
 function attackActions(state: GameState, unit: Unit): Action[] {
@@ -167,7 +183,7 @@ function attackActions(state: GameState, unit: Unit): Action[] {
     const range = UNIT_STRIKES[unit.type].range;
     for (const d of directions) for (const target of ray(from, d, range)) {
       if (body.includes(target)) { result.push({ type: 'attack', unitId: unit.id, target }); break; }
-      if (unitAt(state, target)) break;
+      if (unitAt(state, target) || state.shadowPawns?.includes(target)) break;
     }
   }
   return result;
@@ -193,7 +209,7 @@ function withCardPromotions(state: GameState, action: Extract<Action, { type: 'c
   const needs = targets.filter((u, i) => u.type === 'P' && rank(action.cardId === 'swap' ? targets[1 - i].square! : action.to!) === 7);
   if (!needs.length) return [action];
   let choices: Array<Record<string, PromotionType>> = [{}];
-  for (const u of needs) choices = choices.flatMap(choice => PROMOTIONS.map(p => ({ ...choice, [u.id]: p })));
+  for (const u of needs) choices = choices.flatMap(choice => promotionChoices(state, Object.values(choice)).map(p => ({ ...choice, [u.id]: p })));
   return choices.map(promotions => ({ ...action, promotions }));
 }
 
@@ -224,7 +240,7 @@ export function legalCardActions(state: GameState, cardId: CardId, actor: Actor 
 
 export function legalActions(state: GameState, unitId?: string, actor: Actor = getActiveActor(state)): Action[] {
   if (state.phase === 'finished' || !actorExists(state, actor) || (state.control !== 'shared' && state.coop && actor !== state.control)) return [];
-  if (state.phase === 'promotion') return actor === getActiveActor(state) ? PROMOTIONS.map(promotion => ({ type: 'promote', unitId: state.pendingPromotions[0], promotion })) : [];
+  if (state.phase === 'promotion') return actor === getActiveActor(state) ? promotionChoices(state).map(promotion => ({ type: 'promote', unitId: state.pendingPromotions[0], promotion })) : [];
   if (state.phase === 'camp') {
     if (actor !== getActiveActor(state)) return [];
     const choices: Action[] = state.units.filter(u => u.type !== 'K' && u.hp <= 0).map(u => ({ type: 'camp', reviveId: u.id }));
@@ -294,6 +310,7 @@ function executeCard(state: GameState, action: Extract<Action, { type: 'card' }>
 }
 
 function freezeIntent(state: GameState): void {
+  declareShadows(state);
   state.intent = planIntent(state);
   const card = state.intent.bossCard;
   if (card) {
@@ -356,7 +373,7 @@ export function applyAction(state: GameState, action: Action, actor: Actor = 'so
   const next = cloneGame(state); next.events = []; next.revision++;
   if (action.type !== 'end' && action.type !== 'surrender') next.consents = { end: [], surrender: [] };
   if (action.type === 'surrender') {
-    if (consent(next, 'surrender', actor)) { next.phase = 'finished'; next.outcome = { winner: 'boss', reason: 'surrender', round: next.round }; next.events.push({ type: 'defeat', key: 'surrender' }); }
+    if (consent(next, 'surrender', actor)) { next.shadowPawns?.splice(0); next.phase = 'finished'; next.outcome = { winner: 'boss', reason: 'surrender', round: next.round }; next.events.push({ type: 'defeat', key: 'surrender' }); }
     return next;
   }
   if (action.type === 'end') {
@@ -441,6 +458,7 @@ export function editPractice(state: GameState, patch: PracticePatch): GameState 
   next.phase = 'army'; next.outcome = null; next.commands = DIFFICULTIES[next.difficulty].commands;
   next.commandIndex = 0; next.slotTransferred = false; next.cardPlayed = false; next.mustDiscard = false; next.pendingPromotions = [];
   next.fire = []; next.events = []; next.consents = { end: [], surrender: [] }; next.assisted = true; next.revision++;
+  declareShadows(next);
   ensure(validateState(next).length === 0, 'invalid-position');
   next.intent = planIntent(next); checkOutcome(next);
   return next;
@@ -460,7 +478,7 @@ function validateStateUnchecked(value: unknown): string[] {
   const s = value as GameState, errors: string[] = [];
   const integer = (x: unknown, min: number, max: number) => Number.isInteger(x) && Number(x) >= min && Number(x) <= max;
   if (s.version !== RULES_VERSION) errors.push('unsupported-version');
-  if (!['hunt', 'campaign', 'practice', 'tutorial'].includes(s.mode) || !Object.keys(DIFFICULTIES).includes(s.difficulty) || typeof s.coop !== 'boolean') errors.push('invalid-settings');
+  if (!['hunt', 'campaign', 'practice', 'tutorial', 'builder'].includes(s.mode) || !Object.keys(DIFFICULTIES).includes(s.difficulty) || typeof s.coop !== 'boolean') errors.push('invalid-settings');
   if (!['army', 'promotion', 'camp', 'finished'].includes(s.phase) || !integer(s.revision, 0, Number.MAX_SAFE_INTEGER) || !integer(s.round, 1, 100000) || !integer(s.campaignIndex, 0, CAMPAIGN_BOSSES.length - 1)) errors.push('invalid-progress');
   if (s.phase === 'camp' && (s.mode !== 'campaign' || s.campaignIndex >= CAMPAIGN_BOSSES.length - 1)) errors.push('invalid-progress');
   if (s.roundLimit !== null && !integer(s.roundLimit, 1, 1000)) errors.push('invalid-limit');
@@ -476,8 +494,12 @@ function validateStateUnchecked(value: unknown): string[] {
     const expected = huntFormation(s.boss.id, s.difficulty);
     if (s.boss.id === 'pulsar' ? !validDraft(s.formation, s.difficulty) : expected.length !== s.formation.length || !expected.every(id => s.formation!.includes(id))) return [...errors, 'invalid-formation'];
   }
-  const homes = formationHomes(s.formation, s.coop && s.boss.id === 'pulsar');
+  if (s.mode === 'builder') {
+    if (s.boss.id === 'sentinel' || builderErrors(s.deployment, s.boss.id, s.difficulty).length || (s.coop && s.deployment!.length < 2)) return [...errors, 'invalid-deployment'];
+  } else if (s.deployment !== undefined) return [...errors, 'invalid-deployment'];
+  const homes = s.deployment ? builderHomes(s.deployment) : formationHomes(s.formation, s.coop && s.boss.id === 'pulsar');
   if (!Array.isArray(s.units) || s.units.length !== homes.length || new Set(s.units.map(u => u.id)).size !== homes.length) return [...errors, 'invalid-units'];
+  if (!validShadows(s)) errors.push('invalid-shadows');
   const occupied = new Set<number>();
   for (const u of s.units) {
     const initial = homes.find(row => row[0] === u.id);
@@ -488,6 +510,12 @@ function validateStateUnchecked(value: unknown): string[] {
       else occupied.add(u.square);
       if (u.type === 'P' && rank(u.square!) === 7 && s.phase !== 'promotion' && s.phase !== 'finished') errors.push('missing-promotion');
     } else if (u.square !== null) errors.push('dead-unit-position');
+  }
+  if (s.mode === 'builder') {
+    for (const [type, maximum] of Object.entries(BUILDER_CAPS)) {
+      if (s.units.filter(u => u.hp > 0 && u.type === type).length > maximum) errors.push('invalid-unit-limit');
+    }
+    if (s.units.some(u => { const home = homes.find(h => h[0] === u.id); return home && home[1] !== 'P' && u.type !== home[1]; })) errors.push('invalid-unit');
   }
   for (const list of [s.hand, s.discard, s.selectedDeck]) if (!Array.isArray(list) || !list.every(validCardId) || new Set(list).size !== list.length) errors.push('invalid-cards');
   if (errors.includes('invalid-cards')) return errors;
@@ -504,11 +532,13 @@ function validateStateUnchecked(value: unknown): string[] {
     || bossCards.length + s.bossDeckRemaining !== (s.bossCardsEnabled ? 3 : 0)) errors.push('invalid-boss-cards');
   if (!['shared', 'A', 'B'].includes(s.control) || !s.consents || !Array.isArray(s.consents.end) || !Array.isArray(s.consents.surrender)
     || [...s.consents.end, ...s.consents.surrender].some(v => v !== 'A' && v !== 'B')) errors.push('invalid-control');
+  const damageBonus = s.mode === 'builder' ? builderPressure(s.boss.id, s.difficulty).extraDamage : 0;
+  const maxStepDamage = s.boss.id === 'pulsar' ? 7 : 3 + damageBonus;
   if (!s.intent || !Array.isArray(s.intent.steps) || s.intent.steps.length > 8 || typeof s.intent.rest !== 'boolean'
     || !s.intent.name || typeof s.intent.name.ru !== 'string' || typeof s.intent.name.en !== 'string') errors.push('invalid-intent');
   else for (const step of s.intent.steps) if (!['move', 'rays', 'area', 'fire'].includes(step.kind) || !Array.isArray(step.cells) || !step.cells.every(isSquare)
     || (step.ignites !== undefined && (step.ignites !== true || s.boss.id !== 'pulsar' || !['rays','area'].includes(step.kind)))
-    || !integer(step.damage, 0, s.boss.id === 'pulsar' ? 7 : 3) || (step.path && (!step.path.every(isSquare) || step.path.some(anchor => !bossCells({ ...s.boss, anchor }).length)))
+    || !integer(step.damage, 0, maxStepDamage) || (step.path && (!step.path.every(isSquare) || step.path.some(anchor => !bossCells({ ...s.boss, anchor }).length)))
     || (step.rays && !step.rays.every(r => Array.isArray(r) && r.every(isSquare)))) errors.push('invalid-intent');
   if (s.secret !== null) {
     if (!s.secret || !integer(s.secret.runSeed, 0, 0xffffffff) || !Array.isArray(s.secret.playerDeck) || !s.secret.playerDeck.every(validCardId)
