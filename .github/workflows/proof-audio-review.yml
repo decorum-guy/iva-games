@@ -1,0 +1,89 @@
+name: Proof temporary blind audio review
+on:
+  push:
+    branches: [codex/proof-audio-review]
+permissions:
+  contents: read
+concurrency:
+  group: proof-remote-one-off-review
+  cancel-in-progress: true
+jobs:
+  listen:
+    if: github.repository == 'decorum-guy/iva-games' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    env:
+      BASE: 0dc3c5f07c234b2f805084c8f9499db5e3c97a31
+      REVIEW_DIR: ${{ runner.temp }}/blind-review
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      PIP_NO_CACHE_DIR: '1'
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify unchanged game source
+        run: |
+          git merge-base --is-ancestor "$BASE" HEAD
+          git diff --exit-code "$BASE" HEAD -- . ':(exclude).github/workflows/proof-audio-review.yml' ':(exclude)scripts/proof-audio-review'
+          mkdir -p "$REVIEW_DIR"
+          free -h
+          df -h .
+          echo "Target $BASE on standard public Linux x64"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install browser, local render tools and Python processors
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fluidsynth fluid-soundfont-gm ffmpeg python3-venv
+          python3 -m venv "$RUNNER_TEMP/review-env"
+          echo "$RUNNER_TEMP/review-env/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/review-env/bin/pip" -q install numpy soundfile mido scipy
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Record the real browser campaign using ordinary controls
+        run: |
+          npm --prefix apps/portal run dev -- --port 55321 --strictPort >"$RUNNER_TEMP/portal.log" 2>&1 &
+          portal_pid=$!
+          trap 'kill "$portal_pid" 2>/dev/null || true' EXIT
+          for i in {1..60}; do curl -fsS -o /dev/null http://127.0.0.1:55321/ && break || sleep 1; done
+          node scripts/proof-audio-review/capture.cjs || { tail -c 3000 "$RUNNER_TEMP/portal.log"; exit 1; }
+          python scripts/proof-audio-review/samples.py
+      - name: Install pinned audio-model runtime and CPU PyTorch
+        run: |
+          pip -q install --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0' 'torchaudio==2.8.0'
+          pip -q install 'transformers==4.57.1' 'librosa==0.11.0' soxr tiktoken huggingface_hub
+      - name: Contrastive baseline listens blind
+        id: clap
+        continue-on-error: true
+        timeout-minutes: 14
+        run: python -u scripts/proof-audio-review/listen.py clap
+      - name: Fetch pinned MOSS Linux CPU runtime and decoder
+        id: runtime
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 3 https://codeload.github.com/OpenMOSS/MOSS-Music/tar.gz/d87d73aaa640a6d31fe85726562496998879f042 | tar xz -C "$RUNNER_TEMP"
+          root="$RUNNER_TEMP/MOSS-Music-d87d73aaa640a6d31fe85726562496998879f042"
+          test -f "$root/mlx/moss_music_mlx/generate.py"
+          echo "PYTHONPATH=$root:$root/mlx" >> "$GITHUB_ENV"
+          pip -q install 'mlx[cpu]==0.32.5' sentencepiece
+          pip -q install --no-deps 'mlx-lm==0.29.1'
+          df -h .
+      - name: Music understanding model listens blind
+        if: steps.runtime.outcome == 'success'
+        id: moss
+        continue-on-error: true
+        timeout-minutes: 75
+        run: python -u scripts/proof-audio-review/listen.py moss
+      - name: Reveal controls and real event times
+        if: always()
+        run: |
+          if test -s "$REVIEW_DIR/key.json"; then cat "$REVIEW_DIR/key.json"; else echo 'Missing recording or inputs'; exit 1; fi
+          printf '\nCLAP %s. MOSS runtime %s. MOSS %s.\n' "${{ steps.clap.outcome }}" "${{ steps.runtime.outcome }}" "${{ steps.moss.outcome }}"
+          echo 'Zero is verified sample-wise. Recognition of piano between winds requires both matched controls to be described correctly. Model text is an observation; human timbre acceptance remains separate.'
+          test "${{ steps.clap.outcome }}" = success || test "${{ steps.moss.outcome }}" = success
