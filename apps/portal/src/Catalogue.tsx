@@ -156,7 +156,7 @@ function CollectionCovers() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = game.gameId === "shift" && available ? "/shift" : undefined;
+  const launch = game.gameId === "proof" ? "/proof" : game.gameId === "shift" && available ? "/shift" : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
     <div className="library-game-cover">
       {game.gameId === "test-bench" ? <img src="/test-bench/cover.svg" alt="" loading="lazy" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
