@@ -131,6 +131,28 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   await expect(page.locator('.mode-caption')).toContainText('Practice · Initiation');
 });
 
+test('deck effects fit a 320px menu at 130% text and Start stays reachable', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'The explicit narrow viewport is covered once.');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openEnglish(page);
+  await activate(page.locator('.language-switch'));
+  await page.addStyleTag({ content: 'html { font-size: 130%; }' });
+  const start = page.getByTestId('start-game');
+  await expect(start).toBeInViewport({ ratio: 0.99 });
+  await activate(page.locator('.setup-more > summary'));
+  await activate(page.locator('.deck-button'));
+  const cards = page.locator('.collection-modal .card-collection .relic-card');
+  expect(await cards.count()).toBeGreaterThan(10);
+  const clipped = await cards.evaluateAll(elements => elements.filter(element => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('.card-name, .card-description, .card-rarity, .card-status')).some(child => {
+      const area = child.getBoundingClientRect();
+      return area.left < bounds.left - 1 || area.right > bounds.right + 1 || area.top < bounds.top - 1 || area.bottom > bounds.bottom + 1;
+    });
+  }).map(element => element.getAttribute('data-card')));
+  expect(clipped).toEqual([]);
+});
+
 async function fixedControls(dialog: Locator) {
   return dialog.evaluate(element => ['header', '[data-testid="bestiary-selector"]', '[data-testid="bestiary-previous"]', '[data-testid="bestiary-next"]', 'header button'].map(selector => {
     const rect = element.querySelector(selector)!.getBoundingClientRect();
