@@ -99,3 +99,31 @@
   }
   .setup-screen > .start-actions button { min-height: 44px; }
 }
+
+@media (max-width: 460px) {
+  .collection-modal .card-collection { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .collection-modal .relic-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 3px 8px;
+    align-content: center;
+    max-width: none;
+    min-height: 0;
+    height: auto;
+    padding: 11px 12px;
+    text-align: left;
+  }
+  .collection-modal .card-illustration { grid-area: 1 / 1 / span 4; width: 100%; height: 48px; padding: 0; align-self: center; }
+  .collection-modal .card-name, .collection-modal .card-rarity, .collection-modal .card-description, .collection-modal .card-status {
+    grid-column: 2;
+    justify-content: flex-start;
+    justify-self: start;
+    min-height: 0;
+    max-width: 100%;
+    margin: 0;
+    padding-block: 0;
+    overflow-wrap: anywhere;
+  }
+  .collection-modal .card-name { font-size: .9375rem; }
+  .collection-modal .card-description { font-size: .8125rem; line-height: 1.4; }
+}
