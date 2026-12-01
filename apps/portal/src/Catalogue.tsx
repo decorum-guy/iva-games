@@ -36,7 +36,7 @@ function CatalogueHeader({ page, user, loading }: { page: CataloguePage; user: U
       ))}
     </nav>
     <div className="library-account">
-      {loading ? <span className="library-account-placeholder" aria-hidden="true" /> : user ? <>
+      {loading ? <span className="button secondary small library-account-placeholder" aria-hidden="true">{t("Войти", "Sign in")}</span> : user ? <>
         <PortalLink href="/rooms" className="button secondary small">{t("Мои комнаты", "My rooms")}</PortalLink>
         <PortalLink href="/profile" className="library-avatar" aria-label={t("Мой профиль", "My profile")}><Avatar player={user} /></PortalLink>
       </> : <PortalLink href="/login" className="button secondary small">{t("Войти", "Sign in")}</PortalLink>}

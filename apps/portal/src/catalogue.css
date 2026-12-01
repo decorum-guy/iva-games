@@ -55,7 +55,7 @@
 .library-nav a[aria-current="page"]::after { transform: scaleX(1); }
 .library-account { gap: 12px; }
 .library-avatar { display: flex; padding: 3px; border-radius: 50%; }
-.library-account-placeholder { width: 82px; height: 44px; }
+.library-account-placeholder { visibility: hidden; }
 .library-language { gap: 2px; padding: 2px; background: var(--library-surface); border: 1px solid var(--library-line); border-radius: 6px; }
 .library-language button {
   min-width: 39px;
@@ -266,6 +266,7 @@
   border-left: 3px solid #e8ba84;
   background: var(--library-surface);
 }
+.library-loading { min-height: 75svh; }
 .library-loading div {
   min-height: 102px;
   margin-top: 12px;
