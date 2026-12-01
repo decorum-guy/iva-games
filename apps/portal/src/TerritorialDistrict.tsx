@@ -20,7 +20,7 @@ import { useTerritorialPreferences } from "./territorialPreferences";
 import { useTerritorialAudio } from "./territorialAudio";
 import "./territorial-district.css";
 import "./territorial-table-polish.css";
-import "./district-table-prototype.css";
+import "./district-table-layout.css";
 
 const colors = ["#ca4e37", "#2867a8", "#79498f", "#2c7954"];
 type Pending = { actionId: string; expectedRevision: number; payload: TerritoryAction & { phaseId: string } };
@@ -40,7 +40,10 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   const [newsChoice, setNewsChoice] = useState<{ issue: string; id: string | null } | null>(null);
   const [selectedCouponId, setSelectedCouponId] = useState<string | null>(null);
   const [panel, setPanel] = useState<'actions' | 'history'>('actions');
-  const [inspectorExpanded, setInspectorExpanded] = useState(false);
+  const [inspector, setInspector] = useState<'closed' | 'map' | 'tab'>('closed');
+  const closeInspector = useCallback(() => setInspector('closed'), []);
+  const inspectorTab = useRef<HTMLButtonElement>(null);
+  const historyTab = useRef<HTMLButtonElement>(null);
   const panelScroll = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLElement>(null);
   const [help, setHelp] = useState(false);
@@ -89,19 +92,19 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   }, [selection, panel]);
   const finished = Boolean(snapshot?.outcome);
   useEffect(() => {
-    if (finished) { setPanel('actions'); setInspectorExpanded(true); panelScroll.current?.scrollTo({top:0}); }
+    if (finished) { setPanel('actions'); setInspector('tab'); panelScroll.current?.scrollTo({top:0}); }
   }, [finished]);
   useEffect(() => {
     if (!preferences.shortcuts) return;
     function keydown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true],dialog')) return;
-      if (event.key === 'Escape') { setSelection(null); setSelectedCouponId(null); setInspectorExpanded(false); }
-      if (event.key.toLowerCase() === 'h' || event.key.toLowerCase() === 'р') { event.preventDefault(); setPanel('history'); setInspectorExpanded(true); }
-      if (event.key.toLowerCase() === 'g' || event.key.toLowerCase() === 'п') { event.preventDefault(); setPanel('actions'); setInspectorExpanded(true); }
+      if (event.key === 'Escape') { setSelection(null); setSelectedCouponId(null); closeInspector(); }
+      if (event.key.toLowerCase() === 'h' || event.key.toLowerCase() === 'р') { event.preventDefault(); setPanel('history'); setInspector('tab'); }
+      if (event.key.toLowerCase() === 'g' || event.key.toLowerCase() === 'п') { event.preventDefault(); setPanel('actions'); setInspector('tab'); }
     }
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [preferences.shortcuts]);
+  }, [preferences.shortcuts, closeInspector]);
 
   async function submit(command: Pending): Promise<boolean> {
     if (sending.current) return false;
@@ -115,7 +118,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
           accept(result.view); setPending(null);
           if (['home', 'route', 'upgrade', 'block', 'protect'].includes(current.payload.type)) {
             setSelection(null);
-            setInspectorExpanded(false);
+            closeInspector();
           }
           if (current.payload.type === "leave") { go("rooms"); return true; }
           if (result.view.outcome) void refresh().catch(() => {}); else void load();
@@ -147,10 +150,10 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   const choose = (target: BoardSelection) => {
     const block = latest.current?.legal.block;
     if (block?.length && (target.kind !== 'tile' || !block.some(option => option.tileId === target.id))) return;
-    setSelection(target); setPanel('actions'); setInspectorExpanded(!block?.length);
+    setSelection(target); setPanel('actions'); setInspector(block?.length ? 'closed' : 'map');
   };
   function showCoupon(id: string) {
-    setSelectedCouponId(id); setPanel('actions'); setInspectorExpanded(true);
+    setSelectedCouponId(id); setPanel('actions'); setInspector('map');
     const first = latest.current?.legal.couponRoutes?.[id]?.[0];
     if (first) setSelection({ kind: 'edge', id: first });
   }
@@ -177,9 +180,9 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   const canRoll = view.legal.roll && !left && !view.outcome;
   const canEnd = view.legal.end && !left && !view.outcome;
   const showRoll = Boolean(view.latestRoll || view.lastRoll);
-  const classes = 'territory-match territory-map-first district-prototype' + (preferences.reduceMotion ? ' territory-reduce-motion' : '') + (preferences.compactPanels ? ' territory-compact' : '') + (preferences.highContrast ? ' territory-contrast' : '');
+  const classes = 'territory-match territory-map-first district-table-layout' + (preferences.reduceMotion ? ' territory-reduce-motion' : '') + (preferences.compactPanels ? ' territory-compact' : '') + (preferences.highContrast ? ' territory-contrast' : '');
   return <section ref={tableRef} className={classes} style={{ '--table-text-scale': preferences.textSize / 100 } as CSSProperties}
-    data-prototype-sheet={(inspectorExpanded || Boolean(status)) && !mandatory ? "open" : "closed"}
+    data-inspector={mandatory ? 'closed' : status ? 'tab' : inspector}
     aria-label={t("Территориальная партия Района", "District territorial match")}>
     <header className="territory-top">
       <div className="territory-map-title"><button className="back-link" aria-label={t("Комнаты", "Rooms")} onClick={() => go("rooms")}><span className="district-back-icon" aria-hidden="true">‹</span><span className="district-back-label">{t("Комнаты", "Rooms")}</span></button><div><p className="district-table-name">{t("Район", "District")}</p><h2>{view.map.name[lang]}</h2></div></div>
@@ -198,7 +201,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
         <div className="territory-map-shell"><TerritorialBoard map={view.map} buildings={view.buildings} routes={view.routes} players={view.players} lang={lang}
           blockedTileId={view.blockedTileId} blockade={view.blockade} selection={selection} onSelect={choose} candidates={candidates}
           rolledTileIds={view.latestRoll?.triggeredTileIds} highlightedRoadIds={couponRoads} newsArea={territorialNewsArea(news)} blockMode={view.legal.block.length > 0} activeEffects={view.activeEffects}/>
-          <TerritorialMapActions view={view} lang={lang} selection={selection} busy={busy || Boolean(pending) || loadError || Boolean(left)} onAction={act} handPick={handPick}/>
+          <TerritorialMapActions view={view} lang={lang} selection={selection} busy={busy || Boolean(pending) || loadError || Boolean(left)} onAction={act} handPick={handPick} onOpenTools={closeInspector}/>
           {selectedCouponId && <div className="territory-map-filter" role="status"><span>{couponRoads.length ? t(`По купону: ${couponRoads.length} дорог`, `Coupon: ${couponRoads.length} roads`) : t('Сейчас подходящих дорог нет', 'No eligible roads right now')}</span>
             <button type="button" onClick={() => setSelectedCouponId(null)} aria-label={t('Убрать фильтр дорог', 'Clear road filter')}>×</button></div>}
         </div>
@@ -214,11 +217,14 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
       </div>
       <aside className="territory-inspector">
         <div className="territory-tabs" role="group" aria-label={t('Панель стола', 'Table panel')}>
-          <button type="button" aria-pressed={panel === 'actions'} onClick={() => { setPanel('actions'); setInspectorExpanded(panel !== 'actions' || !inspectorExpanded); }}>{t('Место', 'Location')}{incoming.length > 0 && <b>{incoming.length}</b>}</button>
-          <button type="button" aria-pressed={panel === 'history'} onClick={() => { setPanel('history'); setInspectorExpanded(panel !== 'history' || !inspectorExpanded); }}>{t('Ходы', 'Turns')}</button>
+          <button type="button" ref={inspectorTab} aria-pressed={panel === 'actions'} onClick={() => { setPanel('actions'); setInspector(panel !== 'actions' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Место', 'Location')}{incoming.length > 0 && <b>{incoming.length}</b>}</button>
+          <button type="button" ref={historyTab} aria-pressed={panel === 'history'} onClick={() => { setPanel('history'); setInspector(panel !== 'history' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Ходы', 'Turns')}</button>
         </div>
         <div className="territory-panel-scroll" ref={panelScroll} tabIndex={0} aria-label={t('Панель действий и истории', 'Actions and history panel')}>
-          <button type="button" className="district-dismiss-inspector" onClick={() => setInspectorExpanded(false)} aria-label={t('Свернуть панель', 'Collapse panel')}><Icon name="close" size={17} /></button>
+          <button type="button" className="district-dismiss-inspector" onClick={() => {
+            closeInspector();
+            (panel === 'history' ? historyTab : inspectorTab).current?.focus();
+          }} aria-label={t('Свернуть панель', 'Collapse panel')}><Icon name="close" size={17} /></button>
           {!selection && panel === 'actions' && !view.outcome && <h3 className="district-inspector-heading">{t('На карте', 'On the map')}</h3>}
           {status && <div className="territory-notice" role="status">{status === 'retry' ? t('Связь прервалась. Ваше действие сохранено для повтора.', 'Connection interrupted. Your action is saved for retry.') : status === 'changed' ? t('Стол обновился. Проверьте условия и попробуйте ещё раз.', 'The table changed. Check the terms and try again.') : t('Проверьте выбранное место и ресурсы.', 'Check the selected place and resources.')}
             {pending && <button type="button" className="button small secondary" disabled={busy} onClick={() => void submit(pending)}>{t('Повторить', 'Retry')}</button>}</div>}
@@ -228,7 +234,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
             {left && <p className="territory-notice">{t('Ваше место ведёт бот.', 'A bot is playing your seat.')}</p>}
             {selection?.kind === 'tile' && selection.id === view.blockedTileId && <div className="territory-blockade"><strong>{t('Производство заблокировано', 'Production blocked')}</strong><p>{blockadeText(view.blockade,view,lang)}</p></div>}
             <TerritorialActions view={view} lang={lang} selection={selection} busy={busy || Boolean(pending) || loadError || Boolean(left)} onAction={act}
-              selectedCouponId={selectedCouponId} onShowCouponRoutes={showCoupon} turnInDock/>
+              selectedCouponId={selectedCouponId} onShowCouponRoutes={showCoupon}/>
             {receipt && !['offer','accept','decline','cancel','offer-closed'].includes(receipt.kind) && <div className="territory-action-receipt"><small>{t('Последнее действие', 'Latest action')} · {playerName(view,receipt.actorId)}</small><strong>{historyTitle(receipt,view,lang)}</strong>
               {receipt.paid && Object.values(receipt.paid).some(Boolean) && <span>{t('Списано: ', 'Paid: ')}<ResourceStock stock={receipt.paid} lang={lang}/></span>}
               {receipt.received && Object.values(receipt.received).some(Boolean) && <span>{t('Получено: ', 'Received: ')}<ResourceStock stock={receipt.received} lang={lang}/></span>}

@@ -8,7 +8,6 @@
 .territorial-actions :is(button,summary,input,select):focus-visible { outline: 3px solid #31858e; outline-offset: 3px; }
 .territorial-actions .ta-primary { color: #fff; background: #236a76; border-color: #236a76; }
 .territorial-actions .ta-primary:hover:not(:disabled) { background: #18515d; border-color: #18515d; }
-.territorial-actions .ta-end { background: #d7eae4; border-color: #80aaa0; color: #164f51; width: 100%; }
 .territorial-actions .ta-text { border-color: transparent; background: transparent; font-size: calc(12px * var(--table-text-scale, 1)); }
 .ta-selected,.ta-form,.ta-trades,.ta-tactic,.ta-offer,.ta-purchase { display: grid; gap: 8px; min-width: 0; }
 .ta-selected { padding: 12px; border: 1px solid #a5c6bf; border-radius: 10px; background: #eef6ef; }
