@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
+import { createGame } from '../../src/core';
 import { activate, beginHunt, expect, mobileIntent, nextLesson, openEnglish, response, test } from './helpers';
 
 type View = '2d' | '3d';
@@ -187,21 +188,30 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
 });
 
 test('3d: the visible card frame rim selects its own piece', async ({ page }, info) => {
-  await openEnglish(page, '3d'); await beginHunt(page, '3d');
+  // The f2 shadow's arrow meets the north-east edge of the king's frame.
+  const options = { boss: 'regent', difficulty: 'knight', seed: 1 } as const;
+  const run = { state: createGame(options), options, attemptId: 'shadow-on-card-rim' };
+  await page.addInitScript(run => localStorage.setItem('colossus.save.v1', JSON.stringify(run)), run);
+  await openEnglish(page, '3d');
+  await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
+  await expect(page.getByTestId('board-3d').locator('[data-square="f2"]')).toHaveAttribute('data-shadow-pawn', 'true');
   await expect(page.locator('.scene-hp').first()).toBeVisible();
   await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
   await renderedFrame(page);
   const box = await squareBox(page, '3d', 'e1');
   const ideal = { x: box.x + .96 * box.width, y: box.y + .011 * box.height };
-  const screenshot = await page.screenshot({ path: info.outputPath('card-rim-before.png'), scale: 'css' });
+  const dpr = await page.evaluate(() => window.devicePixelRatio);
+  const screenshot = await page.screenshot({ path: info.outputPath('card-rim-before.png'), scale: 'device' });
   const image = pixels(screenshot), candidates: { x: number; y: number }[] = [];
-  // Pick a painted pixel center on the bare north-east rim. This avoids an
-  // antialiased fringe moving by a fraction of a CSS pixel at different DPRs.
-  for (let y = Math.floor(ideal.y) - 1; y <= Math.floor(ideal.y) + 1; y++) for (let x = Math.floor(ideal.x) - 1; x <= Math.floor(ideal.x) + 1; x++) {
-    const dx = (x + .5 - box.x) / box.width - .5, dy = (y + .5 - box.y) / box.height - .5;
+  // Downsampling can blend the dark rim with the neighboring violet arrow.
+  // Inspect native pixel centers within the same 3×3 CSS-pixel window.
+  const left = Math.floor(ideal.x) - 1, top = Math.floor(ideal.y) - 1;
+  for (let y = Math.ceil(top * dpr - .5); y + .5 < (top + 3) * dpr; y++) for (let x = Math.ceil(left * dpr - .5); x + .5 < (left + 3) * dpr; x++) {
+    const point = { x: (x + .5) / dpr, y: (y + .5) / dpr };
+    const dx = (point.x - box.x) / box.width - .5, dy = (point.y - box.y) / box.height - .5;
     if (dx < .45 || dx > .49 || dy < -.505 || dy > -.465) continue;
     const at = (y * image.width + x) * image.channels;
-    if (image.data[at] < 45 && image.data[at + 1] < 75 && image.data[at + 2] < 80) candidates.push({ x: x + .5, y: y + .5 });
+    if (image.data[at] < 45 && image.data[at + 1] < 75 && image.data[at + 2] < 80) candidates.push(point);
   }
   // This is actual visible dark frame paint, not an arbitrary point outside
   // the king's cell. A lower tile plane previously sent this click to e2.
