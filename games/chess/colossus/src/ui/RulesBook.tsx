@@ -1,5 +1,5 @@
 import { RulesText, type RuleSection } from '@iva-games/chess-guide';
-import { builderBudget, BUILDER_CAPS, BUILDER_PRICES, DIFFICULTIES, CARD_LIST, UNIT_HP, UNIT_NAMES, type HuntBossId, BOSSES, bossDifficulties, type Language } from '../core';
+import { SHADOW_KING_DAMAGE, SHADOW_WAVE_CHANCE, SHADOW_CAP, builderBudget, BUILDER_CAPS, BUILDER_PRICES, DIFFICULTIES, CARD_LIST, UNIT_HP, UNIT_NAMES, type HuntBossId, BOSSES, bossDifficulties, type Language } from '../core';
 import { StrikeGuide } from './StrikeGuide';
 
 const sections: Record<Language, RuleSection[]> = {
@@ -51,6 +51,11 @@ export function RulesBook({ lang, boss }: { lang: Language; boss: HuntBossId }) 
   const ru = lang === 'ru';
   return <RulesText intro={ru ? 'В «Колоссе» твой шахматный отряд сражается с одним боссом. У босса есть броня и здоровье, у отряда — общий запас команд и колода карт.' : 'In Colossus your chess army fights one boss. The boss has armor and health. Your army shares a set of commands and a deck of cards.'} sections={sections[lang]}>
     <p>{ru ? 'Начальное здоровье фигур (HP)' : 'Starting piece health (HP)'} — {(['K','Q','R','B','N','P'] as const).map(type => UNIT_NAMES[type][lang] + ' ' + UNIT_HP[type]).join(', ')}.</p>
+    <details className="colossus-rules-cards"><summary>{ru ? 'Теневые пешки' : 'Shadow pawns'}</summary>
+      <p>{ru ? 'Все боссы, кроме Багрового Пульсара и учебного Смотрителя, могут призвать тени. Перед ответом видны сами пешки и стрелки на соседние диагонали к первому ряду. Теневую пешку нельзя взять, занять её клетку или провести через неё дальнобойную фигуру.' : 'Every boss except Crimson Pulsar and the tutorial Warden can summon shadows. Before the response you can see their pawns and arrows to the nearby diagonals toward rank one. You cannot capture a shadow, land on its square or slide through it.'}</p>
+      <p>{ru ? `В начале ответа каждая тень забирает одну оставшуюся под стрелкой фигуру независимо от HP, щита и неуязвимости. Если под боем обе диагонали, сначала проверяется сторона a, затем сторона h. Король получает обычный удар на ${SHADOW_KING_DAMAGE} урона. Ему помогают щит и неуязвимость. После ответа тень исчезает, даже если ты увёл все цели.` : `At the start of the response each shadow captures one piece still under an arrow, regardless of health, shields or invulnerability. If both diagonals are occupied it checks the a-file side first. Against the king it deals ${SHADOW_KING_DAMAGE} ordinary damage, which shields and invulnerability can absorb. It vanishes after the response, even if you moved every target away.`}</p>
+      <p>{ru ? 'Шанс призыва за раунд и максимум теней' : 'Summon chance per round and maximum shadows'} — {(['initiate','knight','veteran','abyss'] as const).map(level => DIFFICULTIES[level].name[lang] + ' ' + Math.round(SHADOW_WAVE_CHANCE[level] * 100) + '% (' + (ru ? 'до ' : 'up to ') + SHADOW_CAP[level] + ')').join(', ')}.</p>
+    </details>
     <StrikeGuide lang={lang}/>
     <details className="colossus-rules-cards"><summary>{ru ? 'Конструктор: цены и ограничения' : 'Army builder prices and limits'}</summary>
       <p>{ru ? 'Король уже на доске. Переставляй его бесплатно на свободную клетку 1–3-го ряда. Ряды 4–8 закрыты для всей армии при расстановке. Пешки начинают на 2–3-м ряду. После старта можно играть по всей доске. Для покупки выбери тип фигуры и подсвеченную клетку. Снятую до боя фигуру можно купить снова за возвращённые очки.' : 'The king starts on the board. Move it for free within ranks 1–3. During setup ranks 4–8 are closed to the entire army. Pawns start on ranks 2–3. The whole board opens for ordinary play after the battle starts. To buy a piece, select its type and a highlighted square. Removing a piece before battle refunds its price.'}</p>

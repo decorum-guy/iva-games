@@ -1,4 +1,5 @@
 import { builderPressure, builderPulsarStyle } from './builder';
+import { shadowThreats } from './shadows';
 import { pulsarStyle } from './formations';
 import { pulsarPhase, BOSS_CARDS, BOSSES } from './data';
 import { cloneGame, resolveResponse } from './combat';
@@ -417,7 +418,7 @@ export function previewResponse(state: GameState): ResponsePreview {
     state: predicted, events: predicted.events, damage,
     deaths: predicted.units.filter(u => u.hp <= 0 && state.units.find(old => old.id === u.id)!.hp > 0).map(u => u.id),
     kingDies: predicted.units.some(u => u.type === 'K' && u.hp <= 0),
-    threatenedCells: unique([...state.fire, ...state.intent.steps.filter((s, i) => i !== state.intent.cancelledStep && s.damage > 0).flatMap(s => s.cells)]),
+    threatenedCells: unique([...(state.shadowPawns ?? []).flatMap(shadowThreats), ...state.fire, ...state.intent.steps.filter((s, i) => i !== state.intent.cancelledStep && s.damage > 0).flatMap(s => s.cells)]),
     blockedSteps: predicted.events.filter(e => e.type === 'blocked' && e.step !== undefined).map(e => e.step!),
   };
 }

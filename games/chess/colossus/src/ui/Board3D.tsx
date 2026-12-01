@@ -2,10 +2,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefOb
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
 import * as T from 'three';
-import { BOSSES, bossCells, squareName } from '../core';
+import { BOSSES, shadowThreats, bossCells, squareName } from '../core';
 import type { Boss, Unit } from '../core';
 import { Board2D } from './Board2D';
-import { boardMarker, nextBoardSquare, squareLabel } from './boardHelpers';
+import { boardMarker, bossThreatAt, nextBoardSquare, shadowSources, squareLabel } from './boardHelpers';
 import type { BoardMarker, BoardProps } from './boardHelpers';
 import { battleFeedback } from './battleFeedback';
 import type { BattleFeedback, UnitFeedback } from './battleFeedback';
@@ -329,9 +329,32 @@ function Arena({ palette }: { palette: typeof materials.ivory }) {
   </group>;
 }
 
+// A pale tip and dark backing keep the diagonal arrow visible on all three board materials.
+const shadowArrow = new T.Shape();
+shadowArrow.moveTo(-.035, .26); shadowArrow.lineTo(.035, .26); shadowArrow.lineTo(.035, .76);
+shadowArrow.lineTo(.14, .76); shadowArrow.lineTo(0, .98); shadowArrow.lineTo(-.14, .76);
+shadowArrow.lineTo(-.035, .76); shadowArrow.closePath();
+
+function ShadowPawn({ square }: { square: number }) {
+  return <group position={at(square)} name={'shadow-pawn-' + squareName(square)}>
+    <mesh position={[0,.065,0]} raycast={noRaycast}><cylinderGeometry args={[.27,.33,.13,12]}/><meshStandardMaterial color="#392a50" emissive="#6f4285" emissiveIntensity={.3}/></mesh>
+    <mesh position={[0,.29,0]} raycast={noRaycast}><cylinderGeometry args={[.11,.22,.4,12]}/><meshStandardMaterial color="#693d80" emissive="#51266c" emissiveIntensity={.45}/></mesh>
+    <mesh position={[0,.48,0]} raycast={noRaycast}><cylinderGeometry args={[.18,.18,.065,12]}/><meshBasicMaterial color="#d2a7f1"/></mesh>
+    <mesh position={[0,.64,0]} raycast={noRaycast}><sphereGeometry args={[.185,16,12]}/><meshStandardMaterial color="#654074" emissive="#582174" emissiveIntensity={.45}/></mesh>
+    {shadowThreats(square).map(target => <group key={target} rotation={[0,target%8>square%8 ? Math.PI/4 : -Math.PI/4,0]}>
+      <mesh position={[0,.012,0]} rotation={[Math.PI/2,0,0]} raycast={noRaycast}>
+        <shapeGeometry args={[shadowArrow]}/><meshBasicMaterial side={T.DoubleSide} color="#301c43"/>
+      </mesh>
+      <mesh position={[0,.017,.05]} scale={[.63,.88,1]} rotation={[Math.PI/2,0,0]} raycast={noRaycast}>
+        <shapeGeometry args={[shadowArrow]}/><meshBasicMaterial side={T.DoubleSide} color="#f0ceff"/>
+      </mesh>
+    </group>)}
+  </group>;
+}
+
 function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   const htmlPortal = p.htmlPortal;
-  const body = bossCells(p.state.boss), threats = new Set(p.preview?.threatenedCells ?? []), palette = materials[p.theme ?? 'ivory'];
+  const body = bossCells(p.state.boss), palette = materials[p.theme ?? 'ivory'];
   const previous = useRef(p.state);
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
   useEffect(() => { previous.current = p.state; }, [p.state]);
@@ -355,18 +378,19 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     <pointLight position={[0, 3, -3]} intensity={12} distance={9} color="#ddb47b"/>
     <Arena palette={palette}/>
     {Array.from({ length: 64 }, (_, square) => {
-      const position = at(square), selected = selectedSquare === square, fire = p.state.fire.includes(square), marker = boardMarker(p, square);
+      const position = at(square), threat = bossThreatAt(p, square), selected = selectedSquare === square, fire = p.state.fire.includes(square), marker = boardMarker(p, square);
       return <group key={square} position={[position[0], 0, position[2]]}>
         <mesh receiveShadow onClick={event => { event.stopPropagation(); if (!p.disabled) modelSquare(square, event); }} onPointerOver={event => { event.stopPropagation(); if (!p.disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
           <boxGeometry args={[.976, .18, .976]}/><meshStandardMaterial color={selected ? '#c0a269' : (Math.floor(square / 8) + square % 8) % 2 ? palette.light : palette.dark} roughness={palette.roughness}/>
         </mesh>
-        {(threats.has(square) || fire) && <mesh position={[0, .094, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><planeGeometry args={[.91, .91]}/><meshBasicMaterial color={fire ? '#d89652' : '#b96d59'} transparent opacity={fire ? .43 : .27} depthWrite={false}/></mesh>}
-        {threats.has(square) && [-.25, 0, .25].map((x, i) => <mesh key={i} position={[x, .098, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><planeGeometry args={[.032, .7]}/><meshBasicMaterial color={fire ? '#f2c88c' : '#dfad8f'} transparent opacity={.65} depthWrite={false}/></mesh>)}
+        {(threat || fire) && <mesh position={[0, .094, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><planeGeometry args={[.91, .91]}/><meshBasicMaterial color={fire ? '#d89652' : '#b96d59'} transparent opacity={fire ? .43 : .27} depthWrite={false}/></mesh>}
+        {threat && [-.25, 0, .25].map((x, i) => <mesh key={i} position={[x, .098, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><planeGeometry args={[.032, .7]}/><meshBasicMaterial color={fire ? '#f2c88c' : '#dfad8f'} transparent opacity={.65} depthWrite={false}/></mesh>)}
         {body.includes(square) && <mesh position={[0, .096, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.61, .64, 4]}/><meshBasicMaterial color="#e0ba78" transparent opacity={.55} depthWrite={false}/></mesh>}
         {marker && <ActionMarker kind={marker}/>}
       </group>;
     })}
     {Array.from({ length: 8 }, (_, i) => <group key={`coords${i}`}><Html portal={htmlPortal} position={[i - 3.5, .13, 4.18]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{String.fromCharCode(97 + i)}</span></Html><Html portal={htmlPortal} position={[-4.19, .13, 3.5 - i]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{i + 1}</span></Html></group>)}
+    {p.state.shadowPawns?.map(square => <ShadowPawn key={square} square={square}/>)}
     {p.state.fire.map(square => <FireCell key={square} square={square} reduced={!!p.reducedMotion}/>)}
     <ResponseEffects feedback={feedback} reduced={!!p.reducedMotion} boss={p.state.boss}/>
     <Suspense fallback={null}>
@@ -395,7 +419,8 @@ export function Board3D(p: BoardProps) {
     <div ref={keyboard} className="sr-only scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>
       {Array.from({ length: 8 }, (_, row) => <div key={row} role="row">{Array.from({ length: 8 }, (_, file) => {
         const square = (7 - row) * 8 + file, unit = p.state.units.find(item => item.square === square);
-        return <button type="button" role="gridcell" key={square} onClick={() => !p.disabled && p.onSquare(square)} aria-selected={unit?.id === p.selected} tabIndex={square === focus ? 0 : -1} onFocus={() => setFocus(square)} aria-label={squareLabel(p, square)} data-square={squareName(square)} onKeyDown={event => {
+        return <button type="button" role="gridcell" key={square} onClick={() => !p.disabled && p.onSquare(square)} aria-selected={unit?.id === p.selected} tabIndex={square === focus ? 0 : -1} onFocus={() => setFocus(square)} aria-label={squareLabel(p, square)} data-square={squareName(square)}
+          data-shadow-pawn={p.state.shadowPawns?.includes(square) || undefined} data-shadow-threat={shadowSources(p.state, square).length > 0 || undefined} onKeyDown={event => {
           const next = nextBoardSquare(square, event.key, event.ctrlKey || event.metaKey);
           if (next !== null) { event.preventDefault(); setFocus(next); keyboard.current?.querySelector<HTMLButtonElement>(`[data-square="${squareName(next)}"]`)?.focus(); }
         }}>{squareName(square)}</button>;

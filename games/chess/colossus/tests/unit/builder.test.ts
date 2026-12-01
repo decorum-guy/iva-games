@@ -39,7 +39,7 @@ describe('army builder', () => {
     expect(builderErrors(all, 'oracle', 'veteran')).toEqual([]);
     expect(builderErrors(all, 'regent', 'veteran')).toEqual(['budget']);
     expect(builderErrors(all, 'regent', 'abyss')).toEqual(['budget']);
-    expect(bossDifficulties('pulsar').map(difficulty => builderBudget('pulsar', difficulty))).toEqual([15,12]);
+    expect(bossDifficulties('pulsar').map(difficulty => builderBudget('pulsar', difficulty))).toEqual([15,14]);
     expect(bossDifficulties('regent').map(difficulty => builderBudget('regent', difficulty))).toEqual([20,17,12,9]);
     expect(builderErrors([make('P',8)], 'regent', 'initiate')).toContain('king');
     expect(builderErrors([king,make('K', 5)], 'regent', 'initiate')).toContain('king');

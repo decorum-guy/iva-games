@@ -1,4 +1,4 @@
-import { bossCells, squareName, UNIT_NAMES, BOSSES } from '../core';
+import { shadowThreats, bossCells, squareName, UNIT_NAMES, BOSSES } from '../core';
 import type { GameState, Language, ResponsePreview } from '../core';
 import { copy } from './i18n';
 
@@ -26,6 +26,17 @@ export function boardMarker(p: BoardProps, square: number): BoardMarker | null {
   return p.guideSquares?.includes(square) ? 'guide' : null;
 }
 
+export function shadowSources(state: GameState, target: number): number[] {
+  return (state.shadowPawns ?? []).filter(square => shadowThreats(square).includes(target));
+}
+
+// A shadow arrow has its own symbol. Add boss hatching only for a separate, overlapping attack.
+export function bossThreatAt(p: BoardProps, square: number): boolean {
+  if (!p.preview?.threatenedCells.includes(square)) return false;
+  return !shadowSources(p.state, square).length || p.state.fire.includes(square)
+    || p.state.intent.steps.some((step, index) => index !== p.state.intent.cancelledStep && step.damage > 0 && step.cells.includes(square));
+}
+
 export function squareLabel(p: BoardProps, square: number) {
   const unit = p.state.units.find(x => x.square === square);
   const boss = bossCells(p.state.boss).includes(square);
@@ -38,12 +49,20 @@ export function squareLabel(p: BoardProps, square: number) {
     if (unit.burn) labels.push(p.lang === 'ru' ? `Ожог на ${unit.burn} отв.` : `Burn for ${unit.burn} responses`);
     if (unit.invulnerable) labels.push(p.lang === 'ru' ? 'Неуязвимость' : 'Invulnerability');
     const damage = p.preview?.damage[unit.id];
-    if (damage) labels.push(`${p.lang === 'ru' ? 'Прогноз урона' : 'Forecast damage'} ${damage}`);
+    if (p.preview?.events.some(e => e.key === 'shadow-capture' && e.unitId === unit.id)) {
+      labels.push(p.lang === 'ru' ? 'При ответе тень заберёт фигуру' : 'The shadow will capture this piece at the response');
+    } else if (damage) labels.push(`${p.lang === 'ru' ? 'Прогноз урона' : 'Forecast damage'} ${damage}`);
   }
+  if (p.state.shadowPawns?.includes(square)) {
+    const targets = shadowThreats(square).map(squareName).join(p.lang === 'ru' ? ' или ' : ' or ');
+    labels.push(p.lang === 'ru' ? 'Теневая пешка. При ответе угрожает ' + targets : 'Shadow pawn. Threatens ' + targets + ' at the next response');
+  }
+  const sources = shadowSources(p.state, square);
+  if (sources.length) labels.push((p.lang === 'ru' ? 'Угроза теневой пешки с ' : 'Shadow threat from ') + sources.map(squareName).join(', '));
   if (boss) labels.push(`${BOSSES[p.state.boss.id].name[p.lang]} ${p.state.boss.hp} HP, ${p.lang === 'ru' ? 'броня' : 'armor'} ${p.state.boss.armor}`);
   if (p.targets.includes(square)) labels.push(copy[p.lang].chooseSquare);
   if (p.attackTargets.includes(square)) labels.push(p.lang === 'ru' ? 'Можно атаковать' : 'Attack available');
-  if (p.preview?.threatenedCells.includes(square)) labels.push(p.lang === 'ru' ? 'Под ударом босса' : 'Boss threat');
+  if (bossThreatAt(p, square)) labels.push(p.lang === 'ru' ? 'Под ударом босса' : 'Boss threat');
   if (p.state.fire.includes(square)) labels.push(p.lang === 'ru' ? 'Огонь' : 'Fire');
   return labels.join(', ');
 }

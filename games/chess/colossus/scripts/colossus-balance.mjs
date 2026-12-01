@@ -1,5 +1,5 @@
 // Reproducible positional games. Full logs stay ignored; these are not human win-rate estimates.
-import { builderTrials } from './builder-trials.mjs';
+import { builderTrials, shadowTrials } from './builder-trials.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -25,7 +25,10 @@ const seeds = pulsarOnly && multiSeed ? Array.from({ length: 16 }, (_, i) => 740
 const holdout = process.argv.includes('--holdout');
 const formationMatrix = process.argv.includes('--formations') || holdout;
 const builderMatrix = process.argv.includes('--builder');
-if (builderMatrix) {
+const shadowMatrix = process.argv.includes('--shadows');
+if (shadowMatrix) {
+  configurations.push(...shadowTrials(engine));
+} else if (builderMatrix) {
   configurations.push(...builderTrials(engine, pulsarOnly));
 } else if (formationMatrix) {
   for (const boss of balanceBosses) for (const difficulty of bossDifficulties(boss)) {
@@ -58,14 +61,15 @@ if (builderMatrix) {
 }
 for (const options of configurations) {
   const result = playBalanceGame(options);
-  if ((formationMatrix || builderMatrix) && (!result.finished || !result.replayVerified || (options.armyCards === false && result.armyCardsPlayed > 0))) {
+  if ((formationMatrix || builderMatrix || shadowMatrix) && (!result.finished || !result.replayVerified || (options.armyCards === false && result.armyCardsPlayed > 0))) {
     throw new Error('Invalid formation run: ' + JSON.stringify(options));
   }
   const name = options.mode === 'campaign' ? 'campaign-knight' : `${options.boss}-${options.difficulty}-${options.bossCards ? 'cards' : 'base'}-${options.seed}-${options.policy}`;
   const variant = options.scenario ? '-builder-' + options.scenario : options.style ? '-' + options.style + (options.armyCards ? '-army-cards' : '-without-army-cards') : '';
-  writeFileSync(`${output}/${name}${variant}.json`, JSON.stringify(result, null, 2));
+  const shadowVariant = shadowMatrix ? '-shadows-' + (options.shadowPawns ? 'on' : 'off') + (options.budget ? '-' + options.budget : '') : '';
+  writeFileSync(`${output}/${name}${variant}${shadowVariant}.json`, JSON.stringify(result, null, 2));
   const summary = Object.fromEntries(Object.entries(result).filter(([key]) => !['log', 'finalState'].includes(key)));
   summaries.push(summary);
-  writeFileSync(`${output}/summary${builderMatrix ? '-builder' : holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
+  writeFileSync(`${output}/summary${shadowMatrix ? '-shadows' : builderMatrix ? '-builder' : holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
   process.stdout.write(`${JSON.stringify(summary)}\n`);
 }

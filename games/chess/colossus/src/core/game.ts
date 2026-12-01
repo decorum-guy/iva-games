@@ -3,6 +3,7 @@ import { resolveEclipse } from './eclipse';
 import { formationHomes, huntFormation, validDraft } from './formations';
 import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
 import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
+import { declareShadows, validShadows } from './shadows';
 import { planIntent } from './bosses';
 import { bossCells, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
 import { RULES_VERSION, RuleError } from './types';
@@ -54,6 +55,7 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
   state.commands = difficulty.commands; state.commandIndex = 0; state.slotTransferred = false;
   state.cardPlayed = false; state.huntMark = 0; state.mustDiscard = false; state.outcome = null;
   state.consents = { end: [], surrender: [] };
+  declareShadows(state);
   state.intent = planIntent(state);
 }
 
@@ -76,7 +78,10 @@ export function createGame(options: CreateOptions = {}): GameState {
   ensure(roundLimit === null || (Number.isInteger(roundLimit) && roundLimit > 0 && roundLimit <= 1000), 'invalid-limit');
   const seed = options.seed ?? 1;
   ensure(typeof seed === 'string' || (typeof seed === 'number' && Number.isFinite(seed)), 'invalid-seed');
+  ensure(options.shadowPawns === undefined || typeof options.shadowPawns === 'boolean', 'invalid-shadows');
+  const actualBoss = mode === 'campaign' ? CAMPAIGN_BOSSES[0] : boss;
   const state: GameState = {
+    ...(actualBoss !== 'pulsar' && options.shadowPawns !== false ? { shadowPawns: [] } : {}),
     ...(options.deployment && { deployment: options.deployment.map(piece => ({ ...piece })) }),
     ...(formation ? { formation: [...formation] } : {}),
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
@@ -86,13 +91,13 @@ export function createGame(options: CreateOptions = {}): GameState {
     bossHand: [], bossDiscard: [], bossDeckRemaining: 0, secret: { runSeed: hashSeed(seed), playerDeck: [], bossDeck: [] }, control: 'shared',
     assisted: mode === 'practice', consents: { end: [], surrender: [] }, outcome: null, events: [],
   };
-  resetBattle(state, mode === 'campaign' ? CAMPAIGN_BOSSES[0] : boss, true);
+  resetBattle(state, actualBoss, true);
   return state;
 }
 
 /** The sole constructor for the isolated teaching opponent. Not a room option. */
 export function createTutorialGame(seed: number | string = 'warden-tutorial'): GameState {
-  const state = createGame({ mode: 'practice', bossCards: false, roundLimit: null, seed });
+  const state = createGame({ mode: 'practice', bossCards: false, shadowPawns: false, roundLimit: null, seed });
   state.mode = 'tutorial';
   resetBattle(state, 'sentinel', true);
   state.assisted = true;
@@ -178,7 +183,7 @@ function attackActions(state: GameState, unit: Unit): Action[] {
     const range = UNIT_STRIKES[unit.type].range;
     for (const d of directions) for (const target of ray(from, d, range)) {
       if (body.includes(target)) { result.push({ type: 'attack', unitId: unit.id, target }); break; }
-      if (unitAt(state, target)) break;
+      if (unitAt(state, target) || state.shadowPawns?.includes(target)) break;
     }
   }
   return result;
@@ -305,6 +310,7 @@ function executeCard(state: GameState, action: Extract<Action, { type: 'card' }>
 }
 
 function freezeIntent(state: GameState): void {
+  declareShadows(state);
   state.intent = planIntent(state);
   const card = state.intent.bossCard;
   if (card) {
@@ -367,7 +373,7 @@ export function applyAction(state: GameState, action: Action, actor: Actor = 'so
   const next = cloneGame(state); next.events = []; next.revision++;
   if (action.type !== 'end' && action.type !== 'surrender') next.consents = { end: [], surrender: [] };
   if (action.type === 'surrender') {
-    if (consent(next, 'surrender', actor)) { next.phase = 'finished'; next.outcome = { winner: 'boss', reason: 'surrender', round: next.round }; next.events.push({ type: 'defeat', key: 'surrender' }); }
+    if (consent(next, 'surrender', actor)) { next.shadowPawns?.splice(0); next.phase = 'finished'; next.outcome = { winner: 'boss', reason: 'surrender', round: next.round }; next.events.push({ type: 'defeat', key: 'surrender' }); }
     return next;
   }
   if (action.type === 'end') {
@@ -452,6 +458,7 @@ export function editPractice(state: GameState, patch: PracticePatch): GameState 
   next.phase = 'army'; next.outcome = null; next.commands = DIFFICULTIES[next.difficulty].commands;
   next.commandIndex = 0; next.slotTransferred = false; next.cardPlayed = false; next.mustDiscard = false; next.pendingPromotions = [];
   next.fire = []; next.events = []; next.consents = { end: [], surrender: [] }; next.assisted = true; next.revision++;
+  declareShadows(next);
   ensure(validateState(next).length === 0, 'invalid-position');
   next.intent = planIntent(next); checkOutcome(next);
   return next;
@@ -492,6 +499,7 @@ function validateStateUnchecked(value: unknown): string[] {
   } else if (s.deployment !== undefined) return [...errors, 'invalid-deployment'];
   const homes = s.deployment ? builderHomes(s.deployment) : formationHomes(s.formation, s.coop && s.boss.id === 'pulsar');
   if (!Array.isArray(s.units) || s.units.length !== homes.length || new Set(s.units.map(u => u.id)).size !== homes.length) return [...errors, 'invalid-units'];
+  if (!validShadows(s)) errors.push('invalid-shadows');
   const occupied = new Set<number>();
   for (const u of s.units) {
     const initial = homes.find(row => row[0] === u.id);

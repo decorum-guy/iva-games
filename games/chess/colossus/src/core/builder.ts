@@ -4,7 +4,7 @@ import type { BossId, DeploymentPiece, Difficulty, HuntBossId, Seat, UnitType } 
 
 export const BUILDER_PRICES: Record<UnitType, number> = { K: 0, Q: 6, R: 4, B: 3, N: 3, P: 1 };
 export const BUILDER_CAPS: Record<UnitType, number> = { K: 1, Q: 1, R: 2, B: 4, N: 2, P: 4 };
-export const BUILDER_BUDGET: Record<Difficulty, number> = { initiate: 20, knight: 17, veteran: 15, abyss: 12 };
+export const BUILDER_BUDGET: Record<Difficulty, number> = { initiate: 20, knight: 17, veteran: 15, abyss: 14 };
 // The Spire and Oracle already deal more damage to a depleted army through multiple lines.
 const mobileDuelists = (boss: BossId) => boss === 'spire' || boss === 'oracle';
 export function builderBudget(boss: BossId, difficulty: Difficulty): number {
