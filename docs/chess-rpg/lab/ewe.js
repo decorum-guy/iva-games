@@ -17,17 +17,27 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { contactShadow, dressYard, shadowMap } from './yard.js';
+import { predatorIntents } from './board.mjs';
 import eweURL from './assets/lead-ewe.glb?url';
 import likaURL from './assets/lika.glb?url';
 import dogURL from './assets/sheepdog.glb?url';
+import wolfURL from './assets/wolf.glb?url';
 
-const specs = [
-  { url: likaURL, height: 0.89, breadth: 0.83, angle: -0.67, offset: 0.09 },
-  { url: dogURL, height: 0.82, breadth: 0.82, angle: -0.52, offset: 0.07 },
-  { url: eweURL, height: 0.9, breadth: 0.96, angle: -0.6, offset: 0.06 },
+const crew = [
+  { name: 'lika', url: likaURL, height: 0.89, breadth: 0.83, angle: -0.67, offset: 0.09 },
+  { name: 'dog', url: dogURL, height: 0.82, breadth: 0.82, angle: -0.52, offset: 0.07 },
+  { name: 'flock', url: eweURL, height: 0.9, breadth: 0.96, angle: -0.6, offset: 0.06 },
 ];
+const wolf = { url: wolfURL, height: 0.78, breadth: 0.79, angle: -0.42, offset: 0.065 };
 const boardTilt = 0.36;
 const upright = new Vector3(0, Math.cos(boardTilt), Math.sin(boardTilt));
+function facingFor(from, to) {
+  const dx = (to % 5) - (from % 5);
+  const dy = Math.floor(to / 5) - Math.floor(from / 5);
+  if (dx < 0) return -2.15;
+  if (dx > 0) return 0.12;
+  return dy < 0 ? -0.95 : 1.72;
+}
 function modelPose(model, spec, maxWidth = spec.breadth) {
   const pose = new Group();
   pose.add(model);
@@ -101,16 +111,30 @@ export function mountYard(host, board, state, onVisible) {
   world.traverse((o) => {
     if (o.isMesh && o !== ground) o.castShadow = true;
   });
-  open(state.pieces[0]);
+  let gateOpened = state.phase === 1;
+  const showGate = (cell) => {
+    gateOpened ||= cell === board.latch;
+    open(cell, gateOpened);
+  };
+  showGate(state.pieces[0]);
+  const specs = [...crew, ...board.predators.map(({ hunter }, index) => ({
+    ...wolf, name: 'wolf' + (index + 1), hunter,
+    height: hunter ? 0.91 : wolf.height, breadth: hunter ? 0.94 : wolf.breadth,
+  }))];
+  const cells = [state.pieces[0], state.pieces[1], state.caught ? -1 : state.flock,
+    ...state.predators.map(enemy => enemy.cell)];
+  const threats = predatorIntents(board, state);
   const items = specs.map((spec, i) => {
     const root = new Group(),
       figures = new Group();
     root.add(figures);
     world.add(root);
-    const cell = i === 2 ? state.flock : state.pieces[i];
+    const cell = cells[i];
     root.visible = cell >= 0;
     root.position.set((cell % 5) + 0.5, Math.floor(cell / 5) + 0.5, 0.4);
-    return { root, figures, motions: [], journey: null, heading: 0, cell, spec };
+    const target = threats[i - 3]?.path[0];
+    const heading = target === undefined ? 0 : facingFor(cell, target);
+    return { root, figures, motions: [], journey: null, heading, cell, spec };
   });
   let destroyed = false,
     frame = 0,
@@ -136,7 +160,7 @@ export function mountYard(host, board, state, onVisible) {
         );
       if (t === 1) {
         item.journey = null;
-        if (id === 0) open(j.to);
+        if (id === 0) showGate(j.to);
       } else busy = true;
     }
     renderer.render(world, camera);
@@ -152,7 +176,7 @@ export function mountYard(host, board, state, onVisible) {
   observer.observe(host);
   const lost = () => onVisible(false);
   const restored = () => {
-    if (loaded === 3) onVisible(true);
+    if (loaded === specs.length) onVisible(true);
     wake();
   };
   renderer.domElement.addEventListener('webglcontextlost', lost);
@@ -186,6 +210,10 @@ export function mountYard(host, board, state, onVisible) {
             if (o.isMesh) {
               o.castShadow = true;
               o.receiveShadow = true;
+              if (spec.hunter) for (const material of [].concat(o.material)) {
+                if (material.name.includes('guard fur')) material.color.set(0xa3a6a0);
+                if (material.name.includes('wolf back')) material.color.set(0x585f61);
+              }
             }
           });
           facing.add(pose);
@@ -215,10 +243,9 @@ export function mountYard(host, board, state, onVisible) {
           host.dataset.clip = g.animations[0].name;
           host.dataset.seconds = String(g.animations[0].duration);
         }
-        host.dataset[['lika', 'dog', 'flock'][id]] =
-          g.animations[0]?.name || 'static';
+        host.dataset[spec.name] = g.animations[0]?.name || 'static';
         loaded++;
-        if (loaded === 3 && !renderer.getContext().isContextLost())
+        if (loaded === specs.length && !renderer.getContext().isContextLost())
           onVisible(true);
         wake();
       },
@@ -239,11 +266,9 @@ export function mountYard(host, board, state, onVisible) {
       }
       const motion =
         seconds > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const dx = (to % 5) - (item.cell % 5),
-        dy = Math.floor(to / 5) - Math.floor(item.cell / 5);
       // Keep the face visible during a change of rank while allowing a turn on the file.
       const yawFrom = item.heading;
-      const targetYaw = dx < 0 ? -2.15 : dx > 0 ? 0.12 : dy < 0 ? -0.95 : 1.72;
+      const targetYaw = facingFor(item.cell, to);
       const yawTo =
         yawFrom +
         Math.atan2(
@@ -267,7 +292,7 @@ export function mountYard(host, board, state, onVisible) {
         item.heading = yawTo;
         for (const { facing } of item.motions)
           facing.quaternion.setFromAxisAngle(upright, yawTo);
-        if (id === 0) open(to);
+        if (id === 0) showGate(to);
       }
       item.cell = to;
       wake();

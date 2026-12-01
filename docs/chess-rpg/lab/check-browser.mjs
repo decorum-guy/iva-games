@@ -23,7 +23,7 @@ const output = resolve(process.env.RPG_QA_OUTPUT ?? '.qa/rpg-pre/browser');
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 const fixture = prepare(boards.ford);
-const saveKey = 'iva.grass.preproduction.ford.1';
+const saveKey = 'iva.grass.demo.1';
 const assets = [
   'gate.wav',
   'gate.webp',
@@ -428,15 +428,15 @@ async function exercise(lang, narrow, exit) {
       await p.locator('.eyebrow').innerText(),
       lang === 'ru' ? /Вечер/ : /Evening/,
     );
-    assert.deepEqual((await readSave(p)).moves, route);
+    assert.deepEqual((await readSave(p)).rounds[0].moves, route);
     const words = await p.locator('.details').innerText();
     assert.match(words, exit === 'e3' ? /Дета|Deta/ : /поводок|lead/);
     await restore();
     assert.equal(await p.locator('.details').innerText(), words);
-    await ui('Закрыть сцену', 'Close the scene');
+    await ui('Меню', 'Menu');
     await ui('Новая игра', 'New game');
     await ui('Назад', 'Back');
-    assert.deepEqual((await readSave(p)).moves, route);
+    assert.deepEqual((await readSave(p)).rounds[0].moves, route);
     await Promise.all(assetsReady);
     for (const name of assets)
       assert.equal(received[name], versions[name], name);

@@ -1,4 +1,7 @@
 :root {
+  --gate-image: url('./assets/gate.webp');
+  --valley-image: url('./assets/valley.webp');
+  --pasture-image: url('./assets/pasture.webp');
   color-scheme: light;
   --ink: #20352d;
   --paper: #f5eedf;
@@ -80,7 +83,7 @@ main {
 .art {
   margin: 0;
   min-height: 540px;
-  background: #d5bd8b url(./assets/gate.webp) 52% 50% / cover no-repeat;
+  background: #d5bd8b var(--gate-image) 52% 50% / cover no-repeat;
 }
 .copy {
   align-self: center;
@@ -297,7 +300,7 @@ body {
   --paper: #f2e6c9;
   --ink: #232d26;
   --red: #8f442b;
-  background: #202e2e url('./assets/valley.webp') center / cover fixed;
+  background: #202e2e var(--valley-image) center / cover fixed;
   color: var(--ink);
   min-height: 100vh;
 }
@@ -326,7 +329,7 @@ header nav button:hover {
 body:has(.encounter) {
   background-image:
     linear-gradient(90deg, #10202360, #12212535 62%, #15252577),
-    url('./assets/valley.webp');
+    var(--valley-image);
 }
 main {
   width: 100%;
@@ -418,7 +421,7 @@ main {
   border: 1px solid #4b4f3e;
   box-shadow: 0 0 0 1px #ba9a5b;
   isolation: isolate;
-  background: #a59167 url('./assets/pasture.webp') center / 100% 100% no-repeat;
+  background: #a59167 var(--pasture-image) center / 100% 100% no-repeat;
 }
 .cell,
 .cell.dark {
@@ -550,7 +553,7 @@ main {
   color: #fff4cf;
   background:
     linear-gradient(0deg, #172825f7 0%, #172825b5 29%, #14241c05 79%),
-    url('./assets/gate.webp') 68% 37% / cover;
+    var(--gate-image) 68% 37% / cover;
   border-bottom: 3px solid #b89a67;
 }
 .leaf-art .eyebrow {
@@ -853,4 +856,135 @@ main {
 .cell.intent.reachable:after {
   bottom: 28%;
   right: 9%;
+}
+
+/* Each location has a distinct light treatment. The playable surface keeps its scale. */
+[data-terrain='wolves'] .leaf-art,
+[data-terrain='grey'] .leaf-art {
+  background-image: linear-gradient(0deg, #162528f7 3%, #172a3290 65%, #0c19263a), var(--valley-image);
+  background-position: 48% 23%;
+}
+[data-terrain='wolves'] .board {
+  background-image: url('./assets/stone-trail.webp');
+}
+[data-terrain='grey'] .board {
+  background-image: url('./assets/mountain-pass.webp');
+}
+[data-terrain='grey'] .leaf-art {
+  background-color: #263b47;
+  background-blend-mode: normal, luminosity;
+}
+[data-terrain='wolves'] .spread .art,
+[data-terrain='grey'] .spread .art {
+  background-image: linear-gradient(150deg, #17282e3a, #12232470), var(--valley-image);
+  background-position: 49% 34%;
+}
+[data-terrain='grey'] .spread .art {
+  background-color: #344b5a;
+  background-blend-mode: normal, luminosity;
+}
+[data-view='ending'] .spread .art {
+  background-image: linear-gradient(15deg, #291c1429, #efe1ab20), var(--gate-image);
+  background-blend-mode: normal;
+}
+.journey-result {
+  list-style: none;
+  padding: 0;
+  margin-block: 1.2rem;
+  border-block: 1px solid #9c86586e;
+}
+.journey-result > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 18px;
+  justify-content: space-between;
+  padding: 7px 0;
+}
+.journey-result > li + li {
+  border-top: 1px solid #9c865833;
+}
+.journey-result span {
+  text-align: right;
+  color: #4d5142;
+  font: 600 .76rem/1.35 system-ui;
+}
+.cell.pursuit::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid #7c3428;
+  content: '';
+  pointer-events: none;
+}
+.cell.pursuit.reachable:after {
+  outline: 1px solid #fff4c7;
+}
+.bite-mark,
+.wolf-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  pointer-events: none;
+  font: 800 clamp(11px, 1.7vw, 21px)/1 Georgia, serif;
+}
+.bite-mark {
+  top: 4%;
+  right: 4%;
+  min-width: 23%;
+  min-height: 22%;
+  padding: 1px 3px;
+  color: #fff0cf;
+  background: #7c3428;
+  border: 1px solid #efdcb3;
+}
+.wolf-mark {
+  left: 5%;
+  top: 6%;
+  color: #fff6e1;
+  background: #294047;
+  width: 23%;
+  height: 21%;
+  border-radius: 35%;
+}
+.waymark.watch,
+[data-terrain='grey'] .sign.two {
+  background: #326766;
+}
+.paper-counter.wolf {
+  background-image: url('./assets/wolf-counter.png');
+}
+.paper-counter.wolf.leader {
+  inset: -5%;
+  filter: brightness(1.25);
+}
+.risk-order {
+  color: #7c3428;
+  border-color: #a25237;
+  background: #fff2d9;
+}
+@media (max-width: 760px) {
+  .folio {
+    display: flex;
+    flex-direction: column;
+  }
+  .folio .order:not(:empty) {
+    order: -1;
+    margin: 0 0 12px;
+  }
+  .folio .order:empty {
+    display: none;
+  }
+}
+.restart {
+  min-height: 38px;
+  padding: 6px 0 0;
+  border: 0;
+  color: #555341;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: 600 .73rem/1.1 system-ui;
+}
+[hidden] {
+  display: none !important;
 }

@@ -8,7 +8,10 @@ import { pathToFileURL } from 'node:url';
 
 import { boards, prepare, terminal, choices, transition, describe, label, at } from './board.mjs';
 
-function key(s) { return [s.pieces.join(','), s.flock, s.phase, s.beat, s.turn].join('/'); }
+function key(s) {
+  return [s.pieces.join(','), s.flock, s.phase, s.beat, s.turn,
+    s.predators.map(wolf => [wolf.cell, wolf.step].join(':')).join(','), Number(s.caught)].join('/');
+}
 function play(board, start, route) {
   let s = start;
   for (const token of route) {
@@ -20,8 +23,8 @@ function play(board, start, route) {
 }
 // Search all reachable states at each depth. Merge equal states but count distinct
 // shortest action sequences. One witness suffices for author playback.
-function solve(board, target = null) {
-  let layer = new Map([[key(board.initial), { state: board.initial, route: [], count: 1 }]]);
+export function solve(board, target = null, start = board.initial) {
+  let layer = new Map([[key(start), { state: start, route: [], count: 1 }]]);
   let expanded = 0;
   while (layer.size) {
     const successes = [...layer.values()].filter(n => terminal(board, n.state) === 'home' &&
@@ -108,6 +111,16 @@ export function check() {
   assert.equal(terminal(storm, play(storm, storm.initial, earlyDrive)), 'home');
   const routeBlocked = prepare({ ...boards.storm, anchor: 'b4' });
   assert.equal(solve(routeBlocked), null);
+  const trail = prepare(boards.wolves), boss = prepare(boards.grey);
+  const lengths = [solve(ford, at('c5')).depth, solve(trail).depth, solve(boss).depth];
+  assert.ok(lengths[0] < lengths[1] && lengths[1] < lengths[2]);
+  const ambush = ['dog@b4', 'dog@c2', 'dog@a3+', 'dog@c2+', 'dog@b4+', 'dog@d3+'];
+  assert.equal(terminal(trail, play(trail, trail.initial, ambush)), 'caught');
+  const openedPass = play(boss, boss.initial, ['dog@c1', 'rook@a4']);
+  assert.equal(openedPass.phase, 1);
+  const lunge = play(boss, openedPass, ['rook@a5', 'rook@b5']);
+  assert.equal(terminal(boss, lunge), 'caught');
+  assert.equal(lunge.predators[0].cell, lunge.flock);
   console.log('Replay, both puzzle answers, timeout, scatter, sealed gate and rejected moves passed.');
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) check();

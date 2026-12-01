@@ -76,7 +76,7 @@ function marker(color) {
   group.rotation.x = 0.6;
   return group;
 }
-function boulders(variation) {
+function boulders(variation, frost) {
   const field = new Group();
   for (const [x, y, z, w, h, d, c] of [
     [0, 0.05, 0, 0.27, 0.17, 0.19, 0x7b7769],
@@ -95,7 +95,8 @@ function boulders(variation) {
       const f = 1 + scar * 0.105;
       positions.setXYZ(i, px * f, py * f, pz * f);
       const tint = new Color(c).multiplyScalar(0.87 + 0.1 * mineral);
-      if (py > 0.32 && scar > -0.2) tint.lerp(new Color(0x89905d), 0.42);
+      if (frost) tint.lerp(new Color(0x4b6066), 0.66);
+      if (py > 0.32 && scar > -0.2) tint.lerp(new Color(frost ? 0xb3c3c1 : 0x89905d), 0.42);
       colors.push(tint.r, tint.g, tint.b);
     }
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -142,8 +143,9 @@ export function contactShadow(parent, map, x, y, w, h) {
 }
 export function dressYard(scene, shadow, board) {
   const hinges = [];
+  const frost = board.predators.some(wolf => wolf.hunter);
   for (const id of board.rocks) {
-    const rock = boulders(id * 0.17);
+    const rock = boulders(id * 0.17, frost);
     rock.position.set((id % 5) + 0.51, Math.floor(id / 5) + 0.48, 0);
     scene.add(rock);
     contactShadow(
@@ -155,11 +157,13 @@ export function dressYard(scene, shadow, board) {
       0.27,
     );
   }
-  for (const [exit, latch] of board.keepers) {
+  const doors = [...board.keepers];
+  if (board.latch !== null) doors.push([board.exits[0], board.latch]);
+  for (const [exit, latch] of doors) {
     const color = exit === board.exits[0] ? 0xb74826 : 0x31547a;
     const { gate: door, pivot } = gate(color),
       post = marker(color);
-    const sideGate = exit === board.exits[0];
+    const sideGate = exit % 5 === 4;
     if (sideGate) door.rotation.set(0.77, -1.16, 0);
     door.position.set(
       (exit % 5) + 0.52,
@@ -178,8 +182,14 @@ export function dressYard(scene, shadow, board) {
     );
     hinges.push({ pivot, latch });
   }
-  return function showOpen(cell) {
+  if (board.anchor !== null) {
+    const watch = boulders(board.anchor * 0.17, true);
+    watch.scale.setScalar(0.57);
+    watch.position.set((board.anchor % 5) + 0.26, Math.floor(board.anchor / 5) + 0.15, 0.1);
+    scene.add(watch);
+  }
+  return function showOpen(cell, latched) {
     for (const { pivot, latch } of hinges)
-      pivot.rotation.y = latch === cell ? -0.94 : 0;
+      pivot.rotation.y = latch === cell || (latch === board.latch && latched) ? -0.94 : 0;
   };
 }

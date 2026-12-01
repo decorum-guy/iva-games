@@ -513,15 +513,16 @@ def render_sheet(name):
         bpy.ops.render.render(write_still=True)
 
 
-for builder in (make_lika,make_dog):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene=bpy.context.scene
-    scene.render.fps=24
-    scene.frame_start,scene.frame_end=1,25
-    filename,clip=builder()
-    scene.frame_set(1)
-    pack_meshes()
-    bpy.ops.export_scene.gltf(filepath=str(OUT/(filename+'.glb')),export_format='GLB',
-        export_animation_mode='ACTIVE_ACTIONS',export_nla_strips_merged_animation_name=clip,
-        export_anim_slide_to_zero=True,export_yup=True,export_lights=False,export_cameras=False)
-    render_sheet(filename)
+if __name__ == '__main__':
+    for builder in (make_lika,make_dog):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene=bpy.context.scene
+        scene.render.fps=24
+        scene.frame_start,scene.frame_end=1,25
+        filename,clip=builder()
+        scene.frame_set(1)
+        pack_meshes()
+        bpy.ops.export_scene.gltf(filepath=str(OUT/(filename+'.glb')),export_format='GLB',
+            export_animation_mode='ACTIVE_ACTIONS',export_nla_strips_merged_animation_name=clip,
+            export_anim_slide_to_zero=True,export_yup=True,export_lights=False,export_cameras=False)
+        render_sheet(filename)
