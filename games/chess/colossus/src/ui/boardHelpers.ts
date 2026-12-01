@@ -35,6 +35,7 @@ export function squareLabel(p: BoardProps, square: number) {
     if (p.state.coop) labels.push(`${p.lang === 'ru' ? 'Командир' : 'Commander'} ${unit.owner}`);
     if (unit.activated) labels.push(copy[p.lang].spent);
     if (unit.shield) labels.push(`${p.lang === 'ru' ? 'Щит' : 'Shield'} ${unit.shield}`);
+    if (unit.burn) labels.push(p.lang === 'ru' ? `Ожог на ${unit.burn} отв.` : `Burn for ${unit.burn} responses`);
     if (unit.invulnerable) labels.push(p.lang === 'ru' ? 'Неуязвимость' : 'Invulnerability');
     const damage = p.preview?.damage[unit.id];
     if (damage) labels.push(`${p.lang === 'ru' ? 'Прогноз урона' : 'Forecast damage'} ${damage}`);

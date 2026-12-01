@@ -1,4 +1,4 @@
-import { DIFFICULTIES, HUNT_BOSSES, restoreGame, validateDeck } from '../core';
+import { DIFFICULTIES, HUNT_BOSSES, restoreGame, validDraft, validateDeck } from '../core';
 import type { CreateOptions, GameState } from '../core';
 
 export const SAVE = 'colossus.save.v1';
@@ -17,6 +17,7 @@ function optionsAreValid(options: CreateOptions): boolean {
     && (options.difficulty === undefined || Object.hasOwn(DIFFICULTIES, options.difficulty))
     && (options.mode === undefined || ['hunt', 'campaign', 'practice'].includes(options.mode))
     && (options.deck === undefined || validateDeck(options.deck).length === 0)
+    && (options.formation === undefined || options.boss === 'pulsar' && (options.mode ?? 'hunt') === 'hunt' && validDraft(options.formation, options.difficulty ?? 'veteran'))
     && (options.coop === undefined || typeof options.coop === 'boolean')
     && (options.bossCards === undefined || typeof options.bossCards === 'boolean')
     && (options.seed === undefined || typeof options.seed === 'string' || Number.isFinite(options.seed))

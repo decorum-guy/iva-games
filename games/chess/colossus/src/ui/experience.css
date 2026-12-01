@@ -397,3 +397,17 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 .pulsar-phase { color: #f3bba4; }
 
 .queen-reach { font-size: .75rem; line-height: 1.25; color: #d7cead; max-width: 24ch; }
+
+.hunt-formation { border-block: 1px solid var(--line, #796648); padding: .5rem 0; }
+.hunt-formation summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.hunt-formation p { font-size: .85rem; line-height: 1.4; margin: .45rem 0; }
+.formation-preview { display: flex; flex-wrap: wrap; gap: .35rem .7rem; }
+.formation-preview span { display: inline-flex; align-items: center; font-size: .8rem; }
+.formation-preview svg { height: 1.3rem; width: 1.3rem; }
+.deployment-board { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); max-width: 24rem; gap: 2px; }
+.deployment-board > * { min-height: 42px; border: 1px solid #82755d; background: #273538; }
+.deployment-board button { display: grid; justify-items: center; align-content: center; color: #b6b8af; padding: 1px; }
+.deployment-board button[aria-pressed=true] { border-color: #e2c283; color: #fff0c8; background: #504634; }
+.deployment-board button:disabled { opacity: 1; }
+.deployment-board svg { width: 1.5rem; height: 1.5rem; }
+.deployment-board small { font-size: .65rem; }

@@ -127,6 +127,11 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
             <div><dt>{c.armour}</dt><dd>{Math.ceil(boss.armor * level.numerator / level.denominator)}</dd></div>
             <div><dt>{c.health}</dt><dd>{Math.ceil(boss.hp * level.numerator / level.denominator)} <small>HP</small></dd></div>
           </dl>
+          {cards.length > 0 && <section className="bestiary-card-section" aria-labelledby={`${id}-cards`}>
+            <h3 id={`${id}-cards`}>{c.bossCards}</h3>
+            <p>{c.bossCardRule}</p>
+            <div className="bestiary-cards">{cards.map(card => <Card key={card.id} card={card} lang={language}/>)}</div>
+          </section>}
           <section className="bestiary-victories" aria-labelledby={`${id}-victories`}>
             <h3 id={`${id}-victories`}>{c.defeatedOn}</h3>
             <ul className="bestiary-achievements">{levels.map(key => {
@@ -138,11 +143,6 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
               </li>;
             })}</ul>
           </section>
-          {cards.length > 0 && <section className="bestiary-card-section" aria-labelledby={`${id}-cards`}>
-            <h3 id={`${id}-cards`}>{c.bossCards}</h3>
-            <p>{c.bossCardRule}</p>
-            <div className="bestiary-cards">{cards.map(card => <Card key={card.id} card={card} lang={language}/>)}</div>
-          </section>}
         </div>
       </div>
     </div>

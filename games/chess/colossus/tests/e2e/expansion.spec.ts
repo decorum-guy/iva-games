@@ -1,5 +1,5 @@
 import { BOSSES } from '../../src/core';
-import { activate, beginHunt, board, commands, expect, fitsViewport, heardCue, installAudioProbe, menu, openEnglish, response, test } from './helpers';
+import { activate, beginHunt, board, cell, commands, expect, fitsViewport, heardCue, installAudioProbe, menu, openEnglish, response, test } from './helpers';
 
 const additions = ['leviathan', 'oracle', 'furnace'] as const;
 
@@ -80,4 +80,31 @@ test('Crimson Pulsar offers just two difficulties and declares a playable openin
   await response(page);
   await expect(page.locator('.round-counter b')).toContainText('2');
   await fitsViewport(page);
+});
+
+test('drafting twin knights changes the actual hunt, its preview and the resumed local save', async ({ page }) => {
+  await openEnglish(page);
+  await activate(page.locator('.boss-choices').getByRole('button', { name: 'Crimson Pulsar' }));
+  await page.locator('#colossus-difficulty').selectOption('abyss');
+  const draft = page.locator('.hunt-formation');
+  if (await draft.getAttribute('open') === null) await activate(draft.locator('summary'));
+  const deploy = draft.getByRole('group', { name: 'Starting squares' });
+  await activate(deploy.getByRole('button', { name: 'Rook a1' }));
+  await activate(deploy.getByRole('button', { name: 'Knight b1' }));
+  await expect(draft.getByRole('status')).toContainText('L-shaped strikes');
+  await activate(deploy.getByRole('button', { name: 'Pawn c2' }));
+  await expect(page.getByTestId('start-game')).toBeDisabled();
+  await activate(deploy.getByRole('button', { name: 'Pawn c2' }));
+  await beginHunt(page);
+  await expect(cell(page, 'b1')).toHaveAttribute('aria-label', /^b1, Knight/);
+  await expect(cell(page, 'g1')).toHaveAttribute('aria-label', /^g1, Knight/);
+  await response(page);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('colossus.save.v1')!).state);
+  const current = await saved();
+  expect(current.intent.name.en).toBe('Knightfall');
+  expect(current.formation.sort()).toEqual(['king', 'knight', 'knight-b', 'pawn-e', 'queen']);
+  await page.reload();
+  await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
+  await expect(board(page)).toBeVisible();
+  expect((await saved()).intent).toEqual(current.intent);
 });

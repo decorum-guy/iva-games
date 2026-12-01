@@ -96,6 +96,9 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   expect(await controlPaint(chosenBoss), 'Selected boss has a distinct border/background treatment')
     .not.toEqual(await controlPaint(opponents.first()));
 
+  // Mode switching below exercises Initiation, which the Pulsar deliberately does not offer.
+  await activate(opponents.first());
+  await expect(difficulty).toHaveValue('initiate');
   await activate(page.locator('.setup-more>summary'));
   const modes = page.locator('.mode-tabs');
   const start = page.getByTestId('start-game');
@@ -168,6 +171,7 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await expect(close).toBeFocused();
   await expect(browser).toHaveAttribute('data-reduced-motion', 'true');
   const original = await fixedControls(dialog);
+  expect(original[1].height, 'The boss selector leaves room for cards').toBeLessThan(90);
 
   const selectedBoss = async (index: number) => {
     await expect(browser).toHaveAttribute('data-boss', roster[index].id);
@@ -179,7 +183,17 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await selectedBoss(roster.length - 1);
   await details.focus();
   await expect(details).toBeFocused();
-  expect(await details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  const cards = dialog.locator('.bestiary-cards [data-card]');
+  for (const card of await cards.all()) {
+    const fits = await card.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return ['.card-name', '.card-description', '.card-rarity'].every(selector => {
+        const child = element.querySelector(selector)!.getBoundingClientRect();
+        return child.left >= rect.left && child.right <= rect.right + 1 && child.top >= rect.top && child.bottom <= rect.bottom + 1;
+      });
+    });
+    expect(fits, 'Each card contains its complete title, rarity and effect').toBe(true);
+  }
   await page.keyboard.press('End');
   await expect.poll(() => details.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop),
     { message: 'End reaches the bottom of the focused details pane' }).toBeLessThanOrEqual(1);

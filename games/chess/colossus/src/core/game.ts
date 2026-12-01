@@ -1,3 +1,5 @@
+import { resolveEclipse } from './eclipse';
+import { formationHomes, huntFormation, validDraft } from './formations';
 import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
 import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
 import { planIntent } from './bosses';
@@ -6,10 +8,6 @@ import { RULES_VERSION, RuleError } from './types';
 import type { Action, Actor, BossId, CardId, CreateOptions, GameState, PracticePatch, PromotionType, Seat, Unit, UnitType } from './types';
 
 const PROMOTIONS: PromotionType[] = ['Q', 'R', 'B', 'N'];
-const INITIAL: Array<[string, UnitType, number, Seat]> = [
-  ['king', 'K', 4, 'A'], ['queen', 'Q', 3, 'B'], ['rook', 'R', 0, 'A'], ['bishop', 'B', 2, 'B'],
-  ['knight', 'N', 6, 'A'], ['pawn-c', 'P', 10, 'B'], ['pawn-e', 'P', 12, 'A'], ['pawn-g', 'P', 14, 'B'],
-];
 const emptyIntent = () => ({ name: { ru: 'Выберите карту для сброса', en: 'Choose a card to discard' }, pattern: 0, rest: false, steps: [], cancelledStep: null, bossCard: null });
 const otherSeat = (seat: Seat): Seat => seat === 'A' ? 'B' : 'A';
 const validCardId = (id: unknown): id is CardId => typeof id === 'string' && CARD_LIST.some(c => c.id === id);
@@ -24,8 +22,9 @@ export function validateDeck(deck: unknown): string[] {
   return [];
 }
 
-function initialUnits(): Unit[] {
-  return INITIAL.map(([id, type, square, owner]) => ({ id, type, square, startSquare: square, owner,
+function initialUnits(state: GameState): Unit[] {
+  const homes = formationHomes(state.formation, state.coop && state.boss.id === 'pulsar');
+  return homes.map(([id, type, square, owner]) => ({ id, type, square, startSquare: square, owner,
     hp: UNIT_HP[type], maxHp: UNIT_HP[type], activated: false, firstMove: type === 'P', shield: 0,
     invulnerable: 0, attackBonus: 0, armorTip: false }));
 }
@@ -37,10 +36,11 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
   const maxHp = Math.ceil(def.hp * difficulty.numerator / difficulty.denominator);
   const maxArmor = Math.ceil(def.armor * difficulty.numerator / difficulty.denominator);
   state.boss = { id: bossId, anchor: def.anchor, hp: maxHp, maxHp, armor: maxArmor, maxArmor, nextPattern: 1, lastPattern: null, combatCount: 0 };
-  if (freshArmy) state.units = initialUnits();
+  if (freshArmy) state.units = initialUnits(state);
   else for (const unit of state.units) {
     unit.square = unit.hp > 0 ? unit.startSquare : null;
     unit.activated = false; unit.firstMove = unit.type === 'P' && unit.hp > 0;
+    delete unit.burn;
     unit.shield = 0; unit.invulnerable = 0; unit.attackBonus = 0; unit.armorTip = false;
   }
   state.phase = 'army'; state.round = 1; state.focus = 3; state.fire = [];
@@ -61,6 +61,8 @@ export function createGame(options: CreateOptions = {}): GameState {
   ensure(HUNT_BOSSES.includes(boss), 'invalid-boss');
   ensure(bossDifficulties(boss).includes(difficulty), 'invalid-difficulty');
   ensure(['hunt', 'campaign', 'practice'].includes(mode), 'invalid-mode');
+  if (options.formation !== undefined) ensure(mode === 'hunt' && boss === 'pulsar' && validDraft(options.formation, difficulty), 'invalid-formation');
+  const formation = mode === 'hunt' ? options.formation ?? huntFormation(boss, difficulty) : undefined;
   const deck = options.deck ?? BASE_DECK;
   ensure(validateDeck(deck).length === 0, 'invalid-deck');
   ensure(options.coop === undefined || typeof options.coop === 'boolean', 'invalid-coop');
@@ -70,6 +72,7 @@ export function createGame(options: CreateOptions = {}): GameState {
   const seed = options.seed ?? 1;
   ensure(typeof seed === 'string' || (typeof seed === 'number' && Number.isFinite(seed)), 'invalid-seed');
   const state: GameState = {
+    ...(formation ? { formation: [...formation] } : {}),
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
     campaignIndex: 0, units: [], boss: { id: boss, anchor: 0, hp: 1, maxHp: 1, armor: 0, maxArmor: 0, nextPattern: 1, lastPattern: null, combatCount: 0 },
     intent: emptyIntent(), fire: [], commands: 3, commandIndex: 0, slotTransferred: false, focus: 3, hand: [], discard: [], selectedDeck: [...deck],
@@ -199,7 +202,7 @@ export function legalCardActions(state: GameState, cardId: CardId, actor: Actor 
     || CARDS[cardId].cost > state.focus || !actorExists(state, actor) || actor !== getLeader(state)) return [];
   const alive = living(state), nonKings = alive.filter(u => u.type !== 'K'), unused = available(state);
   const make = (targets?: string[], extra?: Partial<Extract<Action, { type: 'card' }>>): Extract<Action, { type: 'card' }> => ({ type: 'card', cardId, ...(targets ? { targets } : {}), ...extra });
-  if (cardId === 'bandage') return nonKings.filter(u => u.hp < u.maxHp).map(u => make([u.id]));
+  if (cardId === 'bandage') return alive.filter(u => u.burn || (u.type !== 'K' && u.hp < u.maxHp)).map(u => make([u.id]));
   if (cardId === 'stone-skin') return alive.filter(u => u.shield < 2).map(u => make([u.id]));
   if (cardId === 'sharp-edge' || cardId === 'armor-tip') return state.commands > 0 && (cardId !== 'armor-tip' || state.boss.armor > 0) ? unused.map(u => make([u.id])) : [];
   if (cardId === 'focus') return state.focus < 5 ? [make()] : [];
@@ -265,7 +268,9 @@ function executeCard(state: GameState, action: Extract<Action, { type: 'card' }>
   state.hand = state.hand.filter(c => c !== id); state.discard.push(id);
   state.events.push({ type: 'card', cardId: id });
   if (id === 'bandage' || id === 'hospital') for (const u of targets) {
-    const amount = Math.min(2, u.maxHp - u.hp); u.hp += amount;
+    if (id === 'bandage') delete u.burn;
+    const amount = u.type === 'K' ? 0 : Math.min(2, u.maxHp - u.hp);
+    u.hp += amount;
     state.events.push({ type: 'heal', unitId: u.id, amount });
   } else if (id === 'stone-skin' || id === 'formation') for (const u of targets) {
     const shield = id === 'stone-skin' ? 2 : 3;
@@ -318,6 +323,7 @@ function nextRound(state: GameState): void {
 
 function endPhase(state: GameState): void {
   ensure(state.secret, 'private-state-required');
+  resolveEclipse(state);
   resolveResponse(state);
   if (state.phase === 'finished' || state.phase === 'camp') return;
   if (state.roundLimit !== null && state.round >= state.roundLimit) {
@@ -422,6 +428,7 @@ export function editPractice(state: GameState, patch: PracticePatch): GameState 
     if (change.square !== undefined) unit!.square = change.square;
     if (unit!.hp <= 0) unit!.square = null;
     else if (unit!.square === null) unit!.square = unit!.startSquare;
+    delete unit!.burn;
     unit!.activated = false; unit!.firstMove = false; unit!.shield = 0; unit!.invulnerable = 0; unit!.attackBonus = 0; unit!.armorTip = false;
   }
   if (patch.boss) Object.assign(next.boss, patch.boss);
@@ -464,12 +471,18 @@ function validateStateUnchecked(value: unknown): string[] {
     || (s.mode === 'tutorial' && (s.coop || !s.assisted || s.bossCardsEnabled || s.roundLimit !== null))) errors.push('tutorial-only');
   if (!bossCells(s.boss).length || !integer(s.boss.hp, 0, s.boss.maxHp) || !integer(s.boss.armor, 0, s.boss.maxArmor)
     || !integer(s.boss.maxHp, 1, 100) || !integer(s.boss.maxArmor, 0, 100) || !integer(s.boss.nextPattern, 1, 3) || !integer(s.boss.combatCount, 0, 3)) errors.push('invalid-boss');
-  if (!Array.isArray(s.units) || s.units.length !== 8 || new Set(s.units.map(u => u.id)).size !== 8) return [...errors, 'invalid-units'];
+  if (s.formation !== undefined) {
+    if (s.mode !== 'hunt' || s.boss.id === 'sentinel' || !Array.isArray(s.formation)) return [...errors, 'invalid-formation'];
+    const expected = huntFormation(s.boss.id, s.difficulty);
+    if (s.boss.id === 'pulsar' ? !validDraft(s.formation, s.difficulty) : expected.length !== s.formation.length || !expected.every(id => s.formation!.includes(id))) return [...errors, 'invalid-formation'];
+  }
+  const homes = formationHomes(s.formation, s.coop && s.boss.id === 'pulsar');
+  if (!Array.isArray(s.units) || s.units.length !== homes.length || new Set(s.units.map(u => u.id)).size !== homes.length) return [...errors, 'invalid-units'];
   const occupied = new Set<number>();
   for (const u of s.units) {
-    const initial = INITIAL.find(row => row[0] === u.id);
+    const initial = homes.find(row => row[0] === u.id);
     if (!initial || !Object.keys(UNIT_HP).includes(u.type) || u.maxHp !== UNIT_HP[u.type] || !integer(u.hp, 0, u.maxHp) || u.owner !== initial[3] || u.startSquare !== initial[2]) { errors.push('invalid-unit'); continue; }
-    if ((u.type === 'K') !== (u.id === 'king') || !integer(u.shield, 0, 3) || !integer(u.invulnerable, 0, 2) || !integer(u.attackBonus, 0, 1) || typeof u.activated !== 'boolean' || typeof u.firstMove !== 'boolean' || typeof u.armorTip !== 'boolean') errors.push('invalid-unit');
+    if ((u.burn !== undefined && (s.boss.id !== 'pulsar' || u.hp <= 0 || !integer(u.burn, 1, 2))) || (u.type === 'K') !== (u.id === 'king') || !integer(u.shield, 0, 3) || !integer(u.invulnerable, 0, 2) || !integer(u.attackBonus, 0, 1) || typeof u.activated !== 'boolean' || typeof u.firstMove !== 'boolean' || typeof u.armorTip !== 'boolean') errors.push('invalid-unit');
     if (u.hp > 0) {
       if (!isSquare(u.square) || occupied.has(u.square) || bossCells(s.boss).includes(u.square)) errors.push('overlapping-position');
       else occupied.add(u.square);
@@ -494,6 +507,7 @@ function validateStateUnchecked(value: unknown): string[] {
   if (!s.intent || !Array.isArray(s.intent.steps) || s.intent.steps.length > 8 || typeof s.intent.rest !== 'boolean'
     || !s.intent.name || typeof s.intent.name.ru !== 'string' || typeof s.intent.name.en !== 'string') errors.push('invalid-intent');
   else for (const step of s.intent.steps) if (!['move', 'rays', 'area', 'fire'].includes(step.kind) || !Array.isArray(step.cells) || !step.cells.every(isSquare)
+    || (step.ignites !== undefined && (step.ignites !== true || s.boss.id !== 'pulsar' || !['rays','area'].includes(step.kind)))
     || !integer(step.damage, 0, s.boss.id === 'pulsar' ? 7 : 3) || (step.path && (!step.path.every(isSquare) || step.path.some(anchor => !bossCells({ ...s.boss, anchor }).length)))
     || (step.rays && !step.rays.every(r => Array.isArray(r) && r.every(isSquare)))) errors.push('invalid-intent');
   if (s.secret !== null) {
