@@ -61,6 +61,15 @@ test('Proof guest launch retains a campaign while the player practises and reloa
   await expect(page.getByRole('button', { name: 'Меню' })).toBeEnabled();
   await page.getByRole('button', { name: /^E4 · Пресс/ }).click();
   await expect(page.getByRole('heading', { name: 'Ада здесь' })).toBeVisible();
+  await page.getByRole('button', { name: 'Следующая форма' }).click();
+  await page.getByRole('button', { name: 'Развернуть карту' }).click();
+  await page.getByRole('button', { name: /^Мостик/ }).click();
+  await page.getByRole('button', { name: /^E1 · можно пойти/ }).click();
+  // Select the next operator while the rook is still resolving its move.
+  await page.getByRole('button', { name: 'Лев', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Лев', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^C2 · можно пойти/ }).click();
+  await expect(page.getByRole('button', { name: /^C2 · Лев/ })).toBeVisible();
   expect(requests.some(r => r.path === '/auth/login' || r.path.startsWith('/rooms/'))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

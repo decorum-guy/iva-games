@@ -3,9 +3,10 @@ import forme from './sound/forme.mp3';
 import roller from './sound/roller.mp3';
 import crossing from './sound/crossing.mp3';
 import metal from './sound/type.mp3';
-import lever from './sound/lever.mp3';
+import lever from './sound/lever.mp3?no-inline';
 import wood from './sound/wood.mp3';
-// Original score and press foley. The short envelopes leave space between impressions.
+const chapterMusic: Record<string, string> = { chapter0: slip, chapter1: forme, chapter2: roller, ending: crossing };
+// Each chapter shares a single breath between its illustration and the composing frame.
 export type Cue = 'page' | 'step' | 'leap' | 'lift' | 'hit' | 'collect' | 'print' | 'lost' | 'ending';
 class PressAudio {
   private ctx?: AudioContext;
@@ -17,7 +18,7 @@ class PressAudio {
   private track?: { source: AudioBufferSourceNode; gain: GainNode };
   private buffers = new Map<string, Promise<AudioBuffer>>();
   private serial = 0;
-  private timer?: ReturnType<typeof setTimeout>;
+  private scoredSequence = -1;
   private noise?: AudioBuffer;
   unlock() {
     try {
@@ -42,6 +43,7 @@ class PressAudio {
       for (const path of [metal, lever, wood])
         if (!this.buffers.has(path)) void this.buffer(path).catch(() => {});
       this.ambience();
+      this.startScore();
     } catch {
       /* Silent play is fully supported. */
     }
@@ -58,7 +60,11 @@ class PressAudio {
           if (!r.ok) throw Error('audio load');
           return r.arrayBuffer();
         })
-        .then((data) => this.ctx!.decodeAudioData(data));
+        .then((data) => this.ctx!.decodeAudioData(data))
+        .catch((error: unknown) => {
+          this.buffers.delete(url);
+          throw error;
+        });
       this.buffers.set(url, cached);
     }
     return cached;
@@ -67,43 +73,50 @@ class PressAudio {
     if (this.mode === mode) return;
     const c = this.ctx;
     this.mode = mode;
-    const sequence = ++this.serial;
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    this.serial++;
     if (c && this.track) {
       const { gain, source } = this.track;
       gain.gain.cancelScheduledValues(c.currentTime);
-      gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.11);
+      gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.26);
       try {
-        source.stop(c.currentTime + 0.55);
+        source.stop(c.currentTime + 1.4);
       } catch {
         /* Already ended. */
       }
       this.track = undefined;
     }
     this.ambience();
-    if (!c || !this.master || mode === 'quiet' || mode === 'proof' || mode === 'lost') return;
-    const path = mode === 'ending' ? crossing : mode === 'scene' ? slip : mode === 'board2' ? roller : forme;
+    this.startScore();
+  }
+  private startScore() {
+    const c = this.ctx;
+    const sequence = this.serial;
+    const path = chapterMusic[this.mode];
+    if (!c || !this.master || !path || document.hidden || this.scoredSequence === sequence) return;
+    this.scoredSequence = sequence;
+    const ending = this.mode === 'ending';
     const play = async () => {
       try {
         const buf = await this.buffer(path);
-        if (sequence !== this.serial || document.hidden) return;
+        if (sequence !== this.serial) return;
+        if (document.hidden) {
+          this.scoredSequence = -1;
+          return;
+        }
         const source = c.createBufferSource(),
           gain = c.createGain();
         source.buffer = buf;
-        gain.gain.value = mode === 'scene' ? 0.78 : mode === 'ending' ? 1.0 : 0.82;
+        gain.gain.value = ending ? 1 : 0.9;
         source.connect(gain).connect(this.master!);
         this.track = { source, gain };
         source.onended = () => {
           source.disconnect();
           gain.disconnect();
           if (this.track?.source === source) this.track = undefined;
-          if (sequence === this.serial && mode.startsWith('board'))
-            this.timer = setTimeout(() => void play(), mode === 'board2' ? 1250 : 3200);
         };
-        source.start(c.currentTime + (mode === 'ending' ? 0.6 : 0.16));
+        source.start(c.currentTime + (ending ? 0.45 : 0.05));
       } catch {
-        /* Interaction and the rest of the mix survive an unavailable asset. */
+        if (sequence === this.serial) this.scoredSequence = -1;
       }
     };
     void play();
@@ -122,7 +135,7 @@ class PressAudio {
       this.bed.connect(filter).connect(this.swell).connect(this.master);
       this.bed.start();
     }
-    this.swell!.gain.setTargetAtTime(this.mode.startsWith('board') ? 0.021 : 0, c.currentTime, 0.55);
+    this.swell!.gain.setTargetAtTime(this.mode.startsWith('chapter') ? 0.015 : 0, c.currentTime, 0.55);
   }
   private sample(url: string, gain: number, rate: number, delay = 0) {
     const c = this.ctx;
@@ -204,7 +217,6 @@ class PressAudio {
     if (k === 'step' || k === 'leap' || k === 'lift') {
       this.sample(k === 'leap' ? wood : metal, k === 'lift' ? 0.55 : 0.38, k === 'leap' ? 1.12 : 0.9, 0.22);
       this.rub(900, 0.11, 0.16);
-      this.tone(k === 'leap' ? 380 : 215, 0.12, 0.22, 'sine', 0.1, 0.005, 105);
       this.rub(k === 'lift' ? 2600 : 1900, 0.09, 0.16, 0.12);
     }
     if (k === 'hit' || k === 'lost') {
@@ -212,7 +224,8 @@ class PressAudio {
       this.tone(115, 0.38, 0.35, 'triangle', 0, 0.009, 47);
     }
     if (k === 'collect') {
-      [330, 495, 660].forEach((v, i) => this.tone(v, 0.45, 0.16, 'sine', i * 0.09));
+      this.rub(2800, 0.18, 0.27);
+      this.rub(1250, 0.24, 0.19, 0.12);
     }
     if (k === 'print') {
       this.sample(lever, 0.68, 0.78, 0.08);

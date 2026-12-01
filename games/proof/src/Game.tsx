@@ -46,7 +46,18 @@ function Paper({ s, lang }: { s: State; lang: Lang }) {
   const t = (ru: string, en: string) => (lang === 'ru' ? ru : en),
     done = s.phase === 'ending',
     items = done ? s.edition : s.chapter === 2 ? [...s.edition, ...s.found] : s.found;
-  const place = items.includes('laundry') ? tr(lang, evidence.laundry) : tr(lang, evidence.foundry);
+  const landing = items.includes('laundry')
+    ? t('у сходней прачечной', 'at the washhouse gangway')
+    : t('у ступеней литейной', 'at the foundry steps');
+  const dispatch = items.includes('seal')
+    ? t(
+        `Катеру предписано вернуться. Забрать людей ${landing}.`,
+        `The launch is ordered back. Pick up survivors ${landing}.`,
+      )
+    : t(
+        `Ада оставила на этом листе отпечаток пальца. Ждём катер ${landing}.`,
+        `Ada left her thumbprint on this page. Meet us ${landing}.`,
+      );
   return (
     <article className={'pf-paper ' + (done ? 'pf-frontpage' : '')}>
       <header>
@@ -77,21 +88,7 @@ function Paper({ s, lang }: { s: State; lang: Lang }) {
             </span>
           ))}
       </div>
-      <p>
-        {done
-          ? (items.includes('seal')
-              ? t(
-                  'Катеру предписано вернуться. Место высадки — ',
-                  'The launch is ordered back. Make for the ',
-                )
-              : t(
-                  'Мы видели огонь на берегу. Просим подойти. Место высадки — ',
-                  'We saw a lamp on shore. Come alongside at the ',
-                )) +
-            place +
-            '.'
-          : tr(lang, printed(s))}
-      </p>
+      <p>{done ? dispatch : tr(lang, printed(s))}</p>
       {s.chapter === 1 && !done && (
         <div className="pf-route-reward">
           {s.found.includes('laundry')
@@ -165,7 +162,8 @@ export default function Game() {
     return () => window.removeEventListener('storage', sync);
   }, [practice]);
   useEffect(() => {
-    sound.scene(view === 'game' ? (s.phase === 'board' ? 'board' + s.chapter : s.phase) : 'quiet');
+    const composing = s.phase === 'scene' || s.phase === 'board';
+    sound.scene(view === 'game' ? (composing ? 'chapter' + s.chapter : s.phase) : 'quiet');
   }, [view, s.phase, s.chapter]);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -407,10 +405,7 @@ export default function Game() {
               max="1"
               step=".05"
               value={settings.volume}
-              onChange={(e) => {
-                setSettings({ ...settings, volume: Number(e.target.value) });
-                sound.cue('step');
-              }}
+              onChange={(e) => setSettings({ ...settings, volume: Number(e.target.value) })}
             />
             <output>{Math.round(settings.volume * 100)}%</output>
           </label>

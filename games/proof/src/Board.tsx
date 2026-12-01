@@ -41,7 +41,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
     return at !== null && (dangerCells.has(at) || roll.includes(at));
   });
   function select(who: Role) {
-    if (locked) return;
+    // Choosing the next operator is safe while the previous piece is landing.
     setRole(who);
     setNotice('');
     arm(false);
@@ -127,6 +127,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
           </div>
           <div
             className={'pf-grid ' + (models ? 'pf-has-models' : '')}
+            aria-busy={locked}
             role="group"
             aria-label={t('Тактическая доска', 'Tactical board')}
           >
@@ -157,6 +158,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
                   type="button"
                   className={classes}
                   key={n}
+                  aria-disabled={locked}
                   aria-label={[
                     coord(n),
                     label,
