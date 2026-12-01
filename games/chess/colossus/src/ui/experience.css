@@ -459,6 +459,41 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
  .end-button { min-height:36px; font-size:.8125rem; }
 }
 
+/* Reserve room in each card tray for the cost seal straddling the frame. */
+.hand-section, .card-collection {
+  --cost-diameter: 24px;
+  --cost-gutter: calc(var(--cost-diameter) / 2 + 3px);
+}
+.relic-card.ability-card { overflow: visible; }
+.ability-card .card-grain { border-radius: inherit; }
+.ability-card .card-price {
+  top: -1px;
+  left: -1px;
+  transform: translate(-50%, -50%);
+  width: var(--cost-diameter);
+  height: var(--cost-diameter);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: #172d35;
+  border-color: var(--card-frame);
+}
+.hand-section .hand-cards, .card-collection:has(.ability-card) {
+  padding-top: var(--cost-gutter);
+  padding-left: var(--cost-gutter);
+  gap: var(--cost-gutter);
+  scroll-padding-left: var(--cost-gutter);
+}
+.collection-modal .card-collection:has(.ability-card) { row-gap: calc(var(--cost-gutter) + 2px); }
+@media (max-width:760px), (max-height:620px) {
+  .hand-section, .card-collection { --cost-diameter: 20px; }
+  .battle-layout .hand-section { height: calc(var(--hand-height) + 11px); }
+}
+@media (max-width:760px) and (max-height:680px) {
+  .hand-section .ability-card.compact { justify-content: center; }
+  .hand-section .ability-card .card-illustration { flex-shrink: 1; min-height: 0; }
+  .hand-section .ability-card .card-name { flex-shrink: 0; min-height: 0; }
+}
+
 @media (max-height:680px) {
  .battle-layout .tutorial-banner { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:3px 6px; padding:4px 7px; }
  .tutorial-banner>div { display:contents; }
