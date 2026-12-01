@@ -149,7 +149,7 @@ if (kind === 'platform') {
   assert.equal(process.env.TELEGRAM_AUTH_ENABLED, 'false');
   assert.equal(process.env.TELEGRAM_ENABLED, 'false');
   const catalogue = await (await get('/api/platform/v1/games')).json();
-  assert.ok(catalogue.games.some(game => game.gameId === 'platform-lab' && game.status === 'available'));
+  assert.ok(!catalogue.games.some(game => game.gameId === 'platform-lab'), 'The Practice Table is internal in production');
   assert.ok(catalogue.games.some(game => game.gameId === 'district' && game.status === 'available' && game.supportsBots && game.maxPlayers === 4));
   for (const registered of chess) assert.ok(catalogue.games.some(game => game.gameId === registered.gameId && game.collectionId === 'chess'), `Missing registered game: ${registered.gameId}`);
   const district = catalogue.games.find(game => game.gameId === 'district');

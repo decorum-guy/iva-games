@@ -34,6 +34,7 @@ test('registers through the Telegram code and opens the profile on a narrow scre
   await page.getByLabel('Имя пользователя').fill('iva_user');
   await page.getByLabel('Как вас называть').fill('Iva');
   await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  await page.locator('.library-account-menu summary').click();
   await page.getByRole('link', { name: 'Мой профиль' }).click();
   await expect(page.getByRole('heading', { name: 'Iva', exact: true })).toBeVisible();
   await expect(page.getByText('Подтверждён', { exact: true })).toBeVisible();

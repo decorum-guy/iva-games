@@ -22,7 +22,7 @@ test('shows the chess collection and opens each game at its own path', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('the production portal points to the chess home and the new REMORSE path', async ({ page }) => {
+test('the production portal keeps the chess catalogue in its own account context and launches REMORSE', async ({ page }) => {
   await page.route('**/api/platform/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/session')) return route.fulfill({ json: { user: null, csrfToken: 'test' } });
@@ -33,9 +33,9 @@ test('the production portal points to the chess home and the new REMORSE path', 
   });
   const portal = `http://127.0.0.1:${process.env.CHESS_HOME_PORTAL_TEST_PORT ?? '5217'}`;
   await page.goto(portal);
-  await expect(page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Шахматы', exact: true }))
-    .toHaveAttribute('href', 'https://chess.iva-games.pro/');
-  await page.goto(`${portal}/chess`);
+  await page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Шахматы', exact: true }).click();
+  await expect(page).toHaveURL(`${portal}/chess`);
+  await expect(page.getByRole('link', { name: 'Войти', exact: true })).toHaveAttribute('href', '/login');
   await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Remorse', exact: true }) }).getByRole('link', { name: 'Играть' }))
     .toHaveAttribute('href', 'https://chess.iva-games.pro/remorse/');
 });

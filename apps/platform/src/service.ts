@@ -353,7 +353,7 @@ export class PlatformService {
   revokeSession(sessionHash: string): void { this.run('DELETE FROM web_sessions WHERE session_hash=?', sessionHash); }
   revokeAllSessions(playerId: string): void { this.run('DELETE FROM web_sessions WHERE player_id=?', playerId); }
   catalogue(): Omit<GameRegistration, 'runtime' | 'normalizeSettings'>[] {
-    return [...this.games.values()].map(game => ({
+    return [...this.games.values()].filter(game => game.listed !== false).map(game => ({
       gameId: game.gameId, collectionId: game.collectionId, title: game.title,
       minPlayers: game.minPlayers, maxPlayers: game.maxPlayers, supportsBots: game.supportsBots,
       rulesVersion: game.rulesVersion, contentVersion: game.contentVersion,
