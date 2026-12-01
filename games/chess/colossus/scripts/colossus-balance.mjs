@@ -27,7 +27,7 @@ const formationMatrix = process.argv.includes('--formations') || holdout;
 const builderMatrix = process.argv.includes('--builder');
 const shadowMatrix = process.argv.includes('--shadows');
 if (shadowMatrix) {
-  configurations.push(...shadowTrials(engine));
+  configurations.push(...shadowTrials(engine, selectedBosses));
 } else if (builderMatrix) {
   configurations.push(...builderTrials(engine, pulsarOnly));
 } else if (formationMatrix) {
@@ -70,6 +70,6 @@ for (const options of configurations) {
   writeFileSync(`${output}/${name}${variant}${shadowVariant}.json`, JSON.stringify(result, null, 2));
   const summary = Object.fromEntries(Object.entries(result).filter(([key]) => !['log', 'finalState'].includes(key)));
   summaries.push(summary);
-  writeFileSync(`${output}/summary${shadowMatrix ? '-shadows' : builderMatrix ? '-builder' : holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
+  writeFileSync(`${output}/summary${shadowMatrix ? '-shadows' + (pulsarOnly ? '-pulsar' : '') : builderMatrix ? '-builder' : holdout ? '-holdout' : formationMatrix ? '-formations' : policy !== 'sdk' ? '-' + policy : ''}.json`, JSON.stringify({ method: 'Real positional transitions: ' + policy + ' policy. Seeded, validated and replayed. No human calibration.', summaries }, null, 2));
   process.stdout.write(`${JSON.stringify(summary)}\n`);
 }

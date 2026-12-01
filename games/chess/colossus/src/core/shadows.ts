@@ -10,11 +10,12 @@ export function shadowThreats(square: number): number[] {
   return [shift(square, -1, -1), shift(square, 1, -1)].filter((cell): cell is number => cell !== null);
 }
 
-/** Only an authoritative, newly started non-Pulsar encounter draws a wave.
+/** Only the authoritative encounter draws a wave. Tutorials place their own shadows.
  * Channels are independent from decks, boss targeting and all prior rounds. */
 export function declareShadows(state: GameState): void {
   if (state.shadowPawns === undefined || !state.secret) return;
   state.shadowPawns = [];
+  if (state.mode === 'tutorial') return;
   const key = `${state.secret.runSeed}/${state.campaignIndex}/${state.boss.id}/${state.round}/shadows`;
   // Mix the hashed channel before scaling to [0,1). Nearby seeds should not yield clusters.
   const roll = (channel: string) => {
@@ -43,7 +44,7 @@ export function declareShadows(state: GameState): void {
 export function validShadows(state: GameState): boolean {
   const pawns = state.shadowPawns;
   if (pawns === undefined) return true;
-  if (state.mode === 'tutorial' || state.boss.id === 'pulsar' || !Array.isArray(pawns)
+  if (!Array.isArray(pawns)
     || pawns.length > SHADOW_CAP[state.difficulty] || new Set(pawns).size !== pawns.length) return false;
   const covered = new Set<number>(), body = bossCells(state.boss);
   for (const cell of pawns) {

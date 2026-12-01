@@ -9,8 +9,8 @@ const text = (ru: string, en: string): Localized => ({ ru, en });
 export const LESSONS: Lesson[] = [
   {
     title: text('Прочитай замысел', 'Read the intention'),
-    text: text('Луч Смотрителя нацелен на e1. Уведи короля на подсвеченную клетку.', 'The Warden’s ray targets e1. Move your king to a highlighted square.'),
-    done: text('Луч прошёл мимо. В охоте так же уходи с сиреневых стрелок теневых пешек. Оставшуюся там фигуру тень может забрать за один ответ.', 'The ray missed. In a hunt, dodge the violet arrows of shadow pawns the same way. A shadow can capture a piece left on an arrow in one response.'),
+    text: text('Королю на e1 угрожают луч Смотрителя и теневая пешка с f2. Уведи короля на подсвеченную клетку.', 'The Warden’s ray and the shadow pawn on f2 both threaten your king on e1. Move the king to a highlighted square.'),
+    done: text('Луч прошёл мимо. Тень на f2 промахнулась и исчезла.', 'The ray missed. The shadow on f2 missed its capture and vanished.'),
   },
   {
     title: text('Сначала броня', 'Break the armor'),
@@ -63,10 +63,13 @@ export function lessonState(index: number, fireComparison = false): GameState {
   if (index === 1) state.boss.anchor = 35; // d5
   state.boss.armor = index === 1 ? 4 : 0;
   state.intent = teachingIntent();
-  if (index === 0) state.intent = {
-    ...teachingIntent(), name: text('Луч по вертикали e', 'Ray down the e-file'),
-    steps: [{ kind: 'rays', label: text('Луч на 2', 'Ray of 2'), cells: [36, 28, 20, 12, 4], rays: [[36, 28, 20, 12, 4]], damage: 2 }],
-  };
+  if (index === 0) {
+    state.shadowPawns = [13]; // f2 threatens the king on e1.
+    state.intent = {
+      ...teachingIntent(), name: text('Луч по вертикали e', 'Ray down the e-file'),
+      steps: [{ kind: 'rays', label: text('Луч на 2', 'Ray of 2'), cells: [36, 28, 20, 12, 4], rays: [[36, 28, 20, 12, 4]], damage: 2 }],
+    };
+  }
   if (index === 3) state.intent = {
     ...teachingIntent(), name: fireComparison ? text('Огонь по вертикали e', 'Fire down the e-file') : text('Луч по вертикали e', 'Ray down the e-file'),
     steps: fireComparison
@@ -96,7 +99,7 @@ export function lessonGuidance(index: number, state: GameState, fireComparison =
   if (state.phase !== 'finished' && state.mode === 'tutorial') {
     if (index === 0) {
       if (!unit(state, 'king').activated) keep = action => action.type === 'move' && action.unitId === 'king' && !previewResponse(applyAction(state, action)).damage.king;
-      else { message = text('Король вне луча. Нажми «Ответ босса».', 'Your king is outside the ray. Press Boss response.'); keep = action => action.type === 'end'; }
+      else { message = text('Король в безопасности. Нажми «Ответ босса».', 'Your king is safe. Press Boss response.'); keep = action => action.type === 'end'; }
     } else if (index === 1) {
       const queen = unit(state, 'queen');
       if (state.boss.armor > 0) keep = a => a.type === 'attack' && a.unitId === 'rook';
