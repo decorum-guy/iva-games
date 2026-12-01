@@ -1,5 +1,11 @@
 # Iva Games — latest project direction
 
+## Public infrastructure details — 1 December 2026
+
+The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.
+
+Preserve the accepted release and existing access controls. Reading a private configuration does not authorize publishing its values. Ordinary file redaction does not erase old commits, PR references, other branches or third-party clones; report that limit accurately. See [the redaction record](docs/iva-games/PUBLIC_INFRASTRUCTURE_REDACTION_2026_12_01.md).
+
 ## Shift and Test Bench — authorized completion and release, 29 November 2026
 
 The owner assigned this coordinator to complete **Shift** and **Test Bench** through rigorous game acceptance and the existing main/CI/deploy pipeline, with an intended 5–6 hour working window. Use real subagents; models/graphics are assigned to **GPT-6 Astra**. The coordinator also works directly and personally checks delegated results. Knock First belongs to another agent; do not resume the stopped historical Terra assignment or change the other unpublished games as part of this release.
@@ -76,7 +82,7 @@ The owner requested Telegram-only production accounts on 26 November 2026. The p
 
 ## Previous activation: new VPS, SSH and owner-managed DNS
 
-On 26 November 2026 the owner requested the local activation prompt with placeholders for the new VPS IP and initial root password. The local executor is authorized to configure the supplied VPS, project-specific SSH keys and Apple Keychain, move SSH from 22 to **2233** (the support-recommended example), verify an independent connection, then disable password/keyboard-interactive access and close 22. Prepare rollback and preserve the old live session until replacement access is verified. Account for ssh.socket, effective sshd configuration, persistent firewall rules and fail2ban on the selected port. Use a separate tested sudo administrator before disabling SSH root login; rotate the initial root password and store recovery credentials in Keychain. The Mac private key remains a protected file; Keychain stores its passphrase.
+On 26 November 2026 the owner requested the local activation prompt with placeholders for the new VPS IP and initial root password. The local executor is authorized to configure the supplied VPS, project-specific SSH keys and Apple Keychain, move SSH from 22 to the owner-selected port recorded in private SSH configuration, verify an independent connection, then disable password/keyboard-interactive access and close 22. Prepare rollback and preserve the old live session until replacement access is verified. Account for ssh.socket, effective sshd configuration, persistent firewall rules and fail2ban on the selected port. Use a separate tested sudo administrator before disabling SSH root login; rotate the initial root password and store recovery credentials in Keychain. The Mac private key remains a protected file; Keychain stores its passphrase.
 
 The owner will change DNS personally later. Do not edit registrar records. Install a real persistent systemd activation service/timer on the supplied VPS that waits for **both iva-games.pro and chess.iva-games.pro**, checks A/CNAME and any AAAA, verifies required application/SMTP readiness, and activates a pinned accepted release once. Preserve ACME state and avoid repeated Caddy/container restarts. The activation handler and deployment updates share a lock and readiness gate. A waiting timer is not evidence of a live site or external browser acceptance.
 
