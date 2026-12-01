@@ -14,7 +14,6 @@ jobs:
     timeout-minutes: 110
     env:
       BASE: 0dc3c5f07c234b2f805084c8f9499db5e3c97a31
-      REVIEW_DIR: ${{ runner.temp }}/blind-review
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
       PIP_NO_CACHE_DIR: '1'
@@ -29,7 +28,8 @@ jobs:
         run: |
           git merge-base --is-ancestor "$BASE" HEAD
           git diff --exit-code "$BASE" HEAD -- . ':(exclude).github/workflows/proof-audio-review.yml' ':(exclude)scripts/proof-audio-review'
-          mkdir -p "$REVIEW_DIR"
+          echo "REVIEW_DIR=$RUNNER_TEMP/blind-review" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/blind-review"
           free -h
           df -h .
           echo "Target $BASE on standard public Linux x64"
