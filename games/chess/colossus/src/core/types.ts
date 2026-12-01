@@ -110,6 +110,8 @@ export interface BossDefinition {
 export interface DeploymentPiece { type: UnitType; square: number }
 
 export interface CreateOptions {
+  /** Optional switch for deterministic balance controls. */
+  shadowPawns?: boolean;
   deployment?: DeploymentPiece[];
   formation?: string[];
   boss?: HuntBossId;
@@ -152,6 +154,8 @@ export interface SecretState {
 }
 
 export interface GameState {
+  /** Squares occupied until the next boss reply. Older encounters omit this field. */
+  shadowPawns?: number[];
   /** Original purchased army and home squares, retained through movement and promotion. */
   deployment?: DeploymentPiece[];
   /** Home slots chosen for this hunt. Older saves and campaigns use the classic army. */

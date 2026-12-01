@@ -4,11 +4,13 @@ import { suggestAction } from './search';
 
 export { bossDifficulties, huntFormation, BOSSES, bossCells, BUILDER_PRICES, BUILDER_CAPS, builderBudget, BUILDER_MAX_PURCHASES, builderCanPlace } from '../core';
 export const balanceBosses = HUNT_BOSSES;
-export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; armyCards?: boolean; deployment?: DeploymentPiece[]; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign' | 'builder'; policy?: 'sdk' | 'reckless' | 'random' }
+export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; shadowPawns?: boolean; armyCards?: boolean; deployment?: DeploymentPiece[]; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign' | 'builder'; policy?: 'sdk' | 'reckless' | 'random' }
 export function playBalanceGame(options: BalanceOptions) {
   const initial = createGame({ ...options, mode: options.mode ?? 'hunt' });
   let state = initial;
   const allowAction = options.armyCards === false ? (a: Action) => a.type !== 'card' : undefined;
+  const shadows = { waves: 0, pawns: 0, captures: 0, kingHits: 0, kingHpLost: 0 };
+  let countedWave = 0;
   let ignitions = 0, burnsCleansed = 0;
   let eclipse: string | null = null;
   let randomState = (options.seed || 1) >>> 0;
@@ -17,6 +19,11 @@ export function playBalanceGame(options: BalanceOptions) {
   const fail = (errors: string[], s: GameState) => { if (errors.length) throw new Error(`Invalid state at revision ${s.revision}: ${errors.join(',')}`); };
   for (let i = 0; i < (options.maxActions ?? 240) && state.phase !== 'finished'; i++) {
     fail(validateState(state), state);
+    if (state.shadowPawns?.length && countedWave !== state.round) {
+      shadows.waves++;
+      shadows.pawns += state.shadowPawns.length;
+      countedWave = state.round;
+    }
     // Deliberately weak control policy: no cards, no threat forecast, only immediate damage and approach.
     // It measures whether carelessly walking into an announced attack has consequences.
     const result = options.policy === 'reckless' ? reckless(state) : options.policy === 'random' ? randomChoice(state, random) : suggestAction(state, { maxDepth: 2, maxNodes: options.nodeCap ?? 300, maxTimeMs: Infinity, temperature: 0 }, allowAction);
@@ -25,6 +32,13 @@ export function playBalanceGame(options: BalanceOptions) {
     if (action.type === 'card' && action.cardId === 'bandage'
       && state.units.some(unit => unit.burn && action.targets?.includes(unit.id))) burnsCleansed++;
     state = applyAction(state, action, getActiveActor(state));
+    for (const event of state.events) {
+      if (event.key === 'shadow-capture') shadows.captures++;
+      if (event.key === 'shadow-king') {
+        shadows.kingHits++;
+        shadows.kingHpLost += event.amount ?? 0;
+      }
+    }
     ignitions += state.events.filter(event => event.key === 'ignited').length;
     const pulse = state.events.find(event => event.type === 'eclipse');
     if (pulse?.key) eclipse = pulse.key;
@@ -39,6 +53,7 @@ export function playBalanceGame(options: BalanceOptions) {
     bossHp: state.boss.hp, bossArmor: state.boss.armor, kingHp: state.units.find(u => u.type === 'K')!.hp,
     survivors: state.units.filter(u => u.hp > 0).length, bossCardsPlayed: state.bossDiscard.length,
     depths: log.reduce<Record<string, number>>((r, e) => { r[e.depth] = (r[e.depth] ?? 0) + 1; return r; }, {}),
+    ...(options.shadowPawns === undefined ? {} : { shadows }),
     ignitions, burnsCleansed, eclipse,
     armyCardsPlayed: log.filter(entry => entry.action.type === 'card').length,
     movesPlayed: log.filter(entry => entry.action.type === 'move').length,

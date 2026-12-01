@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { bossCells, squareName, BOSSES } from '../core';
+import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
 import { battleFeedback } from './battleFeedback';
-import { boardMarker, nextBoardSquare, squareLabel } from './boardHelpers';
+import { boardMarker, bossThreatAt, nextBoardSquare, shadowSources, squareLabel } from './boardHelpers';
 import type { BoardProps } from './boardHelpers';
 import './board.css';
 
@@ -49,8 +49,9 @@ export function Board2D(p: BoardProps) {
             const sq = (7 - row) * 8 + file;
             const unit = p.state.units.find(u => u.square === sq);
             const target = p.targets.includes(sq), attack = p.attackTargets.includes(sq);
-            const threat = p.preview?.threatenedCells.includes(sq), fire = p.state.fire.includes(sq);
+            const threat = bossThreatAt(p, sq), fire = p.state.fire.includes(sq);
             return <button type="button" role="gridcell" key={sq} data-square={squareName(sq)} aria-colindex={file + 1}
+              data-shadow-pawn={p.state.shadowPawns?.includes(sq) || undefined} data-shadow-threat={shadowSources(p.state, sq).length > 0 || undefined}
               aria-label={squareLabel(p, sq)} aria-selected={unit?.id === p.selected} tabIndex={focus === sq ? 0 : -1}
               className={['square', (7 - row + file) % 2 ? 'light' : 'dark', target ? 'legal' : '', attack ? 'attack-target' : '', threat ? 'threat' : '', fire ? 'burning' : '', unit?.id === p.selected ? 'unit-selected' : '', body.includes(sq) ? 'boss-square' : '', p.guideSquares?.includes(sq) ? 'guide-square' : ''].join(' ')}
               onFocus={() => setFocus(sq)} onClick={() => !p.disabled && p.onSquare(sq)}
@@ -63,10 +64,19 @@ export function Board2D(p: BoardProps) {
               }}>
               {(threat || fire) && <span className="threat-pattern" aria-hidden="true"/>}
               {eclipseCells?.includes(sq) && <span className="eclipse-afterimage" aria-hidden="true"/>}
+              {p.state.shadowPawns?.includes(sq) && <span className="flat-shadow-pawn" aria-hidden="true"><PieceIcon kind="P"/></span>}
               {fire && <span className="flat-fire" aria-hidden="true">♨</span>}
             </button>;
           })}
         </div>)}
+        {Boolean(p.state.shadowPawns?.length) && <svg className="shadow-arrows" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
+          {p.state.shadowPawns!.flatMap(square => shadowThreats(square).map(target => {
+            const right = target % 8 > square % 8;
+            return <path key={square + '-' + target} data-shadow-arrow={squareName(square) + '-' + squareName(target)}
+              transform={`translate(${(square % 8 + .5) * 100} ${(7.5 - Math.floor(square / 8)) * 100}) rotate(${right ? -45 : 45})`}
+              d="M-3.5 26H3.5V76H14L0 98L-14 76H-3.5Z"/>;
+          }))}
+        </svg>}
         <div className={`flat-boss-footprint ${p.state.intent.rest ? 'resting' : ''} ${p.state.boss.armor === 0 ? 'unarmoured' : ''} ${p.state.boss.hp <= 0 ? 'defeated' : ''}`} style={bossStyle} aria-hidden="true" data-boss={p.state.boss.id}>
           <span className="boss-ground-seal"/>
           <BossIcon id={p.state.boss.id} className="flat-boss" stretch/>
