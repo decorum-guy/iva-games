@@ -116,12 +116,22 @@
 .board-reduced .eclipse-afterimage { animation-timing-function:steps(1,end); }
 
 .board-flat .square[data-shadow-threat] { box-shadow: inset 0 0 0 2px #785091; }
-.flat-shadow-pawn { position:absolute; inset:6%; display:grid; place-items:center; pointer-events:none; }
-.flat-shadow-pawn::before { content:''; position:absolute; inset:62% 7% 3%; border-radius:50%; background:#443050b3; border:1px solid #e6bef4; }
-.flat-shadow-pawn .piece-icon { position:relative; height:100%; width:90%; color:#613879; --piece-highlight:#c4a4dc; --piece-shadow:#281633; --piece-outline:#2d183c; }
-.flat-shadow-pawn .icon-brass { fill:#d5b1e9; stroke:#594366; }
-.flat-shadow-pawn .icon-gem { fill:#eec5ff; stroke:#74448b; }
-.flat-shadow-pawn .icon-engraving { stroke:#dbc6e4; }
+.flat-shadow-pawn { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.shadow-icon { width:92%; height:96%; display:block; overflow:visible; }
+.shadow-flight { position:absolute; z-index:8; width:12.5%; height:12.5%; pointer-events:none; animation:shadow-cross 900ms ease-in-out both; }
+.shadow-flight-arc { position:absolute; inset:0; display:grid; place-items:center; animation:shadow-rise 900ms both; }
+.shadow-flight-arc .shadow-icon { animation:shadow-evaporate 900ms both; }
+.shadow-cinders { position:absolute; inset:12%; opacity:0;
+  background:radial-gradient(circle at 22% 31%, #f9dfff 0 3%, transparent 5%),radial-gradient(circle at 69% 19%, #d2afff 0 3%, transparent 5%),radial-gradient(circle at 47% 60%, #f9dcff 0 3%, transparent 6%),radial-gradient(circle at 77% 76%, #d7b6ff 0 2%, transparent 4%),radial-gradient(ellipse at center,#a484cd80,transparent 65%);
+  animation:shadow-scatter 900ms both; }
+@keyframes shadow-cross { to { transform:translate(var(--flight-x),100%); } }
+@keyframes shadow-rise { 0%,100% { transform:none; } 45% { transform:translateY(-62%); } }
+@keyframes shadow-evaporate { 0%,35% { opacity:1; } 75% { opacity:.28; } 100% { opacity:0; transform:scale(.62); } }
+@keyframes shadow-scatter { 25% { opacity:0; transform:scale(.55); } 62% { opacity:1; } 100% { opacity:0; transform:scale(1.7); } }
+.board-reduced .shadow-flight { animation:none; transform:translate(var(--flight-x),100%); }
+.board-reduced .shadow-flight-arc, .board-reduced .shadow-flight .shadow-icon { animation:none; }
+.board-reduced .shadow-flight .shadow-icon { display:none; }
+.board-reduced .shadow-cinders { animation:none; opacity:.8; }
 .shadow-arrows { position:absolute; inset:0; z-index:2; height:100%; width:100%; pointer-events:none; }
 .shadow-arrows path { fill:#e9c5fa; stroke:#452851; stroke-width:2.5; stroke-linejoin:round; }
 .shadow-intent { margin:8px 0; border-inline-start:3px solid #ba8cd3; padding:6px 10px; background:#66497726; }

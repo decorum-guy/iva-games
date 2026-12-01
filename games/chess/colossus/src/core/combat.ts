@@ -70,8 +70,14 @@ function resolveShadows(state: GameState): void {
   if (!pawns?.length) return;
   state.shadowPawns = [];
   for (const cell of pawns) {
-    const unit = shadowThreats(cell).map(target => unitAt(state, target)).find(Boolean);
-    if (!unit) continue;
+    const targets = shadowThreats(cell);
+    const unit = targets.map(target => unitAt(state, target)).find(Boolean);
+    if (!unit) {
+      // Only a visual destination. Both clients and the forecast see the same diagonal.
+      const to = targets[(state.round + cell) % targets.length];
+      state.events.push({ type: 'move', key: 'shadow-miss', from: cell, to });
+      continue;
+    }
     if (unit.type === 'K') {
       hitUnits(state, [unit], SHADOW_KING_DAMAGE, undefined, 'shadow-king', cell);
     } else {

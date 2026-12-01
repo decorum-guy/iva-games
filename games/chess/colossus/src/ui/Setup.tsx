@@ -36,22 +36,33 @@ export interface SetupProps {
 
 const modeDescriptions = {
   ru: {
-    builder: 'Выбери босса и сложность, затем собери армию на очки и расставь её на доске.',
+    builder: 'Купи фигуры за очки и расставь их перед боем.',
     hunt: 'Один бой с выбранным боссом.',
-    campaign: 'Поход против Регента, Шпиля и Архивариуса с передышками у костра.',
+    campaign: 'Три босса подряд. Между боями — привал у костра.',
     coop: 'Управляйте одной армией вдвоём, по очереди.',
     practice: 'Свободная тренировка с подсказками и редактором поля.',
   },
   en: {
-    builder: 'Choose a boss and difficulty, then spend your points and deploy the army.',
+    builder: 'Buy pieces with points and deploy them before battle.',
     hunt: 'A single battle against your chosen boss.',
-    campaign: 'Face the Regent, Spire and Archivist, with camp stops along the way.',
+    campaign: 'Fight three bosses in sequence, with campfires between battles.',
     coop: 'Share an army and take turns with another commander.',
     practice: 'Train freely with hints and a board editor.',
   },
 };
 
 const menuModes = ['hunt', 'builder', 'campaign', 'coop', 'practice'] as const;
+
+// Grid items share the same cell so the buttons below keep their position
+// across bosses, even after text wraps at a new width or in another language.
+function BossCopy({ id, lang, field }: { id: HuntBossId; lang: Language; field: 'name' | 'description' }) {
+  return <span className="boss-copy-stack">
+    <span>{BOSSES[id][field][lang]}</span>
+    {HUNT_BOSSES.filter(boss => boss !== id).map(boss =>
+      <span key={boss} className="boss-copy-measure" aria-hidden="true" data-copy={BOSSES[boss][field][lang]} />
+    )}
+  </span>;
+}
 
 export function Setup(p: SetupProps) {
   const c = copy[p.lang];
@@ -91,7 +102,8 @@ export function Setup(p: SetupProps) {
   }, []);
 
   const campaign = mode === 'campaign' || mode === 'coop' && coopMode === 'campaign';
-  const levels = bossDifficulties(campaign ? CAMPAIGN_BOSSES[0] : boss);
+  const chosenId = campaign ? CAMPAIGN_BOSSES[0] : boss;
+  const levels = bossDifficulties(chosenId);
   const difficulty = levels.includes(preferredDifficulty) ? preferredDifficulty : levels[0];
   const hunt = mode === 'hunt' || (mode === 'coop' && coopMode === 'hunt');
   const building = mode === 'builder' || mode === 'coop' && coopMode === 'builder';
@@ -102,14 +114,14 @@ export function Setup(p: SetupProps) {
   const ru = p.lang === 'ru';
   const option: CreateOptions = {
     ...(building ? { deployment } : {}),
-    boss: campaign ? CAMPAIGN_BOSSES[0] : boss,
+    boss: chosenId,
     difficulty,
     mode: mode === 'coop' ? coopMode : mode,
     coop: mode === 'coop', deck, bossCards: cards,
   };
   const valid = validateDeck(deck).length === 0;
   const saveNotice = p.saveNotices[slot];
-  const chosen = BOSSES[option.boss ?? boss];
+  const chosen = BOSSES[chosenId];
   useLayoutEffect(() => {
     const button = activeBossButton.current;
     const rail = button?.parentElement;
@@ -140,8 +152,8 @@ export function Setup(p: SetupProps) {
         <BossIcon id={chosen.id} className="setup-monument" />
 
         <div className="setup-boss-name">
-          <h1>{chosen.name[p.lang]}</h1>
-          <p className="setup-boss-description">{chosen.description[p.lang]}</p>
+          <h1><BossCopy id={chosenId} lang={p.lang} field="name" /></h1>
+          <p className="setup-boss-description"><BossCopy id={chosenId} lang={p.lang} field="description" /></p>
           <div className="boss-vitals">
             <span>⬡ {Math.ceil(chosen.armor * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} {c.armour.toLowerCase()}</span>
             <span>♥ {bossMaxHealth(chosen.id, difficulty, building)} HP</span>
@@ -156,7 +168,7 @@ export function Setup(p: SetupProps) {
           onClick={() => setBoss(b.id as HuntBossId)} aria-pressed={chosen.id === b.id} title={b.name[p.lang]}
         >
           <BossIcon id={b.id} /><span>{b.name[p.lang]}</span>
-          {chosen.id === b.id && <span className="selection-check" aria-hidden="true">✓</span>}
+          <span className="selection-check" aria-hidden="true">✓</span>
         </button>)}
       </div>
     </div>
@@ -167,13 +179,14 @@ export function Setup(p: SetupProps) {
       </header>
       <div className="setup-fields">
         <label className="field-label" htmlFor="colossus-mode">{c.mode}</label>
-        <select className="difficulty-select" id="colossus-mode" value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
+        <select className="difficulty-select" id="colossus-mode" aria-describedby="colossus-mode-description" value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
           {menuModes.map(id => <option key={id} value={id}>{c[id]}</option>)}
         </select>
         <label className="field-label" htmlFor="colossus-difficulty">{c.difficulty}</label>
         <select id="colossus-difficulty" className="difficulty-select" value={difficulty} aria-describedby="colossus-difficulty-description" onChange={event => setDifficulty(event.target.value as Difficulty)}>
           {levels.map(id => <option value={id} key={id}>{DIFFICULTIES[id].name[p.lang]}</option>)}
         </select>
+        <p className="mode-description" id="colossus-mode-description">{modeDescriptions[p.lang][mode]}</p>
         <p className="difficulty-explainer" id="colossus-difficulty-description">
           {p.lang === 'ru'
             ? `Команд за раунд — ${DIFFICULTIES[difficulty].commands}. Босс отдыхает после третьей атаки.`
@@ -182,7 +195,6 @@ export function Setup(p: SetupProps) {
       </div>
       <details className="setup-more">
         <summary>{ru ? 'Настроить режим и колоду' : 'Configure mode and deck'}</summary>
-        <p className="mode-description">{modeDescriptions[p.lang][mode]}</p>
       {mode === 'coop' && <div className="coop-choice">
         <div className="segmented" role="group" aria-label={c.coop}>
           <button type="button" className={!network ? 'active' : ''} aria-pressed={!network} onClick={() => setNetwork(false)}>{c.localCoop}</button>
