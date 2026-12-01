@@ -81,6 +81,28 @@ test('local launch, repeat-click/tap and Escape deselection, keyboard, save and 
   expect(size.scrollHeight).toBeLessThanOrEqual(size.height + 1)
 })
 
+test('compact setup, board, powers and match controls fit together without scrolling', async ({ page, context }) => {
+  await preferences(context)
+  for (const [width, height] of [[320, 568], [390, 600], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/overdrive/')
+    const start = page.getByRole('button', { name: 'Start game', exact: true })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.od-setup-links')).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'On one device', exact: true }).click()
+    await start.click()
+    await clickSquare(page, 'e2')
+    for (const region of [page.locator('.od-board-2d'), page.locator('.od-power-switch'), page.locator('.od-match-actions')]) {
+      await expect(region).toBeInViewport({ ratio: 1 })
+    }
+    expect(await page.locator('.od-workbench').evaluate(panel => panel.scrollTop === 0 && panel.scrollHeight <= panel.clientHeight + 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && scrollY === 0)).toBe(true)
+    await clickSquare(page, 'e4')
+    await expect(app(page)).toHaveAttribute('data-turn', '1')
+    await page.evaluate(() => localStorage.removeItem('overdrive-local-v1'))
+  }
+})
+
 test('changing motion preference finishes the current scene without undoing or duplicating its action', async ({ page, context }) => {
   await preferences(context, 'en', null)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -159,6 +181,13 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
     await page.getByLabel('Your name', { exact: true }).fill('Alpha')
     await page.getByRole('button', { name: 'Create room', exact: true }).click()
     await expect(page.locator('.od-lobby input')).toBeVisible()
+    const initialSize = page.viewportSize()!
+    for (const [width, height] of [[320, 568], [844, 390]]) {
+      await page.setViewportSize({ width, height })
+      await expect(page.locator('.od-lobby input')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'I’m ready', exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    await page.setViewportSize(initialSize)
     const invitation = await page.locator('.od-lobby input').inputValue()
     await guest.goto(invitation)
     await guest.getByLabel('Your name', { exact: true }).fill('Beta')

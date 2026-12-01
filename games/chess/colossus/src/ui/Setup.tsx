@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
 import { copy } from './i18n';
@@ -51,6 +51,8 @@ const modeDescriptions = {
   },
 };
 
+const menuModes = ['hunt', 'builder', 'campaign', 'coop', 'practice'] as const;
+
 export function Setup(p: SetupProps) {
   const c = copy[p.lang];
   const [boss, setBoss] = useState<HuntBossId>(p.initial.boss ?? 'regent');
@@ -71,6 +73,7 @@ export function Setup(p: SetupProps) {
   const [coopMode, setCoopMode] = useState<'hunt' | 'campaign' | 'builder'>(p.initial.coop && p.initial.mode !== 'practice' ? p.initial.mode ?? 'hunt' : 'hunt');
   const [bestiary, setBestiary] = useState<HuntBossId | null>(null);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const activeBossButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // A native select may keep :focus-visible after a pointer selection. Track
@@ -107,6 +110,15 @@ export function Setup(p: SetupProps) {
   const valid = validateDeck(deck).length === 0;
   const saveNotice = p.saveNotices[slot];
   const chosen = BOSSES[option.boss ?? boss];
+  useLayoutEffect(() => {
+    const button = activeBossButton.current;
+    const rail = button?.parentElement;
+    if (!button || !rail || rail.scrollWidth <= rail.clientWidth) return;
+    const item = button.getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    if (item.left < bounds.left) rail.scrollBy({ left: item.left - bounds.left });
+    else if (item.right > bounds.right) rail.scrollBy({ left: item.right - bounds.right });
+  }, [chosen.id]);
   const extraDamage = building ? builderPressure(chosen.id, difficulty).extraDamage : 0;
   const startLabel = p.busy ? c.pending : mode === 'coop' && network ? c.createRoom : {
     hunt: p.lang === 'ru' ? 'Начать партию' : 'Start game',
@@ -120,14 +132,15 @@ export function Setup(p: SetupProps) {
   const canContinue = hasCurrent && !(slot === 'practice' ? p.practiceFinished : slot === 'builder' ? p.builderFinished : p.saveFinished);
   const begin = () => { if (!usableDraft) { setEditing(true); return; } if ((slot !== 'normal' ? canContinue : p.hasUnfinishedLocalSave) && !(mode === 'coop' && network)) setReplaceOpen(true); else p.onStart(option, mode === 'coop' && network); };
 
-  return <section className="setup-screen" data-focus-modality={keyboardFocus ? 'keyboard' : 'pointer'}>
-    <div className="setup-scroll">
+  return <>
+  <section className="setup-screen" data-focus-modality={keyboardFocus ? 'keyboard' : 'pointer'}>
     <div className="setup-world">
       <div className="reliquary-ring" aria-hidden="true" />
       <BossIcon id={chosen.id} className="setup-monument" />
 
       <div className="setup-boss-name">
-        <h1>{chosen.name[p.lang]}</h1><p>{chosen.description[p.lang]}</p>
+        <h1>{chosen.name[p.lang]}</h1>
+        <p className="setup-boss-description">{chosen.description[p.lang]}</p>
         <div className="boss-vitals">
           <span>⬡ {Math.ceil(chosen.armor * DIFFICULTIES[difficulty].numerator / DIFFICULTIES[difficulty].denominator)} {c.armour.toLowerCase()}</span>
           <span>♥ {bossMaxHealth(chosen.id, difficulty, building)} HP</span>
@@ -137,20 +150,24 @@ export function Setup(p: SetupProps) {
       </div>
       <div className="boss-choices" role="group" aria-label={p.lang === 'ru' ? 'Противник' : 'Opponent'}>
         {HUNT_BOSSES.map(id => BOSSES[id]).map(b => <button
-          type="button" key={b.id} className={chosen.id === b.id ? 'active' : ''} disabled={campaign}
-          onClick={() => setBoss(b.id as HuntBossId)} aria-pressed={chosen.id === b.id}
+          type="button" key={b.id} ref={chosen.id === b.id ? activeBossButton : undefined} className={chosen.id === b.id ? 'active' : ''} disabled={campaign}
+          onClick={() => setBoss(b.id as HuntBossId)} aria-pressed={chosen.id === b.id} title={b.name[p.lang]}
         >
           <BossIcon id={b.id} /><span>{b.name[p.lang]}</span>
           {chosen.id === b.id && <span className="selection-check" aria-hidden="true">✓</span>}
         </button>)}
       </div>
     </div>
+    <div className="setup-panel">
     <div className="setup-controls">
       <header className="setup-heading">
         <h2>{p.lang === 'ru' ? 'Новая партия' : 'New game'}</h2>
-        {mode !== 'hunt' && <p className="setup-current-mode">{c[mode]} · {modeDescriptions[p.lang][mode]}</p>}
       </header>
-      <div className="difficulty-field">
+      <div className="setup-fields">
+        <label className="field-label" htmlFor="colossus-mode">{c.mode}</label>
+        <select className="difficulty-select" id="colossus-mode" value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
+          {menuModes.map(id => <option key={id} value={id}>{c[id]}</option>)}
+        </select>
         <label className="field-label" htmlFor="colossus-difficulty">{c.difficulty}</label>
         <select id="colossus-difficulty" className="difficulty-select" value={difficulty} aria-describedby="colossus-difficulty-description" onChange={event => setDifficulty(event.target.value as Difficulty)}>
           {levels.map(id => <option value={id} key={id}>{DIFFICULTIES[id].name[p.lang]}</option>)}
@@ -162,22 +179,14 @@ export function Setup(p: SetupProps) {
         </p>
       </div>
       <details className="setup-more">
-        <summary>{p.lang === 'ru' ? 'Другие режимы и колода' : 'More modes and deck'}</summary>
-      <fieldset className="setup-mode">
-        <legend>{c.mode}</legend>
-        <div className="mode-tabs">
-          {(['hunt', 'builder', 'campaign', 'coop', 'practice'] as const).map(m => <button
-            type="button" key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)} aria-pressed={mode === m}
-          ><span>{c[m]}</span><span className="mode-check" aria-hidden="true">{mode === m ? '✓' : ''}</span></button>)}
-        </div>
+        <summary>{ru ? 'Настроить режим и колоду' : 'Configure mode and deck'}</summary>
         <p className="mode-description">{modeDescriptions[p.lang][mode]}</p>
-      </fieldset>
       {mode === 'coop' && <div className="coop-choice">
         <div className="segmented" role="group" aria-label={c.coop}>
           <button type="button" className={!network ? 'active' : ''} aria-pressed={!network} onClick={() => setNetwork(false)}>{c.localCoop}</button>
           <button type="button" className={network ? 'active' : ''} aria-pressed={network} onClick={() => setNetwork(true)}>{c.online}</button>
         </div>
-        <label className="field-label">{c.mode}<select value={coopMode} onChange={event => setCoopMode(event.target.value as typeof coopMode)}>
+        <label className="field-label">{ru ? 'Тип совместной партии' : 'Co-op game type'}<select value={coopMode} onChange={event => setCoopMode(event.target.value as typeof coopMode)}>
           {(['hunt', 'builder', 'campaign'] as const).map(key => <option key={key} value={key}>{c[key]}</option>)}
         </select></label>
       </div>}
@@ -207,18 +216,19 @@ export function Setup(p: SetupProps) {
         <p role={saveNotice.damaged ? 'alert' : 'status'}>{saveNotice.damaged ? c.invalidSave : c.recoveredSave}</p>
         <button type="button" className="secondary-button" onClick={() => p.onDownloadSave(slot)}>{c.downloadSave}</button>
       </div>}
-      <button type="button" className="tutorial-invitation" aria-label={p.lang === 'ru' ? 'Обучение' : 'Tutorial'} onClick={p.onTutorial}>
-        <span className="training-emblem" aria-hidden="true">◇</span>
-        <span><b>{p.lang === 'ru' ? 'Обучение' : 'Tutorial'}</b><small>{p.lang === 'ru' ? 'Смотритель · короткий учебный бой' : 'The Warden · a short guided battle'}</small></span>
-      </button>
       {hasCurrent && !canContinue && <button type="button" className="secondary-button" onClick={() => p.onContinue(slot)}>{p.lang === 'ru' ? 'Последний результат' : 'Last result'}</button>}
-      <div className="setup-links">{!building && <button type="button" data-testid="mode-builder" onClick={() => setMode('builder')}>{c.builder}</button>}<button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{p.lang === 'ru' ? 'С другом' : 'With a friend'}</button></div>
-    </div>
+      <div className="setup-links">
+        <button type="button" className="tutorial-invitation" onClick={p.onTutorial}>{ru ? 'Обучение' : 'Tutorial'}</button>
+        {!building && <button type="button" data-testid="mode-builder" onClick={() => setMode('builder')}>{c.builder}</button>}
+        <button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{ru ? 'С другом' : 'With a friend'}</button>
+      </div>
     </div>
       <div className="start-actions">
         {canContinue && <button type="button" className="primary-button" disabled={p.busy} onClick={() => p.onContinue(slot)}>{c.continue}</button>}
         <button type="button" data-testid="start-game" className={canContinue ? 'secondary-button' : 'primary-button'} disabled={!valid || p.busy} onClick={begin}>{!usableDraft ? (ru ? 'Собрать армию' : 'Build army') : canContinue ? (p.lang === 'ru' ? 'Новая партия' : 'New game') : startLabel}</button>
       </div>
+    </div>
+  </section>
     {editing && <ArmyBuilder boss={boss} difficulty={difficulty} value={deployment} lang={p.lang} coop={mode === 'coop'}
       onApply={pieces => { setDeployment(pieces); setAssembled(true); setEditing(false); }} onClose={() => setEditing(false)} />}
     {bestiary && <Bestiary builder={building} language={p.lang} difficulty={difficulty} records={p.records} initialBoss={bestiary} onClose={() => setBestiary(null)} reducedMotion={p.reducedMotion} />}
@@ -250,5 +260,5 @@ export function Setup(p: SetupProps) {
       <button type="button" className="primary-button" disabled={!link.trim() || p.busy} onClick={() => p.onJoin(link, name.trim() || (p.lang === 'ru' ? 'Командир' : 'Commander'))}>{c.joinRoom}</button>
       {p.error && <p className="error-text">{p.error}</p>}
     </Modal>}
-  </section>;
+  </>;
 }

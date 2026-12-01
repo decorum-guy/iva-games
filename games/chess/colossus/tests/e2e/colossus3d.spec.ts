@@ -140,9 +140,8 @@ test('Warden has its own 3D model and a promoted piece stays playable across vie
   await beginHunt(page, '3d');
   await activate(page.getByRole('button', { name: 'Position editor', exact: true }));
   const editor = page.getByRole('dialog', { name: 'Position editor', exact: true });
-  const pawn = editor.locator('.editor-unit').filter({ has: page.locator('input[value="c2"]') });
-  await expect(pawn).toHaveCount(1);
-  await pawn.getByLabel('Square', { exact: true }).fill('c7');
+  await editor.getByRole('combobox', { name: 'Piece', exact: true }).selectOption({ label: 'Pawn · c2' });
+  await editor.getByLabel('Square', { exact: true }).fill('c7');
   await activate(editor.getByRole('button', { name: 'Apply changes', exact: true }));
   const grid = page.getByTestId('board-3d').getByRole('grid', { name: 'Accessible board' });
   await grid.locator('[data-square="c7"]').focus();

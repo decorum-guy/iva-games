@@ -63,10 +63,12 @@ test('rules show strike values in both languages and a targetless card needs onl
   await activate(page.locator('.language-switch'));
   await chooseMode(page, 'Practice');
   await beginHunt(page);
-  await mobileIntent(page, true);
-  await activate(page.getByRole('button', { name: 'Position editor', exact: true }));
+  const editPosition = page.getByRole('button', { name: 'Position editor', exact: true });
+  await expect(editPosition).toBeInViewport({ ratio: 1 });
+  await activate(editPosition);
   const editor = page.getByRole('dialog', { name: 'Position editor', exact: true });
-  await editor.getByRole('checkbox', { name: 'Concentration', exact: true }).check();
+  await activate(editor.getByRole('button', { name: 'Your hand', exact: true }));
+  await editor.getByRole('combobox', { name: 'Add a card' }).selectOption('focus');
   await activate(editor.getByRole('button', { name: 'Apply changes', exact: true }));
   await mobileIntent(page, false);
   await activate(page.locator('.hand-cards [data-card="focus"]'));
@@ -80,13 +82,16 @@ test('rules show strike values in both languages and a targetless card needs onl
 async function playOnFullBoard(page: Page) {
   const grid = board(page);
   const width = () => grid.evaluate(element => element.getBoundingClientRect().width);
-  const minWidth = page.viewportSize()!.height <= 680 ? 304 : 272;
+  const viewport = page.viewportSize()!;
+  const minWidth = viewport.width <= 320 ? 248 : viewport.height <= 680 ? 304 : 272;
   await expect.poll(width).toBeGreaterThanOrEqual(minWidth);
   const initial = await width();
   await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
   await expect.poll(async () => Math.abs(await width() - initial)).toBeLessThanOrEqual(1);
   const king = cell(page, 'e1');
-  await king.scrollIntoViewIfNeeded();
+  await fitsViewport(page);
+  const apply = page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true });
+  await expect(apply).toBeInViewport({ ratio: 1 });
   await expect.poll(() => king.evaluate(element => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
@@ -103,9 +108,11 @@ test('the battle keeps a usable board while choosing a card target at 130% text'
   await beginHunt(page);
   await playOnFullBoard(page);
   if (info.project.name === 'short-mobile-chromium') {
-    await menu(page);
-    await page.setViewportSize({ width: 844, height: 390 });
-    await beginHunt(page);
-    await playOnFullBoard(page);
+    for (const size of [{ width: 844, height: 390 }, { width: 320, height: 568 }]) {
+      await menu(page);
+      await page.setViewportSize(size);
+      await beginHunt(page);
+      await playOnFullBoard(page);
+    }
   }
 });

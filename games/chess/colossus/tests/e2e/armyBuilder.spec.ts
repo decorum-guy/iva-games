@@ -89,3 +89,28 @@ test('two commanders deploy a purchased piece before opening a builder room', as
   await expect(page.locator('.mode-caption')).toContainText('Army builder · Online');
   expect(await page.evaluate(() => localStorage.getItem('colossus.builder.v1'))).toBeNull();
 });
+
+test('deployment keeps the board, purchases, refund and confirmation in the same viewport', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile-chromium', 'One real touch flow covers resize and rotation.');
+  await openEnglish(page);
+  await activate(page.getByTestId('mode-builder'));
+  await activate(page.getByTestId('start-game'));
+  const dialog = page.getByRole('dialog', { name: 'Deployment', exact: true });
+  await activate(dialog.locator('[data-buy="N"]'));
+  await activate(dialog.locator('[data-square="f3"]'));
+  await activate(dialog.locator('[data-square="f3"]'));
+  for (const [width, height] of [[320,568], [390,600], [390,844], [844,390], [1366,768]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => dialog.evaluate(element => {
+      const layout = element.querySelector('.builder-layout')!;
+      if (layout.scrollHeight > layout.clientHeight + 1 || document.documentElement.scrollHeight > innerHeight + 1) return false;
+      return [...element.querySelectorAll('.builder-board, .builder-shop button, .builder-action button, .builder-apply .primary-button')].every(control => {
+        const box = control.getBoundingClientRect();
+        return box.width > 0 && box.top >= 0 && box.bottom <= innerHeight + 1 && control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+    }), { message: `Reach all deployment actions at ${width}×${height}` }).toBe(true);
+  }
+  await activate(dialog.getByRole('button', { name: 'Remove and refund' }));
+  await activate(dialog.getByRole('button', { name: 'Done', exact: true }));
+  await expect(dialog).toHaveCount(0);
+});

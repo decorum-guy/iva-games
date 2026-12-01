@@ -519,3 +519,55 @@ test("leaving a completed lesson through Menu does not block the saved ordinary 
   );
   await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
 });
+
+for (const view of ["2d", "3d"] as const) {
+  test(`${view}: splitting keeps the board and both component choices in view`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "This test exercises its own five viewport sizes.");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await enter(page, view, ordinaryPosition(true));
+    for (const [width, height] of [[390, 600], [390, 844], [320, 568], [844, 390], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      if (view === "3d") await frame(page, view);
+      await expect(board(page, view)).toBeInViewport({ ratio: .99 });
+      if (!(await page.locator(".operations").count())) await clickSquare(page, view, "d4");
+      const split = page.getByRole("button", { name: "Split", exact: true });
+      await expect(split).toBeInViewport({ ratio: .99 });
+      await split.click();
+      await expect(page.getByRole("button", { name: "Knight", exact: true })).toBeInViewport({ ratio: .99 });
+      const part = page.getByRole("button", { name: "Rook", exact: true });
+      await expect(part).toBeInViewport({ ratio: .99 });
+      await part.click();
+      expect(await page.locator(".action-rail").evaluate(el => el.scrollTop)).toBe(0);
+    }
+    await clickSquare(page, view, "d5");
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("chimera.match.v1")!).state.turn)).toBe("black");
+  });
+}
+
+test("touch landscape can start a game and the tutorial without scrolling", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "This test uses Pixel 7 touch emulation.");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => localStorage.setItem("chimera.settings.v1",
+    JSON.stringify({ lang: "en", view: "2d", volume: 0, level: 1, color: "white", reduced: true })));
+  const tap = async (button: ReturnType<Page["locator"]>) => {
+    await expect(button).toBeInViewport({ ratio: 0.99 });
+    expect(await button.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
+    await button.tap();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  await page.goto("/");
+  await tap(page.getByRole("button", { name: "Start game", exact: true }));
+  await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });
+  await page.goto("/");
+  await tap(page.getByRole("button", { name: /Tutorial/ }));
+  await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });
+  expect((await board(page, "2d").boundingBox())!.width).toBeGreaterThan(170);
+  await tap(board(page, "2d").locator('[data-square="d1"]'));
+  await tap(page.getByRole("button", { name: "Fuse", exact: true }));
+  await tap(board(page, "2d").locator('[data-square="d3"]'));
+  await tap(page.getByRole("button", { name: "Next", exact: true }));
+});

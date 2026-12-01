@@ -83,3 +83,47 @@
 
 .od-panel-rules { width:min(43rem,94vw); max-height:86dvh; overflow-y:auto; overscroll-behavior:contain; }
 .od-panel-rules > .od-close { position:sticky; top:0; float:right; z-index:1; }
+
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 740px) {
+  .od-game-layout:has(.od-piece-control, .od-lobby) { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; align-items:stretch; gap:5px; }
+  .od-game-layout:has(.od-piece-control, .od-lobby) .od-arena-column {
+    height:100%; max-width:none; display:grid; grid-template-rows:36px minmax(0,1fr) 36px;
+  }
+  .od-game-layout:has(.od-piece-control, .od-lobby) .od-player-rail { min-height:0; padding-block:2px; }
+  .od-game-layout:has(.od-piece-control, .od-lobby) .od-board-host {
+    height:100%; width:auto; max-width:100%; justify-self:center; align-self:center;
+  }
+  .od-workbench:has(.od-lobby) { flex:none; max-height:none; padding-block:0; overflow:visible; }
+  .od-workbench:has(.od-piece-control) {
+    flex:none; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+    gap:3px 8px; max-height:none; padding-block:0; overflow:visible;
+  }
+  .od-workbench:has(.od-piece-control) > :is(.od-piece-control,.od-connection) { grid-column:1/-1; }
+  .od-workbench:has(.od-piece-control) > .od-turn-heading { grid-row:1; grid-column:1; }
+  .od-workbench:has(.od-piece-control) > .od-match-line { grid-row:1; grid-column:2; padding:0; }
+  .od-workbench:has(.od-piece-control) > .od-event-strip { order:2; }
+  .od-workbench:has(.od-piece-control) > .od-match-actions { order:3; margin:0; padding:0; border:0; }
+  .od-workbench:has(.od-piece-control) > .od-match-actions button { min-height:32px; }
+}
+@media (max-height: 700px) {
+  .od-panel-setup { padding-block:16px; }
+  .od-panel-setup .od-dialog-brand { margin-bottom:6px; }
+  .od-panel-setup .od-setup-tabs { margin-block:8px; }
+  .od-panel-setup .od-start { margin-top:8px; }
+  .od-panel-setup .od-setup-links { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-top:8px; padding-top:5px; }
+  .od-panel-setup .od-setup-links button { min-height:40px; padding:4px; }
+}
+@media (max-height:535px) and (orientation:landscape) {
+  .od-panel-setup { width:min(750px,96vw); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:3px 24px; align-items:start; }
+  .od-panel-setup #od-panel-title,.od-panel-setup .od-dialog-brand { grid-column:1; }
+  .od-panel-setup .od-new-options { grid-column:2; grid-row:1 / span 5; }
+  .od-panel-setup .od-setup-links { grid-column:1; grid-template-columns:1fr; }
+  .od-panel-setup .od-setup-links button { min-height:32px; }
+  .od-panel-online { width:min(700px,96vw); max-width:700px; padding-block:14px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 22px; }
+  .od-panel-online > :is(h1,.od-dialog-lead,.od-field,.od-side-choice,.od-primary) { grid-column:1; margin:0; }
+  .od-panel-online .od-join-section { grid-column:2; grid-row:2 / span 4; align-self:end; padding:0; margin:0; border:0; }
+  .od-panel-online .od-join-section .od-field { margin:0 0 8px; }
+  .od-panel-online .od-resume,.od-panel-online .od-notice { grid-column:1 / -1; }
+  .od-workbench:has(.od-lobby),.od-lobby { gap:5px; }
+  .od-workbench:has(.od-lobby) .od-match-actions { margin:0; padding:0; }
+}

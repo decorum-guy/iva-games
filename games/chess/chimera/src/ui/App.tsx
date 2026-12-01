@@ -754,25 +754,27 @@ export function App() {
       {!showBoard ? (
         <section className="home">
           <div className="home-copy">
-            <div className="chimera-emblem">
-              <PieceIcon
-                unit={{
-                  color: "white",
-                  components: [
-                    { id: "hero-r", kind: "R", moved: true, origin: 0 },
-                    { id: "hero-n", kind: "N", moved: true, origin: 1 },
-                  ],
-                }}
-                size={138}
-              />
+            <div className="home-intro">
+              <div className="chimera-emblem">
+                <PieceIcon
+                  unit={{
+                    color: "white",
+                    components: [
+                      { id: "hero-r", kind: "R", moved: true, origin: 0 },
+                      { id: "hero-n", kind: "N", moved: true, origin: 1 },
+                    ],
+                  }}
+                  size={138}
+                />
+              </div>
+              <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
+              <p>
+                {t(
+                  "Соединяй фигуры. Переноси их через заслоны. Разделяй в нужный момент.",
+                  "Fuse pieces. Carry them past obstacles. Split at the right moment.",
+                )}
+              </p>
             </div>
-            <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
-            <p>
-              {t(
-                "Соединяй фигуры. Переноси их через заслоны. Разделяй в нужный момент.",
-                "Fuse pieces. Carry them past obstacles. Split at the right moment.",
-              )}
-            </p>
             <div className="home-buttons">
               {onlineUnfinished || (saved && !state.result) ? (
                 <>

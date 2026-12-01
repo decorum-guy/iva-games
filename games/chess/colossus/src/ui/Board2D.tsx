@@ -27,8 +27,11 @@ export function Board2D(p: BoardProps) {
     const element = host.current;
     if (!element) return;
     const measure = () => {
-      const bounds = element.getBoundingClientRect();
-      setSize(Math.max(0, Math.floor(Math.min(bounds.width - 34, bounds.height - 30))));
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      setSize(Math.max(0, Math.floor(Math.min(width, height))));
     };
     measure();
     const observer = new ResizeObserver(measure);
