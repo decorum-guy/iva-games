@@ -133,3 +133,50 @@ test('verification and recovery links still reach their forms outside the public
   await expect(page.getByRole('heading', { name: 'Войти в Iva Games' })).toBeVisible();
   expect(requests.find(request => request.path === '/auth/reset-password')?.body).toEqual({ token: 'recovery-fixture', password: 'a long replacement password' });
 });
+
+test('keyboard collection navigation focuses the new heading and keeps the selected link', async ({ page }) => {
+  await mockPortal(page);
+  await page.goto('/');
+  const cover = page.getByRole('link', { name: 'Другие игры Стратегии и игры для компании' });
+  await cover.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Другие игры', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Другие игры' }))
+    .toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Во что сыграем?' })).toBeFocused();
+});
+
+test('catalogue reports loading and a failed connection, then recovers in place', async ({ page }) => {
+  await mockPortal(page);
+  let failSession!: () => void;
+  const failureSignal = new Promise<void>(resolve => { failSession = resolve; });
+  await page.route('**/api/platform/v1/session', async route => {
+    await failureSignal;
+    await route.abort();
+  }, { times: 1 });
+  await page.goto('/games');
+  await expect(page.getByRole('status')).toContainText('Загружаем игры');
+  await expect(page.getByRole('article')).toHaveCount(0);
+  failSession();
+  await expect(page.getByRole('status')).toContainText('Нет связи');
+  await expect(page.getByText('Игры скоро появятся')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByText('Нет связи', { exact: false })).toHaveCount(0);
+});
+
+test('reduced motion disables cover movement without moving the collection link', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockPortal(page);
+  await page.goto('/');
+  const cover = page.getByRole('link', { name: 'Шахматы Классика и новые варианты' });
+  const image = cover.locator('img');
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const position = await cover.boundingBox();
+  await cover.hover();
+  await expect(image).toHaveCSS('transform', 'none');
+  await expect(image).toHaveCSS('transition-duration', '0s');
+  expect(await cover.boundingBox()).toEqual(position);
+});

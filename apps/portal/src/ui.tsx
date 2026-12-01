@@ -128,7 +128,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span>
-          Iva<span className="brand-small">games</span>
+          Iva{" "}<span className="brand-small">games</span>
         </span>
       )}
     </PortalLink>
