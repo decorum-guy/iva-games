@@ -19,7 +19,7 @@ import activation
 
 
 class ActivationTest(unittest.TestCase):
-    ip = '78.137.109.13'
+    ip = '198.51.100.10'
 
     def test_two_resolvers_both_domains_and_ipv6(self):
         for mode in ('old', 'one', 'wrong_aaaa', 'mixed', 'resolver_error', 'ready'):
@@ -41,7 +41,7 @@ class ActivationTest(unittest.TestCase):
         response = """;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1
 chess.iva-games.pro. 60 IN CNAME iva-games.pro.
 unrelated.example. 60 IN A 192.0.2.1
-iva-games.pro. 60 IN A 78.137.109.13"""
+iva-games.pro. 60 IN A 198.51.100.10"""
         with patch.object(activation, 'command', return_value=response):
             self.assertEqual(activation.dns_records('1.1.1.1', 'chess.iva-games.pro', 'A'), {self.ip})
 
