@@ -120,9 +120,9 @@ export function Icon({
   );
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({ compact = false, href = '/' }: { compact?: boolean; href?: string }) {
   return (
-    <PortalLink href="/" className="brand" aria-label="Iva Games">
+    <PortalLink href={href} className="brand" aria-label="Iva Games">
       <span className="brand-die">
         <Icon name="games" size={34} />
       </span>

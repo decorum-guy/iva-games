@@ -141,6 +141,32 @@ async function webhook(f: Fixture, body: unknown, secret = WEBHOOK_SECRET): Prom
 }
 
 describe('Iva Games platform: independent HTTP clients and persistent authority', () => {
+  it('lets an existing Practice Table finish after retiring its public entry and new starts', async () => {
+    const active = await fixture();
+    const host = await signup(active, 'retired_host');
+    const waiting = await newRoom(host.client);
+    let playing = await newRoom(host.client);
+    const path = `/rooms/${playing.roomId}`;
+    playing = (await host.client.request<{ room: Room }>(`${path}/bots`, {
+      difficulty: 'easy', expectedRevision: playing.revision,
+    })).body.room;
+    expect((await host.client.request(`${path}/ready`, { ready: true, expectedRevision: playing.revision })).status).toBe(200);
+    expect((await host.client.request(`${path}/start`, { expectedRevision: playing.revision })).status).toBe(200);
+    const before = await host.client.request<{ view: unknown }>(`${path}/match`);
+    expect(before.status).toBe(200);
+    await active.stop();
+
+    const retired = await fixture({ directory: active.directory, now: active.now,
+      games: lab => [{ ...lab, status: 'unavailable', listed: false }],
+    });
+    host.client.endpoint = retired.endpoint;
+    const catalogue = await host.client.request<{ games: GameRegistration[] }>('/games');
+    expect(catalogue.body.games.some(game => game.gameId === 'platform-lab')).toBe(false);
+    expect((await host.client.request('/rooms', { gameId: 'platform-lab', capacity: 2 })).status).toBe(409);
+    expect((await host.client.request(`/rooms/${waiting.roomId}/start`, { expectedRevision: waiting.revision })).status).toBe(503);
+    expect(await host.client.request<{ view: unknown }>(`${path}/match`).then(reply => reply.body)).toEqual(before.body);
+  });
+
   it('permits packaged WebAssembly compilation without enabling JavaScript eval or relaxing HTTP guards', async () => {
     const f = await fixture();
     const reply = await f.client().request('/session');

@@ -54,7 +54,6 @@
 .library-nav a:focus-visible { color: var(--library-ink); }
 .library-nav a[aria-current="page"]::after { transform: scaleX(1); }
 .library-account { gap: 12px; }
-.library-avatar { display: flex; padding: 3px; border-radius: 50%; }
 .library-account-placeholder { visibility: hidden; }
 .library-language { gap: 2px; padding: 2px; background: var(--library-surface); border: 1px solid var(--library-line); border-radius: 6px; }
 .library-language button {
@@ -341,7 +340,6 @@
   .library-header .brand { gap: 6px; }
   .library-header .brand-small { font-size: 8px; }
   .library-account .button { padding-inline: 8px; font-size: .73rem; }
-  .library-header:has(.library-avatar) .brand > span:last-child { display: none; }
   .library-covers { grid-template-columns: minmax(0, 1fr); }
   .library-cover { min-height: 194px; padding: 15px; }
   .library-cover-arrow { width: 42px; height: 42px; }
@@ -378,4 +376,140 @@
   .library-cover:hover .library-cover-image,
   .library-cover:active .library-cover-arrow,
   .library .button:not(:disabled):active { transform: none; }
+}
+
+.library-account-link { min-height: 44px; }
+.library-account-menu { position: relative; }
+.library-account-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 9px 4px 5px;
+  border: 1px solid var(--library-line);
+  border-radius: 6px;
+  color: var(--library-ink);
+  list-style: none;
+  cursor: pointer;
+}
+.library-account-menu summary::-webkit-details-marker { display: none; }
+.library-account-menu summary:hover, .library-account-menu[open] summary { background: var(--library-surface); }
+.library-account-menu .avatar { width: 30px; height: 30px; border-radius: 50%; }
+.library-account-name {
+  overflow: hidden;
+  max-width: 13ch;
+  font-size: .83rem;
+  font-weight: 780;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.library-account-chevron {
+  width: 7px;
+  height: 7px;
+  margin: -4px 1px 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.library-account-menu[open] .library-account-chevron { transform: translateY(3px) rotate(225deg); }
+.library-account-panel {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  width: max-content;
+  min-width: 170px;
+  max-width: min(230px, calc(100vw - 28px));
+  padding: 7px;
+  border: 1px solid var(--library-line);
+  border-radius: 8px;
+  background: #222b23;
+  box-shadow: 0 10px 24px #060b0799;
+}
+.library-account-menu:not([open]) .library-account-panel { display: none; }
+.library-account-menu[open] .library-account-panel { animation: library-arrive 160ms var(--library-ease) both; }
+.library-account-panel strong {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--library-line);
+  overflow-wrap: anywhere;
+}
+.library-account-panel a { display: flex; align-items: center; min-height: 44px; padding: 6px 10px; }
+.library-account-panel a:hover, .library-account-panel a:focus-visible { background: #354438; }
+
+.chess-library {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(20px, 4vw, 52px);
+  animation: library-arrive 270ms var(--library-ease) both;
+}
+.chess-feature {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "copy art" "action art";
+  grid-template-rows: 1fr auto;
+  min-height: clamp(270px, 25vw, 355px);
+  margin-bottom: 22px;
+  border: 1px solid var(--library-line);
+  border-radius: 8px;
+  background: #26241e;
+}
+.chess-feature .chess-edition-art {
+  grid-area: art;
+  overflow: hidden;
+  min-height: 0;
+  position: relative;
+  background: #30291f;
+  border-radius: 0 7px 7px 0;
+}
+.chess-feature img { width: 100%; height: 100%; position: absolute; object-fit: cover; object-position: center 13%; }
+.chess-feature .chess-edition-copy { grid-area: copy; align-self: end; padding: 22px clamp(22px, 4vw, 52px) 0; }
+.chess-feature .chess-edition-action { grid-area: action; padding: 19px clamp(22px, 4vw, 52px) clamp(22px, 4vw, 48px); }
+.chess-feature .chess-edition-copy h2 { font-size: clamp(2.2rem, 5.2vw, 4.9rem); }
+.chess-feature .chess-edition-copy p { font-size: clamp(.95rem, 1.6vw, 1.1rem); max-width: 32ch; margin-bottom: 14px; }
+.chess-feature .chess-edition-action .button { min-width: 122px; }
+.chess-edition {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) max-content;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--library-line);
+  padding-block: 15px;
+}
+.chess-edition .chess-edition-art { min-width: 0; overflow: hidden; border-radius: 5px; }
+.chess-edition-art .game-art { width: 100%; height: auto; min-height: 0; aspect-ratio: 1.35; }
+.chess-edition-art .chess-art { zoom: .4; }
+.chess-edition-copy h2 {
+  font-size: clamp(1.13rem, 2vw, 1.6rem);
+  line-height: 1.08;
+  letter-spacing: -.042em;
+  overflow-wrap: anywhere;
+}
+.chess-edition-copy p { margin: 6px 0; color: var(--library-muted); line-height: 1.4; font-size: .84rem; }
+.chess-edition-players { display: flex; gap: 5px; align-items: center; color: var(--library-muted); font-size: .79rem; }
+.chess-edition-action .button { min-height: 44px; }
+.chess-edition .chess-edition-action .button { background: transparent; color: var(--library-accent); border: 1px solid var(--library-line); }
+.chess-edition .chess-edition-action .button:hover { background: var(--library-accent); color: #192315; }
+
+@media (max-width: 920px) {
+  .chess-library { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .library-account-name { display: none; }
+  .chess-feature { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "art art" "copy action"; grid-template-rows: 140px auto; min-height: 0; margin-bottom: 12px; }
+  .chess-feature .chess-edition-art { border-radius: 7px 7px 0 0; }
+  .chess-feature img { object-position: center 13%; }
+  .chess-feature .chess-edition-copy { padding: 12px 0 14px 13px; }
+  .chess-feature .chess-edition-copy h2 { font-size: 1.85rem; }
+  .chess-feature .chess-edition-copy p { margin-bottom: 8px; font-size: .84rem; }
+  .chess-feature .chess-edition-action { align-self: end; padding: 8px 10px 14px; }
+  .chess-feature .chess-edition-action .button { min-width: 0; }
+  .chess-edition { grid-template-columns: 63px minmax(0, 1fr) max-content; gap: 9px; }
+  .chess-edition-art .chess-art { zoom: .3; }
+  .chess-edition .button, .chess-feature .button { padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-account-menu[open] .library-account-panel { animation: none; }
 }

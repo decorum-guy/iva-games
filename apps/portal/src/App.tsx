@@ -1,4 +1,5 @@
 import { STANDARD_PLAYLIST } from "@iva-games/grand-hotel";
+import { registration } from "@iva-games/game-registry";
 import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
 import { AvatarPicker } from "./AvatarPicker";
@@ -1152,7 +1153,7 @@ export default function App() {
                                       )!,
                                       lang,
                                     )
-                                  : room.gameId}
+                                  : registration(room.gameId)?.title[lang] ?? room.gameId}
                               </small>
                             </span>
                             <span className="room-people">
@@ -1541,13 +1542,15 @@ function RoomDetail({
   const host = user.playerId === room.hostPlayerId;
   const self = room.members.find((member) => member.playerId === user.playerId);
   const game = games.find((item) => item.gameId === room.gameId);
+  const lobby = room.state === "lobby";
+  const retiredLobby = lobby && room.gameId === "platform-lab" && !game;
+  const openLobby = lobby && !retiredLobby;
   const canStart =
-    room.state === "lobby" &&
+    openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
     room.members.every((member) => member.ready) &&
     room.reservedSeats === 0;
   const freeSeats = room.capacity - room.members.length - room.reservedSeats;
-  const lobby = room.state === "lobby";
   const roomInvites = invitations.filter(
     (invite) =>
       invite.roomId === room.roomId &&
@@ -1571,13 +1574,13 @@ function RoomDetail({
         <div>
           <h2>{room.title}</h2>
           <p>
-            {game ? gameTitle(game, lang) : room.gameId}{" "}
+            {game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
             <span className="separator">/</span> {room.members.length}/
             {room.capacity} {t("участников", "players")}
           </p>
         </div>
         <StateBadge state={room.state} />
-        {host && lobby && (
+        {host && openLobby && (
           <button
             className="icon-button room-settings"
             aria-label={t("Настройки комнаты", "Room settings")}
@@ -1594,7 +1597,7 @@ function RoomDetail({
         <div className="seats-panel">
           <div className="section-title">
             <h3>{t("За столом", "At the table")}</h3>
-            {host && lobby && (
+            {host && openLobby && (
               <button
                 className="button small secondary"
                 disabled={busy || freeSeats <= 0}
@@ -1757,7 +1760,7 @@ function RoomDetail({
             </span>
           </div>
           <h3>
-            {lobby
+            {retiredLobby ? t("Пробный стол отключён", "Practice Table is closed") : lobby
               ? t("Собираемся на игру", "Gathering for a game")
               : room.state === "starting"
                 ? t("Подготавливаем партию", "Preparing your game")
@@ -1766,7 +1769,7 @@ function RoomDetail({
                   : t("Этот стол завершён", "This table is finished")}
           </h3>
           <p>
-            {lobby
+            {retiredLobby ? t("Выберите другую игру в каталоге.", "Choose another game from the catalogue.") : lobby
               ? t(
                   "Нажмите «Я готов», когда можно начинать.",
                   "Press “I’m ready” when you are ready to start.",
@@ -1780,7 +1783,7 @@ function RoomDetail({
                       "Create a new room to play again.",
                     )}
           </p>
-          {lobby && self && (
+          {openLobby && self && (
             <button
               className={`button wide ${self.ready ? "secondary" : "teal"}`}
               disabled={busy}
@@ -1797,7 +1800,7 @@ function RoomDetail({
                 : t("Я готов", "I’m ready")}
             </button>
           )}
-          {host && lobby && (
+          {host && openLobby && (
             <>
               <button
                 className="button primary wide"

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { launchUrls } from "@iva-games/game-registry";
+import type { ReactNode } from "react";
+import { chessGames, launchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
 import { PortalLink } from "./navigation";
 import type { Game, User } from "./types";
@@ -11,7 +12,7 @@ import gamesCover from "./assets/library-table.webp";
 import "./catalogue.css";
 
 // Guest launch links are independent of availability in platform rooms.
-export const chessLaunchUrls: Partial<Record<string, string>> = launchUrls({ development: import.meta.env.DEV, overrides: import.meta.env });
+const chessLaunchUrls: Partial<Record<string, string>> = launchUrls({ development: import.meta.env.DEV, overrides: import.meta.env });
 
 type CataloguePage = "home" | "chess" | "games";
 type GameActions = {
@@ -26,26 +27,114 @@ const collections = [
   { id: "games", cover: gamesCover, href: "/games", title: ["Другие игры", "Other games"], detail: ["Стратегии и игры для компании", "Strategy and party games"] },
 ] as const;
 
-function CatalogueHeader({ page, user, loading }: { page: CataloguePage; user: User | null; loading: boolean }) {
+function CatalogueAccount({ user, loading, portalOrigin }: { user: User | null; loading: boolean; portalOrigin: string }) {
+  const { t } = useLanguage();
+  const details = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    function closeOutside(event: Event) {
+      const menu = details.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !details.current?.open) return;
+      details.current.open = false;
+      trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [user]);
+
+  if (loading) return <span className="button secondary small library-account-placeholder" aria-hidden="true">{t("Войти", "Sign in")}</span>;
+  if (portalOrigin) return <PortalLink href={portalOrigin + "/profile"} className="button secondary small library-account-link">{t("Аккаунт", "Account")}</PortalLink>;
+  if (!user) return <PortalLink href="/login" className="button secondary small library-account-link">{t("Войти", "Sign in")}</PortalLink>;
+
+  const name = user.displayName || user.handle;
+  return <details ref={details} className="library-account-menu">
+    <summary ref={trigger} aria-label={t("Аккаунт", "Account")}>
+      <Avatar player={user} />
+      <span className="library-account-name">{name}</span>
+      <span className="library-account-chevron" aria-hidden="true" />
+    </summary>
+    <div className="library-account-panel">
+      <strong>{name}</strong>
+      <PortalLink href="/profile">{t("Мой профиль", "My profile")}</PortalLink>
+      <PortalLink href="/rooms">{t("Мои комнаты", "My rooms")}</PortalLink>
+      <PortalLink href="/friends">{t("Друзья", "Friends")}</PortalLink>
+    </div>
+  </details>;
+}
+
+function CatalogueHeader({ page, user, loading, portalOrigin }: { page: CataloguePage; user: User | null; loading: boolean; portalOrigin: string }) {
   const { t, lang, setLanguage } = useLanguage();
   return <header className="library-header">
-    <Brand />
+    <Brand href={portalOrigin + "/"} />
     <nav className="library-nav" aria-label={t("Разделы игр", "Game collections")}>
       {collections.map(({ id, href, title }) => (
-        <PortalLink key={id} href={href} aria-current={page === id ? "page" : undefined}>{t(title[0], title[1])}</PortalLink>
+        <PortalLink key={id} href={portalOrigin && id === "chess" ? "/" : portalOrigin + href}
+          aria-current={page === id ? "page" : undefined}>{t(title[0], title[1])}</PortalLink>
       ))}
     </nav>
     <div className="library-account">
-      {loading ? <span className="button secondary small library-account-placeholder" aria-hidden="true">{t("Войти", "Sign in")}</span> : user ? <>
-        <PortalLink href="/rooms" className="button secondary small">{t("Мои комнаты", "My rooms")}</PortalLink>
-        <PortalLink href="/profile" className="library-avatar" aria-label={t("Мой профиль", "My profile")}><Avatar player={user} /></PortalLink>
-      </> : <PortalLink href="/login" className="button secondary small">{t("Войти", "Sign in")}</PortalLink>}
+      <CatalogueAccount key={page} user={user} loading={loading} portalOrigin={portalOrigin} />
       <div className="library-language" role="group" aria-label={t("Язык", "Language")}>
         <button type="button" aria-label="RU" aria-pressed={lang === "ru"} onClick={() => setLanguage?.("ru")}>RU</button>
         <button type="button" aria-label="EN" aria-pressed={lang === "en"} onClick={() => setLanguage?.("en")}>EN</button>
       </div>
     </div>
   </header>;
+}
+
+export function CatalogueFrame({ page, user, loading = false, portalOrigin = "", children }: {
+  page: CataloguePage; user: User | null; loading?: boolean; portalOrigin?: string; children: ReactNode;
+}) {
+  const { t } = useLanguage();
+  return <div className="library">
+    <div className="library-shell">
+      <CatalogueHeader page={page} user={user} loading={loading} portalOrigin={portalOrigin} />
+      <main className="library-main">{children}</main>
+      <footer className="library-footer">
+        <PortalLink href={portalOrigin + "/"}>Iva Games</PortalLink>
+        {user && <PortalLink href="/friends">{t("Мои друзья", "My friends")}</PortalLink>}
+      </footer>
+    </div>
+  </div>;
+}
+
+export function ChessCollection({ standalone = false }: { standalone?: boolean }) {
+  const { t, lang } = useLanguage();
+  return <div className="chess-library">
+    {chessGames.map((game, index) => {
+      const featured = index === 0;
+      const href = standalone ? game.chess.route : chessLaunchUrls[game.gameId];
+      return <article className={featured ? "chess-feature" : "chess-edition"} key={game.gameId}>
+        <div className="chess-edition-art">
+          {featured ? <img src={chessCover} alt="" fetchPriority="high" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
+        </div>
+        <div className="chess-edition-copy">
+          <h2 id={`chess-title-${game.gameId}`}>{game.title[lang]}</h2>
+          <p>{game.description[lang]}</p>
+          <span className="chess-edition-players"><Icon name="friends" size={16} />
+            <span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>
+            {game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
+          </span>
+        </div>
+        <div className="chess-edition-action">
+          <GameCardAction gameId={game.gameId} lang={lang}>
+            <a className="button small primary" href={href} aria-describedby={`chess-title-${game.gameId}`}>{t("Играть", "Play")}</a>
+          </GameCardAction>
+        </div>
+      </article>;
+    })}
+  </div>;
 }
 
 function CollectionCovers() {
@@ -67,7 +156,7 @@ function CollectionCovers() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = game.gameId === "shift" && available ? "/shift" : chessLaunchUrls[game.gameId];
+  const launch = game.gameId === "shift" && available ? "/shift" : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
     <div className="library-game-cover">
       {game.gameId === "test-bench" ? <img src="/test-bench/cover.svg" alt="" loading="lazy" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
@@ -115,48 +204,35 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const visibleGames = games.filter(game => {
-    const chess = game.collectionId === "chess" || (!game.collectionId && !!chessLaunchUrls[game.gameId]);
-    return page === "chess" ? chess : !chess;
-  });
-  const featured = visibleGames.find(game => page === "chess"
-    ? game.gameId === "remorse" && !!chessLaunchUrls[game.gameId]
-    : game.gameId === "district" && game.status === "available");
+  const visibleGames = games.filter(game => game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
+  const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
-  return <div className="library">
-    <div className="library-shell">
-      <CatalogueHeader page={page} user={user} loading={loading} />
-      <main className="library-main">
-        {offline && <div className="library-connection">
-          <span role="status">{t("Нет связи. Попробуйте ещё раз.", "No connection. Please try again.")}</span>
-          <button type="button" className="button secondary small" disabled={busy} onClick={retry}>
-            {busy ? t("Загружаем…", "Loading…") : t("Обновить", "Refresh")}
-          </button>
-        </div>}
-        <div className="library-page" key={page}>
-          <div className="library-heading">
-            <h1 ref={heading} tabIndex={-1}>{page === "home" ? t("Во что сыграем?", "What shall we play?")
-              : page === "chess" ? t("Шахматы", "Chess") : t("Другие игры", "Other games")}</h1>
-            {page === "home" && <p>{t("Выберите игру. Соберите друзей.", "Pick a game. Bring your friends.")}</p>}
-          </div>
-          {page === "home" ? <CollectionCovers />
-            : loading ? <div className="library-loading" role="status">
-              <span>{t("Загружаем игры…", "Loading games…")}</span>
-              <div aria-hidden="true" />
-              <div aria-hidden="true" />
-            </div>
-              : visibleGames.length ? <div className="library-games">
-                {featured && <LibraryGame game={featured} {...actions} featured />}
-                {visibleGames.filter(game => game !== featured).map(game => (
-                  <LibraryGame game={game} key={game.gameId} {...actions} />
-                ))}
-              </div> : !offline && <Empty icon="games" title={t("Игры скоро появятся", "Games are coming soon")} />}
+  return <CatalogueFrame page={page} user={user} loading={loading}>
+    {offline && <div className="library-connection">
+      <span role="status">{t("Нет связи. Попробуйте ещё раз.", "No connection. Please try again.")}</span>
+      <button type="button" className="button secondary small" disabled={busy} onClick={retry}>
+        {busy ? t("Загружаем…", "Loading…") : t("Обновить", "Refresh")}
+      </button>
+    </div>}
+    <div className="library-page" key={page}>
+      <div className="library-heading">
+        <h1 ref={heading} tabIndex={-1}>{page === "home" ? t("Во что сыграем?", "What shall we play?")
+          : page === "chess" ? t("Шахматы", "Chess") : t("Другие игры", "Other games")}</h1>
+        {page === "home" && <p>{t("Выберите игру. Соберите друзей.", "Pick a game. Bring your friends.")}</p>}
+      </div>
+      {page === "home" ? <CollectionCovers />
+        : page === "chess" ? <ChessCollection />
+        : loading ? <div className="library-loading" role="status">
+          <span>{t("Загружаем игры…", "Loading games…")}</span>
+          <div aria-hidden="true" />
+          <div aria-hidden="true" />
         </div>
-      </main>
-      <footer className="library-footer">
-        <PortalLink href="/">Iva Games</PortalLink>
-        {user && <PortalLink href="/friends">{t("Мои друзья", "My friends")}</PortalLink>}
-      </footer>
+          : visibleGames.length ? <div className="library-games">
+            {featured && <LibraryGame game={featured} {...actions} featured />}
+            {visibleGames.filter(game => game !== featured).map(game => (
+              <LibraryGame game={game} key={game.gameId} {...actions} />
+            ))}
+          </div> : !offline && <Empty icon="games" title={t("Игры скоро появятся", "Games are coming soon")} />}
     </div>
-  </div>;
+  </CatalogueFrame>;
 }
