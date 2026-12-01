@@ -9,6 +9,7 @@ import { sound } from './audio';
 import press from './art/press.webp';
 import courier from './art/courier.webp';
 import dawn from './art/dawn.webp';
+import foundry from './art/foundry.webp';
 import chart from './art/chart.webp';
 import thumbprint from './art/thumbprint.webp';
 import typecase from './art/typecase.webp';
@@ -126,6 +127,8 @@ export default function Game() {
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === 'ru' ? ru : en),
     s = run.state;
+  const atWashhouse = s.edition.includes('laundry');
+  const landingArt = atWashhouse ? dawn : foundry;
   const art = s.page === 0 ? courier : s.chapter === 1 ? chart : s.chapter === 2 ? typecase : press;
   const persist = useCallback((next: Run) => {
     try {
@@ -259,14 +262,14 @@ export default function Game() {
               ? chart
               : typecase
           : s.chapter === 2 && s.phase === 'board'
-            ? dawn
+            ? landingArt
             : null;
     if (imminent) {
       const plate = new Image();
       plate.src = imminent;
       void plate.decode().catch(() => {});
     }
-  }, [s.chapter, s.page, s.phase, view]);
+  }, [s.chapter, s.page, s.phase, view, landingArt]);
   function showSettings() {
     if (locked) return;
     setBack(view);
@@ -569,17 +572,16 @@ export default function Game() {
           ) : (
             <>
               <img
-                src={dawn}
-                alt={t(
-                  'Девочка на крыше поднимает газету навстречу катеру.',
-                  'A girl on a roof holds the paper up to the approaching launch.',
-                )}
+                src={landingArt}
+                alt={atWashhouse
+                  ? t('Ада поднимает газету над крышей прачечной.', 'Ada holds the paper above the washhouse roof.')
+                  : t('У ступеней литейной Ада протягивает Льву сухую рукавицу.', 'By the foundry steps Ada passes Lev a dry mitten.')}
               />
               <div className="pf-ending-copy">
                 <div className="pf-kicker">{t('Рассвет · 05:10', 'Dawn · 05:10')}</div>
                 <h1>{t('Обратный рейс', 'The return crossing')}</h1>
                 <p>
-                  {s.edition.includes('laundry')
+                  {atWashhouse
                     ? t(
                         'Сходни прачечной прогнулись. Ада села последней, с пачкой ещё тёплых газет под курткой.',
                         'The washhouse gangway bowed. Ada was last aboard, a stack of still-warm papers inside her coat.',

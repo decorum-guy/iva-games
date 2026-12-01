@@ -1,6 +1,6 @@
 # Art and sound
 
-The seven original illustrations were produced for the game using the built-in ImageGen tool. The selected raster outputs are under src/art, encoded as WebP. No reference-game image, video or commercial illustration ships in the game. The move indicators, press handle, signatures and paper layout are drawn specifically for these forms.
+The eight original illustrations were produced for the game using the built-in ImageGen tool. The selected raster outputs are under src/art, encoded as WebP. No reference-game image, video or commercial illustration ships in the game. The move indicators, press handle, signatures and paper layout are drawn specifically for these forms.
 
 The brass rook, silver knight and animated tamping head are original Blender geometry, exported with materials and a named Impression animation to src/art/pieces.glb. From the repository root run Blender 4.3.2 with `blender -b -P games/proof/tools/make_pieces.py`. The transparent orthographic WebGL layer leaves the actual interactive squares usable with mouse, keyboard and touch. Without WebGL, the same rules use the ink-cut silhouettes.
 
@@ -41,3 +41,7 @@ A full bleed landscape 16:9 panel from a high-end illustrated novel. A dock-side
 ### typecase.webp
 
 Landscape 16:9 horizontal, intimate cinematic panel of a drawer in a 1930s maritime letterpress at night, just pulled open beneath the heavy cast iron press. In the center the two alternatives of a moral choice under one warm lamp: on left a large used brass and dark wood stamp lying sideways with its engraved anchor emblem visible, on right two worn signatures cut into individual metal sorts with unreadable hand-drawn flourishes and an ink-stained folded paper with a child's thumbprint with a thin pale crescent scar through the whorl. The corner of an old blue cloth and the older printer's angular inked fingers are visible at edge gently cradling the pieces. Very tactile paper fibers and recessed grain, premium original woodcut illustration, finely cut ivory hatching, rich blue-black petrol shadows, bone paper, tarnished brass, vermilion seal pad. Powerful chiaroscuro, restrained compositions built from these few objects. No words, no letters, no readable text or UI, no logo. Enough separation of key objects for a tall center crop.
+
+### foundry.webp
+
+The alternate ending uses the original washhouse dawn as its visual reference. The postal launch has scraped the granite steps of the iron foundry. Ada in her ochre coat and red scarf hands a knitted mitten to Lev on the boat. Three chimneys, tall windows, wet stone and a warm cabin place the action at the chosen landing. Keep the two faces and the handover readable in the mobile crop. Original ImageGen illustration.
