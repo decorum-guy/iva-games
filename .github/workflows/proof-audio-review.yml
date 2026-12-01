@@ -48,7 +48,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Record the real browser campaign using ordinary controls
         run: |
-          npm --prefix apps/portal run dev -- --port 55321 --strictPort >"$RUNNER_TEMP/portal.log" 2>&1 &
+          npm run build:platform
+          npm run build:portal
+          export NODE_ENV=development PLATFORM_HOST=127.0.0.1 PLATFORM_PORT=55321
+          export PORTAL_ORIGIN=http://127.0.0.1:55321 PLATFORM_ALLOWED_HOSTS=127.0.0.1:55321
+          export PLATFORM_ALLOWED_ORIGINS="$PORTAL_ORIGIN" TELEGRAM_ENABLED=false
+          export PLATFORM_DATABASE_PATH="$REVIEW_DIR/platform.sqlite" PLATFORM_LAB_DATABASE_PATH="$REVIEW_DIR/lab.sqlite"
+          export MAIL_MODE=file MAIL_FILE_DIRECTORY="$REVIEW_DIR/mail" PORTAL_DIST_DIRECTORY="$PWD/apps/portal/dist"
+          node dist-platform/main.js >"$RUNNER_TEMP/portal.log" 2>&1 &
           portal_pid=$!
           trap 'kill "$portal_pid" 2>/dev/null || true' EXIT
           for i in {1..60}; do curl -fsS -o /dev/null http://127.0.0.1:55321/ && break || sleep 1; done
