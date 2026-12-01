@@ -51,14 +51,17 @@ async function select(page, kind, id) {
 }
 async function fits(page, label) {
   const geometry = await page.evaluate(() => {
-    const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right }; };
+    const box = selector => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right }; };
     return { viewport:{width:innerWidth,height:innerHeight}, width:document.documentElement.scrollWidth, height:document.documentElement.scrollHeight,
       board:box('.tb-surface'), panel:box('.territory-inspector'), dice:box('.territory-dice'), hand:box('.territory-hand') };
   });
   assert.ok(geometry.width <= geometry.viewport.width + 1, label + ': horizontal page overflow');
   assert.ok(geometry.height <= geometry.viewport.height + 1, label + ': vertical page overflow');
   assert.ok(geometry.board.height >= 100 && geometry.board.width >= 280, label + ': map too small');
-  for (const key of ['board','panel','dice','hand']) assert.ok(geometry[key].bottom <= geometry.viewport.height + 1, label + ': hidden ' + key);
+  for (const key of ['board','panel','dice','hand']) {
+    if (key === 'dice' && !geometry.dice) continue;
+    assert.ok(geometry[key].bottom <= geometry.viewport.height + 1, label + ': hidden ' + key);
+  }
   results.layouts.push({ label, ...geometry });
 }
 async function readNewsByInput(page, input) {
@@ -155,7 +158,7 @@ try {
   await page.reload(); await select(page,'tile',block.tileId);
   await expect(page.locator('.territory-blockade')).toContainText('Seven');
   await closeNews(page);
-  await page.getByRole('button',{name:'Turn history',exact:true}).click();
+  await page.getByRole('button',{name:'Turns',exact:true}).click();
   await expect(page.locator('.territory-history')).toContainText(label);
   results.scenarios.push({name:'seven',dice:rolled.latestRoll.dice,discardBoth:true,blockade:'seven',reload:true,laterTurn:true});
 
@@ -163,6 +166,7 @@ try {
   for (const id of ['coupon-free','coupon-surcharge']) {
     entry = await harness.reset(id); await open(entry); page=pages[entry.hostIndex];
     const before = await view(entry), coupon = before.you.coupons.find(item => item.kind==='free-road');
+    if (!(await page.locator('.tn-coupon').isVisible())) await page.locator('.tn-open').click();
     await page.locator('.tn-coupon').getByRole('button',{name:'Show eligible roads',exact:true}).click();
     const highlighted = await page.locator('.tb-target.is-coupon-road').evaluateAll(items=>items.map(item=>item.dataset.boardTarget.slice(5)).sort());
     assert.deepEqual(highlighted,[...before.legal.couponRoutes[coupon.id]].sort());
@@ -210,7 +214,10 @@ try {
     await fits(page,`${size.width}x${size.height}`);
     await page.screenshot({path:join(artifacts,`news-${size.width}x${size.height}.png`)});
     await closeNews(page);
-    await page.locator('.tn-journal-open').click();
+    if (size.width <= 620) {
+      await page.locator('.tn-open').click();
+      await page.getByRole('button', { name: 'News journal', exact: true }).click();
+    } else await page.locator('.tn-journal-open').click();
     await page.locator('.tn-journal-group button').filter({hasText:'TEST · Long district news issue'}).click();
     await expect(page.locator('.tn-card')).toContainText('END OF TEST ISSUE');
     await closeNews(page);
@@ -244,7 +251,7 @@ try {
   await page.getByRole('dialog').getByLabel('Language',{exact:true}).selectOption('ru');
   await expect(page.getByRole('dialog')).toContainText('Размер текста');
   await page.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await expect(page.locator('.territory-roll')).toContainText('Последний бросок');
+  await expect(page.getByRole('button', { name:'Место', exact:true })).toBeVisible();
   results.scenarios.push({name:'settings',persisted:true,text:130,motionReduced:true,contrast:true,languageChangedInPlace:true,roomRules:true});
 
   // Russian resource labels and the phase stay visible with enlarged text on short mobile layouts.
@@ -256,7 +263,7 @@ try {
     assert.deepEqual(await labels.allTextContents(), ['Древесина','Кирпич','Зерно','Шерсть','Руда']);
     for (const label of await labels.all()) await expect(label).toBeInViewport();
     await expect(page.getByRole('button', { name:'Настройки', exact:true })).toBeVisible();
-    await expect(page.getByRole('button', { name:'Действия', exact:true })).toBeInViewport();
+    await expect(page.getByRole('button', { name:'Место', exact:true })).toBeInViewport();
     await page.screenshot({path:join(artifacts,`table-ru-text130-${size.width}x${size.height}.png`)});
   }
   for (const size of [{width:1366,height:768},{width:1024,height:600},{width:390,height:844},{width:390,height:600}]) {

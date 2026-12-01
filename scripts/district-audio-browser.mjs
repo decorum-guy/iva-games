@@ -285,7 +285,7 @@ try {
   before = await count();
   await closeNews(); await page.locator('.tn-journal-open').click();
   await page.locator('.tn-journal-group button').first().click(); await closeNews();
-  await page.getByRole('button', { name: 'Turn history', exact: true }).click();
+  await page.getByRole('button', { name: 'Turns', exact: true }).click();
   await delay(1_250); assert.equal(await count(), before);
   passed('A newly published epidemic stage plays; reopening both journals and normal polling do not replay it', { stages: published.map(item => item.stage) });
 

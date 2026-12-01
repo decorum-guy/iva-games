@@ -293,7 +293,13 @@ async function newsFixtures(clients, pages, guest) {
       for (const page of pages) {
         const card = page.locator('[data-news-id="' + id + '"]');
         if (!(await card.count())) {
-          await page.locator('.tn-journal-open').click();
+          const journal = page.locator('.tn-journal-open');
+          if (await journal.isVisible()) {
+            await journal.click();
+          } else {
+            await page.locator('.tn-open').click();
+            await page.locator('.tn-issue').getByRole('button', { name: 'News journal', exact: true }).click();
+          }
           await page.locator('.tn-journal-group').getByRole('button').filter({ hasText: msg.headline.en }).last().click();
         }
         await expect(card).toBeVisible();

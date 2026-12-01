@@ -31,9 +31,10 @@ async function post(entry, index, action) {
   })).view;
 }
 async function action(page, button) {
-  const response = page.waitForResponse(response => response.request().method() === 'POST' && /\/rooms\/[^/]+\/actions$/.test(new URL(response.url()).pathname));
-  await button.click();
-  const accepted = await response;
+  const [accepted] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && /\/rooms\/[^/]+\/actions$/.test(new URL(response.url()).pathname)),
+    button.click({ timeout: 10000 }),
+  ]);
   const data = await accepted.json();
   assert.equal(accepted.ok(), true, JSON.stringify(data));
   return data.view;
@@ -80,13 +81,15 @@ async function setTradeCount(page, side, resource, amount) {
 }
 async function expectTradeHistory(page, text, repeatedStatus) {
   const tabs = page.locator('.territory-tabs');
-  await tabs.getByRole('button', { name: 'Turn history', exact: true }).click();
+  await tabs.getByRole('button', { name: 'Turns', exact: true }).click();
   const history = page.getByRole('region', { name: 'Turn history', exact: true });
   await history.getByRole('button', { name: 'Trading', exact: true }).click();
   const entry = history.getByRole('listitem').filter({ hasText: text }).first();
   await expect(entry).toBeVisible();
   if (repeatedStatus) await expect(entry).not.toContainText(repeatedStatus);
-  await tabs.getByRole('button', { name: /Actions/ }).click();
+  const collapse = page.getByRole('button', { name: 'Collapse panel', exact: true });
+  if (await collapse.isVisible()) await collapse.click();
+  else await tabs.getByRole('button', { name: 'Location', exact: true }).click();
 }
 async function expectCompactTerms(terms) {
   await expect(terms).toBeVisible();
