@@ -123,9 +123,9 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
           {bossId === 'pulsar' && <p>{language === 'ru'
             ? 'В оболочке Пульсар бьёт на 4. Без брони бьёт на 5 и оставляет огненное эхо. При половине HP прыжок достигает четырёх клеток, кольцо расширяется до трёх, урон растёт до 6. В последней четверти урон достигает 7, за приземлением следует ещё одна волна радиуса 2. Смена фазы усиливает следующий объявленный замысел.'
             : 'The sealed core hits for 4. Breaking the armor raises damage to 5 and adds a burning echo. At half health it leaps up to four squares, the outer ring reaches radius three and strikes deal 6. At quarter health strikes deal 7 and landing triggers an extra radius-two wave. A new phase strengthens the next announced intent.'}</p>}
-          {bossId !== 'pulsar' && <p className="bestiary-shadow-rule">{language === 'ru'
+          <p className="bestiary-shadow-rule">{language === 'ru'
             ? `Шанс призыва теней за раунд — ${Math.round(100 * SHADOW_WAVE_CHANCE[selectedDifficulty])}%, максимум — ${SHADOW_CAP[selectedDifficulty]}. Уводи фигуры с отмеченных диагоналей до ответа босса.`
-            : `Shadow summon chance per round is ${Math.round(100 * SHADOW_WAVE_CHANCE[selectedDifficulty])}%, up to ${SHADOW_CAP[selectedDifficulty]} per wave. Move off the marked diagonals before the boss responds.`}</p>}
+            : `Shadow summon chance per round is ${Math.round(100 * SHADOW_WAVE_CHANCE[selectedDifficulty])}%, up to ${SHADOW_CAP[selectedDifficulty]} per wave. Move off the marked diagonals before the boss responds.`}</p>
           <dl className="bestiary-stats">
             <div><dt>{c.difficulty}</dt><dd>{level.name[language]}</dd></div>
             <div><dt>{language === 'ru' ? 'Размер' : 'Size'}</dt><dd>{boss.width} × {boss.height}</dd></div>

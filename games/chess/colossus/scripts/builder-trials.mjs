@@ -68,10 +68,10 @@ export function builderTrials(engine, pulsarOnly = false) {
 }
 
 // Paired scenarios keep the same board, seed, deck and search budget for shadows on and off.
-export function shadowTrials(engine) {
+export function shadowTrials(engine, bosses = engine.balanceBosses) {
   const cases = [];
   const common = { bossCards: true, armyCards: true, nodeCap: 300, policy: 'sdk' };
-  for (const boss of engine.balanceBosses) for (const difficulty of engine.bossDifficulties(boss)) {
+  for (const boss of bosses) for (const difficulty of engine.bossDifficulties(boss)) {
     for (let i = 0; i < 6; i++) for (const shadowPawns of [false, true]) {
       cases.push({ ...common, mode: 'hunt', boss, difficulty, seed: 900901 + 223 * i, shadowPawns });
     }
@@ -79,7 +79,7 @@ export function shadowTrials(engine) {
     const budgets = boss === 'pulsar' && difficulty === 'abyss' ? [12, engine.builderBudget(boss, difficulty)] : [engine.builderBudget(boss, difficulty)];
     for (const budget of budgets) for (const scenario of scenarios) {
       const deployment = placeArmy(engine, boss, difficulty, scenario, budget);
-      for (let i = 0; i < 4; i++) for (const shadowPawns of (boss === 'pulsar' ? [false] : [false, true])) {
+      for (let i = 0; i < 4; i++) for (const shadowPawns of [false, true]) {
         cases.push({ ...common, mode: 'builder', boss, difficulty, budget, deployment, scenario, seed: 975443 + i * 191, shadowPawns });
       }
     }

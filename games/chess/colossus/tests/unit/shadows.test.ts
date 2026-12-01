@@ -102,10 +102,9 @@ describe('shadow waves', () => {
     expect(() => applyAction(leap, { type:'attack', unitId:'knight', target:sq('d6'), retreat:sq('f5') })).toThrow();
   });
 
-  it('keeps shadows out of the Warden and Pulsar and preserves pre-wave saves', () => {
+  it('keeps older saved games and the base tutorial free of random waves', () => {
     expect(createTutorialGame().shadowPawns).toBeUndefined();
-    expect(createGame({boss:'pulsar'}).shadowPawns).toBeUndefined();
-    const classic = createGame({ mode:'practice', seed:5 });
+    const classic = createGame({ boss:'pulsar', mode:'practice', seed:5 });
     delete classic.shadowPawns;
     const restored = restoreGame(JSON.parse(JSON.stringify(classic)));
     let next = restored;
@@ -118,12 +117,51 @@ describe('shadow waves', () => {
       for (const mode of ['hunt','practice','builder'] as const) {
         const deployment = mode === 'builder' ? [{ type:'K' as const, square:4 }] : undefined;
         const game = createGame({ mode, boss, deployment, seed:5 });
-        expect(Array.isArray(game.shadowPawns)).toBe(boss !== 'pulsar');
+        expect(Array.isArray(game.shadowPawns)).toBe(true);
       }
     }
     const campaign = createGame({ mode:'campaign', coop:true, seed:5 });
     expect(Array.isArray(campaign.shadowPawns)).toBe(true);
     expect(createGame({ shadowPawns:false }).shadowPawns).toBeUndefined();
+  });
+
+  it('telegraphs legal Pulsar waves in solo hunts, co-op, practice and the builder at both levels', () => {
+    for (const difficulty of ['veteran', 'abyss'] as const) {
+      for (const mode of ['hunt', 'practice', 'builder'] as const) {
+        const deployment = mode === 'builder' ? [{ type: 'K' as const, square: 4 }] : undefined;
+        const state = createGame({ boss: 'pulsar', mode, difficulty, deployment, seed: 0 });
+        expect(state.shadowPawns!.length).toBeGreaterThan(0);
+        expect(state.shadowPawns!.length).toBeLessThanOrEqual(difficulty === 'veteran' ? 2 : 3);
+        expect(publicView(state).shadowPawns).toEqual(state.shadowPawns);
+        expect(restoreGame(JSON.parse(JSON.stringify(state)))).toEqual(state);
+        expect(() => restoreGame({ ...state, shadowPawns: [state.boss.anchor] })).toThrow('invalid-shadows');
+      }
+      const coop = createGame({ boss: 'pulsar', coop: true, difficulty, seed: 0 });
+      const consentA = applyAction(coop, end, 'A');
+      expect(consentA.shadowPawns).toEqual(coop.shadowPawns);
+      expect(applyAction(consentA, end, 'B').round).toBe(2);
+    }
+  });
+
+  it('settles visible shadows before the hidden eclipse and replays both effects on round seven', () => {
+    // The cross on this seed reaches d4. Its nonlethal pulse cannot spend the
+    // shield reserved for the publicly forecast shadow from e5.
+    const state = quietRound(['e5'], { boss: 'pulsar', mode: 'hunt', seed: 1 });
+    state.round = 7;
+    Object.assign(unit(state, 'king'), { square: sq('d4'), hp: 3, shield: 1 });
+    const forecast = previewResponse(publicView(state));
+    expect(forecast.kingDies).toBe(false);
+    expect(forecast.damage.king).toBe(2);
+    expect(forecast.events.some(e => e.type === 'eclipse')).toBe(false);
+    const next = applyAction(state, end);
+    const kingHit = next.events.findIndex(e => e.key === 'shadow-king');
+    expect(kingHit).toBeGreaterThanOrEqual(0);
+    const eclipse = next.events.findIndex(e => e.type === 'eclipse');
+    expect(eclipse).toBeGreaterThan(kingHit);
+    expect(next.events[eclipse].cells).toContain(sq('d4'));
+    expect(unit(next, 'king').hp).toBe(1);
+    expect(next.round).toBe(8);
+    expect(applyAction(restoreGame(JSON.parse(JSON.stringify(state))), end)).toEqual(next);
   });
 
   it('restores only non-overlapping waves within the current difficulty limit', () => {

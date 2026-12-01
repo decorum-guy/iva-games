@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, BOSSES, BOSS_BEHAVIORS, CAMPAIGN_BOSSES, createGame, createTutorialGame, HUNT_BOSSES, legalActions, planIntent, publicView, restoreGame, validateState } from '../../src/core';
+import { applyAction, BOSSES, BOSS_BEHAVIORS, CAMPAIGN_BOSSES, createGame, createTutorialGame, HUNT_BOSSES, legalActions, planIntent, previewResponse, publicView, restoreGame, validateState } from '../../src/core';
 import type { Action, CreateOptions, GameState } from '../../src/core';
 import { isLessonActionAllowed, LESSONS, lessonComplete, lessonGuidance, lessonState, tutorialProbe } from '../../src/ui/tutorial';
 
@@ -76,12 +76,15 @@ describe('short playable tutorial', () => {
 
   it('the first lesson prevents ending into the ray, then teaches a real safe response', () => {
     let state = lessonState(0);
+    expect(state.shadowPawns).toEqual([13]);
+    expect(previewResponse(state).damage.king).toBe(5);
     expect(isLessonActionAllowed(0, state, { type: 'end' })).toBe(false);
     expect(isLessonActionAllowed(0, state, { type: 'move', unitId: 'king', to: 12 })).toBe(false);
     state = step(state, { type: 'move', unitId: 'king', to: 3 });
     expect(lessonGuidance(0, state).actions).toEqual([{ type: 'end' }]);
     const after = step(state, { type: 'end' });
     expect(after.units.find(u => u.id === 'king')!.hp).toBe(20);
+    expect(after.shadowPawns).toEqual([]);
   });
 
   it('breaks armor before exposing HP without changing the announced intent', () => {

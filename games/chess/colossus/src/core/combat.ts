@@ -129,12 +129,14 @@ function resolveMove(state: GameState, step: IntentStep, index: number): boolean
 }
 
 /** Mutates a private copy. Does not draw, replan or enter a future army phase. */
-export function resolveResponse(state: GameState, intent: Intent = state.intent): void {
+export function resolveResponse(state: GameState, intent: Intent = state.intent, revealHiddenAttack?: (state: GameState) => void): void {
   if (checkOutcome(state)) return;
   if (state.shadowPawns?.length) {
     resolveShadows(state);
     if (checkOutcome(state)) return;
   }
+  // Only a committed response reveals the eclipse. Shadow victims and shield losses are public.
+  revealHiddenAttack?.(state);
   const burning = state.units.filter(unit => unit.hp > 0 && unit.burn);
   if (burning.length) {
     for (const unit of burning) {

@@ -81,7 +81,7 @@ export function createGame(options: CreateOptions = {}): GameState {
   ensure(options.shadowPawns === undefined || typeof options.shadowPawns === 'boolean', 'invalid-shadows');
   const actualBoss = mode === 'campaign' ? CAMPAIGN_BOSSES[0] : boss;
   const state: GameState = {
-    ...(actualBoss !== 'pulsar' && options.shadowPawns !== false ? { shadowPawns: [] } : {}),
+    ...(options.shadowPawns !== false ? { shadowPawns: [] } : {}),
     ...(options.deployment && { deployment: options.deployment.map(piece => ({ ...piece })) }),
     ...(formation ? { formation: [...formation] } : {}),
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
@@ -340,8 +340,7 @@ function nextRound(state: GameState): void {
 
 function endPhase(state: GameState): void {
   ensure(state.secret, 'private-state-required');
-  resolveEclipse(state);
-  resolveResponse(state);
+  resolveResponse(state, state.intent, resolveEclipse);
   if (state.phase === 'finished' || state.phase === 'camp') return;
   if (state.roundLimit !== null && state.round >= state.roundLimit) {
     state.phase = 'finished'; state.outcome = { winner: 'boss', reason: 'limit', round: state.round };
