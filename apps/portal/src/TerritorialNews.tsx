@@ -147,7 +147,7 @@ export function TerritorialNews(props: NewsProps) {
   function read(id: string) { setArticleId(id); setMode('latest'); }
   return <section className="territorial-news" aria-label={ru ? 'Новости района' : 'District news'}>
     <header className="tn-header">
-      <button ref={opener} type="button" className="tn-open" onClick={() => open('latest')} aria-expanded={visible && mode !== 'journal'} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>
+      <button ref={opener} type="button" className="tn-open" onClick={() => open(latest ? 'latest' : 'journal')} aria-expanded={visible && (mode !== 'journal' || !latest)} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 4h15v16H5a2 2 0 0 1-2-2V8h2m0-4v14m3-10h9m-9 4h3m3 0h3m-9 4h9"/></svg>
         <strong>{ru ? 'Новости' : 'News'}</strong>{view.threats.length > 0 && <span className="tn-count">{view.threats.length}</span>}
       </button>

@@ -16,6 +16,7 @@ type Props = {
   onAction: (action: TerritoryAction) => Promise<boolean> | void;
   onShowCouponRoutes?: (couponId: string) => void;
   selectedCouponId?: string | null;
+  turnInDock?: boolean;
   handPick?: { resource: Resource; serial: number } | null;
 };
 const word = (lang: Lang, ru: string, en: string) => lang === 'ru' ? ru : en;
@@ -119,7 +120,7 @@ function ResourceChoice({ value, set, label, lang, disabled = false }: {
   </select></label>;
 }
 
-function SelectedAction({ view, selection, busy, onAction, lang, selectedCouponId }: Props) {
+function SelectedAction({ view, selection, busy, onAction, lang, selectedCouponId, turnInDock }: Props) {
   if (!selection) return null;
   const ru = lang === 'ru', id = selection.id;
   const node = selection.kind === 'node' ? view.map.nodes.find(item => item.id === id) : undefined;
@@ -158,6 +159,18 @@ function SelectedAction({ view, selection, busy, onAction, lang, selectedCouponI
     <header><h4>{title} {number}</h4>{owner && <span className="ta-owner">{nameOf(view, owner)}</span>}</header>
     {sector && <small>{sector.name[lang]}</small>}
     {building && <small>{word(lang, 'Уровень ', 'Level ')}{building.level}</small>}
+    {turnInDock && node && node.tileIds.length > 0 && <div className="district-adjacent">
+      <strong>{word(lang, 'Доход с соседних клеток', 'Production from adjacent tiles')}</strong>
+      <ul>{view.map.tiles.filter(tile => node.tileIds.includes(tile.id) && tile.resource && tile.number).map(tile => tile.resource && (
+        <li key={tile.id} data-blocked={tile.id === view.blockedTileId}>
+          <ResourceIcon resource={tile.resource}/>
+          <span>{resourceName(tile.resource, lang)}</span>
+          <b aria-label={word(lang, 'При броске ', 'On a roll of ') + tile.number}>{tile.number}</b>
+          {tile.id === view.blockedTileId && <small>{word(lang, 'Блокада', 'Blocked')}</small>}
+        </li>
+      ))}</ul>
+      <p>{word(lang, 'Число показывает нужный бросок.', 'The number shows the roll needed.')}</p>
+    </div>}
     {port && <p>{word(lang, 'Порт: ', 'Port: ')}{port.resource ? resourceName(port.resource, lang) : word(lang, 'любые ресурсы', 'any resource')}</p>}
     {node && node.exposureTags.length > 0 && <small>{node.exposureTags.map(tag => ({ coastal: ['Побережье', 'Coast'], floodplain: ['Пойма', 'Floodplain'], woodland: ['Лесная зона', 'Woodland'] }[tag][ru ? 0 : 1])).join(' · ')}</small>}
     {note && <p>{note}</p>}
@@ -590,7 +603,7 @@ function TacticalCards({ view, lang, busy, onAction }: Props) {
     return word(lang, 'В этот ход карта уже сыграна', 'A card was already played this turn');
   }
   return <details ref={details} className="ta-section ta-cards">
-    <summary ref={heading} tabIndex={0} title={word(lang,'Карты развития','Development cards')} aria-label={word(lang,'Карты развития','Development cards')}><svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="23" rx="3" transform="rotate(-13 13 16)" fill="#9fb9b2" stroke="#47747b" strokeWidth="1.5"/><rect x="12" y="3" width="16" height="24" rx="3" fill="#f1d698" stroke="#936f3e" strokeWidth="1.5"/><path d="m20 8 2 4 4 1-3 3 .5 4-3.5-2-3.5 2 .5-4-3-3 4-1z" fill="#537f83"/><path d="M16 23h8" stroke="#936f3e" strokeWidth="1.5"/></svg><span>{view.you.cards.length}</span></summary>
+    <summary ref={heading} tabIndex={0} title={word(lang,'Карты развития','Development cards')} aria-label={word(lang,'Карты развития','Development cards')}><svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="5" width="16" height="23" rx="3" transform="rotate(-13 13 16)" fill="#9fb9b2" stroke="#47747b" strokeWidth="1.5"/><rect x="12" y="3" width="16" height="24" rx="3" fill="#f1d698" stroke="#936f3e" strokeWidth="1.5"/><path d="m20 8 2 4 4 1-3 3 .5 4-3.5-2-3.5 2 .5-4-3-3 4-1z" fill="#537f83"/><path d="M16 23h8" stroke="#936f3e" strokeWidth="1.5"/></svg><span>{view.you.cards.length}</span><span className="district-card-label" aria-hidden="true">{word(lang,'Карты','Cards')}</span></summary>
     <div className="ta-form ta-card-panel">
       <header className="ta-card-heading"><h4>{word(lang,'Карты развития','Development cards')}</h4>
         <button type="button" className="ta-close" aria-label={word(lang,'Закрыть карты развития','Close development cards')} onClick={() => {
@@ -656,13 +669,13 @@ export function TerritorialActions(props: Props) {
   const busy = props.busy || !!ownLeft || !!view.outcome;
   const safeProps = { ...props, busy };
   return <div className="territorial-actions">
-    {view.legal.roll && !ownLeft && <button type="button" className="ta-primary ta-roll" disabled={busy} onClick={() => void onAction({ type: 'roll' })}>{word(lang, 'Бросить кубики', 'Roll dice')}</button>}
+    {!props.turnInDock && view.legal.roll && !ownLeft && <button type="button" className="ta-primary ta-roll" disabled={busy} onClick={() => void onAction({ type: 'roll' })}>{word(lang, 'Бросить кубики', 'Roll dice')}</button>}
     {mine && view.phase === 'setup-home' && !selection && <p className="ta-action-hint">{word(lang, 'Выберите участок для стартового дома.', 'Choose a site for your starting house.')}</p>}
     {mine && view.phase === 'setup-route' && !selection && <p className="ta-action-hint">{word(lang, 'Выберите дорогу рядом с новым домом.', 'Choose a road beside your new house.')}</p>}
     {view.phase === 'play' && mine && !selection && <p className="ta-action-hint">{word(lang, 'Выберите участок или путь на карте.', 'Select a site or route on the map.')}</p>}
     {!view.legal.block.length && !view.you.discard && <SelectedAction {...safeProps}/>}
     <Coupons {...safeProps}/>
-    {view.legal.end && !ownLeft && <button type="button" className="ta-end" disabled={busy} onClick={() => void onAction({ type: 'end' })}>{word(lang, 'Завершить ход', 'End turn')}</button>}
+    {!props.turnInDock && view.legal.end && !ownLeft && <button type="button" className="ta-end" disabled={busy} onClick={() => void onAction({ type: 'end' })}>{word(lang, 'Завершить ход', 'End turn')}</button>}
   </div>;
 }
 
