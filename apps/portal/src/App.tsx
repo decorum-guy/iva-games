@@ -317,7 +317,7 @@ export default function App() {
   );
   const user = session?.user ?? null;
   const verified = Boolean(user?.emailVerified || user?.telegramVerified);
-  const cataloguePage = route.page === "home" || route.page === "chess" || route.page === "games" ? route.page : null;
+  const cataloguePage = !entrance && (route.page === "home" || route.page === "chess" || route.page === "games") ? route.page : null;
 
   useEffect(() => {
     setCreateGame(null);
@@ -622,14 +622,16 @@ export default function App() {
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
       <div className={`portal ${user && !entrance && !cataloguePage && route.page !== "login" ? "signed-in" : ""}`}>
-        <div className="language-switch" aria-label={t("Язык", "Language")}>
-          <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>
-            RU
-          </button>
-          <button aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-            EN
-          </button>
-        </div>
+        {!cataloguePage && (
+          <div className="language-switch" aria-label={t("Язык", "Language")}>
+            <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>
+              RU
+            </button>
+            <button aria-pressed={lang === "en"} onClick={() => setLang("en")}>
+              EN
+            </button>
+          </div>
+        )}
         {!user && !entrance && !cataloguePage && (
           <nav
             className="guest-games"
@@ -667,13 +669,13 @@ export default function App() {
             </button>
           </div>
         )}
-        {!loaded ? (
+        {!loaded && !cataloguePage ? (
           <div className="loading-page">
             <Brand />
             <span className="spinner" />
             <p>{t("Загружаем…", "Loading…")}</p>
           </div>
-        ) : !session ? (
+        ) : !session && !cataloguePage ? (
           <div className="loading-page">
             <Brand />
             <Empty
@@ -693,8 +695,8 @@ export default function App() {
               {t("Повторить", "Retry")}
             </button>
           </div>
-        ) : cataloguePage && !entrance ? (
-          <Catalogue page={cataloguePage} games={games} user={user} busy={busy} offline={offline}
+        ) : cataloguePage ? (
+          <Catalogue page={cataloguePage} games={games} user={user} busy={busy} loading={!loaded} offline={offline}
             retry={() => void perform(refresh)}
             onPlay={(game) => {
               if (!user) go("rooms");
