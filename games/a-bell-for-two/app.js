@@ -2,7 +2,7 @@ import "./style.css";
 import { voiceURL } from "./voice.js";
 import { asset } from "./asset.js";
 import { icon } from "./src/icons.ts";
-import { scene } from "./story.js";
+import { campaignPages } from "./manuscript.js";
 import {
   LEVELS,
   ENEMY_INFO,
@@ -43,7 +43,7 @@ let run =
   stored.chapter < 8
     ? stored
     : null;
-let pref = { lang: "ru", music: 0.64, fx: 0.8, ...read(PREF) };
+let pref = { lang: "ru", music: 0.64, fx: 0.8, voice: true, ...read(PREF) };
 let screen = "home",
   modal = "",
   mode = "move",
@@ -248,6 +248,7 @@ function start(practise = false) {
     stage: practise ? "battle" : "intro",
     page: 0,
     route: null,
+    ledger: null,
     ending: null,
     battle: practise ? createBattle(0) : null,
     elapsed: 0,
@@ -296,8 +297,9 @@ function pageArt() {
         : "tower";
 }
 function pages() {
-  return scene(run.chapter, run.stage, run.route, run.ending);
+  return campaignPages(run.chapter, run.stage, run.route, run.ending, run.ledger);
 }
+const readingStages = ["intro", "outro", "epilogue", "ledger-record"];
 function narrationCaption() {
   if (!pref.voice) return tr("Читать вслух", "Read aloud");
   if (speechState === "ended") return tr("Прочитано", "Reading finished");
@@ -308,7 +310,7 @@ function narrationCaption() {
 function syncNarration(page) {
   const url = page && pref.voice ? voiceURL(page, pref.lang) : null;
   const key = url
-    ? [run.chapter, run.stage, run.route, run.ending, run.page, pref.lang].join(
+    ? [run.chapter, run.stage, run.ledger, run.route, run.ending, run.page, pref.lang].join(
         ".",
       )
     : "";
@@ -344,6 +346,8 @@ function story() {
         ? tr("Дать отбой", "Ring the all-clear")
         : last && run.stage === "intro"
           ? tr("Выйти на поле", "Enter the board")
+          : last && run.stage === "outro" && run.chapter === 2
+            ? tr("Открыть книжку", "Open the notebook")
           : last && run.stage === "outro" && run.chapter === 3
             ? tr("Выбрать переправу", "Choose a crossing")
             : tr("Дальше", "Continue");
@@ -432,6 +436,9 @@ function next() {
   } else if (run.stage === "epilogue") {
     run.stage = "credits";
     run.finished = true;
+  } else if (run.chapter === 2 && run.stage === "outro") {
+    run.stage = "ledger-choice";
+    run.page = 0;
   } else if (run.chapter === 3) {
     run.stage = "choice";
     run.page = 0;
@@ -449,36 +456,46 @@ function next() {
 }
 function choose() {
   killBoard();
-  cue("choice");
+  const notebook = run.stage === "ledger-choice";
+  cue(notebook ? "quiet" : "choice");
+  const options = notebook
+    ? [
+        ["ledger-count", "dora", tr("Пересчитать с Дорой", "Count with Dora"),
+          tr("Узнать, кто уже на берегу", "Find out who has made it ashore")],
+        ["ledger-depth", "ilya", tr("Сверить знак Ильи", "Check Ilya’s signal"),
+          tr("Увидеть, как он показывает глубину", "See how he signals the depth")],
+      ]
+    : [
+        ["route-cloth", "dora", tr("Доре", "Dora"),
+          tr("Полотно прачки · ход по диагонали", "Laundry sheet · diagonal crossing")],
+        ["route-pole", "ilya", tr("Илье", "Ilya"),
+          tr("Шест лодочника · прыжок коня", "Boat hook · knight’s leap")],
+      ];
   root.className = "page choice";
   root.innerHTML =
-    bg("choice") +
+    bg(notebook ? "ferry" : "choice") +
     topBar() +
     '<div class="choice-sheet"><span class="eyebrow">' +
-    tr("У переправы", "At the crossing") +
+    (notebook ? tr("Книжка обходчика", "The rounds book") : tr("У переправы", "At the crossing")) +
     "</span><h2>" +
-    tr("Кому отдать язык?", "Who takes the clapper?") +
+    (notebook ? tr("Что записать?", "What will you write down?") : tr("Кому отдать язык?", "Who takes the clapper?")) +
     "</h2><p>" +
-    tr(
+    (notebook ? tr("Сухой клочок величиной со спичечный коробок. Лида берёт карандаш.",
+      "A patch the size of a matchbox is still dry. Lida picks up the pencil.") : tr(
       "Бронза пойдёт на противовес. На башне останется пустой колокол.",
       "The bronze will serve as a counterweight. The bell in the tower will hang empty.",
-    ) +
+    )) +
     '</p><div class="choice-options">' +
-    ["cloth", "pole"]
-      .map((route, i) =>
+    options
+      .map(([action, portrait, title, caption]) =>
         button(
-          "route-" + route,
+          action,
           '<img alt="" src="' +
-            artURL(i ? "ilya" : "dora") +
+            artURL(portrait) +
             '"><span><strong>' +
-            tr(...(i ? ["Илье", "Ilya"] : ["Доре", "Dora"])) +
+            title +
             "</strong><small>" +
-            (i
-              ? tr("Шест лодочника · прыжок коня", "Boat hook · knight’s leap")
-              : tr(
-                  "Полотно прачки · ход по диагонали",
-                  "Laundry sheet · diagonal crossing",
-                )) +
+            caption +
             "</small></span>" +
             icon("arrow", 19),
           "route-card",
@@ -788,13 +805,13 @@ function credits() {
     "</div></div>";
 }
 function render() {
-  if (screen !== "game" || !["intro", "outro", "epilogue"].includes(run?.stage))
+  if (screen !== "game" || !readingStages.includes(run?.stage))
     syncNarration(null);
   document.documentElement.lang = pref.lang;
   document.title = tr("Колокол на двоих", "A Bell for Two") + " · Iva Games";
   if (screen === "home") home();
   else if (run.stage === "battle") battle();
-  else if (run.stage === "choice") choose();
+  else if (run.stage === "choice" || run.stage === "ledger-choice") choose();
   else if (run.stage === "credits") credits();
   else story();
   showModal();
@@ -907,6 +924,9 @@ function showModal() {
       "</span>" +
       langs() +
       "</div>" +
+      '<div class="setting-row"><span>' + tr("Чтение вслух", "Read aloud") + "</span>" +
+      button("voice", pref.voice ? tr("Включено", "On") : tr("Выключено", "Off"),
+        "quiet-button", 'aria-pressed="' + Boolean(pref.voice) + '"') + "</div>" +
       slider("music", "Музыка", "Music") +
       slider("fx", "Звуки", "Effects") +
       button(
@@ -1003,6 +1023,16 @@ function handler(action) {
     run.page = 0;
     run.stage = "intro";
     run.battle = null;
+    save();
+    render();
+    return;
+  }
+  if (action === "ledger-count" || action === "ledger-depth") {
+    recordTime();
+    run.ledger = action === "ledger-count" ? "count" : "depth";
+    run.stage = "ledger-record";
+    run.page = 0;
+    sound.fx("wood");
     save();
     render();
     return;
@@ -1110,7 +1140,7 @@ document.addEventListener("keydown", (event) => {
     !event.repeat &&
     !modal &&
     screen === "game" &&
-    ["intro", "outro", "epilogue"].includes(run.stage) &&
+    readingStages.includes(run.stage) &&
     event.target.tagName !== "BUTTON"
   ) {
     event.preventDefault();
