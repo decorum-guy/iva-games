@@ -576,7 +576,6 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 .boss-card-catalog.bestiary-cards { display:grid; overflow:visible; grid-template-columns:minmax(0,1fr); }
 .boss-card-catalog.bestiary-cards .relic-card { width:100%; min-width:0; min-height:0; height:auto; transform:none; }
 .boss-card-catalog .card-status { grid-column:2/-1; justify-self:start; }
-.selection-controls .unit-commands { min-width:0; }
 .piece-actions button small { display:block; font-size:.72em; line-height:1.05; color:#d5c599; }
 .end-round-modal { max-width:32rem; }
 .end-round-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.6rem; }
@@ -599,14 +598,14 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
  .hand-section .hand-cards { --visible-cards:2; }
 }
 @media (max-width:480px) {
- .command-bar:has(.unit-commands) {
+ .command-bar:has(.piece-actions) {
    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 6px;
  }
- .command-bar:has(.unit-commands) .selection-controls, .command-bar .unit-commands { display:contents; }
- .command-bar:has(.unit-commands) .command-resource { grid-area:1/2; flex-direction:row; align-items:center; justify-self:end; }
- .command-bar:has(.unit-commands) .unit-information { grid-area:1/1; justify-self:start; }
- .command-bar:has(.unit-commands) .piece-actions { grid-area:2/1; }
- .command-bar:has(.unit-commands) .end-button { grid-area:2/2; max-width:6.2rem; }
+ .command-bar:has(.piece-actions) .selection-controls { display:contents; }
+ .command-bar:has(.piece-actions) .command-resource { grid-area:1/2; flex-direction:row; align-items:center; justify-self:end; }
+ .command-bar:has(.piece-actions) .unit-information { grid-area:1/1; justify-self:start; }
+ .command-bar:has(.piece-actions) .piece-actions { grid-area:2/1; }
+ .command-bar:has(.piece-actions) .end-button { grid-area:2/2; max-width:6.2rem; }
 }
 @media (max-height:680px) {
  .hand-section .hand-cards .compact { padding-block:4px; justify-content:center; }

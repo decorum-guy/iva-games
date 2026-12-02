@@ -247,6 +247,14 @@ export default function App() {
     setPromotion("queen");
   }, []);
   useEffect(() => {
+    if (!cardId || modal) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") clearChoice();
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [cardId, modal, clearChoice]);
+  useEffect(() => {
     const invitation = new URLSearchParams(location.search).get("room");
     if (!invitation) return;
     if (credentials?.roomId === invitation) {
@@ -1120,6 +1128,9 @@ export default function App() {
                   <button onClick={() => setPending(null)}>
                     {t("Назад", "Back")}
                   </button>
+                  {pendingAction?.type === "play" && <button className="text-button" onClick={clearChoice}>
+                    {t("Отменить карту", "Cancel card")}
+                  </button>}
                 </div>
               )}
               {tutorial ? (
@@ -1310,9 +1321,9 @@ export default function App() {
                                   "Choose a highlighted target.",
                                 )}
                   </p>
-                  <button className="text-button" onClick={clearChoice}>
+                  {!pending && <button className="text-button" onClick={clearChoice}>
                     {t("Отменить карту", "Cancel card")}
-                  </button>
+                  </button>}
                 </>
               ) : !tutorial && !pending ? (
                 <p className="table-hint">

@@ -1018,7 +1018,7 @@ export function App() {
                               "Шах. Защити короля.",
                               "Check. Protect your king.",
                             )
-                          : t(
+                          : selectedUnit ? null : t(
                               "Выбери фигуру на поле",
                               "Choose a piece on the board",
                             )}

@@ -122,9 +122,15 @@ export default function ColossusApp(){
  const guardDescription=currentUnit&&currentUnit.shield>1
    ? (lang==='ru'?`У фигуры уже есть щит ${currentUnit.shield}. Оборона его не усилит.`:`This piece already has ${currentUnit.shield} shield. Guard will keep its current shield.`)
    : c.guardEffect;
- const unitUnavailable=lesson!==null||!currentUnit?null:currentUnit.activated?c.actedThisRound:game.commands===0?c.noCommands:game.coop&&!unitActions.length?c.partnerTurn:null;
+ const noCommandHint=allActions.some(action=>action.type==='card')?c.noCommands:c.responseReady;
+ let unitUnavailable: string|null=null;
+ if(currentUnit&&lesson===null) {
+   if(currentUnit.activated)unitUnavailable=c.actedThisRound;
+   else if(game.commands===0)unitUnavailable=noCommandHint;
+   else if(game.coop&&!unitActions.length)unitUnavailable=c.partnerTurn;
+ }
  const lastCard=game.events.find(event=>event.type==='card')?.cardId;
- const idleHint=inspectShadow?c.shadowAdvice:game.commands===0?c.noCommands:lastCard==='counterorder'?c.extraCommandSpent:c.choosePiece;
+ const idleHint=inspectShadow?c.shadowAdvice:game.commands===0?noCommandHint:lastCard==='counterorder'?c.extraCommandSpent:c.choosePiece;
  const selectionHint=lessonDone?c.correct:guidance?.actions.length&&guidance.actions.every(action=>action.type==='end')?c.responseReady:pendingAttack.length?c.chooseRetreat:selectedCard?cardHint:selected?actionMode==='move'?c.chooseSquare:c.chooseTarget:idleHint;
  const isInteractive=!busy&&!paused&&game.phase==='army'&&!game.mustDiscard&&!setup&&!lessonDone;
  const hintEnabled=game.mode==='practice'&&!game.coop&&!snapshot&&!setup&&game.phase==='army'&&!game.mustDiscard;
@@ -253,7 +259,24 @@ export default function ColossusApp(){
  {hint.action&&<button type="button" onClick={()=>{if(hint.action)void dispatch(hint.action);}}>{c.apply}</button>}<button type="button" onClick={hint.cancel}>{c.cancel}</button></div>}</div>}
  </div>}
  <div className="command-bar"><div className="command-resource"><span>{c.commands}</span><div aria-label={game.commands+' '+c.commands}>{Array.from({length:Math.max(DIFFICULTIES[game.difficulty].commands,game.commands)},(_,i)=><i key={i} className={i<game.commands?'full':''}/>)}</div></div>
- <div className="selection-controls">{currentUnit?<>{unitReadout}{unitUnavailable?<span className="selection-hint" role="status">{unitUnavailable}</span>:<div className="unit-commands"><div className="piece-actions"><button type="button" className={actionMode==='move'?'active':''} disabled={!isInteractive||!unitActions.some(a=>a.type==='move')} onClick={()=>{setActionMode('move');setPendingAttack([]);}}>{c.move}</button><button type="button" className={actionMode==='attack'?'active':''} aria-label={c.attack} title={!canStrike?c.noStrike:undefined} disabled={!isInteractive||!canStrike} onClick={()=>setActionMode('attack')}>{c.attack}{lesson===null&&!canStrike&&<small>{c.outOfRange}</small>}</button><button type="button" aria-label={c.guard} aria-description={guardDescription} title={guardDescription} disabled={!isInteractive||!unitActions.some(a=>a.type==='guard')} onClick={()=>void dispatch({type:'guard',unitId:currentUnit.id})}>{c.guard}<small>{currentUnit.shield>1?c.shield+' '+currentUnit.shield:c.guardValue}</small></button></div></div>}</>:<span className="selection-hint" role="status">{selectionHint}</span>}</div>
+ <div className="selection-controls">
+   {currentUnit ? <>
+     {unitReadout}
+     {unitUnavailable ? <span className="selection-hint" role="status">{unitUnavailable}</span> :
+       <div className="piece-actions">
+         <button type="button" className={actionMode==='move'?'active':''} disabled={!isInteractive||!unitActions.some(a=>a.type==='move')}
+           onClick={()=>{setActionMode('move');setPendingAttack([]);}}>{c.move}</button>
+         <button type="button" className={actionMode==='attack'?'active':''} aria-label={c.attack}
+           title={!canStrike?c.noStrike:undefined} disabled={!isInteractive||!canStrike} onClick={()=>setActionMode('attack')}>
+           {c.attack}{lesson===null&&!canStrike&&<small>{c.outOfRange}</small>}
+         </button>
+         <button type="button" aria-label={c.guard} aria-description={guardDescription} title={guardDescription}
+           disabled={!isInteractive||!unitActions.some(a=>a.type==='guard')} onClick={()=>void dispatch({type:'guard',unitId:currentUnit.id})}>
+           {c.guard}<small>{currentUnit.shield>1?c.shield+' '+currentUnit.shield:c.guardValue}</small>
+         </button>
+       </div>}
+   </> : <span className="selection-hint" role="status">{selectionHint}</span>}
+ </div>
  <button type="button" className="end-button" disabled={busy||paused||!allActions.some(a=>a.type==='end')} onClick={()=>{
    if(lesson===null&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
    else void dispatch({type:'end'});

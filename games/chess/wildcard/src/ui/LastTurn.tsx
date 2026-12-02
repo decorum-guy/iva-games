@@ -2,7 +2,7 @@ import { useState } from "react";
 import { inCheck, opposite } from "../core";
 import type { GameState, PlayerView, PublicTurn } from "../core";
 import { Board2D } from "./Board2D";
-import { CARD_TEXT, PIECES, sideName, tr } from "./text";
+import { CARD_TEXT, PIECES, effectDeadline, sideName, tr } from "./text";
 import type { Language } from "./text";
 
 type Position = Pick<PlayerView, "lastTurn" | "lastMove" | "pieces" | "effects" | "side" | "turnSerial">;
@@ -64,6 +64,8 @@ export function describeTurn(view: Position, lang: Language) {
   for (const before of turn.pieces.filter(p => !view.pieces.some(after => after.id === p.id))) {
     changes.push(t("Снято", "Removed") + ` · ${PIECES[lang][before.type]} ${before.square}`);
   }
+  const newEffect = view.effects.find(effect => !turn.effects.some(before => before.id === effect.id));
+  if (newEffect) changes.push(effectDeadline(lang, newEffect.expires, view.turnSerial));
   return changes;
 }
 

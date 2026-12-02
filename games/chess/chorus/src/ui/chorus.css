@@ -1418,3 +1418,11 @@ details summary {
   .score-panel .turn-notice { margin-bottom: 5px; }
   .group-selector { max-width: 100%; }
 }
+
+@media (max-width: 650px) and (max-height: 550px) and (orientation: landscape) {
+  .game-header { min-height: 44px; padding-block: 4px; }
+  .play-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 10px; }
+  .play-layout .stage :is(.board-frame, .player-row) { width: min(100%, calc(100dvh - 116px)); }
+  .player-row { min-height: 24px; }
+  .score-panel { height: 100%; }
+}

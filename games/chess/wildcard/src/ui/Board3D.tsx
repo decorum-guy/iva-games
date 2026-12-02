@@ -433,7 +433,7 @@ function Scene(props: BoardProps) {
                   roughness={0.8}
                 />
               </mesh>
-              {checked && <TileMarker shape="frame" color="#ff8781" />}
+              {checked && !chosen && !target && <TileMarker shape="frame" color="#ff8781" />}
               {chosen ? (
                 <TileMarker shape="frame" color="#ffc45b" />
               ) : (

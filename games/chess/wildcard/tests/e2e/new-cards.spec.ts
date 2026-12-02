@@ -112,6 +112,14 @@ test("the four finishes stay distinct in hand and the played pile fits the lower
   for (const [tier, label] of ["Обычная", "Редкая", "Эпическая", "Легендарная"].entries()) {
     const button = page.locator(`.hand .rarity-${tier}`);
     await expect(button).not.toContainText(label);
+    expect(await button.evaluate(card => {
+      const bounds = card.getBoundingClientRect();
+      return [...card.querySelectorAll("strong, small")].every(label => {
+        const rect = label.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
+          label.scrollWidth <= label.clientWidth + 1;
+      });
+    })).toBe(true);
     await button.click();
     await expect(page.locator(".action-panel .cost")).toContainText(label);
   }

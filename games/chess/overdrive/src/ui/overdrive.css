@@ -141,3 +141,21 @@
   .od-ability-description, .od-inline-hint { font-size: 12px; line-height: 1.4; }
   .od-power-switch button { min-width: 0; }
 }
+
+@media (max-height: 550px) {
+  .od-app { min-height: 0; }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  .od-game-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 47%); gap: 10px; }
+  .od-arena-column { max-width: min(100%, calc((100dvh - 134px) * 1.15)); }
+  .od-player-rail { padding-left: 4px; gap: 3px; }
+  .od-rail-tools { gap: 3px; }
+  .od-player-identity { gap: 4px; }
+}
+
+@media (max-height: 550px) and (orientation: portrait) {
+  .od-header { height: 42px; }
+  .od-footer { height: 20px; }
+  .od-game-layout:has(.od-piece-control) .od-workbench { max-height: 37dvh; }
+  .od-game-layout:has(.od-piece-control) .od-arena-column { grid-template-rows: 28px minmax(0, 1fr) 30px; }
+}

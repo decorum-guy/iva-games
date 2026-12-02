@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   createInitialState,
+  createPosition,
   projectState,
   actionKey,
   applyCommand,
@@ -36,4 +37,67 @@ it("search works through moves and actual cards without mutating the observation
     s = applyCommand(s, answer.action!).state;
   }
   expect(s.turnSerial).toBe(8);
+});
+
+it('takes a loose pawn without trading its queen for a defended pawn at the deadline', () => {
+  const state = createPosition([
+    { id: 'wk', side: 'white', type: 'king', square: 'g1' },
+    { id: 'queen', side: 'white', type: 'queen', square: 'd4' },
+    { id: 'bk', side: 'black', type: 'king', square: 'g8' },
+    { id: 'guard', side: 'black', type: 'knight', square: 'c6' },
+    { id: 'bait', side: 'black', type: 'pawn', square: 'e5' },
+    { id: 'loose', side: 'black', type: 'pawn', square: 'c4' },
+  ], { hands: { white: [], black: [] }, decks: { white: [], black: [] } });
+  for (const budget of [{ timeLimitMs: 0 }, { nodeLimit: 60, timeLimitMs: Infinity }]) {
+    const result = chooseAction(projectState(state, 'white'), 10, 4, budget);
+    expect(result.action).toEqual({ type: 'move', pieceId: 'queen', to: 'c4' });
+  }
+});
+
+it('keeps quiet queen escapes available among hundreds of swap choices', () => {
+  const state = createInitialState(42);
+  state.pieces.find(p => p.id === 'white-d1')!.square = 'h4';
+  state.pieces.find(p => p.id === 'black-g7')!.square = 'g5';
+  state.pieces.find(p => p.id === 'black-g8')!.square = 'c6';
+  state.pieces.find(p => p.id === 'black-a8')!.square = 'g8';
+  state.hands.white = [{ id: 'fate', type: 'fate' }];
+  state.hands.black = [];
+  const view = projectState(state, 'white');
+  expect(view.legalActions.length).toBeGreaterThan(300);
+  for (const limit of [0, 100]) {
+    const result = chooseAction(view, 10, 77, { nodeLimit: limit, timeLimitMs: Infinity });
+    const after = applyCommand(state, result.action!).state;
+    const queen = after.pieces.find(p => p.id === 'white-d1')!;
+    const replies = projectState(after, 'black').legalActions;
+    expect(replies.some(a => a.type === 'move' && a.to === queen.square)).toBe(false);
+  }
+});
+
+it('places quarantine on the promotion square to prevent the knight recapturing', () => {
+  const state = createPosition([
+    { side: 'white', type: 'king', square: 'a1' },
+    { id: 'runner', side: 'white', type: 'pawn', square: 'g7' },
+    { side: 'black', type: 'king', square: 'a8' },
+    { side: 'black', type: 'knight', square: 'f6' },
+  ], { hands: { white: [{ id: 'seal', type: 'quarantine' }], black: [] }, decks: { white: [], black: [] } });
+  for (const limit of [0, 100]) {
+    const result = chooseAction(projectState(state, 'white'), 10, 5, { nodeLimit: limit, timeLimitMs: Infinity });
+    expect(result.action).toEqual({ type: 'play', cardId: 'seal', target: 'g8', move: { pieceId: 'runner', to: 'g8', promotion: 'queen' } });
+    const after = applyCommand(state, result.action!).state;
+    expect(legalActions(after).some(a => a.type === 'move' && a.to === 'g8')).toBe(false);
+  }
+});
+
+it('does not spend cryostasis on a back-rank piece boxed in by its own army', () => {
+  const state = createInitialState(1);
+  state.hands.white = [{ id: 'ice', type: 'cryo' }];
+  const view = projectState(state, 'white');
+  const blackMoves = legalActions({ ...state, side: 'black', hands: { white: [], black: [] } });
+  for (const limit of [0, 100]) {
+    const result = chooseAction(view, 10, 4, { nodeLimit: limit, timeLimitMs: Infinity });
+    const action = result.action!;
+    if (action.type === 'play') {
+      expect(blackMoves.some(m => m.type === 'move' && m.pieceId === action.targetId)).toBe(true);
+    }
+  }
 });

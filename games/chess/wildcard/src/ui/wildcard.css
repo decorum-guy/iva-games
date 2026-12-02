@@ -105,16 +105,6 @@ button.primary:hover:not(:disabled) {
   border-bottom: 1px solid #8caa8c28;
   gap: 14px;
 }
-.wc-back {
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #c6cbb4;
-}
-.wc-back span {
-  font-size: 13px;
-}
 .wc-brand {
   display: flex;
   align-items: center;
@@ -1011,9 +1001,6 @@ button.primary:hover:not(:disabled) {
   .wc-brand span {
     font-size: 28px;
   }
-  .wc-back span {
-    display: none;
-  }
   .wc-home {
     padding: 25px;
     gap: 30px;
@@ -1846,4 +1833,33 @@ button.primary:hover:not(:disabled) {
   .last-action p { display: inline; margin-left: 4px; font-size: 12px; }
   .review-button, .pile-history, .deck-count { font-size: 11px; }
   .no-targets-label { top: 2px; right: 2px; font-size: 9px; }
+}
+
+/* Let the illustration give up space before either line of card text. */
+.hand { scroll-snap-type: x proximity; }
+.hand .wc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  align-items: center;
+  align-content: stretch;
+  gap: 3px;
+  padding: 7px;
+  scroll-snap-align: start;
+}
+.hand .wc-card svg { position: static; width: min(100%, 74px); height: 100%; min-height: 0; }
+.hand .wc-card strong { width: 100%; min-height: 2.2em; margin: 0; overflow-wrap: anywhere; }
+.hand .wc-card small {
+  margin: 0;
+  padding: 2px 0 0;
+  line-height: 1.15;
+  white-space: normal;
+  color: #534a3b;
+  z-index: 1;
+}
+@media (max-width: 600px), (max-height: 620px) {
+  .hand .wc-card { gap: 1px; min-width: 88px; width: 88px; padding: 5px 6px 8px; }
+  .hand .wc-card strong { font-size: 11px; }
+  .hand .wc-card small { font-size: 9px; }
 }
