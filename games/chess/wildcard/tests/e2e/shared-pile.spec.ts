@@ -35,6 +35,16 @@ test("both players place cards in one persistent public pile", async ({ page }, 
   await expect(pile(page)).toHaveAttribute("aria-label", /Метаморфоза, Белые.*1/);
   await expect(pile(page).locator("[data-card-type]")).toHaveAttribute("data-card-type", "metamorphosis");
 
+  await expect(cell(page, "e2")).toHaveClass(/card-effect/);
+  await expect(page.locator(".last-action")).toContainText("e2 · пешка → конь");
+  await page.getByRole("button", { name: "Посмотреть ход" }).click();
+  const review = page.getByRole("dialog");
+  await expect(review.locator('[data-square="e2"]')).toHaveAttribute("aria-label", /Белые пешка/);
+  await review.getByRole("button", { name: "После хода" }).click();
+  await expect(review.locator('[data-square="e2"]')).toHaveAttribute("aria-label", /Белые конь/);
+  await expect(review.getByRole("gridcell").first()).toBeDisabled();
+  await review.getByRole("button", { name: "Close / Закрыть" }).click();
+
   await page.getByRole("button", { name: /Криостаз/ }).click();
   await cell(page, "e2").click();
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();

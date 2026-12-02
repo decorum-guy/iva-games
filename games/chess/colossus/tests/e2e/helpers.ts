@@ -109,6 +109,8 @@ export async function response(page: Page) {
   const button = page.locator('.end-button');
   await expect(button).toBeEnabled();
   await activate(button);
+  const early = page.getByRole('dialog', { name: 'End the round early?', exact: true });
+  if (await early.isVisible()) await activate(early.getByRole('button', { name: 'Boss response', exact: true }));
 }
 export async function fitsViewport(page: Page) {
   const layout = page.locator('.battle-layout');

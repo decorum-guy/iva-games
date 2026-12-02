@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
@@ -232,6 +233,7 @@ export function Setup(p: SetupProps) {
       </div>}
       {hasCurrent && !canContinue && <button type="button" className="secondary-button" onClick={() => p.onContinue(slot)}>{p.lang === 'ru' ? 'Последний результат' : 'Last result'}</button>}
       <div className="setup-links">
+        <ChessCollectionLink lang={p.lang} />
         <button type="button" className="tutorial-invitation" onClick={p.onTutorial}>{ru ? 'Обучение' : 'Tutorial'}</button>
         {!building && <button type="button" data-testid="mode-builder" onClick={() => setMode('builder')}>{c.builder}</button>}
         <button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{ru ? 'С другом' : 'With a friend'}</button>

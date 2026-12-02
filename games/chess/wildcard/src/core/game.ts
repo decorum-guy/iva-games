@@ -880,6 +880,31 @@ export function applyCommand(
     };
   }
   const { state: s, events } = applyRaw(original, command);
+  // Keep the board only. The previous hand or draw order must never enter a player view.
+  const played = command.type === "play" ? cardOf(original, command) : undefined;
+  const affected = new Set<Square>();
+  if (command.type === "play") {
+    for (const id of [command.targetId, command.secondId]) {
+      const piece = original.pieces.find(p => p.id === id);
+      if (piece) affected.add(piece.square);
+    }
+    if (command.target) affected.add(command.target);
+    const effect = s.effects.find(e => e.id === played?.id);
+    for (const id of effect?.pieceIds ?? []) {
+      const piece = s.pieces.find(p => p.id === id);
+      if (piece) affected.add(piece.square);
+    }
+  }
+  for (const event of events) {
+    if (event.from) affected.add(event.from);
+    if (event.to) affected.add(event.to);
+  }
+  s.lastTurn = {
+    pieces: original.pieces,
+    effects: original.effects,
+    squares: [...affected],
+    ...(played && { cardType: played.type }),
+  };
   if (s.turnSerial % 6 === 0) draw(s, events);
   const key = positionKey(s);
   s.repetition = {
@@ -919,6 +944,12 @@ export function projectState(s: GameState, viewer: Side | null): PlayerView {
     outcome: s.outcome ? { ...s.outcome } : null,
     drawOffer: s.drawOffer,
     lastMove: s.lastMove ?? null,
+    ...(s.lastTurn && { lastTurn: {
+      ...s.lastTurn,
+      pieces: s.lastTurn.pieces.map(p => ({ ...p })),
+      effects: s.lastTurn.effects.map(e => ({ ...e, pieceIds: [...e.pieceIds] })),
+      squares: [...s.lastTurn.squares],
+    } }),
     viewer,
     hand: viewer ? s.hands[viewer].map((c) => ({ ...c })) : [],
     handCounts: { white: s.hands.white.length, black: s.hands.black.length },
@@ -965,6 +996,7 @@ export function validateState(value: unknown): value is GameState {
         "outcome",
         "drawOffer",
         "lastMove",
+        "lastTurn",
         "playedCards",
       ])
     )
@@ -989,6 +1021,16 @@ export function validateState(value: unknown): value is GameState {
       Object.keys(s.repetition).length > 10001
     )
       return false;
+    if (s.lastTurn !== undefined) {
+      const last = s.lastTurn;
+      if (s.turnSerial === 0 || !object(last, ["pieces", "effects", "squares", "cardType"]) ||
+          !Array.isArray(last.squares) || !last.squares.length || last.squares.length > 64 ||
+          !last.squares.every(validSquare) || new Set(last.squares).size !== last.squares.length ||
+          (last.cardType !== undefined && !Object.hasOwn(DECK, last.cardType))) return false;
+      // Apply the same board constraints to the previous position. No nesting is allowed.
+      if (!validateState({ ...s, lastTurn: undefined, pieces: last.pieces, effects: last.effects,
+        side: opposite(s.side), turnSerial: s.turnSerial - 1, enPassant: null })) return false;
+    }
     if (s.drawOffer !== null && !sides.includes(s.drawOffer)) return false;
     if (s.lastMove !== undefined && s.lastMove !== null &&
         (!object(s.lastMove, ["side", "type", "from", "to"]) ||

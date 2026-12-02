@@ -1,5 +1,5 @@
 import { commandKey, resign, transition, validateCommand, validateState } from '../core'
-import type { Command, GameState, Side } from '../core'
+import type { Command, GameEvent, GameState, Side } from '../core'
 import { TEACHING_FIXTURES } from '../core/teaching'
 import { LEGACY_TEACHING_FIXTURES } from '../core/legacyTeaching'
 
@@ -24,6 +24,7 @@ export interface LocalSessionRecord {
 export interface LoadedLocalSession {
   readonly record: LocalSessionRecord
   readonly state: GameState
+  readonly events: readonly GameEvent[]
 }
 
 export interface OverdriveSettings {
@@ -65,6 +66,12 @@ function validRecord(value: unknown): value is LocalSessionRecord {
     (record.actions.length === 0 || commandKey(record.actions[0]) === commandKey(fixture.expected))
 }
 
+export function replayLocalActions(root: GameState, actions: readonly Command[]) {
+  let latest = { state: root, events: [] as readonly GameEvent[] }
+  for (const command of actions) latest = transition(latest.state, command)
+  return latest
+}
+
 /**
  * The root is an explicitly supplied initial/lesson position, not a claimed
  * standard-opening provenance. Every subsequent command is replayed by rules.
@@ -75,10 +82,9 @@ export function loadLocalSession(storage?: StoragePort): LoadedLocalSession | nu
     if (!raw || raw.length > MAX_SESSION_BYTES) return null
     const record: unknown = JSON.parse(raw)
     if (!validRecord(record)) return null
-    let state = record.root
-    for (const command of record.actions) state = transition(state, command).state
-    if (record.resignedBy) state = resign(state, record.resignedBy).state
-    return { record, state }
+    const latest = replayLocalActions(record.root, record.actions)
+    const state = record.resignedBy ? resign(latest.state, record.resignedBy).state : latest.state
+    return { record, state, events: latest.events }
   } catch { return null }
 }
 

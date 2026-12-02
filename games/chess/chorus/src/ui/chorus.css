@@ -429,7 +429,7 @@ details summary {
   border-radius: 50%;
 }
 .square.last:not(.selected) {
-  box-shadow: inset 0 0 0 3px #d0b57c55;
+  box-shadow: inset 0 0 0 2px #e2c482, inset 0 0 0 3px #785f3c;
 }
 .square.moving {
   background: #84ac98;
@@ -1397,4 +1397,24 @@ details summary {
   .menu-body .field { gap:4px; }
   .menu-body .field select { padding-block:5px; }
   .menu-body > h2 { font-size:22px; margin-bottom:0; }
+}
+
+.board-grid .square[data-check] {
+  background: #d35b50;
+  box-shadow: inset 0 0 0 3px #7b2b35, inset 0 0 0 5px #ffe5c4;
+}
+
+.turn-notice {
+  padding: 9px 12px;
+  border-inline-start: 3px solid #497568;
+  background: #d7e5d8;
+  color: #233f37;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.score-panel { overscroll-behavior: contain; }
+@media (max-width: 650px) {
+  .score-panel .turn-notice { margin-bottom: 5px; }
+  .group-selector { max-width: 100%; }
 }

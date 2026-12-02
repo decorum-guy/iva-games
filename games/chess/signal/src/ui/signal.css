@@ -628,7 +628,8 @@ details label {
   content: '';
   position: absolute;
   inset: 5%;
-  border: 1px solid #edce8f;
+  border: 2px solid #e8c77d;
+  box-shadow: inset 0 0 0 1px #765e3e;
   pointer-events: none;
 }
 .cell .piece-icon {
@@ -1327,7 +1328,9 @@ details label {
   .play-layout:not([data-menu]) .player-row { height: 17px; flex-basis: 17px; }
   .play-layout:not([data-menu]) .command-panel { gap: 4px; padding: 4px 2px 0; }
   .play-layout:not([data-menu]) .command-panel > * { flex-shrink: 0; }
-  .play-layout:not([data-menu]) .match-summary { display: none; }
+  .play-layout:not([data-menu]) .match-summary:not([data-has-move=true]),
+  .play-layout:not([data-menu]) .match-summary .opponent-label { display: none; }
+  .play-layout:not([data-menu]) .match-summary .move-caption { padding: 3px 0; }
   .command-panel .status { padding-bottom: 4px; }
   .inspector-piece svg {
     height: 30px;
@@ -1341,4 +1344,17 @@ details label {
   .lesson-card { gap: 4px; }
   .lesson-card h2 { font-size: 17px; }
   .lesson-card p { line-height: 1.32; }
+}
+
+.board2d .cell[data-check] {
+  background: #d65e52;
+  box-shadow: inset 0 0 0 3px #7f272d, inset 0 0 0 5px #ffe2c4;
+}
+
+.command-panel > .notice { margin: 0; overflow-wrap: anywhere; }
+.command-panel .inspector > p { line-height: 1.45; }
+@media (max-width: 650px) {
+  .command-panel .inspector > p, .command-panel .notice { font-size: 12px; }
+  .game-actions { column-gap: 12px; row-gap: 2px; }
+  .game-actions button { min-height: 30px; }
 }

@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { WildcardRules, CardCatalogue } from "./Rules";
 import {
   Component,
@@ -16,7 +17,6 @@ import {
   deckForSize,
   file,
   frozen,
-  inCheck,
   legalActions,
   opposite,
   pieceAt,
@@ -28,7 +28,7 @@ import type {
   Action,
   CardAction,
   Command,
-  GameEvent,
+  CardType,
   GameState,
   Promotion,
   Square,
@@ -44,6 +44,7 @@ import {
 } from "../online/client";
 import type { RoomCredentials, RoomSnapshot } from "../online/protocol";
 import { Board2D } from "./Board2D";
+import { checkedKing, describeTurn, recoverSavedTurn, TurnReview } from "./LastTurn";
 import { CardArt, PlayingCard } from "./Card";
 import {
   CARD_TEXT,
@@ -51,8 +52,10 @@ import {
   PIECES,
   sideName,
   tr,
-  turnsLabel,
   effectDeadline,
+  cardTargetHint,
+  cardTactic,
+  reversePawnHint,
 } from "./text";
 import { playEvents, sound, unlockAudio } from "./audio";
 import { LESSONS, lessonState, lessonText, matchesLesson } from "./tutorial";
@@ -128,6 +131,9 @@ export default function App() {
     [modal, setModal] = useState<
       | "settings"
       | "rules"
+      | "deck"
+      | "pile"
+      | "review"
       | "catalogue"
       | "card-info"
       | "friend"
@@ -174,11 +180,9 @@ export default function App() {
     [shift, setShift] = useState<-1 | 1>(1),
     [pending, setPending] = useState<Action[] | null>(null),
     [promotion, setPromotion] = useState<Promotion>("queen"),
-    [lastEvents, setLastEvents] = useState<GameEvent[]>([]),
     [curtain, setCurtain] = useState(false),
     [hotseatFlipped, setHotseatFlipped] = useState(false),
     [botThinking, setBotThinking] = useState(false),
-    [showBotHand, setShowBotHand] = useState(false),
     [lesson, setLesson] = useState<number | null>(null),
     [lessonDone, setLessonDone] = useState(false),
     [toast, setToast] = useState("");
@@ -196,17 +200,16 @@ export default function App() {
   const lang = prefs.lang,
     t = (ru: string, en: string) => tr(lang, ru, en),
     tutorial = lesson !== null;
-  const activeState = state ?? createInitialState(1);
-  const view = useMemo(
-    () =>
-      mode === "online" && room
-        ? room.state
-        : projectState(
-            activeState,
-            mode === "bot" && !tutorial ? "white" : activeState.side,
-          ),
-    [activeState, mode, room, tutorial],
-  );
+  const activeState = useMemo(() => state ?? createInitialState(1), [state]);
+  const view = useMemo(() => {
+    if (mode === "online" && room) return room.state;
+    const player = projectState(activeState, mode === "bot" && !tutorial ? "white" : activeState.side);
+    if (!tutorial && !player.lastTurn) {
+      const previous = history.findLast(item => item.turnSerial === player.turnSerial - 1);
+      if (previous) player.lastTurn = recoverSavedTurn(player, previous);
+    }
+    return player;
+  }, [activeState, mode, room, tutorial, history]);
   const selectedCard = view.hand.find((c) => c.id === cardId),
     cardType = selectedCard?.type,
     cardInfo = cardType ? CARD_TEXT[cardType] : null;
@@ -228,6 +231,12 @@ export default function App() {
       !onlinePending &&
       !(tutorial && lessonDone) &&
       (mode !== "online" || room?.status === "playing");
+  const playableCards = useMemo(() => {
+    const ids = new Set(actions.flatMap(a => a.type === "play" ? [a.cardId] : []));
+    return new Set(view.hand.filter(c => ids.has(c.id)).map(c => c.type));
+  }, [actions, view.hand]);
+  const checkSquare = checkedKing(view);
+  const recentAction = describeTurn(view, lang);
   const clearChoice = useCallback(() => {
     setModal(current => current === "card-info" ? null : current);
     setSelected(null);
@@ -400,7 +409,6 @@ export default function App() {
         const transition = applyCommand(state, command, actor);
         if (!tutorial) setHistory((h) => [...h, state].slice(-8));
         setState(transition.state);
-        setLastEvents(transition.events);
         playEvents(transition.events, prefs.volume);
         if (tutorial && command.type === "play") setLessonDone(true);
         if (mode === "hotseat" && !tutorial && !transition.state.outcome)
@@ -477,14 +485,12 @@ export default function App() {
   function newGame(nextMode: "bot" | "hotseat") {
     rememberSession("local");
     setHotseatFlipped(false);
-    setShowBotHand(false);
     setMode(nextMode);
     setState(createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]));
     setHistory([]);
     setLesson(null);
     setLessonDone(false);
     setCurtain(nextMode === "hotseat");
-    setLastEvents([]);
     setModal(null);
     setScreen("play");
     clearChoice();
@@ -515,7 +521,6 @@ export default function App() {
     setLesson(index);
     setLessonDone(false);
     setState(lessonState(index));
-    setLastEvents([]);
     setCurtain(false);
     setModal(null);
     setScreen("play");
@@ -526,7 +531,6 @@ export default function App() {
   function continueGame() {
     setLesson(null);
     setLessonDone(false);
-    setLastEvents([]);
     clearChoice();
     if (mode === "online" && credentials) {
       setMode("online");
@@ -648,8 +652,11 @@ export default function App() {
           return;
         }
       }
-      if (p?.side === view.side && list.some((a) => a.move?.pieceId === p.id))
+      if (p?.side === view.side && list.some(a => a.move?.pieceId === p.id)) {
         setSelected(p.id);
+      } else if (!tutorial && cardType === "reverse" && p?.type === "pawn" && p.side === view.side) {
+        setToast(reversePawnHint(view, p, lang));
+      }
     } else {
       if (selected) {
         const choices = actions.filter(
@@ -780,9 +787,9 @@ export default function App() {
       mode === "online"
         ? view.viewer === "black"
         : mode === "hotseat" && !tutorial && hotseatFlipped,
-    lastSquares: lastEvents.flatMap((e) =>
-      [e.from, e.to].filter((s): s is string => !!s),
-    ),
+    lastSquares: view.lastTurn?.squares ?? (view.lastMove ? [view.lastMove.from, view.lastMove.to] : []),
+    cardPlayed: !!view.lastTurn?.cardType,
+    checkedSquare: checkSquare,
     disabled: !canAct || !!pending,
   };
   async function connect(join: boolean) {
@@ -838,13 +845,7 @@ export default function App() {
       onPointerDown={() => unlockAudio()}
     >
       <header className="wc-topbar">
-        <a
-          className="wc-back"
-          href="/"
-          aria-label={t("Коллекция шахмат", "Chess collection")}
-        >
-          ‹ <span>Iva Games</span>
-        </a>
+        <ChessCollectionLink lang={prefs.lang} />
         <button
           className="wc-brand"
           onClick={() => (screen === "play" ? setModal("menu") : undefined)}
@@ -988,27 +989,6 @@ export default function App() {
                 {view.deckCounts[opposite(view.viewer ?? view.side)]}{" "}
                 {t("в колоде", "in deck")}
               </span>
-              {mode === "bot" && !tutorial && state && (
-                <>
-                  <button
-                    className="enemy-hand-toggle"
-                    aria-expanded={showBotHand}
-                    aria-label={showBotHand ? t("Скрыть карты ИИ", "Hide AI cards") : t("Показать карты ИИ", "Show AI cards")}
-                    onClick={() => setShowBotHand((shown) => !shown)}
-                  >
-                    {showBotHand ? t("Скрыть", "Hide") : t("Карты ИИ", "AI cards")}
-                  </button>
-                  {showBotHand && (
-                    <div className="enemy-hand-reveal" role="group" aria-label={t("Рука ИИ", "AI hand")}>
-                      {state.hands.black.length
-                        ? state.hands.black.map((card) => (
-                            <span key={card.id}>{CARD_TEXT[card.type][lang][0]}</span>
-                          ))
-                        : t("Нет карт", "No cards")}
-                    </div>
-                  )}
-                </>
-              )}
             </div>
             <button
               className="view-switch"
@@ -1060,10 +1040,22 @@ export default function App() {
                     : room?.status === "waiting" && mode === "online"
                       ? t("Ждём друга", "Waiting for a friend")
                       : sideName(lang, view.side) + t(" ходят", " to move")}
-                {inCheck(view, view.side) && !view.outcome && (
-                  <b>{t("Шах", "Check")}</b>
+                {checkSquare && !view.outcome && (
+                  <b>{t("Шах", "Check")} · {checkSquare}</b>
                 )}
               </div>
+              {!tutorial && !cardInfo && recentAction.length > 0 && (
+                <div className="last-action">
+                  <div>
+                    <small>{t("Последний ход", "Last move")} · {sideName(lang, opposite(view.side))}</small>
+                    {view.lastTurn?.cardType && <strong>{CARD_TEXT[view.lastTurn.cardType][lang][0]}</strong>}
+                    <p>{recentAction.join(" · ")}</p>
+                  </div>
+                  {view.lastTurn && <button className="review-button" onClick={() => setModal("review")}>
+                    {t("Посмотреть ход", "Review move")}
+                  </button>}
+                </div>
+              )}
               {pending && (
                 <div className="confirm-action">
                   {hasPromotion && (
@@ -1206,8 +1198,7 @@ export default function App() {
                   >
                     {cardInfo[lang][0]} <span aria-hidden="true">ⓘ</span>
                   </button>
-                  <h2 className="card-info-title">{cardInfo[lang][0]}</h2>
-                  {!tutorial && <p className="card-description">{cardInfo[lang][1]}</p>}
+                  <p className="card-description">{cardInfo[lang][1]}</p>
                   <span className="cost">{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</span>
                   {cardType === "front" && (
                     <div className="segmented">
@@ -1261,10 +1252,7 @@ export default function App() {
                   )}
                   <p className="next-action">
                     {cardActions().length === 0
-                      ? t(
-                          "Сейчас нет допустимых целей.",
-                          "No legal targets right now.",
-                        )
+                      ? cardTargetHint(cardType!, lang, !!checkSquare)
                       : pending
                         ? t(
                             "Проверьте цели и подтвердите карту.",
@@ -1453,15 +1441,16 @@ export default function App() {
           <footer className="table-footer">
             <div className="hand-row">
               <div className="hand-caption">
-                <strong>{t("Ваша рука", "Your hand")}</strong>
-                <span>
+                <strong>{tutorial && !cardId && !lessonDone ? t("Выберите карту ↓", "Choose a card ↓") : t("Ваша рука", "Your hand")}</strong>
+                {!tutorial && <button className="deck-count" onClick={() => setModal("deck")} aria-label={t("Состав колоды", "Deck composition")}>
                   {view.deckCounts[view.viewer ?? view.side]}{" "}
-                  {t("в колоде", "in deck")}
-                </span>
-                <small>
-                  {t("Добор через", "Next draw in")}{" "}
-                  {turnsLabel(lang, 6 - (view.turnSerial % 6))}
-                </small>
+                  {t("в колоде", "in deck")} ›
+                </button>}
+                {!tutorial && <small>
+                  {view.deckCounts[view.viewer ?? view.side] > 0
+                    ? t("Добор после хода чёрных №", "Draw after Black’s move ") + (Math.floor(view.turnSerial / 6) * 3 + 3)
+                    : t("Колода пуста", "Deck is empty")}
+                </small>}
               </div>
               <div className="hand">
                 {!curtain &&
@@ -1471,6 +1460,8 @@ export default function App() {
                       type={card.type}
                       lang={lang}
                       selected={cardId === card.id}
+                      lessonTarget={tutorial && !cardId && !lessonDone && LESSONS[lesson!].card === card.type}
+                      unavailable={canAct && !tutorial && !playableCards.has(card.type)}
                       disabled={!canAct}
                       onClick={() => {
                         clearChoice();
@@ -1482,10 +1473,7 @@ export default function App() {
                   ))}
                 {!view.hand.length && !curtain && (
                   <p>
-                    {t(
-                      "Рука пуста. Следите за раздачей.",
-                      "Your hand is empty. Watch for the next draw.",
-                    )}
+                    {t("Рука пуста.", "Your hand is empty.")}
                   </p>
                 )}
               </div>
@@ -1508,6 +1496,7 @@ export default function App() {
                 <span>{t("Общая стопка", "Shared pile")}{playedCount > 0 && ` · ${playedCount}`}</span>
                 <strong>{lastPlayedCard ? CARD_TEXT[lastPlayedCard.type][lang][0] : t("Ждём карту", "Waiting for a card")}</strong>
                 {lastPlayedCard && <small>{sideName(lang, lastPlayedSide)}</small>}
+                {!tutorial && playedCount > 0 && <button className="pile-history" onClick={() => setModal("pile")}>{t("История карт", "Card history")}</button>}
               </div>
             </div>
           </footer>
@@ -1537,10 +1526,43 @@ export default function App() {
           {toast}
         </div>
       )}
+      {modal === "review" && (
+        <Modal title={t("Последний ход", "Last move")} onClose={() => setModal(null)}>
+          <TurnReview position={view} lang={lang} flipped={boardProps.flipped} />
+        </Modal>
+      )}
+      {modal === "deck" && (
+        <Modal title={t("Состав колоды", "Deck composition")} onClose={() => setModal(null)}>
+          <p>{t("У обеих сторон одинаковый стартовый набор. Число справа показывает, сколько таких карт у каждого игрока в начале партии.", "Both players start with the same deck. The number beside each card is its starting count per player.")}</p>
+          <ul className="deck-list">
+            {(Object.entries(composition) as [CardType, number][]).filter(([, count]) => count > 0).map(([type, count]) => (
+              <li key={type}>
+                <span className={`deck-sigil rarity-${CARD_TEXT[type].rarity}`} aria-hidden="true">{CARD_TEXT[type].mark}</span>
+                <span>{CARD_TEXT[type][lang][0]}<small>{RARITIES[lang][CARD_TEXT[type].rarity]}</small></span>
+                <strong>×{count}</strong>
+              </li>
+            ))}
+          </ul>
+          <button onClick={() => setModal("catalogue")}>{t("Описание всех карт", "All card descriptions")}</button>
+        </Modal>
+      )}
+      {modal === "pile" && (
+        <Modal title={t("История карт", "Card history")} onClose={() => setModal(null)}>
+          <ol className="pile-list">
+            {view.playedCards?.slice().reverse().map(id => {
+              const white = view.discards.white.find(card => card.id === id);
+              const card = white ?? view.discards.black.find(card => card.id === id);
+              return card && <li key={id}><strong>{CARD_TEXT[card.type][lang][0]}</strong>
+                <span>{sideName(lang, white ? "white" : "black")}</span><p>{CARD_TEXT[card.type][lang][1]}</p></li>;
+            })}
+          </ol>
+        </Modal>
+      )}
       {modal === "card-info" && cardInfo && (
         <Modal title={cardInfo[lang][0]} onClose={() => setModal(null)}>
           <p>{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</p>
           <p>{cardInfo[lang][1]}</p>
+          {cardType && <p>{cardTactic(cardType, lang)}</p>}
           {tutorial && <>
             <p>{lessonText(lesson!, lang, lessonDone)}</p>
             <button onClick={() => { setModal(null); leaveTutorial(); }}>{t("Выйти из обучения", "Leave tutorial")}</button>
@@ -1618,7 +1640,6 @@ export default function App() {
               ))}
             </select>
           </label>
-          <p>{t("Условная внутренняя оценка силы движка, не рейтинг FIDE.", "A provisional internal engine estimate, not a FIDE rating.")}</p>
           <button className="primary" onClick={() => startRequest("bot")}>
             {t("Начать партию", "Start game")}
           </button>
@@ -1731,7 +1752,6 @@ export default function App() {
                   const previous = history[Math.max(0, history.length - count)];
                   setState(previous);
                   setHistory((h) => h.slice(0, Math.max(0, h.length - count)));
-                  setLastEvents([]);
                   setModal(null);
                   setCurtain(mode === "hotseat");
                   clearChoice();
@@ -1810,7 +1830,6 @@ export default function App() {
                 "black",
               );
               setState(result.state);
-              setLastEvents(result.events);
               setModal(null);
               setCurtain(false);
             }}

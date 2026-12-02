@@ -1,5 +1,6 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
+import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
 import type { Command, GameEvent, Move, Promotion, Side, Square } from '../core';
 import { translator } from '../i18n/catalog';
 import { onlineText } from '../i18n/online';
@@ -185,7 +186,8 @@ export function App() {
     // No historical-event scan: finishing an exercise must not replay its effect.
     return { ...target, holdEmphasis: holdingPromotion, key: `${snap.motionKey}/${lesson.lesson}/${lesson.position}/${identity}` };
   }, [lesson, beat, step, boardPosition.pieces, awaitingReaction, promotionStage, holdingPromotion, focusedFormation, snap.teachingReturning, snap.motionKey]);
-  const teachingHud = !awaitingReaction ? beat?.hud ?? step?.hud : undefined;
+  const lessonCapture = lesson && latest.find(event => event.type === 'capture' && !event.friendly);
+  const teachingHud = beat?.hud ?? step?.hud ?? (lessonCapture ? 'captures' : undefined);
   const activePromotion = promotion?.key === snap.motionKey ? promotion.move : null;
   const allowedPromotions = activePromotion && lesson ? guidance.flatMap(command =>
     command.type === 'move' && command.from === activePromotion.from && command.to === activePromotion.to && command.promotion
@@ -202,7 +204,9 @@ export function App() {
     ] : [], [reviewing, session]);
   const balance = materialBalance(promotionStage ? boardPosition : position);
   const teachingHudSide = teachingHud === 'material' && balance !== 0
-    ? balance > 0 ? 'white' : 'black' : config?.human;
+    ? balance > 0 ? 'white' : 'black' : lessonCapture ? currentAction?.actor : config?.human;
+  const beforeCapture = lessonCapture && teachingHud === 'captures'
+    ? materialBalance(lesson.session.review(lesson.session.record.cursor - 1).state) : undefined;
   const pending = snap.matches.find(match => match.id === snap.profile.ratedId);
   const resume = snap.matches.find(match => match.status === 'open' && match.config.mode !== 'rated') ??
     (!snap.durable && game?.record.status === 'open' ? game.record : undefined);
@@ -363,6 +367,12 @@ export function App() {
   }
 
   const marks: SceneMark[] = [];
+  const influence = tutorialFocus ? pieceAt(boardPosition, tutorialFocus.square) : displayedPiece;
+  if (influence?.type === 'bishop' || influence?.type === 'king') {
+    for (const square of SQUARES) {
+      if (adjacent(influence.square, square)) marks.push({ square, kind: 'influence' });
+    }
+  }
   if (lastMove && reviewing === null) marks.push({ square: lastMove.from, kind: 'last' }, { square: lastMove.to, kind: 'last' });
   const king = kingThreat && position.pieces.find(piece => piece.type === 'king' && piece.side === actor);
   if (king && showThreat) marks.push({ square: king.square, kind: 'check' });
@@ -462,6 +472,7 @@ export function App() {
       <div className="table-column" data-testid="board">
         <PlayerRow t={t} locale={settings.locale} side={farSide} config={config} active={Boolean(active || promotionStage) && displayedActor === farSide}
           teachingFocus={farSide === teachingHudSide ? teachingHud : undefined}
+          previousAdvantage={farSide === teachingHudSide && beforeCapture !== undefined ? (farSide === 'white' ? beforeCapture : -beforeCapture) : undefined}
           captures={captures} advantage={farSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <Board t={t} state={boardPosition} marks={marks} events={boardEvents} flipped={reversed}
@@ -478,6 +489,7 @@ export function App() {
           onClear={clearSelection} />
         <PlayerRow t={t} locale={settings.locale} side={nearSide} config={config} active={Boolean(active || promotionStage) && displayedActor === nearSide}
           teachingFocus={nearSide === teachingHudSide ? teachingHud : undefined}
+          previousAdvantage={nearSide === teachingHudSide && beforeCapture !== undefined ? (nearSide === 'white' ? beforeCapture : -beforeCapture) : undefined}
           captures={captures} advantage={nearSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <div className="board-toolbar">
@@ -521,6 +533,7 @@ export function App() {
             </button>
           </div> : <p role="status">{t('storage.opening')}</p>}
           <div className="home-footer">
+            <ChessCollectionLink lang={settings.locale} />
             <button type="button" className="text-button" data-testid="saved-games" onClick={() => setModal({ kind: 'saves' })}><Icon name="folder" />{t('home.saved')}</button>
             <button type="button" className="text-button" onClick={() => setModal({ kind: 'profile' })}>{t('nav.profile')}</button>
             {learning && !learning.complete && <button type="button" className="text-button" disabled={!snap.durable} onClick={() => setModal({ kind: 'restart-all' })}>

@@ -1,5 +1,5 @@
 import type { CardType } from "../core";
-import { CARD_TEXT } from "./text";
+import { CARD_TEXT, RARITIES, tr } from "./text";
 import type { Language } from "./text";
 export function CardArt({ type }: { type: CardType }) {
   const { mark, rarity } = CARD_TEXT[type];
@@ -43,24 +43,30 @@ export function PlayingCard({
   lang,
   selected,
   disabled,
+  lessonTarget,
+  unavailable,
   onClick,
 }: {
   type: CardType;
   lang: Language;
   selected?: boolean;
   disabled?: boolean;
+  lessonTarget?: boolean;
+  unavailable?: boolean;
   onClick?: () => void;
 }) {
   const text = CARD_TEXT[type];
   return (
     <button
-      className={`wc-card rarity-${text.rarity}${selected ? " selected" : ""}`}
+      className={`wc-card rarity-${text.rarity}${selected ? " selected" : ""}${lessonTarget ? " lesson-target" : ""}${unavailable ? " unavailable" : ""}`}
+      aria-label={[text[lang][0], RARITIES[lang][text.rarity], text[lang][2], unavailable && tr(lang, "пока нет целей", "no targets yet")].filter(Boolean).join(" · ")}
       aria-pressed={selected}
       disabled={disabled}
       onClick={onClick}
       title={text[lang][1]}
     >
       <span className="card-corner" aria-hidden="true">{text.mark}</span>
+      {unavailable && <span className="no-targets-label">{tr(lang, "Нет целей", "No targets")}</span>}
       <CardArt type={type} />
       <strong>{text[lang][0]}</strong>
       <small>{text[lang][2]}</small>

@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { OverdriveRules } from './Rules'
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -14,7 +15,7 @@ import { PieceIcon } from './PieceIcon'
 import { abilityDescription, abilityName, lessonText, onlineErrorText, outcomeReason, outcomeText, pieceName, sideName, tr, type Language } from './i18n'
 import { checkmateEdge, type FallPlayback } from './finale'
 import { sceneTiming, readingDuration, type BoardMotion } from './motion'
-import { loadLocalSession, loadOverdriveSettings, saveLocalSession, saveOverdriveSettings, type LocalSessionRecord } from './session'
+import { loadLocalSession, replayLocalActions, loadOverdriveSettings, saveLocalSession, saveOverdriveSettings, type LocalSessionRecord } from './session'
 import { useBot } from './useBot'
 import { OverdriveAudio } from './audio'
 import { canInteractOnline } from './presentation'
@@ -51,7 +52,7 @@ function commandLabel(action:Action,state:GameState,language:Language) {
 }
 
 export function OverdriveApp() {
-  const [initial]=useState(()=>{const saved=loadLocalSession();return saved?{...saved,restored:true}:{record:newRecord(),state:createInitialState(),restored:false}})
+  const [initial]=useState(()=>{const saved=loadLocalSession();return saved?{...saved,restored:true}:{record:newRecord(),state:createInitialState(),events:[],restored:false}})
   const [hasStarted,setHasStarted]=useState(initial.restored)
   const [pendingStart,setPendingStart]=useState<LocalSessionRecord|null>(null)
   const [record,setRecord]=useState<LocalSessionRecord>(initial.record)
@@ -81,7 +82,7 @@ export function OverdriveApp() {
   },[])
   const motionTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
   const [notice,setNotice]=useState('')
-  const [recentEvents,setRecentEvents]=useState<readonly GameEvent[]>([])
+  const [recentEvents,setRecentEvents]=useState<readonly GameEvent[]>(initial.events)
   const [setupMode,setSetupMode]=useState<'bot'|'local'>('bot')
   const [setupLevel,setSetupLevel]=useState(record.level)
   const [setupSide,setSetupSide]=useState<Side>(record.humanSide)
@@ -147,7 +148,7 @@ export function OverdriveApp() {
     setRecentEvents(events);audio.playEvents(events,before.rulesVersion==='overdrive-v1'?5:3)
     motionTimer.current=setTimeout(()=>{setMotion(null);lockedRef.current=false;setLocked(false);drainRef.current()},duration+readingDuration(events,reduced))
   },[audio,reduced,gameId])
-  const resetMotion=useCallback(()=>{if(finale.current)finale.current.settled=true;finale.current=null;if(motionTimer.current)clearTimeout(motionTimer.current);motionTimer.current=null;setMotion(null);setLocked(false);lockedRef.current=false;audio.stop();setSelected(null);setPower('normal');setChoices([]);setRecentEvents([])},[audio])
+  const resetMotion=useCallback((events:readonly GameEvent[]=[])=>{if(finale.current)finale.current.settled=true;finale.current=null;if(motionTimer.current)clearTimeout(motionTimer.current);motionTimer.current=null;setMotion(null);setLocked(false);lockedRef.current=false;audio.stop();setSelected(null);setPower('normal');setChoices([]);setRecentEvents(events)},[audio])
   useEffect(()=>{
     const visible=()=>{
       if(!document.hidden){drainRef.current();return}
@@ -155,7 +156,7 @@ export function OverdriveApp() {
       const snapshot=roomRef.current
       if(!snapshot||!queue.current.length)return
       // Catch up silently to the last authoritative position while hidden.
-      queue.current=[];resetMotion();displayRef.current=snapshot.game.state
+      queue.current=[];resetMotion(snapshot.game.actions.at(-1)?.events);displayRef.current=snapshot.game.state
       displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision}
       setOnlineDisplay(snapshot.game.state)
     }
@@ -170,8 +171,8 @@ export function OverdriveApp() {
     if(!lockedRef.current)return
     // A preference change ends the old visual/audio clock without undoing its committed action.
     // Layout cleanup prevents a frame rendered with new durations and old scheduled sound.
-    resetMotion();drainRef.current()
-  },[reduced,resetMotion])
+    resetMotion(recentEvents);drainRef.current()
+  },[reduced,resetMotion,recentEvents])
   const leaveOnline=useCallback(()=>{client.current?.destroy();client.current=null;queue.current=[];roomRef.current=null;displayRef.current=null;displayedGame.current=null;setRoom(null);setOnlineDisplay(null);clearRoomLocation()},[])
   const start=useCallback((next:LocalSessionRecord,nextState=next.root)=>{
     leaveOnline();resetMotion();setHasStarted(true);setRecord(next);setLocalState(nextState);setMode(next.mode);setGameId(crypto.randomUUID());setFlipped(next.mode==='bot'&&next.humanSide==='black');setPanel(null);setNotice('');setConfirmResign(false)
@@ -206,7 +207,7 @@ export function OverdriveApp() {
     animate(before,pending.snapshot.game.state,pending.action.events,pending.snapshot.game.id)
   },[animate]);drainRef.current=drain
   const connectRoom=useCallback((snapshot:RoomSnapshot,invitation='')=>{
-    leaveOnline();resetMotion();setMode('online');setRoom(snapshot);roomRef.current=snapshot;displayRef.current=snapshot.game.state;displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision};setOnlineDisplay(snapshot.game.state);setFlipped(snapshot.you==='black');setInvite(invitation);setPanel(null);setNotice('');rememberRoom(snapshot.id)
+    leaveOnline();resetMotion(snapshot.game.actions.at(-1)?.events);setMode('online');setRoom(snapshot);roomRef.current=snapshot;displayRef.current=snapshot.game.state;displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision};setOnlineDisplay(snapshot.game.state);setFlipped(snapshot.you==='black');setInvite(invitation);setPanel(null);setNotice('');rememberRoom(snapshot.id)
     const connection=new OnlineRoomClient(snapshot.id,{
       onTransport:setTransport,
       onError:code=>setNotice(onlineErrorText(code,languageRef.current)),
@@ -214,11 +215,11 @@ export function OverdriveApp() {
         const previous=roomRef.current
         setRoom(next);roomRef.current=next
         if(previous?.game.id===next.game.id&&previous.game.revision===next.game.revision)return
-        if(quickTutorialRef.current){queue.current=[];displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
-        if(kind==='welcome'||!previous||previous.game.id!==next.game.id||document.hidden){queue.current=[];resetMotion();displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
+        if(quickTutorialRef.current){queue.current=[];setRecentEvents(next.game.actions.at(-1)?.events??[]);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
+        if(kind==='welcome'||!previous||previous.game.id!==next.game.id||document.hidden){queue.current=[];resetMotion(next.game.actions.at(-1)?.events);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
         if(next.game.revision>previous.game.revision){
           if(action&&next.game.revision===previous.game.revision+1){queue.current.push({snapshot:next,action});drainRef.current()}
-          else {queue.current=[];resetMotion();displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state)}
+          else {queue.current=[];resetMotion(next.game.actions.at(-1)?.events);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state)}
         }
       },
     });client.current=connection;connection.connect()
@@ -269,7 +270,7 @@ export function OverdriveApp() {
   }
   const tutorialStart=()=>{
     tutorialReturnPanel.current=panel==='setup'?'setup':null
-    resetMotion()
+    resetMotion(mode==='online' ? roomRef.current?.game.actions.at(-1)?.events : recentEvents)
     // An authoritative reply may already be queued behind the current animation.
     // Consume that visual backlog before replacing the board; no room command is sent.
     const current=roomRef.current
@@ -279,9 +280,12 @@ export function OverdriveApp() {
   const undo=()=>{
     if(mode==='online'||mode==='tutorial'||locked)return
     let commands=record.actions.slice(0,-1)
-    let rebuilt=record.root;for(const command of commands)rebuilt=transition(rebuilt,command).state
-    if(mode==='bot'&&rebuilt.side!==record.humanSide&&commands.length){commands=commands.slice(0,-1);rebuilt=record.root;for(const command of commands)rebuilt=transition(rebuilt,command).state}
-    resetMotion();setGameId(crypto.randomUUID());setLocalState(rebuilt);setRecord({...record,actions:commands})
+    let rebuilt=replayLocalActions(record.root,commands)
+    if(mode==='bot'&&rebuilt.state.side!==record.humanSide&&commands.length){
+      commands=commands.slice(0,-1)
+      rebuilt=replayLocalActions(record.root,commands)
+    }
+    resetMotion(rebuilt.events);setGameId(crypto.randomUUID());setLocalState(rebuilt.state);setRecord({...record,actions:commands})
   }
   const replay=useMemo(()=>{
     if(panel!=='history')return []
@@ -307,7 +311,12 @@ export function OverdriveApp() {
   const energy=state.energy[state.side]
   const bank=state.rulesVersion === 'overdrive-v1' ? 5 : 3
   const claim=allCommands.find(c=>c.type==='claimDraw')
-  const boardProps={state,selected,targets,targetKinds,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  const lastSquares=useMemo(()=>recentEvents.flatMap(event=>{
+    if(event.type==='move'||event.type==='ability')return [event.from,event.to]
+    if(event.type==='capture')return [event.victim.square]
+    return []
+  }),[recentEvents])
+  const boardProps={state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
   const focusableBoard=<Board2D {...boardProps} language={language}/>
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}
@@ -361,7 +370,7 @@ export function OverdriveApp() {
     {confirmResign&&<div className="od-overlay"><section className="od-dialog" role="dialog" aria-modal="true" aria-labelledby="od-resign-title"><h2 id="od-resign-title">{tr(language,'Завершить партию сдачей?','Resign this game?')}</h2><p>{tr(language,'Победа достанется сопернику.','Your opponent will win.')}</p><div className="od-dialog-actions"><button className="od-secondary" onClick={()=>setConfirmResign(false)}>{tr(language,'Продолжить','Keep playing')}</button><button className="od-primary" onClick={()=>{setConfirmResign(false);if(mode==='online')sendOnline({type:'resign'});else {const old=stateRef.current;const own=mode==='bot'?record.humanSide:old.side;const next=resign(old,own);resetMotion();setLocalState(next.state);setRecord({...record,resignedBy:own});animate(old,next.state,next.events)}}}>{tr(language,'Сдаться','Resign')}</button></div></section></div>}
     {panel&&<div className="od-overlay"><section className={`od-dialog od-panel-${panel}`} role="dialog" aria-modal="true" aria-labelledby="od-panel-title">{(panel!=='setup'||hasStarted||room)&&<button className="od-close" onClick={()=>setPanel(hasStarted||room?null:'setup')} aria-label={tr(language,'Закрыть','Close')}>×</button>}
       {panel==='setup'&&<>
-        <div className="od-dialog-brand">OVERDRIVE</div>
+        <ChessCollectionLink lang={language} />
         <h1 id="od-panel-title">{tr(language,canContinue?'Продолжить партию':'Новая партия',canContinue?'Continue game':'New game')}</h1>
         {canContinue&&<button className="od-primary od-start" data-testid="continue-game" onClick={()=>setPanel(null)}>{tr(language,'Продолжить','Continue')}</button>}
         <details className="od-new-options" open={!canContinue} key={String(canContinue)}>
@@ -369,7 +378,7 @@ export function OverdriveApp() {
           <div className="od-setup-tabs"><button aria-pressed={setupMode==='bot'} onClick={()=>setSetupMode('bot')}>{tr(language,'С ИИ','With AI')}</button><button aria-pressed={setupMode==='local'} onClick={()=>setSetupMode('local')}>{tr(language,'На одном устройстве','On one device')}</button></div>
           {setupMode==='bot'&&<>
             <label className="od-level-label">{tr(language,'Сложность','Difficulty')}<strong>{setupLevel}<span>/10</span></strong><input type="range" min="1" max="10" value={setupLevel} onChange={e=>setSetupLevel(Number(e.target.value))}/></label>
-            <div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span><small>{tr(language,'Предварительная внутренняя шкала, не FIDE','Provisional internal scale, not FIDE')}</small></div>
+            <div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span></div>
             <details className="od-more-options"><summary>{tr(language,'Ваш цвет','Your side')}</summary>
               <div className="od-side-choice"><span>{tr(language,'Ваша сторона','Your side')}</span><button aria-pressed={setupSide==='white'} onClick={()=>setSetupSide('white')}><i className="white"/>{tr(language,'Белые','White')}</button><button aria-pressed={setupSide==='black'} onClick={()=>setSetupSide('black')}><i className="black"/>{tr(language,'Синие','Blue')}</button></div>
             </details>

@@ -16,12 +16,12 @@ const common: PieceInput[] = [
 export const LESSONS: Lesson[] = [
   {
     card: "quarantine",
-    ru: "Выберите «Карантин», затем пустую клетку. После этого передвиньте коня. Карта и движение — один ход.",
-    en: "Choose Quarantine, then an empty square. Now move your knight. The card and move are one turn.",
+    ru: "В своей руке нажмите «Карантин». Выберите пустую клетку на доске и передвиньте коня. Всё это один ход.",
+    en: "Tap Quarantine in your hand. Choose an empty square on the board, then move your knight. This uses one turn.",
     afterRu:
-      "Запрет держится два хода чёрных. Он мешает приземлению, но не закрывает лучи: король всё ещё не может войти под удар.",
+      "До конца своего второго хода чёрные не могут встать на эту клетку. Так можно закрыть путь к отступлению. Ладья всё ещё атакует сквозь пустую клетку.",
     afterEn:
-      "The ban lasts two Black turns. It bars landing, not attack rays: a king still cannot step into check.",
+      "Black cannot land on this square through the end of Black’s second turn. Use it to cut off a retreat. A rook can still attack through the empty square.",
     pieces: [
       { id: "wn", side: "white", type: "knight", square: "c3" },
       { id: "br", side: "black", type: "rook", square: "g7" },
@@ -29,12 +29,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "reverse",
-    ru: "Выберите «Задний ход», свою пешку c4 и её заднюю диагональ d3. Так можно брать при отступлении.",
-    en: "Choose Reverse, your c4 pawn, and its backward diagonal d3. Retreating can capture.",
+    ru: "Нажмите «Задний ход» в руке. Выберите свою пешку c4 и возьмите коня на d3 ходом назад по диагонали.",
+    en: "Tap Reverse in your hand. Select your pawn on c4 and capture the knight on d3 diagonally backward.",
     afterRu:
-      "Обратный шаг снимает право первого двойного хода. Пешка снова смотрит вперёд сразу после команды.",
+      "Пешка отступила со взятием. Следующим обычным ходом она снова пойдёт вперёд. С начального ряда отступить нельзя: за ним своя первая горизонталь.",
     afterEn:
-      "A backward move removes the initial double-step right. The pawn faces forward again immediately.",
+      "The pawn captured on its retreat. Its next ordinary move is forward again. A pawn on its starting rank cannot retreat onto its own back rank.",
     pieces: [
       { id: "wp", side: "white", type: "pawn", square: "c4" },
       { id: "bn", side: "black", type: "knight", square: "d3" },
@@ -42,12 +42,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "cryo",
-    ru: "Ваш король под шахом. Выберите «Криостаз» и заморозьте ладью a6. Подтвердите карту.",
-    en: "Your king is in check. Choose Cryostasis and freeze the a6 rook. Confirm the card.",
+    ru: "Ладья a6 даёт шах. Нажмите «Криостаз» в руке, выберите ладью на доске и подтвердите заморозку.",
+    en: "The rook on a6 is giving check. Tap Cryostasis in your hand, select the rook on the board and confirm.",
     afterRu:
-      "Замороженная ладья не атакует, но по-прежнему закрывает клетку. Она оттает после второго хода чёрных: у вас будет ход, чтобы уйти из-под удара.",
+      "Шах снят. Чёрные сходят другой фигурой, затем ходите вы. Ладья снова атакует в конце второго хода чёрных. До этого она остаётся на a6 и перекрывает линию.",
     afterEn:
-      "A frozen rook cannot attack but still blocks its square. It thaws after Black’s second turn, giving you a move to escape.",
+      "Check is gone. Black plays a different piece, then you move. The rook attacks again at the end of Black’s second turn. Until then it stays on a6 and still blocks the line.",
     pieces: [
       { id: "br", side: "black", type: "rook", square: "a6" },
       { id: "wp", side: "white", type: "pawn", square: "b2" },
@@ -55,12 +55,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "front",
-    ru: "Выберите «Ледниковый фронт» и третью горизонталь. Заморозятся обе армии. Подтвердите.",
-    en: "Choose Glacial front and the third rank. Both armies will freeze. Confirm.",
+    ru: "Нажмите «Ледниковый фронт» в руке, затем любую клетку третьей горизонтали, например c3. Подтвердите заморозку линии.",
+    en: "Tap Glacial front in your hand and select any square on the third rank, such as c3. Confirm to freeze the line.",
     afterRu:
-      "Заморозка следует за фигурами, а не за линией. Она закончится после следующего хода чёрных и затем белых. Своя ладья тоже пропускает движение.",
+      "В свой ближайший ход чёрные не могут сходить конём g3, а вы — ладьёй c3. В конце вашего хода обе фигуры снова могут ходить и атаковать.",
     afterEn:
-      "The freeze follows pieces, not the line. It ends after Black’s next turn and then White’s. Your rook loses a move too.",
+      "Black cannot move the g3 knight on their next turn. You cannot move the c3 rook on yours. Both pieces can move and attack again at the end of your turn.",
     pieces: [
       { id: "wr", side: "white", type: "rook", square: "c3" },
       { id: "bn", side: "black", type: "knight", square: "g3" },
@@ -68,12 +68,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "debt",
-    ru: "Выберите «Долг крови» и своего коня c3. Теперь за его взятие придётся заплатить фигурой.",
-    en: "Choose Blood debt and your c3 knight. Capturing it will now cost the attacker a piece.",
+    ru: "Ладья c8 угрожает вашему коню. Нажмите «Долг крови» в руке и пометьте коня c3. Метка действует до конца вашего следующего хода.",
+    en: "The c8 rook threatens your knight. Tap Blood debt in your hand and mark the c3 knight. The mark lasts through the end of your next turn.",
     afterRu:
-      "Метка живёт два будущих хода. Взявший король не погибает; побочное удаление не вызывает новую цепь. Метка открыта сопернику.",
+      "Чёрные видят метку. Если ладья сейчас возьмёт коня, обе фигуры погибнут. Только король может взять помеченную фигуру и выжить.",
     afterEn:
-      "The mark lasts two future turns. A capturing king survives; the secondary removal never chains. Your opponent sees the mark.",
+      "Black sees the mark. If the rook captures your knight now, both pieces fall. Only a king can capture a marked piece and survive.",
     pieces: [
       { id: "wn", side: "white", type: "knight", square: "c3" },
       { id: "br", side: "black", type: "rook", square: "c8" },
@@ -81,12 +81,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "tectonic",
-    ru: "Выберите «Тектонику», направление и третью горизонталь. Предпросмотр показывает весь сдвиг.",
-    en: "Choose Tectonics, a direction and the third rank. The preview shows the entire shift.",
+    ru: "Нажмите «Тектонику» в руке, выберите направление и любую клетку третьей горизонтали. Перед подтверждением посмотрите, куда сдвинутся фигуры.",
+    en: "Tap Tectonics in your hand. Choose a direction and any square on the third rank. Check the preview before confirming.",
     afterRu:
-      "Все фигуры ряда движутся одновременно, включая чужие и короля. Выход за край запрещён. Сдвинутая ладья теряет рокировку.",
+      "Ладья и чужой конь сдвинулись вместе. Если так сдвинуть короля или ладью из начальной позиции, право на рокировку теряется, даже если вернуть фигуру обратно.",
     afterEn:
-      "Every piece shifts simultaneously, including enemies and kings. No piece may leave the board. A shifted rook loses castling rights.",
+      "Your rook and the enemy knight shifted together. A king or rook displaced from its starting square loses its castling rights, even if it is shifted back later.",
     pieces: [
       { id: "wr", side: "white", type: "rook", square: "c3" },
       { id: "bn", side: "black", type: "knight", square: "d3" },
@@ -94,12 +94,12 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "fate",
-    ru: "Выберите «Перестановку судеб», затем пешку c7 и ладью c8. Превратите пешку и подтвердите обмен.",
-    en: "Choose Twist of fate, then the c7 pawn and c8 rook. Promote your pawn and confirm the swap.",
+    ru: "Нажмите «Перестановку судеб» в руке, затем пешку c7 и ладью c8. Выберите фигуру для превращения пешки и подтвердите обмен.",
+    en: "Tap Twist of fate in your hand, then the c7 pawn and c8 rook. Choose how to promote your pawn and confirm the swap.",
     afterRu:
-      "Ваша пешка превратилась; чужая на своём последнем ряду стала бы ферзём автоматически. Раздача идёт каждые три раунда: шестая карта сразу в открытый сброс, пустая колода не обновляется.",
+      "Пешка попала на последнюю горизонталь и превратилась. В партии новые карты приходят обоим игрокам после каждого третьего хода чёрных. Если в руке уже пять карт, новая уйдёт в открытый сброс.",
     afterEn:
-      "Your pawn promoted; an enemy pawn on its last rank would automatically queen. Draw every three rounds: a sixth card is openly discarded; empty decks stay empty.",
+      "Your pawn reached its last rank and promoted. Both players draw after every third Black turn. If your hand already holds five cards, the new card goes to the public discard.",
     pieces: [
       { id: "wp", side: "white", type: "pawn", square: "c7" },
       { id: "br", side: "black", type: "rook", square: "c8" },
