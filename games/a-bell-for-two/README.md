@@ -2,7 +2,7 @@
 
 Одиночная сюжетная шахматная RPG для плейтеста Iva Games. Лида даёт отбой до того, как Дора закончила считать людей у воды. На восьми досках игрок возвращает свет на переправу. Человек, которому достанется язык колокола, в финале сможет ответить своим ходом.
 
-[Играть в браузере](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/) · [Четыре музыкальные пьесы](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/music.html)
+[Играть в браузере](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/) · [Четыре музыкальные пьесы](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/music.html) · [Скачать переносимую игру](https://raw.githubusercontent.com/decorum-guy/iva-games/8fff5850b3a8c6ba688f6f67ebf83c4831a84b6c/a-bell-for-two-playtest.zip)
 
 ## Запуск
 
