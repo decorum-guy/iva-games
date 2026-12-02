@@ -1,7 +1,9 @@
-### Колокол на двоих
+# Колокол на двоих / A Bell for Two
 
-Лида дала отбой, пока на реке ещё оставались люди. Чтобы вернуть свет на переправу, ей предстоит найти общий язык с теми, кого не видно с колокольни. Сюжетная шахматная RPG для одного игрока с русским и английским текстом и озвучкой.
+[Играть в браузере](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/) · [Слушать четыре пьесы](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/music.html) · [Исходники и плейтест](https://github.com/decorum-guy/iva-games/pull/98)
 
-[Играть в браузере](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/) · [Послушать четыре пьесы](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/music.html)
+Распакуйте `a-bell-for-two-playtest.zip` и откройте `A Bell for Two.html`. В нём находятся восемь игровых досок, русская и английская версии, миниатюры, иллюстрации и звук. Если локальные HTML-файлы заблокированы настройками браузера, запустите приложенный `launch.py` с Python 3. В `a-bell-for-two-soundtrack.zip` лежат четыре оригинальные пьесы в MP3.
 
-Архив `a-bell-for-two-playtest.zip` содержит автономную игру, инструкции на двух языках и локальный запуск для браузеров с ограничением на открытие файлов. В `a-bell-for-two-soundtrack.zip` лежат четыре оригинальные пьесы в MP3. Сборка для отдельного плейтеста Iva Games.
+Game and album for the standalone Iva Games playtest. Extract the playtest ZIP and open the HTML file. The archive includes English and Russian launch instructions. Each track in the soundtrack ZIP also plays on the public album page.
+
+Game code and content revision `5e6db11579abfd95de42d275a9619371f354490f`. SHA-256 checksums for both archives are in `SHA256SUMS`.
