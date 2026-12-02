@@ -252,14 +252,18 @@ def dora():
     rings('Woven sash',[(.955,.268,.203,-.01,0),(1.012,.264,.202,-.01,0)],'wood',12,.14)
     # Broad woollen wrap picked up in her portrait; the separate, much lighter
     # square in her raised hand is the wet signal sheet.
-    for sign in (-1,1):
-        cx=-.043
-        def v(dx,y,z):return (cx+sign*dx,y,z)
-        sheet('Wool shoulder shawl',[[v(.073,-.121,1.485),v(.153,-.049,1.485),v(.135,.107,1.453)],
-             [v(.137,-.187,1.432),v(.248,-.102,1.458),v(.291,.078,1.392)],
-             [v(.189,-.182,1.321),v(.285,-.13,1.389),v(.338,.064,1.315)],
-             [v(.142,-.214,1.202),v(.241,-.172,1.263),v(.283,-.059,1.243)],
-             [v(.198,-.179,1.035),v(.226,-.169,1.117),v(.267,-.108,1.141)]],'flax')
+    angles=[-math.pi/2+.24+(TAU-.48)*i/22 for i in range(23)]
+    rows=[]
+    for z,rx,ry in [(1.496,.158,.162),(1.472,.243,.215),(1.414,.354,.269),(1.343,.422,.298)]:
+        row=[]
+        for i,angle in enumerate(angles):
+            drape=(1-abs(math.cos(angle))) * (.048 if z<1.42 else .013)
+            row.append((-.038+rx*math.cos(angle),-.01+ry*math.sin(angle),z-drape+.009*math.sin(i*1.6)))
+        rows.append(row)
+    sheet('Cream wool shoulder wrap',rows,'flax',.027)
+    # A short double woven border follows the full curved lower edge.
+    seam=[[(x*.993,y*.993,z+.024) for x,y,z in rows[-1]],rows[-1]]
+    sheet('Woven wool edge',seam,'rope',.012)
     arm('LeftArm',(-.296,-.015,1.362),(-.415,-.071,1.143),(-.408,-.222,1.019),'wine','claret')
     arm('RightArm',(.223,-.026,1.38),(.383,-.088,1.355),(.449,-.176,1.574),'wine','flax')
     # Folded hanging signal cloth raised in the right hand.
