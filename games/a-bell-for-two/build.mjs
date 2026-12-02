@@ -30,6 +30,15 @@ await build({
 });
 await cp(join(root, "assets"), join(dist, "assets"), { recursive: true });
 await cp(join(root, "music.html"), join(dist, "music.html"));
+await cp(join(root, "assets/ui/bell.ico"), join(dist, "favicon.ico"));
+const revision = process.env.BELL_BUILD_REVISION;
+if (revision) {
+  if (!/^[0-9a-f]{40}$/.test(revision)) throw new Error("Invalid game commit");
+  await writeFile(
+    join(dist, "build.json"),
+    JSON.stringify({ game: "a-bell-for-two", revision }, null, 2) + "\n",
+  );
+}
 const embedded = {};
 async function gather(dir, prefix = "") {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

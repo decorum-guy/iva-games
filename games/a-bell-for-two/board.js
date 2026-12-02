@@ -724,7 +724,7 @@ export function mountBoard(container, onCell) {
   }
   function showDetails() {
     if (!view) return;
-    const pos = pointer || focusPos || view.state.hero;
+    const pos = pointer || focusPos || view.reveal || view.state.hero;
     where.textContent = notation(pos, view.state.size);
     what.textContent = dataAt(pos);
   }

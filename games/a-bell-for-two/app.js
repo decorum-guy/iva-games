@@ -238,6 +238,7 @@ function home() {
 function start(practise = false) {
   recordTime();
   if (practise) {
+    save();
     previousRun = run;
     practice = true;
   }
@@ -255,6 +256,7 @@ function start(practise = false) {
   };
   screen = "game";
   modal = "";
+  sound.pause(false);
   lastAction = null;
   mode = "move";
   inspected = "";
@@ -521,15 +523,6 @@ function battle() {
     lines = s.status === "playing" ? intents(s) : [];
   if (!actions.some((a) => a.kind === mode) && s.status === "playing")
     mode = "move";
-  board.update({
-    state: s,
-    actions,
-    intents: lines,
-    mode,
-    lang: pref.lang,
-    lastAction,
-  });
-  root.querySelector("#turn").textContent = tr("Ход ", "Turn ") + s.turn;
   const firstAppearance = { 1: "rook", 2: "bishop", 5: "knight", 7: "boss" };
   const threat =
     lines.find((t) => t.id === inspected) ||
@@ -538,6 +531,19 @@ function battle() {
     lines[0];
   const foe = threat && ENEMY_INFO[threat.kind];
   const enemy = threat && s.enemies.find((item) => item.id === threat.id);
+  board.update({
+    state: s,
+    actions,
+    intents: lines,
+    reveal:
+      inspected || (s.turn === 1 && firstAppearance[s.index])
+        ? enemy?.pos
+        : null,
+    mode,
+    lang: pref.lang,
+    lastAction,
+  });
+  root.querySelector("#turn").textContent = tr("Ход ", "Turn ") + s.turn;
   const originLabel =
     enemy && threat.kind === "boss" && s.phase === 2
       ? square(enemy.pos, s.size) +
@@ -630,7 +636,7 @@ function battle() {
   const lvl = LEVELS[s.index];
   const max = s.maxHp || 3;
   order.innerHTML =
-    '<div class="battle-title"><span class="eyebrow">' +
+    '<div class="order-header"><div class="battle-title"><span class="eyebrow">' +
     tr("Глава", "Chapter") +
     " " +
     roman[s.index] +
@@ -652,7 +658,7 @@ function battle() {
     (s.index === 7
       ? "<em>" + tr("Фаза", "Phase") + " " + s.phase + "</em>"
       : "") +
-    '</div><div class="objective"><span class="eyebrow">' +
+    '</div></div><div class="objective"><span class="eyebrow">' +
     tr("Задача", "Objective") +
     "</span><p>" +
     esc(s.status === "playing" ? describe(s, pref.lang) : loc(lvl.goal)) +
@@ -763,7 +769,12 @@ function credits() {
       "Сценарий, постановка, музыка и графика",
       "Story, direction, music and art",
     ) +
-    '<strong>Iva Games · Codex</strong></div><div class="credit-options">' +
+    "<strong>Iva Games · Codex</strong><small>" +
+    tr(
+      "Чтение вслух · Denis, Alba и Joe (Piper). Корпус Alba — Кассия Валентини-Ботиньяо и Дзюнъити Ямагиси, CC BY 4.0.",
+      "Read-aloud voices · Denis, Alba and Joe (Piper). Alba corpus by Cassia Valentini-Botinhao and Junichi Yamagishi, CC BY 4.0.",
+    ) +
+    '</small></div><div class="credit-options">' +
     button(
       "home",
       tr("В главное меню", "Main menu") + icon("arrow", 18),
@@ -847,6 +858,13 @@ function showModal() {
         icon("settings", 17) + tr("Настройки", "Settings"),
         "secondary",
       ) +
+      (!practice
+        ? button(
+            "tutorial",
+            icon("chess", 17) + tr("Обучение", "Tutorial"),
+            "secondary",
+          )
+        : "") +
       button(
         "home",
         icon("book", 17) + tr("В главное меню", "Main menu"),

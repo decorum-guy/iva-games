@@ -923,6 +923,9 @@ input[type="range"] {
     padding: 23px;
     margin: 22px auto auto;
   }
+  #app.tactical {
+    height: 100svh;
+  }
   .tactical .topbar {
     height: 42px;
   }
@@ -931,14 +934,18 @@ input[type="range"] {
     height: 30px;
   }
   .battle-spread {
-    padding: 9px 12px 16px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 7px 12px 8px;
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
   .field {
+    flex: none;
     max-width: 495px;
-    width: min(100%, calc((100svh - 205px) * 1.1));
+    width: min(100%, max(170px, calc((100svh - 320px) * 1.02)));
     margin: 0 auto;
   }
   .field-header {
@@ -950,30 +957,42 @@ input[type="range"] {
   .orders {
     width: 100%;
     max-width: 495px;
+    flex: 1 1 0;
+    min-height: 0;
     max-height: none;
-    overflow: visible;
-    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 2px 6px;
+  }
+  .order-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
   }
   .battle-title {
     display: flex;
     align-items: baseline;
     gap: 10px;
-    float: left;
+    flex-wrap: wrap;
   }
   .battle-title h2 {
     font-size: 26px;
     margin: 0;
   }
   .battle-title .eyebrow {
-    font-size: 9px;
+    display: none;
   }
   .vitals {
     border: 0;
-    justify-content: flex-end;
-    padding: 6px 0;
+    justify-content: flex-start;
+    white-space: nowrap;
+    gap: 7px;
+    padding: 0;
   }
   .vitals em {
-    margin: 0;
+    margin-left: auto;
   }
   .objective {
     clear: both;
@@ -1058,4 +1077,63 @@ input[type="range"] {
 }
 .voice-toggle:focus-visible {
   outline: 2px solid #8a4b30;
+}
+.credit-line small {
+  display: block;
+  max-width: 44ch;
+  margin-top: 9px;
+  color: #bfb9ab;
+  font-size: 12px;
+  line-height: 1.45;
+}
+@media (min-width: 500px) and (max-height: 500px) and (orientation: landscape) {
+  #app.tactical {
+    height: 100svh;
+  }
+  .tactical .topbar {
+    height: 38px;
+  }
+  .tactical .topbar .icon-button {
+    height: 30px;
+    width: 30px;
+  }
+  .battle-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    max-height: calc(100svh - 38px);
+    padding: 4px 16px;
+    overflow: hidden;
+  }
+  .field {
+    width: min(100%, calc((100svh - 148px) * 1.08));
+    margin: auto;
+  }
+  .orders {
+    min-height: 0;
+    max-height: calc(100svh - 50px);
+    overflow-y: auto;
+  }
+  .battle-title h2 {
+    font-size: 30px;
+    margin: 0 0 4px;
+  }
+  .battle-title .eyebrow {
+    display: none;
+  }
+  .vitals {
+    padding-block: 4px;
+  }
+  .objective {
+    margin: 7px 0 9px;
+  }
+  .objective p {
+    font-size: 20px;
+    margin: 0;
+  }
+  .objective .eyebrow {
+    display: none;
+  }
 }
