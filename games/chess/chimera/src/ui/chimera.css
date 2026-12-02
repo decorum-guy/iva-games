@@ -1299,6 +1299,8 @@ p {
   .home-buttons > * { grid-column: 1 / -1; }
   .home-buttons > .primary:has(+ button), .home-buttons > .primary + button { grid-column: span 1; }
   .home-buttons > .primary, .home-secondary button { padding:9px 12px; }
+  .home-buttons > .primary { flex-wrap: wrap; gap: 2px 6px; }
+  .home-buttons > .primary span { white-space: nowrap; }
   .difficulty { margin-top:12px; }
   .match-main:has(.lesson-box) {
     display:grid;
@@ -1311,6 +1313,22 @@ p {
   .match-main:has(.lesson-box) .board-shell { grid-row:2; }
   .lesson-box { grid-row:1/4; grid-column:1; width:100%; max-height:100%; overflow:auto; margin:0; padding:8px; }
   .lesson-box h2 { font-size:17px; }
+}
+@media (min-width: 1000px) and (max-height: 540px) {
+  .home {
+    display: grid;
+    grid-template-columns: minmax(510px, 1.08fr) minmax(0, 1fr);
+    padding: 10px 3vw;
+    gap: 20px;
+  }
+  .home-copy {
+    width: 100%;
+    margin: 0;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    column-gap: 18px;
+  }
+  .home-buttons { grid-template-columns: minmax(0, 1fr); }
+  .home-board { display: grid; }
 }
 
 .flat-board .square.last:not(.selected) {

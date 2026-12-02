@@ -117,7 +117,10 @@ test("real WebGL renders original models and can switch to 2D", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop");
+  await page.setViewportSize({ width: 1024, height: 500 });
   await page.goto("/");
+  await expect(page.locator(".home-board canvas")).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page
     .getByRole("button", { name: "Начать партию", exact: true })
     .click();
