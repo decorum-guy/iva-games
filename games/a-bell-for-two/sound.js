@@ -3,7 +3,7 @@ import { asset } from './asset.js';
 // The first 24 four-beat bars of Under the Ice end in a rest before the split.
 const split = 24 * 4 * 60 / 90;
 const cues = {
-  intro: { file: 'intro', rest: 46 },
+  intro: { file: 'intro', once: true },
   choice: { file: 'choice', rest: 54 },
   boss: { file: 'boss', end: split, rest: 22 },
   boss2: { file: 'boss', start: split, rest: 18 },
