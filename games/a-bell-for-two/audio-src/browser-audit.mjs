@@ -28,7 +28,14 @@ try {
   await page.evaluate(()=>{qaSound.scene('boss');qaSound.scene('boss2');qaSound.scene('boss2')});await page.waitForTimeout(1900);
   await page.evaluate(()=>{qaSound.volume(.58,.8);for(let i=0;i<10;i++)qaSound.fx('step');qaSound.pause(true)});
   await page.waitForTimeout(600);assert.equal(await page.evaluate(()=>qaContexts[0].state),'suspended');
-  const a=await page.evaluate(()=>qaContexts[0].currentTime);await page.waitForTimeout(220);assert.equal(await page.evaluate(()=>qaContexts[0].currentTime),a);
+  const a=await page.evaluate(()=>qaContexts[0].currentTime);
+  await page.evaluate(()=>{
+    const NativeAudio=window.Audio;window.Audio=class extends NativeAudio {constructor(...args){super(...args);window.testSample=this;}};
+    qaSound.sample();
+  });
+  await page.waitForFunction(()=>window.testSample?.ended);
+  assert.equal(await page.evaluate(()=>qaContexts[0].currentTime),a);
+  assert.ok(await page.evaluate(()=>window.testSample.duration > .95));
   await page.evaluate(()=>qaSound.pause(false));await page.waitForTimeout(600);
   await page.evaluate(()=>{qaSound.scene('boss');qaSound.fx('command')});await page.waitForTimeout(1200);
   await page.evaluate(()=>{qaSound.scene('finale');qaSound.fx('metal')});await page.waitForTimeout(1900);

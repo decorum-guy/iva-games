@@ -15,7 +15,7 @@ const effects = new Map();
 const activeEffects = new Set();
 let ctx, musicBus, effectBus, ambienceBus, scoreBus;
 let selected = 'quiet', token = 0, paused = false;
-let musicLevel = .70, effectsLevel = .78, music, river, rest, pieceCache;
+let musicLevel = .70, effectsLevel = .78, music, river, rest, pieceCache, preview;
 
 function ramp(node, target, time = .05) {
   const now = ctx.currentTime;
@@ -124,6 +124,14 @@ export const sound = {
     if (Number.isFinite(musicValue)) musicLevel = Math.max(0, Math.min(1, musicValue));
     if (Number.isFinite(fxValue)) effectsLevel = Math.max(0, Math.min(1, fxValue));
     setLevels();
+    if (preview) preview.volume = .85 * effectLevel.signal * effectsLevel;
+  },
+  sample() {
+    // Settings can audition the entire three-note reply while the game clock stays frozen.
+    preview?.pause();
+    preview = new Audio(asset('audio/signal-1.wav'));
+    preview.volume = .85 * effectLevel.signal * effectsLevel;
+    preview.play().catch(() => {});
   },
   scene(name) {
     if (selected === name) return;
@@ -131,6 +139,7 @@ export const sound = {
   },
   pause(value) {
     paused = Boolean(value);
+    preview?.pause();
     if (ctx) (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
   },
   async fx(name) {
