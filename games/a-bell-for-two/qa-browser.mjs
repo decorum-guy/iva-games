@@ -9,6 +9,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium, expect} from '@playwright/test';
 import {early, late, finale} from './qa-routes.mjs';
+import {ledgerPages} from './ledger.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const supplied = process.argv[2] || join(root, '.qa/portable/A Bell for Two.html');
@@ -41,6 +42,8 @@ async function campaign(lang, ledger, ally, ending, viewport) {
   });
   const button = id => page.locator(`button[data-act="${id}"]`).last();
   const cell = square => page.locator(`[data-cell="${square}"]`);
+  const ledgerText = new Set(['record','use','return'].flatMap(stage =>
+    ledgerPages(stage,ledger).map(passage=>passage[lang])));
   let turns = 0, passages = 0;
   async function checkLayout(contextName) {
     const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
@@ -56,6 +59,7 @@ async function campaign(lang, ledger, ally, ending, viewport) {
   async function advance() {
     while (await button('next').isVisible()) {
       assert.ok(++passages < 300, 'Story must advance');
+      ledgerText.delete(await page.locator('#passage').textContent());
       await checkLayout('chronicle');
       await click('next');
     }
@@ -169,6 +173,7 @@ async function campaign(lang, ledger, ally, ending, viewport) {
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('iva.aBellForTwo.campaign.v1')));
     assert.equal(saved.finished,true); assert.equal(saved.ending,ending); assert.equal(saved.route,ally);
     assert.equal(saved.ledger,ledger);
+    assert.equal(ledgerText.size,0,'The selected entry, its practical use and its return must appear in the story');
     assert.ok(passages>=49 && passages<=51, `Expected 49–51 story pages, saw ${passages}`);
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
     return {lang, ledger, ally, ending, viewport, turns, passages, offline:true, externalRequests:external, pageErrors:errors};
