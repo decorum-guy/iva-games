@@ -1315,8 +1315,8 @@ details label {
   .signal-app:has(.play-layout:not([data-menu])) .topbar { height: 44px; flex-basis: 44px; }
   .play-layout:not([data-menu]) { gap: 4px; padding: 5px 8px 6px; }
   .play-layout:not([data-menu]) .board-frame {
-    height: min(calc(100vw - 16px), calc(100dvh - 257px));
-    max-width: min(100%, calc(100dvh - 257px));
+    height: min(calc(100vw - 16px), calc(100dvh - 264px));
+    max-width: min(100%, calc(100dvh - 264px));
   }
   .play-layout:not([data-menu]) .table-area { gap: 2px; }
   .play-layout:not([data-menu]) .player-row { height: 17px; flex-basis: 17px; }
