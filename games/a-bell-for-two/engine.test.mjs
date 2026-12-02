@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { early, late, finale } from './qa-routes.mjs';
 import assert from 'node:assert/strict';
 import {
   LEVELS, ENEMY_INFO, createBattle, describe, legalActions,
@@ -15,31 +16,6 @@ function play(state, notation) {
 function playLine(state, line) {
   return line.split(' ').reduce(play,state);
 }
-
-// Authored acceptance lines serve as witnesses for all four final outcomes.
-// They exercise the same API as the board, including cool-downs and damage.
-const early = [
-  'mb4 md4 mf4 mf6',
-  'ma1 ma5 md5 md3 me3 mf3 mf6',
-  'mc1 mc2 mc5 mb5 me5 mf5 mf2 mf6',
-  'rb2 ma1 ma2 rb2 ma3 wa3 ma5 re5 mb5 re5 md5 md3 mf3 mf6',
-];
-const late = {
-  cloth: [
-    'ma5 mb5 pd3 mf3 mf6',
-    'mc1 mc2 md2 pb4 mb6 pc5 mc2 pe4 mf4 mf6',
-    'ma6 ma2 pc4 md4 pf2 mf4 me4 me6 we6 mf6',
-  ],
-  pole: [
-    'ma5 mb5 pd6 mf6 mf3 mf6',
-    'pc2 me2 md2 pc4 mb4 mb6 mb4 pc2 mf2 mf4 mf6',
-    'ma6 ma3 pc2 mf2 pe4 me6 we6 mf6',
-  ],
-};
-const finale = {
-  cloth: {strike:'pb2 md2 pf4 mf5 pe4 sd4', relay:'pb2 md2 pf4 mf5 pd3 ma3 ma6 mb6 pc5 md5 pe6 mf6'},
-  pole: {strike:'pc2 md2 pf3 mf5 pe3 md3 sd4', relay:'pc2 md2 pf3 mf5 pd6 md5 pb6 wb6 pd5 md6 mf6'},
-};
 
 for (const ally of ['cloth','pole']) {
   test(`${ally} can finish every map and both endings at full warmth`, () => {
@@ -144,3 +120,30 @@ test('the boss switches to the visible previous track; defeat freezes the positi
   assert.deepEqual(legalActions(s),[]);
   assert.deepEqual(createBattle(7,'cloth'),start);
 });
+
+test('walking from A6 to B6 cannot light the relay lamp or earn the shared ending', () => {
+  const approach = playLine(createBattle(7,'cloth'),'pb2 md2 pf4 mf5 pd3 ma3 ma6');
+  const onLamp = play(approach,'mb6');
+  assert.equal(onLamp.status,'playing');
+  assert.equal(onLamp.signals.at(-1).lit,false);
+  assert.match(onLamp.message.ru,/Переправой.*Доры/);
+  assert.match(onLamp.message.en,/Cross.*Dora/);
+  assert.match(describe(onLamp,'en'),/Cross.*B6.*D4/);
+  assert.match(describe(onLamp,'ru'),/Переправа.*B6.*D4/);
+  assert.equal(play(onLamp,'wb6').signals.at(-1).lit,false);
+  const atExit = playLine(onLamp,'pc5 md5 pe6 mf6');
+  assert.equal(atExit.status,'playing');
+  assert.equal(atExit.ending,null);
+});
+
+for (const ally of ['cloth','pole']) {
+  test(`the final lamp ignites on an explicit ${ally} crossing`, () => {
+    let s=createBattle(7,ally);
+    for (const step of finale[ally].relay.split(' ')) {
+      const wasLit=s.signals.at(-1).lit;
+      s=play(s,step);
+      if (!wasLit && s.signals.at(-1).lit) assert.equal(step,'pb6');
+    }
+    assert.equal(s.ending,'relay');
+  });
+}

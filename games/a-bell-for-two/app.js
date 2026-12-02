@@ -1,4 +1,5 @@
 import "./style.css";
+import { voiceURL } from "./voice.js";
 import { asset } from "./asset.js";
 import { icon } from "./src/icons.ts";
 import { scene } from "./story.js";
@@ -53,6 +54,8 @@ let screen = "home",
   inspected = "",
   practice = false,
   previousRun = null;
+let speechKey = "";
+let speechState = "off";
 let saveOk = true,
   tick = performance.now(),
   presented = "",
@@ -293,6 +296,37 @@ function pageArt() {
 function pages() {
   return scene(run.chapter, run.stage, run.route, run.ending);
 }
+function narrationCaption() {
+  if (!pref.voice) return tr("Читать вслух", "Read aloud");
+  if (speechState === "ended") return tr("Прочитано", "Reading finished");
+  if (speechState === "error")
+    return tr("Звук недоступен", "Audio unavailable");
+  return tr("Чтение вслух", "Reading aloud");
+}
+function syncNarration(page) {
+  const url = page && pref.voice ? voiceURL(page, pref.lang) : null;
+  const key = url
+    ? [run.chapter, run.stage, run.route, run.ending, run.page, pref.lang].join(
+        ".",
+      )
+    : "";
+  if (key === speechKey) return;
+  sound.stopNarration();
+  speechKey = key;
+  speechState = key ? "playing" : "off";
+  if (!url) return;
+  const control = root.querySelector("[data-act=voice]");
+  if (control) control.lastElementChild.textContent = narrationCaption();
+  sound.narrate(url, (success) => {
+    if (speechKey !== key) return;
+    speechState = success ? "ended" : "error";
+    const current = root.querySelector("[data-act=voice]");
+    if (current) {
+      current.lastElementChild.textContent = narrationCaption();
+      current.dataset.speech = speechState;
+    }
+  });
+}
 function story() {
   killBoard();
   const storyPages = pages(),
@@ -332,6 +366,18 @@ function story() {
     '<div class="story-text"><div class="speaker">' +
     (speaker === "narrator" ? icon("book", 18) : "") +
     esc(namesOf(speaker)) +
+    (voiceURL(page, pref.lang)
+      ? button(
+          "voice",
+          icon("sound", 15) + "<span>" + narrationCaption() + "</span>",
+          "voice-toggle",
+          'aria-pressed="' +
+            Boolean(pref.voice) +
+            '" title="' +
+            tr("Озвучивать реплики", "Narrate passages") +
+            '"',
+        )
+      : "") +
     '</div><p tabindex="-1" id="passage">' +
     esc(page?.[pref.lang] || "") +
     '</p><div class="story-controls"><div class="page-position">' +
@@ -357,6 +403,7 @@ function story() {
   else if (run.chapter === 7 && run.stage === "intro") cue("boss");
   else if (run.chapter === 7 && run.stage === "outro") cue("finale");
   else cue("quiet");
+  syncNarration(page);
 }
 function beginBattle() {
   run.stage = "battle";
@@ -471,7 +518,7 @@ function battle() {
     boardKey = key;
   }
   const actions = legalActions(s),
-    lines = intents(s);
+    lines = s.status === "playing" ? intents(s) : [];
   if (!actions.some((a) => a.kind === mode) && s.status === "playing")
     mode = "move";
   board.update({
@@ -730,6 +777,8 @@ function credits() {
     "</div></div>";
 }
 function render() {
+  if (screen !== "game" || !["intro", "outro", "epilogue"].includes(run?.stage))
+    syncNarration(null);
   document.documentElement.lang = pref.lang;
   document.title = tr("Колокол на двоих", "A Bell for Two") + " · Iva Games";
   if (screen === "home") home();
@@ -899,6 +948,12 @@ function showModal() {
   );
 }
 function handler(action) {
+  if (action === "voice") {
+    pref.voice = !pref.voice;
+    prefs();
+    render();
+    return;
+  }
   if (action.startsWith("lang-")) {
     pref.lang = action.slice(-2);
     prefs();

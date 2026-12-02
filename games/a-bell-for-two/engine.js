@@ -191,12 +191,12 @@ export const LEVELS = [
     id: "tower",
     title: t("Башня", "The Bell Tower"),
     goal: t(
-      "Донести общий звон до берега или ударить одной.",
-      "Relay the bell to shore or strike alone.",
+      "Принять помощь союзника на верхнем фонаре или ударить одной у звонаря.",
+      "Cross to the upper lamp with your companion or strike alone beside the ringer.",
     ),
     brief: t(
-      "Зажгите две малые лампы. Звонарь сменит бой, и башня откроет оба пути. Чтобы услышать напарника, придётся отойти от самого колокола.",
-      "Light the two small lamps. The ringer will change its beat and the tower will open both routes. To hear your companion, you must step away from the bell.",
+      "Зажгите две малые лампы. После смены боя выберите «Переправа» и приземлитесь на верхний фонарь B6 с помощью союзника. Для одиночного удара подойдите к звонарю на D4.",
+      "Light the two small lamps. When the beat changes, choose Cross and land on the upper lamp at B6 with your companion. To strike alone, approach the ringer at D4.",
     ),
     entry: t(
       "В ледяном панцире башни дрожит знакомая нота.",
@@ -434,14 +434,14 @@ export function describe(s, lang = "ru") {
       s.enemies.find((enemy) => enemy.kind === "boss").pos,
     );
     return t(
-      "Вдвоём зажгите " +
+      "Выберите «Переправа» и приземлитесь на " +
         lamp +
-        " и выйдите к берегу. Чтобы ударить одной, встаньте на соседнюю клетку по прямой от звонаря (" +
+        ", затем выйдите к берегу. Чтобы ударить одной, встаньте на соседнюю клетку по прямой от звонаря (" +
         tower +
         ").",
-      "To relay the bell, light " +
+      "Choose Cross and land on " +
         lamp +
-        " and reach shore. To strike alone, stand one square beside the ringer (" +
+        ", then reach shore. To strike alone, stand one square beside the ringer (" +
         tower +
         ") on a rank or file.",
     )[lang];
@@ -574,8 +574,21 @@ export function applyAction(s, input) {
     (signal) => signal.active && same(signal.pos, next.hero),
   );
   if (lamp) {
-    lamp.lit = true;
-    next.message = appendMessage(next.message, lit);
+    if (s.index === 7 && s.phase === 2 && kind !== "pass") {
+      const needCompanion = s.ally === "pole"
+        ? t(
+            "Фонарь тёмный. Отойдите на ход коня от B6 и вернитесь на B6 «Переправой» с шестом Ильи.",
+            "The lamp stays dark. Move a knight’s jump away from B6, then choose Cross to return to B6 on Ilya’s pole.",
+          )
+        : t(
+            "Фонарь тёмный. Отойдите на одну или две клетки по диагонали от B6 и вернитесь на B6 «Переправой» с полотном Доры.",
+            "The lamp stays dark. Get one or two squares diagonally from B6, then choose Cross to return to B6 on Dora’s cloth.",
+          );
+      next.message = appendMessage(next.message, needCompanion);
+    } else {
+      lamp.lit = true;
+      next.message = appendMessage(next.message, lit);
+    }
   }
   next.signals = updateSignals(next);
   if (s.index === 7 && next.signals[1].lit) {

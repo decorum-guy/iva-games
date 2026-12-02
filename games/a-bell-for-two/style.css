@@ -1038,3 +1038,24 @@ input[type="range"] {
   border-color: #d29b77;
   color: #f6cbad;
 }
+.speaker .voice-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #9a8b7159;
+  padding: 5px 8px;
+  font: 650 11px/1.1 var(--sans);
+  color: #54564c;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 2px;
+}
+.speaker .voice-toggle[aria-pressed="true"] {
+  color: #763e25;
+  background: #d7c9a9;
+  border-color: #a68d64;
+}
+.voice-toggle:focus-visible {
+  outline: 2px solid #8a4b30;
+}

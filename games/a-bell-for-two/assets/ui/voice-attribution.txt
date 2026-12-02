@@ -1,0 +1,15 @@
+A Bell for Two · optional narration
+The words, casting, line delivery and edits were made for this game.
+
+English reading: Alba voice. The University of Edinburgh Alba speech corpus is distributed under Creative Commons Attribution 4.0.
+Dataset and creator credits: https://datashare.ed.ac.uk/handle/10283/3270
+License: https://creativecommons.org/licenses/by/4.0/
+Piper model card: https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alba/medium
+
+Additional English reading: Joe. Russian reading: Denis.
+Both model cards identify their datasets as CC0.
+https://github.com/OHF-Voice/voice-datasets
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium
+
+Dialogue was synthesized locally with Piper, edited for phrasing, levelled and encoded to Opus.

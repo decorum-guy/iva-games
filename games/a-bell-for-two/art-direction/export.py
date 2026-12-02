@@ -1,4 +1,4 @@
-"""Rebuild the four scene plates and three individual portraits from their lossless masters."""
+"""Rebuild the scene plates and three individual portraits from their lossless masters."""
 from pathlib import Path
 from PIL import Image
 
