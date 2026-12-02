@@ -13,7 +13,8 @@ const effectLevel = { wood: .55, cloth: .67, metal: .5, step: .52, command: .51,
 const lastEffect = new Map();
 const effects = new Map();
 const activeEffects = new Set();
-let ctx, musicBus, effectBus, ambienceBus, scoreBus;
+let ctx, musicBus, effectBus, ambienceBus, scoreBus, speechBus, speechDuck;
+let speechGeneration = 0, speechRequest, speech;
 let selected = 'quiet', token = 0, paused = false;
 let musicLevel = .70, effectsLevel = .78, music, river, rest, pieceCache, preview;
 
@@ -32,10 +33,13 @@ function setLevels() {
   ramp(effectBus, .85 * effectsLevel);
   ramp(ambienceBus, .09 * effectsLevel);
 }
-async function decode(file) {
-  const response = await fetch(asset('audio/' + file));
-  if (!response.ok) throw new Error('Audio unavailable: ' + file);
+async function decodeUrl(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error('Audio unavailable');
   return ctx.decodeAudioData(await response.arrayBuffer());
+}
+function decode(file) {
+  return decodeUrl(asset('audio/' + file));
 }
 function source(buffer, dest, level) {
   const node = ctx.createBufferSource(), gain = ctx.createGain();
@@ -113,7 +117,9 @@ export const sound = {
       master.threshold.value = -6; master.knee.value = 3; master.ratio.value = 4;
       master.connect(ctx.destination);
       musicBus = ctx.createGain(); musicBus.connect(master);
-      scoreBus = ctx.createGain(); scoreBus.connect(musicBus);
+      speechDuck = ctx.createGain(); speechDuck.connect(musicBus);
+      scoreBus = ctx.createGain(); scoreBus.connect(speechDuck);
+      speechBus = ctx.createGain(); speechBus.gain.value = .82; speechBus.connect(master);
       effectBus = ctx.createGain(); effectBus.connect(master);
       ambienceBus = ctx.createGain(); ambienceBus.connect(master);
       setLevels(); activate();
@@ -125,6 +131,48 @@ export const sound = {
     if (Number.isFinite(fxValue)) effectsLevel = Math.max(0, Math.min(1, fxValue));
     setLevels();
     if (preview) preview.volume = .85 * effectLevel.signal * effectsLevel;
+  },
+  stopNarration() {
+    speechGeneration++;
+    speechRequest?.abort();
+    speechRequest = undefined;
+    if (speech) {
+      speech.node.onended = null;
+      if (ctx.state === 'running') fadeOut(speech, .025);
+      else speech.node.stop();
+      speech = undefined;
+    }
+    if (speechDuck) ramp(speechDuck, 1, .2);
+  },
+  async narrate(url, onEnd) {
+    sound.stopNarration();
+    const generation = speechGeneration;
+    const request = new AbortController();
+    speechRequest = request;
+    try {
+      await sound.unlock();
+      if (generation !== speechGeneration) return false;
+      if (!ctx || !url) throw new Error('Narration unavailable');
+      const buffer = await decodeUrl(url, request.signal);
+      if (generation !== speechGeneration) return false;
+      speechRequest = undefined;
+      speech = source(buffer, speechBus, 1);
+      ramp(speechDuck, .51, .12);
+      speech.node.onended = () => {
+        if (generation !== speechGeneration) return;
+        speech = undefined;
+        ramp(speechDuck, 1, .3);
+        onEnd?.(true);
+      };
+      speech.node.start();
+      return true;
+    } catch {
+      if (generation === speechGeneration) {
+        speechRequest = undefined;
+        onEnd?.(false);
+      }
+      return false;
+    }
   },
   sample() {
     // Settings can audition the entire three-note reply while the game clock stays frozen.

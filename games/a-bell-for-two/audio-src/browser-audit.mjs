@@ -40,6 +40,32 @@ try {
   await page.evaluate(()=>{window.qaSound.scene('boss');window.qaSound.fx('command')});await page.waitForTimeout(1200);
   await page.evaluate(()=>{window.qaSound.scene('finale');window.qaSound.fx('metal')});await page.waitForTimeout(1900);
   await page.evaluate(()=>window.qaSound.scene('quiet'));await page.waitForTimeout(1200);
+  const narration = await page.evaluate(async () => {
+    const sound = window.qaSound;
+    const callbacks = [];
+    let requestBegan, finishRequest;
+    const began = new Promise(resolve => { requestBegan = resolve; });
+    const release = new Promise(resolve => { finishRequest = resolve; });
+    const realFetch = window.fetch;
+    window.fetch = async (url, options) => {
+      if (url !== './late-narration') return realFetch(url, options);
+      requestBegan(); await release;
+      return realFetch('./assets/audio/river.mp3');
+    };
+    const stale = sound.narrate('./late-narration', () => callbacks.push('stale'));
+    await began; sound.stopNarration(); finishRequest();
+    window.fetch = realFetch;
+    const started = await sound.narrate('./assets/audio/signal-1.wav', ok => callbacks.push(ok));
+    sound.pause(true);
+    await new Promise(resolve => setTimeout(resolve, 1250));
+    const whilePaused = callbacks.slice();
+    sound.pause(false);
+    await new Promise(resolve => setTimeout(resolve, 1250));
+    const staleStarted = await stale;
+    const failed = await sound.narrate('./missing-audio-probe.ogg', ok => callbacks.push(ok));
+    return { started, staleStarted, failed, whilePaused, callbacks };
+  });
+  assert.deepEqual(narration, {started:true, staleStarted:false, failed:false, whilePaused:[], callbacks:[true,false]});
   await saveAudioRecording(page,process.argv[3] || '/tmp/bell-mix.webm');
   console.log(JSON.stringify({tracks:lengths,pause:'clock frozen',capture:'saved'}));
 } finally { await browser.close(); }
