@@ -233,13 +233,13 @@ export function Setup(p: SetupProps) {
       </div>}
       {hasCurrent && !canContinue && <button type="button" className="secondary-button" onClick={() => p.onContinue(slot)}>{p.lang === 'ru' ? 'Последний результат' : 'Last result'}</button>}
       <div className="setup-links">
-        <ChessCollectionLink lang={p.lang} />
         <button type="button" className="tutorial-invitation" onClick={p.onTutorial}>{ru ? 'Обучение' : 'Tutorial'}</button>
         {!building && <button type="button" data-testid="mode-builder" onClick={() => setMode('builder')}>{c.builder}</button>}
         <button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{ru ? 'С другом' : 'With a friend'}</button>
       </div>
     </div>
       <div className="start-actions">
+        <ChessCollectionLink lang={p.lang} />
         {canContinue && <button type="button" className="primary-button" disabled={p.busy} onClick={() => p.onContinue(slot)}>{c.continue}</button>}
         <button type="button" data-testid="start-game" className={canContinue ? 'secondary-button' : 'primary-button'} disabled={!valid || p.busy} onClick={begin}>{!usableDraft ? (ru ? 'Собрать армию' : 'Build army') : canContinue ? (p.lang === 'ru' ? 'Новая партия' : 'New game') : startLabel}</button>
       </div>

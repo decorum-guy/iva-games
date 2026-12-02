@@ -306,3 +306,6 @@
 .boss-copy-measure { visibility: hidden; pointer-events: none; user-select: none; }
 .boss-copy-measure::before { content: attr(data-copy); }
 .boss-choices button[aria-pressed=false] .selection-check { visibility: hidden; }
+
+.start-actions .chess-collection-link { align-self:center; max-width:32%; }
+.start-actions button { min-width:0; }
