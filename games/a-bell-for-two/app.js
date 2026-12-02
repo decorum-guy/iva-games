@@ -571,7 +571,7 @@ function battle() {
         : "";
   const order = root.querySelector(".orders");
   const controlKinds = ["move", "ring", "pass", "strike", "wait"].filter(
-    (k) => k === "move" || actions.some((a) => a.kind === k),
+    (k) => k === "move" || (k === "ring" && s.enemies.length > 0) || actions.some((a) => a.kind === k),
   );
   const tabs =
     lines.length > 1
@@ -645,7 +645,10 @@ function battle() {
             "mode-" + k,
             icon(actionIcon[k], 16) + esc(loc(ACTION_NAMES[k])),
             mode === k ? "action active" : "action",
-            'aria-pressed="' + (mode === k) + '"',
+            'aria-pressed="' + (mode === k) + '"' +
+              (k === "ring" && !actions.some((a) => a.kind === "ring")
+                ? ' disabled title="' + tr("Нужна прямая без преград до действующего механизма", "Find a clear rank or file to a working mechanism") + '"'
+                : ""),
           ),
         )
         .join("") +
