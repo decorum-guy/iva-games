@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "node build.mjs",
     "test": "node --test engine.test.mjs",
-    "package": "npm run build && python3 packaging/archive.py"
+    "package": "npm run build && python3 packaging/archive.py",
+    "test:browser": "node qa-browser.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
