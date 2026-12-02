@@ -449,7 +449,7 @@ def effects():
                 "step": 0.37,
                 "command": 0.24,
                 "hit": 0.48,
-                "signal": 1.01,
+                "signal": 1.30,
             }[name]
             t = np.arange(round(RATE * length)) / RATE
             noise = rng.normal(0, 1, t.shape)
@@ -520,12 +520,20 @@ def effects():
                     * (0.79 * np.exp(-t / 0.047) + 0.19 * np.exp(-(((t - 0.115) / 0.03) ** 2)))
                 )
             if name == "signal":
-                x = (
-                    tap(0, 587.33, 0.16, 0.39)
-                    + tap(0.34, 880, 0.13, 0.34)
-                    + tap(0.49, 698.46, 0.17, 0.48)
-                    + tap(0.49, 1675, 0.06, 0.10)
-                )
+                # A spoon hits the rail three times. The wrist releases before the
+                # next contact; the third hit gets the longest bronze after-ring.
+                x = np.zeros_like(t)
+                for onset, frequency, duration in [
+                    (0, 587.33, 0.115),
+                    (0.50, 880, 0.095),
+                    (0.80, 698.46, 0.16),
+                ]:
+                    x += tap(onset, frequency, duration, 0.48)
+                    x += tap(onset, frequency * 2.37, 0.045, 0.18)
+                    x += tap(onset, 278 + 11 * variant, 0.023, 0.26)
+                    age = np.maximum(0, t - onset)
+                    x += 0.11 * noise * (1 - np.exp(-age / 0.0011)) * np.exp(-age / 0.005)
+
             save_audio(OUT / f"{name}-{variant + 1}.wav", x, 0.53 if name != "signal" else 0.62)
     # Loopable river air (two decorrelated brown surge bands), low beneath the ensemble.
     rng = np.random.default_rng(612)

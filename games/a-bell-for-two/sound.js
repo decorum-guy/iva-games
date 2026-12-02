@@ -9,7 +9,7 @@ const cues = {
   boss2: { file: 'boss', start: split, rest: 18 },
   finale: { file: 'finale', once: true }
 };
-const effectLevel = { wood: .55, cloth: .67, metal: .5, step: .52, command: .51, hit: .66, signal: .66 };
+const effectLevel = { wood: .55, cloth: .67, metal: .5, step: .52, command: .51, hit: .66, signal: .75 };
 const lastEffect = new Map();
 const effects = new Map();
 const activeEffects = new Set();
@@ -208,9 +208,10 @@ export const sound = {
       if (name === 'hit' || name === 'signal') {
         // Step and cloth never pump the score. Only a warning or a reply briefly clears space.
         const at = ctx.currentTime;
-        ramp(scoreBus, .56, .023);
-        scoreBus.gain.setValueAtTime(.56, at + .24);
-        scoreBus.gain.linearRampToValueAtTime(1, at + (name === 'signal' ? .92 : .59));
+        const reply = name === 'signal', floor = reply ? .43 : .56;
+        ramp(scoreBus, floor, .023);
+        scoreBus.gain.setValueAtTime(floor, at + (reply ? .90 : .24));
+        scoreBus.gain.linearRampToValueAtTime(1, at + (reply ? 1.22 : .59));
       }
       player.node.start();
     } catch { effects.delete(file); }

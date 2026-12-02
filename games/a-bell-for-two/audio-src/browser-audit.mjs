@@ -35,7 +35,7 @@ try {
   });
   await page.waitForFunction(()=>window.testSample?.ended);
   assert.equal(await page.evaluate(()=>window.qaContexts[0].currentTime),a);
-  assert.ok(await page.evaluate(()=>window.testSample.duration > .95));
+  assert.ok(await page.evaluate(()=>window.testSample.duration > 1.25));
   await page.evaluate(()=>window.qaSound.pause(false));await page.waitForTimeout(600);
   await page.evaluate(()=>{window.qaSound.scene('boss');window.qaSound.fx('command')});await page.waitForTimeout(1200);
   await page.evaluate(()=>{window.qaSound.scene('finale');window.qaSound.fx('metal')});await page.waitForTimeout(1900);
@@ -60,7 +60,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 1250));
     const whilePaused = callbacks.slice();
     sound.pause(false);
-    await new Promise(resolve => setTimeout(resolve, 1250));
+    await new Promise(resolve => setTimeout(resolve, 1650));
     const staleStarted = await stale;
     const failed = await sound.narrate('./missing-audio-probe.ogg', ok => callbacks.push(ok));
     return { started, staleStarted, failed, whilePaused, callbacks };
