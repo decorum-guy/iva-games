@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
-import { file, rank, squareName } from "../core";
+import { file, inCheck, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
@@ -235,7 +235,7 @@ function GroundMarker({
     </group>
   );
 }
-function BoardScene(p: Props) {
+function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   const reduce =
     typeof matchMedia !== "undefined" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -310,8 +310,10 @@ function BoardScene(p: Props) {
                 <boxGeometry args={[0.986, 0.08, 0.986]} />
                 <meshStandardMaterial
                   color={
-                    from
+                    square === p.checkedSquare ? "#d35b50"
+                      : from
                       ? "#739d89"
+                      : p.last.has(square) ? "#c4ab70"
                       : (file(square) + rank(square)) % 2 === 0
                         ? "#345763"
                         : "#d8decf"
@@ -405,7 +407,8 @@ export function Board(props: Props) {
   const { state, selected, preview, targets, flip, view, language, disabled } =
     props;
   const selectedPiece = state.pieces.find((p) => p.id === selected);
-  const last = state.history.at(-1)?.moves ?? [];
+  const last = new Set(state.history.at(-1)?.moves.flatMap(move => [move.from, move.to]));
+  const checkedSquare = inCheck(state) ? state.pieces.find(p => p.side === state.turn && p.type === "K")?.square : undefined;
   return (
     <div className={"board-frame view-" + view} data-testid="chorus-board">
       <div className="board-inner">
@@ -424,7 +427,7 @@ export function Board(props: Props) {
                 gl.setClearColor("#b8c7c2", 1);
               }}
             >
-              <BoardScene {...props} />
+              <BoardScene {...props} last={last} checkedSquare={checkedSquare} />
             </Canvas>
           </RenderBoundary>
         ) : (
@@ -434,7 +437,7 @@ export function Board(props: Props) {
             aria-label={text[language].about}
           >
             {Array.from({ length: 64 }, (_, i) => {
-              const square = flip ? i : (7 - Math.floor(i / 8)) * 8 + (i % 8),
+              const square = flip ? Math.floor(i / 8) * 8 + 7 - (i % 8) : (7 - Math.floor(i / 8)) * 8 + (i % 8),
                 piece = state.pieces.find((p) => p.square === square),
                 moving = preview.some((m) => m.from === square),
                 dest = preview.find((m) => m.to === square),
@@ -446,7 +449,8 @@ export function Board(props: Props) {
                 <button
                   key={square}
                   role="gridcell"
-                  aria-label={`${squareName(square)}${piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""}`}
+                  aria-label={`${squareName(square)}${piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""}${square === checkedSquare ? (language === "ru" ? ", шах" : ", in check") : ""}`}
+                  data-check={square === checkedSquare || undefined}
                   data-square={squareName(square)}
                   className={
                     "square " +
@@ -457,7 +461,7 @@ export function Board(props: Props) {
                     (group ? " group" : "") +
                     (moving ? " moving" : "") +
                     (dest ? " destination" : "") +
-                    (last.some((m) => m.from === square || m.to === square)
+                    (last.has(square)
                       ? " last"
                       : "") +
                     (props.hint.includes(square) ? " hint" : "")

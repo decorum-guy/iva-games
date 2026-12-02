@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   actionKey,
@@ -706,16 +707,16 @@ export function App() {
   const onlineUnfinished =
     mode === "online" && session && (!room || !room.state.result);
   const showBoard = screen === "play";
+  const errorMessage = error && (
+    <div className="notice" role="alert">
+      {error}
+      <button onClick={() => setError("")} aria-label={t("Закрыть", "Close")}>×</button>
+    </div>
+  );
   return (
     <main className="chimera-app">
       <header className="topbar">
-        <a
-          href="/"
-          className="back-link"
-          aria-label={t("Все шахматы", "All chess games")}
-        >
-          Iva Games
-        </a>
+        <ChessCollectionLink lang={settings.lang} />
         <button className="wordmark" onClick={finishLesson}>
           {t("Химера", "Chimera")}
           <span>♜ + ♞</span>
@@ -740,17 +741,7 @@ export function App() {
           ) : null}
         </div>
       </header>
-      {error ? (
-        <div className="notice" role="alert">
-          {error}
-          <button
-            onClick={() => setError("")}
-            aria-label={t("Закрыть", "Close")}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
+      {(!showBoard || modal) && errorMessage}
       {!showBoard ? (
         <section className="home">
           <div className="home-copy">
@@ -837,7 +828,7 @@ export function App() {
                   setSettings((s) => ({ ...s, level: Number(e.target.value) }))
                 }
               />
-              <span>≈{levels[settings.level - 1].elo} {t("Elo Химеры", "Chimera Elo")} · {t("условная шкала, не FIDE", "provisional scale, not FIDE")}</span>
+              <span>≈{levels[settings.level - 1].elo} {t("Elo Химеры", "Chimera Elo")}</span>
             </div>
             <button
               className="text-button"
@@ -993,6 +984,7 @@ export function App() {
             {playerStrip(flipped ? "black" : "white", true)}
           </div>
           <aside className="action-rail">
+            {!modal && errorMessage}
             <div className="turn-state" aria-live="polite">
               <span className="status-stroke" />
               <h2>
@@ -1026,7 +1018,7 @@ export function App() {
                               "Шах. Защити короля.",
                               "Check. Protect your king.",
                             )
-                          : t(
+                          : selectedUnit ? null : t(
                               "Выбери фигуру на поле",
                               "Choose a piece on the board",
                             )}

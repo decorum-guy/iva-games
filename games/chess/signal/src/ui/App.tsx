@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
 import { guide } from './rules'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -551,6 +552,7 @@ export function App() {
   const playerNameFor = (side: Side) => online?.players[side]?.name || t[side]
   const boardProps = {
     state,
+    checkedSquare: checked ? state.pieces.find(p => p.color === state.turn && p.kind === 'king')?.square : undefined,
     selected,
     targets: canAct
       ? moves
@@ -592,7 +594,7 @@ export function App() {
     selectedPiece && net[selectedPiece.color].connected.includes(selectedPiece.id)
   const noticeText = notice ? (notice in t ? t[notice as keyof typeof t] : notice) : ''
   const matchSummary = (
-    <div className="match-summary">
+    <div className="match-summary" data-has-move={!!last}>
       <div className="move-caption">
         {last ? (
           <>
@@ -724,14 +726,15 @@ export function App() {
           </div>
         </section>
         <aside className="command-panel">
+          {noticeText && (
+            <p role="status" className="notice">
+              {String(noticeText)}
+            </p>
+          )}
           {menu ? (
             <>
               <div className="panel-heading">
-                <p className="small-title">
-                  {prefs.lang === 'ru'
-                    ? 'Шахматная армия с общим каналом'
-                    : 'Chess with a chain of command'}
-                </p>
+                <ChessCollectionLink lang={prefs.lang} />
                 <h1>
                   {menu === 'main'
                     ? t.title
@@ -806,7 +809,6 @@ export function App() {
                       </select>
                     </label>
                     <p className="intro">{t.how}</p>
-                    {prefs.mode === 'bot' && <p className="engine-elo-note">{t.eloNote}</p>}
                   </details>
                   <div className="menu-list compact">
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
@@ -1092,11 +1094,7 @@ export function App() {
               )}
             </>
           )}
-          {noticeText && (
-            <p role="status" className="notice">
-              {String(noticeText)}
-            </p>
-          )}
+
         </aside>
       </main>
       {modal && (
@@ -1115,7 +1113,7 @@ export function App() {
         >
           {modal === 'rules' && (
             <div className="rules-copy">
-              <RulesText {...guide[prefs.lang]} />
+              <RulesText language={prefs.lang} {...guide[prefs.lang]} />
               <p className="credits">
                 {prefs.lang === 'ru' ? 'Звуки' : 'Audio'}: Kenney · CC0.{' '}
                 {prefs.lang === 'ru' ? 'Модели и оформление' : 'Models and design'}: Iva Games.

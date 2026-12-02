@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
 import * as T from 'three';
@@ -24,7 +24,7 @@ type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => voi
 
 function Camera() {
   const { camera, size } = useThree();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!(camera instanceof T.OrthographicCamera)) return;
     camera.position.set(0, 11.8, 10.4);
     camera.lookAt(0, .2, 0);
@@ -469,7 +469,7 @@ export function Board3D(p: BoardProps) {
   if (lost) return <><div className="board-scene-fallback-note" role="status">{copy[p.lang].fallback3d}</div><Board2D {...p}/></>;
   return <div className="board-scene" data-testid="board-3d">
     <div ref={attachHtmlPortal} className="scene-html-layer" data-testid="board-3d-labels" aria-hidden="true"/>
-    {htmlPortal && <Canvas orthographic shadows dpr={[1, 1.5]} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
+    {htmlPortal && <Canvas orthographic shadows resize={{ debounce: 0 }} dpr={[1, 1.5]} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
       <ContextWatch onLost={onLost}/><Scene {...p} htmlPortal={htmlPortal}/>
     </Canvas>}
     <div ref={keyboard} className="sr-only scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>

@@ -11,6 +11,7 @@ export interface Board2DProps {
   state: GameState
   selected: string | null
   targets: readonly string[]
+  lastSquares?: readonly string[]
   targetKinds?: Readonly<Record<string, BoardTargetKind>>
   previewTargets?: readonly string[]
   focusSquares: readonly string[]
@@ -86,7 +87,7 @@ function spriteStyle(sprite: BoardSprite): CSSProperties {
     zIndex: 2 + Math.round(Math.max(0, sprite.lift) * 100) }
 }
 
-export function Board2D({ state, selected, targets, targetKinds = {}, previewTargets = [], focusSquares, lessonTarget, onSquare, flipped, language,
+export function Board2D({ state, selected, targets, targetKinds = {}, lastSquares = [], previewTargets = [], focusSquares, lessonTarget, onSquare, flipped, language,
   accessibleOnly = false, motion = null, reduced = false }: Board2DProps) {
   const [frame, setFrame] = useState<{ id: number; elapsed: number } | null>(null)
   useEffect(() => {
@@ -120,7 +121,7 @@ export function Board2D({ state, selected, targets, targetKinds = {}, previewTar
       const kind = targetKinds[square] ?? (piece ? 'ability' : 'move')
       return <button key={square} type="button" role="gridcell" data-square={square} data-selected={chosen}
         data-target={target} data-target-kind={target ? kind : undefined} data-lesson-target={lessonTarget === square || undefined}
-        data-preview={previewTargets.includes(square)} data-focus={focus} data-check={square === checkedSquare} className={`od-cell ${(x + y) % 2 ? 'light' : 'dark'}`}
+        data-last={lastSquares.includes(square) || undefined} data-preview={previewTargets.includes(square)} data-focus={focus} data-check={square === checkedSquare} className={`od-cell ${(x + y) % 2 ? 'light' : 'dark'}`}
         aria-label={`${square}${piece ? `, ${sideName(piece.side, language)}, ${pieceName(piece.type, language)}` : ''}${target ? kind === 'capture' ? tr(language, ', доступное взятие', ', available capture') : kind === 'ability' ? tr(language, ', цель приёма', ', ability target') : tr(language, ', доступный ход', ', available move') : ''}${square === checkedSquare ? tr(language, ', шах', ', check') : ''}`}
         aria-selected={chosen} onClick={() => onSquare(square)} onKeyDown={event => {
           const direction = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 } as Record<string, number>)[event.key]

@@ -64,5 +64,5 @@ const rules: Record<"ru" | "en", { intro: string; sections: RuleSection[] }> = {
 };
 
 export function ChimeraRules({ lang }: { lang: keyof typeof rules }) {
-  return <RulesText {...rules[lang]} />;
+  return <RulesText language={lang} {...rules[lang]} />;
 }

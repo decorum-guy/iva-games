@@ -366,6 +366,7 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 function Scene(props: BoardProps) {
   const { state, selected, targets, onSquare, flipped, showNetwork, reducedMotion, guidance } =
     props
+  const last = state.history.at(-1)?.move
   const nets = {
       white: network(state, 'white'),
       black: network(state, 'black'),
@@ -420,8 +421,9 @@ function Scene(props: BoardProps) {
               <boxGeometry args={[0.994, 0.17, 0.994]} />
               <meshStandardMaterial
                 color={
-                  selected === n
-                    ? '#93c7c9'
+                  props.checkedSquare === n ? '#da6056'
+                    : selected === n ? '#93c7c9'
+                    : last?.from === n || last?.to === n ? '#c1aa75'
                     : ((n % 8) + Math.floor(n / 8)) % 2
                       ? '#d1d7c7'
                       : '#51778a'

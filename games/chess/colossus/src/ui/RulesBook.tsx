@@ -8,7 +8,7 @@ const sections: Record<Language, RuleSection[]> = {
       'У босса две шкалы. Урон сначала снимает броню, затем здоровье. Успей снять всё здоровье за 24 раунда и сохранить короля. У каждой твоей фигуры своё здоровье (HP). При нуле она покидает доску.',
     ] },
     { title: 'Что делать в раунде', lines: [
-      'Посмотри намерение босса и подсвеченные клетки. У тебя 3 команды, на «Посвящении» — 4. За одну команду фигура ходит, бьёт или обороняется. Оборона даёт 1 щит до ближайшего ответа. Обычно каждая фигура действует один раз за раунд.',
+      'Посмотри намерение босса и подсвеченные клетки. У тебя 3 команды, на «Посвящении» — 4. За одну команду фигура ходит, бьёт или обороняется. Каждая фигура действует один раз за раунд. Оборона даёт ей щит, который поглощает 1 урон и исчезает после ответа босса. Если щит уже сильнее, он сохраняет свою силу.',
       'Точки на пустых клетках показывают, куда можно пойти. Чтобы атаковать, выбери фигуру, нажми «Удар» и коснись клетки босса. Удар и передвижение — разные действия. Например, ферзь на d1 может подойти к боссу на d5, но для удара с расстояния в четыре клетки он слишком далеко. После хода на d3 он сможет ударить в следующем раунде.',
       'Нажми «Ответ босса», когда готов. Луч попадает в первую фигуру на своей линии, кольцо поражает отмеченные клетки. Огонь обжигает при появлении и ещё раз в начале следующего ответа. После трёх боевых ответов босс берёт передышку. В этот раунд твои фигуры наносят на 1 урон больше.',
     ] },
@@ -28,7 +28,7 @@ const sections: Record<Language, RuleSection[]> = {
   en: [
     { title: 'How to win', lines: ['Bring the boss to zero health within 24 rounds and keep your king alive. Damage strips armor first, then health. Each of your pieces has its own health (HP) and leaves the board when it reaches zero.'] },
     { title: 'Your round', lines: [
-      'Read the boss intention and check the marked squares. You have 3 commands, or 4 on Initiation. Spend one command to move, strike or guard. Guard grants 1 shield for the next response. A piece normally acts once per round.',
+      'Read the boss intention and check the marked squares. You have 3 commands, or 4 on Initiation. Spend one command to move, strike or guard. Each piece acts once per round. Guard gives it a shield that absorbs 1 damage and expires after the boss responds. If the piece already has a stronger shield, it keeps that strength.',
       'Dots show movement. To attack, select a piece, choose Strike, then select a boss square. Movement range and strike range are different. A queen on d1 is four squares from a boss on d5. Move her to d3 and she can strike next round.',
       'Choose Boss response when ready. Each ray stops at its first piece. A ring hits the marked squares. Fire hits when it appears and again at the start of the next response. After three combat responses the boss rests. Your pieces deal 1 extra damage during that round.',
     ] },
@@ -49,7 +49,7 @@ const sections: Record<Language, RuleSection[]> = {
 
 export function RulesBook({ lang, boss }: { lang: Language; boss: HuntBossId }) {
   const ru = lang === 'ru';
-  return <RulesText intro={ru ? 'В «Колоссе» твой шахматный отряд сражается с одним боссом. У босса есть броня и здоровье, у отряда — общий запас команд и колода карт.' : 'In Colossus your chess army fights one boss. The boss has armor and health. Your army shares a set of commands and a deck of cards.'} sections={sections[lang]}>
+  return <RulesText language={lang} intro={ru ? 'В «Колоссе» твой шахматный отряд сражается с одним боссом. У босса есть броня и здоровье, у отряда — общий запас команд и колода карт.' : 'In Colossus your chess army fights one boss. The boss has armor and health. Your army shares a set of commands and a deck of cards.'} sections={sections[lang]}>
     <p>{ru ? 'Начальное здоровье фигур (HP)' : 'Starting piece health (HP)'} — {(['K','Q','R','B','N','P'] as const).map(type => UNIT_NAMES[type][lang] + ' ' + UNIT_HP[type]).join(', ')}.</p>
     <details className="colossus-rules-cards"><summary>{ru ? 'Теневые пешки' : 'Shadow pawns'}</summary>
       <p>{ru ? 'Все боссы охоты, включая Багрового Пульсара, могут призвать теневых пешек. В обучении Смотритель показывает, как от них увернуться. Перед ответом стрелки показывают, какие клетки по диагонали к первому ряду атакует каждая тень. Стрелки видны даже во время затмения Пульсара. Теневую пешку нельзя взять, занять её клетку или провести через неё дальнобойную фигуру.' : 'Every hunt boss, including Crimson Pulsar, can summon shadow pawns. The Warden teaches you how to dodge them in the tutorial. Before the boss responds, arrows mark the squares each shadow attacks diagonally toward rank one. The arrows stay visible even during Pulsar’s eclipse. You cannot capture a shadow, land on its square or slide through it.'}</p>

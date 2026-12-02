@@ -415,6 +415,7 @@ function Scene(props: BoardProps) {
               props.selected === piece?.id || props.chosenSquares?.includes(s),
             target = props.targets.includes(s),
             last = props.lastSquares.includes(s),
+            checked = s === props.checkedSquare,
             quarantine = props.view.effects.some((e) => e.square === s);
           return (
             <group key={s} position={[x - 3.5, 0.065, 3.5 - y]}>
@@ -428,10 +429,11 @@ function Scene(props: BoardProps) {
               >
                 <planeGeometry args={[0.995, 0.995]} />
                 <meshStandardMaterial
-                  color={last ? "#a58a50" : (x + y) % 2 ? "#ddc6a1" : "#395b4d"}
+                  color={checked ? "#b8434e" : last && props.cardPlayed ? "#8c6481" : last ? "#a58a50" : (x + y) % 2 ? "#ddc6a1" : "#395b4d"}
                   roughness={0.8}
                 />
               </mesh>
+              {checked && !chosen && !target && <TileMarker shape="frame" color="#ff8781" />}
               {chosen ? (
                 <TileMarker shape="frame" color="#ffc45b" />
               ) : (

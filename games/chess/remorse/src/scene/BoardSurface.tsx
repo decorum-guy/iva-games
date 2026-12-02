@@ -112,6 +112,7 @@ function Border({ color, size, focused = false, strong = false }: {
 }
 
 const markerStyle = {
+  influence: { color: '#78d4c5', tint: .40, y: .010 },
   selected: { color: '#ffdf9b', tint: .22, y: .017 },
   capture: { color: '#ffb29a', tint: .18, y: .019 },
   friendly: { color: '#ffa5ca', tint: .20, y: .020 },
@@ -153,7 +154,7 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
         <planeGeometry args={[.987, .987]} />
         <meshBasicMaterial color={style.color} opacity={style.tint} transparent depthWrite={false} toneMapped={false} />
       </mesh>
-      {mark.kind !== 'last' && (
+      {mark.kind !== 'last' && mark.kind !== 'influence' && (
         <group position-y={.001}>
           <Border color={style.color} size={mark.kind === 'focus' ? .462 : .43}
             focused={mark.kind === 'focus'} strong={mark.kind === 'lesson'} />

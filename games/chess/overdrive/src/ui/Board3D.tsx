@@ -32,6 +32,7 @@ function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) 
 export interface Board3DProps {
   playback: FallPlayback | null; onArenaMounted(ready: boolean): void
   state: GameState; selected: string | null; targets: readonly string[]; focusSquares: readonly string[]
+  lastSquares?: readonly string[]
   targetKinds?: Readonly<Record<string, BoardTargetKind>>
   onSquare(square: string): void; flipped: boolean; motion: BoardMotion | null; reduced: boolean
 }
@@ -240,7 +241,7 @@ function Arena(props:Board3DProps) {
       const x=i%8,y=Math.floor(i/8),square=String.fromCharCode(97+x)+(y+1),p=xy(square)
       const chosen=props.state.pieces.find(q=>q.square===square)?.id===props.selected
       const kingInCheck=checked&&props.state.pieces.some(piece=>piece.square===square&&piece.side===props.state.side&&piece.type==='king')
-      const color=kingInCheck?'#cf3f39':chosen?'#c88753':(x+y)%2===0?'#456578':'#b4c7ce'
+      const color=kingInCheck?'#cf3f39':chosen?'#c88753':props.lastSquares?.includes(square)?'#b8a474':(x+y)%2===0?'#456578':'#b4c7ce'
       return <group key={square} position={[p[0],0,p[2]]}>
         <mesh receiveShadow onClick={e=>{e.stopPropagation();props.onSquare(square)}}><boxGeometry args={[.982,.10,.982]}/><meshStandardMaterial color={color} metalness={.25} roughness={.33}/></mesh>
         {chosen && <TileMarker kind="selected"/>}

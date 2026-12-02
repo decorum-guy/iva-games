@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from "@iva-games/chess-guide";
 import { guide } from "./rules";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -768,6 +769,7 @@ export function App() {
                 </div>
               </section>
               <aside className="score-panel">
+                {notice && !confirm && <div className="turn-notice" role="status">{notice}</div>}
                 {lesson ? (
                   <section className="lesson">
                     <div
@@ -1122,9 +1124,7 @@ export function App() {
       ) : (
         <>
           <header className="menu-header">
-            <a href="/">
-              Iva Games <span>/</span> {t.home}
-            </a>
+            <ChessCollectionLink lang={language} />
             <button
               className="language-button"
               onClick={() => setLanguage(language === "ru" ? "en" : "ru")}
@@ -1343,7 +1343,7 @@ export function App() {
                       <h1 ref={rulesHeading} tabIndex={-1}>{t.rules}</h1>
                       <button type="button" className="menu-option" onClick={closeRules}>{t.back}</button>
                     </header>
-                    <RulesText {...guide[language]} />
+                    <RulesText language={language} {...guide[language]} />
                   </>
                 )}
               </div>
@@ -1407,7 +1407,7 @@ export function App() {
           </section>
         </div>
       )}
-      {notice && (
+      {notice && (page !== "game" || recoveringOnline || confirm) && (
         <div className="toast" role="status">
           {notice}
         </div>

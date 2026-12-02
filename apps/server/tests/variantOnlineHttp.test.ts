@@ -150,6 +150,17 @@ describe('variant security and lifecycle', () => {
     const reply = await snapshot('wildcard', room.id, room.black);
     expect((reply.state as PlayerView).discards.white).toEqual((played.data.state as PlayerView).discards.white);
     expect(JSON.stringify(reply)).not.toContain('"decks"');
+    const previousTurn = (played.data.state as PlayerView).lastTurn;
+    expect(previousTurn).toMatchObject({ pieces: initial.pieces, effects: initial.effects });
+    expect((reply.state as PlayerView).lastTurn).toEqual(previousTurn);
+
+    await app.close();
+    await boot();
+    for (const token of [room.white, room.black]) {
+      const reconnect = await snapshot('wildcard', room.id, token);
+      expect(reconnect.revision).toBe(played.data.revision);
+      expect((reconnect.state as PlayerView).lastTurn).toEqual(previousTurn);
+    }
   });
 
   it('never reveals WILDCARD hidden hands, deck order, repetition or tokens in HTTP snapshots', async () => {

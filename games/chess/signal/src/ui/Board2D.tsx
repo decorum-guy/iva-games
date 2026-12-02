@@ -6,6 +6,7 @@ import { markerImage, markerKind } from './markers'
 import type { Guidance } from './markers'
 export interface BoardProps {
   state: GameState
+  checkedSquare?: number
   selected: number | null
   targets: number[]
   onSquare: (n: number) => void
@@ -24,6 +25,7 @@ export function Board2D({
   showNetwork,
   lang,
   guidance,
+  checkedSquare,
 }: BoardProps) {
   const white = network(state, 'white'),
     black = network(state, 'black'),
@@ -35,6 +37,7 @@ export function Board2D({
     x: (flipped ? 7 - (n % 8) : n % 8) * 12.5 + 6.25,
     y: (flipped ? Math.floor(n / 8) : 7 - Math.floor(n / 8)) * 12.5 + 6.25,
   })
+  const last = state.history.at(-1)?.move
   const p = selected === null ? undefined : pieceAt(state, selected)
   const edges = p ? visibleEdges(state, p, p.color === 'white' ? white : black) : []
   return (
@@ -51,7 +54,8 @@ export function Board2D({
           <button
             key={n}
             data-square={squareName(n)}
-            aria-label={`${squareName(n)}${piece ? ' ' + pieceNames[lang][piece.kind] + (active ? ' ' + (lang === 'ru' ? 'на связи' : 'connected') : ' ' + (lang === 'ru' ? 'без связи' : 'disconnected')) : ''}`}
+            data-check={n === checkedSquare || undefined}
+            aria-label={`${squareName(n)}${piece ? ' ' + pieceNames[lang][piece.kind] + (active ? ' ' + (lang === 'ru' ? 'на связи' : 'connected') : ' ' + (lang === 'ru' ? 'без связи' : 'disconnected')) : ''}${n === checkedSquare ? (lang === 'ru' ? ', шах' : ', in check') : ''}`}
             aria-pressed={selected === n}
             onClick={() => onSquare(n)}
             onKeyDown={(e) => {
@@ -71,7 +75,7 @@ export function Board2D({
                   ?.focus()
               }
             }}
-            className={`cell ${((n % 8) + Math.floor(n / 8)) % 2 ? 'light' : 'dark'} ${selected === n ? 'selected' : ''} ${targets.includes(n) ? 'target' : ''} ${state.history.at(-1)?.move.to === n ? 'last' : ''}`}
+            className={`cell ${((n % 8) + Math.floor(n / 8)) % 2 ? 'light' : 'dark'} ${selected === n ? 'selected' : ''} ${targets.includes(n) ? 'target' : ''} ${last?.from === n || last?.to === n ? 'last' : ''}`}
           >
             {piece && <PieceIcon kind={piece.kind} color={piece.color} connected={active} />}
             {marker && (

@@ -175,6 +175,7 @@ test("all seven lessons keep legal hints, previews and cancellation coherent", a
       await expect(page.locator(".lesson")).toContainText(
         `Урок ${index + 1} / 7`,
       );
+      if (index === 2) await expect(page.locator(`${board} .in-check`)).toHaveAttribute("aria-label", /король, шах/);
       await card(page, lesson.name).click();
       await targets(page, lesson.initial);
       await expect(page.locator(".next-action")).toHaveText(lesson.hint);
