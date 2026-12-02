@@ -30,7 +30,7 @@ const executablePath = process.env.CHROMIUM || (existsSync('/usr/bin/chromium') 
 const browser = await chromium.launch({executablePath, args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 const summary = [];
 
-async function campaign(lang, ally, ending, viewport) {
+async function campaign(lang, ledger, ally, ending, viewport) {
   const context = await browser.newContext({locale:lang, viewport, deviceScaleFactor:1});
   const page = await context.newPage();
   const errors = [], external = [];
@@ -80,6 +80,23 @@ async function campaign(lang, ally, ending, viewport) {
     await expect(page.locator('.forecast,.bb-ray,.bb-origin,.bb-clock,.bb-danger')).toHaveCount(0);
     await expect(page.locator('[data-legal="true"]')).toHaveCount(0);
   }
+  async function reloadAndKeepSave() {
+    await context.setOffline(false); await page.reload(); await context.setOffline(true);
+    await expect(button('continue')).toBeVisible();
+    await click('new'); await expect(button('overwrite-yes')).toBeVisible();
+    await click('close');
+  }
+  async function chooseLedger(entry) {
+    const choices=page.locator('button[data-act^="ledger-"]');
+    await expect(choices).toHaveCount(2);
+    await checkLayout('ledger');
+    const before=await choices.allTextContents();
+    await reloadAndKeepSave(); await click('continue');
+    await expect(choices).toHaveText(before);
+    await page.screenshot({path:join(artifacts,`${lang}-ledger.png`)});
+    await click(`ledger-${entry}`);
+    await expect(choices).toHaveCount(0);
+  }
   async function settingsAndResume() {
     await click('pause');
     await expect(page.locator('#app')).toHaveAttribute('inert','');
@@ -89,10 +106,7 @@ async function campaign(lang, ally, ending, viewport) {
     await effects.focus(); await page.keyboard.press('End'); await page.keyboard.press('ArrowLeft');
     await expect(music).toHaveValue('1'); await expect(effects).toHaveValue('99');
     await click('pause'); await click('close');
-    await context.setOffline(false); await page.reload(); await context.setOffline(true);
-    await expect(button('continue')).toBeVisible();
-    await click('new'); await expect(button('overwrite-yes')).toBeVisible();
-    await click('close'); await click('settings');
+    await reloadAndKeepSave(); await click('settings');
     await expect(music).toHaveValue('1'); await expect(effects).toHaveValue('99');
     await click('close'); await click('continue');
     await expect(cell('b4')).toHaveAttribute('data-hero','true');
@@ -116,6 +130,7 @@ async function campaign(lang, ally, ending, viewport) {
     await checkLayout('menu'); await click('new');
     for (let chapter=0;chapter<8;chapter++) {
       await advance();
+      if(chapter===3) { await chooseLedger(ledger); await advance(); }
       if(chapter===4) { await checkLayout('choice'); await click(`route-${ally}`); await advance(); }
       await expect(page.locator('[role=gridcell]')).toHaveCount(36);
       await expect(page.locator('#turn')).toHaveText(/1$/); await checkLayout(`board ${chapter+1}`);
@@ -153,15 +168,17 @@ async function campaign(lang, ally, ending, viewport) {
     // Read the normal saved result only after the actual epilogue and return to menu.
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('iva.aBellForTwo.campaign.v1')));
     assert.equal(saved.finished,true); assert.equal(saved.ending,ending); assert.equal(saved.route,ally);
+    assert.equal(saved.ledger,ledger);
+    assert.ok(passages>=49 && passages<=51, `Expected 49–51 story pages, saw ${passages}`);
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-    return {lang, ally, ending, viewport, turns, passages, offline:true, externalRequests:external, pageErrors:errors};
+    return {lang, ledger, ally, ending, viewport, turns, passages, offline:true, externalRequests:external, pageErrors:errors};
   } catch(error) {
     await page.screenshot({path:join(artifacts,`${lang}-failure.png`)});
     throw new Error(`${lang} after ${turns} orders / ${passages} passages: ${error.message}`,{cause:error});
   } finally { await context.close(); }
 }
 try {
-  for(const plan of [['ru','cloth','relay',{width:1280,height:800}],['en','pole','strike',{width:390,height:664}]]) {
+  for(const plan of [['ru','count','cloth','relay',{width:1280,height:800}],['en','depth','pole','strike',{width:390,height:664}]]) {
     const result=await campaign(...plan); summary.push(result); console.log(JSON.stringify(result));
   }
   await writeFile(join(artifacts,'report.json'),JSON.stringify({sha256,results:summary},null,2)+'\n');
