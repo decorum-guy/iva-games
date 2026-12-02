@@ -1325,6 +1325,8 @@ details label {
   .play-layout:not([data-menu]) .match-summary:not([data-has-move=true]),
   .play-layout:not([data-menu]) .match-summary .opponent-label { display: none; }
   .play-layout:not([data-menu]) .match-summary .move-caption { padding: 3px 0; }
+  .inspector:not(:has(.inspector-piece)) { display: block; }
+  .inspector:not(:has(.inspector-piece)) h2 { display: none; }
   .command-panel .status { padding-bottom: 4px; }
   .inspector-piece svg {
     height: 30px;

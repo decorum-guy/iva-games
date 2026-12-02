@@ -309,3 +309,12 @@
 
 .start-actions .chess-collection-link { align-self:center; max-width:32%; }
 .start-actions button { min-width:0; }
+@media (max-width:760px), (max-height:479px) {
+  .start-actions:has(button + button) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 8px;
+  }
+  .start-actions:has(button + button) .chess-collection-link {
+    grid-column:1/-1; justify-self:start; max-width:100%; min-height:28px;
+  }
+  .start-actions:has(button + button) button { padding-inline:6px; overflow-wrap:anywhere; }
+}
