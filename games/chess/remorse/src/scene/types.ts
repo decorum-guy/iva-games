@@ -16,7 +16,7 @@ export interface ScenePiece {
 
 export interface SceneMark {
   square: Square
-  kind: 'selected' | 'move' | 'capture' | 'friendly' | 'last' | 'check' | 'lesson' | 'focus'
+  kind: 'selected' | 'move' | 'capture' | 'friendly' | 'last' | 'check' | 'lesson' | 'focus' | 'influence'
 }
 
 export interface SceneFocus {

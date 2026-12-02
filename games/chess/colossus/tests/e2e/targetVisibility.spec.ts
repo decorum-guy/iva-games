@@ -32,15 +32,28 @@ function pixels(png: Buffer) {
 
 async function squareBox(page: Page, view: View, square: string): Promise<Box> {
   if (view === '2d') return (await page.getByTestId('board-2d').locator(`[data-square="${square}"]`).boundingBox())!;
-  // Read the projected grid atomically. Independent locator reads can sample
-  // different frames while the orthographic board is being resized.
-  const labels: Record<string, Box> = await page.getByTestId('board-3d').locator('.scene-coordinate').evaluateAll(elements => Object.fromEntries(elements.map(element => {
-    const rect = element.getBoundingClientRect();
-    return [element.textContent!.trim(), { x: rect.x, y: rect.y, width: rect.width, height: rect.height }];
-  })));
-  const [f, r, a, b, one, two] = [square[0], square[1], 'a', 'b', '1', '2'].map(name => labels[name]);
-  const width = b.x + b.width / 2 - a.x - a.width / 2, height = one.y + one.height / 2 - two.y - two.height / 2;
-  return { x: f.x + f.width / 2 - width / 2, y: r.y + r.height / 2 - height / 2, width, height };
+  // Opening a lesson changes the arena height. The projected HTML labels can
+  // briefly point below the new canvas, into the command bar. Wait for the
+  // full grid to fit its visible frame before sampling pixels or clicking it.
+  const projection = await page.waitForFunction(name => {
+    const scene = document.querySelector('[data-testid="board-3d"]');
+    const canvas = scene?.querySelector('canvas');
+    if (!scene || !canvas) return null;
+    const points = Object.fromEntries([...scene.querySelectorAll('.scene-coordinate')].map(element => {
+      const rect = element.getBoundingClientRect();
+      return [element.textContent!.trim(), { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }];
+    }));
+    if (Object.keys(points).length !== 16) return null;
+    const width = points.b.x - points.a.x, height = points['1'].y - points['2'].y;
+    const frame = scene.getBoundingClientRect(), surface = canvas.getBoundingClientRect();
+    if (width <= 0 || height <= 0 || points.a.x - width / 2 < Math.max(frame.left, surface.left) ||
+        points.h.x + width / 2 > Math.min(frame.right, surface.right) ||
+        points['8'].y - height / 2 < Math.max(frame.top, surface.top) ||
+        points['1'].y + height / 2 > Math.min(frame.bottom, surface.bottom)) return null;
+    return { x: points[name[0]].x - width / 2, y: points[name[1]].y - height / 2, width, height };
+  }, square, { timeout: 12_000 });
+  try { return (await projection.jsonValue())!; }
+  finally { await projection.dispose(); }
 }
 async function clickSquare(page: Page, view: View, square: string) {
   await mobileIntent(page, false);

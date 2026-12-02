@@ -9,7 +9,7 @@ import {
   SRGBColorSpace,
   Vector2,
 } from "three";
-import { file, rank, squareName, unitName } from "../core";
+import { file, inCheck, kingSquare, rank, squareName, unitName } from "../core";
 import type { Kind, State, Unit } from "../core";
 import { PieceIcon } from "./PieceIcon";
 export interface BoardProps {
@@ -565,7 +565,11 @@ function GuideBadge({
     </sprite>
   );
 }
-function BoardScene(props: BoardProps) {
+interface BoardMarks {
+  checkedSquare: number;
+  lastSquares: number[];
+}
+function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
       <CameraFit flipped={props.flipped} />
@@ -619,8 +623,9 @@ function BoardScene(props: BoardProps) {
             <boxGeometry args={[0.988, 0.13, 0.988]} />
             <meshStandardMaterial
               color={
-                props.selected === at
-                  ? "#bc9a57"
+                at === props.checkedSquare ? "#d85767"
+                  : props.selected === at ? "#bc9a57"
+                  : props.lastSquares.includes(at) ? "#ba9f59"
                   : (file(at) + rank(at)) % 2
                     ? "#d8cbdc"
                     : "#756781"
@@ -685,7 +690,7 @@ class BoardError extends Component<
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
-function FlatBoard(props: BoardProps) {
+function FlatBoard(props: BoardProps & BoardMarks) {
   const order = Array.from({ length: 64 }, (_, i) =>
     props.flipped
       ? 7 - (i % 8) + Math.floor(i / 8) * 8
@@ -703,6 +708,7 @@ function FlatBoard(props: BoardProps) {
           role="gridcell"
           key={at}
           data-square={squareName(at)}
+          data-check={at === props.checkedSquare || undefined}
           aria-label={
             squareName(at) +
             (props.state.board[at]
@@ -711,6 +717,7 @@ function FlatBoard(props: BoardProps) {
                 " " +
                 unitName(props.state.board[at]!)
               : "") +
+            (at === props.checkedSquare ? props.lang === "ru" ? ", шах" : ", in check" : "") +
             (props.lessonGuide?.from === at
               ? props.lang === "ru"
                 ? " — 1, исходная клетка урока"
@@ -724,6 +731,7 @@ function FlatBoard(props: BoardProps) {
           className={
             "square " +
             ((file(at) + rank(at)) % 2 ? "light" : "dark") +
+            (props.lastSquares.includes(at) ? " last" : "") +
             (props.selected === at ? " selected" : "") +
             (props.state.board[at] ? " occupied" : "") +
             (props.targets.includes(at) ? " target" : "") +
@@ -763,7 +771,13 @@ function FlatBoard(props: BoardProps) {
   );
 }
 export function Board(props: BoardProps) {
-  const fallback = <FlatBoard {...props} />;
+  const { state } = props;
+  const last = state.history.at(-1)?.action;
+  const marks = {
+    checkedSquare: inCheck(state, state.turn) ? kingSquare(state, state.turn) : -1,
+    lastSquares: last && "from" in last ? [last.from, last.to] : [],
+  };
+  const fallback = <FlatBoard {...props} {...marks} />;
   const available = useMemo(() => {
     try {
       const c = document.createElement("canvas");
@@ -794,7 +808,7 @@ export function Board(props: BoardProps) {
               camera={{ position: [7, 11, 9], zoom: 50, near: 0.1, far: 80 }}
               dpr={[1, 1.6]}
             >
-              <BoardScene {...props} />
+              <BoardScene {...props} {...marks} />
             </Canvas>
           </div>
           <div className="keyboard-board">{fallback}</div>

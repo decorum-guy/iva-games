@@ -1,3 +1,4 @@
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
@@ -238,6 +239,7 @@ export function Setup(p: SetupProps) {
       </div>
     </div>
       <div className="start-actions">
+        <ChessCollectionLink lang={p.lang} />
         {canContinue && <button type="button" className="primary-button" disabled={p.busy} onClick={() => p.onContinue(slot)}>{c.continue}</button>}
         <button type="button" data-testid="start-game" className={canContinue ? 'secondary-button' : 'primary-button'} disabled={!valid || p.busy} onClick={begin}>{!usableDraft ? (ru ? 'Собрать армию' : 'Build army') : canContinue ? (p.lang === 'ru' ? 'Новая партия' : 'New game') : startLabel}</button>
       </div>

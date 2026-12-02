@@ -218,7 +218,7 @@ export function RulesDialog({ t, locale, onClose }: { t: Translate; locale: Loca
     <div className="reading">
       <section className="rules-quickstart" aria-label={quickRules.title[locale]}>
         <h3>{quickRules.title[locale]}</h3>
-        <RulesText intro={quickRules.intro[locale]} sections={openingGuide.map(section => ({
+        <RulesText language={locale} intro={quickRules.intro[locale]} sections={openingGuide.map(section => ({
           title: section.title[locale], lines: section.body.map(copy => copy[locale]),
         }))} />
         <table className="rules-reactions">

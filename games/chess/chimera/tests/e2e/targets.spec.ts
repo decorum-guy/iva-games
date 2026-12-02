@@ -562,6 +562,10 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await page.goto("/");
   await tap(page.getByRole("button", { name: "Start game", exact: true }));
   await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });
+  expect((await board(page, "2d").boundingBox())!.width).toBeGreaterThan(150);
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
   await tap(page.getByRole("button", { name: /Tutorial/ }));
   await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });

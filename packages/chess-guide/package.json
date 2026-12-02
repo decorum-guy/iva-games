@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/RulesText.tsx" },
+  "exports": {
+    ".": "./src/RulesText.tsx",
+    "./collection-link": "./src/ChessCollectionLink.tsx"
+  },
   "peerDependencies": { "react": "^19.3.1" }
 }

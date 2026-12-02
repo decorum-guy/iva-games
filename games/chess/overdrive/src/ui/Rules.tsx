@@ -32,5 +32,5 @@ export function OverdriveRules({ language, version }: { language: Language; vers
       t('Третье повторение позиции или 50 ходов каждой стороны без взятия и без перемещения пешки позволяют заявить ничью. Пятое повторение или 75 таких ходов завершают партию автоматически. Энергия, формы и права хода участвуют в проверке повторения. Мат имеет приоритет.', 'Claim a draw on the third repetition or after 50 moves by each side without a capture or pawn movement. A fifth repetition or 75 such moves draws automatically. Energy, forms and move rights count when testing repetition. Checkmate takes priority.'),
     ]},
   ]
-  return <RulesText intro={t('Поставьте мат королю соперника. Взятия и новые шахи заряжают банки, из которых вы оплачиваете особые приёмы фигур.', 'Checkmate the opposing king. Captures and new checks fill the energy banks that power each piece’s special ability.')} sections={sections}/>
+  return <RulesText language={language} intro={t('Поставьте мат королю соперника. Взятия и новые шахи заряжают банки, из которых вы оплачиваете особые приёмы фигур.', 'Checkmate the opposing king. Captures and new checks fill the energy banks that power each piece’s special ability.')} sections={sections}/>
 }

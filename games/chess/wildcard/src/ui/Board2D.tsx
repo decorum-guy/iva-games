@@ -4,7 +4,7 @@ import type { Language } from "./text";
 import { PIECES, sideName, tr } from "./text";
 import { PieceIcon } from "./PieceIcon";
 export interface BoardProps {
-  view: PlayerView;
+  view: Pick<PlayerView, "pieces" | "effects">;
   lang: Language;
   selected: string | null;
   targets: Square[];
@@ -13,6 +13,8 @@ export interface BoardProps {
   onSquare: (square: Square) => void;
   flipped: boolean;
   lastSquares: Square[];
+  cardPlayed?: boolean;
+  checkedSquare?: Square;
   disabled?: boolean;
 }
 export function Board2D({
@@ -25,6 +27,8 @@ export function Board2D({
   onSquare,
   flipped,
   lastSquares,
+  cardPlayed,
+  checkedSquare,
   disabled,
 }: BoardProps) {
   return (
@@ -41,6 +45,8 @@ export function Board2D({
           effects = view.effects.filter((e) => e.square === square),
           ice = p && frozen(view, p.id),
           blood = p && marked(view, p.id),
+          checked = square === checkedSquare,
+          cardEffect = !!cardPlayed && lastSquares.includes(square),
           target = targets.includes(square),
           chosen = selected === p?.id || chosenSquares.includes(square);
         return (
@@ -48,10 +54,10 @@ export function Board2D({
             key={square}
             role="gridcell"
             data-square={square}
-            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${ice ? tr(lang, " заморожена", " frozen") : ""}${target ? (targetMode === "card" ? tr(lang, ", цель карты", ", card target") : p ? tr(lang, ", доступное взятие", ", available capture") : tr(lang, ", доступный ход", ", available move")) : ""}`}
+            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${checked ? tr(lang, ", шах", ", in check") : ""}${cardEffect ? tr(lang, ", действие карты", ", card effect") : ""}${ice ? tr(lang, " заморожена", " frozen") : ""}${target ? (targetMode === "card" ? tr(lang, ", цель карты", ", card target") : p ? tr(lang, ", доступное взятие", ", available capture") : tr(lang, ", доступный ход", ", available move")) : ""}`}
             aria-selected={chosen}
             disabled={disabled}
-            className={`${(x + y) % 2 ? "light" : "dark"}${chosen ? " chosen" : ""}${target ? " target" : ""}${targetMode === "card" ? " card-target" : ""}${p ? " occupied" : ""}${lastSquares.includes(square) ? " last" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
+            className={`${(x + y) % 2 ? "light" : "dark"}${chosen ? " chosen" : ""}${target ? " target" : ""}${targetMode === "card" ? " card-target" : ""}${p ? " occupied" : ""}${lastSquares.includes(square) ? " last" : ""}${checked ? " in-check" : ""}${cardEffect ? " card-effect" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
             onClick={() => onSquare(square)}
             onKeyDown={(event) => {
               const offsets: Record<string, number> = {
@@ -70,6 +76,7 @@ export function Board2D({
               }
             }}
           >
+            {checked && <b className="check-mark" aria-hidden="true">!</b>}
             {p && <PieceIcon type={p.type} side={p.side} />}
             <span className="coordinate">{square}</span>
             {ice && <b className="effect-glyph">❄</b>}

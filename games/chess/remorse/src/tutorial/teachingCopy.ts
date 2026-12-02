@@ -126,8 +126,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'bishop-started-healing',
       title: copy('Лечение началось', 'Healing has begun'),
       text: copy(
-        'Ладья и конь попали на соседние клетки слона. Диагонали тоже считаются, и лечить можно нескольких сразу.',
-        'The rook and knight are now beside the bishop. Diagonal neighbors count, and several pieces can heal at once.',
+        'Слон на e3 лечит всех своих соседей сразу. Ладья e4 стоит перед ним, а конь f4 — по диагонали. Поле лечения подсвечено.',
+        'The bishop on e3 heals all adjacent allies at once. The e4 rook is straight ahead and the f4 knight is diagonally adjacent. The highlighted squares show its reach.',
       ),
       rule: copy(
         'Ход сближения не считается. Теперь должны походить чёрные, затем белые — и обе фигуры исцелятся, если останутся рядом.',
@@ -218,14 +218,14 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'Your bishop is shaming the black rook. Its state has not changed yet: Black must move, then White.',
       ),
       rule: copy(
-        'Каждый цикл: вина → опустошение → переход к вам. Конь d4 в ярости — на него слон не действует.',
-        'Each cycle: guilt → devastation → joining your side. The berserk knight on d4 is immune.',
+        'За каждый полный цикл рядом ладья проходит один этап: вина → опустошение → переход к белым. Конь d4 в ярости и защищён от стыда.',
+        'Each full cycle beside the bishop advances the rook one stage: guilt → devastation → joining White. The berserk d4 knight is immune to shame.',
       ),
       action: copy(
         'Ход чёрных',
         'Black’s turn',
       ),
-      focus: { square: 'e4', subject: 'piece' },
+      focus: { square: 'e3', subject: 'piece' },
     },
   ],
   'shame-does-not-stack': [
@@ -334,8 +334,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'king-rallied-allies',
       title: copy('Король поддержал своих', 'The king rallied its allies'),
       text: copy(
-        'Король встал рядом с ладьёй и конём и сразу снял их вину и опустошение.',
-        'The king moved beside the rook and knight and immediately cleared their guilt and devastation.',
+        'Король сразу снял вину ладьи и опустошение коня. Он помогает всем своим на восьми соседних клетках, даже по диагонали.',
+        'The king immediately cleared the rook’s guilt and the knight’s devastation. Its aid reaches all allies on the eight neighboring squares, including diagonals.',
       ),
       rule: copy(
         'Пока свои фигуры рядом с королём, они защищены от стыда. На ярость и вражеские фигуры эта помощь не действует.',
@@ -345,7 +345,7 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'Ход чёрных',
         'Black’s turn',
       ),
-      focus: { square: 'f2', subject: 'piece' },
+      focus: { square: 'g2', subject: 'piece' },
     },
   ],
   'king-captures-without-roll': [
@@ -512,7 +512,7 @@ export const bishopPromotionReaction: TeachingBeat = {
   id: 'promotion-pawn-berserk',
   title: copy('Выпало 6 — ярость', 'Rolled 6 — berserk'),
   text: copy('Пешка на h8 взяла ладью и впала в ярость.', 'The pawn took the rook on h8 and went berserk.'),
-  rule: copy('В ярости взятие первым действием обычно даёт второе.', 'A first-action capture while berserk usually earns a second action.'),
+  rule: copy('Взятие первым действием даёт этой же фигуре ещё одно действие, если после превращения сохранится ярость.', 'Capturing on the first action gives this pawn a second action if it stays berserk after promotion.'),
   action: copy('Превратить в слона', 'Promote to bishop'),
   focus: { square: 'h8', subject: 'piece' },
 }

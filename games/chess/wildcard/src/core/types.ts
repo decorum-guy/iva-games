@@ -93,7 +93,15 @@ export interface Outcome {
     | "resignation"
     | "agreement";
 }
+/** Board before the last move and the public squares touched by that move. */
+export interface PublicTurn {
+  pieces: Piece[];
+  effects: Effect[];
+  squares: Square[];
+  cardType?: CardType;
+}
 export interface GameState {
+  lastTurn?: PublicTurn;
   rulesVersion: typeof RULES_VERSION;
   pieces: Piece[];
   side: Side;
@@ -162,6 +170,7 @@ export interface Transition {
   events: GameEvent[];
 }
 export interface PlayerView {
+  lastTurn?: PublicTurn;
   rulesVersion: typeof RULES_VERSION;
   pieces: Piece[];
   side: Side;

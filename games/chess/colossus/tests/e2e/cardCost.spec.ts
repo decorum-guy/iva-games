@@ -67,6 +67,12 @@ test('focus costs straddle visible card corners in the deck and at both ends of 
   }
   const overflow = await tray.evaluate(element => element.scrollWidth - element.clientWidth);
   if (test.info().project.use.hasTouch) expect(overflow).toBeGreaterThan(0);
+  if (overflow > 0) {
+    await activate(page.getByRole('button', { name: 'Next cards' }));
+    await expect.poll(() => tray.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+    await activate(page.getByRole('button', { name: 'Previous cards' }));
+    await expect.poll(() => tray.evaluate(element => element.scrollLeft)).toBeLessThan(2);
+  }
   for (const [index, card] of [hand.first(), hand.last()].entries()) {
     await card.scrollIntoViewIfNeeded();
     if (index === 1 && overflow > 0) expect(await tray.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);

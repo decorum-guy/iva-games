@@ -1,3 +1,4 @@
+import { applyAction, createGame } from '../../src/core';
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { activate, chooseMode, beginHunt, board, cell, expect, fitsViewport, menu, mobileIntent, openEnglish, test } from './helpers';
@@ -115,4 +116,54 @@ test('the battle keeps a usable board while choosing a card target at 130% text'
       await playOnFullBoard(page);
     }
   }
+});
+
+test('an announced Depth Breach fits at enlarged text and unused commands can be kept', async ({ page }) => {
+  await openEnglish(page);
+  const options = { boss: 'leviathan', difficulty: 'knight', bossCards: true, seed: 1 } as const;
+  const state = applyAction(applyAction(createGame(options), { type: 'end' }), { type: 'end' });
+  expect(state.intent.bossCard).toBe('leviathan_breach');
+  await page.evaluate(run => localStorage.setItem('colossus.save.v1', JSON.stringify(run)), {
+    state, options, attemptId: 'leviathan-early-round',
+  });
+  await page.reload();
+  await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
+  await activate(page.locator('.language-switch'));
+  await page.addStyleTag({ content: 'html { font-size: 130%; }' });
+  await mobileIntent(page, true);
+  const card = page.locator('.announced-card [data-card="leviathan_breach"]');
+  await expect(card).toContainText('Прорыв глубин');
+  await card.evaluate(element=>element.scrollIntoView({ block: 'center' }));
+  await expect(card).toBeInViewport({ ratio: 1 });
+  const wholeCard = await card.evaluate(element => {
+    const frame = element.getBoundingClientRect();
+    const viewport = element.closest('.intent-content')!.getBoundingClientRect();
+    return frame.left >= viewport.left && frame.right <= viewport.right + 1 &&
+      ['.card-name', '.card-rarity', '.card-description'].every(selector => {
+        const node = element.querySelector(selector)!;
+        const ink = document.createRange();
+        ink.selectNodeContents(node);
+        return [...ink.getClientRects()].every(rect => rect.left >= frame.left && rect.right <= frame.right + 1 &&
+          rect.top >= frame.top && rect.bottom <= frame.bottom + 1);
+      });
+  });
+  expect(wholeCard).toBe(true);
+  await activate(card);
+  await expect(page.getByRole('dialog').locator('.boss-card-catalog [data-card]')).toHaveCount(3);
+  await activate(page.getByRole('dialog').getByRole('button', { name: 'Close / Закрыть' }));
+  await mobileIntent(page, false);
+  await activate(page.locator('.end-button'));
+  const early = page.getByRole('dialog', { name: 'Закончить раунд досрочно?' });
+  await expect(early).toContainText('Неиспользованные команды · 3');
+  await activate(early.getByRole('button', { name: 'Вернуться к фигурам' }));
+  await expect(page.locator('.round-counter > b')).toHaveText('3/24');
+  await expect(page.locator('.command-resource .full')).toHaveCount(3);
+
+  await activate(cell(page, 'e1'));
+  const guard = page.getByRole('button', { name: 'Оборона', exact: true });
+  await expect(guard).toHaveAccessibleDescription(/поглотит 1 урон/);
+  await activate(guard);
+  await activate(cell(page, 'e1'));
+  await expect(page.locator('.selection-hint')).toContainText('Фигура уже действовала');
+  await expect(page.locator('.command-resource .full')).toHaveCount(2);
 });
