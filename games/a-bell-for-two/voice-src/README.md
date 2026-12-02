@@ -23,7 +23,7 @@ python3 -m venv .venv-voice
 .venv-voice/bin/python voice-src/render.py
 ```
 
-The first command to the renderer fetches missing models into the user's cache. Use `--models DIRECTORY` to select another cache, `--lang ru` or `--lang en` for one locale and `--force` when changing the performance settings. The command enumerates the real route/ending combinations through `story.js` and deduplicates identical pages within each language. An edited line receives a new asset key. Re-render after editing the manuscript. Identify retired files by comparing their basename against the generated `available.js` before deleting them.
+The first command to the renderer fetches missing models into the user's cache. Use `--models DIRECTORY` to select another cache, `--lang ru` or `--lang en` for one locale and `--force` when changing the performance settings. The command enumerates the real journal entry, crossing and ending combinations through `manuscript.js` and deduplicates identical pages within each language. An edited line receives a new asset key. Re-render after editing the manuscript. Identify retired files by comparing their basename against the generated `available.js` before deleting them.
 
 Source audio is synthesized at 22,050 Hz. Exports high-pass at 65 Hz, target −18.5 LUFS and limit true peaks to −2.5 dBTP before encoding as 24 kHz mono, variable-bitrate Opus at a nominal 30 kbit/s. Different voices and pages retain their natural pace. There are no timers on manual page turns.
 
@@ -31,13 +31,17 @@ Source audio is synthesized at 22,050 Hz. Exports high-pass at 65 Hz, target −
 
 Run `node voice-src/verify.mjs` after installing the repository’s Playwright Chromium, or set `CHROMIUM_PATH` to a system Chromium executable. It resolves every actual page through the game’s lookup, decodes the Opus data through the browser, checks the channel count, peak and RMS, checks embedded attribution and reports the decoded duration of each branch.
 
-For the playtest export Chromium 156.0.8078.79 decoded all 104 recordings. Every route includes 41 pages. The timings are sums of the decoded story audio, excluding the player's tactical moves, choices and page turns.
+For the playtest export Chromium 156.0.8078.79 decoded all 136 recordings. Every new campaign includes 50 pages. The timings are sums of the decoded story audio, excluding the player’s tactical moves, choices and page turns.
 
-| Crossing · ending | Russian reading | English reading |
+| Ledger · crossing · ending | Russian reading | English reading |
 | --- | ---: | ---: |
-| Cloth · relay | 18:31.246 | 17:17.374 |
-| Cloth · strike | 18:26.859 | 17:12.571 |
-| Pole · relay | 18:46.392 | 17:29.884 |
-| Pole · strike | 18:39.253 | 17:26.650 |
+| Count · cloth · relay | 22:54.535 | 21:32.778 |
+| Count · cloth · strike | 22:50.148 | 21:27.975 |
+| Count · pole · relay | 23:09.681 | 21:45.288 |
+| Count · pole · strike | 23:02.541 | 21:42.054 |
+| Depth · cloth · relay | 23:02.170 | 21:30.978 |
+| Depth · cloth · strike | 22:57.783 | 21:26.175 |
+| Depth · pole · relay | 23:17.316 | 21:43.488 |
+| Depth · pole · strike | 23:10.176 | 21:40.254 |
 
 A second agent compared the opening page in Russian with the original Denis delivery, a slower Denis export and a Dmitri export. Whisper small transcribed the current cut most faithfully, including Ilya’s name and the final words about the rope. Its transcript still stumbled over the cluster in “с днища”. A spoken-audio Gemma reviewer correctly repeated the passage from “sound the all-clear” through the clapper in English, but its Russian reply did not correspond to the clip. This evidence covers synthetic speech and machine listening. Human assessment of diction, accents, and fatigue over the full route remains open.
