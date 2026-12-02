@@ -27,6 +27,7 @@ import type { RoomSession, RoomSnapshot } from "../online/protocol";
 import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
+import rookKnightEmblem from "./rook-knight.webp";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
@@ -746,18 +747,13 @@ export function App() {
         <section className="home">
           <div className="home-copy">
             <div className="home-intro">
-              <div className="chimera-emblem">
-                <PieceIcon
-                  unit={{
-                    color: "white",
-                    components: [
-                      { id: "hero-r", kind: "R", moved: true, origin: 0 },
-                      { id: "hero-n", kind: "N", moved: true, origin: 1 },
-                    ],
-                  }}
-                  size={138}
-                />
-              </div>
+              <img
+                className="chimera-emblem"
+                src={rookKnightEmblem}
+                width={318}
+                height={366}
+                alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}
+              />
               <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
               <p>
                 {t(

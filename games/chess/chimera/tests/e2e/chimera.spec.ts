@@ -92,6 +92,13 @@ test("RU/EN and short screens keep board and actions inside viewport", async ({
   await expect(
     page.getByRole("heading", { name: "Strength in combination." }),
   ).toBeVisible();
+  const emblem = page.getByRole("img", { name: "Rook and knight on one base" });
+  await expect(emblem).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: /More options/ })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerHeight + 1),
+  );
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("grid", { name: "Chess board" })).toBeVisible();
   const dimensions = await page.evaluate(() => ({

@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useRef } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
@@ -314,15 +314,17 @@ function SculptedUnit({
   );
 }
 function CameraFit({ flipped }: { flipped: boolean }) {
-  const { camera, size } = useThree();
-  useEffect(() => {
+  const { camera, size, invalidate } = useThree();
+  useLayoutEffect(() => {
     camera.position.set(flipped ? -7 : 7, 11, flipped ? -9 : 9);
     camera.lookAt(0, 0, 0);
     if ("zoom" in camera) {
-      camera.zoom = Math.min(size.width, size.height) / 12.7;
+      // The angled board spans more world units horizontally than vertically.
+      camera.zoom = Math.min(size.width / 12.7, size.height / 10.6);
       camera.updateProjectionMatrix();
+      invalidate();
     }
-  }, [camera, size, flipped]);
+  }, [camera, size, flipped, invalidate]);
   return null;
 }
 function EdgeLabel({
