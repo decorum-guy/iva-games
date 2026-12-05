@@ -1,0 +1,1929 @@
+{
+  "decoder": "FFmpeg, mono 16 kHz. Reviewer entries contain unedited model descriptions, including inaccurate guesses.",
+  "llama_cpp": "b12924",
+  "weights_sha256": {
+    "transfer.pth": "9d04e457e045a09c7c5037222eaed3ffe35f8689b3753a2ce6094c5d5792f9bc",
+    "Qwen2.5-Omni-7B-Q4_K_M.gguf": "09883dff531dc56923a041c9c99c7c779e26ffde32caa83adeeb7502ec3b50fe",
+    "mmproj-Qwen2.5-Omni-7B-Q8_0.gguf": "4a7bc5478a2ec8c5d186d63532eb22e75b79ba75ec3c0ce821676157318ef4ad"
+  },
+  "llama_reviews": {
+    "Gemma 4 E2B Q4_0": [
+      {
+        "source": "A-toll.mp3",
+        "source_pcm_sha256": "f206c2ef54fb149a93a4559e41a87f34751170d45955739f4f9417e8a78a2652",
+        "start": 0.0,
+        "end": 14.6,
+        "segment_pcm_sha256": "f206c2ef54fb149a93a4559e41a87f34751170d45955739f4f9417e8a78a2652",
+        "prompt": "You are listening blind to one short instrumental sketch intended as a recurring musical theme. Describe the phrase, direction of the notes, articulation, and the aspect that most helps or hurts its memorability, in 45 words or fewer.",
+        "response": "The phrase is a short, ascending melodic motif. The notes move stepwise, with a smooth legato articulation. Its memorability is enhanced by its simple, repetitive structure.\n",
+        "runtime_seconds": 15.54
+      },
+      {
+        "source": "B-ratchet.mp3",
+        "source_pcm_sha256": "7db3d0881f4a0142873fea7879529dcc8b7820c0858c14fcb500cb81d30c0f34",
+        "start": 0.0,
+        "end": 14.6,
+        "segment_pcm_sha256": "7db3d0881f4a0142873fea7879529dcc8b7820c0858c14fcb500cb81d30c0f34",
+        "prompt": "You are listening blind to one short instrumental sketch intended as a recurring musical theme. Describe the phrase, direction of the notes, articulation, and the aspect that most helps or hurts its memorability, in 45 words or fewer.",
+        "response": "The phrase is a rising melodic line, starting on a high note and ascending. The articulation is smooth and legato. Its memorability is enhanced by its simple, repetitive contour.\n",
+        "runtime_seconds": 21.5
+      },
+      {
+        "source": "bell-mix-final.webm",
+        "source_pcm_sha256": "f30e62c210ec17701614bd9adec375a48c7850307770e847a0ace3c8dd10f5d8",
+        "start": 0.0,
+        "end": 13.8,
+        "segment_pcm_sha256": "f30e62c210ec17701614bd9adec375a48c7850307770e847a0ace3c8dd10f5d8",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 39.57
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "c121a83dde13e67ad18d3515a18595bac258fa1665fa61a3e2c096b88658c194",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a synthesized sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 25.36
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "56d425294271ee3d01ed10853dc821d27beb053adb60db57d47077e26960bacf",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There is no tiring repetition, masking of a distinct short game cue, or loss of character.\n",
+        "runtime_seconds": 14.51
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 56.0,
+        "end": 84.0,
+        "segment_pcm_sha256": "07bcf07edd5941d96e775780c58ec21fa20970089fc4e62bce27cd2194bb556a",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a rhythmic, low-frequency pulse, likely a heartbeat or a mechanical beat. It remains consistent throughout the clip, with no noticeable changes in timbre or event type. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character.\n",
+        "runtime_seconds": 19.36
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 84.0,
+        "end": 112.0,
+        "segment_pcm_sha256": "67a288511847a56933794bb16c9794683f36ef31ecbaf18d1d05a9639cf23289",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a wind sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 14.97
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 112.0,
+        "end": 125.2666875,
+        "segment_pcm_sha256": "a1f32f084d6af0c03ab77bc4b4174728b32b07824535a0d1b2c4f74446de35c8",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 6.73
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "a7e2b5065ca5fb2955f591815564391ed4f5e80261e3ceea43bd088089346e92",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, likely a musical instrument. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character.\n",
+        "runtime_seconds": 23.46
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "c92008dcdff0ae808ae5f14480284723d4db01545a809f320802c25591d8e8ed",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a synthesized sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 10.04
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 56.0,
+        "end": 84.0,
+        "segment_pcm_sha256": "afd24ce001f1a84675306f85705c7967203735c2256c037ad0138cf46b001a25",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, likely a bass note from a game's score. It remains consistent throughout the clip, with no significant changes. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 11.63
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 84.0,
+        "end": 112.0,
+        "segment_pcm_sha256": "9e0baff270dc06c1efa44ff53739d8dba9c04febaa7502e17ef66277441bafc5",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There is no tiring repetition, masking of a distinct short game cue, or loss of character.\n",
+        "runtime_seconds": 10.7
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 112.0,
+        "end": 120.753875,
+        "segment_pcm_sha256": "ec6247c99b82b40d0fe104b40a57453b9e6b9cc3fdb270a2cad84185cd37a596",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 4.84
+      },
+      {
+        "source": "control-sounds.wav",
+        "source_pcm_sha256": "d2ba34ed5b738397dcdf22d7212411a473487de2db627b47045f138956dffce6",
+        "start": 0.0,
+        "end": 6.0,
+        "segment_pcm_sha256": "d2ba34ed5b738397dcdf22d7212411a473487de2db627b47045f138956dffce6",
+        "prompt": "Which is heard first in this clip, a continuous pitched whistle or a series of brief noisy taps? Describe what follows, and how many taps you hear. If unsure, say so.",
+        "response": "In this clip, a continuous pitched whistle is heard first. What follows is a series of brief noisy taps. I hear 10 taps.\n",
+        "runtime_seconds": 11.25
+      },
+      {
+        "source": "control.wav",
+        "source_pcm_sha256": "c72494f674cb4781d5fba25b3f8c69294448a90f49d16ef05fecaaad3d5417a4",
+        "start": 0.0,
+        "end": 2.25,
+        "segment_pcm_sha256": "c72494f674cb4781d5fba25b3f8c69294448a90f49d16ef05fecaaad3d5417a4",
+        "prompt": "Transcribe the short audio exactly. If no speech is audible, say that.",
+        "response": "Soft blue apples cross the river.",
+        "runtime_seconds": 1.6
+      },
+      {
+        "source": "finale.mp3",
+        "source_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "6e88f701a06618975af4d3b79c16d6787a7d65fbd6109c5cc39359d7ac7cc525",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a wind sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 10.12
+      },
+      {
+        "source": "finale.mp3",
+        "source_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "b70808c17b5473bf49edc8ab5b6688f68736d463c2089fffe5fd6c05b41d30ba",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character.\n",
+        "runtime_seconds": 11.66
+      },
+      {
+        "source": "finale.mp3",
+        "source_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "start": 56.0,
+        "end": 84.0,
+        "segment_pcm_sha256": "924e6cba9a8c138049be1421cbf87132710f1c1780e7a1c67cab13462ed5594e",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, likely a bass note or a synthesized pad. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 34.18
+      },
+      {
+        "source": "finale.mp3",
+        "source_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "start": 84.0,
+        "end": 105.0,
+        "segment_pcm_sha256": "2977d9f4f08c5b9d73dff7b6be72a8854fe9fa9a524dcaf142dea63dd1add7be",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a wind sound. It remains consistent throughout the clip. There are no distinct short game cues or moments of tiring repetition. I am uncertain about the exact timbre of the drone.\n",
+        "runtime_seconds": 12.26
+      },
+      {
+        "source": "intro.mp3",
+        "source_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "16c7a8b3dfd8e4f2ef281da07d2846713b54bedefbf93779b05ce1c363ee411e",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a wind sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 13.26
+      },
+      {
+        "source": "intro.mp3",
+        "source_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "f3a4016461585dfa0e7e8bc025f3c8d51b92069615677ce91887da14d97d15c9",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, likely a bass note from a score. It remains consistent throughout the clip, with no significant changes. There's no obvious tiring repetition, masking of a cue, or loss of character. No problem apparent.\n",
+        "runtime_seconds": 20.28
+      },
+      {
+        "source": "intro.mp3",
+        "source_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "start": 56.0,
+        "end": 84.0,
+        "segment_pcm_sha256": "675d6d3944f1855a6d6f4f2e1c9dff27d27b4f972263b1c668e11d41d82dd853",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, likely a bass note or a sustained synth pad. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There is no masking of a distinct short game cue or loss of character. The sound is a continuous, unchanging musical gesture.",
+        "runtime_seconds": 28.7
+      },
+      {
+        "source": "intro.mp3",
+        "source_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "start": 84.0,
+        "end": 102.34025,
+        "segment_pcm_sha256": "2406eec0cc7e4b7768574bbab02d5782f6a88ffef4be9445b4b2696450dbd5fa",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 38.34
+      },
+      {
+        "source": "mix-1796215188957.webm",
+        "source_pcm_sha256": "2f3d33d03924bd93d4527136798ac87583289c58841682aeaa8a8584c53f3c8b",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "36f9a7f357f7b1212743508fc3c99d31353cf0de4cccd0c3d6da818a368ba3e5",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained drone, possibly a bass note or a wind sound. It remains consistent throughout the clip, with no discernible changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct short game cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 11.87
+      },
+      {
+        "source": "mix-1796215188957.webm",
+        "source_pcm_sha256": "2f3d33d03924bd93d4527136798ac87583289c58841682aeaa8a8584c53f3c8b",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "66d80766db1f47257523fd0cf24565de6706099e44267ad7b6d07fa1221c6f4e",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes. There is no tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 15.58
+      },
+      {
+        "source": "mix-1796215188957.webm",
+        "source_pcm_sha256": "2f3d33d03924bd93d4527136798ac87583289c58841682aeaa8a8584c53f3c8b",
+        "start": 56.0,
+        "end": 84.0,
+        "segment_pcm_sha256": "f148aef8e545aec88dafbd31b14495e091a9150906b02bf0a6cce1f68211ee03",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass tone. It remains consistent throughout the clip, with no noticeable changes in pitch or volume. There are no moments of tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 30.94
+      },
+      {
+        "source": "mix-1796215188957.webm",
+        "source_pcm_sha256": "2f3d33d03924bd93d4527136798ac87583289c58841682aeaa8a8584c53f3c8b",
+        "start": 84.0,
+        "end": 99.24,
+        "segment_pcm_sha256": "8dc0016df68e78607e98f80f89effe751c57055879b7d8900ade80ac54df7291",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There is no tiring repetition, masking, or loss of character.",
+        "runtime_seconds": 29.17
+      },
+      {
+        "source": "mix-1796215274012.webm",
+        "source_pcm_sha256": "1db8cb3e5f8a92f894a9984a874601a81887bbf3afbe0e50356ed0de05d444b9",
+        "start": 0.0,
+        "end": 28.0,
+        "segment_pcm_sha256": "28252b692fa50a85efbf3aaa3473359de6bdb2b6960d81dbc313cf26bc810816",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes. There is no tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 22.19
+      },
+      {
+        "source": "mix-1796215274012.webm",
+        "source_pcm_sha256": "1db8cb3e5f8a92f894a9984a874601a81887bbf3afbe0e50356ed0de05d444b9",
+        "start": 28.0,
+        "end": 56.0,
+        "segment_pcm_sha256": "456885c27c4f51eedb4e326936444f3e75017b25b88892448e0330b05b861286",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There is no tiring repetition, masking of a distinct cue, or loss of character. No problem is apparent in this excerpt.\n",
+        "runtime_seconds": 18.71
+      },
+      {
+        "source": "mix-1796215274012.webm",
+        "source_pcm_sha256": "1db8cb3e5f8a92f894a9984a874601a81887bbf3afbe0e50356ed0de05d444b9",
+        "start": 56.0,
+        "end": 80.76,
+        "segment_pcm_sha256": "b1d96968e2ae5040069de12035635a15c41746c7f395e2240ec0700d38e5041d",
+        "prompt": "You are listening blind to a clip from a wordless game's score or an in-game recording. Describe the most audible elementary sound or musical gesture and whether it changes as the clip runs. Are there any moments of tiring repetition, masking of a distinct short game cue, or loss of character? Name a concrete audible moment in elapsed seconds if there is one. Differentiate your uncertainty about timbre or event type. If no problem is apparent in this excerpt, say so. Reply in 50 words or fewer.",
+        "response": "The most audible sound is a low, sustained bass note, likely a musical gesture. It remains consistent throughout the clip, with no discernible changes in timbre or event type. There is no tiring repetition, masking, or loss of character.\n",
+        "runtime_seconds": 13.85
+      },
+      {
+        "source": "probe-east.wav",
+        "source_pcm_sha256": "d3281009822f085529a3ef2b5cda24165742b4224e3c4731a0134dc856085d02",
+        "start": 0.0,
+        "end": 12.0,
+        "segment_pcm_sha256": "d3281009822f085529a3ef2b5cda24165742b4224e3c4731a0134dc856085d02",
+        "prompt": "Transcribe the audible speech verbatim, in its original language, including any audible fragment at the boundaries. Then give one sentence about clarity, stress, pauses and whether this voice would tire you as extended narration. Mention a particular word if something sounds mispronounced.",
+        "response": "Sounds off the hull in fourth and streams all I have to do is sound the all clear they put out the lamps on the landings and the master will write my name in his book I stamped it on the new clapper already\nThe voice has a clear delivery with good pacing and emphasis. It would not tire you as extended narration. The word \"clapper\" sounds slightly mispronounced.\n",
+        "runtime_seconds": 28.45
+      },
+      {
+        "source": "probe-north.wav",
+        "source_pcm_sha256": "d41e45c2331785e1942343fc0da86c4d0db097b3089a69348fb330ba7412ff6a",
+        "start": 0.0,
+        "end": 12.0,
+        "segment_pcm_sha256": "d41e45c2331785e1942343fc0da86c4d0db097b3089a69348fb330ba7412ff6a",
+        "prompt": "Transcribe the audible speech verbatim, in its original language, including any audible fragment at the boundaries. Then give one sentence about clarity, stress, pauses and whether this voice would tire you as extended narration. Mention a particular word if something sounds mispronounced.",
+        "response": "Я здесь, и я читаю. Голос звучит достаточно ясно, с умеренным акцентом и четкой дикцией. Паузы используются уместно, чтобы выделить важные слова, и темп речи не слишком быстрый. Этот голос не утомит меня при длительном чтении.",
+        "runtime_seconds": 32.93
+      }
+    ],
+    "Qwen2.5-Omni-7B Q4_K_M": [
+      {
+        "source": "A-toll.mp3",
+        "source_pcm_sha256": "f206c2ef54fb149a93a4559e41a87f34751170d45955739f4f9417e8a78a2652",
+        "start": 0.0,
+        "end": 14.6,
+        "segment_pcm_sha256": "f206c2ef54fb149a93a4559e41a87f34751170d45955739f4f9417e8a78a2652",
+        "prompt": "Listen without context. What instruments or envelopes can you distinguish? Hum or describe the shape and rhythm of the opening motif and one aspect that helps or hurts its memorability. Do not invent lyrics.",
+        "response": "The audio features a melodic tune played on a synthesizer, likely an electric piano. The opening motif consists of a series of notes that are ascending and descending in a rhythmic pattern. The rhythm is steady and consistent, making it easy to remember.",
+        "runtime_seconds": 65.28
+      },
+      {
+        "source": "B-ratchet.mp3",
+        "source_pcm_sha256": "7db3d0881f4a0142873fea7879529dcc8b7820c0858c14fcb500cb81d30c0f34",
+        "start": 0.0,
+        "end": 14.6,
+        "segment_pcm_sha256": "7db3d0881f4a0142873fea7879529dcc8b7820c0858c14fcb500cb81d30c0f34",
+        "prompt": "Listen without context. What instruments or envelopes can you distinguish? Hum or describe the shape and rhythm of the opening motif and one aspect that helps or hurts its memorability. Do not invent lyrics.",
+        "response": "The audio features a melodic tune played on a synthesizer. The opening motif is simple yet catchy, with a rhythmic pattern that includes a repeated phrase. The melody is memorable due to its repetitive nature and the use of a single instrument, which allows the listener to focus on the tune without distraction.",
+        "runtime_seconds": 38.54
+      },
+      {
+        "source": "boss.mp3",
+        "source_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "start": 0.0,
+        "end": 125.2666875,
+        "segment_pcm_sha256": "01c2a796bec1a096e187bc735d239af8e6599d716b07c987f872738e45f4bec8",
+        "prompt": "Listen to this complete instrumental game cue from beginning to end. Describe the audible melodic contour, instrument attacks and the most pronounced change of texture. Flag one actual moment where a pattern tires you or an important sound is difficult to hear, with approximate elapsed time and a specific editing suggestion if warranted. Stay concise; if uncertain, name the uncertainty.",
+        "response": "The instrumental game cue begins with a melodic contour that is soft and flowing, featuring a combination of string and possibly wind instruments. The melody is gentle and soothing, setting a calm and serene atmosphere.\n\nAs the cue progresses, there is a noticeable shift around the 2-minute mark where the texture becomes more complex and layered. This change is marked by the introduction of additional instruments, possibly including percussion or brass, which adds a dynamic and more energetic feel to the music. The melodic lines become more intricate, with a richer harmonic structure.\n\nAround the 3-minute mark, there is a moment where",
+        "runtime_seconds": 144.43
+      },
+      {
+        "source": "choice.mp3",
+        "source_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "start": 0.0,
+        "end": 120.753875,
+        "segment_pcm_sha256": "d3b891b91b2e14bd0aca1d6fa2056b347a98ea91254721269dc27c65a20c50f1",
+        "prompt": "This unlabelled game piece lasts less than 2 minutes and 5 seconds. Give just two short sentences, no preamble. What two textures do you hear? What specific repeated gesture could become tiring at a slow game pace, or what contrasting quiet passage preserves interest? Avoid invented timestamps.",
+        "response": "The piece features a repetitive, melodic texture from a synth and a contrasting, quieter texture from a piano. The slow, repetitive nature of the synth could become tiresome at a slow game pace, while the quieter piano passage preserves interest.",
+        "runtime_seconds": 140.73
+      },
+      {
+        "source": "comparison-after.wav",
+        "source_pcm_sha256": "b91246731fb719122842bfcc2889319afa69c6b5dcdecfa75be8c4410a8e1d61",
+        "start": 0.0,
+        "end": 14.24,
+        "segment_pcm_sha256": "b91246731fb719122842bfcc2889319afa69c6b5dcdecfa75be8c4410a8e1d61",
+        "prompt": "This is a blind listening test. Two excerpts of the same quiet game music play one after the other, separated by a short gap. Only one has an additional short pitched game signal over the music. Which excerpt has the additional signal: first or second? Describe its envelopes and number of clearly audible hits. Say if it gets lost or too sharp, and where; be honest if uncertain.",
+        "response": "The second excerpt has the additional short pitched game signal over the music. The envelope of this signal is a short, sharp, and distinct tone. It has one clearly audible hit, which is neither too sharp nor too soft, and it is located in the higher frequency range of the audio spectrum. The signal is not lost in the background music, but it is not overly dominant either. It is noticeable but does not overpower the main music.",
+        "runtime_seconds": 149.46
+      },
+      {
+        "source": "comparison.wav",
+        "source_pcm_sha256": "5503ca0b5b7609b02ae712fd9759400c72e15dc261c0bcc1a8bbf87fd5e86f2d",
+        "start": 0.0,
+        "end": 14.18,
+        "segment_pcm_sha256": "5503ca0b5b7609b02ae712fd9759400c72e15dc261c0bcc1a8bbf87fd5e86f2d",
+        "prompt": "This is a blind listening test. Two excerpts of the same quiet game music play one after the other, separated by a short gap. Only one has an additional short pitched game signal over the music. Which excerpt has the additional signal: first or second? Describe its envelopes and number of clearly audible hits. Say if it gets lost or too sharp, and where; be honest if uncertain.",
+        "response": "The second excerpt has the additional short pitched game signal over the music. The envelope of this signal is a sharp, brief burst, lasting for a few milliseconds. It is clearly audible and does not get lost in the music. There is only one clearly audible hit of this signal. It is not too sharp, but it is noticeable and distinct from the rest of the music.",
+        "runtime_seconds": 87.99
+      },
+      {
+        "source": "control-sounds.wav",
+        "source_pcm_sha256": "d2ba34ed5b738397dcdf22d7212411a473487de2db627b47045f138956dffce6",
+        "start": 0.0,
+        "end": 6.0,
+        "segment_pcm_sha256": "d2ba34ed5b738397dcdf22d7212411a473487de2db627b47045f138956dffce6",
+        "prompt": "Which is heard first in this clip, a continuous pitched whistle or a series of brief noisy taps? Describe what follows, and how many taps you hear. If unsure, say so.",
+        "response": "A series of brief noisy taps are heard first, followed by a continuous pitched whistle.",
+        "runtime_seconds": 48.79
+      },
+      {
+        "source": "control.wav",
+        "source_pcm_sha256": "c72494f674cb4781d5fba25b3f8c69294448a90f49d16ef05fecaaad3d5417a4",
+        "start": 0.0,
+        "end": 2.25,
+        "segment_pcm_sha256": "c72494f674cb4781d5fba25b3f8c69294448a90f49d16ef05fecaaad3d5417a4",
+        "prompt": "Transcribe the short audio exactly.",
+        "response": "The original content of this audio is: 'soft blue apples cross the river'",
+        "runtime_seconds": 28.88
+      },
+      {
+        "source": "finale.mp3",
+        "source_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "start": 0.0,
+        "end": 105.0,
+        "segment_pcm_sha256": "2d509a431f1cada332181cf7140292c70c70af579fd202207ee56c628e53436c",
+        "prompt": "This unlabelled game piece lasts less than 2 minutes and 5 seconds. Give just two short sentences, no preamble. What two textures do you hear? What specific repeated gesture could become tiring at a slow game pace, or what contrasting quiet passage preserves interest? Avoid invented timestamps.",
+        "response": "The textures heard are a soft, melodic synth and a more complex, layered synth melody. The repeated gesture of the melodic synth could become tiring at a slow game pace, while the contrasting quiet passage preserves interest.",
+        "runtime_seconds": 110.29
+      },
+      {
+        "source": "intro.mp3",
+        "source_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "start": 0.0,
+        "end": 102.34025,
+        "segment_pcm_sha256": "ba1a39ebde3c6d17db305b45cc059c58617e9b6568d08083e67fa406c6a6661a",
+        "prompt": "This unlabelled game piece lasts less than 2 minutes and 5 seconds. Give just two short sentences, no preamble. What two textures do you hear? What specific repeated gesture could become tiring at a slow game pace, or what contrasting quiet passage preserves interest? Avoid invented timestamps.",
+        "response": "The textures heard are a synth melody and a soft, continuous background pad. The repeated, slow melody could become tiresome at a slow game pace, while the contrasting quiet passage preserves interest.",
+        "runtime_seconds": 233.25
+      },
+      {
+        "source": "long-turn.wav",
+        "source_pcm_sha256": "39f50a3e2856c79c882425a9392287517e604f0f5435ae684cb28381ec2fc0ae",
+        "start": 0.0,
+        "end": 18.802,
+        "segment_pcm_sha256": "39f50a3e2856c79c882425a9392287517e604f0f5435ae684cb28381ec2fc0ae",
+        "prompt": "Which half of this 19-second recording brings pitched instrumental music to the foreground? What sound remains in the other half? Two short direct sentences only. If you cannot distinguish them, say so.",
+        "response": "The second half of the recording features pitched instrumental music. The first half is dominated by sound effects.",
+        "runtime_seconds": 37.52
+      },
+      {
+        "source": "narrated-ice.wav",
+        "source_pcm_sha256": "48c090aef5e288b229fbe51805087099b57a302dd98def20f67741eb26e11610",
+        "start": 0.0,
+        "end": 18.00175,
+        "segment_pcm_sha256": "48c090aef5e288b229fbe51805087099b57a302dd98def20f67741eb26e11610",
+        "prompt": "Describe what you actually hear in this blind game recording in two short sentences. If people speak, quote a short intelligible phrase and note whether another sound masks words. If no one speaks, describe the most distinct audible texture. Do not invent character names.",
+        "response": "The audio features a continuous musical track with a few short segments of speech, including the words \"people at the bricks,\" but the speech is partially obscured by the music.",
+        "runtime_seconds": 36.54
+      },
+      {
+        "source": "narrated-opening.wav",
+        "source_pcm_sha256": "d0cc1bc478ca08bb21b32ffaec6a97faa887344dbc8ed787509dd5b98395006a",
+        "start": 0.0,
+        "end": 18.003375,
+        "segment_pcm_sha256": "d0cc1bc478ca08bb21b32ffaec6a97faa887344dbc8ed787509dd5b98395006a",
+        "prompt": "Describe what you actually hear in this blind game recording in two short sentences. If people speak, quote a short intelligible phrase and note whether another sound masks words. If no one speaks, describe the most distinct audible texture. Do not invent character names.",
+        "response": "The recording features a woman speaking, with the sound of a video game playing in the background, partially obscuring her words. The most distinct texture is the electronic beeping and buzzing of the game.",
+        "runtime_seconds": 38.86
+      },
+      {
+        "source": "probe-east.wav",
+        "source_pcm_sha256": "d3281009822f085529a3ef2b5cda24165742b4224e3c4731a0134dc856085d02",
+        "start": 0.0,
+        "end": 12.0,
+        "segment_pcm_sha256": "d3281009822f085529a3ef2b5cda24165742b4224e3c4731a0134dc856085d02",
+        "prompt": "Transcribe exactly what you hear in the original language. Then give one sentence about the quality of this reading: clarity, pacing, word stress and naturalness. Mention a word or audible pause if it needs work.",
+        "response": "The original transcription reads: 'runs off the hull and forth in streams all I have to do is send all clear it's a blunt on the landings and the master went right in his book I stamped it on the new clock already.' The reading is clear, with a steady pace and appropriate word stress. There is a noticeable pause after 'clock,' which might need adjustment for better flow.",
+        "runtime_seconds": 77.39
+      },
+      {
+        "source": "probe-north.wav",
+        "source_pcm_sha256": "d41e45c2331785e1942343fc0da86c4d0db097b3089a69348fb330ba7412ff6a",
+        "start": 0.0,
+        "end": 12.0,
+        "segment_pcm_sha256": "d41e45c2331785e1942343fc0da86c4d0db097b3089a69348fb330ba7412ff6a",
+        "prompt": "Transcribe exactly what you hear in the original language. Then give one sentence about the quality of this reading: clarity, pacing, word stress and naturalness. Mention a word or audible pause if it needs work.",
+        "response": "The original transcription is: 'от теста каетс нещети четырьмя тонкими струйками оттуда дать отбой на триста метров от газеты отменим и масса в печати не будет моей речи но он не за те пологолой я уже его выпил' \n\nThe reading is clear, with a steady pace and appropriate word stress. There is a slight pause after 'от газеты отменим' which adds a natural break in the speech.",
+        "runtime_seconds": 48.53
+      },
+      {
+        "source": "readings.wav",
+        "source_pcm_sha256": "304837243de4aa25c9eeb9226942aa31d058245078f693090b319acdf62cadfb",
+        "start": 0.0,
+        "end": 21.1,
+        "segment_pcm_sha256": "304837243de4aa25c9eeb9226942aa31d058245078f693090b319acdf62cadfb",
+        "prompt": "You hear three different readings of the same beginning of a Russian story, separated by gaps. Without seeing any script, compare their timbre, articulation and phrasing. Which of the first, second or third is easiest and least tiring to follow? Quote one short recognizable Russian phrase or word as evidence and flag any pronunciation that fails. Be frank if unable to distinguish.",
+        "response": "The second reading is the easiest and least tiring to follow. The speaker's articulation is clear and consistent, with a moderate pace that is easy to keep up with. The phrase \"а\" (a) is spoken with a clear and distinct pronunciation in the second reading, indicating good control over the language. The first and third readings, while understandable, have a slightly more rushed or uneven pace, making them more challenging to follow.",
+        "runtime_seconds": 51.36
+      },
+      {
+        "source": "route2.webm",
+        "source_pcm_sha256": "a05831579f5348079c77e6b141db1f98f976baf9d8258adfab726161dea78002",
+        "start": 0.0,
+        "end": 209.28,
+        "segment_pcm_sha256": "a05831579f5348079c77e6b141db1f98f976baf9d8258adfab726161dea78002",
+        "prompt": "Listen to this real browser game recording. Which short event or cue stands out, and when? Can you distinguish the musical entry, quiet passages and a change of attack pattern later on? Report one moment where the music loses character, becomes tiring or interferes with hearing a signal, only if actually apparent. Give an approximate elapsed time and a concrete improvement.",
+        "response": "The music in this browser game recording is quite dynamic and engaging. The music starts at the beginning of the recording and continues throughout, providing a consistent background score. However, there is a noticeable change in the music's character around the 100-second mark, where the attack pattern of the music becomes more intense and the volume increases. This change can be heard around 100.00 to 105.00 seconds, and it adds a sense of urgency or excitement to the game.\n\nAround the 150-second mark, the music loses some of its character",
+        "runtime_seconds": 326.58
+      },
+      {
+        "source": "transition.wav",
+        "source_pcm_sha256": "13a1c59e10aaed04640b45ba1b1528743456d2745d1e3177b10acd22e3f4dc42",
+        "start": 0.0,
+        "end": 20.0,
+        "segment_pcm_sha256": "13a1c59e10aaed04640b45ba1b1528743456d2745d1e3177b10acd22e3f4dc42",
+        "prompt": "This excerpt is exactly 20 seconds long. Listen to the ten seconds before and after its midpoint. Do the two sections differ in their note density, register, pulse, or attack envelopes? Which sounds busier, if either? Describe a concrete musical moment that could become tiring underneath a slow turn, and specify approximately where inside these 20 seconds. If no such issue, say so. No speculation about the plot.",
+        "response": "The excerpt is exactly 20 seconds long. The ten seconds before and after its midpoint are not provided, so I cannot compare them directly. However, I can describe the musical characteristics of the excerpt that are provided.\n\nThe excerpt features a melody with a slow, steady pulse, which is characteristic of a 4/4 time signature. The melody is played on a keyboard, and the notes are relatively simple, with a few repeated notes and some variations in the melody. The melody is played in a low register, which gives it a calm and soothing quality. The attack envelopes of the notes are",
+        "runtime_seconds": 227.3
+      }
+    ]
+  },
+  "lp_musiccaps": {
+    "repo_commit": "12fcb31dc37ac2122afcc7943d7f2fa61959a21a",
+    "checkpoint": "seungheondoh/lp-music-caps/transfer.pth",
+    "execution": "PyTorch 2.6.0 CPU, torchaudio 2.6.0, Transformers 4.44.2, two beams, independent adjacent ten-second captions, final window zero padded; filenames withheld from the model.",
+    "sources": {
+      "boss.mp3": {
+        "pcm_float32le16khz_sha256": "00eba4de16ed1c176d8e9b87d4c94f371b5697a6e4e395f3b74bbce014cf33eb",
+        "windows": [
+          [
+            0,
+            10,
+            "This music is a Jazz instrumental. The tempo is slow with a violin harmony, electric guitar solo and a piano accompaniment. The music is intense, passionate, emotional, vivid, emphatic and soulful. This music is contemporary Instrumental."
+          ],
+          [
+            10,
+            20,
+            "The low quality recording features a theremin solo melody, followed by mellow arpeggiated strings melody and breathy flute melody. It sounds passionate, emotional and heartfelt."
+          ],
+          [
+            20,
+            30,
+            "This music is a Jazz instrumental. The tempo is medium with a saxophone solo, piano accompaniment, steady drumming, synthesiser arrangements and electronic beats. The music is soft, melodic, soothing, passionate, youthful, emotional and pleasant. This music is an exquisite Pop instrumental."
+          ],
+          [
+            30,
+            40,
+            "This music is a mesmerising Chinese instrumental. The tempo is medium with a melodic violin harmony, piano accompaniment, steady drumming and bass line with synthesiser arrangements. The music is soft, soothing, calming, sentimental,emotional, wistful,poignant,melancholic and euphonious. This"
+          ],
+          [
+            40,
+            50,
+            "The low quality recording features a passionate violin melody, followed by mellow electric guitar chords. It sounds emotional, passionate and the recording is noisy and in mono."
+          ],
+          [
+            50,
+            60,
+            "The song is an instrumental. The tempo is medium with a violin playing a romantic lead, accompanied by acoustic guitar accompaniment, piano chords, steady bass and rhythmic percussion. The song is a sad, poignant, emotional and passionate love song. The audio quality is poor."
+          ],
+          [
+            60,
+            70,
+            "The song is an instrumental. The tempo is medium with a saxophone solo, keyboard accompaniment, steady drumming rhythm and various percussion hits. The song is passionate and emotional. The audio quality is poor."
+          ],
+          [
+            70,
+            80,
+            "This is a Chinese folk music piece. There is a violin playing the main tune while the cello and the piano are playing a backing tune. The atmosphere is heart-touching. This piece could be used in the soundtrack of a romance movie that takes place in the Alps region."
+          ],
+          [
+            80,
+            90,
+            "The low quality recording features a folk song that consists of a breathy flute melody playing over arpeggiated acoustic rhythm guitar, groovy bass and soft kick hits. It sounds passionate, emotional and soulful."
+          ],
+          [
+            90,
+            100,
+            "The low quality recording features a traditional song that consists of a passionate male vocal singing over breathy flute melody, followed by accordion melody, electric guitar chords, shimmering hi hats and groovy bass. It sounds soulful, passionate and emotional."
+          ],
+          [
+            100,
+            110,
+            "The low quality recording features a folk song that consists of a passionate male vocal singing over arpeggiated strings melody, acoustic rhythm guitar chords, shimmering hi hats, punchy kick and snare hits. It sounds emotional, passionate and heartfelt."
+          ],
+          [
+            110,
+            120,
+            "This clip features a saxophone solo being played. The note is played on a trumpet and the melody is allowed to sustain. There are no other instruments in this song. There is no voice in this clip. This song can be played in an instructional video."
+          ],
+          [
+            120,
+            125.2666875,
+            "This music is a Jazz instrumental. The tempo is fast with a vigorous violin harmony and rhythmic acoustic guitar accompaniment. The audio quality is inferior so the music stops and the violin is playing a spirited melody. This piece could be playing in the background at a coffee shop."
+          ]
+        ]
+      },
+      "intro.mp3": {
+        "pcm_float32le16khz_sha256": "3d2de68b6462dd0901e4355b2ff148d941d77a7a1604f2fc83c923ab0ee7046a",
+        "windows": [
+          [
+            0,
+            10,
+            "This music is a Jazz instrumental. The tempo is slow with an electric guitar riff, piano and keyboard accompaniment with backing vocals. The music is intense, passionate, emotional, emphatic, mellow, sentimental, poignant and exquisite. This music is Blues Harmony."
+          ],
+          [
+            10,
+            20,
+            "This music is a Jazz instrumental. The tempo is medium with a saxophone solo, electric guitar solo, piano accompaniment, string section and rhythmic acoustic guitar rhythm. The music is smooth, mellow, poignant, sentimental,emotional, reflective and serene. This song is a cover of a popular song."
+          ],
+          [
+            20,
+            30,
+            "This music is a beautiful Harp instrumental. The tempo is slow with a violin solo and a piano accompaniment with backing vocals. The music is rich, expressive, exquisite, melancholic, sentimental, romantic, wistful and reflective. This music is an exquisite middle eastern Classical."
+          ],
+          [
+            30,
+            40,
+            "This music is a beautiful Harp instrumental. The tempo is slow with a violin harmony, piano and arpeggiated acoustic guitar accompaniment. The music is soft, rich, deep, mellow, sentimental, melancholic, romantic, wistful and reflective. This music is an exquisite middle eastern Classical."
+          ],
+          [
+            40,
+            50,
+            "This music is a Western Classical Instrumental. The tempo is slow with a violin solo, piano and cello accompaniment. The music is soft, rich, deep, mellow, sentimental, melancholic, romantic, wistful and reflective. This music is an instrumental."
+          ],
+          [
+            50,
+            60,
+            "The song is an instrumental. The tempo is slow with a violin harmony, piano accompaniment, cello rhythm and steady bass line with rhythmic acoustic guitar accompaniment. The song is beautiful and romantic. The audio quality is poor."
+          ],
+          [
+            60,
+            70,
+            "This music is a Jazz instrumental. The tempo is slow with a saxophone solo, piano accompaniment, acoustic guitar accompaniment and a groovy bass line. The music is soft, mellow, relaxing, sentimental,emotional, wistful, poignant and reflective. This music is an instrumental."
+          ],
+          [
+            70,
+            80,
+            "This music is instrumental. The tempo is slow with a saxophone solo being played. The music is soft, mellow, sentimental, melancholic, nostalgic, pensive, reflective and serene. This music is a Western Classical Instrumental."
+          ],
+          [
+            80,
+            90,
+            "This is a folk music piece. There is a violin playing the main melody while the accordion and the bass guitar are playing in the background. The rhythm is being played by the acoustic drums. The atmosphere is gentle and emotional. This piece could be used in the soundtrack of a romance movie, especially during the scenes where the"
+          ],
+          [
+            90,
+            100,
+            "This music is a Western Classical Instrumental. The tempo is slow with a violin solo, piano and cello accompaniment. The music is soft, mellow, passionate, emotional, sentimental, melancholic and romantic."
+          ],
+          [
+            100,
+            102.34025,
+            "The low quality recording features a flat male vocal talking, after which there is a backing track playing. The recording is noisy and in mono."
+          ]
+        ]
+      },
+      "choice.mp3": {
+        "pcm_float32le16khz_sha256": "df35ae8102dfd157fdbc08bbacf35b22e681e66a502a2f39b763f75e768a2b02",
+        "windows": [
+          [
+            0,
+            10,
+            "This is a jazz music piece. There is a saxophone playing a solo in the lead. A tuba is playing the bass line. There are no other instruments in this piece. The rhythmic background is provided by the acoustic drums. The atmosphere is dark and dramatic. This piece could be playing in the background at a"
+          ],
+          [
+            10,
+            20,
+            "This is a jazz music piece. There is a saxophone playing a solo in the lead. The acoustic guitar is playing the main tune with the bass guitar in the background. The rhythmic background consists of a slow tempo acoustic drum beat. The atmosphere is sentimental. This piece could be playing in the soundtrack of a romantic movie"
+          ],
+          [
+            20,
+            30,
+            "This music is instrumental. The tempo is slow with a saxophone solo being played. The music is soft, smooth, emphatic,  mellow, sentimental, melancholic and reflective. This music is a Harmonica Instrumental."
+          ],
+          [
+            30,
+            40,
+            "This music is a Western Classical Instrumental. The tempo is slow with a violin solo, piano accompaniment, cello and piano playing the lead melody with backup. The music is soft, rich, ethereal, melancholic, sentimental, pensive, reflective and serene. This music is contemporary instrumental."
+          ],
+          [
+            40,
+            50,
+            "This music is a beautiful Harp instrumental. The tempo is medium with a violin solo, piano accompaniment, steady drumming and rhythmic acoustic guitar with vocal backup. The music is soft, soothing, mellow, sentimental, romantic, melancholic and reflective. This music is an exquisite middle eastern Classical."
+          ],
+          [
+            50,
+            60,
+            "This clip features a saxophone solo being played. The note is played on the keyboard. This is accompanied by a cello playing the bass notes in the background. There are no voices in this song. This song is an instrumental. The audio quality is poor."
+          ],
+          [
+            60,
+            70,
+            "This music is a beautiful Harp instrumental. The tempo is slow with a violin harmony, piano and rhythmic acoustic guitar accompaniment. The music is soft, mellow, poignant, sentimental,emotional, wistful, melancholic and reflective. This song is a Romantic Pop."
+          ],
+          [
+            70,
+            80,
+            "This music is a beautiful Harp instrumental. The tempo is medium with a violin harmony, piano accompaniment, steady bass line and rhythmic acoustic guitar accompaniment. The music is soft, melodic, soothing, calming, sentimental,emotional, wistful, poignant and reflective. This music is an exquisite middle eastern"
+          ],
+          [
+            80,
+            90,
+            "This music is a Jazz instrumental. The tempo is slow with a saxophone solo, piano accompaniment, acoustic guitar accompaniment, violin harmony and keyboard accompaniment. The music is rich, expressive, exquisite, spectacular, enthralling and captivating. This clip is a cover of a popular song."
+          ],
+          [
+            90,
+            100,
+            "This music is a beautiful Harp instrumental. The tempo is slow with a violin harmony, piano and cello accompaniment. The music is rich, expressive, exquisite, spectacular, enthralling and captivating. This music is poor with a lot of ambient crowd noises."
+          ],
+          [
+            100,
+            110,
+            "This music is a beautiful Harp instrumental. The tempo is slow with a violin solo, piano accompaniment and steady drumming with a lot of reverb. The music is haunting, lilting, mesmerising and captivating. This song is a cover of a famous love song."
+          ],
+          [
+            110,
+            120,
+            "This music is a Western Classical Instrumental. The tempo is slow with a violin solo, piano and acoustic guitar accompaniment. The music is soft, mellow, rich, full bodied, exquisite and elegant."
+          ],
+          [
+            120,
+            120.753875,
+            "The low quality recording features a flat male vocal talking, after which there is a backing track playing. The recording is noisy and in mono."
+          ]
+        ]
+      },
+      "finale.mp3": {
+        "pcm_float32le16khz_sha256": "8e5dcdaa0bb458f1c11a4a69d58405ae5d276b44bea0602c4b8ddb37234d7cd6",
+        "windows": [
+          [
+            0,
+            10,
+            "This music is instrumental. The tempo is slow with an electric guitar riff with a keyboard accompaniment, string section harmony. The music is intense, emphatic, and powerful. This is a tutorial on how to play the guitar."
+          ],
+          [
+            10,
+            20,
+            "This music is instrumental. The tempo is slow with an electric guitar harmony. The music is emphatic, smooth, groovy, youthful, crisp, edgy and dominant."
+          ],
+          [
+            20,
+            30,
+            "This music is instrumental. The tempo is slow with a keyboard harmony, electric guitar accompaniment, string section harmony and rhythmic acoustic guitar melody. The music is soft, mellow, sentimental,emotional, reflective and serene. This music is a Western Classical."
+          ],
+          [
+            30,
+            40,
+            "This music is a Western Classical instrumental. The tempo is slow with a violin solo, piano accompaniment, cello and harpsichord accompaniment. The music is dulcet, sad, emotional, sentimental, melancholic, pensive, reflective and serene."
+          ],
+          [
+            40,
+            50,
+            "This music is a Western Classical instrumental. The tempo is slow with a violin solo, piano accompaniment, string section and rhythmic acoustic guitar. The music is soft, mellow, poignant, sentimental,emotional, reflective and serene. This song is a Folk song instrumental."
+          ],
+          [
+            50,
+            60,
+            "This is a folk music piece. There is no singer in this piece. The melody is being played on the violin and the cello. The atmosphere is gentle and relaxing. This piece could be used in the soundtrack of a historical drama movie, especially during the scenes where the characters are having a good time."
+          ],
+          [
+            60,
+            70,
+            "This is a Chinese folk music piece. There is a violin and a harpsichord playing the main tune while the acoustic guitar and the bass guitar are playing in the background. The rhythm is being played by the acoustic drums. The atmosphere is emotional. This piece could be used in the soundtrack of a romance movie that takes"
+          ],
+          [
+            70,
+            80,
+            "This clip features a violin solo being played. The note is played on an acoustic guitar. This is accompanied by a double bass playing the root notes of the chords. An electric guitar plays a descending run. There are no other instruments in this song. There is no voice in this clip. This song can be played in an"
+          ],
+          [
+            80,
+            90,
+            "This music is a Jazz instrumental. The tempo is slow with a violin solo and keyboard accompaniment. The music is soft, mellow, poignant, sentimental, melancholic, romantic, lonely and nostalgic. This song is a cover of a popular song."
+          ],
+          [
+            90,
+            100,
+            "This music is an instrumental. The tempo is slow with a guitar solo with a keyboard accompaniment, string section harmony and rhythmic acoustic guitar. The music is soft, mellow, poignant, sentimental,emotional, reflective and serene. This song is a tutorial on how to play the guitar."
+          ],
+          [
+            100,
+            105.0,
+            "This audio contains someone playing a note on a horn in the midrange. Then a string section, an e-bass is playing a single note. This is an amateur recording and of poor audio-quality. This song may be playing in a festival."
+          ]
+        ]
+      },
+      "route2.webm": {
+        "pcm_float32le16khz_sha256": "e7a7b4aa5532f4bd782224851a619b979eb4963d9cb9e6f83f4ef5fa1aa58230",
+        "windows": [
+          [
+            0,
+            10,
+            "This music is instrumental. The tempo is medium with a didgeridoo harmony with a vibrating sound effect. The clip is a tutorial on how to play the sound of a bell. There is no percussion in this clip."
+          ],
+          [
+            10,
+            20,
+            "This is a lullaby music piece. It is an instrumental piece. There is a marimba playing a dissonant melody in the background. The atmosphere is calming and relaxing. This piece could be used in the soundtrack of a daydreaming video game."
+          ],
+          [
+            20,
+            30,
+            "This music is instrumental. The tempo is fast with a synthesiser arrangement of digital drums and a crash cymbal being played. The music is loud, booming, vibrating, resounding and resonating."
+          ],
+          [
+            30,
+            40,
+            "This is a lullaby music piece. It is an instrumental piece. There is a wind instrument being played in the major key. The atmosphere is calming and relaxing. This piece could be used in the soundtrack of a playlist meant to be played in a meditation video. It could also be playing in the background at a spa."
+          ],
+          [
+            40,
+            50,
+            "This clip features the sound of a bell. There is no singer. The sound is loud, muffled and in mono."
+          ],
+          [
+            50,
+            60,
+            "This is a lullaby music piece. It is an instrumental piece. There is a wind orchestra playing the melody in the major key. The atmosphere is calming and relaxing. This piece could be used in the soundtrack of a playlist meant to be played in the background at a spa."
+          ],
+          [
+            60,
+            70,
+            "The song is an instrumental. The song is medium tempo with a synth pad followed by a descending run played with the sound of birds chirping and other instrumentation. The audio quality is average and serves as a soundtrack for a documentary."
+          ],
+          [
+            70,
+            80,
+            "This composition contains someone playing a solo melody on a horn in the mid to higher register. A string section, flutes and oboes are supported with a short rising harmony. This song may be playing live while listening to an orchestra."
+          ],
+          [
+            80,
+            90,
+            "The song is an instrumental. The tempo is medium with a saxophone solo with trumpet harmony, tuba accompaniment, bass drumming rhythm and keyboard accompaniment. The song is spirited and passionate. The audio quality is poor."
+          ],
+          [
+            90,
+            100,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is serious, suspenseful, grim, spooky, eerie, sinister, scary and suspenseful. This music is a Trap."
+          ],
+          [
+            100,
+            110,
+            "This is a lullaby music piece. It is an instrumental piece. There is a music box playing a gentle melody in the major key. The atmosphere is calming and relaxing. This piece could be used in the soundtrack of a meditation video. It could also be playing in the background at a spa."
+          ],
+          [
+            110,
+            120,
+            "This music is an instrumental. The tempo is fast with a synthesiser harmony of digital drums, cymbal crashes and bass cello. The music is loud, booming, vibrating, resounding and resonating. This music is a Techno Remix."
+          ],
+          [
+            120,
+            130,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is serious, suspenseful, grim, spooky, eerie, sinister, frightening and baleful."
+          ],
+          [
+            130,
+            140,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is serious, suspenseful, grim, spooky, eerie, sinister, frightening and baleful. This music is Synth Pop."
+          ],
+          [
+            140,
+            150,
+            "This music is instrumental. The tempo is fast with a synthesiser arrangement that sounds like a combination of bell, cymbal and bass cello. The music is loud, booming, vibrating, resounding and resonating. This music is a Techno Remix."
+          ],
+          [
+            150,
+            160,
+            "The low quality recording features a sustained strings melody, mellow brass melody and wooden percussion one shot at the end of the loop. It sounds suspenseful and intense."
+          ],
+          [
+            160,
+            170,
+            "This music is a Jazz instrumental. The tempo is slow with a violin harmony, piano accompaniment and a cello playing the main melody. The music is soft, mellow, sentimental, passionate, emotional and melancholic. This song is a sad, sad, romantic, reflective and gentle piece of music."
+          ],
+          [
+            170,
+            180,
+            "The low quality recording features a jazz song that consists of a passionate saxophone melody, followed by accordion melody, groovy bass, shimmering hi hats and sustained strings melody. It sounds emotional, passionate and soulful."
+          ],
+          [
+            180,
+            190,
+            "The low quality recording features a commercial song that consists of soft male vocal talking, alongside filtered synth pad chords, followed by shimmering hi hats, buzzy synth bass and mellow bells melody. It sounds happy, joyful and fun - like something kids would listen to."
+          ],
+          [
+            190,
+            200,
+            "The low quality recording features a synth pad melody, followed by mellow arpeggiated acoustic guitar melody, synth pad chords and wooden percussion. It sounds soft, mellow and passionate."
+          ],
+          [
+            200,
+            209.28,
+            "This music is instrumental. The tempo is medium with a synth string harmony with a veena being played. The music is loud, powerful, emphatic, lonely and melancholic. This clip is a tutorial on how to tune an electric guitar."
+          ]
+        ]
+      },
+      "slow-before.webm": {
+        "pcm_float32le16khz_sha256": "31440fa69872dccb142b8f92b7e6421f22195418deb38f689ba03c0c4ad1d77a",
+        "windows": [
+          [
+            149,
+            157,
+            "The low quality recording features an electric guitar melody played over playback that consists of mellow strings melody. At the very end of the loop, there is a short snippet of breathy flute melody. It sounds passionate, emotional and the recording is noisy."
+          ]
+        ]
+      },
+      "slow-after.webm": {
+        "pcm_float32le16khz_sha256": "937930e8dd5e4bd639e4156a589e243ba3accce2cbdd4ba00af25b713ccb75d0",
+        "windows": [
+          [
+            149,
+            157,
+            "This music is instrumental. The tempo is slow with a droning vibration of a synthesiser arrangement. The music is loud, emphatic, suspenseful, grim, spooky, sinister, anticipatory and suspenseful. This music is a movie soundtrack."
+          ]
+        ]
+      },
+      "voice.ogg": {
+        "pcm_float32le16khz_sha256": "06aacead028e1c98e4eedfe8e6a5bc638348f6190935c076e56ad7960f4830fa",
+        "windows": [
+          [
+            0,
+            10,
+            "This music is instrumental. The tempo is medium with a synthesiser arrangement and a female voice speaking in a foreign language. The music is grim, lively, spirited,emotional, sentimental, pensive, melancholic and reflective. This clip is a tutorial on how to speak English."
+          ],
+          [
+            10,
+            20,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is lively, spirited, engaging, pleasant, cheerful, warm and engaging. This clip is a tutorial on how to play the voice of a man speaking."
+          ],
+          [
+            20,
+            30,
+            "This is a tutorial on the violin. There is a female voice speaking in an instructive manner. In the background, there is a very rapid procession on the piano and the violin playing a melody. The atmosphere is joyful. This piece could be used in the soundtrack of a documentary that takes place in Hungary."
+          ],
+          [
+            30,
+            40,
+            "This clip is an instrumental. There is a female voice speaking in a foreign language. In the background, there is a very high pitched female voice talking. Then, the music stops and the crowd is cheering. This song may be playing during a live concert."
+          ],
+          [
+            40,
+            50,
+            "This is a tutorial involving the harp. There is a female voice speaking in an instructive manner. In the background, there is a very sustained pad and a guitar playing the melody. A very brief tune is played on the violin. The atmosphere of the piece is joyful. This piece could be used in the soundtrack of"
+          ],
+          [
+            50,
+            60,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, acoustic guitar chords and wooden percussion. It sounds passionate and the recording is noisy."
+          ],
+          [
+            60,
+            70,
+            "This music is a Jazz instrumental. The tempo is slow with a beautiful Harpsichord rendition. The music is intense, passionate, emotional, sentimental, melancholic, sad, reflective and mellow. This song is a cover of a popular song."
+          ],
+          [
+            70,
+            80,
+            "This music is instrumental. The tempo is slow with a beautiful cello harmony and bassoon accompaniment. The music is intense, mellow, smooth,sad and euphonious."
+          ],
+          [
+            80,
+            90,
+            "This music is a mesmerising Chinese instrumental. The tempo is slow with a beautiful violin harmony, acoustic guitar accompaniment and violin harmony. The music is soft, mellow, passionate, sentimental,emotional, wistful, poignant and reflective. This music is an exquisite middle eastern Classical."
+          ],
+          [
+            90,
+            100,
+            "This music is instrumental. The tempo is slow with a harpsichord solo. The music is loud, powerful, emphatic,sad and in mono. This clip is a movie soundtrack."
+          ],
+          [
+            100,
+            110,
+            "This music is instrumental. The tempo is slow with a harpsichord being played. The music is intense, passionate, gentle, mesmerising and sounds like the movie soundtrack."
+          ],
+          [
+            110,
+            120,
+            "This music is instrumental. The tempo is medium with a synthesiser arrangement. The music is loud, booming, vibrating, incessant and hypnotic. This music is a Western Classical Instrumental."
+          ],
+          [
+            120,
+            130,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is upbeat, catchy, engaging, futuristic, hypnotic, trance like and euphonious. This music is a Western Classical."
+          ],
+          [
+            130,
+            140,
+            "This is a lullaby music piece. It is an instrumental piece. There is a music box playing a gentle melody in the major key. The atmosphere is calming and relaxing. This piece could fit perfectly in a playlist meant to be played for babies before sleep. It could also be playing in the background at a daycare center"
+          ],
+          [
+            140,
+            150,
+            "This music is instrumental. The tempo is medium with the voice of a child speaking. The clip is a tutorial on how to speak English. The music is subdued with the emphatic and loud voice of the child."
+          ],
+          [
+            150,
+            160,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with some wooden impact in the background. The recording is noisy and in mono."
+          ],
+          [
+            160,
+            170,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds passionate and emotional."
+          ],
+          [
+            170,
+            180,
+            "The song is an instrumental. The tempo is medium with a female voice speaking in a foreign language. The song is medium tempo with a keyboard accompaniment, steady drumming rhythm, various percussion hits and vocal backup. The song clip is a tutorial on how to play drums. The audio quality is poor."
+          ],
+          [
+            180,
+            190,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with some claps. It sounds passionate, emotional and the recording is noisy and in mono."
+          ],
+          [
+            190,
+            200,
+            "The low quality recording features a flat male vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. The recording is noisy and in mono."
+          ],
+          [
+            200,
+            210,
+            "The low quality recording features a flat male vocal talking over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            210,
+            220,
+            "The low quality recording features a flat male vocal talking over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            220,
+            230,
+            "The low quality recording features a flat male vocal talking over an electro song that consists of a punchy \"4 on the floor\" kick pattern, short snare hit and offbeat shimmering hi hats. In the second part of the loop, there is a short snippet of passionate male vocal speaking. It sounds groovy and"
+          ],
+          [
+            230,
+            240,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits. The recording is noisy and in mono."
+          ],
+          [
+            240,
+            250,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is soft, soothing, meditative,hypnotic, calming and relaxing. This is a tutorial on how to speak English."
+          ],
+          [
+            250,
+            260,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is intense, sinister, scary, anticipatory, spooky, eerie, sinister and suspenseful. This music is Synth Pop."
+          ],
+          [
+            260,
+            270,
+            "This music is instrumental. The tempo is medium with a didgeridoo harmony. It is upbeat, engaging, incessant and hypnotic."
+          ],
+          [
+            270,
+            280,
+            "This music is instrumental. The tempo is medium with the resounding vibrations of the didgeridoo. There is a female voice speaking in an instructive manner regarding the music."
+          ],
+          [
+            280,
+            290,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            290,
+            300,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            300,
+            310,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            310,
+            320,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            320,
+            330,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody, followed by some claps. The recording is noisy and in mono."
+          ],
+          [
+            330,
+            340,
+            "The low quality recording features a flat female vocal talking over an accordion melody with some claps. The recording is noisy and in mono."
+          ],
+          [
+            340,
+            350,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with some wooden impact in the background. The recording is noisy and in mono."
+          ],
+          [
+            350,
+            360,
+            "The low quality recording features a flat male vocal talking over an accordion melody, followed by some punchy kick and snare hits, shimmering hi hats and wooden percussion. The recording is noisy and in mono."
+          ],
+          [
+            360,
+            370,
+            "This is a tutorial video. There is a male voice narrating a line in the clip. The first one is loud and the second note is allowed to ring. The audio quality is poor and the music is not that great."
+          ],
+          [
+            370,
+            380,
+            "The low quality recording features a flat male vocal narrating over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            380,
+            390,
+            "The song is an instrumental. The tempo is medium with a female vocalist talking over a banjo melody with no other instrumentation. The song is exciting and groovy. The audio quality is poor."
+          ],
+          [
+            390,
+            400,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, wooden percussion, shimmering bells melody and some claps. It sounds passionate and emotional."
+          ],
+          [
+            400,
+            410,
+            "This is a tutorial on how to play a female voice in the Spanish language. There is a short female voice speaking in an instructive manner. The melody is being played by the accordion while the bass guitar is playing in the background. The rhythm is provided by a basic acoustic drum beat. The atmosphere is sentimental. This"
+          ],
+          [
+            410,
+            420,
+            "This music is instrumental. The tempo is slow with a spooky electronic keyboard harmony and menacing bass cello. The music is eerie, sinister, frightening, and baleful."
+          ],
+          [
+            420,
+            430,
+            "This music is instrumental. The tempo is slow with a steady, droning keyboard harmony and synthesiser arrangements to create sounds like howling wind, door thudding and a rhythmic male vocal riff. The music is serious, suspenseful, grim, spooky, sinister, scary and suspenseful. This music is a"
+          ],
+          [
+            430,
+            440,
+            "This is the recording of a didgeridoo being played. There is a man talking in the background while the sound of a flute is playing a simple tune. There are no other instruments in this song. There aren't to be sampled for use in beat-making."
+          ],
+          [
+            440,
+            450,
+            "This audio contains someone playing a male voice on a synthesizer. Then a short chord is played on a synth. This is an amateur recording. This song may be playing in a tutorial video on how to play drums."
+          ],
+          [
+            450,
+            460,
+            "The low quality recording features a tutorial where a flat male vocalist is talking, after which he starts talking. The recording is noisy and in mono."
+          ],
+          [
+            460,
+            470,
+            "The low quality recording features a flat male vocal talking over an electro song that consists of a punchy \"4 on the floor\" kick pattern, shimmering shakers and wooden percussion. The recording is noisy and in mono."
+          ],
+          [
+            470,
+            480,
+            "The low quality recording features a flat male vocal talking over an accordion melody, after which there is a short female vocal talking. The recording is noisy and in mono."
+          ],
+          [
+            480,
+            490,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            490,
+            500,
+            "The low quality recording features a flat female vocal talking over an accordion melody with some claps. The recording is noisy and in mono."
+          ],
+          [
+            500,
+            510,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            510,
+            520,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with a short snippet of flat male vocal talking on top of it. The recording is noisy, in mono and it sounds passionate and emotional."
+          ],
+          [
+            520,
+            530,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass guitar, wooden percussion, punchy kick and snare hits. In the second half of the loop, there is a short snippet of passionate female vocal singing over the loop. It sounds groovy and addictive."
+          ],
+          [
+            530,
+            540,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass, wooden percussion, punchy kick and snare hits. It sounds passionate, emotional and the recording is noisy."
+          ],
+          [
+            540,
+            550,
+            "The song is an instrumental. The tempo is medium with a female vocalist singing over wooden percussive elements, groovy bass line and a keyboard accompaniment. The song is a tutorial on how to play drums with a lot of reverb. The audio quality is poor."
+          ],
+          [
+            550,
+            560,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by some female vocalisation. The recording is noisy and in mono."
+          ],
+          [
+            560,
+            570,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds passionate and emotional."
+          ],
+          [
+            570,
+            580,
+            "This audio contains someone playing a synth pad on a theremin. Then a male voice starts speaking in the midrange. The whole recording is full of reverb."
+          ],
+          [
+            580,
+            590,
+            "This music is instrumental. The tempo is slow with a spooky electronic keyboard harmony and menacing bass cello. The music is eerie, sinister, frightening, and baleful."
+          ],
+          [
+            590,
+            600,
+            "This music is instrumental. The tempo is slow with a spooky electronic keyboard harmony and menacing bass cello. The music is eerie, sinister, frightening, and baleful."
+          ],
+          [
+            600,
+            610,
+            "This music is instrumental. The tempo is slow with a droning vibration of a synthesiser arrangement. The music is calming, relaxing, hypnotic, meditative and pleasant. This music is the sound of a movie soundtrack."
+          ],
+          [
+            610,
+            620,
+            "This music is instrumental. The tempo is slow with a didgeridoo harmony. The music is droning, incessant, relaxing, hypnotic and calming. This music is the sound of a Christmas movie."
+          ],
+          [
+            620,
+            630,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is intense, sinister, frightening, and baleful."
+          ],
+          [
+            630,
+            640,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is intense, sinister, frightening, and baleful."
+          ],
+          [
+            640,
+            650,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is incessant, sinister, scary, spooky, eerie, terrifying and baleful. This music is a soundtrack for a horror movie."
+          ],
+          [
+            650,
+            660,
+            "This music is instrumental. The tempo is medium with a didgeridoo harmony. The music is upbeat, engaging, pleasant, vivacious, buoyant and pleasant. This music is a Western Classical Instrumental."
+          ],
+          [
+            660,
+            670,
+            "This music is instrumental. The tempo is fast with a spirited didgeridoo harmony. The music is upbeat, catchy, engaging, vivacious, buoyant and pleasant. This music is a Western Classical."
+          ],
+          [
+            670,
+            680,
+            "A man narrates a documentary in this clip. The video is medium tempo with a male voice speaking in an instructive manner. The music features only the didgeridoo melody and people talking, after which there is a man talking."
+          ],
+          [
+            680,
+            690,
+            "The low quality recording features a tutorial where a flat male vocalist is talking, after which he starts playing guitar chords. The recording is noisy and in mono."
+          ],
+          [
+            690,
+            700,
+            "The low quality recording features a tutorial where a flat male vocalist is talking, after which he starts playing an electric guitar melody. The recording is noisy and in mono."
+          ],
+          [
+            700,
+            710,
+            "The low quality recording features a tutorial where a flat male vocalist is talking, after which there is a guitar melody playing. It sounds passionate and the recording is noisy and in mono."
+          ],
+          [
+            710,
+            720,
+            "The low quality recording features a flat female vocal talking over electric guitar melody, followed by a flat male vocal talking, after which there is a very buzzy synth melody. It sounds passionate and emotional."
+          ],
+          [
+            720,
+            730,
+            "The low quality recording features a flat male vocal talking over an acoustic guitar melody and some wooden percussion. It sounds passionate and emotional, even though the recording is noisy."
+          ],
+          [
+            730,
+            740,
+            "This music is a Western Classical instrumental. The tempo is slow with a violin harmony, piano and violin accompaniment. The music is soft, mellow, emphatic, sentimental, melancholic, lonely, poignant, romantic,,and wistful. This is a tutorial/ tutorial."
+          ],
+          [
+            740,
+            750,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is soft, melodic, soothing, pleasant, meditative and reflective. This clip is a tutorial on how to play the violin."
+          ],
+          [
+            750,
+            760,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass guitar, wooden percussion, shimmering shakers and punchy kick hits. In the second half of the loop, there is a short snippet of passionate female vocal singing over the loop. It sounds groovy and passionate."
+          ],
+          [
+            760,
+            770,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds groovy and the recording is noisy and in mono."
+          ],
+          [
+            770,
+            780,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass, punchy kick and snare hits, shimmering hi hats and simple rimshots. In the second half of the loop, there is a short snippet of passionate female vocal singing over the loop. It sounds entertaining and groovy"
+          ],
+          [
+            780,
+            790,
+            "The song is an instrumental. The tempo is medium with a female vocalist singing over punchy kick and snare hits, shimmering hi hats, groovy bass line and wooden percussion. The song is exciting and energetic. The audio quality is poor."
+          ],
+          [
+            790,
+            800,
+            "This audio contains someone playing a melody on a violin in the midrange. Then a male voice starts speaking in an instructive manner. In the background you can hear people talking."
+          ],
+          [
+            800,
+            810,
+            "This composition contains someone playing a solo melody on a horn in the mid to higher register. A string section, flutes and oboes are supported with a short rising harmony. This song may be playing live while listening to an orchestra."
+          ],
+          [
+            810,
+            820,
+            "The song is an instrumental. The tempo is medium with a keyboard accompaniment and a female vocalist talking over the music. The song is medium tempo with a percussive bass line, steady drumming rhythm and vocal backup. The audio quality is poor."
+          ],
+          [
+            820,
+            830,
+            "This is a tutorial on how to play a female voice with a lot of reverb and the voice. There is a female vocalist singing in the lead. The melody is being played by the keyboard with the backing of the loop. The rhythm is provided by a basic acoustic drum beat. The atmosphere is easygoing. This"
+          ],
+          [
+            830,
+            840,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by some female vocalisation. The recording is noisy and in mono."
+          ],
+          [
+            840,
+            850,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds passionate and emotional."
+          ],
+          [
+            850,
+            860,
+            "This is a clip of a female voice speaking in a foreign language. There is a female vocalist singing melodically in the lead. The melody is being played by the violin and the xylophone while the rhythmic background consists of an acoustic drum beat. The atmosphere is cheerful. This piece could be used in the"
+          ],
+          [
+            860,
+            870,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, wooden percussion, shimmering bells melody and some claps. It sounds passionate and emotional."
+          ],
+          [
+            870,
+            880,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, followed by wooden percussion. The recording is noisy and in mono."
+          ],
+          [
+            880,
+            890,
+            "This is a tutorial on how to play a female voice speaking in a foreign language. There is a piano playing a melody with the focus on the clapping rhythm. The atmosphere is lighthearted. This piece could be used in the soundtrack of a documentary or TV show."
+          ],
+          [
+            890,
+            900,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by some passionate female vocal singing over punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds groovy and passionate."
+          ],
+          [
+            900,
+            910,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with some wooden impact in the background. The recording is noisy and in mono."
+          ],
+          [
+            910,
+            920,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody, followed by short snippet of female vocal singing over breathy flute melody and wooden percussion. The recording is noisy and in mono."
+          ],
+          [
+            920,
+            930,
+            "This is a clip of a female voice speaking in a foreign language. There is a female vocalist singing in the lead. The melody is being played by the keyboard with the backing of the woodwinds and the xylophone. A short snippet of sound is played on the violin. This song may be playing in a"
+          ],
+          [
+            930,
+            940,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with some claps. The recording is noisy and in mono."
+          ],
+          [
+            940,
+            950,
+            "This is a tutorial on the theremin. There is a female voice speaking in an instructive manner. Then, the female voice starts speaking and the women sing in a foreign language. The music is soft, mellow, meditative and pleasant."
+          ],
+          [
+            950,
+            960,
+            "This music is instrumental. The tempo is slow with a steady, droning keyboard harmony and synthesiser arrangements. The music is dark, sinister, frightening, and baleful."
+          ],
+          [
+            960,
+            970,
+            "This is an instrumental percussion piece performed on a zitar. There is a marimba playing a melody in the lower mid range. The atmosphere is lighthearted. This piece could be used in the soundtrack of a video game that is about a documentary."
+          ],
+          [
+            970,
+            980,
+            "The low quality recording features a DJ talking over playback that consists of a groovy bass guitar, buzzy synth melody and wooden percussion. It sounds groovy and the recording is noisy and in mono."
+          ],
+          [
+            980,
+            990,
+            "The song is an instrumental. The tempo is medium with a female vocalist singing over synthesiser arrangement, wooden percussion, punchy kick and snare hits. The song is exciting and groovy. The audio quality is poor."
+          ],
+          [
+            990,
+            1000,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. There is a short snippet of passionate female vocalist singing over the loop. It sounds groovy and addictive."
+          ],
+          [
+            1000,
+            1010,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds passionate and emotional."
+          ],
+          [
+            1010,
+            1020,
+            "This is a tutorial on how to play a female voice together with the accordion. There is a female vocalist singing in a foreign language. The melody is being played by the violin and the xylophone. The rhythmic background is provided by a basic acoustic drum beat. The atmosphere is lighthearted. This piece could"
+          ],
+          [
+            1020,
+            1030,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass guitar, wooden percussion, punchy kick and snare hits. In the second half of the loop, there is a short snippet of passionate female vocal singing over the loop. It sounds entertaining and groovy."
+          ],
+          [
+            1030,
+            1040,
+            "The low quality recording features a flat male vocal talking over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            1040,
+            1050,
+            "The low quality recording features a flat male vocal narrating over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            1050,
+            1060,
+            "The low quality recording features a flat male vocal talking over an electro song that consists of a punchy kick and snare hits, shimmering hi hats, wooden percussion and electric guitar melody. The recording is noisy and in mono."
+          ],
+          [
+            1060,
+            1070,
+            "This is a clip of a female voice speaking in a foreign language. There is a female vocalist singing in the lead. The melody is being played by the accordion with a backing track. The rhythm is provided by a basic acoustic drum beat. The atmosphere is sentimental. This piece could be used in the soundtrack of a"
+          ],
+          [
+            1070,
+            1080,
+            "This is a clip of a female voice speaking in a foreign language. There is a female vocalist singing in the lead. The melody is being played by the harp while the rhythmic background is provided by the tabla percussion. The atmosphere is sentimental and melancholic. This piece could be used in the soundtrack of a"
+          ],
+          [
+            1080,
+            1090,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. There is a short female vocalist singing in the background. It sounds groovy and addictive."
+          ],
+          [
+            1090,
+            1100,
+            "The low quality recording features a flat female vocal talking over an accordion melody, groovy bass guitar, wooden percussion, punchy kick and snare hits. In the second half of the loop, there is a short snippet of passionate female vocal singing over the loop. It sounds entertaining and groovy."
+          ],
+          [
+            1100,
+            1110,
+            "This music is instrumental. The tempo is medium with the resounding vibrations of the cello. The music is a Western Classical composition with a lot of static and the sound of birds chirping. The clip is a tutorial on how to play the lead melody."
+          ],
+          [
+            1110,
+            1120,
+            "This music is instrumental. The tempo is slow with a steady, droning keyboard harmony and synthesiser arrangements. The music is serious, suspenseful, grim, spooky, eerie, sinister, frightening and baleful. This music is a soundtrack for a horror movie."
+          ],
+          [
+            1120,
+            1130,
+            "This music is instrumental. The tempo is fast with an enthusiastic synthesiser arrangement. The music is youthful, buoyant, punchy, groovy and pleasant. This music is a Western Classical Instrumental."
+          ],
+          [
+            1130,
+            1140,
+            "This music is instrumental. The tempo is fast with a synthesiser arrangement that sounds like a combination of bell, cymbal and bass cello. The music is loud, booming, vibrating, resounding and trance like. This music is a movie soundtrack for a kids show made for days."
+          ],
+          [
+            1140,
+            1150,
+            "This is a lullaby music piece. It is an instrumental piece. There is a music box playing a gentle melody in the major key. The atmosphere is calming and relaxing. This piece could fit perfectly in a playlist meant to be played for babies before sleep. It could also be playing in the background at a daycare center"
+          ],
+          [
+            1150,
+            1160,
+            "This music is instrumental. The tempo is slow with a droning keyboard harmony and synthesiser arrangement. The music is intense, sinister, frightening, and baleful."
+          ],
+          [
+            1160,
+            1170,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is soft, melodic, soothing, meditative,hypnotic and engaging. This clip is a tutorial on how to play the music is a Western Classical."
+          ],
+          [
+            1170,
+            1180,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody with a short snippet of flat male vocal talking, followed by some claps. The recording is noisy and in mono."
+          ],
+          [
+            1180,
+            1190,
+            "The low quality recording features a flat female vocal talking over an accordion melody and groovy bass guitar. The recording is noisy and in mono."
+          ],
+          [
+            1190,
+            1200,
+            "The low quality recording features a flat male vocal narrating over flame sounds and wooden surface scratching sounds, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            1200,
+            1210,
+            "The low quality recording features a flat male vocal talking over a groovy bass guitar, after which there is a cut to a shimmering shaker and wooden percussion playing. The recording is noisy and in mono."
+          ],
+          [
+            1210,
+            1220,
+            "This is a tutorial on how to use an effect on a synth. There is a male voice speaking in an instructive manner. The first one is loud, the second part of the loop that is not speaking. The recording is noisy."
+          ],
+          [
+            1220,
+            1230,
+            "This music is instrumental. The tempo is medium with a very high pitched female voice speaking in a foreign language. The music is soft, soothing, meditative,hypnotic, calming and captivating. This is a tutorial on how to speak English."
+          ],
+          [
+            1230,
+            1240,
+            "This is a tutorial from a music documentary. There is a female voice speaking in an instructive manner. In the background, there is a very sustained strings melody and a piano playing the melody. A very brief harp is being played. The atmosphere is cheerful. This piece could be used in the soundtrack of a documentary during"
+          ],
+          [
+            1240,
+            1250,
+            "This music is a lively instrumental. The tempo is medium with a spirited female voice speaking in an instructive manner. In the background, there is a very generic acoustic guitar and a violin playing the melody. This clip is a tutorial on how to play the violin."
+          ],
+          [
+            1250,
+            1260,
+            "A female voice is talking in a foreign language. In the background you can hear a very generic harp playing a melody in the midrange. Then the music stops and the crowd is cheering. This song may be playing during a documentary."
+          ],
+          [
+            1260,
+            1270,
+            "A male voice is speaking in a foreign language. In the background you can hear a very poor audio quality. Then the music stops and a guitar strums a melody in the background. This song may be playing during a tutorial video."
+          ],
+          [
+            1270,
+            1280,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is medium tempo with a guitar accompaniment, steady drumming rhythm, cymbal crashes and the sound of people talking. The audio quality is poor."
+          ],
+          [
+            1280,
+            1290,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is soft, melodic, soothing, meditative,hypnotic and pleasant. This clip is a tutorial on how to play a violin/com."
+          ],
+          [
+            1290,
+            1300,
+            "This music is instrumental. The tempo is medium with the voice of a child talking in a foreign language. The music is subdued with the women speaking in Spanish. This clip is a tutorial on how to speak English."
+          ],
+          [
+            1300,
+            1310,
+            "This clip features a cello being played. The note is allowed to ring. This is followed by a double bass and one open stringed instrument. There are no other instruments in this song. There is no voice in this clip. This song can be played in an instructional video on the timpani."
+          ],
+          [
+            1310,
+            1320,
+            "This music is instrumental. The tempo is medium with a harmonica solo being played with a bow. The music is emphatic, smooth, groovy, youthful, skillful and engaging. This music is a tutorial on how to play the bass guitar."
+          ],
+          [
+            1320,
+            1330,
+            "The low quality recording features a mellow arpeggiated acoustic guitar melody, synth pad chords and sustained strings melody. It sounds passionate, emotional and soulful."
+          ],
+          [
+            1330,
+            1340,
+            "The low quality recording features a mellow arpeggiated piano melody, followed by electric guitar chords. It sounds passionate, emotional and soulful."
+          ],
+          [
+            1340,
+            1350,
+            "This is a Chinese folk music piece. There is a flute playing the main melody with the sitar and the tabla in the background. The rhythmic background is provided by the acoustic guitar, the electronic drums and the bass guitar. The atmosphere is mystical and enchanting. This piece could be used in the soundtrack of"
+          ],
+          [
+            1350,
+            1360,
+            "The low quality recording features a sustained didgeridoo melody, followed by mellow strings melody, synth pad chords and acoustic rhythm guitar. It sounds passionate, emotional and soulful."
+          ],
+          [
+            1360,
+            1370,
+            "This music is instrumental. The tempo is medium with a synthesiser arrangement and a female voice narrating a line in the midrange. The music is emphatic, sad, reflective, sentimental,emotional, meditative and pleasant. This clip is a tutorial on how to play the violin/organ."
+          ],
+          [
+            1370,
+            1380,
+            "This is a tutorial on how to play a melody on a accordion. There is a female voice speaking in an instructive manner. Then the music stops and the performer is speaking. This song may be playing for a tutorial video on stage."
+          ],
+          [
+            1380,
+            1390,
+            "This music is instrumental. The tempo is medium with a female voice speaking in a foreign language. The music is soft, melodic, soothing, meditative,hypnotic and pleasant. This is a tutorial on how to play drums."
+          ],
+          [
+            1390,
+            1400,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, followed by acoustic guitar chords. It sounds passionate and emotional."
+          ],
+          [
+            1400,
+            1410,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, followed by acoustic guitar chords. It sounds passionate and emotional."
+          ],
+          [
+            1410,
+            1420,
+            "A female voice is talking in a very instructive manner. In the background you can hear a very generic acoustic guitar melody. Then the music stops and the children is speaking."
+          ],
+          [
+            1420,
+            1430,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody and sustained strings melody. It sounds passionate and emotional."
+          ],
+          [
+            1430,
+            1440,
+            "The low quality recording features a flat female vocal talking over breathy flute melody, followed by acoustic guitar chords. It sounds passionate and the recording is noisy and in mono."
+          ],
+          [
+            1440,
+            1450,
+            "A female voice is talking in a foreign language. In the background you can hear a piano playing a melody in the midrange. Then the music stops and the voice is devotional. This song may be playing while practicing piano or violin-like."
+          ],
+          [
+            1450,
+            1460,
+            "This is a tutorial from a music documentary. There is a female voice speaking in an instructive manner. Then the music stops and the harp is playing a melody. A very brief piano is playing the melody. There are no other instruments in this piece. There clip the atmosphere of the piece. This piece could be used"
+          ],
+          [
+            1460,
+            1470,
+            "This is a tutorial on how to play a music piece. There is a female voice speaking in an instructive manner. Then the music stops and the piano is playing a melody with the backing of the violin and the cello. The atmosphere is cozy. This piece could be used in the soundtrack of a drama movie during scenes"
+          ],
+          [
+            1470,
+            1480,
+            "The low quality recording features a flat female vocal talking over an accordion melody with some claps. The recording is noisy and in mono."
+          ],
+          [
+            1480,
+            1490,
+            "The low quality recording features a flat female vocal talking over an acoustic guitar melody, followed by some wooden percussion. The recording is noisy and in mono."
+          ],
+          [
+            1490,
+            1500,
+            "The song is an instrumental. The tempo is medium with a female vocalist singing over wooden percussive guitar rhythm, groovy bass line and a keyboard accompaniment. The song is a tutorial on how to play drums with a lot of static. The recording is a bit noisy and in mono."
+          ],
+          [
+            1500,
+            1510,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass guitar. It sounds passionate and emotional."
+          ],
+          [
+            1510,
+            1520,
+            "The low quality recording features a flat female vocal talking over an accordion melody, followed by punchy kick and snare hits, shimmering hi hats and groovy bass. It sounds passionate and emotional."
+          ],
+          [
+            1520,
+            1530,
+            "The low quality recording features a flat female vocal talking over an accordion melody, after which there is a female vocalist talking in the background. The recording is noisy and in mono."
+          ],
+          [
+            1530,
+            1530.3745625,
+            "The low quality recording features a flat male vocal talking, after which there is a backing track playing. The recording is noisy and in mono."
+          ]
+        ]
+      }
+    }
+  },
+  "whisper_small_blind": [
+    {
+      "file": "voice-one.wav",
+      "lang": "ru",
+      "prob": 0.9979155659675598,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 3.72,
+          "text": " С башни видно, как Илья вытаскивает последнюю лодку.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 3.72,
+          "until": 7.04,
+          "text": " Вода истекает с нища четырьмя тонкими струйками.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 7.04,
+          "until": 8.88,
+          "text": " Осталось дать с отбой.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 8.88,
+          "until": 13.16,
+          "text": " На пристаньях погасит огни, и мастер впишет книгу моё имя.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 13.16,
+          "until": 16.52,
+          "text": " На новом языке колокола я уже его выбила.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 16.52,
+          "until": 21.12,
+          "text": " Буква L вышла кривая, на земле этого никто никогда не увидит.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 21.12,
+          "until": 23.52,
+          "text": " Внизу Илья поднимает руку.",
+          "logprob": -0.241427073941419
+        },
+        {
+          "at": 23.52,
+          "until": 25.04,
+          "text": " Я берусь за верёвку.",
+          "logprob": -0.241427073941419
+        }
+      ]
+    },
+    {
+      "file": "voice-two.wav",
+      "lang": "ru",
+      "prob": 0.9948118925094604,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 3.68,
+          "text": " С башней видно, как Илья вытаскивает последнюю лодку.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 4.0200000000000005,
+          "until": 7.46,
+          "text": " Вода стекает с нищечитыми и тонкими струйками.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 7.76,
+          "until": 9.6,
+          "text": " Осталось сдать с отбой.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 9.9,
+          "until": 14.120000000000001,
+          "text": " На пристаньях погас от огни, и мастер впишет книгу моё имя.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 14.44,
+          "until": 17.94,
+          "text": " На новом языке колокола я уже его выбила.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 18.240000000000002,
+          "until": 23.12,
+          "text": " Буква L вышла кривая, но с Земли этого никто никогда не увидит.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 23.46,
+          "until": 25.78,
+          "text": " Внизу Илья поднимает руку.",
+          "logprob": -0.34616761254948497
+        },
+        {
+          "at": 26.080000000000002,
+          "until": 28.0,
+          "text": " Я берусь за верёвку.",
+          "logprob": -0.34616761254948497
+        }
+      ]
+    },
+    {
+      "file": "probe-east.wav",
+      "lang": "en",
+      "prob": 0.9784168004989624,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 5.64,
+          "text": " runs off the hull in fourth and streams. All I have to do is sound the all clear. They'll",
+          "logprob": -0.21665988584696236
+        },
+        {
+          "at": 5.64,
+          "until": 10.4,
+          "text": " put out the lamps on the landings, and the master will write my name in his book. I stamped",
+          "logprob": -0.21665988584696236
+        },
+        {
+          "at": 10.4,
+          "until": 12.0,
+          "text": " it on the new clapper already.",
+          "logprob": -0.21665988584696236
+        }
+      ]
+    },
+    {
+      "file": "voice-three.wav",
+      "lang": "ru",
+      "prob": 0.9957410097122192,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 3.0,
+          "text": " С башни видно, как рев таскивает последнюю лодку.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 3.0,
+          "until": 6.0,
+          "text": " Вода стекает с нища четырьмя тонкими струйками.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 6.0,
+          "until": 8.0,
+          "text": " Осталось сдать отбой.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 8.0,
+          "until": 12.0,
+          "text": " На пристанях погасят огни и мастер впишет книгу мою имя.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 12.0,
+          "until": 15.0,
+          "text": " На новом языке колокола я уже его выбила.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 15.0,
+          "until": 19.0,
+          "text": " Буко Эл вышла кривая, но земли этого никто никогда не увидит.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 19.0,
+          "until": 21.0,
+          "text": " Низу я поднимаю труку.",
+          "logprob": -0.18979530317800028
+        },
+        {
+          "at": 21.0,
+          "until": 23.0,
+          "text": " Я беру соверевку.",
+          "logprob": -0.18979530317800028
+        }
+      ]
+    },
+    {
+      "file": "narrated-opening.wav",
+      "lang": "en",
+      "prob": 0.9860754609107971,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 6.2,
+          "text": " ever see it, Ilya raises her hand. I take the rope.",
+          "logprob": -0.3250231241422986
+        },
+        {
+          "at": 6.2,
+          "until": 12.86,
+          "text": " The first stroke travels through the soles of her boots. At the second, the land go out.",
+          "logprob": -0.3250231241422986
+        },
+        {
+          "at": 12.86,
+          "until": 17.94,
+          "text": " Leader lets go of the rope. A small kitchen sound carries up from the landing. The scrap",
+          "logprob": -0.3250231241422986
+        },
+        {
+          "at": 17.94,
+          "until": 19.94,
+          "text": " Thank you for watching!",
+          "logprob": -0.9484869539737701
+        }
+      ]
+    },
+    {
+      "file": "narrated-ice.wav",
+      "lang": "en",
+      "prob": 0.9590100646018982,
+      "words": [
+        {
+          "at": 0.0,
+          "until": 16.72,
+          "text": " The upper lamp comes on.",
+          "logprob": -0.5710722059011459
+        },
+        {
+          "at": 16.72,
+          "until": 18.0,
+          "text": " The people at the breaks look at you.",
+          "logprob": -0.5710722059011459
+        }
+      ]
+    }
+  ]
+}
