@@ -575,9 +575,10 @@ test("3d back rank fills the board width and faces the player after a flip", asy
   // Hit the two ends of the near rank at the same screen height. These
   // positions are independent of the camera used to project tutorial markers.
   async function selectRooks(left: string, right: string) {
-    const bounds = (await canvas.boundingBox())!;
+    await frame(page, "3d");
     for (const [at, fraction] of [[left, 0.12], [right, 0.88]] as const) {
-      await canvas.click({ position: { x: fraction * bounds.width, y: 0.80 * bounds.height } });
+      const bounds = (await canvas.boundingBox())!;
+      await canvas.click({ position: { x: fraction * bounds.width, y: 0.8 * bounds.height } });
       await expect(page.locator(".unit-heading")).toContainText(at);
       await expect(page.locator(".unit-heading h3")).toHaveText("Rook");
     }
