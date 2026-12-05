@@ -8,6 +8,7 @@ import {
   type Kind,
   type State,
 } from "../../src/core";
+import { frameBoardCamera } from "../../src/ui/boardCamera";
 import { lessons } from "../../src/ui/tutorial";
 
 type View = "2d" | "3d";
@@ -75,11 +76,7 @@ async function targetQuad(
     0.1,
     80,
   );
-  camera.position.set(7, 11, 9);
-  camera.lookAt(0, 0, 0);
-  camera.zoom = Math.min(bounds.width, bounds.height) / 12.7;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  frameBoardCamera(camera, bounds.width, bounds.height, false);
   const x = "abcdefgh".indexOf(at[0]) - 3.5;
   const z = 3.5 - (Number(at[1]) - 1);
   return [
@@ -131,11 +128,7 @@ async function clickGuideNumber(page: Page, at: string) {
     0.1,
     80,
   );
-  camera.position.set(7, 11, 9);
-  camera.lookAt(0, 0, 0);
-  camera.zoom = Math.min(bounds.width, bounds.height) / 12.7;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  frameBoardCamera(camera, bounds.width, bounds.height, false);
   const point = new Vector3(
     "abcdefgh".indexOf(at[0]) - 3.5 + 0.38,
     0.16,
@@ -574,4 +567,24 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await tap(page.getByRole("button", { name: "Fuse", exact: true }));
   await tap(board(page, "2d").locator('[data-square="d3"]'));
   await tap(page.getByRole("button", { name: "Next", exact: true }));
+});
+
+test("3d back rank fills the board width and faces the player after a flip", async ({ page }) => {
+  await enter(page, "3d", createGame());
+  const canvas = board(page, "3d");
+  // Hit the two ends of the near rank at the same screen height. These
+  // positions are independent of the camera used to project tutorial markers.
+  async function selectRooks(left: string, right: string) {
+    const bounds = (await canvas.boundingBox())!;
+    for (const [at, fraction] of [[left, 0.12], [right, 0.88]] as const) {
+      await canvas.click({ position: { x: fraction * bounds.width, y: 0.80 * bounds.height } });
+      await expect(page.locator(".unit-heading")).toContainText(at);
+      await expect(page.locator(".unit-heading h3")).toHaveText("Rook");
+    }
+  }
+  await selectRooks("a1", "h1");
+  await clickSquare(page, "3d", "e2");
+  await clickSquare(page, "3d", "e4");
+  await page.getByRole("button", { name: "Flip board", exact: true }).click();
+  await selectRooks("h8", "a8");
 });
