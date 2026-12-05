@@ -482,18 +482,20 @@ function Scene(props: BoardProps) {
             v = ground(second.square, flipped)
           u[1] = 0.21
           v[1] = 0.21
+          const linked = active.includes(a)
+          const stroke = {
+            points: [u, v],
+            dashed: !linked,
+            dashSize: 0.22,
+            gapSize: 0.14,
+            toneMapped: false,
+            depthWrite: false,
+          }
           return (
-            <Line
-              key={a + b}
-              points={[u, v]}
-              color={active.includes(a) ? '#caedf0' : '#bba987'}
-              lineWidth={active.includes(a) ? 1.8 : 1}
-              transparent
-              opacity={0.6}
-              dashed={!active.includes(a)}
-              dashSize={0.1}
-              gapSize={0.1}
-            />
+            <group key={a + ':' + b}>
+              <Line {...stroke} color="#103449" lineWidth={7} renderOrder={1} />
+              <Line {...stroke} color={linked ? '#adfbff' : '#ffd17c'} lineWidth={3} renderOrder={2} />
+            </group>
           )
         })}
     </>

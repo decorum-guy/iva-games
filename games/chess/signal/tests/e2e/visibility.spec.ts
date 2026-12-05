@@ -251,3 +251,69 @@ for (const view of ['2d', '3d'] as const) {
     expect(dimensions.height).toBeLessThanOrEqual(dimensions.h)
   })
 }
+
+test('3d network toggle paints legible solid and dashed links across both tile colors', async ({
+  page,
+}, info) => {
+  const state: GameState = {
+    ...createGame(),
+    repetition: {},
+    pieces: [
+      { id: 'wk', kind: 'king', color: 'white', square: square('a8'), virgin: false },
+      { id: 'bk', kind: 'king', color: 'black', square: square('h2'), virgin: false },
+      { id: 'relay', kind: 'rook', color: 'black', square: square('c2'), virgin: false },
+      { id: 'island', kind: 'rook', color: 'black', square: square('b5'), virgin: false },
+      { id: 'pawn', kind: 'pawn', color: 'black', square: square('g5'), virgin: false },
+    ],
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript((state) => {
+    localStorage.setItem('signal:settings:1', JSON.stringify({ view: '3d', sound: false }))
+    localStorage.setItem('signal:save:1', JSON.stringify({ state, mode: 'local', undo: [] }))
+  }, state)
+  await page.goto('/')
+  await ready(page, '3d')
+  const toggle = page.getByRole('button', { name: 'Связи', exact: true })
+  for (const [source, rank] of [['h2', '2'], ['g5', '5']]) {
+    const solid = rank === '2'
+    await click(page, '3d', source, true)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const off = screenshotPixels(await page.screenshot({ scale: 'css' }))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    const on = screenshotPixels(await page.screenshot({
+      scale: 'css', path: info.outputPath(solid ? 'connected.png' : 'island.png'),
+    }))
+    for (const file of ['e', 'f']) {
+      const cell = file + rank
+      const left = await point(page, cell, -0.44, 0.21)
+      const right = await point(page, cell, 0.44, 0.21)
+      // Between piece bases, measure the visible stroke against the same
+      // unpainted tile. Shadows, tile color and selection are present in both frames.
+      let visible = 0, columns = 0
+      for (let x = Math.ceil(left.x); x < right.x; x++) {
+        let changed = 0, contrast = 1
+        for (let y = Math.round(left.y) - 5; y <= Math.round(left.y) + 5; y++) {
+          const a = relativeLuminance(off.rows[y], x * off.channels)
+          const b = relativeLuminance(on.rows[y], x * on.channels)
+          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+          if (ratio > 1.4) changed++
+          contrast = Math.max(contrast, ratio)
+        }
+        if (changed >= 4 && contrast >= 3) visible++
+        columns++
+      }
+      const coverage = visible / columns
+      expect(coverage, cell + ' visible stroke coverage').toBeGreaterThan(solid ? 0.9 : 0.35)
+      if (!solid) expect(coverage, cell + ' dashed gaps').toBeLessThan(0.85)
+    }
+  }
+})
+
+function relativeLuminance(row: Uint8Array, offset: number) {
+  return [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+    const value = row[offset + channel] / 255
+    return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  }, 0)
+}

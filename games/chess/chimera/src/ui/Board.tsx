@@ -11,6 +11,7 @@ import {
 } from "three";
 import { file, inCheck, kingSquare, rank, squareName, unitName } from "../core";
 import type { Kind, State, Unit } from "../core";
+import { frameBoardCamera } from "./boardCamera";
 import { PieceIcon } from "./PieceIcon";
 export interface BoardProps {
   state: State;
@@ -21,6 +22,7 @@ export interface BoardProps {
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
+  preview?: boolean;
   reduced: boolean;
   lang: "ru" | "en";
 }
@@ -272,6 +274,7 @@ function SculptedUnit({
     <group
       ref={group}
       position={[previous.current[0], 0.12, previous.current[1]]}
+      scale={[1.1, 1, 1.1]}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();
@@ -313,18 +316,12 @@ function SculptedUnit({
     </group>
   );
 }
-function CameraFit({ flipped }: { flipped: boolean }) {
+function CameraFit({ flipped, preview }: Pick<BoardProps, "flipped" | "preview">) {
   const { camera, size, invalidate } = useThree();
   useLayoutEffect(() => {
-    camera.position.set(flipped ? -7 : 7, 11, flipped ? -9 : 9);
-    camera.lookAt(0, 0, 0);
-    if ("zoom" in camera) {
-      // The angled board spans more world units horizontally than vertically.
-      camera.zoom = Math.min(size.width / 12.7, size.height / 10.6);
-      camera.updateProjectionMatrix();
-      invalidate();
-    }
-  }, [camera, size, flipped, invalidate]);
+    frameBoardCamera(camera, size.width, size.height, flipped, preview);
+    invalidate();
+  }, [camera, size, flipped, preview, invalidate]);
   return null;
 }
 function EdgeLabel({
@@ -574,7 +571,7 @@ interface BoardMarks {
 function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
-      <CameraFit flipped={props.flipped} />
+      <CameraFit flipped={props.flipped} preview={props.preview} />
       <color attach="background" args={["#ccc2d4"]} />
       <ambientLight intensity={1.25} />
       <directionalLight
@@ -587,6 +584,7 @@ function BoardScene(props: BoardProps & BoardMarks) {
         shadow-camera-top={6}
         shadow-camera-bottom={-6}
         shadow-normalBias={0.03}
+        shadow-intensity={0.55}
       />
       <directionalLight position={[6, 5, -8]} intensity={1.3} color="#a9c7ff" />
       <mesh position={[0, -0.16, 0]} receiveShadow>
@@ -629,10 +627,10 @@ function BoardScene(props: BoardProps & BoardMarks) {
                   : props.selected === at ? "#bc9a57"
                   : props.lastSquares.includes(at) ? "#ba9f59"
                   : (file(at) + rank(at)) % 2
-                    ? "#d8cbdc"
+                    ? "#bba8c4"
                     : "#756781"
               }
-              roughness={0.36}
+              roughness={0.68}
             />
           </mesh>
           {props.targets.includes(at) ? (
@@ -807,7 +805,7 @@ export function Board(props: BoardProps) {
               frameloop="demand"
               orthographic
               shadows
-              camera={{ position: [7, 11, 9], zoom: 50, near: 0.1, far: 80 }}
+              camera={{ near: 0.1, far: 80 }}
               dpr={[1, 1.6]}
             >
               <BoardScene {...props} {...marks} />

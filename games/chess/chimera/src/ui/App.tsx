@@ -904,6 +904,7 @@ export function App() {
               onSelect={() => undefined}
               view="3d"
               flipped={false}
+              preview
               reduced={settings.reduced}
               lang={lang}
             />
