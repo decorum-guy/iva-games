@@ -137,6 +137,20 @@ async function ready(page: Page, view: View) {
     await page.locator('.three-loading').waitFor({ state: 'detached' })
   }
 }
+async function openPosition(page: Page, view: View, state: GameState) {
+  await page.addInitScript(
+    ({ view, state }) => {
+      localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false }))
+      localStorage.setItem(
+        'signal:save:1',
+        JSON.stringify({ state, mode: 'local', color: 'white', level: 1, undo: [] }),
+      )
+    },
+    { view, state },
+  )
+  await page.goto('/')
+  await ready(page, view)
+}
 for (const view of ['2d', '3d'] as const) {
   test(`${view} tutorial source and destination remain visibly marked through every selection`, async ({
     page,
@@ -186,6 +200,54 @@ for (const view of ['2d', '3d'] as const) {
     }
     expect(errors).toEqual([])
   })
+  test(`${view} diagonal link crosses the selected pawn's frame on b3`, async ({ page }, info) => {
+    const state: GameState = {
+      ...createGame(),
+      repetition: {},
+      pieces: [
+        { id: 'wk', kind: 'king', color: 'white', square: square('f1'), virgin: false },
+        { id: 'bk', kind: 'king', color: 'black', square: square('h4'), virgin: false },
+        { id: 'a', kind: 'pawn', color: 'white', square: square('a2'), virgin: false },
+        { id: 'b', kind: 'pawn', color: 'white', square: square('b3'), virgin: false },
+      ],
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openPosition(page, view, state)
+    await click(page, view, 'b3', true)
+    const toggle = page.getByRole('button', { name: 'Связи', exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const off = screenshotPixels(await page.screenshot({ scale: 'css', path: info.outputPath('frame.png') }))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    const on = screenshotPixels(
+      await page.screenshot({ scale: 'css', path: info.outputPath('b3.png') }),
+    )
+
+    // Only count pixels that were the cyan selection frame before enabling the link.
+    const cell = view === '2d'
+      ? (await page.locator('.board2d [data-square="b3"]').boundingBox())!
+      : null
+    const left = cell
+      ? { x: cell.x, y: cell.y + cell.height / 2 }
+      : await point(page, 'b3', -0.5)
+    const bottom = cell
+      ? { x: cell.x + cell.width / 2, y: cell.y + cell.height }
+      : await point(page, 'b3', 0, 0.104, 0.5)
+    let crossed = 0
+    for (let y = Math.ceil(left.y); y < bottom.y; y++) {
+      for (let x = Math.ceil(left.x); x < bottom.x; x++) {
+        const offset = x * off.channels
+        const row = off.rows[y]
+        const wasCyan = row[offset] < 30 &&
+          Math.abs(row[offset + 1] - 187) < 25 && Math.abs(row[offset + 2] - 197) < 25
+        // The warm island stroke reduces blue even when antialiased at phone scale.
+        if (wasCyan && row[offset + 2] - on.rows[y][x * on.channels + 2] > 20) crossed++
+      }
+    }
+    expect(crossed, 'The path must paint over the cyan frame towards a2').toBeGreaterThan(0)
+  })
+
   test(`${view} normal quiet and occupied capture targets contrast on both square colors`, async ({
     page,
   }, info) => {
@@ -212,18 +274,7 @@ for (const view of ['2d', '3d'] as const) {
     }
     for (const to of ['e4', 'e5', 'd7', 'f4'])
       expect(legalMoves(state)).toContainEqual({ from: square('d4'), to: square(to) })
-    await page.addInitScript(
-      ({ view, state }) => {
-        localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false }))
-        localStorage.setItem(
-          'signal:save:1',
-          JSON.stringify({ state, mode: 'local', color: 'white', level: 1, undo: [] }),
-        )
-      },
-      { view, state },
-    )
-    await page.goto('/')
-    await ready(page, view)
+    await openPosition(page, view, state)
     await click(page, view, 'd4', true)
     await assertMarkers(
       page,
@@ -267,12 +318,7 @@ test('3d network toggle paints legible solid and dashed links across both tile c
     ],
   }
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript((state) => {
-    localStorage.setItem('signal:settings:1', JSON.stringify({ view: '3d', sound: false }))
-    localStorage.setItem('signal:save:1', JSON.stringify({ state, mode: 'local', undo: [] }))
-  }, state)
-  await page.goto('/')
-  await ready(page, '3d')
+  await openPosition(page, '3d', state)
   const toggle = page.getByRole('button', { name: 'Связи', exact: true })
   for (const [source, rank] of [['h2', '2'], ['g5', '5']]) {
     const solid = rank === '2'

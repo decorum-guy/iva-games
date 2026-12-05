@@ -296,7 +296,7 @@ function SourceFlag({
     <sprite
       position={at}
       scale={[0.48, 0.48, 1]}
-      renderOrder={3}
+      renderOrder={4}
       onClick={(e) => {
         e.stopPropagation()
         onClick()
@@ -315,7 +315,11 @@ function SourceFlag({
 function SquareMarker({ kind }: { kind: MarkerKind }) {
   const texture = useMarkerTexture(kind)
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.104, 0]} renderOrder={1}>
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.104, 0]}
+      renderOrder={kind === 'selected' || kind === 'source' ? 0 : 3}
+    >
       <planeGeometry args={[0.99, 0.99]} />
       <meshBasicMaterial map={texture} transparent toneMapped={false} depthWrite={false} />
     </mesh>
@@ -488,6 +492,8 @@ function Scene(props: BoardProps) {
             dashed: !linked,
             dashSize: 0.22,
             gapSize: 0.14,
+            // Sort both strokes with the square overlays while retaining depth testing against pieces.
+            transparent: true,
             toneMapped: false,
             depthWrite: false,
           }
