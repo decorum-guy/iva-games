@@ -363,3 +363,75 @@ function relativeLuminance(row: Uint8Array, offset: number) {
     return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
   }, 0)
 }
+
+async function blackPawnTop(page: Page, cell: string) {
+  // Read only the middle of the pawn's crown, above the square overlays.
+  const top = await point(page, cell, 0, 1.9)
+  const bottom = await point(page, cell, 0, 0.96)
+  const frame = screenshotPixels(await page.screenshot({ scale: 'css' }))
+  const x = Math.round(top.x) * frame.channels
+  for (let y = Math.floor(top.y); y <= Math.ceil(bottom.y); y++) {
+    const row = frame.rows[y]
+    if (row[x] < 35 && row[x + 1] < 95 && row[x + 2] > row[x + 1] + 8) return y
+  }
+  return null
+}
+
+test('3d selection keeps the opposing pawn still until its actual move', async ({ page }) => {
+  const state: GameState = {
+    ...createGame(),
+    repetition: {},
+    pieces: [
+      { id: 'wk', kind: 'king', color: 'white', square: square('d1'), virgin: false },
+      { id: 'white-pawn-4', kind: 'pawn', color: 'white', square: square('e2'), virgin: true },
+      { id: 'bk', kind: 'king', color: 'black', square: square('f7'), virgin: false },
+      { id: 'bp', kind: 'pawn', color: 'black', square: square('e6'), virgin: false },
+    ],
+  }
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: start })
+  await openPosition(page, '3d', state)
+  await page.clock.pauseAt(new Date(start.getTime() + 3600000))
+  await page.clock.runFor(400)
+  const resting = await blackPawnTop(page, 'e6')
+  expect(resting).not.toBeNull()
+  for (const cell of ['e6', 'e2']) {
+    await click(page, '3d', cell, true)
+    await page.clock.runFor(160)
+    await expect(page.locator(`.board-access [data-square="${cell}"]`)).toHaveAttribute('aria-pressed', 'true')
+    expect(await blackPawnTop(page, 'e6'), `mid-selection of ${cell}`).toBe(resting)
+    await page.clock.runFor(240)
+    expect(await blackPawnTop(page, 'e6'), `after selecting ${cell}`).toBe(resting)
+  }
+  await click(page, '3d', 'e4')
+  await page.clock.runFor(400)
+  await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
+  await click(page, '3d', 'e6', true)
+  await click(page, '3d', 'e5')
+  await page.clock.runFor(400)
+  await expect(page.locator('.board-access [data-square="e5"] svg')).toHaveCount(1)
+  expect(await blackPawnTop(page, 'e6')).toBeNull()
+  expect(await blackPawnTop(page, 'e5')).not.toBeNull()
+})
+
+for (const density of [1, 2]) {
+  test.describe(`at ${density}x display density`, () => {
+    test.use({ deviceScaleFactor: density })
+    test('3d pieces render at display resolution with antialiasing', async ({ page }, info) => {
+      await openPosition(page, '3d', createGame())
+      const buffer = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const gl = canvas.getContext('webgl2')!
+        const rect = canvas.getBoundingClientRect()
+        return {
+          width: gl.drawingBufferWidth / rect.width,
+          height: gl.drawingBufferHeight / rect.height,
+          antialias: gl.getContextAttributes()?.antialias,
+        }
+      })
+      await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
+      expect(buffer.width).toBeCloseTo(density, 2)
+      expect(buffer.height).toBeCloseTo(density, 2)
+      expect(buffer.antialias).toBe(true)
+    })
+  })
+}

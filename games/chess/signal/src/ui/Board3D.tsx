@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
@@ -33,25 +33,21 @@ function PieceModel({
   piece,
   flipped,
   connected,
-  selected,
   reducedMotion,
   onClick,
 }: {
   piece: Piece
   flipped: boolean
   connected: boolean
-  selected: boolean
   reducedMotion: boolean
   onClick: () => void
 }) {
-  const { invalidate } = useThree()
-  const initialPosition = useRef(ground(piece.square, flipped))
-  const group = useRef<Group>(null),
-    last = useRef(ground(piece.square, flipped)),
-    start = useRef(0),
-    origin = useRef(new Vector3(...last.current))
-  const target = ground(piece.square, flipped)
-  target[1] += selected ? 0.12 : 0
+  const target = useMemo(() => new Vector3(...ground(piece.square, flipped)), [piece.square, flipped])
+  const initialPosition = useRef(target)
+  const group = useRef<Group>(null)
+  const origin = useRef(target.clone())
+  const startedAt = useRef(0)
+  const previousFlip = useRef(flipped)
   const body = piece.color === 'white' ? ivory : ink
   const height =
     piece.kind === 'pawn'
@@ -96,21 +92,24 @@ function PieceModel({
     s.closePath()
     return s
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!group.current) return
-    origin.current.copy(group.current.position)
-    start.current = performance.now()
-    last.current = target
-    invalidate()
-  }, [piece.square, flipped, selected, reducedMotion, invalidate]) // committed geometry only
+    const position = group.current.position
+    if (reducedMotion || flipped !== previousFlip.current) position.copy(target)
+    previousFlip.current = flipped
+    origin.current.copy(position)
+    startedAt.current = performance.now()
+  }, [target, flipped, reducedMotion])
   useFrame(() => {
-    if (!group.current) return
-    const t = reducedMotion ? 1 : Math.min(1, (performance.now() - start.current) / 330),
-      smooth = t * t * (3 - 2 * t)
-    group.current.position.lerpVectors(origin.current, new Vector3(...last.current), smooth)
-    if (t < 1) {
-      group.current.position.y += Math.sin(t * Math.PI) * 0.2
+    const position = group.current?.position
+    if (!position || position.equals(target)) return
+    const t = Math.min(1, (performance.now() - startedAt.current) / 330)
+    if (t === 1) {
+      position.copy(target)
+      return
     }
+    position.lerpVectors(origin.current, target, t * t * (3 - 2 * t))
+    position.y += Math.sin(t * Math.PI) * 0.2
   })
   return (
     <group
@@ -460,7 +459,6 @@ function Scene(props: BoardProps) {
           key={piece.id}
           piece={piece}
           flipped={flipped}
-          selected={selected === piece.square}
           connected={active.includes(piece.id)}
           reducedMotion={reducedMotion}
           onClick={() => onSquare(piece.square)}
@@ -538,7 +536,7 @@ export function Board3D(props: BoardProps & { fallback: () => void }) {
           shadows
           orthographic
           camera={{ position: [0, 12, 7], zoom: 60, near: 0.1, far: 50 }}
-          dpr={1}
+          dpr={[1, 2]}
           gl={{ antialias: true, alpha: false }}
           onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
         >
