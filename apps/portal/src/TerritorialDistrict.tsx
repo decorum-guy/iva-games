@@ -340,10 +340,6 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
           <button type="button" ref={inspectorTab} aria-pressed={panel === 'actions'} onClick={() => { setPanel('actions'); setInspector(panel !== 'actions' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Место', 'Location')}{incoming.length > 0 && <b>{incoming.length}</b>}</button>
           <button type="button" ref={historyTab} aria-pressed={panel === 'history'} onClick={() => { setPanel('history'); setInspector(panel !== 'history' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Ходы', 'Turns')}</button>
         </div>
-        <div className="territory-build-bar" hidden={panel !== 'actions' || !buildTray}>
-          {buildTray && <TerritorialBuildTray view={view} lang={lang} active={buildMode} selection={selection} onChoose={selectBuild}
-            busy={actionBusy} onAction={act} />}
-        </div>
         <div className="territory-panel-scroll" ref={panelScroll} tabIndex={0} aria-label={t('Панель действий и истории', 'Actions and history panel')}>
           <button type="button" className="district-dismiss-inspector" onClick={() => {
             closeInspector();
@@ -359,6 +355,8 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
             {pending && <button type="button" className="button small secondary" disabled={busy} onClick={() => void submit(pending)}>{t('Повторить', 'Retry')}</button>}</div>}
           {loadError && !status && <p className="territory-notice" role="status">{t('Переподключение…', 'Reconnecting…')}</p>}
           <div hidden={panel !== 'actions'}>
+            {buildTray && <TerritorialBuildTray view={view} lang={lang} active={buildMode} selection={selection} onChoose={selectBuild}
+              busy={actionBusy} onAction={act} />}
             {view.outcome && <TerritorialResult view={view} lang={lang}/>}
             {left && <p className="territory-notice">{t('Ваше место ведёт бот.', 'A bot is playing your seat.')}</p>}
             {selection?.kind === 'tile' && selection.id === view.blockedTileId && <div className="territory-blockade"><strong>{t('Производство заблокировано', 'Production blocked')}</strong><p>{blockadeText(view.blockade,view,lang)}</p></div>}

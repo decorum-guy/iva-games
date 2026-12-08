@@ -98,8 +98,11 @@
   .district-table-layout[data-inspector=map]:has(.ta-trade-window:not([hidden]), .ta-offers-panel:not([hidden]), .ta-cards[open]) .territory-panel-scroll { display:none; }
   .district-dismiss-inspector { display:grid; place-items:center; float:right; width:44px; min-height:44px; margin:-9px -8px 0 5px; border-radius:7px; background:transparent; color:var(--dock-ink); }
   .district-table-layout .territory-map-tools .ta-cards>summary,.district-table-layout .territory-map-tools .ta-trade-open { min-height:44px; }
+  .district-table-layout .territory-map-tools .ta-trade-entries { top:auto;bottom:10px;left:103px; }
+  .district-table-layout .territory-map-tools .ta-offer-toggle { top:58px; }
 }
 @media (max-width:360px) {
+  .district-table-layout .ta-trade-entries svg { display:none; }
   .district-table-layout .district-back-label { display:none; }
   .district-table-layout .territory-map-title .back-link { min-width:31px; justify-content:center; }
   .district-table-layout .territory-map-title .back-link .district-back-icon { font-size:1.5rem; }

@@ -10,10 +10,8 @@
 .territory-player-card-count { display:none; }
 .territory-map-first .territory-layout { grid-template-columns:minmax(0,1fr) clamp(292px,25vw,380px); gap:9px; }
 .territory-map-first .territory-panel-scroll { padding:10px; }
-.territory-map-first .territory-inspector { grid-template-areas:'tabs' 'build' 'actions' 'news';grid-template-rows:auto auto minmax(0,1fr) 45px; }
+.territory-map-first .territory-inspector { grid-template-areas:'tabs' 'actions' 'news';grid-template-rows:auto minmax(0,1fr) 45px; }
 .territory-map-first .territory-tabs { grid-area:tabs; }
-.territory-map-first .territory-build-bar { grid-area:build;position:relative;z-index:2;padding:7px 8px 0; }
-.territory-map-first .territory-build-bar .ta-build-tray { margin:0; }
 .territory-map-first .territory-panel-scroll { grid-area:actions; }
 .territory-map-first .territorial-news { grid-area:actions-start / 1 / news-end / -1;position:relative;z-index:1;display:grid;grid-template-rows:minmax(0,1fr) 45px;border:0;background:transparent;pointer-events:none; }
 .territory-map-first .territorial-news > .tn-header { grid-row:2;background:#e5f0f0;border-top:1px solid #bdd3d5;pointer-events:auto; }
@@ -159,10 +157,9 @@
 @media(max-width:620px) {
  .territory-map-first .territory-map-column { position:relative;z-index:3; }
  .territory-map-first .territory-layout { grid-template-rows:minmax(200px,1.7fr) minmax(125px,1fr); }
- .territory-map-first .territory-build-bar { padding:3px 5px 0; }
  .territory-map-first .ta-build-buttons button { min-height:42px; }
  .territory-map-first .territory-tabs button,.territory-map-first .territorial-news :is(.tn-open,.tn-journal-open) { min-height:36px;padding-block:4px; }
- .territory-map-first .territory-inspector { grid-template-rows:auto auto minmax(0,1fr) 37px; }
+ .territory-map-first .territory-inspector { grid-template-rows:auto minmax(0,1fr) 37px; }
  .territory-map-first .territorial-news { grid-template-rows:minmax(0,1fr) 37px; }
  .territory-map-first .territorial-news:has(> .tn-issue) { z-index:9; }
  .territory-map-first .territorial-news > .tn-issue { position:fixed;inset:auto 8px 44px;height:min(65dvh,530px);max-height:none; }

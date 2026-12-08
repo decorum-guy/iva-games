@@ -661,7 +661,9 @@ try {
 
   entry = await open('patrol');
   cardPage = pages[entry.hostIndex];
-  await cardPage.locator('.ta-cards > summary').click();
+  const buildTray = cardPage.getByRole('region', { name: 'Build and buy' });
+  if (!await buildTray.isVisible()) await cardPage.getByRole('button',{name:'Location',exact:true}).click();
+  await buildTray.getByRole('button', { name: 'Dev card', exact: true }).click();
   let bought;
   for (let index = 0; index < 3; index++) {
     const beforeBuy = await view(entry, entry.hostIndex);
@@ -671,6 +673,9 @@ try {
     if (bought.kind !== 'charter') break;
   }
   assert.notEqual(bought.kind, 'charter', 'Fixture should yield an active card within three purchases');
+  const dismissBuild = cardPage.getByRole('button', { name: 'Collapse panel', exact: true });
+  if (await dismissBuild.isVisible()) await dismissBuild.click();
+  await cardPage.locator('.ta-cards > summary').click();
   await expect(cardPage.locator(`[data-card-id="${bought.id}"]`)).toContainText('From your next turn');
   await expect(cardPage.locator(`[data-card-id="${bought.id}"]`).getByRole('button', { name: 'Play card', exact: true })).toHaveCount(0);
   await expect(cardPage.locator('[data-card-id="fixture-card-3"]')).toContainText('Already gives +1 point');
@@ -711,6 +716,9 @@ try {
     await nativeTap(sender, sender.getByRole('button', { name: 'Свернуть сделки', exact: true }));
     await expect(sender.locator('.ta-offers-panel')).toBeHidden();
     await expect(sender.getByRole('button', { name: 'Показать сделки', exact: true })).toContainText('1');
+    for (const name of ['С игроками', 'Показать всю карту', 'На весь экран']) {
+      assert.ok((await touchPoint(sender.getByRole('button', { name, exact: true }))).receivesPointer, `${name} must be touchable`);
+    }
     const roadPoints = [];
     for (const id of [entry.expected.land, entry.expected.sea]) roadPoints.push({ id, ...await tapRoad(sender, id) });
     const afterCollapse = await view(entry, entry.hostIndex);

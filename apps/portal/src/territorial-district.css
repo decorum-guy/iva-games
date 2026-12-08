@@ -73,6 +73,9 @@
 .territory-panel-scroll { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 13px; scrollbar-width: thin; scrollbar-color: #8aacae transparent; scroll-padding: 12px; }
 .territory-notice,.territory-blockade { margin-bottom: 10px; border-left: 3px solid #c59d58; padding: 10px; background: #fff2db; font-size: calc(12px * var(--table-text-scale)); }
 .territory-notice .button { margin-top: 7px; }
+.territory-action-receipt { display: grid; gap: 5px; margin-top: 16px; padding-top: 11px; border-top: 1px solid #c7d8d7; font-size: 12px; }
+.territory-action-receipt small { color: #647b80; font-size: 10px; }
+.territory-action-receipt > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .territory-trade-notice { padding: 7px 9px; background: #dbefe9; margin-bottom: 10px; font-size: 12px; }
 .territory-history { display: grid; gap: 12px; font-size: calc(12px * var(--table-text-scale)); }
 .territory-history-filters { display: flex; flex-wrap: wrap; gap: 5px; }
