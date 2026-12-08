@@ -569,7 +569,8 @@ button {
   display: grid;
   gap: 12px;
 }
-.guest-link p {
+.modal .guest-link > p {
+  color: #536970;
   margin: 0;
 }
 .guest-link input {
