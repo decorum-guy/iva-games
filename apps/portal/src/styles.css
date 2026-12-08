@@ -553,6 +553,52 @@ button {
   width: 100%;
   max-width: 370px;
 }
+.guest-entrance {
+  width: min(100% - 32px, 430px);
+  margin: clamp(72px, 14vh, 132px) auto 48px;
+}
+.guest-entrance .auth-card {
+  margin-top: 24px;
+  width: 100%;
+}
+.guest-entrance .auth-card > .text-button {
+  display: inline-block;
+  margin-top: 16px;
+}
+.guest-link {
+  display: grid;
+  gap: 12px;
+}
+.guest-link p {
+  margin: 0;
+}
+.guest-link input {
+  width: 100%;
+  min-width: 0;
+}
+.guest-link [role="status"]:empty {
+  display: none;
+}
+.room-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guest-workspace {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .guest-workspace .table-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guest-workspace .table-illustration {
+    display: none;
+  }
+  .guest-workspace .table-panel h3,
+  .guest-workspace .table-panel > p {
+    grid-column: 1;
+  }
+}
 .auth-card h2 {
   font-size: 32px;
   letter-spacing: -1.2px;

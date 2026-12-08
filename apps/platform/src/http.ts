@@ -170,6 +170,21 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         if (!session) error('UNAUTHENTICATED', 'Войдите снова', 401);
         service.checkCsrf(session, request.headers['x-csrf-token']);
       }
+      if (method === 'POST' && route === '/room-guest/join') {
+        only(body, ['token', 'displayName']);
+        service.rateLimit(`guest-join:${client}`, 30, 15 * 60_000);
+        const joined = service.joinByGuestLink(session!, body.token, body.displayName);
+        if (!session!.playerId) setCookie(response, cookieValue(request, cookieName)!, joined.expiresAt);
+        send(response, 200, { roomId: joined.roomId }); return;
+      }
+      const guestRoom = service.guestRoom(session?.playerId);
+      if (guestRoom) {
+        const roomPath = `/rooms/${guestRoom}`;
+        const allowed = method === 'GET'
+          ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
+          : [`${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+        if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
+      }
       if (method === 'POST' && route.startsWith('/auth/')) {
         service.rateLimit(`auth:${client}`, 30);
         if (route === '/auth/telegram/start' || route === '/auth/telegram/finish') {
@@ -249,6 +264,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       service.rateLimit(`mutation:${actor}`, 120);
       if (route === '/auth/logout') {
         only(body, []);
+        if (guestRoom) service.leaveGuestLobby(actor, guestRoom);
         service.revokeSession(session.sessionHash);
         clearCookie(response);
         rememberDevice(response, actor, cookieValue(request, deviceCookieName));
@@ -300,6 +316,14 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       } else if (route === '/rooms/history/clear') result = mutate([], () => { service.clearRoomHistory(actor); return { ok: true }; });
       else if (route === '/rooms/history/restore') result = mutate([], () => { service.restoreRoomHistory(actor); return { ok: true }; });
       else if (route === '/rooms') result = mutate(['gameId', 'capacity', 'title', 'settings'], () => ({ room: service.createRoom(actor, body) }));
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/guest-link(\/revoke)?$/))) {
+        const [, id, revoke] = groups;
+        result = mutate([], () => {
+          if (!revoke) return service.createGuestLink(actor, id);
+          service.revokeGuestLink(actor, id);
+          return { ok: true };
+        });
+      }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|transfer-host|leave|cancel|kick|bots|join|start|rematch|invitations|actions)$/))) {
         const [, id, action] = groups;
         if (action === 'ready') result = mutate(['ready', 'expectedRevision'], () => ({ room: service.setReady(actor, id, body) }));

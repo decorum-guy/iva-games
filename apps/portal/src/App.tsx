@@ -23,6 +23,7 @@ import { getSession, PlatformError, request } from "./api";
 import { Auth, readEntrance } from "./Auth";
 import type { Perform } from "./Auth";
 import { TelegramPanel } from "./TelegramPanel";
+import { GuestJoin, GuestRoomLink } from "./RoomGuests";
 import { clearTelegramAttempt } from "./telegramFlow";
 import {
   Avatar,
@@ -63,6 +64,8 @@ const emptySocial: Social = {
 };
 
 const errorCopy: Record<string, [string, string]> = {
+  GUEST_LINK_INVALID: ["Ссылка больше не действует. Попросите хозяина прислать новую.", "This link has expired. Ask the host for a new one."],
+  GUEST_ROOM_ONLY: ["Сначала выйдите из гостевого режима.", "Sign out as a guest to continue."],
   HUMANS_REQUIRED: ["Пригласите второго игрока или откройте практику «Сдвига».", "Invite a second player or open Shift practice."],
   INVALID_TEAMS: ["Проверьте команды: игроков должно быть поровну.", "Check the teams: they need equal numbers of players."],
   INVALID_ROLES: ["Выберите одного штурмана в каждой команде.", "Choose one navigator for each team."],
@@ -306,6 +309,7 @@ export default function App() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [hiddenRoomCount, setHiddenRoomCount] = useState(0);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [guestRoomMissing, setGuestRoomMissing] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [telegram, setTelegram] = useState<TelegramStatus | null>(null);
   const [entrance, setEntrance] = useState(entranceAtLoad);
@@ -317,6 +321,7 @@ export default function App() {
     null,
   );
   const user = session?.user ?? null;
+  const guestRoomId = user?.guestRoomId;
   const verified = Boolean(user?.emailVerified || user?.telegramVerified);
   const cataloguePage = !entrance && (route.page === "home" || route.page === "chess" || route.page === "games") ? route.page : null;
 
@@ -342,6 +347,7 @@ export default function App() {
     const listener = () => {
       setRoute(readRoute());
       setSelectedRoom(null);
+      setGuestRoomMissing(false);
       if (!/^\/(verify|reset(?:-password)?)\/?$/.test(location.pathname) || location.hash.startsWith("#/"))
         setEntrance(null);
     };
@@ -363,6 +369,7 @@ export default function App() {
       let invitationData: { invitations: Invitation[] } = { invitations: [] };
       let telegramData: TelegramStatus | null = null;
       let nextRoom: Room | null = null;
+      let nextGuestRoomMissing = false;
       if (nextSession.user?.emailVerified || nextSession.user?.telegramVerified) {
         [friendData, roomData, invitationData, telegramData] =
           await Promise.all([
@@ -371,22 +378,6 @@ export default function App() {
             request<{ invitations: Invitation[] }>("/invitations"),
             request<TelegramStatus>("/telegram"),
           ]);
-        if (route.roomId) {
-          try {
-            nextRoom = (
-              await request<{ room: Room }>(
-                `/rooms/${encodeURIComponent(route.roomId)}`,
-              )
-            ).room;
-          } catch (error) {
-            if (
-              error instanceof PlatformError &&
-              [403, 404].includes(error.status)
-            ) {
-              if (version === refreshVersion.current) go("rooms");
-            } else throw error;
-          }
-        }
         if (
           route.invitationId &&
           !invitationData.invitations.some(
@@ -408,6 +399,17 @@ export default function App() {
           }
         }
       }
+      if (route.roomId && (nextSession.user?.emailVerified || nextSession.user?.telegramVerified ||
+        nextSession.user?.guestRoomId === route.roomId)) {
+        try {
+          nextRoom = (await request<{ room: Room }>(`/rooms/${encodeURIComponent(route.roomId)}`)).room;
+        } catch (error) {
+          if (error instanceof PlatformError && [403, 404].includes(error.status)) {
+            if (nextSession.user?.guestRoomId) nextGuestRoomMissing = true;
+            else if (version === refreshVersion.current) go("rooms");
+          } else throw error;
+        }
+      }
       if (version !== refreshVersion.current) return;
       const nextPlayerId = nextSession.user?.playerId ?? null;
       if (
@@ -425,6 +427,7 @@ export default function App() {
       setInvitations(invitationData.invitations);
       setTelegram(telegramData);
       setSelectedRoom(nextRoom);
+      setGuestRoomMissing(nextGuestRoomMissing);
       setOffline(false);
       setLoaded(true);
     })();
@@ -527,6 +530,7 @@ export default function App() {
     rooms: t("Мои комнаты", "My rooms"),
     invitations: t("Приглашения", "Invitations"),
     profile: t("Мой профиль", "My profile"),
+    join: t("Вход в комнату", "Join a room"),
   }[route.page];
   useEffect(() => {
     document.title = title === "Iva Games" ? title : `${title} — Iva Games`;
@@ -622,7 +626,7 @@ export default function App() {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      <div className={`portal ${user && !entrance && !cataloguePage && route.page !== "login" ? "signed-in" : ""}`}>
+      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" ? "signed-in" : ""}`}>
         {!cataloguePage && (
           <div className="language-switch" aria-label={t("Язык", "Language")}>
             <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>
@@ -633,7 +637,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {!user && !entrance && !cataloguePage && (
+        {!user && !entrance && !cataloguePage && route.page !== "join" && (
           <nav
             className="guest-games"
             aria-label={t("Разделы игр", "Game collections")}
@@ -646,7 +650,7 @@ export default function App() {
             </PortalLink>
           </nav>
         )}
-        {user && !entrance && !cataloguePage && route.page !== "login" && (
+        {user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && (
           <a
             className="mobile-account"
             href="#/profile"
@@ -696,16 +700,40 @@ export default function App() {
               {t("Повторить", "Retry")}
             </button>
           </div>
+        ) : route.page === "join" ? (
+          <GuestJoin key={route.guestToken} token={route.guestToken ?? ""} user={user} busy={busy} perform={perform} refresh={refresh} />
         ) : cataloguePage ? (
-          <Catalogue page={cataloguePage} games={games} user={user} busy={busy} loading={!loaded} offline={offline}
+          <Catalogue page={cataloguePage} games={games} user={guestRoomId ? null : user} busy={busy} loading={!loaded} offline={offline}
             retry={() => void perform(refresh)}
             onPlay={(game) => {
-              if (!user) go("rooms");
+              if (!user || guestRoomId) go("rooms");
               else if (!verified) go("profile");
               else setCreateGame(game.gameId);
             }}
             onAbout={setGameInfo}
           />
+        ) : user && guestRoomId ? (
+          route.roomId === guestRoomId && selectedRoom ? (
+            <main className={`workspace guest-workspace ${territorialMatch ? "territorial-workspace" : islandMatch ? "district-match-workspace" : ""}`}>
+              <RoomDetail room={selectedRoom} user={user} games={games} friends={[]} invitations={[]}
+                busy={busy} mutate={mutate} perform={perform} refresh={refresh} />
+            </main>
+          ) : route.roomId === guestRoomId && !guestRoomMissing && !offline ? (
+            <div className="loading-page"><Brand /><span className="spinner" /><p>{t("Открываем комнату…", "Opening room…")}</p></div>
+          ) : (
+            <main className="guest-entrance">
+              <Brand />
+              <div className="auth-card">
+                <h2>{route.roomId ? t("Комната недоступна", "Room unavailable") : t("Гостевой вход", "Guest access")}</h2>
+                {!route.roomId && <PortalLink className="button primary wide" href={`/rooms/${guestRoomId}`}>{t("Вернуться в комнату", "Return to room")}</PortalLink>}
+                <button className="button secondary wide" disabled={busy} onClick={() => void perform(async () => {
+                  await request("/auth/logout", {});
+                  await refresh();
+                  go("login");
+                })}>{t("Войти в аккаунт", "Sign in to your account")}</button>
+              </div>
+            </main>
+          )
         ) : !user || entrance || route.page === "login" ? (
           <Auth
             busy={busy}
@@ -1558,7 +1586,7 @@ function RoomDetail({
       !joinedInvitation(invite),
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
-  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} refresh={refresh} /></Suspense>;
+  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === "grand-hotel" && room.matchId && ["playing", "finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner" />}><GrandHotel key={room.matchId} roomId={room.roomId} locale={lang} onExit={() => go("rooms")} /></Suspense>;
   }
@@ -1568,7 +1596,7 @@ function RoomDetail({
   return (
     <section className="room-detail">
       <button className="back-link" onClick={() => go("rooms")}>
-        ‹ {t("Мои комнаты", "My rooms")}
+        ‹ {user.guestRoomId ? t("Назад", "Back") : t("Мои комнаты", "My rooms")}
       </button>
       <div className="room-heading">
         <div>
@@ -1598,14 +1626,13 @@ function RoomDetail({
           <div className="section-title">
             <h3>{t("За столом", "At the table")}</h3>
             {host && openLobby && (
-              <button
-                className="button small secondary"
-                disabled={busy || freeSeats <= 0}
-                onClick={() => setInviteOpen(true)}
-              >
-                <Icon name="plus" size={17} />
-                {t("Пригласить", "Invite")}
-              </button>
+              <div className="room-invite-actions">
+                <button className="button small secondary" disabled={busy || freeSeats <= 0} onClick={() => setInviteOpen(true)}>
+                  <Icon name="plus" size={17} />
+                  {t("Пригласить", "Invite")}
+                </button>
+                <GuestRoomLink key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />
+              </div>
             )}
           </div>
           {room.members.map((member) => (
@@ -1627,7 +1654,7 @@ function RoomDetail({
                     ? `${t("Бот", "Bot")} / ${difficultyLabel(member.controller.difficulty, lang, room.gameId)}`
                     : member.playerId === room.hostPlayerId
                       ? t("Хозяин комнаты", "Room host")
-                      : `@${member.handle}`}
+                      : member.guest ? t("Гость", "Guest") : `@${member.handle}`}
                 </small>
               </div>
               <span
@@ -1650,7 +1677,7 @@ function RoomDetail({
                     •••
                   </summary>
                   <div>
-                    {member.controller.kind === "human" && (
+                    {member.controller.kind === "human" && !member.guest && (
                       <button
                         disabled={busy}
                         onClick={() =>
