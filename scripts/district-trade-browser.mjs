@@ -778,6 +778,11 @@ try {
       if(await sender.getByRole('button',{name:'Показать сделки',exact:true}).isVisible()) await nativeTap(sender,sender.getByRole('button',{name:'Показать сделки',exact:true}));
       await action(sender,sender.locator(`[data-offer-id="${entry.expected.offerId}"]`).getByRole('button',{name:/Обменяться/}));
       outcome=await view(entry,entry.guestIndex);
+    } else {
+      assert.ok(outcome.offers.find(item=>item.id===entry.expected.offerId).declinedAt!==undefined);
+      await expect.poll(async () => (await view(entry, entry.guestIndex)).offerHistory?.find(item => item.id === entry.expected.offerId)?.status,
+        { timeout: 12_000 }).toBe('declined');
+      outcome=await view(entry,entry.guestIndex);
     }
     assert.equal(outcome.offerHistory.find(item => item.id === entry.expected.offerId).status, height === 600 ? 'accepted' : 'declined');
     await expect(receiver.locator('.ta-offers-panel')).toBeHidden();
@@ -814,7 +819,7 @@ try {
     await Promise.all(mobile.map(page => page.goto('about:blank')));
   }
   passed('RU130 mobile offers keep terms and decisions together, collapse without a command, reopen for new offers and free the exact land/sea road touch targets');
-  passed('RU130 mobile trade/cards stay below the active clock, edit quantities by native touch and keep Bank/close reachable after real scrolling');
+  passed('RU130 mobile trade/cards stay below the active clock, edit quantities by native touch and keep close reachable after real scrolling');
   assert.deepEqual(errors, []);
   result.pageErrors = errors.length;
   result.status = 'passed';
@@ -827,6 +832,7 @@ try {
   console.error('Acceptance evidence: ' + harness.directory);
   throw error;
 } finally {
+  await Promise.all(pages.map(page => page.unrouteAll({ behavior: 'ignoreErrors' })));
   releaseHeldRequest?.();
   await Promise.all(contexts.map(context => context.close().catch(() => {})));
   if (browser) await browser.close();

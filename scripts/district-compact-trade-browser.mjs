@@ -184,7 +184,7 @@ try {
   const accept=incoming.getByRole('button',{name:'Accept',exact:true});
   await expect(accept).toBeDisabled();
   await expect(accept).toHaveAccessibleDescription('Missing: 4 Brick');
-  await expect(incoming).not.toContainText('Missing');
+  await expect(incoming.getByText('Missing: 4 Brick', { exact: true })).toBeVisible();
   let submitted=0;
   recipient.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/actions')) submitted++;});
   const hit=await accept.evaluate(el=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;const target=document.elementFromPoint(x,y);return{x,y,visible:target===el||el.contains(target)};});

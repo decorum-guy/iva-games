@@ -395,6 +395,7 @@ function PlayerTrade({ view, lang, busy, onAction, onFeedback, handPick, onOpenT
   const focusAfterClose = useRef(false);
   const awaitingOffer = useRef<{ draft: TradeDraft; knownIds: Set<string> } | null>(null);
   const state = inspectTradeDraft(view, draft);
+  const canOpenBank = bankTradeAvailable(view);
   const hasContent = draft.parentId !== null || stockTotal(draft.give) > 0 || stockTotal(draft.receive) > 0;
   useEffect(() => {
     try { sessionStorage.setItem(storageKey, JSON.stringify(draft)); }
@@ -512,8 +513,8 @@ function PlayerTrade({ view, lang, busy, onAction, onFeedback, handPick, onOpenT
     </div>
     </section>
     <div className="ta-trade-entries">
-      <button type="button" className="ta-bank-open" disabled={busy || sending || !bankTradeAvailable(view)} aria-label={word(lang,'С банком','With bank')} aria-expanded={bankOpen} aria-controls={tradeWindowId}
-        onClick={()=>{setBankOpen(true);setDiscardConfirm(false);}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 8 9-5 9 5H3zm2 3v7m7-7v7m7-7v7M3 21h18"/></svg>{word(lang,'С банком','With bank')}</button>
+      <button type="button" className="ta-bank-open" disabled={!canOpenBank} aria-label={word(lang,'С банком','With bank')} aria-expanded={bankOpen} aria-controls={tradeWindowId}
+        onClick={()=>{onOpenTools?.();setBankOpen(true);setDiscardConfirm(false);}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 8 9-5 9 5H3zm2 3v7m7-7v7m7-7v7M3 21h18"/></svg>{word(lang,'С банком','With bank')}</button>
       <button type="button" ref={newButton} className="ta-trade-open" disabled={sending || !!view.outcome} aria-label={word(lang,'С игроками','With players')} aria-expanded={draft.editing && !bankOpen} aria-controls={tradeWindowId}
         onClick={()=>{setBankOpen(false);if(!draft.editing)edit();}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-4a6 6 0 0 1 12 0v4m2-6a4 4 0 0 1 6 3v3"/></svg>{word(lang,'С игроками','With players')}</button>
     </div>
@@ -523,7 +524,7 @@ function PlayerTrade({ view, lang, busy, onAction, onFeedback, handPick, onOpenT
       closeEditor();
     }}>
       <div className="ta-trade-tabs"><button type="button" aria-pressed={!bankOpen} onClick={() => {setBankOpen(false); if(!draft.editing) edit();}}>{word(lang,'Игроки','Players')}</button>
-        <button type="button" disabled={busy || sending || !bankTradeAvailable(view)} aria-pressed={bankOpen} onClick={() => { setBankOpen(true); setDiscardConfirm(false); }}>{word(lang,'Банк','Bank')}</button>
+        <button type="button" disabled={!canOpenBank} aria-pressed={bankOpen} onClick={() => { setBankOpen(true); setDiscardConfirm(false); }}>{word(lang,'Банк','Bank')}</button>
         {draft.editing && !bankOpen && hasContent && <button type="button" ref={resetButton} className="ta-trade-reset" disabled={sending}
           aria-label={word(lang, 'Удалить черновик', 'Discard draft')} onClick={() => setDiscardConfirm(true)}>{word(lang, 'Сбросить', 'Reset')}</button>}
         <button type="button" className="ta-close" aria-label={word(lang,'Закрыть торговлю','Close trade')} onClick={closeEditor}>×</button></div>
