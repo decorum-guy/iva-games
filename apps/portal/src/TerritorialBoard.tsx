@@ -1,8 +1,10 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import { useId, useEffect, useMemo, useRef, useState } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import type { TerritoryBlockade, TerritoryMap, TerritoryView } from '@iva-games/district/territorial';
 import { coastalHeathForms, distanceToRoad, houseOutline, roadHitLine, coastPath as traceCoast, territoryCoastLoops } from './territorialBoardGeometry';
 import { TerritorialCoast } from './TerritorialCoast';
+import { cameraZoom, rotatePoint } from './territorialCamera';
+import { useTerritorialCamera } from './useTerritorialCamera';
 import './territorial-board.css';
 
 export type BoardSelection = { kind: 'tile' | 'node' | 'edge'; id: string };
@@ -41,7 +43,6 @@ const coastalTerrainPaint = {
 } as const;
 const ownerColors = ['#ca4e37', '#2867a8', '#79498f', '#2c7954'];
 const asPoints = (points: Point[]) => points.map(({ x, y }) => x + ',' + y).join(' ');
-const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 const keyOf = (s: BoardSelection) => s.kind + ':' + s.id;
 
 function TerrainArt({ kind, heathForm }: { kind: Terrain; heathForm: number }) {
@@ -184,12 +185,27 @@ function Port({ resource, angle }: { resource: PortResource; angle?: number }) {
 export function TerritorialBoard({ map, lang, buildings, routes, players, blockedTileId, selection, onSelect, candidates, newsArea, rolledTileIds, highlightedRoadIds, blockade, blockMode, activeEffects = [] }: BoardProps) {
   const ru = lang === 'ru';
   const uid = useId().replace(/:/g, '');
-  const svg = useRef<SVGSVGElement>(null);
-  const gesture = useRef<{ pointerId: number; x: number; y: number; cx: number; cy: number; dragged: boolean } | null>(null);
-  const suppressClick = useRef(false);
-  const [camera, setCamera] = useState({ zoom: 1, cx: .5, cy: .5 });
+  const { svg, camera, viewBox, suppressClick, handleDown, handleMove, finishDrag, moveCamera, reveal, fitBoard } = useTerritorialCamera(map.width, map.height);
+  const artwork = useRef<SVGGElement>(null);
   const [focusKey, setFocusKey] = useState<string>('');
   const [hoverLabel, setHoverLabel] = useState('');
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState(false);
+  useEffect(() => {
+    const changed = () => setFullscreen(document.fullscreenElement === svg.current?.closest('.territory-match'));
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, [svg]);
+  const toggleFullscreen = async () => {
+    const target = svg.current?.closest('.territory-match');
+    if (!target) return;
+    setFullscreenError(false);
+    try {
+      if (document.fullscreenElement === target) await document.exitFullscreen();
+      else await target.requestFullscreen();
+    } catch { setFullscreenError(true); }
+  };
+
   const nodeMap = useMemo(() => new Map(map.nodes.map(node => [node.id,node])), [map.nodes]);
   const ports = useMemo(() => new Map(map.ports.map(port => [port.nodeId,port])), [map.ports]);
   const portAngles = useMemo(() => {
@@ -234,45 +250,9 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
     ru ? 'Производство заблокировано' : 'Production blocked';
   const highlighted = newsArea?.sectorId==='all' ? undefined : map.sectors.find(s=>s.id===newsArea?.sectorId);
   const areaLabel = newsArea && (highlighted || newsArea.sectorId==='all') ? (newsArea.kind==='risk' ? (ru?'Зона риска':'Risk area') : (ru?'Событие произошло':'Event took effect'))+' · '+(highlighted?.name[lang] ?? (ru?'Весь район':'Whole district')) : '';
-  const vw=map.width/camera.zoom, vh=map.height/camera.zoom;
-  const viewBox=[camera.cx*map.width-vw/2,camera.cy*map.height-vh/2,vw,vh].join(' ');
-  const center=(pos:number,zoom:number)=>limit(pos,.5/zoom,1-.5/zoom);
-  const zoomBy=(factor:number)=>setCamera(current=>{
-    const zoom=limit(current.zoom*factor,1,3.6);
-    return {zoom,cx:center(current.cx,zoom),cy:center(current.cy,zoom)};
-  });
   const revealTarget = (item: BoardSelection) => {
     const target = targets.find(target => keyOf(target) === keyOf(item));
-    if (!target) return;
-    setCamera(current => {
-      if (current.zoom === 1) return current;
-      const x = target.x / map.width, y = target.y / map.height;
-      const cx = Math.abs(x - current.cx) > .38 / current.zoom ? center(x, current.zoom) : current.cx;
-      const cy = Math.abs(y - current.cy) > .38 / current.zoom ? center(y, current.zoom) : current.cy;
-      return cx === current.cx && cy === current.cy ? current : { ...current, cx, cy };
-    });
-  };
-  const handleDown=(e:PointerEvent<SVGSVGElement>)=>{
-    if(e.button!==0||!e.isPrimary) return;
-    suppressClick.current=false;
-    gesture.current={pointerId:e.pointerId,x:e.clientX,y:e.clientY,cx:camera.cx,cy:camera.cy,dragged:false};
-  };
-  const handleMove=(e:PointerEvent<SVGSVGElement>)=>{
-    const drag=gesture.current;
-    if(!drag||drag.pointerId!==e.pointerId) return;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.dragged&&Math.hypot(dx,dy)<6) return;
-    drag.dragged=true;
-    suppressClick.current=true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const scale=e.currentTarget.getScreenCTM()?.a;
-    if(!scale) return;
-    setCamera(current=>({...current,cx:center(drag.cx-dx/scale/map.width,current.zoom),cy:center(drag.cy-dy/scale/map.height,current.zoom)}));
-  };
-  const finishDrag=(e:PointerEvent<SVGSVGElement>)=>{
-    if(gesture.current?.pointerId!==e.pointerId) return;
-    if(e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    gesture.current=null;
+    if (target) reveal(target);
   };
   const keys=(event:KeyboardEvent<SVGGElement>, item:BoardSelection)=>{
     if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(item);return;}
@@ -282,7 +262,8 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
     const origin=targets.find(t=>keyOf(t)===keyOf(item))!;
     let nearest:typeof origin|undefined, best=Infinity;
     for(const target of targets){
-      const dx=target.x-origin.x,dy=target.y-origin.y,along=dx*direction[0]+dy*direction[1];
+      const { x: dx, y: dy } = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, camera.angle);
+      const along=dx*direction[0]+dy*direction[1];
       const side=Math.abs(dx*direction[1]-dy*direction[0]);
       if(along<=.01||side>along||blockMode&&(target.kind!=='tile'||!available.has(target.id))) continue;
       const cost=along+side*2;
@@ -305,10 +286,11 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
       'data-board-target':key,onClick:(event:MouseEvent<SVGGElement>)=>{
         if(suppressClick.current || blockMode && item.kind !== 'tile') return;
         let target = item;
-        const transform = svg.current?.getScreenCTM();
-        if (item.kind === 'edge' && transform) {
+        const transform = artwork.current?.getScreenCTM();
+        const point = transform && event.detail !== 0
+          ? new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()) : undefined;
+        if (item.kind === 'edge' && point) {
           // Wide touch strokes can overlap. Choose the nearest visible road, not SVG paint order.
-          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
           let nearest = Infinity;
           for (const [id, hit] of roadHits) {
             const distance = distanceToRoad(point, hit);
@@ -327,16 +309,19 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
   const paint = map.projection === 'regular-hex' ? coastalTerrainPaint : terrainPaint;
   const paintId = (id:string) => uid+'-'+id;
   return <div className={'territorial-board' + (blockMode ? ' tb-block-mode' : '')} data-territory-map={map.id} data-large-board={map.projection === 'regular-hex' || undefined}>
-    <svg ref={svg} className="tb-surface" viewBox={viewBox} aria-label={map.name[lang]} role="group" onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={finishDrag} onPointerCancel={finishDrag} onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)) finishDrag(e);}}
+    <svg ref={svg} className="tb-surface" viewBox={viewBox} aria-label={map.name[lang]} role="group" data-board-zoom={camera.zoom}
+      onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={finishDrag} onPointerCancel={finishDrag}
+      onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)) finishDrag(e);}}
       onKeyDown={event => {
-        if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomBy(1.35); }
-        if (event.key === '-') { event.preventDefault(); zoomBy(1 / 1.35); }
-        if (event.key === 'Home') { event.preventDefault(); setCamera({ zoom: 1, cx: .5, cy: .5 }); }
+        if (event.key === '+' || event.key === '=') { event.preventDefault(); moveCamera(1.35); }
+        if (event.key === '-') { event.preventDefault(); moveCamera(1 / 1.35); }
+        if (event.key === 'Home') { event.preventDefault(); fitBoard(); }
       }}>
       <defs>
         {(Object.keys(terrainPaint) as Terrain[]).map(kind=><linearGradient key={kind} id={paintId(kind)} x2=".45" y2="1"><stop stopColor={paint[kind][0]}/><stop offset="1" stopColor={paint[kind][1]}/></linearGradient>)}
         <pattern id={paintId('swell')} width={unit*84} height={unit*52} patternUnits="userSpaceOnUse"><g transform={'scale('+unit+')'} fill="none" stroke="#b9e8dc" strokeLinecap="round" strokeWidth="1.1" opacity=".31"><path d="M4 13q5-2 12 0m4 0h4M51 39q5-2 11-.4"/></g></pattern>
       </defs>
+      <g ref={artwork} className="tb-artwork" transform={`rotate(${camera.angle} ${camera.x} ${camera.y})`}>
       {map.projection === 'regular-hex' ? <TerritorialCoast loops={coastLoops} unit={unit} id={paintId('coast')}/> : <>
       <rect width={map.width} height={map.height} fill={'url(#'+paintId('swell')+')'}/>
       {[['#367e87',22,4],['#5da7a6',15,1],['#a8cbb1',9,1],['#806d58',6,4],['#e2cca0',4,0]].map(([color,width,dy])=>
@@ -403,13 +388,23 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
           {!b&&<circle className="tb-node-select" r="5.5" strokeWidth="2.3"/>}
         </g>;
       })}
+      </g>
     </svg>
     {areaLabel&&<span className={'tb-area-caption '+newsArea!.kind}>{areaLabel}</span>}
     {hoverLabel&&<span className="tb-tip" aria-hidden="true">{hoverLabel}</span>}
-    <div className="tb-navigation" role="group" aria-label={ru?'Масштаб карты':'Map zoom'}>
-      <button type="button" aria-label={ru?'Уменьшить':'Zoom out'} disabled={camera.zoom===1} onClick={()=>zoomBy(1/1.35)}>−</button>
-      <button type="button" aria-label={ru?'Показать всю карту':'Fit whole map'} onClick={()=>setCamera({zoom:1,cx:.5,cy:.5})}><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg></button>
-      <button type="button" aria-label={ru?'Увеличить':'Zoom in'} disabled={camera.zoom===3.6} onClick={()=>zoomBy(1.35)}>+</button>
+    {fullscreenError && <span className="tb-tip" role="status">{ru ? 'Не удалось открыть весь экран' : 'Could not open fullscreen'}</span>}
+    <div className="tb-navigation" role="group" aria-label={ru?'Управление картой':'Map controls'}>
+      <button type="button" aria-label={ru?'Повернуть карту':'Rotate map'} title={ru?'Поворот · Alt + прокрутка':'Rotate · Alt + scroll'} onClick={()=>moveCamera(1, 60)}>↻</button>
+      <button type="button" aria-label={ru?'Уменьшить':'Zoom out'} disabled={camera.zoom===cameraZoom.min} onClick={()=>moveCamera(1/1.35)}>−</button>
+      <button type="button" aria-label={ru?'Показать всю карту':'Fit whole map'} title={ru?'Показать всю карту':'Fit whole map'} onClick={fitBoard}><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 5h14v10H3zM6 12l3-4 2 3 2-2 2 3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg></button>
+      <button type="button" aria-label={ru?'Увеличить':'Zoom in'} disabled={camera.zoom===cameraZoom.max} onClick={()=>moveCamera(1.35)}>+</button>
+      {document.fullscreenEnabled && <button type="button" onClick={() => void toggleFullscreen()}
+        aria-label={fullscreen ? (ru ? 'Выйти из полноэкранного режима' : 'Exit fullscreen') : (ru ? 'На весь экран' : 'Fullscreen')}
+        title={fullscreen ? (ru ? 'Выйти из полноэкранного режима' : 'Exit fullscreen') : (ru ? 'На весь экран' : 'Fullscreen')}>
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+          <path d={fullscreen ? "M3 8h5V3m9 5h-5V3m-9 9h5v5m9-5h-5v5" : "M8 3H3v5m9-5h5v5M3 12v5h5m9-5v5h-5"} fill="none" stroke="currentColor" strokeWidth="1.8"/>
+        </svg>
+      </button>}
     </div>
   </div>;
 }
