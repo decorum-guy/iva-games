@@ -6,6 +6,8 @@ import { ResourceIcon, ResourceStock, resourceName } from './TerritorialResource
 import { counterDraft, emptyTradeDraft, inspectTradeDraft, missingStock, parseTradeDraft, stockTotal, tradeDraftKey } from './territorialTradeDraft';
 import type { TradeDraft } from './territorialTradeDraft';
 import { TradeStatusIcon } from './TradeStatusIcon';
+import { territorialBuildAction } from './TerritorialContextBuild';
+import {bankTradeAvailable} from './territorialBankAvailable';
 import './territorial-actions.css';
 
 export { ResourceIcon, ResourceStock, resourceName } from './TerritorialResources';
@@ -14,6 +16,7 @@ type Lang = 'ru' | 'en';
 type Props = {
   view: TerritoryView; lang: Lang; selection: BoardSelection | null; busy: boolean;
   onAction: (action: TerritoryAction) => Promise<boolean> | void;
+  onFeedback?: (text: string, anchor: DOMRectReadOnly) => void;
   onShowCouponRoutes?: (couponId: string) => void;
   selectedCouponId?: string | null;
   onOpenTools?: () => void;
@@ -62,22 +65,6 @@ function Cost({ cost, hand, lang, pricing }: { cost: Partial<Stock>; hand: Stock
     {Object.keys(available).length > 0 && <div className="ta-cost-line ta-available"><span>{word(lang, 'В руке', 'In hand')}</span><ResourceStock stock={available} lang={lang} resources={Object.keys(available) as Resource[]} showZero/></div>}
     {stockTotal(shortage) > 0 && <div className="ta-short"><strong>{word(lang, 'Не хватает', 'Missing')}</strong><ResourceStock stock={shortage} lang={lang}/></div>}
   </div>;
-}
-
-function Amounts({ value, onChange, lang, max, label, disabled = false }: {
-  value: Stock; onChange: (next: Stock) => void; lang: Lang; max: Stock; label: string; disabled?: boolean;
-}) {
-  return <fieldset className="ta-amounts" disabled={disabled}><legend>{label}</legend>
-    {RESOURCES.map(resource => <div key={resource} className="ta-pick-cell" data-resource={resource}>
-      <ResourceIcon resource={resource}/><span>{resourceName(resource, lang)}</span>
-      <input type="number" min={0} max={100} inputMode="numeric" aria-label={`${label} · ${resourceName(resource, lang)}`}
-        aria-invalid={value[resource] > max[resource]} value={value[resource]} onChange={event => {
-          const amount = Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0)));
-          onChange({ ...value, [resource]: amount });
-        }}/>
-      <small>{word(lang, 'Есть ', 'Have ')}{max[resource]}</small>
-    </div>)}
-  </fieldset>;
 }
 
 function TradeResources({ value, onChange, lang, max, label, disabled }: {
@@ -188,7 +175,7 @@ function SelectedAction({ view, selection, busy, onAction, lang, selectedCouponI
         <Cost cost={option.cost} hand={view.you.hand} lang={lang} pricing={option.pricing}/>
         {decisions.map(decision => <p key={decision.couponId} className={decision.applies ? 'ta-discount' : 'ta-coupon-reason'}>{couponReasons[decision.reason][ru ? 0 : 1]}</p>)}
         <button type="button" className="ta-primary" disabled={busy || stockTotal(missingStock(view.you.hand, option.cost)) > 0}
-          onClick={() => void onAction(option.kind === 'route' ? { type: 'route', edgeId: option.id } : { type: option.kind, nodeId: option.id })}>{actionName}</button>
+          onClick={() => void onAction(territorialBuildAction(option))}>{actionName}</button>
       </div>;
     })}
     {view.you.protected.includes(id) && <p className="ta-discount">{word(lang, 'Дом защищён.', 'Building protected.')}</p>}
@@ -270,7 +257,7 @@ function BankTrade({ view, lang, busy, onAction, handPick, active }: Props & { a
         <ResourceStock stock={cost} lang={lang}/><small>{word(lang, 'В руке: ', 'In hand: ')}{view.you.hand[give]}</small></div>
         <span className="ta-exchange-sign" aria-hidden="true">⇄</span>
         <div><ResourceChoice lang={lang} value={receive} set={resource => { setReceive(resource); setReceipt(null); }} label={word(lang, 'Получаю', 'I receive')} disabled={busy || sending}/>
-          <ResourceStock stock={{ [receive]: 1 }} lang={lang}/><small>{word(lang, 'В банке: ', 'In bank: ')}{view.bank[receive] >= 2 ? '2+' : view.bank[receive]}</small></div>
+          <ResourceStock stock={{ [receive]: 1 }} lang={lang}/><small>{word(lang, 'В банке: ', 'In bank: ')}{view.bank[receive]}</small></div>
       </div>
       <div className="ta-bank-palette" aria-label={word(lang,'Получаемый ресурс','Requested resource')}>{RESOURCES.map(resource => <button key={resource} type="button"
         disabled={busy || sending || resource === give || view.bank[resource] === 0} aria-pressed={resource === receive} aria-label={word(lang,'Получить ','Receive ') + resourceName(resource,lang)}
@@ -292,7 +279,7 @@ function BankTrade({ view, lang, busy, onAction, handPick, active }: Props & { a
         <span>− <ResourceStock lang={lang} stock={{ [visibleReceipt.give]: visibleReceipt.rate }}/> · + <ResourceStock lang={lang} stock={{ [visibleReceipt.receive]: 1 }}/></span></div>}
       {failed && <p className="ta-feedback" role="status">{word(lang, 'Обмен не подтверждён. Условия сохранены; проверьте сообщение о связи.', 'The exchange was not confirmed. Your terms are kept; check the connection message.')}</p>}
       <details className="ta-bank-stock"><summary>{word(lang, 'Ресурсы банка', 'Bank resources')}</summary>
-        <ResourceStock stock={view.bank} lang={lang} showZero bank/>
+        <ResourceStock stock={view.bank} lang={lang} showZero/>
         <small>{word(lang, '2+ означает: доступно не меньше двух.', '2+ means at least two are available.')}</small>
       </details>
     </div>
@@ -306,9 +293,18 @@ function OfferTerms({ give, receive, lang, author }: { give: Stock; receive: Sto
   </div>;
 }
 
-function OfferCard({ offer, view, lang, busy, onAction, onCounter, onResponse, compact = false }: {
+function TradeAnswer({ name, text, status, onFeedback }: {
+  name: string; text: string; status: 'accept' | 'decline' | 'waiting'; onFeedback: Props['onFeedback'];
+}) {
+  return <button type="button" className="ta-response-info" aria-label={`${name} · ${text}`}
+    onClick={event => onFeedback?.(text, event.currentTarget.getBoundingClientRect())}>
+    <TradeStatusIcon status={status}/>
+  </button>;
+}
+
+function OfferCard({ offer, view, lang, busy, onAction, onFeedback, onCounter, onResponse, compact = false }: {
   offer: TerritoryOffer; view: TerritoryView; lang: Lang; busy: boolean;
-  onAction: Props['onAction']; onCounter: (offer: TerritoryOffer) => void; onResponse?: () => void; compact?: boolean;
+  onAction: Props['onAction']; onFeedback: Props['onFeedback']; onCounter: (offer: TerritoryOffer) => void; onResponse?: () => void; compact?: boolean;
 }) {
   const mine = offer.authorId === view.you.participantId;
   const other = mine ? offer.targetId : offer.authorId;
@@ -316,41 +312,48 @@ function OfferCard({ offer, view, lang, busy, onAction, onCounter, onResponse, c
   const shortage = missingStock(view.you.hand, give);
   const shortageText = stockTotal(shortage) ? `${word(lang,'Не хватает','Missing')}: ${RESOURCES.filter(resource=>shortage[resource]>0).map(resource=>`${shortage[resource]} ${resourceName(resource,lang)}`).join(', ')}` : undefined;
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
   const actionable = view.legal.trade && !busy && !sending;
   const agreed = offer.agreedAt !== undefined;
   const canChoose = mine && agreed && !!offer.groupId;
+  const declined = offer.declinedAt !== undefined;
+  const responseOpen = view.serverNow < Math.min(offer.responseDeadlineAt ?? Infinity, view.deadlineAt ?? Infinity);
   const canAccept = offer.canAccept ?? (stockTotal(shortage) === 0 && offer.unavailableReason !== 'author-resources');
+  const disabledReason = !responseOpen ? word(lang, 'Время ответа истекло.', 'The response window closed.')
+    : shortageText ?? (offer.unavailableReason === 'author-resources'
+      ? word(lang, 'У автора не хватает ресурсов.', 'The sender lacks resources.') : undefined);
   async function respond(type: 'accept' | 'decline' | 'cancel') {
-    setSending(true); setFailed(false);
+    setSending(true);
     try {
-      if (await onAction({ type, offerId: offer.id }) !== true) setFailed(true);
-      else onResponse?.();
-    } catch { setFailed(true); }
+      if (await onAction({ type, offerId: offer.id })) onResponse?.();
+    }
     finally { setSending(false); }
   }
   const name = nameOf(view,other);
   const player = view.players.find(item=>item.participantId===other);
   const identity = <span className="ta-player-dot" style={{background:['#ca4e37','#2867a8','#79498f','#2c7954'][player?.seatIndex ?? 0]}} title={name} aria-label={name}>{(player?.seatIndex ?? 0)+1}</span>;
-  return <article className={`ta-offer${mine ? ' is-outgoing' : ''}`} data-offer-id={offer.id} data-offer-status={agreed ? 'agreed' : 'waiting'} aria-description={shortageText}>
+  return <article className={`ta-offer${mine ? ' is-outgoing' : ''}`} data-offer-id={offer.id} data-offer-status={agreed ? 'agreed' : declined ? 'declined' : 'waiting'} aria-description={shortageText}>
     {!compact && <OfferTerms give={offer.give} receive={offer.receive} lang={lang} author={nameOf(view,offer.authorId)}/>}
     <div className="ta-response-chip">{identity}
       {mine ? canChoose ? <button type="button" className="ta-primary" disabled={!actionable || !canAccept}
         aria-label={`${word(lang,'Обменяться','Trade with')} ${name}`} title={offer.unavailableReason==='inactive-pair' ? word(lang,'Обмен возможен только с активным игроком','Trade with the active player') : word(lang,'Выбрать игрока','Choose player')}
-        onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/></button> : <span role="img" aria-label={word(lang,'Ждём ответа','Awaiting response')}><TradeStatusIcon status="waiting"/></span>
-        : agreed ? <span role="img" aria-label={word(lang,'Согласие отправлено · ждём выбора','Agreed · awaiting selection')}><TradeStatusIcon status="accept"/></span>
-        : <button type="button" className="ta-primary" disabled={!actionable || !canAccept} aria-label={word(lang,'Принять','Accept')} aria-description={shortageText}
-          title={shortageText ?? (offer.unavailableReason==='author-resources' ? word(lang,'У автора не хватает ресурсов','Sender lacks resources') : word(lang,'Принять','Accept'))} onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/></button>}
-      {!mine && <><button type="button" disabled={busy || sending} aria-label={word(lang,'Другие условия','Counteroffer')} title={word(lang,'Другие условия','Counteroffer')} onClick={()=>onCounter(offer)}>↔</button>
-        <button type="button" disabled={!actionable} aria-label={word(lang,'Отклонить','Decline')} title={word(lang,'Отклонить','Decline')} onClick={()=>void respond('decline')}><TradeStatusIcon status="decline"/></button></>}
-      {mine && !offer.groupId && <button type="button" disabled={!actionable} aria-label={word(lang,'Отозвать','Withdraw')} onClick={()=>void respond('cancel')}><TradeStatusIcon status="decline"/></button>}
+        onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/></button>
+        : <TradeAnswer name={name} text={declined ? word(lang,'Отказался','Declined') : word(lang,'Думает','Thinking')} status={declined ? 'decline' : 'waiting'} onFeedback={onFeedback}/>
+        : agreed ? <TradeAnswer name={nameOf(view,view.you.participantId)} text={word(lang,'Согласие отправлено','Agreed')} status="accept" onFeedback={onFeedback}/>
+        : <button type="button" className="ta-primary" disabled={!actionable || !responseOpen || !canAccept} aria-label={word(lang,'Принять','Accept')} aria-description={shortageText}
+          title={shortageText ?? (offer.unavailableReason==='author-resources' ? word(lang,'У автора не хватает ресурсов','Sender lacks resources') : word(lang,'Принять','Accept'))}
+          onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/></button>}
+      {!mine && <><button type="button" disabled={!actionable || !(responseOpen || agreed)} aria-label={word(lang,'Другие условия','Counteroffer')} title={word(lang,'Другие условия','Counteroffer')} onClick={()=>onCounter(offer)}>↔</button>
+        <button type="button" disabled={!actionable || !responseOpen || declined} aria-pressed={declined} aria-label={word(lang,'Отклонить','Decline')} title={word(lang,'Отклонить','Decline')}
+          onClick={()=>void respond('decline')}><TradeStatusIcon status="decline"/></button></>}
+      {mine && !offer.groupId && <button type="button" disabled={!actionable} aria-label={word(lang,'Отозвать','Withdraw')}
+        onClick={()=>void respond('cancel')}><TradeStatusIcon status="decline"/></button>}
     </div>
-    {failed && <p className="ta-feedback" role="status">{word(lang,'Ответ не подтверждён. Повторите.','Response not confirmed. Retry.')}</p>}
+    {!mine && !agreed && disabledReason && <small className="ta-offer-reason">{disabledReason}</small>}
   </article>;
 
 }
 
-function PlayerTrade({ view, lang, busy, onAction, handPick, onOpenTools }: Props) {
+function PlayerTrade({ view, lang, busy, onAction, onFeedback, handPick, onOpenTools }: Props) {
   const own = view.you.participantId;
   const storageKey = tradeDraftKey(view.matchId, own);
   const targets = view.players.filter(player => player.participantId !== own && !player.left);
@@ -491,26 +494,36 @@ function PlayerTrade({ view, lang, busy, onAction, handPick, onOpenTools }: Prop
         const terms = items[0] ?? (view.offerHistory ?? []).find(offer => offer.groupId === key)!;
         const grouped = terms.authorId === own && !!terms.groupId;
         const render = (offer: TerritoryOffer) => <OfferCard key={offer.id} offer={offer} compact={grouped}
-          view={view} lang={lang} busy={busy || sending} onAction={onAction} onCounter={edit} onResponse={() => tradeHeading.current?.focus({ preventScroll: true })}/>;
+          view={view} lang={lang} busy={busy || sending} onAction={onAction} onFeedback={onFeedback} onCounter={edit} onResponse={() => tradeHeading.current?.focus({ preventScroll: true })}/>;
         if (!grouped) return render(terms);
         return <section key={key} className="ta-offer-group" data-group-id={key}>
           <div className="ta-group-heading"><OfferTerms give={terms.give} receive={terms.receive} lang={lang} author={nameOf(view,terms.authorId)}/>{items.length > 0 ? <button type="button" className="ta-group-cancel" disabled={busy || sending} aria-label={word(lang,'Отменить предложение всем','Withdraw offer for everyone')} title={word(lang,'Отменить предложение','Withdraw offer')} onClick={()=>void onAction({type:'cancel',offerId:items[0].id})}><TradeStatusIcon status="decline"/></button> : <span className="ta-group-cancel-space" aria-hidden="true"/>}</div>
-          <div className="ta-response-list">{[...items, ...(view.offerHistory ?? []).filter(offer=>offer.groupId===key && (offer.status==='declined'||offer.status==='replaced'||offer.responseExpired))].sort((a,b)=>(view.players.find(player=>player.participantId===a.targetId)?.seatIndex??0)-(view.players.find(player=>player.participantId===b.targetId)?.seatIndex??0)).map(offer=>items.some(active=>active.id===offer.id) ? render(offer) : <div key={offer.id} className="ta-closed-response"><span className="ta-player-dot" style={{background:['#ca4e37','#2867a8','#79498f','#2c7954'][view.players.find(player=>player.participantId===offer.targetId)?.seatIndex??0]}} title={nameOf(view,offer.targetId)}>{(view.players.find(player=>player.participantId===offer.targetId)?.seatIndex??0)+1}</span><span role="img" aria-label={`${nameOf(view,offer.targetId)} · ${'responseExpired' in offer && offer.responseExpired ? word(lang,'Нет ответа за 10 секунд','No response in 10 seconds') : word(lang,'Нет согласия','Not agreed')}`}><TradeStatusIcon status="decline"/></span></div>)}
+          <div className="ta-response-list">{[...items, ...(view.offerHistory ?? []).filter(offer=>offer.groupId===key && (offer.status==='declined'||offer.status==='replaced'||offer.responseExpired))].sort((a,b)=>(view.players.find(player=>player.participantId===a.targetId)?.seatIndex??0)-(view.players.find(player=>player.participantId===b.targetId)?.seatIndex??0)).map(offer => {
+            if (items.some(active => active.id === offer.id)) return render(offer);
+            const seat = view.players.find(player => player.participantId === offer.targetId)?.seatIndex ?? 0;
+            const name = nameOf(view, offer.targetId);
+            const reply = 'responseExpired' in offer && offer.responseExpired ? word(lang,'Нет ответа','No response') : word(lang,'Отказался','Declined');
+            return <div key={offer.id} className="ta-closed-response"><span className="ta-player-dot" style={{ background: ['#ca4e37','#2867a8','#79498f','#2c7954'][seat] }} title={name}>{seat + 1}</span>
+              <TradeAnswer name={name} text={reply} status="decline" onFeedback={onFeedback}/></div>;
+          })}
           </div>
         </section>;
       })}
     </div>
     </section>
-    <button type="button" ref={newButton} className="ta-trade-open" disabled={sending || !!view.outcome} aria-expanded={draft.editing || bankOpen} aria-controls={tradeWindowId}
-      aria-label={word(lang, hasContent ? 'Продолжить сохранённые условия' : 'Предложить обмен', hasContent ? 'Continue saved terms' : 'Offer a trade')}
-      onClick={() => draft.editing || bankOpen ? closeEditor() : edit()}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4-4m-4 4 4 4"/></svg>{word(lang,'Торговать','Trade')}</button>
+    <div className="ta-trade-entries">
+      <button type="button" className="ta-bank-open" disabled={busy || sending || !bankTradeAvailable(view)} aria-label={word(lang,'С банком','With bank')} aria-expanded={bankOpen} aria-controls={tradeWindowId}
+        onClick={()=>{setBankOpen(true);setDiscardConfirm(false);}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 8 9-5 9 5H3zm2 3v7m7-7v7m7-7v7M3 21h18"/></svg>{word(lang,'С банком','With bank')}</button>
+      <button type="button" ref={newButton} className="ta-trade-open" disabled={sending || !!view.outcome} aria-label={word(lang,'С игроками','With players')} aria-expanded={draft.editing && !bankOpen} aria-controls={tradeWindowId}
+        onClick={()=>{setBankOpen(false);if(!draft.editing)edit();}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-4a6 6 0 0 1 12 0v4m2-6a4 4 0 0 1 6 3v3"/></svg>{word(lang,'С игроками','With players')}</button>
+    </div>
     <div className="ta-trade-window" id={tradeWindowId} hidden={!draft.editing && !bankOpen} onKeyDown={event => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       closeEditor();
     }}>
       <div className="ta-trade-tabs"><button type="button" aria-pressed={!bankOpen} onClick={() => {setBankOpen(false); if(!draft.editing) edit();}}>{word(lang,'Игроки','Players')}</button>
-        <button type="button" aria-pressed={bankOpen} onClick={() => { setBankOpen(true); setDiscardConfirm(false); }}>{word(lang,'Банк','Bank')}</button>
+        <button type="button" disabled={busy || sending || !bankTradeAvailable(view)} aria-pressed={bankOpen} onClick={() => { setBankOpen(true); setDiscardConfirm(false); }}>{word(lang,'Банк','Bank')}</button>
         {draft.editing && !bankOpen && hasContent && <button type="button" ref={resetButton} className="ta-trade-reset" disabled={sending}
           aria-label={word(lang, 'Удалить черновик', 'Discard draft')} onClick={() => setDiscardConfirm(true)}>{word(lang, 'Сбросить', 'Reset')}</button>}
         <button type="button" className="ta-close" aria-label={word(lang,'Закрыть торговлю','Close trade')} onClick={closeEditor}>×</button></div>
@@ -550,10 +563,9 @@ function CardArt({ kind }: { kind: CardKind }) {
   </svg>;
 }
 
-type CardFeedback = CardKind | 'bought' | 'unconfirmed';
+type CardFeedback = CardKind | 'unconfirmed';
 
 function cardFeedbackText(view: TerritoryView, kind: CardFeedback, lang: Lang) {
-  if (kind === 'bought') return word(lang, 'Карта куплена и добавлена в вашу руку.', 'Card bought and added to your hand.');
   if (kind === 'supply') return word(lang, 'Снабжение получено. Две единицы добавлены в руку.', 'Supplies received. Two units were added to your hand.');
   if (kind === 'patrol') return view.pendingBlockade?.actorId === view.you.participantId && view.pendingBlockade.reason === 'patrol'
     ? word(lang, 'Патруль сыгран. Выберите клетку и цель блокады.', 'Patrol played. Choose the blockade tile and target.')
@@ -578,8 +590,7 @@ function TacticalCards({ view, lang, busy, onAction, onOpenTools }: Props) {
   const [feedback, setFeedback] = useState<{ kind: CardFeedback; turn: number } | null>(null);
   const heading = useRef<HTMLElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
-  const cost = view.legal.buyCard, index = lang === 'ru' ? 0 : 1;
-  const shownCost = cost ?? view.legal.buyCardPricing?.total;
+  const index = lang === 'ru' ? 0 : 1;
   const supplyReady = view.bank[first] > 0 && view.bank[second] > 0 && (first !== second || view.bank[first] >= 2);
   const remember = (kind: CardFeedback) => setFeedback({ kind, turn: view.turn });
   const feedbackText = feedback?.turn === view.turn && !view.outcome ? cardFeedbackText(view, feedback.kind, lang) : null;
@@ -613,14 +624,6 @@ function TacticalCards({ view, lang, busy, onAction, onOpenTools }: Props) {
           heading.current?.focus({ preventScroll: true });
         }}>×</button></header>
       <p className="ta-muted">{word(lang, 'Одна активная карта за ход; купленную можно сыграть со следующего своего хода.', 'Play one active card per turn; a purchased card becomes playable on your next turn.')}</p>
-      {shownCost && view.cardsAvailable > 0 && <div className="ta-buy-card"><Cost lang={lang} cost={shownCost} hand={view.you.hand} pricing={view.legal.buyCardPricing}/>
-        {!cost && !view.outcome && <small>{word(lang, 'Купить можно в свой ход после броска.', 'Buy on your turn after rolling.')}</small>}
-        <button type="button" disabled={busy || sending || !cost || stockTotal(missingStock(view.you.hand, shownCost)) > 0} onClick={async () => {
-          setSending(true); setFeedback(null);
-          try { remember(await onAction({ type: 'buy-card' }) === true ? 'bought' : 'unconfirmed'); }
-          catch { remember('unconfirmed'); }
-          finally { setSending(false); }
-        }}>{word(lang, 'Купить карту', 'Buy a card')}</button></div>}
       {view.you.cards.map(card => <article className={`ta-tactic ta-tactic-${card.kind}${card.playable ? ' is-playable' : ''}`} key={card.id} data-card-id={card.id}>
         <header><CardArt kind={card.kind}/><div><h4>{cardNames[card.kind][index]}</h4><span className="ta-card-state">{availability(card)}</span></div></header>
         <p>{cardHelp[card.kind][index]}</p>
@@ -641,12 +644,18 @@ function TacticalCards({ view, lang, busy, onAction, onOpenTools }: Props) {
   </details>;
 }
 
-function Discard({ view, lang, busy, onAction }: Props) {
-  const [stock, setStock] = useState<Stock>(emptyStock);
-  return <section className="ta-form ta-mandatory"><h4>{word(lang, 'Семёрка: верните часть руки', 'Seven: return part of your hand')}</h4>
-    <Amounts lang={lang} value={stock} onChange={setStock} max={view.you.hand} disabled={busy} label={word(lang, 'Верните ресурсы в банк', 'Return resources to the bank')}/>
-    <button type="button" className="ta-primary" disabled={busy || stockTotal(stock) !== view.you.discard || stockTotal(missingStock(view.you.hand, stock)) > 0}
-      onClick={() => void onAction({ type: 'discard', resources: stock })}>{word(lang, 'Вернуть', 'Discard')} {stockTotal(stock)} / {view.you.discard}</button>
+type DiscardDraft = { stock: Stock; undo: (resource: Resource) => void };
+
+function Discard({ view, lang, busy, onAction, draft }: Props & { draft: DiscardDraft }) {
+  const { stock, undo } = draft;
+  const count = stockTotal(stock);
+  return <section className="ta-form ta-mandatory ta-discard"><h4>{word(lang, 'Семёрка · Сброс карт', 'Seven · Discard cards')}</h4>
+    <p>{word(lang, 'Выберите карты из руки. Повторное нажатие отменяет выбор.', 'Tap cards to select them. Tap again to put them back.')}</p>
+    <div className="ta-discard-selection" aria-label={word(lang, 'Выбрано для сброса', 'Selected to discard')}>
+      {count > 0 && <ResourceStock stock={stock} lang={lang} onPick={undo} pickDisabled={busy} pickLabel={word(lang, 'Вернуть в руку', 'Put back')}/>}
+    </div>
+    <button type="button" className="ta-primary" disabled={busy || count !== view.you.discard || stockTotal(missingStock(view.you.hand, stock)) > 0}
+      onClick={() => void onAction({ type: 'discard', resources: stock })}>{word(lang, 'Сбросить', 'Discard')} {count} / {view.you.discard}</button>
   </section>;
 }
 
@@ -673,13 +682,12 @@ export function TerritorialActions(props: Props) {
   return <div className="territorial-actions">
     {mine && view.phase === 'setup-home' && !selection && <p className="ta-action-hint">{word(lang, 'Выберите участок для стартового дома.', 'Choose a site for your starting house.')}</p>}
     {mine && view.phase === 'setup-route' && !selection && <p className="ta-action-hint">{word(lang, 'Выберите дорогу рядом с новым домом.', 'Choose a road beside your new house.')}</p>}
-    {view.phase === 'play' && mine && !selection && <p className="ta-action-hint">{word(lang, 'Выберите участок или путь на карте.', 'Select a site or route on the map.')}</p>}
     {!view.legal.block.length && !view.you.discard && <SelectedAction {...safeProps}/>}
     <Coupons {...safeProps}/>
   </div>;
 }
 
-export function TerritorialMapActions(props: Props) {
+export function TerritorialMapActions(props: Props & { discardDraft: DiscardDraft }) {
   const { view } = props;
   const busy = props.busy || !!view.outcome || !!view.players.find(player => player.participantId === view.you.participantId)?.left;
   const safeProps = {...props,busy};
@@ -706,7 +714,7 @@ export function TerritorialMapActions(props: Props) {
   return <div ref={tools} className={'territory-map-tools territorial-actions' + (mandatory ? ' is-mandatory' : '')}>
     {view.turn > 0 && !view.outcome && <><PlayerTrade key={`${view.matchId}:${view.you.participantId}`} {...safeProps}/><TacticalCards {...safeProps}/></>}
     {mandatory && <div className="ta-map-required">
-      {view.you.discard > 0 ? <Discard key={`${view.matchId}:${view.turn}`} {...safeProps}/> : <Block {...safeProps}/>}
+      {view.you.discard > 0 ? <Discard {...safeProps} draft={props.discardDraft}/> : <Block {...safeProps}/>}
     </div>}
   </div>;
 }

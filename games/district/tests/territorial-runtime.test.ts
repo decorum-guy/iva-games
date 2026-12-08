@@ -8,7 +8,7 @@ import { createDistrictRegistration, DistrictRuntime } from '../src/runtime';
 import { availableZones, newsBoundary, tutorialNews } from '../src/territorial/news';
 import { newsCatalogVersion, newsProfiles } from '../src/territorial/news-catalog';
 import type { NewsStage } from '../src/territorial/news-catalog';
-import { TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE } from '../src/territorial/types';
+import { emptyStock, RESOURCES, TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE } from '../src/territorial/types';
 import type { TerritoryState, TerritoryView } from '../src/territorial/types';
 import type { DistrictView } from '../src/types';
 import { PlatformService } from '../../../apps/platform/src/service';
@@ -57,6 +57,50 @@ function request(key = 'modern'): StartMatchRequest {
 function envelope(view: { revision: number; phaseId: string }, actionId: string, action: Record<string, unknown>): ActionEnvelope {
   return { expectedRevision: view.revision, actionId, payload: { phaseId: view.phaseId, ...action } };
 }
+
+it('pins a custom victory target and turn clock in the match without changing default rooms', async () => {
+  const f = registrationFixture();
+  expect(() => territorySettings({ pointsToWin: 5 })).toThrow();
+  expect(() => territorySettings({ turnSeconds: 1 })).toThrow();
+  const custom = await f.runtime.createMatch({ ...request('clock-custom'), settings: { pointsToWin: 12, turnSeconds: 90 } });
+  const defaults = await f.runtime.createMatch(request('clock-default'));
+  expect(f.read(defaults.matchId).rules.limits).toMatchObject({ target: 10, turnMs: 150_000 });
+  expect(f.read(defaults.matchId).rules).toMatchObject({ stockPerResource: 24 });
+  expect(f.read(defaults.matchId).rules.discardScope).toBeUndefined();
+  f.reopen();
+  expect(await f.view(custom.matchId)).toMatchObject({ goal: 12, deadlineAt: f.clock.now + 90_000,
+    rules: { limits: { target: 12, turnMs: 90_000 } } });
+});
+
+it('serves exact bank quantities and accepts independent discards from the same revision', async () => {
+  const f = registrationFixture();
+  const { matchId } = await f.runtime.createMatch({ ...request('bank'), settings: { newsEffects: 'bonuses', discardScope: 'roller' } });
+  const s = f.read(matchId);
+  expect(s.news.effects).toBe('bonuses');
+  expect((await f.view(matchId)).newsEffects).toBe('bonuses');
+  expect(s.rules.stockPerResource).toBe(19);
+  expect(RESOURCES.map(resource => s.bank[resource])).toEqual([19, 19, 19, 19, 19]);
+  s.phase = 'discard'; s.turn = 3;
+  s.discard = { 'seat-0': 4, 'seat-1': 4 };
+  s.players['seat-0'].hand.wood = 8; s.bank.wood -= 8;
+  s.players['seat-1'].hand.grain = 8; s.bank.grain -= 8;
+  f.write(s);
+  const [first, second] = await Promise.all([f.view(matchId, 'owner'), f.view(matchId, 'guest')]);
+  expect(first.revision).toBe(second.revision);
+  expect(second.activeParticipantId).not.toBe(second.you.participantId);
+  const grain = envelope(second, 'simultaneous-grain', { type: 'discard', resources: { ...emptyStock(), grain: 4 } });
+  const wood = envelope(first, 'simultaneous-wood', { type: 'discard', resources: { ...emptyStock(), wood: 4 } });
+  const offTurn = await f.runtime.applyAction(matchId, 'guest', grain) as TerritoryView;
+  expect(offTurn.you.discard).toBe(0);
+  expect(offTurn.bank.grain).toBe(15);
+  const last = await f.runtime.applyAction(matchId, 'owner', wood) as TerritoryView;
+  expect(last.phase).toBe('block');
+  expect(last.bank.wood).toBe(15);
+  expect(await f.runtime.applyAction(matchId, 'guest', grain)).toEqual(offTurn);
+  expect(f.receiptCount(matchId)).toBe(2);
+  f.reopen();
+  expect((await f.view(matchId)).bank).toMatchObject({ wood: 15, grain: 15 });
+});
 
 describe('Territorial SQLite registration and compatibility', () => {
   it('advertises the current profile while resolving the settings and bot policy of every supported room version', () => {
@@ -308,7 +352,7 @@ describe('SQLite news crash and lost-response acceptance', () => {
 });
 
 describe('Platform territorial room settings', () => {
-  it('round-trips all presets, clears both players’ readiness and freezes the host selection at start', async () => {
+  it('round-trips news and discard settings, clears readiness and freezes the host selection at start', async () => {
     const f = registrationFixture();
     const mail = new MemoryMailbox();
     const service = new PlatformService({ publicOrigin: 'http://district.test', games: [f.registration], mail,
@@ -328,6 +372,7 @@ describe('Platform territorial room settings', () => {
       service.respondFriend(guest, friendship.requestId, 'accept');
       let room = service.createRoom(host, { gameId: 'district', capacity: 3 });
       expect(room.settings.newsPreset).toBe('medium');
+      expect(room.settings.discardScope).toBe('roller');
       const invite = service.invite(host, room.roomId, guest);
       service.acceptInvitation(guest, invite.invitationId);
       room = service.joinRoom(guest, room.roomId);
@@ -336,9 +381,11 @@ describe('Platform territorial room settings', () => {
       expect(() => service.changeSettings(guest,room.roomId,{ expectedRevision: room.revision, settings: { newsPreset: 'easy' } })).toThrow();
       for (const preset of ['easy','medium','hard','very-hard'] as const) {
         for (const user of [host, guest]) service.setReady(user,room.roomId,{ ready: true, expectedRevision: room.revision });
-        room = service.changeSettings(host,room.roomId,{ expectedRevision: room.revision, settings: { ...room.settings, newsPreset: preset } });
+        room = service.changeSettings(host,room.roomId,{ expectedRevision: room.revision, settings: { newsPreset: preset, discardFrom: 11 } });
         const seen = service.getRoom(guest, room.roomId);
         expect(seen.settings.newsPreset).toBe(preset);
+        expect(seen.settings.discardFrom).toBe(11);
+        expect(seen.settings.discardScope).toBe('roller');
         expect(seen.members.filter(member => member.controller.kind === 'human').every(member => !member.ready)).toBe(true);
         expect(seen.members.find(member => member.controller.kind === 'bot')?.ready).toBe(true);
       }
@@ -349,6 +396,7 @@ describe('Platform territorial room settings', () => {
       expect(started).toMatchObject({ state: 'playing', rulesVersion: TERRITORY_RULES, contentVersion: TERRITORY_CONTENT });
       expect(() => service.changeSettings(host,room.roomId,{ expectedRevision: started.revision, settings: { newsPreset: 'easy' } })).toThrow();
       const state = f.read(started.matchId!);
+      expect(state.rules).toMatchObject({ discardScope: 'roller', limits: { handLimit: 10 } });
       expect(state.news.profile).toEqual(newsProfiles['very-hard']);
       expect(state.news.catalog).toHaveLength(25);
       const hostView = await service.matchView(host, room.roomId) as TerritoryView;
@@ -356,6 +404,9 @@ describe('Platform territorial room settings', () => {
       expect(hostView.you.participantId).not.toBe(guestView.you.participantId);
       expect(hostView.preset).toBe('very-hard');
       expect(guestView.preset).toBe(hostView.preset);
+      expect(hostView.rules?.limits.handLimit).toBe(10);
+      f.reopen();
+      expect((await f.view(started.matchId!, host)).rules?.limits.handLimit).toBe(10);
     } finally {
       await service.settle();
       service.close();

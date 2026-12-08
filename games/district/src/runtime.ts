@@ -34,7 +34,14 @@ function resolveLegacyRoomVersion(rulesVersion: string, contentVersion: string) 
 
 function resolveRoomVersion(rulesVersion: string, contentVersion: string) {
   if (rulesVersion === TERRITORY_RULES && contentVersion === TERRITORY_CONTENT) {
-    return { normalizeSettings: territorySettings, botVersion: TERRITORY_BOT };
+    return {
+      normalizeSettings: (input: unknown, savedSettings?: Record<string, unknown>) => {
+        const { discardScope, ...settings } = territorySettings(input);
+        const pinnedScope = savedSettings ? savedSettings.discardScope : discardScope;
+        return { ...settings, ...(pinnedScope === 'roller' ? { discardScope: 'roller' } : {}) };
+      },
+      botVersion: TERRITORY_BOT,
+    };
   }
   return resolveLegacyRoomVersion(rulesVersion, contentVersion);
 }
@@ -302,7 +309,7 @@ export function createDistrictRegistration(options: { databasePath: string; now?
   };
   return {
     ...game, runtime, resolveRoomVersion, ...(options.territorialDefault ? { rulesVersion: TERRITORY_RULES,
-      contentVersion: TERRITORY_CONTENT, normalizeSettings: territorySettings } : {}),
+      contentVersion: TERRITORY_CONTENT, normalizeSettings: (input: unknown) => ({ ...territorySettings(input), discardScope: 'roller' }) } : {}),
     close: () => { territory.close(); legacy.close(); },
   };
 }

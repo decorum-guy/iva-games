@@ -183,6 +183,9 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
+      {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
+        {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />
+      </a>}
       {game.gameId === "grand-hotel" && <a className="library-guest-link" href="/grand-hotel">{t("Попробовать без регистрации", "Try without signing in")} <Icon name="arrow" size={15} /></a>}
     </div>
   </article>;

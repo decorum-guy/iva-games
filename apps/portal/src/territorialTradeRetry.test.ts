@@ -22,5 +22,24 @@ describe('author trade retry after explicit stale rejection',()=>{
  it('stops at phase/turn boundary, deadline, result or identity change',()=>{
   for(const change of [(v:ReturnType<typeof fixture>['next'])=>{v.phaseId+='changed';},(v:ReturnType<typeof fixture>['next'])=>{v.serverNow=v.deadlineAt!;},(v:ReturnType<typeof fixture>['next'])=>{v.outcome={winnerParticipantIds:['a'],reason:'points'};},(v:ReturnType<typeof fixture>['next'])=>{v.you.participantId='b';}]){const{before,next,command}=fixture();change(next);expect(retryTradeCommand(before,command,next)).toBeNull();}
  });
- it('does not retry recipient consent or legacy addressed exchange',()=>{const{before,next,command}=fixture();before.offers[0].authorId='b';expect(retryTradeCommand(before,command,next)).toBeNull();before.offers[0].authorId='a';delete before.offers[0].groupId;expect(retryTradeCommand(before,command,next)).toBeNull();});
+ it('retries an unchanged incoming response after an unrelated revision',()=>{
+  const {before,next,command}=fixture();
+  for (const view of [before,next]) {
+   view.offers[0].authorId='b';
+   view.offers[0].targetId='a';
+   delete view.offers[0].agreedAt;
+  }
+  for (const type of ['accept','decline'] as const) {
+   const incoming={...command,payload:{...command.payload,type}};
+   expect(retryTradeCommand(before,incoming,next)).toEqual({...incoming,expectedRevision:next.revision});
+  }
+  next.offers[0].canAccept=false;
+  expect(retryTradeCommand(before,command,next)).toBeNull();
+  next.offers[0].canAccept=true;
+  next.offers[0].declinedAt=1111;
+  expect(retryTradeCommand(before,command,next)).toBeNull();
+  delete next.offers[0].declinedAt;
+  next.offers[0].responseDeadlineAt=next.serverNow;
+  expect(retryTradeCommand(before,command,next)).toBeNull();
+ });
 });

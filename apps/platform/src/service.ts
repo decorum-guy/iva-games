@@ -593,7 +593,8 @@ export class PlatformService {
     if (capacity < this.occupancy(roomId) || this.participants(roomId).some(p => p.seatIndex >= capacity)) fail('ROOM_FULL', 'Сначала освободите занятые места', 409);
     const title = input.title === undefined ? String(row.title) : textField(input.title, 'title', 1, 60).trim();
     if (!title) fail('INVALID_INPUT', 'Укажите название комнаты');
-    const settings = this.roomGameVersion(game, row).normalizeSettings(input.settings === undefined ? JSON.parse(String(row.settings_json)) : input.settings);
+    const savedSettings = JSON.parse(String(row.settings_json)) as Record<string, unknown>;
+    const settings = this.roomGameVersion(game, row).normalizeSettings(input.settings === undefined ? savedSettings : input.settings, savedSettings);
     game.validateRoom?.(settings, capacity);
     this.run('UPDATE rooms SET capacity=?,title=?,settings_json=? WHERE room_id=?', capacity, title, JSON.stringify(settings), roomId); this.bump(roomId, true);
     return this.roomView(roomId);

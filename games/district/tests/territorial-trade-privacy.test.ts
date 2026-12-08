@@ -15,6 +15,9 @@ function offered(recipientHasBrick: boolean) {
   state.phase='play';state.turn=1;
   grant(state,'wood','author',1);
   grant(state,recipientHasBrick ? 'brick' : 'ore','target',1);
+  // The bank is public. Keep the total economy and all public hand counts
+  // identical while changing who privately holds the requested resource.
+  grant(state,recipientHasBrick ? 'ore' : 'brick','observer',1);
   state=applyTerritory(state,'author',{type:'offer',targetId:'target',
     give:{...emptyStock(),wood:1},receive:{...emptyStock(),brick:1}},1_100);
   return state;

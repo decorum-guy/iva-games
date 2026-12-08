@@ -1,5 +1,5 @@
 /* Keep the map visible and place turn controls beside the hand. */
-.workspace.territorial-workspace:has(.district-table-layout) { background: #e9eee8; }
+.workspace.territorial-workspace:has(.district-table-layout) { overflow:clip; background:#e9eee8; }
 .district-table-layout { --dock-ink:#183f43; --dock-paper:#fdfcf4; --dock-line:#c1cebf; --dock-accent:#225e53; gap:9px; }
 .district-table-layout .territory-top { gap:14px; align-items:center; }
 .district-table-layout .territory-map-title { padding-right:14px; border-color:var(--dock-line); gap:12px; }

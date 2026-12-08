@@ -50,14 +50,13 @@ async function open(entry) {
   return fresh;
 }
 async function openTrade(page) {
-  const toggle = page.getByRole('button', { name: /^(Offer a trade|Continue saved terms)$/ });
+  const toggle = page.getByRole('button', { name: 'With players', exact: true });
   // A restored draft is already open after a reload; the new map control toggles it.
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
   await expect(page.locator('.ta-trade-window')).toBeVisible();
 }
 async function openBank(page) {
-  await openTrade(page);
-  await page.getByRole('button', { name: 'Bank', exact: true }).click();
+  await page.getByRole('button', { name: 'With bank', exact: true }).click();
   const bank = page.locator('.ta-bank');
   await expect(bank).toBeVisible();
   return bank;
@@ -114,7 +113,9 @@ async function enterPlay(entry, index) {
       let remaining = own.you.discard;
       for (const resource of ['grain', 'wool', 'ore', 'wood', 'brick']) {
         const amount = Math.min(remaining, own.you.hand[resource]); remaining -= amount;
-        await pages[slot].getByRole('spinbutton', { name: 'Return resources to the bank · ' + name(resource), exact: true }).fill(String(amount));
+        for (let count = 0; count < amount; count++) {
+          await pages[slot].getByRole('button', { name: 'Set aside · ' + name(resource), exact: true }).click();
+        }
       }
       assert.equal(remaining, 0);
       await action(pages[slot], pages[slot].getByRole('button', { name: `Discard ${own.you.discard} / ${own.you.discard}`, exact: true }));
@@ -255,7 +256,7 @@ try {
   await desktop.screenshot({ path: join(harness.directory, 'trade-editor-1280x720.png') });
   await desktop.keyboard.press('Escape');
   await expect(desktopEditor).toHaveCount(0);
-  await expect(desktop.getByRole('button', { name: 'Offer a trade', exact: true })).toBeFocused();
+  await expect(desktop.getByRole('button', { name: 'With players', exact: true })).toBeFocused();
   result.desktopTrade = desktopLayout;
   passed('compact 1280×720 editor fits all controls, has no zero inputs and supports Escape with focus restored');
 
@@ -279,7 +280,7 @@ try {
   const authorIndex = entry.hostIndex, receiverIndex = entry.guestIndex;
   const author = pages[authorIndex], receiver = pages[receiverIndex];
   await freshQuote(entry);
-  await expect(author.getByRole('img',{name:'Awaiting response',exact:true})).toBeVisible();
+  await expect(author.getByRole('button',{name:/ · Thinking$/})).toBeVisible();
   await expect(receiver.getByRole('button',{name:'Accept',exact:true})).toBeEnabled();
   await receiver.getByRole('button', { name: 'Counteroffer', exact: true }).click();
   await setTradeCount(receiver, 'I give', 'brick', 2);
@@ -326,7 +327,7 @@ try {
   assert.deepEqual(sent.give, stock({ brick: 2 })); assert.deepEqual(sent.receive, stock({ wood: 3 }));
   await receiver.unroute(actionsPattern);
   await expect(editor).toHaveCount(0);
-  await expect(receiver.locator(`[data-offer-id="${sent.id}"][data-offer-status="waiting"]`).getByRole('img',{name:'Awaiting response',exact:true})).toBeVisible();
+  await expect(receiver.locator(`[data-offer-id="${sent.id}"][data-offer-status="waiting"]`).getByRole('button',{name:/ · Thinking$/})).toBeVisible();
   const before = await view(entry, authorIndex);
   await expect(author.locator(`[data-offer-id="${sent.id}"]`).getByRole('button', { name: 'Accept', exact: true })).toBeEnabled();
   const consent = await action(author, author.locator(`[data-offer-id="${sent.id}"]`).getByRole('button', { name: 'Accept', exact: true }));
@@ -418,13 +419,16 @@ try {
 
   entry = await open('trade-draft');
   await action(pages[entry.guestIndex], pages[entry.guestIndex].getByRole('button', { name: 'Decline', exact: true }));
+  for (const page of pages) await expect(page.locator(`[data-offer-id="${entry.expected.offerId}"]`)).toHaveAttribute('data-offer-status', 'declined');
+  await expect.poll(async () => (await view(entry, entry.hostIndex)).offerHistory?.find(offer => offer.id === entry.expected.offerId)?.status,
+    { timeout: 12_000 }).toBe('declined');
   for (const page of pages) {
     await expect(page.locator(`[data-offer-id="${entry.expected.offerId}"]`)).toHaveCount(0);
     await expect(page.locator('.territory-player-trade').filter({hasText:/\S/})).toHaveCount(0);
     await expectTradeHistory(page, /Trade declined/, '· Declined');
   }
   const declined = pages[entry.hostIndex].locator('.ta-closed-response');
-  await expect(declined.getByRole('img', { name: /Not agreed/ })).toBeVisible();
+  await expect(declined.getByRole('button', { name: /Declined/ })).toBeVisible();
   await expect(declined.locator('svg')).toBeVisible();
   passed('declined active offers disappear and the author retains a visible response with history');
   entry = await open('trade-draft');
@@ -466,7 +470,7 @@ try {
   assert.equal(nextTurn.turn, exchanged.turn + 1);
   await expect(receipt).toHaveCount(0);
   await closeTrade(bankPage);
-  await openBank(bankPage);
+  await expect(bankPage.getByRole('button', { name: 'With bank', exact: true })).toBeDisabled();
   await expect(receipt).toHaveCount(0);
   await expectTradeHistory(bankPage, /Bank exchange completed.*Paid:.*Received:/);
   passed('a real bank exchange displays exact payment, expires while open and stays in history after the next turn and reopening');
@@ -758,8 +762,7 @@ try {
     await nativeTap(receiver, receiver.getByRole('button', { name: 'Получаю − Древесина', exact: true }));
     await expect(tradeCount(receiver, 'Получаю', 'wood')).toHaveText('1');
     await receiver.screenshot({ path: join(harness.directory, `trade-editor-ru130-390x${height}.png`) });
-    await nativeTap(receiver, receiver.getByRole('button', { name: 'Банк', exact: true }));
-    await expect(receiver.locator('.ta-bank')).toBeVisible();
+    await expect(receiver.getByRole('button', { name: 'С банком', exact: true })).toBeDisabled();
     await visibleSheet(receiver, '.ta-trade-window', closeTrade);
     await nativeTap(receiver, closeTrade);
     await expect(trade).toBeHidden();

@@ -1,5 +1,5 @@
-import { useId, useEffect, useMemo, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { TerritoryBlockade, TerritoryMap, TerritoryView } from '@iva-games/district/territorial';
 import { coastalHeathForms, distanceToRoad, houseOutline, roadHitLine, coastPath as traceCoast, territoryCoastLoops } from './territorialBoardGeometry';
 import { TerritorialCoast } from './TerritorialCoast';
@@ -19,7 +19,9 @@ interface BoardProps {
   players: { participantId: string; seatIndex: number; displayName: string }[];
   blockedTileId: string | null;
   selection: BoardSelection | null;
-  onSelect: (target: BoardSelection) => void;
+  onSelect: (target: BoardSelection, point?: Point) => void;
+  contextActions?: ReactNode;
+  contextSite?: string;
   candidates?: readonly string[];
   newsArea?: { sectorId: string; kind: 'risk' | 'applied' } | null;
   rolledTileIds?: readonly string[];
@@ -182,11 +184,12 @@ function Port({ resource, angle }: { resource: PortResource; angle?: number }) {
   return <g pointerEvents="none" strokeLinecap="round"><path d="M-1 1 10 6M1-2l11 6" stroke="#765e48" strokeWidth="3"/><path d="m3 0-1 4m4-2-1 4m4-2-1 4" stroke="#d5a873" strokeWidth="2"/><circle cx="12" cy="8" r="5.5" fill={resource?'#265e6b':'#326e80'} stroke="#f3e2b8" strokeWidth="1"/><path d="M12 5v6m-3-3q3 5 6 0m-5-2h4" fill="none" stroke="#fff1cc" strokeWidth="1.15"/></g>;
 }
 
-export function TerritorialBoard({ map, lang, buildings, routes, players, blockedTileId, selection, onSelect, candidates, newsArea, rolledTileIds, highlightedRoadIds, blockade, blockMode, activeEffects = [] }: BoardProps) {
+export function TerritorialBoard({ map, lang, buildings, routes, players, blockedTileId, selection, onSelect, contextActions, contextSite, candidates, newsArea, rolledTileIds, highlightedRoadIds, blockade, blockMode, activeEffects = [] }: BoardProps) {
   const ru = lang === 'ru';
   const uid = useId().replace(/:/g, '');
   const { svg, camera, viewBox, suppressClick, handleDown, handleMove, finishDrag, moveCamera, reveal, fitBoard } = useTerritorialCamera(map.width, map.height);
   const artwork = useRef<SVGGElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [focusKey, setFocusKey] = useState<string>('');
   const [hoverLabel, setHoverLabel] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
@@ -238,6 +241,47 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
     ...edges.map(edge=>({kind:'edge' as const,id:edge.id,x:(edge.start.x+edge.end.x)/2,y:(edge.start.y+edge.end.y)/2})),
     ...tiles.map(tile=>({kind:'tile' as const,id:tile.id,x:tile.x,y:tile.y}))
   ],[map.nodes,edges,tiles]);
+  const anchor = contextActions && selection ? targets.find(item => keyOf(item) === keyOf(selection)) : undefined;
+  useLayoutEffect(() => {
+    const popup = menu.current, surface = svg.current;
+    if (!popup || !surface || !anchor) return;
+    const board = popup.parentElement!;
+    const toolbar = board.closest('.territory-map-shell')?.querySelector('.territory-map-tools');
+    const controls = [board.querySelector('.tb-navigation'), toolbar?.querySelector('.ta-trade-entries'),
+      toolbar?.querySelector('.ta-cards > summary')];
+    const position = () => {
+      const matrix = artwork.current?.getScreenCTM();
+      if (!matrix) return;
+      const bounds = surface.getBoundingClientRect();
+      const point = new DOMPoint(anchor.x, anchor.y).matrixTransform(matrix);
+      const x = point.x - bounds.left, y = point.y - bounds.top;
+      const visible = x >= 0 && x <= bounds.width && y >= 0 && y <= bounds.height;
+      popup.style.visibility = visible ? 'visible' : 'hidden';
+      if (!visible) return;
+      const { offsetWidth: width, offsetHeight: height } = popup;
+      const center = Math.max(width / 2 + 5, Math.min(bounds.width - width / 2 - 5, x));
+      const aboveTop = y - height - 11, belowTop = y + 11;
+      const overlapsControl = (top: number) => controls.some(control => {
+        if (!control || getComputedStyle(control).visibility === 'hidden') return false;
+        const rect = control.getBoundingClientRect();
+        return rect.width > 0 && bounds.left + center - width / 2 < rect.right && bounds.left + center + width / 2 > rect.left &&
+          bounds.top + top < rect.bottom && bounds.top + top + height > rect.top;
+      });
+      const above = (aboveTop >= 5 && !overlapsControl(aboveTop)) ||
+        (belowTop + height > bounds.height - 5 || overlapsControl(belowTop));
+      const top = Math.max(5, Math.min(bounds.height - height - 5, above ? aboveTop : belowTop));
+      popup.style.left = `${center}px`;
+      popup.style.top = `${top}px`;
+      popup.style.setProperty('--context-tip', `${Math.max(9, Math.min(width - 9, width / 2 + x - center))}px`);
+      popup.dataset.side = above ? 'above' : 'below';
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(surface);
+    observer.observe(popup);
+    controls.forEach(control => { if (control) observer.observe(control); });
+    return () => observer.disconnect();
+  }, [anchor, camera.angle, svg, viewBox]);
   const seats = new Map(players.map(p=>[p.participantId,p]));
   const sectors = new Map(map.sectors.map(s=>[s.id,s.name[lang]]));
   const colorFor = (ownerId:string) => ownerColors[(seats.get(ownerId)?.seatIndex ?? 0)%ownerColors.length];
@@ -297,7 +341,7 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
             if (distance < nearest) { nearest = distance; target = { kind: 'edge', id }; }
           }
         }
-        setFocusKey(keyOf(target));onSelect(target);
+        setFocusKey(keyOf(target));onSelect(target, point);
       },
       onKeyDown:(e:KeyboardEvent<SVGGElement>)=>keys(e,item),onFocus:(event:FocusEvent<SVGGElement>)=>{
         setFocusKey(key);setHoverLabel(label);
@@ -386,10 +430,12 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
           {b&&<path d={houseOutline(b.level)} className="tb-house-hit"/>}{port&&<Port resource={port.resource} angle={portAngles.get(node.id)}/>}
           {b?<House level={b.level} color={colorFor(b.ownerId)} seat={seat?.seatIndex??0}/>:<circle r="1.8" fill="#f2e5c1" stroke="#627166" strokeWidth=".8"/>}
           {!b&&<circle className="tb-node-select" r="5.5" strokeWidth="2.3"/>}
+          {node.id === contextSite && <circle className="tb-context-site" r="7" aria-hidden="true"/>}
         </g>;
       })}
       </g>
     </svg>
+    {anchor && <div className="tb-context" ref={menu}>{contextActions}</div>}
     {areaLabel&&<span className={'tb-area-caption '+newsArea!.kind}>{areaLabel}</span>}
     {hoverLabel&&<span className="tb-tip" aria-hidden="true">{hoverLabel}</span>}
     {fullscreenError && <span className="tb-tip" role="status">{ru ? 'Не удалось открыть весь экран' : 'Could not open fullscreen'}</span>}

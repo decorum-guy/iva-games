@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import { advanceTutorial, createTutorial, startTutorialThreat, tutorialFrame } from "@iva-games/district/territorial";
+import { advanceTutorial, createTutorial, emptyStock, RESOURCES, startTutorialThreat, tutorialFrame } from "@iva-games/district/territorial";
 import type { Resource, Stock, TerritoryAction, TerritoryView } from "@iva-games/district/territorial";
 import { PlatformError, request } from "./api";
 import { retryTradeCommand } from "./territorialTradeRetry";
 import { go } from "./navigation";
-import { practiceLink } from "./TerritorialLobby";
 import { districtBotName } from "./districtCopy";
 import { Icon, Modal, useLanguage } from "./ui";
 import type { Language, Room } from "./types";
@@ -13,6 +12,10 @@ import { TerritorialBoard } from "./TerritorialBoard";
 import type { BoardSelection } from "./TerritorialBoard";
 import { TerritorialNews, territorialNewsArea } from "./TerritorialNews";
 import { TerritorialActions, TerritorialMapActions, ResourceStock } from "./TerritorialActions";
+import { stockTotal } from "./territorialTradeDraft";
+import { buildTargets, TerritorialBuildTray } from "./TerritorialBuildTray";
+import type { BuildChoice } from "./TerritorialBuildTray";
+import { contextBuildOptions, territorialBuildAction, TerritorialContextBuild } from "./TerritorialContextBuild";
 import { TerritorialHistory, TerritorialResult, TerritorialRoll, TerritorialTurn, blockadeText, historyTitle, playerName } from "./TerritorialFeedback";
 import { TerritorialIncomeMotion } from "./TerritorialMotion";
 import { TerritorialSettings } from "./TerritorialSettings";
@@ -25,18 +28,51 @@ import "./district-table-layout.css";
 const colors = ["#ca4e37", "#2867a8", "#79498f", "#2c7954"];
 type Pending = { actionId: string; expectedRevision: number; payload: TerritoryAction & { phaseId: string } };
 type T = ReturnType<typeof useLanguage>["t"];
+type Feedback = { text: string; x: number; y: number };
+
+function actionFeedback(action: TerritoryAction, view: TerritoryView, t: T) {
+  switch (action.type) {
+    case 'place': case 'settle': return t('Дом построен', 'House built');
+    case 'route': return view.map.edges.find(edge => edge.id === action.edgeId)?.kind === 'sea'
+      ? t('Морской путь проложен', 'Sea lane built') : t('Дорога построена', 'Road built');
+    case 'upgrade': return t('Дом улучшен', 'House upgraded');
+    case 'protect': return t('Дом защищён', 'House protected');
+    case 'block': return t('Блокада перенесена', 'Blockade moved');
+    case 'discard': return t('Карты возвращены в банк', 'Cards returned to the bank');
+    case 'bank': return t('Обмен с банком выполнен', 'Bank exchange complete');
+    case 'buy-card': return t('Карта куплена', 'Card bought');
+    case 'play-card': return t('Карта сыграна', 'Card played');
+    case 'offer': return t('Предложение отправлено', 'Offer sent');
+    case 'accept': return view.offers.some(offer => offer.id === action.offerId)
+      ? t('Согласие отправлено', 'Agreed') : t('Обмен выполнен', 'Trade complete');
+    case 'decline': return t('Вы отказались', 'Declined');
+    case 'cancel': return t('Предложение снято', 'Offer withdrawn');
+    default: return null;
+  }
+}
 
 export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () => Promise<void> }) {
   const { t, lang, setLanguage } = useLanguage();
+  const offerNotices = {
+    'offer-closed': t('Предложение уже закрыто.', 'This offer has closed.'),
+    'offer-shortage': t('Для обмена не хватает ресурсов.', 'There are not enough resources to trade.'),
+    'offer-changed': t('Ответ изменился. Проверьте предложение.', 'The response changed. Review the offer.'),
+  };
   const [snapshot, setView] = useState<TerritoryView | null>(null);
   const latest = useRef<TerritoryView | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const loading = useRef(false);
-  const [status, setStatus] = useState<"retry" | "changed" | "invalid" | null>(null);
+  const [status, setStatus] = useState<"retry" | "changed" | "invalid" | "offer-closed" | "offer-shortage" | "offer-changed" | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [selection, setSelection] = useState<BoardSelection | null>(null);
+  const [mapPick, setMapPick] = useState<{ phaseId: string; point?: { x: number; y: number } } | null>(null);
+  const [feedback, setFeedback] = useState<(Feedback & { id: number }) | null>(null);
+  const feedbackId = useRef(0);
+  const actionAnchor = useRef<DOMRectReadOnly | null>(null);
+  const [discard, setDiscard] = useState<{ key: string; stock: Stock } | null>(null);
+  const [buildChoice, setBuildChoice] = useState<{ kind: BuildChoice; phaseId: string } | null>(null);
   const [newsChoice, setNewsChoice] = useState<{ issue: string; id: string | null } | null>(null);
   const [selectedCouponId, setSelectedCouponId] = useState<string | null>(null);
   const [panel, setPanel] = useState<'actions' | 'history'>('actions');
@@ -54,6 +90,18 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   const [preferences, setPreferences] = useTerritorialPreferences();
   const audio = useTerritorialAudio(snapshot, preferences.sound);
   const active = useRef(true);
+  function showFeedback(text: string, rect: DOMRectReadOnly | null = actionAnchor.current) {
+    if (!rect?.width || !rect.height) return;
+    const margin = Math.min(118, window.innerWidth / 2);
+    setFeedback({ id: ++feedbackId.current, text,
+      x: Math.max(margin, Math.min(window.innerWidth - margin, rect.left + rect.width / 2)),
+      y: rect.top >= 58 ? rect.top - 5 : rect.bottom + 42 });
+  }
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 1450);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
   const accept = useCallback((next: TerritoryView) => {
     const previous = latest.current;
     if (!active.current || previous && (previous.revision > next.revision ||
@@ -98,7 +146,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
     if (!preferences.shortcuts) return;
     function keydown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true],dialog')) return;
-      if (event.key === 'Escape') { setSelection(null); setSelectedCouponId(null); closeInspector(); }
+      if (event.key === 'Escape') { setSelection(null); setSelectedCouponId(null); setBuildChoice(null); setMapPick(null); closeInspector(); }
       if (event.key.toLowerCase() === 'h' || event.key.toLowerCase() === 'р') { event.preventDefault(); setPanel('history'); setInspector('tab'); }
       if (event.key.toLowerCase() === 'g' || event.key.toLowerCase() === 'п') { event.preventDefault(); setPanel('actions'); setInspector('tab'); }
     }
@@ -110,6 +158,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
     if (sending.current) return false;
     sending.current = true; setBusy(true); setStatus(null);
     const original = latest.current;
+    const anchor = actionAnchor.current;
     let current = command;
     try {
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -120,6 +169,9 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
             setSelection(null);
             closeInspector();
           }
+          const message = actionFeedback(current.payload, result.view, t);
+          if (message) showFeedback(message, anchor);
+          if (current.payload.type === "play-card") setBuildChoice(null);
           if (current.payload.type === "leave") { go("rooms"); return true; }
           if (result.view.outcome) void refresh().catch(() => {}); else void load();
           return true;
@@ -138,7 +190,20 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
       return false;
     } catch (error) {
       if (error instanceof PlatformError && error.status > 0 && error.status < 500) {
-        setPending(null); setStatus(error.status === 409 ? "changed" : "invalid"); void load();
+        const action = current.payload;
+        const offerId = 'offerId' in action ? action.offerId : action.type === 'offer' ? action.parentId : undefined;
+        const view = latest.current;
+        const offer = view?.offers.find(item => item.id === offerId);
+        const replyWindowClosed = offer && view && offer.targetId === view.you.participantId &&
+          (action.type !== 'offer' || offer.agreedAt === undefined) && view.serverNow >= (offer.responseDeadlineAt ?? Infinity);
+        const offerStatus = offerId && view ? (!offer || view.phaseId !== action.phaseId ||
+          replyWindowClosed
+          ? 'offer-closed' : action.type === 'accept' && offer.unavailableReason
+            ? offer.unavailableReason === 'inactive-pair' ? 'offer-changed' : 'offer-shortage' : 'offer-changed') : null;
+        setPending(null);
+        setStatus(offerStatus ?? (error.status === 409 ? 'changed' : 'invalid'));
+        if (offerStatus) showFeedback(offerNotices[offerStatus], anchor);
+        void load();
       } else { setPending(current); setStatus("retry"); }
       return false;
     } finally { sending.current = false; setBusy(false); }
@@ -153,6 +218,8 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
     setSelection(target); setPanel('actions'); setInspector(block?.length ? 'closed' : 'map');
   };
   function showCoupon(id: string) {
+    setMapPick(null);
+    setBuildChoice(null);
     setSelectedCouponId(id); setPanel('actions'); setInspector('map');
     const first = latest.current?.legal.couponRoutes?.[id]?.[0];
     if (first) setSelection({ kind: 'edge', id: first });
@@ -170,19 +237,57 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
   const automaticNews = view.threats.at(-1) ?? (view.news.at(-1)?.round === view.round ? view.news.at(-1) : undefined);
   const news = hasNewsChoice ? view.news.find(item => item.messageId === newsChoice.id) ?? view.threats.find(item => item.messageId === newsChoice.id) : automaticNews;
   const selectNews = (id: string | null) => setNewsChoice({ issue: currentIssue, id });
-  const candidates = view.legal.block.length ? view.legal.block.map(item => item.tileId) : view.legal.options.map(item => item.id);
+  const buildMode = buildChoice?.phaseId === view.phaseId ? buildChoice.kind : null;
+  const buildTray = !view.outcome && !left && !view.phase.startsWith('setup') && !view.you.discard && !view.legal.block.length;
+  const discardKey = `${view.matchId}:${view.turn}:${view.you.participantId}`;
+  const choosingDiscard = view.you.discard > 0 && !left && !view.outcome;
+  const staged = choosingDiscard && discard?.key === discardKey ? discard.stock : emptyStock();
+  const shownHand = Object.fromEntries(RESOURCES.map(resource => [resource, view.you.hand[resource] - staged[resource]])) as Stock;
+  const actionBusy = busy || Boolean(pending) || loadError || Boolean(left);
+  const changeDiscard = (resource: Resource, change: 1 | -1) => {
+    if (!choosingDiscard || actionBusy) return;
+    setDiscard(previous => {
+      const stock = previous?.key === discardKey ? previous.stock : emptyStock();
+      const amount = stock[resource] + change;
+      if (amount < 0 || amount > view.you.hand[resource] || stockTotal(stock) + change > view.you.discard) return previous;
+      return { key: discardKey, stock: { ...stock, [resource]: amount } };
+    });
+  };
+  const buildOptions = buildMode ? buildTargets(view, buildMode) : view.legal.options;
+  const candidates = view.legal.block.length ? view.legal.block.map(item => item.tileId) : buildOptions.map(item => item.id);
+  const popupOptions = selection && mapPick?.phaseId === view.phaseId
+    ? contextBuildOptions(view, selection, mapPick.point, buildOptions, !buildMode) : [];
+  const selectBuild = (kind: BuildChoice) => {
+    setBuildChoice(buildMode === kind ? null : { kind, phaseId: view.phaseId });
+    setMapPick(null);
+    setSelection(null); setSelectedCouponId(null);
+    panelScroll.current?.scrollTo({ top: 0 });
+  };
+  const chooseBoard = (target: BoardSelection, point?: { x: number; y: number }) => {
+    if (buildMode && (buildMode === 'card' || !candidates.includes(target.id))) {
+      showFeedback(buildMode === 'card' ? t('Купите карту в панели стройки', 'Buy the card in the build panel')
+        : t('Выберите подсвеченное место', 'Choose a highlighted spot'));
+      return;
+    }
+    choose(target);
+    setMapPick({ phaseId: view.phaseId, point });
+  };
+  const inspectBoard = (target: BoardSelection) => { setBuildChoice(null); setMapPick(null); choose(target); };
   const couponRoads = selectedCouponId ? view.legal.couponRoutes?.[selectedCouponId] ?? [] : [];
   const ownClosed = [...(view.offerHistory ?? [])].reverse()[0];
   const incoming = view.offers.filter(offer => offer.targetId === view.you.participantId);
+  const bank = <section className="territory-bank" aria-label={t('Банк ресурсов', 'Resource bank')}>
+    <strong>{t('Банк', 'Bank')}</strong><ResourceStock stock={view.bank} lang={lang} showZero/>
+  </section>;
   const receipt = [...(view.history ?? [])].reverse().find(entry => !['end','distribution'].includes(entry.kind));
   const mandatory = view.you.discard > 0 || view.legal.block.length > 0;
-  const actionBusy = busy || Boolean(pending) || loadError || Boolean(left);
   const canRoll = view.legal.roll && !left && !view.outcome;
   const canEnd = view.legal.end && !left && !view.outcome;
   const showRoll = Boolean(view.latestRoll || view.lastRoll);
   const classes = 'territory-match territory-map-first district-table-layout' + (preferences.reduceMotion ? ' territory-reduce-motion' : '') + (preferences.compactPanels ? ' territory-compact' : '') + (preferences.highContrast ? ' territory-contrast' : '');
   return <section ref={tableRef} className={classes} style={{ '--table-text-scale': preferences.textSize / 100 } as CSSProperties}
     data-inspector={mandatory ? 'closed' : status ? 'tab' : inspector}
+    onClickCapture={event => { actionAnchor.current = (event.target instanceof Element ? event.target.closest('button,[role="button"]') : null)?.getBoundingClientRect() ?? null; }}
     aria-label={t("Территориальная партия Района", "District territorial match")}>
     <header className="territory-top">
       <div className="territory-map-title"><button className="back-link" aria-label={t("Комнаты", "Rooms")} onClick={() => go("rooms")}><span className="district-back-icon" aria-hidden="true">‹</span><span className="district-back-label">{t("Комнаты", "Rooms")}</span></button><div><p className="district-table-name">{t("Район", "District")}</p><h2>{view.map.name[lang]}</h2></div></div>
@@ -192,22 +297,37 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
         {!view.outcome && !left && <button type="button" className="territory-concede" onClick={() => setLeave(true)}>{t("Сдаться", "Concede")}</button>}
       </div>
     </header>
-    <div className="territory-statusbar" data-has-roll={showRoll}>
+    <div className="territory-statusbar" data-has-roll={showRoll || view.turn > 0}>
       <TerritorialTurn view={view} lang={lang}/>
-      {showRoll && <TerritorialRoll view={view} lang={lang} onSelect={choose}/>}
+      {(showRoll || view.turn > 0) && <TerritorialRoll view={view} lang={lang} onSelect={inspectBoard} bank={bank}/>}
     </div>
     <div className="territory-layout">
       <div className="territory-map-column">
         <div className="territory-map-shell"><TerritorialBoard map={view.map} buildings={view.buildings} routes={view.routes} players={view.players} lang={lang}
-          blockedTileId={view.blockedTileId} blockade={view.blockade} selection={selection} onSelect={choose} candidates={candidates}
-          rolledTileIds={view.latestRoll?.triggeredTileIds} highlightedRoadIds={couponRoads} newsArea={territorialNewsArea(news)} blockMode={view.legal.block.length > 0} activeEffects={view.activeEffects}/>
-          <TerritorialMapActions view={view} lang={lang} selection={selection} busy={busy || Boolean(pending) || loadError || Boolean(left)} onAction={act} handPick={handPick} onOpenTools={closeInspector}/>
+          blockedTileId={view.blockedTileId} blockade={view.blockade} selection={selection} onSelect={chooseBoard} candidates={candidates}
+          rolledTileIds={view.latestRoll?.triggeredTileIds} highlightedRoadIds={couponRoads} newsArea={territorialNewsArea(news)} blockMode={view.legal.block.length > 0} activeEffects={view.activeEffects}
+          contextSite={selection?.kind === 'edge' ? popupOptions.find(option => option.kind === 'settle')?.id : undefined}
+          contextActions={popupOptions.length > 0 && <TerritorialContextBuild view={view} options={popupOptions} lang={lang} busy={actionBusy}
+            onBuild={async option => {
+              if (await act(territorialBuildAction(option))) { setMapPick(null); setSelection(null); }
+            }}/>} />
+          <TerritorialMapActions view={view} lang={lang} selection={selection} busy={actionBusy} onAction={act} handPick={handPick} onFeedback={showFeedback} onOpenTools={closeInspector}
+            discardDraft={{ stock: staged, undo: resource => changeDiscard(resource, -1) }}/>
           {selectedCouponId && <div className="territory-map-filter" role="status"><span>{couponRoads.length ? t(`По купону: ${couponRoads.length} дорог`, `Coupon: ${couponRoads.length} roads`) : t('Сейчас подходящих дорог нет', 'No eligible roads right now')}</span>
             <button type="button" onClick={() => setSelectedCouponId(null)} aria-label={t('Убрать фильтр дорог', 'Clear road filter')}>×</button></div>}
         </div>
         <div className="district-turn-dock">
-        <section className="territory-hand" aria-label={t('Ваша рука', 'Your hand')}><div className="territory-hand-heading"><strong>{t('Ваши ресурсы', 'Your resources')}</strong><small>{Object.values(view.you.hand).reduce((a,b) => a+b,0)} {t('в руке', 'in hand')}</small></div>
-          <ResourceStock stock={view.you.hand} lang={lang} showZero appearance="cards" delta={handDelta} onPick={view.turn > 0 && !view.outcome && !view.you.discard && !view.legal.block.length && !left ? resource => setHandPick(previous => ({resource,serial:(previous?.serial ?? 0)+1})) : undefined}/></section>
+        <div className="territory-table-resources">
+          <section className={'territory-hand' + (choosingDiscard ? ' is-discarding' : '')} aria-label={t('Ваша рука', 'Your hand')}>
+            <div className="territory-hand-heading"><strong>{t('Ваша рука', 'Your hand')}</strong><small>{stockTotal(shownHand)} {t('карт', 'cards')}</small></div>
+            <ResourceStock stock={shownHand} lang={lang} showZero appearance="cards" delta={choosingDiscard ? undefined : handDelta}
+              pickLabel={choosingDiscard ? t('Выбрать для сброса', 'Set aside') : undefined}
+              pickDisabled={choosingDiscard && (actionBusy || stockTotal(staged) >= view.you.discard)}
+              onPick={choosingDiscard ? resource => changeDiscard(resource, 1) : view.turn > 0 && !view.outcome && !view.legal.block.length && !left
+                ? resource => setHandPick(previous => ({ resource, serial: (previous?.serial ?? 0) + 1 })) : undefined}/>
+          </section>
+          <div className="territory-bank-by-hand">{bank}</div>
+        </div>
         {(canRoll || canEnd) && <button type="button" className="district-turn-action" disabled={actionBusy}
           onClick={() => void act({ type: canRoll ? 'roll' : 'end' })}>
           {canRoll ? t('Бросить кубики', 'Roll dice') : t('Завершить ход', 'End turn')}
@@ -220,13 +340,22 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
           <button type="button" ref={inspectorTab} aria-pressed={panel === 'actions'} onClick={() => { setPanel('actions'); setInspector(panel !== 'actions' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Место', 'Location')}{incoming.length > 0 && <b>{incoming.length}</b>}</button>
           <button type="button" ref={historyTab} aria-pressed={panel === 'history'} onClick={() => { setPanel('history'); setInspector(panel !== 'history' || inspector !== 'tab' ? 'tab' : 'closed'); }}>{t('Ходы', 'Turns')}</button>
         </div>
+        <div className="territory-build-bar" hidden={panel !== 'actions' || !buildTray}>
+          {buildTray && <TerritorialBuildTray view={view} lang={lang} active={buildMode} selection={selection} onChoose={selectBuild}
+            busy={actionBusy} onAction={act} />}
+        </div>
         <div className="territory-panel-scroll" ref={panelScroll} tabIndex={0} aria-label={t('Панель действий и истории', 'Actions and history panel')}>
           <button type="button" className="district-dismiss-inspector" onClick={() => {
             closeInspector();
             (panel === 'history' ? historyTab : inspectorTab).current?.focus();
           }} aria-label={t('Свернуть панель', 'Collapse panel')}><Icon name="close" size={17} /></button>
           {!selection && panel === 'actions' && !view.outcome && <h3 className="district-inspector-heading">{t('На карте', 'On the map')}</h3>}
-          {status && <div className="territory-notice" role="status">{status === 'retry' ? t('Связь прервалась. Ваше действие сохранено для повтора.', 'Connection interrupted. Your action is saved for retry.') : status === 'changed' ? t('Стол обновился. Проверьте условия и попробуйте ещё раз.', 'The table changed. Check the terms and try again.') : t('Проверьте выбранное место и ресурсы.', 'Check the selected place and resources.')}
+          {status && <div className="territory-notice" role="status">{{
+            retry: t('Связь прервалась. Ваше действие сохранено для повтора.', 'Connection interrupted. Your action is saved for retry.'),
+            changed: t('Стол обновился. Проверьте условия и попробуйте ещё раз.', 'The table changed. Check the terms and try again.'),
+            invalid: t('Проверьте выбранное место и ресурсы.', 'Check the selected place and resources.'),
+            ...offerNotices,
+          }[status]}
             {pending && <button type="button" className="button small secondary" disabled={busy} onClick={() => void submit(pending)}>{t('Повторить', 'Retry')}</button>}</div>}
           {loadError && !status && <p className="territory-notice" role="status">{t('Переподключение…', 'Reconnecting…')}</p>}
           <div hidden={panel !== 'actions'}>
@@ -240,17 +369,20 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
               {receipt.received && Object.values(receipt.received).some(Boolean) && <span>{t('Получено: ', 'Received: ')}<ResourceStock stock={receipt.received} lang={lang}/></span>}
             </div>}
           </div>
-          <div hidden={panel !== 'history'}><TerritorialHistory view={view} lang={lang} onSelect={choose}/></div>
+          <div hidden={panel !== 'history'}><TerritorialHistory view={view} lang={lang} onSelect={inspectBoard}/></div>
         </div>
         <TerritorialNews view={view} lang={lang} selectedId={news?.messageId ?? null} onSelect={selectNews} autoOpen={preferences.newsNotices && !view.outcome && !mandatory && view.threats.length > 0} onShowCouponRoutes={showCoupon}/>
       </aside>
     </div>
     <TerritorialIncomeMotion view={view} root={tableRef} reduceMotion={preferences.reduceMotion} disconnected={loadError}/>
+    <div className="territory-floating-layer" role="status" aria-atomic="true">
+      {feedback && <span key={feedback.id} className="territory-floating-text" style={{ left: feedback.x, top: feedback.y }}>{feedback.text}</span>}
+    </div>
     <div className="territory-sr-only" aria-live="polite" aria-atomic="true">{preferences.turnNotices && view.you.participantId === view.activeParticipantId ? t('Ваш ход.', 'Your turn.') : ''}
       {preferences.tradeNotices && ownClosed ? historyTradeNotice(ownClosed.status,lang) : ''}</div>
     {settings && <TerritorialSettings view={view} lang={lang} setLanguage={setLanguage} preferences={preferences} onChange={setPreferences}
       onPreview={() => void audio.preview('house')} onClose={() => setSettings(false)}/>}
-    {help && <Modal title={t('Как играть', 'How to play')} onClose={() => setHelp(false)}><TerritorialHelp t={t} goal={view.goal}/><a className="button secondary" href={practiceLink(room.roomId)}>{t('Открыть тренировку', 'Open practice')}</a></Modal>}
+    {help && <Modal title={t('Как играть', 'How to play')} onClose={() => setHelp(false)}><TerritorialHelp t={t} goal={view.goal}/></Modal>}
     {leave && <Modal title={t('Сдаться в этой партии?', 'Concede this match?')} onClose={() => setLeave(false)}>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); void act({ type:'leave' }); setLeave(false); }}><button className="button primary" disabled={busy || !!pending}>{t('Сдаться', 'Concede')}</button></form></Modal>}
   </section>;
@@ -265,11 +397,14 @@ function historyTradeNotice(status: string, lang: Language) {
 function TerritorialPlayers({ view, lang }: { view: TerritoryView; lang: Language }) {
   const ru = lang === "ru";
   return <ul className="territory-players">
-    {view.players.map(player => <li key={player.participantId} className={player.participantId === view.activeParticipantId && !view.outcome ? "is-active" : ""}>
+    {view.players.map(player => <li key={player.participantId} data-player-anchor={player.participantId} className={player.participantId === view.activeParticipantId && !view.outcome ? "is-active" : ""}>
       <span className="territory-seat" style={{ background: colors[player.seatIndex] }}>{player.seatIndex + 1}</span>
       <span className="territory-person"><strong title={player.displayName}>{player.displayName}</strong>
         <small title={ru ? `Ресурсы: ${player.handCount} · Путь: ${player.longestRoute} · Карты развития: ${player.cardCount}` : `Resources: ${player.handCount} · Route: ${player.longestRoute} · Development cards: ${player.cardCount}`}>{player.isBot || player.left ? ru ? "Бот · " : "Bot · " : ""}{ru ? "Ресурсы" : "Resources"} {player.handCount}
           {" · "}{ru ? "Путь" : "Route"} {player.longestRoute}{` · ${ru ? "Карты" : "Cards"} ${player.cardCount}`}</small>
+        <span className="territory-player-card-count" aria-label={(ru ? 'Карт ресурсов: ' : 'Resource cards: ') + player.handCount}>
+          <span aria-hidden="true">▱ {player.handCount}</span>
+        </span>
       </span>
       <b className="territory-points">{player.participantId === view.you.participantId ? view.you.points : player.points}<small>/{view.goal}</small></b>
     </li>)}
@@ -295,9 +430,16 @@ export function TerritorialPractice() {
   const frame = tutorialFrame(history.at(-1)!);
   const { view, target } = frame;
   const roomId = new URLSearchParams(window.location.search).get("room");
-  const back = roomId && /^[a-zA-Z0-9-]{1,64}$/.test(roomId) ? "/rooms/" + roomId : "/rooms";
+  const lobby = roomId && /^[a-zA-Z0-9-]{1,64}$/.test(roomId) ? `/rooms/${roomId}` : null;
+  const back = lobby ?? "/games";
+  const threatDrill = history[0].step === "protect";
   const news = view.news.find(item => item.messageId === newsId);
-  const candidates = target && target.kind !== "sector" ? [target.id] : [];
+  const threat = frame.step === "protect" ? view.threats.find(item => "zone" in item && item.zone !== undefined) : undefined;
+  const eligible = threat && "zone" in threat ? view.map.nodes.filter(node => {
+    const house = view.buildings[node.id];
+    return house?.ownerId === view.you.participantId && house.level === 2 && (threat.zone === null || node.eventSectorId === threat.zone);
+  }).map(node => node.id) : [];
+  const candidates = target && target.kind !== "sector" ? [target.id] : news && news.messageId === threat?.messageId ? eligible : [];
   const begin = (threat: boolean) => {
     setNewsId(null);
     setSelection(null);
@@ -313,11 +455,11 @@ export function TerritorialPractice() {
     });
     setSelection(null);
   }
-  const needed = target && target.kind !== "sector" || frame.step === "protect";
-  const enabled = !needed || selection && (target ? target.id === selection.id : selection.kind === "node");
+  const enabled = frame.step === "protect" ? selection?.kind === "node" && eligible.includes(selection.id)
+    : !target || target.kind === "sector" || target.id === selection?.id;
   return <main className="territory-match territory-practice">
     <header className="territory-top">
-      <div className="territory-map-title"><a className="back-link" href={back}>‹ {t("К комнатам", "Rooms")}</a><h2>{t("Тренировка", "Practice")}</h2></div>
+      <div className="territory-map-title"><a className="back-link" href={back}>‹ {lobby ? t("К комнате", "Room") : t("К играм", "Games")}</a><h2>{t("Тренировка", "Practice")}</h2></div>
       <div className="territory-tools" aria-label={t("Язык", "Language")}>{(["ru", "en"] as const).map(item =>
         <button key={item} className="button small secondary" aria-pressed={lang === item} onClick={() => { localStorage.setItem("iva.portal.language", item); setLang(item); }}>{item.toUpperCase()}</button>)}</div>
     </header>
@@ -332,20 +474,19 @@ export function TerritorialPractice() {
         <div className="territory-hand-heading"><strong>{t('Ваши ресурсы', 'Your resources')}</strong><small>{Object.values(view.you.hand).reduce((a,b) => a+b,0)} {t('в руке', 'in hand')}</small></div>
         <ResourceStock stock={view.you.hand} lang={lang} showZero appearance="cards"/>
       </section></div>
-      <aside className="territory-inspector">
-        <div className="territory-panel-scroll">
-        <article className="territory-lesson">
-          <h3>{frame.title[lang]}</h3><p>{frame.body[lang]}</p>
+      <article className="territory-lesson">
+          <h3 aria-live="polite">{frame.step === "complete" && threatDrill ? t("Защита отработана", "Protection complete") : frame.title[lang]}</h3><p>{frame.body[lang]}</p>
           {frame.step === "complete" ? <>
-            <a className="button primary" href={back}>{frame.button[lang]}</a>
-            <button className="button secondary" onClick={() => begin(true)}>{t("Приготовиться к угрозе", "Prepare for a threat")}</button>
+            <a className="button primary" href={lobby ?? "/games?new=district"}>{frame.button[lang]}</a>
+            {!threatDrill && <button className="button secondary" onClick={() => begin(true)}>{t("Приготовиться к угрозе", "Prepare for a threat")}</button>}
           </> : <button className="button primary" disabled={!enabled} onClick={advance}>{frame.button[lang]}</button>}
           <div className="territory-lesson-steps">
             {history.length > 1 && <button className="text-button" onClick={() => { setSelection(null); setNewsId(null); setHistory(history.slice(0, -1)); }}>{t("Назад на шаг", "Previous step")}</button>}
             <button className="text-button" onClick={() => begin(false)}>{t("Сначала", "Restart")}</button>
             <a href={back}>{t("Пропустить", "Skip")}</a>
           </div>
-        </article></div>
+      </article>
+      <aside className="territory-practice-news">
         <TerritorialNews view={view} lang={lang} selectedId={newsId} onSelect={setNewsId} />
       </aside>
     </div>

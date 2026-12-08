@@ -1,6 +1,6 @@
 import type { Participant } from '@iva-games/session-kit';
 import type { Resource, TerritoryMap } from './maps';
-import type { NewsEffect, NewsPreset, NewsProfile, NewsTemplate, NewsStage } from './news-catalog';
+import type { NewsEffect, NewsEffects, NewsPreset, NewsProfile, NewsTemplate, NewsStage } from './news-catalog';
 
 export const TERRITORY_RULES = 'district@0.4';
 export const TERRITORY_CONTENT = 'district-territorial@1';
@@ -20,6 +20,9 @@ export const COSTS = {
   protect: { brick: 1, ore: 1 },
 } satisfies Record<string, Partial<Stock>>;
 export const LIMITS = { level1: 5, level2: 4, land: 15, sea: 12, target: 10, turnMs: 150_000, handLimit: 7 };
+export const DISCARD_THRESHOLD = { min: 2, max: 30, default: LIMITS.handLimit + 1 } as const;
+export const VICTORY_POINTS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as readonly number[];
+export const TURN_SECONDS = [45, 60, 90, 120, 150, 180, 240, 300] as readonly number[];
 
 export type Zone = string | null; // null = the whole map, omitted zone = unrevealed
 export type AppliedChange =
@@ -52,6 +55,7 @@ export interface Coupon {
 }
 export interface TerritoryNews {
   version: string; preset: NewsPreset; profile: NewsProfile; catalog: NewsTemplate[];
+  effects?: NewsEffects;
   nextRound: number; processedRound: number; counter: number; launches: number;
   lastTemplates: string[]; lastBadZone?: Zone; lastHazard: number; lastRenovation: number; cityMeteor: boolean;
   chains: NewsChain[]; modifiers: Modifier[]; coupons: Coupon[]; messages: PublicNews[];
@@ -65,7 +69,7 @@ export interface TerritoryPlayer {
 }
 export interface TerritoryOffer {
   id: string; authorId: string; targetId: string; give: Stock; receive: Stock; parentId?: string; offeredAt?: number; responseDeadlineAt?: number;
-  groupId?: string; agreedAt?: number;
+  groupId?: string; agreedAt?: number; declinedAt?: number;
   canAccept?: boolean; unavailableReason?: 'author-resources' | 'target-resources' | 'inactive-pair';
 }
 export type TerritoryOfferStatus = 'accepted' | 'declined' | 'withdrawn' | 'expired' | 'replaced' | 'player-left' | 'match-finished';
@@ -126,6 +130,7 @@ export interface TerritoryOutcome { winnerParticipantIds: string[]; reason: 'poi
 export interface TerritoryRules {
   costs: typeof COSTS;
   limits: typeof LIMITS;
+  discardScope?: 'roller';
   stockPerResource: number;
   deck: Record<CardKind, number>;
   bankRate: number;
@@ -178,7 +183,7 @@ export interface TerritoryView {
   history?: TerritoryHistoryEntry[]; historyComplete?: boolean; latestRoll?: TerritoryRoll | null;
   blockade?: TerritoryBlockade | null; pendingBlockade?: { actorId: string; reason: 'seven' | 'patrol' } | null;
   offerHistory?: TerritoryClosedOffer[]; botActionAt?: number; botParticipantId?: string;
-  news: PublicNews[]; threats: PublicNews[]; activeEffects?: { eventInstanceId: string; templateId: string; zone: Zone; endsAfterRound: number }[]; preset: NewsPreset; outcome: TerritoryOutcome | null;
+  news: PublicNews[]; threats: PublicNews[]; activeEffects?: { eventInstanceId: string; templateId: string; zone: Zone; endsAfterRound: number }[]; preset: NewsPreset; newsEffects?: NewsEffects; outcome: TerritoryOutcome | null;
   legal: { roll: boolean; end: boolean; options: TerritoryOption[]; block: { tileId: string; targets: string[] }[];
     bank: Record<Resource, number>; buyCard: Stock | null; buyCardPricing?: TerritoryPricing | null;
     couponRoutes?: Record<string, string[]>; protect: boolean; protectionCost: Partial<Stock>; trade: boolean };
