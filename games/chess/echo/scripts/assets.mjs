@@ -155,7 +155,7 @@ for (const type of names) {
     }
   }
   if (type === 'bishop') {
-    const mitre = turned(g, [
+    turned(g, [
       [0, 0.7],
       [0.125, 0.716],
       [0.176, 0.78],
@@ -164,9 +164,17 @@ for (const type of names) {
       [0.06, 1.03],
       [0, 1.084],
     ])
-    const slash = add(g, new T.BoxGeometry(0.035, 0.2, 0.17), line, 0, 0.91, 0.085)
-    slash.rotation.z = -0.55
-    mitre.rotation.y = 0.12
+    // Follow the mitre's surface on both faces so its engraving also reads from Black's seat.
+    for (const face of [-1, 1]) {
+      const curve = new T.CatmullRomCurve3([
+        new T.Vector3(-0.067, 0.842, 0.164 * face),
+        new T.Vector3(-0.031, 0.887, 0.154 * face),
+        new T.Vector3(0.002, 0.925, 0.140 * face),
+        new T.Vector3(0.033, 0.968, 0.108 * face),
+        new T.Vector3(0.056, 1.006, 0.064 * face),
+      ])
+      add(g, new T.TubeGeometry(curve, 22, 0.016, 10, false), line)
+    }
     ball(g, 0.037, 0, 1.081, 0, brass)
   }
   if (type === 'rook') {
