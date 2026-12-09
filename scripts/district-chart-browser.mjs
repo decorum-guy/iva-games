@@ -116,20 +116,32 @@ try {
     assert.ok(await svg.locator('[data-terrain][data-muted]').count()>0);
     await button('Clear resource highlight').click();
 
-    await button('Fullscreen').click();
-    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('territory-match'))).toBe(true);
+    const browserSession = await context.newCDPSession(page);
     for (const [width,height] of [[1440,900],[2560,1080],[1024,600],[844,390],[390,844]]) {
       await page.setViewportSize({width,height});
-      await fit();
-      await expect.poll(async () => (await bounds()).clipped).toBe(0);
-      const measured = await bounds();
-      assert.deepEqual(measured.pageSize, measured.viewport);
-      if (width > 700) {
-        assert.equal(measured.x,0); assert.equal(measured.y,0);
-        assert.equal(measured.height,height); assert.ok(measured.width >= Math.min(width * .6, width-350));
+      for (const fullscreen of [false,true]) {
+        if (fullscreen) {
+          await button('Fullscreen').click();
+          await expect.poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('territory-match'))).toBe(true);
+        }
+        await fit();
+        await expect.poll(async () => (await bounds()).clipped).toBe(0);
+        const measured = await bounds();
+        assert.deepEqual(measured.pageSize, measured.viewport);
+        if (!fullscreen) assert.deepEqual(measured.viewport,[width,height]);
+        const [viewWidth,viewHeight] = measured.viewport;
+        if (viewWidth > 700) {
+          assert.equal(measured.x,0); assert.equal(measured.y,0);
+          assert.equal(measured.height,viewHeight); assert.ok(measured.width >= Math.min(viewWidth * .6, viewWidth-350));
+        }
+        cases.push({id,fullscreen,...measured});
       }
-      cases.push({id,...measured});
+      await button('Exit fullscreen').click();
+      await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+      // The Linux window manager restores the native window after the DOM fullscreen event.
+      await expect.poll(async () => (await browserSession.send('Browser.getWindowForTarget')).bounds.windowState).toBe('normal');
     }
+    await browserSession.detach();
     await button('Map only').tap();
     await expect.poll(async () => (await bounds()).height).toBe(844);
     await button('Zoom in').tap(); await button('Zoom in').tap();
@@ -144,8 +156,6 @@ try {
     await fit(); await expect(mini).toHaveCount(0);
     await button('Show table panel').tap();
     await expect(page.locator('.territory-statusbar')).toBeVisible();
-    await button('Exit fullscreen').tap();
-    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
     await button('Map only').tap();
     await page.keyboard.press('Escape');
     await expect(button('Map only')).toBeFocused();
