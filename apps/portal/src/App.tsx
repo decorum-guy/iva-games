@@ -334,11 +334,15 @@ export default function App() {
   }, [user?.playerId]);
 
   useEffect(() => {
-    if (verified && new URLSearchParams(location.search).get("game") === "shift") {
-      setCreateGame("shift");
-      history.replaceState(null, "", location.pathname + location.hash);
+    if (!verified || guestRoomId) return;
+    const url = new URL(location.href);
+    const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
+    if (district || url.searchParams.get("game") === "shift") {
+      setCreateGame(district ? "district" : "shift");
+      url.searchParams.delete(district ? "new" : "game");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
-  }, [verified]);
+  }, [verified, guestRoomId]);
 
   useEffect(() => {
     document.documentElement.lang = lang;

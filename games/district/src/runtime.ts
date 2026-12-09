@@ -37,8 +37,9 @@ function resolveRoomVersion(rulesVersion: string, contentVersion: string) {
     return {
       normalizeSettings: (input: unknown, savedSettings?: Record<string, unknown>) => {
         const { discardScope, ...settings } = territorySettings(input);
+        const balancedDice = settings.balancedDice ?? savedSettings?.balancedDice;
         const pinnedScope = savedSettings ? savedSettings.discardScope : discardScope;
-        return { ...settings, ...(pinnedScope === 'roller' ? { discardScope: 'roller' } : {}) };
+        return { ...settings, ...(typeof balancedDice === 'boolean' ? { balancedDice } : {}), ...(pinnedScope === 'roller' ? { discardScope: 'roller' } : {}) };
       },
       botVersion: TERRITORY_BOT,
     };
@@ -309,7 +310,7 @@ export function createDistrictRegistration(options: { databasePath: string; now?
   };
   return {
     ...game, runtime, resolveRoomVersion, ...(options.territorialDefault ? { rulesVersion: TERRITORY_RULES,
-      contentVersion: TERRITORY_CONTENT, normalizeSettings: (input: unknown) => ({ ...territorySettings(input), discardScope: 'roller' }) } : {}),
+      contentVersion: TERRITORY_CONTENT, normalizeSettings: (input: unknown) => ({ balancedDice: true, ...territorySettings(input), discardScope: 'roller' }) } : {}),
     close: () => { territory.close(); legacy.close(); },
   };
 }

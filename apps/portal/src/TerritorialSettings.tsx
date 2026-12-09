@@ -62,6 +62,7 @@ export function TerritorialSettings({ view, lang, setLanguage, preferences, onCh
           <div><dt>{t('Цель', 'Target')}</dt><dd>{view.goal} {t('очков', 'points')}</dd></div>
           <div><dt>{t('Новости', 'News')}</dt><dd>{newsEffectName(view.newsEffects ?? 'all', lang)}
             {view.newsEffects !== 'off' && ` · ${newsProfiles[view.preset].name[lang]}`}</dd></div>
+          <div><dt>{t('Кубики', 'Dice')}</dt><dd>{rules?.balancedDice ? t('Сбалансированные', 'Balanced') : t('Обычные', 'Random')}</dd></div>
           {rules && <>
             <div><dt>{t('Время на действие', 'Action timer')}</dt><dd>{rules.limits.turnMs / 1000} {t('сек.', 'sec')}</dd></div>
             <div><dt>{t('Сброс при семёрке', 'Discard on seven')}</dt><dd>{rules.discardScope === 'roller' ? t('Только бросивший', 'Roller only') : t('Все игроки', 'All players')} · {t('больше', 'over')} {rules.limits.handLimit} {t('карт, половина с округлением вниз', 'cards, half rounded down')}</dd></div>

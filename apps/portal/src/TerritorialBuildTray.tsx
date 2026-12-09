@@ -1,3 +1,4 @@
+import { BuildIllustration } from './DistrictCartography';
 import { useId, useState } from 'react';
 import { COSTS, RESOURCES } from '@iva-games/district/territorial';
 import type { Stock, TerritoryAction, TerritoryOption, TerritoryView } from '@iva-games/district/territorial';
@@ -6,12 +7,12 @@ import { ResourceStock } from './TerritorialResources';
 import { missingStock, stockTotal } from './territorialTradeDraft';
 
 export type BuildChoice = 'land' | 'sea' | 'settle' | 'upgrade' | 'card';
-const choices: { id: BuildChoice; label: { ru: string; en: string }; glyph: string }[] = [
-  { id: 'land', label: { ru: 'Дорога', en: 'Road' }, glyph: '╱' },
-  { id: 'sea', label: { ru: 'Морской путь', en: 'Sea lane' }, glyph: '≈' },
-  { id: 'settle', label: { ru: 'Дом', en: 'House' }, glyph: '⌂' },
-  { id: 'upgrade', label: { ru: 'Улучшить', en: 'Upgrade' }, glyph: '⌂⁺' },
-  { id: 'card', label: { ru: 'Карта развития', en: 'Dev card' }, glyph: '▤' },
+const choices: { id: BuildChoice; label: { ru: string; en: string } }[] = [
+  { id: 'land', label: { ru: 'Дорога', en: 'Road' } },
+  { id: 'sea', label: { ru: 'Морской путь', en: 'Sea lane' } },
+  { id: 'settle', label: { ru: 'Дом', en: 'House' } },
+  { id: 'upgrade', label: { ru: 'Улучшить', en: 'Upgrade' } },
+  { id: 'card', label: { ru: 'Карта развития', en: 'Dev card' } },
 ];
 
 export function buildTargets(view: TerritoryView, kind: BuildChoice): TerritoryOption[] {
@@ -70,7 +71,7 @@ export function TerritorialBuildTray({ view, lang, active, selection, busy, onCh
         onPointerEnter={event => { if (event.pointerType === 'mouse') setHover(choice.id); }} onPointerLeave={() => setHover(null)}
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setHover(choice.id); }} onBlur={() => setHover(null)}
         onClick={() => { setHover(null); onChoose(choice.id); }}>
-        <span className="ta-build-glyph" aria-hidden="true">{choice.glyph}</span>{choice.label[lang]}
+        <BuildIllustration kind={choice.id}/>{choice.label[lang]}
       </button>)}
     </div>
     {hover && hover !== active && <div className="ta-build-cost ta-build-tooltip" role="tooltip" id={id}>{details(hover)}</div>}

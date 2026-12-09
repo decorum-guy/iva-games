@@ -25,18 +25,21 @@ function botDelay(state: TerritoryState, botSeed: string, participantId: string,
 
 export function territorySettings(input: unknown): {
   mapId: string; mapVersion: string; newsPreset: NewsPreset; discardFrom?: number; discardScope?: 'roller'; newsEffects?: NewsEffects;
-  pointsToWin?: number; turnSeconds?: number;
+  pointsToWin?: number; turnSeconds?: number; balancedDice?: boolean;
 } {
   if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input))) {
     throw new SessionError('INVALID_SETTINGS', 'Проверьте настройки игры.');
   }
   const data = (input ?? {}) as Record<string, unknown>;
-  const { mapId = territoryMaps[0].id, mapVersion, newsPreset = 'medium', discardFrom, discardScope, newsEffects = 'all',
+  const { mapId = territoryMaps[0].id, mapVersion, newsPreset = 'medium', discardFrom, discardScope, newsEffects = 'all', balancedDice,
     pointsToWin = LIMITS.target, turnSeconds = LIMITS.turnMs / 1000 } = data;
-  if (Object.keys(data).some(key => !['mapId', 'mapVersion', 'newsPreset', 'discardFrom', 'discardScope', 'newsEffects', 'pointsToWin', 'turnSeconds'].includes(key)) ||
+  if (Object.keys(data).some(key => !['mapId', 'mapVersion', 'newsPreset', 'discardFrom', 'discardScope', 'newsEffects', 'pointsToWin', 'turnSeconds', 'balancedDice'].includes(key)) ||
     typeof mapId !== 'string' || (mapVersion !== undefined && typeof mapVersion !== 'string') || typeof newsPreset !== 'string' || !Object.hasOwn(newsProfiles, newsPreset) ||
     (discardScope !== undefined && discardScope !== 'roller') || !NEWS_EFFECTS.includes(newsEffects as NewsEffects)) {
     throw new SessionError('INVALID_SETTINGS', 'Проверьте карту и настройку новостей.');
+  }
+  if (balancedDice !== undefined && typeof balancedDice !== 'boolean') {
+    throw new SessionError('INVALID_SETTINGS', 'Проверьте режим кубиков.');
   }
   if (discardFrom !== undefined && (typeof discardFrom !== 'number' || !Number.isInteger(discardFrom) ||
       discardFrom < DISCARD_THRESHOLD.min || discardFrom > DISCARD_THRESHOLD.max)) {
@@ -50,6 +53,7 @@ export function territorySettings(input: unknown): {
     const map = getTerritoryMap(mapId, mapVersion);
     return { mapId, mapVersion: map.version, newsPreset: newsPreset as NewsPreset,
       ...(discardScope ? { discardScope } : {}),
+      ...(balancedDice !== undefined ? { balancedDice } : {}),
       ...(discardFrom === undefined || discardFrom === DISCARD_THRESHOLD.default ? {} : { discardFrom }),
       ...(newsEffects === 'all' ? {} : { newsEffects: newsEffects as NewsEffects }),
       ...(pointsToWin === LIMITS.target ? {} : { pointsToWin }), ...(turnSeconds * 1000 === LIMITS.turnMs ? {} : { turnSeconds }) };
@@ -85,7 +89,7 @@ export class TerritoryRuntime implements GameRuntime {
 
   async createMatch(input: StartMatchRequest): Promise<{ matchId: string }> {
     const requestHash = hash(input);
-    const { mapId, mapVersion, newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds } = territorySettings(input.settings);
+    const { mapId, mapVersion, newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds, balancedDice } = territorySettings(input.settings);
     const result = this.db.transaction(() => {
       const prior = this.db.prepare('SELECT match_id,request_hash FROM district_territorial_matches WHERE room_id=? OR start_command_id=?')
         .get(input.roomId, input.startCommandId) as { match_id: string; request_hash: string } | undefined;
@@ -95,7 +99,7 @@ export class TerritoryRuntime implements GameRuntime {
       }
       const matchId = 'd4-' + randomUUID();
       const state = createTerritory({ matchId, roomId: input.roomId, map: getTerritoryMap(mapId, mapVersion),
-        participants: input.participants, preset: newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds,
+        participants: input.participants, preset: newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds, balancedDice,
         stockPerResource: discardScope === 'roller' ? 19 : 24,
         seed: randomBytes(32).toString('hex'), now: this.now() });
       this.db.prepare('INSERT INTO district_territorial_matches VALUES (?,?,?,?,?,?)')

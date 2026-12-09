@@ -67,7 +67,8 @@ export function TerritorialTurn({ view, lang, primary }: { view: TerritoryView; 
       : view.legal.end ? (ru ? 'Можно завершить ход' : 'You can end your turn')
         : view.phase === 'finished' ? (ru ? 'Карта и журналы доступны' : 'The map and journals remain available')
           : !mine && !view.you.discard ? (ru ? 'Ход другого игрока' : 'Another player is taking their turn')
-          : (ru ? 'Сначала выполните обязательный шаг' : 'Complete the required step first')}
+          : view.phase === 'setup-home' ? (ru ? 'Выберите точку между гексами' : 'Choose a site where hexes meet')
+          : view.phase === 'setup-route' ? (ru ? 'Начните от своего нового дома' : 'Start from your new home') : null}
       <span>{ru ? 'Цель: ' : 'Goal: '}{view.goal}</span></small>}
   </div>;
 }

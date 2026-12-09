@@ -180,7 +180,7 @@ try {
     settings: { mapId: 'two-shores', newsPreset: 'hard' } }, 'smoke-current-district')).room;
   assert.equal(districtRoom.rulesVersion, expectedDistrictProfile.rulesVersion);
   assert.equal(districtRoom.contentVersion, expectedDistrictProfile.contentVersion);
-  assert.deepEqual(districtRoom.settings, { mapId: 'two-shores', mapVersion: '2', newsPreset: 'hard' });
+  assert.deepEqual(districtRoom.settings, { mapId: 'two-shores', mapVersion: '2', newsPreset: 'hard', discardScope: 'roller', balancedDice: true });
   districtRoom = (await alice.request(`/rooms/${districtRoom.roomId}/bots`,
     { difficulty: 'normal', expectedRevision: districtRoom.revision }, 'smoke-district-bot')).room;
   districtRoom = (await alice.request(`/rooms/${districtRoom.roomId}/ready`,

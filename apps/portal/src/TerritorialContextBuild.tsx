@@ -1,3 +1,4 @@
+import { BuildIllustration } from './DistrictCartography';
 import { RESOURCES } from '@iva-games/district/territorial';
 import type { TerritoryAction, TerritoryOption, TerritoryView } from '@iva-games/district/territorial';
 import type { BoardSelection } from './TerritorialBoard';
@@ -31,14 +32,13 @@ export function TerritorialContextBuild({ view, options, lang, busy, onBuild }: 
       const sea = option.kind === 'route' && view.map.edges.find(edge => edge.id === option.id)?.kind === 'sea';
       const name = option.kind === 'route' ? sea ? t('Проложить путь здесь', 'Open sea lane here') : t('Построить дорогу здесь', 'Build road here')
         : option.kind === 'upgrade' ? t('Улучшить этот дом', 'Upgrade this house') : t('Построить дом здесь', 'Build house here');
-      const glyph = option.kind === 'route' ? sea ? '≈' : '╱' : option.kind === 'upgrade' ? '⌂⁺' : '⌂';
       const shortage = missingStock(view.you.hand, option.cost);
       const missing = RESOURCES.filter(resource => shortage[resource]).map(resource => `${resourceName(resource, lang)} ${shortage[resource]}`);
       const title = missing.length ? `${name}. ${t('Не хватает', 'Missing')} ${missing.join(', ')}` : name;
       return <button key={`${option.kind}:${option.id}`} type="button" className="tb-context-action"
         data-build-kind={option.kind} data-build-target={option.id} aria-label={name} aria-description={title} title={title}
         disabled={busy || missing.length > 0} onClick={() => onBuild(option)}>
-        <span className="tb-context-glyph" aria-hidden="true">{glyph}</span>
+        <BuildIllustration kind={option.kind === 'route' ? sea ? 'sea' : 'land' : option.kind === 'upgrade' ? 'upgrade' : 'settle'}/>
         {stockTotal(option.cost) > 0 && <ResourceStock stock={option.cost} lang={lang}/>}
       </button>;
     })}

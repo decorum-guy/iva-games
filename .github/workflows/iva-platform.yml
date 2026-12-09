@@ -39,6 +39,7 @@ jobs:
       - run: node scripts/profile-avatar-browser.mjs
       - run: npm run district:browser
       - run: node scripts/district-interface-browser.mjs
+      - run: node scripts/district-chart-browser.mjs
       - run: node scripts/district-trade-browser.mjs
       - run: node scripts/district-compact-trade-browser.mjs
       - run: node scripts/district-audio-browser.mjs

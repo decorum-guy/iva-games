@@ -15,6 +15,8 @@ import { PlatformService } from '../../../apps/platform/src/service';
 import { MemoryMailbox } from '../../../apps/platform/src/mail';
 
 import { territorySettings } from '../src/territorial/runtime';
+import { drawTerritoryDice } from '../src/territorial/dice';
+import { randomStream } from '../src/random';
 
 it('pins the chosen geography when a new room omits its map version', () => {
   expect(territorySettings({ mapId: 'longwater' })).toEqual({ mapId: 'longwater', mapVersion: '1', newsPreset: 'medium' });
@@ -57,6 +59,83 @@ function request(key = 'modern'): StartMatchRequest {
 function envelope(view: { revision: number; phaseId: string }, actionId: string, action: Record<string, unknown>): ActionEnvelope {
   return { expectedRevision: view.revision, actionId, payload: { phaseId: view.phaseId, ...action } };
 }
+
+it('pins the host’s dice choice and preserves random dice in older rooms', () => {
+  const f = registrationFixture();
+  const version = f.registration.resolveRoomVersion!(TERRITORY_RULES, TERRITORY_CONTENT)!;
+  expect(f.registration.normalizeSettings!({}).balancedDice).toBe(true);
+  expect(f.registration.normalizeSettings!({ balancedDice: false }).balancedDice).toBe(false);
+  expect(version.normalizeSettings({}, {}).balancedDice).toBeUndefined();
+  expect(version.normalizeSettings({}, { balancedDice: true }).balancedDice).toBe(true);
+  expect(version.normalizeSettings({ balancedDice: false }, { balancedDice: true }).balancedDice).toBe(false);
+  expect(() => territorySettings({ balancedDice: 'false' })).toThrow();
+});
+
+it('persists a balanced draw once and shares the roll without revealing the deck', async () => {
+  const f = registrationFixture();
+  const { matchId } = await f.runtime.createMatch({ ...request(), settings: { balancedDice: true } });
+  const state = f.read(matchId);
+  state.phase = 'roll'; state.turn = 1;
+  f.write(state);
+  const command = envelope(await f.view(matchId), 'balanced-first', { type: 'roll' });
+  const rolled = await f.runtime.applyAction(matchId, 'owner', command) as TerritoryView;
+  expect(rolled.rules?.balancedDice).toBe(true);
+  expect(rolled).not.toHaveProperty('diceDeck');
+  expect(rolled).not.toHaveProperty('seed');
+  expect(f.read(matchId).diceDeck).toHaveLength(35);
+  expect((await f.view(matchId, 'guest')).latestRoll).toEqual(rolled.latestRoll);
+  f.reopen();
+  expect(await f.runtime.applyAction(matchId, 'owner', command)).toEqual(rolled);
+  expect(f.read(matchId).diceDeck).toHaveLength(35);
+  expect(f.receiptCount(matchId)).toBe(1);
+
+  const saved = f.read(matchId);
+  const pairs = new Set([rolled.lastRoll!.join('-')]);
+  for (let turn = 2; turn <= 24; turn++) {
+    saved.turn = turn;
+    const pair = drawTerritoryDice(saved);
+    pairs.add(pair.join('-'));
+    saved.latestRoll!.sum = pair[0] + pair[1];
+  }
+  expect(pairs.size).toBe(24);
+  expect(saved.diceDeck).toHaveLength(12);
+  saved.turn++;
+  const resumed: TerritoryState = JSON.parse(JSON.stringify(saved));
+  expect(drawTerritoryDice(resumed)).toEqual(drawTerritoryDice(saved));
+  expect(resumed.diceDeck).toHaveLength(35);
+  expect(resumed.diceDeck).toEqual(saved.diceDeck);
+});
+
+it('keeps independent dice seed-compatible and reduces short-game skew and streaks with balancing', async () => {
+  const f = registrationFixture();
+  const { matchId } = await f.runtime.createMatch(request());
+  const state = f.read(matchId);
+  state.turn = 1;
+  const oldDraw = randomStream(state.seed, 'roll:1');
+  expect(drawTerritoryDice(state)).toEqual([oldDraw(6) + 1, oldDraw(6) + 1]);
+  expect(state.diceDeck).toBeUndefined();
+  state.phase = 'roll'; f.write(state);
+  const rolled = await f.runtime.applyAction(matchId, 'owner', envelope(await f.view(matchId), 'sample-roll', { type: 'roll' })) as TerritoryView;
+  const trials = (balancedDice: boolean) => {
+    let squaredError = 0, repeats = 0;
+    for (let game = 0; game < 160; game++) {
+      const sample = { ...state, rules: { ...state.rules, balancedDice }, seed: 'dice-trial-' + game, latestRoll: { ...rolled.latestRoll!, sum: 0 } };
+      const counts = Array<number>(13).fill(0);
+      for (sample.turn = 1; sample.turn <= 36; sample.turn++) {
+        const [left, right] = drawTerritoryDice(sample);
+        const sum = left + right;
+        counts[sum]++;
+        if (sample.latestRoll.sum === sum) repeats++;
+        sample.latestRoll.sum = sum;
+      }
+      for (let sum = 2; sum <= 12; sum++) squaredError += (counts[sum] - (6 - Math.abs(7 - sum))) ** 2;
+    }
+    return { squaredError, repeats };
+  };
+  const ordinary = trials(false), balanced = trials(true);
+  expect(balanced.squaredError).toBeLessThan(ordinary.squaredError * .8);
+  expect(balanced.repeats).toBeLessThan(ordinary.repeats * .9);
+});
 
 it('pins a custom victory target and turn clock in the match without changing default rooms', async () => {
   const f = registrationFixture();
