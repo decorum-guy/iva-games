@@ -174,7 +174,7 @@ export async function createFeedbackHarness({ scenarioIds } = {}) {
       const hostIndex = manifest.scenarios.filter(item => item.hostIndex === preferred).length < 5 ? preferred : 1 - preferred;
       const guestIndex = 1 - hostIndex, host = clients[hostIndex], guest = clients[guestIndex];
       let room = (await host.request('/rooms', { gameId: 'district', capacity: 2, title: scenario.title,
-        settings: { mapId: 'two-shores', mapVersion: '2', newsPreset: 'medium' } })).room;
+        settings: { mapId: 'two-shores', mapVersion: '2', newsPreset: 'medium', balancedDice: false } })).room;
       const path = '/rooms/' + room.roomId;
       const invitation = (await host.request(path + '/invitations', { playerId: guest.user.playerId })).invitation;
       await guest.request('/invitations/' + invitation.invitationId + '/accept', {});

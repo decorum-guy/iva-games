@@ -1,7 +1,8 @@
 import { useId } from "react";
 import { DISCARD_THRESHOLD, LIMITS, NEWS_EFFECTS, TURN_SECONDS, VICTORY_POINTS, newsProfiles, territoryMaps } from "@iva-games/district/territorial";
-import type { NewsEffects, NewsPreset, Resource, TerritoryMap } from "@iva-games/district/territorial";
+import type { NewsEffects, NewsPreset, TerritoryMap } from "@iva-games/district/territorial";
 import { useLanguage } from "./ui";
+import { ChartMiniature } from "./DistrictCartography";
 import type { Room } from "./types";
 import "./territorial-district.css";
 
@@ -17,29 +18,6 @@ const effectLabel = { all: ['Бонусы и помехи', 'Bonuses and setback
   setbacks: ['Только помехи', 'Setbacks only'], off: ['Без событий', 'Events off'] } as const;
 export const newsEffectName = (effect: NewsEffects, lang: 'ru' | 'en') => effectLabel[effect][lang === 'ru' ? 0 : 1];
 
-const terrainColours: Record<Resource | "bare", string> = {
-  wood: "#527b54", brick: "#bb7051", grain: "#ddbb64", wool: "#91b576", ore: "#84939d", bare: "#d1b68e",
-};
-function MapThumbnail({ map }: { map: TerritoryMap }) {
-  const nodes = new Map(map.nodes.map(node => [node.id, node]));
-  const points = map.nodes;
-  const margin = 22;
-  const left = Math.min(...points.map(node => node.x)) - margin;
-  const top = Math.min(...points.map(node => node.y)) - margin;
-  const width = Math.max(...points.map(node => node.x)) + margin - left;
-  const height = Math.max(...points.map(node => node.y)) + margin - top;
-  return <svg className="territorial-map-thumb" viewBox={`${left} ${top} ${width} ${height}`} aria-hidden="true" focusable="false">
-    {map.edges.filter(edge => edge.kind === "sea").map(edge => {
-      const a = nodes.get(edge.a)!, b = nodes.get(edge.b)!;
-      return <line key={edge.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#568890" strokeWidth="3" strokeDasharray="6 5" />;
-    })}
-    {map.tiles.map(tile => <polygon key={tile.id} points={tile.nodeIds.map(id => {
-      const point = nodes.get(id)!;
-      return `${point.x},${point.y}`;
-    }).join(" ")} fill={terrainColours[tile.resource ?? "bare"]} stroke="#f6f6e8" strokeWidth="1.5" strokeLinejoin="round" />)}
-  </svg>;
-}
-
 const mapKey = (map: TerritoryMap) => `${map.id}@${map.version}`;
 
 export function TerritorialMapPicker({ map, setMap }: { map: TerritoryMap; setMap: (map: TerritoryMap) => void }) {
@@ -51,7 +29,7 @@ export function TerritorialMapPicker({ map, setMap }: { map: TerritoryMap; setMa
       {territoryMaps.map(item => <label className="district-map-card" key={mapKey(item)}>
         <input type="radio" name={group} value={item.id} checked={mapKey(map) === mapKey(item)}
           onChange={() => setMap(item)} aria-label={item.name[lang]} />
-        <MapThumbnail map={item} />
+        <ChartMiniature map={item} />
         <strong>{item.name[lang]}</strong>
         <small>{t(`Гексы: ${item.tiles.length}`, `${item.tiles.length} hexes`)}</small>
       </label>)}
@@ -80,8 +58,9 @@ export function TerritorialNewsSettings({ preset, setPreset, effects, setEffects
   </details>;
 }
 
-export function districtRoomRules(settings: Room["settings"] = {}) {
+export function districtRoomRules(settings: Room["settings"] = { balancedDice: true }) {
   return {
+    balancedDice: settings.balancedDice === true,
     discardFrom: typeof settings.discardFrom === "number" ? settings.discardFrom : DISCARD_THRESHOLD.default,
     pointsToWin: typeof settings.pointsToWin === "number" ? settings.pointsToWin : LIMITS.target,
     turnSeconds: typeof settings.turnSeconds === "number" ? settings.turnSeconds : LIMITS.turnMs / 1000,
@@ -92,6 +71,7 @@ type RoomRules = ReturnType<typeof districtRoomRules>;
 
 export function TerritorialRoomRules({ rules, setRules, rollerOnly = true }: { rules: RoomRules; setRules: (value: RoomRules) => void; rollerOnly?: boolean }) {
   const { t } = useLanguage();
+  const diceHelp = useId();
   return <div className="territory-room-rule-fields">
     <label>{t("Порог сброса на семёрке", "Discard threshold on seven")}
     <select value={rules.discardFrom} onChange={event => setRules({ ...rules, discardFrom: Number(event.target.value) })}>
@@ -110,6 +90,14 @@ export function TerritorialRoomRules({ rules, setRules, rollerOnly = true }: { r
         {TURN_SECONDS.map(seconds => <option key={seconds} value={seconds}>{seconds} {t("сек.", "sec")}</option>)}
       </select>
     </label>
+    <label className="district-dice-option">
+      <input type="checkbox" checked={rules.balancedDice} aria-describedby={diceHelp} aria-label={t("Сбалансированные кубики", "Balanced dice")}
+        onChange={event => setRules({ ...rules, balancedDice: event.target.checked })}/>
+      <span><strong>{t("Сбалансированные кубики", "Balanced dice")}</strong>
+        <small id={diceHelp}>{rules.balancedDice
+          ? t("Частоты сумм ближе к ожидаемым. Длинные серии встречаются реже.", "Totals follow their expected frequencies more closely. Long streaks are less common.")
+          : t("Каждый бросок независим, как у двух обычных кубиков.", "Each roll is independent, like rolling two real dice.")}</small></span>
+    </label>
   </div>;
 }
 
@@ -121,11 +109,14 @@ export function TerritorialLobby({ room }: { room: Room }) {
   const effects = districtNewsEffects(room.settings.newsEffects);
   const rules = districtRoomRules(room.settings);
   return <div className="territory-lobby">
-    <div><small>{t("Параметры для всех", "Rules for everyone")}</small><strong>{room.members.length} / {room.capacity} {t("мест", "seats")}</strong></div>
-    <div className="territory-lobby-map"><MapThumbnail map={map} /><div><small>{t("Карта", "Map")}</small><strong>{map.name[lang]}</strong></div></div>
+    <div className="territory-lobby-map"><ChartMiniature map={map} /><div><small>{t("Район", "District")}</small><strong>{map.name[lang]}</strong><span>{t(`Гексы: ${map.tiles.length}`, `${map.tiles.length} hexes`)}</span></div></div>
+    <div className="district-lobby-facts">
+    <div><small>{t("За столом", "At the table")}</small><strong>{room.members.length} / {room.capacity} {t("мест", "seats")}</strong></div>
     <div><small>{t("Новости района", "District news")}</small><strong>{newsEffectName(effects, lang)}{effects !== 'off' && ` · ${preset.name[lang]}`}</strong></div>
+    <div><small>{t("Кубики", "Dice")}</small><strong>{rules.balancedDice ? t("Сбалансированные", "Balanced") : t("Обычные", "Random")}</strong></div>
     <div><small>{t("Боты", "Bots")}</small><strong>{room.members.filter(member => member.controller.kind === "bot").length}</strong></div>
     <div><small>{t("Цель / таймер", "Goal / timer")}</small><strong>{rules.pointsToWin} {t("очков", "points")} / {rules.turnSeconds} {t("сек.", "sec")}</strong></div>
     <div><small>{t("Сброс при семёрке", "Discard on seven")}</small><strong>{room.settings.discardScope === "roller" ? t("У бросившего", "Roller with") : t("У всех с рукой", "Everyone with")} {t("больше", "over")} {rules.discardFrom - 1} {t("карт", "cards")}</strong></div>
+    </div>
   </div>;
 }

@@ -1,3 +1,4 @@
+import districtHarbor from "./assets/district-harbor.svg";
 import grandHotelArt from "./assets/grand-hotel.svg";
 import { registration } from '@iva-games/game-registry';
 import { AVATARS } from "./types";
@@ -278,34 +279,7 @@ export function GameArt({ kind }: { kind: string }) {
       </div>
     );
   if (kind === "district")
-    return (
-      <div className="game-art district-art" aria-hidden="true">
-        <div className="city-base" />
-        <span className="city-building building-one">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-two">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-three">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-tree tree-one" />
-        <span className="city-tree tree-two" />
-        <span className="city-path" />
-      </div>
-    );
+    return <div className="game-art district-art" aria-hidden="true"><img src={districtHarbor} alt="" loading="lazy" decoding="async" /></div>;
   if (kind === "harbor")
     return (
       <div className="game-art harbor-art" aria-hidden="true">

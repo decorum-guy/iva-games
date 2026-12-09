@@ -131,6 +131,7 @@ export interface TerritoryRules {
   costs: typeof COSTS;
   limits: typeof LIMITS;
   discardScope?: 'roller';
+  balancedDice?: boolean;
   stockPerResource: number;
   deck: Record<CardKind, number>;
   bankRate: number;
@@ -151,6 +152,7 @@ export interface TerritoryState {
   setupIndex: number; setupNode: string | null;
   players: Record<string, TerritoryPlayer>; buildings: Record<string, TerritoryBuilding>; routes: Record<string, string>;
   bank: Stock; deck: CardKind[]; seed: string;
+  diceDeck?: number[];
   blockedTileId: string | null; discard: Record<string, number>;
   lastRoll: [number, number] | null; playedCard: boolean; protectedThisTurn: boolean; freeRoutes: number;
   routeHolder: string | null; patrolHolder: string | null; offerNumber: number;

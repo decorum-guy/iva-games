@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { adjustCamera, cameraHome, cameraPoint, cameraViewBox } from './territorialCamera';
-import type { CameraPoint, CameraSize } from './territorialCamera';
+import { adjustCamera, cameraCenter, cameraHome, cameraPoint, cameraViewBox, screenScale } from './territorialCamera';
+import type { CameraPoint, CameraViewport } from './territorialCamera';
 
 const relative = (a: CameraPoint, b: CameraPoint) => ({ x: a.x - b.x, y: a.y - b.y });
 const middle = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -9,25 +9,40 @@ const onSurface = (point: CameraPoint, rect: DOMRect) => ({ x: point.x - rect.le
 
 type SurfaceGesture = Event & { scale: number; rotation: number; clientX: number; clientY: number };
 
-export function useTerritorialCamera(width: number, height: number) {
+export function useTerritorialCamera(width: number, height: number, tradeControls: boolean) {
   const map = useMemo(() => ({ width, height }), [width, height]);
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, CameraPoint>());
   const suppressClick = useRef(false);
-  const [viewport, setViewport] = useState<CameraSize>(map);
+  const [viewport, setViewport] = useState<CameraViewport>(map);
+  const measured = useRef<CameraViewport>(map);
   const [camera, setCamera] = useState(() => cameraHome(map));
 
   useLayoutEffect(() => {
     const surface = svg.current!;
     const resize = () => {
       const { width, height } = surface.getBoundingClientRect();
-      if (width > 0 && height > 0) setViewport(previous => previous.width === width && previous.height === height ? previous : { width, height });
+      if (!width || !height) return;
+      const style = getComputedStyle(surface);
+      const gutterX = Math.min(width * .06, parseFloat(style.getPropertyValue('--chart-gutter-x')) || 0);
+      const gutterY = Math.min(height * .18, parseFloat(style.getPropertyValue('--chart-gutter-y')) || 0);
+      const bottomTools = tradeControls ? Math.min(height * .2, parseFloat(style.getPropertyValue('--chart-trade-clearance')) || 0) : 0;
+      const next = { width, height, gutterX, gutterY, bottomTools };
+      measured.current = next;
+      setViewport(previous => previous.width === width && previous.height === height &&
+        previous.gutterX === gutterX && previous.gutterY === gutterY && previous.bottomTools === bottomTools ? previous : next);
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(surface);
-    return () => observer.disconnect();
-  }, []);
+    document.addEventListener('fullscreenchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('fullscreenchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+    };
+  }, [tradeControls]);
 
   useEffect(() => {
     const surface = svg.current!;
@@ -39,9 +54,9 @@ export function useTerritorialCamera(width: number, height: number) {
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const dx = event.deltaX * unit, dy = event.deltaY * unit;
       const anchor = onSurface({ x: event.clientX, y: event.clientY }, rect);
-      if (event.ctrlKey) setCamera(current => adjustCamera(current, map, rect, anchor, anchor, Math.exp(-dy * .006)));
-      else if (event.altKey) setCamera(current => adjustCamera(current, map, rect, anchor, anchor, 1, (dx || dy) * .25));
-      else setCamera(current => adjustCamera(current, map, rect, anchor, { x: anchor.x - dx, y: anchor.y - dy }));
+      if (event.ctrlKey) setCamera(current => adjustCamera(current, map, measured.current, anchor, anchor, Math.exp(-dy * .006)));
+      else if (event.altKey) setCamera(current => adjustCamera(current, map, measured.current, anchor, anchor, 1, (dx || dy) * .25));
+      else setCamera(current => adjustCamera(current, map, measured.current, anchor, { x: anchor.x - dx, y: anchor.y - dy }));
     };
     const startGesture = (input: Event) => {
       input.preventDefault();
@@ -57,10 +72,9 @@ export function useTerritorialCamera(width: number, height: number) {
       if (!gesture || pointers.current.size > 1) return;
       const event = input as SurfaceGesture;
       if (!Number.isFinite(event.scale) || event.scale <= 0 || !Number.isFinite(event.rotation)) return;
-      const rect = surface.getBoundingClientRect();
       const { scale, rotation, anchor } = gesture;
       gesture = { ...gesture, scale: event.scale, rotation: event.rotation };
-      setCamera(current => adjustCamera(current, map, rect, anchor, anchor, event.scale / scale, event.rotation - rotation));
+      setCamera(current => adjustCamera(current, map, measured.current, anchor, anchor, event.scale / scale, event.rotation - rotation));
     };
     const endGesture = () => { gesture = null; };
     surface.addEventListener('wheel', wheel, { passive: false });
@@ -92,7 +106,7 @@ export function useTerritorialCamera(width: number, height: number) {
     event.currentTarget.setPointerCapture(event.pointerId);
     const rect = event.currentTarget.getBoundingClientRect();
     if (before.length === 1) {
-      setCamera(current => adjustCamera(current, map, rect, onSurface(previous, rect), onSurface(next, rect)));
+      setCamera(current => adjustCamera(current, map, measured.current, onSurface(previous, rect), onSurface(next, rect)));
       return;
     }
     const after = [...pointers.current.values()];
@@ -101,14 +115,14 @@ export function useTerritorialCamera(width: number, height: number) {
     const from = onSurface(middle(before[0], before[1]), rect);
     const to = onSurface(middle(after[0], after[1]), rect);
     const angle = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y) * 180 / Math.PI;
-    setCamera(current => adjustCamera(current, map, rect, from, to, Math.hypot(b.x, b.y) / Math.hypot(a.x, a.y), angle));
+    setCamera(current => adjustCamera(current, map, measured.current, from, to, Math.hypot(b.x, b.y) / Math.hypot(a.x, a.y), angle));
   };
   const finishDrag = (event: PointerEvent<SVGSVGElement>) => {
     if (!pointers.current.delete(event.pointerId)) return;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
   const moveCamera = (zoom: number, angle = 0) => {
-    const center = { x: viewport.width / 2, y: viewport.height / 2 };
+    const center = cameraCenter(viewport);
     setCamera(current => adjustCamera(current, map, viewport, center, center, zoom, angle));
   };
   const reveal = (target: CameraPoint) => setCamera(current => {
@@ -117,6 +131,8 @@ export function useTerritorialCamera(width: number, height: number) {
     if (point.x >= inset && point.x <= viewport.width - inset && point.y >= inset && point.y <= viewport.height - inset) return current;
     return { ...current, x: target.x, y: target.y };
   });
-  return { svg, camera, viewBox: cameraViewBox(camera, map, viewport), suppressClick, handleDown, handleMove, finishDrag,
+  return { svg, camera, pixelsPerUnit: screenScale(camera, map, viewport), viewBox: cameraViewBox(camera, map, viewport), suppressClick, handleDown, handleMove, finishDrag,
+    centerOn: (point: CameraPoint) => setCamera(current => ({ ...current,
+      x: Math.max(0, Math.min(map.width, point.x)), y: Math.max(0, Math.min(map.height, point.y)) })),
     moveCamera, reveal, fitBoard: () => setCamera(cameraHome(map)) };
 }

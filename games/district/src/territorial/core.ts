@@ -1,6 +1,7 @@
 import type { Participant } from '@iva-games/session-kit';
 import { randomStream, shuffled } from '../random';
 import { DistrictError } from '../types';
+import { drawTerritoryDice } from './dice';
 import { canAddRoute, canSettle, countLevel, covers, grant, inZone, pay, portRate, price, sumStock, tradeRate } from './economy';
 import { hasRoom, longestRoute, mapGraph } from './graph';
 import { exposedThreat, initNews, newsBoundary, produce } from './news';
@@ -21,11 +22,12 @@ function requireAction(ok: unknown): asserts ok {
 export function createTerritory(input: {
   matchId: string; roomId: string; map: TerritoryMap; participants: Participant[]; preset: NewsPreset; seed: string; now: number;
   discardFrom?: number; discardScope?: 'roller'; newsEffects?: NewsEffects; pointsToWin?: number; turnSeconds?: number;
-  stockPerResource?: 19 | 24;
+  stockPerResource?: 19 | 24; balancedDice?: boolean;
 }): TerritoryState {
   const { matchId, roomId, map, participants, preset, now, seed } = input;
   requireAction(map.supportedPlayers.includes(participants.length));
   const rules: TerritoryState['rules'] = structuredClone(DEFAULT_RULES);
+  if (input.balancedDice !== undefined) rules.balancedDice = input.balancedDice;
   if (input.discardScope) rules.discardScope = input.discardScope;
   if (input.stockPerResource !== undefined) rules.stockPerResource = input.stockPerResource;
   if (input.discardFrom !== undefined) {
@@ -153,8 +155,7 @@ function finish(s: TerritoryState, winnerParticipantIds: string[], reason: 'poin
   s.deadlineAt = null;
 }
 function roll(s: TerritoryState) {
-  const rand = randomStream(s.seed, `roll:${s.turn}`);
-  s.lastRoll = [rand(6) + 1, rand(6) + 1];
+  s.lastRoll = drawTerritoryDice(s);
   const number = s.lastRoll[0] + s.lastRoll[1];
   const latest = s.latestRoll = { eventId: '', revision: s.revision + 1, actorId: currentId(s), round: s.round,
     turn: s.turn, dice: s.lastRoll, sum: number,
