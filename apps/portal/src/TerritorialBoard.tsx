@@ -253,10 +253,10 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
   const unit = Math.hypot(first.x-second.x, first.y-second.y) / 42;
   // Road targets stay generous at play scale without swallowing hex centres in the overview.
   const roadHitWidth = Math.min(22, 24 * unit * pixelsPerUnit);
-  const siteHitRadius = Math.max(7, Math.min(12, 8 / (unit * pixelsPerUnit)));
+  const siteHitRadius = Math.max(7, Math.min(10, 8 / (unit * pixelsPerUnit)));
   const edges = useMemo(() => map.edges.map(edge => ({...edge,start:nodeMap.get(edge.a)!,end:nodeMap.get(edge.b)!})), [map.edges,nodeMap]);
   const roadHits = useMemo(() => new Map(edges.map(edge => [edge.id,
-    roadHitLine(edge.start, edge.end, unit, buildings[edge.a]?.level, buildings[edge.b]?.level)])), [edges, unit, buildings]);
+    roadHitLine(edge.start, edge.end, unit, siteHitRadius, buildings[edge.a]?.level, buildings[edge.b]?.level)])), [edges, unit, siteHitRadius, buildings]);
   const targets = useMemo(() => [
     ...map.nodes.map(node=>({kind:'node' as const,id:node.id,x:node.x,y:node.y})),
     ...edges.map(edge=>({kind:'edge' as const,id:edge.id,x:(edge.start.x+edge.end.x)/2,y:(edge.start.y+edge.end.y)/2})),
