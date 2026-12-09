@@ -22,6 +22,7 @@ services:
       CHORUS_DATABASE_PATH: /data/chorus.sqlite
       CHIMERA_DATABASE_PATH: /data/chimera.sqlite
       SIGNAL_DATABASE_PATH: /data/signal.sqlite
+      ECHO_DATABASE_PATH: /data/echo.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data

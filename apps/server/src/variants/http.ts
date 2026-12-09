@@ -58,7 +58,7 @@ export function createVariantsGateway(options: GatewayOptions) {
   return {
     services,
     async handle(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<boolean> {
-      const route = /^\/api\/(wildcard|chorus|chimera|signal)(?:\/(.*))?$/.exec(pathname);
+      const route = /^\/api\/(wildcard|chorus|chimera|signal|echo)(?:\/(.*))?$/.exec(pathname);
       if (!route) return false;
       try {
         if (closing) throw new VariantError('serverError', 503);

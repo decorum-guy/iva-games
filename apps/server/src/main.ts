@@ -14,7 +14,7 @@ const app = createOnlineServer({
   databasePath: resolve(process.env.DATABASE_PATH ?? 'data/remorse.sqlite'),
   overdriveDatabasePath: process.env.OVERDRIVE_DATABASE_PATH ? resolve(process.env.OVERDRIVE_DATABASE_PATH) : undefined,
   colossusDatabasePath: process.env.COLOSSUS_DATABASE_PATH ? resolve(process.env.COLOSSUS_DATABASE_PATH) : undefined,
-  variantDatabasePaths: Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal'].flatMap(id => {
+  variantDatabasePaths: Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal', 'echo'].flatMap(id => {
     const path = process.env[id.toUpperCase() + '_DATABASE_PATH'];
     return path ? [[id, resolve(path)]] : [];
   })),

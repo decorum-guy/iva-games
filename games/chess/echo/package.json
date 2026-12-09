@@ -11,13 +11,14 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5211 --strictPort",
     "build": "vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "vitest run --config vitest.config.ts",
     "balance": "node --experimental-strip-types scripts/balance.ts"
   },
   "dependencies": {
     "three": "^0.187.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@iva-games/chess-guide": "1.0.0"
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/cormorant-garamond": "^5.3.0"
   }
 }

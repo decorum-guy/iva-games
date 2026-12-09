@@ -45,7 +45,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1' });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);

@@ -31,6 +31,15 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'echo') return <div className="game-art variant-art" aria-hidden="true" style={{ background: '#203d32' }}>
+    <svg viewBox="0 0 400 190" focusable="false">
+      {[110, 82, 54].map(r => <circle key={r} cx="240" cy="93" r={r} stroke="#b89961" opacity=".47" fill="none"/>)}
+      {[110, 150, 192].map((x,i) => <g key={x} transform={'translate('+x+' 107) scale(1.65)'} opacity={[.25,.48,1][i]}>
+        <path d={knight} fill={i===2?'#e7d8b8':'#203d32'} stroke="#d4ae71" strokeWidth="2"/>
+        <circle cx="6" cy="-17" r="2" fill="#604c34"/>
+      </g>)}
+    </svg>
+  </div>;
   if (kind === 'signal') return <div className="game-art variant-art signal-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <path d="m66 143 134-45 132 45-133 44Z" fill="#193c53" stroke="#4c7182"/>

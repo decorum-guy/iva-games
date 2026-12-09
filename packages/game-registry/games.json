@@ -213,6 +213,26 @@
       }
     },
     {
+      "gameId": "echo",
+      "collectionId": "chess",
+      "title": { "ru": "Эхо", "en": "Echo" },
+      "description": {
+        "ru": "Соперник ответил. Потратьте жетон, вернитесь к своему прошлому ходу и сыграйте иначе.",
+        "en": "You have seen the reply. Spend a token to rewind to your previous turn and make a different move."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/echo",
+        "source": "games/chess/echo",
+        "route": "/echo/",
+        "developmentUrl": "http://127.0.0.1:5211/echo/",
+        "health": { "path": "/api/echo/health", "protocol": "echo-online-v1", "rulesVersion": "echo-v1" },
+        "database": { "file": "echo.sqlite", "environment": "ECHO_DATABASE_PATH" }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {
