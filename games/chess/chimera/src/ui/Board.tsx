@@ -1,3 +1,4 @@
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { Component, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -22,7 +23,6 @@ export interface BoardProps {
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
-  preview?: boolean;
   reduced: boolean;
   lang: "ru" | "en";
 }
@@ -316,12 +316,13 @@ function SculptedUnit({
     </group>
   );
 }
-function CameraFit({ flipped, preview }: Pick<BoardProps, "flipped" | "preview">) {
+function CameraFit({ flipped }: Pick<BoardProps, "flipped">) {
   const { camera, size, invalidate } = useThree();
+  const side = useChessCameraSide();
   useLayoutEffect(() => {
-    frameBoardCamera(camera, size.width, size.height, flipped, preview);
+    frameBoardCamera(camera, size.width, size.height, flipped, side);
     invalidate();
-  }, [camera, size, flipped, preview, invalidate]);
+  }, [camera, size, flipped, side, invalidate]);
   return null;
 }
 function EdgeLabel({
@@ -571,7 +572,7 @@ interface BoardMarks {
 function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
-      <CameraFit flipped={props.flipped} preview={props.preview} />
+      <CameraFit flipped={props.flipped} />
       <color attach="background" args={["#ccc2d4"]} />
       <ambientLight intensity={1.25} />
       <directionalLight

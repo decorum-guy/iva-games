@@ -33,7 +33,6 @@ export interface BoardSceneProps {
   /** Only the latest committed decision's events. A new motion key snaps historical cues. */
   events?: readonly GameEvent[]
   flipped?: boolean
-  camera?: 'studio' | 'tactical' | 'top'
   quality?: 'high' | 'low'
   reducedMotion?: boolean
   followSystemMotion?: boolean
