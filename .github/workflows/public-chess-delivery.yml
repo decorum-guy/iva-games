@@ -1,0 +1,38 @@
+name: Public chess delivery acceptance
+on:
+  push:
+    branches: [codex/public-chess-qa-e67b12c]
+permissions:
+  contents: read
+
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MATCH_E2E_URL: https://chess.iva-games.pro
+      CHESS_CAMERA_URL: https://chess.iva-games.pro
+    steps:
+      - name: Reach the published catalogue and each new game
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 15 -o /dev/null -w 'catalogue HTTP %{http_code}\n' "$MATCH_E2E_URL/"
+          for game in market seam impostor; do
+            curl --fail --silent --show-error --max-time 15 "$MATCH_E2E_URL/api/$game/health" |
+              jq -e --arg game "$game" '.ok and .protocol == ($game + "-online-v1")'
+          done
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Complete public lessons and play on the copied guest invitations
+        run: npx playwright test --config packages/chess-match/playwright.config.ts --workers=1 --grep 'mobile lesson|invitation'
+      - name: Compare the five published sculpture files and their 2D sets with Git
+        run: node .github/scripts/check-public-sculptures.mjs "$MATCH_E2E_URL"
+      - name: Exercise all three public camera positions on laptop and phone
+        run: node packages/chess-table/check-camera.mjs
