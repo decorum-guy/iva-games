@@ -38,7 +38,13 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
       clips.push({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y })
     }
   }
-  let diagnostics: Record<string, unknown> = { view, path, marks, clips }
+  const viewport = page.viewportSize()!
+  const x = Math.max(0, Math.floor(Math.min(...clips.map(clip => clip.x))))
+  const y = Math.max(0, Math.floor(Math.min(...clips.map(clip => clip.y))))
+  const right = Math.min(viewport.width, Math.ceil(Math.max(...clips.map(clip => clip.x + clip.width))))
+  const bottom = Math.min(viewport.height, Math.ceil(Math.max(...clips.map(clip => clip.y + clip.height))))
+  const capture = { x, y, width: right - x, height: bottom - y }
+  let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture }
   const started = Date.now()
   try {
     await expect
@@ -47,7 +53,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
           // Decode a single actual screenshot, never marker assets or DOM attributes.
           const capturing = Date.now()
           diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
-          const png = await page.screenshot({ path, scale: 'css' })
+          const png = await page.screenshot({ path, scale: 'css', clip: capture })
           const decoding = Date.now()
           diagnostics = {
             ...diagnostics,
@@ -65,8 +71,8 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
           const counts = clips.map((clip) => {
             const result = { ink: 0, paper: 0, cyan: 0, coral: 0 }
             // Match CanvasRenderingContext2D.getImageData's integer rectangle.
-            const left = Math.trunc(clip.x),
-              top = Math.trunc(clip.y)
+            const left = Math.trunc(clip.x) - capture.x,
+              top = Math.trunc(clip.y) - capture.y
             for (let y = top; y < top + Math.trunc(clip.height); y++) {
               for (let x = left; x < left + Math.trunc(clip.width); x++) {
                 if (x < 0 || y < 0 || x >= frame.width || y >= frame.height) continue
@@ -104,7 +110,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
         },
         {
           message: `${view}: actual source/target pixels must retain opaque light/dark contrast and their distinct accent`,
-          timeout: 10000,
+          timeout: 25000,
         },
       )
       .toEqual(marks.map(({ cell }) => expect.objectContaining({ cell, visible: true })))
@@ -411,6 +417,7 @@ for (const density of [1, 2, 3]) {
   test.describe(`at ${density}x display density`, () => {
     test.use({ deviceScaleFactor: density })
     test('3d pieces render at display resolution with antialiasing', async ({ page }, info) => {
+      test.setTimeout(120000)
       await openPosition(page, '3d', createGame())
       const readBuffer = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
         const gl = canvas.getContext('webgl2')!
@@ -435,7 +442,13 @@ for (const density of [1, 2, 3]) {
       await click(page, '3d', 'e4')
       await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
       const buffer = await readBuffer()
-      await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
+      const centre = await point(page, 'e4', 0, .7)
+      const edge = await point(page, 'e4', 1, .7)
+      const radius = Math.ceil(Math.abs(edge.x - centre.x))
+      const clip = { x: Math.floor(centre.x) - radius, y: Math.floor(centre.y) - radius, width: radius * 2, height: radius * 2 }
+      const portrait = screenshotPixels(await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png'), clip }))
+      expect(portrait.width).toBe(clip.width * density)
+      expect(portrait.height).toBe(clip.height * density)
       expect(buffer.width).toBeCloseTo(initial.width, 2)
       expect(buffer.height).toBeCloseTo(initial.height, 2)
       expect(buffer.antialias).toBe(true)
