@@ -363,7 +363,7 @@ function Scene(props: BoardProps) {
   }, [gl]);
   return (
     <>
-      <ChessCameraRig />
+      <ChessCameraRig flipped={props.flipped} />
       <color attach="background" args={["#173d39"]} />
       <ambientLight intensity={0.65} />
       <hemisphereLight args={["#fff4d8", "#294a45", 0.85]} />
@@ -383,7 +383,7 @@ function Scene(props: BoardProps) {
         intensity={0.75}
         color="#8ac9bc"
       />
-      <group rotation={[0, props.flipped ? Math.PI : 0, 0]}>
+      <group>
         <RoundedBox
           args={[9, 0.35, 9]}
           radius={0.16}

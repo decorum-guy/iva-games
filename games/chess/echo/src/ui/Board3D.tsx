@@ -185,7 +185,7 @@ export default function Board3D(props: BoardProps) {
         w = host!.clientWidth,
         h = host!.clientHeight
       if (w < 2 || h < 2) return
-      orbit.fit(w, h)
+      orbit.fit(w, h, { flipped: p.flipped })
       // Extra samples preserve fine rims at 1× and 2×. Keep larger canvases within the GPU's budget.
       paintedDisplay = window.devicePixelRatio || 1
       const density = Math.min(
@@ -203,7 +203,6 @@ export default function Board3D(props: BoardProps) {
       }
       if (previousFlip !== p.flipped) {
         previousFlip = p.flipped
-        group.rotation.y = p.flipped ? Math.PI : 0
         faceMat.map?.dispose()
         faceMat.map = boardTexture(p.flipped, anisotropy)
       }
