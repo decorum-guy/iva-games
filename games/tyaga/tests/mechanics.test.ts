@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { evidence } from './evidence';
 import { TyagaWorld } from '../src/server-world/world';
-import { NEUTRAL_INPUT } from '../src/core/config';
-import { V, add, distance, length, localPoint, quatAxis, quatMul, rotate, sub, yawQuat } from '../src/core/math';
+import { FRICTION, NEUTRAL_INPUT } from '../src/core/config';
+import { V, add, clamp, distance, dot, length, localPoint, quatAxis, quatMul, rotate, sub, yawQuat } from '../src/core/math';
+import type { Vec3 } from '../src/core/types';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { kineticState } from './r04-fixtures';
 const participants=[{participantId:'alice',displayName:'Alice',seatIndex:0,bot:false},{participantId:'bob',displayName:'Bob',seatIndex:1,bot:false}];
@@ -61,6 +62,232 @@ it('P02 equal wheel drive force accelerates an unloaded chassis faster',async()=
   evidence('P02-mass-acceleration',{seconds:1,driveForce:8000,loadedSpeed,emptySpeed,loadedDisplacement:distance(startLoaded,loaded.body('truck').translation()),emptyDisplacement:distance(startEmpty,empty.body('truck').translation()),loadedLoad:loaded.view('alice').truck.load,emptyLoad:empty.view('alice').truck.load});
   console.log('DRIVE_STATE', loaded.state.truck,loaded.inputs,loaded.state.phase, loaded.body('truck').linvel(),empty.state.truck,empty.state.phase);expect(emptySpeed).toBeGreaterThan(loadedSpeed*1.3);expect(loadedSpeed).toBeGreaterThan(1);
  }finally{loaded.dispose();empty.dispose();}
+});
+
+it('holds a loaded unbraked truck across the Quarry bank only when the tyre material provides enough grip',async()=>{
+ const drift:Partial<Record<'wet-stone'|'ice',number>>={};
+ for(const material of ['wet-stone','ice'] as const){
+  const w=await TyagaWorld.create({matchId:`tyre-camber-${material}`,mapId:'quarry',participants});
+  try{
+   const rotation=quatAxis(V(1,0,0),Math.PI/10),surface=V(80,50,48);
+   const center=add(surface,rotate(rotation,V(0,-.5,0)));
+   const plate=RAPIER.ColliderDesc.cuboid(18,.5,80)
+    .setTranslation(center.x,center.y,center.z).setRotation(rotation).setFriction(FRICTION[material]);
+   const collider=w.physics.createCollider(plate,w.physics.getRigidBody(w.state.fixedBodyHandle));
+   w.state.colliderBodies[collider.handle]='surface:tyre-rig';
+   w.state.colliderMaterials[collider.handle]=material;
+   for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate']){
+    const body=w.body(id);
+    body.setTranslation(add(surface,rotate(rotation,sub(body.translation(),w.map.start))),true);
+    body.setRotation(quatMul(rotation,body.rotation()),true);
+    body.setLinvel(V(),true);
+    body.setAngvel(V(),true);
+   }
+   step(w,120);
+   const start=w.body('truck').translation().z;
+   w.state.truck.brake=false;
+   step(w,240);
+   expect(w.state.truck.wheels.every(wheel=>wheel.grounded)).toBe(true);
+   drift[material]=w.body('truck').translation().z-start;
+  }finally{w.dispose();}
+ }
+ evidence('camber-tyre-grip',{degrees:18,coastingSeconds:4,driftMetres:drift});
+ expect(Math.abs(drift['wet-stone']!)).toBeLessThan(.45);
+ expect(drift.ice!).toBeGreaterThan(1.1);
+});
+
+it('gives the more heavily loaded tyres a proportional share of the same four-wheel drive force',async()=>{
+ const w=await TyagaWorld.create({matchId:'tyre-drive-force',mapId:'quarry',participants});
+ let copy:TyagaWorld|undefined;
+ try{
+  const cab=w.socket('truck','cab-left')!;
+  w.body('person:alice').setTranslation(add(cab.world,V(0,-.2,-.55)),true);
+  expect(w.action('alice',{type:'operate',targetId:'truck'}).result.ok).toBe(true);
+  const tilt=quatAxis(V(1,0,0),Math.PI/10),surface=V(80,50,48),normal=rotate(tilt,V(0,1,0));
+  const center=add(surface,rotate(tilt,V(0,-.5,0)));
+  const plate=RAPIER.ColliderDesc.cuboid(18,.5,14).setTranslation(center.x,center.y,center.z)
+   .setRotation(tilt).setFriction(FRICTION['wet-stone']);
+  const collider=w.physics.createCollider(plate,w.physics.getRigidBody(w.state.fixedBodyHandle));
+  w.state.colliderBodies[collider.handle]='surface:tyre-rig';
+  w.state.colliderMaterials[collider.handle]='wet-stone';
+  for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate','person:alice']){
+   const body=w.body(id);
+   body.setTranslation(add(surface,rotate(tilt,sub(body.translation(),w.map.start))),true);
+   body.setRotation(quatMul(tilt,body.rotation()),true);
+   body.setLinvel(V(),true);
+   body.setAngvel(V(),true);
+  }
+  step(w,120);
+  expect(w.action('alice',{type:'brake',enabled:false}).result.ok).toBe(true);
+  copy=await TyagaWorld.restore(w.serialize());
+  const forces=(world:TyagaWorld,throttle:number)=>{
+   const truck=world.body('truck'),physicalForce=truck.addForceAtPoint.bind(truck),samples:Vec3[]=[];
+   truck.addForceAtPoint=(force,point,wake)=>{
+    samples.push({...force});
+    physicalForce(force,point,wake);
+   };
+   world.step({alice:{...NEUTRAL_INPUT,throttle}});
+   return samples.slice(0,4);
+  };
+  const idle=forces(w,0),driving=forces(copy,.1);
+  expect(idle).toHaveLength(4);
+  expect(driving).toHaveLength(4);
+  const load=idle.map(force=>dot(force,normal));
+  const totalLoad=load.reduce((sum,value)=>sum+value,0);
+  const drive=driving.map((force,i)=>length(sub(force,idle[i])));
+  expect(Math.max(...load)).toBeGreaterThan(Math.min(...load)*1.5);
+  for(const [i,force] of drive.entries())expect(force).toBeCloseTo(800*load[i]/totalLoad,0);
+  expect(drive.reduce((sum,value)=>sum+value,0)).toBeCloseTo(800,0);
+  evidence('loaded-four-wheel-drive',{normalLoadsNewtons:load,driveNewtons:drive,throttle:.1});
+ }finally{copy?.dispose();w.dispose();}
+});
+
+it('keeps the loaded chassis and its slack physical cable behind a thin solid barrier',async()=>{
+ const w=await TyagaWorld.create({matchId:'loaded-cable-impact',mapId:'valley',participants});
+ try{
+  const wallX=24,truck=w.body('truck'),start=truck.translation().x;
+  const wall=w.physics.createCollider(RAPIER.ColliderDesc.cuboid(.06,1.3,3).setTranslation(wallX,1.3,32),w.physics.getRigidBody(w.state.fixedBodyHandle));
+  w.state.colliderBodies[wall.handle]='surface:barrier';
+  w.state.colliderMaterials[wall.handle]='steel';
+  w.addBody({id:'safety-eye',kind:'ring',position:V(27,.5,34),fixed:true});
+  const rope=w.addLink('rope','truck','front-winch','safety-eye','ring');
+  const cab=w.socket('truck','cab-left')!;
+  w.body('person:alice').setTranslation(add(cab.world,V(0,-.2,-.55)),true);
+  expect(w.action('alice',{type:'operate',targetId:'truck'}).result.ok).toBe(true);
+  let fastest=0,farthest=start;
+  for(let i=0;i<420;i++){
+   w.step({alice:{...NEUTRAL_INPUT,throttle:1}});
+   fastest=Math.max(fastest,length(truck.linvel()));
+   farthest=Math.max(farthest,truck.translation().x);
+  }
+  expect(truck.isCcdEnabled()).toBe(true);
+  expect(farthest-start).toBeGreaterThan(5);
+  expect(farthest).toBeLessThan(wallX-2.9);
+  expect(fastest).toBeGreaterThan(3);
+  expect(fastest).toBeLessThan(5.2);
+  expect(rope.broken).toBe(false);
+  evidence('loaded-cable-wall',{start,farthest,fastest,wallThicknessMetres:.12,sweptChassis:true});
+ }finally{w.dispose();}
+});
+
+it('keeps a wheel off the ground when its tilted suspension ray hits only a vertical rock face',async()=>{
+ const w=await fixture();
+ try{
+  const center=V(80,50,48),rotation=quatAxis(V(1,0,0),Math.PI/9);
+  const wheelStart=add(center,rotate(rotation,V(1.8,.05,1.05)));
+  const wallCenter=V(wheelStart.x,wheelStart.y,wheelStart.z-.75);
+  const fixed=w.physics.getRigidBody(w.state.fixedBodyHandle);
+  const wall=w.physics.createCollider(RAPIER.ColliderDesc.cuboid(.2,2,.5)
+   .setTranslation(wallCenter.x,wallCenter.y,wallCenter.z),fixed);
+  w.state.colliderBodies[wall.handle]='surface:vertical-rock';
+  w.state.colliderMaterials[wall.handle]='stone';
+  step(w,1);
+  const direction=rotate(rotation,V(0,-1,0));
+  const clearance=wall.castRayAndGetNormal(new RAPIER.Ray(wheelStart,direction),1.28,true);
+  expect(clearance?.normal.z).toBeCloseTo(1);
+  expect(clearance?.normal.y).toBeCloseTo(0);
+  const truck=w.body('truck');
+  truck.setTranslation(center,true);
+  truck.setRotation(rotation,true);
+  step(w,1);
+  const frontRight=w.state.truck.wheels[1];
+  evidence('vertical-wall-wheel',{rayFaceNormal:clearance!.normal,grounded:frontRight.grounded});
+  expect(frontRight.grounded).toBe(false);
+ }finally{w.dispose();}
+});
+
+it('allows the driver to dismount onto the occupied Quarry shelf with a rope still attached',async()=>{
+ const w=await TyagaWorld.create({matchId:'quarry-shelf-driver-exit',mapId:'quarry',participants});
+ try{
+  const cab=w.socket('truck','cab-right')!.world;
+  w.body('person:alice').setTranslation(add(cab,V(0,-.8,.5)),true);
+  step(w,3);
+  expect(w.action('alice',{type:'operate',targetId:'truck'}).result.ok).toBe(true);
+  const truck=w.body('truck'),start={...truck.translation()};
+  // Pose measured with the loaded truck held by the first real shelf ring.
+  const end=V(124.7386,1.5999,48.1089),rotation={x:.2644773,y:.0159457,z:.0740223,w:.9614147};
+  for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate','person:alice']){
+   const body=w.body(id);
+   body.setTranslation(add(end,rotate(rotation,sub(body.translation(),start))),true);
+   body.setRotation(quatMul(rotation,body.rotation()),true);
+   body.setLinvel(V(),true);
+   body.setAngvel(V(),true);
+  }
+  const rope=w.addLink('rope','truck','front-winch','shelf-ring-1','ring');
+  const result=w.action('alice',{type:'release'}).result;
+  expect(result.ok).toBe(true);
+  expect(w.state.truck.driver).toBeNull();
+  expect(w.state.links[rope.id].detached).toBeFalsy();
+  step(w,20);
+  expect(w.state.characters.alice.grounded).toBe(true);
+  expect(w.state.characters.alice.groundBodyId).toBe('surface:shelf-surface');
+  evidence('shelf-driver-exit',{result,position:w.body('person:alice').translation(),ground:w.state.characters.alice.groundBodyId});
+ }finally{w.dispose();}
+});
+
+it('holds and carries an 80 g hook without a large impulse at the wrist',async()=>{
+ const w=await fixture();
+ try{
+  const person=w.body('person:alice');
+  person.setTranslation(V(8,.9,15),true);
+  person.setLinvel(V(),true);
+  w.addBody({id:'released-hook',kind:'hook',position:V(8.72,.18,15)});
+  step(w,60);
+  const hook=w.body('released-hook'),start={...hook.translation()};
+  expect(w.action('alice',{type:'grab',itemId:'released-hook',handleId:'handle-0'}).result.ok).toBe(true);
+  let peakSpeed=0;
+  for(let i=0;i<130;i++){
+   step(w,1,{alice:{...NEUTRAL_INPUT,moveX:i>=30?.75:0}});
+   peakSpeed=Math.max(peakSpeed,length(hook.linvel()));
+  }
+  const travelled=distance(start,hook.translation());
+  expect(w.state.characters.alice.holding?.itemId).toBe('released-hook');
+  expect(travelled).toBeGreaterThan(2);
+  expect(peakSpeed).toBeLessThan(12);
+  evidence('light-hook-grasp',{mass:hook.mass(),peakSpeed,travelled,ticks:130});
+ }finally{w.dispose();}
+});
+
+it('unclips a physical cable and carries its original hook between two rock eyes', async () => {
+  const w = await fixture();
+  try {
+    w.addBody({ id:'fixture-drum', kind:'winch', fixed:true, rotation:yawQuat(Math.PI), position:V(17,1.15,10.8) });
+    w.addBody({ id:'fixture-eye-a', kind:'ring', fixed:true, position:V(6,1.05,10) });
+    w.addBody({ id:'fixture-eye-b', kind:'ring', fixed:true, position:V(10,1.05,10) });
+    const rope = w.addLink('rope','fixture-drum','drum','fixture-eye-a','ring');
+    const person = w.body('person:alice'), hook = w.body(rope.hookId!);
+    person.setTranslation(V(6,.9,10.55),true);
+    person.setLinvel(V(),true);
+    w.body('person:bob').setTranslation(V(16.1,.9,11.1),true);
+    step(w,12);
+    expect(w.action('bob',{type:'operate',targetId:rope.id}).result.ok).toBe(true);
+    step(w,120,{bob:{...NEUTRAL_INPUT,tool:-1}});
+    expect(w.action('bob',{type:'release'}).result.ok).toBe(true);
+    expect(w.action('alice',{type:'detach',connectionId:rope.id,confirm:true}).result.ok).toBe(true);
+    step(w,64);
+    expect(rope.detached).toBe(true);
+    expect(w.action('alice',{type:'grab',itemId:rope.hookId,handleId:'handle-0'}).result.ok).toBe(true);
+    const target = w.socket('fixture-eye-b','ring')!.world;
+    let closest = Infinity;
+    for(let i=0;i<500;i++){
+      const p=hook.translation(), d=distance(p,target);
+      closest=Math.min(closest,d);
+      if(d<.24)break;
+      const out=i<30;
+      step(w,1,{alice:{...NEUTRAL_INPUT,moveX:out?0:clamp((target.x-p.x)*1.5,-.6,.6),
+        moveZ:out?.22:clamp((target.z-p.z)*1.5,-.4,.4),
+        tool:i<30?-.6:clamp((target.y-p.y)*5,-1,1)}});
+    }
+    expect(w.state.characters.alice.holding?.itemId).toBe(rope.hookId);
+    expect(closest).toBeLessThan(.24);
+    expect(w.action('alice',{type:'attach',kind:'rope',fromId:'fixture-drum',fromSocket:'drum',toId:'fixture-eye-b',toSocket:'ring'}).result.ok).toBe(true);
+    step(w,64,{alice:NEUTRAL_INPUT});
+    expect(rope.toId,JSON.stringify(w.state.events.slice(-3))).toBe('fixture-eye-b');
+    expect(rope.detached).toBe(false);
+    expect(rope.broken).toBe(false);
+    expect(w.state.characters.alice.holding).toBeNull();
+    evidence('rock-eye-hook-transfer',{hookId:rope.hookId,from:'fixture-eye-a',to:rope.toId,closest});
+  } finally { w.dispose(); }
 });
 
 it('P06 resting contacts cause no damage while a real high-speed contact damages cargo',async()=>{

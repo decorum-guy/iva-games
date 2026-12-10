@@ -138,7 +138,11 @@ def models():
             size=high-low;center=(high+low)/2
             if name in {'anchor','strap','jack','repair','drive','ring','crate','hook','beam','deck-folded','generator-large','generator','optics','pump-large','pump','mast'}:
                 check(np.max(np.abs(size-np.array(asset['dimensionsXYZ'])))<.001,f'{name}: dimensions differ from physics')
-                check(np.max(np.abs(center))<.001,f'{name}: origin is not bounds-centre')
+                if name != 'ring':
+                    check(np.max(np.abs(center))<.001,f'{name}: origin is not bounds-centre')
+            if name == 'ring':
+                check(asset['origin']=='socket' and asset['sockets']['socket-ring']==[0,0,0],
+                      'ring: the rock mounting point must be the centre of its eye')
             extra={}
             if name in {'winch','lift','lift-control','lift-transmission'}:
                 expected_sockets={
@@ -258,6 +262,29 @@ def models():
                 check(hits==0,f'deck: authored geometry closes {hits} of {samples} slot rays')
                 extra={'structuralBoundsXYZ':[round(float(v),4) for v in struct_high-struct_low],
                     'clearSlotRays':samples-hits,'slotRaySamples':samples,'interactionHardwareExcludedFromStructuralBounds':True}
+            if name=='hook':
+                data=(ASSETS/'models'/asset['collider']['file']).read_bytes()
+                check(hashlib.sha256(data).hexdigest()==asset['collider']['sha256'],'hook: collider fingerprint differs')
+                contract=json.loads(data)
+                hull=np.array(contract['vertices'])
+                check(asset['collider']['shape']=='convexHull' and len(hull)==asset['collider']['vertexCount'],
+                      'hook: missing baked physical outline')
+                error=float(np.linalg.norm(xyz[:,None,:]-hull[None,:,:],axis=2).min(axis=0).max())
+                check(error<2e-6,'hook: physical hull contains corners outside its Blender vertices')
+                check(np.max(np.abs(hull.min(0)-low))<2e-6 and np.max(np.abs(hull.max(0)-high))<2e-6,
+                      'hook: convex hull omits the outermost steel')
+                for local,node in [('ropeEye','socket-hook'),('jaw','socket-jaw')]:
+                    check(np.max(np.abs(np.array(contract[local])-asset['sockets'][node]))<2e-6,
+                          f'hook: physical {local} does not meet its Blender socket')
+                extra={'hullVertices':len(hull),'hullVertexDeviationMeters':error}
+            if name=='ring':
+                check(len(asset['collider']['parts'])==21,'ring: expected plate, four bolts and sixteen eye segments')
+                eye=np.concatenate(material_points['ochre'])
+                hull=np.concatenate([np.array(part['vertices']).reshape((-1,3)) for part in asset['collider']['parts'] if part['shape']=='convexHull'])
+                distances=np.linalg.norm(eye[:,None,:]-hull[None,:,:],axis=2)
+                mismatch=max(float(distances.min(axis=0).max()),float(distances.min(axis=1).max()))
+                check(mismatch<1e-5,'ring: physical eye sections differ from its Blender silhouette')
+                extra={'arcColliderVertexDeviationMeters':mismatch,'mountingSocketXYZ':asset['sockets']['socket-ring']}
             if name=='bridge-mount':
                 check(asset['origin']=='socket' and asset['sockets'].get('socket-ring')==[0,0,0],'bridge-mount: socket-origin differs')
                 check(np.max(np.abs(size-np.array(asset['dimensionsXYZ'])))<.001,'bridge-mount: dimensions differ')

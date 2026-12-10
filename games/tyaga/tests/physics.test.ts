@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { evidence } from './evidence';
 import { TyagaWorld, PHYSICS_BUILD_HASH } from '../src/server-world/world';
 import { NEUTRAL_INPUT } from '../src/core/config';
-import { length, distance, V, add } from '../src/core/math';
+import { length, distance, V, add, quatAxis, quatMul, rotate, yaw, yawQuat } from '../src/core/math';
 import type { MapId } from '../src/core/types';
 
 const participants=[{participantId:'alice',displayName:'Alice',seatIndex:0,bot:false},{participantId:'bob',displayName:'Bob',seatIndex:1,bot:false}];
 async function create(mapId:MapId='valley'){return TyagaWorld.create({matchId:`test-${mapId}`,mapId,participants});}
 function step(w:TyagaWorld,n:number,inputs:Record<string,unknown>={}){for(let i=0;i<n;i++)w.step(inputs);}
+
+it('uses the projected forward axis for steering when pitch and roll are both present',()=>{
+ const tilted=quatMul(yawQuat(.42),quatMul(quatAxis(V(0,0,1),.18),quatAxis(V(1,0,0),.32)));
+ const forward=rotate(tilted,V(1,0,0));
+ expect(yaw(tilted)).toBeCloseTo(Math.atan2(-forward.z,forward.x),12);
+ expect(yaw(tilted)).toBeCloseTo(.42,12);
+});
 
 describe('Tyaga authoritative Rapier world',()=>{
   it.each<MapId>(['valley','quarry','ridge','tutorial'])('settles %s with real mass and no resting damage',async(mapId)=>{

@@ -34,11 +34,12 @@ export function observedGround(view:TyagaView,point:Vec3):number|null{
 function avoidingTarget(view:TyagaView,actor:EntityView,target:Vec3):Vec3{
   const me=view.participants.find(p=>p.entityId===actor.id);
   const obstacles=view.entities.filter(e=>e.id!==me?.holding&&distance(e.position,actor.position)<22&&
-    (['truck','generator-large','pump-large','mast','block'].includes(e.kind)||e.id===me?.task?.targetId&&['carry','hold'].includes(me?.task?.kind??''))&&
-    actor.position.y<e.position.y+e.size.y/2+1).map(e=>{
+    (['truck','generator-large','pump-large','mast','block'].includes(e.kind)||e.id===me?.task?.targetId&&['carry','hold'].includes(me?.task?.kind??''))).flatMap(e=>{
       const x=rotate(e.rotation,V(e.size.x/2,0,0)),y=rotate(e.rotation,V(0,e.size.y/2,0)),z=rotate(e.rotation,V(0,0,e.size.z/2));
+      const verticalReach=Math.abs(x.y)+Math.abs(y.y)+Math.abs(z.y)+actor.size.y/2;
+      if(Math.abs(e.position.y-actor.position.y)>verticalReach)return [];
       const hx=Math.abs(x.x)+Math.abs(y.x)+Math.abs(z.x)+.36,hz=Math.abs(x.z)+Math.abs(y.z)+Math.abs(z.z)+.36;
-      return{minX:e.position.x-hx,maxX:e.position.x+hx,minZ:e.position.z-hz,maxZ:e.position.z+hz};
+      return[{minX:e.position.x-hx,maxX:e.position.x+hx,minZ:e.position.z-hz,maxZ:e.position.z+hz}];
     });
   const inside=(p:Vec3,e:typeof obstacles[number])=>p.x>e.minX+.01&&p.x<e.maxX-.01&&p.z>e.minZ+.01&&p.z<e.maxZ-.01;
   const contained=obstacles.find(e=>inside(actor.position,e));
@@ -72,7 +73,7 @@ function walkTo(view:TyagaView,actor:EntityView,target:Vec3,stop=.8,allowGap=fal
   const detour=avoidingTarget(view,actor,target);if(detour!==target)stop=.005;target=detour;
   const delta=sub(target,actor.position),horizontal=Math.hypot(delta.x,delta.z);if(horizontal<stop)return{...NEUTRAL_INPUT};
   const direction=norm(V(delta.x,0,delta.z));
-  const step=add(actor.position,mul(direction,.65));const ground=observedGround(view,step);
+  const step=add(actor.position,mul(direction,Math.min(horizontal,.65)));const ground=observedGround(view,step);
   if(!allowGap&&(ground===null||ground<actor.position.y-2.8))return{...NEUTRAL_INPUT};
   const approachSpeed=clamp(horizontal/.65,0,1);
   return{...NEUTRAL_INPUT,moveX:direction.x*approachSpeed,moveZ:direction.z*approachSpeed,run:horizontal>6};
@@ -163,7 +164,12 @@ export function chooseBotAction(view:TyagaView,memory:BotMemory,now:number):BotD
     const link=view.connections.find(l=>!l.broken&&l.kind==='rope'&&(l.id===task.targetId||l.fromId===task.targetId));if(!link)return output;
     if(me.controlling===link.id){if(link.tension>(link.fromId==='truck'?12600:9000)||link.length<1.6){output.status=link.length<1.6?'completed':'needs-help';output.message=link.length<1.6?{ru:'Трос намотан.',en:'Cable reeled in.'}:{ru:'Высокая нагрузка. Остановил барабан.',en:'High load. I stopped the drum.'};return act({type:'release'});}output.input.tool=1;return output;}
     const source=view.entities.find(e=>e.id===link.fromId)!;const socket=source.sockets.find(s=>s.id===link.fromSocket)!;
-    const ready=view.interactions.find(i=>i.id===`winch-${link.id}`&&i.enabled);if(ready)return act(ready.action);return walk(socket.world,.8);
+    const ready=view.interactions.find(i=>i.id===`winch-${link.id}`&&i.enabled);
+    if(ready)return act(ready.action);
+    // Both drums face the source's local +X. The socket itself is on the
+    // bumper/casing; aim the helper outside its solid footprint.
+    const approach=add(socket.world,rotate(source.rotation,V(.95,0,0)));
+    return walk(approach,.25);
   }
   if(task.kind==='secure'){
     const cargo=view.entities.filter(e=>e.required&&e.id!=='truck');const loose=cargo.find(e=>view.connections.filter(l=>!l.broken&&l.kind==='strap'&&(l.fromId===e.id||l.toId===e.id)).length<(e.id==='cargo-1'?4:2));

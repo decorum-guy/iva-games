@@ -296,7 +296,7 @@
     {
       "assetId": "ring",
       "triangles": 380,
-      "bytes": 19176,
+      "bytes": 19300,
       "visualBoundsXYZ": [
         0.36,
         0.32,
@@ -304,8 +304,14 @@
       ],
       "visualCentreXYZ": [
         0.0,
-        0.0,
+        -0.0292,
         0.0
+      ],
+      "arcColliderVertexDeviationMeters": 1.9638441637428843e-08,
+      "mountingSocketXYZ": [
+        0.0,
+        0.0,
+        -0.0
       ]
     },
     {
@@ -416,17 +422,19 @@
     {
       "assetId": "hook",
       "triangles": 468,
-      "bytes": 15388,
+      "bytes": 15540,
       "visualBoundsXYZ": [
         0.18,
         0.22,
         0.12
       ],
       "visualCentreXYZ": [
-        0.0,
+        -0.0,
         -0.0,
         0.0
-      ]
+      ],
+      "hullVertices": 71,
+      "hullVertexDeviationMeters": 7.38892454740125e-07
     },
     {
       "assetId": "truck",

@@ -538,6 +538,7 @@ def hook():
     line(root, 'spring-gate', (.01, .055, 0), (.11, -.055, 0), .012, 'alloy')
     ring(root, 'rope-eye', (0, .23, 0), .065, .023, 'steel', 'z', 16)
     socket(root, 'socket-hook', (0, .23, 0))
+    socket(root, 'socket-jaw', (.003, -.19, 0))
     return root
 
 
@@ -877,6 +878,8 @@ def station():
 
 def rock_ring():
     root = group('tyaga-rock-ring')
+    root['fixedNormalizationScaleXYZ'] = [1, 80 / 93, 1]
+    root['fixedNormalizationTranslationXYZ'] = [0, -.16 * 80 / 93, 0]
     box(root, 'anchor-plate', (0, 0, 0), (.36, .12, .36), 'steel', .025)
     for x in [-.12, .12]:
         for z in [-.12, .12]:
@@ -887,7 +890,7 @@ def rock_ring():
 
 def bridge_mount():
     # Origin is the canonical eye centre. Only bridge mounts have a buried base;
-    # ordinary hill/ferry rock rings keep their own existing model and origin.
+    # the ordinary hill and ferry eyes have a raised mounting plate.
     root = group('tyaga-bridge-mount')
     box(root, 'embedded-mount-plate', (0, -.25, 0), (.36, .06, .36), 'steel', .010)
     for x in [-.12, .12]:
@@ -909,6 +912,19 @@ def bridge_mount_collider():
         'radius': .035, 'halfHeight': .02, 'axis': 'Y'} for x in [-.12, .12] for z in [-.12, .12]]
     parts += [{'name': f'stand-{x}', 'shape': 'box', 'center': [x, -.14, 0],
         'halfExtents': [.02, .09, .025]} for x in [-.10, .10]]
+    return eye_collider(parts, 'bridgeMountParts', 'AnchorDefinition.mount=deck only; socket-origin at bridge mounting point')
+
+
+def rock_ring_collider():
+    scale_y = 80 / 93
+    parts = [{'name': 'plate', 'shape': 'box', 'center': [0, -.16 * scale_y, 0],
+              'halfExtents': [.18, .06 * scale_y, .18]}]
+    parts += [{'name': f'bolt-{x}-{z}', 'shape': 'cylinder', 'center': [x, -.09 * scale_y, z],
+               'radius': .035, 'halfHeight': .0125 * scale_y, 'axis': 'Y'} for x in [-.12, .12] for z in [-.12, .12]]
+    return eye_collider(parts, 'rockRingParts', 'Rock anchors; socket-origin at the eye')
+
+
+def eye_collider(parts, physics_method, mount_domain):
     for i in range(16):
         vertices = []
         for section in [i, (i + 1) % 16]:
@@ -919,8 +935,8 @@ def bridge_mount_collider():
                 vertices += [radius * math.cos(a), radius * math.sin(a) * 80 / 93, math.sin(b) * .032]
         parts.append({'name': f'eye-{i:02d}', 'shape': 'convexHull', 'vertices': vertices})
     return {'shape': 'compound', 'parts': parts,
-        'physicsSource': 'games/tyaga/src/server-world/compound.ts:bridgeMountParts',
-        'mountDomain': 'AnchorDefinition.mount=deck only; socket-origin at bridge mounting point'}
+        'physicsSource': 'games/tyaga/src/server-world/compound.ts:' + physics_method,
+        'mountDomain': mount_domain}
 
 
 def hazard_edge():
@@ -1035,6 +1051,29 @@ def export_asset(asset_id, builder, dimensions, mass=None, origin='center', coll
         export_yup=True, export_animations=True, export_extras=True,
         export_apply=True, export_cameras=False, export_lights=False,
         export_skins=True, export_materials='EXPORT')
+    if asset_id == 'hook':
+        # The former enclosing box filled the corners of a rock eye. Bake the
+        # actual steel silhouette in the same metre frame as its two sockets.
+        import bmesh
+        hull_mesh = bmesh.new()
+        try:
+            for obj in root.children_recursive:
+                if obj.type == 'MESH':
+                    for vertex in obj.data.vertices:
+                        hull_mesh.verts.new(obj.matrix_world @ vertex.co)
+            hull = bmesh.ops.convex_hull(hull_mesh, input=list(hull_mesh.verts))
+            corners = {v for face in hull['geom'] if isinstance(face, bmesh.types.BMFace) for v in face.verts}
+            points = sorted({(round(v.co.x, 6), round(v.co.z, 6), round(-v.co.y, 6)) for v in corners})
+        finally:
+            hull_mesh.free()
+        collider_filename = 'hook-collider.json'
+        lines = ['{', '  "vertices": [', ',\n'.join('    ' + json.dumps(point) for point in points), '  ],',
+                 '  "ropeEye": ' + json.dumps(sockets['socket-hook']) + ',',
+                 '  "jaw": ' + json.dumps(sockets['socket-jaw']), '}']
+        contract_bytes = ('\n'.join(lines) + '\n').encode()
+        (OUT / collider_filename).write_bytes(contract_bytes)
+        collider = {'shape': 'convexHull', 'vertexCount': len(points), 'file': collider_filename,
+                    'sha256': hashlib.sha256(contract_bytes).hexdigest()}
     if asset_id == 'truck':
         collider = {'shape': 'compound', 'parts': [
             {'center': [-.4, .275, 0], 'halfExtents': [2.65, .075, 1.2]},
@@ -1176,7 +1215,7 @@ ASSETS = [
     ('route-sign', sign, [.8, 1.3, .12], None, 'ground'),
     ('camp', camp, [2.4, 1.5, 1], None, 'ground'),
     ('station', station, [4, 2.9, 2.8], None, 'ground'),
-    ('ring', rock_ring, [.36, .32, .36], None),
+    ('ring', rock_ring, [.36, .32, .36], None, 'socket', rock_ring_collider()),
     ('bridge-mount', bridge_mount, [.36, .28 + .152 * 80 / 93, .36], None, 'socket', bridge_mount_collider()),
     ('hazard-edge', hazard_edge, [.12, .7, 1.2], None, 'ground'),
     ('barrier', barrier, [.12, .75, 3.4], 35),

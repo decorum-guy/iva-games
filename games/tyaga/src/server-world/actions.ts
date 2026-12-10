@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { BODY, PHYSICS } from '../core/config';
 import { add, clamp, distance, length, localPoint, norm, Q, rotate, sub, V, worldPoint, yaw, yawQuat } from '../core/math';
-import type { ActionResult, InteractionView, ItemKind, MapZone, SocketView, TyagaAction, Vec3 } from '../core/types';
+import type { ActionResult, InteractionView, ItemKind, MapZone, Quat, SocketView, TyagaAction, Vec3 } from '../core/types';
 import type { OperationRecord } from './state';
 import type { TyagaWorld } from './world';
 import { socketsFor } from './objects';
@@ -56,7 +56,13 @@ function start(w:TyagaWorld,pid:string,action:TyagaAction,duration:number,target
 function character(w:TyagaWorld,pid:string){const c=w.state.characters[pid];if(!c)fail('NOT_FOUND');return c;}
 function itemWorld(w:TyagaWorld,id:string,kind?:ItemKind){const item=w.state.inventory[id];if(!item||item.state!=='world'||!w.state.entities[item.bodyId??id]?.active||kind&&item.kind!==kind)fail('NO_ITEM');return item;}
 function clearAt(w:TyagaWorld,position:Vec3,size:Vec3,rotation=Q(),excludeId?:string):boolean{
-  w.physics.propagateModifiedBodyPositionsToColliders();const hit=w.physics.intersectionWithShape(position,rotation,new RAPIER.Cuboid(size.x*.49,size.y*.49,size.z*.49),undefined,undefined,undefined,excludeId?w.maybeBody(excludeId)??undefined:undefined,c=>(c.collisionGroups()&0xffff)!==0&&w.state.entities[w.state.colliderBodies[c.handle]]?.kind!=='rope-segment');return !hit;
+  return shapeIsClear(w,position,rotation,new RAPIER.Cuboid(size.x*.49,size.y*.49,size.z*.49),excludeId);
+}
+function shapeIsClear(w:TyagaWorld,position:Vec3,rotation:Quat,shape:RAPIER.Shape,excludeId?:string):boolean{
+  w.physics.propagateModifiedBodyPositionsToColliders();
+  return !w.physics.intersectionWithShape(position,rotation,shape,undefined,undefined,undefined,
+    excludeId?w.maybeBody(excludeId)??undefined:undefined,
+    collider=>(collider.collisionGroups()&0xffff)!==0&&w.state.entities[w.state.colliderBodies[collider.handle]]?.kind!=='rope-segment');
 }
 function heldBy(w:TyagaWorld,id:string):string[]{return Object.values(w.state.characters).filter(c=>c.holding?.itemId===id).map(c=>c.participant.participantId);}
 function packedVolume(kind:ItemKind):number{if(kind==='deck')return 1.5*1.5*.4;const s=BODY[kind].size;return s.x*s.y*s.z;}
@@ -123,7 +129,22 @@ export function performAction(w:TyagaWorld,pid:string,value:unknown):ActionResul
       }
       case 'release':{
         const driving=c.controlling==='truck';const old=w.body(c.bodyId).translation();let exit:Vec3|null=null;
-        if(driving){const truck=w.body('truck');if(length(truck.linvel())>1)fail('MOVING');for(const z of [2,-2,2.8,-2.8]){const p=worldPoint(truck.translation(),truck.rotation(),V(2.3,0,z));const g=w.ground(add(p,V(0,2,0)),5,'truck');if(g){const target=add(g.point,V(0,.91,0));if(clearAt(w,target,V(.6,1.75,.6),Q(),c.bodyId)){exit=target;break;}}}if(!exit)fail('NO_SPACE');}
+        if(driving){
+          const truck=w.body('truck');
+          if(length(truck.linvel())>1)fail('MOVING');
+          const radius=PHYSICS.characterRadius,halfSegment=PHYSICS.characterHeight/2-radius;
+          const capsule=new RAPIER.Capsule(halfSegment,radius);
+          for(const z of [2,-2,2.8,-2.8]){
+            const p=worldPoint(truck.translation(),truck.rotation(),V(2.3,0,z));
+            const support=w.ground(add(p,V(0,2,0)),5,'truck');
+            if(!support||support.normal.y<Math.cos(42*Math.PI/180))continue;
+            // The bottom sphere touches the inclined support along its
+            // normal. A box cast would sink an uphill corner into the road.
+            const target=add(support.point,V(0,halfSegment+radius/support.normal.y+.025,0));
+            if(shapeIsClear(w,target,Q(),capsule,c.bodyId)){exit=target;break;}
+          }
+          if(!exit)fail('NO_SPACE');
+        }
         const held=c.holding?.itemId;rememberTutorialWinchRelease(w,pid);w.releaseCharacter(pid);if(exit){const b=w.body(c.bodyId);b.setTranslation(exit,true);b.setRotation(Q(),true);b.setLinvel(V(),true);}w.emit('released',held??c.bodyId,pid);if(!driving)c.lastPosition={...old};return reply();
       }
       case 'grab':{

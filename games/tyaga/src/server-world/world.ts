@@ -2,20 +2,21 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
 import { BODY, CONTENT_VERSION, DT, FRICTION, NEUTRAL_INPUT, PHYSICS, RULES_VERSION, normalizeInput } from '../core/config';
 import { add, angleDifference, clamp, conjugate, cross, distance, dot, length, localPoint, mix, mul, norm, Q, quatAxis, quatMul, rotate, sub, V, worldPoint, yaw, yawQuat } from '../core/math';
-import type { ActionResult, ControllerState, EntityView, MapZone, MaterialId, SocketView, TyagaInput, TyagaMap, TyagaView, Vec3, WorldOptions } from '../core/types';
+import type { ActionResult, ControllerState, EntityView, MapZone, MaterialId, Quat, SocketView, TyagaInput, TyagaMap, TyagaView, Vec3, WorldOptions } from '../core/types';
 import { getMap, validateMap } from '../maps';
 import { socketsFor } from './objects';
 import type { BodyOptions, EntityRecord, GameState, LinkRecord, SavedWorld } from './state';
 import { performAction, finishOperation, interactionsFor, zoneConditions } from './actions';
 import { chooseBotAction } from '../bots';
 import { advanceTutorial, tutorialView } from '../tutorial';
-import { bridgeMountParts, deckParts } from './compound';
+import { bridgeMountParts, deckParts, HOOK_JAW, HOOK_ROPE_EYE, hookShape, rockRingParts } from './compound';
 import { createSnapshotEncoder } from './snapshot-encoding';
 import { anchorParts } from './anchor-geometry';
 import { liftControlParts } from './lift-control-geometry';
 
-export const PHYSICS_BUILD_HASH = 'rapier3d-0.21.0:17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b:tyaga-solver-12-4-rope64-v12';
+export const PHYSICS_BUILD_HASH = 'rapier3d-0.21.0:17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b:tyaga-solver-12-4-rope64-v16';
 const encodeSnapshot = createSnapshotEncoder<GameState>(PHYSICS_BUILD_HASH);
+const TRUCK_WHEELS = [V(1.8,.05,-1.05),V(1.8,.05,1.05),V(-1.8,.05,-1.05),V(-1.8,.05,1.05)];
 let initialization: Promise<void> | undefined;
 export function initializePhysics(): Promise<void> { return initialization ??= RAPIER.init().then(()=>{if(RAPIER.version()!=='0.21.0')throw new Error(`INCOMPATIBLE_RAPIER_RUNTIME:${RAPIER.version()}`);}); }
 export class TyagaWorld {
@@ -36,7 +37,10 @@ export class TyagaWorld {
     const physics=new RAPIER.World(V(0,-PHYSICS.gravity,0));physics.timestep=DT;
     physics.integrationParameters.numSolverIterations=12;
     physics.integrationParameters.numInternalPgsIterations=4;
-    physics.integrationParameters.maxCcdSubsteps=4;
+    // Stop swept bodies at the first time of impact in each 60 Hz tick.
+    // Re-solving the powered drum and a light cable at arbitrarily short
+    // CCD intervals can inject energy into the attached loaded vehicle.
+    physics.integrationParameters.maxCcdSubsteps=1;
     const fixed=physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const state:GameState={schema:1,matchId:options.matchId,mapId:options.mapId,mode:options.mode??(options.mapId==='tutorial'?'tutorial':'expedition'),tick:0,worldTime:0,elapsedSeconds:0,rewinds:0,phase:'running',entities:{},characters:{},inventory:{},links:{},operations:{},fixedBodyHandle:fixed.handle,colliderBodies:{},colliderMaterials:{},truck:{driver:null,brake:true,brakeHolder:null,wheels:[],grips:[],engineSubmerged:0},vote:null,voteCooldown:0,checkpointId:'start',zoneReadySeconds:{},outcome:null,events:[],nextEventId:1,nextLinkId:1,machinery:{ferry:null,lift:null,jacks:{}},contactCooldown:{},previousVelocities:{},tutorial:{step:0,completed:false,flags:{},stepStartPosition:map.start,stepStartedAt:0,checkpointDone:false},pendingCheckpointId:null,initialParticipantIds:options.participants.map(p=>p.participantId)};
     const world=new TyagaWorld(physics,state);world.initializeTerrain();world.initializeCargo();
@@ -91,6 +95,8 @@ export class TyagaWorld {
       for(const descriptor of bridgeMountParts())makeCollider(descriptor,0);
     }else if(options.kind==='ring'&&(options.customModel==='lift-control'||options.customModel==='lift-transmission')){
       for(const descriptor of liftControlParts(options.customModel))makeCollider(descriptor,0);
+    }else if(options.kind==='ring'&&!options.customModel){
+      for(const descriptor of rockRingParts())makeCollider(descriptor,0);
     }else if(options.kind==='deck'&&!options.folded){
       const parts=deckParts(),volume=parts.reduce((sum,part)=>sum+part.volume,0);
       for(const part of parts)makeCollider(part.descriptor,mass*part.volume/volume);
@@ -108,7 +114,8 @@ export class TyagaWorld {
       makeCollider(RAPIER.ColliderDesc.cuboid(.065,.325,.065).setTranslation(-.255,-.22,0),mass*.2);
       makeCollider(RAPIER.ColliderDesc.cuboid(.075,.167,.3).setTranslation(-.255,-.433,0),mass*.1);
       makeCollider(RAPIER.ColliderDesc.cuboid(.05,.05,.075).setTranslation(.55,.55,0),mass*.05);
-    }else if(options.kind==='character')makeCollider(RAPIER.ColliderDesc.capsule((PHYSICS.characterHeight-2*PHYSICS.characterRadius)/2,PHYSICS.characterRadius),mass);
+    }else if(options.kind==='hook')makeCollider(hookShape(),mass);
+    else if(options.kind==='character')makeCollider(RAPIER.ColliderDesc.capsule((PHYSICS.characterHeight-2*PHYSICS.characterRadius)/2,PHYSICS.characterRadius),mass);
     else if(options.kind==='ferry-deck'||options.kind==='lift'){
       makeCollider(RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2),mass);
       for(const z of [-2.04,2.04]){makeCollider(RAPIER.ColliderDesc.cuboid(4,.04,.04).setTranslation(0,.95,z),0);for(const x of [-3.2,0,3.2])makeCollider(RAPIER.ColliderDesc.cuboid(.04,.375,.04).setTranslation(x,.575,z),0);}
@@ -240,9 +247,34 @@ export class TyagaWorld {
     if(itemId&&this.state.inventory[itemId]){const item=this.state.inventory[itemId];if(item.bodyId&&this.state.entities[item.bodyId]?.active)this.removeBody(item.bodyId);item.state='attached';delete item.bodyId;}
     this.updateMasses();return link;
   }
+  private rockHookRotation(id:string,drum:Vec3):Quat|null {
+    const entity=this.state.entities[id];
+    if(entity.kind!=='ring'||entity.customModel)return null;
+    const rock=this.body(id),normal=rotate(rock.rotation(),V(0,0,1));
+    const side=dot(sub(drum,rock.translation()),normal)<0?-1:1;
+    return quatMul(rock.rotation(),quatAxis(V(1,0,0),side*Math.PI/2));
+  }
+  private fastenHook(link:LinkRecord,targetId:string,socket:SocketView,clipped:Quat|null):void {
+    const target=this.body(targetId),last=link.segments!.at(-1)!;
+    // The closed jaw fixes the carabiner against a rock eye. The first
+    // unrestrained swivel is the cable at the carabiner's opposite end.
+    // On cargo, exclude contact between the terminal cable segment and
+    // the body it fastens to, so it cannot collide with its own fitting.
+    const joint=clipped
+      ?this.physics.createImpulseJoint(RAPIER.JointData.fixed(HOOK_JAW,conjugate(clipped),socket.local,conjugate(target.rotation())),this.body(link.hookId!),target,true)
+      :this.physics.createImpulseJoint(RAPIER.JointData.spherical(V(0,last.length/2,0),socket.local),this.body(last.id),target,true);
+    joint.setContactsEnabled(false);
+    link.hookJoint=joint.handle;
+    for(const handle of this.state.entities[link.hookId!].colliders)this.physics.getCollider(handle).setCollisionGroups(0x00010000);
+  }
   private createRope(link:LinkRecord):void{
     const a=this.socket(link.fromId,link.fromSocket)!,b=this.socket(link.toId,link.toSocket)!;
-    const delta=sub(b.world,a.world),ropeLength=clamp(length(delta)+.05,1.5,18);
+    const clipped=this.rockHookRotation(link.toId,a.world),hookRotation=clipped??Q();
+    const hookPosition=clipped?sub(b.world,rotate(hookRotation,HOOK_JAW)):b.world;
+    const ropeEye=clipped?HOOK_ROPE_EYE:V();
+    // The steel hook clips over the eye on the side facing its drum. Its rope
+    // eye is outside the plate even while the jaw touches the mounting point.
+    const delta=sub(worldPoint(hookPosition,hookRotation,ropeEye),a.world),ropeLength=clamp(length(delta)+.05,1.5,18);
     link.length=ropeLength;link.trim=0;link.segments=[];link.limitForce=link.fromId==='truck'?14000:10000;
     const count=Math.ceil(ropeLength/.75),segmentLength=ropeLength/count,direction=norm(delta);
     const axis=cross(V(0,1,0),direction),angle=Math.acos(clamp(direction.y,-1,1));
@@ -257,13 +289,9 @@ export class TyagaWorld {
       previous=id;
     }
     const last=link.segments.at(-1)!;
-    link.hookId=`hook:${link.id}`;this.addBody({id:link.hookId,kind:'hook',position:b.world});
-    const endJoint=this.physics.createImpulseJoint(RAPIER.JointData.spherical(V(0,last.length/2,0),V()),this.body(last.id),this.body(link.hookId),true);endJoint.setContactsEnabled(false);link.jointHandles.push(endJoint.handle);
-    // The last contact segment and the cargo meet at the hook. Connecting
-    // those bodies directly also excludes their adjacent contact: otherwise
-    // the cable end embedded in an authored eye fights the same attachment.
-    const hookJoint=this.physics.createImpulseJoint(RAPIER.JointData.spherical(V(0,last.length/2,0),b.local),this.body(last.id),this.body(link.toId),true);hookJoint.setContactsEnabled(false);link.hookJoint=hookJoint.handle;link.detached=false;
-    for(const h of this.state.entities[link.hookId].colliders)this.physics.getCollider(h).setCollisionGroups(0x00010000);
+    link.hookId=`hook:${link.id}`;this.addBody({id:link.hookId,kind:'hook',position:hookPosition,rotation:hookRotation});
+    const endJoint=this.physics.createImpulseJoint(RAPIER.JointData.spherical(V(0,last.length/2,0),ropeEye),this.body(last.id),this.body(link.hookId),true);endJoint.setContactsEnabled(false);link.jointHandles.push(endJoint.handle);
+    this.fastenHook(link,link.toId,b,clipped);link.detached=false;
     // A swivelling drum collar lets the first cable segment point freely in
     // three dimensions. Its force-limited prismatic motor reels material in;
     // no endpoint or cargo transform is reassigned by the winch.
@@ -296,7 +324,7 @@ export class TyagaWorld {
         l.broken=true;
         // The free drum end becomes a graspable physical hook. The far hook,
         // the remaining chain and all current velocities stay on the cargo.
-        if(l.collarId){const e=this.state.entities[l.collarId];e.kind='hook';e.size={...BODY.hook.size};e.sockets=socketsFor('hook',e.size);for(const h of e.colliders){const collider=this.physics.getCollider(h);collider.setShape(new RAPIER.Cuboid(.09,.11,.06));collider.setCollisionGroups(0xffffffff);}}
+        if(l.collarId){const e=this.state.entities[l.collarId];e.kind='hook';e.size={...BODY.hook.size};e.sockets=socketsFor('hook',e.size);for(const h of e.colliders){const collider=this.physics.getCollider(h);collider.setShape(hookShape().shape);collider.setCollisionGroups(0xffffffff);}}
       }else{
         if(l.hookJoint!==undefined){const joint=this.physics.impulseJoints.get(l.hookJoint);if(joint)this.physics.removeImpulseJoint(joint,true);delete l.hookJoint;}
         if(l.hookId)for(const h of this.state.entities[l.hookId].colliders)this.physics.getCollider(h).setCollisionGroups(0xffffffff);
@@ -312,10 +340,8 @@ export class TyagaWorld {
   reattachRope(link:LinkRecord,toId:string,toSocket:string):void{
     const target=this.socket(toId,toSocket);if(!target||!link.hookId||link.broken||!link.detached)throw new Error('INVALID_ACTION');
     const hook=this.body(link.hookId);if(distance(hook.translation(),target.world)>.3)throw new Error('ALIGN');
-    const last=link.segments!.at(-1)!;
-    const joint=this.physics.createImpulseJoint(RAPIER.JointData.spherical(V(0,last.length/2,0),target.local),this.body(last.id),this.body(toId),true);joint.setContactsEnabled(false);
-    for(const h of this.state.entities[link.hookId].colliders)this.physics.getCollider(h).setCollisionGroups(0x00010000);
-    link.hookJoint=joint.handle;link.toId=toId;link.toSocket=toSocket;link.detached=false;link.overload=0;
+    this.fastenHook(link,toId,target,this.rockHookRotation(toId,this.socket(link.fromId,link.fromSocket)!.world));
+    link.toId=toId;link.toSocket=toSocket;link.detached=false;link.overload=0;
     for(const c of Object.values(this.state.characters))if(c.holding?.itemId===link.hookId)c.holding=null;
   }
   repairRope(link:LinkRecord):void{
@@ -384,24 +410,39 @@ export class TyagaWorld {
     const brake=this.state.truck.brake||input.brake||Boolean(this.state.truck.brakeHolder);
     const forward=rotate(q,V(1,0,0));const speed=dot(b.linvel(),forward);const supportedMass=this.cargoMass();
     const records=this.state.truck.wheels;const associated=new Set(['truck','equipment-crate',...Object.values(this.state.links).filter(l=>!l.broken&&l.kind==='strap'&&l.toId==='truck').map(l=>l.fromId)]);
-    let i=0;
-    for(const x of [1.8,-1.8])for(const z of [-1.05,1.05]){
-      const local=V(x,.05,z);const origin=worldPoint(p,q,local);const direction=mul(up,-1);const ray=new RAPIER.Ray(origin,direction);
+    const direction=mul(up,-1);
+    const wheels=TRUCK_WHEELS.map(local=>{
+      const origin=worldPoint(p,q,local),ray=new RAPIER.Ray(origin,direction);
       const hit=this.physics.castRayAndGetNormal(ray,1.28,true,undefined,undefined,undefined,b,c=>(c.collisionGroups()&0xffff)!==0&&!associated.has(this.state.colliderBodies[c.handle])&&this.state.entities[this.state.colliderBodies[c.handle]]?.kind!=='rope-segment');
-      const old=records[i];const steer=x>0?input.steer*PHYSICS.steering:0;let suspension=.78;let wheelPosition=add(origin,mul(direction,.78));let grounded=false;
-      if(hit&&dot(hit.normal,up)>.05){
-        grounded=true;suspension=Math.max(.08,hit.timeOfImpact-.5);wheelPosition=add(origin,mul(direction,suspension));
-        const contact=add(origin,mul(direction,hit.timeOfImpact));const normal={...hit.normal};
-        const support=hit.collider.parent();const supportVelocity=support?this.pointVelocity(support,contact):V();const velocity=sub(this.pointVelocity(b,contact),supportVelocity);
-        const compression=clamp(.78-suspension,0,.35);const spring=clamp(compression*PHYSICS.spring-dot(velocity,normal)*PHYSICS.damping,0,18000);
-        const mu=FRICTION[(this.state.colliderMaterials[hit.collider.handle]??'soil')as MaterialId];
+      // A tilted suspension ray can hit the side of a cliff without the
+      // wheel bearing weight. The chassis still collides with that side.
+      if(!hit||hit.normal.y<=.05||dot(hit.normal,up)<=.05)return {local,origin,suspension:.78,load:null};
+      const suspension=Math.max(.08,hit.timeOfImpact-.5),contact=add(origin,mul(direction,hit.timeOfImpact)),normal={...hit.normal};
+      const support=hit.collider.parent(),supportVelocity=support?this.pointVelocity(support,contact):V();
+      const velocity=sub(this.pointVelocity(b,contact),supportVelocity);
+      const compression=clamp(.78-suspension,0,.35),spring=clamp(compression*PHYSICS.spring-dot(velocity,normal)*PHYSICS.damping,0,18000);
+      return {local,origin,suspension,load:{contact,normal,support,velocity,spring,handle:hit.collider.handle}};
+    });
+    const normalLoad=wheels.reduce((sum,wheel)=>sum+(wheel.load?.spring??0),0);
+    for(const [i,wheel] of wheels.entries()){
+      const {local,origin,suspension,load}=wheel,old=records[i],steer=local.x>0?input.steer*PHYSICS.steering:0;
+      const wheelPosition=add(origin,mul(direction,suspension)),grounded=load!==null;
+      if(load){
+        const {contact,normal,support,velocity,spring,handle}=load;
+        const mu=FRICTION[(this.state.colliderMaterials[handle]??'soil')as MaterialId];
         const tireForward=norm(sub(rotate(quatMul(q,yawQuat(steer)),V(1,0,0)),mul(normal,dot(rotate(quatMul(q,yawQuat(steer)),V(1,0,0)),normal))));
         const lateral=norm(cross(tireForward,normal));const fwdSpeed=dot(velocity,tireForward);const sideSpeed=dot(velocity,lateral);
-        let engine=input.throttle*PHYSICS.driveForce/4;
+        // The traction controller apportions the one engine's 8 kN by the
+        // four measured loads; an unweighted wheel gets none of that budget.
+        let engine=normalLoad>0?input.throttle*PHYSICS.driveForce*spring/normalLoad:0;
         if(input.throttle>0)engine*=clamp((PHYSICS.forwardSpeed-speed)/.2,0,1);else if(input.throttle<0)engine*=clamp((PHYSICS.reverseSpeed+speed)/.2,0,1);
         const rolling=-clamp(fwdSpeed*600,-spring*.012,spring*.012);
         const braking=brake?-clamp(fwdSpeed*(b.mass()+supportedMass)/(4*.18),-PHYSICS.brakeForce/4,PHYSICS.brakeForce/4):0;
-        const lateralForce=-sideSpeed*(b.mass()+supportedMass)/(4*.18);
+        // A rolling tyre can resist transverse gravity before it starts to
+        // slide. Its share of the supported weight follows its normal load.
+        // The combined traction demand is still limited to mu*N below.
+        const bankReaction=spring*lateral.y/normal.y;
+        const lateralForce=bankReaction-sideSpeed*(b.mass()+supportedMass)/(4*.18);
         let tire=add(mul(tireForward,engine+rolling+braking),mul(lateral,lateralForce));const frictionLimit=mu*spring;
         if(brake&&Math.abs(fwdSpeed)<.75){
           let grip=this.state.truck.grips[i];
@@ -417,7 +458,7 @@ export class TyagaWorld {
         const total=add(mul(normal,spring),tire);b.addForceAtPoint(total,contact,true);if(support?.isDynamic())support.addForceAtPoint(mul(total,-1),contact,true);
       }
       if(!grounded)this.state.truck.grips[i]=null;
-      records[i]={position:wheelPosition,suspension,rotation:(old?.rotation??0)+speed*DT/.5,steer,grounded};i++;
+      records[i]={position:wheelPosition,suspension,rotation:(old?.rotation??0)+speed*DT/.5,steer,grounded};
     }
   }
   carriedBodyIds():Set<string>{
@@ -509,7 +550,14 @@ export class TyagaWorld {
       c.holding.offset.y=clamp(c.holding.offset.y+(this.inputs[id]?.tool??0)*.5*DT,-1.1,.8);
       const hand=add(person.translation(),c.holding.offset);const error=sub(hand,socket.world);
       if(length(error)>PHYSICS.maxHandStretch&&this.state.worldTime-c.holding.since>.4){this.emit('released',c.holding.itemId,id);c.holding=null;continue;}
-      const relative=sub(this.pointVelocity(item,socket.world),person.linvel());let force=sub(mul(error,1800),mul(relative,110));
+      const relative=sub(this.pointVelocity(item,socket.world),person.linvel());
+      const stiffness=1800,damping=110;
+      const reducedMass=1/(1/item.mass()+1/person.mass());
+      // With an 80 g hook the full damping impulse would reverse its relative
+      // velocity many times in one tick. Limit the spring/damper response to
+      // the effective mass of this grasp before applying the 700 N hand cap.
+      const response=Math.min(1,reducedMass/(damping*DT+stiffness*DT*DT));
+      let force=mul(sub(mul(error,stiffness),mul(relative,damping)),response);
       force.y=clamp(force.y,-PHYSICS.handForce,PHYSICS.handForce);
       if(length(force)>PHYSICS.handForce)force=mul(norm(force),PHYSICS.handForce);
       item.addForceAtPoint(force,socket.world,true);person.addForce(mul(force,-1),true);

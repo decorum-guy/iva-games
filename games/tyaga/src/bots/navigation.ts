@@ -1,5 +1,5 @@
 import { add, distance, mix, V } from '../core/math';
-import { BODY } from '../core/config';
+import { BODY, PHYSICS } from '../core/config';
 import type { TyagaMap, TyagaView, Vec3 } from '../core/types';
 
 export interface NavigationMemory { path?:Vec3[];pathGoal?:Vec3;pathUpdatedAt?:number;blockedFor?:number }
@@ -25,7 +25,17 @@ function graph(map:TyagaMap):Map<string,Node>{
 function groundPath(view:TyagaView,a:Vec3,b:Vec3,ground:(v:TyagaView,p:Vec3)=>number|null):boolean{
  const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.8));let previous:number|null=null;
  for(let i=0;i<=count;i++){
-  const p=mix(a,b,i/count),h=ground(view,add(p,V(0,1,0)));
+  const p=mix(a,b,i/count),above=add(p,V(0,1,0));
+  let h=ground(view,above);
+  if(h===null&&(i===0||i===count)){
+   // The centre of a supported capsule can lie a few centimetres beyond a
+   // road edge. Its endpoint still has to find a real surface under a foot.
+   const reach=PHYSICS.characterRadius*.8;
+   for(const offset of [V(reach,0,0),V(-reach,0,0),V(0,0,reach),V(0,0,-reach)]){
+    h=ground(view,add(above,offset));
+    if(h!==null)break;
+   }
+  }
   if(h===null||previous!==null&&Math.abs(h-previous)>.8)return false;
   // A walkable riverbed is not a safe foot route. Plan against the published
   // high-water mark so a helper does not enter a crossing that floods while

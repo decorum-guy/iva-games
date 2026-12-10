@@ -165,9 +165,9 @@
     },
     {
       "file": "games/tyaga/src/core/config.ts",
-      "bytes": 6057,
-      "sha256": "dd98902590b99802871fe915e7ad8deda8eab9d646217d59da02ea730a63b696",
-      "gitBlobSha1": "1527264af6cad61be12cd9d750441e376300bbec"
+      "bytes": 6058,
+      "sha256": "303b14680075e51318a59b3ed27255852a7667e9d1f67e7728e238a3ae5be604",
+      "gitBlobSha1": "5d84df531f2df00dab218b6aca1c923f36ac6d5a"
     },
     {
       "file": "games/tyaga/src/core/types.ts",
@@ -177,21 +177,21 @@
     },
     {
       "file": "games/tyaga/src/maps/index.ts",
-      "bytes": 29321,
-      "sha256": "41c0e214dae5157c59d2454ff6fccfe17e86d3ef4e97704b652df6146cafbcda",
-      "gitBlobSha1": "4a613958edb5831252b61bbd2eae1c05f1db4fac"
+      "bytes": 30072,
+      "sha256": "7d58ea9e4f08810eff01402110191bbcd8abdf38a3d9c7febe453f8ccfcb21ef",
+      "gitBlobSha1": "cbbe480ac3f362f4026d479be6698aa844740440"
     },
     {
       "file": "games/tyaga/src/server-world/actions.ts",
-      "bytes": 54982,
-      "sha256": "f044849332067dc7e4b9b8d28d7291a01b60f854f3ec6a08825b36af05aa664d",
-      "gitBlobSha1": "c281edf1b5f08fa6fcd6e31c7afcae50a06d297c"
+      "bytes": 55720,
+      "sha256": "6d1655cb68dbd329254277b83c6e5e9df87ad65a258179b24f45c2368db5dc3e",
+      "gitBlobSha1": "637d3cbc7b2d3c23b9be2e84b078073b09a581dd"
     },
     {
       "file": "games/tyaga/src/server-world/world.ts",
-      "bytes": 84752,
-      "sha256": "b7b10fa3c50ec4a2842b1ddbf941b214c5a028f3c030216e879c523d4b534b99",
-      "gitBlobSha1": "78123a71ef357661ee823c63d0fd88b1e74dcf62"
+      "bytes": 87655,
+      "sha256": "a80f388c70e9d064e6012d5401fe68b16db0a33526dfb09fe52f0505e8b39d04",
+      "gitBlobSha1": "2d0453dc858568f6df12068be7d9e924758c9fc2"
     },
     {
       "file": "games/tyaga/src/tutorial/index.ts",
@@ -300,11 +300,11 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 8381,
-          "utf16End": 9750,
-          "line": 118,
+          "utf16Start": 8731,
+          "utf16End": 10100,
+          "line": 122,
           "column": 3,
-          "nodeSha256": "b59464798a7855b4b988a05c6c13b7a82aaba5ddb02e4ef12c9b84ab19e69301"
+          "nodeSha256": "e612af7085eb59df26ed078c04dbd67b9b5b4817ad5c34a3cc2672bf5bf1ea99"
         }
       },
       "quarry": {
@@ -324,11 +324,11 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 14096,
-          "utf16End": 16753,
-          "line": 180,
+          "utf16Start": 14847,
+          "utf16End": 17504,
+          "line": 193,
           "column": 3,
-          "nodeSha256": "c6a94427d2d62301f402428209cb422ff775407f8c8af81ccd883298c573f72f"
+          "nodeSha256": "628f3d2944e60e183e01ca1aaa55c8e3d0f971f551646ee7db5b849da8043128"
         }
       },
       "ridge": {
@@ -348,9 +348,9 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 21745,
-          "utf16End": 23727,
-          "line": 260,
+          "utf16Start": 22496,
+          "utf16End": 24478,
+          "line": 273,
           "column": 3,
           "nodeSha256": "d189011df7acb547ab20bf19de2cddafe0c260fc55bba3ea7d2ced778c476be7"
         }
@@ -372,9 +372,9 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 24333,
-          "utf16End": 25618,
-          "line": 280,
+          "utf16Start": 25084,
+          "utf16End": 26369,
+          "line": 293,
           "column": 3,
           "nodeSha256": "6298875189b4104d3b3c68e9e43a013e08afdc0a1e1ac342e65bcf828d0de274"
         }
@@ -547,9 +547,9 @@
             "componentAncestors": [],
             "source": {
               "file": "games/tyaga/src/server-world/world.ts",
-              "utf16Start": 78939,
-              "utf16End": 78994,
-              "line": 825,
+              "utf16Start": 81842,
+              "utf16End": 81897,
+              "line": 873,
               "column": 47,
               "nodeSha256": "b617a3237f51b747078cb29e814c9b4b069049c08916ac765cb6cda8ce85a8b8"
             }
@@ -571,9 +571,9 @@
             "componentAncestors": [],
             "source": {
               "file": "games/tyaga/src/server-world/world.ts",
-              "utf16Start": 79031,
-              "utf16End": 79096,
-              "line": 825,
+              "utf16Start": 81934,
+              "utf16End": 81999,
+              "line": 873,
               "column": 139,
               "nodeSha256": "9f36c5a0047f17e9c670eb6c977300ccbee377e721036d9050edc68658cc5590"
             }
@@ -582,9 +582,9 @@
         "fallbackDictionary": "bodyNames",
         "source": {
           "file": "games/tyaga/src/server-world/world.ts",
-          "utf16Start": 78903,
-          "utf16End": 79114,
-          "line": 825,
+          "utf16Start": 81806,
+          "utf16End": 82017,
+          "line": 873,
           "column": 11,
           "nodeSha256": "ce0c6912e2cceb84a9f248121be5dec0082b913aeb31a7d8a061150d75ce4387"
         },
@@ -796,9 +796,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45753,
-          "utf16End": 45825,
-          "line": 382,
+          "utf16Start": 46491,
+          "utf16End": 46563,
+          "line": 403,
           "column": 32,
           "nodeSha256": "1f0b836ce8af4998e9062257c752b906b4a22e3ce44097d0e1e9daab1917629a"
         }
@@ -831,9 +831,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45840,
-          "utf16End": 45936,
-          "line": 382,
+          "utf16Start": 46578,
+          "utf16End": 46674,
+          "line": 403,
           "column": 119,
           "nodeSha256": "67d89e74912781b46e9d115e5f66d4b3c2e9e5313721a4200f660c2877d5c563"
         }
@@ -866,9 +866,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45937,
-          "utf16End": 46037,
-          "line": 382,
+          "utf16Start": 46675,
+          "utf16End": 46775,
+          "line": 403,
           "column": 216,
           "nodeSha256": "eb3ca11b4d621ef236bcac56a6baab1417ccfa3419fc08564ad1cb2eb9eef715"
         }
@@ -910,9 +910,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46300,
-          "utf16End": 46467,
-          "line": 385,
+          "utf16Start": 47038,
+          "utf16End": 47205,
+          "line": 406,
           "column": 98,
           "nodeSha256": "e1fe10ac7d738b1254339d6f1e238676b1970d851f8591ee9c2ed66db2763927"
         }
@@ -954,9 +954,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46475,
-          "utf16End": 46577,
-          "line": 386,
+          "utf16Start": 47213,
+          "utf16End": 47315,
+          "line": 407,
           "column": 7,
           "nodeSha256": "5bc488b4f0313358d7b679d324f38f1a557600ed80325ee128aa5614deb631a5"
         }
@@ -1027,9 +1027,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46790,
-          "utf16End": 46910,
-          "line": 388,
+          "utf16Start": 47528,
+          "utf16End": 47648,
+          "line": 409,
           "column": 180,
           "nodeSha256": "d6665c6599976be8ecedf38618aa5d199807e05e5470faa86742678018acffb7"
         }
@@ -1079,9 +1079,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46956,
-          "utf16End": 47194,
-          "line": 390,
+          "utf16Start": 47694,
+          "utf16End": 47932,
+          "line": 411,
           "column": 7,
           "nodeSha256": "14debf1c1aea4ceebe44b5ec6ebc20e43d7580324e40fbfe9627f2d904bf4fcd"
         }
@@ -1135,9 +1135,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 47240,
-          "utf16End": 47511,
-          "line": 391,
+          "utf16Start": 47978,
+          "utf16End": 48249,
+          "line": 412,
           "column": 45,
           "nodeSha256": "fc1ef45a844e6023aea7dd968336d376a3941a636adaba3a2274e7d5658390a5"
         }
@@ -1191,9 +1191,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 47601,
-          "utf16End": 47917,
-          "line": 392,
+          "utf16Start": 48339,
+          "utf16End": 48655,
+          "line": 413,
           "column": 89,
           "nodeSha256": "ac9ab20ae44a82eb591425a6fabd52703eca9f6ee3ca76f525df663b2c59fdc6"
         }
@@ -1255,9 +1255,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 47950,
-          "utf16End": 48214,
-          "line": 393,
+          "utf16Start": 48688,
+          "utf16End": 48952,
+          "line": 414,
           "column": 32,
           "nodeSha256": "c9a0022aafb367cf9326a323ac458b124b79b04c54becc1df8a7898ec79590ef"
         }
@@ -1307,9 +1307,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48383,
-          "utf16End": 48565,
-          "line": 395,
+          "utf16Start": 49121,
+          "utf16End": 49303,
+          "line": 416,
           "column": 92,
           "nodeSha256": "8ce57dc53aa5d9d87082f0a543e5d62575688b6c977dc88e368012abc2320848"
         }
@@ -1355,9 +1355,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48602,
-          "utf16End": 48690,
-          "line": 396,
+          "utf16Start": 49340,
+          "utf16End": 49428,
+          "line": 417,
           "column": 36,
           "nodeSha256": "0014af8c6ed4d4babfac579b414f1d04ee3cb26e8e6933455ad50130f67235ba"
         }
@@ -1403,9 +1403,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48719,
-          "utf16End": 48810,
-          "line": 397,
+          "utf16Start": 49457,
+          "utf16End": 49548,
+          "line": 418,
           "column": 28,
           "nodeSha256": "3a9cffeacfa477a048d48773301b5db738d6275b3d4990f6c05934a1e63f9c00"
         }
@@ -1451,9 +1451,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48868,
-          "utf16End": 48975,
-          "line": 398,
+          "utf16Start": 49606,
+          "utf16End": 49713,
+          "line": 419,
           "column": 57,
           "nodeSha256": "ee68cac17ac23e47fc98e539e23d7012fb82c35f4964f2dff55ad2a5fc03adf8"
         }
@@ -1499,9 +1499,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 49020,
-          "utf16End": 49110,
-          "line": 399,
+          "utf16Start": 49758,
+          "utf16End": 49848,
+          "line": 420,
           "column": 44,
           "nodeSha256": "dada5b690de54b8d065f86dabcc081d8ae3a0472545d187222c43c1f0a6c4143"
         }
@@ -1539,9 +1539,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 49972,
-          "utf16End": 50238,
-          "line": 410,
+          "utf16Start": 50710,
+          "utf16End": 50976,
+          "line": 431,
           "column": 5,
           "nodeSha256": "d238d0538632f6e5499d6cdd9aa1271b92779816897f0e367a90ed09b4d4e82a"
         }
@@ -1596,9 +1596,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 50879,
-          "utf16End": 51053,
-          "line": 416,
+          "utf16Start": 51617,
+          "utf16End": 51791,
+          "line": 437,
           "column": 9,
           "nodeSha256": "07a49de17bf18268331a91d8068a774e8b440efcaf45f647c3af7fd3b2f738ec"
         }
@@ -1657,9 +1657,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51525,
-          "utf16End": 51764,
-          "line": 423,
+          "utf16Start": 52263,
+          "utf16End": 52502,
+          "line": 444,
           "column": 7,
           "nodeSha256": "f14ebf8eb1e222fe251a28683f260a0f4387ad0b756e0b4dfbdae27fdbf3c11e"
         }
@@ -1683,9 +1683,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51778,
-          "utf16End": 52038,
-          "line": 426,
+          "utf16Start": 52516,
+          "utf16End": 52776,
+          "line": 447,
           "column": 3,
           "nodeSha256": "bc560143710c03b3c41faa51506e3a7a3379e12e31b9160bb3755ab27c7dc841"
         }
@@ -1714,9 +1714,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52081,
-          "utf16End": 52259,
-          "line": 427,
+          "utf16Start": 52819,
+          "utf16End": 52997,
+          "line": 448,
           "column": 42,
           "nodeSha256": "3b34e24e03c502ee6d9bfbae23c37f952c40222cec04b33e056375a5398adfda"
         }
@@ -1755,9 +1755,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52345,
-          "utf16End": 52646,
-          "line": 428,
+          "utf16Start": 53083,
+          "utf16End": 53384,
+          "line": 449,
           "column": 85,
           "nodeSha256": "0b2219eb61140ea6c4d23adb6cccc22298c5e83e6b9f0fa3ebab2ffcb75e586a"
         }
@@ -1786,9 +1786,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52686,
-          "utf16End": 52854,
-          "line": 429,
+          "utf16Start": 53424,
+          "utf16End": 53592,
+          "line": 450,
           "column": 39,
           "nodeSha256": "ce797dd161c67bc639f3378d64c93d31fe75813c5b574a1b95bceb01be81505e"
         }
@@ -1817,9 +1817,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52893,
-          "utf16End": 53073,
-          "line": 430,
+          "utf16Start": 53631,
+          "utf16End": 53811,
+          "line": 451,
           "column": 38,
           "nodeSha256": "c6543ebf07053d4404a02f34df9c7cad4ab40fc7842782a54f48d29ecae5141d"
         }
@@ -1858,9 +1858,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 53151,
-          "utf16End": 53266,
-          "line": 431,
+          "utf16Start": 53889,
+          "utf16End": 54004,
+          "line": 452,
           "column": 77,
           "nodeSha256": "22e8d8cbfe29fc6ef707a2daf0be25ce580df7daca55c1828b6d9412c954c13d"
         }

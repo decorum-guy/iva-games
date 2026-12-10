@@ -24,7 +24,7 @@ export const quatMul = (a: Quat, b: Quat): Quat => ({
   w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
 });
 export const yawQuat = (angle: number): Quat => quatAxis(V(0, 1, 0), angle);
-export const yaw = (q: Quat): number => Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+export const yaw = (q: Quat): number => Math.atan2(2 * (q.w * q.y - q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
 export const angleDifference = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const localPoint = (position: Vec3, rotation: Quat, world: Vec3): Vec3 => rotate(conjugate(rotation), sub(world, position));
 export const worldPoint = (position: Vec3, rotation: Quat, local: Vec3): Vec3 => add(position, rotate(rotation, local));

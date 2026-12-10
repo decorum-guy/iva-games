@@ -16,6 +16,8 @@ const run = environment.TYAGA_RUN_NAME ?? 'valley';
 if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(run)) throw new Error('Invalid Tyaga acceptance run name');
 const leg = Number(environment.TYAGA_LEG ?? 0);
 if (![0, 1, 2].includes(leg) || (leg > 0 && !environment.TYAGA_RESUME)) throw new Error('Choose a saved leg from 0 to 2 when resuming');
+const helpers = Number(environment.TYAGA_QA_HELPERS ?? 0);
+if (!Number.isInteger(helpers) || helpers < 0 || helpers > 4) throw new Error('Two browser seats leave room for zero to four helpers');
 const out = resolve(qa, run);
 await mkdir(out, { recursive: true, mode: 0o700 });
 const journal = async (event, details = {}) => {
@@ -207,7 +209,7 @@ async function hostGuest(driver, mate) {
   await driver.page.locator('input[type=password]').fill(a.password);
   await driver.page.locator('form').getByRole('button', { name: 'Войти', exact: true }).click();
   await driver.page.waitForURL(origin + '/play/tyaga/');
-  await driver.page.getByLabel('Помощники').selectOption('0');
+  await driver.page.getByLabel('Помощники').selectOption(String(helpers));
   await el(driver, 'Настройки').click();
   await driver.page.getByLabel('Графика').selectOption('low');
   await driver.page.keyboard.press('Escape');
@@ -233,10 +235,12 @@ async function hostGuest(driver, mate) {
   await Promise.all([driver, mate].map((c) => until(() => active(c), 'initial world ' + c.name, 35000)));
   if (
     driver.snap.matchId !== mate.snap.matchId ||
-    driver.view.participants.length !== 2 ||
-    driver.view.participants.some((p) => p.bot)
+    driver.view.participants.length !== 2 + helpers ||
+    driver.view.participants.filter((p) => p.bot).length !== helpers ||
+    driver.view.participantId === mate.view.participantId
   )
-    throw new Error('Expected two distinct human-controller seats in one room');
+    throw new Error('Expected two distinct browser participants and the selected helpers in one room');
+  await journal('crew-confirmed', { browserSeats: 2, helpers });
   await Promise.all([driver, mate].map((c) => jump(c, 'initial jump ' + c.name)));
   await proof(driver, '01-host-and-guest');
   await proof(mate, '02-guest-start');
@@ -308,7 +312,7 @@ function track(corners) {
   pts.push(corners.at(-1));
   return pts;
 }
-function steering(pts, seg, entity, speed) {
+function steering(pts, seg, entity, speed, cargoMass) {
   const p = entity.position,
     q = entity.rotation,
     remaining = d(p, pts.at(-1));
@@ -326,18 +330,25 @@ function steering(pts, seg, entity, speed) {
   }
   const k = cap((offset + look) / len, 0, 1);
   const target = { x: pts[i].x + (pts[i + 1].x - pts[i].x) * k, z: pts[i].z + (pts[i + 1].z - pts[i].z) * k };
-  const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)),
+  const yaw = Math.atan2(2 * (q.w * q.y - q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)),
     h = -Math.atan2(target.z - p.z, target.x - p.x) - yaw,
     error = Math.atan2(Math.sin(h), Math.cos(h));
-  const steer = cap(Math.atan2(7.2 * Math.sin(error), d(target, p)) / ((32 * Math.PI) / 180), -1, 1);
-  let desired = Math.abs(steer) > 0.3 ? 0.7 : Math.abs(steer) > 0.15 ? 1.2 : 2.3;
+  const forwardY = 2 * (q.x * q.y + q.w * q.z);
+  const climbing = forwardY > 0.065 && remaining > 2.5;
+  const steer = climbing
+    ? cap(error * 2, -1, 1)
+    : cap(Math.atan2(7.2 * Math.sin(error), d(target, p)) / ((32 * Math.PI) / 180), -1, 1);
+  let desired = climbing ? 1.6 : Math.abs(steer) > 0.3 ? 0.7 : Math.abs(steer) > 0.15 ? 1.2 : 2.3;
+  // Hold a loaded climb with steady engine torque. The dashboard exposes
+  // the payload, and the vehicle model pitches with the actual road grade.
+  const holdingThrottle = climbing ? 0.08 + ((entity.mass + cargoMass) * 9.81 * forwardY) / 8000 : 0.08;
   if (seg === pts.length - 2) desired = Math.min(desired, remaining * 0.7);
   const stop = seg === pts.length - 2 && remaining < 0.7,
     brake = stop || speed > desired + 0.25;
   return {
     seg,
     steer,
-    throttle: brake ? 0 : cap((desired - speed) * 1.4 + 0.08, 0, 1),
+    throttle: brake ? 0 : cap((desired - speed) * (climbing ? 2 : 1.4) + holdingThrottle, 0, 1),
     brake,
     done: stop && Math.abs(speed) < 0.19,
   };
@@ -389,7 +400,7 @@ async function joystick(c) {
     },
   };
 }
-async function walk(c, waypoints, reason) {
+async function walk(c, waypoints, reason, destination) {
   const stick = await joystick(c);
   let lastLog = Date.now(),
     i = 0;
@@ -407,7 +418,12 @@ async function walk(c, waypoints, reason) {
         dx = t.x - p.x,
         dz = t.z - p.z,
         l = Math.hypot(dx, dz);
-      if (l < (i === waypoints.length - 1 ? 0.35 : 1.2)) {
+      const last = i === waypoints.length - 1;
+      const inDestination = destination && last &&
+        Math.abs(p.x - destination.position.x) < destination.size.x / 2 - 0.8 &&
+        Math.abs(p.z - destination.position.z) < destination.size.z / 2 - 0.8 &&
+        Math.abs(p.y - destination.position.y) < destination.size.y / 2;
+      if (inDestination || l < (last ? 0.35 : 1.2)) {
         i++;
         continue;
       }
@@ -441,7 +457,7 @@ async function operate(c) {
       .sockets.filter((s) => s.id === 'cab-right' || s.id === 'cab-left')
       .sort((a, b) => d(a.world, actor(c).position) - d(b.world, actor(c).position))[0];
     const q = truck(c).rotation;
-    const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+    const yaw = Math.atan2(2 * (q.w * q.y - q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
     const side = cab.id === 'cab-right' ? 1 : -1;
     const target = { x: cab.world.x + Math.sin(yaw) * 0.65 * side, z: cab.world.z + Math.cos(yaw) * 0.65 * side };
     await walk(c, [target], 'cab');
@@ -500,7 +516,7 @@ async function drive(c, points, name) {
       if (myself(c)?.controlling !== 'truck') throw new Error('Driver lost the cab');
       const e = truck(c),
         v = c.view.truck.speed,
-        s = steering(path, seg, e, v);
+        s = steering(path, seg, e, v, c.view.truck.load);
       seg = s.seg;
       if (s.done) {
         await stick.neutral();
@@ -590,9 +606,10 @@ async function deliver(driver, mate) {
             { x: points.at(-1).x - 2, z: points.at(-1).z + 3 },
           ]
         : [...points.slice(1, -1), { x: points.at(-1).x - 2, z: points.at(-1).z + 3 }];
+    const destination = driver.view.map.checkpoints[i] ?? driver.view.map.finish;
     await Promise.all([
       drive(driver, points, 'leg-' + i),
-      d(actor(mate).position, walkPoints.at(-1)) < 1 ? Promise.resolve() : walk(mate, walkPoints, 'partner-' + i),
+      d(actor(mate).position, walkPoints.at(-1)) < 1 ? Promise.resolve() : walk(mate, walkPoints, 'partner-' + i, destination),
     ]);
     for (let attempt = 0; myself(driver)?.controlling && attempt < 3; attempt++) {
       await until(() => active(driver), 'driver controls available after parking', 35000);

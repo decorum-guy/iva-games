@@ -82,6 +82,7 @@ function valley(): TyagaMap {
   // five metres wide; this local turnout gives all four wheels physical room.
   b.road('ford-turnout',[[60,-.2,50],[64,-.1,41]],7.5,'mud');
   b.edges.push({from:'ford-turnout:1',to:'ford:3',width:5,kind:'road',bidirectional:true});
+  b.edges.push({from:'ford:3',to:'bridge-exit:1',width:6,kind:'road',bidirectional:true});
   b.road('hill',[[94,0,32],[102,1,32],[110,5,32],[118,6,32],[132,6,32]],4,'stone');
   // The truck enters the climbing road over a broad level switchback.
   b.pad('bypass-entry-turnout',[88,0,30],10,10);
@@ -101,21 +102,24 @@ function valley(): TyagaMap {
   b.nodes.push({id:'bypass-upper-bend',position:V(122,6,16)});
   b.road('bypass-to-camp',[[123.75,6,23],[126,6,32]],7);
   for(const [from,to] of [
+    ['bridge-exit:2','bypass-entry:0'],
     ['bypass-entry:1','bypass-lower-apron:0'], ['bypass-lower-apron:1','bypass-climb:0'],
-    ['bypass-climb:1','bypass-upper-bend'], ['bypass-upper-bend','bypass-to-camp:0'],
+    ['bypass-climb:1','bypass-upper-bend'], ['bypass-upper-bend','bypass-to-camp:0'], ['bypass-to-camp:1','hill:4'],
   ]) b.edges.push({from,to,width:4,kind:'road',bidirectional:true});
   b.pad('checkpoint-a',[76,0,32]); b.pad('checkpoint-b',[132,6,32]);
   b.road('final-approach',[[132,6,32],[146,6,32]],6);
   b.road('final-step',[[146,6.55,32],[151,6.55,32]],6,'stone');
   b.road('final-exit',[[151,6,32],[168,6,32]],6);
   b.road('final-bypass',[[140,6,32],[147,6,43],[156,6,43],[161,6,32]],6);
+  b.edges.push({from:'final-approach:0',to:'final-bypass:0',width:6,kind:'road',bidirectional:true},
+    {from:'final-bypass:3',to:'final-exit:1',width:6,kind:'road',bidirectional:true});
   b.pad('finish-pad',[168,6,32],16,14,'wood');
   b.ring('ford-near-ring',[40,.4,54]); b.ring('ford-far-ring',[62,.4,46]); b.ring('hill-ring',[115,6.5,32]);
   b.road('ford-near-foot',[[36,-.2,50],[40,.1,54]],1.2,'stone','walk');
   b.road('ford-far-foot',[[60,-.2,50],[62,.1,46]],1.2,'stone','walk');
   b.road('hill-foot',[[101,1,29],[107,3.5,29],[115,6,30],[115,6,32]],1.2,'stone','walk');
   const graph = b.connectGraphs();
-  return { id:'valley',version:'valley@4',name:{ru:'Мостовая долина',en:'Bridge Valley'},subtitle:{ru:'Две переправы. Один большой генератор.',en:'Two crossings. One enormous generator.'},bounds:V(180,40,64),abyssY:-12,start:V(12,0,32),surfaces:b.surfaces,anchors:b.anchors,
+  return { id:'valley',version:'valley@5',name:{ru:'Мостовая долина',en:'Bridge Valley'},subtitle:{ru:'Две переправы. Один большой генератор.',en:'Two crossings. One enormous generator.'},bounds:V(180,40,64),abyssY:-12,start:V(12,0,32),surfaces:b.surfaces,anchors:b.anchors,
     waterVolumes:[{id:'river',min:V(43,-4,24),max:V(53,0,57),baseLevel:0,amplitude:0,period:90,flow:V()}],
     checkpoints:[zone('valley-cp1',[76,0,32],'Долинная стоянка','Valley camp'),zone('valley-cp2',[132,6,32],'Стоянка на плато','Plateau camp')],finish:zone('valley-finish',[168,6,32],'Станция «Долина»','Valley station',16,14),
     roadGraph:graph,footGraph:graph,cargo:['generator-large','optics','pump'],tools:{deck:4,beam:4,winch:1,anchor:4,strap:10,jack:2,repair:6},startBodies:[],windProfile:null,
@@ -153,9 +157,18 @@ function quarry(): TyagaMap {
     return(1-t)*(1-weight)+main*weight;
   });
   b.pad('checkpoint-a',[100,0,48]); b.pad('checkpoint-b',[162,4,48]);
-  // One-metre bank segments join without a vertical seam.
-  for(let x=120;x<146;x++) { const bank0=Math.min(1,(x-120)/4,(146-x)/6)*18*Math.PI/180;
-    b.road(`shelf-${x}`,[[x,(x-120)*4/26,48],[x+1,(x+1-120)*4/26,48]],4,'wet-stone','road',Math.max(0,bank0)); }
+  const shelfStart = b.surfaces.length;
+  const shelfLength = 26;
+  const shelfPoints = Array.from({length:shelfLength+1},(_,i)=>[120+i,4*i/shelfLength,48]);
+  b.road('shelf',shelfPoints,4,'wet-stone');
+  // The transversal bank is measured in the pitched road's frame. All
+  // navigation samples and both tyre tracks share a single continuous solid.
+  const shelfPitch = Math.atan2(4,shelfLength);
+  b.surfaces.splice(shelfStart,shelfLength,gradedRoad('shelf-surface',
+    V(120,0,48),V(146,4,48),4,-21,(x,z,t)=>{
+      const bank = 18*Math.PI/180*clamp(Math.min((x-120)/4,(146-x)/6),0,1);
+      return 4*t+(48-z)*Math.tan(bank)/Math.cos(shelfPitch);
+    }));
   b.road('shelf-exit',[[146,4,48],[162,4,48]],5,'wet-stone');
   b.road('shelf-bypass-near',[[114,0,48],[120,0,76],[134,14*4/31,76]],5);
   b.road('shelf-bypass-far',[[137.2,17.2*4/31,76],[151,4,76],[154,4,48]],5); b.pad('shelf-turn-a',[120,0,76],8,8); b.pad('shelf-turn-b',[151,4,76],8,8);
@@ -177,7 +190,7 @@ function quarry(): TyagaMap {
   b.road('shelf-foot',[[119,0,44],[124,1.6,44],[140,4.1,44],[148,4,44]],1.2,'stone','walk');
   b.pad('equipment-niche',[82,1,20],5,5,'stone'); b.road('equipment-foot',[[75,1,24],[82,1,20]],1.2,'stone','walk');
   const graph=b.connectGraphs();
-  return {id:'quarry',version:'quarry@4',name:{ru:'Затопленный карьер',en:'Flooded Quarry'},subtitle:{ru:'Мачта, мокрый камень и свой паром.',en:'A long mast, wet rock and your own ferry.'},bounds:V(224,40,96),abyssY:-18,start:V(12,0,48),surfaces:b.surfaces,anchors:b.anchors,
+  return {id:'quarry',version:'quarry@5',name:{ru:'Затопленный карьер',en:'Flooded Quarry'},subtitle:{ru:'Мачта, мокрый камень и свой паром.',en:'A long mast, wet rock and your own ferry.'},bounds:V(224,40,96),abyssY:-18,start:V(12,0,48),surfaces:b.surfaces,anchors:b.anchors,
     waterVolumes:[{id:'low-water',min:V(44,-4,40),max:V(76,-3.2,54),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)},{id:'ferry-basin',min:V(38,-6,56),max:V(86,-3.2,72),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)},{id:'ferry-service-well',min:V(37.7,-6,65.5),max:V(38,-3.2,67.1),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)}],
     checkpoints:[zone('quarry-cp1',[100,0,48],'Верхняя стоянка','Upper camp'),zone('quarry-cp2',[162,4,48],'Каменная стоянка','Stone camp')],finish:zone('quarry-finish',[210,4,48],'Станция «Карьер»','Quarry station',16,14),roadGraph:graph,footGraph:graph,
     cargo:['mast','generator','pump'],tools:{deck:3,beam:6,winch:1,anchor:6,strap:12,jack:2,repair:8},windProfile:null,
