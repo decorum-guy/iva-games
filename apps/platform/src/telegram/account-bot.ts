@@ -3,7 +3,7 @@ import { AVATARS, PlatformError } from '../types.js';
 import type { AvatarStyle, PublicPlayer } from '../types.js';
 
 const PAGE = 12;
-const COMMAND = /^\/(start|profile|friends|requests|name)(?:_(\d{1,5}))?(?:@([A-Za-z0-9_]+))?(?: (.*))?$/;
+const COMMAND = /^\/(start|menu|profile|friends|requests|name)(?:_(\d{1,5}))?(?:@([A-Za-z0-9_]+))?(?: (.*))?$/;
 type KeyboardButton = { text: string; style?: 'primary' | 'success' | 'danger' };
 type InlineKeyboardButton = KeyboardButton & ({ callback_data: string } | { url: string } | { copy_text: { text: string } });
 type Language = (ru: string, en: string) => string;
@@ -41,7 +41,7 @@ export class TelegramAccountBot {
     });
     if (!playerId) return send(t('Откройте Iva Games и выберите вход через Telegram.', 'Open Iva Games and choose Telegram sign-in.'),
       [[{ text: 'Iva Games', url: `${this.platform.publicOrigin}/login`, style: 'primary' }]]);
-    if (cmd === 'start') return { method: 'sendMessage', chat_id: telegramId,
+    if (cmd === 'start' || cmd === 'menu') return { method: 'sendMessage', chat_id: telegramId,
       text: t('Что хотите открыть?', 'What would you like to open?'),
       reply_markup: { keyboard: [[{ text: '/profile' }, { text: '/friends' }, { text: '/requests', style: 'primary' }]], resize_keyboard: true } };
     if (cmd === 'name') {

@@ -187,7 +187,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       }
       if (method === 'POST' && route.startsWith('/auth/')) {
         service.rateLimit(`auth:${client}`, 30);
-        if (route === '/auth/telegram/start' || route === '/auth/telegram/finish') {
+        if (['/auth/telegram/start', '/auth/telegram/finish', '/auth/telegram/return'].includes(route)) {
           if (!options.telegramAuth) error('TELEGRAM_NOT_CONFIGURED', 'Telegram пока недоступен', 503);
           const current = session!;
           if (route.endsWith('/start')) {
@@ -195,8 +195,9 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
             service.rateLimit(`telegram-signin:${client}`, 20, 10 * 60_000);
             send(response, 201, await options.telegramAuth.start(current, body.locale, cookieValue(request, deviceCookieName), body.otherAccount === true));
           } else {
-            only(body, ['attemptId', 'code', 'handle', 'displayName']);
-            const result = options.telegramAuth.finish(current, body);
+            const returning = route.endsWith('/return');
+            only(body, returning ? ['token', 'handle', 'displayName'] : ['attemptId', 'code', 'handle', 'displayName']);
+            const result = returning ? options.telegramAuth.finishReturn(current, body) : options.telegramAuth.finish(current, body);
             if ('token' in result) {
               setCookie(response, result.token, result.session.expiresAt);
               rememberDevice(response, result.session.playerId!, cookieValue(request, deviceCookieName));
