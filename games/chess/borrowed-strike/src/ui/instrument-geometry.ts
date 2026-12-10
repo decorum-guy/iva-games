@@ -69,7 +69,7 @@ export class Instrument {
   add(geometry: T.BufferGeometry, finish: Finish = 'shell') { this.parts.push({geometry, finish}) }
   plinth(rx: number, rz: number, sides: number, angle = 0) {
     const turner = (h: number, factor: number): Section => [h,0,0,rx*factor,rz*factor]
-    this.add(shell([turner(.008,.85),turner(.017,.97),turner(.035,1),turner(.061,1)],sides,angle),'recess')
+    this.add(shell([turner(0,.85),turner(.017,.97),turner(.035,1),turner(.061,1)],sides,angle),'recess')
     this.add(shell([turner(.045,.985),turner(.062,1.015),turner(.082,.995)],sides,angle),'copper')
     this.add(shell([turner(.077,.99),turner(.099,.96),turner(.137,.79),turner(.145,.74)],sides,angle))
   }
