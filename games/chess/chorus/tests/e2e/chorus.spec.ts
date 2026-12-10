@@ -173,6 +173,12 @@ test("real GLB renderer loads and a group order changes the board", async ({
     "data-chorus-pieces",
     "32",
   );
+  const backdrop = await page.locator("canvas").evaluate((canvas) => {
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing Chorus canvas");
+    const gl = canvas.getContext("webgl2")!;
+    return gl.getParameter(gl.COLOR_CLEAR_VALUE)[3];
+  });
+  expect(backdrop, "surround must remain visible through the 3D canvas").toBe(0);
   await page.getByRole("button", { name: "Pawns", exact: true }).click();
   await page.getByRole("button", { name: "Pawns ↑↑", exact: true }).click();
   await expect(page.getByText("8", { exact: true }).first()).toBeVisible();
