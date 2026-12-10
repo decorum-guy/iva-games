@@ -1018,13 +1018,7 @@ export default function App() {
                 <SceneBoundary
                   onError={() => setPrefs((p) => ({ ...p, view: "2d" }))}
                 >
-                  <Suspense
-                    fallback={
-                      <div className="board-loading">
-                        {t("Накрываем стол…", "Setting the table…")}
-                      </div>
-                    }
-                  >
+                  <Suspense fallback={null}>
                     <Board3D {...boardProps} />
                   </Suspense>
                 </SceneBoundary>

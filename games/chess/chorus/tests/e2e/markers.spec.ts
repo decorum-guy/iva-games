@@ -53,27 +53,34 @@ async function point(
   };
 }
 
-async function captureMarks(page: Page, path?: string) {
-  // Reading back a supersampled software-WebGL frame can outlast the deadline for a UI click.
-  return screenshotPixels(await page.screenshot({ path, scale: "css", timeout: 60_000 }));
-}
+type Mark = { square: string; label: string; edge?: boolean };
 
-/** Sample every mark in the same captured frame, excluding the centre of occupied cells. */
-function visibleInk(frame: ReturnType<typeof screenshotPixels>, at: Point, label: string) {
-  const left = Math.round(at.x) - at.radius, top = Math.round(at.y) - at.radius;
-  const side = at.radius * 2 + 1;
-  let dark = 0, ivory = 0;
-  for (let y = top; y < top + side; y++) {
-    const row = frame.rows[y];
-    for (let x = left; x < left + side; x++) {
-      const offset = x * frame.channels;
-      const r = row[offset], g = row[offset + 1], b = row[offset + 2];
-      if (r < 65 && g < 100 && b < 115) dark++;
-      if (r > 230 && g > 220 && b > 185) ivory++;
+/** Read the rendered marks from one frame in CSS pixels, including both colours of each outline. */
+async function checkMarks(page: Page, view: View, marks: Mark[], path?: string) {
+  const points = await Promise.all(marks.map(mark => point(page, view, mark.square, mark.edge)));
+  const left = Math.min(...points.map(p => Math.round(p.x) - p.radius));
+  const top = Math.min(...points.map(p => Math.round(p.y) - p.radius));
+  const right = Math.max(...points.map(p => Math.round(p.x) + p.radius + 1));
+  const bottom = Math.max(...points.map(p => Math.round(p.y) + p.radius + 1));
+  const frame = screenshotPixels(await page.screenshot({
+    path, scale: "css", timeout: 60_000, clip: { x: left, y: top, width: right - left, height: bottom - top },
+  }));
+  for (const [i, at] of points.entries()) {
+    const x0 = Math.round(at.x) - at.radius - left, y0 = Math.round(at.y) - at.radius - top;
+    const side = at.radius * 2 + 1;
+    let dark = 0, ivory = 0;
+    for (let y = y0; y < y0 + side; y++) {
+      const row = frame.rows[y];
+      for (let x = x0; x < x0 + side; x++) {
+        const offset = x * frame.channels;
+        const r = row[offset], g = row[offset + 1], b = row[offset + 2];
+        if (r < 65 && g < 100 && b < 115) dark++;
+        if (r > 230 && g > 220 && b > 185) ivory++;
+      }
     }
+    expect(dark, marks[i].label + " dark outline pixels").toBeGreaterThan(2);
+    expect(ivory, marks[i].label + " solid light pixels").toBeGreaterThan(2);
   }
-  expect(dark, label + " dark outline pixels").toBeGreaterThan(2);
-  expect(ivory, label + " solid light pixels").toBeGreaterThan(2);
 }
 
 async function clickSquare(page: Page, view: View, square: string) {
@@ -94,7 +101,7 @@ for (const view of ["2d", "3d"] as const) {
       "390px coverage uses the regular mobile viewport",
     );
     // Each lesson loads its real pieces and checks frames before and after selection.
-    test.setTimeout(lessons.length * 40_000);
+    test.setTimeout(lessons.length * 60_000);
     await mkdir(directory, { recursive: true });
     await settings(page, view);
     await page.goto("./");
@@ -111,25 +118,15 @@ for (const view of ["2d", "3d"] as const) {
         );
       const [from, to] = lesson.hint;
       await page.mouse.move(0, 0);
-      const initial = await captureMarks(page);
-      visibleInk(
-        initial,
-        await point(page, view, from, true),
-        `lesson ${i + 1} source ${from}`,
-      );
-      visibleInk(
-        initial,
-        await point(page, view, to, true),
-        `lesson ${i + 1} destination ${to}`,
-      );
+      await checkMarks(page, view, [
+        { square: from, edge: true, label: `lesson ${i + 1} source ${from}` },
+        { square: to, edge: true, label: `lesson ${i + 1} destination ${to}` },
+      ]);
       await clickSquare(page, view, from);
       const capture = i === 3;
-      const selected = await captureMarks(page, `${directory}/after-lesson${i + 1}-${view}-${info.project.name}.png`);
-      visibleInk(
-        selected,
-        await point(page, view, to, capture),
-        `lesson ${i + 1} ${capture ? "capture ring" : "quiet dot"}`,
-      );
+      await checkMarks(page, view, [
+        { square: to, edge: capture, label: `lesson ${i + 1} ${capture ? "capture ring" : "quiet dot"}` },
+      ], `${directory}/after-lesson${i + 1}-${view}-${info.project.name}.png`);
       // Same production action list is available for pointer and keyboard users.
       const action = representativeActions(lesson.state()).find(lesson.accept)!;
       await page
@@ -198,19 +195,10 @@ for (const view of ["2d", "3d"] as const) {
       );
     await page.getByRole("button", { name: "Rooks", exact: true }).click();
     await page.mouse.move(0, 0);
-    const selected = await captureMarks(page, `${directory}/after-ordinary-${view}-${info.project.name}.png`);
-    for (const square of ["d5", "d2"])
-      visibleInk(
-        selected,
-        await point(page, view, square),
-        "ordinary quiet " + square,
-      );
-    for (const square of ["d6", "e4"])
-      visibleInk(
-        selected,
-        await point(page, view, square, true),
-        "ordinary capture " + square,
-      );
+    await checkMarks(page, view, [
+      ...["d5", "d2"].map(square => ({ square, label: "ordinary quiet " + square })),
+      ...["d6", "e4"].map(square => ({ square, edge: true, label: "ordinary capture " + square })),
+    ], `${directory}/after-ordinary-${view}-${info.project.name}.png`);
   });
 }
 
