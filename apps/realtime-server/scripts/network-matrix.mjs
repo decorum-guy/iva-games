@@ -1,4 +1,4 @@
-/** Real sockets through an ordered delay relay. This does NOT emulate IP packet loss. */
+/** Real HTTP/WS sessions over an ordered TCP relay or a disposable Linux netem loopback. */
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -6,6 +6,8 @@ import { createConnection, createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { connectClient, freePort, isSnapshot, sleep, startRig, writeReport } from './probe-lib.mjs';
+import { isolatedLoopback, counterDelta } from './kernel-network.mjs';
+const kernel = process.argv.includes('--netem') ? isolatedLoopback() : null;
 const port = await freePort(), connections = new Set(), timers = new Set();
 let profile = { rttMs: 0, jitterMs: 0 }, blocked = false, randomState = 129837;
 function random() { randomState ^= randomState << 13; randomState ^= randomState >>> 17; randomState ^= randomState << 5; return (randomState >>> 0) / 4294967296; }
@@ -27,8 +29,8 @@ const proxy = createServer(downstream => {
   };
   forward(downstream, upstream); forward(upstream, downstream);
 });
-proxy.listen(0, '127.0.0.1'); await once(proxy, 'listening');
-const publicOrigin = `http://127.0.0.1:${proxy.address().port}`, rig = await startRig({ prefix: 'realtime-matrix', port, publicOrigin });
+if (!kernel) { proxy.listen(0, '127.0.0.1'); await once(proxy, 'listening'); }
+const publicOrigin = `http://127.0.0.1:${kernel ? port : proxy.address().port}`, rig = await startRig({ prefix: 'realtime-matrix', port, publicOrigin });
 const reportPath = resolve(rig.directory, 'report.json'), cases = [], checks = [], disconnects = [];
 let client, complete = false;
 async function ping(ws) {
@@ -44,14 +46,47 @@ try {
     ...[40, 120, 250].flatMap(rttMs => [0, 50].map(jitterMs => ({ rttMs, jitterMs, contract: 'Forpost' }))),
     ...[0, 80, 160, 300].flatMap(rttMs => [0, 30].map(jitterMs => ({ rttMs, jitterMs, contract: 'shared realtime' }))),
   ];
+  const scenarios = profiles.flatMap(profile => {
+    const kernelLosses = profile.contract === 'Forpost' ? [2] : [0, 1, 5];
+    const losses = kernel ? kernelLosses : [0];
+    return losses.map(loss => ({ ...profile, loss }));
+  });
+  const practiceStarts = [];
+  async function createPractice() {
+    const deadline = Date.now() + 30_000, waits = [];
+    for (;;) {
+      // Ordinary public creation permits twelve attempts per address per minute.
+      if (practiceStarts.length === 12) await sleep(Math.max(0, 61_000 - (performance.now() - practiceStarts.shift())));
+      practiceStarts.push(performance.now());
+      try {
+        const match = await rig.post('/api/realtime/v1/practice', { mapId: 'FP02', teamSize: 1, displayName: 'Network matrix observer', mode: 'training', botLevel: 'normal', seed: 6543 });
+        return { match, waits };
+      } catch (error) {
+        if (error.code !== 'SERVER_BUSY' || error.waiting?.reason !== 'capacity' || Date.now() >= deadline) throw error;
+        const health = await rig.health();
+        waits.push(health.admission.reason);
+        await sleep(Math.max(1000, Math.min(3000, (error.waiting.retryAt ?? 0) - Date.now())));
+      }
+    }
+  }
   let admission;
-  for (const { rttMs, jitterMs, contract } of profiles) {
+  for (const { rttMs, jitterMs, contract, loss } of scenarios) {
+    kernel?.set(0, 0, 0);
     client?.close(); if (admission) await rig.post(`/api/realtime/v1/practice/${admission.matchId}/abandon`);
     profile = { rttMs, jitterMs };
-    admission = await rig.post('/api/realtime/v1/practice', { mapId: 'FP02', teamSize: 1, displayName: 'Network matrix observer', mode: 'training', botLevel: 'normal', seed: 6543 });
+    kernel?.set(rttMs, jitterMs, loss);
+    const countersBefore = kernel?.counters();
+    const { match, waits } = await createPractice();
+    admission = match;
     const ticket = await rig.post(`/api/realtime/v1/practice/${admission.matchId}/ticket`);
     let full = 0, delta = 0;
-    client = await connectClient(rig, ticket.ticket, message => { if (message.type === 'full') full++; if (message.type === 'delta') delta++; });
+    const errors = [];
+    client = await connectClient(rig, ticket.ticket, message => {
+      if (message.type === 'full') full++;
+      if (message.type === 'delta') delta++;
+      if (message.type === 'error') errors.push(message.code);
+      if (message.type === 'phaseChanged' && message.reason === 'SERVER_BUSY') errors.push(message.reason);
+    });
     const initial = await client.wait(message => isSnapshot(message) && message.worldTick > 0);
     const pings = [], actionAckMs = [];
     for (let index = 0; index < 3; index++) {
@@ -83,33 +118,56 @@ try {
     other.close();
     client.send('input', { inputSeq: 1, payload: { moveX: 0, moveZ: 0, aimX: 1, aimZ: 0, fireHeld: false, firePressSeq: 0 } });
     await client.wait(message => isSnapshot(message) && message.lastConsumedInputSeq === 1);
-    assert.ok(delta > 0); assert.equal(client.error, null);
-    cases.push({ contract, configuredRttMs: rttMs, configuredRttJitterSpanMs: jitterMs, observedPingRttMs: pings, actionAckMs, full, delta,
+    assert.ok(delta > 0); assert.equal(client.error, null); assert.deepEqual(errors, []);
+    const traffic = kernel ? counterDelta(countersBefore, kernel.counters()) : null;
+    if (traffic) assert.ok(traffic.packets > 0);
+    cases.push({ contract, lossPercent: loss, traffic, admissionWaits: waits, configuredRttMs: rttMs, configuredRttJitterSpanMs: jitterMs, observedPingRttMs: pings, actionAckMs, full, delta,
       constructionRepeatOnce: true, cancelAcknowledged: true, explicitControlTransferBothWays: true, freshInputSequence: true, passed: true });
   }
-  checks.push('fourteen real HTTP/WebSocket delay profiles; personalized acknowledged deltas, durable build repeat/cancel, explicit control transfer both ways and fresh input sequence');
+  assert.equal(cases.length, kernel ? 30 : 14);
+  if (kernel) for (const loss of [1, 2, 5]) assert.ok(cases.filter(row => row.lossPercent === loss).some(row => row.traffic.drops > 0));
+  checks.push(`${cases.length} HTTP/WebSocket profiles: durable build repeat/cancel, two controller transfers, fresh input`);
   for (const seconds of [1, 5, 8, 15]) {
     const previousGeneration = client.hello.controllerGeneration, previousEpoch = client.hello.epoch;
-    const started = performance.now(); blocked = true; client.close(); for (const socket of connections) socket.destroy();
-    await sleep(seconds * 1000); blocked = false;
+    const started = performance.now();
+    let blackout = null;
+    if (kernel) {
+      kernel.set(0, 0, 100);
+      const before = kernel.counters();
+      client.ws.ping('blackout'); await sleep(seconds * 1000);
+      blackout = counterDelta(before, kernel.counters()); assert.ok(blackout.drops > 0);
+      client.ws.terminate(); kernel.set(0, 0, 0); await sleep(200);
+    } else {
+      blocked = true; client.close(); for (const socket of connections) socket.destroy();
+      await sleep(seconds * 1000); blocked = false;
+    }
     const renewed = await rig.post(`/api/realtime/v1/practice/${admission.matchId}/ticket`); client = await connectClient(rig, renewed.ticket);
-    const snapshot = await client.wait(isSnapshot); assert.equal(snapshot.view.matchId, admission.matchId);
+    if (!client.hello.controlling) {
+      client.send('claimControl'); await client.wait(message => message.type === 'controlChanged' && message.controlling);
+    }
+    const snapshot = await client.wait(message => isSnapshot(message) && message.controllerGeneration === client.hello.controllerGeneration);
+    assert.equal(snapshot.view.matchId, admission.matchId);
     assert.equal(client.hello.epoch, previousEpoch); assert.ok(client.hello.controllerGeneration > previousGeneration);
     assert.equal(snapshot.lastConsumedInputSeq, -1, 'new controller generation must not acknowledge the old generation input');
     client.send('input', { inputSeq: 1, payload: { moveX: 0, moveZ: 0, aimX: 1, aimZ: 0, fireHeld: false, firePressSeq: 0 } });
     await client.wait(message => isSnapshot(message) && message.lastConsumedInputSeq === 1);
-    disconnects.push({ blockedSeconds: seconds, recoveryMs: performance.now() - started - seconds * 1000, sameMatch: true, freshInputSequence: true, previousInputAckCleared: true });
+    disconnects.push({ blackout, blockedSeconds: seconds, recoveryMs: performance.now() - started - seconds * 1000, sameMatch: true, freshInputSequence: true, previousInputAckCleared: true });
   }
   checks.push('one/five/eight/fifteen-second actual TCP disconnections, new tickets, same match and fresh control sequences');
   const health = await rig.health(); assert.equal(health.metrics.storageFailures, 0); complete = true;
-  await writeReport(reportPath, { complete, kind: 'real ordered TCP delay/jitter relay; no browser or physical WAN claim', artifactId: health.artifactId, contentId: health.contentId, sourceTrace: rig.sourceTrace,
-    jitterDefinition: 'per direction uniform delay offset ± configuredJitter/2, clamped at zero and kept in TCP byte order',
-    packetLossPercent: { cases: [1, 2, 5], status: 'unverified', reason: 'CAP_NET_ADMIN is false; dropping application bytes would corrupt TCP/WebSocket framing and is not IP packet loss' }, cases, disconnects, checks, health });
+  await writeReport(reportPath, { complete, kind: kernel ? 'isolated Linux netem loopback with measured packet loss' : 'ordered TCP delay/jitter relay', artifactId: health.artifactId, contentId: health.contentId, sourceTrace: rig.sourceTrace,
+    jitterDefinition: kernel ? 'kernel netem delay per direction at half the selected RTT and jitter' : 'per direction uniform delay offset ± configuredJitter/2, clamped at zero and kept in TCP byte order',
+    packetLossPercent: { cases: [1, 2, 5], status: kernel ? 'measured' : 'unverified in the TCP relay' }, cases, disconnects, checks, health });
   console.log(JSON.stringify({ complete, reportPath, cases, disconnects, checks, metrics: health.metrics }, null, 2));
   await rig.post(`/api/realtime/v1/practice/${admission.matchId}/abandon`);
 } catch (error) {
-  await writeReport(reportPath, { complete, cases, disconnects, checks, failure: error.message }); console.error(rig.logs()); throw error;
+  kernel?.set(0, 0, 0);
+  const health = await rig.health().catch(() => null);
+  await writeReport(reportPath, { complete, cases, disconnects, checks, failure: error.message, waiting: error.waiting, health });
+  console.error(JSON.stringify({ passedProfiles: cases.length, failure: error.message, waiting: error.waiting, admission: health?.admission.reason, timing: health?.metrics.writer }));
+  throw error;
 } finally {
-  client?.close(); for (const timer of timers) clearTimeout(timer); for (const socket of connections) socket.destroy();
-  await new Promise(r => proxy.close(r)); await rig.stop();
+  kernel?.close(); client?.close(); for (const timer of timers) clearTimeout(timer); for (const socket of connections) socket.destroy();
+  if (proxy.listening) await new Promise(r => proxy.close(r));
+  await rig.stop();
 }

@@ -47,7 +47,14 @@ export async function startRig({ prefix, port, publicOrigin, maxRooms = 4, capac
     async post(path, body = {}) {
       const response = await fetch(origin + path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
       if (response.headers.get('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
-      const result = await response.json(); if (!response.ok) { const error = new Error(`${path}: ${response.status} ${result.error?.code}`); error.code = result.error?.code ?? 'HTTP_FAILED'; error.status = response.status; throw error; } return result;
+      const result = await response.json();
+      if (!response.ok) {
+        const error = new Error(`${path}: ${response.status} ${result.error?.code}`);
+        error.code = result.error?.code ?? 'HTTP_FAILED'; error.status = response.status;
+        if (result.waiting) error.waiting = result.waiting;
+        throw error;
+      }
+      return result;
     },
     async stop() {
       if (hasExited()) { if (processHandle.exitCode !== 0) throw new Error('QA_SERVER_EXITED'); return; }

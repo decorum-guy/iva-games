@@ -485,7 +485,10 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
         await page.locator('.add-bot').getByRole('button', { name: 'Добавить', exact: true }).click()
       }
     }
+    // Readiness applies to the roster each client has actually received.
+    await expect(guest.locator('.seat-row:not(.vacant)')).toHaveCount(seats)
     await guest.getByRole('button', { name: 'Я готов', exact: true }).click()
+    await expect(page.locator('.seat-row').filter({ hasText: 'Гость Форпоста' }).locator('.ready-status')).toHaveText('Готов')
     await page.getByRole('button', { name: 'Я готов', exact: true }).click()
     await page.getByRole('button', { name: 'Начать игру', exact: true }).click()
     const health = await page.request.get('/api/realtime/v1/health')
