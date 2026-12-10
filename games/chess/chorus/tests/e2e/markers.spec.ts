@@ -54,7 +54,8 @@ async function point(
 }
 
 async function captureMarks(page: Page, path?: string) {
-  return screenshotPixels(await page.screenshot({ path, scale: "css" }));
+  // Reading back a supersampled software-WebGL frame can outlast the deadline for a UI click.
+  return screenshotPixels(await page.screenshot({ path, scale: "css", timeout: 60_000 }));
 }
 
 /** Sample every mark in the same captured frame, excluding the centre of occupied cells. */
@@ -93,7 +94,7 @@ for (const view of ["2d", "3d"] as const) {
       "390px coverage uses the regular mobile viewport",
     );
     // Each lesson loads its real pieces and checks frames before and after selection.
-    test.setTimeout(lessons.length * 30_000);
+    test.setTimeout(lessons.length * 40_000);
     await mkdir(directory, { recursive: true });
     await settings(page, view);
     await page.goto("./");
