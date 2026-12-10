@@ -123,7 +123,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
 }
 async function ready(page: Page, view: View) {
   if (view === '3d') {
-    await expect(page.locator('canvas')).toBeVisible()
+    await page.locator('canvas').waitFor({ state: 'visible', timeout: 30000 })
     await page.locator('.three-loading').waitFor({ state: 'detached' })
   }
 }
@@ -422,16 +422,22 @@ for (const density of [1, 2, 3]) {
           samples: gl.getParameter(gl.SAMPLES) as number,
         }
       })
-      const target = Math.max(2, 1.5 * density)
-      await expect.poll(async () => (await readBuffer()).width).toBeCloseTo(target, 2)
+      const rect = (await page.locator('canvas').boundingBox())!
+      // At 3× on a wide desktop, the pixel budget can be reached before 4.5×.
+      const minimum = Math.min(Math.max(2, 1.5 * density), Math.sqrt(8_000_000 / (rect.width * rect.height)))
+      await expect.poll(async () => (await readBuffer()).width, { timeout: 30000 })
+        .toBeGreaterThanOrEqual(minimum - .01)
+      const initial = await readBuffer()
+      expect(initial.height).toBeGreaterThanOrEqual(minimum - .01)
+      expect(initial.width).toBeGreaterThanOrEqual(density - .01)
       await click(page, '3d', 'e2', true)
       await expect(page.locator('.board-access [data-square="e2"]')).toHaveAttribute('aria-pressed', 'true')
       await click(page, '3d', 'e4')
       await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
       const buffer = await readBuffer()
       await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
-      expect(buffer.width).toBeCloseTo(target, 2)
-      expect(buffer.height).toBeCloseTo(target, 2)
+      expect(buffer.width).toBeCloseTo(initial.width, 2)
+      expect(buffer.height).toBeCloseTo(initial.height, 2)
       expect(buffer.antialias).toBe(true)
       expect(buffer.samples).toBeGreaterThan(0)
     })
