@@ -56,7 +56,8 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
     }
     actionPending.current = true; setBusy(true);
     try {
-      await audio.current?.unlock();
+      // A suspended or unavailable audio device must never hold a room vote or input.
+      void audio.current?.unlock().catch(() => {});
       if (command.type === 'appearance' && playerId) rememberAppearance(room.roomId, playerId, command);
       const response = await connection.action(command) as { ok?: boolean; code?: string; message?: { ru: string; en: string } };
       if (response?.ok === false) { showNotice(response.message?.[lang] ?? errorCopy(response.code ?? 'INVALID_ACTION', lang), true); return false; }
@@ -86,7 +87,7 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
   useEffect(() => { connection.start(); return () => connection.close(); }, [connection]);
   useEffect(() => {
     audio.current = new TyagaAudio();
-    const unlock = () => { void audio.current?.unlock(); }; window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    const unlock = () => { void audio.current?.unlock().catch(() => {}); }; window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
     if (container.current) {
       try { const renderer = new TyagaScene(container.current); scene.current = renderer;
         renderer.onSelect = (id, point) => { setSelectedId(id); setExpandedObject(!!id); if (point && !id) setMark(point); };
