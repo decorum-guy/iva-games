@@ -326,17 +326,30 @@ test('bestiary renders both slide directions and stops CSS animations when motio
   await page.evaluate(() => {
     const records: MotionRecord[] = [];
     const active = new WeakMap<Element, MotionRecord>();
+    const initialX = new WeakMap<Element, number>();
+    const portraitSelector = '.bestiary-portrait-in, .bestiary-portrait-out';
+    const renderedX = (element: Element) => {
+      const transform = getComputedStyle(element).transform;
+      return transform === 'none' ? 0 : new DOMMatrix(transform).m41;
+    };
+    // A busy renderer may dispatch animationstart at the same refresh as animationend.
+    // Read the first computed position as soon as the portrait joins the rendered tree.
+    new MutationObserver(() => {
+      for (const element of document.querySelectorAll(portraitSelector)) {
+        if (!initialX.has(element)) initialX.set(element, renderedX(element));
+      }
+    }).observe(document.body, { childList: true, subtree: true });
     (window as MotionWindow).__colossusMenuMotion = records;
     document.addEventListener('animationstart', event => {
       const element = event.target;
-      if (!(element instanceof HTMLElement) || !element.matches('.bestiary-portrait-in, .bestiary-portrait-out')) return;
+      if (!(element instanceof HTMLElement) || !element.matches(portraitSelector)) return;
       const style = getComputedStyle(element);
       const record: MotionRecord = {
         name: event.animationName,
         direction: element.closest<HTMLElement>('[data-testid="bestiary-browser"]')!.dataset.direction!,
         kind: element.classList.contains('bestiary-portrait-in') ? 'in' : 'out',
         duration: parseFloat(style.animationDuration) * 1_000,
-        fromX: style.transform === 'none' ? 0 : new DOMMatrix(style.transform).m41,
+        fromX: initialX.get(element) ?? renderedX(element),
         toX: null,
         ended: false,
       };
@@ -347,8 +360,7 @@ test('bestiary renders both slide directions and stops CSS animations when motio
       if (!(event.target instanceof HTMLElement)) return;
       const record = active.get(event.target);
       if (record) {
-        const transform = getComputedStyle(event.target).transform;
-        record.toX = transform === 'none' ? 0 : new DOMMatrix(transform).m41;
+        record.toX = renderedX(event.target);
         record.ended = true;
       }
     });
