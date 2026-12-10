@@ -1,7 +1,10 @@
 import { generateKeyPairSync, createPublicKey } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TicketClaims } from '@iva-games/realtime-kit';
 import { bridgeSignature, hash, newTicketId, signTicket, verifyBridge, verifyTicket } from '../src/crypto';
@@ -48,6 +51,26 @@ describe('Ed25519 admission', () => {
   });
 });
 describe('durable acceptance and fenced ownership', () => {
+  it('attributes a competing SQLite write lock to BEGIN IMMEDIATE', async () => {
+    const { path } = database(), store = new RealtimeStore(path), match = fixture();
+    store.create(match, 'owner'); match.journalSeq++;
+    const holder = new Worker(`
+      const { parentPort, workerData } = require('node:worker_threads');
+      const Database = require(workerData.driver), db = new Database(workerData.path);
+      db.exec('BEGIN IMMEDIATE');
+      parentPort.once('message', () => setTimeout(() => { db.exec('ROLLBACK'); db.close(); }, 250));
+      parentPort.postMessage('locked');
+    `, { eval: true, execArgv: [], workerData: { path, driver: createRequire(import.meta.url).resolve('better-sqlite3') } });
+    try {
+      await once(holder, 'message');
+      holder.postMessage('release after the competing transaction starts');
+      expect(store.commitBatch([{ match, leaseOwner: 'owner', receipts: [], journal: {} }])).toEqual([{}]);
+      const timings = store.writerMetrics();
+      expect(timings.beginP99Ms).toBeGreaterThan(100);
+      expect(timings.transactionP99Ms).toBeGreaterThanOrEqual(timings.beginP99Ms);
+      expect(store.get(match.matchId)?.journalSeq).toBe(1);
+    } finally { await holder.terminate(); store.close(); }
+  });
   it('consumes one ticket across independent SQLite connections', () => {
     const { path } = database(), first = new RealtimeStore(path), second = new RealtimeStore(path);
     try { first.consumeTicket('ticket', Date.now() + 30_000); expect(() => second.consumeTicket('ticket', Date.now() + 30_000)).toThrow(); }

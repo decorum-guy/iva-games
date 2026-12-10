@@ -37,9 +37,9 @@ export class RealtimeStore {
   readonly db: Database.Database;
   private readonly statements = new Map<string, Database.Statement>();
   private readonly transactionTiming = new TimingHistogram();
+  private readonly beginTiming = new TimingHistogram();
   private readonly bodyTiming = new TimingHistogram();
   private readonly finalizeTiming = new TimingHistogram();
-  private batchBodyMs = 0;
   private writerSamples = { batches: 0, maxTransactionMs: 0, maxWorldBytes: 0, maxRecordBytes: 0, maxJournalBytes: 0 };
   private readonly replay?: RestoreWorld;
   constructor(path: string, options: { separateCheckpoint?: boolean; replay?: RestoreWorld } = {}) {
@@ -237,7 +237,6 @@ export class RealtimeStore {
     }).immediate();
   }
   private writeCommit(value: Transition, writeHead = true): void {
-      const started = performance.now();
       const { match } = value;
       if (hash(match.world) !== match.worldHash) throw new Error('STATE_CHECKSUM');
       const journalTick = replayableTick(value.journal) ? value.journal : null;
@@ -269,7 +268,6 @@ export class RealtimeStore {
         this.statement('DELETE FROM rt_checkpoints WHERE match_id=? AND seq NOT IN (SELECT seq FROM rt_checkpoints WHERE match_id=? ORDER BY seq DESC LIMIT 2)').run(match.matchId, match.matchId);
       }
       if (value.result) this.statement('INSERT OR IGNORE INTO rt_outbox VALUES (?,?,?,NULL)').run(value.result.resultId, match.matchId, JSON.stringify(value.result.outcome));
-      this.batchBodyMs += performance.now() - started;
   }
   private writeTransitions(value: Commit): void {
     if (value.precedingTick) {
@@ -289,25 +287,32 @@ export class RealtimeStore {
   }
   /** One durable barrier for a group; a fenced/corrupt room cannot poison peers. */
   commitBatch(values: Commit[]): { error?: string }[] {
-    const started = performance.now(); this.batchBodyMs = 0;
-    const results = this.db.transaction(() => values.map(value => {
-      try {
-        // A nested transaction is a savepoint. Logical per-room failures roll
-        // back that complete transition; an I/O failure aborts the whole group.
-        this.db.transaction(() => this.writeTransitions(value))(); return {};
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'STORE_FAILED';
-        const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-        if (['LEASE_LOST', 'STATE_CHECKSUM'].includes(message) || code.startsWith('SQLITE_CONSTRAINT')) return { error: message };
-        throw error;
-      }
-    })).immediate();
-    const elapsed = performance.now() - started;
+    const started = performance.now();
+    let acquiredAt = started, bodyEndedAt = started;
+    const results = this.db.transaction(() => {
+      acquiredAt = performance.now(); // BEGIN IMMEDIATE has obtained the write lock.
+      const outcomes = values.map(value => {
+        try {
+          // A nested transaction is a savepoint. Logical per-room failures roll
+          // back that complete transition; an I/O failure aborts the whole group.
+          this.db.transaction(() => this.writeTransitions(value))(); return {};
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'STORE_FAILED';
+          const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+          if (['LEASE_LOST', 'STATE_CHECKSUM'].includes(message) || code.startsWith('SQLITE_CONSTRAINT')) return { error: message };
+          throw error;
+        }
+      });
+      bodyEndedAt = performance.now(); // SQLite finalizes the outer transaction next.
+      return outcomes;
+    }).immediate();
+    const completedAt = performance.now(), elapsed = completedAt - started;
     this.writerSamples.batches++; this.writerSamples.maxTransactionMs = Math.max(this.writerSamples.maxTransactionMs, elapsed);
-    this.transactionTiming.record(elapsed); this.bodyTiming.record(this.batchBodyMs); this.finalizeTiming.record(Math.max(0, elapsed - this.batchBodyMs));
+    this.transactionTiming.record(elapsed); this.beginTiming.record(acquiredAt - started);
+    this.bodyTiming.record(bodyEndedAt - acquiredAt); this.finalizeTiming.record(completedAt - bodyEndedAt);
     return results;
   }
-  writerMetrics() { return { ...this.writerSamples, transactionP99Ms: this.transactionTiming.p99(), bodyP99Ms: this.bodyTiming.p99(),
+  writerMetrics() { return { ...this.writerSamples, transactionP99Ms: this.transactionTiming.p99(), beginP99Ms: this.beginTiming.p99(), bodyP99Ms: this.bodyTiming.p99(),
     finalizeP99Ms: this.finalizeTiming.p99(), walAutoCheckpoint: this.db.pragma('wal_autocheckpoint', { simple: true }),
     synchronous: this.db.pragma('synchronous', { simple: true }) }; }
   receipt(matchId: string, actionId: string): Receipt | null {

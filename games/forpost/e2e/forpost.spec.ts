@@ -106,11 +106,11 @@ async function clickWithinOperation(locator: Locator, latest: () => WorldView | 
     throw error
   }
 }
-async function createForpostLobby(page: Page, map: string): Promise<void> {
+async function createForpostLobby(page: Page, map: string, seats = 2): Promise<void> {
   const createDialog = page.getByRole('dialog', { name: 'Новая комната', exact: true })
   await expect(createDialog).toBeVisible()
   await createDialog.getByRole('combobox', { name: 'Игра', exact: true }).selectOption('forpost')
-  await createDialog.getByRole('combobox', { name: /^Мест за столом/ }).selectOption('2')
+  await createDialog.getByRole('combobox', { name: /^Мест за столом/ }).selectOption(String(seats))
   await createDialog.getByRole('combobox', { name: /^Карта операции/ }).selectOption(map)
   await createDialog.getByRole('button', { name: 'Создать комнату', exact: true }).click()
 }
@@ -445,7 +445,7 @@ test.describe('three complete network matches through visible controls', () => {
 })
 
 
-test('clean guest joins the copied link and both regain control after an empty-room pause', { tag: '@forpost-friend-recovery' }, async ({ browser, page, context }) => {
+for (const seats of [2, 6]) test(`clean guest joins the copied link and both regain control after an empty-room pause (${seats} seats)`, { tag: '@forpost-friend-recovery' }, async ({ browser, page, context }) => {
   test.setTimeout(120_000)
   const guestContext = await browser.newContext({ baseURL: origin })
   const guest = await guestContext.newPage()
@@ -465,7 +465,7 @@ test('clean guest joins the copied link and both regain control after an empty-r
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
     await account(page, 'link')
     await page.goto('/rooms?game=forpost')
-    await createForpostLobby(page, 'FP02')
+    await createForpostLobby(page, 'FP02', seats)
     await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/rooms\/[a-f0-9-]{36}$/)
     const roomPath = new URL(page.url()).pathname
     await page.getByRole('button', { name: 'Ссылка для гостей' }).click()
@@ -478,6 +478,13 @@ test('clean guest joins the copied link and both regain control after an empty-r
     await guest.getByLabel('Ваше имя').fill('Гость Форпоста')
     await guest.getByRole('button', { name: 'Войти гостем' }).click()
     await expect.poll(() => new URL(guest.url()).pathname).toBe(roomPath)
+    if (seats > 2) {
+      await page.getByRole('combobox', { name: 'Сложность бота', exact: true }).selectOption('normal')
+      for (let occupied = 2; occupied < seats; occupied++) {
+        await expect(page.locator('.seat-row:not(.vacant)')).toHaveCount(occupied)
+        await page.locator('.add-bot').getByRole('button', { name: 'Добавить', exact: true }).click()
+      }
+    }
     await guest.getByRole('button', { name: 'Я готов', exact: true }).click()
     await page.getByRole('button', { name: 'Я готов', exact: true }).click()
     await page.getByRole('button', { name: 'Начать игру', exact: true }).click()
@@ -495,6 +502,12 @@ test('clean guest joins the copied link and both regain control after an empty-r
     const matchId = ownerWire.latest()!.matchId, ownerSeat = ownerWire.latest()!.you, guestSeat = guestWire.latest()!.you
     expect(guestWire.latest()!.matchId).toBe(matchId)
     expect(guestSeat).not.toBe(ownerSeat)
+    for (const wire of [ownerWire, guestWire]) {
+      const { participants } = wire.latest()!
+      expect(participants.filter(p => p.controller === 'human' && !p.temporaryBot)).toHaveLength(2)
+      expect(participants.filter(p => p.controller === 'bot')).toHaveLength(seats - 2)
+      for (const team of ['A', 'B']) expect(participants.filter(p => p.team === team)).toHaveLength(seats / 2)
+    }
     await Promise.all([context.setOffline(true), guestContext.setOffline(true)])
     ownerWire.cut(); guestWire.cut()
     const { runDirectory } = JSON.parse(await readFile(resolve(root, qaMailboxConfig), 'utf8'))
@@ -534,7 +547,7 @@ test('clean guest joins the copied link and both regain control after an empty-r
         await mode.click()
         await expect.poll(() => wire.latest()?.participants.find(p => p.id === seat)?.mode).toBe('fighter')
       }
-      console.log(JSON.stringify({ buildRevision, artifactId, contentId, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', savedSlotReleased: true, independentMatchPlayed: true, sharedReturningPosition: 1, resumedWithBothCommands: true }))
+      console.log(JSON.stringify({ buildRevision, artifactId, contentId, seats, bots: seats - 2, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', savedSlotReleased: true, independentMatchPlayed: true, sharedReturningPosition: 1, resumedWithBothCommands: true }))
     } finally { store.close() }
   } finally { await Promise.all([thirdContext.close(), guestContext.close()]) }
 })

@@ -157,6 +157,16 @@ jobs:
         run: |
           # Each map has its own real server/database/browser process tree. This
           # tests UI outcomes; the independent four-room load probe tests capacity.
+          # A player's temporary browser profile lives on a separate machine in
+          # regular play. Keep Chromium's disposable caches off the SQLite disk.
+          # The service and its archives still use the original checkout volume.
+          server_fs=$(stat -f --format=%T "$GITHUB_WORKSPACE")
+          case "$server_fs" in tmpfs|ramfs) echo 'Disk-backed game storage is required'; exit 1 ;; esac
+          export FORPOST_QA_SERVER_TMPDIR="${TMPDIR:-/tmp}"
+          browser_tmp=$(mktemp -d /dev/shm/forpost-browser.XXXXXXXX)
+          trap 'rm -rf -- "$browser_tmp"' EXIT
+          export TMPDIR="$browser_tmp"
+          echo "Forpost game storage: $server_fs; browser temporary files: $(stat -f --format=%T "$TMPDIR")"
           if [ "$FORPOST_SCENARIO" = interface ]; then
             # The real tab-focus case is preserved in forpost-native-focus below.
             npm run forpost:e2e -- --workers=1 --grep-invert 'three complete network matches|@native-focus|@forpost-friend-recovery'
