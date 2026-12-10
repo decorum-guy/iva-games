@@ -28,7 +28,7 @@ export function App() {
   const [selected, setSelected] = useState<number>()
   const [promotion, setPromotion] = useState<Move[]>()
   const [kingMap, setKingMap] = useState(false)
-  const [preview, setPreview] = useState<Move>()
+  const [inspected, setInspected] = useState<Move>()
   const [invalid, setInvalid] = useState(false)
   const [rotate, setRotate] = useState(false)
   const joined = useRef<string | undefined>(undefined)
@@ -57,7 +57,7 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
-    setSelected(undefined); setPromotion(undefined); setPreview(undefined); setKingMap(false); setInvalid(false)
+    setSelected(undefined); setPromotion(undefined); setInspected(undefined); setKingMap(false); setInvalid(false)
   }
   function visit(next: Page) {
     clearSelection(); setConfirm(undefined); setPage(next)
@@ -113,8 +113,7 @@ export function App() {
   function chooseMove(move: Move) {
     if (page === 'lesson' && step?.move[4] && move.promotion !== Rook) { setInvalid(true); return }
     setPromotion(undefined)
-    if (borrowed(position,move)) setPreview(move)
-    else submit({kind:'move',move})
+    submit({kind:'move',move})
   }
   function pick(at: number) {
     if (!canAct || (page === 'lesson' && !step)) return
@@ -127,18 +126,19 @@ export function App() {
       else chooseMove(match[0])
     } else if (selected !== undefined && isOfficer(board[selected]) && isOfficer(board[at]) && board[at] * sign(actor) < 0
       && (page !== 'lesson' || (step?.denied && at === square(step.move.slice(2,4))))) {
-      setPreview({from:selected,to:at})
+      setInspected({from:selected,to:at})
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || step && square(step.move.slice(0,2)) === at)) {
-      setSelected(at); setPreview(undefined); setKingMap(false)
+      setSelected(at); setInspected(undefined); setKingMap(false)
     } else {
       setInvalid(true)
     }
   }
+  const preview = inspected ?? borrowedTargets[0]
   const allowed = !!preview && legal.some(m => sameMove(m,preview))
   const path = preview && allowed ? capturePath(position,preview) : []
   const arrival = allowed && preview ? play(position,preview) : undefined
   const hint = step ? square(selected === undefined ? step.move.slice(0,2) : step.move.slice(2,4)) : undefined
-  const highlight = path.length ? path : kingMap && selected !== undefined ? reach(board,selected)
+  const highlight = kingMap && selected !== undefined ? reach(board,selected) : path.length ? path
     : page === 'lesson' && hint !== undefined ? [hint] : []
   const cells = board.map((piece,at) => ({piece,
     tag:borrowedTargets.some(m => m.to === at) ? '×' : undefined,
@@ -165,31 +165,33 @@ export function App() {
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
     if (selected === undefined) return null
-    if (!preview) return <div className="bs-targeting">
+    const victim = preview ? board[preview.to] : 0
+    return <div className="bs-targeting">
       <strong>{pieceName(board[selected],t)} · {name(selected)}</strong>
-      {borrowedTargets.length > 0 && <p>{t('× Можно взять по геометрии цели','× Captures using the target’s geometry')} · {borrowedTargets.map(m => name(m.to)).join(', ')}</p>}
+      {borrowedTargets.length > 1 && <div className="ct-actions" role="group" aria-label={t('Посмотреть чужой удар','Inspect borrowed strike')}>
+        {borrowedTargets.map(move => <button key={move.to} aria-pressed={preview?.to === move.to} onClick={() => {
+          setInspected(move); setKingMap(false)
+        }}>{pieceName(board[move.to],t)} {name(move.to)} · {capturePath(position,move).map(name).join(' → ')}</button>)}
+      </div>}
       <button aria-pressed={kingMap} onClick={() => setKingMap(!kingMap)}>{kingMap ? t('Скрыть угрозы королю','Hide king attacks') : t('Показать угрозы королю','Show king attacks')}</button>
       {kingMap && <p>{t('Выделены обычные атаки этой фигуры. На таком поле она дала бы шах королю.', 'Highlighted squares show the piece’s ordinary attacks. A king on one of them would be in check.')}</p>}
-      <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
-    </div>
-    const victim = board[preview.to]
-    return <div className="bs-preview" aria-live="polite">
-      <strong>{pieceName(board[preview.from],t)} {name(preview.from)} × {name(preview.to)}</strong>
-      <p>{t('Цель','Target')} · {pieceName(victim,t)}. {t('Геометрия взятия','Capture geometry')} · {routeName(victim,t)}.</p>
-      {allowed ? <>
-        <p>{t('Путь','Path')} · {path.map(name).join(' → ')}{Math.abs(victim) === Knight ? t(' · через препятствия',' · jumps over intervening pieces') : ''}</p>
-        <p>{t('После взятия','After capture')} · {pieceName(board[preview.from],t)} {name(preview.to)}. {arrival && checked(arrival)
-          ? t('Шах своей обычной геометрией.', 'Check using its own geometry.')
-          : t('Шаха королю нет.', 'The king is not in check.')}</p>
-        <button className="ct-primary" onClick={() => submit({kind:'move',move:preview})}>{t('Нанести удар','Strike')}</button>
-      </> : <>
-        <p role="status">{canCapture(position,preview.from,preview.to)
-          ? t('Взятие оставило бы вашего короля под шахом.', 'The capture would leave your king in check.')
-          : t('Взятие недоступно по геометрии цели.', 'The target’s geometry does not allow this capture.')}</p>
-        {page === 'lesson' && step?.denied && <button className="ct-primary" onClick={() => {
-          setLesson(old => lessonMove(old,preview)); clearSelection()
-        }}>{t('Оставить ладью на d4','Keep the rook on d4')}</button>}
-      </>}
+      {preview && <div className="bs-preview" aria-live="polite">
+        <strong>{pieceName(board[preview.from],t)} {name(preview.from)} × {name(preview.to)}</strong>
+        <p>{t('Цель','Target')} · {pieceName(victim,t)}. {t('Геометрия взятия','Capture geometry')} · {routeName(victim,t)}.</p>
+        {allowed ? <>
+          <p>{t('Путь','Path')} · {path.map(name).join(' → ')}{Math.abs(victim) === Knight ? t(' · через препятствия',' · jumps over intervening pieces') : ''}</p>
+          <p>{t('После взятия','After capture')} · {pieceName(board[preview.from],t)} {name(preview.to)}. {arrival && checked(arrival)
+            ? t('Шах своей обычной геометрией.', 'Check using its own geometry.')
+            : t('Шаха королю нет.', 'The king is not in check.')}</p>
+        </> : <>
+          <p role="status">{canCapture(position,preview.from,preview.to)
+            ? t('Взятие оставило бы вашего короля под шахом.', 'The capture would leave your king in check.')
+            : t('Взятие недоступно по геометрии цели.', 'The target’s geometry does not allow this capture.')}</p>
+          {page === 'lesson' && step?.denied && <button className="ct-primary" onClick={() => {
+            setLesson(old => lessonMove(old,preview)); clearSelection()
+          }}>{t('Оставить ладью на d4','Keep the rook on d4')}</button>}
+        </>}
+      </div>}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
   }
@@ -325,7 +327,7 @@ export function App() {
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
     board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
-      link={preview && allowed ? {from:preview.from,to:preview.to} : undefined} accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
+      link={preview && allowed && !kingMap ? {from:preview.from,to:preview.to} : undefined} accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}
     panel={<>{!local.saved && <p role="alert">{t('Не удалось сохранить партию в этом браузере.', 'This browser could not save the game.')}</p>}
       {panel}{invalid && <p role="status">{page === 'lesson' ? t('Попробуйте указанный в этюде ход.', 'Try the move in the exercise.')

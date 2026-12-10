@@ -12,7 +12,7 @@ export const exercises: Exercise[] = [
   {
     title:['Ладья берёт слона','Rook takes bishop'],
     board:{g1:King,d4:Rook,f8:-King,f6:-Bishop},
-    steps:[{move:'d4f6',prompt:['Наведите ладью d4 на слона f6. Проверьте диагональ через e5, затем нанесите удар.', 'Aim the d4 rook at the bishop on f6. Check the diagonal through e5, then strike.']}],
+    steps:[{move:'d4f6',prompt:['Выберите ладью d4, проверьте диагональ через e5 и коснитесь слона f6.', 'Select the rook on d4, check the diagonal through e5, then tap the bishop on f6.']}],
     result:['На f6 осталась белая ладья. Она даёт шах по вертикали f своей обычной геометрией.', 'A white rook remains on f6. It gives check on the f-file with its own geometry.'],
   },{
     title:['Другая цель на f6','A different target on f6'],

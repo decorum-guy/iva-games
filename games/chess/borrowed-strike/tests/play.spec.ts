@@ -21,8 +21,6 @@ async function makeMove(page: Page, coordinates: string, promotion?: number, tap
   if (tap) await to.tap()
   else await to.click()
   if (promotion) await button(page, labels[promotion]).click()
-  const confirm = page.getByRole('button', { name: /Нанести удар/ })
-  if (await confirm.isVisible()) await confirm.click()
 }
 
 test('independent host and guest finish by mate and resume the same room and board after rematch', async ({ browser, baseURL }) => {
@@ -69,9 +67,8 @@ test('independent host and guest finish by mate and resume the same room and boa
     await heading(a, 'Ваш ход')
     // e7 is now clear. The knight uses the bishop's a3–f8 diagonal.
     await cell(a, 'a3').click()
-    await cell(a, 'f8').click()
     await expect(cell(a, 'f8')).toHaveAccessibleName(/Чёрные, слон/)
-    await button(a, 'Нанести удар').click()
+    await cell(a, 'f8').click()
     for (const p of [a, b]) {
       await expect(cell(p, 'f8')).toHaveAccessibleName(/Белые, конь/)
       await expect(rows(p)).toHaveCount(3)

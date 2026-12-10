@@ -57,9 +57,8 @@ test('the copied guest link restores a borrowed capture and its reply without ro
     })
     await captured
     await guest.setOffline(true)
-    await selectTarget(white, 'b5', 'd7')
     const accepted = white.waitForResponse(r => r.url().endsWith('/commands'))
-    await button(white, 'Нанести удар').click()
+    await selectTarget(white, 'b5', 'd7')
     const state = (await (await accepted).json()).state as State
     expect(state.log.at(-1)).toMatchObject({ piece: 2, captured: -5, borrowed: true })
     expect(state.position.board[51]).toBe(2)
@@ -85,7 +84,6 @@ test('the copied guest link restores a borrowed capture and its reply without ro
     }
     await black.route('**/commands', loseReceipt)
     await selectTarget(black, 'b8', 'd7')
-    await button(black, 'Нанести удар').tap()
     await expect(black.getByRole('alert')).toBeVisible()
     await myTurn(white)
     fail = false
