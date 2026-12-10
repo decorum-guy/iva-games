@@ -180,9 +180,14 @@ test("a joined invitation reload resumes without opening the join dialog", async
       },
     }),
   );
+  const newSeatRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/join")) newSeatRequests.push(request.method());
+  });
   await page.goto("/?room=resume-test");
+  const address = page.getByRole("textbox", { name: "Invite link" });
+  await expect(address).toHaveValue(/\/chimera\/\?room=resume-test$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.locator(".player-strip").first()).toHaveAttribute(
     "data-player",
     "white",
@@ -192,7 +197,8 @@ test("a joined invitation reload resumes without opening the join dialog", async
     "black",
   );
   await page.reload();
+  await expect(address).toHaveValue(/\/chimera\/\?room=resume-test$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByText("Black friend", { exact: true })).toBeVisible();
+  expect(newSeatRequests).toEqual([]);
 });

@@ -101,7 +101,10 @@ export const rarityNames: Record<Rarity, Record<Language,string>> = {
 export function errorText(error: unknown, lang:Language):string {
  const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';
  if(code==='networkError')return copy[lang].networkError;
- if(['serverError','protocolMismatch','roomMissing','roomExpired','roomNotFound','invalidInvite','notInRoom','roomFull'].includes(code))
+ if(code==='roomFull')return lang==='ru'?'Оба места в комнате заняты.':'Both seats are taken.';
+ if(['inviteInvalid','invalidInvite'].includes(code))return lang==='ru'?'Ссылка недействительна. Попросите новое приглашение.':'This invitation is invalid. Ask for a new link.';
+ if(['roomMissing','roomExpired','roomNotFound'].includes(code))return lang==='ru'?'Комната закрыта или ссылка недействительна.':'This room is closed or the link is invalid.';
+ if(['serverError','protocolMismatch','notInRoom'].includes(code))
   return ({ru:'Не удалось открыть комнату. Проверь приглашение или создай новую.',en:'Could not open the room. Check the invitation or create a new one.'})[lang];
  return copy[lang].errorAction;
 }

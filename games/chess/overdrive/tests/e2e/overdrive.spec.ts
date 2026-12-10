@@ -188,10 +188,11 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
       await expect(page.getByRole('button', { name: 'I’m ready', exact: true })).toBeInViewport({ ratio: 1 })
     }
     await page.setViewportSize(initialSize)
-    const invitation = await page.locator('.od-lobby input').inputValue()
+    await context.grantPermissions(['clipboard-read','clipboard-write'])
+    await page.getByRole('button',{name:'Copy invite link',exact:true}).click()
+    const invitation=await page.evaluate(()=>navigator.clipboard.readText())
+    expect(invitation).toBe(await page.locator('.od-lobby input').inputValue())
     await guest.goto(invitation)
-    await guest.getByLabel('Your name', { exact: true }).fill('Beta')
-    await guest.getByRole('button', { name: 'Join room', exact: true }).click()
     await expect(page.locator('.od-connection')).toHaveCount(0)
     await expect(guest.locator('.od-connection')).toHaveCount(0)
     await page.getByRole('button', { name: 'I’m ready', exact: true }).click()
@@ -210,7 +211,6 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
     await move(guest, 'e7', 'e5')
     for (const current of [page, guest]) { await expect(app(current)).toHaveAttribute('data-turn', '2'); await ready(current) }
     await guest.reload()
-    await guest.getByRole('button', { name: 'Return to your room', exact: true }).click()
     await expect(guest.locator('.od-connection')).toHaveCount(0)
     await expect(app(guest)).toHaveAttribute('data-mode', 'online')
     await move(page, 'g1', 'f3')
