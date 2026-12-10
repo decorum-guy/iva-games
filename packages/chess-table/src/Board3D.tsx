@@ -114,6 +114,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     group.add(rim, line, face)
     const place = new Map<number, T.Object3D>()
     const ghosts = new Map<number, T.Object3D>()
+    const under = new Map<number, T.Object3D>()
+    const layerMaterials = new Map<number,T.Material>()
+    for(const side of [-1,1]) layerMaterials.set(side,mat(new T.MeshStandardMaterial({
+      color:side>0?'#b6dadc':'#385875', emissive:side>0?'#5c8b96':'#274b60', emissiveIntensity:.24, metalness:.26, roughness:.39,
+    })))
     const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
     const splitMat = new Map<number, T.Material>()
     for (const sign of [-1, 1]) splitMat.set(sign, mat(new T.MeshStandardMaterial({
@@ -122,7 +127,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const master = sculpts && (['watchtower', 'chamfer'].includes(colors.profile) || kind === 2) ? sculpts.get(kind) : null
+      const master = sculpts?.get(kind)
       const model = customSculpture ? customSculpture(kind, side > 0, colors)
         : master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
@@ -157,14 +162,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         paint(at, corner, color, 1, height, angle)
       }
     }
-    function figure(at: number, piece: number, ghost: boolean, half: boolean) {
-      const pool = ghost ? ghosts : place
+    function figure(at: number, piece: number, ghost: boolean, half: boolean, shadow = false) {
+      const pool = shadow ? under : ghost ? ghosts : place
       let node = pool.get(at)
       if (node?.userData.piece !== piece || node.userData.half !== half) {
         if (node) node.removeFromParent()
         node = models.get(piece)!.clone(true)
-        if (ghost || half) for (const child of node.children as T.Mesh[]) {
-          child.material = ghost ? ghostMat : splitMat.get(Math.sign(piece))!
+        if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
+          child.material = shadow ? layerMaterials.get(Math.sign(piece))! : ghost ? ghostMat : splitMat.get(Math.sign(piece))!
           child.castShadow = !ghost
         }
         node.userData = { at, piece, half }
@@ -173,7 +178,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       node.position.copy(world(at))
       node.rotation.y = piece > 0 ? -.18 : Math.PI - .18
       node.scale.x = node.scale.z = ghost ? .82 : 1.07
-      if (ghost) node.scale.y = .52
+      node.scale.y = ghost ? .52 : 1
       return node
     }
     let disposed = false
@@ -208,8 +213,17 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       marks.clear(); people.clear()
       for (const [at, cell] of p.cells.entries()) {
-        if (cell.piece) people.add(figure(at, cell.piece, false, !!cell.fragment))
+        if (cell.piece) {
+          const waking = figure(at, cell.piece, false, !!cell.fragment)
+          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
+          people.add(waking)
+        }
         else if (cell.ghost) group.add(figure(at, cell.ghost, true, false))
+        if (cell.shadowPiece) {
+          const shade = figure(at, cell.shadowPiece, false, false, true)
+          if (cell.piece) { shade.scale.multiplyScalar(.71); shade.position.x += .23; shade.position.z += .10 }
+          people.add(shade)
+        }
         if (cell.locked) brackets(at, colors.danger, .038)
       }
       for (const [at, ghost] of ghosts) if (!p.cells[at].ghost || p.cells[at].piece) group.remove(ghost)
@@ -219,8 +233,20 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece) brackets(at, colors.target, .044, colors.targetEdge)
+        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
         else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+      }
+      for (const [a,b] of p.links ?? []) {
+        const start = world(a), end = world(b), dx=end.x-start.x, dz=end.z-start.z
+        const length = Math.hypot(dx,dz)-.60
+        if(length<=0)continue
+        for(const [color,width,height] of [['#282637',.095,.048],[colors.signal,.052,.050]] as const) {
+          const thread=new T.Mesh(panel,ink(color,1))
+          thread.position.set((start.x+end.x)/2,height,(start.z+end.z)/2)
+          thread.rotation.set(-Math.PI/2,0,-Math.atan2(dz,dx))
+          thread.scale.set(length/.96,width/.96,1)
+          marks.add(thread)
+        }
       }
       const newPosition = p.cells.map(c => c.piece ?? 0).join(',')
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches

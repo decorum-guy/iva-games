@@ -24,6 +24,8 @@
     "@chess-2/signal": "1.0.0",
     "@chess-2/veil": "1.0.0",
     "@chess-2/synchro": "1.0.0",
+    "@chess-2/paradox": "1.0.0",
+    "@chess-2/umbra": "1.0.0",
     "@chess-2/two-faced": "1.0.0"
   }
 }

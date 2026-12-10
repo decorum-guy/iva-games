@@ -38,13 +38,23 @@ export function carvedPiece(master: T.BufferGeometry, kind: number, white: boole
   const height = geometry.boundingBox!.max.y
   const shoulder = kind === 2 ? .27 : kind === 1 ? .57 : .62
   const crown = kind === 6 ? .89 : kind === 5 ? .94 : 2
+  const facetColor = new T.Color()
   const colors: number[] = []
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i)
     const relative = y / height
     const band = (y >= .054 && y <= .105) || (relative > shoulder && relative < shoulder + .04) || relative > crown
     const bandOnFoot = machined && relative > .105 && relative < .16
-    const color = band || bandOnFoot ? edge : body
+    let color = band || bandOnFoot ? edge : body
+    if (style.profile === 'crystal' && !band) {
+      const facet = pos.getX(i) + pos.getZ(i) * .55 + y * .11
+      color = facetColor.lerpColors(body, trim, Math.max(0, Math.min(.38, facet * .84)))
+    }
+    if (style.profile === 'obelisk' && !band) {
+      // A broad stratum through the marble, visible at phone size.
+      const level = Math.sin(8 * pos.getX(i) + 2.8 * pos.getZ(i) + relative * 5)
+      color = facetColor.lerpColors(body, trim, Math.max(0,level) * .17)
+    }
     colors.push(color.r, color.g, color.b)
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))

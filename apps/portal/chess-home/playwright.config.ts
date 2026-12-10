@@ -23,7 +23,7 @@ export default defineConfig({
       DATABASE_PATH: `.qa/chess-home-${port}-${process.pid}.sqlite`,
       OVERDRIVE_DATABASE_PATH: `.qa/chess-home-overdrive-${port}-${process.pid}.sqlite`,
       COLOSSUS_DATABASE_PATH: `.qa/chess-home-colossus-${port}-${process.pid}.sqlite`,
-      ...Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'two-faced'].map(game =>
+      ...Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced'].map(game =>
         [`${game.toUpperCase().replaceAll('-', '_')}_DATABASE_PATH`, `.qa/chess-home-${game}-${port}-${process.pid}.sqlite`])) },
     url: `${origin}/api/health`, reuseExistingServer: false, timeout: 30_000,
   }, {

@@ -92,5 +92,9 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/veil
       - name: Verify Synchro private simultaneous orders and tick replay
         run: npm run test:e2e --workspace @chess-2/synchro
+      - name: Verify Paradox branches, coin replay and guest recovery
+        run: npm run test:e2e --workspace @chess-2/paradox
+      - name: Verify Umbra layers, anchors and guest recovery
+        run: npm run test:e2e --workspace @chess-2/umbra
       - name: Verify Two-Faced play and guest room recovery
         run: npm run test:e2e --workspace @chess-2/two-faced

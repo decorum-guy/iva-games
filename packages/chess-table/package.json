@@ -9,7 +9,8 @@
     "./room": "./src/room.ts",
     "./sound": "./src/sound.ts",
     "./theme": "./src/theme.ts",
-    "./style": "./src/table.css"
+    "./style": "./src/table.css",
+    "./open-match": "./src/open-match.tsx"
   },
   "dependencies": {
     "@chess-2/engine-sdk": "1.0.0",
