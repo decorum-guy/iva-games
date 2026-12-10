@@ -10,9 +10,13 @@ export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 8, 'far-right
 export const cameraHeights = ['low', 'medium', 'high'] as const
 export type CameraHeight = typeof cameraHeights[number]
 export const defaultCameraHeight: CameraHeight = 'medium'
-const elevations = { low: 36, medium: 48, high: 60 }
+const elevations = { low: 48, medium: 54, high: 60 }
 
 export const cameraPitch = (height: CameraHeight) => elevations[height] * radians
+
+// The high view determines the scale for the entire height control.
+const framingRise = Math.sin(cameraPitch('high'))
+const framingRun = Math.cos(cameraPitch('high'))
 
 export interface CameraFraming { flipped?: boolean; height?: CameraHeight; rim?: number; crown?: number }
 
@@ -37,8 +41,8 @@ export function fitChessOrbit(
   const diagonal = Math.abs(Math.sin(yaw)) + Math.abs(Math.cos(yaw))
   const span = rim * diagonal
   // The cabinet reaches the edge. Tall pieces sit inside it, on centres of squares.
-  const projectedHeight = Math.max(span * rise + 2 * (.38 + aim) * run,
-    7.8 * diagonal * rise + 2 * (crown - aim) * run)
+  const projectedHeight = Math.max(span * framingRise + 2 * (.38 + aim) * framingRun,
+    7.8 * diagonal * framingRise + 2 * (crown - aim) * framingRun)
   camera.left = -width / 2
   camera.right = width / 2
   camera.top = height / 2

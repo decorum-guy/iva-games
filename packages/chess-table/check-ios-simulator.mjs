@@ -43,7 +43,8 @@ async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
+    // Creating a cold Simulator session can outlast an ordinary WebDriver command.
+    signal: AbortSignal.timeout(path === '/session' && method === 'POST' ? 100000 : 30000),
   })
   const { value } = await result.json()
   if (!result.ok) throw Error(value?.message ?? 'Safari WebDriver returned ' + result.status)

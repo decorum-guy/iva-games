@@ -50,9 +50,22 @@ try {
         await page.waitForFunction(() => {
           const frame = window.chessProbe?.history.at(-1)
           return window.chessProbe?.canvas?.isConnected && frame &&
-            Math.abs(frame.yaw - 8) < .02 && Math.abs(frame.pitch - 48) < .02
+            Math.abs(frame.yaw - 8) < .02 && Math.abs(frame.pitch - 54) < .02
         })
-        if (game === 'signal') await page.locator('.three-loading').waitFor({ state: 'hidden' })
+        if (game === 'signal') {
+          await page.locator('.three-loading').waitFor({ state: 'hidden' })
+          // Fiber's ResizeObserver applies the full playing size after the menu layout changes.
+          await page.waitForFunction(() => {
+            const stage = document.querySelector('.play-layout:not([data-menu]) .board-frame.three')
+            const canvas = stage?.querySelector('canvas')
+            const projected = window.chessProbe?.history.at(-1)?.canvas
+            if (!stage || !canvas || !projected) return false
+            const frame = stage.getBoundingClientRect()
+            const rect = canvas.getBoundingClientRect()
+            return Math.abs(rect.width - frame.width) < 1 && Math.abs(rect.height - frame.height) < 1 &&
+              Math.abs(projected[2] - rect.right) < 1 && Math.abs(projected[3] - rect.bottom) < 1
+          })
+        }
         await page.evaluate(() => document.fonts.ready)
         const margin = await page.evaluate(() => window.chessProbe.history.at(-1).margin)
         assert.ok(margin >= -.5, 'Playing square clipped by ' + -margin)
