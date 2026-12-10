@@ -1,15 +1,16 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { useMemo } from 'react'
 import { useLoader } from '@react-three/fiber'
 import {
-  BufferGeometry, FrontSide, Mesh, MeshStandardMaterial, Object3D, Vector3,
+  BufferGeometry, FrontSide, LoadingManager, Mesh, MeshStandardMaterial, Object3D, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PieceType, Side } from '../core/types'
 
 const assetBase = `${import.meta.env.BASE_URL}assets/chess/`
-export const studioHDR = `${assetBase}studio_small_09_1k.hdr`
-export const marbleModel = `${assetBase}chess_set_1k.gltf`
+export const studioHDR = chessArtUrl(`${assetBase}studio_small_09_1k.hdr`)
+export const marbleModel = chessArtUrl(`${assetBase}chess_set_1k.gltf`)
 const WORLD_SCALE = 1 / 0.05788808
 const BOARD_Y = 0.017392585
 const boardCache = new WeakMap<object, ChessAssets>()
@@ -77,7 +78,9 @@ function loadCatalog(root: object, get: (name: string) => Object3D | undefined):
 }
 
 export function useChessAssets() {
-  const gltf = useLoader(GLTFLoader, marbleModel)
+  const gltf = useLoader(GLTFLoader, marbleModel, loader => {
+    loader.manager = new LoadingManager().setURLModifier(chessArtUrl)
+  })
   return useMemo(() => loadCatalog(gltf.scene, name => gltf.scene.getObjectByName(name)), [gltf])
 }
 

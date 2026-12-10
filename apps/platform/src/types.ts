@@ -5,25 +5,31 @@ export type Controller =
   | { kind: 'human'; playerId: string }
   | { kind: 'bot'; botProfileId: string; botVersion: string; difficulty: Difficulty };
 
-export const AVATARS = { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' } as const;
+export const AVATARS = { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟',
+  fox: '🦊', cat: '🐱', owl: '🦉', robot: '🤖', astronaut: '👩‍🚀', dragon: '🐉', dice: '🎲', comet: '☄️' } as const;
 export type AvatarStyle = keyof typeof AVATARS;
+export type AvatarChoice = AvatarStyle | 'photo';
 export interface PublicPlayer {
   playerId: string;
   handle: string;
   displayName: string;
-  avatar?: AvatarStyle;
+  avatar?: AvatarChoice;
+  avatarVersion?: string;
 }
 export interface Account extends PublicPlayer {
   email: string;
   emailVerified: boolean;
   telegramVerified?: true;
+  guestRoomId?: string;
 }
 export interface Participant {
   participantId: string;
   playerId: string | null;
   handle: string;
   displayName: string;
-  avatar?: AvatarStyle;
+  guest?: true;
+  avatar?: AvatarChoice;
+  avatarVersion?: string;
   seatIndex: number;
   ready: boolean;
   controller: Controller;
@@ -44,7 +50,7 @@ export interface GameRuntime {
   }): Promise<unknown>;
   status?(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
 }
-export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion'> {
+export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch'> {
   gameId: string;
   collectionId?: 'chess' | 'other';
   title: string;
@@ -54,6 +60,7 @@ export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoom
   rulesVersion: string;
   contentVersion: string;
   status: 'available' | 'unavailable' | 'planned';
+  listed?: boolean;
   /** Validate and freeze game-owned room settings before players confirm readiness. */
   normalizeSettings?: (input: unknown) => Record<string, unknown>;
   runtime?: GameRuntime;
@@ -74,6 +81,8 @@ export interface Room {
   matchId: string | null;
   outcome: unknown;
   createdAt: number;
+  /** A definitive pre-create capacity rejection; the room is editable again. */
+  startError?: 'GAME_BUSY';
 }
 export interface Invitation {
   invitationId: string;

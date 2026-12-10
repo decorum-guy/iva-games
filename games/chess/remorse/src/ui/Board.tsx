@@ -28,7 +28,6 @@ export interface BoardProps {
   readonly flat: boolean;
   readonly reducedMotion: boolean;
   readonly followSystemMotion?: boolean;
-  readonly camera: 'studio' | 'tactical' | 'top';
   readonly low: boolean;
   readonly motionKey: string;
   readonly cameraResetKey?: string;
@@ -72,6 +71,18 @@ export function Board(props: BoardProps) {
   })), [state, props.defeatedKing]);
   const activeMarks: readonly SceneMark[] = props.royal || props.promotion ? marks.filter(mark => mark.kind === 'check')
     : showFocus ? [...marks, { square: focus, kind: 'focus' }] : marks;
+  const lesson = activeMarks.filter(mark => mark.kind === 'lesson');
+  const guide = lesson.length === 2 ? (() => {
+    const point = (square: Square) => [flipped ? 7.5 - fileOf(square) : fileOf(square) + .5,
+      flipped ? rankOf(square) + .5 : 7.5 - rankOf(square)];
+    const [x, y] = point(lesson[0].square), [tx, ty] = point(lesson[1].square);
+    const distance = Math.hypot(tx - x, ty - y);
+    if (distance < .9) return null;
+    const dx = (tx - x) / distance, dy = (ty - y) / distance;
+    const end = [tx - dx * .28, ty - dy * .28];
+    return { line: `M${x + dx * .43} ${y + dy * .43}L${end[0] - dx * .15} ${end[1] - dy * .15}`,
+      arrow: `M${end[0]} ${end[1]}L${end[0] - dx * .27 - dy * .14} ${end[1] - dy * .27 + dx * .14}L${end[0] - dx * .27 + dy * .14} ${end[1] - dy * .27 - dx * .14}Z` };
+  })() : null;
   const counterPiece = props.flat && props.focus?.subject === 'countdown' ? pieces.get(props.focus.square) : undefined;
   const counter = counterPiece ? cyclesRemaining(counterPiece, state) : null;
   const incoming = props.promotionContact?.events.find(event => event.type === 'move');
@@ -155,6 +166,10 @@ export function Board(props: BoardProps) {
           </>}
         </button>;
       })}
+      {guide && <svg className="flat-lesson-guide" viewBox="0 0 8 8" aria-hidden="true">
+        <path d={guide.line} className="guide-outline" /><path d={guide.line} className="guide-line" />
+        <path d={guide.arrow} className="guide-arrow" />
+      </svg>}
       {!props.reducedMotion && departing?.type === 'capture' && <div className="flat-promotion-capture" aria-hidden="true"
         style={{ left: (flipped ? 7 - fileOf(departing.victim.square) : fileOf(departing.victim.square)) * 12.5 + '%',
           top: (flipped ? rankOf(departing.victim.square) : 7 - rankOf(departing.victim.square)) * 12.5 + '%',
@@ -167,7 +182,7 @@ export function Board(props: BoardProps) {
         cue={props.royal?.kind === 'mate' ? props.royal : undefined} />}
     </div> : <SceneLoaderBoundary onFailure={props.onFailure}><Suspense fallback={<div className="scene-loading" role="status">{t('settings.loadingScene')}</div>}>
       <BoardScene pieces={scenePieces} marks={activeMarks} events={props.events} flipped={flipped}
-        camera={props.camera} quality={props.low ? 'low' : 'high'} reducedMotion={props.reducedMotion}
+        quality={props.low ? 'low' : 'high'} reducedMotion={props.reducedMotion}
         followSystemMotion={props.followSystemMotion} onReady={props.onReady}
         motionKey={props.motionKey} cameraResetKey={props.cameraResetKey} loadingLabel={t('settings.loadingScene')} onFailure={props.onFailure}
         focus={props.focus} royal={props.royal} promotion={props.promotion}

@@ -5,10 +5,16 @@ import { PlatformError, request } from "./api";
 import { PortalLink } from "./navigation";
 import { TelegramSignIn } from "./TelegramSignIn";
 import type { AuthMethods } from "./types";
+import { chessHomeUrl } from "./links";
 
-export type Entrance = { kind: "verify" | "reset"; token: string } | null;
+export type Entrance = { kind: "verify" | "reset" | "telegram"; token: string } | null;
 export function readEntrance(): Entrance {
   const url = new URL(window.location.href);
+  if (/^\/login\/?$/.test(url.pathname) && url.hash.startsWith("#telegram=")) {
+    const token = url.hash.slice("#telegram=".length);
+    history.replaceState(null, "", url.pathname + url.search);
+    return { kind: "telegram", token };
+  }
   const token = url.searchParams.get("token");
   if (!token) return null;
   const kind = /reset/.test(url.pathname)
@@ -42,7 +48,8 @@ export function Auth({
   clearEntrance: () => void;
 }) {
   const { t } = useLanguage();
-  const entrance = auth?.email === false ? null : requestedEntrance;
+  const returnToken = requestedEntrance?.kind === "telegram" ? requestedEntrance.token : undefined;
+  const entrance = auth?.email === false || requestedEntrance?.kind === "telegram" ? null : requestedEntrance;
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -148,11 +155,12 @@ export function Auth({
         <div className="auth-card">
           <h2>{title}</h2>
           {!entrance && auth?.telegram ? (
-            <TelegramSignIn busy={busy} perform={perform} onAuthenticated={onAuthenticated} />
+            <TelegramSignIn busy={busy} perform={perform} onAuthenticated={onAuthenticated}
+              returnToken={returnToken} discardReturn={clearEntrance} />
           ) : !entrance && auth?.email === false ? (
             <div className="telegram-sign-in">
               <p>{t("Вход через Telegram пока недоступен. Гостевые шахматы уже можно открыть.", "Telegram sign-in is currently unavailable. You can still play chess as a guest.")}</p>
-              <PortalLink href="/chess" className="button secondary wide">{t("К шахматам", "Go to chess")}</PortalLink>
+              <PortalLink href={chessHomeUrl} className="button secondary wide">{t("К шахматам", "Go to chess")}</PortalLink>
             </div>
           ) : entrance?.kind === "verify" ? (
             <>

@@ -49,6 +49,11 @@ class ImageInputsTest(unittest.TestCase):
             self.write(path + '/src/index.ts', 'export const fixture = 1;')
         for name in ('vite', 'react', 'platform-only', 'shared-sql'):
             self.lock['packages'][f'node_modules/{name}'] = {'version': '1.0.0', 'integrity': f'fixture-{name}-v1'}
+        self.registry = {'version': 1, 'games': [
+            {'gameId': name, 'chess': {'source': 'games/chess/' + name}}
+            for name in ('remorse', 'overdrive')
+        ]}
+        self.write('packages/game-registry/games.json', self.registry)
         self.write('scripts/compose-client.mjs', '/* fixture build step */')
         self.save_manifests()
         self.stage()
@@ -105,6 +110,69 @@ class ImageInputsTest(unittest.TestCase):
         self.stage()
         self.assertEqual(self.hashes(), self.before)
 
+    def test_registered_chess_workspace_dependency_is_discovered_without_a_hardcoded_root(self):
+        self.registry['games'].append({'gameId': 'future-chess', 'chess': {'source': 'games/chess/future-chess'}})
+        self.write('packages/game-registry/games.json', self.registry)
+        package = {'name': '@chess-2/future-chess', 'dependencies': {'future-mesh': '1.0.0'}}
+        self.write('games/chess/future-chess/package.json', package)
+        self.lock['packages']['games/chess/future-chess'] = package
+        self.lock['packages']['node_modules/future-mesh'] = {'version': '1.0.0', 'integrity': 'future-mesh-v1'}
+        self.save_manifests()
+        self.stage()
+        registered = self.hashes()
+        self.assertTrue(all(registered[name] != self.before[name] for name in self.before))
+        self.lock['packages']['node_modules/future-mesh']['integrity'] = 'future-mesh-v2'
+        self.save_manifests()
+        self.stage()
+        changed = self.hashes()
+        self.assertNotEqual(changed['chess'], registered['chess'])
+        self.assertEqual(changed['platform'], registered['platform'])
+
+    def test_registry_metadata_changes_refresh_both_images(self):
+        self.registry['games'][0]['title'] = {'en': 'Renamed', 'ru': 'Новое имя'}
+        self.write('packages/game-registry/games.json', self.registry)
+        self.stage()
+        after = self.hashes()
+        self.assertTrue(all(after[name] != self.before[name] for name in self.before))
+
+    def test_shift_state_and_runtime_changes_prevent_automatic_incompatible_rollback(self):
+        package = {'name': '@iva-games/shift', 'dependencies': {'@iva-games/session-kit': '1.0.0'}}
+        self.write('games/shift/package.json', package)
+        self.lock['packages']['games/shift'] = package
+        self.lock['packages']['node_modules/@iva-games/shift'] = {'link': True, 'resolved': 'games/shift'}
+        self.workspaces['apps/platform']['dependencies']['@iva-games/shift'] = '1.0.0'
+        self.lock['packages']['apps/platform'] = copy.deepcopy(self.workspaces['apps/platform'])
+        self.write('apps/platform/package.json', self.workspaces['apps/platform'])
+        self.save_manifests()
+        paths = ['games/shift/src/core/types.ts', 'games/shift/src/core/engine.ts',
+                 'games/shift/src/core/geometry.ts', 'games/shift/src/server/runtime.ts']
+        for path in paths:
+            self.write(path, 'export const fixture = 1;')
+        self.stage()
+        before = {service: self.run_command(sys.executable, '-B', str(SCRIPT), service).split()
+                  for service in ('chess', 'platform')}
+        for path in paths:
+            with self.subTest(path=path):
+                self.write(path, 'export const fixture = 2;')
+                self.stage()
+                after = {service: self.run_command(sys.executable, '-B', str(SCRIPT), service).split()
+                         for service in ('chess', 'platform')}
+                self.assertEqual(after['chess'], before['chess'])
+                self.assertNotEqual(after['platform'][0], before['platform'][0])
+                self.assertNotEqual(after['platform'][1], before['platform'][1])
+                before = after
+        self.write('games/shift/public/shift-assets/art/battery.svg', '<svg/>')
+        self.stage()
+        after_art = self.run_command(sys.executable, '-B', str(SCRIPT), 'platform').split()
+        self.assertNotEqual(after_art[0], before['platform'][0])
+        self.assertEqual(after_art[1], before['platform'][1], 'Art-only updates need no state rollback restriction')
+
+    def test_registry_build_validator_is_part_of_both_service_inputs(self):
+        self.write('scripts/check-game-registry.mjs', '/* changed registration gate */')
+        self.stage()
+        after = self.hashes()
+        self.assertTrue(all(after[name] != self.before[name] for name in self.before))
+
     def test_shared_dependency_upgrade_invalidates_both_services(self):
         self.lock['packages']['node_modules/shared-sql']['integrity'] = 'fixture-sql-v2'
         self.save_manifests()
@@ -118,6 +186,22 @@ class ImageInputsTest(unittest.TestCase):
         after = self.hashes()
         self.assertNotEqual(after['chess'], self.before['chess'])
         self.assertEqual(after['platform'], self.before['platform'])
+
+    def test_shared_chess_catalogue_source_invalidates_both_images(self):
+        self.write('apps/portal/src/chess-home.tsx', 'export const fixture = 2;')
+        self.stage()
+        after = self.hashes()
+        self.assertTrue(all(after[name] != self.before[name] for name in self.before))
+
+    def test_chess_catalogue_illustrations_invalidate_both_images(self):
+        self.write('apps/portal/src/ChessVariantArt.tsx', 'export const fixture = 2;')
+        self.stage()
+        after = self.hashes()
+        self.assertTrue(all(after[name] != self.before[name] for name in self.before))
+
+    def test_portal_only_navigation_does_not_invalidate_chess(self):
+        self.write('apps/portal/src/links.ts', 'export const fixture = 2;')
+        self.assert_platform_only()
 
     def test_service_build_script_changes_are_scoped_and_recursive(self):
         self.root_package['scripts']['build:platform'] += ' --minify'

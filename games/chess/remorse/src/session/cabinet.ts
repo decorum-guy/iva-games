@@ -821,7 +821,13 @@ export class Cabinet {
   joinRoom = (roomId: string, invite: string, name: string) => this.onlineTask(async (signal, current) => {
     await ensureOnlineGuest(undefined, signal);
     if (!current()) return;
-    const { snapshot } = await joinOnlineRoom(roomId, { invite, name }, undefined, signal);
+    let snapshot: RoomSnapshot;
+    try {
+      ({ snapshot } = await joinOnlineRoom(roomId, { invite, name }, undefined, signal));
+    } catch (error) {
+      if (!(error && typeof error === 'object' && 'code' in error && error.code === 'sameGuest')) throw error;
+      ({ snapshot } = await fetchOnlineRoom(roomId, undefined, signal));
+    }
     if (!current()) return;
     this.enterOnline(snapshot);
   });

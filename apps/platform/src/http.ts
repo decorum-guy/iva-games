@@ -5,9 +5,11 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { createClientAddressReader, createHttpLifecycle } from '@iva-games/session-kit/http';
 import { PlatformError } from './types.js';
+import { MAX_PROFILE_BODY } from './avatar-photo.js';
 import type { SessionRecord, TelegramIntegration } from './types.js';
 import type { TelegramAuth } from './telegram/auth.js';
 import { PlatformService, textField } from './service.js';
+import { attachPlatformRealtime } from './realtime.js';
 
 const PREFIX = '/api/platform/v1';
 const MAX_BODY = 16_384;
@@ -59,6 +61,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
   const clientAddress = createClientAddressReader(options.trustedProxyIps);
   const secure = options.secureCookies ?? origin.startsWith('https:');
   const cookieName = secure ? '__Host-iva_session' : 'iva_dev_session';
+  const deviceCookieName = secure ? '__Host-iva_telegram_device' : 'iva_dev_telegram_device';
   const staticRoot = options.serveDirectory ? resolve(options.serveDirectory) : null;
   if (options.telegram && (!options.telegramWebhookSecret || !/^[A-Za-z0-9_-]{32,256}$/.test(options.telegramWebhookSecret))) throw new Error('Telegram webhook secret is required');
   const setCookie = (res: ServerResponse, token: string, expires: number): void => {
@@ -66,6 +69,10 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
     res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`);
   };
   const clearCookie = (res: ServerResponse): void => { res.setHeader('Set-Cookie', `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`); };
+  const rememberDevice = (res: ServerResponse, playerId: string, previous: string | undefined): void => {
+    const token = options.telegramAuth?.rememberDevice(playerId, previous);
+    if (token) res.appendHeader('Set-Cookie', `${deviceCookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${180 * 86400}${secure ? '; Secure' : ''}`);
+  };
   const replacementSession = (res: ServerResponse, previous: SessionRecord | null, playerId: string | null): SessionRecord => {
     if (previous) service.revokeSession(previous.sessionHash);
     const created = service.createSession(playerId);
@@ -78,7 +85,8 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    // Rapier compiles packaged WebAssembly; JavaScript eval remains disallowed.
+    response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     response.setHeader('X-Frame-Options', 'DENY');
     if (secure) response.setHeader('Strict-Transport-Security', 'max-age=31536000');
     try {
@@ -126,7 +134,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         if (!candidate.startsWith(`${staticRoot}${sep}`) && candidate !== staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
         const file = existsSync(candidate) && statSync(candidate).isFile() ? candidate : resolve(staticRoot, 'index.html');
         if (!existsSync(file)) error('NOT_FOUND', 'Сайт пока недоступен', 404);
-        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.wav': 'audio/wav' };
         response.setHeader('Content-Type', mime[extname(file)] ?? 'application/octet-stream');
         if (extname(file) !== '.html') response.setHeader('Cache-Control', 'public, max-age=3600');
         if (method === 'HEAD') response.end();
@@ -142,6 +150,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       let session = service.getSession(cookieValue(request, cookieName));
       if (method === 'GET' && route === '/session') {
         if (!session) { service.rateLimit(`bootstrap:${client}`, 60); session = replacementSession(response, null, null); }
+        if (session.playerId) rememberDevice(response, session.playerId, cookieValue(request, deviceCookieName));
         service.rateLimit(`read:${session.sessionHash}`, 300);
         send(response, 200, { user: session.playerId ? service.account(session.playerId) : null, csrfToken: session.csrfToken,
           auth: { email: service.emailDeliveryEnabled, telegram: !!options.telegramAuth } }); return;
@@ -153,27 +162,45 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         if (typeof request.headers.origin !== 'string' || !origins.has(request.headers.origin)) error('ORIGIN_NOT_ALLOWED', 'Обновите страницу и попробуйте снова', 403);
         if (!session) error('SESSION_REQUIRED', 'Обновите страницу и повторите действие', 401);
         service.checkCsrf(session, request.headers['x-csrf-token']);
-        body = await jsonBody(request);
+        if (route === '/profile' && !session.playerId) error('UNAUTHENTICATED', 'Войдите в аккаунт', 401);
+        body = await jsonBody(request, route === '/profile' ? MAX_PROFILE_BODY : MAX_BODY);
         // Body upload is asynchronous. A reset/logout while it is arriving must revoke this
         // request too; the pre-upload session object is not an authorization snapshot.
         session = service.getSession(cookieValue(request, cookieName));
         if (!session) error('UNAUTHENTICATED', 'Войдите снова', 401);
         service.checkCsrf(session, request.headers['x-csrf-token']);
       }
+      if (method === 'POST' && route === '/room-guest/join') {
+        only(body, ['token', 'displayName']);
+        service.rateLimit(`guest-join:${client}`, 30, 15 * 60_000);
+        const joined = service.joinByGuestLink(session!, body.token, body.displayName);
+        if (!session!.playerId) setCookie(response, cookieValue(request, cookieName)!, joined.expiresAt);
+        send(response, 200, { roomId: joined.roomId }); return;
+      }
+      const guestRoom = service.guestRoom(session?.playerId);
+      if (guestRoom) {
+        const roomPath = `/rooms/${guestRoom}`;
+        const allowed = method === 'GET'
+          ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
+          : [`${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+        if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
+      }
       if (method === 'POST' && route.startsWith('/auth/')) {
         service.rateLimit(`auth:${client}`, 30);
-        if (route === '/auth/telegram/start' || route === '/auth/telegram/finish') {
+        if (['/auth/telegram/start', '/auth/telegram/finish', '/auth/telegram/return'].includes(route)) {
           if (!options.telegramAuth) error('TELEGRAM_NOT_CONFIGURED', 'Telegram пока недоступен', 503);
           const current = session!;
           if (route.endsWith('/start')) {
-            only(body, ['locale']);
+            only(body, ['locale', 'otherAccount']);
             service.rateLimit(`telegram-signin:${client}`, 20, 10 * 60_000);
-            send(response, 201, options.telegramAuth.start(current, body.locale));
+            send(response, 201, await options.telegramAuth.start(current, body.locale, cookieValue(request, deviceCookieName), body.otherAccount === true));
           } else {
-            only(body, ['attemptId', 'code', 'handle', 'displayName']);
-            const result = options.telegramAuth.finish(current, body);
+            const returning = route.endsWith('/return');
+            only(body, returning ? ['token', 'handle', 'displayName'] : ['attemptId', 'code', 'handle', 'displayName']);
+            const result = returning ? options.telegramAuth.finishReturn(current, body) : options.telegramAuth.finish(current, body);
             if ('token' in result) {
               setCookie(response, result.token, result.session.expiresAt);
+              rememberDevice(response, result.session.playerId!, cookieValue(request, deviceCookieName));
               send(response, 200, { user: result.user });
             } else send(response, 200, result);
           }
@@ -216,10 +243,16 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         service.rateLimit(`read:${session.sessionHash}`, 300);
         if (route === '/friends') { send(response, 200, service.social(actor)); return; }
         if (route === '/players') { send(response, 200, { players: service.searchPlayers(actor, url.searchParams.get('handle')) }); return; }
-        if (route === '/rooms') { send(response, 200, { rooms: service.listRooms(actor) }); return; }
+        if (route === '/rooms') { send(response, 200, { rooms: service.listRooms(actor), hiddenRoomCount: service.hiddenRoomCount(actor) }); return; }
         if (route === '/invitations') { send(response, 200, { invitations: service.listInvitations(actor) }); return; }
         if (route === '/telegram') { send(response, 200, options.telegram?.getStatus(actor) ?? { available: false, linked: false, reason: 'not_configured' }); return; }
         let groups: RegExpMatchArray | null;
+        if ((groups = match(/^\/avatars\/([a-f0-9-]{36})$/))) {
+          const photo = service.avatarPhoto(groups[1], actor);
+          if (!photo) error('NOT_FOUND', 'Фото не найдено', 404);
+          response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': photo.length });
+          response.end(photo); return;
+        }
         if ((groups = match(/^\/telegram\/link-attempts\/([\w-]+)$/))) {
           if (!options.telegram) error('TELEGRAM_NOT_CONFIGURED', 'Telegram пока недоступен', 503);
           send(response, 200, options.telegram.getAttemptStatus(session, groups[1])); return;
@@ -230,7 +263,14 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         error('NOT_FOUND', 'Не найдено', 404);
       }
       service.rateLimit(`mutation:${actor}`, 120);
-      if (route === '/auth/logout') { only(body, []); service.revokeSession(session.sessionHash); clearCookie(response); send(response, 200, { ok: true }); return; }
+      if (route === '/auth/logout') {
+        only(body, []);
+        if (guestRoom) service.leaveGuestLobby(actor, guestRoom);
+        service.revokeSession(session.sessionHash);
+        clearCookie(response);
+        rememberDevice(response, actor, cookieValue(request, deviceCookieName));
+        send(response, 200, { ok: true }); return;
+      }
       if (route === '/auth/resend-verification') { only(body, []); await service.resendVerification(actor); send(response, 200, { ok: true }); return; }
       if (route === '/auth/reauthenticate') { only(body, ['password']); await service.reauthenticate(session, body.password); send(response, 200, { ok: true }); return; }
       if (route === '/auth/revoke-sessions') {
@@ -262,7 +302,10 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       };
       let result: unknown;
       let groups: RegExpMatchArray | null;
-      if (route === '/profile') result = mutate(['displayName', 'avatar'], () => ({ user: service.updateProfile(actor, body) }));
+      if (route === '/profile') {
+        if (body.avatarPhoto !== undefined) service.rateLimit(`avatar-photo:${actor}`, 20, 60_000);
+        result = mutate(['displayName', 'avatar', 'avatarPhoto'], () => ({ user: service.updateProfile(actor, body) }));
+      }
       else if (route === '/friend-requests') result = mutate(['playerId'], () => service.requestFriend(actor, body.playerId));
       else if ((groups = match(/^\/friend-requests\/([\w-]+)\/(accept|decline|cancel)$/))) {
         const [, id, action] = groups; result = mutate([], () => { service.respondFriend(actor, id, action as 'accept' | 'decline' | 'cancel'); return { ok: true }; });
@@ -271,8 +314,18 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       } else if (route === '/blocks') result = mutate(['playerId'], () => { service.blockPlayer(actor, body.playerId); return { ok: true }; });
       else if ((groups = match(/^\/blocks\/([\w-]+)\/remove$/))) {
         const id = groups[1]; result = mutate([], () => { service.unblockPlayer(actor, id); return { ok: true }; });
-      } else if (route === '/rooms') result = mutate(['gameId', 'capacity', 'title', 'settings'], () => ({ room: service.createRoom(actor, body) }));
-      else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|transfer-host|leave|cancel|kick|bots|join|start|invitations|actions)$/))) {
+      } else if (route === '/rooms/history/clear') result = mutate([], () => { service.clearRoomHistory(actor); return { ok: true }; });
+      else if (route === '/rooms/history/restore') result = mutate([], () => { service.restoreRoomHistory(actor); return { ok: true }; });
+      else if (route === '/rooms') result = mutate(['gameId', 'capacity', 'title', 'settings'], () => ({ room: service.createRoom(actor, body) }));
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/guest-link(\/revoke)?$/))) {
+        const [, id, revoke] = groups;
+        result = mutate([], () => {
+          if (!revoke) return service.createGuestLink(actor, id);
+          service.revokeGuestLink(actor, id);
+          return { ok: true };
+        });
+      }
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|transfer-host|leave|cancel|kick|bots|join|start|rematch|invitations|actions)$/))) {
         const [, id, action] = groups;
         if (action === 'ready') result = mutate(['ready', 'expectedRevision'], () => ({ room: service.setReady(actor, id, body) }));
         else if (action === 'settings') result = mutate(['capacity', 'title', 'settings', 'expectedRevision'], () => ({ room: service.changeSettings(actor, id, body) }));
@@ -283,6 +336,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         else if (action === 'kick') result = mutate(['participantId', 'expectedRevision'], () => ({ room: service.kick(actor, id, body) }));
         else if (action === 'bots') result = mutate(['difficulty', 'expectedRevision'], () => ({ room: service.addBot(actor, id, body) }));
         else if (action === 'invitations') result = mutate(['playerId'], () => ({ invitation: service.invite(actor, id, body.playerId) }));
+        else if (action === 'rematch') result = mutate(['expectedRevision'], () => ({ room: service.rematch(actor, id, body) }));
         else if (action === 'start') {
           mutate(['expectedRevision'], () => service.startRoom(actor, id, body)); await service.reconcile(); result = { room: service.getRoom(actor, id) };
         } else {
@@ -309,8 +363,16 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
     }
   }); });
   const lifecycle = createHttpLifecycle(server, options.shutdownGraceMs);
+  const live = attachPlatformRealtime(server, service, { origin, hosts, cookieName, clientAddress, stopping: () => lifecycle.stopping });
   server.requestTimeout = 15_000;
   server.headersTimeout = 10_000;
   server.keepAliveTimeout = 5_000;
-  return Object.assign(server, { shutdown: () => lifecycle.close() });
+  let shutdownPromise: Promise<void> | undefined;
+  return Object.assign(server, { shutdown: () => {
+    if (!shutdownPromise) {
+      const httpClosed = lifecycle.close();
+      shutdownPromise = (async () => { await live.close(); await httpClosed; })();
+    }
+    return shutdownPromise;
+  } });
 }

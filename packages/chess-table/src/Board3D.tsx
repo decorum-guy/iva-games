@@ -1,0 +1,420 @@
+import { connectChessCamera } from './camera'
+import { use, useEffect, useRef } from 'react'
+import * as T from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { authoredCabinet, authoredPiece, authoredSet, discardFailedAuthoredSet } from './authored'
+import { carvedPiece, getCarvedSet } from './carved'
+import { discardFailedSculptures, loadSculptures, placeCustomSculpture } from './sculptures'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { file, rank } from '@chess-2/engine-sdk/geometry'
+import { lights, sculpture } from './model'
+import type { BoardProps } from './Board'
+
+const size = 8.84
+const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
+const atNames = 'abcdefgh'
+function texture(props: BoardProps, tile: number) {
+  const edge = tile * 7 / 16
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = tile * 8 + 2 * edge
+  const factor = tile / 256
+  const ctx = canvas.getContext('2d')!, dimension = canvas.width, colors = props.palette
+  ctx.fillStyle = colors.frame; ctx.fillRect(0, 0, dimension, dimension)
+  ctx.strokeStyle = colors.rim; ctx.lineWidth = 2
+  ctx.strokeRect(edge - 5, edge - 5, 8 * tile + 10, 8 * tile + 10)
+  if (colors.inlay) {
+    ctx.strokeStyle = colors.inlay
+    ctx.lineWidth = Math.max(2, 3 * factor)
+    for (const margin of [tile * .025, edge - tile * .036]) {
+      ctx.strokeRect(margin, margin, dimension - 2 * margin, dimension - 2 * margin)
+    }
+    const corner = tile * .16
+    for (const [x, y, dx, dy] of [[0,0,1,1],[dimension,0,-1,1],[0,dimension,1,-1],[dimension,dimension,-1,-1]]) {
+      ctx.beginPath()
+      ctx.moveTo(x + dx * corner, y + dy * tile * .026)
+      ctx.lineTo(x + dx * tile * .026, y + dy * corner)
+      ctx.stroke()
+    }
+  }
+  for (let at = 0; at < 64; at++) {
+    const row = 7 - rank(at), col = file(at), x = edge + col * tile, y = edge + row * tile
+    const light = (row + col) % 2 === 0, cell = props.cells[at]
+    ctx.fillStyle = cell.hidden ? light ? colors.fogLight : colors.fog : light ? colors.light : colors.dark
+    ctx.fillRect(x, y, tile, tile)
+    if (cell.hidden) {
+      ctx.save()
+      ctx.beginPath(); ctx.rect(x, y, tile, tile); ctx.clip()
+      ctx.lineWidth = 3 * factor
+      ctx.strokeStyle = '#cce0f026'
+      for (let step = -tile; step <= tile; step += 64 * factor) {
+        ctx.beginPath(); ctx.moveTo(x + step, y + tile); ctx.lineTo(x + step + tile, y); ctx.stroke()
+      }
+      ctx.restore()
+    }
+    if (cell.tag) {
+      ctx.save()
+      ctx.translate(x + (props.flipped ? 30 * factor : tile - 30 * factor), y + (props.flipped ? 30 * factor : tile - 30 * factor))
+      if (props.flipped) ctx.rotate(Math.PI)
+      if (props.badgeTags) {
+        ctx.beginPath(); ctx.arc(0, 0, 33 * factor, 0, Math.PI * 2)
+        ctx.fillStyle = colors.frame; ctx.fill()
+        ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
+        ctx.font = 'bold ' + 52 * factor + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
+      } else {
+        ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
+        ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      }
+      ctx.restore()
+    }
+  }
+  props.art?.drawFrame(ctx, tile, edge, props.openRank)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
+  ctx.font = '500 ' + 58 * factor + 'px system-ui'
+  const labelInset = props.art ? edge * .69 : edge / 2
+  for (let i = 0; i < 8; i++) {
+    const p = edge + tile * (i + .5)
+    for (const [x, y, label] of [[p, labelInset, atNames[i]], [p, dimension - labelInset, atNames[i]],
+      [labelInset, p, String(8 - i)], [dimension - labelInset, p, String(8 - i)]] as const) {
+      ctx.save(); ctx.translate(x, y)
+      if (props.flipped) ctx.rotate(Math.PI)
+      ctx.fillText(label, 0, 0); ctx.restore()
+    }
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  return map
+}
+function cornerShape(outer = .425, inner = .365) {
+  const shape = new T.Shape()
+  shape.moveTo(-outer, -.225); shape.lineTo(-outer, -outer); shape.lineTo(-.225, -outer)
+  shape.lineTo(-.225, -inner); shape.lineTo(-inner, -inner); shape.lineTo(-inner, -.225); shape.closePath()
+  return new T.ShapeGeometry(shape)
+}
+export default function Board3D(props: BoardProps & { focus?: number }) {
+  const customSculpture = props.loadSculptures ? use(props.loadSculptures()) : undefined
+  const art = props.art
+  const set = art || customSculpture ? undefined : props.palette.sculptures
+  const boardUnits = typeof set === 'object' && set.units === 'squares'
+  const exposure = typeof set === 'object' ? set.exposure : undefined
+  const source = typeof set === 'string' ? set : set?.url
+  const authored = art ? use(authoredSet(art.url)) : null
+  const originals = source ? use(loadSculptures(source)) : null
+  const carved = art || source || customSculpture ? null : use(getCarvedSet())
+  const host = useRef<HTMLDivElement>(null)
+  const live = useRef(props)
+  const update = useRef<() => void>(() => undefined)
+  live.current = props
+  useEffect(() => {
+    const mount = host.current
+    if (!mount) return
+    if (art && !authored) {
+      live.current.onFail()
+      discardFailedAuthoredSet(art.url)
+      return
+    }
+    if (source && !originals) {
+      live.current.onFail()
+      discardFailedSculptures(source)
+      return
+    }
+    const colors = live.current.palette
+    const pieceBase = customSculpture || boardUnits || art ? 0 : .012
+    let renderer: T.WebGLRenderer
+    try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
+    catch { live.current.onFail(); return }
+    const canvas = renderer.domElement
+    mount.append(canvas)
+    canvas.setAttribute('aria-hidden', 'true')
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.toneMappingExposure = exposure ?? 1.06
+    renderer.shadowMap.enabled = true
+    // This filter blurs the light's depth map in two fixed passes. Randomly
+    // rotated per-pixel shadow samples sparkle along the trim on a moving piece.
+    const softShadows = renderer.extensions.has('EXT_color_buffer_float')
+    renderer.shadowMap.type = softShadows ? T.VSMShadowMap : T.PCFShadowMap
+    const gl = renderer.getContext()
+    const limits = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
+    const maxSide = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, limits[0], limits[1])
+    const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
+    const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
+    let facing = 0
+    const orbit = connectChessCamera(camera, turn => {
+      if (art?.frontFacing && turn !== facing) {
+        for (const pool of [place, ghosts, under]) for (const node of pool.values()) {
+          if (Math.abs(node.userData.piece) !== 2) node.rotation.y = turn
+        }
+      }
+      facing = turn
+      renderer.render(scene, camera)
+    })
+    scene.add(group); group.add(people, marks)
+    let environment: T.WebGLRenderTarget | undefined
+    if (art || boardUnits) {
+      const room = new RoomEnvironment()
+      const generator = new T.PMREMGenerator(renderer)
+      environment = generator.fromScene(room, .04)
+      scene.environment = environment.texture
+      scene.environmentIntensity = colors.reflectionIntensity ?? (boardUnits ? .65 : .24)
+      generator.dispose(); room.dispose()
+      const softbox = new T.DirectionalLight('#fff1df', .25)
+      softbox.position.set(1,3,7); scene.add(softbox)
+    }
+    const sun = lights(scene, colors, true, mount.clientWidth < 480 ? 1024 : 2048)
+    if (art) { sun.intensity=1.79; sun.position.set(-5.4,8.5,4.0) }
+    sun.shadow.radius = softShadows ? 3.5 : 0
+    sun.shadow.blurSamples = 8
+    sun.shadow.intensity = .62
+    const ownedGeometries = new Set<T.BufferGeometry>()
+    const ownedMaterials = new Set<T.Material>()
+    function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
+    function mat<M extends T.Material>(m: M) { ownedMaterials.add(m); return m }
+    const rim = new T.Mesh(geo(new RoundedBoxGeometry(size + .08, .235, size + .08, 3, .04)),
+      mat(new T.MeshStandardMaterial({ color: colors.frame, roughness: .48, metalness: .22 })))
+    rim.position.y = -.138; rim.receiveShadow = true
+    const line = new T.Mesh(geo(new RoundedBoxGeometry(size + .1, .024, size + .1, 2, .013)),
+      mat(new T.MeshStandardMaterial({ color: colors.rim, roughness: .42, metalness: .4 })))
+    line.position.y = -.07
+    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:art ? '#d3cec5' : '#ffffff' }))
+    const face = new T.Mesh(geo(new T.PlaneGeometry(size + .035, size + .035).rotateX(-Math.PI / 2)), faceMaterial)
+    face.receiveShadow = true
+    group.add(rim, line, face)
+    if (art && authored) {
+      const cabinet = authoredCabinet(authored,art)
+      for (const mesh of cabinet.children as T.Mesh<T.BufferGeometry,T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
+      group.add(cabinet)
+    }
+    const place = new Map<number, T.Object3D>()
+    const ghosts = new Map<number, T.Object3D>()
+    const under = new Map<number, T.Object3D>()
+    const layerMaterials = new Map<number,T.Material>()
+    for(const side of [-1,1]) layerMaterials.set(side,mat(new T.MeshStandardMaterial({
+      color:side>0?'#b6dadc':'#385875', emissive:side>0?'#5c8b96':'#274b60', emissiveIntensity:.24, metalness:.26, roughness:.39,
+    })))
+    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
+    const splitFinishes = new Map<T.Material, T.Material>()
+    function splitFinish(original: T.Material) {
+      let finish = splitFinishes.get(original)
+      if (!finish) {
+        finish = mat(original.clone())
+        finish.transparent = true
+        finish.opacity *= .81
+        splitFinishes.set(original, finish)
+      }
+      return finish
+    }
+    const models = new Map<number, T.Group>()
+    for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
+      const key = side * kind
+      const original = originals?.get(key)
+      if (original) { models.set(key, original); continue }
+      const master = carved?.get(kind)
+      const model = customSculpture ? customSculpture(kind, side > 0, colors) :
+        art && authored ? authoredPiece(authored,kind,side > 0,art) :
+        master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
+      for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
+      models.set(key, model)
+    }
+    if (originals) mount.dataset.sculptures = String(originals.size)
+    const cornerBack = geo(cornerShape(.448, .342))
+    const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
+    const dotOutline = geo(new T.CircleGeometry(.15, 24))
+    const panel = geo(new T.PlaneGeometry(.96, .96))
+    const accents = new Map<string, T.MeshBasicMaterial>()
+    let lastTexture = '', lastPosition = '', densityKey = '', display = 0, animation = 0
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    function ink(color: string, opacity: number) {
+      const key = color + opacity
+      let cache = accents.get(key)
+      if (!cache) {
+        cache = mat(new T.MeshBasicMaterial({ color, opacity, transparent: opacity < 1, polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false }))
+        accents.set(key, cache)
+      }
+      return cache
+    }
+    function paint(at: number, geom: T.BufferGeometry, color: string, opacity: number, height: number, angle = 0) {
+      const node = new T.Mesh(geom, ink(color, opacity))
+      node.position.copy(world(at)); node.position.y = height
+      node.rotation.set(-Math.PI / 2, 0, angle)
+      marks.add(node)
+    }
+    function brackets(at: number, color: string, height: number, back?: string) {
+      for (let n = 0; n < 4; n++) {
+        const angle = n * Math.PI / 2
+        if (back) paint(at, cornerBack, back, 1, height - .004, angle)
+        paint(at, corner, color, 1, height, angle)
+      }
+    }
+    function figure(at: number, piece: number, ghost: boolean, half: boolean, shadow = false) {
+      const pool = shadow ? under : ghost ? ghosts : place
+      let node = pool.get(at)
+      if (node?.userData.piece !== piece || node.userData.half !== half) {
+        if (node) node.removeFromParent()
+        node = models.get(piece)!.clone(true)
+        if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
+          if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
+          else if (ghost) child.material = ghostMat
+          else child.material = Array.isArray(child.material)
+            ? child.material.map(splitFinish)
+            : splitFinish(child.material)
+          child.castShadow = !ghost
+        }
+        node.userData = { at, piece, half }
+        pool.set(at, node)
+      }
+      const centre = world(at, pieceBase)
+      if (customSculpture || boardUnits) {
+        placeCustomSculpture(node, centre, piece > 0, ghost)
+      } else {
+        node.position.copy(centre)
+        const ownerFacing = piece > 0 ? 0 : Math.PI
+        node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? facing : ownerFacing
+        if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
+        else node.scale.setScalar(ghost ? .69 : .86)
+      }
+      return node
+    }
+    let disposed = false
+    function draw() {
+      if (disposed || !mount) return
+      const p = live.current, width = mount.clientWidth, height = mount.clientHeight
+      if (width < 2 || height < 2) return
+      display = devicePixelRatio || 1
+      const area = width * height
+      const pixelBudget = Math.max(8_000_000, Math.min(16_000_000, area * display ** 2))
+      const density = Math.min(Math.max(2, display * 1.5), 4.5, Math.sqrt(pixelBudget / area), maxSide / width, maxSide / height)
+      const key = [width, height, density].join(':')
+      if (densityKey !== key) {
+        densityKey = key
+        if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density)
+        renderer.setSize(width, height, false)
+        canvas.dataset.dpr = String(display)
+        canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
+      }
+      facing = orbit.fit(width, height, { flipped: p.flipped })
+      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
+      if (mapKey !== lastTexture) {
+        lastTexture = mapKey
+        faceMaterial.map?.dispose()
+        faceMaterial.map = texture(p, renderer.capabilities.maxTextureSize >= 2272 ? 256 : 128)
+        faceMaterial.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        faceMaterial.needsUpdate = true
+      }
+      marks.clear(); people.clear()
+      for (const [at, cell] of p.cells.entries()) {
+        if (cell.piece) {
+          const waking = figure(at, cell.piece, false, !!cell.fragment)
+          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
+          people.add(waking)
+        }
+        else if (cell.ghost) group.add(figure(at, cell.ghost, true, false))
+        if (cell.shadowPiece) {
+          const shade = figure(at, cell.shadowPiece, false, false, true)
+          if (cell.piece) { shade.scale.multiplyScalar(.71); shade.position.x += .23; shade.position.z += .10 }
+          people.add(shade)
+        }
+        if (cell.locked) brackets(at, colors.danger, .038)
+      }
+      for (const [at, ghost] of ghosts) if (!p.cells[at].ghost || p.cells[at].piece) group.remove(ghost)
+      if (p.link) {
+        const a = world(p.link.from), b = world(p.link.to)
+        const distance = a.distanceTo(b)
+        for (const [width, height, color] of [[.075, .047, colors.frame], [.036, .050, colors.signal]] as const) {
+          const line = new T.Mesh(panel, ink(color, 1))
+          line.position.addVectors(a,b).multiplyScalar(.5)
+          line.position.y = height
+          line.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x))
+          line.scale.set(distance / .96, width / .96, 1)
+          marks.add(line)
+        }
+      }
+      for (const at of p.accent ?? []) { paint(at, panel, colors.signal, .29, .017); brackets(at, colors.signal, .028) }
+      for (const at of p.marked ?? []) paint(at, panel, colors.rim, .43, .021)
+      for (const at of p.danger ?? []) brackets(at, colors.danger, .03)
+      if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
+      if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
+      for (const at of p.targets ?? []) {
+        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
+        else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+      }
+      for (const [a,b] of p.links ?? []) {
+        const start = world(a), end = world(b), dx=end.x-start.x, dz=end.z-start.z
+        const length = Math.hypot(dx,dz)-.60
+        if(length<=0)continue
+        for(const [color,width,height] of [['#282637',.095,.048],[colors.signal,.052,.050]] as const) {
+          const thread=new T.Mesh(panel,ink(color,1))
+          thread.position.set((start.x+end.x)/2,height,(start.z+end.z)/2)
+          thread.rotation.set(-Math.PI/2,0,-Math.atan2(dz,dx))
+          thread.scale.set(length/.96,width/.96,1)
+          marks.add(thread)
+        }
+      }
+      const newPosition = p.cells.map(c => c.piece ?? 0).join(',')
+      const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
+        ? (p.motion ?? []).flatMap(move => {
+          const object = place.get(move.to)
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0 }] : []
+        }) : []
+      lastPosition = newPosition
+      cancelAnimationFrame(animation)
+      if (transitions.length) {
+        const start = performance.now()
+        function frame(time: number) {
+          const t = Math.min(1, (time - start) / 230)
+          for (const { object, from, to, wrap } of transitions) {
+            const progress = 1 - (1 - t) ** 3
+            object.position.lerpVectors(from, to, progress)
+            if (wrap) object.position.x = T.MathUtils.euclideanModulo(object.position.x + 8 * wrap * progress + 4, 8) - 4
+            object.position.y += .10 * Math.sin(t * Math.PI)
+          }
+          renderer.render(scene, camera)
+          if (t < 1) animation = requestAnimationFrame(frame)
+        }
+        animation = requestAnimationFrame(frame)
+      } else renderer.render(scene, camera)
+      mount.dataset.ready = 'true'
+      if (art) mount.dataset.sculpture = art.name
+    }
+    update.current = draw
+    const observer = new ResizeObserver(draw)
+    observer.observe(mount)
+    const monitor = window.setInterval(() => { if (!document.hidden && display !== devicePixelRatio) draw() }, 600)
+    const ray = new T.Raycaster(), cursor = new T.Vector2()
+    function pick(event: PointerEvent) {
+      const box = canvas.getBoundingClientRect()
+      cursor.set(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height)
+      ray.setFromCamera(cursor, camera)
+      const onFace = ray.intersectObject(face)[0]
+      let square: number | undefined
+      if (onFace) {
+        const local = group.worldToLocal(onFace.point)
+        const x = Math.floor(local.x + 4), y = Math.floor(4 - local.z)
+        if (x >= 0 && x < 8 && y >= 0 && y < 8) square = y * 8 + x
+      }
+      const p = live.current
+      if (!p.pickTile && (square === undefined || !p.targets?.includes(square))) {
+        const hit = ray.intersectObject(people, true)[0]
+        if (hit && hit.object.parent) square = hit.object.parent.userData.at as number
+      }
+      if (square !== undefined) p.onPick(square)
+    }
+    const onLost = (event: Event) => { event.preventDefault(); live.current.onFail() }
+    canvas.addEventListener('pointerup', pick)
+    canvas.addEventListener('webglcontextlost', onLost)
+    draw()
+    return () => {
+      orbit.dispose()
+      disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
+      canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
+      mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
+      for (const geometry of ownedGeometries) geometry.dispose()
+      for (const material of ownedMaterials) material.dispose()
+      environment?.dispose(); renderer.dispose()
+      delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
+      update.current = () => undefined
+    }
+  }, [customSculpture, art, authored, boardUnits, exposure, source, originals, carved])
+  useEffect(() => update.current(), [props])
+  return <div ref={host} className="ct-canvas" data-testid="board-3d" />
+}

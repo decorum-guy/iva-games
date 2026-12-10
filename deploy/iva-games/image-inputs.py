@@ -20,24 +20,32 @@ import sys
 
 SPEC = {
     'chess': {
-        'roots': ['apps/server', 'games/chess/remorse', 'games/chess/overdrive'],
+        'roots': ['apps/server'],
         'build': 'build',
-        'files': ['Dockerfile', 'games/chess', 'apps/server', 'packages/engine-sdk', 'packages/session-kit',
-                  'vite.config.ts', 'vite.server.config.ts', 'tsconfig.json', 'scripts/compose-client.mjs'],
-        'compatibility': ['apps/server/src/store.ts', 'apps/server/src/overdrive/store.ts',
-                          ':(glob)games/chess/**/src/core/**', ':(glob)games/chess/**/src/online/protocol.ts'],
+        'files': ['Dockerfile', 'games/chess', 'apps/server', 'apps/portal/chess-home', 'apps/portal/src/chess-home.tsx', 'apps/portal/src/ui.tsx',
+                  'apps/portal/src/types.ts', 'apps/portal/src/AvatarArt.tsx', 'apps/portal/src/ChessVariantArt.tsx', 'apps/portal/src/navigation.tsx', 'apps/portal/src/styles.css',
+                  'packages/engine-sdk', 'packages/session-kit',
+                  'vite.config.ts', 'vite.server.config.ts', 'tsconfig.json', 'scripts/compose-client.mjs', 'scripts/build-chess.mjs', 'scripts/check-game-registry.mjs', 'scripts/chess-health.mjs'],
+        'compatibility': ['apps/server/src/store.ts', ':(glob)apps/server/src/**/store.ts',
+                          ':(glob)games/chess/**/src/core/**', ':(glob)games/chess/**/src/online/protocol.ts',
+                          'packages/chess-match/src/types.ts', 'packages/chess-match/src/rules.ts',
+                          'packages/chess-match/src/seam.ts', 'packages/chess-match/src/impostor.ts'],
     },
     'platform': {
         'roots': ['apps/platform', 'apps/portal'],
         'build': 'build:foundation',
-        'files': ['Dockerfile.platform', 'apps/platform', 'apps/portal', 'games/district/src', 'games/district/maps',
+        'files': ['Dockerfile.platform', 'apps/platform', 'apps/portal', 'games/district/src', 'games/district/maps', 'games/test-bench',
                   'packages/session-kit', 'packages/telegram-transport', 'vite.platform.config.ts', 'tsconfig.platform.json'],
         'compatibility': ['apps/platform/src/database.ts', 'apps/platform/src/telegram/schema.ts',
                           'packages/session-kit/src', 'games/district/src/types.ts',
-                          'games/district/src/core.ts', 'games/district/src/runtime.ts'],
+                          'games/district/src/core.ts', 'games/district/src/runtime.ts',
+                          ':(glob)games/shift/src/core/**', 'games/shift/src/server/runtime.ts',
+                          'games/test-bench/src/types.ts', 'games/test-bench/src/store.ts', 'games/test-bench/src/runtime.ts',
+                          'games/test-bench/src/worker-runtime.ts', 'games/test-bench/src/worker-entry.ts',
+                          'games/test-bench/src/physics.ts', 'games/test-bench/src/rules.ts', 'games/test-bench/src/catalog.ts', 'games/test-bench/src/tracks.ts'],
     },
 }
-COMMON = ['.dockerignore', '.npmrc', 'tsconfig.base.json',
+COMMON = ['.dockerignore', '.npmrc', 'tsconfig.base.json', 'packages/game-registry', 'scripts/check-game-registry.mjs',
           'deploy/iva-games/image-inputs.py', 'deploy/iva-games/image-inputs.sh']
 
 
@@ -122,7 +130,19 @@ def dependency_closure(lock, roots):
 def fingerprints(service):
     spec = SPEC[service]
     root = manifest('package.json')
-    lock, local = dependency_closure(manifest('package-lock.json'), spec['roots'])
+    roots = list(spec['roots'])
+    if service == 'chess':
+        registry = manifest('packages/game-registry/games.json')
+        if registry.get('version') != 1 or not isinstance(registry.get('games'), list):
+            raise ValueError('Invalid game registry')
+        for game in registry['games']:
+            if not game.get('chess'):
+                continue
+            source = game['chess'].get('source', '')
+            if not re.fullmatch(r'games/chess/[a-z][a-z0-9-]*', source):
+                raise ValueError('Invalid registered chess source')
+            roots.append(source)
+    lock, local = dependency_closure(manifest('package-lock.json'), roots)
     root['scripts'] = build_scripts(root.get('scripts', {}), spec['build'])
     # Keep declared ranges as well as the resolved graph, so a range/override
     # change cannot be lost. The service's local workspaces include their code.

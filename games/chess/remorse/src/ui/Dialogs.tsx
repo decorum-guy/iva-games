@@ -1,3 +1,5 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { RulesText } from '@iva-games/chess-guide';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { PROMOTIONS } from '../core';
@@ -5,7 +7,7 @@ import type { CaptureEvent, Promotion, Side } from '../core';
 import { DEFAULT_LEVEL, PRESETS } from '../engine/presets';
 import { countText, dateText, numberText } from '../i18n/catalog';
 import type { Locale, Translate } from '../i18n/catalog';
-import { digitalRules, quickRules, reactionRules, rulesMeta, sourceRules } from '../i18n/rules';
+import { digitalRules, openingGuide, quickRules, reactionRules, rulesMeta, sourceRules } from '../i18n/rules';
 import './rules.css';
 import { displayDelta } from '../rating/elo';
 import type { Profile, RatingEntry } from '../rating/elo';
@@ -77,7 +79,7 @@ export function SetupDialog({ t, hotseat, durable, busy, pending, onStart, onClo
     onStart({ mode: hotseat ? 'hotseat' : rated ? 'rated' : 'practice', level: hotseat ? null : level, human, names, provenance: 'standard' });
   }
 
-  return <Dialog closeLabel={t('nav.close')} title={t(hotseat ? 'home.hotseat' : 'home.playAI')} onClose={onClose}>
+  return <Dialog closeLabel={t('nav.close')} title={t('home.new')} onClose={onClose}>
     <form className="setup-form" onSubmit={submit}>
       {onMode && <div className="segmented" aria-label={t('home.new')} role="group">
         <button type="button" aria-pressed={!hotseat} onClick={() => onMode(false)}>{t('home.playAI')}</button>
@@ -91,6 +93,10 @@ export function SetupDialog({ t, hotseat, durable, busy, pending, onStart, onClo
         <p className="field-note">{t(!durable ? 'error.storage' : rated ? 'setup.ratedPolicy' : 'setup.practicePolicy')}</p>
         <LevelPicker t={t} value={level} onChange={setLevel} />
         <details className="setup-rating-help"><summary>{t('setup.aboutRating')}</summary><p className="field-note">{t('setup.botScale')}</p></details>
+      </>}
+      <details className="setup-more">
+        <summary>{t('setup.more')}</summary>
+        {!hotseat && <>
         <fieldset>
           <legend>{t('setup.yourSide')}</legend>
           <div className="segmented side-picker">
@@ -112,6 +118,7 @@ export function SetupDialog({ t, hotseat, durable, busy, pending, onStart, onClo
         <input name="secondPlayer" type="text" value={blackName} onChange={event => setBlackName(event.target.value)}
           maxLength={48} placeholder={t('side.black')} autoComplete="off" />
       </label>}
+      </details>
       {locked && <div className="resume-warning">
         <strong>{t('setup.activeRated')}</strong>
         <button type="button" className="button" onClick={() => onResume(pending.id)} disabled={busy} data-testid="resume-rated">{t('home.resumeRated')}</button>
@@ -129,11 +136,9 @@ export function SetupDialog({ t, hotseat, durable, busy, pending, onStart, onClo
 }
 
 export type BoardMode = '3d' | '2d';
-export type CameraMode = 'studio' | 'tactical' | 'top';
 export interface Settings {
   readonly locale: Locale;
   readonly board: BoardMode;
-  readonly camera: CameraMode;
   readonly quality: 'auto' | 'high' | 'low';
   readonly autoFlip: boolean;
   readonly reduce: boolean;
@@ -141,8 +146,8 @@ export interface Settings {
   readonly volume: number;
 }
 
-export function SettingsDialog({ t, settings, onChange, onClose, exportFile, importFile, changeLevel, level }: {
-  t: Translate; settings: Settings; onChange: (fields: Partial<Settings>) => void; onClose: () => void;
+export function SettingsDialog({ t, settings, onChange, onCameraChange, onClose, exportFile, importFile, changeLevel, level }: {
+  t: Translate; settings: Settings; onCameraChange: () => void; onChange: (fields: Partial<Settings>) => void; onClose: () => void;
   exportFile?: () => void; importFile: (text: string) => void; changeLevel?: (level: number) => void; level?: number;
 }) {
   const file = useRef<HTMLInputElement>(null);
@@ -157,12 +162,9 @@ export function SettingsDialog({ t, settings, onChange, onClose, exportFile, imp
           <button type="button" aria-pressed={settings.board === '2d'} onClick={() => onChange({ board: '2d' })}>2D</button>
         </div>
       </div>
-      <label className="setting">
-        <span>{t('settings.camera')}</span>
-        <select value={settings.camera} onChange={event => onChange({ camera: event.target.value as CameraMode })}>
-          {(['studio', 'tactical', 'top'] as const).map(value => <option key={value} value={value}>{t(`settings.${value}`)}</option>)}
-        </select>
-      </label>
+      <div className="setting"><span>{t('settings.camera')}</span>
+        <ChessCameraControl ru={settings.locale === 'ru'} onChoose={onCameraChange} />
+      </div>
       <label className="setting">
         <span>{t('settings.quality')}</span>
         <select value={settings.quality} onChange={event => onChange({ quality: event.target.value as Settings['quality'] })}>
@@ -212,7 +214,9 @@ export function RulesDialog({ t, locale, onClose }: { t: Translate; locale: Loca
     <div className="reading">
       <section className="rules-quickstart" aria-label={quickRules.title[locale]}>
         <h3>{quickRules.title[locale]}</h3>
-        <p>{quickRules.intro[locale]}</p>
+        <RulesText language={locale} intro={quickRules.intro[locale]} sections={openingGuide.map(section => ({
+          title: section.title[locale], lines: section.body.map(copy => copy[locale]),
+        }))} />
         <table className="rules-reactions">
           <caption>{quickRules.die[locale]}</caption>
           <thead><tr><th scope="col">{rulesMeta.face[locale]}</th><th scope="col">{rulesMeta.effect[locale]}</th></tr></thead>

@@ -1,10 +1,14 @@
 # Iva Games
 
-Общий проект браузерных игр для двоих и компании. GitHub-репозиторий — **decorum-guy/iva-games**. Шахматная коллекция находится в **games/chess/remorse** и **games/chess/overdrive**, самостоятельный «Район» — в **games/district**. Платформа объединяет каталог, аккаунты, друзей, комнаты, приглашения и ботов; у шахмат пока сохраняется собственная гостевая сетевая инфраструктура.
+**Новая игра в работу:** [полный цикл от идеи до сайта](docs/iva-games/GAME_WORKFLOW.md) · [файл исполнителя](prompts/GAME_EXECUTOR.md) · [короткая инструкция для ChatGPT Web](prompts/CHATGPT_PROJECT_INSTRUCTIONS.md). Одна игра, один ответственный исполнитель: от ассетов и кода до проверенного публичного выпуска.
+
+Общий проект браузерных игр для двоих и компании. GitHub-репозиторий — **decorum-guy/iva-games**. Шахматная коллекция находится в **games/chess/remorse**, **games/chess/overdrive** и **games/chess/colossus**, самостоятельный «Район» — в **games/district**. Платформа объединяет каталог, аккаунты, друзей, комнаты, приглашения и ботов; у шахмат пока сохраняется собственная гостевая сетевая инфраструктура.
+
+**Колосс:** [запуск и режимы](docs/colossus/README.md) · [правила и карты](docs/colossus/CARDS_AND_PRESENTATION.md) · [проверки](docs/colossus/BUILD_STATUS.md). Шахматная PvE-экспедиция с тремя боссами и кооперативом; кандидат публикуется отдельно для проверки.
 
 **Для нового верхнеуровневого чата:** прочитай [AGENTS.md](AGENTS.md), [полную роль](prompts/TOP_LEVEL_CHAT.md) и актуальный верх [BUILD_STATUS](docs/iva-games/BUILD_STATUS.md), затем сверь ветки, PR и проверки. Активационная фраза: **«Ты верхнеуровневый чат, ознакомься с документами проекта»**.
 
-Публичные адреса: [iva-games.pro](https://iva-games.pro/) — выбор раздела, [/chess](https://iva-games.pro/chess) — шахматы, [/games](https://iva-games.pro/games) — остальные игры. Просмотр каталога не требует входа. Гостевые [REMORSE](https://chess.iva-games.pro/) и [Форсаж](https://chess.iva-games.pro/overdrive/) открываются отдельно. Источники текущего состояния публикации и приёмки перечислены в [BUILD_STATUS](docs/iva-games/BUILD_STATUS.md); порядок доставки — в [руководстве выпуска](docs/iva-games/RELEASE_IVA_GAMES_PRO.md).
+Адреса выпуска: [iva-games.pro](https://iva-games.pro/) — выбор раздела, [шахматная коллекция](https://chess.iva-games.pro/) и [/games](https://iva-games.pro/games) — остальные игры. Просмотр каталога не требует входа. Гостевые [REMORSE](https://chess.iva-games.pro/remorse/), [Форсаж](https://chess.iva-games.pro/overdrive/) и [Колосс](https://chess.iva-games.pro/colossus/) открываются отдельно. Состояние фактической доставки и приёмки перечислено в [BUILD_STATUS](docs/iva-games/BUILD_STATUS.md); порядок доставки — в [руководстве выпуска](docs/iva-games/RELEASE_IVA_GAMES_PRO.md).
 
 **Решение владельца от 25 ноября 2026 года:** развивать общую платформу с аккаунтами, друзьями, комнатами и приглашениями, а «Район» проектировать как социальную экономическую игру со сделками, событиями и обязательными ботами. «Гавань» остаётся второй выбранной концепцией. Telegram использует существующий прокси `kz-bot`.
 

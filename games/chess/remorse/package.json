@@ -19,6 +19,8 @@
     "auditions:test": "playwright test --config playwright.auditions.config.ts"
   },
   "dependencies": {
+    "@iva-games/chess-table": "1.0.0",
+    "@iva-games/chess-guide": "1.0.0",
     "@chess-2/engine-sdk": "1.0.0",
     "@fontsource-variable/cormorant-garamond": "^5.3.0",
     "@fontsource-variable/manrope": "^5.3.0",

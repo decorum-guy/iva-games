@@ -4,8 +4,19 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const paths = ['games/district', 'packages/engine-sdk', 'games/chess/remorse', 'games/chess/overdrive', 'apps/server', 'packages/session-kit', 'packages/telegram-transport', 'apps/platform', 'apps/portal']
-const packages = await Promise.all(paths.map(async path => ({
+const workspacePatterns = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).workspaces
+const paths = []
+for (const pattern of workspacePatterns) {
+  if (!pattern.endsWith('/*')) throw new Error('Unsupported workspace pattern: ' + pattern)
+  const parent = pattern.slice(0, -2)
+  for (const entry of await readdir(join(root, parent), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const path = parent + '/' + entry.name
+    try { await readFile(join(root, path, 'package.json')); paths.push(path) }
+    catch (error) { if (error.code !== 'ENOENT') throw error }
+  }
+}
+const packages = await Promise.all([...new Set(paths)].map(async path => ({
   path, directory: resolve(root, path), manifest: JSON.parse(await readFile(join(root, path, 'package.json'), 'utf8')),
 })))
 const byName = new Map(packages.map(pkg => [pkg.manifest.name, pkg]))
@@ -36,7 +47,7 @@ for (const pkg of packages) {
         }
         return
       }
-      if (pkg.manifest.name === '@chess-2/engine-sdk' || sourceIsCore) {
+      if (pkg.manifest.name === '@chess-2/engine-sdk' || (sourceIsCore && !['@chess-2/engine-sdk', '@chess-2/engine-sdk/geometry'].includes(specifier))) {
         failures.push(`${relative(root, file)}: pure rules/search imports an external dependency: ${specifier}`)
       }
       if (!specifier.startsWith('@chess-2/') && !specifier.startsWith('@iva-games/')) return
@@ -46,7 +57,7 @@ for (const pkg of packages) {
       if (!dependency || !pkg.manifest.dependencies?.[name] || !dependency.manifest.exports?.[exportPath]) {
         failures.push(`${relative(root, file)}: undeclared workspace dependency/export: ${specifier}`)
       }
-      if (pkg.path.startsWith('games/') && !['@chess-2/engine-sdk', '@iva-games/session-kit'].includes(name)) {
+      if (pkg.path.startsWith('games/') && !['@chess-2/engine-sdk', '@iva-games/session-kit', '@iva-games/chess-guide', '@iva-games/chess-table', '@iva-games/chess-match'].includes(name)) {
         failures.push(`${relative(root, file)}: a game depends on another game or server: ${specifier}`)
       }
       if (pkg.path === 'apps/portal' && ['@iva-games/platform', '@iva-games/telegram-transport'].includes(name)) {
