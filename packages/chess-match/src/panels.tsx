@@ -68,8 +68,9 @@ export function RulePanel({ game,t }: {game:Game;t:L10n}) {
       t('Переход может снять или дать шах. Для мата и пата учитываются законные переходы действительно выбранного агента.','A defection can answer or give check. Mate and stalemate include every legal defection by the chosen recruit.'),
     ],
   }
+  const book = t(game.toUpperCase() + '.md', 'THREE_CHESS_RULES_EN.md#' + game)
   return <><h2>{t('Правила','Rules')}</h2><p>{t(pitches[game][0],pitches[game][1])}</p>
     {paragraphs[game].map(p => <p key={p}>{p}</p>)}
-    <p>{t('Белые начинают. Мат приносит победу. Обычные взятия, рокировка, взятие на проходе и выбор при превращении доступны. Пат, третье повторение, 100 ходов сторон без взятия и хода пешкой или соглашение дают ничью.','White starts. Checkmate wins. Ordinary captures, castling, en passant and promotion choices apply. Stalemate, threefold repetition, 100 plies without a capture or pawn move, or agreement draw the game.')}</p>
-    <a className="ct-text" href={'https://github.com/decorum-guy/iva-games/blob/main/docs/ideas/'+game.toUpperCase()+'.md'} target="_blank" rel="noreferrer">{t('Полные правила и позиции','Full rulebook and studies')}</a></>
+    <p>{t('Белые начинают. Мат приносит победу. Обычные взятия, рокировка, взятие на проходе и выбор при превращении доступны. Пат, третье повторение, 50 ходов каждой стороны без взятия и хода пешкой или соглашение дают ничью.','White starts. Checkmate wins. Ordinary captures, castling, en passant and promotion choices apply. Stalemate, threefold repetition, 100 plies without a capture or pawn move, or agreement draw the game.')}</p>
+    <a className="ct-text" href={'https://github.com/decorum-guy/iva-games/blob/main/docs/ideas/' + book} target="_blank" rel="noreferrer">{t('Полные правила и позиции','Full rulebook and studies')}</a></>
 }

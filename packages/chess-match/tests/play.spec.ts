@@ -81,6 +81,9 @@ for (const g of all) {
     await expect(page.locator('.ct-brand')).toHaveText(titles[g][0])
     await btn(page,'2D').click()
     await btn(page,'English').click(); await expect(btn(page,'Tutorial')).toBeVisible()
+    await btn(page,'Settings').click(); await btn(page,'Rules').click()
+    await expect(page.getByRole('link',{name:'Full rulebook and studies'})).toHaveAttribute('href',new RegExp('THREE_CHESS_RULES_EN[.]md#'+g+'$'))
+    await btn(page,'Back to menu').click()
     await btn(page,'Русский').click()
     await btn(page,'Обучение').click()
     const steps = g==='market' ? [move('a4','a6'),move('f8','f2')] : g==='seam' ?

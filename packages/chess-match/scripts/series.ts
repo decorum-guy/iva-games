@@ -22,6 +22,7 @@ for (let seed = first; seed < first + pairs; seed++) for (const swap of [0, 1]) 
   let firstQueen: string | null = null
   let earlyQueen = false
   let claims = 0
+  const recruits: Partial<Record<'white' | 'black', 'knight' | 'bishop'>> = {}
   while (!state.result && state.history.length < limit) {
     const side = actor(state), identity = (side === 'white' ? 0 : 1) ^ swap
     const legal = actions(state), ply = state.history.length
@@ -42,7 +43,11 @@ for (let seed = first; seed < first + pairs; seed++) for (const swap of [0, 1]) 
     const before = state
     state = advance(state, cmd)
     commands.push(cmd)
-    if (cmd.kind === 'recruit') { add('picks.' + cmd.origin); continue }
+    if (cmd.kind === 'recruit') {
+      add('picks.' + cmd.origin)
+      recruits[side] = Math.abs(before.position.board[cmd.origin]) === 2 ? 'knight' : 'bishop'
+      continue
+    }
     const event = state.history.at(-1)!
     const victim = capture(before.position, cmd)
     if (victim) add('taken.' + Math.abs(victim))
@@ -57,7 +62,9 @@ for (let seed = first; seed < first + pairs; seed++) for (const swap of [0, 1]) 
     if (state.special.game === 'seam') {
       if (event.row !== event.previousRow) add('rowChanges')
       const path = [cmd.from, ...(event.path ?? [])]
-      if (path.some((at, i) => i > 0 && Math.abs(file(at) - file(path[i-1])) === 7)) add('wraps')
+      if (path.some((at, i) => i > 0 && Math.abs(file(at) - file(path[i-1])) === 7)) {
+        add('wraps'); add('wraps.' + Math.abs(event.piece))
+      }
       if (event.check && rank(state.position.board.indexOf(side === 'white' ? -6 : 6)) === state.special.row) add('checksOnRow')
     }
     if (cmd.kind === 'reveal') { add('reveals.' + Math.abs(event.piece)); add('revealPly', ply + 1); if (event.check) add('revealChecks') }
@@ -70,6 +77,9 @@ for (let seed = first; seed < first + pairs; seed++) for (const swap of [0, 1]) 
   add('end.' + (state.result?.reason ?? 'cutoff'))
   if (state.result?.winner && firstQueen && earlyQueen) {
     add('earlyQueenDecisive'); if (state.result.winner === firstQueen) add('earlyQueenWinner')
+  }
+  if (recruits.white && recruits.black && recruits.white !== recruits.black) {
+    add('mixed.' + (state.result?.winner ? recruits[state.result.winner] : state.result ? 'draw' : 'cutoff'))
   }
   if (claims > 1) add('multipleClaimGames')
 }
