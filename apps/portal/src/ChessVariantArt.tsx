@@ -66,6 +66,22 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <path d="m151 73 10 10m0-10-10 10" stroke="#252729" strokeWidth="2"/>
     </svg>
   </div>;
+  if (kind === 'doubles') return <div className="game-art variant-art doubles-art" aria-hidden="true">
+    <svg viewBox="0 0 400 190" focusable="false">
+      <path d="m52 141 88-40 69 36-90 43Z" fill="#cfd2a8" stroke="#718a73" />
+      <path d="m200 120 89-40 70 35-90 45Z" fill="#7fa38b" stroke="#718a73" />
+      <path d="M124 145c15 14 29 18 42 13m68-23 32-19" stroke="#936e3e" strokeWidth="5" strokeLinecap="round" fill="none" />
+      {[171, 190, 209, 228].map((x, i) => <ellipse key={x} cx={x} cy={157 - i * 6} rx="14" ry={i % 2 ? 5 : 8}
+        transform={`rotate(-17 ${x} ${157 - i * 6})`} stroke="#ad864c" strokeWidth="3" fill="none" />)}
+      <g transform="translate(122 106) scale(1.48)" fill="#fff3ce" stroke="#695739" strokeWidth="2">
+        <path d={pawn} /><circle cy="-12" r="10" /><path d="M-9 5H9" stroke="#ab854d" />
+      </g>
+      <g transform="translate(221 25)" fill="#185a50" stroke="#f4e3b6" strokeWidth="2.6" strokeLinejoin="round">
+        <path d="m23 91 5-12 9-5 5-23-8-7-13-29 17 15 1-15 9 10 5-18 6 18 10-10-2 16 17-17-12 30-10 7 6 23 10 5 5 12Z" />
+        <path d="M32 43q21 8 41 0M38 77q16 4 30 0" fill="none" stroke="#9ec5ac" />
+      </g>
+    </svg>
+  </div>;
   if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <path d="M66 144 213 57l127 55-147 86Z" fill="#372b40" />

@@ -21,7 +21,9 @@ export type BoardProps = {
   loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
-  links?: readonly (readonly [number, number])[]; danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
+  links?: readonly (readonly [number, number])[]
+  link?: { from: number; to: number }; badgeTags?: boolean
+  danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
@@ -50,6 +52,8 @@ export function Board(props: BoardProps) {
       onPick(initial)
     }
   }
+  const flatPoint = (at: number) => [flipped ? 7.5 - file(at) : .5 + file(at), flipped ? .5 + rank(at) : 7.5 - rank(at)]
+  const linkPath = props.link ? 'M' + flatPoint(props.link.from).join(' ') + 'L' + flatPoint(props.link.to).join(' ') : ''
   return <div className={'ct-stage' + (three ? ' ct-spatial' : '')} role="group" tabIndex={0}
     aria-label={ru ? 'Шахматная доска' : 'Chessboard'} onKeyDown={keyboard}
     onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) setFocus(order[56]) }}
@@ -89,6 +93,11 @@ export function Board(props: BoardProps) {
               {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
             </button>
           })}
+          {props.link && <svg aria-hidden="true" viewBox="0 0 8 8" preserveAspectRatio="none"
+            style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}>
+            <path d={linkPath} fill="none" stroke={props.palette.frame} strokeWidth=".085" />
+            <path d={linkPath} fill="none" stroke={props.palette.signal} strokeWidth=".045" strokeDasharray=".16 .075" />
+          </svg>}
         </div>
       </div>}
     {focus !== undefined && <span className="ct-sr" aria-live="polite">{label(focus)}</span>}

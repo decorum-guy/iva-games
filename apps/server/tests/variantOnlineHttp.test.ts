@@ -1,3 +1,4 @@
+import type { State as DoublesState } from '@chess-2/doubles/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -45,7 +46,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1' });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
@@ -388,5 +389,38 @@ describe('Market, Seam and Impostor guest rooms', () => {
       expect(seat.state).not.toHaveProperty('publicCounts');
     }
     expect(black.legalActions).toEqual([]);
+  });
+});
+
+describe('Doubles guest room', () => {
+  it('shares all six actual pairs before the first move and deals them once per game', async () => {
+    const room = await pair('doubles');
+    const before = room.created.state as DoublesState;
+    expect(before.initialPairs).toHaveLength(6);
+    expect(before.position.pairs).toEqual(before.initialPairs);
+    expect(room.joined.state).toEqual(before);
+    const white = await send('doubles', room.id, room.white, { kind: 'move', move: { from: 12, to: 28 } });
+    expect(white.response.status).toBe(200);
+    const black = await send('doubles', room.id, room.black, { kind: 'move', move: { from: 51, to: 35 } });
+    expect(black.response.status).toBe(200);
+    const capture = await send('doubles', room.id, room.white, { kind: 'move', move: { from: 28, to: 35 } });
+    expect(capture.response.status).toBe(200);
+    expect((capture.data.state as DoublesState).initialPairs).toEqual(before.initialPairs);
+    await app.close(); await boot();
+    expect((await snapshot('doubles', room.id, room.black)).state).toEqual(capture.data.state);
+    await send('doubles', room.id, room.black, { kind: 'resign' });
+    const first = await send('doubles', room.id, room.white, { kind: 'rematch' });
+    expect(first.data.status).toBe('finished');
+    const second = await send('doubles', room.id, room.black, { kind: 'rematch' }, first.data.revision - 1);
+    expect(second.data.status).toBe('playing');
+    const fresh = second.data.state as DoublesState;
+    expect(fresh.ply).toBe(0);
+    expect(fresh.initialPairs).toHaveLength(6);
+    expect(fresh.position.pairs).toEqual(fresh.initialPairs);
+    const retry = await request('doubles', '/rooms/' + room.id + '/commands', second.envelope, room.black);
+    const repeated = await retry.json() as Snapshot;
+    expect(repeated.ack).toEqual(second.data.ack);
+    expect(repeated.state).toEqual(fresh);
+    expect((await snapshot('doubles', room.id, room.white)).state).toEqual(fresh);
   });
 });

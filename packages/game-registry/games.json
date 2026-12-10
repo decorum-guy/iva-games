@@ -393,6 +393,36 @@
       }
     },
     {
+      "gameId": "doubles",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двойники",
+        "en": "Doubles"
+      },
+      "description": {
+        "ru": "Шесть пар связывают две армии. Возьмите связанную фигуру, и вместе с ней исчезнет ваш двойник.",
+        "en": "Six pairs link the two armies. Capture a linked piece and its partner in your army leaves the board too."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/doubles",
+        "source": "games/chess/doubles",
+        "route": "/doubles/",
+        "developmentUrl": "http://127.0.0.1:5232/",
+        "health": {
+          "path": "/api/doubles/health",
+          "protocol": "doubles-online-v1",
+          "rulesVersion": "doubles-v1"
+        },
+        "database": {
+          "file": "doubles.sqlite",
+          "environment": "DOUBLES_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "market",
       "collectionId": "chess",
       "title": {
