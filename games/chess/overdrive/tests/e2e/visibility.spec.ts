@@ -119,6 +119,7 @@ test('3D markers are visible around occupied models at desktop and 390px', async
     }
     await expect(page.locator('.od-piece-control.selected')).toContainText('d4')
     await page.waitForTimeout(150)
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width / el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(1.95)
     const frame = await page.screenshot({ scale: 'css', path: info.outputPath('visible-models-' + (ability ? 'ability-' : '') + width + '.png') })
     for (const square of ability ? ['c5', 'e4'] : ['d2', 'd3', 'c5', 'e4']) {
       const corners = [-.49, .49].flatMap(x => [-.49, .49].map(z => point(square, x, z)))

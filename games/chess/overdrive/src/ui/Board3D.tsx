@@ -1,5 +1,6 @@
+import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Line, useGLTF } from '@react-three/drei'
 import { Color, Group, Mesh, MeshStandardMaterial, PMREMGenerator, Vector3 } from 'three'
@@ -245,7 +246,7 @@ function Arena(props:Board3DProps) {
   </group>
 }
 function WorkshopLighting() {
-  const {gl,scene,size,setDpr}=useThree()
+  const {gl,scene}=useThree()
   useLayoutEffect(()=>{
     // This local studio gives cobalt glaze and polished steel distinct reflections.
     const environment=new RoomEnvironment()
@@ -257,30 +258,14 @@ function WorkshopLighting() {
     environment.dispose()
     return ()=>{scene.environment=null;target.dispose()}
   },[gl,scene])
-  useLayoutEffect(()=>{
-    const context=gl.getContext()
-    const viewport=context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array
-    const limit=Math.min(context.getParameter(context.MAX_RENDERBUFFER_SIZE),viewport[0],viewport[1])
-    let media:MediaQueryList
-    const update=()=>{
-      const display=window.devicePixelRatio || 1
-      const area=Math.max(1,size.width*size.height)
-      const budget=Math.max(8_000_000,Math.min(16_000_000,area*display**2))
-      const density=Math.min(Math.max(2,display*1.5),4.5,Math.sqrt(budget/area),limit/size.width,limit/size.height)
-      setDpr(density)
-      media?.removeEventListener('change',update)
-      media=matchMedia(`(resolution: ${display}dppx)`)
-      media.addEventListener('change',update)
-    }
-    update()
-    return ()=>media.removeEventListener('change',update)
-  },[gl,setDpr,size.width,size.height])
+
   return null
 }
 
 export default function Board3D(props:Board3DProps) {
-  return <Canvas frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={1} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
+  const [density, setDensity] = useState(1)
+  return <Canvas frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={density} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+    <BoardSampling onDensity={setDensity}/><WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
     <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
     <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>
