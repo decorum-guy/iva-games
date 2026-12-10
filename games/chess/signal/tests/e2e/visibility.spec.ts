@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
-import { screenshotPixels } from './screenshotPixels'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
 
 type View = '2d' | '3d'
 async function point(page: Page, cell: string, dx = 0, height = 0.104, dz = 0) {

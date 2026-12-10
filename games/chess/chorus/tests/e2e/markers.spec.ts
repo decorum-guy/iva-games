@@ -1,5 +1,6 @@
 import { OrthographicCamera, Vector3 } from 'three'
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -52,41 +53,26 @@ async function point(
   };
 }
 
-/** Inspect screenshot pixels at the mark, excluding the centre of occupied cells. */
-async function visibleInk(page: Page, at: Point, label: string) {
-  const png = await page.screenshot({ scale: "css" });
-  const evidence = await page.evaluate(
-    async ({ encoded, at }) => {
-      const image = await createImageBitmap(
-        await (await fetch("data:image/png;base64," + encoded)).blob(),
-      );
-      const canvas = document.createElement("canvas");
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(image, 0, 0);
-      const pixels = ctx.getImageData(
-        Math.round(at.x) - at.radius,
-        Math.round(at.y) - at.radius,
-        at.radius * 2 + 1,
-        at.radius * 2 + 1,
-      ).data;
-      let dark = 0,
-        ivory = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const r = pixels[i],
-          g = pixels[i + 1],
-          b = pixels[i + 2];
-        if (r < 65 && g < 100 && b < 115) dark++;
-        if (r > 230 && g > 220 && b > 185) ivory++;
-      }
-      image.close();
-      return { dark, ivory };
-    },
-    { encoded: png.toString("base64"), at },
-  );
-  expect(evidence.dark, label + " dark outline pixels").toBeGreaterThan(2);
-  expect(evidence.ivory, label + " solid light pixels").toBeGreaterThan(2);
+async function captureMarks(page: Page, path?: string) {
+  return screenshotPixels(await page.screenshot({ path, scale: "css" }));
+}
+
+/** Sample every mark in the same captured frame, excluding the centre of occupied cells. */
+function visibleInk(frame: ReturnType<typeof screenshotPixels>, at: Point, label: string) {
+  const left = Math.round(at.x) - at.radius, top = Math.round(at.y) - at.radius;
+  const side = at.radius * 2 + 1;
+  let dark = 0, ivory = 0;
+  for (let y = top; y < top + side; y++) {
+    const row = frame.rows[y];
+    for (let x = left; x < left + side; x++) {
+      const offset = x * frame.channels;
+      const r = row[offset], g = row[offset + 1], b = row[offset + 2];
+      if (r < 65 && g < 100 && b < 115) dark++;
+      if (r > 230 && g > 220 && b > 185) ivory++;
+    }
+  }
+  expect(dark, label + " dark outline pixels").toBeGreaterThan(2);
+  expect(ivory, label + " solid light pixels").toBeGreaterThan(2);
 }
 
 async function clickSquare(page: Page, view: View, square: string) {
@@ -106,7 +92,8 @@ for (const view of ["2d", "3d"] as const) {
       info.project.name === "short-mobile",
       "390px coverage uses the regular mobile viewport",
     );
-    test.setTimeout(120_000);
+    // Each lesson loads its real pieces and checks frames before and after selection.
+    test.setTimeout(lessons.length * 30_000);
     await mkdir(directory, { recursive: true });
     await settings(page, view);
     await page.goto("./");
@@ -123,27 +110,25 @@ for (const view of ["2d", "3d"] as const) {
         );
       const [from, to] = lesson.hint;
       await page.mouse.move(0, 0);
-      await visibleInk(
-        page,
+      const initial = await captureMarks(page);
+      visibleInk(
+        initial,
         await point(page, view, from, true),
         `lesson ${i + 1} source ${from}`,
       );
-      await visibleInk(
-        page,
+      visibleInk(
+        initial,
         await point(page, view, to, true),
         `lesson ${i + 1} destination ${to}`,
       );
       await clickSquare(page, view, from);
       const capture = i === 3;
-      await visibleInk(
-        page,
+      const selected = await captureMarks(page, `${directory}/after-lesson${i + 1}-${view}-${info.project.name}.png`);
+      visibleInk(
+        selected,
         await point(page, view, to, capture),
         `lesson ${i + 1} ${capture ? "capture ring" : "quiet dot"}`,
       );
-      await page.screenshot({
-        path: `${directory}/after-lesson${i + 1}-${view}-${info.project.name}.png`,
-        scale: "css",
-      });
       // Same production action list is available for pointer and keyboard users.
       const action = representativeActions(lesson.state()).find(lesson.accept)!;
       await page
@@ -212,22 +197,19 @@ for (const view of ["2d", "3d"] as const) {
       );
     await page.getByRole("button", { name: "Rooks", exact: true }).click();
     await page.mouse.move(0, 0);
+    const selected = await captureMarks(page, `${directory}/after-ordinary-${view}-${info.project.name}.png`);
     for (const square of ["d5", "d2"])
-      await visibleInk(
-        page,
+      visibleInk(
+        selected,
         await point(page, view, square),
         "ordinary quiet " + square,
       );
     for (const square of ["d6", "e4"])
-      await visibleInk(
-        page,
+      visibleInk(
+        selected,
         await point(page, view, square, true),
         "ordinary capture " + square,
       );
-    await page.screenshot({
-      path: `${directory}/after-ordinary-${view}-${info.project.name}.png`,
-      scale: "css",
-    });
   });
 }
 
