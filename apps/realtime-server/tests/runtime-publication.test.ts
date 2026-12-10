@@ -16,7 +16,14 @@ vi.mock('../src/worker-rpc', async () => {
     constructor(path: URL) { this.store = path.href.endsWith('/store-worker.js'); }
     async call(method: string, ...args: unknown[]) {
       if (this.store) {
-        if (method === 'list') return [];
+        if (method === 'restorableIds') return [...io.records.keys()];
+        if (method === 'get') return structuredClone(io.records.get(args[0] as string) ?? null);
+        if (method === 'acquire') {
+          const saved = structuredClone(io.records.get(args[0] as string)!);
+          saved.ownerEpoch++; saved.epoch++;
+          for (const control of Object.values(saved.controls)) { control.connectionId = null; control.generation++; }
+          io.records.set(saved.matchId, saved); return structuredClone(saved);
+        }
         if (method === 'starts') return [...io.starts.values()].map(value => structuredClone(value));
         if (method === 'byStart') return [...io.records.values()].find(match => match.startId === args[0]) ?? null;
         if (method === 'enqueueStart') {
@@ -50,6 +57,7 @@ vi.mock('../src/worker-rpc', async () => {
       if (method === 'drop') { this.worlds.delete(args[0] as string); return; }
       let world: World;
       if (method === 'create') { world = core.createWorld(args[0] as Parameters<typeof core.createWorld>[0]); this.worlds.set(world.matchId, world); }
+      else if (method === 'load') { world = core.deserializeWorld(args[0] as string); this.worlds.set(world.matchId, world); }
       else {
         world = this.worlds.get(args[0] as string)!; world.tick++;
         if (io.finish) { world.phase = 'finished'; world.winner = 'A'; world.resultId = world.matchId + ':result'; }
@@ -274,6 +282,29 @@ describe('publication waits for durable writer confirmation', () => {
     expect(peer.close).toHaveBeenCalledWith(1011, 'RECOVERY_REQUIRED');
     expect(runtime.health().metrics.roomFailureReasons.LEASE_HEARTBEAT_EXPIRED).toBe(1);
     expect(runtime.health().metrics.roomFailureStages).toEqual({ persist: 0, disconnect: 0, scheduler: 0, snapshotLease: 1 });
+  });
+
+  it('releases the only worker after all humans leave and also parks starts nobody opened', async () => {
+    const { runtime, input, matchId, peer } = await fixture();
+    runtime.disconnect(peer);
+    await vi.advanceTimersByTimeAsync(10_250);
+    const saved = await runtime.saved(matchId);
+    expect(saved).toMatchObject({ phase: 'paused', pauseReason: 'NO_HUMANS' });
+    expect(runtime.health().rooms).toBe(0);
+    const other = await runtime.create({ ...input, startId: 'independent', ownerHash: 'another-owner', roomId: 'other' });
+    expect(runtime.health().rooms).toBe(1);
+    const returnPeer = (id: string) => ({ ...peer, id, claims: { ...peer.claims, ticketId: id }, lastSeen: Date.now() });
+    await expect(runtime.connect(returnPeer('first-return'))).rejects.toMatchObject({ waiting: { reason: 'capacity', queuePosition: 1 } });
+    await expect(runtime.connect(returnPeer('retry-return'))).rejects.toMatchObject({ waiting: { queuePosition: 1 } });
+    expect(runtime.health().admission.waitingReturns).toBe(1);
+    expect(await runtime.saved(matchId)).toMatchObject({ tick: saved!.tick, worldHash: saved!.worldHash });
+    await vi.advanceTimersByTimeAsync(10_250);
+    expect(await runtime.saved(other.matchId)).toMatchObject({ phase: 'paused', pauseReason: 'NO_HUMANS', tick: 0 });
+    expect(runtime.health().rooms).toBe(0);
+    await runtime.connect(returnPeer('return'));
+    expect(runtime.get(matchId)).toMatchObject({ phase: 'running', tick: saved!.tick, worldHash: saved!.worldHash });
+    expect(runtime.health().rooms).toBe(1);
+    expect(runtime.health().admission.waitingReturns).toBe(0);
   });
 
   it('pauses a silent still-open socket ten seconds after the last signal, without adding a second grace period', async () => {

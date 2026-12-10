@@ -65,6 +65,10 @@ export class RealtimeRuntime {
   private readonly qaTrace: QaTrace | undefined;
   private baselineMemoryBytes = process.memoryUsage().rss;
   private queuedStarts: StoredStart[] = [];
+  private poolTail: Promise<void> = Promise.resolve();
+  private returnQueue = new Map<string, number>();
+  private nextExpiryAt = 0;
+  private expiring = false;
   private readonly activeGuestCreates = new Set<string>();
   private admitting: Promise<void> | null = null;
   private nextAdmissionAt = 0;
@@ -112,22 +116,25 @@ export class RealtimeRuntime {
   }
   private async restore(): Promise<void> {
     this.queuedStarts = await this.store.call<StoredStart[]>('starts');
-    const matches = await this.store.call<StoredMatch[]>('list');
-    for (const old of matches) {
-      if (old.rulesVersion !== 'forpost-0.1' || old.manifest.serializer !== 'forpost-world-1') throw new Error('UNSUPPORTED_SAVED_RUNTIME');
-      if (this.options.contentDirectory) retainedClientDirectory(this.options.contentDirectory, old.manifest.client);
+    const ids = await this.store.call<string[]>('restorableIds');
+    for (const id of ids) {
       try {
         let match: StoredMatch | undefined;
         const deadline = Date.now() + 16_000;
         while (!match) {
-          try { match = await this.store.call<StoredMatch>('acquire', old.matchId, this.leaseOwner); }
+          try { match = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner); }
           catch (error) {
             if (!(error instanceof Error) || error.message !== 'MATCH_OWNED' || Date.now() >= deadline) throw error;
             await new Promise(resolveWait => setTimeout(resolveWait, 250));
           }
         }
-        const worker = this.worker(match.manifest.runtime); const result = await worker.call<SimulationResult>('load', match.world);
-        this.rooms.set(match.matchId, this.room(match, worker, result));
+        if (match.rulesVersion !== 'forpost-0.1' || match.manifest.serializer !== 'forpost-world-1') throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+        if (this.options.contentDirectory) retainedClientDirectory(this.options.contentDirectory, match.manifest.client);
+        if (this.options.artifactDirectory) retainedWorkerDirectory(this.options.artifactDirectory, match.manifest.runtime);
+        else if (match.manifest.runtime !== this.options.artifactId) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+        // Nobody is connected after a process restart. Validate the checkpoint
+        // and fence the former owner without reserving a worker for every save.
+        await this.store.call('release', this.leaseOwner, match.matchId, match.ownerEpoch);
       } catch (error) {
         if (error instanceof Error && error.message === 'MATCH_OWNED') throw new Error('ACTIVE_OWNER_LEASE', { cause: error });
         throw error;
@@ -154,7 +161,7 @@ export class RealtimeRuntime {
   private host(input: NewMatch): string {
     return input.kind === 'practice' ? 'practice:' + input.ownerHash : input.hostPlayerId ? 'account:' + input.hostPlayerId : 'account:legacy';
   }
-  private capacity(input: NewMatch): CapacityDecision {
+  private capacity(input: Pick<NewMatch, 'roster'>): CapacityDecision {
     const active = [...this.rooms.values()].filter(room => !['finished', 'abandoned'].includes(room.stored.phase));
     const profile = this.options.capacityProfile;
     const demand = (roster: FrozenParticipant[]) => forpostDemand(roster.length, roster.filter(person => person.controller === 'human').length, profile);
@@ -165,6 +172,14 @@ export class RealtimeRuntime {
       actualConnections: [...this.rooms.values()].reduce((sum, room) => sum + room.peers.size, 0),
       backlogMs: Math.max(0, ...active.filter(room => room.stored.phase === 'running' && Date.now() >= room.stored.countdownUntil).map(room => now - room.nextTickAt)),
       draining: this.draining || this.closed || this.samples.storageFailures > 0, profile });
+  }
+  private inPool<T>(operation: () => Promise<T>): Promise<T> {
+    const task = this.poolTail.then(operation);
+    this.poolTail = task.then(() => {}, () => {}); return task;
+  }
+  private pruneReturns(): void {
+    const now = Date.now();
+    for (const [id, seen] of this.returnQueue) if (now - seen > 15_000) this.returnQueue.delete(id);
   }
   private waiting(startId: string, reason?: StartWaiting['reason']): StartWaitingError {
     const index = this.queuedStarts.findIndex(start => start.startId === startId), queued = this.queuedStarts[index];
@@ -201,7 +216,7 @@ export class RealtimeRuntime {
   }
   private async pumpStarts(guestStartId?: string): Promise<void> {
     if (this.admitting) { await this.admitting; if (!guestStartId) return; }
-    const task = this.processStarts(guestStartId); this.admitting = task;
+    const task = this.inPool(() => this.processStarts(guestStartId)); this.admitting = task;
     try { await task; } finally { if (this.admitting === task) this.admitting = null; }
   }
   private async processStarts(guestStartId?: string): Promise<void> {
@@ -215,7 +230,8 @@ export class RealtimeRuntime {
         }
         return;
       }
-      if (!this.capacity(input).ok) return;
+      this.pruneReturns();
+      if (this.returnQueue.size || !this.capacity(input).ok) return;
       let reservation: StoredStart;
       try { reservation = await this.store.call<StoredStart>('reserveStart', queued.startId, queued.fingerprint, this.leaseOwner, randomUUID()); }
       catch (error) { if (error instanceof Error && error.message === 'SERVER_BUSY') return; throw error; }
@@ -256,6 +272,9 @@ export class RealtimeRuntime {
       } catch (error) { await worker.call('drop', matchId); throw error; }
   }
   get(matchId: string): StoredMatch | null { return this.rooms.get(matchId)?.published.match ?? null; }
+  async saved(matchId: string): Promise<StoredMatch | null> {
+    return this.get(matchId) ?? this.store.call<StoredMatch | null>('get', matchId);
+  }
   private async persist(room: Room, journal: unknown, receipts: Receipt[] = [], result?: { resultId: string; outcome: unknown }, qaTick?: number, holdForCatchUp = false): Promise<void> {
     if (room.failed) throw new Error('RECOVERY_REQUIRED');
     room.stored.journalSeq++;
@@ -297,38 +316,64 @@ export class RealtimeRuntime {
     this.samples.maxCommitMs = Math.max(this.samples.maxCommitMs, elapsed);
   }
   async connect(peer: Peer): Promise<void> {
-    await this.ready; if (this.draining) throw new Error('SERVER_BUSY'); const room = this.rooms.get(peer.claims.matchId);
-    if (room?.failed) throw new Error('SERVER_UNAVAILABLE');
-    if (!room || (room.stored.kind === 'practice' ? peer.claims.issuer !== 'iva-realtime-practice' : peer.claims.issuer !== 'iva-platform') || room.stored.rosterHash !== peer.claims.rosterHash || room.stored.roomId !== peer.claims.roomId ||
-      room.stored.rulesVersion !== peer.claims.rulesVersion || room.stored.contentVersion !== peer.claims.contentVersion ||
-      !room.stored.roster.some(p => p.participantId === peer.claims.participantId && p.playerId === peer.claims.playerId && p.controller === 'human') ||
-      room.stored.phase === 'abandoned' || room.stored.expiresAt < Date.now()) throw new Error('AUTH_REQUIRED');
+    await this.ready; if (this.draining) throw new Error('SERVER_BUSY');
+    const id = peer.claims.matchId, match = await this.saved(id);
+    if (!match || (match.kind === 'practice' ? peer.claims.issuer !== 'iva-realtime-practice' : peer.claims.issuer !== 'iva-platform') || match.rosterHash !== peer.claims.rosterHash || match.roomId !== peer.claims.roomId ||
+      match.rulesVersion !== peer.claims.rulesVersion || match.contentVersion !== peer.claims.contentVersion ||
+      !match.roster.some(p => p.participantId === peer.claims.participantId && p.playerId === peer.claims.playerId && p.controller === 'human') ||
+      match.phase === 'abandoned' || match.expiresAt < Date.now()) throw new Error('AUTH_REQUIRED');
     if (!await this.store.call<boolean>('checkAdmission', peer.claims.admissionId, peer.claims.playerId)) throw new Error('AUTH_REQUIRED');
     await this.store.call('consumeTicket', peer.claims.ticketId, peer.claims.expiresAt);
-    await this.locked(room, async () => {
-      if (this.draining || this.closed) throw new Error('SERVER_BUSY');
-      if (room.failed) throw new Error('SERVER_UNAVAILABLE');
-      room.peers.set(peer.id, peer); const control = room.stored.controls[peer.claims.participantId];
-      room.stored.lastHumanAt = Date.now(); room.stored.expiresAt = Date.now() + LIMITS.resumeForMs;
-      if (!control.connectionId) { control.generation++; control.connectionId = peer.id; control.lastActivity = Date.now(); control.lastInputAt = 0; control.inputSeq = -1; control.consumed = -1; control.temporaryBot = false; }
-      if (['paused', 'ready', 'recovering'].includes(room.stored.phase)) {
-        room.stored.phase = 'running'; room.stored.pausedAt = null; room.stored.pauseReason = null; room.stored.countdownUntil = Date.now() + 3000;
-        room.nextTickAt = performance.now();
+    await this.inPool(async () => {
+      const resident = this.rooms.get(id);
+      if (resident) {
+        const attached = await this.locked(resident, async () => {
+          if (this.rooms.get(id) !== resident) return false;
+          await this.attach(resident, peer); return true;
+        });
+        if (attached) { this.returnQueue.delete(id); return; }
       }
-      await this.persist(room, { type: 'connect', participantId: peer.claims.participantId, generation: control.generation, controller: control.connectionId === peer.id });
-      peer.send({ type: 'hello', protocolVersion: 1, matchId: room.stored.matchId, participantId: peer.claims.participantId,
-        epoch: room.stored.epoch, controllerGeneration: control.generation, controlling: control.connectionId === peer.id,
-        rulesVersion: room.stored.rulesVersion, contentVersion: room.stored.contentVersion, artifactId: room.stored.manifest.runtime, contentId: room.stored.manifest.client,
-        phase: room.stored.phase, resumeUntil: room.stored.expiresAt, countdownUntil: room.stored.countdownUntil });
-      this.full(room, peer);
+      if (this.draining || this.closed) throw new Error('SERVER_BUSY');
+      const saved = await this.store.call<StoredMatch | null>('get', id);
+      if (!saved || saved.phase === 'abandoned' || saved.expiresAt <= Date.now()) { this.returnQueue.delete(id); throw new Error('AUTH_REQUIRED'); }
+      this.pruneReturns();
+      const head = this.returnQueue.keys().next().value;
+      if ((head && head !== id) || !this.capacity(saved).ok) {
+        this.returnQueue.set(id, Date.now());
+        throw new StartWaitingError({ reason: 'capacity', queuePosition: [...this.returnQueue.keys()].indexOf(id) + 1, retryAt: Date.now() + 1000 });
+      }
+      const acquired = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner);
+      const worker = this.worker(acquired.manifest.runtime);
+      const result = await worker.call<SimulationResult>('load', acquired.world);
+      const restored = this.room(acquired, worker, result);
+      this.rooms.set(id, restored); this.returnQueue.delete(id);
+      await this.locked(restored, () => this.attach(restored, peer));
     });
+  }
+  private async attach(room: Room, peer: Peer): Promise<void> {
+    if (this.draining || this.closed) throw new Error('SERVER_BUSY');
+    if (room.failed) throw new Error('SERVER_UNAVAILABLE');
+    if (room.stored.phase === 'abandoned' || room.stored.expiresAt <= Date.now()) throw new Error('AUTH_REQUIRED');
+    room.peers.set(peer.id, peer); const control = room.stored.controls[peer.claims.participantId];
+    room.stored.lastHumanAt = Date.now(); room.stored.expiresAt = Date.now() + LIMITS.resumeForMs;
+    if (!control.connectionId) { control.generation++; control.connectionId = peer.id; control.lastActivity = Date.now(); control.lastInputAt = 0; control.inputSeq = -1; control.consumed = -1; control.temporaryBot = false; }
+    if (['paused', 'ready', 'recovering'].includes(room.stored.phase)) {
+      room.stored.phase = 'running'; room.stored.pausedAt = null; room.stored.pauseReason = null; room.stored.countdownUntil = Date.now() + 3000;
+      room.nextTickAt = performance.now();
+    }
+    await this.persist(room, { type: 'connect', participantId: peer.claims.participantId, generation: control.generation, controller: control.connectionId === peer.id });
+    peer.send({ type: 'hello', protocolVersion: 1, matchId: room.stored.matchId, participantId: peer.claims.participantId,
+      epoch: room.stored.epoch, controllerGeneration: control.generation, controlling: control.connectionId === peer.id,
+      rulesVersion: room.stored.rulesVersion, contentVersion: room.stored.contentVersion, artifactId: room.stored.manifest.runtime, contentId: room.stored.manifest.client,
+      phase: room.stored.phase, resumeUntil: room.stored.expiresAt, countdownUntil: room.stored.countdownUntil });
+    this.full(room, peer);
   }
   disconnect(peer: Peer): void {
     if (this.closed) return;
     const room = this.rooms.get(peer.claims.matchId); if (!room) return;
     room.peers.delete(peer.id);
     void this.locked(room, async () => {
-      if (room.failed) return;
+      if (room.failed || this.rooms.get(peer.claims.matchId) !== room) return;
       const control = room.stored.controls[peer.claims.participantId];
       if (control.connectionId === peer.id) { control.connectionId = null; delete room.inputs[peer.claims.participantId]; await this.persist(room, { type: 'disconnect', participantId: peer.claims.participantId }); }
     }).catch(error => this.failRoom(room, error, 'disconnect'));
@@ -415,6 +460,10 @@ export class RealtimeRuntime {
   private schedule(): void {
     if (this.draining || this.closed) return;
     const now = performance.now();
+    if (now >= this.nextExpiryAt && !this.expiring) {
+      this.nextExpiryAt = now + 5000; this.expiring = true;
+      void this.store.call('expireSaved', this.leaseOwner).catch(() => { this.samples.storageFailures++; }).finally(() => { this.expiring = false; });
+    }
     if (this.queuedStarts.length && now >= this.nextAdmissionAt) {
       this.nextAdmissionAt = now + 1000;
       void this.pumpStarts().catch(() => { this.samples.admissionFailures++; });
@@ -454,7 +503,7 @@ export class RealtimeRuntime {
     const lastSignal = Math.max(room.stored.lastHumanAt, ...[...room.peers.values()].map(peer => peer.lastSeen));
     room.stored.lastHumanAt = lastSignal;
     if (present.length) room.stored.expiresAt = lastSignal + LIMITS.resumeForMs;
-    if (room.stored.phase === 'running' && !present.length && now - room.stored.lastHumanAt >= LIMITS.pauseAfterMs) {
+    if (['running', 'ready'].includes(room.stored.phase) && !present.length && now - lastSignal >= LIMITS.pauseAfterMs) {
       room.stored.phase = 'paused'; room.stored.pausedAt = now; room.stored.pauseReason = 'NO_HUMANS'; await this.persist(room, { type: 'emptyPause' });
       for (const peer of room.peers.values()) peer.send({ type: 'phaseChanged', ...this.envelope(room, peer), phase: 'paused', reason: 'NO_HUMANS' });
     }
@@ -466,6 +515,14 @@ export class RealtimeRuntime {
     if (room.stored.expiresAt < now && ['finished', 'abandoned'].includes(room.stored.phase)) {
       for (const peer of room.peers.values()) peer.close(1000, 'MATCH_CLOSED');
       await room.worker.call('drop', room.stored.matchId); this.rooms.delete(room.stored.matchId); return;
+    }
+    if (['paused', 'finished'].includes(room.stored.phase) && !present.length && now - lastSignal >= LIMITS.pauseAfterMs && room.stored.expiresAt >= now) {
+      for (const peer of room.peers.values()) peer.close(1013, 'ROOM_PAUSED');
+      if (!room.peers.size) {
+        await room.worker.call('drop', room.stored.matchId);
+        await this.store.call('release', this.leaseOwner, room.stored.matchId, room.stored.ownerEpoch);
+        this.rooms.delete(room.stored.matchId); return;
+      }
     }
     for (const peer of room.peers.values()) {
       if (now - peer.lastAdmissionCheck >= 60_000) {
@@ -540,11 +597,11 @@ export class RealtimeRuntime {
     this.samples.storageFailures++; room.stored.phase = 'failed-recoverable'; room.nextTickAt = Number.POSITIVE_INFINITY;
     for (const peer of room.peers.values()) peer.close(1011, 'RECOVERY_REQUIRED');
   }
-  view(matchId: string, playerId: string): unknown {
-    const room = this.rooms.get(matchId); const match = room?.published.match;
+  view(matchId: string, playerId: string, saved?: StoredMatch): unknown {
+    const room = this.rooms.get(matchId); const match = room?.published.match ?? saved;
     const participant = match?.roster.find(p => p.playerId === playerId);
-    if (!room || !match || !participant) throw new Error('MATCH_UNAVAILABLE');
-    return { kind: 'realtime', gameId: 'forpost', matchId, route: this.route(match), phase: room.failed ? 'failed-recoverable' : match.phase,
+    if (!match || !participant) throw new Error('MATCH_UNAVAILABLE');
+    return { kind: 'realtime', gameId: 'forpost', matchId, route: this.route(match), phase: room?.failed ? 'failed-recoverable' : match.phase,
       participantId: participant.participantId, finished: match.phase === 'finished', outcome: match.outcome,
       resumeUntil: match.expiresAt, rulesVersion: match.rulesVersion, contentVersion: match.contentVersion };
   }
@@ -555,7 +612,7 @@ export class RealtimeRuntime {
       journalAgeP99Ms: this.journalAgeTiming.p99(), snapshotAgeMs: Math.max(0, ...active.map(room => now - room.publishedAt)), snapshotAgeP99Ms: this.snapshotAgeTiming.p99() };
     return { ok: !this.draining && this.samples.storageFailures === 0, service: 'iva-realtime', protocolVersion: 1, artifactId: this.options.artifactId, contentId: this.options.contentId, buildRevision: this.options.buildRevision ?? 'unknown',
     rooms: this.rooms.size, capacity: Math.min(this.options.maxRooms, this.options.capacityProfile?.maxRooms ?? 1), configuredCapacity: this.options.maxRooms, draining: this.draining,
-    admission: { mode: this.options.capacityProfile?.source ?? 'conservative', waiting: this.queuedStarts.length,
+    admission: { mode: this.options.capacityProfile?.source ?? 'conservative', waiting: this.queuedStarts.length, waitingReturns: this.returnQueue.size,
       reason: this.lastCapacityDecision?.reason ?? 'READY', reservationTtlMs: LIMITS.reservationMs,
       resources: this.options.resourceSample?.() ?? this.resourceProbe.sample() }, metrics: { ...this.samples, ...ages, resyncReasons: { ...this.resyncReasons },
       roomFailureReasons: { ...this.roomFailureReasons }, roomFailureStages: { ...this.roomFailureStages },
@@ -574,24 +631,29 @@ export class RealtimeRuntime {
     startQueue: this.queuedStarts.map((start, index) => ({ startId: start.startId, position: index + 1, reservedUntil: start.reservedUntil })) };
   }
   async abandon(matchId: string, ownerHash: string): Promise<void> {
-    const room = this.rooms.get(matchId);
-    if (!room) {
-      const saved = await this.store.call<StoredMatch | null>('get', matchId);
-      if (saved?.kind === 'practice' && saved.ownerHash === ownerHash && ['abandoned', 'finished'].includes(saved.phase)) return;
-      throw new Error('MATCH_UNAVAILABLE');
-    }
-    if (room.stored.kind !== 'practice' || room.stored.ownerHash !== ownerHash) throw new Error('MATCH_UNAVAILABLE');
-    await this.locked(room, async () => {
-      if (room.failed) throw new Error('SERVER_UNAVAILABLE');
-      if (room.stored.phase !== 'finished') { room.stored.phase = 'abandoned'; room.stored.outcome = null; room.stored.pendingOutcome = null; }
-      room.stored.expiresAt = Date.now();
-      await this.persist(room, { type: 'practiceAbandoned' });
-      for (const peer of room.peers.values()) { this.full(room, peer); peer.close(1000, 'MATCH_CLOSED'); }
-      await room.worker.call('drop', room.stored.matchId); this.rooms.delete(room.stored.matchId);
+    await this.inPool(async () => {
+      const room = this.rooms.get(matchId);
+      if (room) {
+        const abandoned = await this.locked(room, async () => {
+          if (this.rooms.get(matchId) !== room) return false;
+          if (room.stored.kind !== 'practice' || room.stored.ownerHash !== ownerHash) throw new Error('MATCH_UNAVAILABLE');
+          if (room.failed) throw new Error('SERVER_UNAVAILABLE');
+          if (room.stored.phase !== 'finished') { room.stored.phase = 'abandoned'; room.stored.outcome = null; room.stored.pendingOutcome = null; }
+          room.stored.expiresAt = Date.now();
+          await this.persist(room, { type: 'practiceAbandoned' });
+          for (const peer of room.peers.values()) { this.full(room, peer); peer.close(1000, 'MATCH_CLOSED'); }
+          await room.worker.call('drop', matchId); this.rooms.delete(matchId);
+          return true;
+        });
+        if (abandoned) return;
+      }
+      await this.store.call('finishSaved', matchId, this.leaseOwner, ownerHash);
+      this.returnQueue.delete(matchId);
     });
   }
   async drain(): Promise<void> {
     this.draining = true;
+    await this.poolTail;
     if (this.admitting) await this.admitting.catch(() => {});
     await Promise.allSettled([...this.creating.values()]);
     const failures: unknown[] = [];

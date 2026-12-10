@@ -19,7 +19,7 @@ checkpoint.worker.on('exit', () => { if (!closing) checkpointFailed = true; });
 try { checkpointStatus = await checkpoint.call<CheckpointStatus>('status'); }
 catch (error) { await checkpoint.stop(); store.close(); throw error; }
 const queueTiming = new TimingHistogram();
-const reads = new Set(['status', 'list', 'compatibilityManifests', 'get', 'byStart', 'starts', 'receipt', 'checkAdmission', 'outbox']);
+const reads = new Set(['status', 'list', 'restorableIds', 'compatibilityManifests', 'get', 'byStart', 'starts', 'receipt', 'checkAdmission', 'outbox']);
 const guard = () => { if (checkpointFailed) throw new Error('CHECKPOINT_UNAVAILABLE'); assertCheckpointBudget(checkpointStatus, path); };
 async function close() {
   closing = true;
@@ -33,6 +33,9 @@ const queue = new StoreQueue(message => {
     switch (message.op) {
       case 'status': value = store.status(); break;
       case 'list': value = store.list(); break;
+      case 'restorableIds': value = store.restorableIds(); break;
+      case 'finishSaved': value = store.finishSaved(a[0] as string, a[1] as string, a[2] as string | null); break;
+      case 'expireSaved': value = store.expireSaved(a[0] as string); break;
       case 'compatibilityManifests': value = store.compatibilityManifests(); break;
       case 'get': value = store.get(a[0] as string); break;
       case 'byStart': value = store.byStart(a[0] as string); break;
@@ -49,7 +52,7 @@ const queue = new StoreQueue(message => {
       case 'admission': value = store.admission(a[0] as string, a[1] as string, a[2] as number); break;
       case 'checkAdmission': value = store.checkAdmission(a[0] as string, a[1] as string); break;
       case 'revoke': value = store.revoke(a[0] as string); break;
-      case 'release': value = store.release(a[0] as string); break;
+      case 'release': value = store.release(a[0] as string, a[1] as string | undefined, a[2] as number | undefined); break;
       case 'outbox': value = store.outbox(); break;
       case 'delivered': value = store.delivered(a[0] as string, a[1] as string); break;
       case 'close': value = close(); break;

@@ -1,7 +1,7 @@
 import type { Action, ActionResult, BotLevel, Input, MapId, Tool, Weapon, WorldView } from '../core/types'
 import { predictFighter, type PendingInput, type PredictedFighter } from './prediction'
 
-export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'paused' | 'spectating' | 'error'
+export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'waiting' | 'paused' | 'spectating' | 'error'
 export interface PracticeOptions { mapId: MapId; teamSize: 1 | 2 | 3; mode: 'training' | 'tutorial'; displayName: string; botLevel: BotLevel; weapon: Weapon; tool: Tool }
 export interface JoinInfo { matchId: string; participantId: string; ticket: string; websocketPath: string; protocolVersion: number; route?: string }
 export interface SessionClient {
@@ -52,7 +52,8 @@ export class OnlineSession implements SessionClient {
   private predicted: PredictedFighter | null = null
   private predictionLife = ''
   private retries = 0
-  constructor(private info: JoinInfo, private renew: () => Promise<JoinInfo>, private onView: (view: WorldView) => void, private onStatus: (status: ConnectionState, code?: string) => void, private onInputReset: () => void = () => {}) { this.connect() }
+  private waitingPosition: number | null = null
+  constructor(private info: JoinInfo, private renew: () => Promise<JoinInfo>, private onView: (view: WorldView) => void, private onStatus: (status: ConnectionState, code?: string, position?: number) => void, private onInputReset: () => void = () => {}) { this.connect() }
   private send(value: unknown): void { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(value)) }
   private envelope(type: string): Record<string, unknown> { return { type, protocolVersion: 1, matchId: this.info.matchId, epoch: this.epoch, controllerGeneration: this.generation } }
   private readPhase(value: unknown): void {
@@ -79,7 +80,8 @@ export class OnlineSession implements SessionClient {
   }
   private scheduleReconnect(code?: string, immediate = false): void {
     if (this.closed || this.reconnectTimer || this.renewing) return
-    this.onStatus('reconnecting', code); this.retries++
+    if (this.waitingPosition === null) this.onStatus('reconnecting', code)
+    this.retries++
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       if (this.closed) return
@@ -92,7 +94,7 @@ export class OnlineSession implements SessionClient {
         this.renewing = false
         if (this.closed) return
         const failure = error instanceof Error ? error : new Error('NETWORK')
-        if (TERMINAL_RENEW_ERRORS.has(failure.message)) { this.rejectPending(failure); this.onStatus('error', failure.message) }
+        if (TERMINAL_RENEW_ERRORS.has(failure.message)) { this.waitingPosition = null; this.rejectPending(failure); this.onStatus('error', failure.message) }
         else this.scheduleReconnect(failure.message)
       })
     }, immediate ? 0 : Math.min(500 * this.retries, 5000))
@@ -100,7 +102,7 @@ export class OnlineSession implements SessionClient {
   private connect(): void {
     if (this.closed) return
     this.hostPhase = 'loading'
-    this.onStatus(this.retries ? 'reconnecting' : 'connecting')
+    if (this.waitingPosition === null) this.onStatus(this.retries ? 'reconnecting' : 'connecting')
     const url = new URL(this.info.websocketPath, location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(url, 'iva-realtime-v1'); this.socket = socket
     socket.onopen = () => { if (!this.closed && this.socket === socket) this.send({ type: 'authenticate', ticket: this.info.ticket }) }
@@ -109,6 +111,7 @@ export class OnlineSession implements SessionClient {
       let message: Record<string, unknown>
       try { message = JSON.parse(String(event.data)) as Record<string, unknown> } catch { return }
       if (message.type === 'hello') {
+        this.waitingPosition = null
         this.epoch = Number(message.epoch); this.generation = Number(message.controllerGeneration); this.connected = true; this.retries = 0
         this.controlling = message.controlling === true; this.sequence = 0; this.baselines.clear(); this.inputHistory = []; this.predicted = null
         this.onInputReset()
@@ -138,6 +141,12 @@ export class OnlineSession implements SessionClient {
       if (message.type === 'controlChanged') { const generation = Number(message.controllerGeneration); if (generation !== this.generation) this.onInputReset(); this.generation = generation; this.sequence = 0; this.inputHistory = []; this.predicted = null; this.controlling = message.controlling === true; this.reportStatus(); this.pausePending(); this.replayPending() }
       if (message.type === 'error') {
         const code = String(message.code ?? 'NETWORK')
+        const waiting = message.waiting as { reason?: unknown; queuePosition?: unknown } | undefined
+        if (!this.connected && code === 'SERVER_BUSY' && waiting?.reason === 'capacity' && typeof waiting.queuePosition === 'number' && Number.isSafeInteger(waiting.queuePosition) && waiting.queuePosition > 0) {
+          this.waitingPosition = waiting.queuePosition
+          this.onStatus('waiting', undefined, waiting.queuePosition)
+          return
+        }
         if (code === 'MATCH_PAUSED' && this.hostPhase !== 'finished' && this.hostPhase !== 'abandoned') this.readPhase('paused')
         if (this.connected) this.reportStatus(code); else this.onStatus('error', code)
       }
@@ -148,7 +157,7 @@ export class OnlineSession implements SessionClient {
       this.disconnect()
       this.scheduleReconnect()
     }
-    socket.onerror = () => { if (!this.closed && this.socket === socket) this.onStatus('reconnecting') }
+    socket.onerror = () => { if (!this.closed && this.socket === socket && this.waitingPosition === null) this.onStatus('reconnecting') }
   }
   private disconnect(): void {
     this.socket = null; this.connected = false; this.controlling = false

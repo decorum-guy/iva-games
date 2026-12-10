@@ -86,6 +86,36 @@ describe('durable acceptance and fenced ownership', () => {
       expect(() => first.commit({ match: original, leaseOwner: 'owner-1', journal: {}, receipts: [] })).toThrow('LEASE_LOST');
     } finally { second.close(); first.close(); }
   });
+  it('parks one lease, fences stale writers and gives each expired archived match one durable outcome', () => {
+    const { path } = database(), store = new RealtimeStore(path);
+    try {
+      const match = { ...fixture(), expiresAt: Date.now() - 1 };
+      const other = { ...fixture(), matchId: 'other', startId: 'other-start' };
+      store.create(match, 'first'); store.create(other, 'first');
+      expect(() => store.release('first', match.matchId, match.ownerEpoch + 1)).toThrow('LEASE_LOST');
+      store.expireSaved('second');
+      expect(store.outbox()).toHaveLength(0);
+      store.release('first', match.matchId, match.ownerEpoch);
+      expect(() => store.commit({ match: { ...match, journalSeq: 1 }, leaseOwner: 'first', journal: {}, receipts: [] })).toThrow('LEASE_LOST');
+      expect(() => store.acquire(other.matchId, 'second')).toThrow('MATCH_OWNED');
+      store.expireSaved('second'); store.expireSaved('second');
+      expect(store.get(match.matchId)).toMatchObject({ phase: 'abandoned', worldHash: match.worldHash, journalSeq: 1 });
+      expect(store.outbox()).toHaveLength(1);
+      expect(store.restorableIds()).toEqual([other.matchId]);
+    } finally { store.close(); }
+  });
+  it('lets only the practice owner discard an archived game before expiry, including retries', () => {
+    const { path } = database(), store = new RealtimeStore(path);
+    try {
+      const match = fixture(); store.create(match, 'first'); store.release('first', match.matchId, match.ownerEpoch);
+      expect(() => store.finishSaved(match.matchId, 'second', 'another-owner')).toThrow('MATCH_UNAVAILABLE');
+      expect(() => store.finishSaved(match.matchId, 'second', null)).toThrow('MATCH_UNAVAILABLE');
+      store.finishSaved(match.matchId, 'second', match.ownerHash);
+      store.finishSaved(match.matchId, 'second', match.ownerHash);
+      expect(store.get(match.matchId)).toMatchObject({ phase: 'abandoned', worldHash: match.worldHash, journalSeq: 1, outcome: null });
+      expect(store.outbox()).toHaveLength(0);
+    } finally { store.close(); }
+  });
   it('rejects corrupted durable state and revoked admissions', () => {
     const { path } = database(), store = new RealtimeStore(path);
     try {

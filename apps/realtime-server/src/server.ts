@@ -141,7 +141,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
         }
         const matchPath = path.match(/^\/internal\/realtime\/v1\/matches\/([\w-]+)\/(status|view|admission|result-ack)$/);
         if (matchPath) {
-          const match = runtime.get(matchPath[1]) ?? await runtime.store.call<StoredMatch | null>('get', matchPath[1]);
+          const match = await runtime.saved(matchPath[1]);
           if (!match || match.kind !== 'account') throw new Error('MATCH_UNAVAILABLE');
           if (matchPath[2] === 'status') { send(response, 200, { finished: ['finished', 'abandoned'].includes(match.phase), outcome: match.outcome }); return; }
           if (matchPath[2] === 'result-ack') {
@@ -149,7 +149,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
             await runtime.store.call('delivered', input.resultId, match.matchId); send(response, 200, { ok: true }); return;
           }
           if (typeof input.playerId !== 'string') throw new Error('AUTH_REQUIRED');
-          if (matchPath[2] === 'view') { send(response, 200, runtime.view(match.matchId, input.playerId)); return; }
+          if (matchPath[2] === 'view') { send(response, 200, runtime.view(match.matchId, input.playerId, match)); return; }
           if (typeof input.admissionId !== 'string' || input.admissionId.length > 128) throw new Error('AUTH_REQUIRED');
           const claims = admission(match, input.playerId, input.admissionId, keyId, 'iva-platform');
           await runtime.store.call('admission', input.admissionId, input.playerId, Date.now() + 65_000);
@@ -191,7 +191,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
         }
         const ticketMatch = path.match(/^\/api\/realtime\/v1\/practice\/([\w-]+)\/ticket$/);
         if (ticketMatch) {
-          const match = runtime.get(ticketMatch[1]); if (!match) throw new Error('MATCH_UNAVAILABLE');
+          const match = await runtime.saved(ticketMatch[1]); if (!match) throw new Error('MATCH_UNAVAILABLE');
           const ticket = await practiceTicket(match, ownerHash); renewOwnership(); send(response, 200, ticket); return;
         }
         const abandonMatch = path.match(/^\/api\/realtime\/v1\/practice\/([\w-]+)\/abandon$/);
@@ -255,7 +255,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
         if (message.type === 'input' && --inputTokens < 0 || ['action', 'claimControl', 'resync'].includes(message.type) && --actionTokens < 0) throw new Error('RATE_LIMITED');
         await runtime.message(peer, message);
       } catch (error) {
-        const code = safeError(error); sendWs({ type: 'error', code });
+        const code = safeError(error); sendWs({ type: 'error', code, ...(error instanceof StartWaitingError ? { waiting: error.waiting } : {}) });
         if (!peer || ['AUTH_REQUIRED', 'INVALID_MESSAGE', 'RATE_LIMITED'].includes(code)) ws.close(4001, code);
       }
     })(); });

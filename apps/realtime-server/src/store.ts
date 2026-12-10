@@ -46,6 +46,7 @@ export class RealtimeStore {
         lease_owner TEXT NOT NULL, lease_until INTEGER NOT NULL, journal_seq INTEGER NOT NULL,
         expires_at INTEGER NOT NULL, phase TEXT NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS rt_matches_expiry ON rt_matches(phase, expires_at);
       CREATE TABLE IF NOT EXISTS rt_journal (
         match_id TEXT NOT NULL REFERENCES rt_matches(match_id), seq INTEGER NOT NULL,
         tick INTEGER NOT NULL, record_json TEXT NOT NULL, world_hash TEXT NOT NULL,
@@ -123,6 +124,28 @@ export class RealtimeStore {
   }
   status() { return { journalMode: this.db.pragma('journal_mode', { simple: true }), synchronous: this.db.pragma('synchronous', { simple: true }), integrity: this.db.pragma('quick_check', { simple: true }) }; }
   list(): StoredMatch[] { return (this.statement("SELECT record_json FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')").all(Date.now()) as {record_json: string}[]).map(r => JSON.parse(r.record_json) as StoredMatch); }
+  restorableIds(): string[] {
+    return (this.statement("SELECT match_id FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')").all(Date.now()) as {match_id: string}[]).map(row => row.match_id);
+  }
+  finishSaved(matchId: string, leaseOwner: string, ownerHash: string | null, now = Date.now()): void {
+    this.db.transaction(() => {
+      const saved = this.get(matchId);
+      if (!saved || ownerHash !== null && (saved.kind !== 'practice' || saved.ownerHash !== ownerHash)) throw new Error('MATCH_UNAVAILABLE');
+      if (['finished', 'abandoned'].includes(saved.phase)) return;
+      if (saved.phase !== 'paused' || ownerHash === null && saved.expiresAt > now) throw new Error('MATCH_UNAVAILABLE');
+      const match = this.acquire(matchId, leaseOwner, now);
+      const outcome = ownerHash === null ? { resultId: 'abandoned:' + matchId, kind: 'abandoned', winner: null } : null;
+      match.phase = 'abandoned'; match.pendingOutcome = null; match.outcome = outcome; match.expiresAt = now; match.journalSeq++;
+      this.writeCommit({ match, leaseOwner, journal: { type: ownerHash === null ? 'abandoned' : 'practiceAbandoned' }, receipts: [],
+        ...(outcome ? { result: { resultId: outcome.resultId, outcome } } : {}) });
+      this.release(leaseOwner, matchId, match.ownerEpoch);
+    }).immediate();
+  }
+  expireSaved(leaseOwner: string): void {
+    const now = Date.now();
+    const ids = this.statement("SELECT match_id FROM rt_matches WHERE phase='paused' AND expires_at<=? AND lease_until<=? LIMIT 32").all(now, now) as {match_id: string}[];
+    for (const {match_id} of ids) this.finishSaved(match_id, leaseOwner, null, now);
+  }
   compatibilityManifests(): unknown[] {
     return (this.statement("SELECT DISTINCT json_extract(record_json,'$.manifest') AS manifest FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')")
       .all(Date.now()) as { manifest: string }[]).map(row => JSON.parse(row.manifest) as unknown);
@@ -256,7 +279,10 @@ export class RealtimeStore {
     return !!this.statement('SELECT 1 FROM rt_admissions WHERE admission_id=? AND player_id=? AND revoked=0 AND expires_at>?').get(admissionId, playerId, Date.now());
   }
   revoke(admissionId: string): void { this.statement('UPDATE rt_admissions SET revoked=1 WHERE admission_id=?').run(admissionId); }
-  release(leaseOwner: string): void { this.statement('UPDATE rt_matches SET lease_until=0 WHERE lease_owner=?').run(leaseOwner); }
+  release(leaseOwner: string, matchId?: string, ownerEpoch?: number): void {
+    if (matchId === undefined) { this.statement("UPDATE rt_matches SET lease_owner='',lease_until=0 WHERE lease_owner=?").run(leaseOwner); return; }
+    if (this.statement("UPDATE rt_matches SET lease_owner='',lease_until=0 WHERE match_id=? AND lease_owner=? AND owner_epoch=?").run(matchId, leaseOwner, ownerEpoch).changes !== 1) throw new Error('LEASE_LOST');
+  }
   outbox() { return this.statement('SELECT result_id,match_id,payload_json FROM rt_outbox WHERE delivered_at IS NULL').all(); }
   delivered(resultId: string, matchId: string) { this.statement('UPDATE rt_outbox SET delivered_at=COALESCE(delivered_at,?) WHERE result_id=? AND match_id=?').run(Date.now(), resultId, matchId); }
   close(): void { this.db.pragma('wal_checkpoint(TRUNCATE)'); this.db.close(); }

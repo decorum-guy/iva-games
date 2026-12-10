@@ -449,6 +449,8 @@ test('clean guest joins the copied link and both regain control after an empty-r
   test.setTimeout(120_000)
   const guestContext = await browser.newContext({ baseURL: origin })
   const guest = await guestContext.newPage()
+  const thirdContext = await browser.newContext({ baseURL: origin })
+  const third = await thirdContext.newPage(), independentView = observeView(third)
   async function observeConnection(client: Page) {
     const latest = observeView(client)
     let disconnect: (() => void) | undefined
@@ -501,8 +503,26 @@ test('clean guest joins the copied link and both regain control after an empty-r
       const query = store.prepare('SELECT record_json FROM rt_matches WHERE match_id=?')
       const stored = () => JSON.parse(query.get(matchId)!.record_json as string)
       await expect.poll(() => stored().pauseReason, { timeout: 25_000 }).toBe('NO_HUMANS')
-      const pausedTick = stored().tick
+      const pausedTick = stored().tick, savedHash = stored().worldHash
+      const liveHealth = async () => (await third.request.get('/api/realtime/v1/health')).json()
+      await expect.poll(async () => (await liveHealth()).rooms).toBe(0)
+      await third.goto('/play/forpost/')
+      await third.getByRole('button', { name: 'Начать тренировку', exact: true }).click()
+      await expect.poll(() => independentView()?.tick ?? 0).toBeGreaterThan(0)
+      expect(independentView()!.matchId).not.toBe(matchId)
+      expect((await liveHealth()).capacity).toBe(1)
       await Promise.all([context.setOffline(false), guestContext.setOffline(false)])
+      for (const returning of [guest, page]) {
+        await expect(returning.getByText('Ваше место в очереди — 1.', { exact: false })).toBeVisible({ timeout: 15_000 })
+        await expect(returning.locator('.fp-mode-switch')).toBeDisabled()
+      }
+      const occupied = await liveHealth()
+      expect(occupied.rooms).toBe(1); expect(occupied.admission.waitingReturns).toBe(1)
+      expect(stored()).toMatchObject({ tick: pausedTick, worldHash: savedHash, phase: 'paused' })
+      await third.locator('.fp-mode-switch').click()
+      await expect.poll(() => independentView()?.participants.find(p => p.id === independentView()?.you)?.mode).toBe('tactics')
+      await thirdContext.close()
+
       for (const [client, wire, seat] of [[guest, guestWire, guestSeat], [page, ownerWire, ownerSeat]] as const) {
         await expect.poll(() => wire.latest()?.tick ?? 0, { timeout: 20_000 }).toBeGreaterThan(pausedTick)
         expect(wire.latest()!.matchId).toBe(matchId); expect(wire.latest()!.you).toBe(seat)
@@ -513,7 +533,7 @@ test('clean guest joins the copied link and both regain control after an empty-r
         await mode.click()
         await expect.poll(() => wire.latest()?.participants.find(p => p.id === seat)?.mode).toBe('fighter')
       }
-      console.log(JSON.stringify({ buildRevision, artifactId, contentId, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', resumedWithBothCommands: true }))
+      console.log(JSON.stringify({ buildRevision, artifactId, contentId, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', savedSlotReleased: true, independentMatchPlayed: true, sharedReturningPosition: 1, resumedWithBothCommands: true }))
     } finally { store.close() }
-  } finally { await guestContext.close() }
+  } finally { await Promise.all([thirdContext.close(), guestContext.close()]) }
 })
