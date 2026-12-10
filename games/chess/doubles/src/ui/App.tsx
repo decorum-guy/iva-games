@@ -352,7 +352,7 @@ export function App() {
       {active && <span className="db-linked">{t('Живых пар', 'Living pairs')} · {pairs.length}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={activePair ? {from:activePair.white,to:activePair.black} : undefined} accent={highlight} danger={!showDeal && inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={!showDeal && last ? [last.move.from, last.move.to] : []} motion={showDeal ? [] : motion} onPick={pick} onFail={() => change('three', false)}/>}

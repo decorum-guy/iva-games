@@ -19,7 +19,7 @@ export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
-  link?: { from: number; to: number }
+  link?: { from: number; to: number }; badgeTags?: boolean
   danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void
 }

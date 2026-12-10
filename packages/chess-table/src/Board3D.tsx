@@ -37,9 +37,17 @@ function texture(props: BoardProps, tile: number) {
       ctx.save()
       ctx.translate(x + (props.flipped ? 30 * factor : tile - 30 * factor), y + (props.flipped ? 30 * factor : tile - 30 * factor))
       if (props.flipped) ctx.rotate(Math.PI)
-      ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
-      ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
-      ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      if (props.badgeTags) {
+        ctx.beginPath(); ctx.arc(0, 0, 33 * factor, 0, Math.PI * 2)
+        ctx.fillStyle = colors.frame; ctx.fill()
+        ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
+        ctx.font = 'bold ' + 52 * factor + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
+      } else {
+        ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
+        ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      }
       ctx.restore()
     }
   }
@@ -198,7 +206,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
       camera.updateProjectionMatrix(); camera.updateMatrixWorld()
       group.rotation.y = p.flipped ? Math.PI : 0
-      const mapKey = String(p.flipped) + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
+      const mapKey = String(p.flipped) + String(!!p.badgeTags) + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
