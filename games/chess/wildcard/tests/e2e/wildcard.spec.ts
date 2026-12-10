@@ -173,6 +173,12 @@ test("hotseat hides the next hand until the recipient reveals it", async ({
 test("3D renderer mounts, draws and recovers to 2D on context loss", async ({
   page,
 }) => {
+  let releaseModel!: () => void;
+  const modelDownload = new Promise<void>(resolve => { releaseModel = resolve });
+  await page.route(url => url.pathname.endsWith("/assets/wildcard/atelier/pieces.glb"), async route => {
+    await modelDownload;
+    await route.continue();
+  });
   await page.addInitScript(() =>
     localStorage.setItem(
       "iva.wildcard.preferences.v1",
@@ -182,22 +188,28 @@ test("3D renderer mounts, draws and recovers to 2D on context loss", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "New game", exact: true }).click();
   await page.getByRole("button", { name: "Start game", exact: true }).click();
-  await expect(page.locator("canvas")).toBeVisible();
-  await expect
-    .poll(
-      () =>
-        page.locator("canvas").evaluate((c) => (c as HTMLCanvasElement).width),
-      { timeout: 20000 },
-    )
-    .toBeGreaterThan(100);
-  await page.waitForTimeout(500);
-  await page
-    .locator("canvas")
-    .evaluate((c) =>
-      c.dispatchEvent(new Event("webglcontextlost", { cancelable: true })),
-    );
+  const pawn = page.locator('.keyboard-board [data-square="e2"]');
+  try {
+    await pawn.click();
+    await expect(pawn).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('.wc-board-3d[data-model="sculpted"]')).toHaveCount(0);
+  } finally {
+    releaseModel();
+  }
+  const canvas = page.locator('.wc-board-3d[data-model="sculpted"] canvas');
+  await expect(canvas).toBeVisible({ timeout: 30000 });
+  await expect(pawn).toHaveAttribute("aria-selected", "true");
+  expect(await canvas.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const gl = (element as HTMLCanvasElement).getContext("webgl2");
+    const loss = gl?.getExtension("WEBGL_lose_context");
+    if (!loss || !gl || gl.drawingBufferWidth < 100 || gl.drawingBufferHeight < 100) return false;
+    if (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== element) return false;
+    loss.loseContext();
+    return true;
+  })).toBe(true);
   await expect(page.locator(".board-wrap>.wc-board-2d")).toBeVisible();
-  await cell(page, "e2");
+  await expect(page.locator('.board-wrap>.wc-board-2d [data-square="e2"]')).toHaveAttribute("aria-selected", "true");
   await cell(page, "e4");
   await expect
     .poll(() =>
