@@ -29,7 +29,6 @@ import type { RoomSession, RoomSnapshot } from "../online/protocol";
 import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
-import rookKnightEmblem from "./rook-knight.webp";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
@@ -760,7 +759,7 @@ export function App() {
             <div className="home-intro">
               <img
                 className="chimera-emblem"
-                src={rookKnightEmblem}
+                src="/assets/chimera/atelier/w-knight-rook.webp"
                 width={318}
                 height={366}
                 alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}

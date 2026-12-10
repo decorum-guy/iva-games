@@ -102,9 +102,9 @@ try {
       const flipped=game!=='impostor'
       await settle(p,targetSide,flipped)
       await choose3DSquare(p,to,game==='market'?.26:.02,touch)
-      await button(p,'Подтвердить').waitFor()
-      await button(p,'Подтвердить').click()
+      if (game === 'impostor') await button(p,'Подтвердить').click()
       await button(p,'Дальше').waitFor()
+      assert.equal(await button(p,'Подтвердить').count(),0)
       await shot('outcome')
       await p.waitForTimeout(380)
       await shot('settled')

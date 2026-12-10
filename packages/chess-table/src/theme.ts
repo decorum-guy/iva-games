@@ -4,7 +4,8 @@ export type Palette = {
   signal: string; target: string; targetEdge?: string; danger: string; key: string; fill: string
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
   inlay?: string
-  sculptures?: string | { url: string; units: 'squares' }
+  reflectionIntensity?: number
+  sculptures?: string | { url: string; units: 'squares'; exposure?: number }
   roughness: number
 }
 export type PieceStyle = { color: string; trim: string }

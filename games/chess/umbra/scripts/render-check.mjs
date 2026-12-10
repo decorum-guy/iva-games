@@ -14,7 +14,7 @@ for(const engine of ['chrome','webkit']){
    try{
     const p=await ctx.newPage(), button=name=>p.getByRole('button',{name,exact:true})
     await p.goto(address);await button('Обучение').click();await button('2D').click()
-    await p.locator('[data-square=a1]').click();await p.locator('[data-square=a4]').click();await p.getByRole('button',{name:/Подтвердить ход/}).click()
+    await p.locator('[data-square=a1]').click();await p.locator('[data-square=a4]').click()
     await button('Выбрать слой').click();await p.locator('[data-square=a4]').click()
     await button('Тень · Чёрные, ладья').waitFor()
     const pair=p.locator('[data-square=a4]')
