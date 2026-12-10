@@ -1,0 +1,36 @@
+import { RulesText, type RuleSection } from '@iva-games/chess-guide'
+import { ABILITIES, LEGACY_RULES_VERSION, PIECE_TYPES, energyBankSize, type RulesVersion } from '../core'
+import { abilityDescription, abilityName, pieceName, tr, type Language } from './i18n'
+
+export function OverdriveRules({ language, version }: { language: Language; version: RulesVersion }) {
+  const t = (ru: string, en: string) => tr(language, ru, en)
+  const bank = energyBankSize(version), full = bank * 2
+  const sections: RuleSection[] = [
+    { title: t('Как сделать ход', 'Taking a turn'), lines: [
+      t('Начинают белые, затем ходят синие. Выберите фигуру. Для обычного хода нажмите подсвеченную клетку. Для особого действия выберите режим и цель. У налёта и прикрытия нужно уточнить также вторую фигуру. Весь приём считается одним ходом.', 'White moves first, then Blue. Select a piece and choose a highlighted destination for an ordinary move. For a special action, select its power mode and target. Raid and Covered retreat also require a choice of piece. The entire action counts as one turn.'),
+      t('Ладья ходит по горизонтали или вертикали, слон по диагонали, ферзь в обоих направлениях по свободной линии. Конь прыгает буквой Г, король шагает на соседнюю безопасную клетку. Пешка ходит прямо, берёт по передней диагонали и с исходной позиции может пройти сразу две свободные клетки.', 'Rooks move along ranks and files, bishops along diagonals, and queens along either, with a clear path. Knights jump in an L shape and kings step to a safe adjacent square. Pawns move straight, capture diagonally forward and can advance two clear squares from their original starting position.'),
+    ]},
+    { title: t('За что дают энергию', 'Earning energy'), lines: [
+      version === LEGACY_RULES_VERSION
+        ? t('В этой сохранённой партии действуют две банки по 5 единиц. Начальный запас равен нулю. Каждое взятие даёт 1, каждый новый шах приносит ещё 2. Сверх 10 единиц накопить нельзя.', 'This saved game uses two banks of 5. Both sides start at zero. Each capture earns 1 and each new check earns another 2, up to 10 total.')
+        : t('У каждой стороны две банки по 3 единицы, в начале обе пусты. За взятие пешки получите 1, коня или слона 2, ладьи 3, ферзя 4. Новый шах даёт ещё 2. Например, взятие ладьи с новым шахом приносит до 5. Предел запаса равен 6.', 'Each side starts with two empty banks of 3. Capturing a pawn earns 1, a knight or bishop 2, a rook 3, and a queen 4. A new check earns another 2. A rook capture with a new check can earn 5. Capacity is 6.'),
+      t('За повторный шах при той же расстановке награда не начисляется. Сначала вы оплачиваете действие из имеющегося запаса, затем получаете награду. Обычный ход бесплатен.', 'The same checking layout earns its reward only once per side. Pay for an action with energy already stored, then collect any reward. Ordinary moves are free.'),
+    ]},
+    { title: t('Импульс и форсаж', 'Impulse and Overdrive'), lines: [
+      t('За ' + bank + ' энергии импульс позволяет один раз сыграть приём выбранной фигуры.', 'Spend ' + bank + ' energy on Impulse to use the selected piece’s ability once.'),
+      t('За ' + full + ' энергии включите форсаж одной фигуры. В этот ход она сразу делает обычный ход или приём. Включая ход активации, форма действует три ваших хода. Её приём в это время бесплатен. Если походить другой фигурой, один ход формы всё равно истечёт.', 'Spend ' + full + ' energy to put one piece into Overdrive. Immediately play an ordinary move or ability with that piece. The form lasts for three of your turns including activation, and its ability is free throughout. Moving another piece still uses one turn of the form.'),
+      t('Новая активация заменяет прежнюю форму вашей стороны. Усиленная пешка сохраняет форму при превращении. Если усиленную фигуру взяли, её форма заканчивается.', 'A new activation replaces your side’s previous form. An empowered pawn retains its form when promoted. Capturing an empowered piece ends its form.'),
+    ]},
+    ...PIECE_TYPES.map(type => ({ title: pieceName(type, language) + ' · ' + abilityName(ABILITIES[type], language), lines: [abilityDescription(ABILITIES[type], language, version)] })),
+    { title: t('Шах, рокировка и превращение', 'Check, castling and promotion'), lines: [
+      t('Королю нельзя остаться под шахом после полного действия. Когда соперник может оплатить приём или его фигура уже в форме, конь угрожает промежуточным клеткам доступного налёта, а слон — цели за одним заслоном. Проверяйте эти угрозы перед рокировкой и при уходе из шаха.', 'Your king must be safe after the complete action. If the opponent can pay for an ability or the relevant piece already has a form, a knight threatens the intermediate squares of an available raid and a bishop threatens through one screen. These threats matter when castling or escaping check.'),
+      t('Для рокировки король и ладья должны сохранять право первого хода, а путь между ними должен быть пуст. Король не может начать, пройти или закончить под шахом. Принудительный сдвиг фигуры также снимает право рокировки или двойного шага пешки. Взятие на проходе доступно только сразу после обычного двойного шага.', 'To castle, the king and rook must retain their castling rights, with a clear path between them. The king cannot start, pass through or end in check. Forced movement also removes castling or pawn double-step rights. En passant is available only immediately after an ordinary double pawn step.'),
+      t('Свою пешку у последней горизонтали превратите в ферзя, ладью, слона или коня. Если ваш приём привёл чужую пешку на её последнюю горизонталь, она сразу становится ферзём.', 'On the last rank, promote your pawn to a queen, rook, bishop or knight. If your action forces an enemy pawn onto its promotion rank, it becomes a queen.'),
+    ]},
+    { title: t('Чем заканчивается партия', 'Ending the game'), lines: [
+      t('Мат завершает партию, когда обычные ходы и доступные приёмы не могут спасти короля от шаха. Без шаха отсутствие законных ходов означает пат. Если на доске остались только короли, объявляется ничья. Игрок может сдаться, а соперники могут согласиться на ничью.', 'Checkmate wins when no ordinary move or affordable ability can save the king from check. With no check and no legal action it is stalemate. Bare kings draw. A player can resign and opponents can agree to a draw.'),
+      t('Третье повторение позиции или 50 ходов каждой стороны без взятия и без перемещения пешки позволяют заявить ничью. Пятое повторение или 75 таких ходов завершают партию автоматически. Энергия, формы и права хода участвуют в проверке повторения. Мат имеет приоритет.', 'Claim a draw on the third repetition or after 50 moves by each side without a capture or pawn movement. A fifth repetition or 75 such moves draws automatically. Energy, forms and move rights count when testing repetition. Checkmate takes priority.'),
+    ]},
+  ]
+  return <RulesText language={language} intro={t('Поставьте мат королю соперника. Взятия и новые шахи заряжают банки, из которых вы оплачиваете особые приёмы фигур.', 'Checkmate the opposing king. Captures and new checks fill the energy banks that power each piece’s special ability.')} sections={sections}/>
+}

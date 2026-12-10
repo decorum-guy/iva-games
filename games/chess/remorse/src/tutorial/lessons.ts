@@ -696,8 +696,8 @@ const lessonPositions: readonly Lesson[] = [
           id: 'final-lesson-capture', kind: 'move', moves: [move('d4', 'c5')], roll: fixed(4, 'd4', 'c5'),
           expect: events => events.some(event => event.type === 'capture' && event.victim.square === 'c5'),
           text: copy(
-            'Последняя позиция — для практики. Начните со взятия пешкой d4×c5; затем сможете выбрать ход сами.',
-            'This last position is for practice. Start with d4×c5, then choose a move for yourself.',
+            'Начните со взятия d4×c5. Обратите внимание на синего коня c3: он опустошён, не может ходить и без помощи исчезнет.',
+            'Start with d4×c5. Notice the blue knight on c3. It is devastated, cannot move, and will disappear without help.',
           ),
         },
         {
@@ -710,12 +710,12 @@ const lessonPositions: readonly Lesson[] = [
         {
           id: 'open-quiet-choice', kind: 'move', moves: 'open',
           text: copy(
-            'Выберите любой допустимый ход без взятия. Можно помочь опустошённому коню c3 слоном или сыграть иначе.',
-            'Choose any legal non-capturing move. You can bring the bishop to help the devastated knight on c3, or make another move.',
+            'Выберите ход без взятия. Чтобы спасти коня c3, поставьте слона f1 на d3 или c4 и оставьте рядом на полный цикл. Можно сыграть иначе.',
+            'Choose a non-capturing move. To save the c3 knight, move the f1 bishop to d3 or c4 and keep it there for a full cycle. You can also play a different move.',
           ),
           detail: copy(
-            'Опустошённому коню нужно успеть помочь до конца отсчёта. Попробуйте применить правило лечения или выберите другой подсвеченный ход без взятия.',
-            'The devastated knight needs help before its countdown ends. Try applying the healing rule, or choose another highlighted move without a capture.',
+            'Слон лечит на всех восьми соседних клетках, в том числе сбоку. После сближения нужны ещё ход чёрных и ход белых. Свой король снимает опустошение сразу, но сейчас он слишком далеко.',
+            'The bishop heals on all eight neighboring squares, including to either side. After it arrives, Black and then White must each move. Your king heals immediately beside the knight, but it is too far away here.',
           ),
         },
         {

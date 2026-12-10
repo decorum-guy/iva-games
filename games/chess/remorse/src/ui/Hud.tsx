@@ -7,9 +7,9 @@ import type { ViewConfig } from '../session/view';
 import { PieceIcon } from './pieces';
 import { trophies } from './projections';
 
-export function PlayerRow({ t, locale, side, config, active, captures, advantage, rating, onCaptures, teachingFocus }: {
+export function PlayerRow({ t, locale, side, config, active, captures, advantage, previousAdvantage, rating, onCaptures, teachingFocus }: {
   t: Translate; locale: Locale; side: Side; config?: ViewConfig; active: boolean;
-  captures: readonly CaptureEvent[]; advantage: number; rating: number; onCaptures: (side: Side) => void;
+  captures: readonly CaptureEvent[]; advantage: number; previousAdvantage?: number; rating: number; onCaptures: (side: Side) => void;
   teachingFocus?: 'captures' | 'material';
 }) {
   const list = trophies(captures, side);
@@ -18,7 +18,10 @@ export function PlayerRow({ t, locale, side, config, active, captures, advantage
   const name = config?.names?.[side] ?? (bot ? 'Remorse Engine' : config?.human === side ? t('game.you')
     : config?.mode === 'tutorial' ? t('game.mentor') : t(`side.${side}`));
   const isHuman = config?.human === side && config.mode !== 'tutorial' && config.mode !== 'online';
-  const notation = `+${numberText(locale, advantage)}`;
+  const score = (value: number) => `${value > 0 ? '+' : ''}${numberText(locale, value)}`;
+  const notation = score(advantage);
+  const materialLabel = previousAdvantage === undefined ? t('hud.materialBadge', { value: notation })
+    : t('hud.materialChange', { before: score(previousAdvantage), after: notation });
   const level = preset && t('setup.levelValue', { level: preset.id, elo: preset.anchor });
   return <div className={`player-row ${active ? 'player-active' : ''}`} data-side={side} data-teaching-hud={teachingFocus}>
     <span className={`side-stamp ${side}`} aria-label={t(`side.${side}`)} title={t(`side.${side}`)} />
@@ -38,8 +41,9 @@ export function PlayerRow({ t, locale, side, config, active, captures, advantage
             <PieceIcon type={type} side={opposite(side)} />{count > 1 && <small>{count}</small>}
           </span>) : <span className="empty-trophy" aria-hidden="true">—</span>}
         </button>
-        {advantage > 0 && <button type="button" className="material" onClick={() => onCaptures(side)}
-          title={t('hud.material')} aria-label={t('hud.materialBadge', { value: notation })}>{notation}</button>}
+        {previousAdvantage !== undefined && <span className="capture-change" aria-hidden="true">{score(previousAdvantage)} →</span>}
+        {(advantage > 0 || previousAdvantage !== undefined) && <button type="button" className="material" onClick={() => onCaptures(side)}
+          title={previousAdvantage === undefined ? t('hud.material') : materialLabel} aria-label={materialLabel}>{notation}</button>}
       </div>
     </div>
   </div>;

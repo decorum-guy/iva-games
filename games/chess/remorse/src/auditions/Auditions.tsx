@@ -202,7 +202,7 @@ export function Auditions() {
       <section className="audition-stage" aria-label={label('demo')}>
         <Board key={loadAttempt} t={t} state={frame.state} events={frame.events} marks={[]}
           flipped={false} flat={false} reducedMotion={reduced} followSystemMotion={false} low={false}
-          canMove={false} camera="studio" motionKey={`${demo.key}/${motionKey}`} cameraResetKey={`${demo.key}/${motionKey}`} onReady={onBoardReady}
+          canMove={false} motionKey={`${demo.key}/${motionKey}`} cameraResetKey={`${demo.key}/${motionKey}`} onReady={onBoardReady}
           onSquare={unchanged} onDragSquare={unchanged} onClear={unchanged} onFailure={onBoardFailure}
           promotion={frame.promotion} />
         <div className="audition-caption">

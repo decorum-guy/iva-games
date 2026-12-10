@@ -5,15 +5,21 @@ import { PieceIcon } from './PieceIcon'
 import { pieceName, sideName, tr, type Language } from './i18n'
 import { piecePoseAt, sceneTiming, squarePoint } from './motion'
 import type { BoardMotion } from './motion'
+import type { BoardTargetKind } from './boardMarkers'
 
 export interface Board2DProps {
   state: GameState
   selected: string | null
   targets: readonly string[]
+  lastSquares?: readonly string[]
+  targetKinds?: Readonly<Record<string, BoardTargetKind>>
+  previewTargets?: readonly string[]
   focusSquares: readonly string[]
+  lessonTarget?: string
   onSquare(square: string): void
   flipped: boolean
   language: Language
+  inputDisabled?: boolean
   accessibleOnly?: boolean
   motion?: BoardMotion | null
   reduced?: boolean
@@ -82,8 +88,8 @@ function spriteStyle(sprite: BoardSprite): CSSProperties {
     zIndex: 2 + Math.round(Math.max(0, sprite.lift) * 100) }
 }
 
-export function Board2D({ state, selected, targets, focusSquares, onSquare, flipped, language,
-  accessibleOnly = false, motion = null, reduced = false }: Board2DProps) {
+export function Board2D({ state, selected, targets, targetKinds = {}, lastSquares = [], previewTargets = [], focusSquares, lessonTarget, onSquare, flipped, language,
+  inputDisabled = false, accessibleOnly = false, motion = null, reduced = false }: Board2DProps) {
   const [frame, setFrame] = useState<{ id: number; elapsed: number } | null>(null)
   useEffect(() => {
     if (!motion) return
@@ -113,10 +119,12 @@ export function Board2D({ state, selected, targets, focusSquares, onSquare, flip
     {cells.map(({ square, x, y }, i) => {
       const piece = state.pieces.find(p => p.square === square), chosen = piece?.id === selected
       const target = targets.includes(square), focus = focusSquares.includes(square)
+      const kind = targetKinds[square] ?? (piece ? 'ability' : 'move')
       return <button key={square} type="button" role="gridcell" data-square={square} data-selected={chosen}
-        data-target={target} data-focus={focus} data-check={square === checkedSquare} className={`od-cell ${(x + y) % 2 ? 'light' : 'dark'}`}
-        aria-label={`${square}${piece ? `, ${sideName(piece.side, language)}, ${pieceName(piece.type, language)}` : ''}${target ? tr(language, ', доступный ход', ', available move') : ''}${square === checkedSquare ? tr(language, ', шах', ', check') : ''}`}
-        aria-selected={chosen} onClick={() => onSquare(square)} onKeyDown={event => {
+        data-target={target} data-target-kind={target ? kind : undefined} data-lesson-target={lessonTarget === square || undefined}
+        data-last={lastSquares.includes(square) || undefined} data-preview={previewTargets.includes(square)} data-focus={focus} data-check={square === checkedSquare} className={`od-cell ${(x + y) % 2 ? 'light' : 'dark'}`}
+        aria-label={`${square}${piece ? `, ${sideName(piece.side, language)}, ${pieceName(piece.type, language)}` : ''}${target ? kind === 'capture' ? tr(language, ', доступное взятие', ', available capture') : kind === 'ability' ? tr(language, ', цель приёма', ', ability target') : tr(language, ', доступный ход', ', available move') : ''}${square === checkedSquare ? tr(language, ', шах', ', check') : ''}`}
+        aria-selected={chosen} aria-disabled={inputDisabled || undefined} onClick={() => onSquare(square)} onKeyDown={event => {
           const direction = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 } as Record<string, number>)[event.key]
           if (direction !== undefined) {
             event.preventDefault()
@@ -128,6 +136,8 @@ export function Board2D({ state, selected, targets, focusSquares, onSquare, flip
         {piece && <PieceIcon type={piece.type} side={piece.side} size={60} />}
         {piece && state.forms[piece.side]?.pieceId === piece.id && <span className="od-form-counter">{state.forms[piece.side]?.remainingTurns}</span>}
         {target && <span className="od-target" />}
+        {lessonTarget === square && <span className="od-lesson-destination" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span>}
+        {!target && previewTargets.includes(square) && <span className="od-preview-target" />}
       </button>
     })}
     {animating && <div className="od-motion-layer" aria-hidden="true">

@@ -1,12 +1,19 @@
+import districtHarbor from "./assets/district-harbor.svg";
+import grandHotelArt from "./assets/grand-hotel.svg";
+import { registration } from '@iva-games/game-registry';
 import { AVATARS } from "./types";
+import { AvatarArt, CHARACTER_AVATARS } from "./AvatarArt";
 import { createContext, useContext, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { Language, PublicPlayer } from "./types";
 import { PortalLink } from "./navigation";
+import { ChessVariantArt } from './ChessVariantArt';
+import overdriveWorkshop from '@chess-2/overdrive/art/catalogue.webp';
 
 export const LanguageContext = createContext<{
   lang: Language;
   t: (ru: string, en: string) => string;
+  setLanguage?: (language: Language) => void;
 }>({ lang: "ru", t: (ru) => ru });
 export const useLanguage = () => useContext(LanguageContext);
 
@@ -115,15 +122,15 @@ export function Icon({
   );
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({ compact = false, href = '/' }: { compact?: boolean; href?: string }) {
   return (
-    <PortalLink href="/" className="brand" aria-label="Iva Games">
+    <PortalLink href={href} className="brand" aria-label="Iva Games">
       <span className="brand-die">
         <Icon name="games" size={34} />
       </span>
       {!compact && (
         <span>
-          Iva<span className="brand-small">games</span>
+          Iva{" "}<span className="brand-small">games</span>
         </span>
       )}
     </PortalLink>
@@ -134,10 +141,12 @@ export function Avatar({
   player,
   bot = false,
   large = false,
+  photoPreview,
 }: {
-  player: Pick<PublicPlayer, "displayName" | "handle" | "avatar">;
+  player: Pick<PublicPlayer, "displayName" | "handle" | "avatar" | "avatarVersion"> & { playerId?: string | null };
   bot?: boolean;
   large?: boolean;
+  photoPreview?: string;
 }) {
   const color =
     [...player.handle].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5;
@@ -148,9 +157,13 @@ export function Avatar({
     >
       {bot ? (
         <Icon name="robot" />
-      ) : (
-        (player.avatar && AVATARS[player.avatar]) || (player.displayName || player.handle).slice(0, 2).toLocaleUpperCase()
-      )}
+      ) : player.avatar === "photo" && (photoPreview || player.playerId) ? (
+        <img className="avatar-photo" src={photoPreview ?? `/api/platform/v1/avatars/${encodeURIComponent(player.playerId!)}?v=${encodeURIComponent(player.avatarVersion ?? "")}`} alt="" />
+      ) : player.avatar && player.avatar !== "photo" && CHARACTER_AVATARS.includes(player.avatar) ? (
+        <AvatarArt style={player.avatar} />
+      ) : player.avatar && player.avatar !== "photo" ? (
+        <span className="avatar-piece">{AVATARS[player.avatar]}</span>
+      ) : (player.displayName || player.handle).slice(0, 2).toLocaleUpperCase()}
     </span>
   );
 }
@@ -244,35 +257,33 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
-  if (kind === "district")
+  if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
+    <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
+  </div>;
+  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike'].includes(kind)) return <ChessVariantArt kind={kind} />;
+
+  if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
+  if (kind === "grand-hotel") return <div className="game-art" style={{background:"#0b232b",padding:0}} aria-hidden="true"><img src={grandHotelArt} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
+  if (kind === "colossus")
     return (
-      <div className="game-art district-art" aria-hidden="true">
-        <div className="city-base" />
-        <span className="city-building building-one">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-two">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-three">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-tree tree-one" />
-        <span className="city-tree tree-two" />
-        <span className="city-path" />
+      <div className="game-art colossus-art" aria-hidden="true">
+        <svg viewBox="0 0 400 190" focusable="false">
+          <path d="M35 145 198 88 367 145 203 199Z" fill="#35434a" stroke="#b29863" strokeWidth="2" />
+          <path d="m75 132 170 56m-126-72 170 55m-127-71 169 54m-89-52-161 57m204-43-161 57m205-42-160 57" stroke="#87918c" strokeOpacity=".35" />
+          <path d="m235 57 33-13 35 13v52l-35 17-33-17Z" fill="#536269" stroke="#b29863" strokeWidth="3" />
+          <path d="m234 58 34 15 35-16m-35 16v52m-49-17 15-31m68 0 16 31" stroke="#b29863" strokeWidth="5" fill="none" />
+          <path d="m252 48-5-18 16 9 5-19 6 19 17-9-6 18" fill="#b29863" />
+          <path d="M250 87h11m13 0h11" stroke="#d9aa7e" strokeWidth="4" />
+          <g fill="#e1d8bd" stroke="#b29863" strokeWidth="2">
+            <path d="m125 122 6-30h16l6 30 5 7h-38Zm9-32V77h10v13m-16-7h22" />
+            <path d="m177 154 5-20h11l5 20 4 5h-29Z" /><circle cx="187" cy="128" r="7" />
+            <path d="m87 155 5-20h11l5 20 4 5H83Z" /><circle cx="97" cy="129" r="7" />
+          </g>
+        </svg>
       </div>
     );
+  if (kind === "district")
+    return <div className="game-art district-art" aria-hidden="true"><img src={districtHarbor} alt="" loading="lazy" decoding="async" /></div>;
   if (kind === "harbor")
     return (
       <div className="game-art harbor-art" aria-hidden="true">
@@ -286,7 +297,7 @@ export function GameArt({ kind }: { kind: string }) {
         <span className="harbor-cargo cargo-two" />
       </div>
     );
-  if (kind === "remorse" || kind === "overdrive")
+  if (registration(kind)?.collectionId === "chess")
     return (
       <div className={`game-art chess-art ${kind}`} aria-hidden="true">
         <span className="chess-board" />
