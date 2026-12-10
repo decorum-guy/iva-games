@@ -587,6 +587,18 @@
       "roomStatus": "unavailable"
     },
     {
+      "gameId": "a-bell-for-two",
+      "collectionId": "other",
+      "title": { "ru": "Колокол на двоих", "en": "A Bell for Two" },
+      "description": {
+        "ru": "Проведите Лиду через затопленный город. Найдите спутника и решите, как подать уцелевшим сигнал.",
+        "en": "Guide Lida through a flooded town. Find a companion and decide how to signal the survivors."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "grand-hotel",
       "collectionId": "other",
       "title": {
