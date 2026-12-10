@@ -188,7 +188,8 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
       await expect(page.getByRole('button', { name: 'I’m ready', exact: true })).toBeInViewport({ ratio: 1 })
     }
     await page.setViewportSize(initialSize)
-    await context.grantPermissions(['clipboard-read','clipboard-write'])
+    // WebKit grants writes on the real copy-button gesture and exposes only the read permission.
+    await context.grantPermissions(browser.browserType().name()==='webkit'?['clipboard-read']:['clipboard-read','clipboard-write'])
     await page.getByRole('button',{name:'Copy invite link',exact:true}).click()
     const invitation=await page.evaluate(()=>navigator.clipboard.readText())
     expect(invitation).toBe(await page.locator('.od-lobby input').inputValue())
