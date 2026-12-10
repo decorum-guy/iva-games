@@ -542,7 +542,10 @@ export class TyagaScene {
       if (!this.options.reducedMotion && this.options.shake > 0 && now < this.shakeUntil) { const amplitude = this.shakeStrength * this.options.shake * (this.shakeUntil - now) / 220; target.x += Math.sin(now * .047) * amplitude; target.z += Math.sin(now * .061) * amplitude; }
       this.camera.position.set(target.x + Math.cos(elevation) * Math.cos(azimuth) * distance, target.y + Math.sin(elevation) * distance, target.z + Math.cos(elevation) * Math.sin(azimuth) * distance); this.camera.lookAt(target); this.camera.updateMatrixWorld();
       const sun = this.scene.getObjectByName('sun') as THREE.DirectionalLight; sun.position.copy(this.focus).add(new THREE.Vector3(-25, 48, 20)); sun.target.position.copy(this.focus); sun.target.updateMatrixWorld();
-      this.scene.updateMatrixWorld(); this.updateHeightIndicator(this.selectedId ? this.dynamics.get(this.selectedId) : undefined, person?.holding ? this.dynamics.get(person.holding) : undefined); this.updateOcclusion(self);
+      const marked = this.selectedId ?? this.view.tutorial?.targetId;
+      this.scene.updateMatrixWorld();
+      this.updateHeightIndicator(marked ? this.dynamics.get(marked) : undefined, person?.holding ? this.dynamics.get(person.holding) : undefined);
+      this.updateOcclusion(self);
       for (const child of this.ground.children) if (child.name === 'water') child.position.y = this.view.weather.waterLevel ?? child.userData.base;
       if (!this.options.reducedMotion) { this.waterNormal.offset.x += dt * .014; this.waterNormal.offset.y += dt * .008; }
     }

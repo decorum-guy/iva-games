@@ -146,7 +146,13 @@ export class TyagaWorld {
       for(const socket of chosen){const target=this.closestSocket('truck',this.socket(id,socket.id)!.world,'ring');if(target){const item=Object.values(this.state.inventory).find(v=>v.kind==='strap'&&v.state==='stored');if(item)this.addLink('strap',id,socket.id,'truck',target.id,item.id);}}
     }
     for(const socket of this.state.entities['equipment-crate'].sockets.filter(s=>s.role==='ring')){const target=this.closestSocket('truck',this.socket('equipment-crate',socket.id)!.world,'ring')!;const item=Object.values(this.state.inventory).find(v=>v.kind==='strap'&&v.state==='stored');if(item)this.addLink('strap','equipment-crate',socket.id,'truck',target.id,item.id);}
-    for(const start of this.map.startBodies){const e=this.addBody({...start});if(['drive','beam','repair','anchor','deck'].includes(e.kind)){const k=e.kind as 'drive'|'beam'|'repair'|'anchor'|'deck';this.state.inventory[e.id]={id:e.id,kind:k,name:BODY[k].name,mass:e.baseMass,state:'world',bodyId:e.id};}}
+    for (const start of this.map.startBodies) {
+      const entity = this.addBody(start);
+      const kind = entity.kind;
+      if (kind === 'drive' || kind === 'beam' || kind === 'repair' || kind === 'anchor' || kind === 'deck' || kind === 'winch' || kind === 'strap') {
+        this.state.inventory[entity.id] = { id: entity.id, kind, name: BODY[kind].name, mass: entity.baseMass, state: 'world', bodyId: entity.id };
+      }
+    }
   }
   private initializeMechanisms():void{
     if(this.map.id==='quarry'){

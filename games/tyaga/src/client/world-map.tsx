@@ -35,6 +35,7 @@ function roadPoint(view: TyagaView, x: number, z: number): Vec3 {
 }
 export function WorldMap({ view, mark, onMark, lang }: { view: TyagaView; mark: Vec3 | null; onMark?: (value: Vec3) => void; lang: Language }) {
   const width = view.map.bounds.x, height = view.map.bounds.z;
+  const lessonTarget = view.tutorial?.targetId ? view.entities.find(entity => entity.active && entity.id === view.tutorial?.targetId) : undefined;
   const [cursor, setCursor] = useState<Vec3 | null>(null), [focused, setFocused] = useState(false);
   const t = (ru: string, en: string) => lang === 'ru' ? ru : en;
   return <svg viewBox={`0 0 ${width} ${height}`} className="ty-worldmap" role={onMark ? 'group' : 'img'} tabIndex={onMark ? 0 : undefined} aria-label={onMark ? t('Карта экспедиции. Стрелки перемещают указатель, Enter ставит метку на дороге или платформе.', 'Expedition map. Arrow keys move the cursor; Enter places a marker on a road or platform.') : t('Карта экспедиции', 'Expedition map')}
@@ -47,6 +48,7 @@ export function WorldMap({ view, mark, onMark, lang }: { view: TyagaView; mark: 
     {view.entities.filter(entity => entity.active && ['ferry-deck', 'lift'].includes(entity.kind)).map(entity => <polygon key={entity.id} points={[[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sz]) => { const p = add(entity.position, rotate(entity.rotation, V(sx * entity.size.x / 2, 0, sz * entity.size.z / 2))); return `${p.x},${p.z}`; }).join(' ')} fill="#719a98" stroke="#345f62" strokeWidth=".5"/>)}
     {[...view.map.checkpoints, view.map.finish].map(zone => <rect key={zone.id} x={zone.position.x - 2.5} y={zone.position.z - 2.5} width="5" height="5" rx="1" fill={zone.id === view.map.finish.id ? '#D97736' : '#397D68'}/>)}
     {view.entities.filter(entity => entity.active && (entity.kind === 'truck' || entity.kind === 'character')).map(entity => <circle key={entity.id} cx={entity.position.x} cy={entity.position.z} r={entity.kind === 'truck' ? 3.2 : 1.8} fill={entity.kind === 'truck' ? '#D97736' : entity.participantId === view.participantId ? '#ffffff' : '#344955'} stroke="#344955" strokeWidth=".5"/>)}
+    {lessonTarget && <circle cx={lessonTarget.position.x} cy={lessonTarget.position.z} r="2.5" fill="none" stroke="#136573" strokeWidth=".8"><title>{lessonTarget.name[lang]}</title></circle>}
     {mark && <g><circle cx={mark.x} cy={mark.z} r="4" fill="none" stroke="#D97736" strokeWidth="1.5"/><path d={`M${mark.x - 6} ${mark.z}h12M${mark.x} ${mark.z - 6}v12`} stroke="#D97736" strokeWidth="1"/></g>}
     {focused && cursor && <circle cx={cursor.x} cy={cursor.z} r="6" fill="none" stroke="#264c48" strokeWidth="1.2" strokeDasharray="2 1"/>}
   </svg>;

@@ -47,6 +47,35 @@ describe('tutorial conditions match the stated physical work', () => {
     } finally { w.dispose(); }
   });
 
+  it('can secure and reel the loose equipment at the marked practice station', async () => {
+    const w = await TyagaWorld.create({ matchId:'practice-station', mapId:'tutorial', participants });
+    try {
+      // Only the player's initial approach and the previous lesson are set up.
+      // All equipment keeps its authored transform, mass, contacts and joints.
+      w.body('person:alice').setTranslation(V(29.6, .875, 9.95), true);
+      steps(w, 60); lesson(w, 5);
+      const action = (command: Parameters<TyagaWorld['action']>[1], duration: number) => {
+        const result = w.action('alice', command).result;
+        expect(result.ok, result.code).toBe(true); steps(w, duration);
+      };
+      action({ type:'anchor', itemId:'training-anchor' }, 185);
+      action({ type:'attach', kind:'strap', fromId:'training-winch', fromSocket:'base', toId:'training-anchor', toSocket:'ring', itemId:'training-strap' }, 125);
+      action({ type:'attach', kind:'rope', fromId:'training-winch', fromSocket:'drum', toId:'training-load', toSocket:'ring--1--1' }, 65);
+      const rope = Object.values(w.state.links).find(link => link.kind === 'rope')!;
+      expect(w.state.characters.alice.controlling).toBe(rope.id);
+      const initial = w.body('training-load').translation();
+      let pulled = false;
+      for (let frame=0; frame<300 && !pulled; frame++) {
+        steps(w, 1, 1);
+        pulled = Object.keys(w.state.tutorial.flags).some(key => key.endsWith(':pulled'));
+      }
+      expect(pulled).toBe(true);
+      expect(w.body('training-load').translation().x).toBeGreaterThan(initial.x + .05);
+      steps(w, 40);
+      expect(w.state.tutorial.step).toBe(6);
+    } finally { w.dispose(); }
+  });
+
   it('does not credit an unrelated installed anchor when the winch base has no strap', async () => {
     const w = await observedWinchFixture(true);
     try {

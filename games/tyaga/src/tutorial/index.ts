@@ -12,7 +12,43 @@ const LESSONS:Omit<TutorialView,'step'|'total'|'completed'>[]=[
   {title:{ru:'Настил на опорах',en:'A supported deck'},instruction:{ru:'Подведите раскрытый настил к двум опорам и закрепите его проушины.',en:'Bring an unfolded deck onto the two supports and fasten its rings.'},targetId:'training-heavy'},
   {title:{ru:'Стоянка и возврат',en:'Save camp and return'},instruction:{ru:'Соберите машину, грузы и команду в учебной стоянке. Сохраните её и предложите возврат.',en:'Gather the truck, cargo and crew in the training camp. Save it, then request a return.'}},
 ];
-export function tutorialView(w:TyagaWorld):TutorialView{const t=w.state.tutorial;return{step:t.step,total:8,completed:t.completed,...(LESSONS[t.step]??{title:{ru:'Можно в экспедицию',en:'Ready for an expedition'},instruction:{ru:'Выберите любую карту. Помощник отправится вместе с вами.',en:'Choose any map. Your helper will join you.'}})};}
+function stationInstruction(w: TyagaWorld): Pick<TutorialView,'instruction'|'targetId'> | undefined {
+  const { step, flags, checkpointDone } = w.state.tutorial;
+  const guide = (targetId: string | undefined, ru: string, en: string) => ({ targetId, instruction: { ru, en } });
+  if (step === 5 && w.state.entities['training-winch']?.active) {
+    const winch = 'training-winch', anchor = 'training-anchor';
+    if (!w.state.entities[anchor]?.anchored) return guide(anchor, 'Подойдите к якорю рядом с лебёдкой и установите его в грунт.', 'Walk up to the anchor beside the winch and install it in the soil.');
+    const links = Object.values(w.state.links).filter(link => !link.broken && !link.detached);
+    const base = links.some(link => link.kind === 'strap' && ((link.fromId === winch && link.fromSocket === 'base' && link.toId === anchor) || (link.toId === winch && link.toSocket === 'base' && link.fromId === anchor)));
+    if (!base) return guide(winch, 'В «Креплениях» соедините основание лебёдки с проушиной якоря. Ремень лежит рядом.', 'Open Attachments and strap the winch base to the anchor eye. The strap is beside the winch.');
+    const rope = links.find(link => link.kind === 'rope' && link.fromId === winch);
+    if (!rope) return guide(winch, 'Соедините барабан тросом с проушиной балки перед деревянными упорами.', 'Connect the drum cable to an eye on the beam in front of the wooden stops.');
+    if (Object.entries(flags).some(([key, value]) => key.startsWith(`winch:${rope.id}:`) && key.endsWith(':pulled') && value)) return guide(winch, 'Трос натянулся. Отпустите тягу и дождитесь остановки барабана.', 'The cable is under load. Release the pull control and let the drum stop.');
+    const controlling = Object.values(w.state.characters).some(person => person.controller.kind === 'human' && person.controlling === rope.id);
+    return controlling
+      ? guide(winch, 'Тяните балку к деревянным упорам. Следите за натяжением троса.', 'Pull the beam against the wooden stops. Watch the cable tension.')
+      : guide(winch, 'Подойдите к барабану и возьмитесь за лебёдку.', 'Walk up to the drum and take control of the winch.');
+  }
+  if (step === 6 && w.state.entities['training-deck']?.active) {
+    const deck = 'training-deck';
+    const linked = Object.values(w.state.links).some(link => link.kind === 'deck' && !link.broken && link.fromId === deck);
+    return linked
+      ? guide(deck, 'Закрепите другой конец настила на противоположной опоре.', 'Fasten the other end of the deck to the opposite support.')
+      : guide(deck, 'Вдвоём перенесите настил на соседние опоры. Соедините проушину с креплением в опоре.', 'Carry the deck onto the nearby supports together. Connect an end ring to its mount.');
+  }
+  if (step === 7) {
+    if (checkpointDone) return guide(undefined, 'Нажмите «Вернуться», чтобы восстановить сохранённую стоянку.', 'Choose Rewind to return to the saved camp.');
+    return guide('truck', 'Соберите экипаж и груз на учебной стоянке, затем сохраните её.', 'Bring the crew and cargo to the training camp, then save it.');
+  }
+}
+export function tutorialView(w: TyagaWorld): TutorialView {
+  const t = w.state.tutorial;
+  const lesson = LESSONS[t.step] ?? {
+    title: { ru:'Можно в экспедицию', en:'Ready for an expedition' },
+    instruction: { ru:'Выберите любую карту. Помощник отправится вместе с вами.', en:'Choose any map. Your helper will join you.' }
+  };
+  return { step:t.step, total:8, completed:t.completed, ...lesson, ...stationInstruction(w) };
+}
 
 function securedPortableRope(w:TyagaWorld,rope:LinkRecord):boolean{
   if(rope.kind!=='rope'||rope.broken||rope.detached||w.state.entities[rope.fromId]?.kind!=='winch')return false;
@@ -92,9 +128,14 @@ export function advanceTutorial(w:TyagaWorld):void{
   }
   else if(t.step===5)complete=winchLessonComplete(w);
   else if(t.step===6){
-    const links=Object.values(w.state.links).filter(l=>l.kind==='deck'&&!l.broken&&l.fromId==='training-heavy'&&w.state.entities[l.toId]?.customModel==='bridge-mount');
-    const ends=new Set(links.map(l=>Math.sign(w.socket(l.fromId,l.fromSocket)?.local.x??0)));
-    complete=ends.has(-1)&&ends.has(1)&&deckSupportedAtBothEnds(w,'training-heavy');
+    const deckEnds = new Map<string, Set<number>>();
+    for (const link of Object.values(w.state.links)) {
+      if (link.kind !== 'deck' || link.broken || w.state.entities[link.toId]?.customModel !== 'bridge-mount') continue;
+      const ends = deckEnds.get(link.fromId) ?? new Set<number>();
+      ends.add(Math.sign(w.socket(link.fromId, link.fromSocket)?.local.x ?? 0));
+      deckEnds.set(link.fromId, ends);
+    }
+    complete = [...deckEnds].some(([id, ends]) => ends.has(-1) && ends.has(1) && deckSupportedAtBothEnds(w, id));
   }
   else if(t.step===7)complete=t.checkpointDone&&w.state.rewinds>0;
   if(complete){t.step++;t.stepStartedAt=w.state.tick;t.stepStartPosition={...actor.translation()};t.flags={};t.completed=t.step>=8;if(!t.completed){w.state.checkpointId=`tutorial-lesson-${t.step}`;w.state.pendingCheckpointId=w.state.checkpointId;}w.emit(t.completed?'tutorial-complete':'tutorial-step',undefined,human.participant.participantId,t.step);}

@@ -1,5 +1,5 @@
 import type { AnchorDefinition, MapId, MapZone, MaterialId, RoadEdge, RoadNode, Surface, TyagaMap, Vec3 } from '../core/types';
-import { add, clamp, mix, Q, quatAxis, quatMul, rotate, V } from '../core/math';
+import { add, clamp, mix, Q, quatAxis, quatMul, rotate, V, yawQuat } from '../core/math';
 
 const vec = (p: readonly number[]): Vec3 => V(p[0], p[1], p[2]);
 const zone = (id: string, p: readonly number[], ru: string, en: string, x = 14, z = 14): MapZone => ({ id, position: vec(p), size: V(x, 12, z), label: { ru, en } });
@@ -246,12 +246,23 @@ function tutorial(): TyagaMap {
   const b=new Builder();b.pad('training-ground',[24,0,18],48,36);
   b.road('training-slope',[[23,0,18],[29,1.5,18],[35,1.5,18]],5,'stone'); b.pad('training-slope-top',[35,1.5,18],7,7);
   b.ring('training-ring',[34,1.8,14]);
+  for (const [index, offset] of [-.65, .65].entries()) {
+    b.box(`training-load-stop-${index}`, V(22.9, .55, 10.9 + offset), V(.32, .55, .28), 'wood', 'pillar');
+  }
   b.pad('training-support-a',[34,0,28],1,4,'stone');b.pad('training-support-b',[37,0,28],1,4,'stone');b.bridge('training-bridge',[35.5],0,28);
   const graph=b.connectGraphs();
-  return {id:'tutorial',version:'tutorial@2',name:{ru:'Учебная площадка',en:'Training grounds'},subtitle:{ru:'Восемь дел перед экспедицией.',en:'Eight practical steps before the expedition.'},bounds:V(48,15,36),abyssY:-8,start:V(12,0,18),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
+  return {id:'tutorial',version:'tutorial@3',name:{ru:'Учебная площадка',en:'Training grounds'},subtitle:{ru:'Восемь дел перед экспедицией.',en:'Eight practical steps before the expedition.'},bounds:V(48,15,36),abyssY:-8,start:V(12,0,18),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
     checkpoints:[zone('tutorial-cp',[35,0,8],'Учебная стоянка','Training camp')],finish:zone('tutorial-finish',[35,0,8],'Учебная площадка','Training grounds'),roadGraph:graph,footGraph:graph,
     cargo:['generator-large','optics','pump'],tools:{deck:4,beam:4,winch:1,anchor:4,strap:14,jack:2,repair:6},
-    startBodies:[{id:'training-light',kind:'beam',position:V(13,.2,22),mass:24},{id:'training-heavy',kind:'deck',position:V(17,.15,24)},{id:'training-anchor',kind:'anchor',position:V(25,.4,14)}],windProfile:null,
+    startBodies:[
+      {id:'training-light',kind:'beam',position:V(13,.2,22),mass:24},
+      {id:'training-heavy',kind:'deck',position:V(17,.15,24)},
+      {id:'training-anchor',kind:'anchor',position:V(30.4,.425,11.27),rotation:yawQuat(Math.atan2(-1.4,-.37))},
+      {id:'training-winch',kind:'winch',position:V(29,.28,10.9),rotation:yawQuat(Math.PI)},
+      {id:'training-strap',kind:'strap',position:V(29.55,.16,10.2)},
+      {id:'training-load',kind:'beam',position:V(22,.17,10.9),rotation:yawQuat(Math.PI/2)},
+      {id:'training-deck',kind:'deck',position:V(29.5,.15,28)}
+    ],windProfile:null,
     bridges:[{id:'training-bridge',centers:[V(35.5,0,28)],length:4,width:3}],routes:[]};
 }
 
