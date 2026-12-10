@@ -6,6 +6,7 @@ import "./styles.css";
 
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
+const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 
 const TerritorialPractice = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialPractice })));
@@ -13,6 +14,7 @@ const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ def
 
 function Entry() {
   const path = window.location.pathname;
+  if (path === "/proof" || path === "/proof/") return <Proof />;
   if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;
   if (/^\/shift\/?$/.test(path)) return <ShiftHome />;
   if (["/test-bench", "/games/test-bench"].includes(path)) return <TestBenchLanding />;

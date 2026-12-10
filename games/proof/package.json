@@ -1,0 +1,8 @@
+{
+  "name": "@iva-games/proof",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./client": "./src/Game.tsx", "./cover.webp": "./src/art/press.webp" },
+  "dependencies": { "react": "^19.3.1", "three": "^0.187.0" }
+}

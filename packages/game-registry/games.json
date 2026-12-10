@@ -588,6 +588,15 @@
       "roomStatus": "planned"
     },
     {
+      "gameId": "proof",
+      "collectionId": "other",
+      "title": { "ru": "Пробный оттиск", "en": "Proof of Life" },
+      "description": { "ru": "Проведите две шахматные фигуры по наборной раме. Отпечатайте весть, которая вернёт катер к затопленному берегу.", "en": "Guide two chess pieces across a letterpress. Print the news that will bring a boat back to a flooded shore." },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "grand-hotel",
       "collectionId": "other",
       "title": {
