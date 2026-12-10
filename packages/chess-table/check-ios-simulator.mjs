@@ -211,6 +211,7 @@ try {
                 actions: [
                   { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y), origin: 'viewport' },
                   { type: 'pointerDown', button: 0 },
+                  { type: 'pause', duration: 80 },
                   { type: 'pointerUp', button: 0 },
                 ],
               },

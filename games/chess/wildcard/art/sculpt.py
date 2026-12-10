@@ -310,11 +310,25 @@ def build(blend):
     master=[]
     for i,(role,sculpt) in enumerate(zip(ROLES,(pawn,horse,bishop,rook,queen,king))):
         before=set(bpy.context.scene.objects);sculpt(Bench(role,palettes))
-        parts=sorted(set(bpy.context.scene.objects)-before,key=lambda o:o.name);bpy.ops.object.select_all(action='DESELECT')
+        parts=sorted(set(bpy.context.scene.objects)-before,key=lambda o:o.name)
+        engraving=next(o for o in parts if o.name.startswith('Engraved diamond trellis'))
+        # Keep the radiused grooves of the diamond lattice at close-up quality.
+        # Most of the curved sculpture can use fewer triangles at board scale.
+        parts.remove(engraving)
+        bpy.ops.object.select_all(action='DESELECT')
         for o in parts:o.select_set(True)
         obj=parts[0];bpy.context.view_layer.objects.active=obj;bpy.ops.object.join();normals(obj)
-        obj.name='w_'+role
-        mod=obj.modifiers.new('Tabletop topology','DECIMATE');mod.ratio=.52;bpy.ops.object.modifier_apply(modifier=mod.name)
+        for part,ratio in ((obj,.22),(engraving,.52)):
+            bpy.context.view_layer.objects.active=part
+            mod=part.modifiers.new('Tabletop topology','DECIMATE');mod.ratio=ratio
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        engraving.select_set(True);obj.select_set(True);bpy.context.view_layer.objects.active=obj
+        bpy.ops.object.join();obj.name='w_'+role
+        vertices=obj.data.vertices
+        bottom=min(v.co.z for v in vertices)
+        foot=[v.co for v in vertices if v.co.z<bottom+.03]
+        offset=Vector([(max(v[i] for v in foot)+min(v[i] for v in foot))*.5 for i in (0,1)]+[bottom])
+        for v in vertices:v.co-=offset
         # Broad strokes in carved wood follow the length of the piece. They
         # are vertex colours in the GLB and never turn into screen-space noise.
         layer=obj.data.color_attributes.new(name='Wood polish',type='BYTE_COLOR',domain='CORNER')
