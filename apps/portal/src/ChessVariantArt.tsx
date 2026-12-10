@@ -1,3 +1,4 @@
+import chimeraCast from '@chess-2/chimera/art/catalogue.webp'
 import exchangeCast from '@iva-games/chess-match/art/market.webp'
 import loomCast from '@iva-games/chess-match/art/seam.webp'
 import theatreCast from '@iva-games/chess-match/art/impostor.webp'
@@ -7,6 +8,7 @@ import crystalCast from '@iva-games/chess-match/art/paradox.webp'
 import arcadeCast from '@iva-games/chess-match/art/umbra.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
+  chimera: chimeraCast,
   market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,
 }
@@ -45,15 +47,6 @@ export function ChessVariantArt({ kind }: { kind: string }) {
         <path d="M-10-46v-13h26m-8-7 8 7-8 7" fill="none" stroke="#ae6b46" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
       </g>)}
       <path d="M67 54Q200-15 333 54M91 59Q200 6 309 59" fill="none" stroke="#bba6cd" strokeWidth="2"/>
-    </svg>
-  </div>;
-  if (kind === 'chimera') return <div className="game-art variant-art chimera-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <ellipse cx="201" cy="159" rx="133" ry="16" fill="#493740" opacity=".22"/>
-      <g transform="translate(95 126)" fill="#e8c27e" stroke="#885e3d" strokeWidth="2"><path d={knight}/><circle cx="6" cy="-17" r="2" fill="#885e3d"/></g>
-      <g transform="translate(304 124)" fill="#94b8b0" stroke="#3f6e69" strokeWidth="2"><path d="M-22 31h44l-6-9-4-35 7-7v-16h-10v9H4v-9h-8v9h-5v-9h-10v16l7 7-4 35Z"/></g>
-      <path d="m130 122 15-8m112 8-15-8" stroke="#b58a60" strokeWidth="3" strokeLinecap="round"/>
-      <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
   if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
