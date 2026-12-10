@@ -1,3 +1,4 @@
+import { invalidSignedLink } from '@iva-games/chess-guide/invitation'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { OverdriveRules } from './Rules'
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -64,7 +65,10 @@ export function OverdriveApp() {
   const [settings,setSettings]=useState(loadOverdriveSettings)
   const language=settings.lang
   const [mode,setMode]=useState<PlayMode>(initial.record.mode)
-  const [panel,setPanel]=useState<Panel>(()=>onlineLocation(location.hash)?'online':initial.restored?null:'setup')
+  const [panel,setPanel]=useState<Panel>(()=>{
+    const linked=onlineLocation(location.hash)
+    return linked||invalidSignedLink(location.hash,linked)?'online':initial.restored?null:'setup'
+  })
   const [selected,setSelected]=useState<string|null>(null)
   const [power,setPower]=useState<'normal'|'impulse'|'activate'>('normal')
   const [choices,setChoices]=useState<readonly Action[]>([])
@@ -234,7 +238,11 @@ export function OverdriveApp() {
         let parsed=onlineLocation(location.hash)
         if(inviteInput.trim()){try{parsed=onlineLocation(new URL(inviteInput.trim()).hash)}catch{parsed=onlineLocation(inviteInput.trim())}}
         if(!parsed?.invite)throw new Error('inviteInvalid')
-        const result=await joinOnlineRoom(parsed.roomId,{name:name.trim(),invite:parsed.invite});connectRoom(result.snapshot)
+        const displayName=name.trim() || tr(language,'Гость','Guest')
+        let snapshot:RoomSnapshot
+        try { ({snapshot}=await joinOnlineRoom(parsed.roomId,{name:displayName,invite:parsed.invite})) }
+        catch(error){if(!error||typeof error!=='object'||!('code' in error)||error.code!=='sameGuest')throw error;({snapshot}=await fetchOnlineRoom(parsed.roomId))}
+        connectRoom(snapshot)
       }else{
         const roomId=onlineLocation(location.hash)?.roomId??lastRoom();if(!roomId)throw new Error('roomMissing')
         const result=await fetchOnlineRoom(roomId);connectRoom(result.snapshot)
@@ -242,6 +250,14 @@ export function OverdriveApp() {
     }catch(error){setNotice(onlineErrorText(error&&typeof error==='object'&&'code'in error?String(error.code):error instanceof Error?error.message:'serverError',language))}
     finally{setBusy(false)}
   }
+  const openedLink=useRef(false)
+  useEffect(()=>{
+    const linked=onlineLocation(location.hash)
+    if(invalidSignedLink(location.hash,linked)){setNotice(onlineErrorText('inviteInvalid',language));return}
+    if(!linked||openedLink.current)return
+    openedLink.current=true
+    void openOnline(linked.invite?'join':'resume')
+  },[])
   const sendOnline=(command:OnlineCommand)=>{
     if(!client.current?.send(command))setNotice(tr(language,'Дождитесь синхронизации комнаты.','Wait for the room to synchronise.'))
   }
@@ -341,7 +357,7 @@ export function OverdriveApp() {
       <aside className="od-workbench">
         <div className="od-match-line"><span>{mode==='tutorial'?`${tr(language,'Учебник','Move book')} ${record.lessonIndex+1}/${TEACHING_FIXTURES.length}`:mode==='online'?tr(language,'Сетевая партия','Online game'):mode==='local'?tr(language,'Вдвоём за доской','Two at the board'):tr(language,'Тренировка с движком','Engine practice')}</span><button onClick={()=>setPanel('history')}>{tr(language,'Ходы','Moves')} <b>{Math.floor(state.turnSerial/2)+1}</b></button></div>
         {state.outcome?<div className="od-result" role="status"><span className="od-result-glyph">{state.outcome.winner==='white'?'1:0':state.outcome.winner==='black'?'0:1':'½:½'}</span><h1>{outcomeText(state.outcome,language)}</h1><p>{outcomeReason(state.outcome.reason,language)}</p>{mode==='online'?<><button className="od-primary" onClick={()=>sendOnline({type:'rematch',accept:true})} disabled={room?.rematchVotes.includes(room.you)}>{room?.rematchVotes.includes(room.you)?tr(language,'Ждём реванша','Waiting for rematch'):tr(language,'Реванш','Rematch')}</button><small>{tr(language,'В реванше стороны меняются.','Colours swap in the rematch.')}</small></>:<button className="od-primary" onClick={()=>start(newRecord(record.mode==='tutorial'?'bot':record.mode,record.level,record.humanSide))}>{tr(language,'Сыграть ещё','Play again')}</button>}</div>:
-        mode==='online'&&room?.status==='waiting'?<div className="od-lobby"><h1>{tr(language,'Встречаемся за доской','Meet at the board')}</h1><p>{room.players.white&&room.players.black?tr(language,'Оба игрока на месте. Подтвердите готовность.','Both players are here. Confirm you are ready.'):tr(language,'Отправьте приглашение второму игроку.','Send the invitation to the second player.')}</p>{invite&&<><label>{tr(language,'Ссылка на комнату','Room invitation')}<input readOnly value={roomLink(room.id,invite)} onFocus={e=>e.currentTarget.select()}/></label><button className="od-secondary" onClick={()=>{void navigator.clipboard.writeText(roomLink(room.id,invite)).then(()=>setNotice(tr(language,'Приглашение скопировано.','Invitation copied.'))).catch(()=>setNotice(tr(language,'Выделите ссылку и скопируйте её.','Select and copy the invitation link.')))}}>{tr(language,'Скопировать','Copy invitation')}</button></>}{!invite&&!(room.players.white&&room.players.black)&&<button className="od-secondary" onClick={()=>{void refreshOnlineInvite(room.id).then(r=>setInvite(r.invite)).catch(()=>setNotice(onlineErrorText('serverError',language)))}}>{tr(language,'Показать приглашение','Show invitation')}</button>}<div className="od-ready-list">{(['white','black']as const).map(side=><span key={side}>{owner(side)}<b>{room.players[side]?.ready?'✓':tr(language,'ожидаем','waiting')}</b></span>)}</div><button className="od-primary" disabled={transport.status!=='connected'||transport.pending} onClick={()=>sendOnline({type:'ready',ready:!room.players[room.you]?.ready})}>{room.players[room.you]?.ready?tr(language,'Отменить готовность','Not ready'):tr(language,'Я готов','I’m ready')}</button></div>:
+        mode==='online'&&room?.status==='waiting'?<div className="od-lobby"><h1>{tr(language,'Встречаемся за доской','Meet at the board')}</h1><p>{room.players.white&&room.players.black?tr(language,'Оба игрока на месте. Подтвердите готовность.','Both players are here. Confirm you are ready.'):tr(language,'Отправьте приглашение второму игроку.','Send the invitation to the second player.')}</p>{invite&&<><label>{tr(language,'Ссылка на комнату','Room invitation')}<input readOnly value={roomLink(room.id,invite)} onFocus={e=>e.currentTarget.select()}/></label><button className="od-secondary" onClick={()=>{void Promise.resolve().then(()=>navigator.clipboard.writeText(roomLink(room.id,invite))).then(()=>setNotice(tr(language,'Приглашение скопировано.','Invitation copied.'))).catch(()=>setNotice(tr(language,'Выделите ссылку и скопируйте её.','Select and copy the invitation link.')))}}>{tr(language,'Скопировать ссылку','Copy invite link')}</button></>}{!invite&&!(room.players.white&&room.players.black)&&<button className="od-secondary" onClick={()=>{void refreshOnlineInvite(room.id).then(r=>setInvite(r.invite)).catch(()=>setNotice(onlineErrorText('serverError',language)))}}>{tr(language,'Показать приглашение','Show invitation')}</button>}<div className="od-ready-list">{(['white','black']as const).map(side=><span key={side}>{owner(side)}<b>{room.players[side]?.ready?'✓':tr(language,'ожидаем','waiting')}</b></span>)}</div><button className="od-primary" disabled={transport.status!=='connected'||transport.pending} onClick={()=>sendOnline({type:'ready',ready:!room.players[room.you]?.ready})}>{room.players[room.you]?.ready?tr(language,'Отменить готовность','Not ready'):tr(language,'Я готов','I’m ready')}</button></div>:
         <>
           {lessonCopy?<div className="od-lesson"><div className="od-progress-track">{TEACHING_FIXTURES.map((f,i)=><i key={f.id} className={i<=record.lessonIndex?'complete':''}/>)}</div><h1>{lessonCopy[0]}</h1><p>{record.lessonAck?lessonCopy[2]:lessonCopy[1]}</p>{record.lessonAck&&!locked&&(record.lessonIndex<TEACHING_FIXTURES.length-1?<button className="od-primary" onClick={nextLesson}>{tr(language,'Следующий приём','Next exercise')}</button>:<div className="od-finish-lesson"><button className="od-primary" onClick={()=>start({...newRecord('bot',4,'white'),root:state})}>{tr(language,'Продолжить с движком','Continue with the engine')}</button><button className="od-secondary" onClick={()=>start(newRecord('bot',4,'white'))}>{tr(language,'Играть с начала','Play from the start')}</button></div>)}</div>:<div className="od-turn-heading"><span className={`od-turn-indicator ${check?'check':''}`}/><h1>{thinking?tr(language,'Движок думает','Engine thinking'):check?tr(language,'Шах','Check'):`${tr(language,'Ход','To move:')} ${tr(language,state.side==='white'?'белых':'синих',sideName(state.side,language))}`}</h1>{check&&<p className={abilityCheck?'od-ability-check-hint':undefined}>{checkHint}</p>}</div>}
           <div className={`od-piece-control ${piece?'selected':''}`}>

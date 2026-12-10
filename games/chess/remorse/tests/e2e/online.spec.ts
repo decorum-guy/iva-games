@@ -145,14 +145,14 @@ for (const scenario of [{ locale: 'ru', mobile: false }, { locale: 'en', mobile:
             await expect(host.page.getByTestId('online-copy')).toBeInViewport({ ratio: 1 });
           }
         }
-        const invitation = await host.page.getByTestId('online-invite').inputValue();
+        await host.context.grantPermissions(['clipboard-read','clipboard-write']);
+        await host.page.getByTestId('online-copy').click();
+        const invitation = await host.page.evaluate(() => navigator.clipboard.readText());
+        expect(invitation).toBe(await host.page.getByTestId('online-invite').inputValue());
         expect(new URL(invitation).origin).toBe(liveServer.url);
         await noPageOverflow(host.page);
 
         await guest.page.goto(invitation);
-        await expect(guest.page.getByRole('dialog')).toHaveAccessibleName(nt('title'));
-        await guest.page.getByTestId('online-name').fill(scenario.locale === 'ru' ? 'Марина' : 'Morgan');
-        await guest.page.getByTestId('online-join').click();
         await connected(guest.page);
         const [a, b] = await Promise.all([snapshot(host.page), snapshot(guest.page)]);
         expect(a.id).toBe(b.id);
