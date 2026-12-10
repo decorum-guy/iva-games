@@ -95,11 +95,12 @@ class QaTrace {
       this.data[offset + 14] = 1;
     }
   }
-  storeSent(op: string, rpcSeq: number, tickSeq?: number): number | undefined {
+  storeSent(op: string, rpcSeq: number, tickSeq?: number | readonly number[]): number | undefined {
     const code = QA_STORE_OPERATIONS.indexOf(op as typeof QA_STORE_OPERATIONS[number]);
     const seq = this.allocate(2, Math.max(0, code), rpcSeq), offset = this.offset(seq);
     if (offset !== undefined) this.data[offset + 5] = this.nowUs();
-    if (tickSeq !== undefined) this.linkCommit(tickSeq, rpcSeq);
+    if (typeof tickSeq === 'number') this.linkCommit(tickSeq, rpcSeq);
+    else if (tickSeq) for (const tick of tickSeq) this.linkCommit(tick, rpcSeq);
     return seq;
   }
   storeReplied(seq: number | undefined, span: unknown, failed: boolean): void {

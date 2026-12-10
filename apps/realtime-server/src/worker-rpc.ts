@@ -21,10 +21,10 @@ export class WorkerRpc {
   call<T>(op: string, ...args: unknown[]): Promise<T> {
     return this.request(op, args);
   }
-  callForTick<T>(tickTraceSeq: number, op: string, ...args: unknown[]): Promise<T> {
+  callForTick<T>(tickTraceSeq: number | readonly number[], op: string, ...args: unknown[]): Promise<T> {
     return this.request(op, args, tickTraceSeq);
   }
-  private request<T>(op: string, args: unknown[], tickTraceSeq?: number): Promise<T> {
+  private request<T>(op: string, args: unknown[], tickTraceSeq?: number | readonly number[]): Promise<T> {
     const id = ++this.next;
     return new Promise((resolve, reject) => {
       const qaSeq = this.qaTrace?.storeSent(op, id, tickTraceSeq);

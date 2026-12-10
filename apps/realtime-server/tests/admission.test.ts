@@ -80,6 +80,24 @@ describe('grouped durable writer', () => {
     expect(value.outbox()).toHaveLength(2); expect(value.receipt('b', 'fixture-action')).toBeNull();
   });
 
+  it('commits two already-due ticks in order and rolls back both if their final state fails', () => {
+    const value = store(), initial = match('a');
+    value.create(initial, 'worker');
+    const final = transition(initial);
+    final.precedingTick = { match: { ...initial, journalSeq: 1, tick: 1, phase: 'running' },
+      leaseOwner: 'worker', journal: { type: 'tick' }, receipts: [] };
+    final.match.journalSeq = 2; final.match.tick = 2; final.receipts[0].seq = 2;
+    const damaged = { ...final, match: { ...final.match, worldHash: 'unverified' } };
+    expect(value.commitBatch([damaged])).toEqual([{ error: 'STATE_CHECKSUM' }]);
+    expect(value.get('a')?.tick).toBe(0);
+    expect(value.receipt('a', 'fixture-action')).toBeNull(); expect(value.outbox()).toHaveLength(0);
+    expect(value.commitBatch([final])).toEqual([{}]);
+    const rows = value.db.prepare('SELECT seq,tick FROM rt_journal WHERE match_id=? AND seq>0 ORDER BY seq').all('a');
+    expect(rows).toEqual([{ seq: 1, tick: 1 }, { seq: 2, tick: 2 }]);
+    expect(value.get('a')?.tick).toBe(2); expect(value.receipt('a', 'fixture-action')?.seq).toBe(2);
+    expect(value.outbox()).toHaveLength(1);
+  });
+
   it('rolls back every room and receipt on a non-logical database failure in the group', () => {
     const value = store(), a = match('a'), b = match('b'); value.create(a, 'worker'); value.create(b, 'worker');
     // Deliberate database fault injection, not a claim to have disconnected a disk.

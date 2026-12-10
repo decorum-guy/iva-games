@@ -5,7 +5,7 @@ import type { CreateWorldOptions, Input, WorldView } from '@iva-games/forpost/co
 import { LIMITS } from '@iva-games/realtime-kit';
 import type { ClientMessage, StartWaiting, TicketClaims } from '@iva-games/realtime-kit';
 import { canonical, hash } from './crypto.js';
-import type { Control, FrozenParticipant, Receipt, StoredMatch, StoredStart } from './store.js';
+import type { Commit, Control, FrozenParticipant, Receipt, StoredMatch, StoredStart } from './store.js';
 import { WorkerRpc } from './worker-rpc.js';
 import { retainedWorkerDirectory } from './artifacts.js';
 import { ProjectionStream } from './projection.js';
@@ -26,9 +26,11 @@ export interface Peer {
   queuedBytes(): number; rttMs: number; lastSeen: number; lastAdmissionCheck: number; blockedSince: number;
 }
 interface PendingAction { participantId: string; actionId: string; payload: Record<string, unknown>; payloadHash: string; peers: Set<Peer> }
+type Publication = { match: StoredMatch; views: Record<string, WorldView> };
 interface Room {
   stored: StoredMatch; worker: WorkerRpc; views: Record<string, WorldView>; peers: Map<string, Peer>;
-  published: { match: StoredMatch; views: Record<string, WorldView> }; failed: boolean;
+  published: Publication; failed: boolean;
+  catchUpTick?: { value: Commit; publication: Publication; producedAt: number; dueAt: number; qaTick?: number };
   inputs: Record<string, Input>; actions: PendingAction[]; pending: Map<string, PendingAction>;
   chain: Promise<void>; busy: boolean; nextTickAt: number; lastPersistAt: number;
   viewsProducedAt: number; publishedAt: number; journalPendingAt: number | null;
@@ -81,7 +83,7 @@ export class RealtimeRuntime {
   private creating = new Map<string, Promise<StoredMatch>>();
   private workerIndex = 0;
   private samples = { ticks: 0, maxStepMs: 0, maxCommitMs: 0, storageFailures: 0, resyncs: 0, admissionFailures: 0,
-    stepWorkSamples: 0, stepWorkCpuTotalMs: 0, maxCommitBatchSize: 0 };
+    stepWorkSamples: 0, stepWorkCpuTotalMs: 0, maxCommitBatchSize: 0, catchUpPairsCommitted: 0 };
   constructor(readonly options: { databasePath: string; maxRooms: number; artifactId: string; artifactDirectory?: string; contentId?: string; contentDirectory?: string; buildRevision?: string; workerDirectory?: URL;
     capacityProfile?: CapacityProfile; resourceSample?: () => ResourceSample }) {
     if (!Number.isSafeInteger(options.maxRooms) || options.maxRooms < 1 || options.maxRooms > 16) throw new Error('INVALID_ROOM_CAPACITY');
@@ -254,26 +256,45 @@ export class RealtimeRuntime {
       } catch (error) { await worker.call('drop', matchId); throw error; }
   }
   get(matchId: string): StoredMatch | null { return this.rooms.get(matchId)?.published.match ?? null; }
-  private async persist(room: Room, journal: unknown, receipts: Receipt[] = [], result?: { resultId: string; outcome: unknown }, qaTick?: number): Promise<void> {
+  private async persist(room: Room, journal: unknown, receipts: Receipt[] = [], result?: { resultId: string; outcome: unknown }, qaTick?: number, holdForCatchUp = false): Promise<void> {
     if (room.failed) throw new Error('RECOVERY_REQUIRED');
     room.stored.journalSeq++;
     const publication = this.publication(room.stored, room.views);
     const start = performance.now();
     room.journalPendingAt ??= start;
+    const value: Commit = { match: publication.match, leaseOwner: this.leaseOwner, journal, receipts, result };
+    const previous = room.catchUpTick;
+    if (holdForCatchUp && !previous) {
+      room.catchUpTick = { value, publication, producedAt: room.viewsProducedAt, dueAt: room.nextTickAt, qaTick };
+      return;
+    }
+    if (previous) value.precedingTick = previous.value;
+    const traceTicks = previous?.qaTick === undefined ? qaTick :
+      qaTick === undefined ? previous.qaTick : [previous.qaTick, qaTick];
     try {
-      const value = { match: publication.match, leaseOwner: this.leaseOwner, journal, receipts, result };
       type Confirmation = { batchSize?: number; writer?: Record<string, unknown> } | undefined;
-      const confirmation = await (qaTick === undefined ? this.store.call<Confirmation>('commit', value)
-        : this.store.callForTick<Confirmation>(qaTick, 'commit', value));
+      const confirmation = await (traceTicks === undefined ? this.store.call<Confirmation>('commit', value)
+        : this.store.callForTick<Confirmation>(traceTicks, 'commit', value));
       if (confirmation?.batchSize) this.samples.maxCommitBatchSize = Math.max(this.samples.maxCommitBatchSize, confirmation.batchSize);
       if (confirmation?.writer) this.writerMetrics = confirmation.writer;
     }
     catch (error) { this.failRoom(room, error, 'persist'); throw error; }
+    room.lastPersistAt = Date.now();
+    if (previous) {
+      room.catchUpTick = undefined;
+      this.samples.catchUpPairsCommitted++;
+      this.qaTrace?.tickCommitted(previous.qaTick, performance.now() - previous.dueAt - 1000 / 30);
+      if (previous.publication.match.tick % 2 === 0) {
+        room.published = previous.publication;
+        room.publishedAt = previous.producedAt;
+        for (const peer of room.peers.values()) this.snapshot(room, peer);
+      }
+    }
     room.published = publication;
     room.publishedAt = room.viewsProducedAt;
     const elapsed = performance.now() - start; this.commitTiming.record(elapsed);
     this.journalAgeTiming.record(performance.now() - room.journalPendingAt); room.journalPendingAt = null;
-    this.samples.maxCommitMs = Math.max(this.samples.maxCommitMs, elapsed); room.lastPersistAt = Date.now();
+    this.samples.maxCommitMs = Math.max(this.samples.maxCommitMs, elapsed);
   }
   async connect(peer: Peer): Promise<void> {
     await this.ready; if (this.draining) throw new Error('SERVER_BUSY'); const room = this.rooms.get(peer.claims.matchId);
@@ -406,7 +427,13 @@ export class RealtimeRuntime {
       room.busy = true;
       void this.locked(room, async () => {
         let steps = 0, triggerTickSeq: number | undefined;
-        do { triggerTickSeq = await this.tick(room); room.nextTickAt += 1000 / 30; steps++; }
+        do {
+          // A second tick must already be due. Never hold an on-time tick
+          // waiting for another player input or a future timer.
+          const canPair = steps === 0 && performance.now() - room.nextTickAt >= 1000 / 30;
+          triggerTickSeq = await this.tick(room, canPair);
+          room.nextTickAt += 1000 / 30; steps++;
+        }
         while (room.stored.phase === 'running' && performance.now() >= room.nextTickAt && steps < 2);
         // A slow durable transition may have finished, abandoned or paused the
         // room. Only an ongoing simulation can be paused for its tick backlog.
@@ -421,7 +448,7 @@ export class RealtimeRuntime {
       }).catch(error => { this.failRoom(room, error, 'scheduler'); this.qaTrace?.emit('failed'); }).finally(() => { room.busy = false; });
     }
   }
-  private async tick(room: Room): Promise<number | undefined> {
+  private async tick(room: Room, canPair: boolean): Promise<number | undefined> {
     const now = Date.now();
     const present = [...room.peers.values()].filter(peer => now - peer.lastSeen < 10_000);
     const lastSignal = Math.max(room.stored.lastHumanAt, ...[...room.peers.values()].map(peer => peer.lastSeen));
@@ -469,7 +496,7 @@ export class RealtimeRuntime {
       }
       return { id, bot: control.temporaryBot, generation: control.generation, rttMs: active?.rttMs ?? 0 };
     });
-    const actions = room.actions.splice(0); const start = performance.now(); room.journalPendingAt = start;
+    const actions = room.actions.splice(0); const start = performance.now(); room.journalPendingAt ??= start;
     const qaTick = this.qaTrace?.beginTick(room.nextTickAt, start);
     const simulation = await room.worker.call<SimulationResult>('step', room.stored.matchId, inputs,
       actions.map(({ participantId, actionId, payload }) => ({ participantId, actionId, payload })), controls, true);
@@ -481,6 +508,8 @@ export class RealtimeRuntime {
     }
     this.samples.maxStepMs = Math.max(this.samples.maxStepMs, elapsed); this.samples.ticks++;
     room.stored.world = simulation.world; room.stored.worldHash = hash(simulation.world); room.stored.tick = simulation.tick;
+    const observer = room.stored.roster[0].participantId;
+    const previousView = room.views[observer], nextView = simulation.views[observer];
     room.views = simulation.views; room.viewsProducedAt = start;
     const receipts: Receipt[] = (simulation.results ?? []).map(result => ({ matchId: room.stored.matchId,
       participantId: result.participantId, actionId: result.actionId, payloadHash: room.pending.get(result.actionId)!.payloadHash,
@@ -490,7 +519,10 @@ export class RealtimeRuntime {
       if (present.length) { room.stored.phase = 'finished'; room.stored.outcome = simulation.outcome; result = { resultId: simulation.outcome.resultId, outcome: simulation.outcome }; }
       else { room.stored.phase = 'paused'; room.stored.pendingOutcome = simulation.outcome; room.stored.pausedAt = now; room.stored.pauseReason = 'NO_HUMANS'; }
     }
-    await this.persist(room, { type: 'tick', inputs, controls, actions: actions.map(({ participantId, actionId, payload }) => ({ participantId, actionId, payload })) }, receipts, result, qaTick);
+    const holdForCatchUp = canPair && !room.catchUpTick && !actions.length && room.stored.phase === 'running' &&
+      !!previousView && !!nextView && previousView.phase === nextView.phase && previousView.operation === nextView.operation;
+    await this.persist(room, { type: 'tick', inputs, controls, actions: actions.map(({ participantId, actionId, payload }) => ({ participantId, actionId, payload })) }, receipts, result, qaTick, holdForCatchUp);
+    if (holdForCatchUp) return qaTick;
     this.qaTrace?.tickCommitted(qaTick, performance.now() - room.nextTickAt - 1000 / 30);
     for (const receipt of receipts) {
       const action = room.pending.get(receipt.actionId)!; room.pending.delete(receipt.actionId);

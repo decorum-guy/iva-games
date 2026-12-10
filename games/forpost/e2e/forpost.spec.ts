@@ -457,9 +457,14 @@ test('clean guest joins the copied link and both regain control after an empty-r
     await guest.getByRole('button', { name: 'Я готов', exact: true }).click()
     await page.getByRole('button', { name: 'Я готов', exact: true }).click()
     await page.getByRole('button', { name: 'Начать игру', exact: true }).click()
+    const health = await page.request.get('/api/realtime/v1/health')
+    expect(health.ok()).toBe(true)
+    const { buildRevision, artifactId, contentId } = await health.json()
     for (const [client, wire] of [[page, ownerWire], [guest, guestWire]] as const) {
       await client.getByRole('link', { name: 'Открыть Форпост', exact: true }).click()
       await expect.poll(() => wire.latest()?.mapId).toBe('FP02')
+      await expect(client.locator('[data-build]')).toHaveAttribute('data-build', buildRevision)
+      expect(new URL(client.url()).pathname).toBe(`/realtime-assets/${contentId.slice(7)}/`)
       await client.locator('.fp-mode-switch').click()
       await expect.poll(() => wire.latest()?.participants.find(p => p.id === wire.latest()?.you)?.mode).toBe('tactics')
     }
@@ -486,7 +491,7 @@ test('clean guest joins the copied link and both regain control after an empty-r
         await mode.click()
         await expect.poll(() => wire.latest()?.participants.find(p => p.id === seat)?.mode).toBe('fighter')
       }
-      console.log(JSON.stringify({ cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', resumedWithBothCommands: true }))
+      console.log(JSON.stringify({ buildRevision, artifactId, contentId, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', resumedWithBothCommands: true }))
     } finally { store.close() }
   } finally { await guestContext.close() }
 })

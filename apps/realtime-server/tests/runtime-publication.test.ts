@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { performance } from 'node:perf_hooks';
-import type { StoredMatch, StoredStart } from '../src/store';
+import type { Commit, StoredMatch, StoredStart } from '../src/store';
 import type { NewMatch, Peer } from '../src/runtime';
 import type { World } from '@iva-games/forpost/core';
 
 const io = vi.hoisted(() => ({ records: new Map<string, StoredMatch>(), starts: new Map<string, StoredStart>(), results: [] as unknown[], finish: false,
+  tickWriteDelayMs: 0,
   release: [] as (() => void)[], admissionBarrier: null as null | Promise<void>,
   barrier: null as null | { wait: Promise<void>; entered: (value: { match: StoredMatch }) => void } }));
 vi.mock('../src/worker-rpc', async () => {
@@ -36,9 +37,12 @@ vi.mock('../src/worker-rpc', async () => {
         if (method === 'create') { const match = structuredClone(args[0] as StoredMatch); io.records.set(match.matchId, match); io.starts.delete(match.startId); return structuredClone(match); }
         if (method === 'checkAdmission') { await io.admissionBarrier; return true; }
         if (method === 'commit') {
-          const value = structuredClone(args[0] as { match: StoredMatch; result?: unknown }), barrier = io.barrier;
+          const value = structuredClone(args[0] as Commit), barrier = io.barrier;
           io.barrier = null;
           if (barrier) { barrier.entered(value); await barrier.wait; }
+          if (io.tickWriteDelayMs && (value.journal as { type: string }).type === 'tick') {
+            await new Promise(resolve => setTimeout(resolve, io.tickWriteDelayMs));
+          }
           io.records.set(value.match.matchId, value.match); if (value.result) io.results.push(value.result);
         }
         return null;
@@ -61,7 +65,7 @@ import { RealtimeRuntime } from '../src/runtime';
 
 const runtimes: RealtimeRuntime[] = [];
 beforeEach(() => {
-  io.records.clear(); io.starts.clear(); io.results.length = 0; io.release.length = 0; io.finish = false; io.barrier = null; io.admissionBarrier = null;
+  io.records.clear(); io.starts.clear(); io.results.length = 0; io.release.length = 0; io.finish = false; io.barrier = null; io.admissionBarrier = null; io.tickWriteDelayMs = 0;
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date('2026-11-28T00:00:00Z'));
   vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - Date.parse('2026-11-28T00:00:00Z'));
@@ -104,6 +108,39 @@ function blockedCommit() {
 }
 
 describe('publication waits for durable writer confirmation', () => {
+  it('catches up from a 45 ms writer without dropping simulation ticks or skipping the pause threshold', async () => {
+    const { runtime, matchId, peer } = await fixture();
+    await vi.advanceTimersByTimeAsync(3200);
+    const before = runtime.get(matchId)!.tick;
+    io.tickWriteDelayMs = 45;
+    const heartbeat = setInterval(() => { peer.lastSeen = Date.now(); }, 500);
+    try {
+      await vi.advanceTimersByTimeAsync(10_000);
+      io.tickWriteDelayMs = 0;
+      await vi.advanceTimersByTimeAsync(120);
+      expect(runtime.get(matchId)?.phase).toBe('running');
+      expect(runtime.get(matchId)!.tick - before).toBeGreaterThanOrEqual(300);
+      expect(runtime.health().metrics.catchUpPairsCommitted).toBeGreaterThan(0);
+    } finally { clearInterval(heartbeat); }
+  });
+
+  it('keeps both already-due ticks private until their one writer barrier confirms', async () => {
+    const { runtime, matchId, sent, resync } = await fixture();
+    await vi.advanceTimersByTimeAsync(3200);
+    const before = runtime.get(matchId)!, room = runtime.rooms.get(matchId)!;
+    room.nextTickAt = performance.now() - 70;
+    const block = blockedCommit();
+    await vi.advanceTimersByTimeAsync(10);
+    const candidate = await block.started as Commit;
+    expect(candidate.precedingTick?.match.tick).toBe(before.tick + 1);
+    expect(candidate.match.tick).toBe(before.tick + 2);
+    expect(runtime.get(matchId)?.tick).toBe(before.tick);
+    await resync(); expect(sent.at(-1)).toMatchObject({ type: 'full', worldTick: before.tick });
+    block.release(); await vi.advanceTimersByTimeAsync(0);
+    expect(runtime.get(matchId)?.tick).toBe(before.tick + 2);
+    expect(runtime.health().metrics.catchUpPairsCommitted).toBeGreaterThan(0);
+  });
+
   it('late durable finished commit cannot be replaced with an overload pause', async () => {
     const { runtime, matchId, sent, resync } = await fixture(); await vi.advanceTimersByTimeAsync(3200);
     const before = runtime.get(matchId)!; io.finish = true; const block = blockedCommit();

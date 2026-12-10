@@ -101,6 +101,18 @@ describe('bounded development-only runtime correlation', () => {
     expect(fixture.report().rows[1][column('ackUs')]).toBe(-1);
   });
 
+  it('attributes two already-due ticks to the same actual commit RPC', () => {
+    const fixture = controlled(), { trace } = fixture;
+    const first = trace.beginTick(0, 0)!, second = trace.beginTick(34, 34)!;
+    const write = trace.storeSent('commit', 7, [first, second]);
+    trace.storeReplied(write, undefined, false);
+    trace.tickCommitted(first, 0); trace.tickCommitted(second, 0);
+    trace.close();
+    const ticks = fixture.report().rows.filter(row => row[column('kind')] === 1);
+    expect(ticks.map(row => row[column('rpcSeq')])).toEqual([7, 7]);
+    expect(fixture.report().rows.filter(row => row[column('kind')] === 2)).toHaveLength(1);
+  });
+
   it('bounds rows and bytes, identifies the evicted prefix and missing commit links, and exposes only the operation whitelist', () => {
     const fixture = controlled(), { trace } = fixture;
     const firstTick = trace.beginTick(0, 0)!; trace.workerDone(firstTick); trace.linkCommit(firstTick, 1); trace.tickCommitted(firstTick, 0);

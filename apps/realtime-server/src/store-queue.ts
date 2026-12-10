@@ -35,7 +35,11 @@ export class StoreQueue {
         i++; continue;
       }
       const group: (StoreRequest & { qaReceivedUs?: number })[] = [];
-      while (i < work.length && work[i].op === 'commit' && group.length < 32) {
+      let transitions = 0;
+      while (i < work.length && work[i].op === 'commit') {
+        const count = (work[i].args[0] as Commit).precedingTick ? 2 : 1;
+        if (transitions + count > 32) break;
+        transitions += count;
         this.observeQueue?.(performance.now() - work[i].queuedAt); group.push(work[i++]);
       }
       const startedUs = this.qaClock?.nowUs(), batchSeq = this.qaClock ? ++this.qaBatchSeq : 0;

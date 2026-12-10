@@ -16,8 +16,11 @@ export interface StoredMatch {
   pauseReason?: 'NO_HUMANS' | 'SERVER_BUSY' | 'SERVER_UPDATING' | 'RECOVERY' | null;
 }
 export interface Receipt { matchId: string; participantId: string; actionId: string; payloadHash: string; result: unknown; epoch: number; seq: number }
-export interface Commit {
+interface Transition {
   match: StoredMatch; leaseOwner: string; journal: unknown; receipts: Receipt[]; result?: { resultId: string; outcome: unknown };
+}
+export interface Commit extends Transition {
+  precedingTick?: Transition;
 }
 export interface StoredStart {
   ordinal: number; startId: string; hostId: string; fingerprint: string; requestJson: string; createdAt: number;
@@ -173,7 +176,7 @@ export class RealtimeStore {
       return match;
     }).immediate();
   }
-  private writeCommit(value: Commit): void {
+  private writeCommit(value: Transition): void {
       const started = performance.now();
       const { match } = value;
       if (hash(match.world) !== match.worldHash) throw new Error('STATE_CHECKSUM');
@@ -193,8 +196,19 @@ export class RealtimeStore {
       if (value.result) this.statement('INSERT OR IGNORE INTO rt_outbox VALUES (?,?,?,NULL)').run(value.result.resultId, match.matchId, JSON.stringify(value.result.outcome));
       this.batchBodyMs += performance.now() - started;
   }
+  private writeTransitions(value: Commit): void {
+    if (value.precedingTick) {
+      const previous = value.precedingTick;
+      if (previous.match.matchId !== value.match.matchId || previous.leaseOwner !== value.leaseOwner ||
+          previous.match.ownerEpoch !== value.match.ownerEpoch || previous.match.journalSeq + 1 !== value.match.journalSeq) {
+        throw new Error('STATE_CHECKSUM');
+      }
+      this.writeCommit(previous);
+    }
+    this.writeCommit(value);
+  }
   commit(value: Commit): void {
-    this.db.transaction(() => this.writeCommit(value)).immediate();
+    this.db.transaction(() => this.writeTransitions(value)).immediate();
   }
   /** One durable barrier for a group; a fenced/corrupt room cannot poison peers. */
   commitBatch(values: Commit[]): { error?: string }[] {
@@ -203,7 +217,7 @@ export class RealtimeStore {
       try {
         // A nested transaction is a savepoint. Logical per-room failures roll
         // back that complete transition; an I/O failure aborts the whole group.
-        this.db.transaction(() => this.writeCommit(value))(); return {};
+        this.db.transaction(() => this.writeTransitions(value))(); return {};
       } catch (error) {
         const message = error instanceof Error ? error.message : 'STORE_FAILED';
         const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
