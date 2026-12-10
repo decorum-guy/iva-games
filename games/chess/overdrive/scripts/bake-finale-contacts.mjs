@@ -12,7 +12,7 @@ for (const type of ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']) {
   const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   scene.updateMatrixWorld(true)
   const parts = []
-  scene.traverse(node => {
+  scene.getObjectByName('w_'+type).traverse(node => {
     if (!node.isMesh) return
     const original = node.geometry
     const positions = original.index ? original.toNonIndexed().attributes.position : original.attributes.position
@@ -36,14 +36,32 @@ for (const degrees of [45, 135, 315, 225, 0, 180, 90, 270]) {
   const yaw = degrees * Math.PI / 180
   const dx = Math.cos(yaw), dz = Math.sin(yaw)
   const axis = new Vector3(dz, 0, -dx)
-  const rim = Math.max(...vertices.filter(p => Math.abs(p.y) < 1e-6).map(p => p.x*dx + p.z*dz))
-  // Angle where a second part of the king meets the ceramic, sharing the
-  // load with the rim of the mounting foot. Works for the asymmetric cross.
-  const floor = Math.min(...vertices.filter(p => p.y > .001).map(p => Math.PI/2 + Math.atan2(rim-p.x*dx-p.z*dz, p.y)))
+  // The bevel rolls over successive ridges of the mounting foot before the
+  // cross lands. A fixed pivot falsely counts the first bevel as the landing.
+  const projected = vertices.map(p => ({reach:p.x*dx+p.z*dz, height:p.y}))
+  const rings = new Map()
+  for (const point of projected.filter(p => p.height <= .106)) {
+    const level = round(point.height)
+    if (!rings.has(level) || rings.get(level).reach < point.reach) rings.set(level,point)
+  }
+  // Keep the outside convex profile. Ridges behind it cannot touch the tile.
+  const foot = []
+  for (const point of [...rings.values()].sort((a,b)=>a.height-b.height)) {
+    while (foot.length >= 2) {
+      const a=foot.at(-2), b=foot.at(-1)
+      if ((b.reach-a.reach)*(point.height-b.height) > (point.reach-b.reach)*(b.height-a.height)) break
+      foot.pop()
+    }
+    foot.push({reach:round(point.reach),height:round(point.height)})
+  }
+  const rim = Math.max(...foot.map(p=>p.reach))
+  const upper = projected.filter(p=>p.height>.106)
+  const floor = Math.min(...upper.map(point => Math.max(...foot.map(p =>
+    Math.PI/2 + Math.atan2(p.reach-point.reach, point.height-p.height)))))
   function transform(angle) {
     const travel = rim * (1 - Math.cos(angle))
-    const drop = .02 * Math.min(1, angle / .08)
-    return new Matrix4().makeRotationAxis(axis, angle).setPosition(dx*travel, rim*Math.sin(angle)-drop, dz*travel)
+    const lift = Math.max(...foot.map(p=>p.reach*Math.sin(angle)-p.height*Math.cos(angle)))
+    return new Matrix4().makeRotationAxis(axis, angle).setPosition(dx*travel,lift,dz*travel)
   }
   const bounds = new Box3()
   const scratch = new Vector3()
@@ -58,7 +76,7 @@ for (const degrees of [45, 135, 315, 225, 0, 180, 90, 270]) {
     const cell = {}
     for (const [type, geometry] of Object.entries(models)) {
       for (const facing of type === 'knight' ? ['white', 'black'] : ['']) {
-        const rotation = facing === 'white' ? Math.PI/4 : facing === 'black' ? -3*Math.PI/4 : 0
+        const rotation = facing === 'black' ? Math.PI : 0
         const inverse = new Matrix4().makeRotationY(rotation).setPosition(x, 0, z).invert()
         const touches = angle => geometry.boundsTree.intersectsGeometry(king, new Matrix4().multiplyMatrices(inverse, transform(angle)))
         for (let i = 1; i <= 190; i++) {
@@ -76,7 +94,7 @@ for (const degrees of [45, 135, 315, 225, 0, 180, 90, 270]) {
     }
     if (Object.keys(cell).length) contacts[[x,z].join(',')] = cell
   }
-  directions.push({dx:round(dx),dz:round(dz),rim:round(rim),floor:round(floor),
+  directions.push({dx:round(dx),dz:round(dz),rim:round(rim),foot,floor:round(floor),
     bounds:[bounds.min.x,bounds.max.x,bounds.min.z,bounds.max.z].map(round),contacts})
 }
 await writeFile(new URL('../src/ui/finale-contacts.json', import.meta.url), JSON.stringify(directions, null, 2)+'\n')
