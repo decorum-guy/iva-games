@@ -21,7 +21,21 @@ function modelUrl(kind: keyof typeof models) {
   const entry = models[kind];
   return chessArtUrl("/assets/chorus/models/" + entry.file);
 }
-for (const type of ["P", "N", "B", "R", "Q", "K"] as const) useGLTF.preload(modelUrl(type));
+const roles = ["P", "N", "B", "R", "Q", "K"] as const;
+for (const type of roles) useGLTF.preload(modelUrl(type));
+
+// The army shares one Suspense boundary. Its canvas becomes interactive only
+// after every model in this position has committed.
+function MountedArmy() {
+  const { gl, invalidate } = useThree();
+  useLayoutEffect(() => {
+    const canvas = gl.domElement;
+    canvas.dataset.army = "ready";
+    invalidate();
+    return () => { delete canvas.dataset.army; };
+  }, [gl, invalidate]);
+  return null;
+}
 function LoadingModels({ language }: { language: Language }) {
   const { active, progress } = useProgress();
   return active && progress < 100 ? (
@@ -438,6 +452,7 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
               reduce={reduce}
             />
           ))}
+          <MountedArmy />
         </Suspense>
       </group>
     </>
@@ -452,6 +467,7 @@ class RenderBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch() {
+    for (const type of roles) useGLTF.clear(modelUrl(type));
     this.props.onError();
   }
   render() {
@@ -462,6 +478,15 @@ export function Board(props: Props) {
   const { state, selected, preview, targets, flip, view, language, disabled } =
     props;
   const [density, setDensity] = useState(1);
+  const webgl = useRef<HTMLDivElement>(null);
+  const onFallback = props.onFallback;
+  useLayoutEffect(() => {
+    const host = webgl.current;
+    if (!host) return;
+    const lost = (event: Event) => { event.preventDefault(); onFallback(); };
+    host.addEventListener("webglcontextlost", lost, true);
+    return () => host.removeEventListener("webglcontextlost", lost, true);
+  }, [view, onFallback]);
   const selectedPiece = state.pieces.find((p) => p.id === selected);
   const last = new Set(state.history.at(-1)?.moves.flatMap(move => [move.from, move.to]));
   const checkedSquare = inCheck(state) ? state.pieces.find(p => p.side === state.turn && p.type === "K")?.square : undefined;
@@ -469,7 +494,7 @@ export function Board(props: Props) {
     <div className={"board-frame view-" + view} data-testid="chorus-board">
       <div className="board-inner">
         {view === "3d" && <LoadingModels language={language} />}
-        {view === "3d" ? (
+        {view === "3d" && <div ref={webgl} className="chorus-webgl">
           <RenderBoundary onError={props.onFallback}>
             <Canvas
               frameloop="demand"
@@ -488,7 +513,8 @@ export function Board(props: Props) {
               <BoardScene {...props} last={last} checkedSquare={checkedSquare} />
             </Canvas>
           </RenderBoundary>
-        ) : (
+        </div>}
+        <div className="chorus-flat-board">
           <div
             className="board-grid"
             role="grid"
@@ -508,6 +534,7 @@ export function Board(props: Props) {
                   key={square}
                   role="gridcell"
                   aria-label={`${squareName(square)}${piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""}${square === checkedSquare ? (language === "ru" ? ", шах" : ", in check") : ""}`}
+                  aria-selected={!!piece && selected === piece.id}
                   data-check={square === checkedSquare || undefined}
                   data-square={squareName(square)}
                   className={
@@ -567,8 +594,7 @@ export function Board(props: Props) {
               );
             })}
           </div>
-        )}
-        {view === "2d" && preview.length > 0 && (
+        {preview.length > 0 && (
           <svg
             className="order-arrows"
             viewBox="0 0 800 800"
@@ -609,6 +635,7 @@ export function Board(props: Props) {
             })}
           </svg>
         )}
+        </div>
       </div>
     </div>
   );
