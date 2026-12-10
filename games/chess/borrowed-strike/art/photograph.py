@@ -48,26 +48,27 @@ scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.samples=8 if args.quick else 32
 scene.cycles.use_denoising=True
 scene.world=bpy.data.worlds.new('Rose porcelain atelier');scene.world.use_nodes=True
-scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.28,.31,.36,1)
-scene.world.node_tree.nodes['Background'].inputs[1].default_value=.72
+scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.22,.26,.32,1)
+scene.world.node_tree.nodes['Background'].inputs[1].default_value=.48
 def softbox(name,location,size,height,energy,colour):
     bpy.ops.object.light_add(type='AREA',location=location);o=bpy.context.object;o.name=name
     o.data.shape='RECTANGLE';o.data.size=size;o.data.size_y=height;o.data.energy=energy;o.data.color=colour
     aim(o,(0,0,.62))
-softbox('Tall left silk',(-3.2,-2.5,4),1.6,4.2,275,(1,.87,.78))
+softbox('Tall left silk',(-3.2,-2.5,4),.91,4.2,295,(1,.87,.78))
 softbox('Warm strip at upper right',(2.5,-1.1,3.8),.7,3.3,165,(1,.84,.68))
-softbox('Broad frontal fill',(1.7,-3.9,2.2),1.1,2.8,32,(.83,.90,1))
+softbox('Broad frontal fill',(1.7,-3.9,2.2),2.3,3.8,56,(.83,.90,1))
+softbox('Upright reflecting strip',(-2.2,-4,.79),1.25,4.2,128,(.92,.96,1))
 softbox('Rim card',(-.4,2.4,4.1),3.8,1.1,320,(1,.87,.75))
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.0005))
 floor=bpy.context.object;floor.name='Warm photographic sweep'
 mat=bpy.data.materials.new('Dusty rose ground');mat.use_nodes=True
-mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.11,.155,.205,1)
-mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.65;floor.data.materials.append(mat)
+mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.13,.16,.205,1)
+mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.32;floor.data.materials.append(mat)
 # A painted studio cyclorama prevents a black horizon at the four-degree
 # camera elevation. It still receives the actual contact shadows of the GLB.
 ground=mat.node_tree.nodes.get('Principled BSDF')
-ground.inputs['Emission Color'].default_value=(.078,.106,.145,1)
-ground.inputs['Emission Strength'].default_value=.58
+ground.inputs['Emission Color'].default_value=(.061,.079,.114,1)
+ground.inputs['Emission Strength'].default_value=.33
 bpy.ops.object.camera_add();camera=bpy.context.object;scene.camera=camera;camera.data.type='ORTHO'
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.resolution_percentage=100
