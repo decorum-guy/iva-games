@@ -5,13 +5,18 @@ import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import sculptureIndex from "../../public/assets/chorus/models/manifest.json";
 import { file, inCheck, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
 import type { Language } from "./words";
-for (const type of ["P", "N", "B", "R", "Q", "K"])
-  useGLTF.preload("/assets/chorus/models/" + type + ".glb");
+function modelUrl(kind: keyof typeof sculptureIndex.models) {
+  const entry = sculptureIndex.models[kind];
+  return "/assets/chorus/models/" + entry.file + "?v=" + entry.sha256.slice(0, 12);
+}
+for (const type of ["P", "N", "B", "R", "Q", "K"] as const) useGLTF.preload(modelUrl(type));
 function LoadingModels({ language }: { language: Language }) {
   const { active, progress } = useProgress();
   return active && progress < 100 ? (
@@ -63,7 +68,7 @@ function Model({
       );
     };
   }, [gl]);
-  const { scene } = useGLTF("/assets/chorus/models/" + piece.type + ".glb");
+  const { scene } = useGLTF(modelUrl(piece.type));
   const clone = useMemo(() => {
     const c = scene.clone(true);
     c.traverse((o) => {
@@ -72,7 +77,7 @@ function Model({
         o.receiveShadow = true;
         const mat = (o.material as THREE.MeshStandardMaterial).clone();
         if (mat.name === "porcelain")
-          mat.color.set(piece.side === "white" ? "#eee9da" : "#bd735e");
+          mat.color.set(piece.side === "white" ? "#e9decb" : "#b8715b");
         if (mat.name === "brass")
           mat.color.set(piece.side === "white" ? "#c08b4c" : "#503c2c");
         o.material = mat;
@@ -146,6 +151,38 @@ function Camera() {
     invalidate()
   }, [camera, size, side, invalidate])
   return null
+}
+function PorcelainStudio() {
+  const { gl, scene, size, setDpr, invalidate } = useThree();
+  useLayoutEffect(() => {
+    const room = new RoomEnvironment();
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const light = pmrem.fromScene(room, .04);
+    scene.environment = light.texture;
+    scene.environmentIntensity = .38;
+    room.dispose(); pmrem.dispose(); invalidate();
+    return () => { scene.environment = null; light.dispose(); };
+  }, [gl, scene, invalidate]);
+  useLayoutEffect(() => {
+    const context = gl.getContext();
+    const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array;
+    const maxSide = Math.min(4096, context.getParameter(context.MAX_RENDERBUFFER_SIZE), viewport[0], viewport[1]);
+    let query: MediaQueryList | undefined;
+    function fit() {
+      const { width, height } = size;
+      if (width < 2 || height < 2) return;
+      const display = window.devicePixelRatio || 1;
+      const ratio = Math.min(Math.max(2, display * 1.5), 4.5, maxSide / width, maxSide / height, Math.sqrt(8_000_000 / (width * height)));
+      if (Math.abs(gl.getPixelRatio() - ratio) > .001) setDpr(ratio);
+      invalidate();
+      query?.removeEventListener('change', fit);
+      query = matchMedia('(resolution: ' + display + 'dppx)');
+      query.addEventListener('change', fit);
+    }
+    fit();
+    return () => query?.removeEventListener('change', fit);
+  }, [gl, size, setDpr, invalidate]);
+  return null;
 }
 function Coordinate({
   label,
@@ -242,21 +279,28 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   return (
     <>
       <Camera />
-      <ambientLight intensity={0.65} />
-      <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.9} />
+      <PorcelainStudio />
+      <ambientLight intensity={0.44} />
+      <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.74} />
       <directionalLight
         castShadow
         position={[-5, 11, 7]}
         intensity={1.8}
         color="#fff4de"
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}
         shadow-camera-bottom={-6}
-        shadow-bias={-0.0004}
+        shadow-camera-near={.5}
+        shadow-camera-far={25}
+        shadow-normalBias={.019}
+        shadow-bias={-.00015}
+        shadow-intensity={.58}
+        shadow-radius={2.8}
+        shadow-blurSamples={8}
       />
-      <directionalLight position={[6, 5, -4]} intensity={0.9} color="#aeced5" />
+      <directionalLight position={[6, 5, -4]} intensity={0.62} color="#aeced5" />
       <group rotation={[0, p.flip ? Math.PI : 0, 0]}>
         <mesh position={[0, -0.27, 0]} receiveShadow>
           <boxGeometry args={[8.7, 0.42, 8.7]} />
@@ -316,7 +360,7 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
                       : p.last.has(square) ? "#c4ab70"
                       : (file(square) + rank(square)) % 2 === 0
                         ? "#345763"
-                        : "#d8decf"
+                        : "#c9d6cb"
                   }
                   roughness={0.68}
                 />
@@ -418,11 +462,12 @@ export function Board(props: Props) {
             <Canvas
               frameloop="demand"
               shadows
-              dpr={[1, 1.5]}
+              dpr={[1, 3]}
               orthographic
               camera={{ position: [0, 10, 9.3], near: 0.1, far: 70, zoom: 50 }}
               gl={{ antialias: true, alpha: true }}
               onCreated={({ gl }) => {
+                gl.shadowMap.type = gl.extensions.has('EXT_color_buffer_float') ? THREE.VSMShadowMap : THREE.PCFShadowMap;
                 gl.domElement.dataset.chorusRenderer = "webgl";
                 gl.setClearColor("#b8c7c2", 1);
               }}

@@ -5,9 +5,9 @@
   "models": {
     "P": {
       "file": "P.glb",
-      "bytes": 126204,
-      "triangles": 4064,
-      "sha256": "eabf5aa5100058ef060fb3546dcd4ed1a3b70fe55e96055dafbdb3fa3f4cceab",
+      "bytes": 220808,
+      "triangles": 9216,
+      "sha256": "86f56d78c8cab381c9a3c6782794e507d8258e43eee497ebf9955a7e3ec73983",
       "bounds": [
         [
           -0.3100000023841858,
@@ -23,9 +23,9 @@
     },
     "N": {
       "file": "N.glb",
-      "bytes": 253628,
-      "triangles": 4960,
-      "sha256": "82d7d6cbfce4d7051f716861fbd7909ffb4a51e671264397a56ac646836b4763",
+      "bytes": 285488,
+      "triangles": 9312,
+      "sha256": "3f152ccddadd43fd94cb5a05e480b06cf7cb6c6bdb64ec5b3dfa248433cfad54",
       "bounds": [
         [
           -0.3100000023841858,
@@ -41,9 +41,9 @@
     },
     "B": {
       "file": "B.glb",
-      "bytes": 141272,
-      "triangles": 3336,
-      "sha256": "e3467cb220209b3ba0b7bc37fc90d03396fea45ac10e7e08c8b05351e0058218",
+      "bytes": 189020,
+      "triangles": 6936,
+      "sha256": "d65105ab457435c8918f6485e3d3201adf7fd3dc720a15994eb76e90de31d00d",
       "bounds": [
         [
           -0.3100000023841858,
@@ -59,9 +59,9 @@
     },
     "R": {
       "file": "R.glb",
-      "bytes": 158996,
-      "triangles": 3952,
-      "sha256": "d2eb591700f3c96afbe5742c0d2ec6e133c5216c5a3bdcd5aa5be98a6ec9961a",
+      "bytes": 216532,
+      "triangles": 7936,
+      "sha256": "1cc504954bd7d594427b7f05007b7da6668e46c250b71b6d8f11f05c54db651d",
       "bounds": [
         [
           -0.3100000023841858,
@@ -77,9 +77,9 @@
     },
     "Q": {
       "file": "Q.glb",
-      "bytes": 281924,
-      "triangles": 9176,
-      "sha256": "06054ee00eab331d3690e3ca4e47260b6f2247159a5bbf28bfa0e536e7f0df07",
+      "bytes": 470584,
+      "triangles": 19080,
+      "sha256": "63069f31a99baa32b77b65c3a5e3329575e87351fc6c9b8c0ca98bdd418c3856",
       "bounds": [
         [
           -0.3100000023841858,
@@ -95,9 +95,9 @@
     },
     "K": {
       "file": "K.glb",
-      "bytes": 106840,
-      "triangles": 3140,
-      "sha256": "e59f4c5203ebc715af3f2e963366824ca585b5cdd080bdaab14bc4c0009038b8",
+      "bytes": 172000,
+      "triangles": 7076,
+      "sha256": "44f3cd641129fd520d5f256759607fa7aa749039e32dd4cfd02e77a3d1f41312",
       "bounds": [
         [
           -0.3100000023841858,
