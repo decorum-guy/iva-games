@@ -465,7 +465,8 @@ button.primary:hover:not(:disabled) {
 .wc-board-2d button.last {
   background: #b8a275;
 }
-.wc-board-2d svg {
+.wc-board-2d .wc-portrait {
+  display:block;object-fit:contain;pointer-events:none;user-select:none;
   width: 90%;
   height: 90%;
   filter: drop-shadow(0 2px 1px #1d2b2444);
@@ -513,11 +514,11 @@ button.primary:hover:not(:disabled) {
 .wc-board-2d button.chosen:after {
   display: none;
 }
-.wc-board-2d .ice svg {
+.wc-board-2d .ice .wc-portrait {
   filter: drop-shadow(0 0 2px #a7e7ff) sepia(0.1) hue-rotate(120deg)
     saturate(0.6);
 }
-.wc-board-2d .blood svg {
+.wc-board-2d .blood .wc-portrait {
   filter: drop-shadow(0 0 3px #e76666);
 }
 .coordinate {

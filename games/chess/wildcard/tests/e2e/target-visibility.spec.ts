@@ -120,6 +120,12 @@ async function click(p: Page, s: string, mode: "2d" | "3d", occupied = true) {
 }
 async function shot(p: Page, mode: "2d" | "3d") {
   await p.waitForTimeout(120);
+  if (mode === "3d") {
+    const canvas = p.locator(".wc-board-3d[data-model=sculpted] canvas");
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) =>
+      el.width / el.getBoundingClientRect().width
+    )).toBeGreaterThanOrEqual(1.95);
+  }
   return pixels(
     await p
       .locator(mode === "3d" ? "canvas" : ".board-wrap>.wc-board-2d")

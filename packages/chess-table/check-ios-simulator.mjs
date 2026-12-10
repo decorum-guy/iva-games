@@ -201,8 +201,8 @@ try {
               }, pattern),
             pattern,
           ),
-        tap: (x, y) =>
-          api('/session/' + session + '/actions', {
+        tap: async (x, y) => {
+          await api('/session/' + session + '/actions', {
             actions: [
               {
                 type: 'pointer',
@@ -215,7 +215,11 @@ try {
                 ],
               },
             ],
-          }),
+          })
+          // Safari Simulator can keep the virtual finger down across requests.
+          // Release at this square before moving the input source to the next.
+          await api('/session/' + session + '/actions', undefined, 'DELETE')
+        },
         select: (selector, value) =>
           evaluate(
             ([s, v]) => {
