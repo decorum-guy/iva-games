@@ -54,7 +54,7 @@ for (const name of ['chrome','webkit']) {
       const ctx = await browser.newContext({viewport:{width,height}, deviceScaleFactor:dpr, isMobile:label === 'phone', hasTouch:label === 'phone'})
       try {
         const page = await ctx.newPage()
-        await page.goto(address)
+        await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 45000 })
         const stage = page.locator('[data-ready=true] canvas')
         await stage.waitFor()
         assert.equal(await stage.locator('..').getAttribute('data-sculptures'), '12', 'Both commissioned armies loaded')
@@ -91,7 +91,7 @@ for (const name of ['chrome','webkit']) {
       try {
         const page = await guest.newPage()
         await page.route(/\.glb(?:$|\?)/, route => route.abort('internetdisconnected'), { times: 1 })
-        await page.goto(address)
+        await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 45000 })
         await page.locator(echo ? '.flat-grid img' : '.ct-grid img').first().waitFor()
         await page.getByRole('button', { name: '3D', exact: true }).click()
         await page.locator('[data-sculptures="12"] canvas').waitFor()

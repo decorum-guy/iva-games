@@ -55,7 +55,7 @@ jobs:
               echo "$game accepted"
             else
               sed -E 's#https?://[^[:space:]"]+#<public URL>#g' "$output" |
-                sed -nE '/✘|Error:|Timeout|Expected:|Received:|[0-9]+ failed|::error/p' | tail -n 25
+                sed -nE '/✘|Error:|Timeout|Expected:|Received:|Locator:|waiting for|\.mjs:[0-9]+|\.ts:[0-9]+|[0-9]+ failed|::error/p' | tail -n 25
               echo "::error::$game public browser test failed"
               failures=$((failures + 1))
             fi

@@ -78,7 +78,7 @@ async function click3d(p, at, piece = false) {
 try {
   const desk = await open()
   await expect(desk.locator('header .chess-collection-link')).toHaveText('Эхо')
-  await expect(desk.locator('[data-ready=true]')).toBeVisible()
+  await expect(desk.locator('.echo-three[data-ready="true"][data-sculptures="12"]')).toBeVisible({ timeout: 35000 })
   await dimensions(desk)
   await shot(desk, 'home-wide-3d')
   await button(desk, 'Обучение').click()
