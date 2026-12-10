@@ -23,7 +23,7 @@ async function open(width = 1220, height = 820, link = url.href) {
   const p = await context.newPage()
   p.setDefaultTimeout(7500)
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(link)
+  await p.goto(link, { waitUntil: 'domcontentloaded' })
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -45,6 +45,7 @@ async function resumeSaved(p, boardSelector) {
 }
 async function move(p, from, to) {
   await square(p, from).click()
+  await expect(square(p, to).locator('.target, .capture')).toBeVisible()
   await square(p, to).click()
 }
 async function ready(p, name) {
@@ -75,7 +76,7 @@ async function click3d(p, at, piece = false) {
   if ((await p.evaluate(() => navigator.maxTouchPoints)) > 0) await p.touchscreen.tap(x, y)
   else await p.mouse.click(x, y)
 }
-try {
+async function checkLocalBoards() {
   const desk = await open()
   await expect(desk.locator('header .chess-collection-link')).toHaveText('Эхо')
   await expect(desk.locator('.echo-three[data-ready="true"][data-sculptures="12"]')).toBeVisible({ timeout: 35000 })
@@ -108,7 +109,7 @@ try {
   )
 
   const phone = await open(390, 844)
-  await expect(phone.locator('[data-ready=true]')).toBeVisible()
+  await expect(phone.locator('.echo-three[data-ready="true"][data-sculptures="12"]')).toBeVisible({ timeout: 35000 })
   await dimensions(phone)
   await shot(phone, 'home-phone-3d')
   await button(phone, 'Обучение').click()
@@ -121,6 +122,7 @@ try {
   await shot(phone, 'home-phone-2d')
   await button(phone, 'С другом').click()
   await button(phone, 'На одном устройстве').click()
+  await ready(phone, 'Ход белых')
   const sequence = ['a2a3', 'a7a6', '@b2b3', 'a7a6', 'f2f3', 'e7e5', '@f2f4', 'e7e5', 'g2g4', 'd8h4']
   for (const [i, s] of sequence.entries()) {
     const m = s.replace('@', '')
@@ -181,6 +183,9 @@ try {
   await wide.context().close()
   console.log('Short landscape, rated worker game and single settlement after reload passed.')
 
+}
+
+async function checkInvitation() {
   const host = await open()
   await flat(host)
   await button(host, 'С другом').click()
@@ -238,6 +243,9 @@ try {
   console.log(
     'Two independent HTTP clients, remote moves, rewind, reconnect, draw, new invitation and catalogue passed.',
   )
+}
+
+async function checkFallback() {
   const fallback = await open(320, 568)
   await fallback.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext
@@ -254,8 +262,18 @@ try {
   const r = await primary.boundingBox()
   assert.ok(r && r.y >= 0 && r.y + r.height <= 568)
   await fallback.context().close()
-  assert.deepEqual(errors, [])
   console.log('320px WebGL fallback, primary action and no document overflow passed.')
+}
+
+try {
+  const scope = process.env.ECHO_BROWSER_SCOPE ?? 'all'
+  assert.ok(['all', 'local', 'room'].includes(scope), 'Unknown Echo browser check scope')
+  if (scope !== 'local') await checkInvitation()
+  if (scope !== 'room') {
+    await checkLocalBoards()
+    await checkFallback()
+  }
+  assert.deepEqual(errors, [])
 } finally {
   await browser.close()
 }
