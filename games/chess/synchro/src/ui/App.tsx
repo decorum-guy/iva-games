@@ -243,7 +243,7 @@ export function App() {
       {draft && <div className="sync-order"><b>{compact(draft[0])} {draft[0].mode === 'ambush' ? t(' · засада', ' · ambush') : ''}</b>
         {draft.length === 1 ? <button className="ct-primary" onClick={() => submit(draft[0])}>{t('Подтвердить приказ', 'Confirm order')}</button>
           : <div className="ct-promotion">{draft.map(order => <button key={order.move.promotion} aria-label={pieceLabel(sign(side) * order.move.promotion!, pref.ru)} onClick={() => setDraft([order])}>
-            <img src={imageUrl(theme.id, sign(side) * order.move.promotion!)} alt="" /></button>)}</div>}
+            <img src={imageUrl(theme, sign(side) * order.move.promotion!)} alt="" /></button>)}</div>}
         <button className="ct-text" onClick={() => { setDraft(undefined); setSelected(undefined) }}>{t('Отмена', 'Cancel')}</button>
       </div>}
       {lessonDone && <button className="ct-primary" onClick={() => navigate(lastPage)}>{lastPage === 'menu' ? t('В меню', 'Back to menu') : t('К своей партии', 'Return to your game')}</button>}

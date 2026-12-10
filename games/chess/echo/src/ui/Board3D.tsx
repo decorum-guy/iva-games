@@ -2,11 +2,11 @@ import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { discardFailedSculptures, loadSculptures } from '@iva-games/chess-table/sculptures'
+import sculptures from '../../art/pieces.glb?url'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '../core/position.ts'
 
-const pieces = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
 const world = (s: number) => new T.Vector3(file(s) - 3.5, 0.015, 3.5 - rank(s))
 function boardTexture(flipped: boolean, anisotropy: number) {
   const canvas = document.createElement('canvas')
@@ -16,27 +16,21 @@ function boardTexture(flipped: boolean, anisotropy: number) {
     rim = 56,
     tile = 130
   ctx.scale(2, 2)
-  ctx.fillStyle = '#49372b'
+  ctx.fillStyle = '#493b31'
   ctx.fillRect(0, 0, 1152, 1152)
-  for (let n = 0; n < 128; n++) {
-    const y = (n * 89) % 1152
-    ctx.strokeStyle = n % 3 ? '#644a353b' : '#342b2466'
-    ctx.lineWidth = 1 + (n % 2)
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.bezierCurveTo(340, y - 7, 768, y + 5, 1152, y + 2)
-    ctx.stroke()
-  }
   for (let row = 0; row < 8; row++)
     for (let col = 0; col < 8; col++) {
       const x = rim + col * tile,
         y = rim + row * tile
-      ctx.fillStyle = (row + col) % 2 ? '#748c79' : '#d0c8ac'
+      ctx.fillStyle = (row + col) % 2 ? '#869487' : '#c8c0a7'
       ctx.fillRect(x, y, tile, tile)
     }
   ctx.strokeStyle = '#c19a61'
-  ctx.lineWidth = 3
+  ctx.lineWidth = 2
   ctx.strokeRect(rim - 4, rim - 4, 8 * tile + 8, 8 * tile + 8)
+  ctx.lineWidth = 1.5
+  ctx.strokeStyle = '#ad9170'
+  ctx.strokeRect(7, 7, 1138, 1138)
   ctx.font = '25px Georgia'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -129,7 +123,7 @@ export default function Board3D(props: BoardProps) {
     sun.shadow.mapSize.set(2048, 2048)
     sun.shadow.radius = filteredShadows ? 3.5 : 0
     sun.shadow.blurSamples = 8
-    sun.shadow.intensity = 0.72
+    sun.shadow.intensity = 0.57
     Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.1, far: 22 })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.014
@@ -138,8 +132,8 @@ export default function Board3D(props: BoardProps) {
     const rim = new T.DirectionalLight('#cee0e6', 1.0)
     rim.position.set(4, 4, -5)
     scene.add(rim)
-    const shell = new T.MeshStandardMaterial({ color: '#3e4437', roughness: 0.43 }),
-      trim = new T.MeshStandardMaterial({ color: '#ad834a', metalness: 0.43, roughness: 0.42 })
+    const shell = new T.MeshStandardMaterial({ color: '#3e4437', roughness: 0.66 }),
+      trim = new T.MeshStandardMaterial({ color: '#ad834a', metalness: 0.43, roughness: 0.60 })
     for (const [w, h, y, mat] of [
       [8.9, 0.26, -0.175, shell],
       [8.85, 0.042, -0.059, trim],
@@ -158,15 +152,8 @@ export default function Board3D(props: BoardProps) {
     const people = new T.Group(),
       marks = new T.Group()
     group.add(people, marks)
-    const colors = [
-      new T.MeshStandardMaterial({ color: '#35463f', roughness: 0.36, metalness: 0.11 }),
-      new T.MeshStandardMaterial({ color: '#ded2b4', roughness: 0.35, metalness: 0.08 }),
-    ]
-    const groove = new T.MeshStandardMaterial({ color: '#66533d', roughness: 0.63 })
-    const gold = new T.MeshStandardMaterial({ color: '#d2a35f', metalness: 0.4, roughness: 0.48 })
-    const pool = new Map<string, T.Object3D>(),
-      sources = new Map<number, T.Object3D>(),
-      owned = new Set<T.BufferGeometry>()
+    const pool = new Map<string, T.Object3D>()
+    let sources: ReadonlyMap<number, T.Object3D> = new Map()
     const ringGeo = new T.RingGeometry(0.34, 0.405, 48),
       dotGeo = new T.CircleGeometry(0.128, 30),
       squareGeo = new T.PlaneGeometry(0.96, 0.96)
@@ -232,29 +219,17 @@ export default function Board3D(props: BoardProps) {
       people.clear()
       for (let at = 0; at < 64; at++) {
         const v = p.board[at],
-          src = sources.get(Math.abs(v))
+          src = sources.get(v)
         if (!v || !src) continue
         const key = v + ':' + at
         let model = pool.get(key)
         if (!model) {
           model = src.clone(true)
-          model.traverse((o) => {
-            if (o instanceof T.Mesh) {
-              o.material =
-                o.material.name === 'brass'
-                  ? gold
-                  : o.material.name === 'groove'
-                    ? groove
-                    : colors[v > 0 ? 1 : 0]
-              o.castShadow = true
-              o.receiveShadow = true
-            }
-          })
           pool.set(key, model)
         }
         model.position.copy(world(at))
-        model.scale.setScalar(0.91)
-        model.rotation.y = v > 0 ? -0.2 : Math.PI - 0.2
+        model.scale.setScalar(0.86)
+        model.rotation.y = v > 0 ? 0 : Math.PI
         model.userData.square = at
         people.add(model)
       }
@@ -305,33 +280,18 @@ export default function Board3D(props: BoardProps) {
     }
     const displayTimer = window.setInterval(checkDisplay, 750)
     window.addEventListener('resize', checkDisplay)
-    const loader = new GLTFLoader()
-    void Promise.all(
-      pieces.slice(1).map(async (type, i) => {
-        const gltf = await loader.loadAsync('/assets/echo/' + type + '.glb')
-        gltf.scene.traverse((o) => {
-          if (o instanceof T.Mesh) {
-            if (closed) {
-              o.geometry.dispose()
-              return
-            }
-            owned.add(o.geometry)
-            const m = o.material
-            if (!Array.isArray(m)) m.dispose()
-          }
-        })
-        if (!closed) sources.set(i + 1, gltf.scene)
-      }),
-    )
-      .then(() => {
-        if (!closed) {
-          host!.dataset.ready = 'true'
-          draw()
-        }
-      })
-      .catch(() => {
-        if (!closed) live.current.onFail()
-      })
+    void loadSculptures(sculptures).then(set => {
+      if (closed) return
+      if (!set) {
+        live.current.onFail()
+        discardFailedSculptures(sculptures)
+        return
+      }
+      sources = set
+      host.dataset.ready = 'true'
+      host.dataset.sculptures = String(set.size)
+      draw()
+    })
     const ray = new T.Raycaster(),
       mouse = new T.Vector2()
     function pick(e: PointerEvent) {
@@ -372,13 +332,13 @@ export default function Board3D(props: BoardProps) {
       renderer.domElement.removeEventListener('webglcontextlost', lost)
       update.current = () => {}
       faceMat.map?.dispose()
-      scene.traverse((o) => {
-        if (o instanceof T.Mesh) owned.add(o.geometry)
+      group.remove(people, marks)
+      scene.traverse(o => {
+        if (o instanceof T.Mesh) o.geometry.dispose()
       })
-      for (const g of owned) g.dispose()
       for (const g of [ringGeo, dotGeo, squareGeo]) g.dispose()
-      for (const m of [...colors, gold, groove, shell, trim, faceMat, ...inks.values()]) m.dispose()
-      sun.shadow.map?.dispose()
+      for (const m of [shell, trim, faceMat, ...inks.values()]) m.dispose()
+      sun.shadow.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       pool.clear()

@@ -1,3 +1,4 @@
+import { chessGames } from '@iva-games/game-registry';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
@@ -20,11 +21,8 @@ export default defineConfig({
     cwd: root,
     command: 'node dist-server/main.js',
     env: { HOST: '127.0.0.1', PORT: port, PUBLIC_ORIGIN: origin,
-      DATABASE_PATH: `.qa/chess-home-${port}-${process.pid}.sqlite`,
-      OVERDRIVE_DATABASE_PATH: `.qa/chess-home-overdrive-${port}-${process.pid}.sqlite`,
-      COLOSSUS_DATABASE_PATH: `.qa/chess-home-colossus-${port}-${process.pid}.sqlite`,
-      ...Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced'].map(game =>
-        [`${game.toUpperCase().replaceAll('-', '_')}_DATABASE_PATH`, `.qa/chess-home-${game}-${port}-${process.pid}.sqlite`])) },
+      ...Object.fromEntries(chessGames.flatMap(({ gameId, chess }) => chess.database
+        ? [[chess.database.environment, `.qa/chess-home-${gameId}-${port}-${process.pid}.sqlite`]] : [])) },
     url: `${origin}/api/health`, reuseExistingServer: false, timeout: 30_000,
   }, {
     cwd: root,

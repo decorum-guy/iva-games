@@ -247,7 +247,7 @@ export function App() {
       {!blocked && !map.end && <>
         {promotion ? <div className="ct-promotion" aria-label={t('Превращение', 'Promotion')}>
           {promotion.map(move => <button key={move.promotion} aria-label={pieceLabel(sign(side) * move.promotion!, pref.ru)} onClick={() => submit({ kind: 'move', move })}>
-            <img src={imageUrl(theme.id, sign(side) * move.promotion!)} alt="" /></button>)}
+            <img src={imageUrl(theme, sign(side) * move.promotion!)} alt="" /></button>)}
         </div> : <p className={map.scout === null ? '' : 'veil-brief'}>
           {recon ? t('Выберите клетку. Откроется участок 3×3.', 'Choose a square to reveal its 3×3 sector.')
             : map.scout !== null && map.turn === side ? t('Участок открыт. Сделайте ход по этой карте.', 'Sector open. Move using this map.')

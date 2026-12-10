@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
-import type { Palette, SculptureFactory } from './theme'
+import type { BoardArt, Palette, SculptureFactory } from './theme'
 
 const Spatial = lazy(() => import('./Board3D'))
 const kinds = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
@@ -10,20 +10,23 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl(id: string, piece: number) {
-  return '/assets/' + id + '/' + (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + '.svg'
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+  const id = typeof theme === 'string' ? theme : theme.id
+  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
+  return '/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
 }
 export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
-export type Motion = { from: number; to: number; piece?: number }
+export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>
+  art?: BoardArt; openRank?: number | null
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]; danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
-  const { id, cells, ru, flipped, three, onPick, marked, accent, danger, targets, selected } = props
+  const { cells, ru, flipped, three, onPick, marked, accent, danger, targets, selected } = props
   const [focus, setFocus] = useState<number>()
   const order = Array.from({ length: 64 }, (_, i) => flipped ? i ^ 7 : i ^ 56)
   function label(at: number) {
@@ -80,9 +83,9 @@ export function Board(props: BoardProps) {
               cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
             ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
               onClick={() => { setFocus(undefined); onPick(at) }}>
-              {cell.piece ? <img alt="" draggable="false" src={imageUrl(id, cell.piece)} /> : null}
-              {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(id, cell.shadowPiece)} /> : null}
-              {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(id, cell.ghost)} /> : null}
+              {cell.piece ? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
+              {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}
+              {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
               {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
               {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
             </button>

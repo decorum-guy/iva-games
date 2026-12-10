@@ -353,6 +353,96 @@
       }
     },
     {
+      "gameId": "market",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Биржа",
+        "en": "Market"
+      },
+      "description": {
+        "ru": "Цены фигур растут после каждого взятия. Удержите перевес в 8 очков или поставьте мат.",
+        "en": "Every capture raises a price. Hold an eight-point lead or deliver checkmate."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/market",
+        "source": "games/chess/market",
+        "route": "/market/",
+        "developmentUrl": "http://127.0.0.1:5261/",
+        "health": {
+          "path": "/api/market/health",
+          "protocol": "market-online-v1",
+          "rulesVersion": "market-v1"
+        },
+        "database": {
+          "file": "market.sqlite",
+          "environment": "MARKET_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "seam",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Шов",
+        "en": "Seam"
+      },
+      "description": {
+        "ru": "Пешка соединяет края одного ряда. Проложите ладье или ферзю путь в обход защиты.",
+        "en": "A pawn joins the edges of one rank. Send a rook or queen around the defence."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/seam",
+        "source": "games/chess/seam",
+        "route": "/seam/",
+        "developmentUrl": "http://127.0.0.1:5262/",
+        "health": {
+          "path": "/api/seam/health",
+          "protocol": "seam-online-v1",
+          "rulesVersion": "seam-v1"
+        },
+        "database": {
+          "file": "seam.sqlite",
+          "environment": "SEAM_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "impostor",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Самозванец",
+        "en": "Impostor"
+      },
+      "description": {
+        "ru": "Завербуйте чужого коня или слона и подготовьте клетку для его перехода.",
+        "en": "Secretly recruit an enemy knight or bishop and prepare a safe square for its defection."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/impostor",
+        "source": "games/chess/impostor",
+        "route": "/impostor/",
+        "developmentUrl": "http://127.0.0.1:5263/",
+        "health": {
+          "path": "/api/impostor/health",
+          "protocol": "impostor-online-v1",
+          "rulesVersion": "impostor-v1"
+        },
+        "database": {
+          "file": "impostor.sqlite",
+          "environment": "IMPOSTOR_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "two-faced",
       "collectionId": "chess",
       "title": {

@@ -266,7 +266,7 @@ export function App() {
           <div className="ct-actions ub-layer-choices">
             {available(choice).map((l) => (
               <button key={l} onClick={() => choose(choice, l)}>
-                <img alt="" src={imageUrl(theme.id, board(s, l)[choice])} />
+                <img alt="" src={imageUrl(theme, board(s, l)[choice])} />
                 {layerName(l)} · {pieceLabel(board(s, l)[choice], pref.ru)}
               </button>
             ))}
@@ -299,7 +299,7 @@ export function App() {
               >
                 {o.kind === 'move' && o.promotion ? (
                   <>
-                    <img className="ub-promote" alt="" src={imageUrl(theme.id, o.promotion * sign(actor))} />
+                    <img className="ub-promote" alt="" src={imageUrl(theme, o.promotion * sign(actor))} />
                     {pieceLabel(o.promotion * sign(actor), pref.ru)}
                   </>
                 ) : (

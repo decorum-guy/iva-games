@@ -1,9 +1,12 @@
+import sculptures from '../../art/pieces.glb?url'
 import type { TableTheme } from '@iva-games/chess-table/theme'
 export const theme: TableTheme = {
   id: 'synchro',
   palette: {
-    light: '#b8af97', dark: '#635b59', fog: '#423c38', fogLight: '#5d554c',
-    frame: '#372c28', rim: '#9fd1da', white: '#e5c494', black: '#69403a',
+    inlay: '#b78455',
+    sculptures,
+    light: '#c7b69e', dark: '#897670', fog: '#423c38', fogLight: '#5d554c',
+    frame: '#3b2b2c', rim: '#e3cfb4', white: '#e5c494', black: '#69403a',
     whiteTrim: '#f4ac41', blackTrim: '#82c8da', signal: '#eeba69', target: '#ffcb63',
     danger: '#ff9879', key: '#fff2dd', fill: '#9fbfdd', facets: 12, profile: 'chamfer', roughness: .4,
   },
