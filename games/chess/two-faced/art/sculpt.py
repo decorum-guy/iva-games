@@ -11,6 +11,8 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
+sys.dont_write_bytecode = True
+
 TAU = math.tau
 C, S = math.cos, math.sin
 ART = Path(__file__).resolve().parent
@@ -298,60 +300,180 @@ def knight(p):
     foot(.324,p)
     double_scroll(p,.30,.383)
     def horse(sign, scale, x0, colour, locks):
+        facial_clay=[]
         def xyz(x,y,z):
-            return (x0+sign*scale*x,y*scale, .408+scale*z)
+            bridge=max(0.,min(1.,(x-.09)/.21))
+            bridge=bridge*bridge*(3.-2.*bridge)
+            return (x0+sign*scale*(x-.025*bridge),y*scale+(-.028 if sign<0 else 0),
+                    .408+scale*(z-.054*bridge))
         def ell(name,x,y,z,rx,ry,rz,mat,tilt=0):
             return ball(name,xyz(x,y,z),(rx*scale,ry*scale,rz*scale),mat,tilt=sign*tilt)
         def line(name,path,mat,r):
             return stem(name,[(*xyz(x,y,z),scale*radius) for x,y,z,radius in path],mat,r*scale)
         def loft(name,path):
-            return section(name,[(xyz(x,0,z)[2],xyz(x,0,z)[0],0,w*scale,d*scale) for z,x,w,d in path],colour)
-        loft('Swept equine neck',[(-.076,-.082,.001,.030),(-.062,-.069,.055,.064),
+            return section(name,[(xyz(x,0,z)[2],xyz(x,0,z)[0],xyz(x,0,z)[1],w*scale,d*scale) for z,x,w,d in path],colour)
+        facial_clay.append(loft('Swept equine neck',[(-.076,-.082,.001,.030),(-.062,-.069,.055,.064),
              (-.050,-.035,.090,.092),(-.028,-.019,.105,.112),(.004,-.01,.123,.122),(.079,-.027,.127,.119),
              (.157,-.063,.139,.111),(.249,-.092,.133,.097),(.323,-.09,.116,.095),
-             (.409,-.064,.100,.093),(.469,-.016,.098,.090),(.522,.030,.091,.080),(.547,.070,.055,.062)])
+             (.409,-.064,.100,.093),(.469,-.016,.098,.090),(.522,.030,.091,.080),(.547,.070,.055,.062)]))
         # Muzzle and forehead, with a round poll and a narrower dished bridge.
         rows=[(-.034,.456,.070,.090),(-.003,.469,.105,.116),(.052,.453,.110,.120),
-              (.101,.429,.084,.093),(.147,.416,.063,.071),(.198,.390,.050,.065),
-              (.237,.357,.046,.057),(.268,.331,.052,.054),(.290,.317,.045,.045),(.300,.313,.021,.022)]
+              (.101,.429,.084,.093),(.147,.416,.067,.076),(.198,.390,.056,.073),
+              (.237,.357,.050,.062),(.268,.331,.055,.068),(.290,.317,.046,.048),(.300,.313,.024,.027)]
         rings=[]
         for (x,z),(yr,zr) in zip(smooth_points([row[:2] for row in rows],3),smooth_points([row[2:] for row in rows],3)):
             rings.append([xyz(x,yr*C(a*TAU/36),z+zr*S(a*TAU/36)) for a in range(36)])
-        skin('Sculpted poll, nasal bridge and lips',rings,colour)
+        facial_clay.append(skin('Sculpted poll, nasal bridge and lips',rings,colour))
+        facial_clay.append(ell('Rounded lower lip',.258,0,.303,.041,.045,.030,colour,-.52))
         for side in (-1,1):
-            ell('Convex masseter',.041,side*.075,.428,.079,.040,.085,colour,-.24)
-            ell('Quiet eye socket',.105,side*.070,.478,.035,.017,.024,locks,-.15)
-            ell('Tear-shaped eye',.108,side*.085,.475,.020,.008,.013,p['eye'],-.12)
-            line('Defined upper eyelid',[(.077,side*.082,.486,.003),(.095,side*.091,.494,.009),
-                 (.115,side*.088,.492,.009),(.14,side*.072,.48,.002)],colour,.007)
-            line('Raised chamfron',[(.104,side*.058,.520,.003),(.138,side*.057,.493,.008),
-                 (.170,side*.047,.455,.008),(.230,side*.036,.399,.004)],colour,.006)
+            facial_clay.append(ell('Convex masseter',.037,side*.057,.427,.088,.054,.084,colour,-.26))
+            facial_clay.append(ell('Quiet eye socket',.108,side*.066,.475,.035,.017,.024,colour,-.21))
+            ell('Tear-shaped eye',.108,side*.080,.475,.018,.007,.010,p['eye'],-.20)
+            line('Defined upper eyelid',[(.078,side*.077,.485,.001),(.095,side*.085,.489,.005),
+                 (.116,side*.083,.486,.0045),(.134,side*.070,.479,.001)],colour,.007)
             ell('Velvety nostril',.265,side*.046,.341,.021,.009,.012,p['eye'],-.60)
             line('Soft rim of nostril',[(.247,side*.047,.335,.002),(.251,side*.05,.350,.0065),
                  (.268,side*.051,.353,.005),(.278,side*.046,.346,.002)],colour,.005)
-            line('Incised mouth',[(.225,side*.043,.304,.0025),(.248,side*.048,.292,.004),
-                 (.273,side*.044,.288,.003),(.290,side*.030,.296,.002)],locks,.003)
+            line('Incised mouth',[(.231,side*.047,.309,.001),(.250,side*.050,.302,.0018),
+                 (.274,side*.051,.298,.0023),(.291,side*.042,.304,.001)],locks,.003)
             # Curved pinnae, with smaller, recessed, darker inner leaves.
-            ez=.606+(side+1)*.012
-            section('Pointed pinna',[(xyz(x,y,z)[2],xyz(x,y,z)[0],xyz(x,y,z)[1],w*scale,d*scale)
+            def ear_x(x,z):
+                return x+side*.037*max(0.,min(1.,(z-.53)/.085))
+            ez=.623-(side+1)*.007
+            section('Pointed pinna',[(xyz(ear_x(x,z),y,z)[2],xyz(ear_x(x,z),y,z)[0],xyz(ear_x(x,z),y,z)[1],w*scale,d*scale)
                     for x,y,z,w,d in [(.014,side*.047,.522,.031,.023),(.012,side*.048,.548,.032,.026),
                     (.020,side*.057,.573,.023,.020),(.031,side*.067,ez,.008,.006),(.038,side*.068,ez+.012,.001,.001)]],colour)
-            line('Hollow fold inside ear',[(.004,side*.069,.546,.003),(.013,side*.074,.562,.008),
-                 (.027,side*.076,.588,.003),(.034,side*.074,ez,.001)],locks,.005)
-            line('Rolled neck tendon',[(.040,side*.102,.368,.001),(-.010,side*.109,.327,.012),
-                 (-.059,side*.111,.241,.015),(-.025,side*.117,.124,.007)],colour,.010)
-            for i in range(10):
-                t=i/9
-                topx=.002-.12*t+.017*S(2*math.pi*t);topz=.558-.319*t
-                line('Layered wavy mane',[(topx+.033,side*.034,topz,.003),
-                    (topx-.008,side*(.064+.019*t),topz+.011,.010+.003*(1-t)),
-                    (topx-.058,side*(.08+.012*t),topz+.009,.014),
-                    (topx-.102,side*(.077+.013*t),topz-.016,.014),
-                    (topx-.124+.018*t,side*.059,topz-.040,.002)],locks,.012)
-        for i in range(5):
-            n=i/4
-            line('Fine forelock',[(.008,.032-.06*n,.548,.005),(.043,.047-.09*n,.566,.011),
-                 (.088,.050-.10*n,.545-.014*n,.008),(.119,.053-.11*n,.522-.018*n,.001)],locks,.006)
+            line('Hollow fold inside ear',[(ear_x(x,z),y,z,r) for x,y,z,r in
+                [(.004,side*.069,.546,.003),(.013,side*.074,.562,.008),
+                 (.027,side*.076,.588,.003),(.034,side*.074,ez,.001)]],locks,.005)
+        # Burnish the jaw into the swept neck as in one fired porcelain cast.
+        # Only the base clay is fused; eyelids, ears and carved locks retain their edges.
+        import bmesh
+        bpy.ops.object.select_all(action='DESELECT')
+        for shell in facial_clay:
+            bm=bmesh.new()
+            bm.from_mesh(shell.data)
+            bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+            bm.to_mesh(shell.data)
+            bm.free()
+            shell.select_set(True)
+        bpy.context.view_layer.objects.active=facial_clay[0]
+        bpy.ops.object.join()
+        bust=bpy.context.object
+        bust.name='Burnished equine neck, cheek and nose'
+        bust.data.remesh_voxel_size=.0065*scale
+        bpy.ops.object.voxel_remesh()
+        burnish=bust.modifiers.new('Slip across masseter and poll','SMOOTH')
+        burnish.factor=.72
+        burnish.iterations=7
+        bpy.ops.object.modifier_apply(modifier=burnish.name)
+        polish=bust.modifiers.new('Even ceramic surface','DECIMATE')
+        polish.ratio=.38
+        bpy.ops.object.modifier_apply(modifier=polish.name)
+        for polygon in bust.data.polygons:
+            polygon.use_smooth=True
+        # The mane grows from the poll and turns into the withers. A shared
+        # solid saddle carries the locks over the crest when seen from above.
+        saddle = [
+            (.050,.554,.044,.035), (.002,.558,.046,.048),
+            (-.058,.529,.047,.061), (-.114,.482,.044,.067),
+            (-.157,.415,.045,.078), (-.184,.336,.052,.085),
+            (-.190,.257,.054,.083), (-.174,.183,.040,.083),
+            (-.150,.111,.023,.066), (-.087,.052,.016,.047),
+            (-.048,.018,.002,.024),
+        ]
+        if sign < 0:
+            saddle = [(x,z-.008+.013*S(math.pi*i/(len(saddle)-1)),w*.86,b)
+                      for i,(x,z,w,b) in enumerate(saddle)]
+        band = smooth_points(saddle,4)
+        rails = []
+        for i,(x,z,w,b) in enumerate(band):
+            d = band[min(i+1,len(band)-1)]-band[max(i-1,0)]
+            h = math.hypot(d.x,d.y)
+            nx,nz = d.y/h,-d.x/h
+            rails.append([xyz(x+w*nx*C(t*TAU/36),b*S(t*TAU/36),z+w*nz*C(t*TAU/36))
+                          for t in range(36)])
+        skin('Glazed crest from poll to withers',rails,locks)
+
+        def carved_lock(label,path,width,depth,flutes,side):
+            # Stations contain x, z, distance from the medial plane, and fullness.
+            # Varying the relief across a closed leaf cuts grooves directly
+            # into its surface; the ridge and tip share the same porcelain.
+            stations=smooth_points(path,5)
+            rings=[]
+            for j,(x,z,y,f) in enumerate(stations):
+                x+=.031*math.exp(-((z-.27)/.133)**2)
+                d=stations[min(j+1,len(stations)-1)]-stations[max(0,j-1)]
+                length=math.hypot(d.x,d.y)
+                nx,nz=d.y/length,-d.x/length
+                phase=j/(len(stations)-1)
+                row=[]
+                for k in range(32):
+                    a=TAU*k/32; u=C(a); face=S(a)
+                    arch=max(0.,face)
+                    wave=0.
+                    for center,weight in flutes:
+                        channel=u-center-.06*S(phase*math.pi*1.35+center)
+                        wave+=weight*math.exp(-channel*channel/.011)
+                    relief=face if face<0 else arch*(1.+wave)
+                    spread=max(.001,f)*width*u
+                    proud=y+max(.001,f)*depth*relief
+                    row.append(xyz(x+spread*nx,side*proud,z+spread*nz))
+                rings.append(row)
+            skin(label,rings,colour if sign<0 else locks)
+
+        # Each clay lock takes a distinct line, narrows at its base and returns
+        # into the crest. The upper tips lift; lower ones run down the neck.
+        if sign>0:
+            locks_plan=(
+                ('Top swept leaf', .028,.017,
+                 [(.051,.553,.027,.09),(.014,.564,.040,.83),(-.032,.567,.047,1.),
+                  (-.075,.555,.050,.80),(-.111,.541,.047,.53),(-.144,.548,.032,.035)]),
+                ('Long wave at poll',.032,.019,
+                 [(.018,.541,.048,.12),(-.030,.538,.065,.75),(-.081,.523,.065,1.),
+                  (-.130,.500,.065,.91),(-.170,.486,.053,.54),(-.194,.495,.032,.03)]),
+                ('Fold behind ear',.030,.016,
+                 [(-.036,.520,.069,.10),(-.072,.495,.081,.67),(-.117,.470,.083,1.),
+                  (-.169,.442,.075,.92),(-.201,.413,.062,.61),(-.216,.384,.046,.03)]),
+                ('Falling center tress',.029,.016,
+                 [(-.092,.479,.077,.08),(-.127,.440,.083,.69),(-.169,.395,.083,1.),
+                  (-.190,.347,.082,.86),(-.197,.301,.076,.57),(-.189,.251,.069,.03)]),
+                ('Sickle above withers',.026,.015,
+                 [(-.144,.420,.071,.07),(-.176,.367,.085,.65),(-.196,.303,.080,1.),
+                  (-.195,.247,.080,.94),(-.177,.194,.081,.73),(-.144,.149,.081,.32),
+                  (-.119,.135,.075,.03)]),
+                ('Long returning tip',.028,.015,
+                 [(-.191,.316,.068,.04),(-.203,.262,.074,.69),(-.198,.209,.081,.94),
+                  (-.174,.158,.084,1.),(-.133,.118,.089,.77),(-.080,.087,.096,.44),
+                  (-.057,.069,.097,.03)]))
+        else:
+            locks_plan=(
+                ('Rose silk at the poll',.029,.014,
+                 [(.064,.551,.028,.05),(.019,.572,.034,.79),(-.031,.578,.045,1.),
+                  (-.074,.566,.052,.78),(-.110,.560,.046,.42),(-.131,.567,.034,.03)]),
+                ('Rose veil',.039,.016,
+                 [(.033,.538,.057,.09),(-.014,.546,.072,.67),(-.059,.536,.078,1.),
+                  (-.103,.513,.080,.94),(-.157,.480,.071,.77),(-.200,.466,.057,.40),
+                  (-.219,.466,.047,.03)]),
+                ('Rose parted veil',.033,.015,
+                 [(-.036,.518,.070,.05),(-.083,.499,.083,.62),(-.127,.465,.083,1.),
+                  (-.166,.429,.083,.94),(-.194,.389,.072,.57),(-.214,.357,.060,.03)]),
+                ('Rose braided tail',.033,.015,
+                 [(-.111,.461,.072,.04),(-.144,.418,.085,.69),(-.181,.370,.081,.98),
+                  (-.197,.316,.081,1.),(-.196,.261,.078,.71),(-.175,.212,.081,.35),
+                  (-.153,.189,.078,.035)]),
+                ('Fine rose tip',.024,.012,
+                 [(-.180,.343,.066,.03),(-.196,.290,.080,.60),(-.192,.231,.083,.90),
+                  (-.173,.177,.088,1.),(-.137,.134,.093,.65),(-.091,.108,.096,.20),
+                  (-.070,.095,.096,.025)]))
+        for index,(name,width,depth,path) in enumerate(locks_plan):
+            flutes=((-0.57,.35),(.02,.24),(.48,.36)) if index%2==0 else ((-.38,.65),(.27,.60))
+            for side in (-1,1):
+                carved_lock(name,path,width,depth,flutes,side)
+        for side in (-1,1):
+            carved_lock('Parted fringe',[(.028,.568,.010,.08),(.055,.577,.032,.66),
+                        (.082,.558,.044,.78),(.100,.536,.047,.50),(.119,.517,.049,.03)],
+                        .018,.010,((-.32,.26),(.41,.38)),side)
     horse(1,1,.10,p['body'],p['hair'])
     horse(-1,.80,-.143,p['soft'],p['hair2'])
 
@@ -461,141 +583,35 @@ def queen(p):
 def king(p):
     foot(.351,p)
     double_scroll(p,.326,.537)
-    # Single continuous double-faced head. A continuous cheek surface is
-    # indented at the orbit, then rises into cheekbone, brow and chin. The
-    # narrow nose and mouth alter the profile without banding the temples.
-    head=[(.574,.066,.074,.000),(.616,.105,.088,.000),(.673,.133,.097,.000),
-          (.718,.129,.100,.000),(.752,.142,.101,.006),(.772,.171,.105,.013),
-          (.782,.184,.107,.026),(.795,.203,.109,.024),(.807,.210,.110,.008),
-          (.817,.220,.110,.005),(.825,.222,.111,.019),(.833,.217,.111,.010),
-          (.840,.221,.112,.016),(.850,.219,.114,.008),(.859,.224,.117,.017),
-          (.870,.224,.118,.049),(.880,.221,.119,.060),(.890,.219,.121,.046),
-          (.909,.218,.120,.033),(.930,.224,.119,.021),(.948,.231,.117,.007),
-          (.963,.235,.115,.014),(.986,.243,.113,.009),(1.017,.240,.116,.000),
-          (1.052,.228,.115,.000),(1.078,.210,.109,.000),(1.100,.151,.093,.000)]
-    # Smooth the overall face envelope separately from the tip silhouette.
-    # A lip station must never change the section along the whole cheek.
-    envelope=[(.574,.066),(.616,.105),(.673,.133),(.718,.129),(.752,.142),(.782,.183),
-              (.809,.205),(.837,.214),(.879,.221),(.93,.225),(.963,.234),(.986,.243),
-              (1.017,.240),(1.052,.228),(1.078,.210),(1.1,.151)]
-    def envelope_at(z):
-        for (z0,r0),(z1,r1) in zip(envelope,envelope[1:]):
-            if z<=z1:
-                return r0+(r1-r0)*(z-z0)/(z1-z0)
-        return envelope[-1][1]
-    curve=smooth_points([(z,envelope_at(z),ry,rx+relief-envelope_at(z)) for z,rx,ry,relief in head],4)
-    def gaussian(x,z,cx,cz,sx,sz):
-        return math.exp(-((x-cx)/sx)**2-((z-cz)/sz)**2)
-    def oval_depth(x,z,rx,ry):
-        u=min(.999,abs(x)/max(.001,rx))
-        depth=ry*(1-u*u)**.43
-        depth+=.024*gaussian(abs(x),z,.169,.891,.049,.043)
-        depth-=.018*gaussian(abs(x),z,.188,.944,.036,.023)
-        depth+=.014*gaussian(abs(x),z,.180,.966,.049,.019)
-        depth+=.014*gaussian(abs(x),z,.182,.804,.037,.026)
-        return depth
-    def shape_at(x,z):
-        j=min(range(len(curve)),key=lambda i:abs(curve[i][0]-z))
-        zz,rx,ry,relief=curve[j]
-        return oval_depth(x,z,rx,ry)
-    rings=[]
-    for z,rx,ry,relief in curve:
-        ring=[]
-        for j in range(104):
-            a=TAU*j/104
-            cos=C(a); x=rx*cos; y=math.copysign(oval_depth(x,z,rx,ry),S(a))
-            if abs(S(a))<.00001: y=0
-            # The saddle of the nose has two sloping side planes. Cheeks,
-            # temples and the nape outside this narrow medial strip remain smooth.
-            x+=math.copysign(1,cos)*relief*math.exp(-(abs(y)/(.034 if z<.854 else .038))**2)
-            ring.append((x,y,z))
-        rings.append(ring)
-    skin('Continuous Janus cheeks, throats, eyelids and noses',rings,p['face'])
-    for side in (-1,1):
+    sys.path.insert(0,str(ART))
+    from cameo import build_portrait
+    build_portrait(p)
+    # The collar opens below each chin and tapers to a single gold seam
+    # between the napes. The open upper edge exposes a length of porcelain neck.
+    for sign in (-1,1):
         for face in (-1,1):
-            def surf(x,z,offset=0):
-                return (side*x,face*(shape_at(x,z)+offset),z)
-            def stroke(name,stations,material):
-                return stem(name,[(*surf(x,z,offset),radius) for x,z,offset,radius in stations],material)
-            # Eyelid rims follow the actual, slightly recessed socket.
-            ball('Iris in the far corner of the eye',surf(.191,.940,.001),(.023,.011,.012),p['face2'],24,12)
-            ball('Inset iris',surf(.198,.940,.012),(.007,.003,.006),p['eye'],20,12)
-            stroke('Lower lid',[(.213,.939,.001,.001),(.203,.933,.001,.004),
-                (.187,.932,.001,.005),(.164,.939,.001,.0015)],p['face'])
-            stroke('Upper lid',[(.216,.940,.001,.001),(.203,.948,.002,.006),
-                (.188,.950,.003,.0065),(.168,.946,.003,.005),(.162,.942,.002,.001)],p['face'])
-            stroke('Engraved upper lashes',[(.213,.940,.003,.001),(.202,.946,.008,.0025),
-                (.187,.947,.008,.0027),(.172,.945,.007,.0015)],p['hair2'])
-            stroke('Carved brow',[(.219,.961,.000,.002),(.202,.971,.004,.009),
-                (.179,.970,.005,.009),(.154,.962,.002,.002)],p['hair2'])
-            ball('Nostril wing',(side*.238,face*.019,.872),(.019,.012,.014),p['face'],24,12)
-            ball('Rounded nasal tip',(side*.265,face*.007,.881),(.014,.011,.010),p['face'],24,12)
-            ball('Nostril shadow',(side*.240,face*.027,.870),(.008,.003,.004),p['hair2'],20,12)
-            ball('Cupid bow lobe',(side*.229,face*.010,.838),(.013,.014,.006),p['face2'],24,14)
-            ball('Lower lip flesh',(side*.227,face*.009,.824),(.012,.012,.0065),p['face2'],24,14)
-            stroke('Cupid bow and corner of the mouth',[(.238,.833,.001,.002),(.226,.835,.003,.006),
-                (.212,.832,.002,.005),(.198,.829,0,.001)],p['face2'])
-            stroke('Lip parting',[(.238,.831,.001,.001),(.226,.828,.003,.0022),
-                (.213,.829,.003,.0014),(.201,.829,.002,.0008)],p['hair2'])
-            stroke('Lower lip',[(.236,.827,.002,.001),(.222,.823,.003,.005),
-                (.208,.825,.002,.004),(.200,.828,.002,.001)],p['face2'])
-            ball('Ear bowl',surf(.075,.920,.002),(.028,.014,.045),p['face2'],24,12)
-            stroke('Outer ear helix',[(.061,.898,.007,.003),(.054,.915,.012,.005),(.059,.943,.014,.006),
-                (.077,.954,.014,.007),(.091,.943,.012,.005),(.093,.923,.010,.003)],p['face'])
-            # The hair parts directly on the centreline. Broad waves overlap
-            # like a carved cameo. Each ridge curls above, then behind, its ear.
-            hair=[]
-            for j in range(33):
-                t=j/32
-                x=.001+.204*t
-                top=1.044+.022*S(math.pi*t)-.008*t
-                lower=.873+.108*t**.48+.034*t
+            rows=[]
+            for j in range(25):
+                u=j/24
+                x=-.001+.178*u
+                top=.869-.246*u**.49
+                base=.534+.047*u
                 row=[]
-                for i in range(13):
-                    u=i/12; z=lower+(top-lower)*u
-                    row.append(surf(x,z,.005+.030*S(math.pi*t*.95)**.65+.005*S(math.pi*u)))
-                hair.append(row)
-            mesh('Combed temple and nape', [v for row in hair for v in row],
-                [(j*13+i,j*13+i+1,(j+1)*13+i+1,(j+1)*13+i) for j in range(32) for i in range(12)],p['hair2'])
-            for k in range(10):
-                f=k/9; path=[]
-                # Overlapping finger waves curl round the ear. Their endpoints
-                # fan across its upper and lower margins rather than forming
-                # a parallel incised triangle.
-                for j in range(24):
-                    t=j/23
-                    x=.001+(.199-.079*f)*t+.025*S(2*math.pi*t+f*.42)*S(math.pi*t)
-                    z=.889+.118*(1-f) + (.121-.108*(1-f))*S(.5*math.pi*t)**.86 + .027*t
-                    z+=.018*S(2.8*math.pi*t+f*2.7)*S(math.pi*t)
-                    y=shape_at(x,z)+.015+.043*S(math.pi*t*.95)**.65
-                    path.append((side*x,face*y,z,.001+.010*(.79+.21*S(math.pi*f))*S(math.pi*t)**.51))
-                stem('Undulating individual temple tress',path,p['hair2'],samples=2)
-            # A high petal-shaped collar climbs the nape, forming the dark
-            # central neck line visible between the two profiles in the original.
-            flap=[]
-            for j in range(21):
-                u=j/20;x=.003+.175*u
-                top=.898-.250*u**.49
-                base=.542+.054*u
-                row=[]
-                for i in range(13):
-                    t=i/12; z=base+(top-base)*t
-                    y=max(shape_at(x,z),.086+.043*S(math.pi*u))+.009+.016*S(math.pi*t)*S(math.pi*u)
-                    row.append((side*x,face*y,z))
-                flap.append(row)
-            mesh('Purple enamel standing collar',[v for row in flap for v in row],
-                [(j*13+i,j*13+i+1,(j+1)*13+i+1,(j+1)*13+i) for j in range(20) for i in range(12)],p['body'])
-            stem('Gold edge at the meeting of the cameos',[(*row[-1],.0042) for row in flap],p['gold'],samples=1)
-            stroke('Nape-line down the collar',[(.003,.910,.012,.003),(.004,.868,.012,.005),
-                (.016,.817,.009,.005),(.043,.762,.012,.005),(.091,.700,.010,.006),
-                (.150,.651,.006,.003)],p['gold'])
+                for i in range(15):
+                    t=i/14
+                    y=.110+.034*S(math.pi*u)+.018*S(math.pi*t)
+                    row.append((sign*x,face*y,base+(top-base)*t))
+                rows.append(row)
+            mesh('Cupped plum collar beneath the jaw',[v for row in rows for v in row],
+                [(j*15+i,j*15+i+1,(j+1)*15+i+1,(j+1)*15+i) for j in range(24) for i in range(14)],p['body'])
+            stem('Gilt line along the collar',[(*row[-1],.0042) for row in rows],p['gold'],samples=1)
     # Open, lobed diadem wrapping around both foreheads.
     n=100
     def crown(a,t):
         peak=(.5+.5*C(6*(a+math.pi/2)))**.84
         height=(.071+.055*peak)*t
         r=.210+.032*t+.012*peak*t
-        return r*C(a),.70*r*S(a),1.034+height+.005*C(2*a)
+        return r*C(a),.70*r*S(a),1.037+height+.005*C(2*a)-.032*abs(S(a))**5*(1-t)
     rings=[]
     for t,dr in ((0,-.013),(0,0),(.38,.002),(1,0),(1,-.011),(.05,-.012)):
         rings.append([(x+dr*C(i*TAU/n),y+dr*S(i*TAU/n)*.7,z) for i in range(n) for x,y,z in [crown(i*TAU/n,t)]])

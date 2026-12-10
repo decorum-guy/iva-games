@@ -13,6 +13,7 @@ ROLES=('pawn','knight','bishop','rook','queen','king')
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
 parser.add_argument('--portraits',action='store_true')
+parser.add_argument('--detail', choices=('king','knight'))
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -78,7 +79,19 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
 
-if args.portraits:
+if args.detail:
+    scene.render.resolution_x=900
+    scene.render.resolution_y=720
+    scene.cycles.samples=48
+    for obj in pieces.values(): visible(obj,False)
+    model=pieces['b_'+args.detail]
+    visible(model,True)
+    level=.931 if args.detail=='king' else .732
+    span=.72 if args.detail=='king' else .87
+    for name,yaw in [('front',0),('three-quarter',32),('side',82)]:
+        model.rotation_euler.z=math.radians(yaw)
+        photograph(args.detail+'-'+name+'.webp',span,4,level)
+elif args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)

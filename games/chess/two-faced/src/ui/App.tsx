@@ -209,7 +209,7 @@ export function App() {
         {promotion && <div className="ct-promotion" aria-label={t('Превращение', 'Promotion')}>
           {promotion.map(move => <button key={move.promotion} aria-label={pieceName(move.promotion!, t)}
             title={formText(move.promotion!, isLight(move.to), t)} onClick={() => chooseMove(move)}>
-            <img src={imageUrl(theme.id, sign(actor) * move.promotion!)} alt=""/></button>)}
+            <img src={imageUrl(theme, sign(actor) * move.promotion!)} alt=""/></button>)}
         </div>}
         {selected !== undefined && <div className="ct-actions">
           {preview ? <button className="ct-primary" onClick={() => submit({kind: 'move', move: preview})}>{t('Сыграть', 'Play')} {name(preview.to)}</button>
