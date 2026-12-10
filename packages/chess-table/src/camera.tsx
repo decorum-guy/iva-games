@@ -1,14 +1,19 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import type { OrthographicCamera } from 'three'
-import { cameraSides, cameraYaw, defaultCameraSide, fitChessOrbit, type CameraFraming, type CameraSide } from './camera-geometry'
+import {
+  cameraHeights, cameraPitch, cameraSides, cameraYaw, defaultCameraHeight, defaultCameraSide, fitChessOrbit,
+  type CameraFraming, type CameraHeight, type CameraSide,
+} from './camera-geometry'
 import './camera.css'
 
-let currentSide = defaultCameraSide
+let currentSide = defaultCameraSide, currentHeight = defaultCameraHeight
 const listeners = new Set<() => void>()
 
-function choose(side: CameraSide) {
-  if (side === currentSide) return
+function choose(side: CameraSide, height: CameraHeight) {
+  if (side === currentSide && height === currentHeight) return
   currentSide = side
+  currentHeight = height
   for (const listener of listeners) listener()
 }
 function subscribe(update: () => void) {
@@ -18,47 +23,69 @@ function subscribe(update: () => void) {
 export function useChessCameraSide() {
   return useSyncExternalStore(subscribe, () => currentSide, () => defaultCameraSide)
 }
+export function useChessCameraHeight() {
+  return useSyncExternalStore(subscribe, () => currentHeight, () => defaultCameraHeight)
+}
 export type ViewOptions = CameraFraming & { reduced?: boolean }
 
-/** Per-canvas orbit. Only camera frames are invalidated, so a change of view
- * never rebuilds the scene or cancels an ongoing piece movement. */
+interface Axis { value: number; speed: number; target: number }
+
+/** Exact critically damped step. Changing target preserves both pose and velocity. */
+function step(axis: Axis, dt: number) {
+  const offset = axis.value - axis.target, rate = 19, decay = Math.exp(-rate * dt)
+  const tangent = axis.speed + rate * offset
+  axis.value = axis.target + (offset + tangent * dt) * decay
+  axis.speed = (axis.speed - rate * tangent * dt) * decay
+  if (Math.abs(axis.value - axis.target) < .00008 && Math.abs(axis.speed) < .0015) {
+    axis.value = axis.target
+    axis.speed = 0
+  }
+}
+
+/** Per-canvas orbit. A view change only invalidates camera frames. */
 export function createChessCameraOrbit(camera: OrthographicCamera, invalidate: () => void) {
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let angle = cameraYaw(currentSide), velocity = 0
+  const side: Axis = {value:0, speed:0, target:0}
+  const tilt: Axis = {value:0, speed:0, target:0}
+  const turn: Axis = {value:0, speed:0, target:0}
+  const axes = [side, tilt, turn]
   let width = 0, height = 0, options: ViewOptions = {}
   let moving = false, previousTime = 0
 
-  function settle() {
-    moving = false
-    angle = cameraYaw(currentSide)
-    velocity = 0
+  function apply() {
+    fitChessOrbit(camera, width, height, side.value + turn.value, tilt.value, options)
   }
-  function apply() { fitChessOrbit(camera, width, height, angle, options) }
   function advance(now: number) {
-    if (!moving) return
-    // Exact critically damped response. A second choice retains the current
-    // position and velocity. Bound a stalled frame so the whole turn stays visible.
-    const dt = Math.max(0, Math.min(.064, (now - previousTime) / 1000))
-    previousTime = now
-    const target = cameraYaw(currentSide), offset = angle - target
-    const rate = 19, decay = Math.exp(-rate * dt)
-    const tangent = velocity + rate * offset
-    angle = target + (offset + tangent * dt) * decay
-    velocity = (velocity - rate * tangent * dt) * decay
-    if (Math.abs(angle - target) < .00008 && Math.abs(velocity) < .0015) settle()
-    else invalidate()
-    apply()
-  }
-  function change() {
-    if (!width || !height || options.reduced || preference.matches || document.hidden) {
-      settle()
+    if (moving) {
+      // A stalled frame still shows part of the movement on return.
+      const dt = Math.max(0, Math.min(.064, (now - previousTime) / 1000))
+      previousTime = now
+      for (const axis of axes) step(axis, dt)
+      moving = axes.some(axis => axis.value !== axis.target || axis.speed !== 0)
       apply()
-      invalidate()
-    } else if (!moving && angle !== cameraYaw(currentSide)) {
+      if (moving) invalidate()
+    }
+    return turn.value
+  }
+  function target(initial = false) {
+    side.target = cameraYaw(currentSide)
+    tilt.target = cameraPitch(options.height ?? currentHeight)
+    turn.target = options.flipped ? Math.PI : 0
+    if (initial || options.reduced || preference.matches || document.hidden) {
+      for (const axis of axes) {
+        axis.value = axis.target
+        axis.speed = 0
+      }
+      moving = false
+    } else if (!moving && axes.some(axis => axis.value !== axis.target)) {
       previousTime = performance.now()
       moving = true
-      invalidate()
     }
+  }
+  function change() {
+    target()
+    apply()
+    invalidate()
   }
   const unsubscribe = subscribe(change)
   preference.addEventListener('change', change)
@@ -66,11 +93,14 @@ export function createChessCameraOrbit(camera: OrthographicCamera, invalidate: (
   return {
     advance,
     fit(w: number, h: number, framing: ViewOptions = {}) {
+      const initial = width <= 0 || height <= 0
       width = w
       height = h
       options = framing
-      if (options.reduced || preference.matches) settle()
+      target(initial)
       apply()
+      if (moving) invalidate()
+      return turn.value
     },
     dispose() {
       preference.removeEventListener('change', change)
@@ -80,14 +110,14 @@ export function createChessCameraOrbit(camera: OrthographicCamera, invalidate: (
   }
 }
 
-/** The standalone Three.js boards draw only when their scene or camera changes. */
-export function connectChessCamera(camera: OrthographicCamera, redraw: () => void) {
+/** Standalone Three.js boards draw on demand. The displayed board turn also
+ * lets front-facing sculptures stay aligned with the actual camera. */
+export function connectChessCamera(camera: OrthographicCamera, redraw: (turn: number) => void) {
   let frame = 0
   const orbit = createChessCameraOrbit(camera, () => {
     if (!frame) frame = requestAnimationFrame(now => {
       frame = 0
-      orbit.advance(now)
-      redraw()
+      redraw(orbit.advance(now))
     })
   })
   return {
@@ -96,22 +126,39 @@ export function connectChessCamera(camera: OrthographicCamera, redraw: () => voi
   }
 }
 
-/** A fresh home screen, match or lesson opens like the catalogue. Moves keep the player's choice. */
+/** A fresh home screen, match or lesson opens like the catalogue. Moves keep both choices. */
 export function useChessCameraOpening(screen: string | boolean | undefined) {
-  useLayoutEffect(() => { choose(defaultCameraSide) }, [screen])
+  useLayoutEffect(() => { choose(defaultCameraSide, defaultCameraHeight) }, [screen])
 }
 
-export function ChessCameraControl({ ru, onChoose }: { ru: boolean; onChoose?: () => void }) {
-  const side = useChessCameraSide()
-  const label = ru ? 'Ракурс доски' : 'Board angle'
-  const names = ru ? ['Прямо', 'Чуть справа', 'Ещё правее'] : ['Straight on', 'Slightly right', 'Further right']
-  return <label className="chess-camera-choice" title={label}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 9h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="14" r="3.1"/>
+function CameraChoice<T extends string>({axis, label, value, options, names, onChange, children}: {
+  axis: string; label: string; value: T; options: readonly T[]; names: readonly string[]
+  onChange: (choice: T) => void; children: ReactNode
+}) {
+  return <label className={'chess-camera-choice chess-camera-' + axis} title={label + ' · ' + names[options.indexOf(value)]}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      {children}
     </svg>
-    <select aria-label={label} value={side} onChange={event => { onChoose?.(); choose(event.target.value as CameraSide) }}>
-      {cameraSides.map((value, i) => <option key={value} value={value}>{names[i]}</option>)}
+    <select aria-label={label} value={value} onChange={event => onChange(event.target.value as T)}>
+      {options.map((choice, i) => <option key={choice} value={choice}>{names[i]}</option>)}
     </select>
     <svg className="chess-camera-chevron" viewBox="0 0 10 8" aria-hidden="true"><path d="m2 2 3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3"/></svg>
   </label>
+}
+
+export function ChessCameraControl({ ru, onChoose }: { ru: boolean; onChoose?: () => void }) {
+  const side = useChessCameraSide(), height = useChessCameraHeight()
+  return <span className="chess-camera-controls">
+    <CameraChoice axis="side" label={ru ? 'Ракурс доски' : 'Board angle'} value={side} options={cameraSides}
+      names={ru ? ['Прямо', 'Чуть справа', 'Ещё правее'] : ['Straight on', 'Slightly right', 'Further right']}
+      onChange={value => { onChoose?.(); choose(value, height) }}>
+      <path d="M3 9h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="14" r="3.1"/>
+    </CameraChoice>
+    <CameraChoice axis="height" label={ru ? 'Высота камеры' : 'Camera height'} value={height} options={cameraHeights}
+      names={ru ? ['Низкая', 'Средняя', 'Высокая'] : ['Low', 'Medium', 'High']}
+      onChange={value => { onChoose?.(); choose(side, value) }}>
+      <path d="M5 19V5m-3 3 3-3 3 3m-6 8 3 3 3-3M11 19h10"/>
+      <path d={'M11 15l9-' + ({low:2,medium:6,high:11}[height])}/>
+    </CameraChoice>
+  </span>
 }
