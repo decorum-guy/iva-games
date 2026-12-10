@@ -26,11 +26,14 @@ let session: OnlineSession | undefined
 beforeEach(() => { vi.useFakeTimers(); Wire.instances = []; vi.stubGlobal('WebSocket', Wire); vi.stubGlobal('location', { href: 'http://forpost.test/play/forpost/', protocol: 'http:' }) })
 afterEach(() => { session?.close(); session = undefined; vi.unstubAllGlobals(); vi.useRealTimers() })
 function connect(renew: () => Promise<JoinInfo> = async () => ({ ...info, ticket: 'renewed-test-ticket' })) {
-  const views: WorldView[] = [], statuses: ConnectionState[] = []
-  session = new OnlineSession(info, renew, view => views.push(view), status => statuses.push(status))
+  const views: WorldView[] = [], statuses: ConnectionState[] = [], notices: string[] = []
+  session = new OnlineSession(info, renew, view => views.push(view), (status, code) => {
+    statuses.push(status)
+    if (code) notices.push(code)
+  })
   const socket = Wire.instances[0], view = viewForPlayer(createTutorialWorld(0), 'learner')
   socket.hello(); socket.receive({ type: 'full', epoch: 1, snapshotSeq: 1, phase: 'running', view })
-  return { socket, view, views, statuses }
+  return { socket, view, views, statuses, notices }
 }
 describe('client realtime protocol', () => {
   it('uses actual control fields, rejects local spectator input and claims without extra fields', () => {
@@ -158,11 +161,12 @@ describe('client realtime protocol', () => {
     expect(renew).toHaveBeenCalledTimes(2)
   })
   it('stops gameplay messages after the finished host snapshot while still acknowledging it', async () => {
-    const { socket, view } = connect()
+    const { socket, view, notices } = connect()
     socket.receive({ type: 'full', epoch: 1, snapshotSeq: 2, phase: 'finished', view: { ...view, phase: 'finished' } })
     expect(socket.sent.at(-1)).toMatchObject({ type: 'ackSnapshot', snapshotSeq: 2 })
     const count = socket.sent.length; session!.input(input); expect(socket.sent).toHaveLength(count)
     socket.receive({ type: 'error', code: 'MATCH_PAUSED' })
+    expect(notices).toEqual([])
     await expect(session!.action({ type: 'reload' })).rejects.toThrow('MATCH_FINISHED')
     expect(socket.sent).toHaveLength(count)
   })

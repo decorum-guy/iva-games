@@ -164,6 +164,20 @@ describe('publication waits for durable writer confirmation', () => {
     expect(sent.filter(message => message.type === 'phaseChanged' && message.reason === 'SERVER_BUSY')).toEqual([]);
   });
 
+  it('ignores a final in-flight input and answers an unpaid order after the match has ended', async () => {
+    const { runtime, matchId, peer, sent } = await fixture();
+    io.finish = true; await vi.advanceTimersByTimeAsync(3300);
+    const saved = runtime.get(matchId)!;
+    expect(saved.phase).toBe('finished');
+    const envelope = { protocolVersion: 1 as const, matchId, epoch: saved.epoch, controllerGeneration: saved.controls.human.generation };
+    const previousMessages = sent.length;
+    await runtime.message(peer, { ...envelope, type: 'input', inputSeq: 1, payload: { moveX: 1, moveZ: 0, aimX: 1, aimZ: 0, fireHeld: false, firePressSeq: 0 } });
+    expect(sent).toHaveLength(previousMessages);
+    await runtime.message(peer, { ...envelope, type: 'action', actionId: 'late-order', payload: { type: 'reload' } });
+    expect(sent.at(-1)).toMatchObject({ type: 'actionAck', actionId: 'late-order', result: { ok: false, code: 'MATCH_FINISHED' } });
+    expect(runtime.get(matchId)?.journalSeq).toBe(saved.journalSeq);
+  });
+
   it('late durable pending outcome keeps the no-human pause and resolves only after the return countdown', async () => {
     const { runtime, matchId, peer, sent } = await fixture(); await vi.advanceTimersByTimeAsync(3200);
     peer.lastSeen = Date.now() - 10_001; io.finish = true; const block = blockedCommit();

@@ -147,7 +147,11 @@ export class OnlineSession implements SessionClient {
           this.onStatus('waiting', undefined, waiting.queuePosition)
           return
         }
-        if (code === 'MATCH_PAUSED' && this.hostPhase !== 'finished' && this.hostPhase !== 'abandoned') this.readPhase('paused')
+        if (code === 'MATCH_PAUSED') {
+          // Older runtimes can reject the last input after announcing the result.
+          if (this.hostPhase === 'finished' || this.hostPhase === 'abandoned') return
+          this.readPhase('paused')
+        }
         if (this.connected) this.reportStatus(code); else this.onStatus('error', code)
       }
       if (message.type === 'phaseChanged') { this.readPhase(message.phase); this.reportStatus() }

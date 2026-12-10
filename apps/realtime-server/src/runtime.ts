@@ -456,6 +456,8 @@ export class RealtimeRuntime {
       if (control.connectionId !== peer.id) throw new Error('VIEW_ONLY');
       control.lastActivity = Date.now();
       if (message.type === 'input') {
+        // A sample already in flight cannot affect the committed result.
+        if (room.stored.phase === 'finished') return;
         if (this.draining || room.stored.phase !== 'running') throw new Error('MATCH_PAUSED');
         const input = normalizeInput({ ...message.payload, inputSeq: message.inputSeq });
         if (!input || message.inputSeq <= control.inputSeq) return;
@@ -467,6 +469,10 @@ export class RealtimeRuntime {
         if (old) {
           if (old.participantId !== peer.claims.participantId || old.payloadHash !== payloadHash) throw new Error('ACTION_CONFLICT');
           peer.send({ type: 'actionAck', ...this.envelope(room, peer), actionId: message.actionId, result: old.result, replayed: true }); return;
+        }
+        if (room.stored.phase === 'finished') {
+          peer.send({ type: 'actionAck', ...this.envelope(room, peer), actionId: message.actionId, result: { ok: false, code: 'MATCH_FINISHED' } });
+          return;
         }
         if (this.draining || room.stored.phase !== 'running') throw new Error('MATCH_PAUSED');
         const pending = room.pending.get(message.actionId);
