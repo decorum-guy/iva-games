@@ -7,3 +7,10 @@ export type Palette = {
 }
 export type PieceStyle = { color: string; trim: string }
 export type TableTheme = { id: string; palette: Palette; notes: readonly number[]; timbre: OscillatorType }
+
+export type Surface = 'body' | 'metal' | 'accent' | 'inset'
+export type BoardArt = {
+  name: string; url: string; white: Record<Surface,string>; black: Record<Surface,string>
+  cabinet: Record<Surface,string>; roughness: Record<Surface,number>; metalness: number; frontFacing?: boolean
+  drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: number, row?: number | null): void
+}

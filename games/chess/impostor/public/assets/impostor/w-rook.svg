@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
-<defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
-<stop stop-color="#fffdf1"/><stop offset=".44" stop-color="#f5ebd2"/><stop offset="1" stop-color="#c8b397"/>
-</linearGradient></defs>
-<g stroke-linejoin="round" stroke-linecap="round"><path d="M24 75 Q31 67 34 57 L35 38 L27 32 L23 27 L23 10 L34 10 L34 18 L42 18 L42 9 L54 9 L54 18 L62 18 L62 10 L73 10 L73 27 L69 32 L61 38 L62 57 Q65 69 72 75 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
-<path d="M27 71 H69 L69 76 L74 78 L74 82 H80 V89 H16 V82 H22 V78 L27 76 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
-<path d="M24 75 Q31 67 34 57 L35 38 L27 32 L23 27 L23 10 L34 10 L34 18 L42 18 L42 9 L54 9 L54 18 L62 18 L62 10 L73 10 L73 27 L69 32 L61 38 L62 57 Q65 69 72 75 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M27 71 H69 L69 76 L74 78 L74 82 H80 V89 H16 V82 H22 V78 L27 76 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M28 29 L68 29" fill="none" stroke="#665d50" stroke-width="2.45"/>
-<path d="M35 37 L61 37" fill="none" stroke="#665d50" stroke-width="2.45"/>
-<path d="M40 46 L39 61" fill="none" stroke="#665d50" stroke-width="2.45"/>
-<path d="M25 80 H71" fill="none" stroke="#182431" stroke-width="4"/>
-<path d="M25 80 H71" fill="none" stroke="#d49e80" stroke-width="2.15"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96"><defs><linearGradient id="body" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff0df"/><stop offset="1" stop-color="#dcb9ac"/></linearGradient></defs><style>.body{fill:url(#body)}.metal{fill:#cfa362}.accent{fill:#a74e5e}.inset{fill:#422d3a}.line,.brassLine,.thread,.heavy{fill:none}.line{stroke:#624054;stroke-width:2}.brassLine{stroke:#cfa362;stroke-width:2.6}.thread{stroke:#a74e5e;stroke-width:3.7}.heavy{stroke:#dcb9ac;stroke-width:6.3}</style><g stroke="#51403e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path class="body" fill-rule="evenodd" d="M23 74V32L18 28V12H29V19H37V10H45V20H52V10H61V19H67V12H77V28L72 32V74ZM34 67V43Q36 32 48 32Q60 33 61 43V67Z"/><path class="accent" d="M26 34H46Q43 41 33 48L37 67 29 68ZM50 34H69L66 68 59 66 63 49Q54 43 50 34Z"/><path class="brassLine" d="M29 49 34 48M61 49 68 50"/><path class="inset" d="M16 79Q20 72 33 72H65Q77 73 80 80L75 86Q51 92 22 86Z"/><path class="brassLine" d="M20 79Q48 88 77 79"/></g></svg>

@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
-<defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
-<stop stop-color="#526775"/><stop offset=".44" stop-color="#2c3c4b"/><stop offset="1" stop-color="#121e2c"/>
-</linearGradient></defs>
-<g stroke-linejoin="round" stroke-linecap="round"><path d="M23 75 Q32 66 36 57 L32 53 Q29 49 33 45 L32 43 C22 35 22 24 30 21 Q36 18 42 23 L44 25 L44 18 L36 18 L36 10 L44 10 L44 3 L52 3 L52 10 L60 10 L60 18 L52 18 L52 25 L55 23 Q64 17 70 23 C77 31 71 40 64 44 L63 46 Q68 50 62 54 L59 57 Q62 67 73 75 Z" fill="none" stroke="#cbe0dc" stroke-width="7"/>
-<path d="M27 72 L48 68 L69 72 L71 77 L79 83 L74 89 H22 L17 83 L25 77 Z" fill="none" stroke="#cbe0dc" stroke-width="7"/>
-<path d="M23 75 Q32 66 36 57 L32 53 Q29 49 33 45 L32 43 C22 35 22 24 30 21 Q36 18 42 23 L44 25 L44 18 L36 18 L36 10 L44 10 L44 3 L52 3 L52 10 L60 10 L60 18 L52 18 L52 25 L55 23 Q64 17 70 23 C77 31 71 40 64 44 L63 46 Q68 50 62 54 L59 57 Q62 67 73 75 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M27 72 L48 68 L69 72 L71 77 L79 83 L74 89 H22 L17 83 L25 77 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M34 45 Q48 40 62 45" fill="none" stroke="#c4d2d3" stroke-width="2.45"/>
-<path d="M35 52 Q48 49 61 52" fill="none" stroke="#c4d2d3" stroke-width="2.45"/>
-<path d="M30 29 Q29 35 35 38 M48 28 L48 36" fill="none" stroke="#c4d2d3" stroke-width="2.45"/>
-<path d="M25 81 L48 76 L71 81" fill="none" stroke="#182431" stroke-width="4"/>
-<path d="M25 81 L48 76 L71 81" fill="none" stroke="#beabdc" stroke-width="2.15"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96"><defs><linearGradient id="body" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#776782"/><stop offset="1" stop-color="#342b4c"/></linearGradient></defs><style>.body{fill:url(#body)}.metal{fill:#b28b76}.accent{fill:#f3bf85}.inset{fill:#252035}.line,.brassLine,.thread,.heavy{fill:none}.line{stroke:#d0b6aa;stroke-width:2}.brassLine{stroke:#b28b76;stroke-width:2.6}.thread{stroke:#f3bf85;stroke-width:3.7}.heavy{stroke:#342b4c;stroke-width:6.3}</style><g stroke="#181623" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path class="body" fill-rule="evenodd" d="M34 74 38 62 32 51 22 37 30 21 39 16 39 8 45 12 49 4 54 12 60 8 60 16 69 21 76 36 65 53 59 62 63 74ZM33 37 40 47H57L65 37 58 26 49 20 39 26Z"/><path class="brassLine" d="M28 33Q45 33 67 44"/><path class="thread" d="M28 45Q45 40 70 30"/><path class="metal" d="M35 64H61V69H35Z"/><ellipse class="metal" cx="48" cy="81" rx="31" ry="9"/><path class="body" d="M19 80Q48 88 77 80Q76 73 66 72H30Q22 73 19 80Z"/></g></svg>

@@ -5,7 +5,7 @@ import source from '../art/carved-set.glb?url'
 import type { Palette } from './theme'
 
 const names = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
-export const carvedSet = new GLTFLoader().loadAsync(source).then(({ scene }) => {
+const loadCarved = () => new GLTFLoader().loadAsync(source).then(({ scene }) => {
   const set = new Map<number, T.BufferGeometry>()
   for (let kind = 1; kind < names.length; kind++) {
     const parts: T.BufferGeometry[] = []
@@ -23,6 +23,9 @@ export const carvedSet = new GLTFLoader().loadAsync(source).then(({ scene }) => 
   }
   return set
 }).catch(() => null)
+
+let collection: ReturnType<typeof loadCarved> | undefined
+export const carvedSet = () => collection ??= loadCarved()
 
 export function carvedPiece(master: T.BufferGeometry, kind: number, white: boolean, style: Palette) {
   const group = new T.Group()

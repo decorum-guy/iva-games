@@ -8,6 +8,7 @@ import type { Page } from '@iva-games/chess-table/controls'
 import { invite, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { presets } from './engine'
+import { makeArt, objects } from './art'
 import { lessons } from './lessons'
 import { Mechanic, RulePanel, boardAt, endText, eventName } from './panels'
 import { actions, actor, agentSquare, apply, capture, inCheck, initial, key, recruiting, rowAfter, validView, view } from './rules'
@@ -20,7 +21,8 @@ import './match.css'
 type Replacement = { mode: Mode; position?: State }
 const validFor = (id: Game) => (v: unknown): v is View => validView(v) && v.special.game === id
 const validators = { market: validFor('market'), seam: validFor('seam'), impostor: validFor('impostor') }
-export function App({ game }: { game: Game }) {
+export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; cover: string }) {
+  const art = useMemo(() => makeArt(game, modelUrl), [game, modelUrl])
   const { pref, change, t } = usePreference(game)
   const theme = themes[game], title = titles[game][pref.ru ? 0 : 1]
   const [page, setPage] = useState<Page>(() => new URLSearchParams(location.search).has('room') ? 'online' : 'menu')
@@ -145,6 +147,7 @@ export function App({ game }: { game: Game }) {
   const primaryText = t('Новая партия','New game')
   let panel: ReactNode
   if (page === 'menu') panel = <>
+    <img className="match-frontispiece" src={cover} alt=""/>
     <h1>{title}</h1><p className="match-pitch">{t(pitches[game][0], pitches[game][1])}</p>
     <div className="ct-menu">
       {hasSaved ? <><button className="ct-primary" onClick={() => go('local')}><TableIcon name="start"/>{t('Продолжить','Continue')}</button>
@@ -214,6 +217,8 @@ export function App({ game }: { game: Game }) {
       {isLesson && learned && !done && <button className="ct-primary" onClick={nextLesson}>{exercise === course.length-1 ? t('Завершить урок','Finish lesson') : t('Дальше','Next')}</button>}
       {isLesson && done && <div className="ct-menu"><button className="ct-primary" onClick={() => launch('engine',example)}>{t('Сыграть из этой позиции','Play from this position')}</button>
         <button onClick={() => go(resume)}>{resume === 'menu' ? t('В меню','Back to menu') : t('К своей партии','Return to your game')}</button></div>}
+      {!isLesson && selected !== undefined && pos.board[selected] !== 0 && !draft && <p className="match-sitter">
+        {pieceLabel(pos.board[selected],pref.ru)} · {objects[game][Math.abs(pos.board[selected])-1][pref.ru?0:1]}</p>}
       {!isLesson && last && !pending && <p className="match-last">{t('Последний ход','Last move')} · {eventName(last)}</p>}
       {!isLesson && map.result && <button className="ct-primary" disabled={page === 'online' && (room.busy || online?.rematch?.includes(viewer))}
         onClick={() => page === 'online' ? void room.submit({kind:'rematch'}) : launch(match?.mode ?? 'engine')}>
@@ -259,7 +264,7 @@ export function App({ game }: { game: Game }) {
     top={player(top)} bottom={player(bottom)}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
     board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
-      <Board id={game} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
+      <Board id={game} art={art} openRank={replaying && map.special.game === 'seam' ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) : realRow} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
         tag: !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
         ru={pref.ru} three={pref.three} lowAngle={pref.lowAngle} flipped={flipped} selected={selected}
         marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...ends(nextRow), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}

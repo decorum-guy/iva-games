@@ -2,12 +2,12 @@ import type { TableTheme } from '@iva-games/chess-table/theme'
 import type { Game } from './types'
 export const titles = { market: ['Биржа','Market'], seam: ['Шов','Seam'], impostor: ['Самозванец','Impostor'] } as const
 export const pitches = {
-  market: ['Взятия повышают цену фигур. Удержите перевес в 8 очков или поставьте мат.',
-    'Captures raise the price of pieces. Hold an eight-point lead or deliver checkmate.'],
-  seam: ['Ход пешки соединяет края одного ряда. Проведите ладью или ферзя в обход защиты.',
-    'A pawn move joins the ends of one rank. Send a rook or queen around the defence.'],
-  impostor: ['Завербуйте чужого коня или слона. Подготовьте клетку под защитой и переманите его в нужный момент.',
-    'Recruit an enemy knight or bishop. Prepare a guarded square and bring your agent across.'],
+  market: ['В Палате мер каждое взятие повышает цену фигур этого типа. Удержите отрыв в 8 очков или поставьте мат.',
+    'At the Assay House, each capture raises the price of that kind of piece. Hold an eight-point lead or deliver checkmate.'],
+  seam: ['Ход пешки без взятия сшивает края одного ряда. По новой нити ладья или ферзь любой стороны может обойти заслон.',
+    'A pawn move without capture stitches the ends of one rank together. Either side’s rook or queen can follow the thread around a blocker.'],
+  impostor: ['Один актёр в чужой труппе играет за вас. Тайно выберите коня или слона и переманите его на клетку под вашей защитой.',
+    'One actor in the other company works for you. Secretly recruit a knight or bishop and bring it across to a square you defend.'],
 } as const
 export const themes: Record<Game, TableTheme> = {
   market: { id: 'market', notes: [196, 392, 659.25, 783.99], timbre: 'sine',

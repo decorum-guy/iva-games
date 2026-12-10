@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
-<defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
-<stop stop-color="#fffdf1"/><stop offset=".44" stop-color="#f5ebd2"/><stop offset="1" stop-color="#c8b397"/>
-</linearGradient></defs>
-<g stroke-linejoin="round" stroke-linecap="round"><path d="M25 75 C32 67 39 61 39 53 L33 51 Q30 48 34 45 L37 43 C24 33 34 20 45 11 Q44 5 49 5 Q55 5 53 12 L48 17 L55 28 L59 25 L54 17 C67 27 69 35 59 43 L63 46 Q66 49 62 51 L57 53 C57 63 65 69 71 75 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
-<path d="M27 72 L48 68 L69 72 L71 77 L79 83 L74 89 H22 L17 83 L25 77 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
-<path d="M25 75 C32 67 39 61 39 53 L33 51 Q30 48 34 45 L37 43 C24 33 34 20 45 11 Q44 5 49 5 Q55 5 53 12 L48 17 L55 28 L59 25 L54 17 C67 27 69 35 59 43 L63 46 Q66 49 62 51 L57 53 C57 63 65 69 71 75 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M27 72 L48 68 L69 72 L71 77 L79 83 L74 89 H22 L17 83 L25 77 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
-<path d="M36 48 Q49 51 60 48" fill="none" stroke="#665d50" stroke-width="2.45"/>
-<path d="M38 33 Q37 28 42 22" fill="none" stroke="#665d50" stroke-width="2.45"/>
-<path d="M25 81 L48 76 L71 81" fill="none" stroke="#182431" stroke-width="4"/>
-<path d="M25 81 L48 76 L71 81" fill="none" stroke="#e8bc77" stroke-width="2.15"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96"><defs><linearGradient id="body" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff0c9"/><stop offset="1" stop-color="#d7ad81"/></linearGradient></defs><style>.body{fill:url(#body)}.metal{fill:#d69865}.accent{fill:#508399}.inset{fill:#403444}.line,.brassLine,.thread,.heavy{fill:none}.line{stroke:#755d52;stroke-width:2}.brassLine{stroke:#d69865;stroke-width:2.6}.thread{stroke:#508399;stroke-width:3.7}.heavy{stroke:#d7ad81;stroke-width:6.3}</style><g stroke="#51403e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path class="body" fill-rule="evenodd" d="M42 74 39 46Q29 36 38 19L49 4Q64 20 62 35Q63 44 55 54L54 74ZM44 32Q44 22 49 16Q57 28 54 35L48 42Q43 37 44 32Z"/><path class="thread" d="M29 59Q24 47 33 38Q39 35 49 31Q62 28 68 46Q71 57 65 65"/><ellipse class="metal" cx="48" cy="81" rx="31" ry="9"/><path class="body" d="M19 80Q48 88 77 80Q76 73 66 72H30Q22 73 19 80Z"/></g></svg>

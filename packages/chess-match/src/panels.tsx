@@ -4,6 +4,7 @@ import { colorName } from '@iva-games/chess-table/controls'
 import type { L10n } from '@iva-games/chess-table/controls'
 import { imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { agentSquare, margin } from './rules'
+import { objects, stories } from './art'
 import { pitches } from './themes'
 import type { Event, Game, Result, View } from './types'
 
@@ -72,5 +73,10 @@ export function RulePanel({ game,t }: {game:Game;t:L10n}) {
   return <><h2>{t('Правила','Rules')}</h2><p>{t(pitches[game][0],pitches[game][1])}</p>
     {paragraphs[game].map(p => <p key={p}>{p}</p>)}
     <p>{t('Белые начинают. Мат приносит победу. Обычные взятия, рокировка, взятие на проходе и выбор при превращении доступны. Пат, третье повторение, 50 ходов каждой стороны без взятия и хода пешкой или соглашение дают ничью.','White starts. Checkmate wins. Ordinary captures, castling, en passant and promotion choices apply. Stalemate, threefold repetition, 100 plies without a capture or pawn move, or agreement draw the game.')}</p>
+    <details className="ct-details match-company"><summary>{t('История и фигуры','Story and pieces')}</summary>
+      <p>{t(stories[game][0],stories[game][1])}</p>
+      <img className="match-cast" src={'/assets/'+game+'/cast.webp'} alt={t('Шесть фигур по порядку списка','Six figures in the order listed below')}/>
+      <dl>{objects[game].map(([ru,en],i)=><div key={en}><dt><img src={imageUrl(game,i+1)} alt=""/>{t(['Пешка','Конь','Слон','Ладья','Ферзь','Король'][i],['Pawn','Knight','Bishop','Rook','Queen','King'][i])}</dt><dd>{t(ru,en)}</dd></div>)}</dl>
+    </details>
     <a className="ct-text" href={'https://github.com/decorum-guy/iva-games/blob/main/docs/ideas/' + book} target="_blank" rel="noreferrer">{t('Полные правила и позиции','Full rulebook and studies')}</a></>
 }

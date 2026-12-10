@@ -14,9 +14,9 @@ const browser = engine === 'webkit' ? await webkit.launch() : await chromium.lau
 const button = (p,name) => p.getByRole('button',{name,exact:true})
 async function tap(p, at, flipped, height) {
   const box=await p.locator('[data-ready=true] canvas').boundingBox()
-  const aspect=box.width/box.height, half=Math.max(4.53/aspect,3.99)
+  const aspect=box.width/box.height, half=Math.max(4.53/aspect,3.75)
   const camera=new OrthographicCamera(-half*aspect,half*aspect,half,-half,.1,50)
-  camera.position.set(0,13,10.1); camera.lookAt(0,.13,0); camera.updateMatrixWorld()
+  camera.position.set(0,13,13.1); camera.lookAt(0,.13,0); camera.updateMatrixWorld()
   const d=flipped?-1:1, v=new Vector3(d*(at.charCodeAt(0)-100.5),height,d*(4.5-Number(at[1]))).project(camera)
   await p.touchscreen.tap(box.x+(v.x+1)*box.width/2,box.y+(1-v.y)*box.height/2)
 }
@@ -28,9 +28,15 @@ try {
       await p.goto(origin+'/'+game+'/')
       const canvas=p.locator('[data-ready=true] canvas')
       await canvas.waitFor()
+      const edition = {market:'assay-house',seam:'travelling-loom',impostor:'two-faced-theatre'}[game]
+      assert.equal(await canvas.locator('..').getAttribute('data-sculpture'),edition)
+      assert(await p.evaluate(id=>performance.getEntriesByType('resource').some(r=>r.name.includes(id+'-set-') && r.name.endsWith('.glb')),game))
       console.log(JSON.stringify({game,label,...await inspectCanvas(canvas,dpr)}))
       const shot=part=>p.screenshot({path:directory+game+'-'+label+'-'+part+'.png'})
       await shot('army3d')
+      await button(p,'Ракурс').click(); await shot('army-overhead')
+      await button(p,'Развернуть доску').click(); await shot('army-opposite')
+      await button(p,'Ракурс').click(); await button(p,'Развернуть доску').click()
       await button(p,'2D').click()
       await p.locator('.ct-grid img').evaluateAll(async images=>{await Promise.all(images.map(i=>i.decode())); if(images.length!==32)throw Error('army')})
       await shot('army2d')
@@ -51,6 +57,8 @@ try {
       await button(p,'Подтвердить').click()
       await button(p,'Дальше').waitFor()
       await shot('outcome')
+      await p.waitForTimeout(380)
+      await shot('settled')
       assert(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight<=innerHeight+1))
       await context.close()
     }
