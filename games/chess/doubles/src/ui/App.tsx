@@ -11,7 +11,7 @@ import { create, moves, play, preview, pseudoMoves, valid } from '../core/rules'
 import type { Command, Pair } from '../core/rules'
 import { endText, entryText, pieceName } from './description'
 import { exercises, lessonMove, startExercise } from './lesson'
-import { loadSculptures, theme } from './theme'
+import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
 import type { Mode } from './useLocalGame'
 
@@ -204,7 +204,7 @@ export function App() {
   function actionPreview() {
     if (promotion) return <div className="ct-promotion" aria-label={t('Превращение','Promotion')}>
       {promotion.map(move => <button key={move.promotion} aria-label={pieceName(move.promotion!,t)} onClick={() => chooseMove(move)}>
-        <img src={imageUrl(theme.id,sign(actor) * move.promotion!)} alt=""/></button>)}
+        <img src={imageUrl(theme, sign(actor) * move.promotion!)} alt=""/></button>)}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
     if (!proposal || !impact?.victim) return selected !== undefined && <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
@@ -365,7 +365,7 @@ export function App() {
       {active && <span className="db-linked">{t('Живых пар', 'Living pairs')} · {pairs.length}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={activePair ? {from:activePair.white,to:activePair.black} : undefined} accent={highlight} danger={!showDeal && inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={!showDeal && last ? [last.move.from, last.move.to] : []} motion={showDeal ? [] : motion} onPick={pick} onFail={() => change('three', false)}/>}
