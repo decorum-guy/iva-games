@@ -2,7 +2,7 @@
 
 Обе армии составлены из архитектурных миниатюр. Силуэты сняты с оригинала в едином масштабе. Светлые детали выполнены из тёплого известняка, тёмные покрыты матовой лесной глазурью. Тонкие полосы латуни заподлицо с восьмигранными основаниями.
 
-[Оригинал ImageGen и точный запрос](art/references/README.md) · [Оригинал и игровой экспорт в одинаковом масштабе](art/comparison.webp) · [Четыре стороны игрового GLB](art/model-views.webp).
+[Оригинал ImageGen и точный запрос](art/references/README.md) · [Оригинал и игровой экспорт в одинаковом масштабе](art/comparison.webp) · [Четыре стороны игрового GLB](art/model-views.webp) · [Карточка каталога с шестью скульптурами](../../../packages/chess-match/art/portraits/umbra.webp).
 
 | Роль | Конструкция | Высота в клетках |
 |---|---|---:|
@@ -24,6 +24,7 @@ blender -b --python-exit-code 1 -P games/chess/umbra/art/sculpt.py -- --blend .q
 blender -b --python-exit-code 1 -P tools/chess-sculptures/build.py -- umbra --only studio
 blender -b --python-exit-code 1 -P tools/chess-sculptures/build.py -- umbra --only icons
 python tools/chess-sculptures/atelier/compare.py umbra
+blender -b --python-exit-code 1 -P packages/chess-match/art/photograph.py -- umbra
 ~~~
 
 [Предметная съёмка](art/photograph.py) каждый раз загружает готовый GLB. Её два результата для игры — [двенадцать прозрачных портретов 640×640](public/assets/umbra/sculpted-v1/) и измерения оснований в `.qa/atelier/umbra/views/seat.json`. Инструмент сборки и проверка повторного импорта поддерживают обычные команды набора. Общий масштаб модели равен одной клетке, центр основания всех двенадцати ролей равен (0, 0), нижняя точка равна 0.
