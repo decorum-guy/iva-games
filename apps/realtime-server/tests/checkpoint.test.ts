@@ -34,6 +34,18 @@ describe('separate bounded WAL checkpoint', () => {
     expect(() => assertCheckpointBudget(status, path)).not.toThrow();
     expect(store.starts()[0]).toMatchObject({ startId: 'first', fingerprint: 'frozen' });
   });
+  it('flushes small writes by age while publishing fresh health between checkpoints', () => {
+    let now = 100_000; vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const { store, path } = fixture(), checkpoint = new WalCheckpointer(path); checkpointers.push(checkpoint);
+    const first = checkpoint.poll(true);
+    store.enqueueStart({ startId: 'age', hostId: 'host', fingerprint: 'fixture', requestJson: '{}' });
+    now += 3999;
+    const waiting = checkpoint.poll(); expect(waiting.runs).toBe(first.runs); expect(waiting.observedAt).toBe(now);
+    expect(waiting.logFrames).toBeGreaterThan(waiting.checkpointedFrames);
+    now++;
+    const flushed = checkpoint.poll(); expect(flushed.runs).toBe(first.runs + 1);
+    expect(flushed.checkpointedFrames).toBe(flushed.logFrames);
+  });
   it('does not wait for a pinned reader and resumes progress after that reader leaves', () => {
     const { store, path } = fixture(), reader = new Database(path, { readonly: true }); connections.push(reader);
     const checkpoint = new WalCheckpointer(path); checkpointers.push(checkpoint); checkpoint.poll(true);

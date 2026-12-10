@@ -14,12 +14,13 @@ import { TimingHistogram } from './timing.js';
 import { canAdmit, capacityProfile, forpostDemand, ResourceProbe, sumDemand } from './capacity.js';
 import type { CapacityDecision, CapacityProfile, ResourceSample } from './capacity.js';
 import { createQaTrace } from './qa-trace.js';
+import type { ControlChange } from './journal-replay.js';
 import type { QaTrace } from './qa-trace.js';
 
 interface SimulationResult {
   world: string; tick: number; phase: string; outcome: { winner: string | null; resultId: string; operations: unknown[] } | null;
   views: Record<string, WorldView>; results?: { actionId: string; participantId: string; result: unknown }[];
-  workMs?: number; workCpuMs?: number;
+  controlChanges?: ControlChange[]; workMs?: number; workCpuMs?: number;
 }
 export interface Peer {
   id: string; claims: TicketClaims; send(value: unknown): void; close(code: number, reason: string): void;
@@ -95,7 +96,7 @@ export class RealtimeRuntime {
     if (options.capacityProfile) options.capacityProfile = capacityProfile(options.capacityProfile, options.artifactId, process.env.NODE_ENV !== 'production');
     const directory = options.workerDirectory ?? new URL('./', import.meta.url);
     this.qaTrace = createQaTrace({ buildRevision: options.buildRevision, artifactId: options.artifactId });
-    this.store = new WorkerRpc(new URL('store-worker.js', directory), { path: options.databasePath }, this.qaTrace);
+    this.store = new WorkerRpc(new URL('store-worker.js', directory), { path: options.databasePath, artifactId: options.artifactId, artifactDirectory: options.artifactDirectory }, this.qaTrace);
     const simulationDirectory = options.artifactDirectory ? retainedWorkerDirectory(options.artifactDirectory, options.artifactId) : directory;
     this.currentWorkers = Array.from({ length: 2 }, () => new WorkerRpc(new URL('simulation-worker.js', simulationDirectory)));
     this.loopDelay.enable();
@@ -608,7 +609,8 @@ export class RealtimeRuntime {
     }
     const holdForCatchUp = canPair && !room.catchUpTick && !actions.length && room.stored.phase === 'running' &&
       !!previousView && !!nextView && previousView.phase === nextView.phase && previousView.operation === nextView.operation;
-    await this.persist(room, { type: 'tick', inputs, controls, actions: actions.map(({ participantId, actionId, payload }) => ({ participantId, actionId, payload })) }, receipts, result, qaTick, holdForCatchUp);
+    await this.persist(room, { type: 'tick', inputs, controls, ...(simulation.controlChanges ? { controlChanges: simulation.controlChanges } : {}),
+      ...(previousView?.phase !== nextView?.phase || previousView?.operation !== nextView?.operation ? { checkpoint: true } : {}), actions: actions.map(({ participantId, actionId, payload }) => ({ participantId, actionId, payload })) }, receipts, result, qaTick, holdForCatchUp);
     if (holdForCatchUp) return qaTick;
     this.qaTrace?.tickCommitted(qaTick, performance.now() - room.nextTickAt - 1000 / 30);
     for (const receipt of receipts) {

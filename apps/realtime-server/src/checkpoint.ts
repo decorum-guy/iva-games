@@ -5,6 +5,8 @@ import { TimingHistogram } from './timing.js';
 export const WAL_LIMIT_BYTES = 64 * 1024 * 1024;
 export const CHECKPOINT_STALE_MS = 5000;
 const WAL_RECLAIM_TARGET_BYTES = 16 * 1024 * 1024;
+const CHECKPOINT_TARGET_BYTES = 8 * 1024 * 1024;
+const CHECKPOINT_INTERVAL_MS = 4000;
 const RECLAIM_RETRY_MS = 250;
 export interface CheckpointStatus {
   observedAt: number; sqliteVersion: string; pageSize: number; walBytes: number;
@@ -38,7 +40,11 @@ export class WalCheckpointer {
     const now = Date.now();
     try {
       let progress = (this.db.pragma('wal_checkpoint(NOOP)') as { busy: number; log: number; checkpointed: number }[])[0];
-      if (progress.log > progress.checkpointed && (force || progress.log >= 1000 || now - this.lastAttemptAt >= 1000)) {
+      // The WAL header is 32 bytes and each frame adds 24 bytes to one page.
+      // Already-checkpointed frames need no second flush. A large pinned reader
+      // still reaches the independent hard WAL guard and is never waited on.
+      const pendingBytes = (progress.log - progress.checkpointed) * (this.status.pageSize + 24);
+      if (pendingBytes > 0 && (force || pendingBytes >= CHECKPOINT_TARGET_BYTES || now - this.lastAttemptAt >= CHECKPOINT_INTERVAL_MS)) {
         this.lastAttemptAt = now;
         const start = performance.now();
         progress = (this.db.pragma('wal_checkpoint(PASSIVE)') as typeof progress[])[0];

@@ -3,7 +3,14 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { hash } from './crypto.js';
 import { LIMITS } from '@iva-games/realtime-kit';
+import type { JournalStep, RecordedTick } from './journal-replay.js';
 import { TimingHistogram } from './timing.js';
+
+interface TickMetadata { controls: StoredMatch['controls']; lastHumanAt: number; expiresAt: number }
+type RestoreWorld = (artifactId: string, snapshot: string, steps: JournalStep[]) => string;
+function replayableTick(journal: unknown): journal is RecordedTick & { checkpoint?: boolean } {
+  return !!journal && typeof journal === 'object' && 'type' in journal && journal.type === 'tick' && 'controlChanges' in journal && Array.isArray(journal.controlChanges);
+}
 
 export interface FrozenParticipant { participantId: string; playerId: string | null; displayName: string; team: 'A' | 'B'; controller: 'human' | 'bot' }
 export interface Control { generation: number; connectionId: string | null; lastActivity: number; lastInputAt: number; inputSeq: number; consumed: number; temporaryBot: boolean }
@@ -34,7 +41,9 @@ export class RealtimeStore {
   private readonly finalizeTiming = new TimingHistogram();
   private batchBodyMs = 0;
   private writerSamples = { batches: 0, maxTransactionMs: 0, maxWorldBytes: 0, maxRecordBytes: 0, maxJournalBytes: 0 };
-  constructor(path: string, options: { separateCheckpoint?: boolean } = {}) {
+  private readonly replay?: RestoreWorld;
+  constructor(path: string, options: { separateCheckpoint?: boolean; replay?: RestoreWorld } = {}) {
+    this.replay = options.replay;
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new Database(path);
     this.db.pragma('journal_mode = WAL'); this.db.pragma('synchronous = FULL'); this.db.pragma('foreign_keys = ON'); this.db.pragma('busy_timeout = 3000');
@@ -124,7 +133,7 @@ export class RealtimeStore {
     this.statement('DELETE FROM rt_start_queue WHERE start_id=? AND host_id=? AND (reservation_id IS NULL OR reserved_until<=?)').run(startId, hostId, Date.now());
   }
   status() { return { journalMode: this.db.pragma('journal_mode', { simple: true }), synchronous: this.db.pragma('synchronous', { simple: true }), integrity: this.db.pragma('quick_check', { simple: true }) }; }
-  list(): StoredMatch[] { return (this.statement("SELECT record_json FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')").all(Date.now()) as {record_json: string}[]).map(r => JSON.parse(r.record_json) as StoredMatch); }
+  list(): StoredMatch[] { return this.restorableIds().map(id => this.get(id)!); }
   restorableIds(): string[] {
     return (this.statement("SELECT match_id FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')").all(Date.now()) as {match_id: string}[]).map(row => row.match_id);
   }
@@ -152,14 +161,32 @@ export class RealtimeStore {
       .all(Date.now()) as { manifest: string }[]).map(row => JSON.parse(row.manifest) as unknown);
   }
   get(matchId: string): StoredMatch | null {
-    const row = this.statement('SELECT record_json,world_hash FROM rt_matches WHERE match_id=?').get(matchId) as {record_json: string; world_hash: string} | undefined;
+    const row = this.statement('SELECT record_json,world_hash,journal_seq FROM rt_matches WHERE match_id=?').get(matchId) as {record_json: string; world_hash: string; journal_seq: number} | undefined;
     if (!row) return null;
     const match = JSON.parse(row.record_json) as StoredMatch;
-    if (hash(match.world) !== row.world_hash || match.worldHash !== row.world_hash) throw new Error('RECOVERY_CHECKSUM');
+    if (hash(match.world) !== match.worldHash || row.journal_seq < match.journalSeq || row.journal_seq - match.journalSeq > 59) throw new Error('RECOVERY_CHECKSUM');
     if (match.journalSeq > 0) {
       const journal = this.statement('SELECT tick,world_hash FROM rt_journal WHERE match_id=? AND seq=?').get(matchId, match.journalSeq) as {tick: number; world_hash: string} | undefined;
       if (!journal || journal.tick !== match.tick || journal.world_hash !== match.worldHash) throw new Error('RECOVERY_CHECKSUM');
     }
+    if (row.journal_seq > match.journalSeq) {
+      if (!this.replay) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+      const tail = this.statement('SELECT seq,tick,world_hash,record_json FROM rt_journal WHERE match_id=? AND seq>? AND seq<=? ORDER BY seq')
+        .all(matchId, match.journalSeq, row.journal_seq) as {seq: number; tick: number; world_hash: string; record_json: string}[];
+      if (tail.length !== row.journal_seq - match.journalSeq) throw new Error('RECOVERY_CHECKSUM');
+      let metadata: TickMetadata | undefined;
+      const steps = tail.map((entry, index) => {
+        const { integrity, ...journal } = JSON.parse(entry.record_json) as RecordedTick & { metadata?: TickMetadata; integrity?: string };
+        if (entry.seq !== match.journalSeq + index + 1 || !replayableTick(journal) || !journal.metadata || hash(JSON.stringify(journal)) !== integrity) throw new Error('RECOVERY_CHECKSUM');
+        metadata = journal.metadata;
+        return { tick: entry.tick, hash: entry.world_hash, journal };
+      });
+      match.world = this.replay(match.manifest.runtime, match.world, steps);
+      match.tick = steps.at(-1)!.tick; match.journalSeq = row.journal_seq;
+      match.worldHash = hash(match.world);
+      match.controls = metadata!.controls; match.lastHumanAt = metadata!.lastHumanAt; match.expiresAt = metadata!.expiresAt;
+    }
+    if (match.worldHash !== row.world_hash) throw new Error('RECOVERY_CHECKSUM');
     return match;
   }
   byStart(startId: string): StoredMatch | null {
@@ -209,21 +236,36 @@ export class RealtimeStore {
       return match;
     }).immediate();
   }
-  private writeCommit(value: Transition): void {
+  private writeCommit(value: Transition, writeHead = true): void {
       const started = performance.now();
       const { match } = value;
       if (hash(match.world) !== match.worldHash) throw new Error('STATE_CHECKSUM');
-      const record = JSON.stringify(match), journal = JSON.stringify(value.journal);
+      const journalTick = replayableTick(value.journal) ? value.journal : null;
+      const milestone = match.tick % 60 === 0 || match.phase !== 'running' || !!journalTick?.checkpoint || value.receipts.length > 0 || !!value.result;
+      const compact = !!this.replay && !!journalTick && !milestone;
+      const lifecycle = !value.journal || typeof value.journal !== 'object' || !('type' in value.journal) || value.journal.type !== 'tick';
+      const needsCheckpoint = milestone || !!this.replay && lifecycle;
+      const record = !compact && (writeHead || needsCheckpoint) ? JSON.stringify(match) : undefined;
+      const frame = compact ? { ...journalTick, metadata: { controls: match.controls, lastHumanAt: match.lastHumanAt, expiresAt: match.expiresAt } } : null;
+      const journal = JSON.stringify(frame ? { ...frame, integrity: hash(JSON.stringify(frame)) } : value.journal);
       this.writerSamples.maxWorldBytes = Math.max(this.writerSamples.maxWorldBytes, Buffer.byteLength(match.world));
-      this.writerSamples.maxRecordBytes = Math.max(this.writerSamples.maxRecordBytes, Buffer.byteLength(record));
+      if (record !== undefined) this.writerSamples.maxRecordBytes = Math.max(this.writerSamples.maxRecordBytes, Buffer.byteLength(record));
       this.writerSamples.maxJournalBytes = Math.max(this.writerSamples.maxJournalBytes, Buffer.byteLength(journal));
-      const changed = this.statement('UPDATE rt_matches SET record_json=?,world_hash=?,journal_seq=?,lease_until=?,expires_at=?,phase=? WHERE match_id=? AND owner_epoch=? AND lease_owner=?')
-        .run(record, match.worldHash, match.journalSeq, Date.now() + 15_000, match.expiresAt, match.phase, match.matchId, match.ownerEpoch, value.leaseOwner);
-      if (changed.changes !== 1) throw new Error('LEASE_LOST');
+      if (writeHead || needsCheckpoint) {
+        const args = [match.worldHash, match.journalSeq, Date.now() + 15_000, match.expiresAt, match.phase, match.matchId, match.ownerEpoch, value.leaseOwner];
+        // Keep the full checkpoint bytes in place across ordinary ticks. The
+        // published head hash and sequence still advance in this transaction.
+        const changed = compact
+          ? this.statement('UPDATE rt_matches SET world_hash=?,journal_seq=?,lease_until=?,expires_at=?,phase=? WHERE match_id=? AND owner_epoch=? AND lease_owner=?').run(...args)
+          : this.statement('UPDATE rt_matches SET record_json=?,world_hash=?,journal_seq=?,lease_until=?,expires_at=?,phase=? WHERE match_id=? AND owner_epoch=? AND lease_owner=?').run(record!, ...args);
+        if (changed.changes !== 1) throw new Error('LEASE_LOST');
+      } else if (!this.statement('SELECT 1 FROM rt_matches WHERE match_id=? AND owner_epoch=? AND lease_owner=?').get(match.matchId, match.ownerEpoch, value.leaseOwner)) {
+        throw new Error('LEASE_LOST');
+      }
       this.statement('INSERT INTO rt_journal VALUES (?,?,?,?,?)').run(match.matchId, match.journalSeq, match.tick, journal, match.worldHash);
       for (const receipt of value.receipts) this.statement('INSERT INTO rt_actions VALUES (?,?,?,?,?)').run(receipt.matchId, receipt.actionId, receipt.participantId, receipt.payloadHash, JSON.stringify(receipt));
-      if (match.tick % 60 === 0 || match.phase !== 'running') {
-        this.statement('INSERT OR REPLACE INTO rt_checkpoints VALUES (?,?,?,?)').run(match.matchId, match.journalSeq, record, match.worldHash);
+      if (needsCheckpoint) {
+        this.statement('INSERT OR REPLACE INTO rt_checkpoints VALUES (?,?,?,?)').run(match.matchId, match.journalSeq, record!, match.worldHash);
         this.statement('DELETE FROM rt_checkpoints WHERE match_id=? AND seq NOT IN (SELECT seq FROM rt_checkpoints WHERE match_id=? ORDER BY seq DESC LIMIT 2)').run(match.matchId, match.matchId);
       }
       if (value.result) this.statement('INSERT OR IGNORE INTO rt_outbox VALUES (?,?,?,NULL)').run(value.result.resultId, match.matchId, JSON.stringify(value.result.outcome));
@@ -236,7 +278,9 @@ export class RealtimeStore {
           previous.match.ownerEpoch !== value.match.ownerEpoch || previous.match.journalSeq + 1 !== value.match.journalSeq) {
         throw new Error('STATE_CHECKSUM');
       }
-      this.writeCommit(previous);
+      // Both ticks have one atomic visibility boundary. Keep each journal,
+      // checksum, receipt and checkpoint, but write the large head row once.
+      this.writeCommit(previous, false);
     }
     this.writeCommit(value);
   }

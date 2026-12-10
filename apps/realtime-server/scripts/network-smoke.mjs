@@ -107,6 +107,15 @@ function committedSpend(matchId, participantId) {
     return JSON.parse(saved.world).participants.find(person => person.id === participantId).statistics.spent;
   } finally { database.close(); }
 }
+function storedHead(matchId) {
+  const database = new Database(resolve(directory, 'realtime.sqlite'), { readonly: true });
+  try {
+    return database.prepare(`SELECT journal_seq AS seq, world_hash AS hash,
+      json_extract(record_json,'$.journalSeq') AS checkpointSeq, json_extract(record_json,'$.tick') AS checkpointTick,
+      (SELECT tick FROM rt_journal WHERE match_id=rt_matches.match_id AND seq=rt_matches.journal_seq) AS tick
+      FROM rt_matches WHERE match_id=?`).get(matchId);
+  } finally { database.close(); }
+}
 try {
   await start();
   const startRoom = await admittedPractice({ mapId: 'FP01', teamSize: 1, displayName: 'QA', botLevel: 'novice', mode: 'training', seed: 9123 });
@@ -222,7 +231,17 @@ try {
   assert.equal((await crashClient.wait(m => m.type === 'actionAck' && m.actionId === actionId)).replayed, true);
   passed.push('abrupt process death, expired lease and durable receipt recovery');
   const pinnedArtifact = crashClient.hello.artifactId;
-  await stop();
+  // Kill during a live compact tail. The next image must replay these original
+  // ticks with the archived simulation before it can materialize the head.
+  const tailDeadline = Date.now() + 12_000;
+  let tail = storedHead(matchId);
+  while (Date.now() < tailDeadline && (tail.seq - tail.checkpointSeq < 6 || tail.seq - tail.checkpointSeq > 30)) {
+    await sleep(20); tail = storedHead(matchId);
+  }
+  assert.ok(tail.seq - tail.checkpointSeq >= 6 && tail.seq - tail.checkpointSeq <= 30);
+  const oldExit = once(processHandle, 'exit'); processHandle.kill('SIGKILL'); await oldExit; processHandle = null;
+  for (const client of clients) { clearInterval(client.beat); client.ws.terminate(); } clients = [];
+  const durableTail = storedHead(matchId); assert.ok(durableTail.seq > durableTail.checkpointSeq);
   const updatedDirectory = resolve(directory, 'updated-build');
   await cp(resolve(root, 'dist-realtime'), updatedDirectory, { recursive: true });
   const updatedClient = resolve(directory, 'updated-client'); await cp(staticDirectory, updatedClient, { recursive: true });
@@ -231,6 +250,10 @@ try {
   await appendFile(resolve(updatedDirectory, 'simulation-worker.js'), '\n// controlled artifact-retention probe\n');
   entry = resolve(updatedDirectory, 'main.js'); await start();
   const newHealth = await (await fetch(origin + '/health/ready')).json(); assert.notEqual(newHealth.artifactId, pinnedArtifact);
+  const recoveredHead = storedHead(matchId);
+  assert.equal(recoveredHead.seq, durableTail.seq); assert.equal(recoveredHead.hash, durableTail.hash);
+  assert.equal(recoveredHead.checkpointSeq, durableTail.seq); assert.equal(recoveredHead.checkpointTick, durableTail.tick);
+  passed.push('another image replays the original runtime journal after a real SIGKILL, preserving its last durable tick and hash');
   const pinnedTicket = await post(`/api/realtime/v1/practice/${matchId}/ticket`), pinned = await admitted(pinnedTicket.body.ticket);
   assert.equal(pinned.hello.artifactId, pinnedArtifact);
   assert.equal(pinnedTicket.body.route, startRoom.body.route); assert.equal(await (await fetch(origin + pinnedTicket.body.route)).text(), originalHtml);

@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { retainedWorkerDirectory } from './artifacts.js';
+import { replayJournal } from './journal-replay.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { RealtimeStore } from './store.js';
 import type { StoredMatch, StoredStart } from './store.js';
@@ -7,8 +11,17 @@ import { assertCheckpointBudget } from './checkpoint.js';
 import type { CheckpointStatus } from './checkpoint.js';
 import { TimingHistogram } from './timing.js';
 import { qaStoreClock } from './qa-trace.js';
-const configuration = workerData as { path: string; qaTrace?: unknown }, path = configuration.path;
-const store = new RealtimeStore(path, { separateCheckpoint: true });
+const configuration = workerData as { path: string; artifactId?: string; artifactDirectory?: string; qaTrace?: unknown }, path = configuration.path;
+const store = new RealtimeStore(path, { separateCheckpoint: true, replay(artifactId, snapshot, steps) {
+  if (artifactId === configuration.artifactId) return replayJournal(snapshot, steps);
+  if (!configuration.artifactDirectory) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+  const directory = retainedWorkerDirectory(configuration.artifactDirectory, artifactId);
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('./replay-archive.js', import.meta.url)), new URL('journal-replay.js', directory).href], {
+    input: JSON.stringify({ snapshot, steps }), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 3500,
+  });
+  if (child.status !== 0 || child.error) throw new Error('RECOVERY_CHECKSUM');
+  return child.stdout;
+} });
 const checkpoint = new WorkerRpc(new URL('./checkpoint-worker.js', import.meta.url), { path });
 let checkpointStatus: CheckpointStatus | null = null, checkpointFailed = false, closing = false;
 checkpoint.worker.on('message', (message: { type?: string; status?: CheckpointStatus }) => {

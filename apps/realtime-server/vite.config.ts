@@ -4,6 +4,8 @@ const root = resolve(import.meta.dirname, '../..');
 export default defineConfig({
   build: { ssr: true, outDir: resolve(root, 'dist-realtime'), emptyOutDir: true, target: 'node22',
     rollupOptions: { input: { main: resolve(root, 'apps/realtime-server/src/main.ts'),
+      'journal-replay': resolve(root, 'apps/realtime-server/src/journal-replay.ts'),
+      'replay-archive': resolve(root, 'apps/realtime-server/src/replay-archive.ts'),
       'store-worker': resolve(root, 'apps/realtime-server/src/store-worker.ts'),
       'checkpoint-worker': resolve(root, 'apps/realtime-server/src/checkpoint-worker.ts'),
       'retention-cli': resolve(root, 'apps/realtime-server/src/retention-cli.ts'),
