@@ -1,3 +1,4 @@
+import radioCast from '@chess-2/signal/art/catalogue.webp'
 import chimeraCast from '@chess-2/chimera/art/catalogue.webp'
 import chorusCast from '@iva-games/chess-match/art/chorus.webp'
 import wildcardCast from '@chess-2/wildcard/art/catalogue.webp'
@@ -10,6 +11,7 @@ import crystalCast from '@iva-games/chess-match/art/paradox.webp'
 import arcadeCast from '@iva-games/chess-match/art/umbra.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
+  signal: radioCast,
   chimera: chimeraCast, chorus: chorusCast,
   market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,
@@ -84,16 +86,6 @@ export function ChessVariantArt({ kind }: { kind: string }) {
         <path d="m24 81 3-8 10-7 5-17c-10-5-13-13-7-23l14-16 4-4 3 8-11 17 6 3 10-14q12 16-3 29l5 17 10 7 3 8Z" />
         <path d="M22 79H78L82 84 78 89H22L18 84Z"/><path d="m37 45 22-6" stroke="#8eb7c9" />
       </g>
-    </svg>
-  </div>;
-  if (kind === 'signal') return <div className="game-art variant-art signal-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <path d="m66 143 134-45 132 45-133 44Z" fill="#193c53" stroke="#4c7182"/>
-      <path d="m103 138 95-28 97 28M198 110v47" fill="none" stroke="#b4d9dc" strokeWidth="3"/>
-      <g transform="translate(198 83)" fill="#f0d9a1" stroke="#ba9761" strokeWidth="2"><path d="M-20 28h40l-6-8-6-34H-8l-6 34Z"/><path d="M-11-14h22v-8H4v-12h-8v12h-7Z"/></g>
-      {[103, 295].map(x => <g key={x} transform={`translate(${x} 110)`} fill="#c7d9d5" stroke="#819fa2" strokeWidth="2"><path d={pawn}/><circle cy="-11" r="9"/><ellipse cy="29" rx="22" ry="7" fill="none" stroke="#b4d9dc"/></g>)}
-      <g transform="translate(198 139)" fill="#c7d9d5" stroke="#819fa2" strokeWidth="2"><path d={pawn}/><circle cy="-11" r="9"/></g>
-      <path d="M174 48q24-25 48 0m-61-10q37-39 74 0" fill="none" stroke="#c3b383" strokeWidth="2" strokeLinecap="round"/>
     </svg>
   </div>;
   return null;
