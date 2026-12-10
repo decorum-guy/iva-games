@@ -1631,7 +1631,18 @@ function RoomDetail({
       !joinedInvitation(invite),
   );
   if (!isGameAvailableOnDevice(room.gameId, navigator)) return <DesktopOnly rooms onBack={() => go("rooms")} />;
-  if (room.gameId === "knock-first") return <Suspense fallback={<span className="spinner" />}><KnockFirst room={room} userId={user.playerId} friends={friends} language={lang} request={request} refresh={refresh} onExit={() => go("rooms")} onChooseMission={() => go("knock-first")} /></Suspense>;
+  if (room.gameId === "knock-first") return (
+    <Suspense fallback={<span className="spinner" />}>
+      <KnockFirst room={room} userId={user.playerId} friends={friends} language={lang} request={request}
+        refresh={refresh} onExit={() => go("rooms")} onChooseMission={() => go("knock-first")}
+        renderGuestLink={language => (
+          <LanguageContext.Provider value={{ lang: language, t: (ru, en) => language === "ru" ? ru : en }}>
+            <GuestRoomLink key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} className="kf-button" />
+          </LanguageContext.Provider>
+        )}
+      />
+    </Suspense>
+  );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === "grand-hotel" && room.matchId && ["playing", "finished"].includes(room.state)) {

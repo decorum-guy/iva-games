@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { getLevel } from '../core/level';
 import type { Difficulty, KnockSettings, Locale, RouteId, Vec3 } from '../core/types';
 import { BOT_NAMES, BOT_NAMES_EN, copy, DIFFICULTY_COPY, label, ROUTE_COPY } from './copy';
@@ -88,8 +89,8 @@ export function KnockLanding({ language, signedIn, onCreate, onExit }: { languag
   </div>;
 }
 
-export function KnockLobby({ room, userId, friends, language, request, refresh, onExit, onSound, onLanguage }: {
-  room: KnockRoom; userId: string; friends: KnockFriend[]; language: Locale; request: PortalRequest; refresh: () => Promise<void>; onExit: () => void; onSound: () => void; onLanguage: () => void;
+export function KnockLobby({ room, userId, friends, guestLink, language, request, refresh, onExit, onSound, onLanguage }: {
+  room: KnockRoom; userId: string; friends: KnockFriend[]; guestLink?: ReactNode; language: Locale; request: PortalRequest; refresh: () => Promise<void>; onExit: () => void; onSound: () => void; onLanguage: () => void;
 }) {
   const t = (ru: string, en: string) => copy(language, ru, en);
   const [draft, setDraft] = useState(roomSettings(room.settings));
@@ -126,7 +127,20 @@ export function KnockLobby({ room, userId, friends, language, request, refresh, 
         </div>;
       })}</div>
       {host && free > 0 && <div className="kf-add-crew"><button className="kf-button" disabled={!editable} onClick={() => void act('/bots', { difficulty: 'normal', expectedRevision: room.revision })}>+ {t('Бот-напарник', 'Bot partner')}</button><button className="kf-button" disabled={!editable || settings.tutorial} onClick={() => setInviting(!inviting)}>{t('Пригласить друга', 'Invite a friend')}</button></div>}
-      {inviting && <div className="kf-friend-list">{availableFriends.map(f => <button className="kf-button" key={f.playerId} disabled={!editable} onClick={() => void act('/invitations', { playerId: f.playerId }).then(() => setInviting(false))}>{f.displayName} ↗</button>)}{!availableFriends.length && <p>{friends.length ? t('Все ваши друзья уже в этой комнате.', 'All your friends are already in this room.') : t('Добавьте друзей в разделе Iva Games «Друзья».', 'Add friends in the Friends section of Iva Games.')}</p>}</div>}
+      {inviting && editable && free > 0 && !settings.tutorial && (
+        <div className="kf-friend-list">
+          {guestLink}
+          {availableFriends.map(friend => (
+            <button className="kf-button" key={friend.playerId}
+              onClick={() => void act('/invitations', { playerId: friend.playerId }).then(() => setInviting(false))}>
+              {friend.displayName} ↗
+            </button>
+          ))}
+          {!guestLink && !availableFriends.length && <p>{friends.length
+            ? t('Все ваши друзья уже в этой комнате.', 'All your friends are already in this room.')
+            : t('Добавьте друзей в разделе Iva Games «Друзья».', 'Add friends in the Friends section of Iva Games.')}</p>}
+        </div>
+      )}
       {room.reservedSeats > 0 && <p className="kf-small">{t('Ждём приглашённых: ', 'Waiting for invitations: ')}{room.reservedSeats}</p>}
       <div className="kf-lobby-rules"><span>Q</span><p>{t('Стук проявляет путь и привлекает Слушателя.', 'Knocking reveals the way and attracts the Listener.')}</p><span>E</span><p>{t('Берите рукоять. Вдвоём быстрее и тише.', 'Take a handle. Together is faster and quieter.')}</p></div>
     </section></div>

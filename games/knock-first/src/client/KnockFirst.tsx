@@ -103,8 +103,9 @@ const TouchControls = forwardRef<HTMLDivElement, { scene: RefObject<SceneHandle 
   </div>;
 });
 
-export function KnockFirst({ room, userId, friends = [], language, request, refresh, onExit, onChooseMission }: {
+export function KnockFirst({ room, userId, friends = [], language, request, refresh, onExit, onChooseMission, renderGuestLink }: {
   room: KnockRoom; userId: string; friends?: KnockFriend[]; language: Locale; request: PortalRequest; refresh: () => Promise<void>; onExit: () => void; onChooseMission: () => void;
+  renderGuestLink?: (language: Locale) => ReactNode;
 }) {
   const [settings, setSettings] = useState(() => readPreferences(language)), settingsRef = useRef(settings); settingsRef.current = settings;
   const uiRoot = useRef<HTMLDivElement>(null);
@@ -266,7 +267,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     return () => { window.removeEventListener('keydown', keys.down, true); window.removeEventListener('keyup', keys.up, true); window.removeEventListener('blur', keys.reset); };
   }, []);
   return <div ref={uiRoot} className={`kf ${activeMatch ? 'kf-match' : 'kf-room'} ${controlled && menu === 'none' ? 'kf-controlled' : ''} ${settings.reducedMotion ? 'kf-reduced' : ''}`} style={{ '--kf-hud': settings.hudScale / 100, '--kf-reticle': settings.crosshair, '--kf-team-count': view?.team.length ?? 2 } as CSSProperties}>
-    {!activeMatch ? <KnockLobby room={room} userId={userId} friends={friends} language={lang} request={request} refresh={refresh} onExit={onExit} onLanguage={toggleLocale} onSound={() => openMenu('hearing')} /> : <>
+    {!activeMatch ? <KnockLobby room={room} userId={userId} friends={friends} guestLink={renderGuestLink?.(lang)} language={lang} request={request} refresh={refresh} onExit={onExit} onLanguage={toggleLocale} onSound={() => openMenu('hearing')} /> : <>
       {view && <KnockScene ref={scene} view={view} settings={settings} enabled={controlled && menu === 'none' && connection === 'connected' && context === 'ready' && view.phase !== 'finished'} onInput={input} onAction={action} onPointerLockChange={pointer} onPointerLockUnavailable={pointerUnavailable} onContextStatus={contextChanged} onCaption={caption} onStats={setStats} />}
       {!view ? <div className="kf-loading"><div className="kf-loader" /><p>{t('Проверяем лифт…', 'Checking the lift…')}</p><button className="kf-button" onClick={onExit}>{t('Вернуться в комнату', 'Back to rooms')}</button></div> : <>
         <div className="kf-hud-top"><div className={`kf-reserve ${view.remaining < 60 ? 'urgent' : ''}`}><small>{view.phase === 'preparation' ? t('ДО СПУСКА', 'UNTIL DESCENT') : t('РЕЗЕРВ', 'RESERVE')}</small><strong>{timeLabel(view.phase === 'preparation' ? view.preparationRemaining : view.remaining)}</strong><div className="kf-reserve-bar"><i style={{ width: `${Math.max(0, view.remaining / 840 * 100)}%` }} /></div></div>
