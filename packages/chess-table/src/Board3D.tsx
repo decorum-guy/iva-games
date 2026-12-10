@@ -5,7 +5,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { authoredCabinet, authoredPiece, authoredSet, discardFailedAuthoredSet } from './authored'
 import { carvedPiece, getCarvedSet } from './carved'
-import { discardFailedSculptures, loadSculptures } from './sculptures'
+import { discardFailedSculptures, loadSculptures, placeCustomSculpture } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -234,12 +234,12 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         node.userData = { at, piece, half }
         pool.set(at, node)
       }
-      node.position.copy(world(at, pieceBase))
-      const ownerFacing = piece > 0 ? 0 : Math.PI
+      const centre = world(at, pieceBase)
       if (customSculpture) {
-        node.rotation.y = ownerFacing - .18
-        node.scale.set(ghost ? .82 : 1.07, ghost ? .52 : 1, ghost ? .82 : 1.07)
+        placeCustomSculpture(node, centre, piece > 0, ghost)
       } else {
+        node.position.copy(centre)
+        const ownerFacing = piece > 0 ? 0 : Math.PI
         node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) : ownerFacing
         if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
         else node.scale.setScalar(ghost ? .69 : .86)
