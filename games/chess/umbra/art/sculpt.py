@@ -195,18 +195,18 @@ def bishop(p):
     body = profile('Sloping stair tower',[(410,515),(439,232),(514,191),(548,515)],-41,41,p[0])
     # The opening crosses the tower. The stair is recessed from both faces
     # and climbs from left to right all the way through the diagonal window.
-    cut(body,profile('Diagonal opening',[(434,441),(441,361),(512,287),(518,353)],-47,47,p[0]))
+    opening=[(434,441),(441,361),(512,287),(518,353)]
+    throat=[(436,437),(443,368),(510,298),(516,352)]
+    cut(body,profile('Narrow inner throat of the diagonal window',throat,-47,47,p[0]))
+    for front,back in ((-47,-26),(26,47)):
+        cut(body,profile('Deep reveal on each elevation',opening,front,back,p[0]))
     bevel(body,1.35)
     stair = [(432,440),(435,425)]
     for i in range(5):
         x=437+i*15.3; y=424-i*16.1
         stair.extend([(x,y),(x,y-15.5),(x+15.3,y-15.5)])
     stair.extend([(516,353),(437,441)])
-    bevel(profile('Five stone treads inside the through-window',stair,-21,38,p[0]),.80)
-    # A thin diagonal cheek braces the back half of the stair, leaving the tall
-    # slit beside it open to both sides. Each actual tread projects in front of it.
-    cheek = [(435,439),(442,376),(511,305),(515,352)]
-    bevel(profile('Diagonal stair cheek visible behind the flight',cheek,32,40,p[0]),.75)
+    bevel(profile('Five stone treads inside the through-window',stair,-21,21,p[0]),.80)
     bevel(profile('Oblique brass course',[(439,236),(439,231),(515,190),(516,195)],-41.05,41.05,p[1]),.6)
     bevel(profile('Sloped stone coping',[(439,231),(441,221),(508,186),(515,185),(515,190)],-41,41,p[0]),1.25)
 
