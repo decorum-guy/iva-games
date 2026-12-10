@@ -32,3 +32,15 @@ it('Quarry shelf is physically higher at the Z46 side and lower at Z50',async()=
   }
  }finally{w.dispose();}
 });
+
+it('supports the turning truck on the same continuous visible surface up the ridge switchback',async()=>{
+ const w=await TyagaWorld.create({matchId:'ridge-turning-apron',mapId:'ridge',mode:'practice',participants:[{participantId:'human',displayName:'Human',seatIndex:0,bot:false},{participantId:'mate',displayName:'Mate',seatIndex:1,bot:false}]});
+ try{
+  const view=w.view('human');
+  for(const [x,z,height] of [[27,50,0],[29,34,2.2*12/14],[30,27,2.2],[32,24,2.2],[54,26,2.2+3.8*18/24],[56,26,2.2+3.8*20/24],[71,33,8]]){
+   const probe=V(x,16,z),physical=w.ground(probe,25)?.point.y;
+   expect(physical).toBeCloseTo(height,2);
+   expect(observedGround(view,probe)).toBeCloseTo(physical!,3);
+  }
+ }finally{w.dispose();}
+});

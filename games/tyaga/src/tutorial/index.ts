@@ -33,11 +33,16 @@ function stationInstruction(w: TyagaWorld): Pick<TutorialView,'instruction'|'tar
     const deck = 'training-deck';
     const linked = Object.values(w.state.links).some(link => link.kind === 'deck' && !link.broken && link.fromId === deck);
     return linked
-      ? guide(deck, 'Закрепите другой конец настила на противоположной опоре.', 'Fasten the other end of the deck to the opposite support.')
-      : guide(deck, 'Вдвоём перенесите настил на соседние опоры. Соедините проушину с креплением в опоре.', 'Carry the deck onto the nearby supports together. Connect an end ring to its mount.');
+      ? guide(deck, 'Обойдите настил. Подойдите с другого торца и закрепите вторую проушину.', 'Walk around the deck. Approach from the opposite end and fasten its ring.')
+      : guide(deck, 'Вдвоём перенесите настил на опоры. Подойдите с торца и закрепите ближайшую проушину.', 'Carry the deck onto the supports together. Approach from the end and fasten the nearest ring.');
   }
   if (step === 7) {
     if (checkpointDone) return guide(undefined, 'Нажмите «Вернуться», чтобы восстановить сохранённую стоянку.', 'Choose Rewind to return to the saved camp.');
+    const links = Object.values(w.state.links).filter(link => !link.broken && !link.detached);
+    const deck = links.find(link => link.kind === 'deck' && link.fromId === 'training-deck');
+    if (deck) return guide(deck.toId, 'Перед отъездом снимите крепления учебного настила. Подходите к ним с торцов.', 'Before leaving, remove the training deck fasteners. Approach each mount from the end.');
+    if (links.some(link => link.kind === 'rope' && link.fromId === 'training-winch')) return guide('training-winch', 'У барабана откройте «Крепления» и снимите учебный трос.', 'Open Attachments beside the drum and release the training cable.');
+    if (links.some(link => link.kind === 'strap' && [link.fromId, link.toId].includes('training-winch'))) return guide('training-winch', 'Снимите ремень, который держит лебёдку на грунтовом якоре.', 'Remove the strap holding the winch to the ground anchor.');
     return guide('truck', 'Соберите экипаж и груз на учебной стоянке, затем сохраните её.', 'Bring the crew and cargo to the training camp, then save it.');
   }
 }

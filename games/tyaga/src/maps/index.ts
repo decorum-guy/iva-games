@@ -194,8 +194,29 @@ function ridge(): TyagaMap {
   const b=new Builder();
   b.pad('start-pad',[12,0,52],18,16);
   b.road('ridge-entry',[[12,0,52],[30,0,52],[44,2,52],[64,10,52],[78,10,52],[92,10,52],[115.5,10,52]],4.5,'stone');
-  b.road('first-bypass',[[30,0,52],[30,0,26],[60,6,26],[82,10,40],[84,10,52]],4);
-  b.pad('first-turn-a',[30,0,26],9,9);b.pad('first-turn-b',[60,6,26],9,9);b.pad('first-turn-c',[82,10,40],9,9);
+  b.pad('first-bypass-junction',[29,0,50],11,12,'stone');
+  b.road('first-bypass',[[30,0,52],[30,2.2,26],[60,6,26],[82,10,40],[84,10,52]],4);
+  // Gain a little height on the approach so the truck can turn level, then
+  // resume climbing with all four tyres on the same road cross-section.
+  const approach = b.surfaces.findIndex(surface => surface.id === 'first-bypass-surface-1');
+  const approachHeight = (_x:number,z:number) => 2.2*clamp((46-z)/14,0,1);
+  const firstGrade = (x:number) => 2.2+3.8*clamp((x-36)/24,0,1);
+  b.surfaces.splice(approach,2,
+    {...gradedRoad('first-bypass-surface-1',V(30,0,52),V(30,2.2,26),4,-33,approachHeight),material:'soil'},
+    {...gradedRoad('first-bypass-lower-apron',V(25,2.2,26),V(45,3.625,26),13,-33,firstGrade),material:'soil'},
+    {...gradedRoad('first-bypass-surface-2',V(45,3.625,26),V(60,6,26),4,-33,firstGrade),material:'soil'});
+  const upperGrade = (x:number,z:number) => {
+    const along = clamp(((x-60)*22+(z-26)*14)/(22*22+14*14),0,1);
+    const bend = clamp((x-58)/4,0,1);
+    const climb = firstGrade(x)*(1-bend)+(6+4*along)*bend;
+    return climb+(10-climb)*clamp((z-41)/3,0,1);
+  };
+  const upperClimb = b.surfaces.findIndex(surface => surface.id === 'first-bypass-surface-3');
+  b.surfaces.splice(upperClimb,1,
+    {...gradedRoad('first-turn-b',V(54,0,26),V(65,0,26),9,-33,upperGrade),material:'soil'},
+    {...gradedRoad('first-bypass-surface-3',V(60,6,26),V(82,10,40),4,-33,upperGrade),material:'soil'},
+    {...gradedRoad('first-turn-c',V(77,0,40),V(87,0,40),11,-33,upperGrade),material:'soil'});
+
   b.pad('checkpoint-a',[92,10,52]);
   b.pad('ridge-pier-a',[119,10,52],1,4,'steel'); b.pad('ridge-pier-b',[123,10,52],1,4,'steel');
   b.bridge('ridge-bridge',[117,121,125],10,52);
@@ -206,6 +227,11 @@ function ridge(): TyagaMap {
   b.road('gorge-foot',[[114.5,10,56.3],[119,10,56.3],[123,10,56.3],[127.5,10,56.3]],1.2,'steel','walk');
   for(const x of [119,123]) b.road(`pier-foot-${x}`,[[x,10,56.3],[x,10,52]],1.2,'steel','walk');
   b.road('lower-entry',[[104,10,52],[108,8,82],[116.5,8,82]],3.4,'stone');
+  const lowerApproach = b.surfaces.findIndex(surface => surface.id === 'lower-entry-surface-1');
+  const lowerGrade = (_x:number,z:number) => 10-2*clamp((z-54)/26,0,1);
+  b.surfaces.splice(lowerApproach,1,
+    {...gradedRoad('lower-entry-turn',V(98,10,53),V(110,10,53),11,-33,lowerGrade),material:'stone'},
+    {...gradedRoad('lower-entry-surface-1',V(104,10,52),V(108,8,82),3.4,-33,lowerGrade),material:'stone'});
   b.road('lower-step-a',[[116.5,8.55,82],[118.5,8.55,82]],3.4,'stone');
   b.road('lower-middle',[[118.5,8,82],[130.5,8,82]],3.4,'stone');
   b.road('lower-step-b',[[130.5,8.55,82],[132.5,8.55,82]],3.4,'stone');
@@ -231,7 +257,7 @@ function ridge(): TyagaMap {
   b.road('climb-foot',[[39,1,49],[48,3.6,49],[67,10.1,49],[76,10,49]],1.2,'stone','walk');
   b.road('last-foot',[[198,10,49],[219,16.1,49]],1.2,'stone','walk');
   const graph=b.connectGraphs();
-  return {id:'ridge',version:'ridge@2',name:{ru:'Ветровой хребет',en:'Wind Ridge'},subtitle:{ru:'Большой насос. Высота. Ветер.',en:'A giant pump. Height. Wind.'},bounds:V(260,56,104),abyssY:-30,start:V(12,0,52),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
+  return {id:'ridge',version:'ridge@3',name:{ru:'Ветровой хребет',en:'Wind Ridge'},subtitle:{ru:'Большой насос. Высота. Ветер.',en:'A giant pump. Height. Wind.'},bounds:V(260,56,104),abyssY:-30,start:V(12,0,52),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
     checkpoints:[zone('ridge-cp1',[92,10,52],'Стоянка у ущелья','Gorge camp'),zone('ridge-cp2',[164,10,52],'Высокая стоянка','High camp')],finish:zone('ridge-finish',[242,16,52],'Станция «Хребет»','Ridge station',16,14),roadGraph:graph,footGraph:graph,
     cargo:['pump-large','generator','optics'],tools:{deck:4,beam:4,winch:1,anchor:4,strap:12,jack:2,repair:8},
     startBodies:[{id:'lift-platform',kind:'lift',position:V(222,10.1,72),mass:450},{id:'lift-drive',kind:'drive',position:V(212,10.65,68)},{id:'lift-barrier-near',kind:'barrier',position:V(217.9,10.6,72)},{id:'lift-barrier-far',kind:'barrier',position:V(226.1,10.6,72)}],

@@ -7,8 +7,10 @@ import { evidence } from './evidence';
 
 // Technical traversal through the public game controls. It does not replace
 // browser acceptance. No body pose/velocity, inventory, phase or outcome writes.
-const mapId=process.env.TYAGA_ROUTE_MAP==='quarry'?'quarry':'valley';
-const routeId=mapId==='valley'?'valley-v2':'quarry-low';
+const candidate=process.env.TYAGA_ROUTE_MAP??'valley';
+if(candidate!=='valley'&&candidate!=='quarry'&&candidate!=='ridge')throw new Error(`Unknown expedition map: ${candidate}`);
+const mapId=candidate;
+const routeId={valley:'valley-v2',quarry:'quarry-low',ridge:'ridge-bypass'}[mapId];
 it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery through the authored roads`,async()=>{
  const w=await TyagaWorld.create({matchId:`${routeId}-ordinary-route`,mapId,mode:'expedition',participants:[{participantId:'human',displayName:'Human',seatIndex:0,bot:false},{participantId:'helper',displayName:'Helper',seatIndex:1,bot:true}]});
  const trace:unknown[]=[];let completed=false;
@@ -23,8 +25,15 @@ it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery thr
    step(1,{moveX:dx/d*clamp(d/.5,0,1),moveZ:dz/d*clamp(d/.5,0,1)});
   }throw new Error(`WALK_BLOCKED:${JSON.stringify(actor().position)}`);
  };
- const enter=()=>{const truck=view().entities.find(e=>e.id==='truck')!;const socket=truck.sockets.find(s=>s.id==='cab-right')!;const q=yaw(truck.rotation);walk(V(socket.world.x+Math.sin(q)*.8,0,socket.world.z+Math.cos(q)*.8));action({type:'operate',targetId:'truck'});action({type:'brake',enabled:false});};
+ const enter=()=>{
+  const truck=view().entities.find(e=>e.id==='truck')!;
+  const socket=truck.sockets.filter(s=>s.role==='cab').sort((a,b)=>distance(a.world,actor().position)-distance(b.world,actor().position))[0];
+  const q=yaw(truck.rotation),side=socket.id==='cab-right'?1:-1;
+  walk(V(socket.world.x+Math.sin(q)*.8*side,0,socket.world.z+Math.cos(q)*.8*side));
+  action({type:'operate',targetId:'truck'});action({type:'brake',enabled:false});
+ };
  const drive=(corners:Vec3[])=>{
+  const stopDistance = 1.25;
   const points=[corners[0]];
   for(let i=1;i<corners.length-1;i++){
    const a=corners[i-1],c=corners[i],b=corners[i+1],li=Math.hypot(c.x-a.x,c.z-a.z),lo=Math.hypot(b.x-c.x,b.z-c.z),ux=(c.x-a.x)/li,uz=(c.z-a.z)/li,vx=(b.x-c.x)/lo,vz=(b.z-c.z)/lo;
@@ -39,7 +48,7 @@ it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery thr
    const v=view(),truck=v.entities.find(e=>e.id==='truck')!,p=truck.position;
    if(v.phase!=='running')throw new Error(`MISSION_${v.phase}`);
    const goal=points.at(-1)!,remaining=Math.hypot(goal.x-p.x,goal.z-p.z);
-   if(segment===points.length-2&&remaining<.7&&Math.abs(v.truck.speed)<.2){step(90,{brake:true});record('arrived');return;}
+   if(segment===points.length-2&&remaining<stopDistance&&Math.abs(v.truck.speed)<.2){step(90,{brake:true});record('arrived');return;}
    let a=points[segment],b=points[segment+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
    let projection=((p.x-a.x)*dx+(p.z-a.z)*dz)/(len*len);
    while(segment<points.length-2&&(projection>.95||Math.hypot(b.x-p.x,b.z-p.z)<1.6)){
@@ -51,7 +60,7 @@ it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery thr
    const heading=-Math.atan2(target.z-p.z,target.x-p.x),error=angleDifference(heading,yaw(truck.rotation));
    const targetDistance=Math.hypot(target.x-p.x,target.z-p.z),steer=clamp(Math.atan2(7.2*Math.sin(error),targetDistance)/(32*Math.PI/180),-1,1);let desiredSpeed=Math.abs(steer)>.3?.7:Math.abs(steer)>.15?1.2:2.3;
    if(segment===points.length-2)desiredSpeed=Math.min(desiredSpeed,remaining*.7);
-   const brake=v.truck.speed>desiredSpeed+.25||remaining<.7&&segment===points.length-2;
+   const brake=v.truck.speed>desiredSpeed+.25||remaining<stopDistance&&segment===points.length-2;
    const throttle=brake?0:clamp((desiredSpeed-v.truck.speed)*1.4+.08,0,1);
    step(6,{throttle,steer,brake});
    stationaryFor=distance(previous,p)<.007?stationaryFor+.1:0;previous={...p};
@@ -70,12 +79,19 @@ it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery thr
    [[12,0,32],[32,0,32],[36,-.2,50],[61.5,-.2,51],[64.7,-.1,43],[68,0,32],[76,0,32]],
    [[76,0,32],[90,0,32],[90,0,16],[122,6,16],[126,6,32],[132,6,32]],
    [[132,6,32],[140,6,32],[147,6,43],[156,6,43],[161,6,32],[168,6,32]],
-  ]:[
+  ]:mapId==='quarry'?[
    [[12,0,48],[30,0,48],[45,-4,48],[72,-4,48],[90,0,48],[100,0,48]],
    [[100,0,48],[120,0,48],[146,4,48],[162,4,48]],
    [[162,4,48],[178,4,48],[183,4,58],[194,4,58],[199,4,48],[210,4,48]],
+  ]:[
+   [[12,0,52],[30,0,52],[30,2.2,26],[56,5.35,25.2],[65,6.8,28.25],[76,8.9,35.6],[82,10,40],[84,10,52],[92,10,52]],
+   [[92,10,52],[104,10,52],[108,8,82],[117,8,82],[131,8,82],[138,8,82],[150,10,52],[164,10,52]],
+   [[164,10,52],[182,10,52],[188,10,28],[224,16,28],[232,16,52],[242,16,52]],
   ];
-  for(let i=0;i<paths.length;i++){drive(paths[i].map(p=>V(...p as [number,number,number])));if(i<2){camp(`${mapId}-cp${i+1}`);enter();}}
+  for(let i=0;i<paths.length;i++){
+   drive(paths[i].map(p=>V(...p as [number,number,number])));
+   if(i<2){camp(`${mapId}-cp${i+1}`);enter();}
+  }
   action({type:'release'});
   for(let i=0;i<1800&&!view().finishReady;i++)step(1);
   record('at-finish');action({type:'finish'});completed=view().outcome!==null;expect(completed).toBe(true);

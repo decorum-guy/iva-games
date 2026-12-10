@@ -301,7 +301,15 @@ export function zoneConditions(w:TyagaWorld,zone:MapZone):{ok:boolean;code:strin
   for(const e of Object.values(w.state.entities))if(e.required){if((e.integrity??0)<=0||!w.zoneContains(zone,e.id))return result('BRING_CARGO');const b=w.body(e.id);if(length(b.linvel())>=.15||length(b.angvel())>=.1)return result('MOVING');}
   for(const c of Object.values(w.state.characters)){if(!w.zoneContains(zone,c.bodyId)||!c.grounded)return result('CREW_MISSING');if(c.holding||c.controlling||c.rescueAt!==null)return result('RELEASE_CONTROLS');}
   if(Object.keys(w.state.operations).length)return result('OPERATION_ACTIVE');
-  for(const l of Object.values(w.state.links))if(!l.broken&&l.tension>100&&(!w.zoneContains(zone,l.fromId)||!w.zoneContains(zone,l.toId)))return result('EXTERNAL_CABLE');
+  for(const link of Object.values(w.state.links)) {
+    if(link.broken || link.detached || link.tension<=100 || w.zoneContains(zone,link.fromId)&&w.zoneContains(zone,link.toId)) continue;
+    const from = BODY[w.state.entities[link.fromId].kind].name;
+    const to = BODY[w.state.entities[link.toId].kind].name;
+    return {ok:false,code:'EXTERNAL_CABLE',message:{
+      ru:`Снимите нагруженное крепление «${from.ru}» — «${to.ru}».`,
+      en:`Release the loaded connection between ${from.en} and ${to.en}.`,
+    }};
+  }
   return result('OK');
 }
 

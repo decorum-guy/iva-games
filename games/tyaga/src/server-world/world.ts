@@ -14,7 +14,7 @@ import { createSnapshotEncoder } from './snapshot-encoding';
 import { anchorParts } from './anchor-geometry';
 import { liftControlParts } from './lift-control-geometry';
 
-export const PHYSICS_BUILD_HASH = 'rapier3d-0.21.0:17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b:tyaga-solver-12-4-rope64-v11';
+export const PHYSICS_BUILD_HASH = 'rapier3d-0.21.0:17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b:tyaga-solver-12-4-rope64-v12';
 const encodeSnapshot = createSnapshotEncoder<GameState>(PHYSICS_BUILD_HASH);
 let initialization: Promise<void> | undefined;
 export function initializePhysics(): Promise<void> { return initialization ??= RAPIER.init().then(()=>{if(RAPIER.version()!=='0.21.0')throw new Error(`INCOMPATIBLE_RAPIER_RUNTIME:${RAPIER.version()}`);}); }
@@ -476,7 +476,12 @@ export class TyagaWorld {
         // assigning a new transform to the character.
         const lowObstacle=this.physics.castRay(new RAPIER.Ray(add(p,V(0,-.86,0)),norm(V(input.moveX,0,input.moveZ))),.5,true,undefined,undefined,undefined,b);
         if(lowObstacle&&this.state.tick-c.jumpTick>8&&(!lowObstacle.collider.parent()?.isDynamic()||this.state.entities[this.state.colliderBodies[lowObstacle.collider.handle]]?.kind==='ramp')){
-          const ahead=add(p,mul(norm(V(input.moveX,0,input.moveZ)),lowObstacle.timeOfImpact+.035));const step=this.ground(ahead,1.2,c.bodyId);
+          const direction = norm(V(input.moveX,0,input.moveZ));
+          const treadAt = (offset:number) => this.ground(add(p,mul(direction,offset)),1.2,c.bodyId);
+          let step = treadAt(lowObstacle.timeOfImpact+.035);
+          // A loaded heel can still touch the front edge of the current tread.
+          // Inspect the next tread within a foot's reach before applying lift.
+          if (step && step.point.y<=p.y-.875+.03) step = treadAt(Math.min(.5,lowObstacle.timeOfImpact+.32));
           if(step&&step.point.y>p.y-.875+.03&&step.point.y<=p.y-.875+.25){
             let footContact:Vec3|null=null;
             if(!c.grounded)for(const handle of this.state.entities[c.bodyId].colliders)this.physics.contactPair(this.physics.getCollider(handle),lowObstacle.collider,(manifold,flipped)=>{
@@ -835,7 +840,7 @@ export class TyagaWorld {
       connections:Object.values(this.state.links).map(l=>({id:l.id,kind:l.kind,fromId:l.fromId,fromSocket:l.fromSocket,toId:l.toId,toSocket:l.toSocket,...(l.itemId?{itemId:l.itemId}:{}),...(l.hookId?{hookId:l.hookId}:{}),...(l.detached?{detached:true}:{}),points:l.kind==='rope'&&l.segments?[l.broken&&l.collarId?{...this.body(l.collarId).translation()}:this.socket(l.fromId,l.fromSocket)?.world??V(),...l.segments.filter(s=>this.state.entities[s.id]?.active).map(s=>({...this.body(s.id).translation()})),l.hookId?{...this.body(l.hookId).translation()}:this.socket(l.toId,l.toSocket)?.world??V()]:[this.socket(l.fromId,l.fromSocket)?.world??V(),this.socket(l.toId,l.toSocket)?.world??V()],length:l.length,tension:l.tension,limit:l.limit,broken:l.broken})),
       inventory:Object.values(this.state.inventory).map(i=>({...i})),operations:Object.values(this.state.operations).map(o=>({participantId:o.participantId,type:o.action.type,targetId:o.targetId,progress:clamp(1-o.remaining/o.duration,0,1),duration:o.duration})),interactions:interactionsFor(this,participantId),events:this.state.events.map(e=>({...e})),
       truck:{integrity:this.state.entities.truck.integrity??0,speed:dot(truck.linvel(),rotate(truck.rotation(),V(1,0,0))),load,capacity:2100,brake:this.state.truck.brake,brakeHolder:this.state.truck.brakeHolder,driver:this.state.truck.driver,wheels:this.state.truck.wheels.map(w=>({...w}))},machinery,weather:{waterLevel:this.waterLevel(),wind:wind.force,gust:wind.gust,warning:wind.warning},
-      checkpoint:{id:this.state.checkpointId,ready:checkpointCondition.ok&&(this.state.zoneReadySeconds[checkpoint.id]??0)>=3,reason:checkpointCondition.message,nextId:checkpoint.id,leftBehind:Object.values(this.state.entities).filter(e=>e.active&&!e.fixed&&!e.required&&e.kind!=='character'&&e.kind!=='rope-segment'&&!this.zoneContains(checkpoint,e.id)).length},finishReady:finishCondition.ok&&(this.state.zoneReadySeconds[this.map.finish.id]??0)>=3,finishReason:finishCondition.message,
+      checkpoint:{id:this.state.checkpointId,ready:checkpointCondition.ok&&(this.state.zoneReadySeconds[checkpoint.id]??0)>=3,reason:checkpointCondition.message,nextId:checkpoint.id,leftBehind:Object.values(this.state.entities).filter(e=>e.active&&!e.fixed&&!e.required&&e.kind!=='character'&&e.kind!=='rope-segment'&&!this.zoneContains(checkpoint,e.id)).length},finishReady:this.map.id!=='tutorial'&&finishCondition.ok&&(this.state.zoneReadySeconds[this.map.finish.id]??0)>=3,finishReason:finishCondition.message,
       vote:this.state.vote?{kind:this.state.vote.kind,initiator:this.state.vote.initiator,checkpointId:this.state.vote.checkpointId,voters:[...this.state.vote.voters],yes:[...this.state.vote.yes],remainingSeconds:this.state.vote.remaining}:null,outcome:this.state.outcome,tutorial:this.map.id==='tutorial'?tutorialView(this):null,map:this.map};
   }
 }

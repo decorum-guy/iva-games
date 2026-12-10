@@ -125,6 +125,32 @@ describe('tutorial conditions match the stated physical work', () => {
     } finally { if (!disposed) w.dispose(); }
   });
 
+  it('offers the final training camp without advertising an expedition finish', async () => {
+    const w = await TyagaWorld.create({ matchId:'practice-camp', mapId:'tutorial', participants });
+    try {
+      // The course camp shares a zone with a station marker. Place the intact
+      // physical fixture in that camp so the crew is eligible to save it.
+      for (const entity of Object.values(w.state.entities)) {
+        if (!entity.required && entity.kind !== 'character' && entity.kind !== 'crate') continue;
+        const body = w.body(entity.id), position = body.translation();
+        body.setTranslation(V(position.x+23, position.y, position.z-10), true);
+      }
+      steps(w, 260); lesson(w, 7);
+      const view = w.view('alice');
+      expect(view.checkpoint.ready, view.checkpoint.reason.en).toBe(true);
+      expect(view.finishReady).toBe(false);
+      expect(w.action('alice', {type:'finish'}).result.code).toBe('TRAINING_ONLY');
+      const outside = w.addLink('deck', 'training-deck', 'ring-1-1', 'training-bridge-mount-35.5-1-1', 'ring');
+      outside.tension = 250;
+      const loaded = w.view('alice');
+      expect(loaded.checkpoint.ready).toBe(false);
+      expect(loaded.checkpoint.reason.en).toContain(loaded.entities.find(e=>e.id==='training-deck')!.name.en);
+      expect(loaded.tutorial?.targetId).toBe(outside.toId);
+      w.detachLink(outside.id);
+      expect(w.view('alice').tutorial?.targetId).toBe('truck');
+    } finally { w.dispose(); }
+  });
+
   it('requires two supported ends of the training deck, not two attachments on one end', async () => {
     const w = await TyagaWorld.create({ matchId: 'tutorial-deck', mapId: 'tutorial', participants });
     try {

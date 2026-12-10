@@ -63,9 +63,9 @@
     },
     {
       "file": "games/tyaga/src/client/Game.tsx",
-      "bytes": 45810,
-      "sha256": "46e28a7861a689bed044868c51edeedc227c1bb38cd3edd4da75c76f1592533c",
-      "gitBlobSha1": "e651a761a0f24da1338642dccd8c2b9c89c47ff1"
+      "bytes": 46431,
+      "sha256": "3f8b784c4fb24524ff4a81bdf35476a0c57b9b93ed1c39bc49ab27f35c817ce8",
+      "gitBlobSha1": "a0fa51746c815e0e18ee0f7e4613bcc66e585e4d"
     },
     {
       "file": "games/tyaga/src/client/Lobby.tsx",
@@ -93,9 +93,9 @@
     },
     {
       "file": "games/tyaga/src/client/attachments.tsx",
-      "bytes": 24258,
-      "sha256": "6d226b20a056aad5dabcd6dee5e58ad4d0d95a9738657eb28c6ae98feb04bf96",
-      "gitBlobSha1": "2d2f886f0ea4e0b21a28c62c2b3345cf212d8db3"
+      "bytes": 25221,
+      "sha256": "5e00b16097ff195c65fbc6b67b5cd96c5c01726bb3dd4331f2cfce37fe637f38",
+      "gitBlobSha1": "1a0897f0103be24accc6dd6ed59db70805b94623"
     },
     {
       "file": "games/tyaga/src/client/audio.ts",
@@ -123,9 +123,9 @@
     },
     {
       "file": "games/tyaga/src/client/copy.ts",
-      "bytes": 5060,
-      "sha256": "0c2134f8e898246bf43e008b9c9a70c247a2716a12093948adc82641f1c370ad",
-      "gitBlobSha1": "5c5f1eedd9500c5f2726693b1a4d2b240e3c22e9"
+      "bytes": 5271,
+      "sha256": "83cf2f8166791b92b28b5d6df1e71860681cb960b9c09640e3641edb67dd9ef5",
+      "gitBlobSha1": "6aa33a6cba8c267ffb25603624457a33787f8d01"
     },
     {
       "file": "games/tyaga/src/client/main.tsx",
@@ -135,15 +135,15 @@
     },
     {
       "file": "games/tyaga/src/client/scene.ts",
-      "bytes": 57508,
-      "sha256": "a7eb27338b008e7e8e1f96b23fafb728b3c7e8aa642cdb85bb1a705550bd81a9",
-      "gitBlobSha1": "84d61b3660f91ca8e8a99e453d5fc21035d8ba58"
+      "bytes": 57572,
+      "sha256": "60873a759bcb03048c75e3d096c5a14cb2e2911689e037243b4e2679989e7818",
+      "gitBlobSha1": "c1b39f0eafb73dc988c5944331999af4d62a2463"
     },
     {
       "file": "games/tyaga/src/client/styles.css",
-      "bytes": 55363,
-      "sha256": "8466b75b6c20e8c92874c1dd3cee875932b3d433c5faa10cd0d7707ff703b43f",
-      "gitBlobSha1": "442d8b192b2c29b842781edfe73a72f535c1314f"
+      "bytes": 55357,
+      "sha256": "52194c6334e5f727c1a3de711f2e1eaf980a5fd810416efa4220b99d81a7f211",
+      "gitBlobSha1": "29408dce741e475fd0f04f99c35d8a47d91525aa"
     },
     {
       "file": "games/tyaga/src/client/terrain-materials.ts",
@@ -159,15 +159,15 @@
     },
     {
       "file": "games/tyaga/src/client/world-map.tsx",
-      "bytes": 6364,
-      "sha256": "0a999264a51c8d6fc48fca7da9c8e474a6ce3c0e7055a570edb749697a748ca9",
-      "gitBlobSha1": "17660b281146e76576273804a1810342cdc47e93"
+      "bytes": 6703,
+      "sha256": "5192d216e2257b0f7366875c16347887d82640280e35f2cf5272a2361e3ca353",
+      "gitBlobSha1": "7979fb53d7261f0154ea4405c3330cbd38e5f2af"
     },
     {
       "file": "games/tyaga/src/core/config.ts",
       "bytes": 6057,
-      "sha256": "e2c39103bb66626b1fd5f7d91a65d779c543a9859577dc4bb37e0c9539c10ec5",
-      "gitBlobSha1": "953e6b12288f82a1a3c49b48f3b5d4d8af2e1da3"
+      "sha256": "dd98902590b99802871fe915e7ad8deda8eab9d646217d59da02ea730a63b696",
+      "gitBlobSha1": "1527264af6cad61be12cd9d750441e376300bbec"
     },
     {
       "file": "games/tyaga/src/core/types.ts",
@@ -177,27 +177,27 @@
     },
     {
       "file": "games/tyaga/src/maps/index.ts",
-      "bytes": 26969,
-      "sha256": "12669dbdc659ef2040c88e7e1d61bf49fbe5a45f2363a2e626120044b4479c87",
-      "gitBlobSha1": "a0407fda331559a07f932128abf806a2b3ef0fb2"
+      "bytes": 29321,
+      "sha256": "41c0e214dae5157c59d2454ff6fccfe17e86d3ef4e97704b652df6146cafbcda",
+      "gitBlobSha1": "4a613958edb5831252b61bbd2eae1c05f1db4fac"
     },
     {
       "file": "games/tyaga/src/server-world/actions.ts",
-      "bytes": 54599,
-      "sha256": "10dbb10833dec6119f86ffd13485d7891890ab3a648f2a4f1490fb18bc0b05d9",
-      "gitBlobSha1": "9bc745446c0f04d852e3d833cf6c3c9843585f52"
+      "bytes": 54982,
+      "sha256": "f044849332067dc7e4b9b8d28d7291a01b60f854f3ec6a08825b36af05aa664d",
+      "gitBlobSha1": "c281edf1b5f08fa6fcd6e31c7afcae50a06d297c"
     },
     {
       "file": "games/tyaga/src/server-world/world.ts",
-      "bytes": 84246,
-      "sha256": "bf1a879e0391d9523be3d77baaa2d88691b798c0fa32dc5034e6a3ffa998194e",
-      "gitBlobSha1": "f881359977e408b5ba94486c92b0805ae615be95"
+      "bytes": 84752,
+      "sha256": "b7b10fa3c50ec4a2842b1ddbf941b214c5a028f3c030216e879c523d4b534b99",
+      "gitBlobSha1": "78123a71ef357661ee823c63d0fd88b1e74dcf62"
     },
     {
       "file": "games/tyaga/src/tutorial/index.ts",
-      "bytes": 10866,
-      "sha256": "996d25fc248d2239b42ba118f1c6503ad942c276407303980f5545fce635533a",
-      "gitBlobSha1": "4d68b589c75c2caf46cde20cfae97002daea32af"
+      "bytes": 15879,
+      "sha256": "2cd66afee746aca5253328a964efe1a177ec05ab60121a40703fa6c8805bdd57",
+      "gitBlobSha1": "d32a87697a9d56652e061be338bbbc4b7a266ee2"
     },
     {
       "file": "packages/game-registry/games.json",
@@ -300,8 +300,8 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 8372,
-          "utf16End": 9741,
+          "utf16Start": 8381,
+          "utf16End": 9750,
           "line": 118,
           "column": 3,
           "nodeSha256": "b59464798a7855b4b988a05c6c13b7a82aaba5ddb02e4ef12c9b84ab19e69301"
@@ -324,8 +324,8 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 14087,
-          "utf16End": 16744,
+          "utf16Start": 14096,
+          "utf16End": 16753,
           "line": 180,
           "column": 3,
           "nodeSha256": "c6a94427d2d62301f402428209cb422ff775407f8c8af81ccd883298c573f72f"
@@ -348,11 +348,11 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 19951,
-          "utf16End": 21933,
-          "line": 234,
+          "utf16Start": 21745,
+          "utf16End": 23727,
+          "line": 260,
           "column": 3,
-          "nodeSha256": "fa33286fc31b1b57c325c57752a8d521ecacb9488d9207578487ed280146261c"
+          "nodeSha256": "d189011df7acb547ab20bf19de2cddafe0c260fc55bba3ea7d2ced778c476be7"
         }
       },
       "tutorial": {
@@ -372,11 +372,11 @@
         },
         "source": {
           "file": "games/tyaga/src/maps/index.ts",
-          "utf16Start": 22371,
-          "utf16End": 23266,
-          "line": 251,
+          "utf16Start": 24333,
+          "utf16End": 25618,
+          "line": 280,
           "column": 3,
-          "nodeSha256": "87ca993f498148ff3b815e3bc26ea27af3eabbef2e1d2721c029b414b38be0bb"
+          "nodeSha256": "6298875189b4104d3b3c68e9e43a013e08afdc0a1e1ac342e65bcf828d0de274"
         }
       }
     },
@@ -547,9 +547,9 @@
             "componentAncestors": [],
             "source": {
               "file": "games/tyaga/src/server-world/world.ts",
-              "utf16Start": 78459,
-              "utf16End": 78514,
-              "line": 814,
+              "utf16Start": 78939,
+              "utf16End": 78994,
+              "line": 825,
               "column": 47,
               "nodeSha256": "b617a3237f51b747078cb29e814c9b4b069049c08916ac765cb6cda8ce85a8b8"
             }
@@ -571,9 +571,9 @@
             "componentAncestors": [],
             "source": {
               "file": "games/tyaga/src/server-world/world.ts",
-              "utf16Start": 78551,
-              "utf16End": 78616,
-              "line": 814,
+              "utf16Start": 79031,
+              "utf16End": 79096,
+              "line": 825,
               "column": 139,
               "nodeSha256": "9f36c5a0047f17e9c670eb6c977300ccbee377e721036d9050edc68658cc5590"
             }
@@ -582,9 +582,9 @@
         "fallbackDictionary": "bodyNames",
         "source": {
           "file": "games/tyaga/src/server-world/world.ts",
-          "utf16Start": 78423,
-          "utf16End": 78634,
-          "line": 814,
+          "utf16Start": 78903,
+          "utf16End": 79114,
+          "line": 825,
           "column": 11,
           "nodeSha256": "ce0c6912e2cceb84a9f248121be5dec0082b913aeb31a7d8a061150d75ce4387"
         },
@@ -596,9 +596,9 @@
         {
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 10380,
-            "utf16End": 10982,
-            "line": 63,
+            "utf16Start": 11238,
+            "utf16End": 11840,
+            "line": 79,
             "column": 3,
             "nodeSha256": "855c4f2fcd5753ab554aeaeaa46c0c18698c1cea829377c5683dab4cda4f9a89"
           },
@@ -656,23 +656,29 @@
         {
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 10191,
-            "utf16End": 10377,
-            "line": 62,
+            "utf16Start": 10596,
+            "utf16End": 10948,
+            "line": 68,
             "column": 3,
-            "nodeSha256": "5f99cb1a3a8aebae12374a57bb50b5af9e72d46d518f7bd00aa687aa7a98cc51"
+            "nodeSha256": "86d9d29470b3d78d44cef1f43d12862390851bccda3c1627e3e85eb5736c7d11"
           },
-          "expression": "function objectName(object: EntityView) { const item = view.inventory.find(item => item.id === object.id); return object.name[lang] + (item ? ` №${inventoryOrdinal(view, item)}` : ''); }",
-          "ruEn": []
+          "expression": "function objectName(object: EntityView) {\n    const mount = deckMounts.findIndex(anchor => anchor.id === object.id);\n    if (mount >= 0) return `${t('Опора настила №', 'Deck mount ')}${mount + 1}`;\n    const item = view.inventory.find(item => item.id === object.id);\n    return object.name[lang] + (item ? ` №${inventoryOrdinal(view, item)}` : '');\n  }",
+          "ruEn": [
+            {
+              "ru": "Опора настила №",
+              "en": "Deck mount ",
+              "expression": "t('Опора настила №', 'Deck mount ')"
+            }
+          ]
         }
       ],
       "toolLabels": [
         {
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 14854,
-            "utf16End": 15083,
-            "line": 146,
+            "utf16Start": 15457,
+            "utf16End": 15686,
+            "line": 150,
             "column": 9,
             "nodeSha256": "141d1d0aac2e1a11365df6da4d2eb76c003f0eb0f646001d11717828511ea451"
           },
@@ -710,9 +716,9 @@
         {
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 13958,
-            "utf16End": 14141,
-            "line": 143,
+            "utf16Start": 14561,
+            "utf16End": 14744,
+            "line": 147,
             "column": 9,
             "nodeSha256": "4f1ded97ecca584430282235da9613d58b3e9b3b829fc7adb7059b36f4785efd"
           },
@@ -790,9 +796,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45403,
-          "utf16End": 45475,
-          "line": 374,
+          "utf16Start": 45753,
+          "utf16End": 45825,
+          "line": 382,
           "column": 32,
           "nodeSha256": "1f0b836ce8af4998e9062257c752b906b4a22e3ce44097d0e1e9daab1917629a"
         }
@@ -825,9 +831,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45490,
-          "utf16End": 45586,
-          "line": 374,
+          "utf16Start": 45840,
+          "utf16End": 45936,
+          "line": 382,
           "column": 119,
           "nodeSha256": "67d89e74912781b46e9d115e5f66d4b3c2e9e5313721a4200f660c2877d5c563"
         }
@@ -860,9 +866,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45587,
-          "utf16End": 45687,
-          "line": 374,
+          "utf16Start": 45937,
+          "utf16End": 46037,
+          "line": 382,
           "column": 216,
           "nodeSha256": "eb3ca11b4d621ef236bcac56a6baab1417ccfa3419fc08564ad1cb2eb9eef715"
         }
@@ -904,9 +910,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 45950,
-          "utf16End": 46117,
-          "line": 377,
+          "utf16Start": 46300,
+          "utf16End": 46467,
+          "line": 385,
           "column": 98,
           "nodeSha256": "e1fe10ac7d738b1254339d6f1e238676b1970d851f8591ee9c2ed66db2763927"
         }
@@ -948,9 +954,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46125,
-          "utf16End": 46227,
-          "line": 378,
+          "utf16Start": 46475,
+          "utf16End": 46577,
+          "line": 386,
           "column": 7,
           "nodeSha256": "5bc488b4f0313358d7b679d324f38f1a557600ed80325ee128aa5614deb631a5"
         }
@@ -1021,9 +1027,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46440,
-          "utf16End": 46560,
-          "line": 380,
+          "utf16Start": 46790,
+          "utf16End": 46910,
+          "line": 388,
           "column": 180,
           "nodeSha256": "d6665c6599976be8ecedf38618aa5d199807e05e5470faa86742678018acffb7"
         }
@@ -1073,9 +1079,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46606,
-          "utf16End": 46844,
-          "line": 382,
+          "utf16Start": 46956,
+          "utf16End": 47194,
+          "line": 390,
           "column": 7,
           "nodeSha256": "14debf1c1aea4ceebe44b5ec6ebc20e43d7580324e40fbfe9627f2d904bf4fcd"
         }
@@ -1129,9 +1135,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 46890,
-          "utf16End": 47161,
-          "line": 383,
+          "utf16Start": 47240,
+          "utf16End": 47511,
+          "line": 391,
           "column": 45,
           "nodeSha256": "fc1ef45a844e6023aea7dd968336d376a3941a636adaba3a2274e7d5658390a5"
         }
@@ -1185,9 +1191,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 47251,
-          "utf16End": 47567,
-          "line": 384,
+          "utf16Start": 47601,
+          "utf16End": 47917,
+          "line": 392,
           "column": 89,
           "nodeSha256": "ac9ab20ae44a82eb591425a6fabd52703eca9f6ee3ca76f525df663b2c59fdc6"
         }
@@ -1249,9 +1255,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 47600,
-          "utf16End": 47864,
-          "line": 385,
+          "utf16Start": 47950,
+          "utf16End": 48214,
+          "line": 393,
           "column": 32,
           "nodeSha256": "c9a0022aafb367cf9326a323ac458b124b79b04c54becc1df8a7898ec79590ef"
         }
@@ -1301,9 +1307,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48033,
-          "utf16End": 48215,
-          "line": 387,
+          "utf16Start": 48383,
+          "utf16End": 48565,
+          "line": 395,
           "column": 92,
           "nodeSha256": "8ce57dc53aa5d9d87082f0a543e5d62575688b6c977dc88e368012abc2320848"
         }
@@ -1349,9 +1355,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48252,
-          "utf16End": 48340,
-          "line": 388,
+          "utf16Start": 48602,
+          "utf16End": 48690,
+          "line": 396,
           "column": 36,
           "nodeSha256": "0014af8c6ed4d4babfac579b414f1d04ee3cb26e8e6933455ad50130f67235ba"
         }
@@ -1397,9 +1403,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48369,
-          "utf16End": 48460,
-          "line": 389,
+          "utf16Start": 48719,
+          "utf16End": 48810,
+          "line": 397,
           "column": 28,
           "nodeSha256": "3a9cffeacfa477a048d48773301b5db738d6275b3d4990f6c05934a1e63f9c00"
         }
@@ -1445,9 +1451,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48518,
-          "utf16End": 48625,
-          "line": 390,
+          "utf16Start": 48868,
+          "utf16End": 48975,
+          "line": 398,
           "column": 57,
           "nodeSha256": "ee68cac17ac23e47fc98e539e23d7012fb82c35f4964f2dff55ad2a5fc03adf8"
         }
@@ -1493,9 +1499,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 48670,
-          "utf16End": 48760,
-          "line": 391,
+          "utf16Start": 49020,
+          "utf16End": 49110,
+          "line": 399,
           "column": 44,
           "nodeSha256": "dada5b690de54b8d065f86dabcc081d8ae3a0472545d187222c43c1f0a6c4143"
         }
@@ -1533,9 +1539,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 49622,
-          "utf16End": 49888,
-          "line": 402,
+          "utf16Start": 49972,
+          "utf16End": 50238,
+          "line": 410,
           "column": 5,
           "nodeSha256": "d238d0538632f6e5499d6cdd9aa1271b92779816897f0e367a90ed09b4d4e82a"
         }
@@ -1590,9 +1596,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 50529,
-          "utf16End": 50703,
-          "line": 408,
+          "utf16Start": 50879,
+          "utf16End": 51053,
+          "line": 416,
           "column": 9,
           "nodeSha256": "07a49de17bf18268331a91d8068a774e8b440efcaf45f647c3af7fd3b2f738ec"
         }
@@ -1651,9 +1657,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51175,
-          "utf16End": 51414,
-          "line": 415,
+          "utf16Start": 51525,
+          "utf16End": 51764,
+          "line": 423,
           "column": 7,
           "nodeSha256": "f14ebf8eb1e222fe251a28683f260a0f4387ad0b756e0b4dfbdae27fdbf3c11e"
         }
@@ -1677,9 +1683,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51428,
-          "utf16End": 51688,
-          "line": 418,
+          "utf16Start": 51778,
+          "utf16End": 52038,
+          "line": 426,
           "column": 3,
           "nodeSha256": "bc560143710c03b3c41faa51506e3a7a3379e12e31b9160bb3755ab27c7dc841"
         }
@@ -1708,9 +1714,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51731,
-          "utf16End": 51909,
-          "line": 419,
+          "utf16Start": 52081,
+          "utf16End": 52259,
+          "line": 427,
           "column": 42,
           "nodeSha256": "3b34e24e03c502ee6d9bfbae23c37f952c40222cec04b33e056375a5398adfda"
         }
@@ -1749,9 +1755,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 51995,
-          "utf16End": 52296,
-          "line": 420,
+          "utf16Start": 52345,
+          "utf16End": 52646,
+          "line": 428,
           "column": 85,
           "nodeSha256": "0b2219eb61140ea6c4d23adb6cccc22298c5e83e6b9f0fa3ebab2ffcb75e586a"
         }
@@ -1780,9 +1786,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52336,
-          "utf16End": 52504,
-          "line": 421,
+          "utf16Start": 52686,
+          "utf16End": 52854,
+          "line": 429,
           "column": 39,
           "nodeSha256": "ce797dd161c67bc639f3378d64c93d31fe75813c5b574a1b95bceb01be81505e"
         }
@@ -1811,9 +1817,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52543,
-          "utf16End": 52723,
-          "line": 422,
+          "utf16Start": 52893,
+          "utf16End": 53073,
+          "line": 430,
           "column": 38,
           "nodeSha256": "c6543ebf07053d4404a02f34df9c7cad4ab40fc7842782a54f48d29ecae5141d"
         }
@@ -1852,9 +1858,9 @@
         "componentAncestors": [],
         "source": {
           "file": "games/tyaga/src/server-world/actions.ts",
-          "utf16Start": 52801,
-          "utf16End": 52916,
-          "line": 423,
+          "utf16Start": 53151,
+          "utf16End": 53266,
+          "line": 431,
           "column": 77,
           "nodeSha256": "22e8d8cbfe29fc6ef707a2daf0be25ce580df7daca55c1828b6d9412c954c13d"
         }
@@ -1883,7 +1889,7 @@
     "constructedCanvases": 2,
     "interactiveCanvases": 1,
     "imperativeEntries": 42,
-    "keyboardBranches": 19,
+    "keyboardBranches": 20,
     "serverInteractionTemplates": 24,
     "coverageGroups": 73
   },
@@ -3032,9 +3038,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 16323,
-        "utf16End": 16648,
-        "line": 151,
+        "utf16Start": 16926,
+        "utf16End": 17251,
+        "line": 155,
         "column": 427,
         "nodeSha256": "a71ccd0b5d6319a69c47fb21f3d4066b5c12dea136c52d3efc2598dd1fbb3d6b"
       },
@@ -3086,9 +3092,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 16834,
-        "utf16End": 17156,
-        "line": 151,
+        "utf16Start": 17437,
+        "utf16End": 17759,
+        "line": 155,
         "column": 938,
         "nodeSha256": "fa996b6f7cfeef80ecaa07f201bb44d1a409945c3a34e4fc162da512c8ec6d15"
       },
@@ -3137,9 +3143,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 17272,
-        "utf16End": 17372,
-        "line": 151,
+        "utf16Start": 17875,
+        "utf16End": 17975,
+        "line": 155,
         "column": 1376,
         "nodeSha256": "ce5d6e763199b1de6c709549ff8bc1e8e77380323592e02fb29353ca478eca2e"
       },
@@ -3177,9 +3183,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 17448,
-        "utf16End": 17625,
-        "line": 152,
+        "utf16Start": 18051,
+        "utf16End": 18228,
+        "line": 156,
         "column": 39,
         "nodeSha256": "d2376ae46c230b62ca420ccf0585d2df5e391e6bd135dd1cb65416a25544cdd1"
       },
@@ -3218,9 +3224,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 17652,
-        "utf16End": 17778,
-        "line": 152,
+        "utf16Start": 18255,
+        "utf16End": 18381,
+        "line": 156,
         "column": 243,
         "nodeSha256": "b88efb77ea9daa6153d605528f9eae7f58aa256584fae9e265b2d0c8cffbad86"
       },
@@ -3258,9 +3264,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 17806,
-        "utf16End": 17924,
-        "line": 152,
+        "utf16Start": 18409,
+        "utf16End": 18527,
+        "line": 156,
         "column": 397,
         "nodeSha256": "c964d3c7f415d60ec64bec299b73b2eb0c7ba13fba9f70ff8efaa8a15b3a69bf"
       },
@@ -3298,9 +3304,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 17951,
-        "utf16End": 18070,
-        "line": 152,
+        "utf16Start": 18554,
+        "utf16End": 18673,
+        "line": 156,
         "column": 542,
         "nodeSha256": "9c38886d34df974ca9fd401b3c7e13c3d163c5bf262599db01fe3ec7886fff05"
       },
@@ -3338,9 +3344,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 18141,
-        "utf16End": 18263,
-        "line": 153,
+        "utf16Start": 18744,
+        "utf16End": 18866,
+        "line": 157,
         "column": 37,
         "nodeSha256": "06507c5710f02dbb01f2b8b220eed95f3f152ac7ac7d76788cbe390668e1214f"
       },
@@ -3383,9 +3389,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 18882,
-        "utf16End": 19154,
-        "line": 156,
+        "utf16Start": 19485,
+        "utf16End": 19757,
+        "line": 160,
         "column": 225,
         "nodeSha256": "9a36d8d385f221946b5438ce823b1441a5c7055ccc143b4ba623e9ebaed29f57"
       },
@@ -3435,9 +3441,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 19489,
-        "utf16End": 19580,
-        "line": 156,
+        "utf16Start": 20092,
+        "utf16End": 20183,
+        "line": 160,
         "column": 832,
         "nodeSha256": "5594de4143dc78a81b73441915de5ceeb8ed157af60758936a80bd080ba7f2c1"
       },
@@ -3481,9 +3487,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 19623,
-        "utf16End": 19713,
-        "line": 156,
+        "utf16Start": 20226,
+        "utf16End": 20316,
+        "line": 160,
         "column": 966,
         "nodeSha256": "9e081dfca50ce33089721e68707c47a30980ced2173c25b078838a538eaba9e9"
       },
@@ -3527,9 +3533,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 20056,
-        "utf16End": 20150,
-        "line": 157,
+        "utf16Start": 20659,
+        "utf16End": 20753,
+        "line": 161,
         "column": 292,
         "nodeSha256": "afab3808b5268b4489a5d13adb6625a253ca19ba46c4b54176a44432cb2fcc90"
       },
@@ -3571,9 +3577,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 20290,
-        "utf16End": 20392,
-        "line": 158,
+        "utf16Start": 20893,
+        "utf16End": 20995,
+        "line": 162,
         "column": 94,
         "nodeSha256": "611d0e32f42c8e0c600197e774e652aa4167e6d1e75036b489407c513a2fe2b6"
       },
@@ -3622,9 +3628,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 21338,
-        "utf16End": 21527,
-        "line": 160,
+        "utf16Start": 21941,
+        "utf16End": 22130,
+        "line": 164,
         "column": 639,
         "nodeSha256": "6aca16fa160b7b64facff5e93bd787146d7040c859a79402518a46253a82eea1"
       },
@@ -3678,9 +3684,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 21591,
-        "utf16End": 21675,
-        "line": 160,
+        "utf16Start": 22194,
+        "utf16End": 22278,
+        "line": 164,
         "column": 892,
         "nodeSha256": "213a2c1e57174e5243f9e4715f1e6cef0eb8b3f18109d3b3c2c17caf2396aeb5"
       },
@@ -3728,9 +3734,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 22842,
-        "utf16End": 22926,
-        "line": 161,
+        "utf16Start": 23445,
+        "utf16End": 23529,
+        "line": 165,
         "column": 353,
         "nodeSha256": "213a2c1e57174e5243f9e4715f1e6cef0eb8b3f18109d3b3c2c17caf2396aeb5"
       },
@@ -3778,9 +3784,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 23922,
-        "utf16End": 24006,
-        "line": 162,
+        "utf16Start": 24525,
+        "utf16End": 24609,
+        "line": 166,
         "column": 237,
         "nodeSha256": "213a2c1e57174e5243f9e4715f1e6cef0eb8b3f18109d3b3c2c17caf2396aeb5"
       },
@@ -3828,9 +3834,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 24411,
-        "utf16End": 24564,
-        "line": 163,
+        "utf16Start": 25014,
+        "utf16End": 25167,
+        "line": 167,
         "column": 339,
         "nodeSha256": "41be48f68c19aea608a3b0805ee293d8e1ae8995f46e0e5d96b872245a3aad58"
       },
@@ -3877,9 +3883,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 24803,
-        "utf16End": 24881,
-        "line": 163,
+        "utf16Start": 25406,
+        "utf16End": 25484,
+        "line": 167,
         "column": 731,
         "nodeSha256": "8fa7d7674699e8dc180e47135148ef05e83df6c06704250503dd4487536c1e38"
       },
@@ -3924,15 +3930,15 @@
       "acceptance": "NOT_TESTED_BY_SOURCE_INVENTORY"
     },
     {
-      "id": "ui:Game:08fb19871fd0cb",
+      "id": "ui:Game:7dda8639079c5e",
       "component": "Game",
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 25610,
-        "utf16End": 25725,
-        "line": 164,
-        "column": 622,
+        "utf16Start": 26231,
+        "utf16End": 26346,
+        "line": 168,
+        "column": 640,
         "nodeSha256": "e147648a600ea7cce49a86180eebde9e3feeac61e898e07a71db515c28e270a4"
       },
       "label": {
@@ -3958,9 +3964,9 @@
           ],
           "definition": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 6380,
-            "utf16End": 6757,
-            "line": 72,
+            "utf16Start": 6866,
+            "utf16End": 7243,
+            "line": 75,
             "column": 3,
             "nodeSha256": "f6e03ae5ec593b86a0ffdd46511af015491819c5136cf033d60426fdf4124c28"
           },
@@ -3973,7 +3979,7 @@
           "branch": "truthy"
         },
         {
-          "expression": "!expandedObject && mode === 'walk'",
+          "expression": "!expandedObject && mode === 'walk' && showActionCard",
           "branch": "truthy"
         }
       ],
@@ -3984,15 +3990,15 @@
       "acceptance": "NOT_TESTED_BY_SOURCE_INVENTORY"
     },
     {
-      "id": "ui:Game:053aebf7fc1abd",
+      "id": "ui:Game:2e801352532191",
       "component": "Game",
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 25796,
-        "utf16End": 25936,
-        "line": 164,
-        "column": 808,
+        "utf16Start": 26417,
+        "utf16End": 26557,
+        "line": 168,
+        "column": 826,
         "nodeSha256": "d982a98aebb2cd2f303eb9efed0eea82eb93facea89d7e4a230e5453cc53da2e"
       },
       "label": {
@@ -4022,7 +4028,7 @@
           "branch": "truthy"
         },
         {
-          "expression": "!expandedObject && mode === 'walk'",
+          "expression": "!expandedObject && mode === 'walk' && showActionCard",
           "branch": "truthy"
         },
         {
@@ -4042,9 +4048,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 26186,
-        "utf16End": 26242,
-        "line": 165,
+        "utf16Start": 26807,
+        "utf16End": 26863,
+        "line": 169,
         "column": 210,
         "nodeSha256": "75cc5908544c9525be752bc19228598662b28e11b9e380d02685f7027e42f110"
       },
@@ -4097,9 +4103,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 26361,
-        "utf16End": 26614,
-        "line": 167,
+        "utf16Start": 26982,
+        "utf16End": 27235,
+        "line": 171,
         "column": 67,
         "nodeSha256": "eefb7539d85b22b37670679c202c051e4b5bcae823508c1d0c477cefbe98059a"
       },
@@ -4150,9 +4156,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 26683,
-        "utf16End": 26814,
-        "line": 167,
+        "utf16Start": 27304,
+        "utf16End": 27435,
+        "line": 171,
         "column": 389,
         "nodeSha256": "0f84c0c8e19198527fa13ad01e205714c1bbf01e2b0eef9a85912ea033cc3cf5"
       },
@@ -4197,9 +4203,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 26903,
-        "utf16End": 27005,
-        "line": 167,
+        "utf16Start": 27524,
+        "utf16End": 27626,
+        "line": 171,
         "column": 609,
         "nodeSha256": "611d0e32f42c8e0c600197e774e652aa4167e6d1e75036b489407c513a2fe2b6"
       },
@@ -4248,9 +4254,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 28236,
-        "utf16End": 28411,
-        "line": 172,
+        "utf16Start": 28857,
+        "utf16End": 29032,
+        "line": 176,
         "column": 45,
         "nodeSha256": "9ffc8cc8f6edac9e27a1da55f56b63ddbcfcf491b798a4516580b75c4171390b"
       },
@@ -4294,9 +4300,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 28453,
-        "utf16End": 28631,
-        "line": 172,
+        "utf16Start": 29074,
+        "utf16End": 29252,
+        "line": 176,
         "column": 262,
         "nodeSha256": "1c59f2ac5977eb3727f814f5681fbba28b8e260613a62a7ee1138c3ead69f950"
       },
@@ -4340,9 +4346,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 28716,
-        "utf16End": 28894,
-        "line": 172,
+        "utf16Start": 29337,
+        "utf16End": 29515,
+        "line": 176,
         "column": 525,
         "nodeSha256": "711c6960663648aeec067444dd4ec16918682b41e7493eea46090ca92c236b26"
       },
@@ -4386,9 +4392,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 28949,
-        "utf16End": 29037,
-        "line": 172,
+        "utf16Start": 29570,
+        "utf16End": 29658,
+        "line": 176,
         "column": 758,
         "nodeSha256": "9c6045d279b86f2e361147a75b705cfedb1d4a91fc56782b5afaf3705910a16f"
       },
@@ -4431,9 +4437,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 29582,
-        "utf16End": 29657,
-        "line": 175,
+        "utf16Start": 30203,
+        "utf16End": 30278,
+        "line": 179,
         "column": 148,
         "nodeSha256": "53a976372279ff1afa4b50a36c058d87a25774d88301eb7822e218f2c41f3c72"
       },
@@ -4475,9 +4481,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 30168,
-        "utf16End": 30225,
-        "line": 177,
+        "utf16Start": 30789,
+        "utf16End": 30846,
+        "line": 181,
         "column": 346,
         "nodeSha256": "2fa4222ab0892a6b772ef68181f7f5f262d2c382e80d6eb37a4ba2e3aa6eeff5"
       },
@@ -4520,9 +4526,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 30517,
-        "utf16End": 30590,
-        "line": 178,
+        "utf16Start": 31138,
+        "utf16End": 31211,
+        "line": 182,
         "column": 247,
         "nodeSha256": "55000ab6c29650186b3a7a96907fe50de6caa5b52cab8bb8b9b4d4127d316fab"
       },
@@ -4564,9 +4570,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 32007,
-        "utf16End": 32079,
-        "line": 181,
+        "utf16Start": 32628,
+        "utf16End": 32700,
+        "line": 185,
         "column": 403,
         "nodeSha256": "bb08dfdf29dfde9cb3cd252163cc2ba2b9fdecddeb98175e221fe47e941bd5af"
       },
@@ -4609,9 +4615,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 33080,
-        "utf16End": 33194,
-        "line": 183,
+        "utf16Start": 33701,
+        "utf16End": 33815,
+        "line": 187,
         "column": 638,
         "nodeSha256": "8a4fc877274efcf2d918e00da4f3fadbf692abbbdd454d490ec6994c27832c50"
       },
@@ -4657,9 +4663,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 33242,
-        "utf16End": 33399,
-        "line": 183,
+        "utf16Start": 33863,
+        "utf16End": 34020,
+        "line": 187,
         "column": 800,
         "nodeSha256": "1f1a7b3918f029bf3e06fdce236e01ac3b286433c07bbb44babe4898031a865d"
       },
@@ -4710,9 +4716,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 33892,
-        "utf16End": 33983,
-        "line": 185,
+        "utf16Start": 34513,
+        "utf16End": 34604,
+        "line": 189,
         "column": 349,
         "nodeSha256": "59c5ec6689afa4a552fa7a6aaab95f7d8ae776e4cd795ab698a83888c035393c"
       },
@@ -4757,9 +4763,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 34063,
-        "utf16End": 34158,
-        "line": 185,
+        "utf16Start": 34684,
+        "utf16End": 34779,
+        "line": 189,
         "column": 520,
         "nodeSha256": "59c7012961590014e1cb81a4aa4d1d832f310aea63986162cceebda52eb0233d"
       },
@@ -4804,9 +4810,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 35740,
-        "utf16End": 35797,
-        "line": 186,
+        "utf16Start": 36361,
+        "utf16End": 36418,
+        "line": 190,
         "column": 1524,
         "nodeSha256": "2fa4222ab0892a6b772ef68181f7f5f262d2c382e80d6eb37a4ba2e3aa6eeff5"
       },
@@ -4849,9 +4855,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 35834,
-        "utf16End": 35891,
-        "line": 186,
+        "utf16Start": 36455,
+        "utf16End": 36512,
+        "line": 190,
         "column": 1618,
         "nodeSha256": "cae4ce12f799d5bb3218b479b931e180fd0a0a538d82d3926be96c354e2c3e20"
       },
@@ -4894,9 +4900,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36249,
-        "utf16End": 36309,
-        "line": 187,
+        "utf16Start": 36870,
+        "utf16End": 36930,
+        "line": 191,
         "column": 267,
         "nodeSha256": "973fc0ff554a52582ac8c19b7d0227d80b60d10b8f77d48564e2b102af7a7fce"
       },
@@ -4940,9 +4946,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36382,
-        "utf16End": 36443,
-        "line": 187,
+        "utf16Start": 37003,
+        "utf16End": 37064,
+        "line": 191,
         "column": 400,
         "nodeSha256": "7e24db91896f29ae1c6502a8f1e68f541e4b29fefd7b89f5b3af80d2103e1a90"
       },
@@ -4986,9 +4992,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36775,
-        "utf16End": 36850,
-        "line": 188,
+        "utf16Start": 37396,
+        "utf16End": 37471,
+        "line": 192,
         "column": 269,
         "nodeSha256": "b262d359e395c41c6bbb03a1472bb44af7272ef06135b06c2ad9ffd02a2c3fb8"
       },
@@ -5031,9 +5037,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36908,
-        "utf16End": 37108,
-        "line": 188,
+        "utf16Start": 37529,
+        "utf16End": 37729,
+        "line": 192,
         "column": 402,
         "nodeSha256": "ed071b02e56728575afc22c75e2875589efe0c62eda3b6bc29f37264ccc66282"
       },
@@ -5084,9 +5090,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 37266,
-        "utf16End": 37428,
-        "line": 188,
+        "utf16Start": 37887,
+        "utf16End": 38049,
+        "line": 192,
         "column": 760,
         "nodeSha256": "af4685602fcb9f4b8c69c45f9486833c6d3ad8aa70844767e2fc2a15f7ee6387"
       },
@@ -5132,9 +5138,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 37508,
-        "utf16End": 37591,
-        "line": 188,
+        "utf16Start": 38129,
+        "utf16End": 38212,
+        "line": 192,
         "column": 1002,
         "nodeSha256": "e7227ef26a20bfa5384dadfdb49ca73482176487b2d58c7bfa6f6c119c7734ab"
       },
@@ -5177,9 +5183,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 37651,
-        "utf16End": 37736,
-        "line": 188,
+        "utf16Start": 38272,
+        "utf16End": 38357,
+        "line": 192,
         "column": 1145,
         "nodeSha256": "9aa6090fbf00aa16af54e8ac5e5bffc68ba28d786513c20a3f30b1f81f7f370d"
       },
@@ -5222,9 +5228,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 37811,
-        "utf16End": 37891,
-        "line": 188,
+        "utf16Start": 38432,
+        "utf16End": 38512,
+        "line": 192,
         "column": 1305,
         "nodeSha256": "013590e5cdc79fb52cd4e458f0c93e3a1ec5ed752d4e8a6162d3ff525b6f78a7"
       },
@@ -5267,9 +5273,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 37968,
-        "utf16End": 38050,
-        "line": 188,
+        "utf16Start": 38589,
+        "utf16End": 38671,
+        "line": 192,
         "column": 1462,
         "nodeSha256": "fcdbcb0f3c07d4fefe7aeabdebfa255f3dbe3d26181f6427e4b686f5c5880949"
       },
@@ -5312,9 +5318,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38105,
-        "utf16End": 38217,
-        "line": 188,
+        "utf16Start": 38726,
+        "utf16End": 38838,
+        "line": 192,
         "column": 1599,
         "nodeSha256": "03ee46df0651b91b33c95d3780bbdf32fe15497dd2c266cf18fe670fafd58287"
       },
@@ -5359,9 +5365,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38274,
-        "utf16End": 38372,
-        "line": 188,
+        "utf16Start": 38895,
+        "utf16End": 38993,
+        "line": 192,
         "column": 1768,
         "nodeSha256": "250f3b072c71b6f03a0a220a6815183123012b15e2b64a1c4bba8b855b180379"
       },
@@ -5404,9 +5410,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38424,
-        "utf16End": 38522,
-        "line": 188,
+        "utf16Start": 39045,
+        "utf16End": 39143,
+        "line": 192,
         "column": 1918,
         "nodeSha256": "0094e16eca06969f42b3336ffe97e52f3dfb6779d9c6e0a740750b09272eb099"
       },
@@ -5449,9 +5455,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38570,
-        "utf16End": 38629,
-        "line": 188,
+        "utf16Start": 39191,
+        "utf16End": 39250,
+        "line": 192,
         "column": 2064,
         "nodeSha256": "3d41e6eecfc4c9b1266dfd705668ceb8d1645b821792a7dec8e0483bb13ff5de"
       },
@@ -5495,9 +5501,9 @@
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 39205,
-        "utf16End": 39412,
-        "line": 190,
+        "utf16Start": 39826,
+        "utf16End": 40033,
+        "line": 194,
         "column": 391,
         "nodeSha256": "c1db574cb8e28112932a38017463bde230e978ed9b503325a1dcd717f6035d87"
       },
@@ -5564,9 +5570,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 39412,
-            "utf16End": 39430,
-            "line": 190,
+            "utf16Start": 40033,
+            "utf16End": 40051,
+            "line": 194,
             "column": 598,
             "nodeSha256": "0cd0a5de19a4cd322d20ece9fae2a4422e7d571c7b539dff8ca25ca120abceb9"
           }
@@ -5597,9 +5603,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 39487,
-            "utf16End": 39505,
-            "line": 190,
+            "utf16Start": 40108,
+            "utf16End": 40126,
+            "line": 194,
             "column": 673,
             "nodeSha256": "d01643a0acd3984d90ebb8e62e1c9c453932a65f5ffb856ea0f230e7bd173e32"
           }
@@ -5612,9 +5618,9 @@
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 39658,
-        "utf16End": 39869,
-        "line": 190,
+        "utf16Start": 40279,
+        "utf16End": 40490,
+        "line": 194,
         "column": 844,
         "nodeSha256": "0905400e1a310e0d744679a7520e22888172eff41ce23d54575efb3aa2cf33c8"
       },
@@ -5681,9 +5687,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 39869,
-            "utf16End": 39887,
-            "line": 190,
+            "utf16Start": 40490,
+            "utf16End": 40508,
+            "line": 194,
             "column": 1055,
             "nodeSha256": "0cd0a5de19a4cd322d20ece9fae2a4422e7d571c7b539dff8ca25ca120abceb9"
           }
@@ -5714,9 +5720,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/Game.tsx",
-            "utf16Start": 39935,
-            "utf16End": 39953,
-            "line": 190,
+            "utf16Start": 40556,
+            "utf16End": 40574,
+            "line": 194,
             "column": 1121,
             "nodeSha256": "d01643a0acd3984d90ebb8e62e1c9c453932a65f5ffb856ea0f230e7bd173e32"
           }
@@ -5729,9 +5735,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 40024,
-        "utf16End": 40143,
-        "line": 190,
+        "utf16Start": 40645,
+        "utf16End": 40764,
+        "line": 194,
         "column": 1210,
         "nodeSha256": "9ede220845236b207f3c8de8948d7fd0e84b7645f3f597df26bb78736f79748c"
       },
@@ -5774,9 +5780,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 40773,
-        "utf16End": 40857,
-        "line": 192,
+        "utf16Start": 41394,
+        "utf16End": 41478,
+        "line": 196,
         "column": 445,
         "nodeSha256": "0ef96ee3ba841e233c37694f857a7abbcf3ee0e372d52d95b92517facb705deb"
       },
@@ -5820,9 +5826,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 41018,
-        "utf16End": 41093,
-        "line": 192,
+        "utf16Start": 41639,
+        "utf16End": 41714,
+        "line": 196,
         "column": 690,
         "nodeSha256": "b262d359e395c41c6bbb03a1472bb44af7272ef06135b06c2ad9ffd02a2c3fb8"
       },
@@ -5865,9 +5871,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 42193,
-        "utf16End": 42268,
-        "line": 195,
+        "utf16Start": 42814,
+        "utf16End": 42889,
+        "line": 199,
         "column": 268,
         "nodeSha256": "f75e73fc2b746c939a001b8bfd67cac4eb81db57812775878c24296a36007986"
       },
@@ -7183,16 +7189,16 @@
       "acceptance": "NOT_TESTED_BY_SOURCE_INVENTORY"
     },
     {
-      "id": "ui:AttachmentPanel:ccdf2687aaa760",
+      "id": "ui:AttachmentPanel:2daf395a5b756f",
       "component": "AttachmentPanel",
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 13816,
-        "utf16End": 14084,
-        "line": 90,
+        "utf16Start": 14674,
+        "utf16End": 14976,
+        "line": 106,
         "column": 105,
-        "nodeSha256": "3007c97f5da4fc47acd3e1891bde278783827a42229f0f98033e23285c78388c"
+        "nodeSha256": "eb6de56375c8004adf78213695a0b93d8873a87fc7a8bcc621257c750a534b14"
       },
       "label": {
         "source": "associated-label",
@@ -7211,7 +7217,7 @@
       },
       "handlers": {
         "onChange": {
-          "expression": "event => { cancelConfirm(); setFromId(event.target.value); setFromSocket(''); setToSocket(''); if (view.connections.some(link => link.kind === 'rope' && link.hookId === event.target.value)) setKind('rope'); }",
+          "expression": "event => { cancelConfirm(); setFromId(event.target.value); setFromSocket(''); setToSocket(''); if (kind === 'deck') setToId(''); if (view.connections.some(link => link.kind === 'rope' && link.hookId === event.target.value)) setKind('rope'); }",
           "directActionTypes": []
         }
       },
@@ -7247,10 +7253,10 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 14103,
-            "utf16End": 14120,
-            "line": 90,
-            "column": 392,
+            "utf16Start": 14995,
+            "utf16End": 15012,
+            "line": 106,
+            "column": 426,
             "nodeSha256": "f3d85b4702175297003902c184efcb0939531ab033f350182f30a09ac12a841f"
           }
         },
@@ -7288,26 +7294,26 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 14210,
-            "utf16End": 14252,
-            "line": 90,
-            "column": 499,
+            "utf16Start": 15102,
+            "utf16End": 15144,
+            "line": 106,
+            "column": 533,
             "nodeSha256": "dc631bfb190ecda87a54af37b7b35126a165ccde2c00b0c53891582a8c93f961"
           }
         }
       ]
     },
     {
-      "id": "ui:AttachmentPanel:aee27656f99359",
+      "id": "ui:AttachmentPanel:b7878692343930",
       "component": "AttachmentPanel",
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 14372,
-        "utf16End": 14585,
-        "line": 91,
+        "utf16Start": 15264,
+        "utf16End": 15532,
+        "line": 107,
         "column": 74,
-        "nodeSha256": "d135f10946a4637c5eb2893be0c1cdeb049631853951bf892e9c0d857e31bcca"
+        "nodeSha256": "46688b9819e86a1f0e763b6a6b9dbc9a2ca5e941da99e0722a26003598d88a13"
       },
       "label": {
         "source": "children",
@@ -7327,7 +7333,7 @@
       },
       "handlers": {
         "onClick": {
-          "expression": "() => { cancelConfirm(); setFromSocket(socket.id); }",
+          "expression": "() => { cancelConfirm(); setFromSocket(socket.id); if (kind === 'deck') { setToId(''); setToSocket(''); } }",
           "directActionTypes": []
         }
       },
@@ -7361,9 +7367,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 14777,
-        "utf16End": 15043,
-        "line": 92,
+        "utf16Start": 15724,
+        "utf16End": 15990,
+        "line": 108,
         "column": 94,
         "nodeSha256": "7654421b4db36bca7fe1591e0b75a64c4b1bd0c1ad86c5d26aa045db0bcc3072"
       },
@@ -7409,9 +7415,9 @@
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 15491,
-        "utf16End": 15895,
-        "line": 93,
+        "utf16Start": 16438,
+        "utf16End": 16842,
+        "line": 109,
         "column": 99,
         "nodeSha256": "7c4d43a4badbbc8ffd75e53dcee509f5d799125059c1fa5360c9c15b1a59d120"
       },
@@ -7463,9 +7469,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 15895,
-            "utf16End": 15917,
-            "line": 93,
+            "utf16Start": 16842,
+            "utf16End": 16864,
+            "line": 109,
             "column": 503,
             "nodeSha256": "6d789dd931677600e179d5f96a68a35e78365d601834c0671c94611239d7b549"
           }
@@ -7490,9 +7496,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 15962,
-            "utf16End": 15983,
-            "line": 93,
+            "utf16Start": 16909,
+            "utf16End": 16930,
+            "line": 109,
             "column": 570,
             "nodeSha256": "c288ae1c5485cb57655189543d5755793f0283dbd986f6af490270a6768f941c"
           }
@@ -7517,9 +7523,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 16026,
-            "utf16End": 16047,
-            "line": 93,
+            "utf16Start": 16973,
+            "utf16End": 16994,
+            "line": 109,
             "column": 634,
             "nodeSha256": "2d8aa8fdb4fda1be41a618d72eea3039be977311b149d79fb1bef78154327fef"
           }
@@ -7544,9 +7550,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 16095,
-            "utf16End": 16122,
-            "line": 93,
+            "utf16Start": 17042,
+            "utf16End": 17069,
+            "line": 109,
             "column": 703,
             "nodeSha256": "9141dfaae3ff226a69661b1d33d9d2e9c80ce740e1402d9eb1ab3529b2b7f0cf"
           }
@@ -7559,9 +7565,9 @@
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 16615,
-        "utf16End": 16716,
-        "line": 95,
+        "utf16Start": 17562,
+        "utf16End": 17663,
+        "line": 111,
         "column": 138,
         "nodeSha256": "20838a5c17397ea6596bace89a002dcdc2208d89158b4113224045add9c1ce07"
       },
@@ -7627,9 +7633,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 16735,
-            "utf16End": 16752,
-            "line": 95,
+            "utf16Start": 17682,
+            "utf16End": 17699,
+            "line": 111,
             "column": 258,
             "nodeSha256": "f3d85b4702175297003902c184efcb0939531ab033f350182f30a09ac12a841f"
           }
@@ -7677,9 +7683,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 16827,
-            "utf16End": 16865,
-            "line": 95,
+            "utf16Start": 17774,
+            "utf16End": 17812,
+            "line": 111,
             "column": 350,
             "nodeSha256": "f505311c2d1a486198803c21e26153bb1cba839d439eb3e47e5a7e2665577eda"
           }
@@ -7692,9 +7698,9 @@
       "tag": "select",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 17133,
-        "utf16End": 17264,
-        "line": 96,
+        "utf16Start": 18080,
+        "utf16End": 18211,
+        "line": 112,
         "column": 103,
         "nodeSha256": "96c50b1b0dd5756598bb48c41cd9139074e933a6166e3863c4d5369065349d38"
       },
@@ -7751,9 +7757,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 17290,
-            "utf16End": 17307,
-            "line": 96,
+            "utf16Start": 18237,
+            "utf16End": 18254,
+            "line": 112,
             "column": 260,
             "nodeSha256": "f3d85b4702175297003902c184efcb0939531ab033f350182f30a09ac12a841f"
           }
@@ -7762,7 +7768,7 @@
           "value": "entity.id",
           "label": {
             "source": "children",
-            "expression": "{objectName(entity)}",
+            "expression": "{targetName(entity)}",
             "ruEn": []
           },
           "conditions": [],
@@ -7792,9 +7798,9 @@
           ],
           "source": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 17412,
-            "utf16End": 17454,
-            "line": 96,
+            "utf16Start": 18359,
+            "utf16End": 18401,
+            "line": 112,
             "column": 382,
             "nodeSha256": "dc631bfb190ecda87a54af37b7b35126a165ccde2c00b0c53891582a8c93f961"
           }
@@ -7807,9 +7813,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 17573,
-        "utf16End": 17780,
-        "line": 97,
+        "utf16Start": 18520,
+        "utf16End": 18727,
+        "line": 113,
         "column": 73,
         "nodeSha256": "aa91661d644c8dccdcc1b5440fc10c88dd08abcef239a9c597723f871642d1d6"
       },
@@ -7859,9 +7865,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 18256,
-        "utf16End": 18652,
-        "line": 100,
+        "utf16Start": 19203,
+        "utf16End": 19599,
+        "line": 116,
         "column": 5,
         "nodeSha256": "3480b2d0bcfb5f8940f51aa776dc6c02f4f8bc78b4b15ca4cf841c402942c24f"
       },
@@ -7907,9 +7913,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 18912,
-        "utf16End": 19020,
-        "line": 101,
+        "utf16Start": 19859,
+        "utf16End": 19967,
+        "line": 117,
         "column": 139,
         "nodeSha256": "efccc012bb4013dd8430908a7ed6a8002f08584b6335fdec107f29c8b30b648b"
       },
@@ -7954,9 +7960,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 21157,
-        "utf16End": 21388,
-        "line": 108,
+        "utf16Start": 22104,
+        "utf16End": 22335,
+        "line": 124,
         "column": 360,
         "nodeSha256": "d1edae75043a0e1f0934a175acffe87272e19819bd30fe57a3335d8fa7ffd34a"
       },
@@ -8012,9 +8018,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -8033,9 +8039,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 21699,
-        "utf16End": 22370,
-        "line": 111,
+        "utf16Start": 22646,
+        "utf16End": 23317,
+        "line": 127,
         "column": 205,
         "nodeSha256": "d796c6be9b42fddabb1e522d45312432e184315b52f71c326df78353dc5f57d2"
       },
@@ -8068,9 +8074,9 @@
           "directActionTypes": [],
           "definition": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 11763,
-            "utf16End": 11888,
-            "line": 79,
+            "utf16Start": 12621,
+            "utf16End": 12746,
+            "line": 95,
             "column": 3,
             "nodeSha256": "44eea404dc33e6316656824c85acb36fd97b6cc1b69970be0b90103704fea100"
           },
@@ -8081,9 +8087,9 @@
           "directActionTypes": [],
           "definition": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 11763,
-            "utf16End": 11888,
-            "line": 79,
+            "utf16Start": 12621,
+            "utf16End": 12746,
+            "line": 95,
             "column": 3,
             "nodeSha256": "44eea404dc33e6316656824c85acb36fd97b6cc1b69970be0b90103704fea100"
           },
@@ -8094,9 +8100,9 @@
           "directActionTypes": [],
           "definition": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 11763,
-            "utf16End": 11888,
-            "line": 79,
+            "utf16Start": 12621,
+            "utf16End": 12746,
+            "line": 95,
             "column": 3,
             "nodeSha256": "44eea404dc33e6316656824c85acb36fd97b6cc1b69970be0b90103704fea100"
           },
@@ -8129,9 +8135,9 @@
       "tag": "button",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 22427,
-        "utf16End": 22486,
-        "line": 111,
+        "utf16Start": 23374,
+        "utf16End": 23433,
+        "line": 127,
         "column": 933,
         "nodeSha256": "cc309c96eb6fa042a0d9d7bb15f172efb729d7b31ef11a5b52b6611ea56c0a2e"
       },
@@ -8155,9 +8161,9 @@
           "directActionTypes": [],
           "definition": {
             "file": "games/tyaga/src/client/attachments.tsx",
-            "utf16Start": 11891,
-            "utf16End": 11949,
-            "line": 80,
+            "utf16Start": 12749,
+            "utf16End": 12807,
+            "line": 96,
             "column": 3,
             "nodeSha256": "519c48f44310e30e0c43173d4f0dcbef20978b66668a7b1f00b36598a7f50042"
           },
@@ -8753,9 +8759,9 @@
       "tag": "svg",
       "source": {
         "file": "games/tyaga/src/client/world-map.tsx",
-        "utf16Start": 2781,
-        "utf16End": 4381,
-        "line": 40,
+        "utf16Start": 2928,
+        "utf16End": 4528,
+        "line": 41,
         "column": 10,
         "nodeSha256": "bb63b1d145902df3e71f3bb1be2e23479afe0bb35ec7816228b5d6290bf7e101"
       },
@@ -8863,8 +8869,8 @@
         "ui:Game:53bc9ea9ea755b",
         "ui:Game:f89aa92560792d",
         "ui:Game:e5a869856b5ab5",
-        "ui:Game:08fb19871fd0cb",
-        "ui:Game:053aebf7fc1abd",
+        "ui:Game:7dda8639079c5e",
+        "ui:Game:2e801352532191",
         "ui:Game:8dd56d33692f75",
         "ui:Game:90230ff428ef71",
         "ui:Game:c71cdbb7c702d3",
@@ -9133,9 +9139,9 @@
       "component": "DialogNoticeContext.Provider",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 15492,
-        "utf16End": 15646,
-        "line": 149,
+        "utf16Start": 16095,
+        "utf16End": 16249,
+        "line": 153,
         "column": 10,
         "nodeSha256": "a4d785fbd305175a2ac71d52d6d64a0b0ad0d0c36cf2ec315d8def764f3aa41b"
       },
@@ -9166,9 +9172,9 @@
       "component": "WorldMap",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 18263,
-        "utf16End": 18310,
-        "line": 153,
+        "utf16Start": 18866,
+        "utf16End": 18913,
+        "line": 157,
         "column": 159,
         "nodeSha256": "00ec61856312bea71313c82f84c88557bba71286207f1931638f4ba98d346f8b"
       },
@@ -9203,9 +9209,9 @@
       "component": "ObjectActions",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 24644,
-        "utf16End": 24771,
-        "line": 163,
+        "utf16Start": 25247,
+        "utf16End": 25374,
+        "line": 167,
         "column": 572,
         "nodeSha256": "475d3d1f77c238f1dd0f8b8ac9297bfcc648e26d595d060cbbf08ad8c05e8994"
       },
@@ -9243,9 +9249,9 @@
       "component": "TouchControls",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 27108,
-        "utf16End": 27612,
-        "line": 168,
+        "utf16Start": 27729,
+        "utf16End": 28233,
+        "line": 172,
         "column": 20,
         "nodeSha256": "b7c250efb087752024fba4af8b4b7c87a5b4e5c7c89e3b9580747b1e552fde00"
       },
@@ -9297,9 +9303,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 31627,
-        "utf16End": 31751,
-        "line": 181,
+        "utf16Start": 32248,
+        "utf16End": 32372,
+        "line": 185,
         "column": 23,
         "nodeSha256": "b8bc70e8937a881d2b059816167cfbea6cb41e351bed365ac4ff8956782f59f5"
       },
@@ -9351,9 +9357,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 32153,
-        "utf16End": 32442,
-        "line": 182,
+        "utf16Start": 32774,
+        "utf16End": 33063,
+        "line": 186,
         "column": 20,
         "nodeSha256": "5a7c059c24f32b824c455c5e748d6ca96845ab3a35de4a925a95caef59e5dad6"
       },
@@ -9425,9 +9431,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 33591,
-        "utf16End": 33697,
-        "line": 185,
+        "utf16Start": 34212,
+        "utf16End": 34318,
+        "line": 189,
         "column": 48,
         "nodeSha256": "aae2587dd1855552962bc3a858060bff976c140376a029664d727cfe1489d4bd"
       },
@@ -9479,9 +9485,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36034,
-        "utf16End": 36107,
-        "line": 187,
+        "utf16Start": 36655,
+        "utf16End": 36728,
+        "line": 191,
         "column": 52,
         "nodeSha256": "f22957a0211f7968744cd103366be974cf6c31c112105dd724d496f38fb1b0e5"
       },
@@ -9533,9 +9539,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 36532,
-        "utf16End": 36621,
-        "line": 188,
+        "utf16Start": 37153,
+        "utf16End": 37242,
+        "line": 192,
         "column": 26,
         "nodeSha256": "09d8ffe93443a5e38b7ec7f4c0f03d760416772d411b953195e869830c3b4224"
       },
@@ -9587,9 +9593,9 @@
       "component": "Settings",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38726,
-        "utf16End": 38813,
-        "line": 189,
+        "utf16Start": 39347,
+        "utf16End": 39434,
+        "line": 193,
         "column": 30,
         "nodeSha256": "53a3042476a33741688ef3e0f1f3de8aa57570faf41b32d30cddd56ae4715f8f"
       },
@@ -9632,9 +9638,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 38854,
-        "utf16End": 38948,
-        "line": 190,
+        "utf16Start": 39475,
+        "utf16End": 39569,
+        "line": 194,
         "column": 40,
         "nodeSha256": "093bdf88183f28a9cf813280ce8aaedb198a1b7da44b0a9912d6761ba2195ba4"
       },
@@ -9686,9 +9692,9 @@
       "component": "Rules",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 40251,
-        "utf16End": 40327,
-        "line": 191,
+        "utf16Start": 40872,
+        "utf16End": 40948,
+        "line": 195,
         "column": 27,
         "nodeSha256": "24ab7394ea3c1d212b7391a142b8ff444f91f1e34742410e1efb194e827ed982"
       },
@@ -9722,9 +9728,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 40361,
-        "utf16End": 40473,
-        "line": 192,
+        "utf16Start": 40982,
+        "utf16End": 41094,
+        "line": 196,
         "column": 33,
         "nodeSha256": "0952ecacbe81f6878de661e35ee7bae85937f0ab3b8a8b2ebf25ccf50ed10cb8"
       },
@@ -9777,9 +9783,9 @@
       "component": "WorldMap",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 40473,
-        "utf16End": 40537,
-        "line": 192,
+        "utf16Start": 41094,
+        "utf16End": 41158,
+        "line": 196,
         "column": 145,
         "nodeSha256": "8195de60fac8b286fcce366baba0a1683cf84dabc3a7f26cbdde12aa365439f5"
       },
@@ -9816,9 +9822,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 41196,
-        "utf16End": 41275,
-        "line": 193,
+        "utf16Start": 41817,
+        "utf16End": 41896,
+        "line": 197,
         "column": 39,
         "nodeSha256": "0c0a218924f445fe5d41963ea5a9b1ceb6f28d845ee4e8d7e49dc5212ea6dcbc"
       },
@@ -9870,9 +9876,9 @@
       "component": "EquipmentList",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 41470,
-        "utf16End": 41729,
-        "line": 193,
+        "utf16Start": 42091,
+        "utf16End": 42350,
+        "line": 197,
         "column": 313,
         "nodeSha256": "6f83f9bafb027b2a55ca8a2e6a87a62195fe3085f63bb20f6e8ab0eb549a1943"
       },
@@ -9910,9 +9916,9 @@
       "component": "AttachmentPanel",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 41780,
-        "utf16End": 41924,
-        "line": 194,
+        "utf16Start": 42401,
+        "utf16End": 42545,
+        "line": 198,
         "column": 41,
         "nodeSha256": "fd4a40da1420b0726f26b716fceaf419006b9ac6238cf0d083c2c5a6cf7ec95c"
       },
@@ -9940,8 +9946,8 @@
         "DialogNoticeContext.Provider"
       ],
       "controlTemplateIds": [
-        "ui:AttachmentPanel:ccdf2687aaa760",
-        "ui:AttachmentPanel:aee27656f99359",
+        "ui:AttachmentPanel:2daf395a5b756f",
+        "ui:AttachmentPanel:b7878692343930",
         "ui:AttachmentPanel:c2c6d9737a61bb",
         "ui:AttachmentPanel:d4f10fa8c120d5",
         "ui:AttachmentPanel:370cdc2eec45d1",
@@ -9960,9 +9966,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 41959,
-        "utf16End": 42053,
-        "line": 195,
+        "utf16Start": 42580,
+        "utf16End": 42674,
+        "line": 199,
         "column": 34,
         "nodeSha256": "6e46dcf47e64c8c8da9673a69dd74c4cdeae200b707b6d9791a92ab03f083de9"
       },
@@ -10014,9 +10020,9 @@
       "component": "CrewOrders",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 42053,
-        "utf16End": 42193,
-        "line": 195,
+        "utf16Start": 42674,
+        "utf16End": 42814,
+        "line": 199,
         "column": 128,
         "nodeSha256": "baababdab18e7d09a129c6559c051edc08a2a34d790ca7c9cd9f953bd8059a4c"
       },
@@ -10054,9 +10060,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 42380,
-        "utf16End": 42473,
-        "line": 196,
+        "utf16Start": 43001,
+        "utf16End": 43094,
+        "line": 200,
         "column": 37,
         "nodeSha256": "2ebfc6625e6806d7f4a540d5ff8ef3a373afd96d54e85ce6441365a85bfd8438"
       },
@@ -10266,9 +10272,9 @@
       "component": "Dialog",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 13597,
-        "utf16End": 13711,
-        "line": 89,
+        "utf16Start": 14455,
+        "utf16End": 14569,
+        "line": 105,
         "column": 10,
         "nodeSha256": "947345d87aeb2a2c1801f8576545d03aaa939f17af29c84e94017b500bca8f3f"
       },
@@ -10314,9 +10320,9 @@
       "component": "ActionButton",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 15208,
-        "utf16End": 15383,
-        "line": 92,
+        "utf16Start": 16155,
+        "utf16End": 16330,
+        "line": 108,
         "column": 525,
         "nodeSha256": "5d4f3baaa1be80cd2278ce55d22d51dd3a72dc3f641b708f352f42a7752422b9"
       },
@@ -10349,9 +10355,9 @@
             "expression": "operate",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5698,
-              "utf16End": 5964,
-              "line": 53,
+              "utf16Start": 6103,
+              "utf16End": 6369,
+              "line": 59,
               "column": 9,
               "nodeSha256": "496e992b17bdd84f1e517b10a6fa54c816c02339fb16845dab5aa0b465190628"
             },
@@ -10372,9 +10378,9 @@
       "component": "ActionButton",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 20816,
-        "utf16End": 20925,
-        "line": 108,
+        "utf16Start": 21763,
+        "utf16End": 21872,
+        "line": 124,
         "column": 19,
         "nodeSha256": "f5c9a8324a7536be1cf65df3bb26ebf672634081f6e3a1916d07c946c9859f58"
       },
@@ -10410,9 +10416,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -10433,9 +10439,9 @@
       "component": "ActionButton",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 20942,
-        "utf16End": 21056,
-        "line": 108,
+        "utf16Start": 21889,
+        "utf16End": 22003,
+        "line": 124,
         "column": 145,
         "nodeSha256": "7da6a50e36db06613ef9745edc18d86b03c085ef61769067be33e8e84166010b"
       },
@@ -10475,9 +10481,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -11217,8 +11223,8 @@
       "note": "source mount path, not an enumerated runtime DOM instance or acceptance result"
     },
     {
-      "id": "mounted:52c6eaefc658dbf0c8",
-      "controlTemplateId": "ui:Game:08fb19871fd0cb",
+      "id": "mounted:095e3b2067912f3988",
+      "controlTemplateId": "ui:Game:7dda8639079c5e",
       "component": "Game",
       "mountPath": [
         "instance:App:24a4b57fcafb29"
@@ -11234,8 +11240,8 @@
       "note": "source mount path, not an enumerated runtime DOM instance or acceptance result"
     },
     {
-      "id": "mounted:38c5d5ed057a12e0f1",
-      "controlTemplateId": "ui:Game:053aebf7fc1abd",
+      "id": "mounted:3ac8f188494724b07c",
+      "controlTemplateId": "ui:Game:2e801352532191",
       "component": "Game",
       "mountPath": [
         "instance:App:24a4b57fcafb29"
@@ -13319,8 +13325,8 @@
       "note": "source mount path, not an enumerated runtime DOM instance or acceptance result"
     },
     {
-      "id": "mounted:87e4002ff1d631e421",
-      "controlTemplateId": "ui:AttachmentPanel:ccdf2687aaa760",
+      "id": "mounted:4f67bbe18614c494da",
+      "controlTemplateId": "ui:AttachmentPanel:2daf395a5b756f",
       "component": "AttachmentPanel",
       "mountPath": [
         "instance:App:24a4b57fcafb29",
@@ -13341,8 +13347,8 @@
       "note": "source mount path, not an enumerated runtime DOM instance or acceptance result"
     },
     {
-      "id": "mounted:fd28060ff46f6f3c5e",
-      "controlTemplateId": "ui:AttachmentPanel:aee27656f99359",
+      "id": "mounted:aa8eef583ceaac246d",
+      "controlTemplateId": "ui:AttachmentPanel:b7878692343930",
       "component": "AttachmentPanel",
       "mountPath": [
         "instance:App:24a4b57fcafb29",
@@ -13570,9 +13576,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -13729,9 +13735,9 @@
             "expression": "operate",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5698,
-              "utf16End": 5964,
-              "line": 53,
+              "utf16Start": 6103,
+              "utf16End": 6369,
+              "line": 59,
               "column": 9,
               "nodeSha256": "496e992b17bdd84f1e517b10a6fa54c816c02339fb16845dab5aa0b465190628"
             },
@@ -13780,9 +13786,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -13835,9 +13841,9 @@
             "expression": "related",
             "definition": {
               "file": "games/tyaga/src/client/attachments.tsx",
-              "utf16Start": 5529,
-              "utf16End": 5688,
-              "line": 52,
+              "utf16Start": 5934,
+              "utf16End": 6093,
+              "line": 58,
               "column": 9,
               "nodeSha256": "947740515ce6ebfa836b03a415f540620d44230db9b0d2aff345f222e1e80466"
             },
@@ -14888,13 +14894,13 @@
       "component": "Game",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 39151,
-        "utf16End": 39176,
-        "line": 190,
+        "utf16Start": 39772,
+        "utf16End": 39797,
+        "line": 194,
         "column": 337,
         "nodeSha256": "20b7a9466191834dcd36938482479f2a60c630ae3db924f19456678290d61ed2"
       },
-      "elementUtf16End": 39205,
+      "elementUtf16End": 39826,
       "htmlFor": "\"ty-head\"",
       "textExpression": "{t('Голова', 'Head')}",
       "conditions": [
@@ -14917,13 +14923,13 @@
       "component": "Game",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 39596,
-        "utf16End": 39625,
-        "line": 190,
+        "utf16Start": 40217,
+        "utf16End": 40246,
+        "line": 194,
         "column": 782,
         "nodeSha256": "e3a00ebc1a00df479afb8e5a8b463e76a4c2ede780bf1aa8eb5d04ccb92c9ce2"
       },
-      "elementUtf16End": 39658,
+      "elementUtf16End": 40279,
       "htmlFor": "\"ty-backpack\"",
       "textExpression": "{t('Рюкзак', 'Backpack')}",
       "conditions": [
@@ -15061,13 +15067,13 @@
       "component": "AttachmentPanel",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 13742,
-        "utf16End": 13771,
-        "line": 90,
+        "utf16Start": 14600,
+        "utf16End": 14629,
+        "line": 106,
         "column": 31,
         "nodeSha256": "7eff04a1ad5eb85885b0bdc6b0cfe7181b4b2d6e8e5d665175189c589d02fa9b"
       },
-      "elementUtf16End": 13816,
+      "elementUtf16End": 14674,
       "htmlFor": "\"attach-from\"",
       "textExpression": "{t('Первый предмет', 'First object')}",
       "conditions": [],
@@ -15076,7 +15082,7 @@
         "Dialog"
       ],
       "activatesControlTemplateIds": [
-        "ui:AttachmentPanel:ccdf2687aaa760"
+        "ui:AttachmentPanel:2daf395a5b756f"
       ]
     },
     {
@@ -15084,13 +15090,13 @@
       "component": "AttachmentPanel",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 15423,
-        "utf16End": 15452,
-        "line": 93,
+        "utf16Start": 16370,
+        "utf16End": 16399,
+        "line": 109,
         "column": 31,
         "nodeSha256": "8d9bcd0d4bd9d0636b7bf4356be52ca6dd02ba411baf985c3ec7344ba684a626"
       },
-      "elementUtf16End": 15491,
+      "elementUtf16End": 16438,
       "htmlFor": "\"attach-kind\"",
       "textExpression": "{t('Соединение', 'Connection')}",
       "conditions": [],
@@ -15107,13 +15113,13 @@
       "component": "AttachmentPanel",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 16529,
-        "utf16End": 16559,
-        "line": 95,
+        "utf16Start": 17476,
+        "utf16End": 17506,
+        "line": 111,
         "column": 52,
         "nodeSha256": "de2f47bd981aa8d6b345df58796e7f9bc9798a1562114a9aee574ae529833b47"
       },
-      "elementUtf16End": 16615,
+      "elementUtf16End": 17562,
       "htmlFor": "\"attach-strap\"",
       "textExpression": "{t('Ремень из оборудования', 'Equipment strap')}",
       "conditions": [
@@ -15135,13 +15141,13 @@
       "component": "AttachmentPanel",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 17061,
-        "utf16End": 17088,
-        "line": 96,
+        "utf16Start": 18008,
+        "utf16End": 18035,
+        "line": 112,
         "column": 31,
         "nodeSha256": "43e714675137e247547c82d92ba71c3f52953e37a213684f2258e44ba2968ac0"
       },
-      "elementUtf16End": 17133,
+      "elementUtf16End": 18080,
       "htmlFor": "\"attach-to\"",
       "textExpression": "{t('К чему прикрепить', 'Attach to')}",
       "conditions": [],
@@ -15212,9 +15218,9 @@
       "component": "makeMenuScene",
       "source": {
         "file": "games/tyaga/src/client/scene.ts",
-        "utf16Start": 54446,
-        "utf16End": 54503,
-        "line": 585,
+        "utf16Start": 54510,
+        "utf16End": 54567,
+        "line": 588,
         "column": 20,
         "nodeSha256": "775e6b4edc89248ce84785df57525c7b1672e610b4886bfad8b8896bf6bab28e"
       },
@@ -15236,8 +15242,8 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/Game.tsx",
-          "utf16Start": 2817,
-          "utf16End": 2868,
+          "utf16Start": 2851,
+          "utf16End": 2902,
           "line": 33,
           "column": 27,
           "nodeSha256": "86daea9fdb651da4fe1738015c63b84419b92b32a17b592a60ef70eeab1401a8"
@@ -15247,8 +15253,8 @@
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 2870,
-        "utf16End": 2911,
+        "utf16Start": 2904,
+        "utf16End": 2945,
         "line": 33,
         "column": 80,
         "nodeSha256": "d60e8d370af57ec5e0a474f452fe1b7fd6fb271097fed7243fbd9d1af9390e92"
@@ -15266,9 +15272,9 @@
       "expression": "useGameInput(connection, { disabled: locked, mode, steerSign: controlled?.kind === 'ferry-deck' ? 1 : -1, contextKey: self?.controlling ?? self?.holding ?? 'walking', preview: placement ? { rotate: rotatePlacement, confirm: () => void confirmPlacement(), cancel: () => { if (!busy) setPlacement(null); }, move: (x, z) => { const p = placementRef.current; if (p) movePlacement({ x: p.position.x + x, y: p.position.y, z: p.position.z + z }); } } : undefined, action: command => { void action(command); }, interact, menu: () => openPanel(panel ? null : 'menu'), map: () => openPanel('map'), attachments: () => openPanel('attachments') })",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 7663,
-        "utf16End": 8297,
-        "line": 85,
+        "utf16Start": 8149,
+        "utf16End": 8783,
+        "line": 88,
         "column": 17,
         "nodeSha256": "d7cfd1708d6ef53e129cf30bf5697ec5c7f46e7972a22a2adb7c471816d04b8c"
       },
@@ -15285,21 +15291,21 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/Game.tsx",
-          "utf16Start": 8458,
-          "utf16End": 8506,
-          "line": 89,
+          "utf16Start": 8944,
+          "utf16End": 9008,
+          "line": 92,
           "column": 11,
-          "nodeSha256": "6c61b464bcedc1f759d9690017a4e7d0aa2e78ba7771d6038d7c402742945ba8"
+          "nodeSha256": "ddf31de7a9ef1542827709d3b571771b0c34402ae8a388b038238e6fe4b73d8b"
         },
-        "implementation": "unlock = () => { void audio.current?.unlock(); }"
+        "implementation": "unlock = () => { void audio.current?.unlock().catch(() => {}); }"
       },
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 8508,
-        "utf16End": 8554,
-        "line": 89,
-        "column": 61,
+        "utf16Start": 9010,
+        "utf16End": 9056,
+        "line": 92,
+        "column": 77,
         "nodeSha256": "7d677019ec4941c937dad1e9dc41698023ae246b22ee0a420a64332663a1a6ec"
       },
       "conditions": [],
@@ -15318,21 +15324,21 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/Game.tsx",
-          "utf16Start": 8458,
-          "utf16End": 8506,
-          "line": 89,
+          "utf16Start": 8944,
+          "utf16End": 9008,
+          "line": 92,
           "column": 11,
-          "nodeSha256": "6c61b464bcedc1f759d9690017a4e7d0aa2e78ba7771d6038d7c402742945ba8"
+          "nodeSha256": "ddf31de7a9ef1542827709d3b571771b0c34402ae8a388b038238e6fe4b73d8b"
         },
-        "implementation": "unlock = () => { void audio.current?.unlock(); }"
+        "implementation": "unlock = () => { void audio.current?.unlock().catch(() => {}); }"
       },
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 8556,
-        "utf16End": 8598,
-        "line": 89,
-        "column": 109,
+        "utf16Start": 9058,
+        "utf16End": 9100,
+        "line": 92,
+        "column": 125,
         "nodeSha256": "0475a78eb431c55e9d02ad900b7d66c556a79a7b4f2b1ef57b289966dae2326a"
       },
       "conditions": [],
@@ -15348,9 +15354,9 @@
       "expression": "new TyagaScene(container.current)",
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 8658,
-        "utf16End": 8691,
-        "line": 91,
+        "utf16Start": 9160,
+        "utf16End": 9193,
+        "line": 94,
         "column": 30,
         "nodeSha256": "fff631648eca066483eceeaa5f985d1661856657b0ed727b88c524367f8a0b27"
       },
@@ -15367,9 +15373,9 @@
       },
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 8727,
-        "utf16End": 8843,
-        "line": 92,
+        "utf16Start": 9229,
+        "utf16End": 9345,
+        "line": 95,
         "column": 9,
         "nodeSha256": "be4a0e4c7ffcb6c0ccbf7c7ea6f17e266bd06fb84a3fc5da9973b76661d9e95e"
       },
@@ -15394,9 +15400,9 @@
       },
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 8853,
-        "utf16End": 9051,
-        "line": 93,
+        "utf16Start": 9355,
+        "utf16End": 9553,
+        "line": 96,
         "column": 9,
         "nodeSha256": "19b31dd427b47ff9cf2a7331db90e9fd9226e033fccdd83a412298563a0331ed"
       },
@@ -15421,9 +15427,9 @@
       },
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 9061,
-        "utf16End": 9167,
-        "line": 94,
+        "utf16Start": 9563,
+        "utf16End": 9669,
+        "line": 97,
         "column": 9,
         "nodeSha256": "e10a913829c8da006eb26863983e73d0f3d1e4529445c10221894c5e2a808899"
       },
@@ -15448,9 +15454,9 @@
       },
       "source": {
         "file": "games/tyaga/src/client/Game.tsx",
-        "utf16Start": 9177,
-        "utf16End": 9345,
-        "line": 95,
+        "utf16Start": 9679,
+        "utf16End": 9847,
+        "line": 98,
         "column": 9,
         "nodeSha256": "75811ef416da263a6c2026fe9f64f87b655960afe01a217771a43572c0265be1"
       },
@@ -15475,9 +15481,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/attachments.tsx",
-          "utf16Start": 11763,
-          "utf16End": 11888,
-          "line": 79,
+          "utf16Start": 12621,
+          "utf16End": 12746,
+          "line": 95,
           "column": 3,
           "nodeSha256": "44eea404dc33e6316656824c85acb36fd97b6cc1b69970be0b90103704fea100"
         },
@@ -15486,9 +15492,9 @@
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 12623,
-        "utf16End": 12664,
-        "line": 87,
+        "utf16Start": 13481,
+        "utf16End": 13522,
+        "line": 103,
         "column": 80,
         "nodeSha256": "3df107ea0a1e5a7ee75331a927a56740e2901dfc4244ffe079934e5a1f02e495"
       },
@@ -15508,9 +15514,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/attachments.tsx",
-          "utf16Start": 11763,
-          "utf16End": 11888,
-          "line": 79,
+          "utf16Start": 12621,
+          "utf16End": 12746,
+          "line": 95,
           "column": 3,
           "nodeSha256": "44eea404dc33e6316656824c85acb36fd97b6cc1b69970be0b90103704fea100"
         },
@@ -15519,9 +15525,9 @@
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 12666,
-        "utf16End": 12720,
-        "line": 87,
+        "utf16Start": 13524,
+        "utf16End": 13578,
+        "line": 103,
         "column": 123,
         "nodeSha256": "c4fd84a56ff0d0a88832f11005fddbeac285a9098a8c87d5cb136b58498c23a7"
       },
@@ -15541,9 +15547,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/attachments.tsx",
-          "utf16Start": 12570,
-          "utf16End": 12621,
-          "line": 87,
+          "utf16Start": 13428,
+          "utf16End": 13479,
+          "line": 103,
           "column": 27,
           "nodeSha256": "5cd46430897146e7f86fe9c9edec4ffd1640b7f8d57ee007f636bd2b97331465"
         },
@@ -15552,9 +15558,9 @@
       "options": "",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 12722,
-        "utf16End": 12775,
-        "line": 87,
+        "utf16Start": 13580,
+        "utf16End": 13633,
+        "line": 103,
         "column": 179,
         "nodeSha256": "04099afc5b6ad9feb1cba5950cb0ad6cba9b9e04c5b0a3010b658be79dab0c02"
       },
@@ -16069,9 +16075,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 50448,
-          "utf16End": 50575,
-          "line": 553,
+          "utf16Start": 50512,
+          "utf16End": 50639,
+          "line": 556,
           "column": 3,
           "nodeSha256": "9e8899aabbaae8a10361a656e6fd788ab9a3f6d313077ccd29ff990bc12c46aa"
         },
@@ -16102,9 +16108,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 50578,
-          "utf16End": 51052,
-          "line": 554,
+          "utf16Start": 50642,
+          "utf16End": 51116,
+          "line": 557,
           "column": 3,
           "nodeSha256": "1375bd04f512f9a6c31bb07561d3ca34a234e809a919782501338086ce613bc2"
         },
@@ -16135,9 +16141,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 51055,
-          "utf16End": 51428,
-          "line": 558,
+          "utf16Start": 51119,
+          "utf16End": 51492,
+          "line": 561,
           "column": 3,
           "nodeSha256": "94d943c1444fd3aff5f4851bfcdcd646a29e9be2c87de49dffea5406a8cef725"
         },
@@ -16168,9 +16174,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 51431,
-          "utf16End": 52554,
-          "line": 562,
+          "utf16Start": 51495,
+          "utf16End": 52618,
+          "line": 565,
           "column": 3,
           "nodeSha256": "7e962978d6d78e726c3b0168ebe11ec4fb8a9525b1dbdd81c142b4a2270c9232"
         },
@@ -16201,9 +16207,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 52714,
-          "utf16End": 52943,
-          "line": 572,
+          "utf16Start": 52778,
+          "utf16End": 53007,
+          "line": 575,
           "column": 3,
           "nodeSha256": "7732da12405000e70b58f8fa8dd9345745b6e414ae8566194ee34670c99e4b1a"
         },
@@ -16234,9 +16240,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 52557,
-          "utf16End": 52711,
-          "line": 571,
+          "utf16Start": 52621,
+          "utf16End": 52775,
+          "line": 574,
           "column": 3,
           "nodeSha256": "b192b0f02abc1417da464c8ee94ffff1db39cf41f253fe4cebe4c81d6ed4289a"
         },
@@ -16267,9 +16273,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 52946,
-          "utf16End": 53048,
-          "line": 573,
+          "utf16Start": 53010,
+          "utf16End": 53112,
+          "line": 576,
           "column": 3,
           "nodeSha256": "1d34289654f5287b22bc7354ae6afb7c1b4603c5f53640d021d7658e154493fa"
         },
@@ -16300,9 +16306,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 53051,
-          "utf16End": 53130,
-          "line": 574,
+          "utf16Start": 53115,
+          "utf16End": 53194,
+          "line": 577,
           "column": 3,
           "nodeSha256": "fb3762a3121c2941ce2bb4cfe8ed92bcb8778e2a28460b3261d5cc522619b0bf"
         },
@@ -16333,9 +16339,9 @@
         "directActionTypes": [],
         "definition": {
           "file": "games/tyaga/src/client/scene.ts",
-          "utf16Start": 52714,
-          "utf16End": 52943,
-          "line": 572,
+          "utf16Start": 52778,
+          "utf16End": 53007,
+          "line": 575,
           "column": 3,
           "nodeSha256": "7732da12405000e70b58f8fa8dd9345745b6e414ae8566194ee34670c99e4b1a"
         },
@@ -16363,9 +16369,9 @@
       "expression": "new ResizeObserver(resize)",
       "source": {
         "file": "games/tyaga/src/client/scene.ts",
-        "utf16Start": 56752,
-        "utf16End": 56778,
-        "line": 597,
+        "utf16Start": 56816,
+        "utf16End": 56842,
+        "line": 600,
         "column": 64,
         "nodeSha256": "69f548e12f4f41970c2202a6900ef1f33aca9ab4f74c77fbfbb2988b82203472"
       },
@@ -16396,15 +16402,29 @@
   ],
   "keyboardBranches": [
     {
+      "component": "action",
+      "condition": "response?.message && !(response.code === 'OK' && visibleChange)",
+      "onMatch": "showNotice(response.message[lang]);",
+      "otherwise": "if (visibleChange) setNotice(current => current?.error && current.actionType === command.type ? null : current);",
+      "source": {
+        "file": "games/tyaga/src/client/Game.tsx",
+        "utf16Start": 6098,
+        "utf16End": 6326,
+        "line": 65,
+        "column": 7,
+        "nodeSha256": "f60b392bff05fdeae830c103978ba5507178dbe58c53057e6971671f56c8e127"
+      }
+    },
+    {
       "component": "AttachmentPanel",
       "condition": "['Space', 'Enter'].includes(event.code)",
       "onMatch": "{ event.preventDefault(); if (!event.repeat) beginHold('key'); }",
       "otherwise": "",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 22149,
-        "utf16End": 22258,
-        "line": 111,
+        "utf16Start": 23096,
+        "utf16End": 23205,
+        "line": 127,
         "column": 655,
         "nodeSha256": "e38dea87f41326d78e23eaf695daa2aba269f6ec038e81e388442dbdf329ff5a"
       }
@@ -16416,9 +16436,9 @@
       "otherwise": "",
       "source": {
         "file": "games/tyaga/src/client/attachments.tsx",
-        "utf16Start": 22282,
-        "utf16End": 22366,
-        "line": 111,
+        "utf16Start": 23229,
+        "utf16End": 23313,
+        "line": 127,
         "column": 788,
         "nodeSha256": "6e509b3933ca599e323390959ba536188e8c666bb0d93b7832b7000bb14e61db"
       }
@@ -16640,9 +16660,9 @@
       "otherwise": "if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) { event.preventDefault(); const step = event.shiftKey ? 5 : 2; setCursor({ x: Math.max(0, Math.min(width, current.x + (event.code === 'ArrowRight' ? step : event.code === 'ArrowLeft' ? -step : 0))), y: current.y, z: Math.max(0, Math.min(height, current.z + (event.code === 'ArrowDown' ? step : event.code === 'ArrowUp' ? -step : 0))) }); }",
       "source": {
         "file": "games/tyaga/src/client/world-map.tsx",
-        "utf16Start": 3476,
-        "utf16End": 4018,
-        "line": 42,
+        "utf16Start": 3623,
+        "utf16End": 4165,
+        "line": 43,
         "column": 98,
         "nodeSha256": "b1c101b055d3fe8305129e7b454cabf4a0bba2d0b623d52618e14988189c270c"
       }
@@ -16654,9 +16674,9 @@
       "otherwise": "",
       "source": {
         "file": "games/tyaga/src/client/world-map.tsx",
-        "utf16Start": 3601,
-        "utf16End": 4018,
-        "line": 42,
+        "utf16Start": 3748,
+        "utf16End": 4165,
+        "line": 43,
         "column": 223,
         "nodeSha256": "85e1dfe808c022a90937df72755cc187566d7e202e2af8aab521c248e674abbf"
       }
@@ -16798,19 +16818,19 @@
     {
       "selector": ".ty-button.holding",
       "declarations": "animation-duration:1s",
-      "utf16Start": 46748,
+      "utf16Start": 46742,
       "sha256": "dfbcfc0b55be74f5be4c60ae4bbd6cd352cf581ef349bd0d2343baf1422393a9"
     },
     {
       "selector": ".ty-worldmap[tabindex]:focus-visible",
       "declarations": "outline:3px solid #d97736;outline-offset:3px;border-radius:12px",
-      "utf16Start": 49654,
+      "utf16Start": 49648,
       "sha256": "a6eaffca1d85c9637aed66e80e7aa0240b91d6cf35cc45ea7da97ef901b81ef9"
     },
     {
       "selector": ".ty-touch-actions button.held,.ty-winch-touch button.held",
       "declarations": "background:#b4c9a3;box-shadow:inset 0 2px 6px #35583840",
-      "utf16Start": 51137,
+      "utf16Start": 51131,
       "sha256": "0eabf8155c0c7969590a657b51fdf6b909418bc41beb5f964815c58e15d9ad4e"
     }
   ],

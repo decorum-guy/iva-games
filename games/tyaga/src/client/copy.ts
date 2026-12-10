@@ -11,6 +11,7 @@ const errors: Record<string, [string, string]> = {
   NETWORK: ['Связь прервалась. Попробуйте ещё раз.', 'Connection interrupted. Please try again.'],
   NO_CONTROL: ['Сначала верните управление.', 'Take back control first.'],
   WORLD_CHANGED: ['Мир восстановлен. Выберите действие заново.', 'The world was restored. Choose your action again.'],
+  MATCH_PAUSED: ['Экспедиция на паузе. Повторите действие, когда вернётся управление.', 'The expedition is paused. Try again when the controls return.'],
   STALE_EPOCH: ['Мир обновляется…', 'Updating the world…'],
   STALE_CONTROLLER: ['Управление передано другому устройству.', 'Control moved to another device.'],
   ACTION_TIMEOUT: ['Ответ задерживается. Проверьте состояние предмета.', 'The reply is delayed. Check the object before retrying.'],
