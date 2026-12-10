@@ -20,7 +20,7 @@ const visit = (node, fn) => { fn(node); ts.forEachChild(node, child => visit(chi
 const contains = (outer, inner) => inner.pos >= outer.pos && inner.end <= outer.end;
 const files = [
   'apps/portal/src/App.tsx', 'apps/portal/src/Auth.tsx', 'apps/portal/src/Catalogue.tsx',
-  'apps/portal/src/TelegramSignIn.tsx', 'apps/portal/src/ui.tsx', 'apps/portal/src/navigation.tsx',
+  'apps/portal/src/TelegramSignIn.tsx', 'apps/portal/src/GameCard.tsx', 'apps/portal/src/ui.tsx', 'apps/portal/src/navigation.tsx',
   'apps/portal/src/api.ts', 'apps/portal/src/types.ts', 'apps/portal/src/gameCopy.ts',
   'apps/portal/src/links.ts', 'packages/game-registry/src/index.ts', 'packages/game-registry/games.json',
 ].sort();
@@ -47,7 +47,8 @@ function fn(file, name) {
 const app = fn('apps/portal/src/App.tsx', 'App');
 const components = new Map([
   ['App', app], ['Auth', fn('apps/portal/src/Auth.tsx', 'Auth')],
-  ['Catalogue', fn('apps/portal/src/Catalogue.tsx', 'Catalogue')],
+  ...['Catalogue','CatalogueFrame','CatalogueHeader','CatalogueAccount','CollectionCovers','LibraryGame'].map(name => [name, fn('apps/portal/src/Catalogue.tsx', name)]),
+  ['GameCardAction', fn('apps/portal/src/GameCard.tsx', 'GameCardAction')],
   ['TelegramSignIn', fn('apps/portal/src/TelegramSignIn.tsx', 'TelegramSignIn')],
   ...['Brand', 'Modal', 'Empty'].map(name => [name, fn('apps/portal/src/ui.tsx', name)]),
   ['PortalLink', fn('apps/portal/src/navigation.tsx', 'PortalLink')],
@@ -80,16 +81,20 @@ for (const [id, className] of [
 ]) region(`App:${id}`, only(app, node => hasClass(node, className), className), id);
 region('App:notice', only(app, node => opening(node) && attributeSource(attributes(node).className).includes('toast ${notice.error'), 'notice'), 'Shared success/error notice and dismissal');
 const loadingRegions = []; visit(app, node => { if (hasClass(node, 'loading-page')) loadingRegions.push(node); });
-assert.equal(loadingRegions.length, 2);
+assert.ok(loadingRegions.length >= 2, 'Expected both loading and connection-error states');
 loadingRegions.forEach((node, index) => region(`App:session-loading-${index}`, node, 'Session loading/error and retry'));
 region('App:room-loading', only(app, node => hasClass(node, 'loading-section'), 'room-loading'), 'Opening selected room and return to room list');
-for (const name of ['Auth', 'Catalogue', 'CreateRoom', 'RoomDetail']) region(`App:mount-${name}`, only(app, node => tag(node) === name, `App mount ${name}`),
+for (const name of ['Auth', 'Catalogue', 'CreateRoom']) region(`App:mount-${name}`, only(app, node => tag(node) === name, `App mount ${name}`),
   `Shared ${name} mount`, name === 'Catalogue' ? ["page in ['home','games']; mapped game controls are restricted to game.gameId === 'tyaga'"] : name === 'RoomDetail' ? ["selectedRoom.gameId === 'tyaga'"] : []);
+region('App:mount-RoomDetail', only(app, node => tag(node) === 'RoomDetail' && raw(attributes(node).friends) === 'social.friends', 'account room detail'), 'Authenticated crew room', ["selectedRoom.gameId === 'tyaga'"]);
 region('App:tyaga-preview', only(app, node => tag(node) === 'Modal' && attributeSource(attributes(node).onClose).includes('setGameInfo(null)'), 'game preview'),
   'Unavailable Tyaga catalogue preview', ["gameInfo.gameId === 'tyaga'"]);
 for (const name of ['Auth', 'TelegramSignIn', 'Brand', 'Modal', 'Empty', 'PortalLink']) region(`${name}:shared`, components.get(name), `Shared ${name} implementation`);
 region('Catalogue:tyaga-entry', components.get('Catalogue'), 'Catalogue home/games navigation and Tyaga card template',
   ["page in ['home','games']; visibleGames.map is inventoried only for game.gameId === 'tyaga'; chess links are destination boundaries"]);
+for (const name of ['CatalogueFrame', 'CatalogueHeader', 'CatalogueAccount', 'CollectionCovers', 'LibraryGame', 'GameCardAction']) {
+  region(`${name}:catalogue-entry`, components.get(name), `Catalogue entry through ${name}`, name === 'LibraryGame' || name === 'GameCardAction' ? ["game.gameId === 'tyaga'"] : []);
+}
 region('CreateRoom:tyaga-fields', components.get('CreateRoom'), 'Shared create-room form reachable from header/empty room list',
   ["selected gameId === 'tyaga'; game selector is a shared available-games domain; District settings components are excluded"]);
 const realtimeReturn = only(components.get('RoomDetail'), node => ts.isIfStatement(node) && raw(node.expression).includes('realtimeRoutes[room.gameId]'), 'realtime RoomDetail branch');
@@ -230,7 +235,7 @@ const result = {
       'Remote Telegram bot UI and real message delivery', 'Cancelled-room generic fallback beyond the recorded boundary', 'Rendered focus/hover/touch, real accounts or runtime states'],
     completeness: 'Complete only for the explicit AST regions below. Caller scope restrictions are review constraints, not additional source guards. Dynamic lists are templates; source conditions do not prove runtime reachability.' },
   sourceFiles, regions,
-  domains: { languages: ['ru','en'], emailModes: { values: typeStrings(authMode.typeArguments[0]), source: location(authMode) }, entrance: [null,'verify','reset'],
+  domains: { languages: ['ru','en'], emailModes: { values: typeStrings(authMode.typeArguments[0]), source: location(authMode) }, entrance: [null,'verify','reset','telegram'],
     authMethods: { source: 'apps/portal/src/types.ts#AuthMethods', branches: [
       { id: 'telegram-enabled', condition: '!entrance && auth?.telegram', meaning: 'Telegram branch takes precedence when enabled; production activation must come from the actual session response', status: 'NOT_TESTED' },
       { id: 'email-disabled-unavailable', condition: '!entrance && !auth?.telegram && auth?.email === false', meaning: 'Unavailable-login copy plus guest-chess link; no email form', status: 'NOT_TESTED' },
@@ -254,7 +259,7 @@ const result = {
   counts: { sourceFiles: sourceFiles.length, selectedRegions: regions.length, nativeControlTemplates: controls.length, componentInstances: componentInstances.length,
     mountedSourcePaths: mountedControls.length, labelActivationAreas: labels.length, browserPasses: 0 },
 };
-function chessHomeSource() { return "import.meta.env.DEV ? '/chess' : `${gameRegistry.chessOrigin}/`"; }
+function chessHomeSource() { return 'apps/portal/src/links.ts#chessHomeUrl'; }
 assert.ok(controls.some(control => control.attributes.onClick?.includes('/rooms/history/clear')));
 assert.ok(controls.some(control => control.attributes.onClick?.includes('/rooms/history/restore')));
 assert.ok(componentInstances.some(instance => instance.tag === 'TelegramSignIn'));

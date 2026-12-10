@@ -64,6 +64,7 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
       if (command.type === 'appearance' && playerId) clearPendingAppearance(room.roomId, playerId);
       if (['release', 'grab', 'operate', 'jack'].includes(command.type)) setExpandedObject(false);
       if (command.type === 'grab') setSelectedId(command.itemId);
+      if (command.type === 'release') setSelectedId(null);
       return true;
     } catch (e) { showNotice(errorCopy(e instanceof Error ? e.message : 'NETWORK', lang), true); return false; }
     finally { actionPending.current = false; setBusy(false); }

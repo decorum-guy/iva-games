@@ -93,8 +93,8 @@ node scripts/tyaga-portal-inventory.mjs --check
 языка/header/nav, загрузки и сообщений, карточки/preview «Тяги», списка комнат
 и history clear/restore, общих полей создания комнаты, двух ссылок realtime
 RoomDetail и перехода на Friends с возвратом через общую навигацию. Снимок
-содержит **48 native control templates, 29 component instances, 67 mounted
-source paths и 10 label activation areas** из 26 выбранных AST-областей.
+содержит **59 native control templates, 36 component instances, 83 mounted
+source paths и 12 label activation areas** из 33 выбранных AST-областей.
 Это количества исходных шаблонов, а не одновременно видимых элементов.
 
 Каждый файл имеет SHA-256 и Git blob SHA-1 считанных байтов; каждый элемент —
