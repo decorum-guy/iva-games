@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { Language, PublicPlayer } from "./types";
 import { PortalLink } from "./navigation";
 import { ChessVariantArt } from './ChessVariantArt';
+import overdriveWorkshop from '@chess-2/overdrive/art/catalogue.webp';
 
 export const LanguageContext = createContext<{
   lang: Language;
@@ -256,6 +257,9 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
+  if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
+    <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
+  </div>;
   if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra'].includes(kind)) return <ChessVariantArt kind={kind} />;
 
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;

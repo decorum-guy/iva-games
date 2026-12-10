@@ -2,15 +2,16 @@ import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Line, useGLTF } from '@react-three/drei'
-import { Color, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { Color, Group, Mesh, MeshStandardMaterial, PMREMGenerator, Vector3 } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { isInCheck, PIECE_TYPES, type GameEvent, type GameState, type Piece, type PieceType, type Side } from '../core'
 import { fallAngles, planKingFall, rimPose, stepFall, type FallPlayback, type KingFall } from './finale'
 import { activationPulseAt, effectStrengthAt, motionTrails, piecePoseAt, progressAt, sceneTiming, squarePoint, type BoardMotion, type MotionTrail } from './motion'
 import type { BoardTargetKind } from './boardMarkers'
 
-const WHITE = new Color('#eef1eb'), BLUE = new Color('#245b86'), ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
+const ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
 const FRAME_WIDTH = 9.12
-const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.07,point.z] }
+const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.05,point.z] }
 function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) {
   const frame = kind === 'selected' || kind === 'focus'
   const perimeter = kind === 'capture' || kind === 'ability'
@@ -39,21 +40,19 @@ function FigureBody({piece,modelType,selected,active,checked=false,defeated=fals
   const loaded=useGLTF(`/assets/overdrive/models/${modelType}.glb`)
   const root=useRef<Group>(null)
   const {body,surfaces}=useMemo(()=>{
-    const clone=loaded.scene.clone(true)
+    const master=loaded.scene.getObjectByName((piece.side==='white'?'w_':'b_')+modelType)!
+    const clone=master.clone(true)
     const surfaces:{mesh:Mesh;material:MeshStandardMaterial;baseScale:Vector3}[]=[]
     clone.traverse(node=>{
       if(!(node instanceof Mesh)) return
       node.castShadow=true;node.receiveShadow=true
       const original=node.material as MeshStandardMaterial
       const material=original.clone()
-      if(material.name==='ceramic') material.color.copy(piece.side==='white'?WHITE:BLUE)
-      if(material.name==='aluminium' && piece.side==='black') material.color.set('#5b8097')
-      material.transparent=true
       node.material=material
       surfaces.push({mesh:node,material,baseScale:node.scale.clone()})
     })
     return {body:clone,surfaces}
-  },[loaded.scene,piece.side])
+  },[loaded.scene,piece.side,modelType])
   useEffect(()=>()=>{for(const surface of surfaces)surface.material.dispose()},[surfaces])
   useFrame(()=>{
     if(!root.current)return
@@ -70,12 +69,14 @@ function FigureBody({piece,modelType,selected,active,checked=false,defeated=fals
     const showDefeat=defeated&&(!timing||elapsed>=timing.result)
     for(const {mesh,material:m,baseScale} of surfaces){
       m.opacity=pose?.opacity??1
+      const fading=m.opacity<1
+      if(m.transparent!==fading){m.transparent=fading;m.needsUpdate=true}
       m.depthWrite=m.opacity>.98
       if(m.name==='power') {
         m.emissiveIntensity=(showDefeat?.03:powered?1.15:showCheck?.8:selected?.5:.10)+pulse*2
-        if(mesh.name==='power_collar')mesh.scale.copy(baseScale).multiplyScalar(reduced?1:1+pulse*.35)
+        if(mesh.name.endsWith('power_collar'))mesh.scale.copy(baseScale).multiplyScalar(reduced?1:1+pulse*.35)
       }
-      if(m.name==='ceramic'){
+      if(m.name.startsWith('ceramic_')){
         m.emissive.copy(selected||powered||showCheck||pulse>0?ORANGE:BLACK)
         m.emissiveIntensity=(showCheck?.14:selected?.09:powered?.045:0)+pulse*.16
       }
@@ -101,10 +102,10 @@ function Figure(props:FigureProps & {fall:KingFall|null;playback:FallPlayback|nu
     const elapsed=motion?performance.now()-motion.startedAt:0
     const pose=motion?piecePoseAt(motion,piece.id,elapsed,reduced):null
     const point=pose??{...squarePoint(piece.square),lift:0,scale:1,visible:true,presentationType:piece.type}
-    group.current.position.set(point.x,.07+point.lift,point.z)
+    group.current.position.set(point.x,.05+point.lift,point.z)
     group.current.scale.setScalar(point.scale)
     group.current.visible=point.visible
-    if(facing.current)facing.current.rotation.y=point.presentationType==='knight'?(piece.side==='white'?Math.PI/4:-3*Math.PI/4):0
+    if(facing.current)facing.current.rotation.y=point.presentationType==='knight'&&piece.side==='black'?Math.PI:0
     if(!tip.current)return
     if(!fall){
       if(lastAngle.current!==null){
@@ -120,7 +121,7 @@ function Figure(props:FigureProps & {fall:KingFall|null;playback:FallPlayback|nu
     const angles=fallAngles(fall,frame)
     const angle=king?angles.king:angles.neighbour
     if(lastAngle.current===angle)return
-    const offset=rimPose(fall.dx,fall.dz,fall.rim,angle,king?.02*Math.min(1,angle/.08):0)
+    const offset=rimPose(fall.dx,fall.dz,fall.rim,angle,0,king?fall.foot:undefined)
     tip.current.position.set(offset.x,offset.y,offset.z)
     tip.current.quaternion.setFromAxisAngle(axis,angle)
     lastAngle.current=angle
@@ -242,11 +243,45 @@ function Arena(props:Board3DProps) {
     <ActionEffect motion={props.motion} reduced={props.reduced}/>
   </group>
 }
+function WorkshopLighting() {
+  const {gl,scene,size,setDpr}=useThree()
+  useLayoutEffect(()=>{
+    // This local studio gives cobalt glaze and polished steel distinct reflections.
+    const environment=new RoomEnvironment()
+    const generator=new PMREMGenerator(gl)
+    const target=generator.fromScene(environment,.03)
+    scene.environment=target.texture
+    scene.environmentIntensity=.52
+    generator.dispose()
+    environment.dispose()
+    return ()=>{scene.environment=null;target.dispose()}
+  },[gl,scene])
+  useLayoutEffect(()=>{
+    const context=gl.getContext()
+    const viewport=context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array
+    const limit=Math.min(context.getParameter(context.MAX_RENDERBUFFER_SIZE),viewport[0],viewport[1])
+    let media:MediaQueryList
+    const update=()=>{
+      const display=window.devicePixelRatio || 1
+      const area=Math.max(1,size.width*size.height)
+      const budget=Math.max(8_000_000,Math.min(16_000_000,area*display**2))
+      const density=Math.min(Math.max(2,display*1.5),4.5,Math.sqrt(budget/area),limit/size.width,limit/size.height)
+      setDpr(density)
+      media?.removeEventListener('change',update)
+      media=matchMedia(`(resolution: ${display}dppx)`)
+      media.addEventListener('change',update)
+    }
+    update()
+    return ()=>media.removeEventListener('change',update)
+  },[gl,setDpr,size.width,size.height])
+  return null
+}
+
 export default function Board3D(props:Board3DProps) {
-  return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
-    <directionalLight position={[-4,10,5]} intensity={3.1} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.04}/>
-    <directionalLight position={[6,4,-5]} intensity={1.9} color="#b8daee"/>
+  return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={1} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+    <WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
+    <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
+    <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>
   </Canvas>
 }
