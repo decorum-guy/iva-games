@@ -5,7 +5,7 @@ export type Palette = {
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
   inlay?: string
   reflectionIntensity?: number
-  sculptures?: string
+  sculptures?: string | { url: string; units: 'squares' }
   roughness: number
 }
 export type PieceStyle = { color: string; trim: string }
