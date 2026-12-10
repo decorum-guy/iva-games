@@ -121,7 +121,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const master = sculpts && (['watchtower', 'chamfer'].includes(colors.profile) || kind === 2) ? sculpts.get(kind) : null
+      const master = sculpts && (['watchtower', 'chamfer', 'crystal'].includes(colors.profile) || kind === 2) ? sculpts.get(kind) : null
       const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
@@ -214,6 +214,18 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       for (const at of p.targets ?? []) {
         if (p.cells[at].piece) brackets(at, colors.target, .042)
         else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+      }
+      for (const [a,b] of p.links ?? []) {
+        const start = world(a), end = world(b), dx=end.x-start.x, dz=end.z-start.z
+        const length = Math.hypot(dx,dz)-.60
+        if(length<=0)continue
+        for(const [color,width,height] of [['#282637',.095,.048],[colors.signal,.052,.050]] as const) {
+          const thread=new T.Mesh(panel,ink(color,1))
+          thread.position.set((start.x+end.x)/2,height,(start.z+end.z)/2)
+          thread.rotation.set(-Math.PI/2,0,-Math.atan2(dz,dx))
+          thread.scale.set(length/.96,width/.96,1)
+          marks.add(thread)
+        }
       }
       const newPosition = p.cells.map(c => c.piece ?? 0).join(',')
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
