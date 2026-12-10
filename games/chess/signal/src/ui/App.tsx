@@ -1,4 +1,4 @@
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
 import { guide } from './rules'
@@ -141,6 +141,7 @@ export function App() {
       initial.current || savedSession() ? null : 'new',
     ),
     [modal, setModal] = useState<'rules' | 'history' | 'replace' | 'resign' | null>(null)
+  useChessCameraOpening(menu === null)
   const [selected, setSelected] = useState<number | null>(null),
     [promotion, setPromotion] = useState<Move[] | null>(null),
     [showNetwork, setShowNetwork] = useState(true),

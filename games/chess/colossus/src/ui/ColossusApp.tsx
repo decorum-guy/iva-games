@@ -1,4 +1,4 @@
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { eclipseAnnounced } from '../core/eclipse';
 import { Component,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import type { ReactNode } from 'react';
@@ -235,6 +235,7 @@ export default function ColossusApp(){
      {currentUnit.burn&&<small className="queen-reach">{lang==='ru'?`Ожог · ещё ${currentUnit.burn} отв. По 1 урону перед атакой. «Перевязка» снимает ожог.`:`Burn · ${currentUnit.burn} responses left. Take 1 damage before the attack. Bandage clears burn.`}</small>}
    </div>
  </details>;
+  useChessCameraOpening(setup)
  const board=<SceneBoundary key={prefs.view} fallback={<><div className="scene-fallback-note" role="status">{c.fallback3d}</div><Board2D {...boardProps}/></>}>{prefs.view==='3d'?<Board3D {...boardProps}/>:<Board2D {...boardProps}/>}</SceneBoundary>;
 
  return <div className={'colossus-app '+(prefs.reduced?'reduce-motion ':'')+(setup?'':'in-battle ')+'theme-'+prefs.theme} data-game="colossus" onPointerDownCapture={setup?undefined:unlockSounds} onKeyDownCapture={setup?undefined:unlockSounds}>

@@ -1,4 +1,4 @@
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
@@ -38,14 +38,13 @@ const cabinet = new Cabinet();
 const preview = createInitialState();
 const noEvents: readonly GameEvent[] = [];
 const PREFS_KEY = 'remorse-settings-v1';
-const defaults: Settings = { locale: 'ru', board: '3d', camera: 'studio', quality: 'auto', autoFlip: false, reduce: false, sound: true, volume: .65 };
+const defaults: Settings = { locale: 'ru', board: '3d', quality: 'auto', autoFlip: false, reduce: false, sound: true, volume: .65 };
 
 function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings>;
     return {
       locale: saved.locale === 'en' ? 'en' : 'ru', board: saved.board === '2d' ? '2d' : '3d',
-      camera: saved.camera === 'tactical' || saved.camera === 'top' ? saved.camera : 'studio',
       quality: saved.quality === 'high' || saved.quality === 'low' ? saved.quality : 'auto',
       autoFlip: saved.autoFlip === true, reduce: saved.reduce === true, sound: saved.sound !== false,
       volume: typeof saved.volume === 'number' && Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : defaults.volume,
@@ -86,6 +85,7 @@ export function App() {
   const t = useMemo(() => translator(settings.locale), [settings.locale]);
   const nt = (key: Parameters<typeof onlineText>[1]) => onlineText(settings.locale, key);
   const { view, learning, game } = snap;
+  useChessCameraOpening(view)
   const online = view === 'online';
   const lesson = view === 'learn' ? learning : null;
   const session = online ? snap.remoteGame : view === 'game' ? game : lesson?.session ?? null;
@@ -313,7 +313,7 @@ export function App() {
     if (fields.volume !== undefined) setAudioVolume(fields.volume);
     if (fields.sound === true) void unlockAudio();
     if (fields.sound === false) muteAudio();
-    if (fields.camera !== undefined || fields.board !== undefined || fields.reduce !== undefined) skipRoyal();
+    if (fields.board !== undefined || fields.reduce !== undefined) skipRoyal();
     if (fields.board === '3d') setGraphicsFailed(false);
     setSettings(current => ({ ...current, ...fields }));
   }
@@ -477,7 +477,7 @@ export function App() {
           captures={captures} advantage={farSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <Board t={t} state={boardPosition} marks={marks} events={boardEvents} flipped={reversed}
-          flat={flat} reducedMotion={reduced} camera={settings.camera} low={low}
+          flat={flat} reducedMotion={reduced} low={low}
           canMove={canInput}
           focus={tutorialFocus}
           royal={royal ?? undefined}
@@ -500,10 +500,7 @@ export function App() {
           </div>
           <button type="button" className="icon-button" data-testid="flip" title={t('settings.flip')}
             aria-label={t('settings.flip')} onClick={() => { skipRoyal(); setFlip(value => !value); }}><Icon name="flip" /></button>
-          {!flat && <ChessCameraControl ru={settings.locale === "ru"} />}
-          <button type="button" className="icon-button camera-toggle" aria-label={t('settings.camera')} title={t('settings.camera')}
-            onClick={() => changeSettings({ camera: settings.camera === 'studio' ? 'tactical' : settings.camera === 'tactical' ? 'top' : 'studio' })}
-            disabled={flat}><Icon name="camera" /></button>
+          {!flat && <ChessCameraControl ru={settings.locale === "ru"} onChoose={skipRoyal} />}
         </div>
       </div>
 
@@ -646,7 +643,7 @@ export function App() {
     {modal?.kind === 'profile' && <ProfileDialog t={t} locale={settings.locale} profile={snap.profile} ledger={snap.ledger} onClose={close} />}
     {modal?.kind === 'saves' && <SavesDialog t={t} locale={settings.locale} matches={snap.matches} busy={!snap.ready || Boolean(snap.storageProblem) || snap.busy} onClose={close} onOpen={resumeGame} />}
     {modal?.kind === 'capture' && <CaptureDialog t={t} locale={settings.locale} captures={captures} side={modal.side} onClose={close} />}
-    {modal?.kind === 'settings' && <SettingsDialog t={t} settings={settings} onClose={close} onChange={changeSettings}
+    {modal?.kind === 'settings' && <SettingsDialog t={t} settings={settings} onCameraChange={skipRoyal} onClose={close} onChange={changeSettings}
       exportFile={session && !lesson ? download : undefined} importFile={file => { close(); void cabinet.loadFile(file); }}
       level={config?.level ?? undefined} changeLevel={mode === 'practice' && canInput && !boosted ? level => { void cabinet.edit(level); } : undefined} />}
     {modal?.kind === 'repeat' && lesson && <Dialog title={t('tutorial.repeat')} closeLabel={t('nav.close')} onClose={close}>

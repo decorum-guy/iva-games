@@ -1,4 +1,4 @@
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { OverdriveRules } from './Rules'
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -318,6 +318,7 @@ export function OverdriveApp() {
     return []
   }),[recentEvents])
   const boardProps={state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  useChessCameraOpening(panel === 'setup')
   const focusableBoard=<Board2D {...boardProps} language={language}/>
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}

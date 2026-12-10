@@ -317,13 +317,13 @@ function SculptedUnit({
     </group>
   );
 }
-function CameraFit({ flipped, preview }: Pick<BoardProps, "flipped" | "preview">) {
+function CameraFit({ flipped }: Pick<BoardProps, "flipped">) {
   const { camera, size, invalidate } = useThree();
   const side = useChessCameraSide();
   useLayoutEffect(() => {
-    frameBoardCamera(camera, size.width, size.height, flipped, preview, side);
+    frameBoardCamera(camera, size.width, size.height, flipped, side);
     invalidate();
-  }, [camera, size, flipped, preview, side, invalidate]);
+  }, [camera, size, flipped, side, invalidate]);
   return null;
 }
 function EdgeLabel({
@@ -573,7 +573,7 @@ interface BoardMarks {
 function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
-      <CameraFit flipped={props.flipped} preview={props.preview} />
+      <CameraFit flipped={props.flipped} />
       <color attach="background" args={["#ccc2d4"]} />
       <ambientLight intensity={1.25} />
       <directionalLight

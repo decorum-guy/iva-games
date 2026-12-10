@@ -1,4 +1,4 @@
-import { cameraYaw } from '@iva-games/chess-table/camera-geometry'
+import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry'
 import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import {
   Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
@@ -47,11 +47,9 @@ class GraphicsBoundary extends Component<{ children: ReactNode; onFailure?: () =
 
 const emptyEvents: readonly GameEvent[] = []
 const emptyMarks: readonly SceneMark[] = []
-const toRadians = Math.PI / 180
 
-function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit }: {
+function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
   flipped: boolean
-  preset: NonNullable<BoardSceneProps['camera']>
   reduced: boolean
   focus?: SceneFocus
   royal?: RoyalCue
@@ -62,8 +60,8 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
   const size = useThree(state => state.size)
   const invalidate = useThree(state => state.invalidate)
   const mobile = size.width / CAMERA_OVERSCAN < 515
-  const height = (preset === 'top' ? 89.98 : preset === 'tactical' ? 75 : mobile ? 67 : 62) * toRadians
   const side = useChessCameraSide()
+  const height = cameraPitch(side, mobile)
   const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
   const rig = useRef<CameraRig | null>(null)
   const aspect = size.width / Math.max(1, size.height)
@@ -85,7 +83,7 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
 
   useLayoutEffect(() => {
     const target: CameraRig = {
-      elevation: height, yaw, fov: preset === 'top' ? 26 : 35,
+      elevation: height, yaw, fov: 35,
       focusAmount: focus && !reduced ? 1 : 0,
       focusPoint: focus ? squarePoint(focus.square) : rig.current?.focusPoint ?? [0, 0],
     }
@@ -106,7 +104,7 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
     onOrbit(Boolean(change.current?.orbitFrom))
     apply(rig.current, change.current?.orbitFrom ? applied.current ?? undefined : undefined)
     invalidate()
-  }, [aspect, camera, height, yaw, invalidate, mobile, onOrbit, preset, reduced, focus?.square, focus?.key])
+  }, [aspect, camera, height, yaw, invalidate, mobile, onOrbit, reduced, focus?.square, focus?.key])
 
   useLayoutEffect(() => {
     if (!royal && !promotion && lastRoyal.current && !change.current && !reduced) {
@@ -324,7 +322,7 @@ interface PointerOrigin {
 
 export default function BoardScene({
   pieces, marks = emptyMarks, events = emptyEvents, flipped = false,
-  camera = 'studio', quality, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
+  quality, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
   focus, royal, promotion, onSquare, onDragSquare, onFailure, onReady: onLoaded, loadingLabel,
 }: BoardSceneProps) {
   const reduced = useReducedMotion(reducedMotion, followSystemMotion)
@@ -438,7 +436,7 @@ export default function BoardScene({
           shadows={low ? false : 'percentage'}
           onCreated={state => { scene.current = state; state.gl.toneMappingExposure = .97 }}
         >
-          <Viewpoint key={cameraResetKey} flipped={flipped} preset={camera} reduced={reduced} focus={activeFocus} royal={royal} promotion={promotion} onOrbit={onOrbit} />
+          <Viewpoint key={cameraResetKey} flipped={flipped} reduced={reduced} focus={activeFocus} royal={royal} promotion={promotion} onOrbit={onOrbit} />
           <ContextLifecycle onFailure={onFailure} />
           <Lighting low={low} royal={royal} />
           <RoyalEffects cue={royal} promotion={promotion} low={low} reduced={reduced} />

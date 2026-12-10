@@ -1,3 +1,4 @@
+import { marbleProjection } from './marbleProjection'
 import { expect, test } from './fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { createPosition } from '../../src/core'
@@ -19,27 +20,17 @@ async function readyCanvas(page: Page) {
   return surface(page).locator('canvas')
 }
 
-async function topCamera(page: Page) {
+async function frontCamera(page: Page) {
   await page.getByTestId('settings').click()
-  await page.getByRole('dialog').getByRole('combobox', { name: /^(Камера|Camera)$/ }).selectOption('top')
+  await page.getByRole('dialog').getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('front')
   await page.getByTestId('dialog-close').click()
-  await page.getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('front')
 }
-
-// The top-view marble slab is 9.55 cells wide. Use square centers so pointer and
-// touch events go through the actual rendered board and the normal picking path.
 async function cellCenter(canvas: Locator, square: string, flipped = false) {
-  await canvas.scrollIntoViewIfNeeded()
   const box = await canvas.evaluate(element => {
     const rect = element.closest('[data-renderer="3d"]')!.getBoundingClientRect()
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
   })
-  const cell = Math.min(box.width, box.height) / 10
-  const orientation = flipped ? -1 : 1
-  return {
-    x: box.x + box.width / 2 + (square.charCodeAt(0) - 100.5) * cell * orientation,
-    y: box.y + box.height / 2 + (4.5 - Number(square[1])) * cell * orientation,
-  }
+  return marbleProjection(box, 'front', flipped)(square)
 }
 
 test.use({ reducedMotion: 'reduce' })
@@ -79,7 +70,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   await page.goto('/remorse/')
   const canvas = await readyCanvas(page)
   await startHotseat(page)
-  await topCamera(page)
+  await frontCamera(page)
   await expect(canvas).toBeVisible()
   const game = page.getByTestId('playfield')
   const id = (await game.getAttribute('data-game-id'))!

@@ -14,13 +14,15 @@ describe('playing views', () => {
             const p = new Vector3(x, y, z).project(camera)
             return [p.x * width / 2, p.y * height / 2]
           }
+          const pitch = Math.asin(camera.position.clone().sub(new Vector3(0, .16, 0)).normalize().y) * 180 / Math.PI
+          expect(pitch).toBeCloseTo((side === 'front' ? 51 : 48) + (width < 500 ? 2 : 0))
           const origin = pixel(0, 0, 0), sign = flipped ? -1 : 1
           expect(Math.abs(origin[0])).toBeLessThan(.01)
           expect(Math.abs(origin[1])).toBeLessThan(height * .025)
           const right = pixel(sign, 0, 0), near = pixel(0, 0, sign)
           const rankDepth = Math.hypot(near[0], near[1] - origin[1]) / Math.hypot(right[0], right[1] - origin[1])
-          expect(rankDepth).toBeGreaterThan(.87)
-          expect(rankDepth).toBeLessThan(.95)
+          expect(rankDepth).toBeGreaterThan(.73)
+          expect(rankDepth).toBeLessThan(.85)
           expect(right[0]).toBeGreaterThan(0)
           leans.push(-near[0] / camera.zoom)
           for (const x of [-1, 1]) for (const z of [-1, 1]) {

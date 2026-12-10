@@ -5,7 +5,11 @@ export type CameraSide = typeof cameraSides[number]
 export const defaultCameraSide: CameraSide = 'right'
 
 const radians = Math.PI / 180
-export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 6, 'far-right': 14 })[side] * radians
+export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 8, 'far-right': 16 })[side] * radians
+
+// The lower two positions match the side profile seen in the published Chorus and Colossus sets.
+export const cameraPitch = (side: CameraSide, compact: boolean) =>
+  ((side === 'front' ? 51 : 48) + (compact ? 2 : 0)) * radians
 
 /** One world unit has the same pixel scale on both axes. Pitch alone gives the ranks depth. */
 export function fitChessCamera(
@@ -14,7 +18,7 @@ export function fitChessCamera(
 ) {
   if (width <= 0 || height <= 0) return
   const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
-  const pitch = (width < 500 ? 65 : 62) * radians
+  const pitch = cameraPitch(side, width < 500)
   const rise = Math.sin(pitch), run = Math.cos(pitch)
   const aim = .16, reach = 18
   camera.position.set(reach * run * Math.sin(yaw), aim + reach * rise, reach * run * Math.cos(yaw))

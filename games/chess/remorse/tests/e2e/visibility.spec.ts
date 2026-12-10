@@ -1,3 +1,4 @@
+import { marbleProjection } from './marbleProjection'
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import { createPosition } from '../../src/core'
@@ -26,8 +27,7 @@ async function ink(page: Page, png: Buffer, capture = false) {
 }
 async function openPosition(page: Page, flat: boolean) {
   await page.addInitScript(flat => {
-    localStorage.setItem('iva-chess.camera-side.v1', 'front')
-    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: flat ? '2d' : '3d', camera: 'top', locale: 'en', sound: false, reducedMotion: true }))
+    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: flat ? '2d' : '3d', locale: 'en', sound: false, reducedMotion: true }))
   }, flat)
   await page.goto('/remorse/')
   const root = createPosition({ pieces: [
@@ -83,15 +83,16 @@ test('3D disks and capture rings survive real rendering at desktop and 390px', a
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await page.waitForTimeout(350)
-    const box = (await scene.boundingBox())!, unit = Math.min(box.width, box.height) / 10
-    const point = (square: string) => ({ x: box.x + box.width / 2 + (square.charCodeAt(0) - 100.5) * unit,
-      y: box.y + box.height / 2 + (4.5 - Number(square[1])) * unit })
+    const box = (await scene.boundingBox())!
+    const point = marbleProjection(box, 'right')
     if (width === 1440) { const from = point('d4'); await page.mouse.click(from.x, from.y) }
     await expect(page.getByTestId('inspector')).toHaveAttribute('data-selected', 'd4')
     await page.waitForTimeout(150)
     for (const square of ['d2', 'd3', 'c5', 'e4']) {
-      const p = point(square)
-      await assertInk(page, await page.screenshot({ clip: { x: p.x - unit * .49, y: p.y - unit * .49, width: unit * .98, height: unit * .98 } }), square === 'c5' || square === 'e4')
+      const corners = [-.48, .48].flatMap(x => [-.48, .48].map(z => point(square, x, z)))
+      const xs = corners.map(p => p.x), ys = corners.map(p => p.y)
+      const clip = {x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys)}
+      await assertInk(page, await page.screenshot({ clip }), square === 'c5' || square === 'e4')
     }
     await page.screenshot({ path: info.outputPath('visible-marble-' + width + '.png') })
   }

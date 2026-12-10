@@ -36,11 +36,11 @@ try {
       const shot=part=>p.screenshot({path:directory+game+'-'+label+'-'+part+'.png'})
       const angle=p.getByRole('combobox',{name:'Ракурс доски'})
       assert.equal(await angle.inputValue(),'right')
-      await shot('army3d')
-      await angle.selectOption('front'); await shot('army-front')
-      await angle.selectOption('far-right'); await shot('army-far-right')
-      await button(p,'Развернуть доску').click(); await shot('army-opposite')
-      await angle.selectOption('right'); await button(p,'Развернуть доску').click()
+      const flip=()=>button(p,'Развернуть доску').click()
+      for(const [side,white,black] of [['right','army3d','army-right-opposite'],['front','army-front','army-front-opposite'],['far-right','army-far-right','army-opposite']]) {
+        await angle.selectOption(side); await shot(white)
+        await flip(); await shot(black); await flip()
+      }
       await button(p,'2D').click()
       await p.locator('.ct-grid img').evaluateAll(async images=>{await Promise.all(images.map(i=>i.decode())); if(images.length!==32)throw Error('army')})
       await shot('army2d')
@@ -53,7 +53,9 @@ try {
       await p.locator('[data-square='+from+']').click()
       await p.locator('[data-square='+to+'] i').waitFor()
       await shot('target2d')
-      await button(p,'3D').click();await canvas.waitFor();await shot('target3d')
+      await button(p,'3D').click();await canvas.waitFor()
+      await angle.selectOption({laptop:'front',retina:'right',phone:'far-right'}[label])
+      await shot('target3d')
       await button(p,'Развернуть доску').click()
       const flipped=game!=='impostor'
       await tap(p,to,flipped,game==='market'?.26:.02)
