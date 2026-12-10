@@ -175,8 +175,19 @@ for (const g of all) {
     for(const [i,a] of fools.slice(1).entries()) {
       const p=i%2===0?b:w
       await expect(p.locator('.ct-panel h2')).toHaveText(i%2===0?'Ход · Чёрные':'Ход · Белые')
-      if(i===1){ await p.reload(); await expect(p.locator('.ct-panel h2')).toHaveText('Ход · Белые') }
+      if (i === 1) {
+        await guest.setOffline(true)
+        await b.goto('about:blank')
+        await p.reload()
+        await expect(p.locator('.ct-panel h2')).toHaveText('Ход · Белые')
+      }
       await input(p,a)
+      if (i === 1) {
+        await guest.setOffline(false)
+        await b.goto(link)
+        await expect(b.locator('.ct-panel h2')).toHaveText('Ход · Чёрные')
+        await expect(cell(b,'g4')).toHaveAttribute('aria-label', /Белые, пешка/)
+      }
     }
     for(const p of [w,b]) await expect(p.locator('.ct-panel h2')).toHaveText('Чёрные победили · Мат')
     await btn(w,'Реванш').click(); await btn(b,'Реванш').click()

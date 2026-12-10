@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 30
     env:
       VARIANT_E2E_BASE_URL: https://chess.iva-games.pro
+      MATCH_E2E_URL: https://chess.iva-games.pro
       VEIL_E2E_URL: https://chess.iva-games.pro
       SYNCHRO_E2E_URL: https://chess.iva-games.pro
       PARADOX_E2E_URL: https://chess.iva-games.pro
@@ -65,4 +66,5 @@ jobs:
             public_check "$game" npm run test:e2e --workspace "@chess-2/$game"
           done
           public_check echo npm run echo:e2e
+          public_check market-seam-impostor npx playwright test --config packages/chess-match/playwright.config.ts --grep invitation
           test "$failures" -eq 0
