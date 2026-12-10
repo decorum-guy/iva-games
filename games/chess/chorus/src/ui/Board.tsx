@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -18,7 +19,7 @@ const terracotta: Record<string, string> = {
 const models: typeof sculptureIndex.models = import.meta.env.CHORUS_MODELS;
 function modelUrl(kind: keyof typeof models) {
   const entry = models[kind];
-  return "/assets/chorus/models/" + entry.file + "?v=" + entry.sha256.slice(0, 12);
+  return chessArtUrl("/assets/chorus/models/" + entry.file);
 }
 for (const type of ["P", "N", "B", "R", "Q", "K"] as const) useGLTF.preload(modelUrl(type));
 function LoadingModels({ language }: { language: Language }) {

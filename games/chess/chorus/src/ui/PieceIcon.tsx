@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import type { PieceType, Side } from "../core";
 export function PieceIcon({
   type,
@@ -11,7 +12,7 @@ export function PieceIcon({
   return (
     <img
       className={"piece-icon " + side + (small ? " small" : "")}
-      src={"/assets/chorus/portraits/" + (side === "white" ? "w-" : "b-") + type + ".webp"}
+      src={chessArtUrl("/assets/chorus/portraits/" + (side === "white" ? "w-" : "b-") + type + ".webp")}
       alt=""
       draggable={false}
     />

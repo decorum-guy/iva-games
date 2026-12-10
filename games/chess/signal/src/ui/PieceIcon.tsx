@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import type { Kind, Side } from '../core'
 export const pieceNames = {
   ru: {
@@ -32,7 +33,7 @@ export function PieceIcon({
       aria-hidden="true"
       className={`piece-icon ${color} ${connected ? 'connected' : 'disconnected'}`}
     >
-      <image href={'/assets/signal/atelier/' + (color === 'white' ? 'w-' : 'b-') + kind + '.webp'}
+      <image href={chessArtUrl('/assets/signal/atelier/' + (color === 'white' ? 'w-' : 'b-') + kind + '.webp')}
         x="0" y="-1" width="64" height="62" />
       <path
         d={connected ? 'M21 59h22' : 'M21 59h7m8 0h7'}
