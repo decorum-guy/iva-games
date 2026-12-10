@@ -1,4 +1,8 @@
 {
+  "workshop": {
+    "builder": "sculpt.py",
+    "front": "2026-12-10-revision/01-front.png"
+  },
   "front": "01-master-front.png",
   "side": "02-side-and-high.png",
   "high": "02-side-and-high.png",

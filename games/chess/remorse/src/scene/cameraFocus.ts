@@ -1,3 +1,4 @@
+import { cameraHeights, cameraPitch } from '@iva-games/chess-table/camera-geometry'
 import { Vector3 } from 'three'
 
 export const CAMERA_TRAVEL_MS = 850
@@ -58,12 +59,42 @@ function travelProgress(elapsedMs: number) {
   return (1 - Math.cos(Math.PI * clamp(elapsedMs / CAMERA_TRAVEL_MS))) / 2;
 }
 
-/** Fit the two endpoints once per viewport, then orbit without fitting to diagonal corners. */
-export function frameCameraOrbit(rig: CameraRig, from: CameraFrame, to: CameraFrame, elapsedMs: number): CameraFrame {
-  const progress = travelProgress(elapsedMs);
-  const target = from.target.clone().lerp(to.target, progress);
-  const distance = from.distance + (to.distance - from.distance) * progress;
-  return { position: target.clone().addScaledVector(viewDirection(rig), distance), target, distance };
+/** Visible distance to each edge in units of half the normal board viewport. */
+export interface OrbitAperture {
+  aspect: number
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Use the original orbit radius while it fits. If the physical display cuts
+ * into the oversized canvas, back off only as far as the board actually needs. */
+export function frameCameraOrbit(
+  rig: CameraRig, from: CameraFrame, to: CameraFrame, elapsedMs: number, aperture?: OrbitAperture,
+): CameraFrame {
+  const progress = travelProgress(elapsedMs)
+  const target = from.target.clone().lerp(to.target, progress)
+  const view = viewDirection(rig)
+  let distance = from.distance + (to.distance - from.distance) * progress
+  if (aperture && rig.focusAmount === 0) {
+    const right = up.clone().cross(view).normalize()
+    const above = view.clone().cross(right)
+    const tan = Math.tan(rig.fov * radians / 2)
+    let required = 0
+    for (const vertex of BOARD_FRAMING_POINTS) {
+      const offset = new Vector3(...vertex).sub(target)
+      const x = offset.dot(right), y = offset.dot(above), depth = offset.dot(view)
+      const horizontal = Math.abs(x) / (tan * aperture.aspect * (x < 0 ? aperture.left : aperture.right))
+      const vertical = Math.abs(y) / (tan * (y < 0 ? aperture.bottom : aperture.top))
+      required = Math.max(required, depth + horizontal, depth + vertical)
+    }
+    // A soft maximum starts and finishes the correction without a velocity kink.
+    const blend = .10, delta = required - distance
+    if (delta >= blend) distance = required
+    else if (delta > -blend) distance += (delta + blend) ** 2 / (4 * blend)
+  }
+  return { position: target.clone().addScaledVector(view, distance), target, distance }
 }
 
 function fitFrame(points: readonly Point3[], origin: Vector3, view: Vector3, fov: number, aspect: number, room: number): CameraFrame {
@@ -92,7 +123,18 @@ function fitFrame(points: readonly Point3[], origin: Vector3, view: Vector3, fov
 /** Framing follows the existing orientation: teaching focus never adds a turn. */
 export function frameCamera(rig: CameraRig, aspect: number, compact: boolean): CameraFrame {
   const view = viewDirection(rig)
-  const overview = fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, view, rig.fov, aspect, compact ? .986 : .968)
+  const room = compact ? .986 : .968
+  const fitted = fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, view, rig.fov, aspect, room)
+  let overview = fitted
+  // Use the same framing radius for all three player views. The orbit
+  // then keeps its radius while each rank retains its natural perspective.
+  if (rig.elevation >= cameraPitch('low') && rig.elevation <= cameraPitch('high')) {
+    const radius = Math.max(overview.distance, ...cameraHeights.map(height => {
+      const direction = viewDirection({ ...rig, elevation: cameraPitch(height) })
+      return fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, direction, rig.fov, aspect, room).distance
+    }))
+    overview = { ...fitted, distance: radius, position: fitted.target.clone().addScaledVector(view, radius) }
+  }
   const amount = clamp(rig.focusAmount)
   if (amount === 0) return overview
   const [x, z] = rig.focusPoint

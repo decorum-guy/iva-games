@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { file, King, name, opposite, Pawn, Rook, sign } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { colorName } from '@iva-games/chess-table/controls'
@@ -36,6 +37,18 @@ export function endText(r: Result, t: L10n) {
   }
   return (r.winner ? colorName(r.winner, t) + t(' победили',' win') : t('Ничья','Draw')) + ' · ' + reasons[r.reason]
 }
+export function SeamPreview({ from, rows, t }: { from: number; rows: Map<number, Set<boolean>>; t: L10n }) {
+  return <div className="match-sitter">
+    {t('Новый шов','New seam')} · {Array.from(rows, ([row, checks]) => {
+      const to = name(row * 8 + file(from))
+      let label = to + ' → a' + (row + 1) + ' ↔ h' + (row + 1)
+      if (checks.has(true)) label += checks.has(false)
+        ? t(' (шах зависит от превращения)',' (check depends on promotion)') : t(' (шах)',' (check)')
+      return label
+    }).join(' · ')}
+  </div>
+}
+
 export function Mechanic({ v, viewer, t, ru }: { v: View; viewer: Side; t: L10n; ru: boolean }) {
   const d = v.special
   if (d.game === 'market') return <div className="match-market">
@@ -75,7 +88,7 @@ export function RulePanel({ game,t }: {game:Game;t:L10n}) {
     <p>{t('Белые начинают. Мат приносит победу. Обычные взятия, рокировка, взятие на проходе и выбор при превращении доступны. Пат, третье повторение, 50 ходов каждой стороны без взятия и хода пешкой или соглашение дают ничью.','White starts. Checkmate wins. Ordinary captures, castling, en passant and promotion choices apply. Stalemate, threefold repetition, 100 plies without a capture or pawn move, or agreement draw the game.')}</p>
     <details className="ct-details match-company"><summary>{t('История и фигуры','Story and pieces')}</summary>
       <p>{t(stories[game][0],stories[game][1])}</p>
-      <img className="match-cast" src={'/assets/'+game+'/cast.webp'} alt={t('Шесть фигур по порядку списка','Six figures in the order listed below')}/>
+      <img className="match-cast" src={chessArtUrl('/assets/'+game+'/cast.webp')} alt={t('Шесть фигур по порядку списка','Six figures in the order listed below')}/>
       <dl>{objects[game].map(([ru,en],i)=><div key={en}><dt><img src={imageUrl(themes[game],i+1)} alt=""/>{t(['Пешка','Конь','Слон','Ладья','Ферзь','Король'][i],['Pawn','Knight','Bishop','Rook','Queen','King'][i])}</dt><dd>{t(ru,en)}</dd></div>)}</dl>
     </details>
     <a className="ct-text" href={'https://github.com/decorum-guy/iva-games/blob/main/docs/ideas/' + book} target="_blank" rel="noreferrer">{t('Полные правила и позиции','Full rulebook and studies')}</a></>

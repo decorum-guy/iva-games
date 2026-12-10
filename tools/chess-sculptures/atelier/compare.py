@@ -27,6 +27,8 @@ def align_reference():
     # Keep one photographic scale for all six ranks, exactly the scale of the
     # imported GLB on the row underneath. Centre the foot, including on knights.
     config=json.loads((art/'studies.json').read_text())
+    if config.get('workshop'):
+        return art/'references'/config['workshop']['front']
     source=views.parent/'front'
     kinds=('pawn','knight','bishop','rook','queen','king')
     master=Image.open(source/'king.png').height
@@ -53,4 +55,9 @@ def align_reference():
     return path
 
 plate([(names[game]+' · исходный рисунок в масштабе моделей',align_reference()),('Экспортированный игровой GLB · тот же масштаб',views/'front.webp')],'comparison.webp')
-plate([('Спереди',views/'front.webp'),('Справа',views/'side.webp'),('Сзади',views/'back.webp'),('В игровом ракурсе',views/'high.webp')],'model-views.webp')
+angles=[('Спереди',views/'front.webp'),
+        ('Со стороны раструба' if game == 'echo' else 'Справа',views/'side.webp')]
+if game == 'echo':
+    angles.append(('Со стороны морды коня',views/'opposite.webp'))
+angles.extend([('Сзади',views/'back.webp'),('В игровом ракурсе',views/'high.webp')])
+plate(angles,'model-views.webp')

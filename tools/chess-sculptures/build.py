@@ -19,13 +19,62 @@ import json
 game=HERE.parents[1]/"games"/"chess"/args.game
 art=game/"art"
 icons=game/"public"/"assets"/args.game/"sculpted-v1"
+# Hand-sculpted clockwork has its own measured source and photograph setup.
+if args.game=="synchro":
+    import shutil
+    import subprocess
+    studio=HERE.parents[1]/".qa"/"clockwork"/"studio"
+    def clock_job(script, *arguments):
+        subprocess.run([bpy.app.binary_path,"-b","-t","4","--python-exit-code","1","-P",
+                        str(art/script),"--",*map(str,arguments)],check=True)
+    if args.only in ("models","all"):
+        clock_job("sculpt-clockwork.py","--output",art/"pieces.glb")
+    if args.only in ("studio","all"):
+        clock_job("photograph-clockwork.py","--output",studio)
+        shutil.copyfile(studio/"front.webp",art/"studio.webp")
+    if args.only in ("icons","all"):
+        clock_job("photograph-clockwork.py","--portraits","--output",icons)
+    sys.exit(0)
+if args.game == 'paradox':
+    # This set was recut from the archived elevations. Keep the existing
+    # build entry points tied to the same solids and material as the game.
+    import runpy
+    from shutil import copyfile
+    studio=HERE.parents[1]/'.qa'/'paradox-workshop'
+    if args.only in ('models','all'):
+        sys.argv=['blender','--','--blend',str(art/'paradox.blend')]
+        runpy.run_path(str(art/'sculpt.py'),run_name='__main__')
+    if args.only in ('studio','all'):
+        sys.argv=['blender','--','--output',str(studio)]
+        runpy.run_path(str(art/'photograph.py'),run_name='__main__')
+        copyfile(studio/'front.webp',art/'studio.webp')
+    if args.only in ('icons','all'):
+        sys.argv=['blender','--','--portraits','--output',str(icons)]
+        runpy.run_path(str(art/'photograph.py'),run_name='__main__')
+    sys.exit(0)
+
 art.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 profile=art/"studies.json"
 sculpted=profile.is_file()
 if sculpted:
-    from atelier.finish import make_models
     config=json.loads(profile.read_text())
+    if config.get("workshop"):
+        import runpy
+        import shutil
+        def run(path, arguments):
+            sys.argv=[str(path), "--", *map(str,arguments)]
+            runpy.run_path(str(path),run_name="__main__")
+        if args.only in ("models","all"):
+            run(art/config["workshop"]["builder"],[])
+        if args.only in ("studio","all"):
+            views=HERE.parents[1]/".qa"/"atelier"/args.game/"views"
+            run(art/"photograph.py",["--output",views])
+            shutil.copyfile(views/"front.webp",art/"studio.webp")
+        if args.only in ("icons","all"):
+            run(art/"photograph.py",["--output",icons,"--portraits"])
+        raise SystemExit(0)
+    from atelier.finish import make_models
     pieces=make_models(args.game,config,HERE.parents[1])
     backdrop=config["backdrop"]
 else:

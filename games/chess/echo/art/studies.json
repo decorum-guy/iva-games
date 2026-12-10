@@ -1,4 +1,8 @@
 {
+  "workshop": {
+    "builder": "refine.py",
+    "front": "01-master-front.png"
+  },
   "front": "01-master-front.png",
   "side": "02-side-and-high.png",
   "high": "02-side-and-high.png",

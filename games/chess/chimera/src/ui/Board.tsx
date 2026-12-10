@@ -1,22 +1,25 @@
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
-import { Component, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import {
   CanvasTexture,
-  ExtrudeGeometry,
+  Mesh, Object3D, PMREMGenerator,
   Plane,
   Vector3,
   type Ray,
   Group,
-  Shape,
+
   SRGBColorSpace,
-  Vector2,
+
 } from "three";
 import { file, inCheck, kingSquare, rank, squareName, unitName } from "../core";
-import type { Kind, State, Unit } from "../core";
-import { frameBoardCamera } from "./boardCamera";
-import { PieceIcon } from "./PieceIcon";
+import type { State, Unit } from "../core";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { PieceIcon, roleName } from "./PieceIcon";
 export interface BoardProps {
   state: State;
   selected: number | null;
@@ -26,218 +29,39 @@ export interface BoardProps {
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
-  preview?: boolean;
   reduced: boolean;
   lang: "ru" | "en";
 }
-const profiles: [number, number][] = [
-  [0.0, 0],
-  [0.27, 0],
-  [0.31, 0.04],
-  [0.31, 0.1],
-  [0.26, 0.14],
-  [0.23, 0.18],
-  [0.15, 0.27],
-  [0.12, 0.39],
-  [0.17, 0.47],
-  [0.22, 0.5],
-];
-const horse = new Shape();
-horse.moveTo(-0.19, 0);
-horse.lineTo(-0.13, 0.3);
-horse.lineTo(0.03, 0.55);
-horse.lineTo(-0.12, 0.5);
-horse.lineTo(-0.22, 0.33);
-horse.lineTo(-0.31, 0.38);
-horse.lineTo(-0.28, 0.58);
-horse.lineTo(-0.05, 0.77);
-horse.lineTo(-0.04, 0.9);
-horse.lineTo(0.08, 0.79);
-horse.bezierCurveTo(0.37, 0.72, 0.31, 0.33, 0.22, 0);
-horse.closePath();
-const horseGeometry = new ExtrudeGeometry(horse, {
-  depth: 0.15,
-  bevelEnabled: true,
-  bevelSegments: 2,
-  steps: 1,
-  bevelSize: 0.025,
-  bevelThickness: 0.025,
-});
-function Ceramic({ color }: { color: string }) {
-  return (
-    <meshStandardMaterial color={color} roughness={0.26} metalness={0.12} />
-  );
+const sculptureUrl = chessArtUrl("/assets/chimera/atelier/pieces.glb");
+
+function Sculpture({master}: {master: Object3D}) {
+  const model = useMemo(() => {
+    const copy = master.clone(true);
+    copy.position.set(0, 0, 0);
+    copy.traverse(node => {
+      if (node instanceof Mesh) { node.castShadow = true; node.receiveShadow = true; }
+    });
+    return copy;
+  }, [master]);
+  return <primitive object={model}/>;
 }
-function Brass() {
-  return (
-    <meshStandardMaterial color="#bd9959" roughness={0.3} metalness={0.78} />
-  );
-}
-function Head({ kind, color }: { kind: Kind; color: string }) {
-  return (
-    <group position={[0, 0.49, 0]}>
-      {kind === "P" ? (
-        <>
-          <mesh position={[0, 0.13, 0]}>
-            <sphereGeometry args={[0.19, 24, 16]} />
-            <Ceramic color={color} />
-          </mesh>
-          <mesh position={[0, -0.01, 0]}>
-            <torusGeometry args={[0.16, 0.025, 8, 24]} />
-            <Brass />
-          </mesh>
-        </>
-      ) : null}
-      {kind === "N" ? (
-        <group position={[0.04, -0.03, -0.07]}>
-          <mesh geometry={horseGeometry} castShadow>
-            <Ceramic color={color} />
-          </mesh>
-          <mesh position={[-0.13, 0.59, 0.167]}>
-            <sphereGeometry args={[0.027, 12, 8]} />
-            <Brass />
-          </mesh>
-          <mesh position={[0.13, 0.32, 0.075]} rotation={[0, 0, -0.25]}>
-            <boxGeometry args={[0.06, 0.47, 0.2]} />
-            <Brass />
-          </mesh>
-        </group>
-      ) : null}
-      {kind === "B" ? (
-        <>
-          <mesh
-            position={[0, 0.22, 0]}
-            scale={[0.72, 1.45, 0.72]}
-            rotation={[0, 0, -0.18]}
-            castShadow
-          >
-            <sphereGeometry args={[0.21, 24, 20]} />
-            <Ceramic color={color} />
-          </mesh>
-          <mesh position={[0.02, 0.3, 0.139]} rotation={[0, 0, -0.55]}>
-            <boxGeometry args={[0.035, 0.25, 0.055]} />
-            <Brass />
-          </mesh>
-          <mesh position={[0, 0.51, 0]}>
-            <sphereGeometry args={[0.045, 12, 8]} />
-            <Brass />
-          </mesh>
-        </>
-      ) : null}
-      {kind === "R" ? (
-        <>
-          <mesh position={[0, 0.17, 0]} castShadow>
-            <cylinderGeometry args={[0.24, 0.19, 0.35, 24]} />
-            <Ceramic color={color} />
-          </mesh>
-          {Array.from({ length: 6 }, (_, i) => (
-            <mesh
-              key={i}
-              position={[
-                Math.cos((i * Math.PI) / 3) * 0.18,
-                0.4,
-                Math.sin((i * Math.PI) / 3) * 0.18,
-              ]}
-              rotation={[0, (-i * Math.PI) / 3, 0]}
-              castShadow
-            >
-              <boxGeometry args={[0.13, 0.18, 0.12]} />
-              <Ceramic color={color} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.31, 0]}>
-            <cylinderGeometry args={[0.25, 0.25, 0.035, 24]} />
-            <Brass />
-          </mesh>
-        </>
-      ) : null}
-      {kind === "Q" || kind === "K" ? (
-        <>
-          <mesh position={[0, 0.2, 0]} castShadow>
-            <cylinderGeometry args={[0.19, 0.11, 0.42, 24]} />
-            <Ceramic color={color} />
-          </mesh>
-          <mesh position={[0, 0.36, 0]}>
-            <torusGeometry args={[0.19, 0.035, 8, 24]} />
-            <Brass />
-          </mesh>
-          {kind === "Q" ? (
-            <>
-              {Array.from({ length: 5 }, (_, i) => (
-                <group
-                  key={i}
-                  position={[
-                    Math.cos((i * Math.PI * 2) / 5) * 0.18,
-                    0.43,
-                    Math.sin((i * Math.PI * 2) / 5) * 0.18,
-                  ]}
-                >
-                  <mesh>
-                    <coneGeometry args={[0.065, 0.2, 12]} />
-                    <Ceramic color={color} />
-                  </mesh>
-                  <mesh position={[0, 0.13, 0]}>
-                    <sphereGeometry args={[0.035, 10, 8]} />
-                    <Brass />
-                  </mesh>
-                </group>
-              ))}
-              <mesh position={[0, 0.47, 0]}>
-                <sphereGeometry args={[0.065, 16, 12]} />
-                <Brass />
-              </mesh>
-            </>
-          ) : (
-            <>
-              <mesh position={[0, 0.59, 0]}>
-                <boxGeometry args={[0.065, 0.31, 0.065]} />
-                <Brass />
-              </mesh>
-              <mesh position={[0, 0.64, 0]}>
-                <boxGeometry args={[0.23, 0.065, 0.065]} />
-                <Brass />
-              </mesh>
-            </>
-          )}
-        </>
-      ) : null}
-    </group>
-  );
-}
-function DockedHead({
-  kind,
-  color,
-  index,
-  animate,
-  reduced,
-}: {
-  kind: Kind;
-  color: string;
-  index: number;
-  animate: boolean;
-  reduced: boolean;
+
+function DockedHead({master, index, animate, reduced}: {
+  master: Object3D; index: number; animate: boolean; reduced: boolean;
 }) {
-  const group = useRef<Group>(null),
-    invalidate = useThree((s) => s.invalidate);
-  const target = index === 0 ? -0.19 : 0.19;
+  const group = useRef<Group>(null);
+  const invalidate = useThree(state => state.invalidate);
+  const target = index === 0 ? -.176 : .176;
   const initial = useRef(animate && !reduced ? target * 2.8 : target);
   useFrame((_, delta) => {
     if (!group.current) return;
-    group.current.position.x +=
-      (target - group.current.position.x) *
-      Math.min(1, Math.min(delta, 1 / 30) * 12);
-    if (Math.abs(target - group.current.position.x) > 0.001) invalidate();
+    const dx = target - group.current.position.x;
+    if (reduced || Math.abs(dx) < .001) group.current.position.x = target;
+    else { group.current.position.x += dx * (1 - Math.exp(-delta * 16)); invalidate(); }
   });
-  return (
-    <group
-      ref={group}
-      position={[initial.current, 0.2, 0]}
-      scale={0.67}
-      rotation={[0, index === 0 ? -0.14 : 0.14, 0]}
-    >
-      <Head kind={kind} color={color} />
-    </group>
-  );
+  return <group ref={group} position={[initial.current, .302, 0]} scale={.66}>
+    <Sculpture master={master}/>
+  </group>;
 }
 function SculptedUnit({
   unit,
@@ -246,6 +70,7 @@ function SculptedUnit({
   reduced,
   spawnAt,
   docking,
+  models,
 }: {
   unit: Unit;
   at: number;
@@ -253,10 +78,12 @@ function SculptedUnit({
   reduced: boolean;
   spawnAt?: number;
   docking: boolean;
+  models: Object3D;
 }) {
   const group = useRef<Group>(null);
   const invalidate = useThree((s) => s.invalidate);
-  const color = unit.color === "white" ? "#f1e8d8" : "#354365";
+  const side = unit.color === "white" ? "w_" : "b_";
+  const components = [...unit.components].sort((a,b) => roleName[a.kind].localeCompare(roleName[b.kind]));
   const x = file(at) - 3.5,
     z = 3.5 - rank(at);
   const previous = useRef<[number, number]>(
@@ -271,63 +98,29 @@ function SculptedUnit({
     g.position.x += (x - g.position.x) * k;
     g.position.z += (z - g.position.z) * k;
     const remaining = Math.hypot(x - g.position.x, z - g.position.z);
-    g.position.y = 0.12 + Math.min(0.22, remaining * 0.16);
+    g.position.y = .065 + Math.min(0.22, remaining * 0.16);
     if (remaining > 0.001) invalidate();
   });
   return (
     <group
       ref={group}
-      position={[previous.current[0], 0.12, previous.current[1]]}
-      scale={[1.1, 1, 1.1]}
+      position={[previous.current[0], .065, previous.current[1]]}
+      name={"chimera-unit-" + unit.components.map(c => c.id).join("-")}
       onClick={(e) => {
         e.stopPropagation();
         onSelect(e.ray);
       }}
       rotation={[0, unit.color === "white" ? 0 : Math.PI, 0]}
     >
-      <mesh castShadow receiveShadow>
-        <latheGeometry args={[profiles.map((p) => new Vector2(...p)), 32]} />
-        <Ceramic color={color} />
-      </mesh>
-      <mesh position={[0, 0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.255, 0.018, 8, 32]} />
-        <Brass />
-      </mesh>
-      {unit.components.length === 1 ? (
-        <Head kind={unit.components[0].kind} color={color} />
-      ) : (
+      {components.length === 1 ? <Sculpture master={models.getObjectByName(side + roleName[components[0].kind])!}/> :
         <>
-          <mesh position={[0, 0.51, 0]} castShadow>
-            <boxGeometry args={[0.52, 0.09, 0.2]} />
-            <Brass />
-          </mesh>
-          {unit.components.map((c, i) => (
-            <DockedHead
-              key={c.id}
-              kind={c.kind}
-              color={color}
-              index={i}
-              animate={docking}
-              reduced={reduced}
-            />
-          ))}
-          <mesh position={[0, 0.63, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.095, 0.025, 10, 24]} />
-            <Brass />
-          </mesh>
-        </>
-      )}
+          <Sculpture master={models.getObjectByName(side + "bridge")!}/>
+          {components.map((c,index) => <DockedHead key={c.id}
+            master={models.getObjectByName(side + roleName[c.kind] + "-head")!}
+            index={index} animate={docking} reduced={reduced}/>)}
+        </>}
     </group>
   );
-}
-function CameraFit({ flipped }: Pick<BoardProps, "flipped">) {
-  const { camera, size, invalidate } = useThree();
-  const side = useChessCameraSide();
-  useLayoutEffect(() => {
-    frameBoardCamera(camera, size.width, size.height, flipped, side);
-    invalidate();
-  }, [camera, size, flipped, side, invalidate]);
-  return null;
 }
 function EdgeLabel({
   text,
@@ -575,6 +368,26 @@ interface BoardMarks {
 }
 const squarePlane = new Plane(new Vector3(0, 1, 0), -.078);
 function BoardScene(props: BoardProps & BoardMarks) {
+  const models = useLoader(GLTFLoader, sculptureUrl).scene;
+  const { gl, scene } = useThree();
+  useLayoutEffect(() => {
+    const host = gl.domElement.closest<HTMLElement>(".three-board");
+    const frame = requestAnimationFrame(() => {
+      if (host) host.dataset.model = "sculpted";
+    });
+    const studio = new RoomEnvironment();
+    const pmrem = new PMREMGenerator(gl);
+    const reflection = pmrem.fromScene(studio);
+    scene.environment = reflection.texture;
+    scene.environmentIntensity = .56;
+    studio.dispose(); pmrem.dispose();
+    return () => {
+      cancelAnimationFrame(frame);
+      scene.environment = null;
+      reflection.dispose();
+      if (host) delete host.dataset.model;
+    };
+  }, [gl, scene]);
   function pickFigure(at: number, ray: Ray) {
     const point = ray.intersectPlane(squarePlane, new Vector3());
     if (point) {
@@ -592,12 +405,12 @@ function BoardScene(props: BoardProps & BoardMarks) {
   }
   return (
     <>
-      <CameraFit flipped={props.flipped} />
-      <color attach="background" args={["#ccc2d4"]} />
-      <ambientLight intensity={1.25} />
+      <ChessCameraRig flipped={props.flipped} reduced={props.reduced} />
+      <ambientLight intensity={.24} />
+      <hemisphereLight args={["#fff3dd", "#514767", .62]}/>
       <directionalLight
         position={[-4, 12, 5]}
-        intensity={3}
+        intensity={1.95}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-6}
@@ -607,14 +420,14 @@ function BoardScene(props: BoardProps & BoardMarks) {
         shadow-normalBias={0.03}
         shadow-intensity={0.55}
       />
-      <directionalLight position={[6, 5, -8]} intensity={1.3} color="#a9c7ff" />
+      <directionalLight position={[6, 5, -8]} intensity={.64} color="#c5cee9" />
       <mesh position={[0, -0.16, 0]} receiveShadow>
         <boxGeometry args={[8.58, 0.36, 8.58]} />
         <meshStandardMaterial color="#453b56" roughness={0.4} />
       </mesh>
       <mesh position={[0, -0.3, 0]}>
         <boxGeometry args={[8.72, 0.07, 8.72]} />
-        <Brass />
+        <meshStandardMaterial color="#bd9959" roughness={.3} metalness={.78}/>
       </mesh>
       {Array.from({ length: 8 }, (_, i) => (
         <group key={"label" + i}>
@@ -680,6 +493,7 @@ function BoardScene(props: BoardProps & BoardMarks) {
               .sort()
               .join("+")}
             unit={unit}
+            models={models}
             at={at}
             onSelect={ray => pickFigure(at, ray)}
             reduced={props.reduced}
@@ -793,6 +607,7 @@ function FlatBoard(props: BoardProps & BoardMarks) {
 }
 export function Board(props: BoardProps) {
   const { state } = props;
+  const [density,setDensity] = useState(1);
   const last = state.history.at(-1)?.action;
   const marks = {
     checkedSquare: inCheck(state, state.turn) ? kingSquare(state, state.turn) : -1,
@@ -827,9 +642,10 @@ export function Board(props: BoardProps) {
               orthographic
               shadows
               camera={{ near: 0.1, far: 80 }}
-              dpr={[1, 1.6]}
+              dpr={density}
             >
-              <BoardScene {...props} {...marks} />
+              <BoardSampling onDensity={setDensity}/>
+              <Suspense fallback={null}><BoardScene {...props} {...marks}/></Suspense>
             </Canvas>
           </div>
           <div className="keyboard-board">{fallback}</div>

@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -29,7 +30,6 @@ import type { RoomSession, RoomSnapshot } from "../online/protocol";
 import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
-import rookKnightEmblem from "./rook-knight.webp";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
@@ -760,7 +760,7 @@ export function App() {
             <div className="home-intro">
               <img
                 className="chimera-emblem"
-                src={rookKnightEmblem}
+                src={chessArtUrl("/assets/chimera/atelier/w-knight-rook.webp")}
                 width={318}
                 height={366}
                 alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}
@@ -915,11 +915,11 @@ export function App() {
               onSelect={() => undefined}
               view="3d"
               flipped={false}
-              preview
               reduced={settings.reduced}
               lang={lang}
             />
             <div className="home-caption">
+              <ChessCameraControl ru={lang === "ru"} />
               <span>♜</span>
               <span>+</span>
               <span>♞</span>

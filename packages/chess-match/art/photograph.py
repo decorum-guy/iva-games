@@ -1,6 +1,8 @@
 """Photograph the shipping GLBs for the catalogue and in-game illustrated guide."""
 from pathlib import Path
 import math
+import sys
+import json
 import bpy
 from mathutils import Vector
 
@@ -10,9 +12,9 @@ colors={
     'seam':(('#f4d9af','#b28253','#5486a1','#463349'),('#3e385b','#6a4846','#e3ae80','#211e32'),'#beb0a1','#ddc9ae'),
     'impostor':(('#f6dbca','#c99b54','#9e4b54','#432e39'),('#42334a','#deba84','#946379','#201b2a'),'#5a3848','#825361'),
 }
+atelier_floors = {'two-faced': '#785e6f', 'doubles': '#5f766a', 'borrowed-strike': '#637988'}
 roles=['body','metal','accent','inset']
 cast=['pawn','knight','bishop','rook','queen','king']
-feature={'market':['king','pawn','bishop','queen'],'seam':['rook','bishop','pawn','queen'],'impostor':['queen','knight','pawn','king']}
 def linear(v):
     c=int(v,16)/255
     return c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4
@@ -33,58 +35,136 @@ def box(name,loc,dim,mat):
         for i in range(3):v.co[i]*=dim[i]
     o.data.materials.append(mat)
     bevel=o.modifiers.new('cabinetmaker roundover','BEVEL');bevel.width=.033;bevel.segments=3
-def photograph(g,mode):
+def showcase(game, mode):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    s=bpy.context.scene
-    bpy.ops.import_scene.gltf(filepath=str(root/'games'/'chess'/g/'art'/(g+'-set.glb')))
-    masters={obj.name:obj for obj in bpy.context.scene.objects}
+    art = root / 'games' / 'chess' / game / 'art'
+    cabinet = game in colors
+    mesh = art / (f'{game}-set.glb' if cabinet else 'pieces.glb')
+    bpy.ops.import_scene.gltf(filepath=str(mesh))
+    masters = {obj.name: obj for obj in bpy.context.scene.objects}
     for obj in masters.values():
-        obj.hide_render=True
-    palette=colors[g]
-    dyes=[[paint(side+role, v, (.78 if role=='accent' and g!='market' else .40),
-                 (.55 if g!='seam' else .07) if role=='metal' else .05)
-           for role,v in zip(roles,kit)] for side,kit in zip(['ivory','night'],palette[:2])]
-    stage=paint('display table',palette[2],.64)
-    highlight=paint('display face',palette[3],.53)
-    if mode=='cover':
-        pos=[(-1.03,.22,-.28),(-.39,-.27,.23),(.27,.12,-.14),(.97,-.07,.20)]
-        lineup=feature[g];sides=[1,0,0,1]
+        obj.hide_render = True
+
+    if cabinet:
+        palette = colors[game]
+        dyes = [[paint(side + role, ink, .78 if role == 'accent' and game != 'market' else .40,
+                       (.55 if game != 'seam' else .07) if role == 'metal' else .05)
+                 for role, ink in zip(roles, kit)]
+                for side, kit in zip(['ivory', 'night'], palette[:2])]
+        floor, face = palette[2:]
+        if game == 'seam' and mode == 'cover':
+            # The ivory needle and shuttle need a half-tone behind their silhouette.
+            floor, face = '#918391', '#94828a'
+    elif game in atelier_floors:
+        floor = face = atelier_floors[game]
     else:
-        pos=[((i-2.5)*.81,0,.11 if i%2 else -.1) for i in range(6)]
-        lineup=cast;sides=[0,1,0,1,0,1]
-    for name,(x,y,angle),side in zip(lineup,pos,sides):
-        obj=masters[name].copy();obj.data=obj.data.copy();bpy.context.collection.objects.link(obj)
-        obj.hide_render=False;obj.location=(x,y,.008);obj.rotation_euler.z=angle
-        for slot in obj.material_slots:
-            role=slot.material.name.split('.')[0];slot.material=dyes[side][roles.index(role)]
-    box('infinite backdrop',(0,0,-.71),(200,200,1),stage)
-    box('composition block',(0,-.3,-.13),(12,2.38,.26),highlight)
-    if mode=='cover':
-        if g=='market':
-            for y in [-1.40,-1.34]:box('ledger gold filet',(0,y,.003),(16,.014,.006),dyes[0][1])
-        if g=='seam':
-            for y in [-1.37,-1.30,-1.22]:box('woven selvedge',(0,y,.009),(16,.034,.018),dyes[0][2])
-        if g=='impostor':
-            for i in range(30):
-                bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=.035,location=((i-14)*.23,-1.42,.012))
-                bpy.context.object.data.materials.append(dyes[0][1])
-    s.world=bpy.data.worlds.new('studio daylight');s.world.use_nodes=True
-    s.world.node_tree.nodes['Background'].inputs[0].default_value=(.42,.47,.56,1)
-    s.world.node_tree.nodes['Background'].inputs[1].default_value=.45
-    lamp('left silk',(-3.8,-4.5,6.8),460,5.0,(1,.91,.77))
-    lamp('cool reflector',(3,-2,3.8),250,4,(.79,.87,1))
-    lamp('edge strip',(-.4,3.8,4.6),430,3,(1,.85,.67))
-    bpy.ops.object.camera_add(location=(1.07 if mode=='cover' else .23,-8.4,3.08))
-    cam=bpy.context.object;aim(cam,(0,0,.50));cam.data.type='ORTHO'
-    cam.data.ortho_scale=3.12 if mode=='cover' else 5.12
-    s.camera=cam;s.render.engine='CYCLES';s.cycles.samples=36;s.cycles.use_denoising=True
-    s.render.resolution_x=888 if mode=='cover' else 1120;s.render.resolution_y=390 if mode=='cover' else 325
-    s.render.resolution_percentage=100;s.render.image_settings.file_format='WEBP';s.render.image_settings.quality=93
-    s.render.threads_mode='FIXED';s.render.threads=5
-    output=root/'games'/'chess'/g/'public'/'assets'/g/(mode+'.webp')
-    if mode=='cover': output=root/'packages'/'chess-match'/'art'/'portraits'/(g+'.webp')
-    output.parent.mkdir(exist_ok=True,parents=True)
-    s.render.filepath=str(output);bpy.ops.render.render(write_still=True)
-    print('Photographed',g,mode,output.stat().st_size,flush=True)
-for cabinet in ['market','seam','impostor']:
-    for shot in ['cover','cast']:photograph(cabinet,shot)
+        floor = face = json.loads((art / 'studies.json').read_text())['backdrop']
+
+    is_cover = mode == 'cover'
+    stage = paint('display table', floor, .72 if is_cover else .64)
+    highlight = paint('display face', face, .62 if is_cover else .53)
+    # The lower three are the smallest ranks. Stagger the tall back row so both
+    # their bases and the shorter pieces' silhouettes remain visible on a phone.
+    layout = [('pawn', -.96, -.68), ('knight', .04, -.68),
+              ('rook', 1.04, -.68), ('bishop', -1.32, .62),
+              ('queen', -.32, .62), ('king', .68, .62)] if is_cover else [
+                  (rank, (i - 2.5) * .81, 0) for i, rank in enumerate(cast)]
+    # Retain the sides seen on the original exchange, loom and theatre covers.
+    dark = {
+        'market': {'king', 'knight', 'queen'},
+        'seam': {'rook', 'queen', 'knight'},
+        'impostor': {'king', 'queen', 'rook'},
+    }.get(game, {'knight', 'rook', 'king'})
+    visible = []
+    top_shelf = []
+    front_parts = []
+    rear_parts = []
+    for i, (rank, x, y) in enumerate(layout):
+        side = int(rank in dark) if is_cover else i % 2
+        if cabinet:
+            obj = masters[rank]
+            for slot in obj.material_slots:
+                role = slot.material.name.split('.')[0]
+                slot.material = dyes[side][roles.index(role)]
+        else:
+            obj = masters[('b_' if side else 'w_') + rank]
+        for part in [obj, *obj.children_recursive]:
+            part.hide_render = False
+            if part.type == 'MESH':
+                visible.append(part)
+                (rear_parts if y > 0 else front_parts).append(part)
+        obj.location = (x, y, .008)
+        if is_cover:
+            obj.rotation_mode = 'XYZ'
+            if y > 0:
+                top_shelf.append(obj)
+        obj.rotation_euler.z = 0 if is_cover else (.11 if i % 2 else -.1)
+
+    box('infinite backdrop', (0, 0, -.71), (200, 200, 1), stage)
+    if is_cover:
+        pitch = math.atan2(3.4 - .50, 8.4)
+        vertical = Vector((0, math.sin(pitch), math.cos(pitch)))
+        bpy.context.view_layer.update()
+        def screen_heights(parts):
+            return [vertical.dot(part.matrix_world @ Vector(corner))
+                    for part in parts for corner in part.bound_box]
+        # All six bases and finials clear each other in projection.
+        riser_height = (max(screen_heights(front_parts)) - min(screen_heights(rear_parts)) + .045) / vertical.z
+        for obj in top_shelf:
+            obj.location.z += riser_height
+        box('display surface', (0, 0, -.13), (150, 150, .26), stage)
+        box('upper shelf', (0, 50.075, riser_height / 2), (150, 100, riser_height), highlight)
+    else:
+        box('composition block', (0, -.3, -.13), (12, 2.38, .26), highlight)
+
+    s = bpy.context.scene
+    s.world = bpy.data.worlds.new('studio daylight')
+    s.world.use_nodes = True
+    s.world.node_tree.nodes['Background'].inputs[0].default_value = (.42, .47, .56, 1)
+    s.world.node_tree.nodes['Background'].inputs[1].default_value = .45
+    lamp('left silk', (-3.8, -4.5, 6.8), 460, 5.0, (1, .91, .77))
+    lamp('cool reflector', (3, -2, 3.8), 250, 4, (.79, .87, 1))
+    lamp('edge strip', (-.4, 3.8, 4.6), 430, 3, (1, .85, .67))
+    bpy.ops.object.camera_add(location=(0, -8.4, 3.4) if is_cover else (.23, -8.4, 3.08))
+    cam = bpy.context.object
+    aim(cam, (0, 0, .50))
+    cam.data.type = 'ORTHO'
+    s.camera = cam
+    s.render.engine = 'CYCLES'
+    s.cycles.samples = 40 if is_cover else 36
+    s.cycles.use_denoising = True
+    s.render.resolution_x = 864 if is_cover else 1120
+    s.render.resolution_y = 640 if is_cover else 325
+    if is_cover:
+        # Measure in camera coordinates after laying out the shipping meshes.
+        # Fittings (e.g. the lantern's finial) count towards the safe frame.
+        bpy.context.view_layer.update()
+        world_to_camera = cam.matrix_world.inverted()
+        points = [world_to_camera @ (part.matrix_world @ Vector(corner))
+                  for part in visible for corner in part.bound_box]
+        left, right = min(p.x for p in points), max(p.x for p in points)
+        bottom, top = min(p.y for p in points), max(p.y for p in points)
+        rotation = cam.matrix_world.to_quaternion()
+        cam.location += rotation @ Vector(((left + right) / 2, (bottom + top) / 2, 0))
+        cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * 1.09
+        output = root / 'packages/chess-match/art/portraits' / (game + '.webp')
+    else:
+        cam.data.ortho_scale = 5.12
+        output = root / 'games/chess' / game / 'public/assets' / game / 'cast.webp'
+    s.render.resolution_percentage = 100
+    s.render.image_settings.file_format = 'WEBP'
+    s.render.image_settings.quality = 94 if is_cover else 93
+    s.render.threads_mode = 'FIXED'
+    s.render.threads = 5
+    output.parent.mkdir(exist_ok=True, parents=True)
+    s.render.filepath = str(output)
+    bpy.ops.render.render(write_still=True)
+    print('Photographed', game, mode, output.stat().st_size, flush=True)
+
+
+if __name__ == '__main__':
+    selection = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    for game in selection or [*colors, 'veil', 'synchro', 'paradox', 'umbra', *atelier_floors]:
+        showcase(game, 'cover')
+        if not selection and game in colors:
+            showcase(game, 'cast')

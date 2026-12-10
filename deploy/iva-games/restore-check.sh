@@ -32,7 +32,9 @@ case "$service" in
           --env WILDCARD_DATABASE_PATH=/data/wildcard.sqlite --env CHORUS_DATABASE_PATH=/data/chorus.sqlite
           --env CHIMERA_DATABASE_PATH=/data/chimera.sqlite --env SIGNAL_DATABASE_PATH=/data/signal.sqlite
           --env ECHO_DATABASE_PATH=/data/echo.sqlite --env VEIL_DATABASE_PATH=/data/veil.sqlite --env SYNCHRO_DATABASE_PATH=/data/synchro.sqlite
-          --env MARKET_DATABASE_PATH=/data/market.sqlite --env SEAM_DATABASE_PATH=/data/seam.sqlite --env IMPOSTOR_DATABASE_PATH=/data/impostor.sqlite --env PARADOX_DATABASE_PATH=/data/paradox.sqlite --env UMBRA_DATABASE_PATH=/data/umbra.sqlite)
+          --env MARKET_DATABASE_PATH=/data/market.sqlite --env SEAM_DATABASE_PATH=/data/seam.sqlite --env IMPOSTOR_DATABASE_PATH=/data/impostor.sqlite --env PARADOX_DATABASE_PATH=/data/paradox.sqlite --env UMBRA_DATABASE_PATH=/data/umbra.sqlite --env TWO_FACED_DATABASE_PATH=/data/two-faced.sqlite
+          --env DOUBLES_DATABASE_PATH=/data/doubles.sqlite
+          --env BORROWED_STRIKE_DATABASE_PATH=/data/borrowed-strike.sqlite)
     ;;
   platform)
     # An isolated, in-container health probe. No route or mail delivery.

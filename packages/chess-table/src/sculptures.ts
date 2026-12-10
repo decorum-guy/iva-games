@@ -1,10 +1,17 @@
-import { Group, Mesh } from 'three'
+import { Group, Mesh, type Object3D, type Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const kinds = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
 type SculptureSet = Map<number, Group>
 const library = new Map<string, Promise<SculptureSet | null>>()
 const failures = new Set<string>()
+
+/** The factory's origin is the centre of its sole; the whole board handles a view flip. */
+export function placeCustomSculpture(node: Object3D, centre: Vector3, white: boolean, ghost: boolean) {
+  node.position.copy(centre)
+  node.rotation.set(0, white ? 0 : Math.PI, 0)
+  node.scale.setScalar(ghost ? .82 : 1)
+}
 
 async function readSculptures(url: string): Promise<SculptureSet> {
   const { scene } = await new GLTFLoader().loadAsync(url)

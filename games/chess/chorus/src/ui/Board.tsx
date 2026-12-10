@@ -1,20 +1,25 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
-import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef } from "react";
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import sculptureIndex from "../../public/assets/chorus/models/manifest.json";
+import type sculptureIndex from "../../public/assets/chorus/models/manifest.json";
 import { file, inCheck, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
 import type { Language } from "./words";
-function modelUrl(kind: keyof typeof sculptureIndex.models) {
-  const entry = sculptureIndex.models[kind];
-  return "/assets/chorus/models/" + entry.file + "?v=" + entry.sha256.slice(0, 12);
+const terracotta: Record<string, string> = {
+  porcelain: "#86432f", crease: "#552b28", well: "#411d19",
+};
+
+const models: typeof sculptureIndex.models = import.meta.env.CHORUS_MODELS;
+function modelUrl(kind: keyof typeof models) {
+  const entry = models[kind];
+  return chessArtUrl("/assets/chorus/models/" + entry.file);
 }
 for (const type of ["P", "N", "B", "R", "Q", "K"] as const) useGLTF.preload(modelUrl(type));
 function LoadingModels({ language }: { language: Language }) {
@@ -76,10 +81,10 @@ function Model({
         o.castShadow = true;
         o.receiveShadow = true;
         const mat = (o.material as THREE.MeshStandardMaterial).clone();
-        if (mat.name === "porcelain")
-          mat.color.set(piece.side === "white" ? "#e9decb" : "#b8715b");
-        if (mat.name === "brass")
-          mat.color.set(piece.side === "white" ? "#c08b4c" : "#503c2c");
+        if (piece.side === "black") {
+          const glaze = terracotta[mat.name];
+          if (glaze) mat.color.set(glaze);
+        }
         o.material = mat;
       }
     });
@@ -138,22 +143,12 @@ function Model({
       <primitive
         object={clone}
         rotation={[0, piece.side === "white" ? 0 : Math.PI, 0]}
-        scale={0.84}
       />
     </group>
   );
 }
-function Camera() {
-  const { camera, size, invalidate } = useThree()
-  const side = useChessCameraSide()
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
-    invalidate()
-  }, [camera, size, side, invalidate])
-  return null
-}
-function PorcelainStudio() {
-  const { gl, scene, size, setDpr, invalidate } = useThree();
+function PorcelainStudio({ onDensity }: { onDensity: (ratio: number) => void }) {
+  const { gl, scene, size, invalidate } = useThree();
   useLayoutEffect(() => {
     const room = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -173,7 +168,7 @@ function PorcelainStudio() {
       if (width < 2 || height < 2) return;
       const display = window.devicePixelRatio || 1;
       const ratio = Math.min(Math.max(2, display * 1.5), 4.5, maxSide / width, maxSide / height, Math.sqrt(8_000_000 / (width * height)));
-      if (Math.abs(gl.getPixelRatio() - ratio) > .001) setDpr(ratio);
+      onDensity(ratio);
       invalidate();
       query?.removeEventListener('change', fit);
       query = matchMedia('(resolution: ' + display + 'dppx)');
@@ -181,7 +176,7 @@ function PorcelainStudio() {
     }
     fit();
     return () => query?.removeEventListener('change', fit);
-  }, [gl, size, setDpr, invalidate]);
+  }, [gl, size, onDensity, invalidate]);
   return null;
 }
 function Coordinate({
@@ -224,23 +219,7 @@ function GroundMarker({
   const ring = kind === "capture" || kind === "preview";
   const outline = useMemo(() => {
     if (!frame) return null;
-    const make = (outer: number, inner: number) => {
-      const shape = new THREE.Shape();
-      shape.moveTo(-outer, -outer);
-      shape.lineTo(outer, -outer);
-      shape.lineTo(outer, outer);
-      shape.lineTo(-outer, outer);
-      shape.closePath();
-      const hole = new THREE.Path();
-      hole.moveTo(-inner, -inner);
-      hole.lineTo(-inner, inner);
-      hole.lineTo(inner, inner);
-      hole.lineTo(inner, -inner);
-      hole.closePath();
-      shape.holes.push(hole);
-      return new THREE.ShapeGeometry(shape);
-    };
-    return [make(0.48, 0.35), make(0.445, 0.395)];
+    return [squareRim(.48, .35), squareRim(.445, .395)].map((s) => new THREE.ShapeGeometry(s));
   }, [frame]);
   useEffect(() => () => outline?.forEach((g) => g.dispose()), [outline]);
   return (
@@ -272,14 +251,41 @@ function GroundMarker({
     </group>
   );
 }
+function squareRim(outer: number, inner: number) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-outer, -outer);
+  shape.lineTo(outer, -outer);
+  shape.lineTo(outer, outer);
+  shape.lineTo(-outer, outer);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-inner, -inner);
+  hole.lineTo(-inner, inner);
+  hole.lineTo(inner, inner);
+  hole.lineTo(inner, -inner);
+  hole.closePath();
+  shape.holes.push(hole);
+  return shape;
+}
+
+// A continuous binding sits outside both the squares and the engraved coordinates.
+function BoardBinding() {
+  const shape = useMemo(() => squareRim(4.34, 4.275), []);
+  return (
+    <mesh position={[0, -0.067, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <extrudeGeometry args={[shape, { depth: .027, bevelEnabled: true, bevelSize: .009, bevelThickness: .008, bevelSegments: 2 }]} />
+      <meshStandardMaterial color="#695445" roughness={.5} metalness={.16} />
+    </mesh>
+  );
+}
+
 function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   const reduce =
     typeof matchMedia !== "undefined" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <>
-      <Camera />
-      <PorcelainStudio />
+      <ChessCameraRig flipped={p.flip} />
       <ambientLight intensity={0.44} />
       <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.74} />
       <directionalLight
@@ -301,11 +307,16 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
         shadow-blurSamples={8}
       />
       <directionalLight position={[6, 5, -4]} intensity={0.62} color="#aeced5" />
-      <group rotation={[0, p.flip ? Math.PI : 0, 0]}>
-        <mesh position={[0, -0.27, 0]} receiveShadow>
+      <group>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.55, 0]} receiveShadow>
+          <planeGeometry args={[32, 32]} />
+          <shadowMaterial transparent opacity={.19} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -0.27, 0]} castShadow receiveShadow>
           <boxGeometry args={[8.7, 0.42, 8.7]} />
           <meshStandardMaterial color="#d3cfbd" roughness={0.68} />
         </mesh>
+        <BoardBinding />
         <mesh position={[0, -0.49, 0]}>
           <boxGeometry args={[8.38, 0.1, 8.38]} />
           <meshStandardMaterial color="#203d47" roughness={0.4} />
@@ -450,6 +461,7 @@ class RenderBoundary extends Component<
 export function Board(props: Props) {
   const { state, selected, preview, targets, flip, view, language, disabled } =
     props;
+  const [density, setDensity] = useState(1);
   const selectedPiece = state.pieces.find((p) => p.id === selected);
   const last = new Set(state.history.at(-1)?.moves.flatMap(move => [move.from, move.to]));
   const checkedSquare = inCheck(state) ? state.pieces.find(p => p.side === state.turn && p.type === "K")?.square : undefined;
@@ -462,16 +474,17 @@ export function Board(props: Props) {
             <Canvas
               frameloop="demand"
               shadows
-              dpr={[1, 3]}
+              dpr={density}
               orthographic
               camera={{ position: [0, 10, 9.3], near: 0.1, far: 70, zoom: 50 }}
               gl={{ antialias: true, alpha: true }}
               onCreated={({ gl }) => {
                 gl.shadowMap.type = gl.extensions.has('EXT_color_buffer_float') ? THREE.VSMShadowMap : THREE.PCFShadowMap;
                 gl.domElement.dataset.chorusRenderer = "webgl";
-                gl.setClearColor("#b8c7c2", 1);
+                gl.setClearAlpha(0);
               }}
             >
+              <PorcelainStudio onDensity={setDensity} />
               <BoardScene {...props} last={last} checkedSquare={checkedSquare} />
             </Canvas>
           </RenderBoundary>
