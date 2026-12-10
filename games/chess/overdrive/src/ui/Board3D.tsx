@@ -1,6 +1,8 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, Line, OrthographicCamera, useGLTF } from '@react-three/drei'
+import { ContactShadows, Line, useGLTF } from '@react-three/drei'
 import { Color, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { isInCheck, PIECE_TYPES, type GameEvent, type GameState, type Piece, type PieceType, type Side } from '../core'
 import { fallAngles, planKingFall, rimPose, stepFall, type FallPlayback, type KingFall } from './finale'
@@ -9,9 +11,6 @@ import type { BoardTargetKind } from './boardMarkers'
 
 const WHITE = new Color('#eef1eb'), BLUE = new Color('#245b86'), ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
 const FRAME_WIDTH = 9.12
-const CAMERA_POSITION = new Vector3(1.2, 17, 8.4)
-const projectedWidth = FRAME_WIDTH * (CAMERA_POSITION.x + CAMERA_POSITION.z) / Math.hypot(CAMERA_POSITION.x, CAMERA_POSITION.z)
-const projectedHeight = projectedWidth * CAMERA_POSITION.y / CAMERA_POSITION.length() + .45
 const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.07,point.z] }
 function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) {
   const frame = kind === 'selected' || kind === 'focus'
@@ -37,10 +36,13 @@ export interface Board3DProps {
   onSquare(square: string): void; flipped: boolean; motion: BoardMotion | null; reduced: boolean
 }
 function ArenaCamera() {
-  const { width, height } = useThree(state => state.size)
-  // Keep the rotated frame in view on both wide and tall canvases.
-  const zoom = .97 * Math.min(width / projectedWidth, height / projectedHeight)
-  return <OrthographicCamera makeDefault position={CAMERA_POSITION} zoom={zoom} near={.1} far={70} onUpdate={camera=>camera.lookAt(0,0,0)} />
+  const { camera, size, invalidate } = useThree()
+  const side = useChessCameraSide()
+  useLayoutEffect(() => {
+    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
+    invalidate()
+  }, [camera, size, side, invalidate])
+  return null
 }
 interface FigureProps { piece:Piece;selected:boolean;active:boolean;checked?:boolean;defeated?:boolean;motion:BoardMotion|null;reduced:boolean;onSquare:(s:string)=>void }
 function FigureBody({piece,modelType,selected,active,checked=false,defeated=false,motion,reduced}:FigureProps & {modelType:PieceType}) {
@@ -257,7 +259,7 @@ function Arena(props:Board3DProps) {
   </group>
 }
 export default function Board3D(props:Board3DProps) {
-  return <Canvas shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+  return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
     <ArenaCamera/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
     <directionalLight position={[-4,10,5]} intensity={3.1} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.04}/>
     <directionalLight position={[6,4,-5]} intensity={1.9} color="#b8daee"/>

@@ -1,3 +1,4 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { useDirectInvitation, InviteAddress, rememberSeat } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
@@ -141,6 +142,7 @@ export function App() {
       initial.current || savedSession() ? null : 'new',
     ),
     [modal, setModal] = useState<'rules' | 'history' | 'replace' | 'resign' | null>(null)
+  useChessCameraOpening(menu === null)
   const [selected, setSelected] = useState<number | null>(null),
     [promotion, setPromotion] = useState<Move[] | null>(null),
     [showNetwork, setShowNetwork] = useState(true),
@@ -701,7 +703,7 @@ export function App() {
                 : `${net[bottomSide].connected.length}/${state.pieces.filter((p) => p.color === bottomSide).length} ${t.connected}`}
             </span>
           </div>
-          <div className="board-tools">
+          <div className="board-tools">{prefs.view === '3d' && <ChessCameraControl ru={prefs.lang === 'ru'} />}
             <button
               onClick={() => update('view', prefs.view === '3d' ? '2d' : '3d')}
               aria-label={`${t.view}: ${prefs.view === '3d' ? '2D' : '3D'}`}

@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
@@ -8,19 +9,8 @@ import { screenshotPixels } from './screenshotPixels'
 type View = '2d' | '3d'
 async function point(page: Page, cell: string, dx = 0, height = 0.104, dz = 0) {
   const box = (await page.locator('canvas').boundingBox())!
-  const camera = new OrthographicCamera(
-    -box.width / 2,
-    box.width / 2,
-    box.height / 2,
-    -box.height / 2,
-    0.1,
-    50,
-  )
-  camera.position.set(0, 12, 7)
-  camera.zoom = Math.min(box.width / 10.2, box.height / 9.8)
-  camera.lookAt(0, 0, 0)
-  camera.updateProjectionMatrix()
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height)
   const n = square(cell)
   const v = new Vector3((n % 8) - 3.5 + dx, height, 3.5 - Math.floor(n / 8) + dz).project(camera)
   return { x: box.x + ((v.x + 1) * box.width) / 2, y: box.y + ((1 - v.y) * box.height) / 2 }
