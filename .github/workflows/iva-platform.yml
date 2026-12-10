@@ -315,14 +315,32 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Require real tab focus loss and fire release in headed browsers
+      - if: matrix.browser == 'chromium'
+        run: npx playwright install --with-deps chromium
+      - name: Require real Chromium tab focus loss and fire release
+        if: matrix.browser == 'chromium'
         env:
-          FORPOST_BROWSER: ${{ matrix.browser }}
           FORPOST_FOCUS_XVFB: '1'
         run: >-
           xvfb-run --auto-servernum --server-args='-screen 0 1600x1000x24'
           npm run forpost:e2e -- interaction.spec.ts --workers=1 --headed --grep '@native-focus'
-      # This is the same assertion-bearing case excluded from the headless suites.
-      # No synthetic blur, private browser control, skip, screenshot or trace.
-      # A driver that cannot create real focus loss still fails the capability gate.
+      - name: Install stock WebKitGTK and native pointer/keyboard driver
+        if: matrix.browser == 'webkit'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-webkit2-4.1 xvfb xauth xdotool
+      - name: Require actual WebKit tab hiding and release with the mouse still down
+        if: matrix.browser == 'webkit'
+        env:
+          FORPOST_FOCUS_XVFB: '1'
+        run: |
+          npm run build:forpost && npm run build:realtime && npm run build:portal && npm run build:platform
+          node scripts/forpost-qa-server.mjs &
+          qa_pid=$!
+          trap 'kill "$qa_pid" 2>/dev/null || true; wait "$qa_pid" || true' EXIT
+          for i in {1..100}; do
+            if curl -fsS http://127.0.0.1:5274/__qa/health >/dev/null 2>&1; then break; fi
+            sleep 0.1
+          done
+          xvfb-run --auto-servernum --server-args='-screen 0 1600x1000x24' \
+            /usr/bin/python3 games/forpost/e2e/webkit-native-focus.py

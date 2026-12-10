@@ -7,10 +7,10 @@ import type { WorldView } from '../src/core/types'
 import { getMap } from '../src/core/maps'
 import { insideRect } from '../src/core/geometry'
 import { installDiagnostics } from './diagnostics'
+import { qaOrigin as origin, qaMailboxConfig } from '../../../scripts/forpost-qa-endpoints.mts'
 
 installDiagnostics(test)
 
-const origin = 'http://127.0.0.1:5274'
 const root = resolve(import.meta.dirname, '../../..')
 async function post(api: APIRequestContext, path: string, body: unknown) {
   const current = await (await api.get('/api/platform/v1/session')).json()
@@ -22,7 +22,7 @@ async function post(api: APIRequestContext, path: string, body: unknown) {
 async function account(page: Page, prefix: string) {
   const suffix = randomUUID().slice(0, 8), handle = `fp_${prefix}_${suffix}`, email = `${handle}@example.test`
   await post(page.request, '/auth/register', { email, password: 'Forpost-local-fixture-2026!', handle, displayName: `QA ${prefix}` })
-  const config = JSON.parse(await readFile(resolve(root, '.qa/forpost/current-e2e.json'), 'utf8')) as { mailDirectory: string; origin: string }
+  const config = JSON.parse(await readFile(resolve(root, qaMailboxConfig), 'utf8')) as { mailDirectory: string; origin: string }
   const files = await readdir(config.mailDirectory)
   let verification: string | undefined
   for (const file of files) {

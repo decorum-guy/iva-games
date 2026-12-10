@@ -1,9 +1,10 @@
 import { defineConfig } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { qaOrigin as origin } from '../../scripts/forpost-qa-endpoints.mts'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const origin = 'http://127.0.0.1:5274'
+
 const revision = process.env.IVA_BUILD_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
 const browserName = process.env.FORPOST_BROWSER === 'webkit' ? 'webkit' : 'chromium'
 

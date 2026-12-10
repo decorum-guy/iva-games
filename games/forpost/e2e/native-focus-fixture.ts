@@ -134,6 +134,6 @@ const chromiumFocusTest = test.extend({
   },
 })
 
-// WebKit keeps its ordinary fixture and the same capability gate. Its driver
-// limitation remains an explicit failure, with no private protocol workaround.
+// The Playwright WebKit driver pins page activation. The native-focus CI job
+// instead exercises the same held-input contract in stock WebKitGTK tabs.
 export const nativeFocusTest = process.env.FORPOST_BROWSER === 'webkit' ? test : chromiumFocusTest

@@ -211,6 +211,22 @@ class RetentionPreparationTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(RuntimeError, 'catalogue'):
                 prepare.fetch_inventory(legacy_opener({prepare.CATALOGUE_URL: (catalogue, 'application/json')}))
 
+    def test_current_main_shell_requires_its_exact_catalogue_and_keeps_host_preflight(self):
+        shell = LEGACY_PORTAL.replace(b'    <link rel="stylesheet"', b'    <link rel="modulepreload" crossorigin href="/assets/react-DvXU6kJ2.js">\n    <link rel="stylesheet"')
+        expected = prepare.require_legacy_portal_template(shell)
+        self.assertEqual(len(expected), 23)
+        catalogue = {'games': [{**legacy_catalogue()['games'][0], 'gameId': game,
+                                'collectionId': item[0], 'status': item[1], 'rulesVersion': item[2], 'contentVersion': item[3]}
+                               for game, item in expected.items()]}
+        known = {url: (shell, 'text/html') for url in (prepare.PORTAL_URL, prepare.REALTIME_HEALTH_URL, prepare.INVENTORY_URL)}
+        known[prepare.CATALOGUE_URL] = (catalogue, 'application/json')
+        self.assertIsNone(prepare.fetch_inventory(legacy_opener(known)))
+        for unknown in (legacy_catalogue(), {'games': catalogue['games'] + [{**catalogue['games'][0], 'gameId': 'forpost'}]}):
+            with self.assertRaisesRegex(RuntimeError, 'catalogue'):
+                prepare.fetch_inventory(legacy_opener({**known, prepare.CATALOGUE_URL: (unknown, 'application/json')}))
+        with self.assertRaisesRegex(RuntimeError, 'legacy portal'):
+            prepare.require_legacy_portal_template(shell.replace(b'react-', b'unknown-'))
+
     def test_bare_404_and_failures_of_any_proof_request_never_become_bootstrap(self):
         urls = (prepare.PORTAL_URL, prepare.REALTIME_HEALTH_URL, prepare.PLATFORM_HEALTH_URL, prepare.CATALOGUE_URL)
         for url in urls:

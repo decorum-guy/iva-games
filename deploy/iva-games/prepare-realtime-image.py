@@ -36,6 +36,18 @@ LEGACY_GAMES = {
     'colossus': ('chess', 'unavailable', 'pending', 'pending'),
     'harbor': ('other', 'planned', 'pending', 'pending'),
 }
+# Independently observed pre-Forpost main release, with the shared React preload.
+MAIN_PORTAL_CANONICAL_SHA256 = '289ee232f7afd996f24cfad1a2ee030d7368904cd4716e99656a259b1a9da168'
+MAIN_REACT_PRELOAD = re.compile(rb'<link rel="modulepreload" crossorigin href="/assets/react-([A-Za-z0-9_-]{8})\.js">')
+MAIN_PORTAL_GAMES = {
+    'district': LEGACY_GAMES['district'], 'harbor': LEGACY_GAMES['harbor'],
+    'shift': ('other', 'available', 'shift@1', 'shift-content@1'),
+    'test-bench': ('other', 'available', 'test-bench@1', 'test-bench-content@1'),
+    'grand-hotel': ('other', 'available', 'grand-hotel-v1', 'grand-hotel-2026.1'),
+    **{game: ('chess', 'unavailable', 'pending', 'pending') for game in (
+        'remorse', 'overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil',
+        'synchro', 'paradox', 'umbra', 'market', 'seam', 'impostor', 'two-faced', 'doubles', 'borrowed-strike')},
+}
 REPOSITORY = 'ghcr.io/decorum-guy/iva-games-realtime'
 SOURCE = 'https://github.com/decorum-guy/iva-games'
 REVISION = re.compile(r'[0-9a-f]{40}')
@@ -92,8 +104,8 @@ def fetch_public(url, opener=None):
         return response.headers.get_content_type(), payload
 
 
-def require_legacy_catalogue(value):
-    if not isinstance(value, dict) or set(value) != {'games'} or not isinstance(value['games'], list) or len(value['games']) != len(LEGACY_GAMES):
+def require_legacy_catalogue(value, profile):
+    if not isinstance(value, dict) or set(value) != {'games'} or not isinstance(value['games'], list) or len(value['games']) != len(profile):
         raise RuntimeError('Unrecognized legacy catalogue')
     seen = set()
     fields = {'gameId', 'collectionId', 'title', 'minPlayers', 'maxPlayers', 'supportsBots', 'rulesVersion', 'contentVersion', 'status'}
@@ -101,7 +113,7 @@ def require_legacy_catalogue(value):
         if not isinstance(game, dict) or set(game) != fields or not isinstance(game['gameId'], str):
             raise RuntimeError('Unrecognized legacy catalogue')
         game_id = game['gameId']
-        expected = LEGACY_GAMES.get(game_id)
+        expected = profile.get(game_id)
         if expected is None or game_id in seen or tuple(game[key] for key in ('collectionId', 'status', 'rulesVersion', 'contentVersion')) != expected:
             raise RuntimeError('Legacy catalogue does not prove absence of realtime registration')
         if not isinstance(game['title'], str) or not game['title'] or type(game['supportsBots']) is not bool or any(type(game[key]) is not int for key in ('minPlayers', 'maxPlayers')) or not 1 <= game['minPlayers'] <= game['maxPlayers'] <= 64:
@@ -111,14 +123,19 @@ def require_legacy_catalogue(value):
 
 def require_legacy_portal_template(portal):
     normalized = portal
-    for pattern in LEGACY_ASSET_TAGS:
+    patterns = (*LEGACY_ASSET_TAGS, MAIN_REACT_PRELOAD) if MAIN_REACT_PRELOAD.search(portal) else LEGACY_ASSET_TAGS
+    for pattern in patterns:
         matches = list(pattern.finditer(normalized))
         if len(matches) != 1:
             raise RuntimeError('Unrecognized legacy portal asset tags')
         match = matches[0]
         normalized = normalized[:match.start(1)] + b'00000000' + normalized[match.end(1):]
-    if hashlib.sha256(normalized).hexdigest() != LEGACY_PORTAL_CANONICAL_SHA256:
-        raise RuntimeError('Unrecognized legacy portal template')
+    digest = hashlib.sha256(normalized).hexdigest()
+    if digest == LEGACY_PORTAL_CANONICAL_SHA256:
+        return LEGACY_GAMES
+    if digest == MAIN_PORTAL_CANONICAL_SHA256:
+        return MAIN_PORTAL_GAMES
+    raise RuntimeError('Unrecognized legacy portal template')
 
 
 def require_legacy_portal(compatibility_html, opener=None):
@@ -133,7 +150,7 @@ def require_legacy_portal(compatibility_html, opener=None):
         raise RuntimeError('Realtime route cannot be classified as legacy portal fallback')
     # Compare raw responses before normalizing: different concurrent portal
     # builds must not become equivalent evidence. A 404 has no HTML to compare.
-    require_legacy_portal_template(portal)
+    profile = require_legacy_portal_template(portal)
     media, health = fetch_public(PLATFORM_HEALTH_URL, opener)
     value = json.loads(health) if media == 'application/json' else None
     if not isinstance(value, dict) or set(value) != {'ok', 'service'} or value['ok'] is not True or value['service'] != 'iva-platform':
@@ -141,7 +158,7 @@ def require_legacy_portal(compatibility_html, opener=None):
     media, catalogue = fetch_public(CATALOGUE_URL, opener)
     if media != 'application/json':
         raise RuntimeError('Legacy catalogue is not positively confirmed')
-    require_legacy_catalogue(json.loads(catalogue))
+    require_legacy_catalogue(json.loads(catalogue), profile)
 
 
 def fetch_inventory(opener=None):
