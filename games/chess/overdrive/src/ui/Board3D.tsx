@@ -217,16 +217,10 @@ function Arena(props:Board3DProps) {
   useFrame(()=>{
     if(fall&&playback&&!playback.settled&&!document.hidden)stepFall(playback,fall,performance.now())
   },-1)
-  const rotation=useRef<Group>(null)
-  const currentAngle=useRef(props.flipped?Math.PI:0)
-  useFrame((_,delta)=>{
-    currentAngle.current+=( (props.flipped?Math.PI:0)-currentAngle.current)*Math.min(1,delta*8)
-    if(rotation.current)rotation.current.rotation.y=props.reduced?(props.flipped?Math.PI:0):currentAngle.current
-  })
   const targets=new Set(props.targets),focus=new Set(props.focusSquares)
   const pieces=[...props.state.pieces,...(props.motion?.before.pieces.filter(piece=>!props.state.pieces.some(current=>current.id===piece.id))??[])]
   const checked=isInCheck(props.state,props.state.side)
-  return <group ref={rotation}>
+  return <group>
     <mesh position={[0,-.20,0]} receiveShadow castShadow><boxGeometry args={[FRAME_WIDTH,.30,FRAME_WIDTH]}/><meshStandardMaterial color="#8eacbb" metalness={.62} roughness={.29}/></mesh>
     <mesh position={[0,-.06,0]} receiveShadow><boxGeometry args={[8.25,.08,8.25]}/><meshStandardMaterial color="#17374b" metalness={.55} roughness={.38}/></mesh>
     {Array.from({length:64},(_,i)=>{
@@ -250,7 +244,7 @@ function Arena(props:Board3DProps) {
 }
 export default function Board3D(props:Board3DProps) {
   return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <ChessCameraRig reduced={props.reduced}/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
+    <ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
     <directionalLight position={[-4,10,5]} intensity={3.1} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.04}/>
     <directionalLight position={[6,4,-5]} intensity={1.9} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>

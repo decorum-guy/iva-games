@@ -268,7 +268,7 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <>
-      <ChessCameraRig />
+      <ChessCameraRig flipped={p.flip} />
       <PorcelainStudio />
       <ambientLight intensity={0.44} />
       <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.74} />
@@ -291,7 +291,7 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
         shadow-blurSamples={8}
       />
       <directionalLight position={[6, 5, -4]} intensity={0.62} color="#aeced5" />
-      <group rotation={[0, p.flip ? Math.PI : 0, 0]}>
+      <group>
         <mesh position={[0, -0.27, 0]} receiveShadow>
           <boxGeometry args={[8.7, 0.42, 8.7]} />
           <meshStandardMaterial color="#d3cfbd" roughness={0.68} />
