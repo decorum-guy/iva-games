@@ -117,6 +117,18 @@ describe('promotion camera framing', () => {
 })
 
 describe('teaching camera framing', () => {
+  it.each(layouts)('preserves overview distance across all three player heights: $name', layout => {
+    const rig = { elevation: cameraPitch('high'), yaw: cameraYaw('right'), fov: layout.fov,
+      focusAmount: 0, focusPoint: [0, 0] as const }
+    const reference = frameCamera(rig, layout.aspect, layout.compact)
+    for (const height of ['low', 'medium', 'high'] as const) {
+      const current = { ...rig, elevation: cameraPitch(height) }
+      const frame = frameCamera(current, layout.aspect, layout.compact)
+      expect(frame.distance).toBeCloseTo(reference.distance, 10)
+      expect(screenExtent(BOARD_FRAMING_POINTS, cameraFor(current, layout.aspect, frame))).toBeLessThan(1)
+    }
+  })
+
   it.each(layouts)('keeps every real piece and its enlarged counter in frame at all four corners: $name', layout => {
     for (const flipped of [false, true]) for (const point of corners) {
       const rig: CameraRig = {
