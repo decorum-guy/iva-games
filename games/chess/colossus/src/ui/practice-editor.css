@@ -1,0 +1,17 @@
+.colossus-modal:has(.practice-workspace) { max-width: 560px; }
+.practice-workspace { display: grid; gap: 12px; }
+.practice-sections { display: flex; gap: 4px; }
+.practice-sections button, .practice-hand button { flex: 1; min-height: 38px; padding: 5px; background: #25383b; color: #e1dbc9; border: 1px solid #61736c; border-radius: 5px; }
+.practice-sections button[aria-pressed=true] { color: #ffe2a8; background: #44514a; border-color: #bd9e64; }
+.practice-fields { min-width: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; gap: 9px; }
+.practice-fields label { display: flex; flex-direction: column; gap: 3px; font-size: .83rem; color: #d0dacf; }
+.practice-fields select, .practice-fields input:not([type=checkbox]) { width: 100%; min-height: 38px; padding: 4px 7px; border: 1px solid #617671; border-radius: 4px; background: #17292e; color: #f0e5c8; }
+.practice-wide, .practice-hand { grid-column: 1/-1; }
+.practice-fields .practice-limit { grid-column: span 2; flex-direction: row; align-items: center; }
+.practice-hand { display: flex; flex-wrap: wrap; gap: 4px; }
+.practice-hand button { flex: 0 1 auto; padding-inline: 8px; }
+.practice-workspace footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid #75827666; padding-top: 8px; }
+@media(max-height:480px) and (orientation:landscape) {
+  .colossus-modal:has(.practice-workspace) > header, .colossus-modal:has(.practice-workspace) > .modal-body { padding: 6px 12px; }
+  .practice-workspace { gap: 6px; }
+}

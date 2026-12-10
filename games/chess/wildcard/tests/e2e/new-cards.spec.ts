@@ -112,6 +112,14 @@ test("the four finishes stay distinct in hand and the played pile fits the lower
   for (const [tier, label] of ["Обычная", "Редкая", "Эпическая", "Легендарная"].entries()) {
     const button = page.locator(`.hand .rarity-${tier}`);
     await expect(button).not.toContainText(label);
+    expect(await button.evaluate(card => {
+      const bounds = card.getBoundingClientRect();
+      return [...card.querySelectorAll("strong, small")].every(label => {
+        const rect = label.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
+          label.scrollWidth <= label.clientWidth + 1;
+      });
+    })).toBe(true);
     await button.click();
     await expect(page.locator(".action-panel .cost")).toContainText(label);
   }
@@ -122,4 +130,33 @@ test("the four finishes stay distinct in hand and the played pile fits the lower
   expect(pile.x + pile.width).toBeLessThan(width);
   expect(pile.y + pile.height).toBeLessThan(height);
   await page.screenshot({ path: info.outputPath("rarities-and-pile.png") });
+});
+
+test("a short phone keeps the hand, board and card controls in reach", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phone layout");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, putInHand(createInitialState(12), "white", "cryo"));
+  const panel = page.locator(".action-panel");
+  const cells = page.locator(".board-wrap > .wc-board-2d button");
+  await expect(cells).toHaveCount(64);
+  expect(await cells.evaluateAll(squares => squares.filter(square => {
+    const rect = square.getBoundingClientRect();
+    return !square.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }).map(square => square.dataset.square))).toEqual([]);
+  const handCard = page.locator(".hand").getByRole("button", { name: /Криостаз/ });
+  await expect(handCard).toBeInViewport({ ratio: 1 });
+  await handCard.click();
+  const details = page.getByRole("button", { name: "Описание карты: Криостаз" });
+  await expect(details).toBeInViewport({ ratio: 1 });
+  await details.click();
+  await expect(page.getByRole("dialog")).toContainText("Редкая");
+  await page.getByRole("button", { name: "Close / Закрыть" }).click();
+  await expect(panel.locator(".next-action")).toBeInViewport({ ratio: 1 });
+  await cell(page, "e7").click();
+  await expect(page.locator(".board-wrap > .wc-board-2d")).toBeInViewport({ ratio: 1 });
+  const confirm = page.getByRole("button", { name: "Подтвердить", exact: true });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate(element => element.scrollTop)).toBe(0);
+  await confirm.click();
+  await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", "cryo");
 });

@@ -194,7 +194,7 @@ try {
     title: 'Current District default verification' }, 'district-current-default')).room;
   assert.equal(latest.rulesVersion, legacyFixture.latestDistrictProfile.rulesVersion);
   assert.equal(latest.contentVersion, legacyFixture.latestDistrictProfile.contentVersion);
-  assert.deepEqual(latest.settings, { mapId: 'azure-bay', mapVersion: '2', newsPreset: 'medium' });
+  assert.deepEqual(latest.settings, { mapId: 'azure-bay', mapVersion: '2', newsPreset: 'medium', discardScope: 'roller', balancedDice: true });
   await alice.request(`/rooms/${latest.roomId}/cancel`, {}, 'district-current-default-close');
   let room = await createLegacyLobby({ client: alice, id: a.playerId }, {
     title: 'District saved v0.3 browser verification', capacity: 2, mapId: 'azure-bay',

@@ -22,9 +22,9 @@ const bot = (id: string, seatIndex: number): Participant => ({
   controller: { kind: 'bot', botProfileId: 'district:normal', botVersion: TERRITORY_BOT, difficulty: 'normal' },
 });
 const stock = (values: Partial<Stock>): Stock => ({ ...emptyStock(), ...values });
-function fresh() {
+function fresh(discardFrom?: number) {
   const s = createTerritory({ matchId: 'table-test', roomId: 'room-test', map: territoryMaps.find(map => map.id === 'two-shores')!,
-    participants: [human('a', 0), human('b', 1), human('c', 2)], seed: 'table-test-seed', preset: 'medium', now: 1_000 });
+    participants: [human('a', 0), human('b', 1), human('c', 2)], seed: 'table-test-seed', preset: 'medium', now: 1_000, discardFrom });
   s.phase = 'play'; s.turn = 1; s.round = 1; s.news.processedRound = 1; s.news.nextRound = 1_000;
   return s;
 }
@@ -39,6 +39,37 @@ function seedFor(s: TerritoryState, wanted: number) {
 const act = (s: TerritoryState, id: string, action: TerritoryAction) => applyTerritory(s, id, action, 2_000 + s.revision);
 
 describe('Persistent and private table feedback', () => {
+  it.each([[undefined, 8], [11, 11]] as const)('discards from the pinned threshold %s inclusively after a seven', (discardFrom, threshold) => {
+    const state = fresh(discardFrom);
+    state.phase = 'roll';
+    state.players.a.hand = stock({ wood: threshold - 1 });
+    state.players.b.hand = stock({ wood: threshold });
+    seedFor(state, 7);
+    const rolled = act(JSON.parse(JSON.stringify(state)), 'a', { type: 'roll' });
+    expect(rolled.phase).toBe('discard');
+    expect(rolled.discard).toMatchObject({ a: 0, b: Math.floor(threshold / 2) });
+  });
+  it.each([[7, 7, 0], [7, 9, 4], [10, 10, 0], [10, 11, 5]])(
+    'with threshold %i and %i cards only the roller discards %i', (limit, cards, required) => {
+      const state = fresh(limit + 1);
+      state.rules.discardScope = 'roller';
+      state.phase = 'roll';
+      state.players.a.hand = stock({ wood: cards });
+      state.players.b.hand = stock({ grain: 12 });
+      state.players.c.hand = stock({ ore: 14 });
+      seedFor(state, 7);
+      const rolled = act(JSON.parse(JSON.stringify(state)), 'a', { type: 'roll' });
+      expect(rolled.discard).toEqual({ a: required, b: 0, c: 0 });
+      expect(rolled.phase).toBe(required ? 'discard' : 'block');
+      expect(rolled.pendingBlockade?.actorId).toBe('a');
+      if (required) {
+        expect(() => act(rolled, 'b', { type: 'discard', resources: stock({ grain: required }) })).toThrow();
+        const discarded = act(rolled, 'a', { type: 'discard', resources: stock({ wood: required }) });
+        expect(discarded.phase).toBe('block');
+        expect(discarded.players.b.hand.grain).toBe(12);
+      }
+    },
+  );
   it('keeps the actual last roll, actor, production and blockade after turn changes and serialization', () => {
     let s = fresh(); s.phase = 'roll';
     const tile = s.map.tiles.find(tile => tile.number === 6)!;
@@ -133,7 +164,7 @@ describe('Persistent and private table feedback', () => {
     expect(s.offerHistory).toEqual([]);
     expect(() => act(s, 'b', { type: 'accept', offerId: first })).toThrow();
     s = act(s, 'b', { type: 'decline', offerId: first });
-    expect(s.offerHistory!.at(-1)?.status).toBe('declined');
+    expect(s.offers.find(o=>o.id===first)?.declinedAt).toBeDefined();
     s.players.a.hand = stock({ wood: 4 });
     s = act(s, 'a', offer);
     const second = s.offers.find(offer => offer.targetId === 'b')!.id;
@@ -436,7 +467,7 @@ describe('SQLite replay and paced bots', () => {
     f.clock.now = answer.botActionAt!;
     const afterUnavailableAnswer = await f.runtime.viewForPlayer(matchId, 'a');
     expect(afterUnavailableAnswer.revision).toBe(s.revision + 1);
-    expect(f.read(matchId).offerHistory!.at(-1)?.status).toBe('declined');
+    expect(f.read(matchId).offers.find(o=>o.targetId==='recipient')?.declinedAt).toBeDefined();
     expect(afterUnavailableAnswer.botParticipantId).toBe('active');
     for (let poll = 0; poll < 3; poll++) {
       const unchanged = await f.runtime.viewForPlayer(matchId, 'a');

@@ -3,11 +3,11 @@ import type { Page, Route } from '@playwright/test';
 
 type Game = 'wildcard' | 'chorus' | 'chimera' | 'signal';
 interface Snapshot { roomId: string; revision: number; status: string; side: string; state: Record<string, unknown>; token?: string }
-const setup: Record<Game, { create: string; join: string; again: string; third: string; pawn: string }> = {
-  wildcard: { create: 'Создать стол', join: 'Присоединиться', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
-  chorus: { create: 'Создать комнату', join: 'Войти', again: 'Новая партия по сети', pawn: 'e3', third: 'e2' },
-  chimera: { create: 'Создать комнату', join: 'Присоединиться', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
-  signal: { create: 'Создать комнату', join: 'Войти', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
+const setup: Record<Game, { create: string; again: string; third: string; pawn: string }> = {
+  wildcard: { create: 'Создать стол', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
+  chorus: { create: 'Создать комнату', again: 'Новая партия по сети', pawn: 'e3', third: 'e2' },
+  chimera: { create: 'Создать комнату', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
+  signal: { create: 'Создать комнату', again: 'Ещё партия', pawn: 'e4', third: 'f3' },
 };
 async function post(page: Page, game: Game, path: string, action: () => Promise<unknown>): Promise<Snapshot> {
   const [response] = await Promise.all([
@@ -54,14 +54,9 @@ async function holdNextPoll(page: Page, game: Game, roomId: string) {
   return { captured, release: async () => { release(); await complete; await page.unroute(pattern, handler); } };
 }
 
-async function resume(page: Page, game: Game) {
-  await page.reload();
-  if (game !== 'signal') await page.getByRole('button', { name: /^Продолжить/ }).click();
-}
-
 for (const game of Object.keys(setup) as Game[]) test(game + ': independent desktop/mobile seats, recovery, agreement and new room', async ({ browser, baseURL }) => {
-  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ru-RU' });
-  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ru-RU' });
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ru-RU', permissions:['clipboard-read','clipboard-write'] });
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 },deviceScaleFactor:3,isMobile:true,hasTouch:true,locale: 'ru-RU' });
   const white = await desktop.newPage(), black = await mobile.newPage();
   const errors: string[] = [];
   let delayed: Awaited<ReturnType<typeof holdNextPoll>> | undefined;
@@ -72,18 +67,30 @@ for (const game of Object.keys(setup) as Game[]) test(game + ': independent desk
     if (game === 'chorus') await white.getByRole('button', { name: 'По сети', exact: true }).click();
     const created = await post(white, game, '', () => white.getByRole('button', { name: setup[game].create, exact: true }).click());
     expect(created.status).toBe('waiting'); expect(created.side).toBe('white');
-    await black.goto(baseURL + '/' + game + '/?room=' + created.roomId);
-    const joined = await post(black, game, '/' + created.roomId + '/join', () => black.getByRole('button', { name: setup[game].join, exact: true }).click());
+    await white.getByRole('button',{name:'Скопировать ссылку',exact:true}).click();
+    const copied=await white.evaluate(()=>navigator.clipboard.readText());
+    expect(copied).toBe(await white.getByLabel('Пригласительная ссылка').inputValue());
+    expect(new URL(copied).pathname).toBe('/'+game+'/');
+    const joined=await post(black,game,'/'+created.roomId+'/join',()=>black.goto(copied));
     expect(joined.side).toBe('black'); expect(joined.status).toBe('playing'); expect(joined.token).not.toBe(created.token);
     await white.waitForResponse(async response => new URL(response.url()).pathname === '/api/' + game + '/rooms/' + created.roomId
       && response.request().method() === 'GET' && (await response.json() as Snapshot).status === 'playing', { timeout: 12_000 });
+    const outsider=await browser.newContext();
+    try {
+      const blocked=await outsider.newPage();
+      await blocked.goto(copied);
+      await expect(blocked.getByText(/места в комнате заняты|два игрока|места.*занят/i).first()).toBeVisible();
+      const missing=new URL(copied);missing.searchParams.set('room','not-a-room');
+      await blocked.goto(missing.href);
+      await expect(blocked.getByText(/Комната (закрыта|не найдена)|недействительна/i).first()).toBeVisible();
+    } finally { await outsider.close(); }
     await flat(white); await flat(black);
     const first = await move(white, game, created.roomId, 'e2', setup[game].pawn);
     await expect(cell(black, setup[game].pawn)).toHaveAttribute('aria-label', /Пеш|white/i);
     const blackTarget = game === 'chorus' ? 'e6' : 'e5';
     const second = await move(black, game, created.roomId, 'e7', blackTarget);
     expect(second.revision).toBe(first.revision + 1);
-    await resume(white, game); await expect(cell(white, blackTarget)).toHaveAttribute('aria-label', /Пеш|black/i);
+    await white.reload(); await flat(white); await expect(cell(white, blackTarget)).toHaveAttribute('aria-label', /Пеш|black/i);
     delayed = await holdNextPoll(white, game, created.roomId);
     expect(await delayed.captured).toBe(second.revision);
     await mobile.setOffline(true);
@@ -99,6 +106,8 @@ for (const game of Object.keys(setup) as Game[]) test(game + ': independent desk
     }), { square: setup[game].third });
     await delayed.release(); delayed = undefined; expect(await rollback).toBe(false);
     await mobile.setOffline(false);
+    await expect(cell(black, setup[game].third)).toHaveAttribute('aria-label', /Кон|white/i);
+    await black.goto(copied); await flat(black);
     await expect(cell(black, setup[game].third)).toHaveAttribute('aria-label', /Кон|white/i);
     await revealDraw(white, game);
     const offered = await post(white, game, '/' + created.roomId + '/commands', () => white.getByRole('button', { name: 'Предложить ничью', exact: true }).click());

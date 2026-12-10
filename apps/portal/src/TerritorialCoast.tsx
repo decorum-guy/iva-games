@@ -36,9 +36,9 @@ export function TerritorialCoast({ loops, unit, id }: { loops: Point[][]; unit: 
     <defs>
       <pattern id={id + '-water'} width="138" height="94" patternUnits="userSpaceOnUse">
         <g fill="none" strokeLinecap="round">
-          <path d="M4 33q9-5 20-2t18-1m38 45q7-4 13-2t11-2" stroke="#69c9ce" opacity=".34" strokeWidth="1.3"/>
-          <path d="M15 36q5-2 9-1m62 41 4-1m27-61q4-2 9-1" stroke="#c1e9d6" opacity=".57" strokeWidth="1.15"/>
-          <path d="M36 63q10-4 18-1t19-3M86 20q8-4 18-3" stroke="#0e647f" opacity=".32" strokeWidth="1.7"/>
+          <path d="M4 33q9-5 20-2t18-1m38 45q7-4 13-2t11-2" stroke="#81b7ab" opacity=".23" strokeWidth="1.3"/>
+          <path d="M15 36q5-2 9-1m62 41 4-1m27-61q4-2 9-1" stroke="#c2ddc7" opacity=".37" strokeWidth="1.15"/>
+          <path d="M36 63q10-4 18-1t19-3M86 20q8-4 18-3" stroke="#1b626c" opacity=".24" strokeWidth="1.7"/>
         </g>
       </pattern>
       <linearGradient id={id + '-sand'} x2=".35" y2="1">

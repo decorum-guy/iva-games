@@ -22,6 +22,46 @@ test('shows the chess collection and opens each game at its own path', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('studio portraits fit the full chess card in both catalogues', async ({ page }) => {
+  const portal = `http://127.0.0.1:${process.env.CHESS_HOME_PORTAL_TEST_PORT ?? '5217'}`;
+  for (const address of ['/', portal + '/chess']) {
+    await page.goto(address);
+    for (const game of ['market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'chorus', 'two-faced', 'doubles', 'borrowed-strike']) {
+      const row = page.getByRole('article').filter({ has: page.locator('#chess-title-' + game) });
+      const play = row.getByRole('link', { name: 'Играть' });
+      expect(await play.evaluate((link: HTMLAnchorElement) => new URL(link.href).pathname)).toBe('/' + game + '/');
+      const photo = row.locator('.sculpture-art img');
+      await photo.scrollIntoViewIfNeeded();
+      const { fit, sourceAspect, frameAspect, width } = await photo.evaluate(async (node: HTMLImageElement) => {
+        await node.decode();
+        const frame = node.getBoundingClientRect();
+        return {
+          fit: getComputedStyle(node).objectFit,
+          sourceAspect: node.naturalWidth / node.naturalHeight,
+          frameAspect: frame.width / frame.height,
+          width: node.naturalWidth,
+        };
+      });
+      expect(fit).toBe('contain');
+      expect(sourceAspect).toBeCloseTo(frameAspect, 1);
+      expect(width).toBeGreaterThanOrEqual(360);
+    }
+  }
+});
+
+test('each game menu links back to the collection', async ({ page }) => {
+  for (const { gameId, title, chess } of chessGames) {
+    await test.step(gameId, async () => {
+      await page.goto(chess.route);
+      const back = page.locator('a.chess-collection-link');
+      await expect(back).toHaveAccessibleName('Все шахматы');
+      await back.click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByRole('heading', { name: title.ru, exact: true })).toBeVisible();
+    });
+  }
+});
+
 test('the production portal keeps the chess catalogue in its own account context and launches REMORSE', async ({ page }) => {
   await page.route('**/api/platform/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -87,18 +127,19 @@ test('opens an old root invitation at the new REMORSE path and joins the same ro
   await page.getByTestId('online-side-white').click();
   await page.getByTestId('online-create').click();
   await expect(page.getByTestId('online-room')).toHaveAttribute('data-connection', 'connected');
-  const invitation = new URL(await page.getByTestId('online-invite').inputValue());
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByTestId('online-copy').click();
+  const invitation = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   expect(invitation.pathname).toBe('/remorse/');
   const oldLink = new URL(invitation.href);
   oldLink.pathname = '/';
   const guest = await browser.newContext();
   try {
-    await guest.addInitScript(() => localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: '2d', reduce: true, sound: false })));
     const other = await guest.newPage();
     await other.goto(oldLink.href);
-    await expect(other).toHaveURL(invitation.href);
-    await other.getByTestId('online-name').fill('Guest');
-    await other.getByTestId('online-join').click();
+    const roomId = new URLSearchParams(invitation.hash.slice(1)).get('room');
+    await expect(other).toHaveURL(url => url.pathname === '/remorse/' && new URLSearchParams(url.hash.slice(1)).get('room') === roomId);
+    await expect(other.getByTestId('online-ready')).toBeVisible();
     await expect(other.getByTestId('online-room')).toHaveAttribute('data-connection', 'connected');
     await expect(other.getByTestId('online-room')).toHaveAttribute('data-room-id', (await page.getByTestId('online-room').getAttribute('data-room-id'))!);
   } finally { await guest.close(); }

@@ -54,7 +54,7 @@ export interface GameRegistration {
   reconcileRoster?: (settings: Record<string, unknown>, participants: Participant[]) => Record<string, unknown>;
   /** Resolve settings and bot policy against a persisted room's version pair. */
   resolveRoomVersion?: (rulesVersion: string, contentVersion: string) => {
-    normalizeSettings: (input: unknown) => Record<string, unknown>;
+    normalizeSettings: (input: unknown, savedSettings?: Record<string, unknown>) => Record<string, unknown>;
     botVersion: string;
   } | undefined;
   runtime?: GameRuntime;

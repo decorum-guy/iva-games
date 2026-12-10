@@ -27,7 +27,9 @@ SPEC = {
                   'packages/engine-sdk', 'packages/session-kit',
                   'vite.config.ts', 'vite.server.config.ts', 'tsconfig.json', 'scripts/compose-client.mjs', 'scripts/build-chess.mjs', 'scripts/check-game-registry.mjs', 'scripts/chess-health.mjs'],
         'compatibility': ['apps/server/src/store.ts', ':(glob)apps/server/src/**/store.ts',
-                          ':(glob)games/chess/**/src/core/**', ':(glob)games/chess/**/src/online/protocol.ts'],
+                          ':(glob)games/chess/**/src/core/**', ':(glob)games/chess/**/src/online/protocol.ts',
+                          'packages/chess-match/src/types.ts', 'packages/chess-match/src/rules.ts',
+                          'packages/chess-match/src/seam.ts', 'packages/chess-match/src/impostor.ts'],
     },
     'platform': {
         'roots': ['apps/platform', 'apps/portal'],

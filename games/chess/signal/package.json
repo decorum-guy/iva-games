@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./art/catalogue.webp": "./art/catalogue.webp",
     "./core": "./src/core/index.ts",
     "./online/protocol": "./src/online/protocol.ts"
   },
@@ -15,6 +16,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@iva-games/chess-table": "1.0.0",
     "@iva-games/chess-guide": "1.0.0",
     "@chess-2/engine-sdk": "1.0.0",
     "@react-three/drei": "^10.7.9",

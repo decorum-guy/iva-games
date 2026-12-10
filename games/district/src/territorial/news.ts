@@ -2,7 +2,7 @@ import { randomStream, shuffled } from '../random';
 import { alloc, canAddRoute, canSettle, countLevel, grant, inZone, portRate } from './economy';
 import { mapGraph } from './graph';
 import { newsCatalog, newsCatalogVersion, newsProfiles } from './news-catalog';
-import type { NewsEffect, NewsPreset, NewsStage, NewsTemplate } from './news-catalog';
+import type { NewsEffect, NewsEffects, NewsPreset, NewsStage, NewsTemplate } from './news-catalog';
 import type { Resource } from './maps';
 import { RESOURCES } from './types';
 import type { AppliedChange, NewsChain, PublicNews, Stock, TerritoryNews, TerritoryProductionSource, TerritoryState, Zone } from './types';
@@ -13,9 +13,10 @@ const weighted = (weights: number[], rand: (bound: number) => number): number =>
   return weights.findIndex(weight => (ticket -= weight) < 0);
 };
 
-export function initNews(seed: string, preset: NewsPreset): TerritoryNews {
+export function initNews(seed: string, preset: NewsPreset, effects: NewsEffects = 'all'): TerritoryNews {
   const profile = structuredClone(newsProfiles[preset]);
   return { version: newsCatalogVersion, preset, profile, catalog: structuredClone(newsCatalog),
+    ...(effects === 'all' ? {} : { effects }),
     nextRound: interval(profile.firstRound, randomStream(seed, 'news:first')),
     processedRound: 0, counter: 0, launches: 0, lastTemplates: [], lastHazard: -100, lastRenovation: -100,
     cityMeteor: false, chains: [], modifiers: [], coupons: [], messages: [], bonusNodes: {}, bonusOwners: {}, bonusByEvent: {}, damage: {} };
@@ -89,7 +90,9 @@ export function availableZones(s: TerritoryState, template: NewsTemplate): strin
 
 function chooseTemplate(s: TerritoryState, rand: (bound: number) => number) {
   const n = s.news;
-  const types = ['good', 'setback', 'hazard'] as const;
+  if (n.effects === 'off') return null;
+  const types = (['good', 'setback', 'hazard'] as const).filter(group =>
+    n.effects === 'bonuses' ? group === 'good' : n.effects === 'setbacks' ? group !== 'good' : true);
   const available = n.catalog.filter(template => !n.chains.some(chain =>
     template.chain === 'positive' ? n.catalog.find(item => item.templateId === chain.templateId)?.chain === 'positive' :
       template.chain !== 'none' && n.catalog.find(item => item.templateId === chain.templateId)?.chain !== 'positive',

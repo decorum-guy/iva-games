@@ -1,3 +1,5 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
@@ -9,6 +11,7 @@ import { boardMarker, bossThreatAt, nextBoardSquare, shadowSources, squareLabel 
 import type { BoardMarker, BoardProps } from './boardHelpers';
 import { battleFeedback } from './battleFeedback';
 import type { BattleFeedback, UnitFeedback } from './battleFeedback';
+import { useShadowMisses } from './useShadowMisses';
 import { copy } from './i18n';
 
 const names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
@@ -20,26 +23,6 @@ const materials = {
 const at = (square: number): [number, number, number] => [square % 8 - 3.5, .11, 3.5 - Math.floor(square / 8)];
 const noRaycast = () => undefined;
 type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => void;
-
-function Camera() {
-  const { camera, size } = useThree();
-  useEffect(() => {
-    if (!(camera instanceof T.OrthographicCamera)) return;
-    camera.position.set(0, 11.8, 10.4);
-    camera.lookAt(0, .2, 0);
-    camera.updateMatrixWorld(true);
-    const bounds = new T.Box3();
-    for (const x of [-4.6, 4.6]) for (const y of [-.65, 2.2]) for (const z of [-4.6, 4.6]) {
-      bounds.expandByPoint(new T.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
-    }
-    const center = bounds.getCenter(new T.Vector3());
-    camera.position.addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), center.y);
-    camera.zoom = Math.min(size.width / (bounds.max.x - bounds.min.x + .35), size.height / (bounds.max.y - bounds.min.y + .3));
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld(true);
-  }, [camera, size]);
-  return null;
-}
 
 function ContextWatch({ onLost }: { onLost: () => void }) {
   const { gl } = useThree();
@@ -80,7 +63,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   unit: Unit; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
   onSquare: ModelSquareHandler; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${names[unit.type]}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${names[unit.type]}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), burst = useRef<T.Group>(null);
   const age = useRef(10), floating = useRef<HTMLSpanElement>(null);
@@ -183,7 +166,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   boss: Boss; reduced: boolean; rest: boolean; feedback: BattleFeedback | null;
   onSquare: ModelSquareHandler; targets: number[]; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${boss.id}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${boss.id}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), floating = useRef<HTMLSpanElement>(null), age = useRef(10);
   const definition = BOSSES[boss.id], position = at(boss.anchor);
@@ -335,12 +318,65 @@ shadowArrow.moveTo(-.035, .26); shadowArrow.lineTo(.035, .26); shadowArrow.lineT
 shadowArrow.lineTo(.14, .76); shadowArrow.lineTo(0, .98); shadowArrow.lineTo(-.14, .76);
 shadowArrow.lineTo(-.035, .76); shadowArrow.closePath();
 
+const shadowProfile = [
+  [0, 0], [.28, 0], [.32, .035], [.32, .065], [.26, .095],
+  [.265, .13], [.22, .155], [.17, .23], [.115, .36], [.108, .43],
+  [.175, .455], [.185, .49], [.14, .515], [.08, .53], [0, .53],
+].map(([radius, height]) => new T.Vector2(radius, height));
+
+function ShadowSculpture() {
+  return <group>
+    <mesh raycast={noRaycast}><latheGeometry args={[shadowProfile, 40]}/>
+      <meshStandardMaterial color="#513b69" roughness={.32} metalness={.38}/></mesh>
+    {[.065, .47].map((height, i) => <mesh key={height} position={[0,height,0]} rotation={[Math.PI/2,0,0]} raycast={noRaycast}>
+      <torusGeometry args={[i ? .179 : .307,.013,8,36]}/><meshStandardMaterial color="#d7bddf" metalness={.55} roughness={.23}/>
+    </mesh>)}
+    <mesh position={[0,.66,0]} raycast={noRaycast}><sphereGeometry args={[.18,32,20]}/>
+      <meshPhysicalMaterial color="#74518e" roughness={.19} metalness={.32} clearcoat={.9} iridescence={.55} emissive="#583369" emissiveIntensity={.26}/></mesh>
+    <mesh position={[0,.66,0]} rotation={[1.2,.7,-.72]} raycast={noRaycast}><torusGeometry args={[.225,.012,8,48]}/>
+      <meshStandardMaterial color="#e2c9ea" metalness={.45} roughness={.26}/></mesh>
+    <mesh position={[.174,.80,.018]} raycast={noRaycast}><octahedronGeometry args={[.036]}/><meshBasicMaterial color="#ffe7ff"/></mesh>
+    <mesh position={[0,.32,.14]} scale={[.64,1.35,.55]} raycast={noRaycast}><octahedronGeometry args={[.073]}/>
+      <meshStandardMaterial color="#f0cdff" emissive="#ae81db" emissiveIntensity={.7}/></mesh>
+  </group>;
+}
+
+function ShadowFlight({ from, to, reduced }: { from: number; to: number; reduced: boolean }) {
+  const flight = useRef<T.Group>(null), body = useRef<T.Group>(null), dust = useRef<T.Group>(null);
+  const age = useRef(0);
+  const start = at(from), end = at(to);
+  useEffect(() => {
+    body.current?.traverse(object => { if (object instanceof T.Mesh) object.material.transparent = true; });
+  }, []);
+  useFrame((_, delta) => {
+    if (!flight.current || !body.current || !dust.current) return;
+    age.current += delta;
+    const t = reduced ? 1 : Math.min(age.current / .9, 1);
+    flight.current.position.set(start[0] + (end[0] - start[0]) * t, start[1] + Math.sin(t * Math.PI) * .94, start[2] + (end[2] - start[2]) * t);
+    body.current.visible = !reduced && t < 1;
+    body.current.rotation.z = -(end[0] - start[0]) * Math.sin(t * Math.PI) * .19;
+    const fade = 1 - T.MathUtils.smoothstep(t, .35, 1);
+    if (body.current.visible) body.current.traverse(object => {
+      if (object instanceof T.Mesh) object.material.opacity = fade;
+    });
+    const spread = reduced ? .7 : T.MathUtils.smoothstep(t, .28, 1);
+    dust.current.scale.setScalar(.32 + spread * 1.65);
+    const opacity = reduced ? .85 : Math.sin(spread * Math.PI);
+    dust.current.children.forEach(spark => { ((spark as T.Mesh).material as T.MeshBasicMaterial).opacity = opacity; });
+  });
+  return <group ref={flight} name={'shadow-flight-' + squareName(from) + '-' + squareName(to)} position={reduced ? end : start}>
+    <group ref={body} visible={!reduced}><ShadowSculpture/></group>
+    <group ref={dust} position={[0,.4,0]}>
+      {Array.from({ length: 10 }, (_, i) => <mesh key={i} position={[Math.cos(i * 2.4) * .26, (i % 5 - 2) * .13, Math.sin(i * 2.4) * .26]} raycast={noRaycast}>
+        <octahedronGeometry args={[.025 + (i % 3) * .012]}/><meshBasicMaterial color={i % 2 ? '#f5daff' : '#c9aeef'} transparent opacity={0} depthWrite={false}/>
+      </mesh>)}
+    </group>
+  </group>;
+}
+
 function ShadowPawn({ square }: { square: number }) {
   return <group position={at(square)} name={'shadow-pawn-' + squareName(square)}>
-    <mesh position={[0,.065,0]} raycast={noRaycast}><cylinderGeometry args={[.27,.33,.13,12]}/><meshStandardMaterial color="#392a50" emissive="#6f4285" emissiveIntensity={.3}/></mesh>
-    <mesh position={[0,.29,0]} raycast={noRaycast}><cylinderGeometry args={[.11,.22,.4,12]}/><meshStandardMaterial color="#693d80" emissive="#51266c" emissiveIntensity={.45}/></mesh>
-    <mesh position={[0,.48,0]} raycast={noRaycast}><cylinderGeometry args={[.18,.18,.065,12]}/><meshBasicMaterial color="#d2a7f1"/></mesh>
-    <mesh position={[0,.64,0]} raycast={noRaycast}><sphereGeometry args={[.185,16,12]}/><meshStandardMaterial color="#654074" emissive="#582174" emissiveIntensity={.45}/></mesh>
+    <ShadowSculpture/>
     {shadowThreats(square).map(target => <group key={target} rotation={[0,target%8>square%8 ? Math.PI/4 : -Math.PI/4,0]}>
       <mesh position={[0,.012,0]} rotation={[Math.PI/2,0,0]} raycast={noRaycast}>
         <shapeGeometry args={[shadowArrow]}/><meshBasicMaterial side={T.DoubleSide} color="#301c43"/>
@@ -357,6 +393,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   const body = bossCells(p.state.boss), palette = materials[p.theme ?? 'ivory'];
   const previous = useRef(p.state);
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
+  const wave = useShadowMisses(feedback, !!p.reducedMotion);
   useEffect(() => { previous.current = p.state; }, [p.state]);
   useEffect(() => () => { document.body.style.cursor = ''; }, []);
   const selectedSquare = p.state.units.find(unit => unit.id === p.selected)?.square;
@@ -371,7 +408,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     p.onSquare(file >= 0 && file < 8 && rank >= 0 && rank < 8 && boardMarker(p, square) ? square : fallback);
   };
   return <>
-    <Camera/>
+    <ChessCameraRig reduced={p.reducedMotion} crown={2.2} rim={9.2}/>
     <ambientLight intensity={.75}/><hemisphereLight args={['#d5e5df', '#263b40', 1.5]}/>
     <directionalLight position={[-4, 9, 6]} intensity={2.8} color="#fff0cf" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-bias={-.0008}/>
     <directionalLight position={[3, 5, -5]} intensity={1.7} color="#9fc8d0"/>
@@ -391,6 +428,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     })}
     {Array.from({ length: 8 }, (_, i) => <group key={`coords${i}`}><Html portal={htmlPortal} position={[i - 3.5, .13, 4.18]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{String.fromCharCode(97 + i)}</span></Html><Html portal={htmlPortal} position={[-4.19, .13, 3.5 - i]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{i + 1}</span></Html></group>)}
     {p.state.shadowPawns?.map(square => <ShadowPawn key={square} square={square}/>)}
+    {wave?.shadowMisses.map(({from,to}) => <ShadowFlight key={wave.key + "-" + from} from={from} to={to} reduced={!!p.reducedMotion}/>)}
     {p.state.fire.map(square => <FireCell key={square} square={square} reduced={!!p.reducedMotion}/>)}
     <ResponseEffects feedback={feedback} reduced={!!p.reducedMotion} boss={p.state.boss}/>
     <Suspense fallback={null}>
@@ -413,7 +451,7 @@ export function Board3D(p: BoardProps) {
   if (lost) return <><div className="board-scene-fallback-note" role="status">{copy[p.lang].fallback3d}</div><Board2D {...p}/></>;
   return <div className="board-scene" data-testid="board-3d">
     <div ref={attachHtmlPortal} className="scene-html-layer" data-testid="board-3d-labels" aria-hidden="true"/>
-    {htmlPortal && <Canvas orthographic shadows dpr={[1, 1.5]} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
+    {htmlPortal && <Canvas orthographic shadows resize={{ debounce: 0 }} dpr={[1, 1.5]} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
       <ContextWatch onLost={onLost}/><Scene {...p} htmlPortal={htmlPortal}/>
     </Canvas>}
     <div ref={keyboard} className="sr-only scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>

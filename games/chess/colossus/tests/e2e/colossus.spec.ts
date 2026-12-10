@@ -58,9 +58,11 @@ test('practice editing and an interrupted lesson preserve the ordinary hunt', as
   await chooseMode(page, 'Practice');
   await beginHunt(page);
   await move(page, 'a1', 'a3');
-  await mobileIntent(page, true);
-  await activate(page.getByRole('button', { name: 'Position editor', exact: true }));
+  const editPosition = page.getByRole('button', { name: 'Position editor', exact: true });
+  await expect(editPosition).toBeInViewport({ ratio: 1 });
+  await activate(editPosition);
   const editor = page.getByRole('dialog', { name: 'Position editor', exact: true });
+  await activate(editor.getByRole('button', { name: 'Opponent', exact: true }));
   await editor.getByLabel('Armor', { exact: true }).fill('5');
   await activate(editor.getByRole('button', { name: 'Apply changes', exact: true }));
   await expect(page.getByRole('meter', { name: 'Armor', exact: true })).toHaveAttribute('aria-valuenow', '5');
@@ -234,6 +236,7 @@ test('independent online commanders recover a lost ACK without repeating the act
     for (const page of [a, b]) page.on('pageerror', error => errors.push(error.message));
     await Promise.all([openEnglish(a), openEnglish(b)]);
     await chooseMode(a, 'Two commanders');
+    await activate(a.locator('.setup-more > summary'));
     await activate(a.locator('.coop-choice').getByRole('button', { name: 'Online', exact: true }));
     await activate(a.getByRole('button', { name: 'Create room', exact: true }));
     const invitation = a.getByRole('dialog', { name: 'Invitation', exact: true });

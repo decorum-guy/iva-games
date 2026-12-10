@@ -1,5 +1,8 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { invalidSignedLink } from '@iva-games/chess-guide/invitation';
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
+import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
 import type { Command, GameEvent, Move, Promotion, Side, Square } from '../core';
 import { translator } from '../i18n/catalog';
 import { onlineText } from '../i18n/online';
@@ -29,21 +32,20 @@ import { OnlinePanel, OnlineSetup } from './OnlinePanel';
 type Modal =
   | { kind: 'settings' | 'rules' | 'profile' | 'saves' | 'resign' | 'draw' | 'exit' | 'restart' | 'restart-all' | 'repeat' | 'technical' | 'friends' }
   | { kind: 'setup'; hotseat: boolean; choice?: boolean }
-  | { kind: 'online'; invitation?: { roomId: string; invite: string } }
+  | { kind: 'online'; invalidLink?: boolean; invitation?: { roomId: string; invite: string } }
   | { kind: 'capture'; side: Side };
 
 const cabinet = new Cabinet();
 const preview = createInitialState();
 const noEvents: readonly GameEvent[] = [];
 const PREFS_KEY = 'remorse-settings-v1';
-const defaults: Settings = { locale: 'ru', board: '3d', camera: 'studio', quality: 'auto', autoFlip: false, reduce: false, sound: true, volume: .65 };
+const defaults: Settings = { locale: 'ru', board: '3d', quality: 'auto', autoFlip: false, reduce: false, sound: true, volume: .65 };
 
 function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Settings>;
     return {
       locale: saved.locale === 'en' ? 'en' : 'ru', board: saved.board === '2d' ? '2d' : '3d',
-      camera: saved.camera === 'tactical' || saved.camera === 'top' ? saved.camera : 'studio',
       quality: saved.quality === 'high' || saved.quality === 'low' ? saved.quality : 'auto',
       autoFlip: saved.autoFlip === true, reduce: saved.reduce === true, sound: saved.sound !== false,
       volume: typeof saved.volume === 'number' && Number.isFinite(saved.volume) ? Math.max(0, Math.min(1, saved.volume)) : defaults.volume,
@@ -69,6 +71,7 @@ export function App() {
   const soundedRoyal = useRef<string | undefined>(undefined);
   const [modal, setModal] = useState<Modal | null>(() => {
     const invitation = onlineLocation(location.hash);
+    if (invalidSignedLink(location.hash, invitation)) return { kind: 'online', invalidLink: true };
     return invitation?.invite ? { kind: 'online', invitation: { roomId: invitation.roomId, invite: invitation.invite } } : null;
   });
   const [selection, setSelection] = useState<{ key: string; id: string | null; clearedAt?: string; pickedFor?: string } | null>(null);
@@ -84,6 +87,7 @@ export function App() {
   const t = useMemo(() => translator(settings.locale), [settings.locale]);
   const nt = (key: Parameters<typeof onlineText>[1]) => onlineText(settings.locale, key);
   const { view, learning, game } = snap;
+  useChessCameraOpening(view)
   const online = view === 'online';
   const lesson = view === 'learn' ? learning : null;
   const session = online ? snap.remoteGame : view === 'game' ? game : lesson?.session ?? null;
@@ -185,7 +189,8 @@ export function App() {
     // No historical-event scan: finishing an exercise must not replay its effect.
     return { ...target, holdEmphasis: holdingPromotion, key: `${snap.motionKey}/${lesson.lesson}/${lesson.position}/${identity}` };
   }, [lesson, beat, step, boardPosition.pieces, awaitingReaction, promotionStage, holdingPromotion, focusedFormation, snap.teachingReturning, snap.motionKey]);
-  const teachingHud = !awaitingReaction ? beat?.hud ?? step?.hud : undefined;
+  const lessonCapture = lesson && latest.find(event => event.type === 'capture' && !event.friendly);
+  const teachingHud = beat?.hud ?? step?.hud ?? (lessonCapture ? 'captures' : undefined);
   const activePromotion = promotion?.key === snap.motionKey ? promotion.move : null;
   const allowedPromotions = activePromotion && lesson ? guidance.flatMap(command =>
     command.type === 'move' && command.from === activePromotion.from && command.to === activePromotion.to && command.promotion
@@ -202,17 +207,32 @@ export function App() {
     ] : [], [reviewing, session]);
   const balance = materialBalance(promotionStage ? boardPosition : position);
   const teachingHudSide = teachingHud === 'material' && balance !== 0
-    ? balance > 0 ? 'white' : 'black' : config?.human;
+    ? balance > 0 ? 'white' : 'black' : lessonCapture ? currentAction?.actor : config?.human;
+  const beforeCapture = lessonCapture && teachingHud === 'captures'
+    ? materialBalance(lesson.session.review(lesson.session.record.cursor - 1).state) : undefined;
   const pending = snap.matches.find(match => match.id === snap.profile.ratedId);
   const resume = snap.matches.find(match => match.status === 'open' && match.config.mode !== 'rated') ??
     (!snap.durable && game?.record.status === 'open' ? game.record : undefined);
 
   const homeContinue = pending ?? resume;
 
+  const openingInvitation = useRef(false);
   useEffect(() => {
-    void cabinet.initialize().then(() => {
+    void cabinet.initialize().then(async () => {
       const linked = onlineLocation(location.hash);
-      if (linked && !linked.invite) { void cabinet.resumeRoom(linked.roomId); return; }
+      if (invalidSignedLink(location.hash, linked)) return;
+      if (linked) {
+        if (openingInvitation.current) return;
+        openingInvitation.current = true;
+        if (!linked.invite) {
+          if (!await cabinet.resumeRoom(linked.roomId)) setModal({ kind: 'online' });
+          return;
+        }
+        let name = settings.locale === 'ru' ? 'Гость' : 'Guest';
+        try { name = localStorage.getItem('remorse-online-name-v1')?.trim() || name; } catch { /* Optional nickname. */ }
+        if (await cabinet.joinRoom(linked.roomId, linked.invite, name)) setModal(null);
+        return;
+      }
       try {
         const saved = localStorage.getItem(VIEW_STORAGE_KEY);
         if (!linked && saved?.startsWith('online/')) void cabinet.resumeRoom(saved.slice(7));
@@ -308,7 +328,7 @@ export function App() {
     if (fields.volume !== undefined) setAudioVolume(fields.volume);
     if (fields.sound === true) void unlockAudio();
     if (fields.sound === false) muteAudio();
-    if (fields.camera !== undefined || fields.board !== undefined || fields.reduce !== undefined) skipRoyal();
+    if (fields.board !== undefined || fields.reduce !== undefined) skipRoyal();
     if (fields.board === '3d') setGraphicsFailed(false);
     setSettings(current => ({ ...current, ...fields }));
   }
@@ -363,6 +383,12 @@ export function App() {
   }
 
   const marks: SceneMark[] = [];
+  const influence = tutorialFocus ? pieceAt(boardPosition, tutorialFocus.square) : displayedPiece;
+  if (influence?.type === 'bishop' || influence?.type === 'king') {
+    for (const square of SQUARES) {
+      if (adjacent(influence.square, square)) marks.push({ square, kind: 'influence' });
+    }
+  }
   if (lastMove && reviewing === null) marks.push({ square: lastMove.from, kind: 'last' }, { square: lastMove.to, kind: 'last' });
   const king = kingThreat && position.pieces.find(piece => piece.type === 'king' && piece.side === actor);
   if (king && showThreat) marks.push({ square: king.square, kind: 'check' });
@@ -462,10 +488,11 @@ export function App() {
       <div className="table-column" data-testid="board">
         <PlayerRow t={t} locale={settings.locale} side={farSide} config={config} active={Boolean(active || promotionStage) && displayedActor === farSide}
           teachingFocus={farSide === teachingHudSide ? teachingHud : undefined}
+          previousAdvantage={farSide === teachingHudSide && beforeCapture !== undefined ? (farSide === 'white' ? beforeCapture : -beforeCapture) : undefined}
           captures={captures} advantage={farSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <Board t={t} state={boardPosition} marks={marks} events={boardEvents} flipped={reversed}
-          flat={flat} reducedMotion={reduced} camera={settings.camera} low={low}
+          flat={flat} reducedMotion={reduced} low={low}
           canMove={canInput}
           focus={tutorialFocus}
           royal={royal ?? undefined}
@@ -478,6 +505,7 @@ export function App() {
           onClear={clearSelection} />
         <PlayerRow t={t} locale={settings.locale} side={nearSide} config={config} active={Boolean(active || promotionStage) && displayedActor === nearSide}
           teachingFocus={nearSide === teachingHudSide ? teachingHud : undefined}
+          previousAdvantage={nearSide === teachingHudSide && beforeCapture !== undefined ? (nearSide === 'white' ? beforeCapture : -beforeCapture) : undefined}
           captures={captures} advantage={nearSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <div className="board-toolbar">
@@ -487,9 +515,7 @@ export function App() {
           </div>
           <button type="button" className="icon-button" data-testid="flip" title={t('settings.flip')}
             aria-label={t('settings.flip')} onClick={() => { skipRoyal(); setFlip(value => !value); }}><Icon name="flip" /></button>
-          <button type="button" className="icon-button camera-toggle" aria-label={t('settings.camera')} title={t('settings.camera')}
-            onClick={() => changeSettings({ camera: settings.camera === 'studio' ? 'tactical' : settings.camera === 'tactical' ? 'top' : 'studio' })}
-            disabled={flat}><Icon name="camera" /></button>
+          {!flat && <ChessCameraControl ru={settings.locale === "ru"} onChoose={skipRoyal} />}
         </div>
       </div>
 
@@ -521,6 +547,7 @@ export function App() {
             </button>
           </div> : <p role="status">{t('storage.opening')}</p>}
           <div className="home-footer">
+            <ChessCollectionLink lang={settings.locale} />
             <button type="button" className="text-button" data-testid="saved-games" onClick={() => setModal({ kind: 'saves' })}><Icon name="folder" />{t('home.saved')}</button>
             <button type="button" className="text-button" onClick={() => setModal({ kind: 'profile' })}>{t('nav.profile')}</button>
             {learning && !learning.complete && <button type="button" className="text-button" disabled={!snap.durable} onClick={() => setModal({ kind: 'restart-all' })}>
@@ -623,7 +650,7 @@ export function App() {
       </div>
     </Dialog>}
     {modal?.kind === 'online' && <OnlineSetup t={t} locale={settings.locale} invitation={modal.invitation} previousRoom={lastRoom()}
-      busy={!snap.ready || snap.onlineWorking} error={snap.onlineError} onClose={close}
+      busy={!snap.ready || snap.onlineWorking} error={snap.onlineError ?? (modal.invalidLink ? 'inviteInvalid' : null)} onClose={close}
       onCreate={(name, side) => { void cabinet.createRoom(name, side).then(ok => { if (ok) { close(); setFlip(false); } }); }}
       onJoin={(roomId, invite, name) => { void cabinet.joinRoom(roomId, invite, name).then(ok => { if (ok) { close(); setFlip(false); } }); }}
       onResume={roomId => { void cabinet.resumeRoom(roomId).then(ok => { if (ok) { close(); setFlip(false); } }); }} />}
@@ -631,7 +658,7 @@ export function App() {
     {modal?.kind === 'profile' && <ProfileDialog t={t} locale={settings.locale} profile={snap.profile} ledger={snap.ledger} onClose={close} />}
     {modal?.kind === 'saves' && <SavesDialog t={t} locale={settings.locale} matches={snap.matches} busy={!snap.ready || Boolean(snap.storageProblem) || snap.busy} onClose={close} onOpen={resumeGame} />}
     {modal?.kind === 'capture' && <CaptureDialog t={t} locale={settings.locale} captures={captures} side={modal.side} onClose={close} />}
-    {modal?.kind === 'settings' && <SettingsDialog t={t} settings={settings} onClose={close} onChange={changeSettings}
+    {modal?.kind === 'settings' && <SettingsDialog t={t} settings={settings} onCameraChange={skipRoyal} onClose={close} onChange={changeSettings}
       exportFile={session && !lesson ? download : undefined} importFile={file => { close(); void cabinet.loadFile(file); }}
       level={config?.level ?? undefined} changeLevel={mode === 'practice' && canInput && !boosted ? level => { void cabinet.edit(level); } : undefined} />}
     {modal?.kind === 'repeat' && lesson && <Dialog title={t('tutorial.repeat')} closeLabel={t('nav.close')} onClose={close}>

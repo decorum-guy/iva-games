@@ -70,8 +70,14 @@ function resolveShadows(state: GameState): void {
   if (!pawns?.length) return;
   state.shadowPawns = [];
   for (const cell of pawns) {
-    const unit = shadowThreats(cell).map(target => unitAt(state, target)).find(Boolean);
-    if (!unit) continue;
+    const targets = shadowThreats(cell);
+    const unit = targets.map(target => unitAt(state, target)).find(Boolean);
+    if (!unit) {
+      // Only a visual destination. Both clients and the forecast see the same diagonal.
+      const to = targets[(state.round + cell) % targets.length];
+      state.events.push({ type: 'move', key: 'shadow-miss', from: cell, to });
+      continue;
+    }
     if (unit.type === 'K') {
       hitUnits(state, [unit], SHADOW_KING_DAMAGE, undefined, 'shadow-king', cell);
     } else {
@@ -129,12 +135,14 @@ function resolveMove(state: GameState, step: IntentStep, index: number): boolean
 }
 
 /** Mutates a private copy. Does not draw, replan or enter a future army phase. */
-export function resolveResponse(state: GameState, intent: Intent = state.intent): void {
+export function resolveResponse(state: GameState, intent: Intent = state.intent, revealHiddenAttack?: (state: GameState) => void): void {
   if (checkOutcome(state)) return;
   if (state.shadowPawns?.length) {
     resolveShadows(state);
     if (checkOutcome(state)) return;
   }
+  // Only a committed response reveals the eclipse. Shadow victims and shield losses are public.
+  revealHiddenAttack?.(state);
   const burning = state.units.filter(unit => unit.hp > 0 && unit.burn);
   if (burning.length) {
     for (const unit of burning) {

@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test';
 import { createGame } from '../../src/core';
 import { activate, beginHunt, expect, mobileIntent, nextLesson, openEnglish, response, test } from './helpers';
 
+import { bounds, inSquare, onSquare, projectedSquare, type ProjectedSquare } from './projectedSquare';
+
 type View = '2d' | '3d';
-type Box = { x: number; y: number; width: number; height: number };
-type Baseline = { png: Buffer; boxes: Record<string, Box> };
+type Baseline = { png: Buffer; boxes: Record<string, ProjectedSquare> };
 
 /** Decode actual RGB/RGBA browser pixels, not computed styles or scene metadata. */
 function pixels(png: Buffer) {
@@ -30,24 +31,12 @@ function pixels(png: Buffer) {
   return { width, height, channels, data: output };
 }
 
-async function squareBox(page: Page, view: View, square: string): Promise<Box> {
-  if (view === '2d') return (await page.getByTestId('board-2d').locator(`[data-square="${square}"]`).boundingBox())!;
-  // Read the projected grid atomically. Independent locator reads can sample
-  // different frames while the orthographic board is being resized.
-  const labels: Record<string, Box> = await page.getByTestId('board-3d').locator('.scene-coordinate').evaluateAll(elements => Object.fromEntries(elements.map(element => {
-    const rect = element.getBoundingClientRect();
-    return [element.textContent!.trim(), { x: rect.x, y: rect.y, width: rect.width, height: rect.height }];
-  })));
-  const [f, r, a, b, one, two] = [square[0], square[1], 'a', 'b', '1', '2'].map(name => labels[name]);
-  const width = b.x + b.width / 2 - a.x - a.width / 2, height = one.y + one.height / 2 - two.y - two.height / 2;
-  return { x: f.x + f.width / 2 - width / 2, y: r.y + r.height / 2 - height / 2, width, height };
-}
 async function clickSquare(page: Page, view: View, square: string) {
   await mobileIntent(page, false);
   if (view === '3d') await renderedFrame(page);
-  const box = await squareBox(page, view, square);
+  const box = await projectedSquare(page, view, square);
   if (view === '2d') await activate(page.getByTestId('board-2d').locator(`[data-square="${square}"]`));
-  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  else await page.mouse.click(box.center.x, box.center.y);
 }
 async function renderedFrame(page: Page) {
   // React can publish the new lesson/action before Fiber has rendered it and
@@ -56,30 +45,34 @@ async function renderedFrame(page: Page) {
 }
 async function markerBaseline(page: Page, view: View, squares: string[], path?: string): Promise<Baseline> {
   if (view === '3d') await renderedFrame(page);
-  const boxes = Object.fromEntries(await Promise.all(squares.map(async square => [square, await squareBox(page, view, square)])));
+  const boxes = Object.fromEntries(await Promise.all(squares.map(async square => [square, await projectedSquare(page, view, square)])));
   return { png: await page.screenshot({ scale: 'css', path }), boxes };
 }
 async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Baseline, retry = true) {
   const verify = async () => {
     if (view === '3d') await renderedFrame(page);
-    const box = await squareBox(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
+    const box = await projectedSquare(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
     if (before && oldBox) {
-      expect(oldBox.x).toBeGreaterThanOrEqual(0); expect(oldBox.y).toBeGreaterThanOrEqual(0);
-      expect(oldBox.x + oldBox.width).toBeLessThanOrEqual(before.width + 1);
-      expect(oldBox.y + oldBox.height).toBeLessThanOrEqual(before.height + 1);
+      const extent = bounds(oldBox);
+      expect(extent.left).toBeGreaterThanOrEqual(0); expect(extent.top).toBeGreaterThanOrEqual(0);
+      expect(extent.right).toBeLessThanOrEqual(before.width + 1);
+      expect(extent.bottom).toBeLessThanOrEqual(before.height + 1);
     }
+    const extent = bounds(box);
     let light = 0, dark = 0, sampled = 0;
-    for (let y = Math.ceil(box.y); y < box.y + box.height; y++) for (let x = Math.ceil(box.x); x < box.x + box.width; x++) {
-      const dx = Math.abs((x - box.x) / box.width - .5), dy = Math.abs((y - box.y) / box.height - .5);
-      if (kind === 'move' ? Math.max(dx, dy) > .49 : Math.max(dx, dy) < .32 || Math.max(dx, dy) > .49) continue;
+    for (let y = Math.ceil(extent.top); y < extent.bottom; y++) for (let x = Math.ceil(extent.left); x < extent.right; x++) {
+      const { u, v } = inSquare(box, { x: x + .5, y: y + .5 });
+      const edge = Math.max(Math.abs(u), Math.abs(v));
+      if (edge > .49 || (kind !== 'move' && edge < .32)) continue;
       const at = (y * image.width + x) * image.channels, r = image.data[at], g = image.data[at + 1], b = image.data[at + 2];
       sampled++;
       // Opening the mobile card panel moves/resizes the board. Compare the same
       // normalized position within the old cell, never the same page pixel.
       // Existing HP/model highlights must not count as newly drawn markers.
       if (before && oldBox) {
-        const oldX = Math.min(before.width - 1, Math.floor(oldBox.x + (x + .5 - box.x) / box.width * oldBox.width));
-        const oldY = Math.min(before.height - 1, Math.floor(oldBox.y + (y + .5 - box.y) / box.height * oldBox.height));
+        const previous = onSquare(oldBox, u, v);
+        const oldX = Math.min(before.width - 1, Math.floor(previous.x));
+        const oldY = Math.min(before.height - 1, Math.floor(previous.y));
         const oldAt = (oldY * before.width + oldX) * before.channels;
         if (Math.abs(r - before.data[oldAt]) + Math.abs(g - before.data[oldAt + 1]) + Math.abs(b - before.data[oldAt + 2]) < 50) continue;
       }
@@ -198,8 +191,8 @@ test('3d: the visible card frame rim selects its own piece', async ({ page }, in
   await expect(page.locator('.scene-hp').first()).toBeVisible();
   await activate(page.locator('.hand-cards [data-card="stone-skin"]'));
   await renderedFrame(page);
-  const box = await squareBox(page, '3d', 'e1');
-  const ideal = { x: box.x + .96 * box.width, y: box.y + .011 * box.height };
+  const box = await projectedSquare(page, '3d', 'e1');
+  const ideal = onSquare(box, .46, -.489);
   const dpr = await page.evaluate(() => window.devicePixelRatio);
   const screenshot = await page.screenshot({ path: info.outputPath('card-rim-before.png'), scale: 'device' });
   const image = pixels(screenshot), candidates: { x: number; y: number }[] = [];
@@ -208,7 +201,7 @@ test('3d: the visible card frame rim selects its own piece', async ({ page }, in
   const left = Math.floor(ideal.x) - 1, top = Math.floor(ideal.y) - 1;
   for (let y = Math.ceil(top * dpr - .5); y + .5 < (top + 3) * dpr; y++) for (let x = Math.ceil(left * dpr - .5); x + .5 < (left + 3) * dpr; x++) {
     const point = { x: (x + .5) / dpr, y: (y + .5) / dpr };
-    const dx = (point.x - box.x) / box.width - .5, dy = (point.y - box.y) / box.height - .5;
+    const { u: dx, v: dy } = inSquare(box, point);
     if (dx < .45 || dx > .49 || dy < -.505 || dy > -.465) continue;
     const at = (y * image.width + x) * image.channels;
     if (image.data[at] < 45 && image.data[at + 1] < 75 && image.data[at + 2] < 80) candidates.push(point);

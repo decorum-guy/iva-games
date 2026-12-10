@@ -305,6 +305,13 @@ details summary {
 .options > .field {
   padding-top: 10px;
 }
+.chorus-app.playing {
+  /* The stage light belongs to the whole room, including the space behind the controls. */
+  background:
+    radial-gradient(ellipse at 29% 42%, #f5f0d7b8, transparent 53%),
+    radial-gradient(ellipse at 100% 0%, #eff2e7c9, transparent 62%),
+    linear-gradient(118deg, #a9beb8, #cddbd1 55%, #c0d0c8);
+}
 .playing {
   height: 100dvh;
   min-height: 0;
@@ -369,7 +376,10 @@ details summary {
 }
 .board-frame.view-2d {
   padding: 13px;
-  background: #c7d0c0;
+  background: #d3cfbd;
+  border: 2px solid #6c6152;
+  outline: 1px solid #d5b889;
+  outline-offset: -3px;
   box-shadow:
     0 8px 0 #31505a,
     0 14px 24px #33584c22;
@@ -429,7 +439,7 @@ details summary {
   border-radius: 50%;
 }
 .square.last:not(.selected) {
-  box-shadow: inset 0 0 0 3px #d0b57c55;
+  box-shadow: inset 0 0 0 2px #e2c482, inset 0 0 0 3px #785f3c;
 }
 .square.moving {
   background: #84ac98;
@@ -488,31 +498,11 @@ details summary {
   z-index: 6;
 }
 .piece-icon {
-  width: 83%;
-  height: 98%;
-  overflow: visible;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2px 1px #163c4540);
-  fill: #efe9d4;
-  stroke: #607d73;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.piece-icon.black {
-  fill: #b97058;
-  stroke: #634b3c;
-}
-.piece-icon .piece-trim {
-  fill: none;
-  stroke: #c18b50;
-  stroke-width: 2.2;
-}
-.piece-icon.black .piece-trim {
-  stroke: #f5c88d;
-}
-.piece-icon .piece-shadow {
-  fill: #23494a30;
-  stroke: none;
+  filter: drop-shadow(0 1px 1px #163c452c);
 }
 .piece-icon.small {
   width: 25px;
@@ -676,14 +666,6 @@ details summary {
 }
 .order-lines b {
   color: #a67c43;
-}
-.order-panel > .primary {
-  width: 100%;
-  margin-bottom: 5px;
-}
-.order-panel > .text-button {
-  width: 100%;
-  padding: 8px;
 }
 .legal-order-list {
   display: flex;
@@ -1104,14 +1086,6 @@ details summary {
     padding: 3px 7px;
     font-size: 11px;
   }
-  .order-panel > .primary {
-    min-height: 42px;
-    padding: 10px;
-  }
-  .order-panel > .text-button {
-    min-height: 30px;
-    padding: 5px;
-  }
   .lesson {
     padding-left: 11px;
     margin: 3px 0 12px;
@@ -1352,3 +1326,93 @@ details summary {
 .chorus-rules-bar { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.65rem 0; background:#e9eee8; }
 .chorus-rules-bar h1 { margin:0; font-size:clamp(1.7rem,5vw,2.4rem); }
 .chorus-rules-bar .menu-option { width:auto; }
+
+.order-actions { display:flex; gap:8px; margin:0 0 12px; align-items:center; }
+.order-actions > .primary { flex:1; }
+.order-actions > .text-button { padding:8px; }
+
+@media (max-width:650px), (max-height:550px) {
+  .order-panel { padding:8px 10px; }
+  .order-panel h3 { margin-bottom:3px; }
+  .order-title { font-size:16px !important; margin-bottom:5px !important; }
+  .order-actions { margin-bottom:5px; }
+  .order-actions > button { min-height:36px; padding:5px 10px; }
+  .order-panel:has(.legal-order-list) { display:flex; flex-direction:column; }
+  .order-panel:has(.legal-order-list) > p { order:1; }
+  .legal-order-list, .order-lines { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:5px; margin:3px 0; }
+  .legal-order-list button, .order-lines > span { flex:none; }
+  .promotion-picker { display:flex; gap:6px; overflow-x:auto; margin-bottom:4px; }
+  .promotion-picker label { flex:none; margin-top:0; }
+  .promotion-picker legend { margin-bottom:2px; }
+}
+@media (max-width:650px) and (max-height:700px) {
+  .board-frame, .board-frame.view-3d, .player-row { width:min(100%,calc(100dvh - 310px)); }
+  .score-panel { padding-top:0; }
+  .turn-heading { padding-bottom:3px; }
+  .group-selector { margin:2px 0; }
+}
+@media (min-width:651px) and (max-height:550px) {
+  .turn-heading { padding-bottom:6px; }
+}
+@media (max-width:650px) and (max-height:700px), (min-width:651px) and (max-height:550px) {
+  .lesson { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 7px; margin:0 0 5px; padding-left:7px; }
+  .lesson-progress { grid-column:1/-1; grid-row:1; margin:0; }
+  .lesson h2 { grid-column:1; grid-row:2; font-size:17px; margin:0; }
+  .lesson p { grid-column:1/-1; grid-row:3; font-size:12px; line-height:1.3; margin:0; }
+  .lesson .text-button { grid-column:2; grid-row:2; padding:2px; min-height:25px; }
+  .lesson .primary { grid-column:1/-1; grid-row:4; min-height:32px; margin:2px 0; padding:4px; }
+}
+@media (max-width:650px) and (max-height:700px) {
+  .play-layout:has(.lesson) :is(.board-frame,.player-row) { width:min(100%,calc(100dvh - 349px)); }
+}
+
+@media (min-width:651px) and (max-height:550px) {
+  .menu-header { padding:5px 4vw; }
+  .menu-layout:not(.chorus-rules-page) { display:block; min-height:0; padding:10px 4vw; }
+  .menu-layout:not(.chorus-rules-page) .menu-copy {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr;
+    column-gap:5vw;
+    max-width:940px;
+    margin:auto;
+  }
+  .menu-body { gap:6px; }
+  .menu-layout:not(.chorus-rules-page) .menu-body { grid-column:2; grid-row:1/5; width:100%; max-width:none; }
+  .menu-wordmark, .menu-wordmark span { font-size:44px; margin-bottom:5px; }
+  .menu-copy h1 { font-size:32px; }
+  .menu-copy > p { font-size:14px; margin:8px 0; }
+  .menu-art { display:none; }
+  .menu-body button, .menu-pairs button, .menu-body .primary.large { min-height:36px; padding:6px 10px; }
+  .menu-body .field { gap:4px; }
+  .menu-body .field select { padding-block:5px; }
+  .menu-body > h2 { font-size:22px; margin-bottom:0; }
+}
+
+.board-grid .square[data-check] {
+  background: #d35b50;
+  box-shadow: inset 0 0 0 3px #7b2b35, inset 0 0 0 5px #ffe5c4;
+}
+
+.turn-notice {
+  padding: 9px 12px;
+  border-inline-start: 3px solid #497568;
+  background: #d7e5d8;
+  color: #233f37;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.score-panel { overscroll-behavior: contain; }
+@media (max-width: 650px) {
+  .score-panel .turn-notice { margin-bottom: 5px; }
+  .group-selector { max-width: 100%; }
+}
+
+@media (max-width: 650px) and (max-height: 550px) and (orientation: landscape) {
+  .game-header { min-height: 44px; padding-block: 4px; }
+  .play-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 10px; }
+  .play-layout .stage :is(.board-frame, .player-row) { width: min(100%, calc(100dvh - 116px)); }
+  .player-row { min-height: 24px; }
+  .score-panel { height: 100%; }
+}

@@ -54,7 +54,7 @@ const card = (id: CardId, ru: string, en: string, descriptionRu: string, descrip
   ({ id, name: { ru, en }, description: { ru: descriptionRu, en: descriptionEn }, rarity, cost, icon: id, target, maxTargets });
 
 export const CARD_LIST: CardDefinition[] = [
-  card('bandage', 'Перевязка', 'Bandage', 'Снять ожог. Фигуре, кроме короля, также восстановить 2 HP.', 'Clear burn. Also restore 2 HP to a non-king piece.', 'common', 1, 'unit'),
+  card('bandage', 'Перевязка', 'Bandage', 'Восстанови фигуре 2 HP и потуши ожог. Королю карта только тушит ожог. Ожог отнимает 1 щит или 1 HP перед каждым из двух ответов босса.', 'Heal a piece for 2 HP and clear burn. On the king, only burn is cleared. Burn costs 1 shield or 1 HP before each of two boss responses.', 'common', 1, 'unit'),
   card('stone-skin', 'Каменная кожа', 'Stone Skin', 'Щит 2 на ближайший ответ. Если к моменту попадания осталось 2 щита, разлом не подожжёт фигуру.', 'Shield 2 for the next response. Two shield at impact prevent rift burn.', 'common', 1, 'unit'),
   card('sharp-edge', 'Острый край', 'Sharp Edge', 'Готовой фигуре: +1 урона к следующему удару в этом раунде.', 'A ready piece’s next strike this round deals +1 damage.', 'common', 1, 'unit'),
   card('armor-tip', 'Бронебойный наконечник', 'Armor-Piercing Tip', 'После следующего удара готовой фигуры в этом раунде снять ещё до 2 брони.', 'After a ready piece’s next strike this round, remove up to 2 remaining armor.', 'common', 1, 'unit'),
@@ -67,7 +67,7 @@ export const CARD_LIST: CardDefinition[] = [
   card('wedge', 'Клин между плит', 'Wedge Between Plates', 'Снять до 4 брони босса.', 'Remove up to 4 boss armor.', 'rare', 2, 'boss', 0),
   card('formation', 'Несокрушимый строй', 'Unbroken Formation', 'Щит 3 для 1–3 фигур, кроме короля, на ближайший ответ босса.', 'Shield 3 for 1–3 non-king pieces through the next boss response.', 'epic', 4, 'units', 3),
   card('disrupt', 'Сбой ритма', 'Break the Rhythm', 'Отменить одну атаку в намерении: лучи, удар по площади или новый огонь.', 'Cancel one attack in the current intent: rays, an area strike or new fire.', 'epic', 4, 'intent', 0),
-  card('counterorder', 'Контрприказ', 'Counterorder', 'Ещё одна команда для готовой фигуры в этом раунде.', 'Gain one command for a ready piece this round.', 'epic', 3, 'none', 0),
+  card('counterorder', 'Контрприказ', 'Counterorder', 'Получи ещё одну команду в этом раунде. Её может потратить только фигура, которая ещё не действовала.', 'Gain one command this round. Only a piece that has yet to act can spend it.', 'epic', 3, 'none', 0),
   card('marble-vow', 'Мраморный обет', 'Marble Vow', 'Неуязвимость одной фигуре на два ответа босса.', 'One piece is invulnerable through two boss responses.', 'legendary', 5, 'unit'),
   card('shell-break', 'Разрыв панциря', 'Shatter the Shell', 'Снять до 8 брони. По боссу с нулевой бронёй — 4 урона в HP.', 'Remove up to 8 armor. Against a boss at 0 armor, deal 4 HP damage.', 'legendary', 5, 'boss', 0),
 ];
@@ -89,7 +89,7 @@ export const BOSS_CARD_LIST: BossCardDefinition[] = [
   bossCard('archivist_border', 'archivist', 'legendary', 'Обугленный край', 'Charred Edge', 'Поджечь край доски: 1 урон сейчас и 1 при следующем ответе.', 'Ignite the board’s edge: 1 damage now and 1 on the next response.'),
   bossCard('leviathan_crosswake', 'leviathan', 'rare', 'Кильватер', 'Crosswake', 'Два перпендикулярных бортовых залпа по 1. Каждый луч останавливается на первой фигуре.', 'Two perpendicular broadsides of 1 damage. Each ray stops at the first piece.'),
   bossCard('leviathan_riptide', 'leviathan', 'epic', 'Обратный прилив', 'Riptide', 'Удар 2 по ближнему кольцу, затем 1 по дальнему. Обе зоны известны заранее.', 'Strike the adjacent ring for 2, then the outer ring for 1. Both areas are announced.'),
-  bossCard('leviathan_breach', 'leviathan', 'legendary', 'Прорыв глубин', 'Depth Breach', 'Прыжок на две клетки по стороне с контактом 2; после успешной посадки — удар 1 вокруг тела.', 'Leap two squares orthogonally with contact 2; after a successful landing, strike the adjacent ring for 1.'),
+  bossCard('leviathan_breach', 'leviathan', 'legendary', 'Прорыв глубин', 'Depth Breach', 'Левиафан прыгает на две клетки по горизонтали или вертикали. Фигуры в месте посадки получают 2 урона. Если он приземлится, каждая соседняя фигура получит 1 урон.', 'The Leviathan leaps two squares along a rank or file. Pieces in the landing area take 2 damage. If it lands, each piece beside it takes 1 damage.'),
   bossCard('oracle_prism', 'oracle', 'rare', 'Призма', 'Prism', 'Четыре диагональных луча по 1. Фигура заслоняет остальные фигуры на своём луче.', 'Four diagonal rays of 1. A piece screens the others on its ray.'),
   bossCard('oracle_eclipse', 'oracle', 'epic', 'Затмение', 'Eclipse', 'Удар 2 по клеткам хода коня. Ближние клетки и прямые линии безопасны.', 'Deal 2 on knight-move destinations. Adjacent squares and straight lanes are safe.'),
   bossCard('oracle_refraction', 'oracle', 'legendary', 'Преломление', 'Refraction', 'Прыжок конём с контактом 1, затем четыре прямых луча по 1 при успешной посадке.', 'Knight leap with contact 1, then four orthogonal rays of 1 if the landing succeeds.'),

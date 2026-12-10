@@ -1,12 +1,21 @@
 import { searchGame } from "@chess-2/engine-sdk";
 import type { GameAdapter, SearchOptions } from "@chess-2/engine-sdk";
 import {
+  DIAG,
+  KING,
+  KNIGHT,
+  ORTHO,
   actionKey,
   attacks,
   applyCommand,
   createInitialState,
   deckForSize,
+  direction,
   frozen,
+  forbidden,
+  marked,
+  offset,
+  opposite,
   inCheck,
   legalActions,
   pieceAt,
@@ -20,6 +29,8 @@ import type {
   Card,
   CardType,
   GameState,
+  Move,
+  Piece,
   PlayerView,
   Side,
 } from "../core";
@@ -88,6 +99,45 @@ export function sampleBelief(view: PlayerView, seed: number): GameState {
   s.repetition[positionKey(s)] = 1;
   return s;
 }
+type Board = Pick<GameState, "pieces" | "effects">;
+
+// Net value of the best immediate capture of one victim, allowing a recapture.
+// A quarantine blocks landing, and a blood-debt victim can take its capturer with it.
+function exposedMaterial(board: Board, victim: Piece): number {
+  if (victim.type === "king") return 0;
+  const enemy = opposite(victim.side);
+  if (forbidden(board, enemy, victim.square)) return 0;
+  let best = 0;
+  for (const attacker of board.pieces) {
+    if (attacker.side !== enemy || !attacks(board, attacker, victim.square)) continue;
+    const mutualLoss = attacker.type !== "king" && marked(board, victim.id);
+    const remaining = board.pieces.filter(p => p !== victim && p !== attacker);
+    if (!mutualLoss) remaining.push({ ...attacker, square: victim.square });
+    const after = { pieces: remaining, effects: board.effects };
+    if (inCheck(after, enemy)) continue;
+    const defended = remaining.some(p => p.side === victim.side && attacks(after, p, victim.square));
+    const cost = mutualLoss || defended ? worth[attacker.type] : 0;
+    best = Math.max(best, worth[victim.type] - cost);
+  }
+  return best;
+}
+// A blocked queen has little tempo to lose. Count the directions the piece could
+// actually use once thawed, including pawn captures and the forward push.
+function freezeValue(s: GameState, piece: Piece): number {
+  const forward = direction(piece.side);
+  const directions = piece.type === "pawn"
+    ? [[0, forward], [-1, forward], [1, forward]]
+    : { knight: KNIGHT, bishop: DIAG, rook: ORTHO, queen: KING, king: KING }[piece.type];
+  let exits = 0;
+  for (const [dx, dy] of directions) {
+    const square = offset(piece.square, dx, dy);
+    if (!square || forbidden(s, piece.side, square)) continue;
+    const target = pieceAt(s, square);
+    if (target?.side === piece.side || (piece.type === "pawn" && Boolean(target) !== (dx !== 0))) continue;
+    exits++;
+  }
+  return worth[piece.type] * 0.03 * Math.min(exits, 4);
+}
 export function evaluate(s: GameState, perspective: Side): number {
   let score = 0;
   for (const p of s.pieces) {
@@ -103,17 +153,13 @@ export function evaluate(s: GameState, perspective: Side): number {
         (p.type === "pawn"
           ? directionalProgress(p.side, rank(p.square)) * 6
           : center * 5) -
-        (frozen(s, p.id) ? worth[p.type] * 0.12 : 0));
+        (frozen(s, p.id) ? freezeValue(s, p) : 0));
   }
   // At a shallow leaf, account for an immediate recapture before valuing a material gain.
   let bestCapture = 0;
   for (const target of s.pieces) {
     if (target.side === s.side || target.type === "king") continue;
-    const attackers = s.pieces.filter(p => p.side === s.side && attacks(s, p, target.square));
-    if (!attackers.length) continue;
-    const defended = s.pieces.some(p => p.side === target.side && attacks(s, p, target.square));
-    const cost = defended ? Math.min(...attackers.map(p => p.type === "king" ? 2000 : worth[p.type])) : 0;
-    bestCapture = Math.max(bestCapture, worth[target.type] - cost);
+    bestCapture = Math.max(bestCapture, exposedMaterial(s, target));
   }
   score += (s.side === perspective ? 1 : -1) * bestCapture * 0.8;
   // With mating material left, coordinate the king and drive the lone king to the edge.
@@ -136,45 +182,102 @@ export function evaluate(s: GameState, perspective: Side): number {
 }
 const directionalProgress = (side: Side, y: number) =>
   side === "white" ? y : 7 - y;
-function priority(s: GameState, a: Action): number {
-  const m = a.type === "move" ? a : a.move;
-  let v = 0;
-  if (m) {
-    const p = s.pieces.find((p) => p.id === m.pieceId),
-      target = pieceAt(s, m.to);
-    v +=
-      (target ? worth[target.type] * 8 - (p ? worth[p.type] : 0) : 0) +
-      (m.promotion ? worth[m.promotion] : 0) +
-      20 -
-      Math.abs(file(m.to) - 3.5) * 3 -
-      Math.abs(rank(m.to) - 3.5) * 3;
-    if (p?.type === "pawn") v += 12;
+function rankCandidates(s: GameState, actions: readonly Action[], beam: number, probe?: () => void) {
+  // Quarantine can attach dozens of target squares to the same ordinary move.
+  const moveValues = new Map<string, { score: number; recapture: number }>();
+  const exposure = new Map<string, number>();
+  const hand = new Map(s.hands[s.side].map(card => [card.id, card.type]));
+  function valueMove(move: Move) {
+    const key = `${move.pieceId}:${move.to}:${move.promotion ?? ""}`;
+    const cached = moveValues.get(key);
+    if (cached) return cached;
+    const piece = s.pieces.find(p => p.id === move.pieceId)!;
+    let victim = pieceAt(s, move.to);
+    if (!victim && piece.type === "pawn" && s.enPassant?.target === move.to && file(piece.square) !== file(move.to)) {
+      victim = s.pieces.find(p => p.id === s.enPassant!.pawnId);
+    }
+    const moved = { ...piece, square: move.to, type: move.promotion ?? piece.type };
+    const mutualLoss = victim && piece.type !== "king" && marked(s, victim.id);
+    const pieces = s.pieces.filter(p => p !== piece && p !== victim);
+    if (!mutualLoss) pieces.push(moved);
+    const recapture = mutualLoss ? worth[piece.type] : exposedMaterial({ pieces, effects: s.effects }, moved);
+    let previousRisk = exposure.get(piece.id);
+    if (previousRisk === undefined) {
+      previousRisk = exposedMaterial(s, piece);
+      exposure.set(piece.id, previousRisk);
+    }
+    const center = 7 - Math.abs(file(move.to) - 3.5) - Math.abs(rank(move.to) - 3.5);
+    const score = (victim ? worth[victim.type] : 0) + (move.promotion ? worth[move.promotion] - worth.pawn : 0)
+      + previousRisk - recapture + center * 3 + (piece.type === "pawn" ? 5 : 0);
+    const value = { score, recapture };
+    moveValues.set(key, value);
+    return value;
   }
-  if (a.type === "play") {
-    const type = s.hands[s.side].find((c) => c.id === a.cardId)?.type;
-    v -= 12;
-    if (type === "cryo") {
-      const target = s.pieces.find((p) => p.id === a.targetId);
-      v += target ? worth[target.type] * 0.08 : 0;
+  // Actual ordinary destinations distinguish a useful blockade from a square
+  // that happens to be adjacent to an enemy piece on a packed back rank.
+  const enemyDestinations = new Map<string, number>();
+  if (s.hands[s.side].some(card => card.type === "quarantine")) {
+    const enemy = opposite(s.side);
+    const enemyMoves = legalActions({ ...s, side: enemy, hands: { white: [], black: [] }, enPassant: null });
+    for (const move of enemyMoves) {
+      if (move.type === "move") enemyDestinations.set(move.to, move.promotion ? 100 : 8);
     }
-    if (type === "quarantine" && a.target) {
-      const close = s.pieces.filter(
-        (p) =>
-          p.side !== s.side &&
-          Math.abs(file(p.square) - file(a.target!)) +
-            Math.abs(rank(p.square) - rank(a.target!)) ===
-            1,
-      );
-      v += close.length * 8;
-    }
-    if (type === "harpoon") {
-      const victim = s.pieces.find(p => p.id === a.secondId);
-      if (victim && victim.side !== s.side) v += 20 + worth[victim.type] * 0.04;
-    }
-    if (type === "duplicate" || type === "metamorphosis") v += 28;
-    if (type === "fate") v += 30;
   }
-  return v;
+  const ranked = actions.map((action, index) => {
+    if (index % 64 === 0) probe?.();
+    const move = action.type === "move" ? action : action.move;
+    const value = move && valueMove(move);
+    let priority = value?.score ?? 0;
+    if (action.type === "play") {
+      const type = hand.get(action.cardId);
+      priority -= 16;
+      if (type === "quarantine" && action.target) {
+        // Landing on the newly forbidden square prevents the immediate recapture.
+        const cover = action.target === move?.to ? value?.recapture ?? 0 : 0;
+        priority += cover || (enemyDestinations.get(action.target) ?? -80);
+      }
+      if (type === "cryo" || type === "duplicate" || type === "debt") {
+        const target = s.pieces.find(p => p.id === action.targetId)!;
+        if (type === "cryo") priority += frozen(s, target.id) ? 0 : freezeValue(s, target);
+        else if (type === "debt") priority += exposedMaterial(s, target) * 0.4;
+        else priority += worth[target.type];
+      }
+      if (type === "harpoon") {
+        const target = s.pieces.find(p => p.id === action.secondId);
+        if (target && target.side !== s.side) priority += worth[target.type] * 0.04;
+      }
+      if (type === "metamorphosis") priority += worth.knight - worth.pawn;
+      if (type === "fate" && action.promotions) {
+        for (const promotion of Object.values(action.promotions)) priority += worth[promotion] - worth.pawn;
+      }
+    }
+    return { action, priority };
+  }).sort((a, b) => b.priority - a.priority);
+
+  // Dozens of equally ranked placements or swaps must not crowd out quiet escapes.
+  const ordinary = ranked.filter(item => item.action.type === "move").slice(0, Math.ceil(beam / 2));
+  const selected = new Set(ordinary);
+  const representedCards = new Set<string>();
+  for (const item of ranked) {
+    if (item.action.type === "play" && !representedCards.has(item.action.cardId)) {
+      selected.add(item);
+      representedCards.add(item.action.cardId);
+    }
+  }
+  const placements = new Map<string, number>();
+  for (const item of ranked) {
+    if (selected.size >= beam) break;
+    if (selected.has(item)) continue;
+    const a = item.action;
+    if (a.type === "play" && a.move && a.target) {
+      const key = `${a.cardId}:${a.move.pieceId}:${a.move.to}:${a.move.promotion ?? ""}`;
+      const count = placements.get(key) ?? 0;
+      if (count >= 2) continue;
+      placements.set(key, count + 1);
+    }
+    selected.add(item);
+  }
+  return [...selected];
 }
 export function chooseAction(
   view: PlayerView,
@@ -188,34 +291,26 @@ export function chooseAction(
     belief = sampleBelief(view, seed),
     random = seededRandom(seed ^ 0x51f15e);
   const beam = 12 + level * 4;
+  const priorities = new WeakMap<Action, number>();
   const adapter: GameAdapter<GameState, Action, Side> = {
     id: "wildcard-belief",
-    version: "wildcard-v1-belief-1",
+    version: "wildcard-v1-belief-2",
     information: "perfect",
     player: (s) => s.side,
-    legalActions: (s) => {
-      const list = s === belief ? view.legalActions : legalActions(s);
-      const placements = new Map<string, number>();
-      return list
-        .map((a) => ({ a, p: priority(s, a) }))
-        .sort((a, b) => b.p - a.p)
-        .filter(({ a }) => {
-          if (a.type !== "play" || !a.move || !a.target) return true;
-          const key = JSON.stringify(a.move);
-          const count = placements.get(key) ?? 0;
-          placements.set(key, count + 1);
-          return count < 2;
-        })
-        .slice(0, beam)
-        .map((x) => x.a);
+    legalActions: (s, probe) => {
+      const actions = s === belief ? view.legalActions : legalActions(s);
+      return rankCandidates(s, actions, beam, probe).map(({ action, priority }) => {
+        priorities.set(action, priority);
+        return action;
+      });
     },
     outcomes: () => [{ chance: undefined, weight: 1 }],
     apply: (s, a) => applyCommand(s, a).state,
     terminal: (s) => s.outcome,
     evaluate,
     actionKey,
-    orderActions: (s, actions) =>
-      actions.map((action) => ({ action, priority: priority(s, action) })),
+    orderActions: (_, actions) =>
+      actions.map((action) => ({ action, priority: priorities.get(action)! })),
     turnsElapsed: (a, b) => b.turnSerial - a.turnSerial,
     canEvaluate: () => true,
     cacheIdentity: (s) => ({

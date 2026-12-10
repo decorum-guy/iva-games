@@ -92,6 +92,13 @@ test("RU/EN and short screens keep board and actions inside viewport", async ({
   await expect(
     page.getByRole("heading", { name: "Strength in combination." }),
   ).toBeVisible();
+  const emblem = page.getByRole("img", { name: "Rook and knight on one base" });
+  await expect(emblem).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: /More options/ })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
+    await page.evaluate(() => innerHeight + 1),
+  );
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.getByRole("grid", { name: "Chess board" })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
@@ -110,7 +117,10 @@ test("real WebGL renders original models and can switch to 2D", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop");
+  await page.setViewportSize({ width: 1024, height: 500 });
   await page.goto("/");
+  await expect(page.locator(".home-board canvas")).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page
     .getByRole("button", { name: "Начать партию", exact: true })
     .click();
@@ -170,9 +180,14 @@ test("a joined invitation reload resumes without opening the join dialog", async
       },
     }),
   );
+  const newSeatRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/join")) newSeatRequests.push(request.method());
+  });
   await page.goto("/?room=resume-test");
+  const address = page.getByRole("textbox", { name: "Invite link" });
+  await expect(address).toHaveValue(/\/chimera\/\?room=resume-test$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.locator(".player-strip").first()).toHaveAttribute(
     "data-player",
     "white",
@@ -182,7 +197,8 @@ test("a joined invitation reload resumes without opening the join dialog", async
     "black",
   );
   await page.reload();
+  await expect(address).toHaveValue(/\/chimera\/\?room=resume-test$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByText("Black friend", { exact: true })).toBeVisible();
+  expect(newSeatRequests).toEqual([]);
 });

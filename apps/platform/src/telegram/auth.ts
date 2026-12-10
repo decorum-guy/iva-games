@@ -10,7 +10,8 @@ import type { TelegramMessage } from '@iva-games/telegram-transport';
 const TTL = 10 * 60_000;
 const MAX_FAILURES = 5;
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const START = /^\/start(?:@([a-zA-Z0-9_]+))? a1_([a-zA-Z0-9_-]{43})$/;
+const START = /^\/start(?:@([a-zA-Z0-9_]+))?(?: a1_([a-zA-Z0-9_-]{43}))?$/;
+const RETURN_TOKEN = /^([a-f0-9-]{36})\.([A-Za-z0-9_-]{43})$/;
 
 type Attempt = {
   id: string;
@@ -22,6 +23,8 @@ type Attempt = {
   used_at: number | null;
   locale: string;
 };
+type ProfileInput = { handle?: unknown; displayName?: unknown };
+type AuthProof = { code: string } | { link: string };
 
 export type TelegramAuthConfig = { botId: string; botUsername: string; webhookSecret: string; codeKey: Uint8Array;
   botToken?: string; proxyUrl?: string };
@@ -63,8 +66,6 @@ export class TelegramAuth {
 
   async start(session: SessionRecord, locale: unknown, device?: string, otherAccount = false): Promise<{ attemptId: string; deepLink: string; delivery: 'sent' | 'open_bot' | 'failed' }> {
     if (session.playerId) throw new PlatformError('AUTH_ALREADY_SIGNED_IN', 'Вы уже вошли', 409);
-    const attemptId = randomUUID();
-    const token = randomBytes(32).toString('base64url');
     const now = this.now();
     const pending = !otherAccount ? this.platform.db.prepare(`SELECT telegram_user_id FROM telegram_auth_attempts
       WHERE session_hash=? AND bot_id=? AND expires_at>? AND used_at IS NULL LIMIT 1`)
@@ -75,10 +76,9 @@ export class TelegramAuth {
         .get(digest(device), this.config.botId, now) as { telegram_user_id: string } | undefined : undefined;
     const telegramId = pending?.telegram_user_id ?? remembered?.telegram_user_id;
     if (telegramId && this.transport) this.platform.rateLimit(`telegram-auth-recipient:${this.config.botId}:${telegramId}`, 3, 60_000);
-    this.platform.db.transaction(() => {
+    const { attemptId, token } = this.platform.db.transaction(() => {
       this.platform.db.prepare('DELETE FROM telegram_auth_attempts WHERE expires_at<=? OR (session_hash=? AND used_at IS NULL)').run(now, session.sessionHash);
-      this.platform.db.prepare(`INSERT INTO telegram_auth_attempts (id,session_hash,bot_id,token_hash,expires_at,locale,telegram_user_id)
-        VALUES (?,?,?,?,?,?,?)`).run(attemptId, session.sessionHash, this.config.botId, digest(token), now + TTL, locale === 'en' ? 'en' : 'ru', telegramId ?? null);
+      return this.issue(session.sessionHash, locale, now, telegramId);
     }).immediate();
     const result = { attemptId, deepLink: `https://t.me/${this.config.botUsername}?start=a1_${token}` };
     if (!telegramId) return { ...result, delivery: 'open_bot' };
@@ -91,10 +91,21 @@ export class TelegramAuth {
     const reply = this.codeReply(attempt, chatId);
     try {
       await this.transport.sendMessage({ chatId, text: reply.text,
+        button: this.returnButton(attempt),
         copyCode: { value: this.code(attempt), offset: reply.entities![0].offset,
           buttonText: locale === 'en' ? 'Copy code' : 'Скопировать код' } });
       return { ...result, delivery: 'sent' };
     } catch { return { ...result, delivery: 'failed' }; }
+  }
+
+  private issue(sessionHash: string, locale: unknown, now: number, telegramId?: string, updateId?: number) {
+    const attemptId = randomUUID();
+    const token = randomBytes(32).toString('base64url');
+    this.platform.db.prepare(`INSERT INTO telegram_auth_attempts
+      (id,session_hash,bot_id,token_hash,expires_at,locale,telegram_user_id,first_update,reply_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(attemptId, sessionHash, this.config.botId, digest(token), now + TTL, locale === 'en' ? 'en' : 'ru',
+      telegramId ?? null, updateId ?? null, updateId === undefined ? null : now);
+    return { attemptId, token };
   }
 
   private code(attempt: Attempt): string {
@@ -104,19 +115,50 @@ export class TelegramAuth {
     return [...bytes.subarray(0, 8)].map(byte => ALPHABET[byte & 31]).join('');
   }
 
-  private codeReply(attempt: Attempt, chatId: string): Extract<BotReply, { method: 'sendMessage' }> {
+  private returnProof(attempt: Attempt): string {
+    return createHmac('sha256', this.config.codeKey)
+      .update(`telegram-return-v1:${this.config.botId}:${attempt.id}:${attempt.telegram_user_id}`).digest('base64url');
+  }
+
+  private returnButton(attempt: Attempt): { text: string; url: string } {
+    const url = new URL('/login', this.platform.publicOrigin);
+    url.hash = `telegram=${attempt.id}.${this.returnProof(attempt)}`;
+    return { text: attempt.locale === 'en' ? 'Sign in on the website' : 'Войти на сайт', url: url.href };
+  }
+
+  private codeReply(attempt: Attempt, chatId: string, fromBot = false): Extract<BotReply, { method: 'sendMessage' }> {
     const code = this.code(attempt);
-    const prefix = attempt.locale === 'en' ? 'Iva Games code: ' : 'Код Iva Games: ';
+    const en = attempt.locale === 'en';
+    const prefix = en ? 'Iva Games code: ' : 'Код Iva Games: ';
+    const instruction = fromBot
+      ? en ? 'Use the button below to sign in. The profile and friends menu is at /menu.'
+        : 'Нажмите «Войти на сайт». Профиль и друзья доступны через /menu.'
+      : en ? 'Use the button below or enter the code in the browser where you started. Keep the link and code private.'
+        : 'Нажмите «Войти на сайт» или введите код в браузере, где начали вход. Сохраните ссылку и код при себе.';
     return {
       method: 'sendMessage', chat_id: chatId,
-      text: `${prefix}${code}\n${attempt.locale === 'en'
-        ? 'Enter it on iva-games.pro in the browser where you requested it. Never share this code.'
-        : 'Введите его на iva-games.pro в браузере, где вы запросили код. Никому его не сообщайте.'}`,
+      text: `${prefix}${code}\n${instruction}`,
       entities: [{ type: 'code', offset: prefix.length, length: code.length }],
-      reply_markup: { inline_keyboard: [[{
-        text: attempt.locale === 'en' ? 'Copy code' : 'Скопировать код', copy_text: { text: code },
-      }]] },
+      reply_markup: { inline_keyboard: [[this.returnButton(attempt)], [{ text: en ? 'Copy code' : 'Скопировать код', copy_text: { text: code } }]] },
     };
+  }
+
+  private startFromBot(telegramId: string, locale: string, updateId: number, now: number): Attempt | undefined {
+    const db = this.platform.db;
+    return db.transaction(() => {
+      const previous = db.prepare(`SELECT * FROM telegram_auth_attempts
+        WHERE bot_id=? AND telegram_user_id=? AND first_update=?`).get(this.config.botId, telegramId, updateId) as Attempt | undefined;
+      if (previous) return previous.used_at === null && previous.expires_at > now ? previous : undefined;
+      const pending = db.prepare(`SELECT * FROM telegram_auth_attempts
+        WHERE bot_id=? AND telegram_user_id=? AND expires_at>? AND used_at IS NULL AND failures<? AND reply_at>?
+        ORDER BY reply_at DESC LIMIT 1`).get(this.config.botId, telegramId, now, MAX_FAILURES, now - 10_000) as Attempt | undefined;
+      if (pending) return pending;
+      db.prepare('DELETE FROM telegram_auth_attempts WHERE expires_at<=?').run(now);
+      // The anonymous session anchors the attempt. Only the private Telegram link leaves the server.
+      const session = this.platform.createSession(null).session;
+      const { attemptId } = this.issue(session.sessionHash, locale, now, telegramId, updateId);
+      return db.prepare('SELECT * FROM telegram_auth_attempts WHERE id=?').get(attemptId) as Attempt;
+    }).immediate();
   }
 
   webhook(input: unknown): BotReply {
@@ -150,6 +192,10 @@ export class TelegramAuth {
     if (!match) return this.bot.command(telegramId, text, language(from));
     if (match[1] && match[1].toLowerCase() !== this.config.botUsername.toLowerCase()) return { ok: true };
     const now = this.now();
+    if (!match[2]) {
+      const attempt = this.startFromBot(telegramId, language(from)('ru', 'en'), updateId as number, now);
+      return attempt ? this.codeReply(attempt, chatId, true) : { ok: true };
+    }
     const attempt = this.platform.db.transaction(() => {
       const db = this.platform.db;
       const row = db.prepare(`SELECT a.* FROM telegram_auth_attempts a JOIN web_sessions s ON s.session_hash=a.session_hash
@@ -169,19 +215,33 @@ export class TelegramAuth {
   }
 
   finish(session: SessionRecord, input: Record<string, unknown>): AuthenticationResult | { profileRequired: true } {
+    const code = typeof input.code === 'string' ? input.code.trim().toUpperCase() : '';
+    return this.complete(session, input.attemptId, { code }, input);
+  }
+
+  finishReturn(session: SessionRecord, input: Record<string, unknown>): AuthenticationResult | { profileRequired: true } {
+    const match = typeof input.token === 'string' ? RETURN_TOKEN.exec(input.token) : null;
+    if (!match) throw new PlatformError('TELEGRAM_RETURN_EXPIRED', 'Запросите новую ссылку в Telegram');
+    return this.complete(session, match[1], { link: match[2] }, input);
+  }
+
+  private complete(session: SessionRecord, attemptId: unknown, proof: AuthProof, { handle, displayName }: ProfileInput):
+    AuthenticationResult | { profileRequired: true } {
     if (session.playerId) throw new PlatformError('AUTH_ALREADY_SIGNED_IN', 'Вы уже вошли', 409);
-    const { attemptId, handle, displayName } = input;
-    const supplied = typeof input.code === 'string' ? input.code.trim().toUpperCase() : '';
     const db = this.platform.db;
     const now = this.now();
     const result = db.transaction(() => {
       const row = typeof attemptId === 'string' && attemptId.length === 36 ? db.prepare(`SELECT a.*
         FROM telegram_auth_attempts a JOIN web_sessions s ON s.session_hash=a.session_hash
-        WHERE a.id=? AND a.session_hash=? AND a.bot_id=? AND a.expires_at>? AND a.used_at IS NULL
-        AND a.failures<? AND s.player_id IS NULL AND s.expires_at>?`).get(attemptId, session.sessionHash, this.config.botId, now, MAX_FAILURES, now) as Attempt | undefined : undefined;
+        WHERE a.id=? AND (?=1 OR a.session_hash=?) AND a.bot_id=? AND a.expires_at>? AND a.used_at IS NULL
+        AND a.failures<? AND s.player_id IS NULL AND s.expires_at>?`)
+        .get(attemptId, 'link' in proof ? 1 : 0, session.sessionHash, this.config.botId, now, MAX_FAILURES, now) as Attempt | undefined : undefined;
+      if ('link' in proof && (!row?.telegram_user_id || !timingSafeEqual(Buffer.from(proof.link), Buffer.from(this.returnProof(row))))) {
+        throw new PlatformError('TELEGRAM_RETURN_EXPIRED', 'Запросите новую ссылку в Telegram');
+      }
       if (!row) throw new PlatformError('TELEGRAM_AUTH_EXPIRED', 'Запросите новый код');
       if (!row.telegram_user_id) throw new PlatformError('TELEGRAM_AUTH_PENDING', 'Откройте бота и нажмите «Старт»');
-      if (!/^[A-Z2-7]{8}$/.test(supplied) || !timingSafeEqual(Buffer.from(supplied), Buffer.from(this.code(row)))) {
+      if ('code' in proof && (!/^[A-Z2-7]{8}$/.test(proof.code) || !timingSafeEqual(Buffer.from(proof.code), Buffer.from(this.code(row))))) {
         db.prepare('UPDATE telegram_auth_attempts SET failures=failures+1 WHERE id=?').run(row.id);
         return null;
       }

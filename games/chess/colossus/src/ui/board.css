@@ -14,8 +14,8 @@
 .boss-icon .boss-eye{fill:none;stroke:#ffe1a0;stroke-width:3;filter:drop-shadow(0 0 2px #f4b86b)}
 .boss-icon .boss-core{fill:#dd9c61;stroke:#ffdd96;stroke-width:1;filter:drop-shadow(0 0 3px #e9a36c99)}
 .boss-icon .boss-teaching-core{fill:#abddc1;stroke:#eff8d7;stroke-width:1;filter:drop-shadow(0 0 3px #b4e2bd88)}
-.board-flat-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 0 4px;overflow:visible}
-.board-flat-frame{position:relative;flex:none;min-width:0;min-height:0;max-width:calc(100% - 24px);max-height:calc(100% - 24px);aspect-ratio:1;box-sizing:border-box;border:6px solid #8d7d55;border-radius:5px;background:#7f7354;box-shadow:0 2px 0 #d9c18b80,inset 0 0 0 1px #e5d49a66,0 7px 0 #23363b,0 15px 32px #06131870}
+.board-flat-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:5px 12px 21px 24px;overflow:visible}
+.board-flat-frame{position:relative;flex:none;min-width:0;min-height:0;max-width:100%;max-height:100%;aspect-ratio:1;box-sizing:border-box;border:6px solid #8d7d55;border-radius:5px;background:#7f7354;box-shadow:0 2px 0 #d9c18b80,inset 0 0 0 1px #e5d49a66,0 7px 0 #23363b,0 15px 32px #06131870}
 .board-flat-frame:before{content:"";position:absolute;inset:-5px;border:1px solid #d8bc7b80;border-radius:3px;pointer-events:none}
 .board-flat-frame:after{content:"";position:absolute;inset:-8px;z-index:-1;background:linear-gradient(135deg,#52615f,#162c32);border:1px solid #727e6d;border-radius:6px;pointer-events:none}
 .board-flat{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;height:100%;max-height:none;aspect-ratio:1;border:0;box-shadow:none;border-radius:1px;overflow:visible;isolation:isolate}
@@ -116,12 +116,22 @@
 .board-reduced .eclipse-afterimage { animation-timing-function:steps(1,end); }
 
 .board-flat .square[data-shadow-threat] { box-shadow: inset 0 0 0 2px #785091; }
-.flat-shadow-pawn { position:absolute; inset:6%; display:grid; place-items:center; pointer-events:none; }
-.flat-shadow-pawn::before { content:''; position:absolute; inset:62% 7% 3%; border-radius:50%; background:#443050b3; border:1px solid #e6bef4; }
-.flat-shadow-pawn .piece-icon { position:relative; height:100%; width:90%; color:#613879; --piece-highlight:#c4a4dc; --piece-shadow:#281633; --piece-outline:#2d183c; }
-.flat-shadow-pawn .icon-brass { fill:#d5b1e9; stroke:#594366; }
-.flat-shadow-pawn .icon-gem { fill:#eec5ff; stroke:#74448b; }
-.flat-shadow-pawn .icon-engraving { stroke:#dbc6e4; }
+.flat-shadow-pawn { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.shadow-icon { width:92%; height:96%; display:block; overflow:visible; }
+.shadow-flight { position:absolute; z-index:8; width:12.5%; height:12.5%; pointer-events:none; animation:shadow-cross 900ms ease-in-out both; }
+.shadow-flight-arc { position:absolute; inset:0; display:grid; place-items:center; animation:shadow-rise 900ms both; }
+.shadow-flight-arc .shadow-icon { animation:shadow-evaporate 900ms both; }
+.shadow-cinders { position:absolute; inset:12%; opacity:0;
+  background:radial-gradient(circle at 22% 31%, #f9dfff 0 3%, transparent 5%),radial-gradient(circle at 69% 19%, #d2afff 0 3%, transparent 5%),radial-gradient(circle at 47% 60%, #f9dcff 0 3%, transparent 6%),radial-gradient(circle at 77% 76%, #d7b6ff 0 2%, transparent 4%),radial-gradient(ellipse at center,#a484cd80,transparent 65%);
+  animation:shadow-scatter 900ms both; }
+@keyframes shadow-cross { to { transform:translate(var(--flight-x),100%); } }
+@keyframes shadow-rise { 0%,100% { transform:none; } 45% { transform:translateY(-62%); } }
+@keyframes shadow-evaporate { 0%,35% { opacity:1; } 75% { opacity:.28; } 100% { opacity:0; transform:scale(.62); } }
+@keyframes shadow-scatter { 25% { opacity:0; transform:scale(.55); } 62% { opacity:1; } 100% { opacity:0; transform:scale(1.7); } }
+.board-reduced .shadow-flight { animation:none; transform:translate(var(--flight-x),100%); }
+.board-reduced .shadow-flight-arc, .board-reduced .shadow-flight .shadow-icon { animation:none; }
+.board-reduced .shadow-flight .shadow-icon { display:none; }
+.board-reduced .shadow-cinders { animation:none; opacity:.8; }
 .shadow-arrows { position:absolute; inset:0; z-index:2; height:100%; width:100%; pointer-events:none; }
 .shadow-arrows path { fill:#e9c5fa; stroke:#452851; stroke-width:2.5; stroke-linejoin:round; }
 .shadow-intent { margin:8px 0; border-inline-start:3px solid #ba8cd3; padding:6px 10px; background:#66497726; }
@@ -131,3 +141,7 @@
 .shadow-badge { flex:0 0 auto; margin-inline-start:auto; padding-inline:5px; font-size:.75rem; color:#f2d2ff; }
 
 .bestiary-shadow-rule,.shadow-resolution { font-size:.8125rem; line-height:1.4; color:#d5c3de; }
+
+@media (max-height:680px) {
+ .board-flat-wrap { padding-block:3px 18px; }
+}

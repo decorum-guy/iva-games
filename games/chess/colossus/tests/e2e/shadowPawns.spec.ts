@@ -7,6 +7,10 @@ test('a warned knight can escape a shadow or be captured on the boss response', 
   const run = { state: createGame(options), options, attemptId: 'shadow-knight-escape' };
   for (const escape of [true, false]) {
     await page.evaluate(run => localStorage.setItem('colossus.save.v1', JSON.stringify(run)), run);
+    await page.evaluate(() => {
+      const key = 'colossus.settings.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), reduced: false }));
+    });
     await page.reload();
     await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
     await expect(cell(page, 'h2')).toHaveAttribute('data-shadow-pawn', 'true');
@@ -16,6 +20,12 @@ test('a warned knight can escape a shadow or be captured on the boss response', 
     await mobileIntent(page, false);
     if (escape) await move(page, 'g1', 'h3');
     await response(page);
+    if (escape) {
+      const flight = page.locator('[data-shadow-flight="h2-g1"]');
+      await expect(flight).toBeVisible();
+      await expect(flight.locator('.shadow-icon')).toHaveCSS('animation-name', 'shadow-evaporate');
+      await expect(flight).toHaveCount(0);
+    }
     await expect(page.locator('.round-counter > b')).toHaveText('2/24');
     await expect(board(page).locator('[data-shadow-pawn]')).toHaveCount(0);
     await expect(cell(page, 'g1')).not.toHaveAccessibleName(/Knight/);

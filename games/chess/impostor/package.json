@@ -1,0 +1,19 @@
+{
+  "name": "@chess-2/impostor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5263 --strictPort",
+    "build": "vite build",
+    "test": "vitest run",
+    "balance": "node ../../../packages/chess-match/scripts/balance.mjs impostor"
+  },
+  "dependencies": {
+    "@iva-games/chess-match": "1.0.0",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/cormorant-garamond": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

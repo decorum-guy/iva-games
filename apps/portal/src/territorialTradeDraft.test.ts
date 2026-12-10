@@ -105,14 +105,14 @@ describe('Territorial trade draft recovery against the real rules core', () => {
 });
 
 describe('Resource representations respect disclosed quantities', () => {
-  it('shows all five hand stacks including zeros, signed changes and capped bank availability', () => {
+  it('shows all five hand stacks including zeros, signed changes and exact bank availability', () => {
     const html = renderToStaticMarkup(createElement(ResourceStock, { stock: hand({ wood: 2 }), lang: 'ru', showZero: true, appearance: 'cards', delta: { wood: 1, ore: -1 } }));
     expect(html.match(/role="listitem"/g)).toHaveLength(5);
     expect(html).toContain('Древесина: 2 (+1)');
     expect(html).toContain('Руда: 0 (-1)');
     expect(html).not.toContain('Бесплатно');
-    const bank = renderToStaticMarkup(createElement(ResourceStock, { stock: hand({ wood: 2, brick: 1 }), lang: 'en', showZero: true, bank: true }));
-    expect(bank).toContain('Wood: 2+');
+    const bank = renderToStaticMarkup(createElement(ResourceStock, { stock: hand({ wood: 19, brick: 1 }), lang: 'en', showZero: true }));
+    expect(bank).toContain('Wood: 19');
     expect(bank).toContain('Brick: 1');
     expect(bank).toContain('Ore: 0');
   });

@@ -1,6 +1,7 @@
 @layer colossus {
 :root { font-size:16px; --ink:#101d24; --stone:#263d46; --ivory:#f1e8d4; --brass:#d5b77a; --muted:#b0c2c5; }
-body { overflow:hidden; }
+html,body,#root { height:100%; min-height:0; }
+body { overflow:clip; }
 button, select, input { font-size:.875rem; }
 select { appearance:none; padding-right:2.3rem; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dec694' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); background-position:right .65rem center; background-size:1rem; background-repeat:no-repeat; }
 .colossus-app { height:100dvh; min-height:0; grid-template-rows:58px minmax(0,1fr); background:radial-gradient(ellipse at 28% 35%,#27444c55,transparent 60%),radial-gradient(ellipse at 80% 70%,#7e59331c,transparent 45%),#101d24; }
@@ -317,56 +318,194 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
  .hand-section .card-target-panel { min-height:104px; }
  .tutorial-banner { gap:5px 8px; }
 }
-@media (max-height:620px) and (min-width:761px) {
- .colossus-app { grid-template-rows:44px minmax(0,1fr); }
- .top-rail { min-height:44px; }
- .battle-layout { grid-template-rows:max-content max-content; grid-template-columns:minmax(0,1fr) 240px; padding-top:5px; }
- .arena-column { grid-row:1/3; min-height:0; align-self:start; }
- .arena-surface { height:clamp(350px,calc(100dvh - 40px),460px); }
- .intent-column { grid-column:2; grid-row:1; max-height:48dvh; }
- .hand-section { grid-column:2; grid-row:2; min-height:0; align-self:start; }
- .hand-cards { justify-content:flex-start; }
- .relic-card.compact { width:108px; min-width:108px; height:100px; min-height:100px; }
- .compact .card-illustration { height:27px; }
- .compact .card-name { font-size:.8125rem; }
- .battle-layout.is-tutorial { grid-template-rows:max-content max-content max-content; }
- .is-tutorial .arena-column { grid-column:1; grid-row:2/4; }
- .is-tutorial .intent-column { grid-column:2; grid-row:2; }
- .is-tutorial .hand-section { grid-column:2; grid-row:3; }
- .tutorial-banner { padding:7px 10px; min-height:0; }
- .tutorial-banner p { font-size:.8125rem; }
- .tutorial-banner h3 { font-size:1rem; }
- .tutorial-banner button { font-size:.75rem; min-height:34px; padding:6px; }
- .boss-heading { padding-bottom:3px; }
- .boss-heading h1 { font-size:1.25rem; }
- .command-bar { min-height:50px; }
- .command-resource>span,.mode-caption { font-size:.75rem; }
- .hand-heading h2,.draw-count { font-size:.75rem; }
- .hand-heading { flex-wrap:wrap; }
- .boss-meter { font-size:.75rem; }
- .intent-name { font-size:1.25rem; margin-bottom:8px; }
- .intent-steps b { font-size:.8125rem; }
- .forecast { margin-top:8px; padding-top:8px; }
- .army-strip { display:none; }
+/* Keep the board and actions in the current visual viewport. The optional
+   intent sheet and the card description have their own reading surfaces. */
+.colossus-app { height:100dvh; min-height:0; max-height:100dvh; overflow:clip; }
+.in-battle .battle-layout { position:relative; align-content:stretch; min-height:0; }
+.in-battle .arena-surface { flex:1 1 0; min-height:0; }
+.boss-status { flex:none; min-width:0; }
+.unit-information { position:relative; }
+.unit-information summary { display:flex; align-items:center; gap:5px; cursor:pointer; color:#dbcda5; }
+.unit-information summary::-webkit-details-marker { display:none; }
+.unit-information>div { position:absolute; bottom:100%; left:0; width:clamp(125px,35vw,238px); z-index:10; padding:8px; background:#21373d; border:1px solid #879579; border-radius:4px; }
+.unit-information .queen-reach { display:block; }
+.practice-tools { display:flex; flex:none; align-items:center; gap:.5rem; padding:1px 0; position:relative; }
+.practice-tools>button,.practice-tools .hint-panel button { min-height:32px; padding:3px 10px; background:#263c40; border:1px solid #85957980; border-radius:4px; font-size:.82rem; }
+.practice-tools .hint-panel { display:inline-flex; border:0; margin:0; padding:0; background:none; }
+.practice-tools .hint-answer { position:absolute; bottom:100%; left:0; z-index:12; width:min(100%,32rem); padding:9px; border:1px solid #91a38a; background:#20353b; border-radius:5px; }
+.hint-answer small { display:block; margin:3px 0; }
+.hint-answer button + button { margin-left:6px; }
+.intent-content { overscroll-behavior:contain; }
+.intent-compact-name,.shadow-badge i { display:none; }
+@media (max-width:375px) {
+ .intent-mobile-toggle .intent-compact-name,.shadow-badge i { display:inline; font-style:normal; }
+ .intent-mobile-toggle .intent-preview,.shadow-badge span { display:none; }
+ .top-rail .intent-mobile-toggle { gap:2px; padding-inline:4px; }
+ .intent-mobile-toggle .shadow-badge { padding:0; margin:0; white-space:nowrap; }
 }
-
-/* Short viewports scroll the controls outside the board's minimum area. */
-@media (max-width:760px) and (max-height:680px), (min-width:761px) and (max-height:620px) {
- .battle-layout { align-content:start; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; padding-bottom:12px; }
- .arena-surface { flex:none; }
- .hand-section .card-target-panel { position:relative; inset:auto; display:grid; grid-template-columns:minmax(0,1fr) auto; min-height:0; margin:6px 0 0; gap:6px 10px; }
- .card-target-panel>div { min-width:0; padding-right:0; }
+@media (min-width:761px) and (min-height:621px) {
+ .in-battle .battle-layout { grid-template-columns:minmax(0,1fr) clamp(250px,32%,490px); grid-template-rows:minmax(0,1fr) auto; }
+ .battle-layout .arena-column { grid-area:1/1/3/2; }
+ .battle-layout .intent-column { grid-area:1/2; }
+ .battle-layout .hand-section { grid-area:2/2; }
+ .in-battle .battle-layout.is-tutorial { grid-template-rows:auto minmax(0,1fr) auto; }
+ .is-tutorial .arena-column { grid-area:2/1/4/2; }
+ .is-tutorial .intent-column { grid-area:2/2; }
+ .is-tutorial .hand-section { grid-area:3/2; }
+ .battle-layout .hand-section { height:clamp(145px,22dvh,190px); }
+ .hand-section .hand-cards { justify-content:flex-start; }
+ .hand-section:has(.card-target-panel) .hand-cards,.hand-section:has(.card-target-panel) .hand-heading { display:none; }
+ .hand-section .card-target-panel { position:relative; inset:auto; margin:0; min-height:0; height:100%; align-items:center; padding:8px; }
+ .card-target-panel>div { min-width:0; max-height:100%; overflow:auto; overscroll-behavior:contain; }
  .card-target-panel p { overflow-wrap:anywhere; }
- .card-target-panel .icon-button { position:static; grid-area:1/2; align-self:start; min-width:36px; min-height:36px; }
- .card-target-panel .primary-button { grid-column:1/-1; justify-self:end; min-height:44px; }
+}
+@media (max-width:760px), (max-height:620px) {
+ .in-battle .top-rail { flex-wrap:nowrap; min-height:40px; column-gap:4px; }
+ .in-battle .top-tools { gap:2px; flex-wrap:nowrap; }
+ .in-battle .top-tools button { min-width:32px; min-height:36px; padding-inline:5px; }
+ .in-battle .wordmark { display:none; }
+ .in-battle .wordmark span { display:none; }
+ .in-battle { grid-template-rows:auto minmax(0,1fr); }
+ .battle-layout { --hand-height:clamp(92px,16dvh,133px); }
+ .in-battle .intent-column { position:absolute; inset:0 0 auto; z-index:11; height:0; border:0; padding:0; overflow:visible; }
+ .in-battle .top-rail { z-index:12; }
+ .top-rail .intent-mobile-toggle { flex:1; min-width:0; overflow:hidden; }
+ .top-rail .intent-preview { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+ .top-rail .top-tools { flex:none; }
+ .intent-mobile-toggle { display:flex; align-items:center; justify-content:space-between; gap:7px; width:100%; min-height:34px; padding:4px 8px; background:#273e42; border:1px solid #58716588; border-radius:5px; text-align:start; }
+ .intent-content { display:none; }
+ .intent-column.expanded .intent-content,.is-tutorial .intent-column.expanded .intent-content { display:block; position:absolute; inset:auto 0 auto; top:100%; max-height:min(62dvh,430px); overflow:auto; padding:12px; background:#20353b; border:1px solid #87957c; border-radius:5px; box-shadow:0 8px 20px #0007; }
+ .battle-layout .hand-section { height:var(--hand-height); padding:0; min-height:0; display:flex; flex-direction:column; }
+ .battle-layout .hand-section[hidden] { display:none; }
+ .hand-section .hand-heading { flex:none; }
+ .hand-section .hand-cards { flex:1; min-height:0; justify-content:flex-start; padding:2px 2px 4px; }
+ .hand-section .hand-cards .compact { height:100%; min-height:0; }
+ .hand-section:has(.card-target-panel) .hand-heading,.hand-section:has(.card-target-panel) .hand-cards { display:none; }
+ .hand-section .card-target-panel { position:static; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:1fr auto; flex:1; min-height:0; margin:0; padding:4px 7px; gap:2px 7px; box-shadow:none; }
+ .hand-section .card-target-panel>div { grid-area:1/1/3/2; align-self:stretch; padding:0; min-height:0; overflow:auto; overscroll-behavior:contain; }
+ .card-target-panel h3 { margin:0; font-size:.94rem; }
+ .card-target-panel p { margin:2px 0; font-size:.8125rem; line-height:1.24; }
+ .hand-section .card-target-panel .icon-button { position:static; grid-area:1/2; justify-self:end; align-self:start; min-width:35px; min-height:32px; }
+ .hand-section .card-target-panel .primary-button { grid-area:2/2; min-height:36px; padding:4px 8px; }
+ .command-bar { flex-wrap:nowrap; gap:5px; min-height:44px; padding:3px 0; }
+ .command-resource { min-width:0; flex:none; }
+ .command-resource>div { gap:3px; }
+ .command-resource i { width:8px; height:8px; }
+ .selection-controls { flex:1; min-width:0; }
+ .end-button { flex:none; padding:4px 7px; min-height:38px; }
+ .online-banner { min-height:0; padding:3px 5px; }
 }
 
-@media (max-width:760px) and (max-height:680px) {
- .battle-layout { grid-template-rows:max-content max-content max-content; }
- .battle-layout.is-tutorial { grid-template-rows:max-content max-content max-content max-content; }
- .arena-surface { height:min(100vw,24rem); }
- .intent-column.expanded .intent-content { position:relative; inset:auto; margin:4px 0 0; max-height:60dvh; }
+@media (max-width:760px) {
+ .battle-layout { grid-template-rows:minmax(0,1fr) auto; }
+ .battle-layout.is-tutorial { grid-template-rows:auto minmax(0,1fr) auto; }
+ .arena-column { grid-row:1; min-height:0; }
+ .hand-section { grid-row:2; }
+ .is-tutorial .arena-column { grid-row:2; }
+ .is-tutorial .hand-section { grid-row:3; }
+ .battle-layout .online-banner { grid-row:auto; }
 }
+@media (max-width:760px) and (max-height:680px) {
+ .battle-layout { --hand-height:clamp(74px,13dvh,85px); row-gap:2px; }
+ .hand-heading { min-height:18px; }
+ .boss-heading { padding:1px 2px; }
+ .boss-bars { padding-bottom:0; }
+ .hand-section .compact .card-illustration { height:16px; }
+ .command-resource>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+ .selected-piece .piece-icon { width:17px; height:17px; }
+ .selected-piece { line-height:1; }
+ .piece-actions button { min-height:32px; padding:3px 5px; }
+ .end-button { max-width:90px; }
+ .selection-hint { font-size:.8125rem; }
+}
+
+/* A short landscape window can fit a full-height board alongside its controls. */
+@media (orientation:landscape) and (max-height:620px) {
+ .in-battle .battle-layout { grid-template-columns:minmax(0,1fr) minmax(285px,45%); grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto auto; gap:3px 10px; padding-top:3px; --hand-height:clamp(65px,19dvh,100px); }
+ .in-battle .arena-column { display:contents; }
+ .in-battle .arena-surface { grid-area:1/1/-1/2; width:100%; height:100%; align-self:stretch; }
+ .battle-layout .boss-status { grid-area:1/2; }
+ .in-battle .battle-layout .intent-column { grid-area:auto; inset:0 0 auto auto; width:45%; max-height:none; }
+ .battle-layout .tutorial-banner,.battle-layout .practice-tools { grid-area:3/2; }
+ .battle-layout .command-bar { grid-area:4/2; align-self:end; }
+ .battle-layout .target-instruction { grid-area:5/2; }
+ .battle-layout .coop-bar { grid-area:6/2; }
+ .battle-layout .hand-section { grid-area:7/2; }
+ .battle-layout .online-banner { grid-area:8/2; }
+ .boss-heading { padding:0 2px 2px; }
+ .boss-heading h1 { font-size:1.15rem; }
+ .boss-heading .mode-caption { display:none; }
+ .boss-bars { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0; }
+ .boss-meter { grid-template-columns:1em minmax(0,1fr) auto; gap:4px; }
+ .boss-meter .meter-label { font-size:0; }
+ .boss-meter .meter-label::after { font-size:.85rem; }
+ .boss-meter.armour .meter-label::after { content:'⬡'; color:#dfc98e; }
+ .boss-meter.health .meter-label::after { content:'♥'; color:#dcaa83; }
+ .hand-heading { min-height:18px; margin:0; }
+ .hand-section .hand-cards .compact { width:105px; min-width:105px; padding:4px; }
+ .hand-section .compact .card-illustration { height:13px; }
+ .hand-section .compact .card-rarity { display:none; }
+ .hand-section .compact .card-name { min-height:0; font-size:.8rem; }
+ .tutorial-banner { flex-wrap:wrap; min-height:0; padding:3px 5px; gap:2px 5px; }
+ .tutorial-banner>div { min-width:calc(100% - 45px); }
+ .tutorial-banner h3 { font-size:.9rem; margin-bottom:1px; }
+ .tutorial-banner p { font-size:.8rem; line-height:1.2; }
+ .tutorial-banner button { min-height:28px; padding:2px 5px; font-size:.8rem; }
+ .tutorial-banner .primary-button:disabled { display:none; }
+ .command-resource { min-width:0; }
+ .command-resource>span { font-size:.7rem; }
+ .selection-controls { flex-direction:column; align-items:start; gap:2px; }
+ .piece-actions button { min-height:32px; padding:3px 6px; font-size:.8125rem; }
+ .end-button { min-height:36px; font-size:.8125rem; }
+}
+
+/* Reserve room in each card tray for the cost seal straddling the frame. */
+.hand-section, .card-collection {
+  --cost-diameter: 24px;
+  --cost-gutter: calc(var(--cost-diameter) / 2 + 3px);
+}
+.relic-card.ability-card { overflow: visible; }
+.ability-card .card-grain { border-radius: inherit; }
+.ability-card .card-price {
+  top: -1px;
+  left: -1px;
+  transform: translate(-50%, -50%);
+  width: var(--cost-diameter);
+  height: var(--cost-diameter);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: #172d35;
+  border-color: var(--card-frame);
+}
+.hand-section .hand-cards, .card-collection:has(.ability-card) {
+  padding-top: var(--cost-gutter);
+  padding-left: var(--cost-gutter);
+  gap: var(--cost-gutter);
+  scroll-padding-left: var(--cost-gutter);
+}
+.collection-modal .card-collection:has(.ability-card) { row-gap: calc(var(--cost-gutter) + 2px); }
+@media (max-width:760px), (max-height:620px) {
+  .hand-section, .card-collection { --cost-diameter: 20px; }
+  .battle-layout .hand-section { height: calc(var(--hand-height) + 11px); }
+}
+@media (max-width:760px) and (max-height:680px) {
+  .hand-section .ability-card.compact { justify-content: center; }
+  .hand-section .ability-card .card-illustration { flex-shrink: 1; min-height: 0; }
+  .hand-section .ability-card .card-name { flex-shrink: 0; min-height: 0; }
+}
+
+@media (max-height:680px) {
+ .battle-layout .tutorial-banner { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:3px 6px; padding:4px 7px; }
+ .tutorial-banner>div { display:contents; }
+ .tutorial-banner .lesson-number { grid-area:1/1; min-width:0; font-size:1.12rem; }
+ .tutorial-banner h3 { grid-area:1/2; font-size:.9rem; margin:0; }
+ .tutorial-banner p { grid-area:2/1/3/-1; font-size:.8rem; line-height:1.22; }
+ .tutorial-banner .tutorial-skip { display:none; }
+ .tutorial-banner .secondary-button { grid-area:1/3; min-height:32px; width:32px; padding:2px; font-size:0; }
+ .tutorial-banner .secondary-button::after { content:'↻'; font-size:1.05rem; }
+ .tutorial-banner .primary-button { grid-area:1/4; min-height:32px; padding:2px 5px; }
+}
+
 }
 
 @layer colossus { .deck-button>span:last-child { margin-left:0; font-size:inherit; color:inherit; } .deck-button b { font-size:1rem; } }
@@ -414,6 +553,79 @@ select { appearance:none; padding-right:2.3rem; background-image:url("data:image
 
 @media (max-width: 760px) {
   .colossus-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .top-rail { flex-wrap: wrap; row-gap: 0; }
-  .top-tools { max-width: 100%; margin-inline-start: auto; flex-wrap: wrap; }
+   .colossus-app:not(.in-battle) .top-rail { flex-wrap: wrap; row-gap: 0; }
+   .colossus-app:not(.in-battle) .top-tools { max-width: 100%; margin-inline-start: auto; flex-wrap: wrap; }
+}
+
+/* The announced attack shares the full intent column with its effect. */
+.announced-card {
+ display:grid; grid-template-columns:minmax(0,1fr); gap:.45rem; max-width:none;
+}
+.announced-card .relic-card {
+ display:grid; grid-template-columns:clamp(34px,12%,54px) minmax(0,1fr);
+ grid-template-areas:"art name" "art rarity" "effect effect";
+ gap:.25rem .75rem; align-items:center;
+ width:100%; min-width:0; height:auto; min-height:0;
+ padding:.8rem 1rem; text-align:start;
+}
+.announced-card .card-price { display:none; }
+.announced-card .card-illustration { grid-area:art; padding:0; width:100%; height:44px; }
+.announced-card .card-name { grid-area:name; justify-content:start; align-self:end; min-height:0; padding:0; font-size:1rem; overflow-wrap:anywhere; }
+.announced-card .card-rarity { grid-area:rarity; justify-content:start; align-self:start; margin:0; }
+.announced-card .card-description { grid-area:effect; max-width:none; font-size:.875rem; line-height:1.4; margin:.25rem 0 0; overflow-wrap:anywhere; }
+.boss-card-catalog.bestiary-cards { display:grid; overflow:visible; grid-template-columns:minmax(0,1fr); }
+.boss-card-catalog.bestiary-cards .relic-card { width:100%; min-width:0; min-height:0; height:auto; transform:none; }
+.boss-card-catalog .card-status { grid-column:2/-1; justify-self:start; }
+.piece-actions button small { display:block; font-size:.72em; line-height:1.05; color:#d5c599; }
+.end-round-modal { max-width:32rem; }
+.end-round-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.6rem; }
+
+.intent-content, .intent-column { scroll-padding-block:.75rem; }
+.announced-card .relic-card { scroll-margin-block:.75rem; }
+
+.selected-piece small { white-space:nowrap; }
+.hand-section { container-type:inline-size; }
+.hand-section .hand-cards {
+ --visible-cards:3; scroll-snap-type:x proximity;
+}
+.hand-section .hand-cards .relic-card {
+ width:calc((100% - (var(--visible-cards) - 1) * var(--cost-gutter)) / var(--visible-cards));
+ min-width:0; scroll-snap-align:start;
+}
+.hand-section .compact .card-illustration { min-height:0; flex-shrink:1; }
+.hand-section .compact .card-name { flex:none; overflow-wrap:anywhere; }
+@container (max-width:22rem) {
+ .hand-section .hand-cards { --visible-cards:2; }
+}
+@media (max-width:480px) {
+ .command-bar:has(.piece-actions) {
+   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 6px;
+ }
+ .command-bar:has(.piece-actions) .selection-controls { display:contents; }
+ .command-bar:has(.piece-actions) .command-resource { grid-area:1/2; flex-direction:row; align-items:center; justify-self:end; }
+ .command-bar:has(.piece-actions) .unit-information { grid-area:1/1; justify-self:start; }
+ .command-bar:has(.piece-actions) .piece-actions { grid-area:2/1; }
+ .command-bar:has(.piece-actions) .end-button { grid-area:2/2; max-width:6.2rem; }
+}
+@media (max-height:680px) {
+ .hand-section .hand-cards .compact { padding-block:4px; justify-content:center; }
+ .hand-section .hand-cards .card-name { min-height:0; }
+}
+@media (orientation:landscape) and (max-height:620px) {
+ .hand-section .hand-cards .card-illustration { display:none; }
+ .intent-column.expanded .intent-content { max-height:calc(100dvh - 60px); }
+}
+.hand-heading { gap:.45rem; }
+.hand-heading .draw-count { white-space:nowrap; }
+.hand-navigation { display:flex; flex:none; gap:3px; }
+.hand-navigation button {
+ display:grid; place-items:center; min-width:28px; min-height:24px;
+ padding:0 .2rem; background:#24373b; border:1px solid #6c8079; border-radius:4px;
+ color:#f4dfb1; font:1.15rem/1 Georgia,serif;
+}
+@container (max-width:22rem) {
+ .hand-heading { column-gap:.27rem; }
+ .hand-heading .focus-resource { gap:2px; }
+ .hand-heading .focus-resource>i { display:none; }
+ .hand-heading .focus-resource,.hand-heading .draw-count { font-size:.72rem; }
 }

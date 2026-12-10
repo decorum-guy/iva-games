@@ -5,6 +5,8 @@ import { copy } from './i18n';
 import { battleFeedback } from './battleFeedback';
 import { boardMarker, bossThreatAt, nextBoardSquare, shadowSources, squareLabel } from './boardHelpers';
 import type { BoardProps } from './boardHelpers';
+import { ShadowIcon } from './ShadowIcon';
+import { useShadowMisses } from './useShadowMisses';
 import './board.css';
 
 export type { BoardProps } from './boardHelpers';
@@ -16,6 +18,7 @@ export function Board2D(p: BoardProps) {
   const grid = useRef<HTMLDivElement>(null);
   const previous = useRef(p.state);
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
+  const wave = useShadowMisses(feedback, !!p.reducedMotion);
   const lastPositions = useRef(new Map(p.state.units.map(u => [u.id, u.square ?? u.startSquare])));
   const body = bossCells(p.state.boss);
   const definition = BOSSES[p.state.boss.id];
@@ -27,8 +30,11 @@ export function Board2D(p: BoardProps) {
     const element = host.current;
     if (!element) return;
     const measure = () => {
-      const bounds = element.getBoundingClientRect();
-      setSize(Math.max(0, Math.floor(Math.min(bounds.width - 34, bounds.height - 30))));
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      setSize(Math.max(0, Math.floor(Math.min(width, height))));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -64,7 +70,7 @@ export function Board2D(p: BoardProps) {
               }}>
               {(threat || fire) && <span className="threat-pattern" aria-hidden="true"/>}
               {eclipseCells?.includes(sq) && <span className="eclipse-afterimage" aria-hidden="true"/>}
-              {p.state.shadowPawns?.includes(sq) && <span className="flat-shadow-pawn" aria-hidden="true"><PieceIcon kind="P"/></span>}
+              {p.state.shadowPawns?.includes(sq) && <span className="flat-shadow-pawn" aria-hidden="true"><ShadowIcon/></span>}
               {fire && <span className="flat-fire" aria-hidden="true">♨</span>}
             </button>;
           })}
@@ -97,6 +103,13 @@ export function Board2D(p: BoardProps) {
             </div>;
           })}
         </div>
+        {wave?.shadowMisses.map(({from, to}) => <div key={wave.key + '-' + from} className="shadow-flight" aria-hidden="true"
+          data-shadow-flight={squareName(from) + '-' + squareName(to)} style={{
+            left: (from % 8) * 12.5 + '%', top: (7 - Math.floor(from / 8)) * 12.5 + '%',
+            '--flight-x': (to % 8 - from % 8) * 100 + '%',
+          } as CSSProperties}>
+          <div className="shadow-flight-arc"><ShadowIcon/><i className="shadow-cinders"/></div>
+        </div>)}
         <div className="board-marker-layer" aria-hidden="true">
           {Array.from({ length: 64 }, (_, square) => {
             const marker = boardMarker(p, square);
