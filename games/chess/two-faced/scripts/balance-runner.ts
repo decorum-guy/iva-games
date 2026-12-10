@@ -2,6 +2,7 @@ import { Bishop, King, Knight, Pawn, Queen, Rook, notation, square } from '@ches
 import type { Move, Position, Side } from '@chess-2/engine-sdk/geometry'
 import { apply, checked, create, isLight, moves, positionFrom, reach } from '../src/core/rules.ts'
 import type { State } from '../src/core/rules.ts'
+export { probeQueenFinishes } from './queen-probe.ts'
 import { searchTwoFaced } from '../src/core/engine.ts'
 
 export const plan = {

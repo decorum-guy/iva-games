@@ -236,8 +236,9 @@ export function advance(state: State, move: Move): State {
   const irreversible = position.quiet === 0 || position.castle !== before.castle
   const count = irreversible ? 1 : (state.repetition[key] ?? 0) + 1
   const repetition = irreversible ? { [key]: 1 } : { ...state.repetition, [key]: count }
-  return { version: VERSION, position, ply, log: [...state.log, entry], repetition,
-    drawOffer: state.drawOffer === before.turn ? state.drawOffer : null, end: adjudicate(position, count) }
+  const end = adjudicate(position, count)
+  const drawOffer = !end && state.drawOffer === before.turn ? state.drawOffer : null
+  return { version: VERSION, position, ply, log: [...state.log, entry], repetition, drawOffer, end }
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)

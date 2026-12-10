@@ -84,7 +84,7 @@ async function main() {
     lib: { entry: 'games/chess/two-faced/scripts/balance-runner.ts', formats: ['es'], fileName: () => 'runner.mjs' },
   } })
   const bundle = pathToFileURL(path.join(buildDir, 'runner.mjs')).href
-  const { plan, pairedControls } = await import(bundle)
+  const { plan, pairedControls, probeQueenFinishes } = await import(bundle)
   const manifest = { revision, sources, plan, rules: 'two-faced@1', start: new Date().toISOString(),
     command: 'node games/chess/two-faced/scripts/balance.mjs OUTPUT_DIRECTORY ' + workers,
     decision: 'Investigate colour score outside 40–60% in both budgets for completed pairs, or repeatable one-piece tactic at both budgets in both policies. Exclude experimental stops from score. Report 95% pair bootstrap and per-policy results.' }
@@ -111,6 +111,8 @@ async function main() {
   const summary = Object.fromEntries(['main', 'deep'].map(s => [s, summarize(results.filter(g => g.series === s))]))
   summary.mainOnDeepSeeds = summarize(results.filter(g => g.series === 'main' && g.pair < plan.deep.pairs))
   await writeFile(path.join(out, 'summary.json'), JSON.stringify(summary, null, 2))
+  const probes = probeQueenFinishes(results)
+  await writeFile(path.join(out, 'queen-probe.json'), JSON.stringify(probes, null, 2))
   for (const [series, s] of Object.entries(summary)) console.log(series, s.games, s.tally, 'replays', s.replayed)
 }
 
