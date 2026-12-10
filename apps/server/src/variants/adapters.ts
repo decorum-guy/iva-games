@@ -1,10 +1,12 @@
+import * as match from '@iva-games/chess-match/rules';
 import { randomInt } from 'node:crypto';
 import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as signal from '@chess-2/signal/core';
 import * as veil from '@chess-2/veil/core';
-import * as match from '@iva-games/chess-match/rules';
+import * as umbra from '@chess-2/umbra/core';
+import * as paradox from '@chess-2/paradox/core';
 import * as synchro from '@chess-2/synchro/core';
 import type { VariantAdapter } from './types';
 import { canonical } from './types';
@@ -129,5 +131,27 @@ export const variantAdapters: readonly VariantAdapter[] = [
     view: (state, side) => synchro.view(state as synchro.State, side),
     revision: (state, side, revision) => synchro.revision(state as synchro.State, side, revision),
     resign: (state, side) => synchro.apply(state as synchro.State, { kind: 'resign' }, side),
+  },
+  {
+    id: 'paradox', rulesVersion: paradox.VERSION, create: () => paradox.create(), valid: paradox.valid, rematch: true,
+    turn: state => (state as paradox.State).position.turn, finished: state => Boolean((state as paradox.State).end),
+    legal: state => paradox.orders(state as paradox.State),
+    accepts: (state, command) => equalCommand(paradox.orders(state as paradox.State), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => paradox.apply(state as paradox.State, command as paradox.Command, () => randomInt(2) === 1, side),
+    view: state => state,
+    resign: (state, side) => paradox.apply(state as paradox.State, {kind:'resign'}, () => false, side),
+  },
+  {
+    id: 'umbra', rulesVersion: umbra.VERSION, create: () => umbra.create(), valid: umbra.valid, rematch: true,
+    turn: state => (state as umbra.State).position.turn, finished: state => Boolean((state as umbra.State).end),
+    legal: state => umbra.orders(state as umbra.State),
+    accepts: (state, command) => equalCommand(umbra.orders(state as umbra.State), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => umbra.apply(state as umbra.State, command as umbra.Command, side),
+    view: state => state,
+    resign: (state, side) => umbra.apply(state as umbra.State, {kind:'resign'}, side),
   },
 ];

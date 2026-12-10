@@ -27,6 +27,8 @@ services:
       MARKET_DATABASE_PATH: /data/market.sqlite
       SEAM_DATABASE_PATH: /data/seam.sqlite
       IMPOSTOR_DATABASE_PATH: /data/impostor.sqlite
+      PARADOX_DATABASE_PATH: /data/paradox.sqlite
+      UMBRA_DATABASE_PATH: /data/umbra.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data
