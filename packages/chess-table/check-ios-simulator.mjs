@@ -29,7 +29,6 @@ const phone = Object.entries(devices)
   .flatMap(([, entries]) => entries)
   .find((item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone'))
 assert.ok(phone, 'Pass the UDID of an available iPhone Simulator.')
-if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
 const out = fileURLToPath(new URL('../../.qa/ios-simulator/' + Date.now() + '/', import.meta.url))
 await mkdir(out, { recursive: true })
 const socket = createServer()
@@ -131,7 +130,28 @@ async function capture(id, name, selector) {
   await writeFile(join(out, id + '-' + name + '-board.png'), bytes)
   simctl('io', udid, 'screenshot', '--type=png', join(out, id + '-' + name + '-screen.png'))
 }
+// The UDID passed to this command is reserved for the duration of this run.
+let usedSimulator = false
+function releaseSimulator() {
+  if (!usedSimulator) return
+  driver.kill()
+  const states = () => Object.values(JSON.parse(simctl('list', 'devices', '--json')).devices).flat()
+  if (states().some(device => device.udid === udid && ['Booted', 'Booting'].includes(device.state))) {
+    simctl('shutdown', udid)
+  }
+  if (!states().some(device => ['Booted', 'Booting'].includes(device.state))) {
+    execFileSync('osascript', ['-e',
+      'if application id "com.apple.iphonesimulator" is running then tell application id "com.apple.iphonesimulator" to quit',
+    ])
+  }
+  usedSimulator = false
+}
+process.once('SIGINT', () => process.exit(130))
+process.once('SIGTERM', () => process.exit(143))
+process.once('exit', releaseSimulator)
 try {
+  usedSimulator = true
+  if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
   await waitFor(async () => {
     if (driver.exitCode !== null) throw Error('safaridriver exited with ' + driver.exitCode)
     try {
@@ -357,6 +377,6 @@ try {
   try {
     if (session) await api('/session/' + session, undefined, 'DELETE')
   } finally {
-    driver.kill()
+    releaseSimulator()
   }
 }
