@@ -374,8 +374,10 @@ details summary {
   position: relative;
   flex-shrink: 0;
 }
-.board-frame.view-2d {
-  padding: 13px;
+.board-frame.view-2d,
+.board-frame.view-3d .chorus-flat-board {
+  --frame-inset: 13px;
+  padding: var(--frame-inset);
   background: #d3cfbd;
   border: 2px solid #6c6152;
   outline: 1px solid #d5b889;
@@ -990,8 +992,9 @@ details summary {
   .player-row {
     width: min(100%, calc(100dvh - 300px));
   }
-  .board-frame.view-2d {
-    padding: 8px;
+  .board-frame.view-2d,
+  .board-frame.view-3d .chorus-flat-board {
+    --frame-inset: 8px;
     box-shadow:
       0 4px 0 #31505a,
       0 8px 15px #33584c22;
@@ -1248,14 +1251,32 @@ details summary {
 
 .model-loading {
   position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.chorus-webgl,
+.chorus-flat-board {
+  position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: #d1ddd2d9;
-  color: #315968;
-  font-size: 15px;
-  z-index: 10;
-  backdrop-filter: blur(3px);
+}
+.view-3d .chorus-flat-board .order-arrows {
+  inset: var(--frame-inset);
+  width: calc(100% - 2 * var(--frame-inset));
+  height: calc(100% - 2 * var(--frame-inset));
+}
+.chorus-webgl:not(:has(canvas[data-army="ready"])) {
+  visibility: hidden;
+}
+.chorus-webgl:has(canvas[data-army="ready"]) + .chorus-flat-board {
+  opacity: 0;
+  pointer-events: none;
+}
+.chorus-webgl:has(canvas[data-army="ready"]) + .chorus-flat-board:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .capture-item {

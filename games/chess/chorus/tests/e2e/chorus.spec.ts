@@ -198,6 +198,66 @@ test("real GLB renderer loads and a group order changes the board", async ({
   }
   expect(errors).toEqual([]);
 });
+test("the first order survives a cold model download and a real WebGL context loss", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("iva.chorus.preferences.v1",
+    JSON.stringify({ language: "ru", sound: false, view: "3d" })));
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let held = 0;
+  await page.route(url => url.pathname.startsWith("/assets/chorus/models/") && url.pathname.endsWith(".glb"), async route => {
+    held++;
+    await gate;
+    await route.continue();
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const pawn = page.getByRole("gridcell", { name: /^a2 / });
+  try {
+    await page.goto("./");
+    await button("Новая партия").click();
+    await button("Начать партию").click();
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await expect(page.locator(".board-grid img")).toHaveCount(32);
+    await pawn.click();
+    await expect(pawn).toHaveAttribute("aria-selected", "true");
+  } finally { release(); }
+
+  const canvas = page.locator('canvas[data-army="ready"]');
+  await expect(canvas).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => canvas.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+  })).toBe(true);
+  await expect(pawn).toHaveAttribute("aria-selected", "true");
+  await canvas.evaluate(el => {
+    const gl = (el as HTMLCanvasElement).getContext("webgl2");
+    const extension = gl?.getExtension("WEBGL_lose_context");
+    if (!extension) throw new Error("Missing WebGL context loss extension");
+    extension.loseContext();
+  });
+  await expect(page.locator(".board-frame")).toHaveClass(/view-2d/);
+  await expect(pawn).toHaveAttribute("aria-selected", "true");
+  await page.locator('[data-square="a4"]').click();
+  await confirm(page);
+  await expect.poll(async () => (await saved(page)).state.history.length).toBeGreaterThan(0);
+});
+
+test("a failed Chorus sculpture can be retried from the same position", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("iva.chorus.preferences.v1",
+    JSON.stringify({ language: "ru", sound: false, view: "3d" })));
+  const pawnModel = (url: URL) => url.pathname.endsWith("/assets/chorus/models/P.glb");
+  await page.route(pawnModel, route => route.abort());
+  await page.goto("./");
+  await page.getByRole("button", { name: "Новая партия", exact: true }).click();
+  await page.getByRole("button", { name: "Начать партию", exact: true }).click();
+  await expect(page.locator(".board-frame")).toHaveClass(/view-2d/);
+  const pawn = page.getByRole("gridcell", { name: /^a2 / });
+  await pawn.click();
+  await page.unroute(pawnModel);
+  await page.getByRole("button", { name: "Вид доски", exact: true }).click();
+  await expect(page.locator('canvas[data-army="ready"]')).toHaveAttribute("data-chorus-pieces", "32", { timeout: 45_000 });
+  await expect(pawn).toHaveAttribute("aria-selected", "true");
+});
+
 test("the king moves immediately while castling and group orders have previews", async ({ page }) => {
   await quiet2D(page);
   await page.goto("./");
