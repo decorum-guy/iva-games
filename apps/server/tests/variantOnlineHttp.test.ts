@@ -276,3 +276,20 @@ describe('Veil · private scouting and durable rematch', () => {
     expect(newBlack.state).toMatchObject({ scout: null, charges: 2, turn: 'white', ply: 0 })
   })
 })
+
+describe('Synchro · simultaneous HTTP orders', () => {
+  it('accepts both revisions concurrently, reveals a stable round and restores it from disk', async () => {
+    const room = await pair('synchro')
+    const white = await snapshot('synchro', room.id, room.white)
+    const black = await snapshot('synchro', room.id, room.black)
+    const [a, b] = await Promise.all([
+      send('synchro', room.id, room.white, { kind: 'order', mode: 'move', move: { from: 12, to: 28 } }, white.revision),
+      send('synchro', room.id, room.black, { kind: 'order', mode: 'move', move: { from: 52, to: 36 } }, black.revision),
+    ])
+    expect([a.response.status, b.response.status]).toEqual([200, 200])
+    const revealed = await snapshot('synchro', room.id, room.white)
+    expect(revealed.state).toMatchObject({ round: 1, pending: null })
+    await app.close(); await boot()
+    expect(await snapshot('synchro', room.id, room.white)).toEqual(revealed)
+  })
+})

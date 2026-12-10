@@ -243,6 +243,36 @@
       }
     },
     {
+      "gameId": "synchro",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Синхрон",
+        "en": "Synchro"
+      },
+      "description": {
+        "ru": "Подтвердите тайный приказ и перехватите маршрут соперника.",
+        "en": "Commit a secret order and intercept the opposing route."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/synchro",
+        "source": "games/chess/synchro",
+        "route": "/synchro/",
+        "developmentUrl": "http://127.0.0.1:5231/",
+        "health": {
+          "path": "/api/synchro/health",
+          "protocol": "synchro-online-v1",
+          "rulesVersion": "synchro-v1"
+        },
+        "database": {
+          "file": "synchro.sqlite",
+          "environment": "SYNCHRO_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

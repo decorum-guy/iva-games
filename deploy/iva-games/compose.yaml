@@ -23,6 +23,7 @@ services:
       CHIMERA_DATABASE_PATH: /data/chimera.sqlite
       SIGNAL_DATABASE_PATH: /data/signal.sqlite
       VEIL_DATABASE_PATH: /data/veil.sqlite
+      SYNCHRO_DATABASE_PATH: /data/synchro.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data
