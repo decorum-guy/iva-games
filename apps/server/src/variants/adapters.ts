@@ -3,6 +3,7 @@ import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as signal from '@chess-2/signal/core';
+import * as borrowed from '@chess-2/borrowed-strike/core';
 import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
@@ -139,5 +140,6 @@ export const variantAdapters: readonly VariantAdapter[] = [
     resign: (state, side) => synchro.apply(state as synchro.State, { kind: 'resign' }, side),
   },
   openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
+  openBoardAdapter('borrowed-strike', () => borrowed.create(), borrowed),
   openBoardAdapter('doubles', () => doubles.create(doubles.startPosition(max => randomInt(max))), doubles),
 ];

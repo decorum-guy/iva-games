@@ -26,6 +26,7 @@ services:
       SYNCHRO_DATABASE_PATH: /data/synchro.sqlite
       TWO_FACED_DATABASE_PATH: /data/two-faced.sqlite
       DOUBLES_DATABASE_PATH: /data/doubles.sqlite
+      BORROWED_STRIKE_DATABASE_PATH: /data/borrowed-strike.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data

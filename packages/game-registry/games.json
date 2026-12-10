@@ -333,6 +333,36 @@
       }
     },
     {
+      "gameId": "borrowed-strike",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Чужой удар",
+        "en": "Borrowed Strike"
+      },
+      "description": {
+        "ru": "Ладья может взять слона по диагонали или коня прыжком. Чтобы взять офицера, сыграйте по правилам цели.",
+        "en": "A rook can take a bishop diagonally or leap to capture a knight. Capture officers using the target’s geometry."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/borrowed-strike",
+        "source": "games/chess/borrowed-strike",
+        "route": "/borrowed-strike/",
+        "developmentUrl": "http://127.0.0.1:5286/",
+        "health": {
+          "path": "/api/borrowed-strike/health",
+          "protocol": "borrowed-strike-online-v1",
+          "rulesVersion": "borrowed-strike-v1"
+        },
+        "database": {
+          "file": "borrowed-strike.sqlite",
+          "environment": "BORROWED_STRIKE_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

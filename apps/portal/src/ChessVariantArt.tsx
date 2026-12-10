@@ -40,6 +40,25 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <path d="m151 73 10 10m0-10-10 10" stroke="#252729" strokeWidth="2"/>
     </svg>
   </div>;
+  if (kind === 'borrowed-strike') return <div className="game-art variant-art borrowed-strike-art" aria-hidden="true">
+    <svg viewBox="0 0 400 190" focusable="false">
+      <path d="M37 139 225 48l142 53-188 93Z" fill="#6a91a8" stroke="#293d52" />
+      {[0, 1, 2, 3].map(i => <g key={i} stroke="#b6ccd8" fill="none">
+        <path d={`M${37+47*i} ${139-22.75*i}l142 53`} />
+        <path d={`M${37+35.5*i} ${139+13.25*i}l188-91`} />
+      </g>)}
+      <path d="m103 146 166-48" stroke="#ffca86" strokeWidth="5" strokeDasharray="9 3" fill="none" />
+      <path d="m257 93 14 4-10 10" stroke="#ffca86" strokeWidth="4" fill="none" />
+      <g transform="translate(46 51) scale(1.05)" fill="#f3f6f7" stroke="#203454" strokeWidth="2.8" strokeLinejoin="round">
+        <path d="M21 81 25 72 33 68 38 43 28 38 26 16H38V26H44V14H56V26H62V16H74L72 38 62 43 67 68 75 72 79 81Z" />
+        <path d="M22 79H78L82 84 78 89H22L18 84Z"/><path d="m35 70 28-9m-31-25h36" stroke="#4f7b99" />
+      </g>
+      <g transform="translate(224 8)" fill="#263658" stroke="#d7ecf6" strokeWidth="2.8" strokeLinejoin="round">
+        <path d="m24 81 3-8 10-7 5-17c-10-5-13-13-7-23l14-16 4-4 3 8-11 17 6 3 10-14q12 16-3 29l5 17 10 7 3 8Z" />
+        <path d="M22 79H78L82 84 78 89H22L18 84Z"/><path d="m37 45 22-6" stroke="#8eb7c9" />
+      </g>
+    </svg>
+  </div>;
   if (kind === 'doubles') return <div className="game-art variant-art doubles-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <path d="m52 141 88-40 69 36-90 43Z" fill="#cfd2a8" stroke="#718a73" />
