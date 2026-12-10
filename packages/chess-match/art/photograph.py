@@ -144,7 +144,7 @@ def showcase(game, mode):
         rotation = cam.matrix_world.to_quaternion()
         cam.location += rotation @ Vector(((left + right) / 2, (bottom + top) / 2, 0))
         cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * 1.09
-        output = root / 'packages/chess-match/art/portraits' / (game + '.webp') if cabinet else art / 'catalogue.webp'
+        output = root / 'packages/chess-match/art/portraits' / (game + '.webp')
     else:
         cam.data.ortho_scale = 5.12
         output = root / 'games/chess' / game / 'public/assets' / game / 'cast.webp'

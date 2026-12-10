@@ -1,11 +1,10 @@
 import exchangeCast from '@iva-games/chess-match/art/market.webp'
 import loomCast from '@iva-games/chess-match/art/seam.webp'
 import theatreCast from '@iva-games/chess-match/art/impostor.webp'
-
-import lanternCast from '../../../games/chess/veil/art/catalogue.webp'
-import clockworkCast from '../../../games/chess/synchro/art/catalogue.webp'
-import crystalCast from '../../../games/chess/paradox/art/catalogue.webp'
-import arcadeCast from '../../../games/chess/umbra/art/catalogue.webp'
+import lanternCast from '@iva-games/chess-match/art/veil.webp'
+import clockworkCast from '@iva-games/chess-match/art/synchro.webp'
+import crystalCast from '@iva-games/chess-match/art/paradox.webp'
+import arcadeCast from '@iva-games/chess-match/art/umbra.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
   market: exchangeCast, seam: loomCast, impostor: theatreCast,

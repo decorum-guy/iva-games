@@ -11,7 +11,11 @@
     "./lessons": "./src/lessons.ts",
     "./art/market.webp": "./art/portraits/market.webp",
     "./art/seam.webp": "./art/portraits/seam.webp",
-    "./art/impostor.webp": "./art/portraits/impostor.webp"
+    "./art/impostor.webp": "./art/portraits/impostor.webp",
+    "./art/veil.webp": "./art/portraits/veil.webp",
+    "./art/synchro.webp": "./art/portraits/synchro.webp",
+    "./art/paradox.webp": "./art/portraits/paradox.webp",
+    "./art/umbra.webp": "./art/portraits/umbra.webp"
   },
   "dependencies": {
     "@chess-2/engine-sdk": "1.0.0",
