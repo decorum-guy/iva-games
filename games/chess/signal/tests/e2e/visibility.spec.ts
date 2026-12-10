@@ -328,9 +328,12 @@ test('3d network toggle paints legible solid and dashed links across both tile c
       // Between piece bases, measure the visible stroke against the same
       // unpainted tile. Shadows, tile color and selection are present in both frames.
       let visible = 0, columns = 0
+      const slope = (right.y - left.y) / (right.x - left.x)
       for (let x = Math.ceil(left.x); x < right.x; x++) {
+        // A board rank slopes on screen when viewed from the right.
+        const centerY = Math.round(left.y + (x + 0.5 - left.x) * slope)
         let changed = 0, contrast = 1
-        for (let y = Math.round(left.y) - 5; y <= Math.round(left.y) + 5; y++) {
+        for (let y = centerY - 5; y <= centerY + 5; y++) {
           const a = relativeLuminance(off.rows[y], x * off.channels)
           const b = relativeLuminance(on.rows[y], x * on.channels)
           const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
