@@ -19,39 +19,43 @@
   border-top: 2px solid #bca577;
 }
 .ub-layers {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
-  isolation: isolate;
   border: 1px solid var(--ct-line);
   border-radius: 7px;
   margin: 6px 0;
-  padding: 2px;
+  padding: 3px;
+  background: #1c302c;
 }
-.ub-layers::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) / 3);
-  border-radius: 4px;
-  background: #44645a;
-  transform: translateX(calc(var(--layer) * 100%));
-  transition: transform 0.19s ease-out;
-}
-.ub-layers button {
-  width: 100%;
-  min-height: 42px;
+.umbra .ub-layers > button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
   padding: 4px 2px;
-  border: 0;
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
   color: var(--ct-ink);
-  font: inherit;
-  font-weight: 650;
+  text-align: center;
 }
-.ub-layers button[aria-pressed='true'] {
-  color: white;
+.umbra .ub-layers > button[aria-pressed='true'] {
+  background: #c6dccb;
+  color: #17352b;
+  font-weight: 800;
+}
+.umbra .ub-layers > button:focus-visible {
+  outline: 2px solid #f1cf82;
+  outline-offset: 0;
+}
+@media (forced-colors: active) {
+  .umbra .ub-layers > button[aria-pressed='true'] {
+    border-color: ButtonText;
+    text-decoration: underline;
+  }
+  .umbra .ub-layers > button:focus-visible {
+    outline-color: Highlight;
+  }
 }
 .ub-inspect {
   margin: 5px 0;
@@ -94,9 +98,4 @@
 .ub-outcome {
   border-left: 3px solid var(--ct-signal);
   padding-left: 9px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ub-layers::before {
-    transition: none;
-  }
 }
