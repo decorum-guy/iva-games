@@ -38,6 +38,30 @@ it('waits inside the parked camp with six crew members and reports the three-sec
   evidence('six-person-parked-camp',{firstReady,grounded:Object.values(w.state.characters).map(c=>c.grounded),checkpointId:w.state.checkpointId});
  }finally{w.dispose();}
 });
+it('lands on successive river stones on the way from the start to the waiting crew',async()=>{
+ const w=await TyagaWorld.create({matchId:'helper-stone-crossing',mapId:'valley',participants:[
+  {participantId:'host',displayName:'Host',seatIndex:0,bot:false},
+  {participantId:'helper',displayName:'Helper',seatIndex:1,bot:true},
+ ]});
+ try{
+  for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate']){
+   const body=w.body(id);
+   body.setTranslation(add(body.translation(),V(63.4,0,.17)),true);
+  }
+  w.body('person:host').setTranslation(V(78.18,.875,33.42),true);
+  w.body('person:helper').setTranslation(V(19.99,.875,30.65),true);
+  const landings=new Set<string>();
+  for(let n=0;n<1600&&!w.view('host').checkpoint.ready;n++){
+   w.step();
+   const support=w.state.characters.helper.groundBodyId;
+   if(support?.startsWith('surface:river-step-'))landings.add(support);
+  }
+  expect(landings.size).toBe(5);
+  expect(w.view('host').checkpoint.ready).toBe(true);
+  expect(w.state.events.some(e=>e.type==='rescue-start')).toBe(false);
+ }finally{w.dispose();}
+});
+
 it('steps onto the bypass from its physical lip and brings all six seats to the finish',async()=>{
  const participants=Array.from({ length:6 },(_,seatIndex)=>({
   participantId:`crew-${seatIndex}`,displayName:`Crew ${seatIndex}`,seatIndex,bot:seatIndex>0&&seatIndex<5,

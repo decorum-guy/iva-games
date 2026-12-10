@@ -621,10 +621,15 @@ async function deliver(driver, mate) {
     }
     if (myself(driver)?.controlling) throw new Error('Driver could not leave the cab after the simulation resumed');
     const finish = i === roads.length - 1;
+    const gatheringStarted = driver.view.tick;
     await until(
-      () => (finish ? driver.view?.finishReady : driver.view?.checkpoint.ready),
+      () => {
+        if (finish ? driver.view?.finishReady : driver.view?.checkpoint.ready) return true;
+        if (driver.view?.tick - gatheringStarted >= 60 * 60) throw new Error('Crew did not assemble after a minute of simulation in zone ' + i);
+        return false;
+      },
       'crew and cargo still in zone ' + i,
-      20000,
+      120000,
     );
     await el(driver, finish ? 'Завершить доставку' : 'Сохранить стоянку').click();
     await el(mate, 'Да').click();

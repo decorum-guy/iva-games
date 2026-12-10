@@ -1,5 +1,6 @@
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import { projectViewChanges } from './view-projection.mjs';
+export { inputWindowAvailable } from './input-window.mjs';
 
 /** Browser-safe protocol. No game implementation, filesystem, crypto or database is imported. */
 export const REALTIME_PROTOCOL = 'iva-realtime@1';

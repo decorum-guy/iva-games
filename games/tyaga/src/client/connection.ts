@@ -1,4 +1,4 @@
-import { REALTIME_PROTOCOL, applyViewChanges } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, applyViewChanges, inputWindowAvailable } from '@iva-games/realtime-kit';
 import type { Snapshot, TicketResponse, WireScope } from '@iva-games/realtime-kit';
 import type { TyagaAction, TyagaInput, TyagaView } from '../core/types';
 import { NEUTRAL_INPUT } from '../core/config';
@@ -10,6 +10,8 @@ export class GameConnection {
   private listeners = new Set<() => void>();
   private input = { ...NEUTRAL_INPUT };
   private inputSeq = 0;
+  private lastInputSentAt = -Infinity;
+  private claimingFrom: WireScope | null = null;
   private baselines = new Map<number, TyagaView>();
   private scopeReady = false;
   private pendingAck: { snapshotSeq: number; epoch: number; generation: number } | null = null;
@@ -102,7 +104,7 @@ export class GameConnection {
     if (this.alive) return;
     this.alive = true; void this.connect();
     this.inputTimer = window.setInterval(() => {
-      if (this.state.status === 'connected' && this.state.snapshot?.hasControl && this.state.snapshot.phase === 'running') this.send({ type: 'input', inputSeq: ++this.inputSeq, payload: this.input });
+      if (this.state.status === 'connected' && this.state.snapshot?.phase === 'running') this.sendInput();
     }, 1000 / 30);
     this.heartbeatTimer = window.setInterval(() => { this.send({ type: 'heartbeat', nonce: crypto.randomUUID() }); this.retryActions(); this.recoverLegacyPause(); }, 1000);
   }
@@ -117,7 +119,7 @@ export class GameConnection {
   }
   private async connect() {
     if (!this.alive) return;
-    this.neutral(); this.scopeReady = false; this.resetAcknowledgements(); this.lastResyncAt = -Infinity;
+    this.neutral(); this.scopeReady = false; this.claimingFrom = null; this.resetAcknowledgements(); this.lastResyncAt = -Infinity;
     this.update({ status: this.state.snapshot ? 'reconnecting' : 'connecting', error: null });
     try {
       const ticket = await api<TicketResponse>(`/rooms/${this.roomId}/realtime-ticket`, {});
@@ -139,7 +141,9 @@ export class GameConnection {
           const view = snapshot.view as TyagaView;
           if (snapshot.protocolVersion !== REALTIME_PROTOCOL || view?.gameId !== 'tyaga') { this.update({ error: 'VERSION_UNAVAILABLE' }); this.neutral(); return; }
           const oldEpoch = this.state.snapshot?.epoch, oldGeneration = this.state.snapshot?.controllerGeneration;
-          if (oldEpoch !== snapshot.epoch || oldGeneration !== snapshot.controllerGeneration) { this.inputSeq = snapshot.lastConsumedInputSeq; this.input = { ...NEUTRAL_INPUT }; this.resetAcknowledgements(); }
+          if (this.claimingFrom?.matchId === snapshot.matchId && this.claimingFrom.epoch === snapshot.epoch && this.claimingFrom.controllerGeneration === snapshot.controllerGeneration) return;
+          this.claimingFrom = null;
+          if (oldEpoch !== snapshot.epoch || oldGeneration !== snapshot.controllerGeneration) { this.inputSeq = snapshot.lastConsumedInputSeq; this.lastInputSentAt = -Infinity; this.input = { ...NEUTRAL_INPUT }; this.resetAcknowledgements(); }
           else this.inputSeq = Math.max(this.inputSeq, snapshot.lastConsumedInputSeq);
           this.scopeReady = true;
           this.update({ snapshot, view, status: 'connected', error: null });
@@ -180,11 +184,20 @@ export class GameConnection {
     }
   }
   setInput(input: TyagaInput) { this.input = input; }
-  neutral() { this.input = { ...NEUTRAL_INPUT }; if (this.state.snapshot?.hasControl) this.send({ type: 'input', inputSeq: ++this.inputSeq, payload: this.input }); }
+  private sendInput(immediate = false) {
+    const snapshot = this.state.snapshot, now = performance.now();
+    if (!snapshot?.hasControl || (!immediate && !inputWindowAvailable(this.inputSeq, snapshot.lastConsumedInputSeq, now - this.lastInputSentAt))) return;
+    const sequence = this.inputSeq + 1;
+    if (this.send({ type: 'input', inputSeq: sequence, payload: this.input })) {
+      this.inputSeq = sequence;
+      this.lastInputSentAt = now;
+    }
+  }
+  neutral() { this.input = { ...NEUTRAL_INPUT }; this.sendInput(true); }
   claim() {
     this.neutral();
     if (this.send({ type: 'claimControl', expectedGeneration: this.state.snapshot?.controllerGeneration ?? 0 })) {
-      this.scopeReady = false; this.resetAcknowledgements();
+      this.claimingFrom = this.scope(); this.scopeReady = false; this.resetAcknowledgements();
     }
   }
   private retryActions() {

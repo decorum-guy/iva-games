@@ -4,7 +4,7 @@ import { NEUTRAL_INPUT, PHYSICS } from '../core/config';
 import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, localPoint, mul, norm, rotate, sub, V, yaw } from '../core/math';
 import type { EntityView, Quat, Surface, TyagaAction, TyagaInput, TyagaView, Vec3 } from '../core/types';
 
-export interface BotMemory extends NavigationMemory { nextActionAt:number;lastPosition:Vec3;stuckFor:number;lastJumpAt:number; input?:TyagaInput;carryOffset?:Vec3;carryObject?:string;carryWith?:string;carryHeightDifference?:number }
+export interface BotMemory extends NavigationMemory { nextActionAt:number;lastPosition:Vec3;stuckFor:number;lastJumpAt:number;jumpLanding?:Vec3; input?:TyagaInput;carryOffset?:Vec3;carryObject?:string;carryWith?:string;carryHeightDifference?:number }
 export interface BotDecision { input:TyagaInput;action?:TyagaAction;status?:'working'|'holding'|'completed'|'needs-help';message?:{ru:string;en:string} }
 const dotHorizontal=(a:Vec3,b:Vec3)=>a.x*b.x+a.z*b.z;
 function topAt(position:Vec3,center:Vec3,rotation:Quat,size:Vec3):number|null{
@@ -120,15 +120,35 @@ export function chooseBotAction(view:TyagaView,memory:BotMemory,now:number):BotD
   if(view.operations.some(o=>o.participantId===me.participantId))return output;
   const act=(action:TyagaAction):BotDecision=>{if(now>=memory.nextActionAt){memory.nextActionAt=now+.35;output.action=action;}return output;};
   const walk=(goal:Vec3,stop=.8):BotDecision=>{
+    const airborne=actor.animation==='jump'||actor.animation==='fall';
+    if(memory.jumpLanding){
+      const landing=memory.jumpLanding,floor=observedGround(view,landing);
+      if(airborne&&floor!==null&&now-memory.lastJumpAt<1.6){
+        const height=actor.position.y-actor.size.y/2-floor,vy=actor.velocity.y;
+        const timeLeft=Math.max(.12,(vy+Math.sqrt(Math.max(0,vy*vy+2*PHYSICS.gravity*height)))/PHYSICS.gravity);
+        const x=(landing.x-actor.position.x)/(timeLeft*PHYSICS.walk),z=(landing.z-actor.position.z)/(timeLeft*PHYSICS.walk);
+        const scale=Math.max(1,Math.hypot(x,z));
+        output.input.moveX=x/scale;output.input.moveZ=z/scale;
+        return output;
+      }
+      delete memory.jumpLanding;
+    }
     const target=footWaypoint(view,actor.position,goal,memory,now,observedGround);
     const delta=sub(target,actor.position),direction=norm(V(delta.x,0,delta.z));
     const ahead=add(actor.position,mul(direction,.7)),ground=observedGround(view,ahead),landing=observedGround(view,target);
-    const horizontal=Math.hypot(delta.x,delta.z),airborne=actor.animation==='jump'||actor.animation==='fall';
+    const horizontal=Math.hypot(delta.x,delta.z);
     const jumpGap=ground===null&&landing!==null&&horizontal<3&&horizontal>.4;
     const finalWaypoint=Math.hypot(target.x-goal.x,target.z-goal.z)<.05;
     output.input=walkTo(view,actor,target,finalWaypoint?stop:.4,airborne||jumpGap);
     const displacement=distance(actor.position,memory.lastPosition);memory.stuckFor=displacement<.015&&Math.hypot(output.input.moveX,output.input.moveZ)>.1?memory.stuckFor+.1:0;memory.lastPosition={...actor.position};
-    if(!airborne&&(jumpGap||memory.stuckFor>1||ground!==null&&ground>actor.position.y-.55)&&now-memory.lastJumpAt>1.5){memory.lastJumpAt=now;memory.stuckFor=0;output.input.run=true;return act({type:'jump'});}
+    if(jumpGap&&!airborne){
+      const speed=dotHorizontal(direction,actor.velocity),runup=add(actor.position,mul(direction,.3));
+      if(horizontal>1.6&&speed<1.7&&observedGround(view,runup)!==null){output.input.run=true;return output;}
+      if(now-memory.lastJumpAt<.35||now<memory.nextActionAt){output.input={...NEUTRAL_INPUT};return output;}
+      memory.jumpLanding={...target};memory.lastJumpAt=now;memory.stuckFor=0;
+      output.input.run=true;return act({type:'jump'});
+    }
+    if(!airborne&&(memory.stuckFor>1||ground!==null&&ground>actor.position.y-.55)&&now-memory.lastJumpAt>1.5){memory.lastJumpAt=now;memory.stuckFor=0;output.input.run=true;return act({type:'jump'});}
     return output;
   };
   const task=me.task??{kind:'follow' as const,status:'following'};

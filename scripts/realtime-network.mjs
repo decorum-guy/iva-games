@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { applyLoadChanges } from './realtime-load-view.mjs';
+import { inputWindowAvailable } from '../packages/realtime-kit/src/input-window.mjs';
 import { captureUnpackSnapshot, classifyUnpackEvidence, recordUnpackSnapshot, summarizeUnpackEvidence, unexpectedNetworkErrors } from './realtime-network-errors.mjs';
 import { netemProfile } from './realtime-network-profile.mjs';
 
@@ -58,7 +59,7 @@ class Client {
     this.resyncAt = 0; this.dropAckFor = null; this.ignoredAck = null; this.stopping = false; this.lastStateAt = performance.now();
     this.ackTimer = null; this.pendingAck = null; this.lastAcknowledged = null; this.serverBaseline = null;
     this.awaitingFull = false; this.claimAttempts = []; this.claimCount = 0; this.lastClaimAt = -Infinity;
-    this.lastSentInput = null; this.trackedUnpack = null;
+    this.lastSentInput = null; this.trackedUnpack = null; this.claimingFrom = null;
     const now = Date.now(), claims = { issuer: 'iva-platform', audience: 'iva-realtime', keyId: 'network-test', ticketId: randomBytes(24).toString('base64url'),
       playerId: participant.playerId, participantId: participant.participantId, matchId: prepared.matchId, roomId: prepared.input.roomId, rosterHash: prepared.status.rosterHash,
       gameId: 'tyaga', rulesVersion: prepared.status.manifest.rulesVersion, contentVersion: prepared.status.manifest.contentVersion, protocolVersion: 'iva-realtime@1',
@@ -86,23 +87,33 @@ class Client {
           else this.receipts.set(frame.actionId, frame);
         }
         if (!['full', 'delta'].includes(frame.type)) return;
-        if (this.snapshot && (frame.epoch !== this.snapshot.epoch || frame.controllerGeneration !== this.snapshot.controllerGeneration)) this.resetAcknowledgements();
+        if (this.claimingFrom?.epoch === frame.epoch && this.claimingFrom.controllerGeneration === frame.controllerGeneration) return;
+        const newScope = this.snapshot?.epoch !== frame.epoch || this.snapshot?.controllerGeneration !== frame.controllerGeneration;
+        if (newScope) this.resetAcknowledgements();
         if (frame.type === 'delta') {
           const baseline = this.baselines.get(frame.baselineSnapshotSeq);
           if (!baseline || this.awaitingFull) { this.resync(); return; }
           frame.view = applyLoadChanges(baseline, frame.changes);
           this.serverBaseline = frame.baselineSnapshotSeq;
         }
-        if (frame.type === 'full') this.awaitingFull = false;
+        if (frame.type === 'full') { this.awaitingFull = false; this.claimingFrom = null; }
         this.snapshot = frame; this.lastStateAt = performance.now(); this.baselines.set(frame.snapshotSeq, frame.view);
-        this.inputSeq = Math.max(this.inputSeq, frame.lastConsumedInputSeq);
+        if (newScope) { this.inputSeq = frame.lastConsumedInputSeq; this.lastSentInput = null; }
+        else this.inputSeq = Math.max(this.inputSeq, frame.lastConsumedInputSeq);
         this.acknowledge(frame);
         if (this.trackedUnpack) recordUnpackSnapshot(this.trackedUnpack, this.unpackSnapshot(this.trackedUnpack.itemId, this.trackedUnpack.payload.position));
       } catch (error) { this.errorCount += 1; if (this.errors.length < 50) this.errors.push({ code: 'PROJECTION_FAILED', detail: error.message }); }
     });
-    this.inputTimer = setInterval(() => { if (this.snapshot?.hasControl && this.snapshot.phase === 'running') this.send({ type: 'input', inputSeq: ++this.inputSeq, payload: this.input }); }, 1000 / 30);
+    this.inputTimer = setInterval(() => {
+      if (!this.snapshot?.hasControl || this.snapshot.phase !== 'running') return;
+      const elapsed = performance.now() - (this.lastSentInput?.sentAtMs ?? -Infinity);
+      if (inputWindowAvailable(this.inputSeq, this.snapshot.lastConsumedInputSeq, elapsed)) {
+        const sequence = this.inputSeq + 1;
+        if (this.send({ type: 'input', inputSeq: sequence, payload: this.input })) this.inputSeq = sequence;
+      }
+    }, 1000 / 30);
     this.heartbeatTimer = setInterval(() => {
-      if (!this.hello) return; const nonce = randomUUID(); this.pings.set(nonce, performance.now());
+      if (!this.snapshot || this.awaitingFull) return; const nonce = randomUUID(); this.pings.set(nonce, performance.now());
       while (this.pings.size > 32) this.pings.delete(this.pings.keys().next().value);
       this.send({ type: 'heartbeat', nonce });
     }, 500);
@@ -155,7 +166,7 @@ class Client {
         if (this.send({ type: 'claimControl', expectedGeneration: this.snapshot.controllerGeneration })) {
           this.lastClaimAt = performance.now(); this.claimCount += 1;
           if (this.claimAttempts.length < 8) this.claimAttempts.push({ epoch: this.snapshot.epoch, controllerGeneration: this.snapshot.controllerGeneration, worldTick: this.snapshot.worldTick });
-          this.awaitingFull = true; this.resetAcknowledgements();
+          this.claimingFrom = scope(this); this.awaitingFull = true; this.resetAcknowledgements();
         }
       }
       await sleep(25);

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { TyagaWorld } from '../src/server-world/world';
 import { NEUTRAL_INPUT } from '../src/core/config';
-import { clamp, distance, yaw } from '../src/core/math';
+import { clamp, distance, localPoint, yaw } from '../src/core/math';
 import { evidence } from './evidence';
 import RAPIER from '@dimforge/rapier3d-compat';
 
@@ -47,11 +47,20 @@ it('a person carries and lowers the actual quarry drive into its canonical ferry
   const contacts:unknown[]=[];for(const h of w.state.entities['ferry-drive'].colliders)w.physics.contactPairsWith(w.physics.getCollider(h),other=>{w.physics.contactPair(w.physics.getCollider(h),other,m=>{if(m.numSolverContacts())contacts.push({collider:h,other:w.state.colliderBodies[other.handle],normal:m.normal(),count:m.numSolverContacts()});});});trace.push({stage:'mount-contacts',contacts});
   record('lowered');expect(permitted).toBe(true);
   const install=w.action('human',{type:'install-drive',itemId:'ferry-drive',targetId:'ferry-deck'});trace.push({stage:'install',result:install.result});expect(install.result.ok).toBe(true);
-  for(let i=0;i<130;i++){step(1);if(i%20===0)record(`align-${i}`);}
+  // The floating mount settles under the drive's weight. Follow it from the
+  // wooden dock, keeping the visible socket within ordinary interaction reach.
+  for(let i=0;i<130;i++){
+   const mount=view().entities.find(e=>e.id==='ferry-deck')!.sockets.find(s=>s.id==='drive')!.world;
+   const p=actor().position,dx=mount.x-p.x,dz=mount.z-p.z,horizontal=Math.hypot(dx,dz);
+   const follow=distance({...p,y:p.y+.25},mount)>1.6?.2:0;
+   w.step({human:{...NEUTRAL_INPUT,moveX:follow*dx/horizontal,moveZ:follow*dz/horizontal}});
+   if(i%20===0)record(`align-${i}`);
+  }
   record('completed');expect(view().machinery.ferry?.driveId).toBe('ferry-drive');
   const publicDrive=view().entities.find(e=>e.id==='ferry-drive')!,publicDeck=view().entities.find(e=>e.id==='ferry-deck')!;
   const own=publicDrive.sockets.find(s=>s.id==='drive')!,target=publicDeck.sockets.find(s=>s.id==='drive')!;
   expect(distance(own.world,target.world)).toBeLessThan(.01);
-  expect(publicDrive.position.y-publicDeck.position.y).toBeCloseTo(-.6,2);
+  const installed=localPoint(publicDeck.position,publicDeck.rotation,publicDrive.position);
+  expect(installed.y).toBeCloseTo(-.6,2);
  }finally{record('final');evidence('ferry-mount-ordinary-inputs',{kind:'fresh authored quarry; ordinary public input/actions only; technical traversal, not browser acceptance',trace},'ordinary public controls from authored map spawn; not browser acceptance');w.dispose();}
 },60000);

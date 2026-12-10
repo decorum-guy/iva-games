@@ -47,7 +47,7 @@ class BrowserWire {
   send(data: string) { this.sent.push(JSON.parse(data) as Frame); this.socket.send(data); }
   close(code?: number, reason?: string) { this.socket.close(code, reason); }
   private deliver(data: string) { this.delivered.push(JSON.parse(data) as Frame); this.onmessage?.({ data }); }
-  flush() { for (const data of this.queued.splice(0)) this.deliver(data); }
+  flush(count = this.queued.length) { for (const data of this.queued.splice(0, count)) this.deliver(data); }
 }
 
 async function browser() {
@@ -85,6 +85,46 @@ async function browser() {
 }
 
 describe('production browser connection over a real WebSocket gateway', () => {
+  it('limits unconfirmed movement during a stall, sends a stop immediately and resumes steering', async () => {
+    const { connection, wire, tick } = await browser();
+    wire.flush(); wire.held = false;
+    await tick(3100);
+    await vi.waitFor(() => expect(connection.getState().snapshot?.phase).toBe('running'));
+    connection.setInput({ moveX: 1, moveZ: 0, run: false, throttle: 0, steer: 0, brake: false, tool: 0 });
+    wire.held = true;
+    const start = wire.sent.length;
+    await new Promise(resolve => setTimeout(resolve, 1250));
+    const sent = wire.sent.slice(start).filter(frame => frame.type === 'input');
+    expect(sent.length).toBeGreaterThanOrEqual(17);
+    expect(sent.length).toBeLessThanOrEqual(22);
+    connection.neutral();
+    expect(wire.sent.at(-1)).toMatchObject({ type: 'input', inputSeq: Number(sent.at(-1)!.inputSeq) + 1, payload: { moveX: 0 } });
+    await tick(100);
+    wire.flush(); wire.held = false;
+    connection.setInput({ moveX: -1, moveZ: 0, run: false, throttle: 0, steer: 0, brake: false, tool: 0 });
+    const resumed = wire.sent.length;
+    await vi.waitFor(() => expect(wire.sent.slice(resumed).filter(frame => frame.type === 'input').length).toBeGreaterThanOrEqual(2), { interval: 5 });
+    expect(wire.sent.slice(resumed).filter(frame => frame.type === 'input').at(-1)).toMatchObject({ payload: { moveX: -1 } });
+    expect(wire.received.filter(frame => frame.type === 'error')).toEqual([]);
+  });
+
+  it('ignores in-flight full snapshots from the old controller between a claim and its confirmation', async () => {
+    const { connection, wire } = await browser();
+    await vi.waitFor(() => expect(wire.received.filter(frame => frame.type === 'full').length).toBeGreaterThan(3));
+    wire.flush(wire.queued.findIndex(raw => JSON.parse(raw).type === 'full') + 1);
+    const original = connection.getState().snapshot!;
+    connection.claim();
+    const sentAfterClaim = wire.sent.length;
+    await vi.waitFor(() => expect(wire.received.some(frame => frame.type === 'full' && Number(frame.controllerGeneration) > original.controllerGeneration)).toBe(true));
+    const oldFrames = wire.queued.findIndex(raw => Number(JSON.parse(raw).controllerGeneration) > original.controllerGeneration);
+    expect(oldFrames).toBeGreaterThan(0);
+    wire.flush(oldFrames);
+    await new Promise(resolve => setTimeout(resolve, 90));
+    expect(wire.sent.slice(sentAfterClaim).filter(frame => frame.type === 'ackSnapshot' || frame.type === 'input')).toEqual([]);
+    wire.flush(); wire.held = false;
+    await vi.waitFor(() => expect(connection.getState().snapshot?.controllerGeneration).toBe(original.controllerGeneration + 1));
+    expect(wire.received.filter(frame => frame.type === 'error')).toEqual([]);
+  });
   it('coalesces 100 queued initial full views into one retained ACK without triggering the gateway limit', async () => {
     const { connection, wire } = await browser();
     await vi.waitFor(() => expect(wire.received.filter(frame => frame.type === 'full').length).toBeGreaterThanOrEqual(100), { timeout: 4000, interval: 5 });

@@ -105,9 +105,9 @@
     },
     {
       "file": "games/tyaga/src/client/connection.ts",
-      "bytes": 14694,
-      "sha256": "70e18f5e37840a05c097c99904da9683b0dc1b5bb4a6bdf2223f48ab35416ff7",
-      "gitBlobSha1": "bfbca1869fed3695d3a5c2f6890a8410e3572084"
+      "bytes": 15399,
+      "sha256": "00cd8c60ec75fb7d10efce73cecaadd47d5a024a2e5d590767b76e4e09638783",
+      "gitBlobSha1": "6f8797512ab308847d3bdd4b693b2608e1e992b7"
     },
     {
       "file": "games/tyaga/src/client/contact-shadow.ts",
@@ -166,8 +166,8 @@
     {
       "file": "games/tyaga/src/core/config.ts",
       "bytes": 6058,
-      "sha256": "26d3d13560546b04550aa670038a2a6f701eb6a35daac926a16f63c0e2aab9c2",
-      "gitBlobSha1": "1d5632e374e32b21b7010c19d142e190b005edc0"
+      "sha256": "0ac8bed4afb743ea09aa49ed2f77b0a1822ffc56467aa29d8d3150eb96160c45",
+      "gitBlobSha1": "dcbfc32b1ca3b9bfb98493a5050683fb95e05b31"
     },
     {
       "file": "games/tyaga/src/core/types.ts",
