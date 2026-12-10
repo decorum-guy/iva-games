@@ -17,6 +17,7 @@
     "@iva-games/district": "0.1.0",
     "@iva-games/chess-match": "1.0.0",
     "@chess-2/overdrive": "1.0.0",
+    "@chess-2/wildcard": "1.0.0",
     "@iva-games/game-registry": "0.1.0",
     "@iva-games/shift": "0.1.0",
     "@iva-games/test-bench": "1.0.0",

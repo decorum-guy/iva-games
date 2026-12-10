@@ -1,4 +1,5 @@
 import chorusCast from '@iva-games/chess-match/art/chorus.webp'
+import wildcardCast from '@chess-2/wildcard/art/catalogue.webp'
 import exchangeCast from '@iva-games/chess-match/art/market.webp'
 import loomCast from '@iva-games/chess-match/art/seam.webp'
 import theatreCast from '@iva-games/chess-match/art/impostor.webp'
@@ -28,13 +29,8 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       </g>)}
     </svg>
   </div>;
-  if (kind === 'wildcard') return <div className="game-art variant-art wildcard-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <ellipse cx="200" cy="169" rx="139" ry="12" fill="#142e2c" opacity=".35" />
-      <g transform="translate(118 105) rotate(-22)"><rect x="-38" y="-60" width="76" height="117" rx="9" fill="#fff1cf" stroke="#c59349" strokeWidth="3"/><rect x="-29" y="-51" width="58" height="99" rx="5" fill="none" stroke="#c59349"/><path d="m0-29 8 20 20 8-20 8-8 20-8-20-20-8 20-8Z" fill="#b6565e" /></g>
-      <g transform="translate(193 91) rotate(8)"><rect x="-38" y="-60" width="76" height="117" rx="9" fill="#fff1cf" stroke="#c59349" strokeWidth="3"/><rect x="-29" y="-51" width="58" height="99" rx="5" fill="none" stroke="#c59349"/><path d="M0-31v63M-27-15l54 30M-27 15l54-30m-20-9-7 7-7-7M7 24l-7-7-7 7" fill="none" stroke="#348a92" strokeWidth="5" strokeLinecap="round"/></g>
-      <g transform="translate(282 121) scale(1.35)" fill="#254941" stroke="#e3bd71" strokeWidth="2"><path d={knight}/><circle cx="6" cy="-17" r="2" fill="#e3bd71"/></g>
-    </svg>
+  if (kind === 'wildcard') return <div className="game-art variant-art" aria-hidden="true" style={{background:'#394c3d',padding:0}}>
+    <img src={wildcardCast} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}}/>
   </div>;
   if (kind === 'chimera') return <div className="game-art variant-art chimera-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
