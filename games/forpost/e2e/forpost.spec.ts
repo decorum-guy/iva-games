@@ -3,6 +3,7 @@ import type { Page, APIRequestContext, Locator } from '@playwright/test'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import type { WorldView } from '../src/core/types'
 import { getMap } from '../src/core/maps'
 import { insideRect } from '../src/core/geometry'
@@ -36,7 +37,7 @@ async function account(page: Page, prefix: string) {
 }
 function observeView(page: Page, onView?: (view: WorldView) => void) {
   let latest: WorldView | undefined
-  let serverOverloadObserved = false
+  let serverOverloadObserved = false, inputLimitObserved = false
   let activeSocket = 0
   page.on('websocket', socket => {
     if (new URL(socket.url()).pathname !== '/ws/realtime/v1') return
@@ -47,6 +48,7 @@ function observeView(page: Page, onView?: (view: WorldView) => void) {
     socket.on('framereceived', event => {
       if (stream !== activeSocket) return
       const packet = JSON.parse(String(event.payload))
+      if (packet.type === 'error' && packet.code === 'RATE_LIMITED') inputLimitObserved = true
       if (packet.type === 'phaseChanged' && packet.phase === 'paused' && packet.reason === 'SERVER_BUSY') serverOverloadObserved = true
       if (packet.type === 'hello') { epoch = packet.epoch; bases.clear(); sequence = 0; return }
       if (packet.type === 'full') {
@@ -71,6 +73,7 @@ function observeView(page: Page, onView?: (view: WorldView) => void) {
     // Fail at the next observation instead of waiting out the 20-minute match
     // budget. The original result/escort/privacy assertions remain mandatory.
     expect(serverOverloadObserved, 'SERVER_BUSY observed in an actual phaseChanged message').toBe(false)
+    expect(inputLimitObserved, 'Normal input exceeded the authoritative rate limit').toBe(false)
     return latest
   }
 }
@@ -86,13 +89,16 @@ async function clickWithinOperation(locator: Locator, latest: () => WorldView | 
     throw error
   }
 }
-async function setupMapRoom(page: Page, map: string): Promise<void> {
+async function createForpostLobby(page: Page, map: string): Promise<void> {
   const createDialog = page.getByRole('dialog', { name: 'Новая комната', exact: true })
   await expect(createDialog).toBeVisible()
   await createDialog.getByRole('combobox', { name: 'Игра', exact: true }).selectOption('forpost')
   await createDialog.getByRole('combobox', { name: /^Мест за столом/ }).selectOption('2')
   await createDialog.getByRole('combobox', { name: /^Карта операции/ }).selectOption(map)
   await createDialog.getByRole('button', { name: 'Создать комнату', exact: true }).click()
+}
+async function setupMapRoom(page: Page, map: string): Promise<void> {
+  await createForpostLobby(page, map)
   await page.getByRole('combobox', { name: 'Сложность бота', exact: true }).selectOption('normal')
   await page.locator('.add-bot').getByRole('button', { name: 'Добавить', exact: true }).click()
   await page.getByRole('button', { name: 'Я готов', exact: true }).click()
@@ -333,6 +339,10 @@ test.describe('three complete network matches through visible controls', () => {
     expect(new URL(page.url()).pathname).toBe(`/realtime-assets/${identity.contentId.slice(7)}/`)
     console.log(JSON.stringify({ automatedBuildIdentity: true, map, renderer, buildRevision: identity.buildRevision, artifactId: identity.artifactId, contentId: identity.contentId }))
     await expect.poll(() => latest()?.mapId).toBe(map)
+    await expect.poll(async () => {
+      const value = await page.locator('.fp-stage').getAttribute('data-render-metrics')
+      return value && JSON.parse(value).backend
+    }).toBe(renderer === '2d' ? 'canvas2d' : 'webgl')
     expect(latest()!.teamSize).toBe(1)
     expect(latest()!.participants.filter(participant => participant.controller === 'bot')).toHaveLength(1)
     expect(latest()!.participants.find(participant => participant.controller === 'bot')!.botLevel).toBe('normal')
@@ -408,4 +418,73 @@ test.describe('three complete network matches through visible controls', () => {
     expect(errors).toEqual([])
     console.log(JSON.stringify({ automatedUi: true, map, renderer, tick: result.tick, operations: result.operations, winner: result.winner, ownDeliveries, ownEligibleDeliveryCredit: me.statistics!.deliveries, correlatedEligibleUnloads: eligibleUnloadDeliveryEvents.size, observedEscort, observedDroneEscort, observedEligibleUnload, remainedHuman, resultRestoredUnchanged: true, replayStarted: true, replayBuildAccepted: true, returnedToMenu: true }))
   })
+})
+
+
+test('clean guest joins the copied link and both regain control after an empty-room pause', { tag: '@forpost-friend-recovery' }, async ({ browser, page, context }) => {
+  test.setTimeout(120_000)
+  const guestContext = await browser.newContext({ baseURL: origin })
+  const guest = await guestContext.newPage()
+  async function observeConnection(client: Page) {
+    const latest = observeView(client)
+    let disconnect: (() => void) | undefined
+    await client.routeWebSocket('**/ws/realtime/v1', route => {
+      const server = route.connectToServer()
+      disconnect = () => { route.close({ code: 1001 }); server.close({ code: 1001 }) }
+    })
+    return { latest, cut() { if (!disconnect) throw new Error('No live socket'); disconnect() } }
+  }
+  const ownerWire = await observeConnection(page), guestWire = await observeConnection(guest)
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+    await account(page, 'link')
+    await page.goto('/rooms?game=forpost')
+    await createForpostLobby(page, 'FP02')
+    await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/rooms\/[a-f0-9-]{36}$/)
+    const roomPath = new URL(page.url()).pathname
+    await page.getByRole('button', { name: 'Ссылка для гостей' }).click()
+    await page.getByRole('button', { name: 'Скопировать ссылку' }).click()
+    await expect(page.getByText('Ссылка скопирована', { exact: true })).toBeVisible()
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    expect(new URL(link).origin).toBe(origin)
+    await page.keyboard.press('Escape')
+    await guest.goto(link)
+    await guest.getByLabel('Ваше имя').fill('Гость Форпоста')
+    await guest.getByRole('button', { name: 'Войти гостем' }).click()
+    await expect.poll(() => new URL(guest.url()).pathname).toBe(roomPath)
+    await guest.getByRole('button', { name: 'Я готов', exact: true }).click()
+    await page.getByRole('button', { name: 'Я готов', exact: true }).click()
+    await page.getByRole('button', { name: 'Начать игру', exact: true }).click()
+    for (const [client, wire] of [[page, ownerWire], [guest, guestWire]] as const) {
+      await client.getByRole('link', { name: 'Открыть Форпост', exact: true }).click()
+      await expect.poll(() => wire.latest()?.mapId).toBe('FP02')
+      await client.locator('.fp-mode-switch').click()
+      await expect.poll(() => wire.latest()?.participants.find(p => p.id === wire.latest()?.you)?.mode).toBe('tactics')
+    }
+    const matchId = ownerWire.latest()!.matchId, ownerSeat = ownerWire.latest()!.you, guestSeat = guestWire.latest()!.you
+    expect(guestWire.latest()!.matchId).toBe(matchId)
+    expect(guestSeat).not.toBe(ownerSeat)
+    await Promise.all([context.setOffline(true), guestContext.setOffline(true)])
+    ownerWire.cut(); guestWire.cut()
+    const { runDirectory } = JSON.parse(await readFile(resolve(root, qaMailboxConfig), 'utf8'))
+    const store = new DatabaseSync(resolve(runDirectory, 'realtime.sqlite'), { readOnly: true })
+    try {
+      const query = store.prepare('SELECT record_json FROM rt_matches WHERE match_id=?')
+      const stored = () => JSON.parse(query.get(matchId)!.record_json as string)
+      await expect.poll(() => stored().pauseReason, { timeout: 25_000 }).toBe('NO_HUMANS')
+      const pausedTick = stored().tick
+      await Promise.all([context.setOffline(false), guestContext.setOffline(false)])
+      for (const [client, wire, seat] of [[guest, guestWire, guestSeat], [page, ownerWire, ownerSeat]] as const) {
+        await expect.poll(() => wire.latest()?.tick ?? 0, { timeout: 20_000 }).toBeGreaterThan(pausedTick)
+        expect(wire.latest()!.matchId).toBe(matchId); expect(wire.latest()!.you).toBe(seat)
+        const mode = client.locator('.fp-mode-switch')
+        const claim = client.getByRole('button', { name: 'Продолжить здесь', exact: true })
+        await expect.poll(async () => await mode.isEnabled() || await claim.isVisible()).toBe(true)
+        if (await claim.isVisible()) await claim.click()
+        await mode.click()
+        await expect.poll(() => wire.latest()?.participants.find(p => p.id === seat)?.mode).toBe('fighter')
+      }
+      console.log(JSON.stringify({ cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', resumedWithBothCommands: true }))
+    } finally { store.close() }
+  } finally { await guestContext.close() }
 })

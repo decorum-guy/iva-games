@@ -61,7 +61,7 @@ export async function runChild(command, args, options) {
   const log = await open(options.logPath, 'wx', 0o600), started = performance.now();
   return await new Promise(resolveResult => {
     let child, timer, escalation, stopping = null, settled = false;
-    const group = process.platform === 'linux';
+    const group = process.platform !== 'win32';
     const kill = signal => {
       if (!child?.pid) return;
       try { if (group) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* Already exited. */ }

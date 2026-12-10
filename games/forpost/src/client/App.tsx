@@ -83,7 +83,9 @@ export function App() {
       if (key === 'delete') setInspectorOpen(true)
     })
     controls.current = controller
-    const timer = setInterval(() => { controller.value.assist = current.current.settings.assist; session.current?.input({ ...controller.value }) }, 1000 / 30)
+    // Browser timers truncate fractional milliseconds: 33 ms sends 30.3 inputs/s
+    // and eventually exhausts the server's 30/s token bucket in an ordinary match.
+    const timer = setInterval(() => { controller.value.assist = current.current.settings.assist; session.current?.input({ ...controller.value }) }, Math.ceil(1000 / 30))
     return () => { navigation.current++; clearInterval(timer); controller.destroy(); const previous = session.current; session.current = null; previous?.close(); void audio.current?.dispose() }
   }, [])
   useEffect(() => { controls.current?.setDisabled(uiBlocked || screen !== 'game'); if (uiBlocked) session.current?.input({ moveX: 0, moveZ: 0, aimX: 1, aimZ: 0, fireHeld: false, firePressSeq: controls.current?.value.firePressSeq ?? 0 }) }, [uiBlocked, screen, status])

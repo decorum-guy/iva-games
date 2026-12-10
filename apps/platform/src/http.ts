@@ -182,7 +182,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         const roomPath = `/rooms/${guestRoom}`;
         const allowed = method === 'GET'
           ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
-          : [`${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+          : [`${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
         if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
       }
       if (method === 'POST' && route.startsWith('/auth/')) {

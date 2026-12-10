@@ -51,6 +51,17 @@ async function post(path, value = {}, useCookie = true) {
   if (useCookie && response.headers.get('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
   return { status: response.status, body: await response.json(), setCookie: response.headers.get('set-cookie') };
 }
+async function admittedPractice(options) {
+  const deadline = Date.now() + 15_000;
+  let response;
+  do {
+    response = await post('/api/realtime/v1/practice', options);
+    if (response.status !== 503 || response.body.error?.code !== 'SERVER_BUSY' || !response.body.waiting) return response;
+    await sleep(Math.min(2000, Math.max(1000, response.body.waiting.retryAt - Date.now())));
+  } while (Date.now() < deadline);
+  const health = await (await fetch(origin + '/api/realtime/v1/health')).json();
+  throw new Error(`Practice remained waiting: ${health.admission.reason} (${health.admission.mode})`);
+}
 async function socket(ticket) {
   const ws = new WebSocket(origin.replace('http:', 'ws:') + '/ws/realtime/v1', 'iva-realtime-v1', { origin });
   const messages = [], baselines = new Map();
@@ -98,8 +109,8 @@ function committedSpend(matchId, participantId) {
 }
 try {
   await start();
-  const startRoom = await post('/api/realtime/v1/practice', { mapId: 'FP01', teamSize: 1, displayName: 'QA', botLevel: 'novice', mode: 'training', seed: 9123 });
-  assert.equal(startRoom.status, 201); const firstTicket = startRoom.body.ticket, matchId = startRoom.body.matchId;
+  const startRoom = await admittedPractice({ mapId: 'FP01', teamSize: 1, displayName: 'QA', botLevel: 'novice', mode: 'training', seed: 9123 });
+  assert.equal(startRoom.status, 201, `Practice start returned HTTP ${startRoom.status} (${startRoom.body?.code ?? startRoom.body?.error?.code ?? 'no code'}; ${startRoom.body?.waiting?.reason ?? 'no wait reason'})`); const firstTicket = startRoom.body.ticket, matchId = startRoom.body.matchId;
   assert.ok(startRoom.setCookie?.includes('HttpOnly') && startRoom.setCookie.includes('SameSite=Strict') && startRoom.setCookie.includes('Max-Age=2592000'));
   const firstOwnerCookie = cookie;
   assert.match(startRoom.body.route, /^\/realtime-assets\/[0-9a-f]{64}\/$/);
@@ -225,7 +236,7 @@ try {
   assert.equal(pinnedTicket.body.route, startRoom.body.route); assert.equal(await (await fetch(origin + pinnedTicket.body.route)).text(), originalHtml);
   pinned.send('action', { actionId, payload: { type: 'mode', mode: 'tactics' } });
   assert.equal((await pinned.wait(m => m.type === 'actionAck' && m.actionId === actionId)).replayed, true);
-  const fresh = await post('/api/realtime/v1/practice', { mapId: 'FP03', teamSize: 1, displayName: 'QA next image', mode: 'training' });
+  const fresh = await admittedPractice({ mapId: 'FP03', teamSize: 1, displayName: 'QA next image', mode: 'training' });
   assert.equal(fresh.status, 201); const freshClient = await admitted(fresh.body.ticket);
   assert.equal(freshClient.hello.artifactId, newHealth.artifactId);
   assert.notEqual(fresh.body.route, startRoom.body.route); assert.match(await (await fetch(origin + fresh.body.route)).text(), /controlled client-content retention probe/);
