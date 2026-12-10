@@ -507,24 +507,29 @@ export function App() {
     setScreen("home");
     resetSelection();
   }
-  useDirectInvitation(id=>{
-    setModal("friends");
-    if(!id){setError(invitationError("roomMissing",lang==="ru"));return}
-    void connect(true,id)
+  useDirectInvitation((id) => {
+    if (!id) {
+      setModal("friends");
+      setError(invitationError("roomMissing", lang === "ru"));
+      return;
+    }
+    void connect(true, id);
   });
-  async function connect(join: boolean, requested=roomId.trim()) {
+  async function connect(join: boolean, requested = roomId.trim()) {
     setConnecting(true);
     setError("");
     try {
       const key = "chimera.pending." + (join ? requested : "create");
-      let token = (join ? archivedSeat("chimera",requested,session)?.token : null) ?? localStorage.getItem(key);
+      const savedSeat = join ? archivedSeat("chimera", requested, session) : null;
+      let token = savedSeat?.token ?? localStorage.getItem(key);
       if (!token) {
         token = makeToken();
         localStorage.setItem(key, token);
       }
-      const next = await (join
-        ? joinRoom(requested, name, token)
-        : createRoom(name, token));
+      let next: RoomSnapshot;
+      if (savedSeat) next = await readRoom(savedSeat);
+      else if (join) next = await joinRoom(requested, name, token);
+      else next = await createRoom(name, token);
       const s: RoomSession = {
         roomId: next.roomId,
         token: next.token ?? token,
@@ -537,9 +542,10 @@ export function App() {
         );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
-      rememberSeat("chimera",session,s);
+      rememberSeat("chimera", session, s);
       activeRoom.current = s.roomId;
       setSession(s);
+      setConnected(true);
       latestRoom.current = next;
       setRoom(next);
       setMode("online");
@@ -550,7 +556,8 @@ export function App() {
       setLesson(null);
       resetSelection();
     } catch (e) {
-      setError(invitationError(e instanceof Error ? e.message : "network",lang==="ru"))
+      setModal("friends");
+      setError(invitationError(e instanceof Error ? e.message : "network", lang === "ru"));
     } finally {
       setConnecting(false);
     }
