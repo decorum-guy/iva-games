@@ -1,6 +1,6 @@
 # Authoritative chess variant rooms
 
-WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL, TWO-FACED and DOUBLES use separate HTTP namespaces and SQLite files. The shared gateway delegates decisions to each exported pure game core. Existing chess guest cookies, WebSockets, platform accounts and save formats are unchanged.
+WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL, TWO-FACED, DOUBLES and BORROWED STRIKE use separate HTTP namespaces and SQLite files. The shared gateway delegates decisions to each exported pure game core. Existing chess guest cookies, WebSockets, platform accounts and save formats are unchanged.
 
 ## Browser contract
 
@@ -12,7 +12,7 @@ WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL, TWO-FACED and DOUBLES use separate HTTP
 
 A snapshot has `roomId`, `game`, `protocol`, `rulesVersion`, `side`, `revision`, `status` (`waiting`/`playing`/`finished`), `players: {white: {name}, black: {name}|null}`, `state`, and `legalActions`. Actions appear only for the acting authorized side in a playing room. WILDCARD `state` is its explicit `PlayerView`, never its authoritative state. The player's own hand and public counts/discards are visible; the opponent's hand, both deck orders, repetition map and random generation inputs stay server-side. There is no spectator endpoint.
 
-Credentials go only in `Authorization: Bearer TOKEN`. Neither query parameters nor the room link authenticate a player. The room ID is an unguessable invitation; the first successful join claims black. Poll once per second while visible and resume from the durable room credential after reload. Disconnect does not resign or hand control to the opponent. A new room preserves the previous result. VEIL, TWO-FACED and DOUBLES also support a rematch in the same room: after the result, both seats send `{kind: "rematch"}`. Once both votes arrive, the server starts a fresh game and retains the seats and revision sequence. Both players can vote against the same result revision.
+Credentials go only in `Authorization: Bearer TOKEN`. Neither query parameters nor the room link authenticate a player. The room ID is an unguessable invitation; the first successful join claims black. Poll once per second while visible and resume from the durable room credential after reload. Disconnect does not resign or hand control to the opponent. A new room preserves the previous result. VEIL, TWO-FACED, DOUBLES and BORROWED STRIKE also support a rematch in the same room: after the result, both seats send `{kind: "rematch"}`. Once both votes arrive, the server starts a fresh game and retains the seats and revision sequence. Both players can vote against the same result revision.
 
 For retryable setup, generate a 32-byte base64url token with browser crypto, persist it before the POST, and send it in Authorization on create/join. The server accepts this optional credential and hashes it; retrying with it returns the already-created room/seat. If omitted, the server generates and returns a cryptographically random token. Save that credential before navigating to the board. Never reuse one token for multiple rooms.
 

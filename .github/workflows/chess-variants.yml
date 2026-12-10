@@ -112,6 +112,8 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/two-faced
       - name: Verify the public Doubles deal, both guest seats and a fresh rematch
         run: npm run test:e2e --workspace @chess-2/doubles
+      - name: Verify Borrowed Strike play, guest captures and recovery
+        run: npm run test:e2e --workspace @chess-2/borrowed-strike
 
   market-seam-impostor:
     runs-on: ubuntu-latest
