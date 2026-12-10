@@ -198,6 +198,45 @@ test("real GLB renderer loads and a group order changes the board", async ({
   }
   expect(errors).toEqual([]);
 });
+test("the king moves immediately while castling and group orders have previews", async ({ page }) => {
+  await quiet2D(page);
+  await page.goto("./");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const history = async () => (await saved(page)).state.history;
+  await button("С другом").click();
+  await button("На одном устройстве").click();
+  await button("Начать партию").click();
+
+  for (const [from, to] of [["a2", "a4"], ["a7", "a5"], ["g1", "f3"], ["g8", "f6"], ["f1", "g2"], ["f8", "g7"]]) {
+    const before = (await history()).length;
+    await choose(page, from, to);
+    await expect(button("Выполнить приказ")).toBeVisible();
+    expect(await history()).toHaveLength(before);
+    await confirm(page);
+    await expect.poll(async () => (await history()).length).toBe(before + 1);
+  }
+
+  await choose(page, "e1", "g1");
+  await expect(page.locator(".order-title")).toHaveText("O–O");
+  await button("Отмена").click();
+  expect(await history()).toHaveLength(6);
+  await page.locator('[data-square="e2"]').click();
+  await expect.poll(async () => (await history()).length).toBe(7);
+  expect((await history()).at(-1)?.action.kind).toBe("king");
+  await expect(button("Выполнить приказ")).toHaveCount(0);
+
+  await choose(page, "e8", "g8");
+  expect(await history()).toHaveLength(7);
+  await confirm(page);
+  await expect.poll(async () => (await history()).at(-1)?.action.kind).toBe("castle");
+  expect((await history()).at(-1)?.moves).toHaveLength(2);
+
+  await button("Король").click();
+  await button("Король e1").click();
+  await expect.poll(async () => (await history()).length).toBe(9);
+  await expect(page.locator('[data-square="e1"]')).toHaveAccessibleName(/Белые Король/);
+  await expect(button("Выполнить приказ")).toHaveCount(0);
+});
 test("a complete UI match reaches a real result", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop");
   test.setTimeout(240_000);
@@ -247,7 +286,7 @@ test("a complete UI match reaches a real result", async ({ page }, info) => {
             .selectOption(m.promotion!);
         }
       }
-      await confirm(page);
+      if (action.kind !== "king") await confirm(page);
     }
     await expect
       .poll(async () => {

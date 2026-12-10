@@ -27,6 +27,8 @@ def align_reference():
     # Keep one photographic scale for all six ranks, exactly the scale of the
     # imported GLB on the row underneath. Centre the foot, including on knights.
     config=json.loads((art/'studies.json').read_text())
+    if config.get('workshop'):
+        return art/'references'/config['workshop']['front']
     source=views.parent/'front'
     kinds=('pawn','knight','bishop','rook','queen','king')
     master=Image.open(source/'king.png').height

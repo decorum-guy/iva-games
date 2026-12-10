@@ -5,8 +5,8 @@ from pathlib import Path
 import subprocess
 import os
 import sys
-from prepare import CACHE, ROOT, prepare, KINDS
-from volume import build
+ROOT=Path(__file__).resolve().parents[3]
+CACHE=ROOT/'.qa'/'atelier'
 
 p=argparse.ArgumentParser()
 p.add_argument('game')
@@ -17,6 +17,16 @@ args=p.parse_args()
 studio=Path(__file__).parent
 art=ROOT/'games/chess'/args.game/'art'
 cfg=json.loads((art/'studies.json').read_text())
+if cfg.get('workshop'):
+    master=art/'references'/cfg['workshop']['front']
+    if not master.is_file():
+        raise FileNotFoundError(master)
+    if args.stage!='prepare':
+        only='models' if args.stage=='volume' else 'all'
+        subprocess.run([args.blender,'-b','-t','5','--python-exit-code','1','-P',str(studio.parent/'build.py'),'--',args.game,'--only',only],check=True)
+    raise SystemExit(0)
+from prepare import prepare, KINDS
+from volume import build
 if args.stage in ('prepare','all'):
     CACHE.mkdir(parents=True,exist_ok=True)
     subprocess.run(['xcrun','swiftc','-O',str(studio/'Mask.swift'),'-o',str(CACHE/'mask')],check=True)

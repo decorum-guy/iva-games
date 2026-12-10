@@ -10,8 +10,8 @@ import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { presets } from './engine'
 import { makeArt, objects } from './art'
 import { lessons } from './lessons'
-import { Mechanic, RulePanel, boardAt, endText, eventName } from './panels'
-import { actions, actor, agentSquare, apply, capture, inCheck, initial, key, recruiting, rowAfter, validView, view } from './rules'
+import { Mechanic, RulePanel, SeamPreview, boardAt, endText, eventName } from './panels'
+import { actions, actor, agentSquare, apply, capture, inCheck, initial, key, recruiting, validView, view } from './rules'
 import { pitches, themes, titles } from './themes'
 import type { Action, Command, Game, State, View } from './types'
 import { useMatch } from './useMatch'
@@ -61,6 +61,19 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   const visibleActions = active ? actions(map) : []
   const allowed = isLesson ? visibleActions.filter(a => key(a) === key(stage.action)) : visibleActions
   const choices = allowed.filter(a => a.kind !== 'recruit' && a.from === selected)
+  const capturePrices = new Map<number, number>()
+  const possibleSeams = new Map<number, Set<boolean>>()
+  for (const move of pending ?? choices) {
+    if (move.kind !== 'move') continue
+    const victim = capture(pos, move)
+    if (map.special.game === 'market' && victim) capturePrices.set(move.to, map.special.prices[Math.abs(victim)])
+    if (map.special.game === 'seam' && Math.abs(pos.board[move.from]) === Pawn && !victim) {
+      const row = rank(move.to)
+      const checks = possibleSeams.get(row) ?? new Set<boolean>()
+      checks.add(inCheck(play(pos, move), { game: 'seam', row }))
+      possibleSeams.set(row, checks)
+    }
+  }
   const lessonSource = isLesson && !learned && !done ? stage.action.kind === 'recruit' ? stage.action.origin : stage.action.from : undefined
   const offered = !!room.seat && (!!online || !!room.direct)
   const flipped = (viewer === 'black' && playing && !waiting) !== flip
@@ -121,9 +134,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     if (moves.length) {
       const m = moves[0]
       if (m.kind === 'recruit') return
-      const confirm = moves.length > 1 || m.kind === 'reveal' || (game === 'market' && !!capture(pos,m)) ||
-        (game === 'seam' && Math.abs(pos.board[m.from]) === Pawn && !capture(pos,m))
-      if (confirm) setPending(moves)
+      if (moves.length > 1 || m.kind === 'reveal') setPending(moves)
       else submit(m)
       return
     }
@@ -201,16 +212,14 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
         t('Соперник выбирает агента.','The other player is choosing a recruit.')}</p>}
       {!isLesson && page === 'local' && match?.mode === 'engine' && viewer !== turn && !map.result && <p role="status">{t('Движок обдумывает ход…','Engine is thinking…')}</p>}
       <Mechanic v={map} viewer={viewer} t={t} ru={pref.ru}/>
+      {selected !== undefined && possibleSeams.size > 0 && <SeamPreview from={selected} rows={possibleSeams} t={t}/>}
       {hint && <p role="status">{isLesson ? t('Выберите фигуру и поле из задания.','Choose the piece and square named in the exercise.') : t('Выберите исходного коня или слона соперника.','Choose an original enemy knight or bishop.')}</p>}
       {pending && <div className="match-choice">
         {pending.length > 1 ? <><strong>{t('Выберите превращение','Choose promotion')}</strong><div className="ct-promotion">{pending.map(a => a.kind === 'move' &&
           <button key={a.promotion} aria-label={pieceLabel(sign(turn)*a.promotion!,pref.ru)} onClick={() => submit(a)}>
             <img src={imageUrl(theme,sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
-          draft && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
-            : draft.kind === 'reveal' ? t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)
-            : map.special.game === 'market' ? t('Взятие','Capture') + ' · +' + map.special.prices[Math.abs(capture(pos,draft))]
-            : t('Новый шов','New seam') + ' · a' + (rank(draft.to)+1) + ' ↔ h' + (rank(draft.to)+1) +
-              (inCheck(play(pos,draft), {game:'seam',row:rank(draft.to)}) ? t(' · шах',' · check') : '')}</p>
+          draft && draft.kind !== 'move' && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
+            : t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)}</p>
             <button className="ct-primary" onClick={() => submit(draft)}>{t('Подтвердить','Confirm')}</button></>}
         <button className="ct-text" onClick={() => {setPending(undefined);setSelected(undefined)}}>{t('Отмена','Cancel')}</button>
       </div>}
@@ -242,7 +251,6 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     }}>{replace ? t('Начать новую партию','Start new game') : t('Сдаться','Resign')}</button>
     <button onClick={() => { setResigning(false);setReplace(undefined) }}>{t('Отмена','Cancel')}</button></div></>
   const realRow = map.special.game === 'seam' && playing ? map.special.row : null
-  const nextRow = draft?.kind === 'move' && game === 'seam' ? rowAfter(pos,draft,realRow) : null
   const ends = (r: number | null) => r === null ? [] : [8*r,8*r+7]
   const agent = map.special.game === 'impostor' && !map.result ? agentSquare(map.special,viewer) : -1
   const privateMark = live && agent >= 0 ? [agent] : []
@@ -265,9 +273,9 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
     board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
       <Board id={game} art={art} openRank={replaying && map.special.game === 'seam' ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) : realRow} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
-        tag: !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
+        tag: capturePrices.has(at) ? '+' + capturePrices.get(at) : !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
         ru={pref.ru} three={pref.three} lowAngle={pref.lowAngle} flipped={flipped} selected={selected}
-        marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...ends(nextRow), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}
+        marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...Array.from(possibleSeams.keys()).flatMap(ends), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}
         targets={replaying ? [] : [...recruitTargets,...choices.flatMap(a => a.kind === 'recruit' ? [] : [a.to])]}
         danger={playing && !waiting && !replaying && inCheck(pos,map.special) ? [pos.board.indexOf(sign(pos.turn)*King)] : []}
         motion={motion} onPick={pick} onFail={() => change('three',false)} />}

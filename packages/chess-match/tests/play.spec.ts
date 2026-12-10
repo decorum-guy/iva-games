@@ -17,12 +17,7 @@ function saved(p: Page, game: Game): Promise<{state:State;revision:number}> {
 async function input(p: Page, a: Action) {
   const localGame = await p.locator('main').getAttribute('data-page') === 'local' ? new URL(p.url()).pathname.split('/')[1] as Game : null
   const revision = localGame ? (await saved(p,localGame)).revision : -1
-  const source = a.kind === 'recruit' ? null : await cell(p,name(a.from)).locator('img').getAttribute('src')
-  const targetOccupied = a.kind !== 'recruit' && !!await cell(p,name(a.to)).locator('img').count()
-  const isSeam = new URL(p.url()).pathname.includes('/seam/')
-  const isMarket = new URL(p.url()).pathname.includes('/market/')
-  const mustConfirm = a.kind === 'recruit' || a.kind === 'reveal' || (a.kind === 'move' && !a.promotion &&
-    (isSeam && source?.endsWith('-pawn.svg') && a.from % 8 === a.to % 8 || isMarket && targetOccupied))
+  const mustConfirm = a.kind === 'recruit' || a.kind === 'reveal'
   if (a.kind === 'recruit') await cell(p,name(a.origin)).click()
   else {
     await cell(p,name(a.from)).click()
@@ -33,7 +28,8 @@ async function input(p: Page, a: Action) {
       await p.locator('.ct-promotion button').nth(byKind).click()
     }
   }
-  if (mustConfirm || await btn(p,'Подтвердить').isVisible()) await btn(p,'Подтвердить').click()
+  if (mustConfirm) await btn(p,'Подтвердить').click()
+  else await expect(btn(p,'Подтвердить')).toHaveCount(0)
   if (localGame) await expect.poll(async()=> (await saved(p,localGame)).revision).toBeGreaterThan(revision)
 }
 async function uncover(p: Page) {
@@ -72,6 +68,22 @@ async function playRematchMechanic(g: Game, w: Page, b: Page) {
   }
 }
 
+test('market · an en passant target shows the pawn price and pays once on the board click', async ({page}) => {
+  await page.goto('/market/')
+  await btn(page,'2D').click(); await btn(page,'С другом').click(); await btn(page,'На одном устройстве').click()
+  for (const action of [move('e2','e4'), move('a7','a6'), move('e4','e5'), move('d7','d5')]) await input(page,action)
+  await cell(page,'e5').click()
+  await expect(cell(page,'d6')).toHaveAccessibleName(/\+1/)
+  await expect(cell(page,'d6').locator('img')).toHaveCount(0)
+  await cell(page,'d6').click()
+  await expect.poll(async () => (await saved(page,'market')).state.history.length).toBe(5)
+  await expect(btn(page,'Подтвердить')).toHaveCount(0)
+  await expect(cell(page,'d6')).toHaveAccessibleName(/Белые, пешка/)
+  await expect(cell(page,'d5').locator('img')).toHaveCount(0)
+  await expect(page.locator('.match-last')).toContainText('e5×d6 (+1)')
+  await expect(page.locator('.match-quotes b').first()).toHaveText('2')
+})
+
 for (const g of all) {
   test(g + ' · catalogue, mobile lesson, continuation and English', async ({ browser, baseURL }) => {
     const context=await browser.newContext({baseURL,viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true})
@@ -89,7 +101,17 @@ for (const g of all) {
     const steps = g==='market' ? [move('a4','a6'),move('f8','f2')] : g==='seam' ?
       [move('e3','e4'),move('a4','h4'),move('e2','e3')] : [recruit('b8'),move('e3','g5','reveal'),move('c3','a2','reveal')]
     for (const [i,a] of steps.entries()) {
-      await input(page,a)
+      if (i === 0 && a.kind === 'move') {
+        await cell(page,name(a.from)).click()
+        if (g === 'market') await expect(cell(page,name(a.to))).toHaveAccessibleName(/\+5/)
+        if (g === 'seam') {
+          await expect(page.locator('.match-sitter')).toContainText('e4 → a4 ↔ h4')
+          await expect(cell(page,'a4')).toHaveClass(/ct-accent/)
+          await expect(cell(page,'h4')).toHaveClass(/ct-accent/)
+        }
+        await cell(page,name(a.to)).tap()
+        await expect(btn(page,'Подтвердить')).toHaveCount(0)
+      } else await input(page,a)
       await btn(page,i===steps.length-1 ? 'Завершить урок' : 'Дальше').click()
     }
     await expect(page.getByRole('heading',{name:'Урок завершён'})).toBeVisible()
