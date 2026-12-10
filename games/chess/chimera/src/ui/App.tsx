@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -683,6 +684,7 @@ export function App() {
         <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
         {controls ? (
           <>
+            {settings.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
             <button
               className="view-toggle"
               onClick={() =>

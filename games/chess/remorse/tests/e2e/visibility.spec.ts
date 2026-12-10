@@ -25,7 +25,10 @@ async function ink(page: Page, png: Buffer, capture = false) {
   }, { encoded: png.toString('base64'), capture })
 }
 async function openPosition(page: Page, flat: boolean) {
-  await page.addInitScript(flat => localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: flat ? '2d' : '3d', camera: 'top', locale: 'en', sound: false, reducedMotion: true })), flat)
+  await page.addInitScript(flat => {
+    localStorage.setItem('iva-chess.camera-side.v1', 'front')
+    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: flat ? '2d' : '3d', camera: 'top', locale: 'en', sound: false, reducedMotion: true }))
+  }, flat)
   await page.goto('/remorse/')
   const root = createPosition({ pieces: [
     { side: 'white', type: 'king', square: 'a1' }, { side: 'black', type: 'king', square: 'h7' },

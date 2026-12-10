@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -55,12 +56,8 @@ async function dimensions(p) {
 async function click3d(p, at, piece = false) {
   const r = await p.locator('.echo-three canvas').boundingBox()
   assert.ok(r)
-  const aspect = r.width / r.height,
-    half = Math.max(4.76 / aspect, 4.16)
-  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, 0.1, 60)
-  camera.position.set(0, 12, 7)
-  camera.lookAt(0, 0.15, 0)
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, r.width, r.height)
   const v = new Vector3(at.charCodeAt(0) - 97 - 3.5, piece ? 0.31 : 0.015, 3.5 - (Number(at[1]) - 1)).project(
     camera,
   )

@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
@@ -12,12 +13,8 @@ async function move(p: Page, a: string, b: string) {
 async function tap(p: Page, at: string, flipped = false) {
   const box = await p.locator('[data-ready=true] canvas').boundingBox()
   if (!box) throw Error('Missing 3D board')
-  const ratio = box.width / box.height,
-    half = Math.max(4.53 / ratio, 3.99)
-  const camera = new OrthographicCamera(-half * ratio, half * ratio, half, -half, 0.1, 50)
-  camera.position.set(0, 13, 10.1)
-  camera.lookAt(0, 0.13, 0)
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height)
   const s = flipped ? -1 : 1,
     pt = new Vector3(s * (at.charCodeAt(0) - 100.5), 0.09, s * (4.5 - Number(at[1]))).project(camera)
   await p.touchscreen.tap(box.x + ((pt.x + 1) * box.width) / 2, box.y + ((1 - pt.y) * box.height) / 2)

@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from "@iva-games/chess-guide";
 import { guide } from "./rules";
@@ -639,6 +640,7 @@ export function App() {
         <span className="wordmark-waves">≋</span>
       </a>
       <div className="header-actions">
+        {view === "3d" && <ChessCameraControl ru={language === "ru"} />}
         <button
           onClick={() => setView(view === "3d" ? "2d" : "3d")}
           aria-label={t.view}

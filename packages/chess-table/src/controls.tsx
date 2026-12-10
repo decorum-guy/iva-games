@@ -1,3 +1,4 @@
+import { ChessCameraControl } from './camera'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
 import type { Side } from '@chess-2/engine-sdk/geometry'
@@ -91,7 +92,7 @@ export function BoardTools({ t, pref, change, onFlip, flipped }: {
   return <div className="ct-toolbar ct-board-tools">
     <button aria-pressed={!pref.three} onClick={() => change('three', false)}>2D</button>
     <button aria-pressed={pref.three} onClick={() => change('three', true)}>3D</button>
-    {pref.three && <button aria-pressed={pref.lowAngle} aria-label={t('Ракурс', 'View angle')} title={t('Ракурс', 'View angle')} onClick={() => change('lowAngle', !pref.lowAngle)}><TableIcon name="angle" /></button>}
+    {pref.three && <ChessCameraControl ru={pref.ru} />}
     <button aria-pressed={flipped} aria-label={t('Развернуть доску', 'Flip board')} title={t('Развернуть доску', 'Flip board')} onClick={onFlip}><TableIcon name="rotate" /></button>
   </div>
 }

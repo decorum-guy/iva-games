@@ -1,4 +1,6 @@
-import { Component, Suspense, useEffect, useMemo, useRef } from "react";
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useProgress } from "@react-three/drei";
@@ -137,15 +139,13 @@ function Model({
   );
 }
 function Camera() {
-  const { camera, size } = useThree();
-  useEffect(() => {
-    const cam = camera as THREE.OrthographicCamera;
-    cam.position.set(0, 10, 9.3);
-    cam.lookAt(0, 0, 0);
-    cam.zoom = Math.min(size.width / 10.1, size.height / 9.3);
-    cam.updateProjectionMatrix();
-  }, [camera, size]);
-  return null;
+  const { camera, size, invalidate } = useThree()
+  const side = useChessCameraSide()
+  useLayoutEffect(() => {
+    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
+    invalidate()
+  }, [camera, size, side, invalidate])
+  return null
 }
 function Coordinate({
   label,

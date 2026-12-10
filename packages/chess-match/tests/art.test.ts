@@ -18,6 +18,15 @@ function decoded(game: string) {
   return { gltf: JSON.parse(bytes.toString('utf8',20,20+length)) as Glb, blob: bytes.subarray(28+length) }
 }
 
+function* vertices(gltf: Glb, blob: Buffer, field: Accessor) {
+  const view = gltf.bufferViews[field.bufferView]
+  const start = (view.byteOffset ?? 0) + (field.byteOffset ?? 0)
+  for (let index = 0; index < field.count; index++) {
+    const pos = start + index * (view.byteStride ?? 12)
+    yield [blob.readFloatLE(pos), blob.readFloatLE(pos + 4), blob.readFloatLE(pos + 8)] as const
+  }
+}
+
 describe('the collections actually shipped with the games', () => {
   it('uses 18 different sculptures, within one square each, and a separate cabinet in every set', () => {
     const seen = new Set<string>()
@@ -29,15 +38,11 @@ describe('the collections actually shipped with the games', () => {
         const node = gltf.nodes.find(n=>n.name===name)!
         const points = new Set<string>()
         for (const primitive of gltf.meshes[node.mesh].primitives) {
-          const field = gltf.accessors[primitive.attributes.POSITION], view = gltf.bufferViews[field.bufferView]
-          const start = (view.byteOffset??0)+(field.byteOffset??0), step=view.byteStride??12
+          const field = gltf.accessors[primitive.attributes.POSITION]
           expect(Math.max(-field.min[0],field.max[0],-field.min[2],field.max[2])).toBeLessThan(.44)
           expect(field.min[1]).toBeGreaterThan(-.025)
           expect(field.max[1]).toBeLessThan(1.2)
-          for(let index=0;index<field.count;index++) {
-            const offset=start+index*step
-            points.add([0,4,8].map(axis=>Math.round(blob.readFloatLE(offset+axis)*1000)).join(','))
-          }
+          for (const point of vertices(gltf, blob, field)) points.add(point.map(axis => Math.round(axis * 1000)).join(','))
         }
         const shape=createHash('sha256').update([...points].sort().join('/')).digest('hex')
         expect(seen.has(shape),game+' '+name).toBe(false)
@@ -45,6 +50,25 @@ describe('the collections actually shipped with the games', () => {
       }
     }
     expect(seen.size).toBe(18)
+  })
+  it('rests all 18 exported soles on the tile plane with their support centred on both axes', () => {
+    for (const game of games) {
+      const { gltf, blob } = decoded(game)
+      for (const role of names) {
+        const node = gltf.nodes.find(n => n.name === role)!
+        expect(Object.keys(node).sort()).toEqual(['mesh', 'name'])
+        const points = gltf.meshes[node.mesh].primitives.flatMap(p => [...vertices(gltf, blob, gltf.accessors[p.attributes.POSITION])])
+        const floor = Math.min(...points.map(p => p[1]))
+        expect(Math.abs(floor), game + ' ' + role).toBeLessThan(.001)
+        const sole = points.filter(p => p[1] < floor + .002)
+        for (const axis of [0, 2]) {
+          const values = sole.map(point => point[axis])
+          const min = Math.min(...values), max = Math.max(...values)
+          expect(max - min).toBeGreaterThan(.30)
+          expect(Math.abs((min + max) / 2), game + ' ' + role).toBeLessThan(.001)
+        }
+      }
+    }
   })
   it('gives both colours the same role silhouette and ships a different drawing for each of the 18 roles', () => {
     const drawings = new Set<string>()

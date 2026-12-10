@@ -1,3 +1,5 @@
+import { OrthographicCamera, Vector3 } from 'three'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -40,15 +42,13 @@ async function point(
   }
   const canvas = await page.locator("canvas").boundingBox();
   expect(canvas).not.toBeNull();
-  const zoom = Math.min(canvas!.width / 10.1, canvas!.height / 9.3);
-  const distance = Math.hypot(10, 9.3);
+  const camera = new OrthographicCamera();
+  fitChessCamera(camera, canvas!.width, canvas!.height);
+  const point = new Vector3(file - 3.5 - (edge ? .42 : 0), .06, 3.5 - rank).project(camera);
   return {
-    radius: edge ? 5 : Math.ceil(zoom * 0.23),
-    x: canvas!.x + canvas!.width / 2 + (file - 3.5 - (edge ? 0.42 : 0)) * zoom,
-    y:
-      canvas!.y +
-      canvas!.height / 2 +
-      (((3.5 - rank) * 10) / distance - (0.06 * 9.3) / distance) * zoom,
+    radius: edge ? 5 : Math.ceil(camera.zoom * .23),
+    x: canvas!.x + (point.x + 1) * canvas!.width / 2,
+    y: canvas!.y + (1 - point.y) * canvas!.height / 2,
   };
 }
 

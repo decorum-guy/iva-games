@@ -82,7 +82,7 @@ def photograph(g,mode):
     s.render.resolution_percentage=100;s.render.image_settings.file_format='WEBP';s.render.image_settings.quality=93
     s.render.threads_mode='FIXED';s.render.threads=5
     output=root/'games'/'chess'/g/'public'/'assets'/g/(mode+'.webp')
-    if mode=='cover': output=root/'packages'/'game-registry'/'art'/(g+'.webp')
+    if mode=='cover': output=root/'packages'/'chess-match'/'art'/'portraits'/(g+'.webp')
     output.parent.mkdir(exist_ok=True,parents=True)
     s.render.filepath=str(output);bpy.ops.render.render(write_still=True)
     print('Photographed',g,mode,output.stat().st_size,flush=True)

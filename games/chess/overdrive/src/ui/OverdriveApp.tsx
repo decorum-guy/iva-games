@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { OverdriveRules } from './Rules'
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -336,7 +337,7 @@ export function OverdriveApp() {
           {settings.view==='3d'&&<Board2D {...boardProps} language={language} accessibleOnly/>}
         </div>
         <PlayerRail state={state} side={flipped?'black':'white'} language={language} name={owner(flipped?'black':'white')} connected={mode==='online'?room?.players[flipped?'black':'white']?.connected:undefined} thinking={thinking&&state.side===(flipped?'black':'white')}
-          tools={<div className="od-board-tools"><button onClick={()=>setFlipped(!flipped)} aria-label={tr(language,'Перевернуть доску','Flip board')}><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 15a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg></button><button onClick={()=>setSettings({...settings,view:settings.view==='3d'?'2d':'3d'})}>{settings.view==='3d'?'2D':'3D'}</button></div>}/>
+          tools={<div className="od-board-tools">{settings.view === '3d' && <ChessCameraControl ru={language === 'ru'} />}<button onClick={()=>setFlipped(!flipped)} aria-label={tr(language,'Перевернуть доску','Flip board')}><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 15a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg></button><button onClick={()=>setSettings({...settings,view:settings.view==='3d'?'2d':'3d'})}>{settings.view==='3d'?'2D':'3D'}</button></div>}/>
       </div>
       <aside className="od-workbench">
         <div className="od-match-line"><span>{mode==='tutorial'?`${tr(language,'Учебник','Move book')} ${record.lessonIndex+1}/${TEACHING_FIXTURES.length}`:mode==='online'?tr(language,'Сетевая партия','Online game'):mode==='local'?tr(language,'Вдвоём за доской','Two at the board'):tr(language,'Тренировка с движком','Engine practice')}</span><button onClick={()=>setPanel('history')}>{tr(language,'Ходы','Moves')} <b>{Math.floor(state.turnSerial/2)+1}</b></button></div>

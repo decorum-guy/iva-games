@@ -1,3 +1,5 @@
+import { cameraYaw } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import {
   Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
@@ -60,8 +62,9 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
   const size = useThree(state => state.size)
   const invalidate = useThree(state => state.invalidate)
   const mobile = size.width / CAMERA_OVERSCAN < 515
-  const height = (preset === 'top' ? 89.98 : preset === 'tactical' ? 75 : mobile ? 67 : 58) * toRadians
-  const yaw = (preset === 'studio' ? (mobile ? .6 : 3.5) : 0) * toRadians + (flipped ? Math.PI : 0)
+  const height = (preset === 'top' ? 89.98 : preset === 'tactical' ? 75 : mobile ? 67 : 62) * toRadians
+  const side = useChessCameraSide()
+  const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
   const rig = useRef<CameraRig | null>(null)
   const aspect = size.width / Math.max(1, size.height)
   const applied = useRef<CameraFrame | null>(null)

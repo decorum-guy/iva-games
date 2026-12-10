@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -97,19 +98,8 @@ async function setup(p: Page) {
 }
 async function floor(p: Page, s: string, dx = 0, dz = 0, height = 0.09) {
   const box = (await p.locator("canvas").boundingBox())!;
-  const c = new OrthographicCamera(
-    -box.width / 2,
-    box.width / 2,
-    box.height / 2,
-    -box.height / 2,
-    0.1,
-    40,
-  );
-  c.position.set(0, 10.7, 7.6);
-  c.lookAt(0, 0, 0);
-  c.zoom = Math.min(box.width / 10, box.height / 9.3);
-  c.updateProjectionMatrix();
-  c.updateMatrixWorld();
+  const c = new OrthographicCamera()
+  fitChessCamera(c, box.width, box.height)
   const q = new Vector3(
     s.charCodeAt(0) - 97 - 3.5 + dx,
     height,

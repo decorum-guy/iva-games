@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
 import { guide } from './rules'
@@ -694,7 +695,7 @@ export function App() {
                 : `${net[bottomSide].connected.length}/${state.pieces.filter((p) => p.color === bottomSide).length} ${t.connected}`}
             </span>
           </div>
-          <div className="board-tools">
+          <div className="board-tools">{prefs.view === '3d' && <ChessCameraControl ru={prefs.lang === 'ru'} />}
             <button
               onClick={() => update('view', prefs.view === '3d' ? '2d' : '3d')}
               aria-label={`${t.view}: ${prefs.view === '3d' ? '2D' : '3D'}`}

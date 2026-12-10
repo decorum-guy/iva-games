@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
@@ -499,6 +500,7 @@ export function App() {
           </div>
           <button type="button" className="icon-button" data-testid="flip" title={t('settings.flip')}
             aria-label={t('settings.flip')} onClick={() => { skipRoyal(); setFlip(value => !value); }}><Icon name="flip" /></button>
+          {!flat && <ChessCameraControl ru={settings.locale === "ru"} />}
           <button type="button" className="icon-button camera-toggle" aria-label={t('settings.camera')} title={t('settings.camera')}
             onClick={() => changeSettings({ camera: settings.camera === 'studio' ? 'tactical' : settings.camera === 'tactical' ? 'top' : 'studio' })}
             disabled={flat}><Icon name="camera" /></button>

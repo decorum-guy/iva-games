@@ -1,3 +1,4 @@
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { Component, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -318,10 +319,11 @@ function SculptedUnit({
 }
 function CameraFit({ flipped, preview }: Pick<BoardProps, "flipped" | "preview">) {
   const { camera, size, invalidate } = useThree();
+  const side = useChessCameraSide();
   useLayoutEffect(() => {
-    frameBoardCamera(camera, size.width, size.height, flipped, preview);
+    frameBoardCamera(camera, size.width, size.height, flipped, preview, side);
     invalidate();
-  }, [camera, size, flipped, preview, invalidate]);
+  }, [camera, size, flipped, preview, side, invalidate]);
   return null;
 }
 function EdgeLabel({

@@ -23,6 +23,7 @@ async function topCamera(page: Page) {
   await page.getByTestId('settings').click()
   await page.getByRole('dialog').getByRole('combobox', { name: /^(Камера|Camera)$/ }).selectOption('top')
   await page.getByTestId('dialog-close').click()
+  await page.getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('front')
 }
 
 // The top-view marble slab is 9.55 cells wide. Use square centers so pointer and

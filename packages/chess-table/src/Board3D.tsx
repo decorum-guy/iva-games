@@ -1,3 +1,5 @@
+import { fitChessCamera } from './camera-geometry'
+import { useChessCameraSide } from './camera'
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -9,7 +11,7 @@ import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
 
 const size = 8.84
-const world = (s: number) => new T.Vector3(file(s) - 3.5, .012, 3.5 - rank(s))
+const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
 const atNames = 'abcdefgh'
 function texture(props: BoardProps, tile: number) {
   const edge = tile * 7 / 16
@@ -71,9 +73,10 @@ function cornerShape() {
 export default function Board3D(props: BoardProps & { focus?: number }) {
   const sculpts = use<T.Group | Map<number,T.BufferGeometry> | null>(props.art ? authoredSet(props.art.url) : carvedSet())
   const host = useRef<HTMLDivElement>(null)
-  const live = useRef(props)
+  const side = useChessCameraSide()
+  const live = useRef({ ...props, side })
   const update = useRef<() => void>(() => undefined)
-  live.current = props
+  live.current = { ...props, side }
   useEffect(() => {
     const mount = host.current
     if (!mount) return
@@ -191,10 +194,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         node.userData = { at, piece, half }
         pool.set(at, node)
       }
-      node.position.copy(world(at))
-      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) - .10 :
-        piece > 0 ? -.18 : Math.PI - .18
-      node.scale.x = node.scale.z = ghost ? .82 : 1.07
+      node.position.copy(world(at, art ? 0 : .012))
+      const ownerFacing = piece > 0 ? 0 : Math.PI
+      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) :
+        art ? ownerFacing : ownerFacing - .18
+      node.scale.x = node.scale.z = ghost ? .82 : art ? 1 : 1.07
       node.scale.y = ghost ? .52 : 1
       return node
     }
@@ -215,12 +219,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
-      const aspect = width / height
-      const half = Math.max(4.53 / aspect, art ? (p.lowAngle ? 4.0 : 3.75) : (p.lowAngle ? 3.55 : 3.99))
-      const distance = art ? (p.lowAngle ? 9.6 : 13.1) : (p.lowAngle ? 15.2 : 10.1)
-      camera.position.set(0, 13, distance); camera.lookAt(0, .13, 0)
-      Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
-      camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+      fitChessCamera(camera, width, height, p.side)
       group.rotation.y = p.flipped ? Math.PI : 0
       const mapKey = String(p.flipped) + '/' + (p.openRank ?? '-') + '/' + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
       if (mapKey !== lastTexture) {
@@ -271,7 +270,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from), to: world(move.to), wrap: move.wrap ?? 0 }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, art ? 0 : .012), to: world(move.to, art ? 0 : .012), wrap: move.wrap ?? 0 }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
@@ -330,6 +329,6 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       update.current = () => undefined
     }
   }, [])
-  useEffect(() => update.current(), [props])
+  useEffect(() => update.current(), [props, side])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

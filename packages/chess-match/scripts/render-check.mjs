@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -14,9 +15,9 @@ const browser = engine === 'webkit' ? await webkit.launch() : await chromium.lau
 const button = (p,name) => p.getByRole('button',{name,exact:true})
 async function tap(p, at, flipped, height) {
   const box=await p.locator('[data-ready=true] canvas').boundingBox()
-  const aspect=box.width/box.height, half=Math.max(4.53/aspect,3.75)
-  const camera=new OrthographicCamera(-half*aspect,half*aspect,half,-half,.1,50)
-  camera.position.set(0,13,13.1); camera.lookAt(0,.13,0); camera.updateMatrixWorld()
+  const camera=new OrthographicCamera()
+  const side=await p.getByRole('combobox',{name:'Ракурс доски'}).inputValue()
+  fitChessCamera(camera,box.width,box.height,side)
   const d=flipped?-1:1, v=new Vector3(d*(at.charCodeAt(0)-100.5),height,d*(4.5-Number(at[1]))).project(camera)
   await p.touchscreen.tap(box.x+(v.x+1)*box.width/2,box.y+(1-v.y)*box.height/2)
 }
@@ -33,10 +34,13 @@ try {
       assert(await p.evaluate(id=>performance.getEntriesByType('resource').some(r=>r.name.includes(id+'-set-') && r.name.endsWith('.glb')),game))
       console.log(JSON.stringify({game,label,...await inspectCanvas(canvas,dpr)}))
       const shot=part=>p.screenshot({path:directory+game+'-'+label+'-'+part+'.png'})
+      const angle=p.getByRole('combobox',{name:'Ракурс доски'})
+      assert.equal(await angle.inputValue(),'right')
       await shot('army3d')
-      await button(p,'Ракурс').click(); await shot('army-overhead')
+      await angle.selectOption('front'); await shot('army-front')
+      await angle.selectOption('far-right'); await shot('army-far-right')
       await button(p,'Развернуть доску').click(); await shot('army-opposite')
-      await button(p,'Ракурс').click(); await button(p,'Развернуть доску').click()
+      await angle.selectOption('right'); await button(p,'Развернуть доску').click()
       await button(p,'2D').click()
       await p.locator('.ct-grid img').evaluateAll(async images=>{await Promise.all(images.map(i=>i.decode())); if(images.length!==32)throw Error('army')})
       await shot('army2d')

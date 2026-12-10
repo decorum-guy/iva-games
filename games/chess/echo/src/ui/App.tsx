@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeCaptures, apply, material, options, origin, resign, start, tokens } from '../core/echo.ts'
 import type { Action, State } from '../core/echo.ts'
@@ -569,16 +570,7 @@ export default function App() {
       <button onClick={() => change('three', false)} aria-pressed={!pref.three}>
         2D
       </button>
-      {pref.three && (
-        <button
-          className="angle"
-          aria-label={t('Сменить наклон доски', 'Change board angle')}
-          title={t('Сменить наклон доски', 'Change board angle')}
-          onClick={() => change('angle', ((pref.angle + 1) % 3) as 0 | 1 | 2)}
-        >
-          {t('Ракурс', 'Tilt')}
-        </button>
-      )}
+      {pref.three && <ChessCameraControl ru={pref.language === 'ru'} />}
       <button
         onClick={() => flip((v) => !v)}
         aria-label={t('Повернуть доску', 'Flip board')}

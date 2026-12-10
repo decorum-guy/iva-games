@@ -1,4 +1,4 @@
-import cover from '@iva-games/game-registry/art/market.webp'
+import cover from '@iva-games/chess-match/art/market.webp'
 import modelUrl from '../art/market-set.glb?url'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope'

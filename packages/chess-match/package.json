@@ -8,7 +8,10 @@
     "./engine": "./src/engine.ts",
     "./client": "./src/App.tsx",
     "./themes": "./src/themes.ts",
-    "./lessons": "./src/lessons.ts"
+    "./lessons": "./src/lessons.ts",
+    "./art/market.webp": "./art/portraits/market.webp",
+    "./art/seam.webp": "./art/portraits/seam.webp",
+    "./art/impostor.webp": "./art/portraits/impostor.webp"
   },
   "dependencies": {
     "@chess-2/engine-sdk": "1.0.0",

@@ -1,6 +1,6 @@
-import exchangeCast from '@iva-games/game-registry/art/market.webp'
-import loomCast from '@iva-games/game-registry/art/seam.webp'
-import theatreCast from '@iva-games/game-registry/art/impostor.webp'
+import exchangeCast from '@iva-games/chess-match/art/market.webp'
+import loomCast from '@iva-games/chess-match/art/seam.webp'
+import theatreCast from '@iva-games/chess-match/art/impostor.webp'
 
 /** Original catalogue illustrations. Each picture shows the variant's actual decision. */
 export function ChessVariantArt({ kind }: { kind: string }) {

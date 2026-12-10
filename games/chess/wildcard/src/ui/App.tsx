@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { WildcardRules, CardCatalogue } from "./Rules";
 import {
@@ -998,6 +999,7 @@ export default function App() {
                 {t("в колоде", "in deck")}
               </span>
             </div>
+            {prefs.view === "3d" && <ChessCameraControl ru={prefs.lang === "ru"} />}
             <button
               className="view-switch"
               onClick={() =>
