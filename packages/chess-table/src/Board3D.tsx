@@ -53,14 +53,17 @@ function texture(props: BoardProps, tile: number) {
     }
     if (cell.tag) {
       ctx.save()
-      ctx.translate(x + (props.flipped ? 30 * factor : tile - 30 * factor), y + (props.flipped ? 30 * factor : tile - 30 * factor))
+      const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
+      const inset = (circle ? 42 : 30) * factor
+      ctx.translate(x + (props.flipped ? inset : tile - inset), y + (props.flipped ? inset : tile - inset))
       if (props.flipped) ctx.rotate(Math.PI)
       if (props.badgeTags) {
-        ctx.beginPath(); ctx.arc(0, 0, 33 * factor, 0, Math.PI * 2)
-        ctx.fillStyle = colors.frame; ctx.fill()
+        ctx.beginPath(); ctx.arc(0, 0, (circle ? 36 : 33) * factor, 0, Math.PI * 2)
+        ctx.fillStyle = circle ? '#897e89' : colors.frame; ctx.fill()
         ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
-        ctx.font = 'bold ' + 52 * factor + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
+        ctx.font = circle ? (56 * factor) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui' : 'bold ' + 52 * factor + 'px system-ui'
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = cell.tag === '⚫' ? '#17151b' : '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
       } else {
         ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
         ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)

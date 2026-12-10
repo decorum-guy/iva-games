@@ -30,7 +30,7 @@ test('plays each lesson, returns to the saved board and finishes a local match',
   await cell(page, 'a8').click()
   await expect(page.getByRole('status')).toContainText('Попробуйте')
   await cell(page, 'e3').click()
-  await expect(cell(page, 'e4')).toHaveAccessibleName(/○, цель/)
+  await expect(cell(page, 'e4')).toHaveAccessibleName(/Светлая клетка, цель/)
   await page.getByRole('button', {name:'Отмена', exact:true}).click()
   await expect(cell(page, 'e4')).not.toHaveAccessibleName(/цель/)
   for (const [index, moves] of [
@@ -91,7 +91,7 @@ test('plays by keyboard, cancels replacement and records a two-player draw', asy
   await page.getByRole('group',{name:'Шахматная доска'}).focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
-  await expect(cell(page,'c3')).toHaveAccessibleName(/◆, цель/)
+  await expect(cell(page,'c3')).toHaveAccessibleName(/Тёмная клетка, цель/)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowUp')

@@ -124,6 +124,9 @@ test('two seats finish by mate, see identical journals, and vote for a rematch c
     await button(b, '2D').click()
     await heading(a, 'Ваш ход')
     await heading(b, 'Ход соперника')
+    await button(b, 'Справочник ходов').tap()
+    const guide = b.getByRole('dialog', { name: 'Справочник ходов' })
+    await expect(guide).toBeVisible()
 
     // With white at the bottom, keyboard navigation begins on a1.
     const board = a.getByRole('group', { name: 'Шахматная доска' })
@@ -131,6 +134,10 @@ test('two seats finish by mate, see identical journals, and vote for a rematch c
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'Enter']) await a.keyboard.press(key)
     await expect(cell(a, 'c3')).toHaveAccessibleName(/цель/)
     for (const key of ['ArrowLeft', 'ArrowUp', 'Enter']) await a.keyboard.press(key)
+    await expect(b.locator('.tf-panel-heading h2')).toHaveText('Ваш ход')
+    await expect(guide).toBeVisible()
+    await guide.getByRole('button', { name: 'Закрыть' }).tap()
+    await expect(b.locator('dialog')).toHaveCount(0)
     await heading(b, 'Ваш ход')
     await move(b, mate[1], undefined, true)
     await heading(a, 'Ваш ход')

@@ -16,7 +16,7 @@ export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, pie
   const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
   return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
-export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
+export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
@@ -38,7 +38,7 @@ export function Board(props: BoardProps) {
     const info = cell.hidden
       ? (ru ? 'туман' : 'fog') + (cell.ghost ? ', ' + (ru ? 'ранее ' : 'last seen ') + pieceLabel(cell.ghost, ru) : '')
       : pieceLabel(cell.piece ?? 0, ru)
-    return [name(at), cell.description ?? info, cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
+    return [name(at), cell.description ?? info, cell.tagLabel ?? cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
   }
   function keyboard(event: KeyboardEvent) {
     const initial = focus ?? order[56]
