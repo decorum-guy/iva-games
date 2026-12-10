@@ -13,7 +13,12 @@ import {ledgerPages} from './ledger.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const supplied = process.argv[2] || join(root, '.qa/portable/A Bell for Two.html');
-const html = await readFile(resolve(supplied));
+const hosted = /^https?:\/\//.test(supplied);
+const html = hosted ? await (async () => {
+  const response = await fetch(supplied);
+  assert.equal(response.status, 200);
+  return Buffer.from(await response.arrayBuffer());
+})() : await readFile(resolve(supplied));
 const sha256 = createHash('sha256').update(html).digest('hex');
 const artifacts = join(root, '.qa/validation', sha256.slice(0, 16));
 await mkdir(artifacts, {recursive:true});
@@ -21,12 +26,12 @@ await mkdir(artifacts, {recursive:true});
 // document; a sibling asset request is an error. Reconnect solely for reloading it.
 const copy = join(artifacts, 'A Bell for Two.html');
 await writeFile(copy, html);
-const server = createServer((req,res) => {
+const server = hosted ? undefined : createServer((req,res) => {
   if(req.url!=='/'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(html);
 });
-server.listen(0,'127.0.0.1'); await once(server,'listening');
-const url = `http://127.0.0.1:${server.address().port}/`;
+if (server) { server.listen(0,'127.0.0.1'); await once(server,'listening'); }
+const url = hosted ? supplied : `http://127.0.0.1:${server.address().port}/`;
 const executablePath = process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
 const browser = await chromium.launch({executablePath, args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 const summary = [];
@@ -38,7 +43,8 @@ async function campaign(lang, ledger, ally, ending, viewport) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => {
     const request = req.url();
-    if (request !== url && !/^(data:|blob:)/.test(request)) external.push(request.slice(0,180));
+    if (/^(data:|blob:)/.test(request)) return;
+    if (hosted ? new URL(request).origin !== new URL(url).origin : request !== url) external.push(request.slice(0,180));
   });
   const button = id => page.locator(`button[data-act="${id}"]`).last();
   const cell = square => page.locator(`[data-cell="${square}"]`);
@@ -85,7 +91,9 @@ async function campaign(lang, ledger, ally, ending, viewport) {
     await expect(page.locator('[data-legal="true"]')).toHaveCount(0);
   }
   async function reloadAndKeepSave() {
-    await context.setOffline(false); await page.reload(); await context.setOffline(true);
+    if (!hosted) await context.setOffline(false);
+    await page.reload();
+    if (!hosted) await context.setOffline(true);
     await expect(button('continue')).toBeVisible();
     await click('new'); await expect(button('overwrite-yes')).toBeVisible();
     await click('close');
@@ -127,8 +135,10 @@ async function campaign(lang, ledger, ally, ending, viewport) {
   }
   try {
     await page.goto(url); await expect(button('new')).toBeVisible();
-    await context.setOffline(true);
-    assert.equal(await page.evaluate(()=>navigator.onLine),false);
+    if (!hosted) {
+      await context.setOffline(true);
+      assert.equal(await page.evaluate(()=>navigator.onLine),false);
+    }
     assert.equal(await button('continue').count(),0,'Fresh profile');
     await click(`lang-${lang}`); await expect(page.locator('html')).toHaveAttribute('lang',lang);
     await checkLayout('menu'); await click('new');
@@ -176,16 +186,48 @@ async function campaign(lang, ledger, ally, ending, viewport) {
     assert.equal(ledgerText.size,0,'The selected entry, its practical use and its return must appear in the story');
     assert.ok(passages>=49 && passages<=51, `Expected 49–51 story pages, saw ${passages}`);
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-    return {lang, ledger, ally, ending, viewport, turns, passages, offline:true, externalRequests:external, pageErrors:errors};
+    return {lang, ledger, ally, ending, viewport, turns, passages, offline:!hosted, externalRequests:external, pageErrors:errors};
   } catch(error) {
     await page.screenshot({path:join(artifacts,`${lang}-failure.png`)});
     throw new Error(`${lang} after ${turns} orders / ${passages} passages: ${error.message}`,{cause:error});
   } finally { await context.close(); }
 }
+async function checkHostedMusic() {
+  const rootUrl = new URL(url);
+  const bare = new URL(rootUrl);
+  bare.pathname = bare.pathname.replace(/\/$/, '');
+  bare.search = '?lang=en';
+  const redirect = await fetch(bare, {redirect:'manual'});
+  assert.equal(redirect.status, 308);
+  assert.equal(new URL(redirect.headers.get('location'), bare).href, rootUrl.href + '?lang=en');
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(new URL('music.html', rootUrl).href);
+    await expect(page.getByRole('heading', {name:'Колокол на двоих'})).toBeVisible();
+    await page.getByRole('button', {name:'English'}).click();
+    const players = page.locator('audio');
+    await expect(players).toHaveCount(4);
+    for (const player of await players.all()) {
+      await player.evaluate(async audio => {
+        audio.muted = true;
+        await audio.play();
+      });
+      await expect.poll(() => player.evaluate(audio => audio.currentTime)).toBeGreaterThan(0);
+      await player.evaluate(audio => audio.pause());
+    }
+    await page.getByRole('link', {name:'Back to the game'}).click();
+    await expect(page.locator('button[data-act="new"]')).toBeVisible();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
 try {
+  if (hosted) await checkHostedMusic();
   for(const plan of [['ru','count','cloth','relay',{width:1280,height:800}],['en','depth','pole','strike',{width:390,height:664}]]) {
     const result=await campaign(...plan); summary.push(result); console.log(JSON.stringify(result));
   }
   await writeFile(join(artifacts,'report.json'),JSON.stringify({sha256,results:summary},null,2)+'\n');
-  console.log(`Portable browser regression passed. SHA-256 ${sha256}`);
-} finally { await browser.close(); server.close(); }
+  console.log(`${hosted ? 'Hosted' : 'Portable'} browser regression passed. SHA-256 ${sha256}`);
+} finally { await browser.close(); server?.close(); }

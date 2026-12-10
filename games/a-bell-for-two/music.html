@@ -4,16 +4,4 @@
 :root{color-scheme:dark;font:100%/1.5 Georgia,serif;background:#14252a;color:#f2e6c9}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 8%,#36474288,transparent 58%)}main{width:min(52rem,calc(100% - 2rem));margin:auto;padding:clamp(2rem,6vw,5rem) 0}nav,article header{display:flex;align-items:center;justify-content:space-between;gap:1em}nav{font:1rem/1.5 system-ui,sans-serif}a,button{color:#edc798}button{background:none;border:1px solid #72807b;font:inherit;cursor:pointer;padding:.25rem .65rem}h1{font-size:clamp(2.4rem,7.5vw,4.7rem);font-weight:normal;line-height:1.04;margin:2.5rem 0 .4rem}main>p{margin:0 0 2.4rem;color:#c5c6b5}article{padding:1rem 0 1.15rem;border-top:1px solid #66746d}h2{font-size:1.25rem;font-weight:normal;margin:0}article a{font:0.9rem/1.4 system-ui,sans-serif}audio{display:block;width:100%;margin-top:.7rem;max-height:2.2rem}a:focus-visible,button:focus-visible{outline:2px solid #e6af69;outline-offset:3px}
 </style></head>
 <body><main><nav><a href="./index.html" id="game">К игре</a><button type="button" id="language" lang="en">English</button></nav><h1 id="title">Колокол на двоих</h1><p id="sub">Оригинальная музыка из игры</p><section id="tracks"></section></main>
-<script>
-const numbers = ['intro','choice','boss','finale'];
-const names = {ru:['Последнее окно','Вес имени','Подо льдом','Другой берег'],en:['The Last Window','The Weight of a Name','Under the Ice','The Other Shore']};
-const section = document.querySelector('#tracks');
-numbers.forEach((slug,i)=>{
- const row=document.createElement('article'),header=document.createElement('header'),h=document.createElement('h2'),download=document.createElement('a'),player=document.createElement('audio');
- player.src='./assets/audio/'+slug+'.mp3';player.controls=true;player.preload='metadata';download.href=player.src;download.download='A Bell for Two - '+names.en[i]+'.mp3';
- player.addEventListener('play',()=>document.querySelectorAll('audio').forEach(other=>{if(other!==player)other.pause()}));header.append(h,download);row.append(header,player);section.append(row);
-});
-function show(lang){document.documentElement.lang=lang;const en=lang==='en';document.title=en?'Music · A Bell for Two':'Музыка · Колокол на двоих';document.querySelector('#game').textContent=en?'Back to the game':'К игре';document.querySelector('#title').textContent=en?'A Bell for Two':'Колокол на двоих';document.querySelector('#sub').textContent=en?'Original game soundtrack':'Оригинальная музыка из игры';const language=document.querySelector('#language');language.textContent=en?'Русский':'English';language.lang=en?'ru':'en';
- document.querySelectorAll('article').forEach((row,i)=>{const label=names[lang][i];row.querySelector('h2').textContent=label;row.querySelector('a').textContent=en?'Download MP3':'Скачать MP3';row.querySelector('a').setAttribute('aria-label',(en?'Download ':'Скачать «')+label+(en?'':'»'));row.querySelector('audio').setAttribute('aria-label',label)});}
-show(new URLSearchParams(location.search).get('lang')==='en'?'en':'ru');document.querySelector('#language').onclick=()=>show(document.documentElement.lang==='ru'?'en':'ru');
-</script></body></html>
+<script src="./music-page.js" defer></script></body></html>

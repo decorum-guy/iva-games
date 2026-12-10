@@ -2,7 +2,7 @@
 
 Одиночная сюжетная шахматная RPG для плейтеста Iva Games. Лида даёт отбой до того, как Дора закончила считать людей у воды. На восьми досках игрок возвращает свет на переправу. Человек, которому достанется язык колокола, в финале сможет ответить своим ходом.
 
-[Играть в браузере](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/) · [Четыре музыкальные пьесы](https://a-bell-for-two-iva.cuddlydart9.chatgpt.site/music.html) · [Скачать переносимую игру](https://raw.githubusercontent.com/decorum-guy/iva-games/8fff5850b3a8c6ba688f6f67ebf83c4831a84b6c/a-bell-for-two-playtest.zip)
+[Играть в браузере](https://iva-games.pro/playtests/a-bell-for-two/) · [Четыре музыкальные пьесы](https://iva-games.pro/playtests/a-bell-for-two/music.html) · [Скачать переносимую игру](https://raw.githubusercontent.com/decorum-guy/iva-games/8fff5850b3a8c6ba688f6f67ebf83c4831a84b6c/a-bell-for-two-playtest.zip)
 
 ## Запуск
 
@@ -27,6 +27,8 @@ npm run package --workspace @iva-games/a-bell-for-two
 Слот версии 1 хранится в localStorage под ключом `iva.aBellForTwo.campaign.v1`. При перезагрузке игра предлагает продолжить с текущей реплики или хода. Открытие новой игры требует подтверждения, если партия ещё идёт. Окно настроек, обучение и повтор встречи сохраняют прогресс кампании. Публичный сайт и автономная копия ведут отдельные слоты в своих браузерных источниках.
 
 ## Проверки и исходники
+
+Портал собирает демо в `/playtests/a-bell-for-two/`. Для проверки обеих кампаний, страницы музыки и возврата в игру передайте полный адрес с завершающим `/` в `node games/a-bell-for-two/qa-browser.mjs`. Без аргумента тот же сценарий проверяет автономный HTML.
 
 ```sh
 npm test --workspace @iva-games/a-bell-for-two
