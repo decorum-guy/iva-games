@@ -98,3 +98,18 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/paradox
       - name: Verify Umbra layers, anchors and guest recovery
         run: npm run test:e2e --workspace @chess-2/umbra
+
+  market-seam-impostor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Play all three tutorials, engine games, hotseat and independent guest rooms
+        run: npx playwright test --config packages/chess-match/playwright.config.ts --workers=1

@@ -48,14 +48,14 @@ export function App({ game }: { game: Game }) {
   const playing = ['online','local','lesson'].includes(page)
   const isLesson = page === 'lesson'
   const state = isLesson ? example : page === 'local' && match ? match.state : preview
-  const viewer = page === 'online' && online ? online.side : page === 'local' && match?.mode === 'engine' ? match.human : actor(state)
+  const viewer = isLesson ? actor(course[exercise].state) : page === 'online' && online ? online.side : page === 'local' && match?.mode === 'engine' ? match.human : actor(state)
   const map = page === 'online' && online ? online.state : view(state, viewer)
   const turn = actor(map), stage = course[exercise], pos = map.position
   const passKey = match?.id + '/' + match?.revision + '/' + viewer
   const covered = page === 'local' && match?.mode === 'hotseat' && game === 'impostor' && !map.result && unlocked !== passKey
   const waiting = page === 'online' && (!online || online.status === 'waiting')
   const live = playing && !waiting && !replace && !resigning && !covered && replay === undefined
-  const active = live && !map.result && (!isLesson || !learned && !done) && viewer === turn && (page !== 'online' || !room.busy && !room.error)
+  const active = live && !map.result && (!isLesson || !learned && !done) && viewer === turn && (page !== 'online' || !room.busy && !['connection','serverError','staleRevision','roomMissing','notYourSeat','protocolMismatch','guestRequired'].includes(room.error))
   const visibleActions = active ? actions(map) : []
   const allowed = isLesson ? visibleActions.filter(a => key(a) === key(stage.action)) : visibleActions
   const choices = allowed.filter(a => a.kind !== 'recruit' && a.from === selected)
@@ -179,7 +179,7 @@ export function App({ game }: { game: Game }) {
     {guestError}{room.error && !online && <button onClick={() => void room.connect(room.direct ?? undefined)}>{t('Подключиться снова','Reconnect')}</button>}{back}</>
   if (playing && !waiting) {
     const selectAgent = recruiting(map)
-    const heading = map.result ? endText(map.result, t) : selectAgent ? t('Выберите агента','Choose your agent')
+    const heading = map.result ? endText(map.result, t) : selectAgent ? (turn === viewer ? t('Выберите агента','Choose your agent') : t('Соперник выбирает агента','Opponent is choosing a recruit'))
       : inCheck(pos, map.special) ? t('Шах','Check') + ' · ' + colorName(turn,t)
       : t('Ход','To move') + ' · ' + colorName(turn,t)
     if (covered) panel = <><h2>{t('Передайте устройство','Pass the device')}</h2><p>{colorName(viewer,t)}</p>

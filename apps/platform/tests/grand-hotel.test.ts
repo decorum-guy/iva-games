@@ -125,8 +125,12 @@ describe('Grand Hotel through the real platform HTTP/WebSocket gateway',()=>{
     }));
     for(const p of peers) p.ws.close();
     await Promise.all(peers.map(p=>p.closed));
-    // Let the gateway finish its queued disconnect hooks before advancing its clock.
-    await new Promise<void>(resolve=>setImmediate(resolve));
+    // Client close can arrive before the gateway has retired every server-side epoch.
+    await vi.waitFor(async () => {
+      await Promise.all(initial.map((seat, i) => expect(
+        f.runtime.liveSnapshot(f.matchId, f.players[i].playerId, seat.epoch)
+      ).rejects.toMatchObject({ code: 'LIVE_SUPERSEDED' })));
+    });
     const paused=await f.runtime.viewForPlayer(f.matchId,f.players[0].playerId);
     f.tick(60_000);
     const stillPaused=await f.runtime.viewForPlayer(f.matchId,f.players[0].playerId);
