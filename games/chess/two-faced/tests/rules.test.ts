@@ -145,24 +145,25 @@ describe('shape and attack geometry', () => {
     expect(moves(s).every(action => Math.abs(s.position.board[action.to]) !== King)).toBe(true)
   })
 
-  it('board and attacks rotate 180 degrees for both armies at start', () => {
+  it('starts the queens on the d-file with forms set by their own squares', () => {
     const start = startPosition()
-    expect(start.board[square('d8')]).toBe(-King)
-    expect(start.board[square('e8')]).toBe(-Queen)
-    expect(isLight(square('e8')) && isLight(square('d1'))).toBe(true)
-    expect(start.board).toEqual(start.board.slice().reverse().map(piece => -piece || 0))
+    expect(start.board[square('d1')]).toBe(Queen)
+    expect(start.board[square('d8')]).toBe(-Queen)
+    expect(start.board[square('e1')]).toBe(King)
+    expect(start.board[square('e8')]).toBe(-King)
+    expect(isLight(square('d1'))).toBe(true)
+    expect(isLight(square('d8'))).toBe(false)
     expect(start.castle).toBe(15)
-    const white = legalMoves(start)
-    const black = legalMoves({ ...start, turn:'black' })
-    for (const action of white) expect(black).toContainEqual({ from:63-action.from, to:63-action.to })
-    expect(black.length).toBe(white.length)
-    expect(white.filter(action => start.board[action.from] === Pawn).every(action => (action.to >> 3) === 2)).toBe(true)
+    expect(valid(create())).toBe(true)
+    expect(legalMoves(start).filter(action => start.board[action.from] === Pawn)
+      .every(action => (action.to >> 3) === 2)).toBe(true)
   })
 })
 
 describe('origin rights and safety in each castle snapshot', () => {
   const data: [Side, string, string, string, string, number][] = [
     ['white','e1','g1','h1','f1',1], ['white','e1','c1','a1','d1',2],
+    ['black','e8','g8','h8','f8',4], ['black','e8','c8','a8','d8',8],
     ['black','d8','f8','h8','e8',4], ['black','d8','b8','a8','c8',8],
   ]
   it.each(data)('%s %s–%s relocates its original rook from %s to %s', (side, from, to, corner, through, right) => {
@@ -178,10 +179,11 @@ describe('origin rights and safety in each castle snapshot', () => {
     const blocked = create(positionFrom({ ...base,[through]:color*Bishop },side,right))
     expect(accepts(blocked,command(from,to))).toBe(false)
   })
-  it.each([['b8','c3','b4'],['f8','e3','f4']])('black d8–%s refuses attacks on origin, transit and destination', (to, intermediateThreat, landingThreat) => {
-    for (const check of ['d4', intermediateThreat, landingThreat]) {
-      const setup = create(positionFrom({ a1: King, d8: -King, a8: -Rook, h8: -Rook, [check]: Knight },'black',12))
-      expect(accepts(setup,command('d8',to))).toBe(false)
+  it.each([['d8','b8','c3','b4'],['d8','f8','e3','f4'],['e8','c8','d4','c3'],['e8','g8','f4','g3']])(
+    'black %s–%s refuses attacks on origin, transit and destination', (from, to, transit, landing) => {
+    for (const check of [from[0] + (from === 'e8' ? '3' : '4'), transit, landing]) {
+      const setup = create(positionFrom({ a1: King, [from]: -King, a8: -Rook, h8: -Rook, [check]: Knight },'black',12))
+      expect(accepts(setup,command(from,to))).toBe(false)
     }
   })
   it('original rook departure or loss expires its corner; a replacement rook never restores it', () => {

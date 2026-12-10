@@ -158,7 +158,7 @@ test('the handheld guide illustrates all twelve forms, both pawn directions and 
   await expect(guide.locator('[data-at=d3]')).toHaveAttribute('data-mark','capture')
   await expect(guide.locator('[data-at=e3]')).toHaveAttribute('data-mark','quiet')
   await guide.locator('summary').filter({hasText:'Castling'}).click()
-  await expect(guide.getByRole('cell',{name:'d8–b8'})).toBeVisible()
+  await expect(guide.getByRole('cell',{name:'e8–c8'})).toBeVisible()
   await expect(guide.getByRole('table').getByRole('row')).toHaveCount(5)
   await guide.getByText('Pawn advances and promotion',{exact:true}).click()
   await expect(guide.getByText(/There is no en passant/)).toBeVisible()

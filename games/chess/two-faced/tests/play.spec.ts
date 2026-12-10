@@ -8,8 +8,8 @@ import { advance, create, moves } from '../src/core/rules'
 import { searchTwoFaced } from '../src/core/engine'
 
 // A cooperative five-ply mate from the published starting position. The
-// knight arriving on d2 becomes a long-range attacker and captures on d6.
-const mate = ['d2c3', 'd7d6', 'b1d2', 'd8d7', 'd2d6']
+// knight arriving on d2 becomes a long-range attacker and takes the queen on d8.
+const mate = ['d2c3', 'd7d6', 'b1d2', 'd6c5', 'd2d8']
 const labels = ['', 'Пешка', 'Конь', 'Слон', 'Ладья', 'Ферзь', 'Король']
 const button = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true })
 const cell = (page: Page, address: string) => page.locator('[data-square="' + address + '"]')

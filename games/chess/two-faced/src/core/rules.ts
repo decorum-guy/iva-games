@@ -109,6 +109,9 @@ export function checked(pos: Position, side: Side = pos.turn): boolean {
 const castles = [
   { king: 4, rook: 7, through: 5, to: 6, right: 1, empty: [5, 6] },
   { king: 4, rook: 0, through: 3, to: 2, right: 2, empty: [1, 2, 3] },
+  { king: 60, rook: 63, through: 61, to: 62, right: 4, empty: [61, 62] },
+  { king: 60, rook: 56, through: 59, to: 58, right: 8, empty: [57, 58, 59] },
+  // Existing saves keep their original king on d8 and its original castle routes.
   { king: 59, rook: 63, through: 60, to: 61, right: 4, empty: [60, 61, 62] },
   { king: 59, rook: 56, through: 58, to: 57, right: 8, empty: [57, 58] },
 ]
@@ -210,12 +213,7 @@ export function positionFrom(pieces: Record<string, number>, turn: Side = 'white
   }
   return { board, turn, castle, ep: -1, quiet: 0 }
 }
-export function startPosition(): Position {
-  const pos = initialPosition()
-  pos.board[59] = -King
-  pos.board[60] = -Queen
-  return pos
-}
+export const startPosition = initialPosition
 export function create(position: Position = startPosition()): State {
   const pos = { ...position, board: position.board.slice() }
   if (!validPosition(pos)) throw new Error('invalidPosition')
@@ -280,8 +278,11 @@ function validPosition(pos: unknown): pos is Position {
     || !boundedInt(pos.quiet, 0, Number.MAX_SAFE_INTEGER)) return false
   const board = pos.board
   if (board.filter(piece => piece === King).length !== 1 || board.filter(piece => piece === -King).length !== 1) return false
-  return castles.every(route => !((pos.castle as number) & route.right) ||
-    (board[route.king] === (route.king === 4 ? King : -King) && board[route.rook] === (route.king === 4 ? Rook : -Rook)))
+  const rights = pos.castle as number
+  return [1, 2, 4, 8].every(right => !(rights & right) || castles.some(route => {
+    const color = right < 4 ? 1 : -1
+    return route.right === right && board[route.king] === color * King && board[route.rook] === color * Rook
+  }))
 }
 const endings: End['reason'][] = ['checkmate', 'stalemate', 'bare-kings', 'repetition', 'quiet', 'resign', 'agreement']
 export function valid(value: unknown): value is State {

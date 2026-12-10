@@ -46,15 +46,17 @@ test('plays each lesson, returns to the saved board and finishes a local match',
   await page.getByRole('button', {name:'Продолжить'}).click()
   await expect(cell(page, 'b3')).toHaveAccessibleName(/Белые, слон/)
   await page.getByRole('button', {name:'Развернуть доску'}).click()
-  for (const action of ['f7f6','c2c3','f8e6','d2e3','c7b6','d1d6','e8h5','e1d2','h5e5','d2c2','e5e3']) {
+  for (const action of ['d8e6','d1c1','e6e3','d2c3','e3c1']) {
     await move(page,action)
   }
   await expect(page.getByRole('heading', {name:'Чёрные победили'})).toBeVisible()
   await expect(page.getByText('Мат.', {exact:true})).toBeVisible()
-  await page.getByText('История · 12').click()
-  await expect(page.locator('.tf-history li')).toHaveCount(12)
+  await page.getByText('История · 6').click()
+  await expect(page.locator('.tf-history li')).toHaveCount(6)
   await page.getByRole('button', {name:'Реванш'}).click()
-  await expect(cell(page, 'd8')).toHaveAccessibleName(/Чёрные, король/)
+  await expect(cell(page, 'd8')).toHaveAccessibleName(/Чёрные, ферзь/)
+  await expect(cell(page, 'd1')).toHaveAccessibleName(/Белые, ферзь/)
+  await expect(cell(page, 'e8')).toHaveAccessibleName(/Чёрные, король/)
   await expect(page.locator('.tf-history')).toHaveCount(0)
 })
 

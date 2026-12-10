@@ -11,7 +11,7 @@ import { theme } from './theme'
 const roles = [Pawn, Knight, Bishop, Rook, Queen, King]
 type Marks = 'both' | 'quiet' | 'capture'
 const castleRoutes = [
-  ['e1–g1', 'h1–f1'], ['e1–c1', 'a1–d1'], ['d8–b8', 'a8–c8'], ['d8–f8', 'h8–e8'],
+  ['e1–g1', 'h1–f1'], ['e1–c1', 'a1–d1'], ['e8–c8', 'a8–d8'], ['e8–g8', 'h8–f8'],
 ]
 export function FormLabel({ light, t }: { light: boolean; t: L10n }) {
   return <><span className="tf-emoji" aria-hidden="true">{formMark(light)}</span> {formName(light, t)}</>
@@ -127,7 +127,7 @@ export function MoveGuide({ initialPiece, initialLight, initialSide, opener, t, 
         <p>{t('Шах даёт фигура, которая уже атакует короля в своей нынешней форме. После вашего хода свой король должен быть в безопасности. Иногда фигура закрывает короля от дальнего удара, и её уход открыл бы шах. Это связка.', 'A piece gives check if its current form attacks the king. Your move must leave your king safe. A piece shielding its king from a sliding attack is pinned if moving away would expose the king.')}</p>
       </details>
       <details className="tf-guide-rule"><summary>{t('Рокировка', 'Castling')}</summary>
-        <p>{t('Белый король начинает на e1, чёрный на d8. Для рокировки король и исходная угловая ладья ещё ни разу не ходили. Между ними все клетки пусты. Король должен быть в безопасности до хода, на проходе и после перестановки ладьи. Превращённая ладья в рокировке не участвует.', 'The white king starts on e1 and the black king on d8. To castle, the king and the original corner rook must never have moved. All intervening squares must be empty. The king must be safe at the start, in transit and after the rook moves. A promoted rook cannot castle.')}</p>
+        <p>{t('В новой партии короли начинают на e1 и e8, ферзи на d1 и d8. В сохранённой партии с королём на d8 действуют прежние рокировки d8–b8 и d8–f8. Для рокировки король и исходная угловая ладья ещё ни разу не ходили. Между ними все клетки пусты. Король должен быть в безопасности до хода, на проходе и после перестановки ладьи. Превращённая ладья в рокировке не участвует.', 'New games place the kings on e1 and e8, and the queens on d1 and d8. Saved games with a king on d8 still use d8–b8 and d8–f8. To castle, the king and the original corner rook must never have moved. All intervening squares must be empty. The king must be safe at the start, in transit and after the rook moves. A promoted rook cannot castle.')}</p>
         <table><thead><tr><th>{t('Сторона', 'Side')}</th><th>{t('Король', 'King')}</th><th>{t('Ладья', 'Rook')}</th></tr></thead>
           <tbody>{castleRoutes.map(([king, rook], index) => <tr key={king}><td>{index < 2 ? t('Белые', 'White') : t('Чёрные', 'Black')}</td><td>{king}</td><td>{rook}</td></tr>)}</tbody>
         </table>
