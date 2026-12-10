@@ -8,8 +8,8 @@ import { advance, create, moves } from '../src/core/rules'
 import { searchTwoFaced } from '../src/core/engine'
 
 // A cooperative five-ply mate from the published starting position. The
-// knight arriving on d2 becomes a long-range attacker and captures on d6.
-const mate = ['d2c3', 'd7d6', 'b1d2', 'd8d7', 'd2d6']
+// knight arriving on d2 becomes a long-range attacker and takes the queen on d8.
+const mate = ['d2c3', 'd7d6', 'b1d2', 'd6c5', 'd2d8']
 const labels = ['', 'Пешка', 'Конь', 'Слон', 'Ладья', 'Ферзь', 'Король']
 const button = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true })
 const cell = (page: Page, address: string) => page.locator('[data-square="' + address + '"]')
@@ -125,6 +125,16 @@ test('two seats finish by mate, see identical journals, and vote for a rematch c
     await button(b, '2D').click()
     await heading(a, 'Ваш ход')
     await heading(b, 'Ход соперника')
+    await cell(b, 'b1').tap()
+    const card = b.getByRole('region', {name:'Ходы фигуры'})
+    await expect(card).toContainText('Конь · b1')
+    await expect(card).toContainText('Белые · ⚪')
+    await expect(card.locator('[data-at]').first()).toHaveAttribute('data-at','h1')
+    await expect(b.locator('.ct-target, .ct-capture')).toHaveCount(0)
+    await button(b, 'Справочник ходов').tap()
+    const guide = b.getByRole('dialog', { name: 'Справочник ходов' })
+    await expect(guide).toBeVisible()
+    await expect(guide.getByRole('button', {name:'Конь',exact:true})).toHaveAttribute('aria-pressed','true')
 
     // With white at the bottom, keyboard navigation begins on a1.
     const board = a.getByRole('group', { name: 'Шахматная доска' })
@@ -132,6 +142,10 @@ test('two seats finish by mate, see identical journals, and vote for a rematch c
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'Enter']) await a.keyboard.press(key)
     await expect(cell(a, 'c3')).toHaveAccessibleName(/цель/)
     for (const key of ['ArrowLeft', 'ArrowUp', 'Enter']) await a.keyboard.press(key)
+    await expect(b.locator('.tf-panel-heading h2')).toHaveText('Ваш ход')
+    await expect(guide).toBeVisible()
+    await guide.getByRole('button', { name: 'Закрыть' }).tap()
+    await expect(b.locator('dialog')).toHaveCount(0)
     await heading(b, 'Ваш ход')
     await move(b, mate[1], undefined, true)
     await heading(a, 'Ваш ход')

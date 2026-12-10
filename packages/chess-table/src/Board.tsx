@@ -16,7 +16,7 @@ export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, pie
   const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
   return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
-export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
+export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
@@ -26,19 +26,22 @@ export type BoardProps = {
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean
   danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
+  onInspect?(at: number | undefined, pin?: boolean): void
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
   const { cells, ru, flipped, three, onPick, targets } = props
   const stage = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<number>()
+  const touch = useRef<{ id: number; time: number; x: number; y: number } | undefined>(undefined)
+  const held = useRef(false)
   const order = Array.from({ length: 64 }, (_, i) => flipped ? i ^ 7 : i ^ 56)
   function label(at: number) {
     const cell = cells[at]
     const info = cell.hidden
       ? (ru ? 'туман' : 'fog') + (cell.ghost ? ', ' + (ru ? 'ранее ' : 'last seen ') + pieceLabel(cell.ghost, ru) : '')
       : pieceLabel(cell.piece ?? 0, ru)
-    return [name(at), cell.description ?? info, cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
+    return [name(at), cell.description ?? info, cell.tagLabel ?? cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
   }
   function keyboard(event: KeyboardEvent) {
     const initial = focus ?? order[56]
@@ -49,24 +52,48 @@ export function Board(props: BoardProps) {
       event.preventDefault()
       const x = Math.max(0, Math.min(7, file(initial) + dx * direction))
       const y = Math.max(0, Math.min(7, rank(initial) + dy * direction))
-      setFocus(y * 8 + x)
+      const next = y * 8 + x
+      setFocus(next)
+      props.onInspect?.(next)
     } else if (['Enter', ' '].includes(event.key)) {
       event.preventDefault()
       onPick(initial)
     }
   }
+  function pointerPick(at: number) {
+    if (held.current) return
+    onPick(at)
+  }
   const flat = <FlatBoard {...props} order={order} focus={focus} label={label} onPick={at => {
     if (three) stage.current?.focus({ preventScroll: true })
     setFocus(undefined)
-    onPick(at)
+    pointerPick(at)
   }} />
   return <div ref={stage} className={'ct-stage' + (three ? ' ct-spatial' : '')} role="group" tabIndex={0}
     aria-label={ru ? 'Шахматная доска' : 'Chessboard'} onKeyDown={keyboard}
-    onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) setFocus(order[56]) }}
+    onFocus={event => {
+      if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) {
+        setFocus(order[56])
+        props.onInspect?.(order[56])
+      }
+    }}
+    onPointerDownCapture={props.onInspect && (event => {
+      held.current = false
+      touch.current = event.pointerType === 'touch' ? { id: event.pointerId, time: event.timeStamp, x: event.clientX, y: event.clientY } : undefined
+    })}
+    onPointerUpCapture={props.onInspect && (event => {
+      const start = touch.current
+      if (start?.id === event.pointerId) {
+        held.current = event.timeStamp - start.time >= 450 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
+      }
+      touch.current = undefined
+    })}
+    onPointerCancelCapture={props.onInspect && (() => { touch.current = undefined; held.current = true })}
+    onContextMenu={props.onInspect && (event => { if (touch.current) event.preventDefault() })}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(undefined) }}>
     {three
       ? <Suspense fallback={flat}>
-        <Spatial {...props} focus={focus} />
+        <Spatial {...props} focus={focus} onPick={pointerPick}/>
       </Suspense>
       : flat}
     {focus !== undefined && <span className="ct-sr" aria-live="polite">{label(focus)}</span>}
@@ -100,6 +127,9 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           danger?.includes(at) ? 'ct-danger' : '', cell.fragment ? 'ct-fragment' : '',
           cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
         ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
+          onPointerEnter={props.onInspect && (event => { if (event.pointerType !== 'touch' && !event.buttons) props.onInspect?.(at) })}
+          onPointerDown={props.onInspect && (event => { if (event.pointerType === 'touch') props.onInspect?.(at, true) })}
+          onFocus={props.onInspect && (() => props.onInspect?.(at))}
           onClick={() => onPick(at)}>
           {cell.piece ? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
           {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}

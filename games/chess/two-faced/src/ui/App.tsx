@@ -1,6 +1,7 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { King, name, opposite, sign } from '@chess-2/engine-sdk/geometry'
+import type { MouseEvent } from 'react'
+import { King, Pawn, name, opposite, sign } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl } from '@iva-games/chess-table/board'
 import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, TableIcon, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
@@ -9,7 +10,9 @@ import { invite, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { checked, create, isLight, moves, play, reach, valid } from '../core/rules'
 import type { Command } from '../core/rules'
-import { endText, entryText, formText, pieceName } from './description'
+import { endText, entryText, formMark, formName, formText, mateExplanation, noMoveReason, pieceName } from './description'
+import { MoveGuide, PieceInspector } from './MoveGuide'
+import type { PieceInspection } from './MoveGuide'
 import { advanceLesson, lessonView, startExercise } from './lesson'
 import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
@@ -32,6 +35,8 @@ export function App() {
   const [preview, setPreview] = useState<Move>()
   const [invalid, setInvalid] = useState(false)
   const [rotate, setRotate] = useState(false)
+  const [guide, setGuide] = useState<{ piece: number; light: boolean; side: Side; opener: HTMLButtonElement }>()
+  const inspection = useRef<PieceInspection>(null)
   const joined = useRef<string | undefined>(undefined)
   const session = online.snapshot
   const roomReady = !!session && session.roomId === online.seat?.roomId
@@ -56,6 +61,7 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
+    inspection.current?.show(undefined, true)
     setSelected(undefined); setPromotion(undefined); setPreview(undefined); setInspect(false); setInvalid(false)
   }
   function visit(next: Page) {
@@ -98,7 +104,7 @@ export function App() {
   }, [soundKey, state.ply, !!end])
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { clearSelection(); setConfirm(undefined) }
+      if (event.key === 'Escape' && !(event.target instanceof Element && event.target.closest('dialog[open]'))) { clearSelection(); setConfirm(undefined) }
     }
     document.addEventListener('keydown', cancel)
     return () => document.removeEventListener('keydown', cancel)
@@ -113,10 +119,14 @@ export function App() {
     if (inspect && preview !== move) { setPreview(move); setPromotion(undefined); return }
     submit({ kind: 'move', move })
   }
+  function examine(at: number | undefined, pin = false) {
+    if (!guide && !confirm) inspection.current?.show(at !== undefined && board[at] ? at : undefined, pin)
+  }
   function pick(at: number) {
+    examine(at, true)
     if (!canAct || (page === 'lesson' && exercise.done)) return
     unlockSound(pref.sound); setInvalid(false)
-    if (selected === at) { clearSelection(); return }
+    if (selected === at) { clearSelection(); examine(at, true); return }
     if (promotion) return
     if (targets.includes(at)) {
       const match = choices.filter(m => m.to === at)
@@ -124,7 +134,7 @@ export function App() {
       else chooseMove(match[0])
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || exercise.from === at)) {
       setSelected(at); setPreview(undefined)
-    } else {
+    } else if (!board[at] || board[at] * sign(actor) > 0) {
       setInvalid(true)
     }
   }
@@ -132,7 +142,8 @@ export function App() {
   const highlight = preview && previewPosition ? reach(previewPosition.board, preview.to)
     : page === 'lesson' && !exercise.done ? (selected === undefined ? [exercise.from!] : [exercise.to!]) : []
   const cells = board.map((piece, at) => ({
-    piece, tag: targets.includes(at) ? isLight(at) ? '○' : '◆' : undefined,
+    piece, tag: targets.includes(at) ? formMark(isLight(at)) : undefined,
+    tagLabel: targets.includes(at) ? formName(isLight(at), t) : undefined,
   }))
   const motion = last ? [last.move] : []
   if (last && Math.abs(last.piece) === King && Math.abs(last.move.from - last.move.to) === 2) {
@@ -148,12 +159,18 @@ export function App() {
   const playerName = (side: Side) => page === 'online' && roomReady ? session.players[side]?.name ?? label(side)
     : page === 'local' && local.game?.mode === 'engine' ? (side === actor ? t('Вы', 'You') : t('Движок', 'Engine') + ' ' + local.game.level)
     : label(side)
-  const formLegend = <div className="tf-form-key">{t('○ светлая · ◆ тёмная', '○ light · ◆ dark')}</div>
-  const formGuide = selected === undefined ? null : <div className="tf-forms">
-    <strong>{pieceName(board[selected], t)} · {name(selected)} <span aria-label={isLight(selected) ? t('Светлая форма', 'Light form') : t('Тёмная форма', 'Dark form')}>{isLight(selected) ? '○' : '◆'}</span></strong>
-    <div><b>○</b> {formText(board[selected], true, t)}</div>
-    <div><b>◆</b> {formText(board[selected], false, t)}</div>
+  function openGuide(event: MouseEvent<HTMLButtonElement>) {
+    const opener = event.currentTarget
+    const at = inspection.current?.square() ?? selected
+    setGuide(at === undefined || !board[at] ? { piece: Pawn, light: true, side: actor, opener }
+      : { piece: Math.abs(board[at]), light: isLight(at), side: board[at] > 0 ? 'white' : 'black', opener })
+  }
+  const guideButton = <button type="button" className="tf-guide-link" onClick={openGuide}>{t('Справочник ходов', 'Move guide')}</button>
+  const formLegend = <div className="tf-form-key">
+    <span><span className="tf-emoji" aria-hidden="true">{formMark(true)}</span> {t('светлая', 'light')}</span>
+    <span><span className="tf-emoji" aria-hidden="true">{formMark(false)}</span> {t('тёмная', 'dark')}</span>
   </div>
+  const formGuide = <PieceInspector ref={inspection} board={board} flipped={flipped} t={t}/>
   function menu() {
     return <>
       <h1>{t('Двуликие', 'Two-Faced')}</h1>
@@ -167,20 +184,7 @@ export function App() {
         {local.game && (local.game.state.end || resume === 'online') && <button onClick={() => visit('local')}>{local.game.state.end ? t('Последняя партия', 'Last game') : t('К игре на устройстве', 'Open local game')}</button>}
         {hasOnline && resume !== 'online' && <button onClick={() => visit('online')}>{t('Вернуться в онлайн-комнату', 'Return to online room')}</button>}
       </div>
-      <button className="ct-text" onClick={() => visit('help')}>{t('Правила', 'Rules')}</button>
-    </>
-  }
-  function help() {
-    return <>
-      <h2>{t('Правила', 'Rules')}</h2>
-      <p>{t('Ход выбирают по форме на исходной клетке. После хода фигура атакует из формы клетки назначения. Выигрывает тот, кто поставил мат.', 'Move using the form of the starting square. From its destination the piece attacks using its new form. Checkmate wins.')}</p>
-      {Array.from({ length: 6 }, (_, index) => <details className="ct-details" key={index}>
-        <summary>{pieceName(index + 1, t)}</summary><p>○ {formText(index + 1, true, t)}<br/>◆ {formText(index + 1, false, t)}</p>
-      </details>)}
-      <p>{t('Чёрные начинают с королём на d8 и ферзём на e8. Пешки ходят на одну клетку. На последней горизонтали выберите ферзя, ладью, слона или коня.', 'Black starts with the king on d8 and queen on e8. Pawns move one square. On the last rank, choose a queen, rook, bishop or knight.')}</p>
-      <p>{t('При рокировке король, сохранивший право с угловой ладьёй, проходит две клетки. Путь между фигурами свободен, а клетки начала, прохода и финиша короля безопасны. У чёрных король идёт с d8 на b8 или f8.', 'To castle, the unmoved king takes two steps toward its eligible corner rook. Squares between them must be clear and the king must be safe before, during and after the move. Black castles from d8 to b8 or f8.')}</p>
-      <p>{t('Пат, два короля, третье повторение или сто полуходов без хода пешкой и взятия дают ничью. Участники могут договориться о ничьей или сдаться.', 'Stalemate, two bare kings, the third repetition or one hundred plies without a pawn move or capture draw the game. Players may agree a draw or resign.')}</p>
-      {back}
+      <button className="ct-text" onClick={openGuide}>{t('Правила', 'Rules')}</button>
     </>
   }
   function matchPanel() {
@@ -190,10 +194,20 @@ export function App() {
       : actor === position.turn ? t('Ваш ход', 'Your move') : t('Ход соперника', 'Opponent’s move')
     const drawActor = hotseat && state.drawOffer ? opposite(state.drawOffer) : actor
     const actionDisabled = page === 'online' && (online.busy || online.error === 'connection')
+    const mate = end?.reason === 'checkmate' ? mateExplanation(position, t) : undefined
     return <>
-      <h2>{title}</h2>
+      <div className="tf-panel-heading"><h2>{title}</h2>{guideButton}</div>
       {end ? <>
         <p>{endText(end, t)}</p>
+        {formGuide}
+        {mate && <details className="ct-details tf-mate">
+          <summary>{t('Почему мат?', 'Why is it checkmate?')}</summary>
+          <p>{mate.intro}</p>
+          <ul>{mate.checking.map(text => <li key={text}>{text}</li>)}</ul>
+          {mate.threats.map(({ pieces, squares }) => <p key={pieces}><b>{squares.join(', ')}</b> — {t('под ударом', 'attacked by')} ({pieces}).</p>)}
+          {!!mate.blocked.length && <p><b>{mate.blocked.join(', ')}</b> — {t('заняты своими фигурами.', 'occupied by friendly pieces.')}</p>}
+          <p>{t('У других фигур тоже нет хода, который снимет шах.', 'No move by another piece can resolve the check either.')}</p>
+        </details>}
         <div className="ct-menu">
           {page === 'online' ? <button className="ct-primary" disabled={actionDisabled || session?.rematch?.includes(actor)} onClick={() => void online.submit({ kind: 'rematch' })}>
             {session?.rematch?.includes(actor) ? t('Ждём соперника', 'Waiting for opponent') : t('Реванш', 'Rematch')}
@@ -205,7 +219,7 @@ export function App() {
         {canAct && !promotion && <p className="tf-hint">{preview ? name(preview.to) + ' · ' + pieceName(preview.promotion ?? board[preview.from], t)
           + ' · ' + formText(preview.promotion ?? board[preview.from], isLight(preview.to), t)
           : selected !== undefined ? targets.length ? t('Выберите цель. Метка показывает будущую форму.', 'Choose a destination. Its mark shows the next form.')
-          : t('У этой фигуры нет законного хода.', 'This piece has no legal move.') : t('Выберите фигуру.', 'Choose a piece.')}</p>}
+          : noMoveReason(position, selected, t) : t('Выберите фигуру.', 'Choose a piece.')}</p>}
         {formGuide}
         {promotion && <div className="ct-promotion" aria-label={t('Превращение', 'Promotion')}>
           {promotion.map(move => <button key={move.promotion} aria-label={pieceName(move.promotion!, t)}
@@ -214,7 +228,7 @@ export function App() {
         </div>}
         {selected !== undefined && <div className="ct-actions">
           {preview ? <button className="ct-primary" onClick={() => submit({kind: 'move', move: preview})}>{t('Сыграть', 'Play')} {name(preview.to)}</button>
-            : !promotion && <button aria-pressed={inspect} onClick={() => { setInspect(!inspect); setInvalid(false) }}>
+            : !promotion && targets.length > 0 && <button aria-pressed={inspect} onClick={() => { setInspect(!inspect); setInvalid(false) }}>
               {inspect ? t('Выйти из просмотра', 'Exit preview') : t('Посмотреть будущий удар', 'Preview next attack')}</button>}
           <button onClick={clearSelection}>{t('Отмена', 'Cancel')}</button>
         </div>}
@@ -241,7 +255,6 @@ export function App() {
   let panel
   switch (page) {
     case 'menu': panel = menu(); break
-    case 'help': panel = help(); break
     case 'new': panel = <>
       <h2>{t('Новая партия', 'New game')}</h2><BotOptions t={t} pref={pref} change={change}/>
       <div className="ct-menu"><button className="ct-primary" onClick={() => enter('engine')}>{t('Начать партию', 'Start game')}</button></div>{back}
@@ -263,7 +276,7 @@ export function App() {
       <div>{back}</div>
     </>; break
     case 'lesson': panel = <>
-      <h2>{exercise.title}</h2><p aria-live="polite">{exercise.text}</p>
+      <div className="tf-panel-heading"><h2>{exercise.title}</h2>{guideButton}</div><p aria-live="polite">{exercise.text}</p>
       {formGuide}
       {selected !== undefined && <button className="ct-text" onClick={clearSelection}>{t('Отмена', 'Cancel')}</button>}
       {exercise.done && <button className="ct-primary" onClick={() => {
@@ -302,12 +315,15 @@ export function App() {
       {active && formLegend}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} badgeTags
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
-      marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}
+      marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onInspect={examine} onFail={() => change('three', false)}/>}
     panel={<>{!local.saved && <p role="alert">{t('Не удалось сохранить партию в этом браузере.', 'This browser could not save the game.')}</p>}
       {panel}{invalid && <p role="status">{page === 'lesson' ? t('Попробуйте указанный в этюде ход.', 'Try the move in the exercise.')
-        : t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}</>}
+        : t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}
+      {!confirm && (!active || (page === 'online' && (!roomReady || session.status === 'waiting'))) && formGuide}
+      {guide && <MoveGuide initialPiece={guide.piece} initialLight={guide.light} initialSide={guide.side} opener={guide.opener} t={t} onDismiss={() => setGuide(undefined)}/>}
+    </>}
   />
 }
