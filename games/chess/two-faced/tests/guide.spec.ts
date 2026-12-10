@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { Bishop, King, Knight, Pawn, Queen, Rook } from '@chess-2/engine-sdk/geometry'
+import { Bishop, King, Knight, Pawn, Queen, Rook, square } from '@chess-2/engine-sdk/geometry'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { OrthographicCamera, Vector3 } from 'three'
 import { checked, create, legalMoves, positionFrom } from '../src/core/rules'
 
 const shared = {
@@ -55,6 +57,81 @@ test('the dark queen on e3 accounts for every neighbouring king square at mate',
   await page.getByRole('button', { name: 'English' }).click()
   await expect(detail).toContainText('The king on e1 is in check')
   await expect(detail).toContainText('occupied by friendly pieces')
+  await page.locator('[data-square=e3]').click()
+  await expect(page.getByRole('region', {name:'Piece moves'})).toContainText('Black · ⚫ Dark square')
+  await expect(page.locator('.ct-target, .ct-capture')).toHaveCount(0)
+})
+test('pointing and keyboard focus inspect either army without changing the saved move or selection', async ({ page }) => {
+  await openSaved(page, pinned)
+  const saved = () => page.evaluate(() => localStorage.getItem('iva-table.two-faced.local.v1'))
+  const before = await saved()
+  const card = page.getByRole('region', {name:'Ходы фигуры'})
+  await page.locator('[data-square=e1]').click()
+  const legal = await page.locator('.ct-target, .ct-capture').count()
+  expect(legal).toBeGreaterThan(0)
+  await page.locator('[data-square=c3]').hover()
+  await expect(card).toContainText('Конь · c3')
+  await page.locator('[data-square=e8]').hover()
+  await expect(card).toContainText('Ферзь · e8')
+  await expect(card).toContainText('Чёрные · ⚪ Светлая клетка')
+  await expect(card.locator('.origin img')).toHaveAttribute('src', /b-queen\.webp/)
+  await expect(card.locator('[data-at=e1]')).toHaveAttribute('data-mark', 'both')
+  await page.locator('[data-square=a7]').click()
+  await expect(card).toContainText('Пешка · a7')
+  await expect(card.locator('[data-at=a6]')).toHaveAttribute('data-mark','capture')
+  await expect(card.locator('[data-at=b6]')).toHaveAttribute('data-mark','quiet')
+  await expect(page.locator('[data-square=e1]')).toHaveClass(/ct-selected/)
+  await expect(page.locator('.ct-target, .ct-capture')).toHaveCount(legal)
+  await page.getByRole('button', {name:'Развернуть доску'}).click()
+  await expect(card.locator('[data-at]').first()).toHaveAttribute('data-at','h1')
+  const stage = page.getByRole('group', {name:'Шахматная доска'})
+  await stage.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(card).toContainText('Ладья · g8')
+  expect(await saved()).toBe(before)
+})
+test('the 3D pointer picks the sculpture above the board as well as a piece on its square', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await openSaved(page, pinned)
+  await page.getByRole('button', {name:'3D',exact:true}).click()
+  const canvas = page.locator('[data-ready=true] canvas')
+  await expect(canvas).toBeVisible({timeout:45_000})
+  await page.getByRole('combobox', {name:'Ракурс доски'}).selectOption('front')
+  const box = (await canvas.boundingBox())!
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height, 'front')
+  for (const [address, height, title] of [['c3', .18, 'Конь · c3'], ['e8', .83, 'Ферзь · e8']] as const) {
+    const at = square(address)
+    const point = new Vector3(at % 8 - 3.5, height, 3.5 - Math.floor(at / 8)).project(camera)
+    await page.mouse.move(box.x + (1 + point.x) * box.width / 2, box.y + (1 - point.y) * box.height / 2)
+    await expect(page.getByRole('region', {name:'Ходы фигуры'})).toContainText(title)
+  }
+  await expect(page.getByRole('button', {name:'Отмена',exact:true})).toHaveCount(0)
+})
+test('holding a capturable enemy on a phone inspects it; a subsequent tap captures it once', async ({ browser, baseURL }) => {
+  const phone = await browser.newContext({baseURL, viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true})
+  try {
+    const page = await phone.newPage()
+    await page.goto('/two-faced/')
+    await page.getByRole('button', {name:'2D',exact:true}).tap()
+    await page.getByRole('button', {name:'Обучение',exact:true}).tap()
+    await page.locator('[data-square=e3]').tap()
+    const enemy = page.locator('[data-square=e4]')
+    await expect(enemy).toHaveAccessibleName(/цель/)
+    const box = (await enemy.boundingBox())!
+    const touch = await phone.newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', {type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
+    const card = page.getByRole('region', {name:'Ходы фигуры'})
+    await expect(card).toContainText('Пешка · e4')
+    await expect(card).toContainText('Чёрные · ⚪')
+    await page.waitForTimeout(550) // Hold beyond the board's long-press gesture.
+    await touch.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]})
+    await expect(enemy).toHaveAccessibleName(/Чёрные, пешка.*цель/)
+    await expect(page.locator('[data-square=e3]')).toHaveClass(/ct-selected/)
+    await enemy.tap()
+    await expect(enemy).toHaveAccessibleName(/Белые, пешка/)
+    await expect(page.getByText(/Сделайте ответ чёрных g8–h8/)).toBeVisible()
+  } finally { await phone.close() }
 })
 test('the handheld guide illustrates all twelve forms, both pawn directions and the four castles', async ({ page }) => {
   await page.setViewportSize({width: 320,height: 650})

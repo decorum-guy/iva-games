@@ -10,7 +10,8 @@ import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { checked, create, isLight, moves, play, reach, valid } from '../core/rules'
 import type { Command } from '../core/rules'
 import { endText, entryText, formMark, formName, formText, mateExplanation, noMoveReason, pieceName } from './description'
-import { FormLabel, MoveGuide } from './MoveGuide'
+import { MoveGuide, PieceInspector } from './MoveGuide'
+import type { PieceInspection } from './MoveGuide'
 import { advanceLesson, lessonView, startExercise } from './lesson'
 import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
@@ -34,6 +35,7 @@ export function App() {
   const [invalid, setInvalid] = useState(false)
   const [rotate, setRotate] = useState(false)
   const [guide, setGuide] = useState<{ piece: number; light: boolean; side: Side; opener: HTMLButtonElement }>()
+  const inspection = useRef<PieceInspection>(null)
   const joined = useRef<string | undefined>(undefined)
   const session = online.snapshot
   const roomReady = !!session && session.roomId === online.seat?.roomId
@@ -58,6 +60,7 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
+    inspection.current?.show(undefined, true)
     setSelected(undefined); setPromotion(undefined); setPreview(undefined); setInspect(false); setInvalid(false)
   }
   function visit(next: Page) {
@@ -115,10 +118,14 @@ export function App() {
     if (inspect && preview !== move) { setPreview(move); setPromotion(undefined); return }
     submit({ kind: 'move', move })
   }
+  function examine(at: number | undefined, pin = false) {
+    if (!guide && !confirm) inspection.current?.show(at !== undefined && board[at] ? at : undefined, pin)
+  }
   function pick(at: number) {
+    examine(at, true)
     if (!canAct || (page === 'lesson' && exercise.done)) return
     unlockSound(pref.sound); setInvalid(false)
-    if (selected === at) { clearSelection(); return }
+    if (selected === at) { clearSelection(); examine(at, true); return }
     if (promotion) return
     if (targets.includes(at)) {
       const match = choices.filter(m => m.to === at)
@@ -126,7 +133,7 @@ export function App() {
       else chooseMove(match[0])
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || exercise.from === at)) {
       setSelected(at); setPreview(undefined)
-    } else {
+    } else if (!board[at] || board[at] * sign(actor) > 0) {
       setInvalid(true)
     }
   }
@@ -153,18 +160,16 @@ export function App() {
     : label(side)
   function openGuide(event: MouseEvent<HTMLButtonElement>) {
     const opener = event.currentTarget
-    setGuide(selected === undefined ? { piece: Pawn, light: true, side: actor, opener }
-      : { piece: Math.abs(board[selected]), light: isLight(selected), side: board[selected] > 0 ? 'white' : 'black', opener })
+    const at = inspection.current?.square() ?? selected
+    setGuide(at === undefined || !board[at] ? { piece: Pawn, light: true, side: actor, opener }
+      : { piece: Math.abs(board[at]), light: isLight(at), side: board[at] > 0 ? 'white' : 'black', opener })
   }
   const guideButton = <button type="button" className="tf-guide-link" onClick={openGuide}>{t('Справочник ходов', 'Move guide')}</button>
   const formLegend = <div className="tf-form-key">
     <span><span className="tf-emoji" aria-hidden="true">{formMark(true)}</span> {t('светлая', 'light')}</span>
     <span><span className="tf-emoji" aria-hidden="true">{formMark(false)}</span> {t('тёмная', 'dark')}</span>
   </div>
-  const formGuide = selected === undefined ? null : <div className="tf-forms tf-selected-form">
-    <div><strong>{pieceName(board[selected], t)} · {name(selected)}</strong> <span><FormLabel light={isLight(selected)} t={t}/></span></div>
-    <p>{formText(board[selected], isLight(selected), t)}</p>
-  </div>
+  const formGuide = <PieceInspector ref={inspection} board={board} flipped={flipped} t={t}/>
   function menu() {
     return <>
       <h1>{t('Двуликие', 'Two-Faced')}</h1>
@@ -193,6 +198,7 @@ export function App() {
       <div className="tf-panel-heading"><h2>{title}</h2>{guideButton}</div>
       {end ? <>
         <p>{endText(end, t)}</p>
+        {formGuide}
         {mate && <details className="ct-details tf-mate">
           <summary>{t('Почему мат?', 'Why is it checkmate?')}</summary>
           <p>{mate.intro}</p>
@@ -311,10 +317,11 @@ export function App() {
     board={<Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} badgeTags
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
-      marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}
+      marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onInspect={examine} onFail={() => change('three', false)}/>}
     panel={<>{!local.saved && <p role="alert">{t('Не удалось сохранить партию в этом браузере.', 'This browser could not save the game.')}</p>}
       {panel}{invalid && <p role="status">{page === 'lesson' ? t('Попробуйте указанный в этюде ход.', 'Try the move in the exercise.')
         : t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}
+      {!confirm && (!active || (page === 'online' && (!roomReady || session.status === 'waiting'))) && formGuide}
       {guide && <MoveGuide initialPiece={guide.piece} initialLight={guide.light} initialSide={guide.side} opener={guide.opener} t={t} onDismiss={() => setGuide(undefined)}/>}
     </>}
   />

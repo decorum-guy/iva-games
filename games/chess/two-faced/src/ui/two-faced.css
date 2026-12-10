@@ -35,10 +35,20 @@
   min-height: 44px; padding: 2px 0; border: 0; background: transparent;
   color: #eccf9e; font-size: .82rem; text-decoration: underline; text-underline-offset: .25em;
 }
-.two-faced .tf-selected-form { border-block: 1px solid var(--ct-line); padding: .65rem 0; margin: .55rem 0; }
-.two-faced .tf-selected-form > div { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; }
-.two-faced .tf-selected-form > div > span { color: var(--ct-muted); font-size: .82rem; }
-.two-faced .tf-selected-form p { margin: .3rem 0 0; }
+.two-faced .tf-selected-form {
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+  gap: .4rem .8rem; align-items: start; border-block: 1px solid var(--ct-line); padding: .7rem 0; margin: .55rem 0;
+}
+.two-faced .tf-piece-copy { grid-area: 1 / 2; display: grid; gap: .2rem; }
+.two-faced .tf-piece-copy > strong { font-size: 1rem; }
+.two-faced .tf-piece-copy > span, .two-faced .tf-piece-copy small { color: var(--ct-muted); font-size: .76rem; }
+.two-faced .tf-piece-copy p { margin: .15rem 0; font-size: .86rem; line-height: 1.36; color: var(--ct-ink); }
+.two-faced .tf-selected-form .tf-example { display: contents; }
+.two-faced .tf-selected-form .tf-diagram { grid-area: 1 / 1; width: 100%; padding: 2px; box-sizing: border-box; }
+.two-faced .tf-selected-form figcaption { grid-column: 1 / -1; margin: 0; font-size: .73rem; }
+.two-faced .tf-selected-form .tf-diagram-cell small { font-size: .44rem; }
+.two-faced .tf-selected-form .tf-diagram-cell .tf-dot { width: .43rem; height: .43rem; }
+.two-faced .ct-stage { -webkit-touch-callout: none; user-select: none; }
 .two-faced .tf-mate ul { margin: .4rem 0; padding-inline-start: 1.3rem; }
 
 .two-faced .tf-guide {
@@ -101,6 +111,7 @@
 .two-faced .tf-guide-rule th, .two-faced .tf-guide-rule td { padding: .32rem .2rem; text-align: start; border-bottom: 1px solid var(--ct-line); }
 @media (max-width:740px) and (orientation:portrait) {
   .two-faced .ct-panel { border-radius: 0; box-shadow: none; border-top: 1px solid var(--ct-line); }
+  .two-faced .tf-selected-form { grid-template-columns: minmax(6.6rem,min(34vw,9rem)) minmax(0,1fr); margin: .25rem 0; padding: .45rem 0; }
 }
 @media (max-width:560px) {
   .two-faced .tf-guide { width: calc(100vw - 12px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 4px 14px; }

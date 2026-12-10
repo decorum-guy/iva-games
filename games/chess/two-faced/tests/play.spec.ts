@@ -124,9 +124,16 @@ test('two seats finish by mate, see identical journals, and vote for a rematch c
     await button(b, '2D').click()
     await heading(a, 'Ваш ход')
     await heading(b, 'Ход соперника')
+    await cell(b, 'b1').tap()
+    const card = b.getByRole('region', {name:'Ходы фигуры'})
+    await expect(card).toContainText('Конь · b1')
+    await expect(card).toContainText('Белые · ⚪')
+    await expect(card.locator('[data-at]').first()).toHaveAttribute('data-at','h1')
+    await expect(b.locator('.ct-target, .ct-capture')).toHaveCount(0)
     await button(b, 'Справочник ходов').tap()
     const guide = b.getByRole('dialog', { name: 'Справочник ходов' })
     await expect(guide).toBeVisible()
+    await expect(guide.getByRole('button', {name:'Конь',exact:true})).toHaveAttribute('aria-pressed','true')
 
     // With white at the bottom, keyboard navigation begins on a1.
     const board = a.getByRole('group', { name: 'Шахматная доска' })

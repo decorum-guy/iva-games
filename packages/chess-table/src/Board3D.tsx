@@ -107,6 +107,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   const carved = art || source || customSculpture ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
+  const canInspect = !!props.onInspect
   const update = useRef<() => void>(() => undefined)
   live.current = props
   useEffect(() => {
@@ -384,7 +385,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     observer.observe(mount)
     const monitor = window.setInterval(() => { if (!document.hidden && display !== devicePixelRatio) draw() }, 600)
     const ray = new T.Raycaster(), cursor = new T.Vector2()
-    function pick(event: PointerEvent) {
+    const modelBounds = new Map<number, T.Box3>(), bounds = new T.Box3()
+    function squareAt(event: PointerEvent, inspect: boolean) {
       const box = canvas.getBoundingClientRect()
       cursor.set(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height)
       ray.setFromCamera(cursor, camera)
@@ -396,20 +398,60 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         if (x >= 0 && x < 8 && y >= 0 && y < 8) square = y * 8 + x
       }
       const p = live.current
-      if (!p.pickTile && (square === undefined || !p.targets?.includes(square))) {
-        const hit = ray.intersectObject(people, true)[0]
-        if (hit && hit.object.parent) square = hit.object.parent.userData.at as number
+      if (!p.pickTile && (inspect || square === undefined || !p.targets?.includes(square))) {
+        // Only raycast the detailed sculptures under the pointer during hover.
+        const candidates = inspect ? people.children.filter(node => {
+          const piece: number = node.userData.piece
+          let local = modelBounds.get(piece)
+          if (!local) {
+            local = new T.Box3().setFromObject(models.get(piece)!)
+            modelBounds.set(piece, local)
+          }
+          return ray.ray.intersectsBox(bounds.copy(local).applyMatrix4(node.matrixWorld))
+        }) : people.children
+        let hit: T.Object3D | null = ray.intersectObjects(candidates, true)[0]?.object ?? null
+        while (hit && hit.parent !== people) hit = hit.parent
+        if (hit) square = hit.userData.at
       }
-      if (square !== undefined) p.onPick(square)
+      return square
+    }
+    function pick(event: PointerEvent) {
+      const square = squareAt(event, false)
+      if (square !== undefined) live.current.onPick(square)
+    }
+    let hoverFrame = 0, latest: PointerEvent | undefined
+    function stopHover() {
+      cancelAnimationFrame(hoverFrame); hoverFrame = 0; latest = undefined
+    }
+    function hover(event: PointerEvent) {
+      if (event.pointerType === 'touch' || event.buttons) return
+      latest = event
+      if (!hoverFrame) hoverFrame = requestAnimationFrame(() => {
+        hoverFrame = 0
+        if (latest) live.current.onInspect?.(squareAt(latest, true))
+      })
+    }
+    function touchInspect(event: PointerEvent) {
+      stopHover()
+      if (event.pointerType === 'touch') live.current.onInspect?.(squareAt(event, true), true)
     }
     const onLost = (event: Event) => { event.preventDefault(); live.current.onFail() }
     canvas.addEventListener('pointerup', pick)
+    if (canInspect) {
+      canvas.addEventListener('pointermove', hover)
+      canvas.addEventListener('pointerdown', touchInspect)
+      canvas.addEventListener('pointerleave', stopHover)
+    }
     canvas.addEventListener('webglcontextlost', onLost)
     draw()
     return () => {
       orbit.dispose()
       disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
       canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
+      stopHover()
+      canvas.removeEventListener('pointermove', hover)
+      canvas.removeEventListener('pointerdown', touchInspect)
+      canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()
@@ -417,7 +459,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [customSculpture, art, authored, boardUnits, exposure, source, originals, carved])
+  }, [customSculpture, art, authored, boardUnits, exposure, source, originals, carved, canInspect])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

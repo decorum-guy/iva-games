@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Bishop, King, Knight, Pawn, Queen, Rook, file, name, rank, sign, square } from '@chess-2/engine-sdk/geometry'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import type { Ref } from 'react'
+import { Bishop, King, Knight, Pawn, Queen, Rook, name, rank, sign, square } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { imageUrl } from '@iva-games/chess-table/board'
 import type { L10n } from '@iva-games/chess-table/controls'
@@ -16,8 +17,7 @@ export function FormLabel({ light, t }: { light: boolean; t: L10n }) {
   return <><span className="tf-emoji" aria-hidden="true">{formMark(light)}</span> {formName(light, t)}</>
 }
 
-function Diagram({ piece, light, side, t }: { piece: number; light: boolean; side: Side; t: L10n }) {
-  const from = square(light ? 'e4' : 'd4')
+function Diagram({ piece, from, side, flipped = false, t }: { piece: number; from: number; side: Side; flipped?: boolean; t: L10n }) {
   const position = positionFrom({ [name(from)]: sign(side) * piece }, side)
   const moves = new Set(pseudoFrom(position, from).map(move => move.to))
   const attacks = new Set(reach(position.board, from))
@@ -28,13 +28,13 @@ function Diagram({ piece, light, side, t }: { piece: number; light: boolean; sid
     capture: t('Только взятие', 'Capture only'),
   }
   const cells = Array.from({ length: 64 }, (_, i) => {
-    const at = i ^ 56
+    const at = i ^ (flipped ? 7 : 56)
     const hit = attacks.has(at)
     const mark = moves.has(at) ? hit ? 'both' : 'quiet' : hit ? 'capture' : undefined
     if (mark) destinations[mark].push(name(at))
     return <span key={at} className={'tf-diagram-cell' + (isLight(at) ? ' light' : '') + (at === from ? ' origin' : '')} data-at={name(at)} data-mark={mark}>
-      {file(at) === 0 && <small className="rank">{rank(at) + 1}</small>}
-      {rank(at) === 0 && <small className="file">{name(at)[0]}</small>}
+      {i % 8 === 0 && <small className="rank">{rank(at) + 1}</small>}
+      {i >= 56 && <small className="file">{name(at)[0]}</small>}
       {at === from ? <img src={imageUrl(theme, sign(side) * piece)} alt=""/> : mark && <i className={'tf-dot ' + mark}/>}
     </span>
   })
@@ -44,6 +44,37 @@ function Diagram({ piece, light, side, t }: { piece: number; light: boolean; sid
     <div className="tf-diagram" role="img" aria-label={accessible}>{cells}</div>
     <figcaption>{groups.map(key => <span key={key}><i aria-hidden="true" className={'tf-dot ' + key}/>{descriptions[key]}</span>)}</figcaption>
   </figure>
+}
+
+export type PieceInspection = {
+  show(at?: number, pin?: boolean): void
+  square(): number | undefined
+}
+
+export function PieceInspector({ ref, board, flipped, t }: { ref: Ref<PieceInspection>; board: readonly number[]; flipped: boolean; t: L10n }) {
+  // Pointer inspection changes only this card, so a moving 3D piece can finish its animation.
+  const [hovered, setHovered] = useState<number>()
+  const [pinned, setPinned] = useState<number>()
+  const at = hovered ?? pinned
+  const piece = at === undefined ? 0 : board[at]
+  useImperativeHandle(ref, () => ({
+    show(square, pin = false) {
+      if (pin) setPinned(square)
+      setHovered(pin ? undefined : square)
+    },
+    square: () => piece ? at : undefined,
+  }), [at, piece])
+  if (at === undefined || !piece) return null
+  const side = piece > 0 ? 'white' : 'black'
+  return <section className="tf-forms tf-selected-form" aria-label={t('Ходы фигуры', 'Piece moves')}>
+    <div className="tf-piece-copy">
+      <strong>{pieceName(piece, t)} · {name(at)}</strong>
+      <span>{side === 'white' ? t('Белые', 'White') : t('Чёрные', 'Black')} · <FormLabel light={isLight(at)} t={t}/></span>
+      <p>{formText(piece, isLight(at), t)}</p>
+      <small>{t('Схема на пустой доске', 'Pattern on an empty board')}</small>
+    </div>
+    <Diagram piece={Math.abs(piece)} from={at} side={side} flipped={flipped} t={t}/>
+  </section>
 }
 
 type GuideProps = { initialPiece: number; initialLight: boolean; initialSide: Side; opener: HTMLButtonElement; t: L10n; onDismiss(): void }
@@ -88,9 +119,10 @@ export function MoveGuide({ initialPiece, initialLight, initialSide, opener, t, 
             <p className="tf-note">{side === 'white' ? t('Белая пешка идёт к 8-й горизонтали.', 'A white pawn advances towards rank 8.') : t('Чёрная пешка идёт к 1-й горизонтали.', 'A black pawn advances towards rank 1.')}</p>
           </>}
         </div>
-        <Diagram piece={piece} light={light} side={side} t={t}/>
+        <Diagram piece={piece} from={square(light ? 'e4' : 'd4')} side={side} t={t}/>
       </div>
       <details className="tf-guide-rule"><summary>{t('Ход, взятие и шах', 'Moving, capturing and check')}</summary>
+        <p>{t('Наведите указатель на любую фигуру или перейдите к ней стрелками на доске. Сбоку появится схема её хода с этой клетки на пустой доске. На сенсорном экране коснитесь фигуры. Чтобы рассмотреть противника на доступной клетке взятия, удерживайте его до отпускания.', 'Point at any piece or use the arrow keys on the board to see its movement from that square on an empty board. On a touchscreen, tap a piece. To inspect an enemy you could capture, press and hold, then lift your finger.')}</p>
         <p>{t('На пути дальнего хода все промежуточные клетки должны быть пусты. Их цвет не меняет форму фигуры. На конечной клетке можно взять чужую фигуру. Перепрыгивать фигуры позволяет только ход буквой Г.', 'Sliding pieces need a clear path. The colours they cross do not change their form. They may capture an enemy on the last square. Only an L-shaped leap can jump over pieces.')}</p>
         <p>{t('Шах даёт фигура, которая уже атакует короля в своей нынешней форме. После вашего хода свой король должен быть в безопасности. Иногда фигура закрывает короля от дальнего удара, и её уход открыл бы шах. Это связка.', 'A piece gives check if its current form attacks the king. Your move must leave your king safe. A piece shielding its king from a sliding attack is pinned if moving away would expose the king.')}</p>
       </details>
