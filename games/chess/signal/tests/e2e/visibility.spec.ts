@@ -1,6 +1,8 @@
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
@@ -44,17 +46,28 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
   const right = Math.min(viewport.width, Math.ceil(Math.max(...clips.map(clip => clip.x + clip.width))))
   const bottom = Math.min(viewport.height, Math.ceil(Math.max(...clips.map(clip => clip.y + clip.height))))
   const capture = { x, y, width: right - x, height: bottom - y }
-  let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture }
+  const context = page.context()
+  const compositor = view === '3d' && context.browser()?.browserType().name() === 'chromium'
+    ? await context.newCDPSession(page) : undefined
+  let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture, source: compositor ? 'compositor' : 'page' }
   const started = Date.now()
   try {
+    const scale = compositor ? 1 / await page.evaluate(() => devicePixelRatio) : 1
+    await mkdir(dirname(path), { recursive: true })
     await expect
       .poll(
         async () => {
           // Decode a single actual screenshot, never marker assets or DOM attributes.
           const capturing = Date.now()
           diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
-          const png = await page.screenshot({ path, scale: 'css', clip: capture })
+          // Read the already-composited WebGL frame. Preparing a page screenshot
+          // can stall a software renderer while synchronising unrelated layout.
+          const png = compositor ? Buffer.from((await compositor.send('Page.captureScreenshot', {
+            format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
+            clip: { ...capture, scale },
+          })).data, 'base64') : await page.screenshot({ scale: 'css', clip: capture })
           const decoding = Date.now()
+          await writeFile(path, png)
           diagnostics = {
             ...diagnostics,
             phase: 'decode',
@@ -62,6 +75,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
             bytes: png.length,
           }
           const frame = screenshotPixels(png)
+          expect([frame.width, frame.height]).toEqual([capture.width, capture.height])
           const colors = {
             ink: [8, 44, 66],
             paper: [255, 253, 241],
@@ -125,6 +139,8 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
       JSON.stringify({ ...diagnostics, totalMs: Date.now() - started }),
     )
     throw error
+  } finally {
+    await compositor?.detach()
   }
 }
 async function ready(page: Page, view: View) {

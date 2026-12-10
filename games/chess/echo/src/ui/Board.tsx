@@ -48,54 +48,55 @@ export default function Board(p: Props) {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null)
       }}
     >
-      {p.three ? (
-        <Suspense
-          fallback={
-            <div className="board-loading">{p.ru ? 'Расставляем фигуры…' : 'Setting the pieces…'}</div>
-          }
-        >
+      {p.three && (
+        <Suspense fallback={null}>
           <Three {...p} focus={focus} />
         </Suspense>
-      ) : (
-        <div className="flat-frame">
-          <div className="files">
-            {order.slice(0, 8).map((n) => (
-              <span key={n}>{name(n)[0]}</span>
-            ))}
-          </div>
-          <div className="ranks">
-            {order
-              .filter((_, i) => i % 8 === 0)
-              .map((n) => (
-                <span key={n}>{rank(n) + 1}</span>
-              ))}
-          </div>
-          <div className="flat-grid">
-            {order.map((n) => (
-              <button
-                type="button"
-                key={n}
-                tabIndex={-1}
-                data-square={name(n)}
-                aria-label={name(n) + ', ' + pieceLabel(p.board[n], p.ru)}
-                className={[
-                  'sq',
-                  (file(n) + rank(n)) % 2 ? 'light' : 'dark',
-                  p.selected === n ? 'selected' : '',
-                  p.trail.includes(n) ? 'trail' : '',
-                  p.check === n ? 'check' : '',
-                  focus === n ? 'focused' : '',
-                ].join(' ')}
-                onClick={() => p.onPick(n)}
-              >
-                {p.hint === n && <i className="lesson-hint" />}
-                {p.board[n] !== 0 && <img src={imageUrl(p.board[n])} alt="" draggable="false" />}
-                {p.targets.includes(n) && <i className={p.board[n] ? 'capture' : 'target'} />}
-              </button>
-            ))}
-          </div>
-        </div>
       )}
+      <div className="flat-frame">
+        <div className="files">
+          {order.slice(0, 8).map((n) => (
+            <span key={n}>{name(n)[0]}</span>
+          ))}
+        </div>
+        <div className="ranks">
+          {order
+            .filter((_, i) => i % 8 === 0)
+            .map((n) => (
+              <span key={n}>{rank(n) + 1}</span>
+            ))}
+        </div>
+        <div className="flat-grid">
+          {order.map((n) => (
+            <button
+              type="button"
+              key={n}
+              tabIndex={-1}
+              data-square={name(n)}
+              aria-label={name(n) + ', ' + pieceLabel(p.board[n], p.ru)}
+              className={[
+                'sq',
+                (file(n) + rank(n)) % 2 ? 'light' : 'dark',
+                p.selected === n ? 'selected' : '',
+                p.trail.includes(n) ? 'trail' : '',
+                p.check === n ? 'check' : '',
+                focus === n ? 'focused' : '',
+              ].join(' ')}
+              onClick={(event) => {
+                p.onPick(n)
+                if (p.three) {
+                  setFocus(n)
+                  event.currentTarget.closest<HTMLElement>('.board-stage')?.focus({ preventScroll: true })
+                }
+              }}
+            >
+              {p.hint === n && <i className="lesson-hint" />}
+              {p.board[n] !== 0 && <img src={imageUrl(p.board[n])} alt="" draggable="false" />}
+              {p.targets.includes(n) && <i className={p.board[n] ? 'capture' : 'target'} />}
+            </button>
+          ))}
+        </div>
+      </div>
       {focus !== null && (
         <span className="sr" aria-live="polite">
           {name(focus) + ' ' + pieceLabel(p.board[focus], p.ru)}
