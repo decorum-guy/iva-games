@@ -76,7 +76,20 @@ export function legalPoint(p: Point, radius: number, map: Pick<MapData, 'width' 
   return p.x - radius > 1 && p.z - radius > 1 && p.x + radius < map.width - 1 && p.z + radius < map.height - 1 && !obstacles.some(r => circleIntersectsRect(p, radius, r))
 }
 export function clearSegment(a: Point, b: Point, radius: number, obstacles: Rect[]): boolean {
-  return !obstacles.some(r => segmentRect(a, b, r, radius + 0.002) !== null)
+  const padding = radius + 0.002
+  return !obstacles.some(rect => {
+    const entry = segmentRect(a, b, rect, padding)
+    if (entry === null) return false
+    if (entry > 0 && !insideRect(b, rect, padding)) return true
+    // A legal round body can start or finish inside a padded rectangle's square
+    // corner. Test its swept circle there so it can leave or approach the bank.
+    const contact = segmentRect(a, b, rect, radius)
+    if (contact === null) return false
+    const x = a.x + (b.x - a.x) * contact, z = a.z + (b.z - a.z) * contact
+    if ((x >= rect.x1 && x <= rect.x2) || (z >= rect.z1 && z <= rect.z2)) return true
+    const corner = { x: clamp(x, rect.x1, rect.x2), z: clamp(z, rect.z1, rect.z2) }
+    return segmentCircle(a, b, corner, radius) !== null
+  })
 }
 export function moveSliding(from: Point, delta: Point, radius: number, map: MapData, obstacles: Rect[]): Point {
   // At 30 Hz the longest legal move is 0.15 m, but substeps also protect tooling/tests.

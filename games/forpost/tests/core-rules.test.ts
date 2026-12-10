@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { applyAction, advanceWorld, buildEligibility, BUILDINGS, createWorld, deserializeWorld, getMap, MAPS, neutralInput, recomputePower, serializeWorld, setController, stepWorld, transportProgress, validateMap, viewForPlayer, WEAPONS } from '../src/core/index'
+import { applyAction, advanceWorld, buildEligibility, BUILDINGS, createWorld, deserializeWorld, getMap, MAPS, RULES, neutralInput, recomputePower, serializeWorld, setController, stepWorld, transportProgress, validateMap, viewForPlayer, WEAPONS } from '../src/core/index'
 import { resolveDamage, removeBuilding } from '../src/core/economy'
 import { chooseTarget } from '../src/core/combat'
 import { planBots } from '../src/core/bots'
 import { evaluateOperation, concludeOperation, unloadTransports } from '../src/core/operations'
-import { createUnit, fighter } from '../src/core/state'
+import { createUnit, fighter, movementObstacles } from '../src/core/state'
 import { entityVisible, updateMemories } from '../src/core/visibility'
-import { pointOnRoute } from '../src/core/geometry'
-import { buildWorkPoint, orderPoint } from '../src/core/navigation'
+import { clearSegment, distance, legalPoint, pointOnRoute } from '../src/core/geometry'
+import { buildWorkPoint, orderPoint, walkToward } from '../src/core/navigation'
 import type { Building, BuildingKind, MapId, Team, World } from '../src/core/types'
 
 function world(mapId: MapId = 'FP01', size: 1 | 2 | 3 = 1): World {
@@ -26,6 +26,30 @@ function transport(w: World, team: Team, route: 'N' | 'S', fraction = 1) {
 }
 
 describe('Forpost authoritative geometry and versioned state', () => {
+  it.each([
+    { kind: 'fighter' as const, x: 41.918, z: 33.318 },
+    { kind: 'drone' as const, x: 46.286, z: 33.205 },
+    { kind: 'drone' as const, x: 46.175, z: 14.731 },
+  ])('escorts from the recorded legal FP03 canal corner $x/$z with a $kind', ({ kind, x, z }) => {
+    const w = battle(world('FP03')), map = getMap(w.mapId)
+    const unit = createUnit(w, w.participants[0], kind, { x, z })
+    const ground = movementObstacles(w, unit.team), goal = { x: 50.7, z: 24 }
+    expect(legalPoint(unit, unit.radius, map, ground)).toBe(true)
+    for (let tick = 0; tick < 360 && distance(unit, goal) > 1.5; tick++) {
+      w.tick++
+      walkToward(w, unit, goal, 1.5, kind === 'fighter' ? RULES.fighterSpeed : RULES.droneSpeed, ground)
+      expect(legalPoint(unit, unit.radius, map, ground)).toBe(true)
+    }
+    expect(distance(unit, goal)).toBeLessThanOrEqual(1.5)
+  })
+  it('distinguishes a legal departure around a round body from a cut through the same bank', () => {
+    const water = [{ x1: 42, z1: 15, x2: 46, z2: 33 }]
+    const corner = { x: 46.175, z: 14.731 }
+    expect(clearSegment(corner, { x: 47, z: 14 }, .3, water)).toBe(true)
+    expect(clearSegment({ x: 47, z: 14 }, corner, .3, water)).toBe(true)
+    expect(clearSegment(corner, { x: 45, z: 16 }, .3, water)).toBe(false)
+    expect(clearSegment({ x: 45, z: 16 }, corner, .3, water)).toBe(false)
+  })
   it('expands all three exact maps and validates fully occupied paths (F07)', () => {
     expect(MAPS.FP01.routeLengths).toEqual({ N: 46, S: 46 }); expect(MAPS.FP02.routeLengths).toEqual({ N: 53, S: 53 }); expect(MAPS.FP03.routeLengths).toEqual({ N: 61, S: 53 })
     for (const map of Object.values(MAPS)) expect(validateMap(map).errors).toEqual([])
