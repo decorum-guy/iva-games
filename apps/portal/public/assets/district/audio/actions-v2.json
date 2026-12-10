@@ -1,0 +1,176 @@
+{
+  "bankVersion": "district-actions@2",
+  "runtimeFetchesExternalSources": false,
+  "sources": {
+    "sfx_settlement_place.c5c4ccb495e1499035b1.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "9ae64fac3535e18db8b87995b8207a0fddc40a3bdfae777a5d9c01a3bcb6cbde"
+    },
+    "sfx_road_place.d101fe727f7ff45b8379.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "7c6a80a950535aaa6802c1fdce2602eb2944c91871538f797a9781261e34a5fa"
+    },
+    "sfx_city_place.ef88a7889150162d1350.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "53750b39af00c4052e57ac512878953c809fe17781d2988db470a05f5c52b266"
+    },
+    "sfx_dice_roll_1.72357fea36268b4d2746.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "dc6bc588d2a18771aefcafb453432ec62c3a7454fb18cc6140d636e9cc619ded"
+    },
+    "sfx_offer_accepted.1db63c4d77a3569babd7.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "4efa01e5500eb2943bbea0afd88ddc5d25891db704439376bf20fcfb941e82b2"
+    },
+    "sfx_your_turn.a14bdbd78995b7bec794.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "3ada4192429abcf4aa553a7a2345078cccd0dd44946432dd73f50bff6ac787c6"
+    },
+    "sfx_offer_acceptable.a5cb7ea299386e908402.mp3": {
+      "author": "Colonist, LLC",
+      "page": "https://colonist.io/",
+      "license": "LicenseRef-Colonist-Permission",
+      "permission": "Permission to use the sounds in Iva Games reported by the project owner on 2026-11-29",
+      "sha256": "6ce74553bc20a4e26c0715155e1d61bde59b79d88451c95052aba90c033fe97f"
+    }
+  },
+  "clips": [
+    {
+      "id": "house",
+      "path": "actions-v2/house.wav",
+      "category": "effects",
+      "description": "Original Colonist settlement placement cue.",
+      "seconds": 0.7314,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.46927,
+      "rms": 0.02799,
+      "sha256": "ba4f5f03e9e83d0f4bd0e69396a6276d069998ff8077226a61e4541bb6654059",
+      "sources": [
+        "sfx_settlement_place.c5c4ccb495e1499035b1.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "road",
+      "path": "actions-v2/road.wav",
+      "category": "effects",
+      "description": "Original Colonist road placement cue.",
+      "seconds": 0.7314,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.23441,
+      "rms": 0.01361,
+      "sha256": "9030ca5fed428fc9d12af7df4dd89a83bb1a0e167dd376763fa544c699e9d737",
+      "sources": [
+        "sfx_road_place.d101fe727f7ff45b8379.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "upgrade",
+      "path": "actions-v2/upgrade.wav",
+      "category": "effects",
+      "description": "Original Colonist city placement cue.",
+      "seconds": 0.7314,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.52,
+      "rms": 0.03671,
+      "sha256": "48689e98e178ce0731d206d176dfc49ea10985bb83317d0518586d8dfa2013aa",
+      "sources": [
+        "sfx_city_place.ef88a7889150162d1350.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "roll",
+      "path": "actions-v2/roll.wav",
+      "category": "effects",
+      "description": "Original Colonist dice roll cue.",
+      "seconds": 1.008,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.52,
+      "rms": 0.02557,
+      "sha256": "babe04768a979ff4191fd75e0b286b4cb65d6b2f16681019e1bf4132ccb74e8f",
+      "sources": [
+        "sfx_dice_roll_1.72357fea36268b4d2746.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "trade",
+      "path": "actions-v2/trade.wav",
+      "category": "effects",
+      "description": "Original Colonist accepted-offer cue.",
+      "seconds": 0.7576,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.14426,
+      "rms": 0.02581,
+      "sha256": "755d5537c003bcdc2192a989336228ca4d70c1ceff70df337ba042bcf844a6b4",
+      "sources": [
+        "sfx_offer_accepted.1db63c4d77a3569babd7.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "turn",
+      "path": "actions-v2/turn.wav",
+      "category": "effects",
+      "description": "Original Colonist turn notification cue.",
+      "seconds": 1.944,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.29718,
+      "rms": 0.02744,
+      "sha256": "0e1f7a3caa0d79010a66c875812e821b2990ea6146b492f8ebd08127dbfa1cec",
+      "sources": [
+        "sfx_your_turn.a14bdbd78995b7bec794.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    },
+    {
+      "id": "offer",
+      "path": "actions-v2/offer.wav",
+      "category": "effects",
+      "description": "Original Colonist incoming-offer cue.",
+      "seconds": 0.7314,
+      "sampleRate": 22050,
+      "channels": 1,
+      "peak": 0.34808,
+      "rms": 0.02637,
+      "sha256": "ebad953def7cae2bfd006eb177289deb95b23122e0b33577c1dc6b08e6b96ea8",
+      "sources": [
+        "sfx_offer_acceptable.a5cb7ea299386e908402.mp3"
+      ],
+      "originalProceduralLayers": false,
+      "license": "LicenseRef-Colonist-Permission"
+    }
+  ]
+}

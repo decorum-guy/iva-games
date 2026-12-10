@@ -44,6 +44,22 @@ describe('mandatory explicit Telegram proxy', () => {
     expect(request).toHaveBeenCalledTimes(1);
     transport.close();
   });
+  it('includes the sign-in link and native copy button together and rejects other link destinations', async () => {
+    const request = vi.fn().mockResolvedValue({ status: 200, body: '{"ok":true,"result":{"message_id":19}}' });
+    const transport = createTelegramTransport({ ...config, request });
+    const message = { chatId: '10001', text: 'Код ABCDEFG2',
+      copyCode: { value: 'ABCDEFG2', offset: 4, buttonText: 'Скопировать код' } };
+    const hash = '#telegram=99999999-1111-4111-8111-999999999999.' + 'x'.repeat(43);
+    const button = { text: 'Войти на сайт', url: config.portalOrigin + '/login' + hash };
+    await transport.sendMessage({ ...message, button });
+    const body = JSON.parse(request.mock.calls[0][0].body);
+    expect(body.reply_markup.inline_keyboard).toEqual([[button], [{ text: 'Скопировать код', copy_text: { text: 'ABCDEFG2' } }]]);
+    for (const url of [config.portalOrigin + '/login?token=short', 'https://other.example.test/login' + hash, config.portalOrigin + '/invitations/attempt']) {
+      await expect(transport.sendMessage({ ...message, button: { ...button, url } })).rejects.toMatchObject({ code: 'INVALID_CONFIGURATION' });
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+    transport.close();
+  });
   it('distinguishes rate limits, blocked recipients and uncertain upstream outcomes', async () => {
     const request = vi.fn(); const transport = createTelegramTransport({ ...config, request });
     request.mockResolvedValueOnce({ status: 429, body: '{"ok":false,"parameters":{"retry_after":7}}' });
