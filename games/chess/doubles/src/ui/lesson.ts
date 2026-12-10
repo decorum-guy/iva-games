@@ -10,7 +10,7 @@ type Exercise = {
 export const exercises: Exercise[] = [
   {
     title:['Цена пешки','The price of a pawn'],
-    intro:['Вы играете за чёрных. Слоном c6 возьмите на прицел белую пешку a4. Проверьте цену, затем подтвердите взятие.', 'Play Black. Aim the bishop on c6 at the white pawn on a4. Check the price, then confirm the capture.'],
+    intro:['Вы играете за чёрных. Выберите слона c6, проверьте цену и коснитесь белой пешки a4.', 'Play Black. Select the bishop on c6, check the cost, then tap the white pawn on a4.'],
     result:['Пешка a4 и чёрный ферзь h5 исчезли. Слон выжил. Ход a6–a5 вместо взятия сохранил бы обе пары.', 'The a4 pawn and the black h5 queen disappeared. The bishop survived. Playing a6–a5 instead would have kept both pairs intact.'],
     board:{g1:King,d1:Queen,a4:Pawn,e8:-King,h5:-Queen,c6:-Bishop,a6:-Pawn},
     pairs:[['a4','h5'],['d1','a6']], move:'c6a4',side:'black',

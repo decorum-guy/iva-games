@@ -29,7 +29,8 @@ export function App() {
   const [lesson, setLesson] = useState(startExercise)
   const [selected, setSelected] = useState<number>()
   const [promotion, setPromotion] = useState<Move[]>()
-  const [proposal, setProposal] = useState<Move>()
+  const [inspected, setInspected] = useState<Move>()
+  const [attemptedForbidden, setAttemptedForbidden] = useState(false)
   const [inspectPair, setInspectPair] = useState<number>()
   const [review, setReview] = useState(false)
   const [acceptedRoomDeal, setAcceptedRoomDeal] = useState(() => read<string>('iva-table.doubles.reviewed', ''))
@@ -66,7 +67,7 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
-    setSelected(undefined); setPromotion(undefined); setProposal(undefined); setInspectPair(undefined); setInvalid(false)
+    setSelected(undefined); setPromotion(undefined); setInspected(undefined); setAttemptedForbidden(false); setInspectPair(undefined); setInvalid(false)
   }
   function visit(next: Page) {
     clearSelection(); setConfirm(undefined); setReview(false); setPage(next)
@@ -123,8 +124,8 @@ export function App() {
   function chooseMove(move: Move) {
     if (page === 'lesson' && exercise.move[4] && move.promotion !== 5) { setInvalid(true); return }
     setPromotion(undefined)
-    if (preview(position,move).victim) setProposal(move)
-    else submit({kind:'move',move})
+    if (legal.some(candidate => sameMove(candidate,move))) submit({kind:'move',move})
+    else { setInspected(move); setAttemptedForbidden(true) }
   }
   function pick(at: number) {
     if (!canAct || (page === 'lesson' && lesson.done)) return
@@ -136,11 +137,18 @@ export function App() {
       if (match.length > 1) setPromotion(match)
       else chooseMove(match[0])
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || square(exercise.move.slice(0,2)) === at)) {
-      setSelected(at); setProposal(undefined); setInspectPair(undefined)
+      setSelected(at); setInspected(undefined); setAttemptedForbidden(false); setInspectPair(undefined)
     } else {
       setInvalid(true)
     }
   }
+  // Promotion choices share a target and the same two prospective losses.
+  const captures = choices.flatMap((move, index) => {
+    if (choices.findIndex(m => m.to === move.to) !== index) return []
+    const {victim, twin} = preview(position,move)
+    return victim ? [{move, victim, twin}] : []
+  })
+  const proposal = inspected ?? captures[0]?.move
   const impact = proposal ? preview(position,proposal) : null
   const forbidden = proposal !== undefined && !legal.some(m => sameMove(m,proposal))
   const future = proposal && forbidden ? play(position,proposal) : null
@@ -151,7 +159,7 @@ export function App() {
   const visiblePairs = showDeal ? state.initialPairs : pairs
   const visibleBoard = showDeal ? starts : board
   const pairAt = (at?: number) => visiblePairs.find(p => p.white === at || p.black === at)
-  const activePair = pairAt(impact?.victim?.at) ?? visiblePairs.find(p => p.id === inspectPair) ?? pairAt(selected)
+  const activePair = visiblePairs.find(p => p.id === inspectPair) ?? pairAt(impact?.victim ? impact.victim.at : selected)
   const draftHint = page === 'lesson' && !lesson.done ? square(exercise.move.slice(selected === undefined ? 0 : 2,selected === undefined ? 2 : 4)) : undefined
   const highlight = activePair ? [activePair.white,activePair.black] : draftHint === undefined ? [] : [draftHint]
   const pairNumber = (p: Pair) => state.initialPairs.findIndex(original => original.id === p.id) + 1
@@ -202,16 +210,21 @@ export function App() {
     if (!proposal || !impact?.victim) return selected !== undefined && <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     const victim = impact.victim, twin = impact.twin
     return <div className="db-preview" aria-live="polite">
+      {captures.length > 1 && <div className="ct-actions" role="group" aria-label={t('Посмотреть цену взятия','Inspect capture cost')}>
+        {captures.map(({move, victim, twin}) => <button key={move.to} aria-pressed={proposal.to === move.to} onClick={() => {
+            setInspected(move); setAttemptedForbidden(false); setInspectPair(undefined)
+          }}>{name(move.to)} · {pieceName(victim.piece,t)} {name(victim.at)}{twin && ' ↔ ' + pieceName(twin.piece,t) + ' ' + name(twin.at)}
+            {!legal.some(candidate => sameMove(candidate,move)) && t(' · запрещено',' · forbidden')}</button>)}
+      </div>}
       <strong>{pieceName(board[proposal.from],t)} {name(proposal.from)} × {name(proposal.to)}</strong>
       <p className="db-loss">{t('У соперника исчезнет','Opponent loses')} · {pieceName(victim.piece,t)} {name(victim.at)}</p>
       <p className="db-loss">{twin ? t('У вас исчезнет','You lose') + ' · ' + pieceName(twin.piece,t) + ' ' + name(twin.at)
         : t('У жертвы нет живого двойника.','The victim has no living partner.')}</p>
       {impact.mutual && <p>{t('Берущая фигура исчезнет. Клетка назначения останется пустой.','Your capturing piece will vanish, leaving the destination empty.')}</p>}
-      {forbidden ? <p role="status">{t('Взятие запрещено.','Capture forbidden.')} {attacker >= 0 && exposedKing !== undefined
+      {forbidden && <p role="status">{t('Взятие запрещено.','Capture forbidden.')} {attacker >= 0 && exposedKing !== undefined
         ? pieceName(board[attacker],t) + ' ' + name(attacker) + t(' будет атаковать вашего короля на ', ' would attack your king on ') + name(exposedKing) + '.'
-        : t('Король остался бы под шахом.','Your king would be in check.')}</p>
-        : <button className="ct-primary" onClick={() => submit({kind:'move',move:proposal})}>{t('Подтвердить взятие','Confirm capture')}</button>}
-      {forbidden && page === 'lesson' && exercise.reject && <button className="ct-primary" onClick={() => {
+        : t('Король остался бы под шахом.','Your king would be in check.')}</p>}
+      {forbidden && attemptedForbidden && page === 'lesson' && exercise.reject && <button className="ct-primary" onClick={() => {
         setLesson(old => lessonMove(old,proposal)); clearSelection()
       }}>{t('Оставить заслон','Keep the shield')}</button>}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
