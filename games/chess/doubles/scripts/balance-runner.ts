@@ -222,7 +222,22 @@ export function variantReport(games: Game[]) {
   const splits = Object.fromEntries(Object.keys(plan.series).map(series => [series, Object.fromEntries(stakes.map(
     stake => [stake, summarize(games.filter(g => g.series === series && g.stake === stake))]))]))
   const matched = Object.fromEntries(['main','deep','mirror','deepMirror'].map(series => [series, summarize(games.filter(g => g.series === series && g.pair < 16))]))
-  return { splits, matched }
+  const mirrorAgreement: Record<string, Counts> = {}
+  for (const [original, reflected] of [['main','mirror'],['deep','deepMirror']]) {
+    const totals: Counts = {}, controls = new Map(
+      games.filter(g => g.series === reflected).map(g => [g.pair + '/' + g.leg, g]),
+    )
+    for (const game of games.filter(g => g.series === original)) {
+      const match = controls.get(game.pair + '/' + (1 - game.leg))!
+      if (game.outcome === 'limit' || match.outcome === 'limit') { tick(totals, 'censored'); continue }
+      const transferred = match.outcome === 'draw' ? 'draw' : (match.outcome === 'white' ? 'black' : 'white')
+      tick(totals, game.outcome === transferred ? 'same' : 'different')
+      tick(totals, 'original.' + game.outcome)
+      tick(totals, 'transferred.' + transferred)
+    }
+    mirrorAgreement[original] = totals
+  }
+  return { splits, matched, mirrorAgreement }
 }
 
 export function pairedControls() {
