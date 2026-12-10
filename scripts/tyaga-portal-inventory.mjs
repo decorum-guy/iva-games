@@ -20,7 +20,7 @@ const visit = (node, fn) => { fn(node); ts.forEachChild(node, child => visit(chi
 const contains = (outer, inner) => inner.pos >= outer.pos && inner.end <= outer.end;
 const files = [
   'apps/portal/src/App.tsx', 'apps/portal/src/Auth.tsx', 'apps/portal/src/Catalogue.tsx',
-  'apps/portal/src/TelegramSignIn.tsx', 'apps/portal/src/GameCard.tsx', 'apps/portal/src/ui.tsx', 'apps/portal/src/navigation.tsx',
+  'apps/portal/src/TelegramSignIn.tsx', 'apps/portal/src/RoomGuests.tsx', 'apps/portal/src/GameCard.tsx', 'apps/portal/src/ui.tsx', 'apps/portal/src/navigation.tsx',
   'apps/portal/src/api.ts', 'apps/portal/src/types.ts', 'apps/portal/src/gameCopy.ts',
   'apps/portal/src/links.ts', 'packages/game-registry/src/index.ts', 'packages/game-registry/games.json',
 ].sort();
@@ -49,6 +49,7 @@ const components = new Map([
   ['App', app], ['Auth', fn('apps/portal/src/Auth.tsx', 'Auth')],
   ...['Catalogue','CatalogueFrame','CatalogueHeader','CatalogueAccount','CollectionCovers','LibraryGame'].map(name => [name, fn('apps/portal/src/Catalogue.tsx', name)]),
   ['GameCardAction', fn('apps/portal/src/GameCard.tsx', 'GameCardAction')],
+  ['GuestRoomLink', fn('apps/portal/src/RoomGuests.tsx', 'GuestRoomLink')],
   ['TelegramSignIn', fn('apps/portal/src/TelegramSignIn.tsx', 'TelegramSignIn')],
   ...['Brand', 'Modal', 'Empty'].map(name => [name, fn('apps/portal/src/ui.tsx', name)]),
   ['PortalLink', fn('apps/portal/src/navigation.tsx', 'PortalLink')],
@@ -89,7 +90,7 @@ for (const name of ['Auth', 'Catalogue', 'CreateRoom']) region(`App:mount-${name
 region('App:mount-RoomDetail', only(app, node => tag(node) === 'RoomDetail' && raw(attributes(node).friends) === 'social.friends', 'account room detail'), 'Authenticated crew room', ["selectedRoom.gameId === 'tyaga'"]);
 region('App:tyaga-preview', only(app, node => tag(node) === 'Modal' && attributeSource(attributes(node).onClose).includes('setGameInfo(null)'), 'game preview'),
   'Unavailable Tyaga catalogue preview', ["gameInfo.gameId === 'tyaga'"]);
-for (const name of ['Auth', 'TelegramSignIn', 'Brand', 'Modal', 'Empty', 'PortalLink']) region(`${name}:shared`, components.get(name), `Shared ${name} implementation`);
+for (const name of ['Auth', 'TelegramSignIn', 'GuestRoomLink', 'Brand', 'Modal', 'Empty', 'PortalLink']) region(`${name}:shared`, components.get(name), `Shared ${name} implementation`);
 region('Catalogue:tyaga-entry', components.get('Catalogue'), 'Catalogue home/games navigation and Tyaga card template',
   ["page in ['home','games']; visibleGames.map is inventoried only for game.gameId === 'tyaga'; chess links are destination boundaries"]);
 for (const name of ['CatalogueFrame', 'CatalogueHeader', 'CatalogueAccount', 'CollectionCovers', 'LibraryGame', 'GameCardAction']) {

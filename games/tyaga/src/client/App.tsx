@@ -22,9 +22,27 @@ export function App() {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [settings, setSettings] = useState(false), [rules, setRules] = useState(false);
   const [resumeAfterTutorial, setResumeAfterTutorial] = useState<Room | null>(null);
   const t = (ru: string, en: string) => lang === 'ru' ? ru : en;
-  const fetchRooms = () => api<{ rooms: Room[] }>('/rooms').then(r => setRooms(r.rooms.filter(r => r.gameId === 'tyaga' && !['cancelled'].includes(r.state))));
+  const fetchRooms = async (player = session?.user) => {
+    if (!player || player.guestRoomId) return;
+    try {
+      const result = await api<{ rooms: Room[] }>('/rooms');
+      setRooms(result.rooms.filter(item => item.gameId === 'tyaga' && item.state !== 'cancelled'));
+    } catch (e) { setError(errorCopy(e instanceof Error ? e.message : 'NETWORK', lang)); }
+  };
   useEffect(() => {
-    void loadSession().then(s => { setSession(s); if (s.user) { void fetchRooms(); const id = new URLSearchParams(location.search).get('room'); if (id) void api<{ room: Room }>(`/rooms/${id}`).then(r => { if (r.room.gameId === 'tyaga') setRoom(r.room); }).catch(e => setError(errorCopy(e.message, lang))); } }).catch(e => setError(errorCopy(e.message, lang)));
+    let current = true;
+    void loadSession().then(async value => {
+      if (!current) return;
+      setSession(value);
+      if (!value.user) return;
+      void fetchRooms(value.user);
+      const id = value.user.guestRoomId ?? new URLSearchParams(location.search).get('room');
+      if (id) {
+        const result = await api<{ room: Room }>(`/rooms/${encodeURIComponent(id)}`);
+        if (current && result.room.gameId === 'tyaga') setRoom(result.room);
+      }
+    }).catch(e => { if (current) setError(errorCopy(e.message, lang)); });
+    return () => { current = false; };
   }, []);
   useEffect(() => { localStorage.setItem('iva.tyaga.language', lang); document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { localStorage.setItem('iva.tyaga.preferences.v1', JSON.stringify(prefs)); document.documentElement.style.setProperty('--ty-text-scale', String(prefs.textScale)); }, [prefs]);
@@ -35,6 +53,7 @@ export function App() {
   }, [room?.roomId, room?.state]);
   function enterRoom(next: Room | null) { setRoom(next); const url = new URL(location.href); if (next) url.searchParams.set('room', next.roomId); else url.searchParams.delete('room'); history.replaceState(null, '', url); }
   async function create(map: MapId = mapId, tutorial = false) {
+    if (session?.user?.guestRoomId) { location.href = '/rooms/' + encodeURIComponent(session.user.guestRoomId); return; }
     if (!session?.user) { location.href = '/login?returnTo=' + encodeURIComponent('/play/tyaga/'); return; }
     setBusy(true); setError('');
     try {
@@ -46,9 +65,9 @@ export function App() {
     } catch (e) { setError(errorCopy(e instanceof Error ? e.message : 'NETWORK', lang)); }
     finally { setBusy(false); }
   }
-  const exitGame = () => { if (resumeAfterTutorial) { enterRoom(resumeAfterTutorial); setResumeAfterTutorial(null); } else { enterRoom(null); void fetchRooms(); } };
+  const exitGame = () => { if (session?.user?.guestRoomId) { location.href = '/rooms/' + encodeURIComponent(session.user.guestRoomId); return; } if (resumeAfterTutorial) { enterRoom(resumeAfterTutorial); setResumeAfterTutorial(null); } else { enterRoom(null); void fetchRooms(); } };
   if (room?.matchId && ['playing', 'finished'].includes(room.state)) return <Game key={room.matchId} room={room} lang={lang} prefs={prefs} onPrefs={setPrefs} onLanguage={setLang} onExit={exitGame} onRepeat={() => { enterRoom(null); void create((room.settings.mapId as MapId) ?? 'valley', room.settings.mode === 'tutorial'); }} onTutorial={() => void create('tutorial', true)}/>;
-  if (room && session?.user) return <div className="ty-app"><Lobby room={room} user={session.user} lang={lang} onUpdate={enterRoom} onExit={() => { enterRoom(null); void fetchRooms(); }}/></div>;
+  if (room && session?.user) return <div className="ty-app"><Lobby room={room} user={session.user} lang={lang} onUpdate={enterRoom} onExit={exitGame}/></div>;
   return <div className="ty-app ty-home">
     <header className="ty-home-nav"><a href="/games" className="ty-back"><Icon name="arrow"/>Iva Games</a><span className="ty-nav-label">{t('Вместе — через всё', 'Together, through it all')}</span><div><button className="ty-language" onClick={() => setLang(lang === 'ru' ? 'en' : 'ru')} aria-label={t('Switch to English', 'Переключить на русский')}>{lang.toUpperCase()}</button><button className="ty-icon-button" aria-label={t('Настройки', 'Settings')} onClick={() => setSettings(true)}><Icon name="settings"/></button></div></header>
     <main className="ty-home-content"><section className="ty-hero"><div className="ty-hero-copy"><span className="ty-eyebrow"><span className="ty-orange-dot"/>{t('Кооперативная экспедиция', 'A cooperative expedition')}</span><h1>{lang === 'ru' ? 'ТЯГА' : 'TYAGA'}<span className="ty-title-mark" aria-hidden="true"><Icon name="arrow" size={75}/></span></h1><p className="ty-hero-line">{t('Большой груз.\nВаша общая дорога.', 'Heavy cargo.\nOne shared journey.')}</p><p className="ty-hero-description">{t('Садитесь за руль, цепляйте тросы и стройте переправы. Самые трудные места проходятся вместе.', 'Take the wheel, hook up cables and build crossings. The hardest stretches are made for a team.')}</p><div className="ty-hero-tags"><span><Icon name="crew" size={18}/>{t('2–6 персонажей', '2–6 characters')}</span><span><Icon name="tool" size={18}/>{t('Можно с ботом', 'Solo with a bot')}</span><button onClick={() => void create('tutorial', true)} disabled={busy}><Icon name="help" size={18}/>{t('Как играть', 'Learn to play')}</button></div></div><MenuIllustration reducedMotion={prefs.reducedMotion}/><div className="ty-hero-stamp"><span>H6</span><small>{t('ТЯГАЧ · ЭКСПЕДИЦИЯ', 'HAULER · EXPEDITION')}</small></div></section>

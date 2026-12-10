@@ -1,4 +1,4 @@
-export interface Player { playerId: string; displayName: string; handle: string; emailVerified?: boolean; telegramVerified?: boolean }
+export interface Player { playerId: string; displayName: string; handle: string; emailVerified?: boolean; telegramVerified?: boolean; guestRoomId?: string }
 export interface Session { user: Player | null; csrfToken: string; auth?: { email: boolean; telegram: boolean } }
 export interface RoomMember {
   participantId: string; playerId: string | null; displayName: string; seatIndex: number; ready: boolean;

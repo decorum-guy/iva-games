@@ -77,3 +77,5 @@
 .ty-bot-task{margin:8px 0 12px;padding:9px 11px;border-radius:9px;background:#edf2e5;font-size:calc(12px * var(--ty-text-scale));line-height:1.5;overflow-wrap:anywhere}
 
 @media(min-width:651px){.ty-tutorial.compact p{display:none}}
+
+.ty-invite-link { display:block; width:100%; min-height:44px; margin-block:8px; padding:8px 12px; border:1px solid currentColor; border-radius:8px; color:inherit; background:transparent; font:inherit; }

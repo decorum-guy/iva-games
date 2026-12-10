@@ -1625,6 +1625,7 @@ function RoomDetail({
     <button className="back-link" onClick={() => go('rooms')}>‹ {t('Мои комнаты', 'My rooms')}</button>
     <div className="room-heading"><div><h2>{room.title}</h2><p>{game ? gameTitle(game, lang) : room.gameId} · {room.members.length}/{room.capacity} {t('участников', 'players')}</p></div><StateBadge state={room.state}/></div>
     <GameArt kind={room.gameId}/>
+    {host && lobby && <GuestRoomLink roomId={room.roomId} busy={busy} perform={perform} />}
     <p>{lobby ? t('Маршрут, команда и оборудование собираются в самой игре.', 'Choose the route, crew and equipment inside the game.') : t('Ваша экспедиция сохранена. Откройте игру, чтобы продолжить.', 'Your expedition is saved. Open the game to continue.')}</p>
     <a className="button primary" href={`${realtimeRoutes[room.gameId]}?room=${encodeURIComponent(room.roomId)}`}>{lobby ? t('Открыть команду', 'Open crew') : t('Вернуться в игру', 'Return to game')} <Icon name="arrow"/></a>
   </section>;

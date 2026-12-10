@@ -19,12 +19,12 @@ node scripts/tyaga-ui-inventory.mjs --check
 
 | Категория | Количество исходных шаблонов / мест |
 |---|---:|
-| Native JSX controls | 123 |
-| В том числе button / select / input / a | 97 / 15 / 6 / 2 |
+| Native JSX controls | 125 |
+| В том числе button / select / input / a | 98 / 15 / 7 / 2 |
 | Native dialog / touch stick div / world-map svg | 1 / 1 / 1 |
 | JSX canvas / details / summary / textarea | 0 / 0 / 0 / 0 |
 | Вызовы общих компонентов и context provider | 39 |
-| Пути монтирования от App | 186 |
+| Пути монтирования от App | 188 |
 | Нажимаемые области label, связанные с контролом | 21 |
 | Шаблоны option | 31 |
 | Canvas, созданные через WebGLRenderer | 2: один игровой интерактивный, один декоративный в меню |
@@ -93,8 +93,8 @@ node scripts/tyaga-portal-inventory.mjs --check
 языка/header/nav, загрузки и сообщений, карточки/preview «Тяги», списка комнат
 и history clear/restore, общих полей создания комнаты, двух ссылок realtime
 RoomDetail и перехода на Friends с возвратом через общую навигацию. Снимок
-содержит **59 native control templates, 36 component instances, 83 mounted
-source paths и 12 label activation areas** из 33 выбранных AST-областей.
+содержит **63 native control templates, 38 component instances, 89 mounted
+source paths и 12 label activation areas** из 34 выбранных AST-областей.
 Это количества исходных шаблонов, а не одновременно видимых элементов.
 
 Каждый файл имеет SHA-256 и Git blob SHA-1 считанных байтов; каждый элемент —

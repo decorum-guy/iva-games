@@ -11,6 +11,7 @@ import type { AppearanceChoice } from './appearance';
 export function Lobby({ room, user, lang, onUpdate, onExit }: { room: Room; user: Player; lang: Language; onUpdate: (room: Room) => void; onExit: () => void }) {
   const t = (ru: string, en: string) => lang === 'ru' ? ru : en;
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [friendDialog, setFriendDialog] = useState(false);
+  const [guestLink, setGuestLink] = useState('');
   const [friends, setFriends] = useState<Player[]>([]), [inviteState, setInviteState] = useState('');
   const host = room.hostPlayerId === user.playerId, self = room.members.find(m => m.playerId === user.playerId);
   const map = (room.settings.mapId as MapId) ?? 'valley', info = MAP_COPY[map] ?? MAP_COPY.valley;
@@ -25,6 +26,21 @@ export function Lobby({ room, user, lang, onUpdate, onExit }: { room: Room; user
     setBusy(true); setError('');
     try { const result = await api<{ room: Room }>(`/rooms/${room.roomId}/${path}`, body); onUpdate(result.room); }
     catch (e) { setError(errorCopy(e instanceof Error ? e.message : 'NETWORK', lang)); const current = await api<{ room: Room }>(`/rooms/${room.roomId}`).catch(() => null); if (current) onUpdate(current.room); }
+    finally { setBusy(false); }
+  }
+  async function copyGuestLink() {
+    setBusy(true);
+    setInviteState('');
+    try {
+      const url = guestLink || (await api<{ url: string }>(`/rooms/${room.roomId}/guest-link`, {})).url;
+      setGuestLink(url);
+      try {
+        await navigator.clipboard.writeText(url);
+        setInviteState(t('Ссылка скопирована', 'Link copied'));
+      } catch {
+        setInviteState(t('Выделите и скопируйте ссылку.', 'Select and copy the link.'));
+      }
+    } catch (e) { setInviteState(errorCopy(e instanceof Error ? e.message : 'NETWORK', lang)); }
     finally { setBusy(false); }
   }
   const ready = room.members.length >= 2 && room.members.every(m => m.ready) && room.reservedSeats === 0;
@@ -64,6 +80,9 @@ export function Lobby({ room, user, lang, onUpdate, onExit }: { room: Room; user
       </section>
     </div>
     {friendDialog && <Dialog title={t('Позвать друга', 'Invite a friend')} onClose={() => setFriendDialog(false)}>
+      <button className="ty-button primary wide" disabled={busy || room.members.length + room.reservedSeats >= room.capacity} onClick={() => void copyGuestLink()}><Icon name="link"/>{t('Скопировать ссылку', 'Copy invite link')}</button>
+      {guestLink && <input className="ty-invite-link" aria-label={t('Ссылка в команду', 'Crew invite link')} value={guestLink} readOnly onFocus={event => event.currentTarget.select()} />}
+      <p className="ty-note">{t('По ссылке друг может занять свободное место до старта.', 'A friend can use the link to join an open seat before departure.')}</p>
       <p className="ty-note">{t('Приглашение появится в Iva Games. Если у друга включены уведомления, он получит его и в Telegram.', 'The invitation appears in Iva Games. Friends with notifications enabled may also receive it in Telegram.')}</p>
       {friends.length ? friends.map(friend => <button className="ty-button secondary wide" key={friend.playerId} disabled={busy || room.members.some(m => m.playerId === friend.playerId)} onClick={() => { setBusy(true); void api(`/rooms/${room.roomId}/invitations`, { playerId: friend.playerId }).then(() => setInviteState(t('Приглашение отправлено', 'Invitation sent'))).catch(e => setInviteState(errorCopy(e.message, lang))).finally(() => setBusy(false)); }}>{friend.displayName}<Icon name="arrow"/></button>) : <p>{t('Сначала добавьте друга в Iva Games.', 'Add friends in Iva Games first.')}</p>}
       {inviteState && <p role="status">{inviteState}</p>}<a className="ty-text-link" href="/friends">{t('Открыть друзей', 'Open friends')}</a>

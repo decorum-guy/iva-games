@@ -27,9 +27,9 @@
   "sourceFiles": [
     {
       "file": "apps/portal/src/App.tsx",
-      "bytes": 114906,
-      "sha256": "005b24462c6599b2e186ebc01ae914afb5e600c96663480db4d2213318bbc8fd",
-      "gitBlobSha1": "bf138bef5bf0333bbc1d37add458972367e7a6e3"
+      "bytes": 114998,
+      "sha256": "743ae3d70edb73991cc1b1d86110041a06b070d8a9867ae608391972fdab6100",
+      "gitBlobSha1": "4b2815b5c497e66749c3ef54d29446402a84fc57"
     },
     {
       "file": "apps/portal/src/Auth.tsx",
@@ -48,6 +48,12 @@
       "bytes": 1965,
       "sha256": "222a0763543204ea1c93c549d1ffc4feef81185d75aee1382d40950a71e148cc",
       "gitBlobSha1": "bfed0f26bda1470e7d0caaaf9bada582efc28b69"
+    },
+    {
+      "file": "apps/portal/src/RoomGuests.tsx",
+      "bytes": 4493,
+      "sha256": "8d3510f275be862c1c8735d6bcf2b914f972be91cbd9d3b9bc5b67831a37fe6b",
+      "gitBlobSha1": "f6bc0ba11ee77c9fb4595d972ab64243c4bec285"
     },
     {
       "file": "apps/portal/src/TelegramSignIn.tsx",
@@ -412,6 +418,21 @@
       "status": "NOT_TESTED"
     },
     {
+      "id": "GuestRoomLink:shared",
+      "component": "GuestRoomLink",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 249,
+        "utf16End": 2256,
+        "line": 8,
+        "column": 1,
+        "nodeSha256": "491475ff4c50657689bdc1e795109087efe5dd3e38feabe6d1c09ee9609d891c"
+      },
+      "scope": "Shared GuestRoomLink implementation",
+      "scopeConditions": [],
+      "status": "NOT_TESTED"
+    },
+    {
       "id": "Brand:shared",
       "component": "Brand",
       "source": {
@@ -605,10 +626,10 @@
       "source": {
         "file": "apps/portal/src/App.tsx",
         "utf16Start": 66077,
-        "utf16End": 67045,
+        "utf16End": 67137,
         "line": 1624,
         "column": 3,
-        "nodeSha256": "63d73c782b94bbc31aceee4ec4a537d7f47ce0f8092421ca706ab7f639bbe1d4"
+        "nodeSha256": "897f5d713aace876fff549cb13240aa5304f2bfb7939c8d24443e277ce3644f9"
       },
       "scope": "Realtime room summary, back and launch links",
       "scopeConditions": [
@@ -3078,9 +3099,9 @@
       "tag": "a",
       "source": {
         "file": "apps/portal/src/App.tsx",
-        "utf16Start": 66811,
-        "utf16End": 67031,
-        "line": 1629,
+        "utf16Start": 66903,
+        "utf16End": 67123,
+        "line": 1630,
         "column": 5,
         "nodeSha256": "6b69ce70a99843d0ab12c3a72aed96ce32928586cae621cb87b748cc88f7cef8"
       },
@@ -4920,6 +4941,7 @@
       "regions": [
         "Auth:shared",
         "TelegramSignIn:shared",
+        "GuestRoomLink:shared",
         "PortalLink:shared",
         "CatalogueAccount:catalogue-entry"
       ],
@@ -4955,6 +4977,287 @@
             },
             "declaration": "follow = (event: MouseEvent<HTMLAnchorElement>) => {\n    onClick?.(event);\n    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||\n      (props.target && props.target !== \"_self\") || props.download !== undefined) return;\n    const url = new URL(href, location.href);\n    if (url.origin !== location.origin) return;\n    event.preventDefault();\n    navigate(`${url.pathname}${url.search}${url.hash}`);\n  }"
           }
+        }
+      },
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "formControlId": null,
+      "optionTemplates": []
+    },
+    {
+      "id": "portal-ui:GuestRoomLink:button:67c042561869df:1",
+      "component": "GuestRoomLink",
+      "tag": "button",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 848,
+        "utf16End": 1062,
+        "line": 25,
+        "column": 5,
+        "nodeSha256": "67c042561869df378196cf0ec0a3e4a606bdd19ec6fa659842cd6ba2e1e7eef2"
+      },
+      "regions": [
+        "TelegramSignIn:shared",
+        "GuestRoomLink:shared"
+      ],
+      "conditions": [],
+      "repeats": [],
+      "componentAncestors": [],
+      "reviewScopeConditions": [],
+      "attributes": {
+        "ref": "opener",
+        "className": "className",
+        "disabled": "busy",
+        "onClick": "() => void perform(async () => {\n      setUrl((await request<{ url: string }>(path, {})).url);\n      setCopyStatus(null);\n    })"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [
+          "{title}"
+        ],
+        "literalText": [],
+        "translations": [],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {
+        "onClick": {
+          "expression": "() => void perform(async () => {\n      setUrl((await request<{ url: string }>(path, {})).url);\n      setCopyStatus(null);\n    })",
+          "namedDefinition": null
+        }
+      },
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "formControlId": null,
+      "optionTemplates": []
+    },
+    {
+      "id": "portal-ui:GuestRoomLink:input:6f97d4c8dd6e77:1",
+      "component": "GuestRoomLink",
+      "tag": "input",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 1330,
+        "utf16End": 1427,
+        "line": 33,
+        "column": 9,
+        "nodeSha256": "6f97d4c8dd6e77f6a1c01ecd38c57d7b3cfae5a453a52397b22b8e60fe9946f2"
+      },
+      "regions": [
+        "Auth:shared",
+        "TelegramSignIn:shared",
+        "GuestRoomLink:shared"
+      ],
+      "conditions": [
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "componentAncestors": [
+        "Modal"
+      ],
+      "reviewScopeConditions": [],
+      "attributes": {
+        "aria-label": "title",
+        "readOnly": "true",
+        "value": "url",
+        "onFocus": "event => event.currentTarget.select()"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [],
+        "literalText": [],
+        "translations": [],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {
+        "onFocus": {
+          "expression": "event => event.currentTarget.select()",
+          "namedDefinition": null
+        }
+      },
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "formControlId": null,
+      "optionTemplates": []
+    },
+    {
+      "id": "portal-ui:GuestRoomLink:button:a5ecd6dd2ac08f:1",
+      "component": "GuestRoomLink",
+      "tag": "button",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 1436,
+        "utf16End": 1733,
+        "line": 34,
+        "column": 9,
+        "nodeSha256": "a5ecd6dd2ac08f09ab3ce30bf422a1fe2214f34db0f34298340a67ee243513a4"
+      },
+      "regions": [
+        "Auth:shared",
+        "TelegramSignIn:shared",
+        "GuestRoomLink:shared",
+        "CatalogueAccount:catalogue-entry"
+      ],
+      "conditions": [
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "componentAncestors": [
+        "Modal"
+      ],
+      "reviewScopeConditions": [],
+      "attributes": {
+        "className": "\"button primary wide\"",
+        "onClick": "async () => {\n          try {\n            await navigator.clipboard.writeText(url);\n            setCopyStatus(\"copied\");\n          } catch {\n            setCopyStatus(\"select\");\n          }\n        }"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [
+          "{t(\"Скопировать ссылку\", \"Copy link\")}"
+        ],
+        "literalText": [],
+        "translations": [
+          {
+            "ru": "Скопировать ссылку",
+            "en": "Copy link",
+            "expression": "t(\"Скопировать ссылку\", \"Copy link\")"
+          }
+        ],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {
+        "onClick": {
+          "expression": "async () => {\n          try {\n            await navigator.clipboard.writeText(url);\n            setCopyStatus(\"copied\");\n          } catch {\n            setCopyStatus(\"select\");\n          }\n        }",
+          "namedDefinition": null
+        }
+      },
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "formControlId": null,
+      "optionTemplates": []
+    },
+    {
+      "id": "portal-ui:GuestRoomLink:button:12c7d10a077717:1",
+      "component": "GuestRoomLink",
+      "tag": "button",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 1964,
+        "utf16End": 2220,
+        "line": 44,
+        "column": 9,
+        "nodeSha256": "12c7d10a077717471f100d6e98087fee2ecf036a8f07064b8b4630ccabed067d"
+      },
+      "regions": [
+        "Auth:shared",
+        "TelegramSignIn:shared",
+        "GuestRoomLink:shared",
+        "CatalogueAccount:catalogue-entry"
+      ],
+      "conditions": [
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "componentAncestors": [
+        "Modal"
+      ],
+      "reviewScopeConditions": [],
+      "attributes": {
+        "className": "\"text-button\"",
+        "disabled": "busy",
+        "onClick": "() => void perform(async () => {\n          await request(`${path}/revoke`, {});\n          close();\n        }, t(\"Ссылка отключена\", \"Link disabled\"))"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [
+          "{t(\"Отключить ссылку\", \"Disable link\")}"
+        ],
+        "literalText": [],
+        "translations": [
+          {
+            "ru": "Отключить ссылку",
+            "en": "Disable link",
+            "expression": "t(\"Отключить ссылку\", \"Disable link\")"
+          }
+        ],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {
+        "onClick": {
+          "expression": "() => void perform(async () => {\n          await request(`${path}/revoke`, {});\n          close();\n        }, t(\"Ссылка отключена\", \"Link disabled\"))",
+          "namedDefinition": null
         }
       },
       "status": "NOT_TESTED",
@@ -6895,10 +7198,10 @@
       "implementation": {
         "file": "apps/portal/src/App.tsx",
         "utf16Start": 63721,
-        "utf16End": 83165,
+        "utf16End": 83257,
         "line": 1573,
         "column": 1,
-        "nodeSha256": "c372770db264bd88a5184f9ccdebd2fa61a765579bb12153766098f9024dae02"
+        "nodeSha256": "24a013d4f22bee2979c281cabc1b48f0256facc8bc9aedef70dcd83cd9789b14"
       }
     },
     {
@@ -7293,6 +7596,96 @@
         "line": 194,
         "column": 1,
         "nodeSha256": "a7bfeaef4f495861c97a168d9d700fad69ace4e59b0f655e889ed12416d043cb"
+      }
+    },
+    {
+      "id": "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1",
+      "component": "RoomDetail",
+      "tag": "GuestRoomLink",
+      "source": {
+        "file": "apps/portal/src/App.tsx",
+        "utf16Start": 66566,
+        "utf16End": 66634,
+        "line": 1628,
+        "column": 23,
+        "nodeSha256": "4a7a76a3aeb30603694d90c876b7cce8afb5b663d57ca3a86fd8931835f790d3"
+      },
+      "regions": [
+        "RoomDetail:realtime-links"
+      ],
+      "conditions": [
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "componentAncestors": [],
+      "reviewScopeConditions": [
+        "room.gameId === 'tyaga'; room.state !== 'cancelled'"
+      ],
+      "attributes": {
+        "roomId": "room.roomId",
+        "busy": "busy",
+        "perform": "perform"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [],
+        "literalText": [],
+        "translations": [],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {},
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "implementation": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 249,
+        "utf16End": 2256,
+        "line": 8,
+        "column": 1,
+        "nodeSha256": "491475ff4c50657689bdc1e795109087efe5dd3e38feabe6d1c09ee9609d891c"
       }
     },
     {
@@ -8948,6 +9341,118 @@
         "line": 171,
         "column": 1,
         "nodeSha256": "00ba6c3f474a616363bedace6ba8b353f38f8006b7d36be530e2a277bdf1b403"
+      }
+    },
+    {
+      "id": "portal-instance:GuestRoomLink:Modal:58301622786b36:1",
+      "component": "GuestRoomLink",
+      "tag": "Modal",
+      "source": {
+        "file": "apps/portal/src/RoomGuests.tsx",
+        "utf16Start": 1075,
+        "utf16End": 2246,
+        "line": 29,
+        "column": 13,
+        "nodeSha256": "58301622786b36903d01d871f508816b5ff8aa5db14cfc694050fe3cee4a9e7a"
+      },
+      "regions": [
+        "TelegramSignIn:shared",
+        "GuestRoomLink:shared"
+      ],
+      "conditions": [
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "componentAncestors": [],
+      "reviewScopeConditions": [],
+      "attributes": {
+        "title": "title",
+        "onClose": "close"
+      },
+      "spreadAttributes": [],
+      "labels": {
+        "childExpressions": [
+          "<div className=\"guest-link\">\n        <p>{t(\"Любой, у кого есть ссылка, может занять свободное место до начала игры.\",\n          \"Anyone with the link can take an open seat before the game starts.\")}</p>\n        <input aria-label={title} readOnly value={url} onFocus={event => event.currentTarget.select()} />\n        <button className=\"button primary wide\" onClick={async () => {\n          try {\n            await navigator.clipboard.writeText(url);\n            setCopyStatus(\"copied\");\n          } catch {\n            setCopyStatus(\"select\");\n          }\n        }}>{t(\"Скопировать ссылку\", \"Copy link\")}</button>\n        <span role=\"status\">{copyStatus === \"copied\" ? t(\"Ссылка скопирована\", \"Link copied\")\n          : copyStatus === \"select\" ? t(\"Выделите и скопируйте адрес выше.\", \"Select and copy the address above.\") : \"\"}</span>\n        <button className=\"text-button\" disabled={busy} onClick={() => void perform(async () => {\n          await request(`${path}/revoke`, {});\n          close();\n        }, t(\"Ссылка отключена\", \"Link disabled\"))}>{t(\"Отключить ссылку\", \"Disable link\")}</button>\n      </div>"
+        ],
+        "literalText": [],
+        "translations": [
+          {
+            "ru": "Любой, у кого есть ссылка, может занять свободное место до начала игры.",
+            "en": "Anyone with the link can take an open seat before the game starts.",
+            "expression": "t(\"Любой, у кого есть ссылка, может занять свободное место до начала игры.\",\n          \"Anyone with the link can take an open seat before the game starts.\")"
+          },
+          {
+            "ru": "Скопировать ссылку",
+            "en": "Copy link",
+            "expression": "t(\"Скопировать ссылку\", \"Copy link\")"
+          },
+          {
+            "ru": "Ссылка скопирована",
+            "en": "Link copied",
+            "expression": "t(\"Ссылка скопирована\", \"Link copied\")"
+          },
+          {
+            "ru": "Выделите и скопируйте адрес выше.",
+            "en": "Select and copy the address above.",
+            "expression": "t(\"Выделите и скопируйте адрес выше.\", \"Select and copy the address above.\")"
+          },
+          {
+            "ru": "Ссылка отключена",
+            "en": "Link disabled",
+            "expression": "t(\"Ссылка отключена\", \"Link disabled\")"
+          },
+          {
+            "ru": "Отключить ссылку",
+            "en": "Disable link",
+            "expression": "t(\"Отключить ссылку\", \"Disable link\")"
+          }
+        ],
+        "wrappingLabel": null,
+        "note": "Source expressions, not a measured browser accessible name"
+      },
+      "handlers": {
+        "onClose": {
+          "expression": "close",
+          "namedDefinition": {
+            "source": {
+              "file": "apps/portal/src/RoomGuests.tsx",
+              "utf16Start": 737,
+              "utf16End": 830,
+              "line": 20,
+              "column": 9,
+              "nodeSha256": "d3aa3d796905449b1fd5fbab13be5d0f7d2680fce7e4fb2da799d32c13087c85"
+            },
+            "declaration": "close = () => {\n    setUrl(\"\");\n    requestAnimationFrame(() => opener.current?.focus());\n  }"
+          }
+        }
+      },
+      "status": "NOT_TESTED",
+      "requiredRuntimeStates": {
+        "default": "NOT_TESTED",
+        "hover": "NOT_TESTED",
+        "focus": "NOT_TESTED",
+        "pressed": "NOT_TESTED",
+        "disabled_with_reason": "NOT_TESTED",
+        "pending": "NOT_TESTED",
+        "success": "NOT_TESTED",
+        "error": "NOT_TESTED",
+        "keyboard": "NOT_TESTED",
+        "touch": "NOT_TESTED",
+        "small_screen": "NOT_TESTED",
+        "orientation": "NOT_TESTED",
+        "focus_loss": "NOT_TESTED",
+        "release": "NOT_TESTED"
+      },
+      "implementation": {
+        "file": "apps/portal/src/ui.tsx",
+        "utf16Start": 5104,
+        "utf16End": 6905,
+        "line": 194,
+        "column": 1,
+        "nodeSha256": "a7bfeaef4f495861c97a168d9d700fad69ace4e59b0f655e889ed12416d043cb"
       }
     },
     {
@@ -12179,6 +12684,484 @@
       "status": "NOT_TESTED"
     },
     {
+      "id": "portal-mounted:fd9a85b0823bc062d9",
+      "controlId": "portal-ui:GuestRoomLink:button:67c042561869df:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "portal-mounted:4601121a71b6e564b4",
+      "controlId": "portal-ui:GuestRoomLink:input:6f97d4c8dd6e77:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        },
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "portal-mounted:916baa9d3cf19040d3",
+      "controlId": "portal-ui:GuestRoomLink:button:a5ecd6dd2ac08f:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        },
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "portal-mounted:f97333b55937a2a875",
+      "controlId": "portal-ui:GuestRoomLink:button:12c7d10a077717:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        },
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "portal-mounted:ed11a2188c165f1c13",
+      "controlId": "portal-ui:Modal:dialog:47a8f59d760795:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1",
+        "portal-instance:GuestRoomLink:Modal:58301622786b36:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        },
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
+      "id": "portal-mounted:9c8fc9a82e6650026b",
+      "controlId": "portal-ui:Modal:button:29ff3de0f34422:1",
+      "instancePath": [
+        "portal-instance:App:RoomDetail:3be07c4000f633:1",
+        "portal-instance:RoomDetail:GuestRoomLink:4a7a76a3aeb306:1",
+        "portal-instance:GuestRoomLink:Modal:58301622786b36:1"
+      ],
+      "conditions": [
+        {
+          "expression": "!loaded && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "!session && !cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "route.page === \"join\"",
+          "branch": "false"
+        },
+        {
+          "expression": "cataloguePage",
+          "branch": "false"
+        },
+        {
+          "expression": "user && guestRoomId",
+          "branch": "false"
+        },
+        {
+          "expression": "!user || entrance || route.page === \"login\"",
+          "branch": "false"
+        },
+        {
+          "expression": "verified &&\n                route.page === \"rooms\"",
+          "branch": "truthy"
+        },
+        {
+          "expression": "route.roomId",
+          "branch": "true"
+        },
+        {
+          "expression": "selectedRoom",
+          "branch": "true"
+        },
+        {
+          "expression": "room.rulesVersion === TERRITORY_RULES && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"grand-hotel\" && room.matchId && [\"playing\", \"finished\"].includes(room.state)",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === 'test-bench'",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "room.gameId === \"shift\"",
+          "branch": "false",
+          "reason": "Earlier unconditional-return branch in the same block"
+        },
+        {
+          "expression": "realtimeRoutes[room.gameId] && room.state !== 'cancelled'",
+          "branch": "true"
+        },
+        {
+          "expression": "host && lobby",
+          "branch": "truthy"
+        },
+        {
+          "expression": "url",
+          "branch": "truthy"
+        }
+      ],
+      "repeats": [],
+      "status": "NOT_TESTED"
+    },
+    {
       "id": "portal-mounted:a211752b6d994e1a26",
       "controlId": "portal-ui:CreateRoom:form:6473fbfae65001:1",
       "instancePath": [
@@ -13160,9 +14143,9 @@
       "condition": "room.gameId === 'tyaga' && room.state === 'cancelled'",
       "source": {
         "file": "apps/portal/src/App.tsx",
-        "utf16Start": 67048,
-        "utf16End": 83163,
-        "line": 1631,
+        "utf16Start": 67140,
+        "utf16End": 83255,
+        "line": 1632,
         "column": 3,
         "nodeSha256": "1019ea30593fa9cef37c025e7538101d1b015ec4d98d165973badf32de8b774d"
       },
@@ -13208,11 +14191,11 @@
     }
   ],
   "counts": {
-    "sourceFiles": 13,
-    "selectedRegions": 33,
-    "nativeControlTemplates": 59,
-    "componentInstances": 36,
-    "mountedSourcePaths": 83,
+    "sourceFiles": 14,
+    "selectedRegions": 34,
+    "nativeControlTemplates": 63,
+    "componentInstances": 38,
+    "mountedSourcePaths": 89,
     "labelActivationAreas": 12,
     "browserPasses": 0
   }
