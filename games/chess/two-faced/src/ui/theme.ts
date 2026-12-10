@@ -5,7 +5,7 @@ export const theme: TableTheme = {
   palette: {
     light: '#ddc6a9', dark: '#95798e', frame: '#372b40', rim: '#eccea0',
     white: '#fff0d4', whiteTrim: '#c88c54', black: '#543553', blackTrim: '#c18ca5',
-    signal: '#eccf9e', target: '#fff59d', danger: '#fc867a',
+    signal: '#eccf9e', target: '#fff59d', targetEdge: '#322137', danger: '#fc867a',
     key: '#fff3da', fill: '#e5c7e9', fog: '#67536c', fogLight: '#b5a2ad',
     facets: 40, profile: 'crystal', roughness: .46,
   },
