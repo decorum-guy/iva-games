@@ -18,3 +18,7 @@
 `node packages/chess-table/check-native.mjs umbra http://127.0.0.1:5252/umbra/` сравнивает целые армии, разворот и края фигур при масштабе 1:1 на GPU Mac в Chrome и WebKit. Буферы DPR 1/2/3 составили 1536×1120, 2304×1914 и 1683×1692, четыре выборки MSAA во всех шести проходах. `node games/chess/umbra/scripts/render-check.mjs` снимает отдельно две ладьи a4 в 2D/3D и Тень. Телефон проверялся в сенсорном профиле 390×844, комната также на 360×640. Кадры хранятся локально в `.qa/umbra/`.
 
 [Все исходные рисунки и запросы](art/references/) · [Рисунок рядом с игровым GLB](art/comparison.webp) · [Четыре ракурса той же модели](art/model-views.webp).
+
+### Фото-референс переработки от 10 декабря 2026 года
+
+[Оригинал ImageGen, шесть фигур](art/references/2026-12-10-revision/01-front.png) · [Запрос](art/references/2026-12-10-revision/01-front.txt).
