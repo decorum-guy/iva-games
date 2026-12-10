@@ -25,6 +25,10 @@ export async function enterBoard(ui, game) {
   await ui.evaluate(installCameraProbe, true)
   if (game === 'remorse') {
     for (const id of ['mode-friend', 'mode-hotseat', 'setup-start']) await ui.click('[data-testid="' + id + '"]')
+    // The preview already draws on this canvas while the new match opens in IndexedDB.
+    await until(() => ui.evaluate(() => Boolean(document.querySelector('.playfield[data-view="game"]'))
+      && !document.querySelector('dialog[open]')), 'Remorse match to open')
+    await ui.evaluate(async () => { await document.fonts.ready; return true })
   } else if (game === 'wildcard') {
     for (const label of ['С другом', 'На одном устройстве', 'Показать мою руку']) await ui.button('^' + label + '$')
   } else if (game === 'colossus') await ui.click('[data-testid="start-game"]')
