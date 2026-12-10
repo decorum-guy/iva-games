@@ -135,7 +135,9 @@ export function createOnlineServer(options: OnlineServerOptions) {
     try {
       if (closing) throw new OnlineError('serverError', 503)
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
-      if (await variants.handle(request, response, pathname)) return
+      if (variantAdapters.some(({ id }) => pathname === '/api/' + id || pathname.startsWith('/api/' + id + '/'))) {
+        await variants.handle(request, response, pathname); return
+      }
       if (await overdrive.handle(request, response, pathname)) return
       if (await colossus.handle(request, response, pathname)) return
       if (pathname === '/api/health' && request.method === 'GET') {
