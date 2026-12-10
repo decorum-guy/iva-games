@@ -19,3 +19,5 @@ The pure `src/core` module is the only rules authority for local play, tutorial,
 Sound source, license, source/output hashes, durations and peaks are in `public/assets/signal/audio/manifest.json`. `scripts/prepare-audio.py` rebuilds the eight cues from Kenney's CC0 Interface Sounds archive. QA recordings, screenshots and match logs live under ignored `.qa/` and are not product assets.
 
 On the Mac iPhone 13 Pro Max simulator (iOS 26.5), Safari rendered a 400×400 CSS-pixel playing surface into 800×800 pixels before the density fix and 1200×1200 afterward. Both sides of the board and the separate SVG view were inspected at native size. The browser regression checks drawing-buffer dimensions and multisampling at 1×, 2× and 3× on desktop, portrait and landscape viewports. [Display resolution regression](tests/e2e/visibility.spec.ts).
+
+[Исходный рисунок шести скульптур для согласования](art/proposal/references/01-front.png) · [Запрос ImageGen](art/proposal/references/01-front.txt).
