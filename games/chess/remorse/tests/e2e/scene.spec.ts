@@ -20,9 +20,11 @@ async function readyCanvas(page: Page) {
   return surface(page).locator('canvas')
 }
 
-async function frontCamera(page: Page) {
+async function setHotseatCamera(page: Page) {
   await page.getByTestId('settings').click()
-  await page.getByRole('dialog').getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('front')
+  const settings = page.getByRole('dialog')
+  await settings.getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('far-right')
+  await settings.getByRole('combobox', { name: /Высота камеры|Camera height/ }).selectOption('low')
   await page.getByTestId('dialog-close').click()
 }
 async function cellCenter(canvas: Locator, square: string, flipped = false) {
@@ -30,7 +32,7 @@ async function cellCenter(canvas: Locator, square: string, flipped = false) {
     const rect = element.closest('[data-renderer="3d"]')!.getBoundingClientRect()
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
   })
-  return marbleProjection(box, 'front', flipped)(square)
+  return marbleProjection(box, 'far-right', flipped, 'low')(square)
 }
 
 test.use({ reducedMotion: 'reduce' })
@@ -70,7 +72,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   await page.goto('/remorse/')
   const canvas = await readyCanvas(page)
   await startHotseat(page)
-  await frontCamera(page)
+  await setHotseatCamera(page)
   await expect(canvas).toBeVisible()
   const game = page.getByTestId('playfield')
   const id = (await game.getAttribute('data-game-id'))!

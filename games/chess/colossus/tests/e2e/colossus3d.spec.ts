@@ -92,6 +92,10 @@ test('real WebGL renders production models, accepts pointer moves and survives c
   await activate(page.locator('.boss-choices').getByRole('button', { name: 'The Stone Regent', exact: true }));
   await beginHunt(page, '3d');
   await rendered3D(page);
+  const side = page.getByRole('combobox', { name: 'Board angle' });
+  await side.selectOption('far-right');
+  await page.getByRole('combobox', { name: 'Camera height' }).selectOption('low');
+  await expect(side).toHaveValue('far-right');
   await canvasSquare(page, 'a1');
   await expect(page.getByTestId('board-3d').locator('[data-square="a1"]')).toHaveAttribute('aria-selected', 'true');
   await canvasSquare(page, 'a4');
