@@ -11,6 +11,7 @@ import type { VariantId, VariantSnapshot } from '../src/variants/types';
 import { createInitialState as wildcardInitial, legalActions as wildcardActions } from '@chess-2/wildcard/core';
 import type { GameState as WildcardState, PlayerView } from '@chess-2/wildcard/core';
 import type { State as ChorusState } from '@chess-2/chorus/core';
+import type { State as DoublesState } from '@chess-2/doubles/core';
 import type { State as ChimeraState } from '@chess-2/chimera/core';
 
 type Snapshot = VariantSnapshot & { token?: string; ack?: { commandId: string; revision: number }; error?: string };
@@ -45,7 +46,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1' });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
@@ -355,7 +356,64 @@ it('Umbra restores the same layers and anchor for both seats after restart and d
   expect(step.data.state).toMatchObject({anchors:[],epLayer:1})
 })
 
+describe('Doubles guest room', () => {
+  it('shares all six actual pairs before the first move and deals them once per game', async () => {
+    const room = await pair('doubles');
+    const before = room.created.state as DoublesState;
+    expect(before.initialPairs).toHaveLength(6);
+    expect(before.position.pairs).toEqual(before.initialPairs);
+    expect(room.joined.state).toEqual(before);
+    const white = await send('doubles', room.id, room.white, { kind: 'move', move: { from: 12, to: 28 } });
+    expect(white.response.status).toBe(200);
+    const black = await send('doubles', room.id, room.black, { kind: 'move', move: { from: 51, to: 35 } });
+    expect(black.response.status).toBe(200);
+    const capture = await send('doubles', room.id, room.white, { kind: 'move', move: { from: 28, to: 35 } });
+    expect(capture.response.status).toBe(200);
+    expect((capture.data.state as DoublesState).initialPairs).toEqual(before.initialPairs);
+    await app.close(); await boot();
+    expect((await snapshot('doubles', room.id, room.black)).state).toEqual(capture.data.state);
+    await send('doubles', room.id, room.black, { kind: 'resign' });
+    const first = await send('doubles', room.id, room.white, { kind: 'rematch' });
+    expect(first.data.status).toBe('finished');
+    const second = await send('doubles', room.id, room.black, { kind: 'rematch' }, first.data.revision - 1);
+    expect(second.data.status).toBe('playing');
+    const fresh = second.data.state as DoublesState;
+    expect(fresh.ply).toBe(0);
+    expect(fresh.initialPairs).toHaveLength(6);
+    expect(fresh.position.pairs).toEqual(fresh.initialPairs);
+    const retry = await request('doubles', '/rooms/' + room.id + '/commands', second.envelope, room.black);
+    const repeated = await retry.json() as Snapshot;
+    expect(repeated.ack).toEqual(second.data.ack);
+    expect(repeated.state).toEqual(fresh);
+    expect((await snapshot('doubles', room.id, room.white)).state).toEqual(fresh);
+  });
+});
 
+describe('Borrowed Strike guest room', () => {
+  it('lets a knight take a queen along her diagonal, retains its type, and restores both players', async () => {
+    const game = 'borrowed-strike';
+    const room = await pair(game);
+    for (const [actor, from, to] of [
+      [room.white, 1, 18], [room.black, 51, 43], [room.white, 18, 33], [room.black, 59, 51],
+    ] as const) {
+      expect((await send(game, room.id, actor, { kind: 'move', move: { from, to } })).response.status).toBe(200);
+    }
+    const capture = await send(game, room.id, room.white, { kind: 'move', move: { from: 33, to: 51 } });
+    expect(capture.response.status).toBe(200);
+    const state = capture.data.state as { version: string; position: { board: number[] }; log: unknown[] };
+    expect(state.version).toBe('borrowed-strike@1');
+    expect(state.log.at(-1)).toMatchObject({ side: 'white', borrowed: true, piece: 2, captured: -5 });
+    expect(state.position.board[51]).toBe(2);
+    const answer = await send(game, room.id, room.black, { kind: 'move', move: { from: 57, to: 51 } });
+    expect(answer.response.status).toBe(200);
+    await app.close(); await boot();
+    const repeated = await request(game, '/rooms/' + room.id + '/commands', capture.envelope, room.white);
+    const retry = await repeated.json() as Snapshot;
+    expect(retry.ack).toEqual(capture.data.ack);
+    expect(retry.state).toEqual(answer.data.state);
+    expect((await snapshot(game, room.id, room.black)).state).toEqual(retry.state);
+  });
+});
 describe('Market, Seam and Impostor guest rooms', () => {
   for (const game of ['market', 'seam', 'impostor'] as const) {
     it(game + ' combines two votes from the same final revision and deduplicates a delayed retry', async () => {

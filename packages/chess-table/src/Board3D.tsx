@@ -55,9 +55,17 @@ function texture(props: BoardProps, tile: number) {
       ctx.save()
       ctx.translate(x + (props.flipped ? 30 * factor : tile - 30 * factor), y + (props.flipped ? 30 * factor : tile - 30 * factor))
       if (props.flipped) ctx.rotate(Math.PI)
-      ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
-      ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
-      ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      if (props.badgeTags) {
+        ctx.beginPath(); ctx.arc(0, 0, 33 * factor, 0, Math.PI * 2)
+        ctx.fillStyle = colors.frame; ctx.fill()
+        ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
+        ctx.font = 'bold ' + 52 * factor + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
+      } else {
+        ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
+        ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
+        ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      }
       ctx.restore()
     }
   }
@@ -275,7 +283,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = String(p.flipped) + '/' + (p.openRank ?? '-') + '/' + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
+      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
@@ -299,6 +307,18 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         if (cell.locked) brackets(at, colors.danger, .038)
       }
       for (const [at, ghost] of ghosts) if (!p.cells[at].ghost || p.cells[at].piece) group.remove(ghost)
+      if (p.link) {
+        const a = world(p.link.from), b = world(p.link.to)
+        const distance = a.distanceTo(b)
+        for (const [width, height, color] of [[.075, .047, colors.frame], [.036, .050, colors.signal]] as const) {
+          const line = new T.Mesh(panel, ink(color, 1))
+          line.position.addVectors(a,b).multiplyScalar(.5)
+          line.position.y = height
+          line.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x))
+          line.scale.set(distance / .96, width / .96, 1)
+          marks.add(line)
+        }
+      }
       for (const at of p.accent ?? []) { paint(at, panel, colors.signal, .29, .017); brackets(at, colors.signal, .028) }
       for (const at of p.marked ?? []) paint(at, panel, colors.rim, .43, .021)
       for (const at of p.danger ?? []) brackets(at, colors.danger, .03)

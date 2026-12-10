@@ -1,6 +1,6 @@
 # Authoritative chess variant rooms
 
-WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL and TWO-FACED use separate HTTP namespaces and SQLite files. The shared gateway delegates decisions to each exported pure game core. Existing chess guest cookies, WebSockets, platform accounts and save formats are unchanged.
+WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL, TWO-FACED, DOUBLES and BORROWED STRIKE use separate HTTP namespaces and SQLite files. The shared gateway delegates decisions to each exported pure game core. Existing chess guest cookies, WebSockets, platform accounts and save formats are unchanged.
 
 ## Browser contract
 
@@ -12,13 +12,15 @@ WILDCARD, CHORUS, CHIMERA, SIGNAL, VEIL and TWO-FACED use separate HTTP namespac
 
 A snapshot has `roomId`, `game`, `protocol`, `rulesVersion`, `side`, `revision`, `status` (`waiting`/`playing`/`finished`), `players: {white: {name}, black: {name}|null}`, `state`, and `legalActions`. Actions appear only for the acting authorized side in a playing room. WILDCARD `state` is its explicit `PlayerView`, never its authoritative state. The player's own hand and public counts/discards are visible; the opponent's hand, both deck orders, repetition map and random generation inputs stay server-side. There is no spectator endpoint.
 
-Credentials go only in `Authorization: Bearer TOKEN`. Neither query parameters nor the room link authenticate a player. The room ID is an unguessable invitation; the first successful join claims black. Poll once per second while visible and resume from the durable room credential after reload. Disconnect does not resign or hand control to the opponent. A new room preserves the previous result. VEIL and TWO-FACED also support a rematch in the same room: after the result, both seats send `{kind: "rematch"}`. Once both votes arrive, the server starts a fresh game and retains the seats and revision sequence. Both players can vote against the same result revision.
+Credentials go only in `Authorization: Bearer TOKEN`. Neither query parameters nor the room link authenticate a player. The room ID is an unguessable invitation; the first successful join claims black. Poll once per second while visible and resume from the durable room credential after reload. Disconnect does not resign or hand control to the opponent. A new room preserves the previous result. VEIL, TWO-FACED, DOUBLES and BORROWED STRIKE also support a rematch in the same room: after the result, both seats send `{kind: "rematch"}`. Once both votes arrive, the server starts a fresh game and retains the seats and revision sequence. Both players can vote against the same result revision.
 
 For retryable setup, generate a 32-byte base64url token with browser crypto, persist it before the POST, and send it in Authorization on create/join. The server accepts this optional credential and hashes it; retrying with it returns the already-created room/seat. If omitted, the server generates and returns a cryptographically random token. Save that credential before navigating to the board. Never reuse one token for multiple rooms.
 
 Keep the same command ID and body across retries. An exact retry returns its original ACK alongside the **current** authorized snapshot, so the browser must use snapshot.revision for new commands and must not roll back to ACK.revision. A changed payload or another seat reusing the ID gets `commandConflict`. Stale revisions get `staleRevision` and require GET before a new choice. All receipts and state changes commit in one immediate SQLite transaction. `commandId` is 16–80 URL-safe characters (a UUID is suitable).
 
 ## Security and delivery
+
+DOUBLES draws six public pairs at room creation and after both rematch votes. The server samples each index with unbiased `crypto.randomInt` and persists the actual initial and live pairs for both seats. Reconnecting and replaying an accepted command keep that draw.
 
 Online WILDCARD decks are independently shuffled with cryptographic, unbiased `crypto.randomInt` draws. The core’s deterministic 32-bit PRNG remains for reproducible simulations; no small secret seed determines an online deck. Only token hashes enter SQLite. Origin checks apply to every POST, request bodies are bounded to 16 KiB, command depth/size is bounded before canonical comparison, and rate limits bound create/join/poll abuse. Room metadata identifies its game/version; opening another game's database fails closed. A graceful stop keeps every store open until accepted HTTP requests and their receipts drain. Inactive rooms expire without manufacturing a winner. No endpoint accepts client state, editor positions, a seed, or a claimed player side.
 
