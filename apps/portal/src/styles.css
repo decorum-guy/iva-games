@@ -3346,6 +3346,7 @@ button {
 
 /* Each new chess variant keeps its material language in both catalogues. */
 .variant-art svg { width: 100%; height: 100%; }
+.sculpture-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .wildcard-art { background: #bdd0ba; }
 .chorus-art { background: #e9e1ec; }
 .chimera-art { background: #e6d6bf; }
