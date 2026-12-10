@@ -1,3 +1,4 @@
+import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three'
@@ -60,6 +61,10 @@ const layouts = [
   { name: 'laptop studio', aspect: 780 / 580, elevation: 58, yaw: 3.5, fov: 35, compact: false },
   { name: 'phone portrait studio', aspect: 342 / 430, elevation: 67, yaw: .6, fov: 35, compact: true },
   { name: 'phone short landscape', aspect: 260 / 190, elevation: 67, yaw: .6, fov: 35, compact: true },
+  ...(['low', 'high'] as const).map(height => ({
+    name: 'narrow phone at ' + height + ' elevation', aspect: 300 / 430, compact: true, fov: 35,
+    elevation: cameraPitch(height) / radians, yaw: cameraYaw('far-right') / radians,
+  })),
   { name: 'phone tactical', aspect: 342 / 430, elevation: 75, yaw: 0, fov: 35, compact: true },
   { name: 'phone top', aspect: 342 / 430, elevation: 89.98, yaw: 0, fov: 26, compact: true },
 ]
@@ -112,6 +117,18 @@ describe('promotion camera framing', () => {
 })
 
 describe('teaching camera framing', () => {
+  it.each(layouts)('preserves overview distance across all three player heights: $name', layout => {
+    const rig = { elevation: cameraPitch('high'), yaw: cameraYaw('right'), fov: layout.fov,
+      focusAmount: 0, focusPoint: [0, 0] as const }
+    const reference = frameCamera(rig, layout.aspect, layout.compact)
+    for (const height of ['low', 'medium', 'high'] as const) {
+      const current = { ...rig, elevation: cameraPitch(height) }
+      const frame = frameCamera(current, layout.aspect, layout.compact)
+      expect(frame.distance).toBeCloseTo(reference.distance, 10)
+      expect(screenExtent(BOARD_FRAMING_POINTS, cameraFor(current, layout.aspect, frame))).toBeLessThan(1)
+    }
+  })
+
   it.each(layouts)('keeps every real piece and its enlarged counter in frame at all four corners: $name', layout => {
     for (const flipped of [false, true]) for (const point of corners) {
       const rig: CameraRig = {
@@ -192,6 +209,28 @@ describe('teaching camera framing', () => {
     expect(largest).toBeGreaterThan(1)
     const landed = frameCameraOrbit(to, start, finish, CAMERA_TRAVEL_MS)
     expect(landed.position.distanceTo(finish.position)).toBeLessThan(1e-12)
+  })
+
+  it.each(['low', 'medium', 'high'] as const)('keeps the slab and crowns on a 390px screen during the %s flip', height => {
+    // Measured game stage: 370 × 364 inside the phone. The canvas extends
+    // 116px beyond each side but the physical display has just 10px to spare.
+    const aperture = { aspect: 370 / 364, left: 194 / 185, right: 194 / 185, top: 231 / 182, bottom: 304 / 182 }
+    const from = { elevation: cameraPitch(height), yaw: cameraYaw('right'), fov: 35, focusAmount: 0, focusPoint: [0, 0] as const }
+    const to = { ...from, yaw: from.yaw + Math.PI }
+    const start = frameCamera(from, aperture.aspect, true), end = frameCamera(to, aperture.aspect, true)
+    for (let t = 0; t <= CAMERA_TRAVEL_MS; t += 10) {
+      const rig = sampleCameraTravel(from, to, t)
+      const frame = frameCameraOrbit(rig, start, end, t, aperture)
+      const camera = cameraFor(rig, aperture.aspect, frame)
+      for (const point of BOARD_FRAMING_POINTS) {
+        const { x, y } = new Vector3(...point).project(camera)
+        expect(x).toBeGreaterThanOrEqual(-aperture.left - 1e-8)
+        expect(x).toBeLessThanOrEqual(aperture.right + 1e-8)
+        expect(y).toBeGreaterThanOrEqual(-aperture.bottom - 1e-8)
+        expect(y).toBeLessThanOrEqual(aperture.top + 1e-8)
+      }
+      if (t === 0 || t === CAMERA_TRAVEL_MS) expect(frame.distance).toBeCloseTo(start.distance, 8)
+    }
   })
 
   it('uses the short orbit across angle zero instead of an unnecessary full turn', () => {

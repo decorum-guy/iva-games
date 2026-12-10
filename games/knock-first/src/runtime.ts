@@ -124,7 +124,7 @@ export class KnockRuntime implements RealtimeGameRuntime {
 
   registration(): GameRegistration {
     return { gameId: 'knock-first', collectionId: 'other', title: 'Сначала постучи', minPlayers: 2, maxPlayers: 5,
-      supportsBots: true, rulesVersion: KNOCK_RULES, contentVersion: KNOCK_CONTENT, status: 'available', runtime: this,
+      supportsBots: true, supportsRoomRematch: true, rulesVersion: KNOCK_RULES, contentVersion: KNOCK_CONTENT, status: 'available', runtime: this,
       normalizeSettings: input => ({ ...normalizeSettings(input) }),
       resolveRoomVersion: (rules, content) => rules === KNOCK_RULES && content === KNOCK_CONTENT
         ? { normalizeSettings: input => ({ ...normalizeSettings(input) }), botVersion: KNOCK_BOT } : undefined,

@@ -1,0 +1,131 @@
+name: Chess variants browser acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'games/chess/**'
+      - 'packages/engine-sdk/**'
+      - 'packages/chess-table/**'
+      - 'packages/chess-match/**'
+      - 'apps/server/**'
+      - 'package*.json'
+      - '.github/workflows/chess-variants.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'games/chess/**'
+      - 'packages/engine-sdk/**'
+      - 'packages/chess-table/**'
+      - 'packages/chess-match/**'
+      - 'apps/server/**'
+      - 'package*.json'
+      - '.github/workflows/chess-variants.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chess-variants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [wildcard, chorus, chimera, signal]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build --workspace @chess-2/${{ matrix.game }}
+      - run: npx playwright install --with-deps chromium
+      - name: Play tutorials and verify visible targets, entry and recovery
+        run: npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts --workers=1
+      # Screenshots and traces remain local; no QA artifacts are uploaded.
+
+  legacy-targets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - game: remorse
+            project: chromium
+            mobile-project: mobile-chromium
+          - game: overdrive
+            project: desktop-chromium
+            mobile-project: mobile-chromium
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Verify tutorial and legal-target pixels on desktop and phone layouts
+        run: >-
+          npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts
+          visibility.spec.ts --project ${{ matrix.project }} --project ${{ matrix.mobile-project }} --workers=1
+
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run chess:expansion:audit
+      - run: npx playwright install --with-deps chromium
+      - name: Verify two independent players, reconnect, results and rematch
+        run: npm run chess:online:e2e -- --workers=1
+      - name: Verify Veil tutorial, private scouting, guest link and rematch
+        run: npm run test:e2e --workspace @chess-2/veil
+      - name: Verify Synchro private simultaneous orders and tick replay
+        run: npm run test:e2e --workspace @chess-2/synchro
+      - name: Verify Paradox branches, coin replay and guest recovery
+        run: npm run test:e2e --workspace @chess-2/paradox
+      - name: Verify Umbra layers, anchors and guest recovery
+        run: npm run test:e2e --workspace @chess-2/umbra
+      - name: Play Echo and verify its board framebuffers on three display densities
+        env:
+          ECHO_BROWSER_URL: http://127.0.0.1:5291/echo/
+        run: |
+          node apps/server/scripts/variant-e2e-server.mjs &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:5291/api/echo/health
+          npm run echo:e2e
+          npm run echo:render
+      - name: Verify Two-Faced play and guest room recovery
+        run: npm run test:e2e --workspace @chess-2/two-faced
+      - name: Verify the public Doubles deal, both guest seats and a fresh rematch
+        run: npm run test:e2e --workspace @chess-2/doubles
+      - name: Verify Borrowed Strike play, guest captures and recovery
+        run: npm run test:e2e --workspace @chess-2/borrowed-strike
+
+  market-seam-impostor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Play all three tutorials, engine games, hotseat and independent guest rooms
+        run: npx playwright test --config packages/chess-match/playwright.config.ts --workers=1

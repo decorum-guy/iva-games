@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkLiveCatalogue, expectedDistrictProfile, expectedKnockProfile } from './check-live-catalogue.mjs';
 import { KNOCK_WIRE } from '../games/knock-first/src/core/version.ts';
+import { chessGames } from '../packages/game-registry/src/index.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 for (const path of ['dist-platform/main.js', 'apps/portal/dist/index.html']) {
@@ -217,7 +218,7 @@ try {
   const publicCatalogue = await request(origin + '/api/platform/v1/games');
   assert.equal(publicCatalogue.status, 200);
   const publicGames = (await publicCatalogue.json()).games;
-  assert.deepEqual(publicGames.filter(game => game.collectionId === 'chess').map(game => game.gameId).sort(), ['colossus', 'overdrive', 'remorse']);
+  assert.deepEqual(publicGames.filter(game => game.collectionId === 'chess').map(game => game.gameId).sort(), chessGames.map(game => game.gameId).sort());
   const colossus = publicGames.find(game => game.gameId === 'colossus');
   assert.equal(colossus.minPlayers, 1);
   assert.equal(colossus.maxPlayers, 2);
@@ -246,7 +247,7 @@ try {
     settings: { mapId: 'two-shores', newsPreset: 'hard' } }, 'smoke-current-district')).room;
   assert.equal(districtRoom.rulesVersion, expectedDistrictProfile.rulesVersion);
   assert.equal(districtRoom.contentVersion, expectedDistrictProfile.contentVersion);
-  assert.deepEqual(districtRoom.settings, { mapId: 'two-shores', mapVersion: '2', newsPreset: 'hard' });
+  assert.deepEqual(districtRoom.settings, { mapId: 'two-shores', mapVersion: '2', newsPreset: 'hard', discardScope: 'roller', balancedDice: true });
   districtRoom = (await alice.request(`/rooms/${districtRoom.roomId}/bots`,
     { difficulty: 'normal', expectedRevision: districtRoom.revision }, 'smoke-district-bot')).room;
   districtRoom = (await alice.request(`/rooms/${districtRoom.roomId}/ready`,

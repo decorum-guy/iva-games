@@ -64,7 +64,7 @@ describe('Independent PR26 transactional and provenance audit', () => {
     await f.action('a', 'cancel-broadcast', { type: 'cancel', offerId: offers[0].id });
     expect(f.read().offers).toEqual([]);
     expect(f.read().players).toEqual(before);
-    expect(f.read().offerHistory?.map(offer => offer.status)).toEqual(['declined', 'withdrawn']);
+    expect(f.read().offerHistory?.map(offer => offer.status)).toEqual(['withdrawn', 'withdrawn']);
   });
 
   it('requires author choice even in a two-seat match and reads old addressed offers unchanged', () => {

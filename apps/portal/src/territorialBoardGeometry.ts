@@ -22,11 +22,11 @@ const houseVertices = (level: number): [number, number][] => level === 2
 export const houseOutline = (level: number) => 'M' + houseVertices(level).map(point => point.join(',')).join(' L') + ' Z';
 
 /** Keep a road's selectable centre outside the actual homes and node markers. */
-export function roadHitLine(a: Point, b: Point, unit: number, aLevel?: number, bLevel?: number): RoadHitLine {
+export function roadHitLine(a: Point, b: Point, unit: number, siteRadius: number, aLevel?: number, bLevel?: number): RoadHitLine {
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   const direction = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
   const clearance = (toward: Point, level?: number) => {
-    let distance = 7 * unit;
+    let distance = siteRadius * unit;
     if (level) {
       const points = houseVertices(level);
       for (let index = 0; index < points.length; index++) {

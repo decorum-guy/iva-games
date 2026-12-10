@@ -3,6 +3,7 @@ import { newsProfiles } from '@iva-games/district/territorial';
 import type { TerritoryView } from '@iva-games/district/territorial';
 import type { Language } from './types';
 import type { TerritorialPreferences } from './territorialPreferences';
+import { newsEffectName } from './TerritorialLobby';
 import { Modal } from './ui';
 
 export function TerritorialSettings({ view, lang, setLanguage, preferences, onChange, onPreview, onClose }: {
@@ -27,7 +28,7 @@ export function TerritorialSettings({ view, lang, setLanguage, preferences, onCh
     <div className="territory-settings">
       <div className="territory-tabs" role="group" aria-label={t('Раздел настроек', 'Settings section')}>
         <button type="button" aria-pressed={tab === 'personal'} onClick={() => setTab('personal')}>{t('Для меня', 'For me')}</button>
-        <button type="button" aria-pressed={tab === 'room'} onClick={() => setTab('room')}>{t('Партия · для всех', 'Match · everyone')}</button>
+        <button type="button" aria-pressed={tab === 'room'} onClick={() => setTab('room')}>{t('Правила партии', 'Match rules')}</button>
       </div>
       {tab === 'personal' ? <>
         <label>{t('Язык', 'Language')}<select aria-label={t('Язык', 'Language')} value={lang} onChange={event => setLanguage?.(event.target.value as Language)}>
@@ -53,24 +54,27 @@ export function TerritorialSettings({ view, lang, setLanguage, preferences, onCh
         <p className="territory-key-help">{t('На карте: стрелки выбирают соседнее место, Enter или пробел — открыть. H — история, G — действия, Esc — снять выбор. В полях ввода эти клавиши не меняют стол.',
           'On the map: arrows move focus, Enter or Space opens a place. H opens history, G opens actions, Esc clears selection. Typing in a field never changes the table.')}</p>
       </> : <>
-        <p>{t('Эти правила общие для всей комнаты и сохраняются до конца партии.', 'These rules apply to everyone and stay fixed for this match.')}</p>
+        <p>{t('Ведущий выбирает параметры в лобби до старта.', 'The host chooses the settings in the lobby before the match starts.')}</p>
         <dl className="territory-rules-grid">
           <div><dt>{t('Карта', 'Map')}</dt><dd>{view.map.name[lang]}</dd></div>
           <div><dt>{t('Места', 'Seats')}</dt><dd>{view.players.length}</dd></div>
           <div><dt>{t('Боты', 'Bots')}</dt><dd>{view.players.filter(player => player.isBot || player.left).length}</dd></div>
           <div><dt>{t('Цель', 'Target')}</dt><dd>{view.goal} {t('очков', 'points')}</dd></div>
-          <div><dt>{t('Новости', 'News')}</dt><dd>{newsProfiles[view.preset].name[lang]}</dd></div>
+          <div><dt>{t('Новости', 'News')}</dt><dd>{newsEffectName(view.newsEffects ?? 'all', lang)}
+            {view.newsEffects !== 'off' && ` · ${newsProfiles[view.preset].name[lang]}`}</dd></div>
+          <div><dt>{t('Кубики', 'Dice')}</dt><dd>{rules?.balancedDice ? t('Сбалансированные', 'Balanced') : t('Обычные', 'Random')}</dd></div>
           {rules && <>
             <div><dt>{t('Время на действие', 'Action timer')}</dt><dd>{rules.limits.turnMs / 1000} {t('сек.', 'sec')}</dd></div>
-            <div><dt>{t('Сброс при семёрке', 'Discard on seven')}</dt><dd>{t('Рука больше ', 'More than ')}{rules.limits.handLimit}{t(' карт: половина вниз', ' cards: half, rounded down')}</dd></div>
+            <div><dt>{t('Сброс при семёрке', 'Discard on seven')}</dt><dd>{rules.discardScope === 'roller' ? t('Только бросивший', 'Roller only') : t('Все игроки', 'All players')} · {t('больше', 'over')} {rules.limits.handLimit} {t('карт, половина с округлением вниз', 'cards, half rounded down')}</dd></div>
             <div><dt>{t('Обмен с банком', 'Bank exchange')}</dt><dd>{rules.bankRate}:1</dd></div>
+            <div><dt>{t('Карт каждого ресурса', 'Cards of each resource')}</dt><dd>{rules.stockPerResource}</dd></div>
             <div><dt>{t('Порт / особый порт', 'Port / special port')}</dt><dd>{rules.portRate}:1 / {rules.specialisedPortRate}:1</dd></div>
             <div><dt>{t('Длиннейший путь', 'Longest route')}</dt><dd>{t('От ', 'At least ')}{rules.routeAward} {t('рёбер · 2 очка', 'edges · 2 points')}</dd></div>
             <div><dt>{t('Большой патруль', 'Largest patrol')}</dt><dd>{t('От ', 'At least ')}{rules.patrolAward} {t('патрулей · 2 очка', 'patrols · 2 points')}</dd></div>
           </>}
           <div><dt>{t('Кубики', 'Dice')}</dt><dd>{t('Два шестигранных', 'Two six-sided dice')}</dd></div>
         </dl>
-        <p>{newsProfiles[view.preset].summary[lang]}</p>
+        {!view.newsEffects && <p>{newsProfiles[view.preset].summary[lang]}</p>}
       </>}
     </div>
   </Modal>;

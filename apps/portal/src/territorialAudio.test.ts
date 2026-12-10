@@ -112,6 +112,7 @@ describe('Checked-in District audio bank', () => {
     sources:Record<string,{sha256:string;license:string}>;
     clips:{id:string;path:string;sha256:string;seconds:number;peak:number;rms:number;sources:string[];license:string}[];
   };
+  const actionBank = JSON.parse(readFileSync(directory + 'actions-v2.json', 'utf8')) as Pick<typeof manifest, 'clips' | 'sources'>;
   it('covers every declared stage of all 25 real families with a licensed local file', () => {
     expect(Object.keys(manifest.families).sort()).toEqual(newsCatalog.map(item=>item.templateId).sort());
     expect(Object.keys(DISTRICT_NEWS_AUDIO)).toHaveLength(25);
@@ -152,5 +153,28 @@ describe('Checked-in District audio bank', () => {
     // These requested character cues contain licensed human recordings, not renamed oscillators.
     expect(manifest.clips.find(clip=>clip.id==='H04-forecast')!.sources).toContain('whisper.mp3');
     expect(manifest.clips.find(clip=>clip.id==='E01-success')!.sources).toEqual(expect.arrayContaining(['cough.mp3','cough-female.mp3']));
+  });
+
+  it('routes all reviewed action sounds to their versioned files and retains the original WAVs', () => {
+    expect(actionBank.clips.map(clip => clip.id).sort()).toEqual(['house', 'offer', 'road', 'roll', 'trade', 'turn', 'upgrade']);
+    for (const clip of actionBank.clips) {
+      expect(districtAudioUrl(clip.id)).toBe('/assets/district/audio/' + clip.path);
+      const bytes = readFileSync(directory + clip.path);
+      expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+      expect(bytes.toString('ascii', 8, 12)).toBe('WAVE');
+      expect(bytes.readUInt16LE(20)).toBe(1);
+      expect(bytes.readUInt16LE(22)).toBe(1);
+      expect(bytes.readUInt32LE(24)).toBe(22050);
+      expect(bytes.readUInt16LE(34)).toBe(16);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(clip.sha256);
+      const original = manifest.clips.find(candidate => candidate.id === clip.id)!;
+      expect(original.path).toBe(clip.id + '.wav');
+      expect(original.sha256).not.toBe(clip.sha256);
+      expect(clip.peak).toBeLessThanOrEqual(.521);
+      for (const source of clip.sources) expect(actionBank.sources[source].license).toBe(clip.license);
+    }
+    for (const cue of ['production', 'card', 'blockade', 'win']) {
+      expect(districtAudioUrl(cue)).toBe(`/assets/district/audio/${cue}.wav`);
+    }
   });
 });

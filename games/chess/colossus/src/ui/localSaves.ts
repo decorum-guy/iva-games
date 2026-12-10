@@ -1,9 +1,12 @@
-import { DIFFICULTIES, HUNT_BOSSES, restoreGame, validateDeck } from '../core';
+import { builderErrors, DIFFICULTIES, HUNT_BOSSES, restoreGame, validDraft, validateDeck } from '../core';
 import type { CreateOptions, GameState } from '../core';
 
 export const SAVE = 'colossus.save.v1';
 export const PRACTICE = 'colossus.practice.v1';
-type Slot = typeof SAVE | typeof PRACTICE;
+export const BUILDER_SAVE = 'colossus.builder.v1';
+export const slotKeys = { normal: SAVE, practice: PRACTICE, builder: BUILDER_SAVE } as const;
+export type SaveKind = keyof typeof slotKeys;
+type Slot = typeof slotKeys[SaveKind];
 
 export interface SavedRun { state: GameState; options: CreateOptions; attemptId: string }
 export interface SaveNotice { damaged: boolean; archived: boolean }
@@ -15,8 +18,11 @@ const knownRuns = new Map<Slot, string>();
 function optionsAreValid(options: CreateOptions): boolean {
   return (options.boss === undefined || HUNT_BOSSES.includes(options.boss))
     && (options.difficulty === undefined || Object.hasOwn(DIFFICULTIES, options.difficulty))
-    && (options.mode === undefined || ['hunt', 'campaign', 'practice'].includes(options.mode))
+    && (options.mode === undefined || ['hunt', 'campaign', 'practice', 'builder'].includes(options.mode))
     && (options.deck === undefined || validateDeck(options.deck).length === 0)
+    && (options.mode === 'builder' ? options.boss !== undefined && options.difficulty !== undefined
+      && builderErrors(options.deployment, options.boss, options.difficulty).length === 0 : options.deployment === undefined)
+    && (options.formation === undefined || options.boss === 'pulsar' && (options.mode ?? 'hunt') === 'hunt' && validDraft(options.formation, options.difficulty ?? 'veteran'))
     && (options.coop === undefined || typeof options.coop === 'boolean')
     && (options.bossCards === undefined || typeof options.bossCards === 'boolean')
     && (options.seed === undefined || typeof options.seed === 'string' || Number.isFinite(options.seed))
@@ -30,7 +36,8 @@ function decodeRun(slot: Slot, raw: string): SavedRun | null {
     if (!parsed || typeof parsed.attemptId !== 'string' || !parsed.options
       || typeof parsed.options !== 'object' || Array.isArray(parsed.options) || !optionsAreValid(parsed.options)) return null;
     const state = restoreGame(parsed.state);
-    if (!state.secret || state.mode === 'tutorial' || (state.mode === 'practice') !== (slot === PRACTICE)) return null;
+    if (!state.secret || state.mode === 'tutorial' || (state.mode === 'practice') !== (slot === PRACTICE)
+      || (state.mode === 'builder') !== (slot === BUILDER_SAVE) || (parsed.options.mode === 'builder') !== (slot === BUILDER_SAVE)) return null;
     return { state, options: parsed.options, attemptId: parsed.attemptId };
   } catch { return null; }
 }

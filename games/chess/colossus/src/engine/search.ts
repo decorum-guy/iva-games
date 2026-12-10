@@ -60,12 +60,16 @@ export const colossusPhaseAdapter: GameAdapter<AnalysisState, Action, Side> = {
   cacheIdentity: s => ({ position: JSON.stringify({ ...s.game, revision: 0, events: [], secret: null, responseResolved: s.responseResolved }), history: 'visible-phase-v2' }),
 };
 
-export function suggestAction(state: GameState, budget: SearchBudget = HINT_BUDGET): SearchResult<Action> {
+export function suggestAction(state: GameState, budget: SearchBudget = HINT_BUDGET, allowAction?: (action: Action) => boolean): SearchResult<Action> {
   const visible = publicView(state);
   // Promotions, camp and mandatory discard have legal deterministic choices and require no hidden draw search.
   if (visible.phase !== 'army' || visible.mustDiscard) {
-    const action = legalActions(visible, undefined, getActiveActor(visible)).find(a => a.type !== 'surrender') ?? null;
+    const action = legalActions(visible, undefined, getActiveActor(visible)).find(a => a.type !== 'surrender' && (!allowAction || allowAction(a))) ?? null;
     return { action, diagnostics: { depth: 0, nodes: 0, elapsedMs: 0, stopReason: action ? 'max-depth' : 'no-legal-move', score: null }, principalVariation: [] };
   }
-  return searchGame(colossusPhaseAdapter, { game: visible, responseResolved: false }, budget);
+  const adapter = allowAction ? {
+    ...colossusPhaseAdapter,
+    legalActions: (s: AnalysisState) => colossusPhaseAdapter.legalActions(s).filter(allowAction),
+  } : colossusPhaseAdapter;
+  return searchGame(adapter, { game: visible, responseResolved: false }, budget);
 }

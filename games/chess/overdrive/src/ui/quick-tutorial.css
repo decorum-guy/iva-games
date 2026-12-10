@@ -11,7 +11,7 @@
 .od-quick-board-space { container-type:size;display:grid;place-items:center;min-width:0;min-height:0; }
 .od-quick-board-space>.od-board-2d { width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:1;border-width:9px; }
 .od-quick-board-space .od-preview-target { position:absolute;width:12%;height:12%;border-radius:50%;background:#1c547a80;border:1px solid #e8f0f4aa;pointer-events:none;z-index:2; }
-.od-quick-board-space .od-cell[data-focus=true]:not([data-selected=true]):not([data-check=true]) { box-shadow:inset 0 0 0 3px #ef8a51; }
+.od-quick-board-space .od-cell[data-focus=true]:not([data-selected=true]):not([data-check=true]) { box-shadow:inset 0 0 0 2px #142e40,inset 0 0 0 5px #fff0bb; }
 .od-quick-tutorial[data-attempt=true] .od-cell[data-square=h4] { outline:2px dashed #a83e19;outline-offset:-5px; }
 .od-quick-guide { display:flex;flex-direction:column;align-self:center;gap:14px;max-height:100%;min-height:0;overflow:auto;padding:3px 3px 12px;scrollbar-width:thin; }
 .od-quick-progress { display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:12px;color:var(--od-muted); }

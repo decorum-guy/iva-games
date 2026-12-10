@@ -1,5 +1,9 @@
 import { createKnockRegistration } from '@iva-games/knock-first/runtime';
+import { createTestBenchRegistration } from '@iva-games/test-bench/runtime';
 import { createDistrictRegistration } from '@iva-games/district/runtime';
+import { createShiftRegistration } from '@iva-games/shift/runtime';
+import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
+import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
 import { loadPlatformConfig } from './config.js';
@@ -14,8 +18,13 @@ const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabase
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab, district, knock] });
-await platform.ready;
+const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath });
+const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url) });
+const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite') });
+// Keep the Practice Table runtime for stored matches and isolated development.
+const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, knock] });
+await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
   portalOrigin: config.publicOrigin, timeoutMs: 10_000,
@@ -70,7 +79,8 @@ const stop = (): void => {
     // Accepted HTTP handlers can start adapter work while they drain. Only now
     // is the runtime-work set stable; a response timeout is not cancellation.
     await Promise.all([platform.settle(), telegramWork]);
-    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); knock.close();
+    await testBench.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); shift.close(); hotel.close(); knock.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
   }, () => {

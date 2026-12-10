@@ -12,6 +12,11 @@ export interface SoundCue { name: SoundName; delayMs: number }
 export interface SoundContext { before?: GameState; after?: GameState; key?: string }
 export type SoundSamples = Readonly<Partial<Record<SoundName, string>>>;
 
+export const BOSS_SIGNATURES: Partial<Record<GameState['boss']['id'], string>> = {
+  leviathan: '/assets/colossus/audio/leviathan-signature.wav?v=1',
+  oracle: '/assets/colossus/audio/oracle-signature.wav?v=1',
+  furnace: '/assets/colossus/audio/furnace-signature.wav?v=1',
+};
 const MAX_VOICES = 4;
 const VOLUME = .42;
 const buffers = new Map<string, AudioBuffer>();
@@ -82,6 +87,7 @@ export function unlockSounds(): void {
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   // Warm the small local bank once; later delayed cues do not need another gesture.
   for (const name of SOUND_NAMES) void bufferFor(samplePath(name), ctx);
+  for (const path of Object.values(BOSS_SIGNATURES)) void bufferFor(path, ctx);
 }
 function admit(voice: { stop(): void }) {
   while (voices.size >= MAX_VOICES) voices.values().next().value?.stop();
@@ -153,6 +159,8 @@ export function cuesForEvents(events: readonly GameEvent[], details: SoundContex
 }
 export function soundForEvents(events: readonly GameEvent[], details: SoundContext = {}, samples?: SoundSamples): SoundCue[] {
   const cues = cuesForEvents(events, details);
+  const signature = details.after && BOSS_SIGNATURES[details.after.boss.id];
+  const selectedSamples = signature ? { telegraph: signature, ...samples } : samples;
   if (details.key) {
     if (recentKeys.has(details.key)) return [];
     recentKeys.add(details.key);
@@ -160,12 +168,12 @@ export function soundForEvents(events: readonly GameEvent[], details: SoundConte
   }
   if (!enabled) return cues;
   for (const cue of cues) {
-    if (!cue.delayMs) playSound(cue.name, samples?.[cue.name]);
+    if (!cue.delayMs) playSound(cue.name, selectedSamples?.[cue.name]);
     else {
       const ticket = generation;
       const timer = setTimeout(() => {
         timers.delete(timer);
-        if (ticket === generation) playSound(cue.name, samples?.[cue.name]);
+        if (ticket === generation) playSound(cue.name, selectedSamples?.[cue.name]);
       }, cue.delayMs);
       timers.add(timer);
     }

@@ -1,0 +1,44 @@
+{
+  "front": "01-master-front.png",
+  "side": "02-side-and-high.png",
+  "high": "02-side-and-high.png",
+  "front_baseline": 0.876,
+  "side_band": [
+    0.0,
+    0.51
+  ],
+  "high_band": [
+    0.596,
+    1
+  ],
+  "king_height": 1.38,
+  "elevation": 29,
+  "backdrop": "#735d50",
+  "resolution": 176,
+  "sculpts": {
+    "pawn": {
+      "power": 2.8,
+      "relief": 0.27
+    },
+    "knight": {
+      "power": 2.4,
+      "relief": 0.27
+    },
+    "bishop": {
+      "power": 4.0,
+      "relief": 0.27
+    },
+    "rook": {
+      "power": 5.5,
+      "relief": 0.27
+    },
+    "queen": {
+      "power": 2.6,
+      "relief": 0.27
+    },
+    "king": {
+      "power": 4.8,
+      "relief": 0.27
+    }
+  }
+}
