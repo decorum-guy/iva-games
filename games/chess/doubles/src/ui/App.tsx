@@ -11,7 +11,7 @@ import { create, moves, play, preview, pseudoMoves, valid } from '../core/rules'
 import type { Command, Pair } from '../core/rules'
 import { endText, entryText, pieceName } from './description'
 import { exercises, lessonMove, startExercise } from './lesson'
-import { loadSculptures, theme } from './theme'
+import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
 import type { Mode } from './useLocalGame'
 
@@ -365,7 +365,7 @@ export function App() {
       {active && <span className="db-linked">{t('Живых пар', 'Living pairs')} · {pairs.length}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={activePair ? {from:activePair.white,to:activePair.black} : undefined} accent={highlight} danger={!showDeal && inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={!showDeal && last ? [last.move.from, last.move.to] : []} motion={showDeal ? [] : motion} onPick={pick} onFail={() => change('three', false)}/>}
