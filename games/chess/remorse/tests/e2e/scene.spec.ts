@@ -250,11 +250,23 @@ test('a manual 3D flip uses the larger canvas throughout one continuous orbit', 
   }).toBeLessThan(2)
   const canvasBefore = await canvas.boundingBox()
   expect(canvasBefore!.width).toBeGreaterThan(dimensions.width * 1.4)
-  await page.getByTestId('flip').click()
-  await expect(scene).toHaveAttribute('data-camera-orbit', '')
-  await expect(stage).toHaveCSS('overflow', 'visible')
-  const canvasDuring = await scene.locator('canvas').boundingBox()
-  expect(canvasDuring).toEqual(canvasBefore)
+  // Observe the actual intermediate frame before dispatching the click.
+  // An 850 ms orbit can finish before a busy software renderer returns from click().
+  const during = scene.evaluate(el => new Promise<{ overflow: string; width: number; height: number }>((resolve, reject) => {
+    const timeout = setTimeout(() => { observer.disconnect(); reject(Error('The camera never entered its orbit')) }, 8_000)
+    const observer = new MutationObserver(() => {
+      if (!el.hasAttribute('data-camera-orbit')) return
+      observer.disconnect()
+      clearTimeout(timeout)
+      const bounds = el.querySelector('canvas')!.getBoundingClientRect()
+      resolve({ overflow: getComputedStyle(el.closest('.board-stage')!).overflow, width: bounds.width, height: bounds.height })
+    })
+    observer.observe(el, { attributes: true, attributeFilter: ['data-camera-orbit'] })
+  }))
+  const [sample] = await Promise.all([during, page.getByTestId('flip').click()])
+  expect(sample.overflow).toBe('visible')
+  expect(sample.width).toBe(canvasBefore!.width)
+  expect(sample.height).toBe(canvasBefore!.height)
   await expect(scene).not.toHaveAttribute('data-camera-orbit')
   await expect(stage).toHaveCSS('overflow', 'hidden')
   expect(await scene.locator('canvas').boundingBox()).toEqual(canvasBefore)
