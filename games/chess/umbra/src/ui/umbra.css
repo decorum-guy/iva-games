@@ -38,6 +38,7 @@
   border-radius: 4px;
   color: var(--ct-ink);
   text-align: center;
+  transition: none;
 }
 .umbra .ub-layers > button[aria-pressed='true'] {
   background: #c6dccb;
