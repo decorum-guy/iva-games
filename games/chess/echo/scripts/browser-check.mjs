@@ -28,6 +28,7 @@ async function open(width = 1220, height = 820, link = url.href) {
   return p
 }
 const button = (p, name) => p.getByRole('button', { name, exact: true })
+const spatialBoard = '.echo-three[data-ready="true"]'
 const square = (p, name) => p.locator('[data-square="' + name + '"]')
 const shot = (p, name) => p.screenshot({ path: output + name + '.png' })
 async function flat(p) {
@@ -35,9 +36,12 @@ async function flat(p) {
   await button(p, '2D').click({ timeout: 30000 })
   await expect(square(p, 'e4')).toBeVisible()
 }
+async function waitForBoard(p, boardSelector) {
+  await expect(p.locator(boardSelector)).toBeVisible({ timeout: 30000 })
+}
 async function resumeSaved(p, boardSelector) {
   await p.reload({ waitUntil: 'domcontentloaded' })
-  await expect(p.locator(boardSelector)).toBeVisible({ timeout: 30000 })
+  await waitForBoard(p, boardSelector)
   const resume = p.locator('.panel').getByRole('button', { name: /^Продолжить/ })
   await expect(resume).toBeEnabled({ timeout: 20000 })
   await resume.click({ timeout: 20000 })
@@ -78,7 +82,7 @@ async function click3d(p, at, piece = false) {
 try {
   const desk = await open()
   await expect(desk.locator('header .chess-collection-link')).toHaveText('Эхо')
-  await expect(desk.locator('[data-ready=true]')).toBeVisible()
+  await waitForBoard(desk, spatialBoard)
   await dimensions(desk)
   await shot(desk, 'home-wide-3d')
   await button(desk, 'Обучение').click()
@@ -95,7 +99,7 @@ try {
   await button(desk, 'Продолжить тренировку').click()
   await desk.getByRole('button', { name: /Запись ходов 4/ }).waitFor({ timeout: 15000 })
   await button(desk, 'Меню').click()
-  await resumeSaved(desk, '.echo-three[data-ready="true"]')
+  await resumeSaved(desk, spatialBoard)
   await button(desk, 'EN').click()
   await expect(desk.locator('html')).toHaveAttribute('lang', 'en')
   await flat(desk)
@@ -108,7 +112,7 @@ try {
   )
 
   const phone = await open(390, 844)
-  await expect(phone.locator('[data-ready=true]')).toBeVisible()
+  await waitForBoard(phone, spatialBoard)
   await dimensions(phone)
   await shot(phone, 'home-phone-3d')
   await button(phone, 'Обучение').click()
