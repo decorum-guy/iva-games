@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
 
-const url = process.env.TWO_FACED_RENDER_URL ?? 'http://127.0.0.1:5231/two-faced/'
+const url = process.env.TWO_FACED_RENDER_URL ?? 'http://127.0.0.1:5284/two-faced/'
 const output = resolve(process.env.TWO_FACED_RENDER_OUTPUT ?? '.qa/two-faced/render')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({

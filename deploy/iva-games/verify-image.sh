@@ -97,7 +97,7 @@ const base = kind === 'chess' ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4310
 const registry = JSON.parse(readFileSync('/app/game-registry.json', 'utf8'));
 const chess = registry.games.filter(game => game.chess);
 // Explicit transports: adding a registry entry never implies a legacy cookie API.
-const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'veil', 'two-faced']);
+const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'two-faced']);
 const marker = '/data/ci-persistence.json';
 const persisted = phase === 'restored' ? JSON.parse(readFileSync(marker, 'utf8')) : null;
 let colossusRoom = null;
@@ -274,6 +274,10 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     assert.equal(value.rulesVersion, entry.chess.health.rulesVersion);
     assert.ok(!('token' in value), 'Routine snapshots must not return credentials');
     assert.ok(!JSON.stringify(value).includes('"tokenHash"'), 'Seat hashes must remain private');
+    if (entry.gameId === 'synchro') {
+      assert.equal(value.state.viewer, value.side);
+      for (const key of ['counts', 'privateRevisions']) assert.ok(!(key in value.state));
+    }
     if (entry.gameId === 'veil') {
       assert.equal(value.state.viewer, value.side);
       assert.ok(value.state.board.some(square => square === null));
@@ -300,8 +304,12 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     checkView(accepted); assert.equal(accepted.revision, current.revision + 1);
     assert.deepEqual(accepted.ack, { commandId: command.commandId, revision: accepted.revision });
     const other = await snapshot(created.roomId, joined.token); checkView(other);
-    assert.equal(other.revision, accepted.revision);
-    if (entry.gameId === 'veil') {
+    assert.equal(other.revision, accepted.revision - (entry.gameId === 'synchro' ? 1 : 0));
+    if (entry.gameId === 'synchro') {
+      assert.equal(other.state.pending, null, 'The guest cannot see the host’s order');
+      assert.deepEqual(other.state.position, accepted.state.position);
+      assert.equal(other.state.round, accepted.state.round);
+    } else if (entry.gameId === 'veil') {
       assert.equal(other.state.ply, accepted.state.ply);
       assert.notDeepEqual(other.state.board, accepted.state.board, 'Each seat receives its own observation');
     } else if (entry.gameId !== 'wildcard') assert.deepEqual(other.state, accepted.state, 'Both players must agree on public state');
@@ -310,14 +318,14 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
       assert.deepEqual(other.state.pieces, accepted.state.pieces);
     }
     variantRooms[entry.gameId] = { id: created.roomId, whiteToken: created.token, blackToken: joined.token,
-      command, ack: accepted.ack, whiteState: accepted.state, blackState: other.state, revision: accepted.revision };
+      command, ack: accepted.ack, whiteState: accepted.state, blackState: other.state, revision: accepted.revision, blackRevision: other.revision };
   } else {
     const saved = persisted.variants?.[entry.gameId]; assert.ok(saved, 'Missing persisted ' + entry.gameId + ' room');
     const white = await snapshot(saved.id, saved.whiteToken), black = await snapshot(saved.id, saved.blackToken);
     checkView(white); checkView(black);
     assert.deepEqual(white.state, saved.whiteState, entry.gameId + ': white state changed after replacement');
     assert.deepEqual(black.state, saved.blackState, entry.gameId + ': black view changed after replacement');
-    assert.equal(white.revision, saved.revision); assert.equal(black.revision, saved.revision);
+    assert.equal(white.revision, saved.revision); assert.equal(black.revision, saved.blackRevision ?? saved.revision);
     const replay = await (await post('/rooms/' + saved.id + '/commands', saved.command, saved.whiteToken)).json();
     checkView(replay); assert.deepEqual(replay.ack, saved.ack, entry.gameId + ': receipt did not survive replacement');
     assert.deepEqual(replay.state, saved.whiteState, entry.gameId + ': retry applied the action twice');

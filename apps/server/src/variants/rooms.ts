@@ -41,13 +41,16 @@ export class VariantRooms {
     const current = room.revision - (room.revisionOffsets?.[side] ?? 0);
     return this.adapter.revision?.(room.state, side, current) ?? current;
   }
+  private canAct(room: VariantRoom, side: Side) {
+    return this.adapter.canAct?.(room.state, side) ?? this.adapter.turn(room.state) === side;
+  }
   private snapshot(room: VariantRoom, side: Side): VariantSnapshot {
     return { roomId: room.id, game: this.adapter.id, protocol: this.adapter.id + '-online-v1', rulesVersion: this.adapter.rulesVersion,
       side, revision: this.revision(room, side), status: room.status,
       ...(this.adapter.rematch ? { rematch: room.rematch ?? [] } : {}),
       players: { white: { name: room.players.white.name }, black: room.players.black ? { name: room.players.black.name } : null },
       state: this.adapter.view(room.state, side),
-      legalActions: room.status === 'playing' && this.adapter.turn(room.state) === side ? this.adapter.legal(room.state) : [],
+      legalActions: room.status === 'playing' && this.canAct(room, side) ? this.adapter.legal(room.state, side) : [],
     };
   }
   private refresh(room: VariantRoom) {
@@ -133,7 +136,7 @@ export class VariantRooms {
       } else {
         if (room.status !== 'playing') throw new VariantError('notReady', 409);
         const resign = canonical(request.command) === canonical({ kind: 'resign' }) && this.adapter.resign;
-        if (!resign && this.adapter.turn(room.state) !== side && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
+        if (!resign && !this.canAct(room, side) && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
         try {
           if (!resign && !this.adapter.accepts(room.state, request.command, side)) throw new VariantError('illegalAction');
           room.state = resign ? resign(room.state, side) : this.adapter.apply(room.state, request.command, side);

@@ -31,6 +31,15 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'synchro') return <div className="game-art variant-art" aria-hidden="true">
+    <svg viewBox="0 0 310 144">
+      <path d="M56 38h198v81H56z" fill="#22252a" stroke="#828b99"/>
+      <path d="M73 109h83V58" stroke="#ffb448" strokeWidth="5" fill="none" strokeDasharray="9 3"/>
+      <path d="M236 48h-80v51" stroke="#85cce0" strokeWidth="5" fill="none" strokeDasharray="9 3"/>
+      <circle cx="156" cy="78" r="13" fill="#f3e5b7" stroke="#af7929" strokeWidth="4"/>
+      <path d="m151 73 10 10m0-10-10 10" stroke="#252729" strokeWidth="2"/>
+    </svg>
+  </div>;
   if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <path d="M66 144 213 57l127 55-147 86Z" fill="#372b40" />

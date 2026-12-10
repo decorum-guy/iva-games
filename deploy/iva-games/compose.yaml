@@ -23,6 +23,7 @@ services:
       CHIMERA_DATABASE_PATH: /data/chimera.sqlite
       SIGNAL_DATABASE_PATH: /data/signal.sqlite
       VEIL_DATABASE_PATH: /data/veil.sqlite
+      SYNCHRO_DATABASE_PATH: /data/synchro.sqlite
       TWO_FACED_DATABASE_PATH: /data/two-faced.sqlite
       STATIC_DIR: /app/dist
     volumes:
