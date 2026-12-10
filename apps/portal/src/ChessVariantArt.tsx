@@ -2,8 +2,21 @@ import exchangeCast from '@iva-games/chess-match/art/market.webp'
 import loomCast from '@iva-games/chess-match/art/seam.webp'
 import theatreCast from '@iva-games/chess-match/art/impostor.webp'
 
-/** Original catalogue illustrations. Each picture shows the variant's actual decision. */
+import lanternCast from '../../../games/chess/veil/art/catalogue.webp'
+import clockworkCast from '../../../games/chess/synchro/art/catalogue.webp'
+import crystalCast from '../../../games/chess/paradox/art/catalogue.webp'
+import arcadeCast from '../../../games/chess/umbra/art/catalogue.webp'
+
+const studioPortraits: Readonly<Record<string, string | undefined>> = {
+  market: exchangeCast, seam: loomCast, impostor: theatreCast,
+  veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,
+}
+
 export function ChessVariantArt({ kind }: { kind: string }) {
+  const portrait = studioPortraits[kind]
+  if (portrait) return <div className="game-art variant-art sculpture-art" aria-hidden="true">
+    <img src={portrait} width="864" height="640" alt="" loading="lazy" decoding="async" />
+  </div>
   const knight = 'M-19 30h40l-5-9H-12l6-18 18-4 2-18-12-17-4 9-12 8-5 13 12 3-6 17Z';
   const pawn = 'M-12 24h24l-4-6-3-20h-10l-3 20Z';
   if (kind === 'echo') return <div className="game-art variant-art" aria-hidden="true" style={{ background: '#203d32' }}>
@@ -42,38 +55,6 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(304 124)" fill="#94b8b0" stroke="#3f6e69" strokeWidth="2"><path d="M-22 31h44l-6-9-4-35 7-7v-16h-10v9H4v-9h-8v9h-5v-9h-10v16l7 7-4 35Z"/></g>
       <path d="m130 122 15-8m112 8-15-8" stroke="#b58a60" strokeWidth="3" strokeLinecap="round"/>
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
-    </svg>
-  </div>;
-  if (kind === 'umbra') return <div className="game-art variant-art" aria-hidden="true"><svg viewBox="0 0 310 144">
-    <path d="m55 89 115-47 90 40-114 48z" fill="#243f49" stroke="#76b7c1" strokeWidth="2"/><path d="m55 63 115-47 90 40-114 48z" fill="#8a9686" stroke="#eee1bd" strokeWidth="2"/>
-    <path d="m97 58 16-6-2-10-4-3v-8l5-2v4l4-1v-5l6-2v5l5-2v-4l5-2v10l-6 7 2 11 8 1 1 6-37 14z" fill="#f3e7c7"/>
-    <path d="M197 75a13 13 0 1 0 11 18 14 14 0 0 1-11-18z" fill="#95d7dd"/></svg></div>;
-  if (kind === 'paradox') return <div className="game-art variant-art" aria-hidden="true"><svg viewBox="0 0 310 144">
-    <path d="M56 36h198v83H56z" fill="#222436" stroke="#958bb0"/><path d="m93 94 99-56" stroke="#92d7dc" strokeWidth="3"/>
-    {[93,192].map((x,i)=><g key={x} transform={'translate('+x+' '+(i?54:95)+')'}><path d="m-20 14 9-17-10-4 5-15 17-11 13 3 8 12-6 15 4 17z" fill={i?'#9782b2':'#cbdce1'} stroke="#58546c" strokeWidth="2"/><path d="m-5-17 5-2" stroke="#29263b" strokeWidth="3"/></g>)}
-    <circle cx="149" cy="72" r="13" fill="#e1c59c" stroke="#725546" strokeWidth="3"/></svg></div>;
-  if (kind === 'market' || kind === 'seam' || kind === 'impostor') {
-    const pictures = {market: exchangeCast, seam: loomCast, impostor: theatreCast}
-    return <div className="game-art variant-art" aria-hidden="true"><img src={pictures[kind]} alt="" loading="lazy"
-      style={{width:'100%',height:'100%',objectFit:'cover',objectPosition:'center'}}/></div>
-  }
-  if (kind === 'synchro') return <div className="game-art variant-art" aria-hidden="true">
-    <svg viewBox="0 0 310 144">
-      <path d="M56 38h198v81H56z" fill="#22252a" stroke="#828b99"/>
-      <path d="M73 109h83V58" stroke="#ffb448" strokeWidth="5" fill="none" strokeDasharray="9 3"/>
-      <path d="M236 48h-80v51" stroke="#85cce0" strokeWidth="5" fill="none" strokeDasharray="9 3"/>
-      <circle cx="156" cy="78" r="13" fill="#f3e5b7" stroke="#af7929" strokeWidth="4"/>
-      <path d="m151 73 10 10m0-10-10 10" stroke="#252729" strokeWidth="2"/>
-    </svg>
-  </div>;
-  if (kind === 'veil') return <div className="game-art variant-art veil-art" aria-hidden="true">
-    <svg viewBox="0 0 310 144">
-      <path d="M56 39h198v82H56z" fill="#162e40" stroke="#90b6c4" />
-      {[0, 1, 2, 3, 4, 5, 6, 7].map(x => <path key={x} d={`M${56+24.75*x} 39v82`} stroke="#608996" />)}
-      {[0, 1, 2, 3, 4].map(y => <path key={y} d={`M56 ${39+20.5*y}h198`} stroke="#608996" />)}
-      <path d="M130 59.5h74.25V121H130z" fill="#85b5b4" fillOpacity=".5" stroke="#bce3d8" strokeWidth="2" />
-      <path d="M161 109h19m-9.5-2V84m-5.8 7h11.6" stroke="#f4e3bf" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="170" cy="99" r="29" fill="none" stroke="#e1ffed" strokeOpacity=".55" strokeDasharray="3 5" />
     </svg>
   </div>;
   if (kind === 'signal') return <div className="game-art variant-art signal-art" aria-hidden="true">
