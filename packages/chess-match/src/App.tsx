@@ -1,0 +1,270 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { file, King, name, opposite, Pawn, play, rank, sign } from '@chess-2/engine-sdk/geometry'
+import type { Side } from '@chess-2/engine-sdk/geometry'
+import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
+import { BoardTools, Header, InvitePanel, Player, Table, TableIcon, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
+import type { Page } from '@iva-games/chess-table/controls'
+import { invite, useRoom } from '@iva-games/chess-table/room'
+import { playSound, unlockSound } from '@iva-games/chess-table/sound'
+import { presets } from './engine'
+import { lessons } from './lessons'
+import { Mechanic, RulePanel, boardAt, endText, eventName } from './panels'
+import { actions, actor, agentSquare, apply, capture, inCheck, initial, key, recruiting, rowAfter, validView, view } from './rules'
+import { pitches, themes, titles } from './themes'
+import type { Action, Command, Game, State, View } from './types'
+import { useMatch } from './useMatch'
+import type { Mode } from './useMatch'
+import './match.css'
+
+type Replacement = { mode: Mode; position?: State }
+const validFor = (id: Game) => (v: unknown): v is View => validView(v) && v.special.game === id
+const validators = { market: validFor('market'), seam: validFor('seam'), impostor: validFor('impostor') }
+export function App({ game }: { game: Game }) {
+  const { pref, change, t } = usePreference(game)
+  const theme = themes[game], title = titles[game][pref.ru ? 0 : 1]
+  const [page, setPage] = useState<Page>(() => new URLSearchParams(location.search).has('room') ? 'online' : 'menu')
+  const [resume, setResume] = useState<Page>('menu')
+  const [replace, setReplace] = useState<Replacement>()
+  const [resigning, setResigning] = useState(false)
+  const local = useMatch(game, page === 'local' && !replace && !resigning)
+  const room = useRoom(game, validators[game])
+  const online = room.snapshot, match = local.match
+  const preview = useMemo(() => initial(game), [game])
+  const course = useMemo(() => lessons(game), [game])
+  const [exercise, setExercise] = useState(0)
+  const [example, setExample] = useState(course[0].state)
+  const [learned, setLearned] = useState(false)
+  const [done, setDone] = useState(false)
+  const [hint, setHint] = useState(false)
+  const [selected, setSelected] = useState<number>()
+  const [pending, setPending] = useState<Action[]>()
+  const [flip, setFlip] = useState(false)
+  const [unlocked, setUnlocked] = useState('')
+  const [replay, setReplay] = useState<number>()
+  const [localError, setLocalError] = useState(false)
+  const joining = useRef(false)
+  const soundMark = useRef('')
+  const playing = ['online','local','lesson'].includes(page)
+  const isLesson = page === 'lesson'
+  const state = isLesson ? example : page === 'local' && match ? match.state : preview
+  const viewer = page === 'online' && online ? online.side : page === 'local' && match?.mode === 'engine' ? match.human : actor(state)
+  const map = page === 'online' && online ? online.state : view(state, viewer)
+  const turn = actor(map), stage = course[exercise], pos = map.position
+  const passKey = match?.id + '/' + match?.revision + '/' + viewer
+  const covered = page === 'local' && match?.mode === 'hotseat' && game === 'impostor' && !map.result && unlocked !== passKey
+  const waiting = page === 'online' && (!online || online.status === 'waiting')
+  const live = playing && !waiting && !replace && !resigning && !covered && replay === undefined
+  const active = live && !map.result && (!isLesson || !learned && !done) && viewer === turn && (page !== 'online' || !room.busy && !room.error)
+  const visibleActions = active ? actions(map) : []
+  const allowed = isLesson ? visibleActions.filter(a => key(a) === key(stage.action)) : visibleActions
+  const choices = allowed.filter(a => a.kind !== 'recruit' && a.from === selected)
+  const lessonSource = isLesson && !learned && !done ? stage.action.kind === 'recruit' ? stage.action.origin : stage.action.from : undefined
+  const offered = !!room.seat && (!!online || !!room.direct)
+  const flipped = (viewer === 'black' && playing && !waiting) !== flip
+  const bottom: Side = flipped ? 'black' : 'white'
+  const last = map.history.at(-1)
+  const shown = replay === undefined ? pos.board : boardAt(map, replay)
+  const draft = pending?.[0]
+  const resetting = () => { setSelected(undefined); setPending(undefined); setHint(false); setReplay(undefined); setLocalError(false) }
+  const go = (next: Page) => { resetting(); setPage(next); setReplace(undefined); setResigning(false); setUnlocked(''); setFlip(false) }
+  useEffect(() => {
+    if (page !== 'online' || !room.direct || room.seat?.roomId === room.direct || joining.current) return
+    joining.current = true
+    void room.connect(room.direct)
+  }, [page, room])
+  useEffect(() => {
+    setSelected(undefined); setPending(undefined); setHint(false)
+  }, [match?.id, match?.revision, online?.roomId, online?.revision, page, exercise])
+  const stamp = page === 'local' ? match?.id : page === 'online' ? online?.roomId : 'lesson-' + exercise
+  useEffect(() => {
+    const marker = [stamp, map.history.length, map.result?.reason ?? '', isLesson ? exercise : ''].join('/')
+    if (!playing || !last || marker === soundMark.current) return
+    soundMark.current = marker
+    playSound(theme, map.result ? 'result' : last.move.kind === 'reveal' || last.previousRow !== last.row ? 'ability' : last.captured ? 'capture' : 'move', pref.sound)
+  }, [playing, stamp, map.history.length, map.result, last, theme, pref.sound, isLesson, exercise])
+  function launch(mode: Mode, position?: State, confirmed = false) {
+    if (match && !match.state.result && !confirmed) { setReplace({ mode, position }); return }
+    local.start(mode, position ? actor(position) : pref.side, pref.level, position)
+    go('local')
+  }
+  function tutorial() {
+    setResume(page === 'online' ? 'online' : match && !match.state.result ? 'local' : 'menu')
+    setExercise(0); setExample(course[0].state); setLearned(false); setDone(false); go('lesson')
+  }
+  async function connect() {
+    go('online'); joining.current = true; unlockSound(pref.sound)
+    await room.connect()
+  }
+  function submit(command: Command) {
+    unlockSound(pref.sound)
+    setSelected(undefined); setPending(undefined); setLocalError(false)
+    if (isLesson) {
+      if ((command.kind === 'move' || command.kind === 'reveal' || command.kind === 'recruit') && key(command) === key(stage.action)) {
+        setExample(apply(example, command, actor(example))); setLearned(true); setHint(false)
+      }
+    } else if (page === 'online') void room.submit(command)
+    else if (match) void local.issue(command, viewer, match).catch(() => setLocalError(true))
+  }
+  function pick(at: number) {
+    if (!active || draft) return
+    unlockSound(pref.sound)
+    if (recruiting(map)) {
+      const selection = allowed.find(a => a.kind === 'recruit' && a.origin === at)
+      if (selection) { setSelected(at); setPending([selection]); setHint(false) }
+      else setHint(true)
+      return
+    }
+    const moves = choices.filter(a => a.kind !== 'recruit' && a.to === at)
+    if (moves.length) {
+      const m = moves[0]
+      if (m.kind === 'recruit') return
+      const confirm = moves.length > 1 || m.kind === 'reveal' || (game === 'market' && !!capture(pos,m)) ||
+        (game === 'seam' && Math.abs(pos.board[m.from]) === Pawn && !capture(pos,m))
+      if (confirm) setPending(moves)
+      else submit(m)
+      return
+    }
+    if (selected === at) { setSelected(undefined); return }
+    const canSelect = allowed.some(a => a.kind !== 'recruit' && a.from === at)
+    setSelected(canSelect ? at : undefined); setHint(!canSelect && isLesson)
+  }
+  function nextLesson() {
+    if (exercise === course.length - 1) { setDone(true); return }
+    const next = exercise + 1
+    resetting(); setExercise(next); setExample(course[next].state); setLearned(false)
+  }
+  function backToMenu() {
+    if (page === 'online') room.exit()
+    if (playing && !isLesson) setResume(page)
+    go('menu')
+  }
+  const back = <button className="ct-text" onClick={backToMenu}>{t('В меню','Back to menu')}</button>
+  const guestError = room.error && <p role="alert">{networkError(room.error,t)}</p>
+  const hasSaved = !!match && !match.state.result
+  const primaryText = t('Новая партия','New game')
+  let panel: ReactNode
+  if (page === 'menu') panel = <>
+    <h1>{title}</h1><p className="match-pitch">{t(pitches[game][0], pitches[game][1])}</p>
+    <div className="ct-menu">
+      {hasSaved ? <><button className="ct-primary" onClick={() => go('local')}><TableIcon name="start"/>{t('Продолжить','Continue')}</button>
+        <button onClick={() => go('new')}>{primaryText}</button></> :
+        <button className="ct-primary" onClick={() => go('new')}><TableIcon name="start"/>{primaryText}</button>}
+      <button onClick={tutorial}><TableIcon name="lesson"/>{t('Обучение','Tutorial')}</button>
+      <button onClick={() => go('friend')}><TableIcon name="friend"/>{t('С другом','With a friend')}</button>
+      <button onClick={() => go('settings')}><TableIcon name="settings"/>{t('Настройки','Settings')}</button>
+      {offered && <button onClick={() => go('online')}>{t('Вернуться в комнату','Return to room')}</button>}
+      {match?.state.result && <button onClick={() => go('local')}>{t('Последняя партия','Last game')}</button>}
+    </div>
+  </>
+  if (page === 'new') panel = <><h2>{t('Против движка','Against the engine')}</h2>
+    <label className="ct-field">{t('Сложность','Difficulty')}<select value={pref.level} onChange={e => change('level', Number(e.target.value))}>
+      {presets.map(p => <option key={p.id} value={p.id}>{p.id}/10 · ≈{p.elo} Elo</option>)}</select></label>
+    <p>{t('Оценки Elo предварительные, по внутренней шкале игры.','Approximate Elo uses this game’s provisional internal scale.')}</p>
+    <details className="ct-details"><summary>{t('Выбор цвета','Choose side')}</summary><label className="ct-field">{t('Ваш цвет','Your pieces')}
+      <select value={pref.side} onChange={e => change('side', e.target.value as Side)}>{(['white','black'] as const).map(s =>
+        <option value={s} key={s}>{colorName(s,t)}</option>)}</select></label></details>
+    <div className="ct-menu"><button className="ct-primary" onClick={() => launch('engine')}>{t('Начать партию','Start game')}</button>{back}</div></>
+  if (page === 'settings') panel = <><h2>{t('Настройки','Settings')}</h2><div className="ct-menu">
+    <button onClick={() => change('ru', !pref.ru)}>{pref.ru ? 'English' : 'Русский'}</button>
+    <button onClick={() => change('sound', !pref.sound)}>{pref.sound ? t('Выключить звук','Mute sound') : t('Включить звук','Enable sound')}</button>
+    <button onClick={() => go('help')}>{t('Правила','Rules')}</button>{back}</div></>
+  if (page === 'help') panel = <><RulePanel game={game} t={t}/>{back}</>
+  if (page === 'friend') panel = <><h2>{t('С другом','With a friend')}</h2><div className="ct-menu">
+    <button className="ct-primary" onClick={() => launch('hotseat')}>{t('На одном устройстве','On one device')}</button>
+    <button onClick={() => void connect()}>{t('Создать комнату','Create room')}</button>
+    {room.seat && <button onClick={() => go('online')}>{t('Вернуться в комнату','Return to room')}</button>}{back}</div></>
+  if (waiting) panel = <><h2>{online ? t('Ждём соперника','Waiting for opponent') : t('Подключение','Connecting')}</h2>
+    {online && <InvitePanel url={invite(online.roomId)} t={t}/>}
+    {guestError}{room.error && !online && <button onClick={() => void room.connect(room.direct ?? undefined)}>{t('Подключиться снова','Reconnect')}</button>}{back}</>
+  if (playing && !waiting) {
+    const selectAgent = recruiting(map)
+    const heading = map.result ? endText(map.result, t) : selectAgent ? t('Выберите агента','Choose your agent')
+      : inCheck(pos, map.special) ? t('Шах','Check') + ' · ' + colorName(turn,t)
+      : t('Ход','To move') + ' · ' + colorName(turn,t)
+    if (covered) panel = <><h2>{t('Передайте устройство','Pass the device')}</h2><p>{colorName(viewer,t)}</p>
+      <button className="ct-primary" onClick={() => setUnlocked(passKey)}>{t('Открыть доску','Open board')}</button></>
+    else if (replay !== undefined) panel = <><h2>{t('Повтор партии','Replay')}</h2>
+      <p>{replay ? eventName(map.history[replay-1]) : t('Начало позиции','Starting position')} · {replay}/{map.history.length}</p>
+      <label className="ct-field">{t('Ход повтора','Replay ply')}<input type="range" min="0" max={map.history.length} value={replay} onChange={e => setReplay(Number(e.target.value))}/></label>
+      <div className="ct-actions"><button disabled={replay === 0} onClick={() => setReplay(replay-1)}>←</button>
+        <button disabled={replay >= map.history.length} onClick={() => setReplay(replay+1)}>→</button></div>
+      <button onClick={() => setReplay(undefined)}>{t('К партии','Back to match')}</button></>
+    else panel = <>
+      {isLesson && <small className="match-progress">{t('Обучение','Tutorial')} · {exercise+1}/{course.length}</small>}
+      <h2>{isLesson ? done ? t('Урок завершён','Lesson complete') : t(...stage.title) : heading}</h2>
+      {isLesson && !done && <p aria-live="polite">{t(...(learned ? stage.after : stage.instruction))}</p>}
+      {!isLesson && !map.result && selectAgent && <p>{active ? t('Коснитесь одного из четырёх исходных чужих коней и слонов.','Select one of the four original enemy knights and bishops.') :
+        t('Соперник выбирает агента.','The other player is choosing a recruit.')}</p>}
+      {!isLesson && page === 'local' && match?.mode === 'engine' && viewer !== turn && !map.result && <p role="status">{t('Движок обдумывает ход…','Engine is thinking…')}</p>}
+      <Mechanic v={map} viewer={viewer} t={t} ru={pref.ru}/>
+      {hint && <p role="status">{isLesson ? t('Выберите фигуру и поле из задания.','Choose the piece and square named in the exercise.') : t('Выберите исходного коня или слона соперника.','Choose an original enemy knight or bishop.')}</p>}
+      {pending && <div className="match-choice">
+        {pending.length > 1 ? <><strong>{t('Выберите превращение','Choose promotion')}</strong><div className="ct-promotion">{pending.map(a => a.kind === 'move' &&
+          <button key={a.promotion} aria-label={pieceLabel(sign(turn)*a.promotion!,pref.ru)} onClick={() => submit(a)}>
+            <img src={imageUrl(game,sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
+          draft && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
+            : draft.kind === 'reveal' ? t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)
+            : map.special.game === 'market' ? t('Взятие','Capture') + ' · +' + map.special.prices[Math.abs(capture(pos,draft))]
+            : t('Новый шов','New seam') + ' · a' + (rank(draft.to)+1) + ' ↔ h' + (rank(draft.to)+1) +
+              (inCheck(play(pos,draft), {game:'seam',row:rank(draft.to)}) ? t(' · шах',' · check') : '')}</p>
+            <button className="ct-primary" onClick={() => submit(draft)}>{t('Подтвердить','Confirm')}</button></>}
+        <button className="ct-text" onClick={() => {setPending(undefined);setSelected(undefined)}}>{t('Отмена','Cancel')}</button>
+      </div>}
+      {isLesson && learned && !done && <button className="ct-primary" onClick={nextLesson}>{exercise === course.length-1 ? t('Завершить урок','Finish lesson') : t('Дальше','Next')}</button>}
+      {isLesson && done && <div className="ct-menu"><button className="ct-primary" onClick={() => launch('engine',example)}>{t('Сыграть из этой позиции','Play from this position')}</button>
+        <button onClick={() => go(resume)}>{resume === 'menu' ? t('В меню','Back to menu') : t('К своей партии','Return to your game')}</button></div>}
+      {!isLesson && last && !pending && <p className="match-last">{t('Последний ход','Last move')} · {eventName(last)}</p>}
+      {!isLesson && map.result && <button className="ct-primary" disabled={page === 'online' && (room.busy || online?.rematch?.includes(viewer))}
+        onClick={() => page === 'online' ? void room.submit({kind:'rematch'}) : launch(match?.mode ?? 'engine')}>
+        {online?.rematch?.includes(viewer) && page === 'online' ? t('Ждём соперника','Waiting for opponent') : t('Реванш','Rematch')}</button>}
+      {!isLesson && <details className="ct-details"><summary>{t('Действия партии','Match actions')}</summary><div className="ct-menu">
+        {page === 'online' && online && <InvitePanel url={invite(online.roomId)} t={t}/>}
+        {!!map.history.length && <button onClick={() => { resetting(); setReplay(map.history.length) }}>{t('Повтор партии','Replay')}</button>}
+        {!map.result && <button onClick={() => setResigning(true)}>{t('Сдаться','Resign')}</button>}
+        {!map.result && (page === 'online' || match?.mode === 'hotseat') && <button disabled={map.offer === viewer} onClick={() =>
+          submit({kind: map.offer === opposite(viewer) ? 'accept-draw' : 'offer-draw'})}>{map.offer === opposite(viewer) ? t('Принять ничью','Accept draw') : t('Предложить ничью','Offer draw')}</button>}
+        <button onClick={tutorial}>{t('Обучение','Tutorial')}</button></div></details>}
+      {page === 'online' && guestError}
+      {page === 'local' && local.botError && <button onClick={local.retry}>{t('Повторить поиск движка','Retry engine search')}</button>}
+      {localError && <p role="alert">{t('Позиция изменилась. Выберите ход ещё раз.','The position changed. Choose your move again.')}</p>}
+    </>
+  }
+  if (replace || resigning) panel = <><h2>{replace ? t('Заменить текущую партию?','Replace the current game?') : t('Сдаться?','Resign?')}</h2>
+    <div className="ct-menu"><button className="ct-primary" onClick={() => {
+      if (replace) launch(replace.mode, replace.position, true)
+      else { submit({kind:'resign'}); setResigning(false) }
+    }}>{replace ? t('Начать новую партию','Start new game') : t('Сдаться','Resign')}</button>
+    <button onClick={() => { setResigning(false);setReplace(undefined) }}>{t('Отмена','Cancel')}</button></div></>
+  const realRow = map.special.game === 'seam' && playing ? map.special.row : null
+  const nextRow = draft?.kind === 'move' && game === 'seam' ? rowAfter(pos,draft,realRow) : null
+  const ends = (r: number | null) => r === null ? [] : [8*r,8*r+7]
+  const agent = map.special.game === 'impostor' && !map.result ? agentSquare(map.special,viewer) : -1
+  const privateMark = live && agent >= 0 ? [agent] : []
+  const recruitTargets = allowed.flatMap(a => a.kind === 'recruit' ? [a.origin] : [])
+  const replaying = replay !== undefined
+  const travel = !replaying && playing && !waiting && last ? [last.move.from, ...(last.path ?? [])] : []
+  const cross = travel.findIndex((at, i) => i > 0 && Math.abs(file(at) - file(travel[i - 1])) === 7)
+  const motion = playing && !waiting && !replaying && last ? [{ ...last.move, wrap: cross < 0 ? 0 : file(travel[cross]) === 0 ? 1 : -1 }] : undefined
+  const top = opposite(bottom)
+  function player(side: Side) {
+    const label = page === 'online' && online?.players[side] ? online.players[side]!.name : colorName(side,t)
+    const bot = page === 'local' && match?.mode === 'engine' && side !== match.human
+    return <Player side={side} title={bot ? t('Движок','Engine')+' · ≈'+presets[match!.level-1].elo+' Elo' : label} active={playing && !map.result && turn === side}>
+      {game === 'market' && map.special.game === 'market' && !replaying && <b className="match-score">{map.special.score[side]} {t('очк.','pts')}</b>}
+    </Player>
+  }
+  return <Table theme={theme} page={page}
+    header={<Header title={title} t={t} pref={pref} change={change} menu={playing ? backToMenu : undefined}/>}
+    top={player(top)} bottom={player(bottom)}
+    controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
+    board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
+      <Board id={game} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
+        tag: !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
+        ru={pref.ru} three={pref.three} lowAngle={pref.lowAngle} flipped={flipped} selected={selected}
+        marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...ends(nextRow), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}
+        targets={replaying ? [] : [...recruitTargets,...choices.flatMap(a => a.kind === 'recruit' ? [] : [a.to])]}
+        danger={playing && !waiting && !replaying && inCheck(pos,map.special) ? [pos.board.indexOf(sign(pos.turn)*King)] : []}
+        motion={motion} onPick={pick} onFail={() => change('three',false)} />}
+    panel={<>{local.storageError && <p role="alert">{t('Не удалось сохранить партию в браузере.','The browser could not save the game.')}</p>}{panel}</>}/>
+}

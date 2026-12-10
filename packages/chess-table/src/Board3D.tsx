@@ -219,7 +219,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from), to: world(move.to) }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from), to: world(move.to), wrap: move.wrap ?? 0 }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
@@ -227,8 +227,10 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         const start = performance.now()
         function frame(time: number) {
           const t = Math.min(1, (time - start) / 230)
-          for (const { object, from, to } of transitions) {
-            object.position.lerpVectors(from, to, 1 - (1 - t) ** 3)
+          for (const { object, from, to, wrap } of transitions) {
+            const progress = 1 - (1 - t) ** 3
+            object.position.lerpVectors(from, to, progress)
+            if (wrap) object.position.x = T.MathUtils.euclideanModulo(object.position.x + 8 * wrap * progress + 4, 8) - 4
             object.position.y += .10 * Math.sin(t * Math.PI)
           }
           renderer.render(scene, camera)

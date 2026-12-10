@@ -31,6 +31,23 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'market') return <div className="game-art variant-art" aria-hidden="true">
+    <svg viewBox="0 0 310 144"><rect x="38" y="24" width="234" height="103" rx="8" fill="#204b3d"/>
+      {[48,73,98].map(y => <path key={y} d={'M53 '+y+'h205'} stroke="#597967" fill="none"/>)}
+      <path d="m55 100 42-17 36 4 43-34 34 8 45-28" fill="none" stroke="#e2bb70" strokeWidth="4"/>
+      <g transform="translate(103 84)" fill="#f3ddb0" stroke="#7e704f" strokeWidth="2"><path d={pawn}/><circle cy="-11" r="9"/></g>
+    </svg></div>;
+  if (kind === 'seam') return <div className="game-art variant-art" aria-hidden="true">
+    <svg viewBox="0 0 310 144"><rect x="48" y="30" width="214" height="88" rx="4" fill="#544e6e"/>
+      {Array.from({ length: 8 }, (_,i) => <rect key={i} x={51+i*26} y="61" width="25" height="26" fill={i%2 ? '#a89caf' : '#796c91'}/>)}
+      <path d="M66 74C18 74 20 119 64 122H247C290 122 292 74 247 74m8-6-9 6 9 6" fill="none" stroke="#f6c783" strokeWidth="4"/>
+      <path d="M60 64h21l-4-7V42l4-3v-9h-5v5h-3v-5h-5v5h-3v-5h-5v9l4 3v15z" fill="#ede6db"/></svg></div>;
+  if (kind === 'impostor') return <div className="game-art variant-art" aria-hidden="true">
+    <svg viewBox="0 0 310 144"><ellipse cx="153" cy="117" rx="101" ry="12" fill="#463648" opacity=".6"/>
+      <path d="M129 94q25-32 58-19l-7-10m7 10-10 4" fill="none" stroke="#d4ab99" strokeWidth="3" strokeDasharray="5 4"/>
+      <g transform="translate(105 76)" fill="#efd4bf" stroke="#69485c" strokeWidth="2"><path d={knight}/></g>
+      <g transform="translate(205 64)" fill="#5f4058" stroke="#e8b8b2" strokeWidth="2"><path d={knight}/></g>
+    </svg></div>;
   if (kind === 'synchro') return <div className="game-art variant-art" aria-hidden="true">
     <svg viewBox="0 0 310 144">
       <path d="M56 38h198v81H56z" fill="#22252a" stroke="#828b99"/>

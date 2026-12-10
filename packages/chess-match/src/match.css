@@ -1,0 +1,37 @@
+.ct-app.market {
+  --ct-page:#142d28; --ct-card:#1c3c34; --ct-highlight:#355b49; --ct-line:#9dbf9e57;
+  --ct-ink:#f6efdb; --ct-muted:#c6d1bc; --ct-warm:#efd69c;
+  --ct-background:radial-gradient(ellipse at 30% 42%,#305044 0%,#18362d 51%,#102921 100%);
+}
+.ct-app.seam {
+  --ct-page:#302e43; --ct-card:#3e3a51; --ct-highlight:#595267; --ct-line:#c1b6cd59;
+  --ct-ink:#f9f2ed; --ct-muted:#d6ccdc; --ct-warm:#f2d3ab;
+  --ct-background:radial-gradient(ellipse at 24% 40%,#504d65 0%,#353248 53%,#28273c 100%);
+}
+.ct-app.impostor {
+  --ct-page:#2c222e; --ct-card:#41303d; --ct-highlight:#60434e; --ct-line:#c69fad57;
+  --ct-ink:#fff1e6; --ct-muted:#dbbfca; --ct-warm:#ecc9b1;
+  --ct-background:radial-gradient(ellipse at 28% 42%,#513c4b 0%,#382b38 50%,#281f2a 100%);
+}
+.market .ct-brand i {
+  background:linear-gradient(to top,#e2bf75 0 100%) 0 100%/20% 39%,
+    linear-gradient(to top,#e2bf75 0 100%) 38% 100%/20% 66%,
+    linear-gradient(to top,#e2bf75 0 100%) 82% 100%/20% 91%; background-repeat:no-repeat;
+}
+.seam .ct-brand i { background:transparent; border:2px solid var(--ct-signal); border-radius:50% 15% 50% 15%; transform:rotate(-25deg); }
+.impostor .ct-brand i { background:linear-gradient(90deg,#ebcbb6 50%,#6f5268 50%); clip-path:polygon(50% 0,95% 35%,75% 78%,50% 100%,24% 78%,5% 35%); }
+.match-pitch { max-width:32ch; }
+.match-quotes { display:flex; align-items:center; justify-content:space-between; margin-block:8px; padding-block:5px; border-block:1px solid var(--ct-line); }
+.match-quotes span { display:flex; align-items:center; gap:2px; font-variant-numeric:tabular-nums; }
+.match-quotes img { width:clamp(20px,2.1vw,30px); height:auto; }
+.match-call,.match-score,.match-agent { color:var(--ct-warm); }
+.match-thread,.match-agent { margin:8px 0; font-weight:700; font-size:.87rem; }
+.match-thread i { display:inline-block; width:24px; border-bottom:2px dashed var(--ct-signal); margin-right:8px; vertical-align:middle; }
+.match-choice { padding:9px 0; border-top:1px solid var(--ct-line); }
+.match-choice button { margin:2px 6px 2px 0; }
+.match-cover { background:var(--ct-frame); border:1px solid var(--ct-line); border-radius:4px; color:var(--ct-signal); }
+.match-cover i { font:normal 6rem Georgia,serif; }
+.match-progress,.match-last { color:var(--ct-muted); font-variant-numeric:tabular-nums; }
+.match-progress { display:block; margin-bottom:5px; }
+.seam .ct-tag { font:900 1.1em/1 system-ui; }
+@media (max-width:760px) { .match-quotes { max-width:325px; } .match-quotes img { width:22px; } }

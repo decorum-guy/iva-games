@@ -14,7 +14,7 @@ export function imageUrl(id: string, piece: number) {
   return '/assets/' + id + '/' + (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + '.svg'
 }
 export type Cell = { piece?: number; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
-export type Motion = { from: number; to: number; piece?: number }
+export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
