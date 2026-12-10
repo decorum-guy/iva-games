@@ -388,3 +388,38 @@ describe('Doubles guest room', () => {
     expect((await snapshot('doubles', room.id, room.white)).state).toEqual(fresh);
   });
 });
+
+describe('Market, Seam and Impostor guest rooms', () => {
+  for (const game of ['market', 'seam', 'impostor'] as const) {
+    it(game + ' combines two votes from the same final revision and deduplicates a delayed retry', async () => {
+      const room = await pair(game);
+      const ended = await send(game, room.id, room.white, { kind: 'resign' });
+      expect(ended.data.status).toBe('finished');
+      const revision = ended.data.revision;
+      const vote = { kind: 'rematch' };
+      const first = await send(game, room.id, room.white, vote, revision);
+      expect(first.data.rematch).toEqual(['white']);
+      expect((await send(game, room.id, room.black, vote, revision - 1)).data.error).toBe('staleRevision');
+      const next = await send(game, room.id, room.black, vote, revision);
+      expect(next.data).toMatchObject({ status: 'playing', rematch: [], revision: revision + 2 });
+      const retry = await request(game, '/rooms/' + room.id + '/commands', first.envelope, room.white);
+      expect(await retry.json()).toMatchObject({ ack: first.data.ack, status: 'playing', revision: revision + 2 });
+      expect((await send(game, room.id, room.black, vote, revision)).data.error).toBe('staleRevision');
+    });
+  }
+
+  it('keeps Impostor recruits private to their seats after restarting the server', async () => {
+    const room = await pair('impostor');
+    await send('impostor', room.id, room.white, { kind: 'recruit', origin: 57 });
+    await send('impostor', room.id, room.black, { kind: 'recruit', origin: 1 });
+    await app.close(); await boot();
+    const [white, black] = await Promise.all([room.white, room.black].map(token => snapshot('impostor', room.id, token)));
+    expect(white.state).toMatchObject({ special: { picks: { white: 57, black: null } } });
+    expect(black.state).toMatchObject({ special: { picks: { white: null, black: 1 } } });
+    for (const seat of [white, black]) {
+      expect(seat.state).not.toHaveProperty('repetitions');
+      expect(seat.state).not.toHaveProperty('publicCounts');
+    }
+    expect(black.legalActions).toEqual([]);
+  });
+});

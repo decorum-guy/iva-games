@@ -71,7 +71,7 @@ export function Table({ theme, page, header, board, top, bottom, panel, controls
   const p = theme.palette
   const style = {
     '--ct-light': p.light, '--ct-dark': p.dark, '--ct-fog': p.fog, '--ct-fog-light': p.fogLight,
-    '--ct-frame': p.frame, '--ct-rim': p.rim, '--ct-signal': p.signal, '--ct-target': p.target,
+    '--ct-frame': p.frame, '--ct-inlay': p.inlay ?? p.rim, '--ct-rim': p.rim, '--ct-signal': p.signal, '--ct-target': p.target,
     '--ct-danger': p.danger, '--ct-white': p.white, '--ct-black': p.black,
   } as CSSProperties
   return <main className={'ct-app ' + theme.id} data-page={page} style={style}>

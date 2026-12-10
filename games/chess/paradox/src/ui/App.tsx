@@ -285,7 +285,7 @@ export function App() {
               >
                 {o.kind === 'move' && o.promotion ? (
                   <>
-                    <img className="px-promo" alt="" src={imageUrl(theme.id, sign(actor) * o.promotion)} />
+                    <img className="px-promo" alt="" src={imageUrl(theme, sign(actor) * o.promotion)} />
                     {pieceLabel(sign(actor) * o.promotion, pref.ru)}
                   </>
                 ) : (
