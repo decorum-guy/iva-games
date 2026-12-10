@@ -19,10 +19,9 @@ const { devices } = JSON.parse(simctl('list', 'devices', '--json', 'available'))
 const phone = Object.entries(devices)
   .filter(([runtime]) => runtime.includes('.iOS-'))
   .flatMap(([, entries]) => entries)
-  .find(
-    (item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone') && item.state === 'Booted',
-  )
-assert.ok(phone, 'Pass the UDID of a booted iPhone Simulator.')
+  .find((item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone'))
+assert.ok(phone, 'Pass the UDID of an available iPhone Simulator.')
+if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
 const out = fileURLToPath(new URL('../../.qa/ios-simulator/' + Date.now() + '/', import.meta.url))
 await mkdir(out, { recursive: true })
 const socket = createServer()
@@ -109,6 +108,7 @@ try {
       'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio}',
       canvas,
     )
+    assert.equal(await inPage('return document.querySelector(arguments[0]).parentElement.dataset.sculptures', canvas), '12', id + ' native models')
     assert.deepEqual(metrics.buffer, metrics.viewport)
     assert.ok(
       metrics.buffer.every((n, i) => n >= Math.floor(metrics.css[i] * metrics.dpr)) && metrics.samples > 0,
@@ -124,7 +124,7 @@ try {
     await waitFor(
       () =>
         inPage(
-          'const e=document.querySelector(arguments[0]),imgs=e&&[...e.querySelectorAll("img")];return imgs?.length>=8&&imgs.every(i=>i.complete&&i.naturalWidth>0)',
+          'const e=document.querySelector(arguments[0]),imgs=e&&[...e.querySelectorAll("img")];return imgs?.length>=8&&imgs.every(i=>i.complete&&i.naturalWidth>=512&&i.currentSrc.includes("/sculpted-v1/"))',
           flat,
         ),
       id + ' 2D artwork',

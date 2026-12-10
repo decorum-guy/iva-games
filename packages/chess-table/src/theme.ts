@@ -3,6 +3,7 @@ export type Palette = {
   white: string; black: string; whiteTrim: string; blackTrim: string
   signal: string; target: string; danger: string; key: string; fill: string
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
+  inlay?: string
   sculptures?: string
   roughness: number
 }
