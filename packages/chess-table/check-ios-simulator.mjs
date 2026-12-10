@@ -336,7 +336,10 @@ try {
       () =>
         inPage(
           `const e=document.querySelector(arguments[0]);if(!e)return false;
-           if(arguments[1])return e.querySelectorAll('svg.piece-icon').length===32;
+           if(arguments[1]){
+             const icons=Array.from(e.querySelectorAll('img.piece-icon'));
+             return icons.length===32 && icons.every(i=>i.complete && i.naturalWidth===640 && i.naturalHeight===640);
+           }
            const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&(arguments[2] ? i.naturalWidth>=512&&i.currentSrc.includes('/sculpted-v1/') : i.naturalWidth>0))`,
           flat,
           chorus,

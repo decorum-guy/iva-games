@@ -1,18 +1,23 @@
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
-import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef } from "react";
+import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import sculptureIndex from "../../public/assets/chorus/models/manifest.json";
+import type sculptureIndex from "../../public/assets/chorus/models/manifest.json";
 import { file, inCheck, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
 import type { Language } from "./words";
-function modelUrl(kind: keyof typeof sculptureIndex.models) {
-  const entry = sculptureIndex.models[kind];
+const terracotta: Record<string, string> = {
+  porcelain: "#86432f", crease: "#552b28", well: "#411d19",
+};
+
+const models: typeof sculptureIndex.models = import.meta.env.CHORUS_MODELS;
+function modelUrl(kind: keyof typeof models) {
+  const entry = models[kind];
   return "/assets/chorus/models/" + entry.file + "?v=" + entry.sha256.slice(0, 12);
 }
 for (const type of ["P", "N", "B", "R", "Q", "K"] as const) useGLTF.preload(modelUrl(type));
@@ -75,10 +80,10 @@ function Model({
         o.castShadow = true;
         o.receiveShadow = true;
         const mat = (o.material as THREE.MeshStandardMaterial).clone();
-        if (mat.name === "porcelain")
-          mat.color.set(piece.side === "white" ? "#e9decb" : "#b8715b");
-        if (mat.name === "brass")
-          mat.color.set(piece.side === "white" ? "#c08b4c" : "#503c2c");
+        if (piece.side === "black") {
+          const glaze = terracotta[mat.name];
+          if (glaze) mat.color.set(glaze);
+        }
         o.material = mat;
       }
     });
@@ -137,13 +142,12 @@ function Model({
       <primitive
         object={clone}
         rotation={[0, piece.side === "white" ? 0 : Math.PI, 0]}
-        scale={0.84}
       />
     </group>
   );
 }
-function PorcelainStudio() {
-  const { gl, scene, size, setDpr, invalidate } = useThree();
+function PorcelainStudio({ onDensity }: { onDensity: (ratio: number) => void }) {
+  const { gl, scene, size, invalidate } = useThree();
   useLayoutEffect(() => {
     const room = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -163,7 +167,7 @@ function PorcelainStudio() {
       if (width < 2 || height < 2) return;
       const display = window.devicePixelRatio || 1;
       const ratio = Math.min(Math.max(2, display * 1.5), 4.5, maxSide / width, maxSide / height, Math.sqrt(8_000_000 / (width * height)));
-      if (Math.abs(gl.getPixelRatio() - ratio) > .001) setDpr(ratio);
+      onDensity(ratio);
       invalidate();
       query?.removeEventListener('change', fit);
       query = matchMedia('(resolution: ' + display + 'dppx)');
@@ -171,7 +175,7 @@ function PorcelainStudio() {
     }
     fit();
     return () => query?.removeEventListener('change', fit);
-  }, [gl, size, setDpr, invalidate]);
+  }, [gl, size, onDensity, invalidate]);
   return null;
 }
 function Coordinate({
@@ -269,7 +273,6 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   return (
     <>
       <ChessCameraRig flipped={p.flip} />
-      <PorcelainStudio />
       <ambientLight intensity={0.44} />
       <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.74} />
       <directionalLight
@@ -440,6 +443,7 @@ class RenderBoundary extends Component<
 export function Board(props: Props) {
   const { state, selected, preview, targets, flip, view, language, disabled } =
     props;
+  const [density, setDensity] = useState(1);
   const selectedPiece = state.pieces.find((p) => p.id === selected);
   const last = new Set(state.history.at(-1)?.moves.flatMap(move => [move.from, move.to]));
   const checkedSquare = inCheck(state) ? state.pieces.find(p => p.side === state.turn && p.type === "K")?.square : undefined;
@@ -452,7 +456,7 @@ export function Board(props: Props) {
             <Canvas
               frameloop="demand"
               shadows
-              dpr={[1, 3]}
+              dpr={density}
               orthographic
               camera={{ position: [0, 10, 9.3], near: 0.1, far: 70, zoom: 50 }}
               gl={{ antialias: true, alpha: true }}
@@ -462,6 +466,7 @@ export function Board(props: Props) {
                 gl.setClearColor("#b8c7c2", 1);
               }}
             >
+              <PorcelainStudio onDensity={setDensity} />
               <BoardScene {...props} last={last} checkedSquare={checkedSquare} />
             </Canvas>
           </RenderBoundary>

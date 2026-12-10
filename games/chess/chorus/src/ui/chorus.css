@@ -488,31 +488,11 @@ details summary {
   z-index: 6;
 }
 .piece-icon {
-  width: 83%;
-  height: 98%;
-  overflow: visible;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2px 1px #163c4540);
-  fill: #efe9d4;
-  stroke: #607d73;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.piece-icon.black {
-  fill: #b97058;
-  stroke: #634b3c;
-}
-.piece-icon .piece-trim {
-  fill: none;
-  stroke: #c18b50;
-  stroke-width: 2.2;
-}
-.piece-icon.black .piece-trim {
-  stroke: #f5c88d;
-}
-.piece-icon .piece-shadow {
-  fill: #23494a30;
-  stroke: none;
+  filter: drop-shadow(0 1px 1px #163c452c);
 }
 .piece-icon.small {
   width: 25px;
