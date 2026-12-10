@@ -1,3 +1,5 @@
+import { King, Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
+import { create } from '../src/core/paradox'
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -8,7 +10,6 @@ const title = (p: Page, n: string) => expect(p.locator('.ct-panel h2')).toHaveTe
 async function move(p: Page, a: string, b: string) {
   await cell(p, a).click()
   await cell(p, b).click()
-  await p.getByRole('button', { name: /^(Подтвердить ход|Confirm move)/ }).click()
 }
 async function tap(p: Page, at: string, flipped = false) {
   const box = await p.locator('[data-ready=true] canvas').boundingBox()
@@ -40,12 +41,13 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
   await button(p, 'Расщепить').click()
   await tap(p, 'd6')
   await tap(p, 'f6')
-  await p.getByRole('button', { name: /Подтвердить ход/ }).click()
   await button(p, '2D').click()
   await expect(p.locator('.ct-fragment')).toHaveCount(2)
   await expect(p.locator('.ct-links line')).toHaveCount(2)
   await button(p, 'Проба пары').click()
   await move(p, 'c3', 'd5')
+  await expect(p.locator('.px-coins li')).toHaveCount(0)
+  await p.getByRole('button', { name: /^Бросить монету/ }).click()
   await expect(p.locator('.px-coins li')).toHaveCount(2)
   await expect(p.locator('.px-coins li').first()).toContainText('Атакующий')
   await button(p, 'Ловушка для короля').click()
@@ -147,11 +149,15 @@ test('paired pawn capture is replayed unchanged in both clients after reload', a
     await button(a, 'Расщепить').click()
     await cell(a, 'e3').click()
     await cell(a, 'e4').click()
-    await a.getByRole('button', { name: /Подтвердить ход/ }).click()
     await title(b, 'Ваш ход')
     await move(b, 'd7', 'd5')
     await title(a, 'Ваш ход')
     await move(a, 'e4', 'd5')
+    await title(b, 'Ход соперника')
+    await button(a, 'Изменить выбор').click()
+    await expect(a.locator('.px-coins li')).toHaveCount(0)
+    await cell(a, 'd5').click()
+    await a.getByRole('button', { name: /^Бросить монету/ }).click()
     await expect(a.locator('.px-coins li')).toHaveCount(1)
     const result = await a.locator('.px-coins').innerText()
     await expect(b.locator('.px-coins')).toHaveText((await a.locator('.px-coins').textContent()) ?? '')
@@ -166,6 +172,31 @@ test('paired pawn capture is replayed unchanged in both clients after reload', a
     await host.close()
     await guest.close()
   }
+})
+
+test('a promotion waits for the selected piece and commits a single move', async ({ page }) => {
+  const board = Array<number>(64).fill(0)
+  board[square('e1')] = King
+  board[square('h8')] = -King
+  board[square('b7')] = Pawn
+  board[square('a8')] = -Rook
+  const state = create({ board, turn: 'white', castle: 0, ep: -1, quiet: 0 })
+  await page.addInitScript((state) => {
+    localStorage.setItem('iva-table.paradox.local', JSON.stringify({ state, mode: 'hotseat', side: 'white', level: 1, seed: 1 }))
+  }, state)
+  await page.goto('/paradox/')
+  await button(page, '2D').click()
+  await button(page, 'Продолжить').click()
+  await move(page, 'b7', 'a8')
+  await expect(page.locator('.ct-details summary').filter({ hasText: 'История' })).toHaveCount(0)
+  await expect(cell(page, 'b7')).toHaveAttribute('aria-label', /Белые, пешка/)
+  await expect(page.locator('.px-promo')).toHaveCount(4)
+  await button(page, 'Изменить выбор').click()
+  await cell(page, 'a8').click()
+  await page.getByRole('button', { name: /^Белые, конь/ }).click()
+  await expect(cell(page, 'a8')).toHaveAttribute('aria-label', /Белые, конь/)
+  await expect(page.getByText('История · 1', { exact: true })).toBeVisible()
+  await expect(page.locator('.px-coins li')).toHaveCount(0)
 })
 
 test('keyboard split and the sound setting apply to the committed action', async ({page}) => {
@@ -186,11 +217,11 @@ test('keyboard split and the sound setting apply to the committed action', async
   await button(page, 'Расщепить').click()
   await cell(page,'d6').click()
   await cell(page,'f6').click()
-  await page.getByRole('button',{name:/Подтвердить ход/}).click()
   await expect(page.locator('.ct-fragment')).toHaveCount(2)
   expect(await page.locator('html').getAttribute('data-voices')).toBeNull()
   await button(page, 'Звук').click()
   await button(page, 'Проба пары').click()
   await move(page,'c3','d5')
+  await page.getByRole('button', { name: /^Бросить монету/ }).click()
   await expect.poll(async () => Number(await page.locator('html').getAttribute('data-voices'))).toBeGreaterThan(0)
 })
