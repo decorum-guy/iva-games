@@ -114,7 +114,7 @@ export function Board2D({ state, selected, targets, targetKinds = {}, lastSquare
     const x = flipped ? 7 - i % 8 : i % 8, y = flipped ? Math.floor(i / 8) : 7 - Math.floor(i / 8)
     return { square: String.fromCharCode(97 + x) + (y + 1), x, y }
   })
-  return <div className={accessibleOnly ? 'od-board-accessible' : 'od-board-2d'} data-animating={animating} data-castling={castling}
+  return <div className={accessibleOnly ? 'od-board-2d od-board-accessible' : 'od-board-2d'} data-animating={animating} data-castling={castling}
     role="grid" aria-label={tr(language, 'Шахматная доска', 'Chessboard')}>
     {cells.map(({ square, x, y }, i) => {
       const piece = state.pieces.find(p => p.square === square), chosen = piece?.id === selected
