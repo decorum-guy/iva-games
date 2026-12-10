@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
+import { cameraSides, fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { name, square } from '@chess-2/engine-sdk/geometry'
 import type { Move } from '@chess-2/engine-sdk/geometry'
 import { advance, create, moves } from '../src/core/rules'
@@ -28,11 +29,11 @@ async function move(page: Page, coordinates: string, promotion?: number, tap = f
 async function tapRotatedSpatialSquare(page: Page, address: string, height: number) {
   const box = await page.locator('[data-ready=true] canvas').boundingBox()
   if (!box) throw Error('Spatial board unavailable')
-  const aspect = box.width / box.height, half = Math.max(4.53 / aspect, 3.99)
-  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, .1, 50)
-  camera.position.set(0, 13, 10.1)
-  camera.lookAt(0, .13, 0)
-  camera.updateMatrixWorld()
+  const selectedAngle = await page.getByRole('combobox', { name: 'Ракурс доски' }).inputValue()
+  const side = cameraSides.find(value => value === selectedAngle)
+  if (!side) throw Error(`Unknown board angle: ${selectedAngle}`)
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height, side)
   const at = square(address)
   const point = new Vector3(3.5 - at % 8, height, Math.floor(at / 8) - 3.5).project(camera)
   await page.touchscreen.tap(box.x + (1 + point.x) * box.width / 2, box.y + (1 - point.y) * box.height / 2)
@@ -74,6 +75,7 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await heading(page, 'Прыжок с шахом')
     await button(page, '3D').tap()
     await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 45_000 })
+    await page.getByRole('combobox', { name: 'Ракурс доски' }).selectOption('far-right')
     await tapRotatedSpatialSquare(page, 'b1', .25)
     await expect(page.locator('.tf-forms')).toContainText('Конь')
     await tapRotatedSpatialSquare(page, 'c3', .03)

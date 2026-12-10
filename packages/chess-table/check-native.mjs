@@ -1,3 +1,5 @@
+import { OrthographicCamera, Vector3 } from 'three'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { chromium, webkit } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -56,12 +58,15 @@ for (const name of ['chrome','webkit']) {
         await stage.waitFor()
         const size = await inspectCanvas(stage, dpr)
         const box = await stage.boundingBox()
-        const unit = Math.min(box.width / (echo ? 9.52 : 9.06), box.height / (echo ? 8.32 : 7.98))
+        const camera = new OrthographicCamera()
+        fitChessCamera(camera, box.width, box.height)
+        const unit = camera.zoom
         const path = suffix => join(output, name + '-' + label + '-' + suffix + '.png')
         const frame = await stage.screenshot({path:path('3d'), scale:'device'})
         const grain = await measureRows(page, frame, box, unit, dpr)
-        const x = box.x + box.width / 2 - 2.5 * unit
-        const y = box.y + box.height / 2 + 2.34 * unit
+        const knight = new Vector3(-2.5, .42, 3.5).project(camera)
+        const x = box.x + (knight.x + 1) * box.width / 2
+        const y = box.y + (1 - knight.y) * box.height / 2
         await page.screenshot({path:path('knight'),scale:'device',clip:{
           x:Math.floor(x - .58 * unit), y:Math.floor(y - .7 * unit),
           width:Math.ceil(1.35 * unit), height:Math.ceil(1.45 * unit),

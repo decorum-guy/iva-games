@@ -1,3 +1,5 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
@@ -348,12 +350,12 @@ function Coordinate({ label, position }: { label: string; position: [number, num
   )
 }
 function CameraFit() {
-  const { size, camera, invalidate } = useThree()
-  useEffect(() => {
-    camera.zoom = Math.min(size.width / 10.2, size.height / 9.8)
-    camera.updateProjectionMatrix()
+  const { camera, size, invalidate } = useThree()
+  const side = useChessCameraSide()
+  useLayoutEffect(() => {
+    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
     invalidate()
-  }, [camera, size, invalidate])
+  }, [camera, size, side, invalidate])
   return null
 }
 function FirstFrame({ onReady }: { onReady: () => void }) {
@@ -538,7 +540,6 @@ export function Board3D(props: BoardProps & { fallback: () => void }) {
           camera={{ position: [0, 12, 7], zoom: 60, near: 0.1, far: 50 }}
           dpr={[1, 3]}
           gl={{ antialias: true, alpha: false }}
-          onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
         >
           <FirstFrame onReady={onReady} />
           <Scene {...props} />

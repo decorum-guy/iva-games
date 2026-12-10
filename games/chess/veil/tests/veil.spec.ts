@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
@@ -12,9 +13,8 @@ async function move(page: Page, from: string, to: string) {
 async function tap3d(page: Page, at: string, height = .02, rotate = false) {
   const box = await page.locator('[data-ready=true] canvas').boundingBox()
   if (!box) throw new Error('board unavailable')
-  const aspect = box.width / box.height, half = Math.max(4.53 / aspect, 3.99)
-  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, .1, 50)
-  camera.position.set(0, 13, 10.1); camera.lookAt(0, .13, 0); camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height)
   const sign = rotate ? -1 : 1
   const projected = new Vector3(sign * (at.charCodeAt(0) - 100.5), height, sign * (4.5 - Number(at[1]))).project(camera)
   const x = box.x + (projected.x + 1) * box.width / 2, y = box.y + (1 - projected.y) * box.height / 2

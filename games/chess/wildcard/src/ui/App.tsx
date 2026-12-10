@@ -1,3 +1,4 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { WildcardRules, CardCatalogue } from "./Rules";
@@ -846,6 +847,7 @@ export default function App() {
   const title = t("Джокер", "Wildcard"),
     unfinished =
       (mode === "online" && !!credentials) || (!!saved && !saved.state.outcome);
+  useChessCameraOpening(screen)
   return (
     <main
       className={`wc-app ${screen === "home" ? "is-home" : ""}`}
@@ -997,6 +999,7 @@ export default function App() {
                 {t("в колоде", "in deck")}
               </span>
             </div>
+            {prefs.view === "3d" && <ChessCameraControl ru={prefs.lang === "ru"} />}
             <button
               className="view-switch"
               onClick={() =>
