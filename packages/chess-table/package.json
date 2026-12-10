@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./art-revisions": "./art-revisions.ts",
+    "./art-url": "./src/art-url.ts",
     "./board": "./src/Board.tsx",
     "./controls": "./src/controls.tsx",
     "./room": "./src/room.ts",

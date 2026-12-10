@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -38,7 +39,7 @@ export interface Board3DProps {
 }
 interface FigureProps { piece:Piece;selected:boolean;active:boolean;checked?:boolean;defeated?:boolean;motion:BoardMotion|null;reduced:boolean;onSquare:(s:string)=>void }
 function FigureBody({piece,modelType,selected,active,checked=false,defeated=false,motion,reduced}:FigureProps & {modelType:PieceType}) {
-  const loaded=useGLTF(`/assets/overdrive/models/${modelType}.glb`)
+  const loaded=useGLTF(chessArtUrl(`/assets/overdrive/models/${modelType}.glb`))
   const root=useRef<Group>(null)
   const {body,surfaces}=useMemo(()=>{
     const master=loaded.scene.getObjectByName((piece.side==='white'?'w_':'b_')+modelType)!
@@ -273,4 +274,4 @@ export default function Board3D(props:Board3DProps) {
 }
 
 // Promotion may need a model absent from a teaching position. Load its resource before the contact frame.
-for(const type of PIECE_TYPES)useGLTF.preload(`/assets/overdrive/models/${type}.glb`)
+for(const type of PIECE_TYPES)useGLTF.preload(chessArtUrl(`/assets/overdrive/models/${type}.glb`))
