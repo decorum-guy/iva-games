@@ -305,6 +305,13 @@ details summary {
 .options > .field {
   padding-top: 10px;
 }
+.chorus-app.playing {
+  /* The stage light belongs to the whole room, including the space behind the controls. */
+  background:
+    radial-gradient(ellipse at 29% 42%, #f5f0d7b8, transparent 53%),
+    radial-gradient(ellipse at 100% 0%, #eff2e7c9, transparent 62%),
+    linear-gradient(118deg, #a9beb8, #cddbd1 55%, #c0d0c8);
+}
 .playing {
   height: 100dvh;
   min-height: 0;
@@ -369,7 +376,10 @@ details summary {
 }
 .board-frame.view-2d {
   padding: 13px;
-  background: #c7d0c0;
+  background: #d3cfbd;
+  border: 2px solid #6c6152;
+  outline: 1px solid #d5b889;
+  outline-offset: -3px;
   box-shadow:
     0 8px 0 #31505a,
     0 14px 24px #33584c22;
@@ -488,31 +498,11 @@ details summary {
   z-index: 6;
 }
 .piece-icon {
-  width: 83%;
-  height: 98%;
-  overflow: visible;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2px 1px #163c4540);
-  fill: #efe9d4;
-  stroke: #607d73;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.piece-icon.black {
-  fill: #b97058;
-  stroke: #634b3c;
-}
-.piece-icon .piece-trim {
-  fill: none;
-  stroke: #c18b50;
-  stroke-width: 2.2;
-}
-.piece-icon.black .piece-trim {
-  stroke: #f5c88d;
-}
-.piece-icon .piece-shadow {
-  fill: #23494a30;
-  stroke: none;
+  filter: drop-shadow(0 1px 1px #163c452c);
 }
 .piece-icon.small {
   width: 25px;
