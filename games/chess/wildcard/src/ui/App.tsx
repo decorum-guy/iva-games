@@ -585,7 +585,12 @@ export default function App() {
         }
         return;
       }
-      if (cardType === "cryo" || cardType === "debt" || cardType === "metamorphosis" || cardType === "royal_swap") {
+      if (cardType === "cryo") {
+        const freeze = list.find(a => a.targetId === p?.id);
+        if (freeze) void commit(freeze);
+        return;
+      }
+      if (cardType === "debt" || cardType === "metamorphosis" || cardType === "royal_swap") {
         if (chooseResults(list.filter((a) => a.targetId === p?.id)))
           setFirstId(p?.id ?? null);
         return;
@@ -655,7 +660,9 @@ export default function App() {
           (a) => a.move?.pieceId === selected && a.move.to === square,
         );
         if (choices.length) {
-          chooseResults(choices);
+          if ((cardType === "reverse" || cardType === "quarantine") && choices.length === 1 && !choices[0].move?.promotion)
+            void commit(choices[0]);
+          else chooseResults(choices);
           return;
         }
       }
@@ -1018,13 +1025,7 @@ export default function App() {
                 <SceneBoundary
                   onError={() => setPrefs((p) => ({ ...p, view: "2d" }))}
                 >
-                  <Suspense
-                    fallback={
-                      <div className="board-loading">
-                        {t("Накрываем стол…", "Setting the table…")}
-                      </div>
-                    }
-                  >
+                  <Suspense fallback={null}>
                     <Board3D {...boardProps} />
                   </Suspense>
                 </SceneBoundary>
@@ -1274,10 +1275,9 @@ export default function App() {
                         : cardType === "quarantine"
                           ? target
                             ? selected
-                              ? t(
-                                  "Выберите подсвеченную клетку для хода.",
-                                  "Choose a highlighted destination.",
-                                )
+                              ? cardActions().some(a => a.target === target && a.move?.pieceId === selected && a.move.promotion)
+                                ? t("Выберите клетку, затем фигуру превращения, чтобы разыграть карту.", "Choose a destination and a promotion piece to play the card.")
+                                : t("Выберите подсвеченную клетку для хода. Касание цели разыграет карту.", "Choose a highlighted destination. Tapping it plays the card.")
                               : t(
                                   "Выберите подсвеченную фигуру.",
                                   "Choose a highlighted piece.",
@@ -1289,13 +1289,15 @@ export default function App() {
                           : cardType === "reverse"
                             ? selected
                               ? t(
-                                  "Выберите подсвеченную клетку для отступления.",
-                                  "Choose a highlighted retreat square.",
+                                  "Выберите подсвеченную клетку для отступления. Касание цели разыграет карту.",
+                                  "Choose a highlighted retreat square. Tapping it plays the card.",
                                 )
                               : t(
                                   "Выберите подсвеченную пешку.",
                                   "Choose a highlighted pawn.",
                                 )
+                            : cardType === "cryo"
+                              ? t("Выберите подсвеченную цель. Касание цели разыграет карту.", "Choose a highlighted target. Tapping it plays the card.")
                             : cardType === "duplicate"
                               ? firstId
                                 ? t("Выберите подсвеченную пустую клетку для копии.", "Choose a highlighted empty square for the copy.")

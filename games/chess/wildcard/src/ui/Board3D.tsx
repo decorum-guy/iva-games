@@ -189,17 +189,6 @@ function Scene(props: BoardProps) {
   },[gl,scene,sculpted.scene])
 
 
-  useEffect(() => {
-    const canvas = gl.domElement;
-    const handler = (e: Event) => {
-      e.preventDefault();
-      canvas.dispatchEvent(
-        new CustomEvent("wildcard-context-lost", { bubbles: true }),
-      );
-    };
-    canvas.addEventListener("webglcontextlost", handler);
-    return () => canvas.removeEventListener("webglcontextlost", handler);
-  }, [gl]);
   return (
     <>
       <ChessCameraRig flipped={props.flipped} />
@@ -330,8 +319,18 @@ function Scene(props: BoardProps) {
 }
 export default function Board3D(props: BoardProps) {
   const [density, setDensity] = useState(1)
+  const host = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = host.current!
+    const onContextLost = (event: Event) => {
+      event.preventDefault()
+      node.dispatchEvent(new CustomEvent("wildcard-context-lost", { bubbles: true }))
+    }
+    node.addEventListener("webglcontextlost", onContextLost, true)
+    return () => node.removeEventListener("webglcontextlost", onContextLost, true)
+  }, [])
   return (
-    <div className="wc-board-3d">
+    <div ref={host} className="wc-board-3d">
       <Canvas
         frameloop="demand"
         orthographic
