@@ -1,6 +1,7 @@
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
-import { carvedPiece, carvedSet } from './carved'
+import { carvedPiece, getCarvedSet } from './carved'
+import { loadSculptures } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -65,7 +66,9 @@ function cornerShape() {
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
-  const sculpts = use(carvedSet)
+  const source = props.palette.sculptures
+  const originals = source ? use(loadSculptures(source)) : null
+  const carved = source ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
@@ -73,6 +76,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   useEffect(() => {
     const mount = host.current
     if (!mount) return
+    if (source && !originals) { live.current.onFail(); return }
     const colors = live.current.palette
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
@@ -126,11 +130,15 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const master = sculpts?.get(kind)
+      const key = side * kind
+      const original = originals?.get(key)
+      if (original) { models.set(key, original); continue }
+      const master = carved?.get(kind)
       const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
+    if (originals) mount.dataset.sculptures = String(originals.size)
     const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
     const dotOutline = geo(new T.CircleGeometry(.15, 24))
     const panel = geo(new T.PlaneGeometry(.96, .96))
@@ -300,7 +308,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       renderer.dispose()
       update.current = () => undefined
     }
-  }, [])
+  }, [source, originals, carved])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }
