@@ -1,8 +1,7 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import { CanvasTexture, Group, LinearFilter, Shape, SRGBColorSpace, Vector2, Vector3 } from 'three'
 import { network } from '../core'
@@ -349,15 +348,6 @@ function Coordinate({ label, position }: { label: string; position: [number, num
     </mesh>
   )
 }
-function CameraFit() {
-  const { camera, size, invalidate } = useThree()
-  const side = useChessCameraSide()
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
-    invalidate()
-  }, [camera, size, side, invalidate])
-  return null
-}
 function FirstFrame({ onReady }: { onReady: () => void }) {
   const ready = useRef(false)
   useFrame(() => {
@@ -381,7 +371,7 @@ function Scene(props: BoardProps) {
     edges = p ? visibleEdges(state, p, nets[p.color]) : []
   return (
     <>
-      <CameraFit />
+      <ChessCameraRig reduced={props.reducedMotion} />
       <color attach="background" args={['#b6c9cf']} />
       <ambientLight intensity={0.9} />
       <hemisphereLight color="#f2f5ee" groundColor="#637d88" intensity={1.3} />

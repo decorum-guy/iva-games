@@ -1,5 +1,4 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { connectChessCamera } from '@iva-games/chess-table/camera'
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
 import { discardFailedSculptures, loadSculptures } from '@iva-games/chess-table/sculptures'
@@ -72,11 +71,10 @@ export interface BoardProps {
   onFail: () => void
 }
 export default function Board3D(props: BoardProps) {
-  const side = useChessCameraSide()
   const mount = useRef<HTMLDivElement>(null),
-    live = useRef({ ...props, side }),
+    live = useRef(props),
     update = useRef<() => void>(() => {})
-  live.current = { ...props, side }
+  live.current = props
   useEffect(() => {
     const host = mount.current
     if (!host) return
@@ -114,6 +112,7 @@ export default function Board3D(props: BoardProps) {
       group = new T.Group()
     scene.add(group)
     const camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 60)
+    const orbit = connectChessCamera(camera, () => renderer.render(scene, camera))
     camera.position.set(0, 12, 7)
     camera.lookAt(0, 0.15, 0)
     scene.add(new T.HemisphereLight(0xfff8ea, 0x92aaa0, 1.42))
@@ -186,7 +185,7 @@ export default function Board3D(props: BoardProps) {
         w = host!.clientWidth,
         h = host!.clientHeight
       if (w < 2 || h < 2) return
-      fitChessCamera(camera, w, h, p.side)
+      orbit.fit(w, h)
       // Extra samples preserve fine rims at 1× and 2×. Keep larger canvases within the GPU's budget.
       paintedDisplay = window.devicePixelRatio || 1
       const density = Math.min(
@@ -323,6 +322,7 @@ export default function Board3D(props: BoardProps) {
     draw()
     return () => {
       closed = true
+      orbit.dispose()
       cancelAnimationFrame(animation)
       obs.disconnect()
       window.clearInterval(displayTimer)
@@ -346,6 +346,6 @@ export default function Board3D(props: BoardProps) {
   }, [])
   useEffect(() => {
     update.current()
-  }, [props, side])
+  }, [props])
   return <div ref={mount} className="echo-three" data-testid="board-3d" />
 }

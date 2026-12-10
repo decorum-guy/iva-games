@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const [origin, udid, ...selection] = process.argv.slice(2)
-const compatible = ['veil', 'synchro', 'paradox', 'umbra', 'echo', 'market', 'seam', 'impostor', 'chorus']
-const games = selection.length ? selection : compatible
+const sculptedGames = ['veil', 'synchro', 'paradox', 'umbra', 'echo', 'two-faced', 'doubles', 'borrowed-strike']
+const compatible = [...sculptedGames, 'market', 'seam', 'impostor', 'chorus']
+const registry = JSON.parse(await readFile(new URL('../game-registry/games.json', import.meta.url), 'utf8'))
+const games = selection.length ? selection : compatible.filter(id => registry.games.some(game => game.gameId === id))
 if (!origin || !udid || games.some((id) => !compatible.includes(id))) {
   throw Error(
     'Usage: node packages/chess-table/check-ios-simulator.mjs ORIGIN SIMULATOR_UDID [' + compatible.join(' ') + ']',
@@ -59,16 +61,49 @@ const choose = async (...labels) => {
   assert.ok(ok, 'Missing board control: ' + labels.join(' / '))
 }
 const angleSelector = '.chess-camera-choice select'
-async function setAngle(value) {
-  const selected = await inPage(
-    `const s=document.querySelector(arguments[0]); s.value=arguments[1];
-     s.dispatchEvent(new Event('change',{bubbles:true})); return s.value`, angleSelector, value,
-  )
-  assert.equal(selected, value)
-  await api('/session/' + session + '/execute/async', {
-    script: 'const done=arguments[arguments.length-1];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))',
-    args: [],
+// A preset now travels across many rendered frames. Locate a board shader
+// during a draw, then read its actual view matrix until it reaches the preset.
+function settlePreset(canvasSelector, selector, value, target, done) {
+  const gl = document.querySelector(canvasSelector).getContext('webgl2')
+  let program, location
+  const elements = gl.drawElements, arrays = gl.drawArrays
+  function watch(draw) {
+    return function (...args) {
+      if (!location) {
+        program = gl.getParameter(gl.CURRENT_PROGRAM)
+        const candidate = program && gl.getUniformLocation(program, 'viewMatrix')
+        const view = candidate && gl.getUniform(program, candidate)
+        if (view && view[6] > .63 && view[6] < .89 && Math.abs(view[14] + 18) < 1) location = candidate
+      }
+      return draw.apply(gl, args)
+    }
+  }
+  gl.drawElements = watch(elements)
+  gl.drawArrays = watch(arrays)
+  const select = document.querySelector(selector)
+  select.value = value
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  const start = performance.now(), samples = new Set()
+  function frame() {
+    const view = location && gl.getUniform(program, location)
+    const yaw = view ? (Math.atan2(view[2], view[10]) * 180 / Math.PI + 270) % 180 - 90 : undefined
+    if (yaw !== undefined) samples.add(yaw.toFixed(2))
+    if ((yaw !== undefined && Math.abs(yaw - target) < .0001) || performance.now() - start > 10000) {
+      gl.drawElements = elements
+      gl.drawArrays = arrays
+      done({ yaw, frames: samples.size })
+    } else requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
+async function setAngle(value, canvas) {
+  const target = {front:0, 'far-right':16}[value]
+  const result = await api('/session/' + session + '/execute/async', {
+    script: 'return (' + settlePreset.toString() + ')(...arguments)',
+    args: [canvas, angleSelector, value, target],
   })
+  assert.ok(Math.abs(result.yaw - target) < .0001, 'Safari did not render the requested angle: ' + JSON.stringify(result))
+  return result.frames
 }
 async function capture(id, name, selector) {
   const element = await api('/session/' + session + '/element', { using: 'css selector', value: selector })
@@ -111,7 +146,7 @@ try {
   if (orientation && !['portrait', 'landscape'].includes(orientation)) throw Error('Unknown screen orientation')
   for (const id of games) {
     await api('/session/' + session + '/url', { url: new URL('/' + id + '/', origin).href })
-    const sculpted = ['veil', 'synchro', 'paradox', 'umbra', 'echo'].includes(id)
+    const sculpted = sculptedGames.includes(id)
     const chorus = id === 'chorus'
     const canvas = chorus ? 'canvas[data-chorus-pieces="32"]' : '[data-ready="true"] canvas'
     const entry = chorus ? 'Обучение' : '3D'
@@ -143,9 +178,9 @@ try {
     )
     const flip = () => choose('Развернуть доску', 'Повернуть доску', 'Flip board')
     await capture(id, '3d', canvas)
-    await setAngle('front')
+    const frontFrames = await setAngle('front', canvas)
     await capture(id, '3d-front', canvas)
-    await setAngle('far-right')
+    const rightFrames = await setAngle('far-right', canvas)
     await capture(id, '3d-far-right', canvas)
     await flip()
     await capture(id, '3d-reverse', canvas)
@@ -164,7 +199,7 @@ try {
     await capture(id, '2d-reverse', flat)
     await flip()
     await capture(id, '2d', flat)
-    report.games.push({ id, ...metrics })
+    report.games.push({ id, ...metrics, frontFrames, rightFrames })
     await writeFile(join(out, 'measurements.json'), JSON.stringify(report, null, 2))
     process.stdout.write(id + ' ' + metrics.buffer.join('×') + ' / ' + metrics.samples + ' MSAA\n')
   }
