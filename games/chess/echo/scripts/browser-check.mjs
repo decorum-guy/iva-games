@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +31,8 @@ const button = (p, name) => p.getByRole('button', { name, exact: true })
 const square = (p, name) => p.locator('[data-square="' + name + '"]')
 const shot = (p, name) => p.screenshot({ path: output + name + '.png' })
 async function flat(p) {
-  await button(p, '2D').click()
+  // A clean second client's WebGL asset decode can occupy the software renderer on CI.
+  await button(p, '2D').click({ timeout: 30000 })
   await expect(square(p, 'e4')).toBeVisible()
 }
 async function resumeSaved(p, boardSelector) {
@@ -63,12 +65,8 @@ async function dimensions(p) {
 async function click3d(p, at, piece = false) {
   const r = await p.locator('.echo-three canvas').boundingBox()
   assert.ok(r)
-  const aspect = r.width / r.height,
-    half = Math.max(4.76 / aspect, 4.16)
-  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, 0.1, 60)
-  camera.position.set(0, 12, 7)
-  camera.lookAt(0, 0.15, 0)
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, r.width, r.height)
   const v = new Vector3(at.charCodeAt(0) - 97 - 3.5, piece ? 0.31 : 0.015, 3.5 - (Number(at[1]) - 1)).project(
     camera,
   )
@@ -193,9 +191,9 @@ try {
   const invite = await host.evaluate(() => navigator.clipboard.readText())
   assert.equal(invite, await host.getByLabel('Ссылка на комнату').inputValue())
   const guest = await open(390, 844, invite)
+  await ready(guest, 'Ход белых')
   await flat(guest)
   await ready(host, 'Ход белых')
-  await ready(guest, 'Ход белых')
   const own = await host.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token)
   assert.notEqual(own, await guest.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token))
   await move(host, 'e2', 'e4')

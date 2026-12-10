@@ -97,7 +97,7 @@ const base = kind === 'chess' ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4310
 const registry = JSON.parse(readFileSync('/app/game-registry.json', 'utf8'));
 const chess = registry.games.filter(game => game.chess);
 // Explicit transports: adding a registry entry never implies a legacy cookie API.
-const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil', 'synchro', 'paradox', 'umbra']);
+const bearerGames = new Set(['market', 'seam', 'impostor', 'wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil', 'synchro', 'paradox', 'umbra']);
 const marker = '/data/ci-persistence.json';
 const persisted = phase === 'restored' ? JSON.parse(readFileSync(marker, 'utf8')) : null;
 let colossusRoom = null;
@@ -312,6 +312,11 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     } else if (entry.gameId === 'veil') {
       assert.equal(other.state.ply, accepted.state.ply);
       assert.notDeepEqual(other.state.board, accepted.state.board, 'Each seat receives its own observation');
+    } else if (entry.gameId === 'impostor') {
+      assert.deepEqual(other.state.position, accepted.state.position);
+      assert.equal(other.state.special.picks.white, null);
+      assert.equal(accepted.state.special.picks.white, command.command.origin);
+      assert.ok(!('publicCounts' in other.state) && !('repetitions' in other.state));
     } else if (entry.gameId !== 'wildcard') assert.deepEqual(other.state, accepted.state, 'Both players must agree on public state');
     else {
       for (const card of accepted.state.hand) assert.ok(!other.state.hand.some(candidate => candidate.id === card.id), 'The opponent cannot receive the creator’s hand');

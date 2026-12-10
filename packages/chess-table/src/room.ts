@@ -97,7 +97,7 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
           ? await deliver(seat, unconfirmed) : await request('/' + seat.roomId, seat.token)
         if (!disposed && current.current?.roomId === seat.roomId) {
           accept(received)
-          if (!pendingFor(seat.roomId)) setError(old => transient(old) ? '' : old)
+          if (!pendingFor(seat.roomId)) setError(old => transient(old) || old === 'staleRevision' ? '' : old)
         }
       } catch (failure) {
         const status = message(failure)

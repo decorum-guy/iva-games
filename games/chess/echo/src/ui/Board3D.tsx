@@ -1,3 +1,5 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
 import { discardFailedSculptures, loadSculptures } from '@iva-games/chess-table/sculptures'
@@ -70,10 +72,11 @@ export interface BoardProps {
   onFail: () => void
 }
 export default function Board3D(props: BoardProps) {
+  const side = useChessCameraSide()
   const mount = useRef<HTMLDivElement>(null),
-    live = useRef(props),
+    live = useRef({ ...props, side }),
     update = useRef<() => void>(() => {})
-  live.current = props
+  live.current = { ...props, side }
   useEffect(() => {
     const host = mount.current
     if (!host) return
@@ -183,11 +186,7 @@ export default function Board3D(props: BoardProps) {
         w = host!.clientWidth,
         h = host!.clientHeight
       if (w < 2 || h < 2) return
-      const inclination = [0, 2.4, -3.2][p.angle] ?? 0
-      camera.position.set(0, 12, 7 + inclination)
-      camera.lookAt(0, 0.15, 0)
-      const aspect = w / h,
-        half = Math.max(4.76 / aspect, p.angle === 2 ? 4.56 : 4.16)
+      fitChessCamera(camera, w, h, p.side)
       // Extra samples preserve fine rims at 1× and 2×. Keep larger canvases within the GPU's budget.
       paintedDisplay = window.devicePixelRatio || 1
       const density = Math.min(
@@ -203,11 +202,6 @@ export default function Board3D(props: BoardProps) {
         paintedHeight = h
         paintedRatio = density
       }
-      camera.left = -half * aspect
-      camera.right = half * aspect
-      camera.top = half
-      camera.bottom = -half
-      camera.updateProjectionMatrix()
       if (previousFlip !== p.flipped) {
         previousFlip = p.flipped
         group.rotation.y = p.flipped ? Math.PI : 0
@@ -352,6 +346,6 @@ export default function Board3D(props: BoardProps) {
   }, [])
   useEffect(() => {
     update.current()
-  }, [props])
+  }, [props, side])
   return <div ref={mount} className="echo-three" data-testid="board-3d" />
 }

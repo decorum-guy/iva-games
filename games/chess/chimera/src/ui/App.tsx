@@ -1,3 +1,4 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -194,6 +195,7 @@ export function App() {
     setRoom(next);
     return true;
   }, []);
+  useChessCameraOpening(screen)
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),
@@ -691,6 +693,7 @@ export function App() {
         <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
         {controls ? (
           <>
+            {settings.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
             <button
               className="view-toggle"
               onClick={() =>

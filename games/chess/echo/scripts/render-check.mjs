@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -47,14 +48,10 @@ try {
     const canvas = page.locator('.echo-three canvas'),
       r = await canvas.boundingBox(),
       data = await framebuffer(page)
-    const aspect = r.width / r.height,
-      half = Math.max(4.76 / aspect, 4.16)
-    const camera = new OrthographicCamera(-aspect * half, aspect * half, half, -half, 0.1, 60)
-    camera.position.set(0, 12, 7)
-    camera.lookAt(0, 0.15, 0)
-    camera.updateMatrixWorld()
+    const camera = new OrthographicCamera()
+    fitChessCamera(camera, r.width, r.height)
     const at = new Vector3(-1, 0.38, 3.5).project(camera)
-    const tile = r.width / (2 * half * aspect),
+    const tile = camera.zoom,
       cx = r.x + ((at.x + 1) * r.width) / 2,
       cy = r.y + ((1 - at.y) * r.height) / 2
     const clip = {

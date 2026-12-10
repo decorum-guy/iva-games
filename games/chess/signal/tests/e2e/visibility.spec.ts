@@ -1,26 +1,16 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
-import { screenshotPixels } from './screenshotPixels'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
 
 type View = '2d' | '3d'
 async function point(page: Page, cell: string, dx = 0, height = 0.104, dz = 0) {
   const box = (await page.locator('canvas').boundingBox())!
-  const camera = new OrthographicCamera(
-    -box.width / 2,
-    box.width / 2,
-    box.height / 2,
-    -box.height / 2,
-    0.1,
-    50,
-  )
-  camera.position.set(0, 12, 7)
-  camera.zoom = Math.min(box.width / 10.2, box.height / 9.8)
-  camera.lookAt(0, 0, 0)
-  camera.updateProjectionMatrix()
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height)
   const n = square(cell)
   const v = new Vector3((n % 8) - 3.5 + dx, height, 3.5 - Math.floor(n / 8) + dz).project(camera)
   return { x: box.x + ((v.x + 1) * box.width) / 2, y: box.y + ((1 - v.y) * box.height) / 2 }
@@ -340,7 +330,9 @@ test('3d network toggle paints legible solid and dashed links across both tile c
       let visible = 0, columns = 0
       for (let x = Math.ceil(left.x); x < right.x; x++) {
         let changed = 0, contrast = 1
-        for (let y = Math.round(left.y) - 5; y <= Math.round(left.y) + 5; y++) {
+        const along = (x + .5 - left.x) / (right.x - left.x)
+        const center = Math.round(left.y + along * (right.y - left.y))
+        for (let y = center - 5; y <= center + 5; y++) {
           const a = relativeLuminance(off.rows[y], x * off.channels)
           const b = relativeLuminance(on.rows[y], x * on.channels)
           const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
