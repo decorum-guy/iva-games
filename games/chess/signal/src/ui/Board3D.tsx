@@ -1,8 +1,7 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import { CanvasTexture, Group, LinearFilter, Shape, SRGBColorSpace, Vector2, Vector3 } from 'three'
 import { network } from '../core'
@@ -15,10 +14,10 @@ import type { MarkerKind } from './markers'
 const brass = '#bb995e',
   ink = '#16405b',
   ivory = '#ede4cc'
-const ground = (n: number, flip: boolean): [number, number, number] => [
-  flip ? 3.5 - (n % 8) : (n % 8) - 3.5,
+const ground = (n: number): [number, number, number] => [
+  (n % 8) - 3.5,
   0.14,
-  flip ? Math.floor(n / 8) - 3.5 : 3.5 - Math.floor(n / 8),
+  3.5 - Math.floor(n / 8),
 ]
 function Ceramic({ color, emissive = '#000000' }: { color: string; emissive?: string }) {
   return (
@@ -33,23 +32,20 @@ function Ceramic({ color, emissive = '#000000' }: { color: string; emissive?: st
 }
 function PieceModel({
   piece,
-  flipped,
   connected,
   reducedMotion,
   onClick,
 }: {
   piece: Piece
-  flipped: boolean
   connected: boolean
   reducedMotion: boolean
   onClick: () => void
 }) {
-  const target = useMemo(() => new Vector3(...ground(piece.square, flipped)), [piece.square, flipped])
+  const target = useMemo(() => new Vector3(...ground(piece.square)), [piece.square])
   const initialPosition = useRef(target)
   const group = useRef<Group>(null)
   const origin = useRef(target.clone())
   const startedAt = useRef(0)
-  const previousFlip = useRef(flipped)
   const body = piece.color === 'white' ? ivory : ink
   const height =
     piece.kind === 'pawn'
@@ -97,11 +93,10 @@ function PieceModel({
   useLayoutEffect(() => {
     if (!group.current) return
     const position = group.current.position
-    if (reducedMotion || flipped !== previousFlip.current) position.copy(target)
-    previousFlip.current = flipped
+    if (reducedMotion) position.copy(target)
     origin.current.copy(position)
     startedAt.current = performance.now()
-  }, [target, flipped, reducedMotion])
+  }, [target, reducedMotion])
   useFrame(() => {
     const position = group.current?.position
     if (!position || position.equals(target)) return
@@ -283,15 +278,13 @@ function useMarkerTexture(kind: MarkerKind) {
 }
 function SourceFlag({
   piece,
-  flipped,
   onClick,
 }: {
   piece: Piece
-  flipped: boolean
   onClick: () => void
 }) {
   const texture = useMarkerTexture('source-flag')
-  const at = ground(piece.square, flipped)
+  const at = ground(piece.square)
   at[1] = piece.kind === 'pawn' ? 1.45 : 2
   return (
     <sprite
@@ -349,15 +342,6 @@ function Coordinate({ label, position }: { label: string; position: [number, num
     </mesh>
   )
 }
-function CameraFit() {
-  const { camera, size, invalidate } = useThree()
-  const side = useChessCameraSide()
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
-    invalidate()
-  }, [camera, size, side, invalidate])
-  return null
-}
 function FirstFrame({ onReady }: { onReady: () => void }) {
   const ready = useRef(false)
   useFrame(() => {
@@ -381,7 +365,7 @@ function Scene(props: BoardProps) {
     edges = p ? visibleEdges(state, p, nets[p.color]) : []
   return (
     <>
-      <CameraFit />
+      <ChessCameraRig flipped={flipped} reduced={props.reducedMotion} />
       <color attach="background" args={['#b6c9cf']} />
       <ambientLight intensity={0.9} />
       <hemisphereLight color="#f2f5ee" groundColor="#637d88" intensity={1.3} />
@@ -406,7 +390,7 @@ function Scene(props: BoardProps) {
         <meshStandardMaterial color={brass} metalness={0.7} roughness={0.42} />
       </mesh>
       {Array.from({ length: 64 }, (_, n) => {
-        const point = ground(n, flipped),
+        const point = ground(n),
           marker = markerKind(
             n,
             selected,
@@ -448,7 +432,7 @@ function Scene(props: BoardProps) {
         )
       })}
       {Array.from({ length: 8 }, (_, i) => (
-        <group key={'coord' + i}>
+        <group key={'coord' + i} rotation-y={flipped ? Math.PI : 0}>
           <Coordinate
             label={String.fromCharCode(97 + (flipped ? 7 - i : i))}
             position={[i - 3.5, 0.02, 4.39]}
@@ -460,7 +444,6 @@ function Scene(props: BoardProps) {
         <PieceModel
           key={piece.id}
           piece={piece}
-          flipped={flipped}
           connected={active.includes(piece.id)}
           reducedMotion={reducedMotion}
           onClick={() => onSquare(piece.square)}
@@ -473,7 +456,6 @@ function Scene(props: BoardProps) {
             <SourceFlag
               key={'guide-' + piece.id}
               piece={piece}
-              flipped={flipped}
               onClick={() => onSquare(piece.square)}
             />
           ))}
@@ -482,8 +464,8 @@ function Scene(props: BoardProps) {
         edges.map(([a, b]) => {
           const first = state.pieces.find((p) => p.id === a)!,
             second = state.pieces.find((p) => p.id === b)!,
-            u = ground(first.square, flipped),
-            v = ground(second.square, flipped)
+            u = ground(first.square),
+            v = ground(second.square)
           u[1] = 0.21
           v[1] = 0.21
           const linked = active.includes(a)

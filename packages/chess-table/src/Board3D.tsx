@@ -1,5 +1,4 @@
-import { fitChessCamera } from './camera-geometry'
-import { useChessCameraSide } from './camera'
+import { connectChessCamera } from './camera'
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -92,10 +91,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   const originals = source ? use(loadSculptures(source)) : null
   const carved = art || source ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
-  const side = useChessCameraSide()
-  const live = useRef({ ...props, side })
+  const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
-  live.current = { ...props, side }
+  live.current = props
   useEffect(() => {
     const mount = host.current
     if (!mount) return
@@ -128,6 +126,16 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const maxSide = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, limits[0], limits[1])
     const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
     const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
+    let facing = 0
+    const orbit = connectChessCamera(camera, turn => {
+      if (art?.frontFacing && turn !== facing) {
+        for (const pool of [place, ghosts, under]) for (const node of pool.values()) {
+          if (Math.abs(node.userData.piece) !== 2) node.rotation.y = turn
+        }
+      }
+      facing = turn
+      renderer.render(scene, camera)
+    })
     scene.add(group); group.add(people, marks)
     let environment: T.WebGLRenderTarget | undefined
     if (art) {
@@ -228,7 +236,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       node.position.copy(world(at, art ? 0 : .012))
       const ownerFacing = piece > 0 ? 0 : Math.PI
-      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) : ownerFacing
+      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? facing : ownerFacing
       if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
       else node.scale.setScalar(ghost ? .69 : .86)
       return node
@@ -250,8 +258,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
-      fitChessCamera(camera, width, height, p.side)
-      group.rotation.y = p.flipped ? Math.PI : 0
+      facing = orbit.fit(width, height, { flipped: p.flipped })
       const mapKey = String(p.flipped) + '/' + (p.openRank ?? '-') + '/' + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
@@ -351,6 +358,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     canvas.addEventListener('webglcontextlost', onLost)
     draw()
     return () => {
+      orbit.dispose()
       disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
       canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
@@ -361,6 +369,6 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       update.current = () => undefined
     }
   }, [art, authored, source, originals, carved])
-  useEffect(() => update.current(), [props, side])
+  useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }
