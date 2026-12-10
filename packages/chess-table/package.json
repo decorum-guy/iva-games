@@ -7,6 +7,7 @@
     "./board": "./src/Board.tsx",
     "./controls": "./src/controls.tsx",
     "./room": "./src/room.ts",
+    "./sculptures": "./src/sculptures.ts",
     "./sound": "./src/sound.ts",
     "./theme": "./src/theme.ts",
     "./style": "./src/table.css",

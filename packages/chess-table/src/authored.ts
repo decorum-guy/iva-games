@@ -18,6 +18,9 @@ export function authoredSet(url: string) {
   return asset
 }
 
+/** A new 3D selection can retry once the failed board has committed the 2D fallback. */
+export function discardFailedAuthoredSet(url: string) { cache.delete(url) }
+
 function makeModel(asset: T.Group, name: string, finish: Record<Surface,string>, art: BoardArt) {
   const piece = new T.Group()
   asset.getObjectByName(name)!.traverse(part => {

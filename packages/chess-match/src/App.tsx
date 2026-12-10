@@ -205,7 +205,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
       {pending && <div className="match-choice">
         {pending.length > 1 ? <><strong>{t('Выберите превращение','Choose promotion')}</strong><div className="ct-promotion">{pending.map(a => a.kind === 'move' &&
           <button key={a.promotion} aria-label={pieceLabel(sign(turn)*a.promotion!,pref.ru)} onClick={() => submit(a)}>
-            <img src={imageUrl(game,sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
+            <img src={imageUrl(theme,sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
           draft && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
             : draft.kind === 'reveal' ? t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)
             : map.special.game === 'market' ? t('Взятие','Capture') + ' · +' + map.special.prices[Math.abs(capture(pos,draft))]

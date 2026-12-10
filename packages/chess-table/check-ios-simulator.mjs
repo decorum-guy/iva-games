@@ -19,10 +19,9 @@ const { devices } = JSON.parse(simctl('list', 'devices', '--json', 'available'))
 const phone = Object.entries(devices)
   .filter(([runtime]) => runtime.includes('.iOS-'))
   .flatMap(([, entries]) => entries)
-  .find(
-    (item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone') && item.state === 'Booted',
-  )
-assert.ok(phone, 'Pass the UDID of a booted iPhone Simulator.')
+  .find((item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone'))
+assert.ok(phone, 'Pass the UDID of an available iPhone Simulator.')
+if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
 const out = fileURLToPath(new URL('../../.qa/ios-simulator/' + Date.now() + '/', import.meta.url))
 await mkdir(out, { recursive: true })
 const socket = createServer()
@@ -108,14 +107,20 @@ try {
   })
   session = started.sessionId
   const report = { phone: phone.deviceTypeIdentifier, safari: started.capabilities.browserVersion, games: [] }
+  const orientation = process.env.CHESS_QA_ORIENTATION
+  if (orientation && !['portrait', 'landscape'].includes(orientation)) throw Error('Unknown screen orientation')
   for (const id of games) {
     await api('/session/' + session + '/url', { url: new URL('/' + id + '/', origin).href })
+    const sculpted = ['veil', 'synchro', 'paradox', 'umbra', 'echo'].includes(id)
     const chorus = id === 'chorus'
     const canvas = chorus ? 'canvas[data-chorus-pieces="32"]' : '[data-ready="true"] canvas'
     const entry = chorus ? 'Обучение' : '3D'
     await waitFor(() => inPage(
       'return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()===arguments[0])', entry,
     ), id + ' controls')
+    if (orientation) {
+      await waitFor(() => inPage('return matchMedia("(orientation: " + arguments[0] + ")").matches', orientation), orientation + ' viewport')
+    }
     await choose(entry)
     await waitFor(() => inPage('return !!document.querySelector(arguments[0])', canvas), id + ' models')
     const angles = await inPage(
@@ -123,9 +128,14 @@ try {
     )
     assert.deepEqual(angles, ['right', 'front', 'right', 'far-right'], id + ' camera choices')
     const metrics = await inPage(
-      'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio}',
+      'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio,screen:[innerWidth,innerHeight]}',
       canvas,
     )
+    if (sculpted) assert.equal(await inPage('return document.querySelector(arguments[0]).parentElement.dataset.sculptures', canvas), '12', id + ' native models')
+    else if (!chorus) {
+      const edition = { market: 'assay-house', seam: 'travelling-loom', impostor: 'two-faced-theatre' }[id]
+      assert.equal(await inPage('return document.querySelector(arguments[0]).parentElement.dataset.sculpture', canvas), edition, id + ' native models')
+    }
     assert.deepEqual(metrics.buffer, metrics.viewport)
     assert.ok(
       metrics.buffer.every((n, i) => n >= Math.floor(metrics.css[i] * metrics.dpr)) && metrics.samples > 0,
@@ -146,8 +156,8 @@ try {
         inPage(
           `const e=document.querySelector(arguments[0]);if(!e)return false;
            if(arguments[1])return e.querySelectorAll('svg.piece-icon').length===32;
-           const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&i.naturalWidth>0)`,
-          flat, chorus,
+           const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&(arguments[2] ? i.naturalWidth>=512&&i.currentSrc.includes('/sculpted-v1/') : i.naturalWidth>0))`,
+          flat, chorus, sculpted,
         ),
       id + ' 2D artwork',
     )

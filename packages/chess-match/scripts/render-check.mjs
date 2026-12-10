@@ -69,4 +69,16 @@ try {
       await context.close()
     }
   }
+  for (const game of ['market', 'seam', 'impostor']) {
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await page.route('**/' + game + '-set-*.glb', route => route.abort('internetdisconnected'), { times: 1 })
+      await page.goto(origin + '/' + game + '/')
+      await page.locator('.ct-grid img').first().waitFor()
+      await button(page, '3D').click()
+      await page.locator('[data-sculpture][data-ready=true] canvas').waitFor()
+      console.log(game, 'restored its own set after an interrupted GLB request')
+    } finally { await context.close() }
+  }
 } finally { await browser.close() }

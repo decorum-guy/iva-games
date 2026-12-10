@@ -5,7 +5,7 @@ import type { L10n } from '@iva-games/chess-table/controls'
 import { imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { agentSquare, margin } from './rules'
 import { objects, stories } from './art'
-import { pitches } from './themes'
+import { pitches, themes } from './themes'
 import type { Event, Game, Result, View } from './types'
 
 export function eventName(e: Event) {
@@ -40,7 +40,7 @@ export function Mechanic({ v, viewer, t, ru }: { v: View; viewer: Side; t: L10n;
   const d = v.special
   if (d.game === 'market') return <div className="match-market">
     <div className="match-quotes" aria-label={t('Цены взятия','Capture prices')}>{d.prices.slice(1).map((price,i) =>
-      <span key={i} title={pieceLabel(i+1,ru)}><img alt={pieceLabel(i+1,ru)} src={imageUrl(d.game,i+1)} /><b>{price}</b></span>)}</div>
+      <span key={i} title={pieceLabel(i+1,ru)}><img alt={pieceLabel(i+1,ru)} src={imageUrl(themes[d.game],i+1)} /><b>{price}</b></span>)}</div>
     {d.lead && !v.result && <p className="match-call">{colorName(d.lead,t)} · {t('отрыв','lead')} {margin(d,d.lead)}. {t('У соперника один ответ.','One reply remains.')}</p>}
   </div>
   if (d.game === 'seam') return <div className="match-thread"><i aria-hidden="true"/>{d.row === null ?
@@ -76,7 +76,7 @@ export function RulePanel({ game,t }: {game:Game;t:L10n}) {
     <details className="ct-details match-company"><summary>{t('История и фигуры','Story and pieces')}</summary>
       <p>{t(stories[game][0],stories[game][1])}</p>
       <img className="match-cast" src={'/assets/'+game+'/cast.webp'} alt={t('Шесть фигур по порядку списка','Six figures in the order listed below')}/>
-      <dl>{objects[game].map(([ru,en],i)=><div key={en}><dt><img src={imageUrl(game,i+1)} alt=""/>{t(['Пешка','Конь','Слон','Ладья','Ферзь','Король'][i],['Pawn','Knight','Bishop','Rook','Queen','King'][i])}</dt><dd>{t(ru,en)}</dd></div>)}</dl>
+      <dl>{objects[game].map(([ru,en],i)=><div key={en}><dt><img src={imageUrl(themes[game],i+1)} alt=""/>{t(['Пешка','Конь','Слон','Ладья','Ферзь','Король'][i],['Pawn','Knight','Bishop','Rook','Queen','King'][i])}</dt><dd>{t(ru,en)}</dd></div>)}</dl>
     </details>
     <a className="ct-text" href={'https://github.com/decorum-guy/iva-games/blob/main/docs/ideas/' + book} target="_blank" rel="noreferrer">{t('Полные правила и позиции','Full rulebook and studies')}</a></>
 }

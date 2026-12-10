@@ -1,13 +1,16 @@
+import sculptures from '../../art/pieces.glb?url'
 import type { TableTheme } from '@iva-games/chess-table/theme'
 export const theme: TableTheme = {
   id: 'paradox',
   palette: {
-    light: '#b2bec6',
-    dark: '#526173',
+    inlay: '#ad8a9e',
+    sculptures,
+    light: '#c7c0c9',
+    dark: '#82758a',
     fog: '#3f414f',
     fogLight: '#5a5865',
-    frame: '#222337',
-    rim: '#c4b8db',
+    frame: '#392c41',
+    rim: '#e0cfe3',
     white: '#ede9f5',
     black: '#39315c',
     whiteTrim: '#90dce5',
