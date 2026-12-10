@@ -4,6 +4,8 @@
   --ct-background:radial-gradient(ellipse at 32% 56%, #294855 0%, #142735 47%, #0c1925 78%);
   --ct-brand-mark:repeating-radial-gradient(circle at 50% 50%, #9cddd7 0 2px, transparent 3px 5px, #9cddd7 6px 7px, transparent 8px 10px);
 }
+.veil .ct-cell.ct-light:not(.ct-fog) { --cell:#99ada6; }
+.veil .ct-cell.ct-dark:not(.ct-fog) { --cell:#71898a; }
 .veil .ct-panel { border-top:2px solid #8fc2c2; }
 .veil .veil-legend { display:flex; align-items:center; gap:10px; font-size:.76rem; color:var(--ct-muted); }
 .veil .veil-legend span { display:inline-flex; align-items:center; gap:6px; }
