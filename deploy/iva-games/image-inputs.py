@@ -32,9 +32,9 @@ SPEC = {
                           'packages/chess-match/src/seam.ts', 'packages/chess-match/src/impostor.ts'],
     },
     'platform': {
-        'roots': ['apps/platform', 'apps/portal', 'games/a-bell-for-two'],
+        'roots': ['apps/platform', 'apps/portal'],
         'build': 'build:foundation',
-        'files': ['Dockerfile.platform', 'apps/platform', 'apps/portal', 'games/a-bell-for-two', 'games/district/src', 'games/district/maps', 'games/test-bench',
+        'files': ['Dockerfile.platform', 'apps/platform', 'apps/portal', 'games/district/src', 'games/district/maps', 'games/test-bench',
                   'packages/session-kit', 'packages/telegram-transport', 'vite.platform.config.ts', 'tsconfig.platform.json'],
         'compatibility': ['apps/platform/src/database.ts', 'apps/platform/src/telegram/schema.ts',
                           'packages/session-kit/src', 'games/district/src/types.ts',
