@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { inspectCanvas } from './check-render.mjs'
 
 const [game, address] = process.argv.slice(2)
-if (!game || !/^[a-z]+$/.test(game) || !address) throw Error('Pass the game ID and its running address.')
+if (!game || !/^[a-z]+(?:-[a-z]+)*$/.test(game) || !address) throw Error('Pass the game ID and its running address.')
 const output = fileURLToPath(new URL('../../.qa/' + game + '/native/', import.meta.url))
 await mkdir(output, { recursive:true })
 
