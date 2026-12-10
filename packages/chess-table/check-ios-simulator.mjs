@@ -201,8 +201,8 @@ try {
               }, pattern),
             pattern,
           ),
-        tap: (x, y) =>
-          api('/session/' + session + '/actions', {
+        tap: async (x, y) => {
+          await api('/session/' + session + '/actions', {
             actions: [
               {
                 type: 'pointer',
@@ -211,11 +211,16 @@ try {
                 actions: [
                   { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y), origin: 'viewport' },
                   { type: 'pointerDown', button: 0 },
+                  { type: 'pause', duration: 80 },
                   { type: 'pointerUp', button: 0 },
                 ],
               },
             ],
-          }),
+          })
+          // Safari Simulator can keep the virtual finger down across requests.
+          // Release at this square before moving the input source to the next.
+          await api('/session/' + session + '/actions', undefined, 'DELETE')
+        },
         select: (selector, value) =>
           evaluate(
             ([s, v]) => {
@@ -336,7 +341,10 @@ try {
       () =>
         inPage(
           `const e=document.querySelector(arguments[0]);if(!e)return false;
-           if(arguments[1])return e.querySelectorAll('svg.piece-icon').length===32;
+           if(arguments[1]){
+             const icons=Array.from(e.querySelectorAll('img.piece-icon'));
+             return icons.length===32 && icons.every(i=>i.complete && i.naturalWidth===640 && i.naturalHeight===640);
+           }
            const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&(arguments[2] ? i.naturalWidth>=512&&i.currentSrc.includes('/sculpted-v1/') : i.naturalWidth>0))`,
           flat,
           chorus,
