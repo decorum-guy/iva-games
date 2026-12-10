@@ -28,11 +28,21 @@ describe('camera presets and board framing', () => {
       for (const flipped of [false,true]) for (const level of cameraHeights) for (const side of cameraSides) {
         fitChessCamera(camera, width, height, side, {height:level,flipped})
         const actual = pose(camera)
-        expect(actual.pitch / degrees).toBeCloseTo({low:36, medium:48, high:60}[level])
+        expect(actual.pitch / degrees).toBeCloseTo({low:48, medium:54, high:60}[level])
         const yaw = actual.yaw - (flipped ? Math.PI : 0)
         expect(Math.cos(yaw)).toBeCloseTo(Math.cos(cameraYaw(side)))
         expect(Math.sin(yaw)).toBeCloseTo(Math.sin(cameraYaw(side)))
         bounds(camera, width, height)
+      }
+      // A height change alone must preserve the screen width, even between presets.
+      for (const side of cameraSides) {
+        fitChessCamera(camera, width, height, side, {height:'high'})
+        const highZoom = camera.zoom
+        for (let pitch = 48; pitch <= 60; pitch++) {
+          fitChessOrbit(camera, width, height, cameraYaw(side), pitch * degrees)
+          expect(camera.zoom).toBeCloseTo(highZoom, 10)
+          bounds(camera, width, height)
+        }
       }
       for (let yaw = 0; yaw <= 196; yaw += 7) for (const level of cameraHeights) {
         fitChessOrbit(camera, width,height, yaw * degrees,cameraPitch(level))
@@ -67,8 +77,8 @@ describe('rendered orbit', () => {
     orbit.fit(600,600,{height:'low',flipped:false})
     expect(pose(camera)).toEqual(start)
     tick(); tick(); const before = tick()
-    expect(before.pitch / degrees).toBeLessThan(58)
-    expect(before.pitch / degrees).toBeGreaterThan(36)
+    expect(before.pitch / degrees).toBeLessThan(60)
+    expect(before.pitch / degrees).toBeGreaterThan(cameraPitch('low') / degrees)
     const previous = camera.position.clone()
     orbit.fit(600,600,{height:'high',flipped:true})
     expect(camera.position.distanceTo(previous)).toBe(0)
@@ -92,7 +102,7 @@ describe('rendered orbit', () => {
     expect(pose(camera).pitch / degrees).toBeCloseTo(60)
     expect(pose(camera).yaw / degrees).toBeCloseTo(-172)
     orbit.fit(380,420,{height:'low',flipped:false})
-    expect(pose(camera).pitch / degrees).toBeCloseTo(36)
+    expect(pose(camera).pitch / degrees).toBeCloseTo(cameraPitch('low') / degrees)
     expect(pose(camera).yaw / degrees).toBeCloseTo(8)
     orbit.dispose()
   })
