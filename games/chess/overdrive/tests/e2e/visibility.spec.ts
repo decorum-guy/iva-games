@@ -95,10 +95,10 @@ test('friendly occupied ability targets use visible non-capture perimeters', asy
 test('3D markers are visible around occupied models at desktop and 390px', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'One Chromium run renders both viewport sizes without parallel GPU contention')
   await preferences(page, '3d', true)
-  const canvas = page.locator('.od-board-host canvas'); await expect(canvas).toBeVisible()
+  const canvas = page.locator('.od-board-host canvas'); await canvas.waitFor({state:'visible'})
   await page.waitForTimeout(1800)
   for (const ability of [false, true]) {
-  if (ability) { await rotationPosition(page); await expect(canvas).toBeVisible(); await page.waitForTimeout(1000) }
+  if (ability) { await rotationPosition(page); await canvas.waitFor({state:'visible'}); await page.waitForTimeout(1000) }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 }); await page.waitForTimeout(350)
     const box = (await canvas.boundingBox())!

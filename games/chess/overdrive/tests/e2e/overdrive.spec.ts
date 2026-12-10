@@ -155,7 +155,7 @@ test('3D scene loads the six independent models and retains a keyboard board', a
   await page.getByRole('button', { name: 'On one device', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await page.locator('.od-board-tools').getByRole('button', { name: '3D', exact: true }).click()
-  await expect(page.locator('.od-board-host canvas')).toBeVisible()
+  await page.locator('.od-board-host canvas').waitFor({state:'visible'})
   await expect.poll(() => models.size).toBe(6)
   await page.locator('.od-board-accessible [data-square="e2"]').focus()
   await page.keyboard.press('Enter')
