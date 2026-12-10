@@ -12,6 +12,7 @@ colors={
     'seam':(('#f4d9af','#b28253','#5486a1','#463349'),('#3e385b','#6a4846','#e3ae80','#211e32'),'#beb0a1','#ddc9ae'),
     'impostor':(('#f6dbca','#c99b54','#9e4b54','#432e39'),('#42334a','#deba84','#946379','#201b2a'),'#5a3848','#825361'),
 }
+atelier_floors = {'two-faced': '#785e6f', 'doubles': '#5f766a', 'borrowed-strike': '#637988'}
 roles=['body','metal','accent','inset']
 cast=['pawn','knight','bishop','rook','queen','king']
 def linear(v):
@@ -54,6 +55,8 @@ def showcase(game, mode):
         if game == 'seam' and mode == 'cover':
             # The ivory needle and shuttle need a half-tone behind their silhouette.
             floor, face = '#918391', '#94828a'
+    elif game in atelier_floors:
+        floor = face = atelier_floors[game]
     else:
         floor = face = json.loads((art / 'studies.json').read_text())['backdrop']
 
@@ -161,7 +164,7 @@ def showcase(game, mode):
 
 if __name__ == '__main__':
     selection = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    for game in selection or [*colors, 'veil', 'synchro', 'paradox', 'umbra']:
+    for game in selection or [*colors, 'veil', 'synchro', 'paradox', 'umbra', *atelier_floors]:
         showcase(game, 'cover')
         if not selection and game in colors:
             showcase(game, 'cast')
