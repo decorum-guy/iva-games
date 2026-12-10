@@ -52,6 +52,10 @@ Follow [the chess entry contract](docs/iva-games/CHESS_ENTRY_FLOW.md) for all cu
 
 Это общее правило разработки новых игр; старые задачи и отчёты ниже описывают свои этапы. ТЗ игры может добавлять обязательные проверки. Короткий вход для исполнителя: [GAME_EXECUTOR.md](prompts/GAME_EXECUTOR.md). Для обычных чатов используй [инструкцию проекта ChatGPT](prompts/CHATGPT_PROJECT_INSTRUCTIONS.md).
 
+## Тяга и Форпост
+
+Продолжайте существующие реализации в отдельных рабочих копиях по [заданию «Тяги»](prompts/IMPLEMENT_TYAGA.md) и [заданию «Форпоста»](prompts/IMPLEMENT_FORPOST.md). Для каждой игры подготовлены [правила, карты и план реализации](docs/game-design/README.md), [порядок игровой приёмки](docs/game-design/EXECUTION_PROTOCOL.md) и [стандарт изготовления собственных ассетов](docs/game-design/ART_PRODUCTION_STANDARD.md). Каждый исполнитель проходит игру в браузере, воспроизводит и исправляет дефекты, затем проверяет выпуск по его публичному адресу. При совместной интеграции сохраните уже принятый сетевой контракт и чтение сохранений обеих игр.
+
 ## Active release policy: game updates follow main — 28 November 2026
 
 The owner explicitly requested that an ordinary accepted `main` update deliver the current game version through the existing CI/image/deploy pipeline, without a separate manual activation flag. For District, new rooms use the current shipped profile (`district@0.4`); the obsolete `DISTRICT_TERRITORIAL_ENABLED` setting, including an existing `false`, must not select an older profile. This instruction supersedes the previous separate host-activation requirement below. Existing lobbies and matches retain their pinned versions; keep the v0.2/v0.3/v0.4 readers and accepted game rules intact.
