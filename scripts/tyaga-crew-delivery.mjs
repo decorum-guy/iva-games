@@ -16,8 +16,10 @@ const run = environment.TYAGA_RUN_NAME ?? 'valley';
 if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(run)) throw new Error('Invalid Tyaga acceptance run name');
 const leg = Number(environment.TYAGA_LEG ?? 0);
 if (![0, 1, 2].includes(leg) || (leg > 0 && !environment.TYAGA_RESUME)) throw new Error('Choose a saved leg from 0 to 2 when resuming');
-const helpers = Number(environment.TYAGA_QA_HELPERS ?? 0);
-if (!Number.isInteger(helpers) || helpers < 0 || helpers > 4) throw new Error('Two browser seats leave room for zero to four helpers');
+const browserSeats = Number(environment.TYAGA_QA_BROWSER_SEATS ?? 2);
+const helpers = Number(environment.TYAGA_QA_HELPERS ?? (browserSeats === 1 ? 1 : 0));
+if (![1, 2].includes(browserSeats) || !Number.isInteger(helpers) || helpers < 0 || browserSeats + helpers < 2 || browserSeats + helpers > 6)
+  throw new Error('Choose one or two browser seats and enough helpers for a crew of two to six');
 const out = resolve(qa, run);
 await mkdir(out, { recursive: true, mode: 0o700 });
 const journal = async (event, details = {}) => {
@@ -201,7 +203,7 @@ async function jump(c, reason) {
     35000,
   );
 }
-async function hostGuest(driver, mate) {
+async function createCrew(driver) {
   const a = JSON.parse(await readFile(resolve(qa, 'accounts.json'), 'utf8'))[0];
   await journal('login');
   await driver.page.goto(origin + '/login?returnTo=%2Fplay%2Ftyaga%2F');
@@ -214,6 +216,8 @@ async function hostGuest(driver, mate) {
   await driver.page.getByLabel('Графика').selectOption('low');
   await driver.page.keyboard.press('Escape');
   await el(driver, 'Собрать команду').click();
+}
+async function inviteGuest(driver, mate) {
   await el(driver, 'Позвать друга').click();
   await el(driver, 'Скопировать ссылку').click();
   const input = driver.page.getByLabel('Ссылка в команду');
@@ -230,19 +234,33 @@ async function hostGuest(driver, mate) {
   await journal('guest-joined');
   await el(mate, 'Готов к дороге').click();
   await driver.page.keyboard.press('Escape');
+}
+async function startCrew(driver, mate) {
+  await createCrew(driver);
+  if (mate) await inviteGuest(driver, mate);
   await el(driver, 'Готов к дороге').click();
   await el(driver, 'Отправиться').click();
-  await Promise.all([driver, mate].map((c) => until(() => active(c), 'initial world ' + c.name, 35000)));
+  await Promise.all(clients.map((c) => until(() => active(c), 'initial world ' + c.name, 35000)));
   if (
-    driver.snap.matchId !== mate.snap.matchId ||
-    driver.view.participants.length !== 2 + helpers ||
+    clients.some(c => c.snap.matchId !== driver.snap.matchId) ||
+    driver.view.participants.length !== browserSeats + helpers ||
     driver.view.participants.filter((p) => p.bot).length !== helpers ||
-    driver.view.participantId === mate.view.participantId
-  )
-    throw new Error('Expected two distinct browser participants and the selected helpers in one room');
-  await journal('crew-confirmed', { browserSeats: 2, helpers });
-  await Promise.all([driver, mate].map((c) => jump(c, 'initial jump ' + c.name)));
-  await proof(driver, '01-host-and-guest');
+    new Set(clients.map(c => c.view.participantId)).size !== browserSeats
+  ) throw new Error('The active room must contain the selected people and helpers');
+  await journal('crew-confirmed', { browserSeats, helpers });
+  await Promise.all(clients.map((c) => jump(c, 'initial jump ' + c.name)));
+  await proof(driver, mate ? '01-host-and-guest' : '01-driver-and-helper');
+  if (mate) await recoverGuest(driver, mate);
+  const resume = { match: driver.snap.matchId };
+  for (const c of clients) {
+    resume[c.name] = c.page.url();
+    const storage = resolve(out, c.name + '-storage.json');
+    await c.context.storageState({ path: storage });
+    await chmod(storage, 0o600);
+  }
+  await writeFile(resolve(out, 'resume.json'), JSON.stringify(resume), { mode: 0o600 });
+}
+async function recoverGuest(driver, mate) {
   await proof(mate, '02-guest-start');
   const room = mate.snap.matchId,
     closed = mate.closed,
@@ -267,16 +285,6 @@ async function hostGuest(driver, mate) {
   );
   await jump(mate, 'guest action after recovery');
   await proof(mate, '03-guest-recovery');
-  for (const c of [driver, mate]) {
-    const storage = resolve(out, c.name + '-storage.json');
-    await c.context.storageState({ path: storage });
-    await chmod(storage, 0o600);
-  }
-  await writeFile(
-    resolve(out, 'resume.json'),
-    JSON.stringify({ driver: driver.page.url(), guest: mate.page.url(), match: room }),
-    { mode: 0o600 },
-  );
 }
 function track(corners) {
   const pts = [corners[0]];
@@ -609,7 +617,7 @@ async function deliver(driver, mate) {
     const destination = driver.view.map.checkpoints[i] ?? driver.view.map.finish;
     await Promise.all([
       drive(driver, points, 'leg-' + i),
-      d(actor(mate).position, walkPoints.at(-1)) < 1 ? Promise.resolve() : walk(mate, walkPoints, 'partner-' + i, destination),
+      mate && d(actor(mate).position, walkPoints.at(-1)) >= 1 ? walk(mate, walkPoints, 'partner-' + i, destination) : undefined,
     ]);
     for (let attempt = 0; myself(driver)?.controlling && attempt < 3; attempt++) {
       await until(() => active(driver), 'driver controls available after parking', 35000);
@@ -632,17 +640,17 @@ async function deliver(driver, mate) {
       120000,
     );
     await el(driver, finish ? 'Завершить доставку' : 'Сохранить стоянку').click();
-    await el(mate, 'Да').click();
+    if (mate) await el(mate, 'Да').click();
     if (finish) {
-      await until(() => driver.view?.outcome?.success && mate.view?.outcome?.success, 'shared delivery result', 25000);
+      await until(() => clients.every(c => c.view?.outcome?.success), 'delivery result on every client', 25000);
     } else
       await until(
         () =>
-          !driver.view?.vote && driver.view?.events.some((e) => e.type === 'checkpoint' && e.entityId === 'valley-cp' + (i + 1)),
+          !driver.view?.vote && driver.view?.events.some((e) => e.type === 'checkpoint' && e.entityId === destination.id),
         'saved checkpoint',
       );
     await proof(driver, finish ? '09-driver-delivery' : '05-host-camp-' + i);
-    await proof(mate, finish ? '10-guest-delivery' : '06-guest-camp-' + i);
+    if (mate) await proof(mate, finish ? '10-guest-delivery' : '06-guest-camp-' + i);
   }
 }
 try {
@@ -658,19 +666,19 @@ try {
     ],
   });
   const driver = await client('driver', { width: 840, height: 440 }, ['clipboard-read', 'clipboard-write']);
-  const mate = await client('guest', { width: 840, height: 440 });
+  const mate = browserSeats === 2 ? await client('guest', { width: 840, height: 440 }) : null;
   if (process.env.TYAGA_RESUME) {
     const resume = JSON.parse(await readFile(resolve(out, 'resume.json'), 'utf8'));
-    for (const c of [driver, mate]) await c.page.goto(resume[c.name]);
+    for (const c of clients) await c.page.goto(resume[c.name]);
     await Promise.all(
-      [driver, mate].map((c) => until(() => active(c) && c.snap.matchId === resume.match, 'rejoin ' + c.name, 55000)),
+      clients.map((c) => until(() => active(c) && c.snap.matchId === resume.match, 'rejoin ' + c.name, 55000)),
     );
     if (process.env.TYAGA_REWIND) {
       await sleep(800);
       await el(driver, 'Вернуться').click();
-      await el(mate, 'Да').click();
+      if (mate) await el(mate, 'Да').click();
       await Promise.all(
-        [driver, mate].map((c) =>
+        clients.map((c) =>
           until(
             () => active(c) && d(truck(c).position, roads[leg][0]) < 2,
             'rewind ' + c.name,
@@ -679,15 +687,13 @@ try {
         ),
       );
     }
-  } else await hostGuest(driver, mate);
+  } else await startCrew(driver, mate);
   await deliver(driver, mate);
   if (
-    driver.view.outcome.outcomeId !== mate.view.outcome.outcomeId ||
     driver.view.outcome.cargo.length !== 3 ||
-    driver.errors.length ||
-    mate.errors.length
+    clients.some(c => c.view.outcome.outcomeId !== driver.view.outcome.outcomeId || c.errors.length)
   )
-    throw new Error('The two clients must agree on one full delivery without page errors');
+    throw new Error('All clients must agree on one full delivery without page errors');
   await journal('delivery-complete', {
     outcome: driver.view.outcome.outcomeId,
     rewinds: driver.view.rewinds,
