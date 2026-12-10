@@ -87,10 +87,10 @@ if args.detail:
     model=pieces['b_'+args.detail]
     visible(model,True)
     level=.931 if args.detail=='king' else .732
-    span=.72 if args.detail=='king' else .87
+    span=.72 if args.detail=='king' else .995
     for name,yaw in [('front',0),('three-quarter',32),('side',82)]:
         model.rotation_euler.z=math.radians(yaw)
-        photograph(args.detail+'-'+name+'.webp',span,4,level)
+        photograph(args.detail+'-'+name+'.webp',span,4,level,center_x=.015 if args.detail=='knight' else 0)
 elif args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'

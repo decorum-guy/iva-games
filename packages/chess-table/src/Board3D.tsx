@@ -89,6 +89,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   const art = props.art
   const set = art || customSculpture ? undefined : props.palette.sculptures
   const boardUnits = typeof set === 'object' && set.units === 'squares'
+  const exposure = typeof set === 'object' ? set.exposure : undefined
   const source = typeof set === 'string' ? set : set?.url
   const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
@@ -119,7 +120,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     mount.append(canvas)
     canvas.setAttribute('aria-hidden', 'true')
     renderer.toneMapping = T.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.06
+    renderer.toneMappingExposure = exposure ?? 1.06
     renderer.shadowMap.enabled = true
     // This filter blurs the light's depth map in two fixed passes. Randomly
     // rotated per-pixel shadow samples sparkle along the trim on a moving piece.
@@ -383,7 +384,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [customSculpture, art, authored, boardUnits, source, originals, carved])
+  }, [customSculpture, art, authored, boardUnits, exposure, source, originals, carved])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }
