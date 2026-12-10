@@ -39,8 +39,6 @@ async function makeMove(page: Page, coordinates: string, promotion?: number, tap
   if (tap) await to.tap()
   else await to.click()
   if (promotion) await button(page, labels[promotion]).click()
-  const confirm = page.getByRole('button', { name: /Подтвердить взятие/ })
-  if (await confirm.isVisible()) await confirm.click()
 }
 
 test('independent host and guest see one open deal, a mate, and the same fresh rematch board', async ({ browser, baseURL }) => {

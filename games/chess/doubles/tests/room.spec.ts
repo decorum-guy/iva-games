@@ -115,11 +115,11 @@ test('two guests share the open deal, pay both losses once, restore their seats 
     })
     await captured
     await guest.setOffline(true)
-    await play(white, capture)
+    await cell(white, capture.from).click()
     await expect(cell(white, victim!.at).locator('img')).toBeVisible()
     await expect(cell(white, twin!.at).locator('img')).toBeVisible()
     const accepted = white.waitForResponse(r => r.url().endsWith('/commands') && r.request().method() === 'POST')
-    await button(white, 'Подтвердить взятие').click()
+    await cell(white, capture.to).click()
     const final = apply(state, { kind: 'move', move: capture })
     expect((await (await accepted).json()).state).toEqual(final)
     expect(final.log.at(-1)?.losses.map(loss => loss.reason)).toEqual(['capture', 'twin'])
