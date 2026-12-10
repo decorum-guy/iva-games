@@ -141,6 +141,94 @@ async function webhook(f: Fixture, body: unknown, secret = WEBHOOK_SECRET): Prom
 }
 
 describe('Iva Games platform: independent HTTP clients and persistent authority', () => {
+  it('lets a guest take an open seat, recover it, and play only that room', async () => {
+    const f = await fixture();
+    const host = await signup(f, 'link_host');
+    const room = await newRoom(host.client);
+    const otherRoom = await newRoom(host.client);
+    const path = `/rooms/${room.roomId}`;
+    const linkPath = `${path}/guest-link`;
+    const guest = f.client();
+    await guest.session();
+    expect((await guest.request(path)).status).toBe(401);
+    const link = await host.client.request<{ url: string }>(linkPath, {});
+    expect(link.status).toBe(200);
+    const url = new URL(link.body.url);
+    expect(url.pathname).toBe('/join');
+    const input = { token: url.hash.slice(1), displayName: 'Гость за столом' };
+    expect((await guest.request('/room-guest/join', input, { 'X-CSRF-Token': '' })).status).toBe(403);
+    expect((await guest.request('/room-guest/join', input)).body).toEqual({ roomId: room.roomId });
+    expect((await guest.request('/room-guest/join', input)).body).toEqual({ roomId: room.roomId });
+    const identity = (await guest.session()).user!;
+    expect(identity).toMatchObject({ guestRoomId: room.roomId, email: '', emailVerified: false });
+    const lobby = await guest.room(room.roomId);
+    expect(lobby.members).toHaveLength(2);
+    expect(lobby.members[1]).toMatchObject({ playerId: identity.playerId, handle: '', guest: true, controller: { kind: 'human' } });
+    for (const endpoint of ['/friends', '/invitations', '/rooms', `/rooms/${otherRoom.roomId}`]) {
+      expect((await guest.request(endpoint)).status).toBe(403);
+    }
+    expect((await guest.request(linkPath, {})).status).toBe(403);
+    expect((await host.client.request(`${path}/transfer-host`, { playerId: identity.playerId, expectedRevision: lobby.revision })).status).toBe(403);
+    const newcomer = f.client();
+    await newcomer.session();
+    expect((await newcomer.request('/room-guest/join', input)).status).toBe(409);
+    for (const client of [host.client, guest]) {
+      expect((await client.request(`${path}/ready`, { ready: true, expectedRevision: lobby.revision })).status).toBe(200);
+    }
+    expect((await host.client.request(`${path}/start`, { expectedRevision: lobby.revision })).status).toBe(200);
+    expect((await guest.request(`${path}/match`)).status).toBe(200);
+    expect((await newcomer.request('/room-guest/join', input)).status).toBe(404);
+  });
+
+  it('revokes a shared URL and protects a reserved friend seat', async () => {
+    const f = await fixture();
+    const host = await signup(f, 'guest_host');
+    const friend = await signup(f, 'guest_friend');
+    const guest = f.client();
+    await guest.session();
+    const room = await newRoom(host.client);
+    const path = `/rooms/${room.roomId}/guest-link`;
+    const copyToken = async () => new URL((await host.client.request<{ url: string }>(path, {})).body.url).hash.slice(1);
+    const first = await copyToken();
+    expect(await copyToken()).toBe(first);
+    expect((await host.client.request(`${path}/revoke`, {})).status).toBe(200);
+    expect((await guest.request('/room-guest/join', { token: first, displayName: 'Guest' })).status).toBe(404);
+    const token = await copyToken();
+    expect(token).not.toBe(first);
+    await befriend(host, friend);
+    const invitation = await invite(host.client, room, friend.account.playerId);
+    expect((await friend.client.request(`/invitations/${invitation.invitationId}/accept`, {})).status).toBe(200);
+    expect((await guest.request('/room-guest/join', { token, displayName: 'Guest' })).status).toBe(409);
+    expect((await friend.client.request('/room-guest/join', { token })).status).toBe(200);
+    expect((await friend.client.room(room.roomId)).members[1].playerId).toBe(friend.account.playerId);
+  });
+
+  it('lets an existing Practice Table finish after retiring its public entry and new starts', async () => {
+    const active = await fixture();
+    const host = await signup(active, 'retired_host');
+    const waiting = await newRoom(host.client);
+    let playing = await newRoom(host.client);
+    const path = `/rooms/${playing.roomId}`;
+    playing = (await host.client.request<{ room: Room }>(`${path}/bots`, {
+      difficulty: 'easy', expectedRevision: playing.revision,
+    })).body.room;
+    expect((await host.client.request(`${path}/ready`, { ready: true, expectedRevision: playing.revision })).status).toBe(200);
+    expect((await host.client.request(`${path}/start`, { expectedRevision: playing.revision })).status).toBe(200);
+    const before = await host.client.request<{ view: unknown }>(`${path}/match`);
+    expect(before.status).toBe(200);
+    await active.stop();
+
+    const retired = await fixture({ directory: active.directory, now: active.now,
+      games: lab => [{ ...lab, status: 'unavailable', listed: false }],
+    });
+    host.client.endpoint = retired.endpoint;
+    const catalogue = await host.client.request<{ games: GameRegistration[] }>('/games');
+    expect(catalogue.body.games.some(game => game.gameId === 'platform-lab')).toBe(false);
+    expect((await host.client.request('/rooms', { gameId: 'platform-lab', capacity: 2 })).status).toBe(409);
+    expect((await host.client.request(`/rooms/${waiting.roomId}/start`, { expectedRevision: waiting.revision })).status).toBe(503);
+    expect(await host.client.request<{ view: unknown }>(`${path}/match`).then(reply => reply.body)).toEqual(before.body);
+  });
+
   it('permits packaged WebAssembly compilation without enabling JavaScript eval or relaxing HTTP guards', async () => {
     const f = await fixture();
     const reply = await f.client().request('/session');

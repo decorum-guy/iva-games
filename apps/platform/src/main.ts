@@ -21,7 +21,9 @@ const district = createDistrictRegistration({ databasePath: config.runtimeDataba
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
 const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url), diagnostics });
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab, district, shift, testBench, hotel], diagnostics });
+// Keep the Practice Table runtime for stored matches and isolated development.
+const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,

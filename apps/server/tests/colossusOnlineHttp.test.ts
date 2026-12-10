@@ -5,9 +5,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Action, UnitType } from '@chess-2/colossus/core';
+import type { Action, DeploymentPiece, UnitType } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
-import type { CommandEnvelope, CommandResponse, CreateRoomResponse, OnlineCommand, RoomSnapshot } from '@chess-2/colossus/online/protocol';
+import type { CommandEnvelope, CommandResponse, CreateRoomResponse, OnlineCommand, RoomOptions, RoomSnapshot } from '@chess-2/colossus/online/protocol';
 import { createOnlineServer } from '../src/http';
 
 let app: ReturnType<typeof createOnlineServer>;
@@ -37,9 +37,9 @@ async function presence(id: string, cookie: string, connected: boolean) {
   const response = await request('/rooms/' + id + '/presence', { protocol: ONLINE_PROTOCOL, connected }, cookie);
   expect(response.status).toBe(200); return (await response.json() as { snapshot: RoomSnapshot }).snapshot;
 }
-async function pair() {
+async function pair(options: RoomOptions = {}) {
   const a = await guest(), b = await guest();
-  const createdResponse = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem', options: {} }, a);
+  const createdResponse = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem', options }, a);
   expect(createdResponse.status).toBe(201);
   const created = await createdResponse.json() as CreateRoomResponse;
   const joined = await request('/rooms/' + created.snapshot.id + '/join', { protocol: ONLINE_PROTOCOL, name: 'Partner', invite: created.invite }, b);
@@ -75,6 +75,56 @@ beforeEach(async () => {
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
 describe('Colossus real HTTP cooperative rooms', () => {
+  it('persists drafted Pulsar hunts for both commanders and rejects an over-budget draft', async () => {
+    const formation = ['king','knight','knight-b','pawn-e'];
+    const { a, b, id } = await pair({ boss: 'pulsar', difficulty: 'abyss', formation });
+    for (const guestCookie of [a,b]) {
+      const room = await snapshot(id, guestCookie);
+      expect(room.state.formation).toEqual(formation);
+      expect(new Set(room.state.units.map(u => u.id))).toEqual(new Set(formation));
+      expect(room.state.units.filter(u => u.owner === room.you)).toHaveLength(2);
+    }
+    await app.close(); await boot();
+    expect((await snapshot(id, a)).state.formation).toEqual(formation);
+    const refused = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem',
+      options: { boss: 'pulsar', difficulty: 'abyss', formation: [...formation, 'pawn-c'] } }, a);
+    expect(refused.status).toBe(400);
+  });
+
+  it('keeps an edited builder army separate from hunts for both commanders and after restart', async () => {
+    const deployment: DeploymentPiece[] = [{ type: 'K', square: 17 }, { type: 'N', square: 16 }, { type: 'P', square: 13 }];
+    const { a, b, id } = await pair({ boss: 'regent', difficulty: 'knight', mode: 'builder', deployment });
+    for (const cookie of [a, b]) {
+      const room = await snapshot(id, cookie);
+      expect(room.state.mode).toBe('builder');
+      expect(room.state.secret).toBeNull();
+      expect(room.state.units.map(({ type, square }) => ({ type, square }))).toEqual(expect.arrayContaining(deployment));
+      expect(room.state.units).toHaveLength(deployment.length);
+      expect(room.state.units.some(u => u.owner === room.you)).toBe(true);
+    }
+    const before = await snapshot(id, a);
+    await act(id, a, { type: 'guard', unitId: before.state.units.find(u => u.owner === 'A')!.id });
+    await app.close(); await boot();
+    const restored = await snapshot(id, b);
+    expect(restored.state.mode).toBe('builder');
+    expect(restored.state.units.find(u => u.type === 'K')?.square).toBe(17);
+    expect(restored.state.revision).toBe(before.state.revision + 1);
+
+    for (const options of [
+      { mode: 'builder' },
+      { mode: 'builder', deployment: [{ type: 'K', square: 4 }] },
+      { mode: 'builder', deployment: deployment.map(p => p.type === 'K' ? { ...p, square: 24 } : p) },
+      { mode: 'hunt', deployment },
+      { mode: 'campaign', deployment },
+      { mode: 'builder', deployment: [...deployment, deployment[0]] },
+      { mode: 'builder', deployment: deployment.map(p => ({ ...p, hp: 100 })) },
+      { mode: 'builder', difficulty: 'knight', deployment: ['K', 'Q', 'R', 'R', 'B', 'B'].map((type, square) => ({ type, square })) },
+    ]) {
+      const response = await request('/rooms', { protocol: ONLINE_PROTOCOL, requestId: randomUUID(), name: 'Artem', options }, a);
+      expect(response.status).toBe(400);
+    }
+  });
+
   it('serves its own entry and health with distinct protocol and asset misses', async () => {
     for (const path of ['/colossus', '/colossus/', '/colossus/index.html']) expect(await (await fetch(origin + path)).text()).toContain('COLOSSUS');
     expect(await (await fetch(origin + '/')).text()).toContain('REMORSE');
@@ -133,6 +183,18 @@ describe('Colossus real HTTP cooperative rooms', () => {
     expect(end.data.snapshot.state.round).toBe(2);
     expect((await snapshot(id, b)).state).toEqual(end.data.snapshot.state);
     await act(id, b, { type: 'guard', unitId: unit(end.data.snapshot, 'Q') });
+  });
+
+  it('accepts a displayed move across presence changes while rejecting a changed position', async () => {
+    const {a,b,id}=await pair();
+    const before=await snapshot(id,a);
+    const action:CommandEnvelope['command']={type:'action',action:{type:'guard',unitId:unit(before,'K')}};
+    const envelope={protocol:ONLINE_PROTOCOL,expectedRevision:before.revision,commandId:randomUUID(),command:action};
+    await request('/rooms/'+id+'/presence',{protocol:ONLINE_PROTOCOL,connected:false},b);
+    expect((await command(id,a,action,envelope)).data.error).toBe('partnerOffline');
+    await request('/rooms/'+id+'/presence',{protocol:ONLINE_PROTOCOL,connected:true},b);
+    expect((await command(id,a,action,envelope)).response.status).toBe(200);
+    expect((await command(id,a,action,{...envelope,commandId:randomUUID()})).data.error).toBe('staleRevision');
   });
 
   it('deduplicates exact commands, rejects changed payloads and stale proposals without spending resources', async () => {

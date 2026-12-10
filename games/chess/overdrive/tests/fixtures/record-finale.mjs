@@ -1,5 +1,7 @@
 // Against the isolated laboratory only. Native controls apply the real commands.
 import { chromium } from '@playwright/test'
+import { OrthographicCamera, Vector3 } from 'three'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -19,21 +21,21 @@ try {
     page.on('pageerror',err=>errors.push(err.message))
     await page.goto('http://127.0.0.1:4198/tests/fixtures/finale.html')
     await page.getByRole('button',{name:new RegExp(button)}).click()
-    await page.locator('.od-close').click()
     await page.locator('canvas').waitFor()
     await page.waitForFunction(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('/models/')&&e.name.includes('.glb')).length>=6)
     await page.waitForTimeout(850)
     const video=page.video()
     const rect=await page.locator('canvas').boundingBox()
-    const zoom=Math.min(rect.width,rect.height)/10.8
-    const cameraLength=Math.hypot(11,8.8)
-    // Click directly through the orthographic camera, without focusing the
-    // keyboard grid (keyboard focus intentionally shows the accessible board).
-    const click=square=>page.mouse.click(rect.x+rect.width/2+(square.charCodeAt(0)-100.5)*zoom,
-      rect.y+rect.height/2+((4.5-Number(square[1]))*11-.07*8.8)/cameraLength*zoom)
-    await click(from)
+    const camera = new OrthographicCamera()
+    const side = await page.getByRole('combobox', { name: 'Ракурс доски' }).inputValue()
+    fitChessCamera(camera, rect.width, rect.height, side)
+    const click = (square, height) => {
+      const point = new Vector3(square.charCodeAt(0) - 100.5, height, 4.5 - Number(square[1])).project(camera)
+      return page.mouse.click(rect.x + (point.x + 1) * rect.width / 2, rect.y + (1 - point.y) * rect.height / 2)
+    }
+    await click(from, .4)
     if(impulse)await page.getByRole('button',{name:/Импульс/}).click()
-    await click(to)
+    await click(to, .07)
     if(promotion)await page.locator('.od-action-choices').getByRole('button',{name:/Ферзь/i}).click()
     await page.locator('.od-result').waitFor()
     await page.waitForTimeout(2700)

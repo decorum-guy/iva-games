@@ -1,3 +1,4 @@
+import { createStaticCachePolicy } from './static-art-cache'
 import { chessEntryForPath } from '@iva-games/game-registry'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -6,7 +7,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
-import { createClientAddressReader, createHttpLifecycle, createServerDiagnostics, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from '@iva-games/session-kit/http'
+import { createClientAddressReader, createHttpLifecycle, createServerDiagnostics, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticContentType } from '@iva-games/session-kit/http'
 import type { ServerDiagnostics } from '@iva-games/session-kit/http'
 import { RULES_VERSION } from '@chess-2/remorse/core'
 import { ONLINE_PROTOCOL } from '@chess-2/remorse/online/protocol'
@@ -82,13 +83,14 @@ async function body(request: IncomingMessage): Promise<unknown> {
   catch { throw new OnlineError('invalidMessage') }
 }
 
-function requestPath(request: IncomingMessage): { pathname: string; decoded: string } {
+function requestPath(request: IncomingMessage): { requestUrl: URL; pathname: string; decoded: string } {
   try {
     if (!request.url?.startsWith('/') || request.url.startsWith('//')) throw new OnlineError('invalidMessage')
-    const pathname = new URL(request.url, 'http://localhost').pathname
+    const requestUrl = new URL(request.url, 'http://localhost')
+    const pathname = requestUrl.pathname
     const decoded = decodeURIComponent(pathname)
     if (decoded.includes('\0')) throw new OnlineError('invalidMessage')
-    return { pathname, decoded }
+    return { requestUrl, pathname, decoded }
   } catch {
     throw new OnlineError('invalidMessage', 400)
   }
@@ -104,6 +106,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
   const secure = options.secureCookies ?? origin?.startsWith('https:') ?? false
   const root = options.staticDir ? resolve(options.staticDir) : null
   const diagnostics = options.diagnostics ?? createServerDiagnostics('chess')
+  const cachePolicy = createStaticCachePolicy(root)
   let closing = false
 
   function validOrigin(request: IncomingMessage): boolean {
@@ -144,7 +147,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
     response.setHeader('Content-Security-Policy', GAME_CONTENT_SECURITY_POLICY)
     try {
       if (closing) throw new OnlineError('serverError', 503)
-      const { pathname, decoded } = requestPath(request)
+      const { requestUrl, pathname, decoded } = requestPath(request)
       if ((pathname === '/health/live' || pathname === '/health/ready') && request.method === 'GET') {
         if (pathname === '/health/ready') {
           try {
@@ -157,7 +160,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
         }
         json(response, 200, { ok: true, service: 'iva-chess', diagnostics: diagnostics.snapshot() }); return
       }
-      if (/^\/api\/(wildcard|chorus|chimera|signal)(?:\/|$)/.test(pathname)) {
+      if (variantAdapters.some(({ id }) => pathname === '/api/' + id || pathname.startsWith('/api/' + id + '/'))) {
         await variants.handle(request, response, pathname); return
       }
       if (await overdrive.handle(request, response, pathname)) return
@@ -234,7 +237,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
       }
       if (!info?.isFile()) { json(response, 503, { error: 'serverError' }); return }
       response.writeHead(200, { 'Content-Type': staticContentType(file),
-        'Content-Length': info.size, 'Cache-Control': staticCacheControl(decoded, file) })
+        'Content-Length': info.size, 'Cache-Control': await cachePolicy(requestUrl) })
       if (request.method === 'HEAD') response.end()
       else {
         const stream = createReadStream(file)

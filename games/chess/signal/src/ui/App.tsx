@@ -1,3 +1,8 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { useDirectInvitation, InviteAddress, rememberSeat } from "@iva-games/chess-guide/invitation";
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
+import { RulesText } from '@iva-games/chess-guide'
+import { guide } from './rules'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyMove,
@@ -137,6 +142,7 @@ export function App() {
       initial.current || savedSession() ? null : 'new',
     ),
     [modal, setModal] = useState<'rules' | 'history' | 'replace' | 'resign' | null>(null)
+  useChessCameraOpening(menu === null)
   const [selected, setSelected] = useState<number | null>(null),
     [promotion, setPromotion] = useState<Move[] | null>(null),
     [showNetwork, setShowNetwork] = useState(true),
@@ -153,7 +159,6 @@ export function App() {
       () => new URLSearchParams(location.search).get('room') ?? '',
     ),
     [playerName, setPlayerName] = useState(''),
-    [copied, setCopied] = useState(false),
     [drawOffer, setDrawOffer] = useState<Side | null>(null)
   const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const awaitingRoom = !!session && !online && lesson === null
@@ -476,14 +481,20 @@ export function App() {
     setSelected(null)
     setDrawOffer(null)
   }
-  async function enterRoom(join: boolean) {
+  useDirectInvitation(id=>{
+    if(!id){setMenu('friend');setOnlineError('missing');return}
+    setMenu('friend')
+    void enterRoom(true,id)
+  })
+  async function enterRoom(join: boolean, requested=roomCode.trim()) {
     setOnlineBusy(true)
     setOnlineError('')
     const archive = read(ROOMS) as Record<string, OnlineSession> | null
-    const previous = join ? archive?.[roomCode.trim()] : null
+    const previous = join ? (session?.roomId===requested?session:archive?.[requested]) : null
     if (previous && typeof previous.token === 'string' && typeof previous.roomId === 'string') {
       try {
         const snapshot = await getRoom(previous)
+        rememberSeat("signal",session,previous)
         persist(ROOM, previous)
         sessionRef.current = previous
         setSession(previous)
@@ -496,18 +507,19 @@ export function App() {
         /* Expired archived seats may be joined with a fresh identity. */
       }
     }
-    const tokenKey = `signal:pending-seat:${join ? roomCode : 'new'}`,
+    const tokenKey = `signal:pending-seat:${join ? requested : 'new'}`,
       token = (read(tokenKey) as string | null) || createToken()
     persist(tokenKey, token)
     try {
       const snapshot = join
-        ? await joinRoom(roomCode.trim(), token, playerName)
+        ? await joinRoom(requested, token, playerName)
         : await createRoom(token, playerName)
       const nextSession = {
         roomId: snapshot.roomId,
         token: snapshot.token ?? token,
         side: snapshot.side,
       }
+      rememberSeat("signal",session,nextSession)
       persist(ROOM, nextSession)
       persist(
         ROOMS,
@@ -549,6 +561,7 @@ export function App() {
   const playerNameFor = (side: Side) => online?.players[side]?.name || t[side]
   const boardProps = {
     state,
+    checkedSquare: checked ? state.pieces.find(p => p.color === state.turn && p.kind === 'king')?.square : undefined,
     selected,
     targets: canAct
       ? moves
@@ -589,6 +602,33 @@ export function App() {
   const selectedConnected =
     selectedPiece && net[selectedPiece.color].connected.includes(selectedPiece.id)
   const noticeText = notice ? (notice in t ? t[notice as keyof typeof t] : notice) : ''
+  const matchSummary = (
+    <div className="match-summary" data-has-move={!!last}>
+      <div className="move-caption">
+        {last ? (
+          <>
+            <span>
+              {t.moveCount} {Math.ceil(state.ply / 2)}
+            </span>
+            <strong>
+              {squareName(last.move.from)} — {squareName(last.move.to)}
+            </strong>
+            <small>
+              {last.connectedAfter - last.connectedBefore > 0 ? '+' : ''}
+              {last.connectedAfter - last.connectedBefore} {t.connected}
+            </small>
+          </>
+        ) : (
+          <span>{t.how}</span>
+        )}
+      </div>
+      {!online && (
+        <p className="opponent-label">
+          {match.mode === 'bot' ? opponent : t.local}
+        </p>
+      )}
+    </div>
+  )
   return (
     <div className="signal-app">
       <header className="topbar">
@@ -624,7 +664,7 @@ export function App() {
           </button>
         </nav>
       </header>
-      <main className="play-layout">
+      <main className="play-layout" data-menu={menu || undefined}>
         <section className="table-area" aria-label={t.view}>
           <div className="player-row">
             <span className={`player-marker ${topSide}`} />
@@ -663,7 +703,7 @@ export function App() {
                 : `${net[bottomSide].connected.length}/${state.pieces.filter((p) => p.color === bottomSide).length} ${t.connected}`}
             </span>
           </div>
-          <div className="board-tools">
+          <div className="board-tools">{prefs.view === '3d' && <ChessCameraControl ru={prefs.lang === 'ru'} />}
             <button
               onClick={() => update('view', prefs.view === '3d' ? '2d' : '3d')}
               aria-label={`${t.view}: ${prefs.view === '3d' ? '2D' : '3D'}`}
@@ -695,14 +735,15 @@ export function App() {
           </div>
         </section>
         <aside className="command-panel">
+          {noticeText && (
+            <p role="status" className="notice">
+              {String(noticeText)}
+            </p>
+          )}
           {menu ? (
             <>
               <div className="panel-heading">
-                <p className="small-title">
-                  {prefs.lang === 'ru'
-                    ? 'Шахматная армия с общим каналом'
-                    : 'Chess with a chain of command'}
-                </p>
+                <ChessCollectionLink lang={prefs.lang} />
                 <h1>
                   {menu === 'main'
                     ? t.title
@@ -727,16 +768,15 @@ export function App() {
                   )}
                   <div className="menu-list">
                     {started && <button onClick={() => setMenu('new')}>{t.newGame}</button>}
+                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                     <button onClick={startLesson}>{t.tutorial}</button>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
-                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                   </div>
                 </>
               )}
               {menu === 'new' && (
                 <>
-                  <p className="intro">{t.how}</p>
                   {prefs.mode === 'bot' && <>
                     <label>
                       {t.level}
@@ -751,8 +791,10 @@ export function App() {
                         ))}
                       </select>
                     </label>
-                    <p className="engine-elo-note">{t.eloNote}</p>
                   </>}
+                  <button className="primary" onClick={startNew}>
+                    {t.start}
+                  </button>
                   <details>
                     <summary>{t.other}</summary>
                     <label>
@@ -775,11 +817,10 @@ export function App() {
                         <option value="local">{t.local}</option>
                       </select>
                     </label>
+                    <p className="intro">{t.how}</p>
                   </details>
-                  <button className="primary" onClick={startNew}>
-                    {t.start}
-                  </button>
                   <div className="menu-list compact">
+                    <button onClick={() => setModal('rules')}>{t.rules}</button>
                     <button onClick={startLesson}>{t.tutorial}</button>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
@@ -940,24 +981,7 @@ export function App() {
                   {online?.status === 'waiting' ? (
                     <div className="invite-panel">
                       <p>{t.invite}</p>
-                      <input
-                        readOnly
-                        value={`${location.origin}${location.pathname}?room=${online.roomId}`}
-                        aria-label={t.invite}
-                      />
-                      <button
-                        className="primary"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(
-                              `${location.origin}${location.pathname}?room=${online.roomId}`,
-                            )
-                            .then(() => setCopied(true))
-                            .catch(() => setCopied(false))
-                        }}
-                      >
-                        {copied ? t.copied : t.copy}
-                      </button>
+                      <InviteAddress game="signal" roomId={online.roomId} ru={prefs.lang==="ru"}/>
                       <p>
                         {t.room}: <strong>{online.roomId}</strong>
                       </p>
@@ -995,29 +1019,7 @@ export function App() {
                           </>
                         )}
                       </section>
-                      <div className="move-caption">
-                        {last ? (
-                          <>
-                            <span>
-                              {t.moveCount} {Math.ceil(state.ply / 2)}
-                            </span>
-                            <strong>
-                              {squareName(last.move.from)} — {squareName(last.move.to)}
-                            </strong>
-                            <small>
-                              {last.connectedAfter - last.connectedBefore > 0 ? '+' : ''}
-                              {last.connectedAfter - last.connectedBefore} {t.connected}
-                            </small>
-                          </>
-                        ) : (
-                          <span>{t.how}</span>
-                        )}
-                      </div>
-                      {!online && (
-                        <p className="opponent-label">
-                          {match.mode === 'bot' ? opponent : t.local}
-                        </p>
-                      )}
+                      {matchSummary}
                     </>
                   )}
                   {drawOffer && (
@@ -1084,11 +1086,7 @@ export function App() {
               )}
             </>
           )}
-          {noticeText && (
-            <p role="status" className="notice">
-              {String(noticeText)}
-            </p>
-          )}
+
         </aside>
       </main>
       {modal && (
@@ -1107,9 +1105,7 @@ export function App() {
         >
           {modal === 'rules' && (
             <div className="rules-copy">
-              {t.rulesBody.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+              <RulesText language={prefs.lang} {...guide[prefs.lang]} />
               <p className="credits">
                 {prefs.lang === 'ru' ? 'Звуки' : 'Audio'}: Kenney · CC0.{' '}
                 {prefs.lang === 'ru' ? 'Модели и оформление' : 'Models and design'}: Iva Games.
@@ -1117,19 +1113,22 @@ export function App() {
             </div>
           )}
           {modal === 'history' && (
-            <ol className="history-list">
-              {state.history.map((h, i) => (
-                <li key={i}>
-                  <span>{t[h.color]}</span>
-                  <PieceIcon kind={h.piece} color={h.color} />
-                  <strong>
-                    {squareName(h.move.from)} — {squareName(h.move.to)}
-                  </strong>
-                  {h.captured && <span>× {pieceNames[prefs.lang][h.captured]}</span>}
-                  {h.move.promotion && <span>↑ {pieceNames[prefs.lang][h.move.promotion]}</span>}
-                </li>
-              ))}
-            </ol>
+            <>
+              {matchSummary}
+              <ol className="history-list">
+                {state.history.map((h, i) => (
+                  <li key={i}>
+                    <span>{t[h.color]}</span>
+                    <PieceIcon kind={h.piece} color={h.color} />
+                    <strong>
+                      {squareName(h.move.from)} — {squareName(h.move.to)}
+                    </strong>
+                    {h.captured && <span>× {pieceNames[prefs.lang][h.captured]}</span>}
+                    {h.move.promotion && <span>↑ {pieceNames[prefs.lang][h.move.promotion]}</span>}
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
           {modal === 'replace' && (
             <>

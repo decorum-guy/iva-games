@@ -31,9 +31,10 @@ async function post(entry, index, action) {
   })).view;
 }
 async function action(page, button) {
-  const response = page.waitForResponse(response => response.request().method() === 'POST' && /\/rooms\/[^/]+\/actions$/.test(new URL(response.url()).pathname));
-  await button.click();
-  const accepted = await response;
+  const [accepted] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && /\/rooms\/[^/]+\/actions$/.test(new URL(response.url()).pathname)),
+    button.click({ timeout: 10000 }),
+  ]);
   const data = await accepted.json();
   assert.equal(accepted.ok(), true, JSON.stringify(data));
   return data.view;
@@ -49,14 +50,13 @@ async function open(entry) {
   return fresh;
 }
 async function openTrade(page) {
-  const toggle = page.getByRole('button', { name: /^(Offer a trade|Continue saved terms)$/ });
+  const toggle = page.getByRole('button', { name: 'With players', exact: true });
   // A restored draft is already open after a reload; the new map control toggles it.
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
   await expect(page.locator('.ta-trade-window')).toBeVisible();
 }
 async function openBank(page) {
-  await openTrade(page);
-  await page.getByRole('button', { name: 'Bank', exact: true }).click();
+  await page.getByRole('button', { name: 'With bank', exact: true }).click();
   const bank = page.locator('.ta-bank');
   await expect(bank).toBeVisible();
   return bank;
@@ -80,13 +80,15 @@ async function setTradeCount(page, side, resource, amount) {
 }
 async function expectTradeHistory(page, text, repeatedStatus) {
   const tabs = page.locator('.territory-tabs');
-  await tabs.getByRole('button', { name: 'Turn history', exact: true }).click();
+  await tabs.getByRole('button', { name: 'Turns', exact: true }).click();
   const history = page.getByRole('region', { name: 'Turn history', exact: true });
   await history.getByRole('button', { name: 'Trading', exact: true }).click();
   const entry = history.getByRole('listitem').filter({ hasText: text }).first();
   await expect(entry).toBeVisible();
   if (repeatedStatus) await expect(entry).not.toContainText(repeatedStatus);
-  await tabs.getByRole('button', { name: /Actions/ }).click();
+  const collapse = page.getByRole('button', { name: 'Collapse panel', exact: true });
+  if (await collapse.isVisible()) await collapse.click();
+  else await tabs.getByRole('button', { name: 'Location', exact: true }).click();
 }
 async function expectCompactTerms(terms) {
   await expect(terms).toBeVisible();
@@ -111,7 +113,9 @@ async function enterPlay(entry, index) {
       let remaining = own.you.discard;
       for (const resource of ['grain', 'wool', 'ore', 'wood', 'brick']) {
         const amount = Math.min(remaining, own.you.hand[resource]); remaining -= amount;
-        await pages[slot].getByRole('spinbutton', { name: 'Return resources to the bank · ' + name(resource), exact: true }).fill(String(amount));
+        for (let count = 0; count < amount; count++) {
+          await pages[slot].getByRole('button', { name: 'Set aside · ' + name(resource), exact: true }).click();
+        }
       }
       assert.equal(remaining, 0);
       await action(pages[slot], pages[slot].getByRole('button', { name: `Discard ${own.you.discard} / ${own.you.discard}`, exact: true }));
@@ -252,7 +256,7 @@ try {
   await desktop.screenshot({ path: join(harness.directory, 'trade-editor-1280x720.png') });
   await desktop.keyboard.press('Escape');
   await expect(desktopEditor).toHaveCount(0);
-  await expect(desktop.getByRole('button', { name: 'Offer a trade', exact: true })).toBeFocused();
+  await expect(desktop.getByRole('button', { name: 'With players', exact: true })).toBeFocused();
   result.desktopTrade = desktopLayout;
   passed('compact 1280×720 editor fits all controls, has no zero inputs and supports Escape with focus restored');
 
@@ -276,7 +280,7 @@ try {
   const authorIndex = entry.hostIndex, receiverIndex = entry.guestIndex;
   const author = pages[authorIndex], receiver = pages[receiverIndex];
   await freshQuote(entry);
-  await expect(author.getByRole('img',{name:'Awaiting response',exact:true})).toBeVisible();
+  await expect(author.getByRole('button',{name:/ · Thinking$/})).toBeVisible();
   await expect(receiver.getByRole('button',{name:'Accept',exact:true})).toBeEnabled();
   await receiver.getByRole('button', { name: 'Counteroffer', exact: true }).click();
   await setTradeCount(receiver, 'I give', 'brick', 2);
@@ -323,7 +327,7 @@ try {
   assert.deepEqual(sent.give, stock({ brick: 2 })); assert.deepEqual(sent.receive, stock({ wood: 3 }));
   await receiver.unroute(actionsPattern);
   await expect(editor).toHaveCount(0);
-  await expect(receiver.locator(`[data-offer-id="${sent.id}"][data-offer-status="waiting"]`).getByRole('img',{name:'Awaiting response',exact:true})).toBeVisible();
+  await expect(receiver.locator(`[data-offer-id="${sent.id}"][data-offer-status="waiting"]`).getByRole('button',{name:/ · Thinking$/})).toBeVisible();
   const before = await view(entry, authorIndex);
   await expect(author.locator(`[data-offer-id="${sent.id}"]`).getByRole('button', { name: 'Accept', exact: true })).toBeEnabled();
   const consent = await action(author, author.locator(`[data-offer-id="${sent.id}"]`).getByRole('button', { name: 'Accept', exact: true }));
@@ -415,13 +419,16 @@ try {
 
   entry = await open('trade-draft');
   await action(pages[entry.guestIndex], pages[entry.guestIndex].getByRole('button', { name: 'Decline', exact: true }));
+  for (const page of pages) await expect(page.locator(`[data-offer-id="${entry.expected.offerId}"]`)).toHaveAttribute('data-offer-status', 'declined');
+  await expect.poll(async () => (await view(entry, entry.hostIndex)).offerHistory?.find(offer => offer.id === entry.expected.offerId)?.status,
+    { timeout: 12_000 }).toBe('declined');
   for (const page of pages) {
     await expect(page.locator(`[data-offer-id="${entry.expected.offerId}"]`)).toHaveCount(0);
     await expect(page.locator('.territory-player-trade').filter({hasText:/\S/})).toHaveCount(0);
     await expectTradeHistory(page, /Trade declined/, '· Declined');
   }
   const declined = pages[entry.hostIndex].locator('.ta-closed-response');
-  await expect(declined.getByRole('img', { name: /Not agreed/ })).toBeVisible();
+  await expect(declined.getByRole('button', { name: /Declined/ })).toBeVisible();
   await expect(declined.locator('svg')).toBeVisible();
   passed('declined active offers disappear and the author retains a visible response with history');
   entry = await open('trade-draft');
@@ -463,7 +470,7 @@ try {
   assert.equal(nextTurn.turn, exchanged.turn + 1);
   await expect(receipt).toHaveCount(0);
   await closeTrade(bankPage);
-  await openBank(bankPage);
+  await expect(bankPage.getByRole('button', { name: 'With bank', exact: true })).toBeDisabled();
   await expect(receipt).toHaveCount(0);
   await expectTradeHistory(bankPage, /Bank exchange completed.*Paid:.*Received:/);
   passed('a real bank exchange displays exact payment, expires while open and stays in history after the next turn and reopening');
@@ -654,7 +661,9 @@ try {
 
   entry = await open('patrol');
   cardPage = pages[entry.hostIndex];
-  await cardPage.locator('.ta-cards > summary').click();
+  const buildTray = cardPage.getByRole('region', { name: 'Build and buy' });
+  if (!await buildTray.isVisible()) await cardPage.getByRole('button',{name:'Location',exact:true}).click();
+  await buildTray.getByRole('button', { name: 'Dev card', exact: true }).click();
   let bought;
   for (let index = 0; index < 3; index++) {
     const beforeBuy = await view(entry, entry.hostIndex);
@@ -664,6 +673,9 @@ try {
     if (bought.kind !== 'charter') break;
   }
   assert.notEqual(bought.kind, 'charter', 'Fixture should yield an active card within three purchases');
+  const dismissBuild = cardPage.getByRole('button', { name: 'Collapse panel', exact: true });
+  if (await dismissBuild.isVisible()) await dismissBuild.click();
+  await cardPage.locator('.ta-cards > summary').click();
   await expect(cardPage.locator(`[data-card-id="${bought.id}"]`)).toContainText('From your next turn');
   await expect(cardPage.locator(`[data-card-id="${bought.id}"]`).getByRole('button', { name: 'Play card', exact: true })).toHaveCount(0);
   await expect(cardPage.locator('[data-card-id="fixture-card-3"]')).toContainText('Already gives +1 point');
@@ -704,6 +716,9 @@ try {
     await nativeTap(sender, sender.getByRole('button', { name: 'Свернуть сделки', exact: true }));
     await expect(sender.locator('.ta-offers-panel')).toBeHidden();
     await expect(sender.getByRole('button', { name: 'Показать сделки', exact: true })).toContainText('1');
+    for (const name of ['С игроками', 'Показать всю карту', 'На весь экран']) {
+      assert.ok((await touchPoint(sender.getByRole('button', { name, exact: true }))).receivesPointer, `${name} must be touchable`);
+    }
     const roadPoints = [];
     for (const id of [entry.expected.land, entry.expected.sea]) roadPoints.push({ id, ...await tapRoad(sender, id) });
     const afterCollapse = await view(entry, entry.hostIndex);
@@ -755,8 +770,7 @@ try {
     await nativeTap(receiver, receiver.getByRole('button', { name: 'Получаю − Древесина', exact: true }));
     await expect(tradeCount(receiver, 'Получаю', 'wood')).toHaveText('1');
     await receiver.screenshot({ path: join(harness.directory, `trade-editor-ru130-390x${height}.png`) });
-    await nativeTap(receiver, receiver.getByRole('button', { name: 'Банк', exact: true }));
-    await expect(receiver.locator('.ta-bank')).toBeVisible();
+    await expect(receiver.getByRole('button', { name: 'С банком', exact: true })).toBeDisabled();
     await visibleSheet(receiver, '.ta-trade-window', closeTrade);
     await nativeTap(receiver, closeTrade);
     await expect(trade).toBeHidden();
@@ -771,6 +785,11 @@ try {
       assert.ok(outcome.offers.find(item=>item.id===entry.expected.offerId).agreedAt!==undefined);
       if(await sender.getByRole('button',{name:'Показать сделки',exact:true}).isVisible()) await nativeTap(sender,sender.getByRole('button',{name:'Показать сделки',exact:true}));
       await action(sender,sender.locator(`[data-offer-id="${entry.expected.offerId}"]`).getByRole('button',{name:/Обменяться/}));
+      outcome=await view(entry,entry.guestIndex);
+    } else {
+      assert.ok(outcome.offers.find(item=>item.id===entry.expected.offerId).declinedAt!==undefined);
+      await expect.poll(async () => (await view(entry, entry.guestIndex)).offerHistory?.find(item => item.id === entry.expected.offerId)?.status,
+        { timeout: 12_000 }).toBe('declined');
       outcome=await view(entry,entry.guestIndex);
     }
     assert.equal(outcome.offerHistory.find(item => item.id === entry.expected.offerId).status, height === 600 ? 'accepted' : 'declined');
@@ -808,7 +827,7 @@ try {
     await Promise.all(mobile.map(page => page.goto('about:blank')));
   }
   passed('RU130 mobile offers keep terms and decisions together, collapse without a command, reopen for new offers and free the exact land/sea road touch targets');
-  passed('RU130 mobile trade/cards stay below the active clock, edit quantities by native touch and keep Bank/close reachable after real scrolling');
+  passed('RU130 mobile trade/cards stay below the active clock, edit quantities by native touch and keep close reachable after real scrolling');
   assert.deepEqual(errors, []);
   result.pageErrors = errors.length;
   result.status = 'passed';
@@ -821,6 +840,7 @@ try {
   console.error('Acceptance evidence: ' + harness.directory);
   throw error;
 } finally {
+  await Promise.all(pages.map(page => page.unrouteAll({ behavior: 'ignoreErrors' })));
   releaseHeldRequest?.();
   await Promise.all(contexts.map(context => context.close().catch(() => {})));
   if (browser) await browser.close();

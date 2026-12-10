@@ -21,7 +21,7 @@ async function request(
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!result.ok) throw new Error(String(result.status));
+  if (!result.ok) { const data=await result.json().catch(()=>({})); throw new Error(typeof data.error==="string"?data.error:String(result.status)); }
   return result.json() as Promise<RoomSnapshot>;
 }
 export const createRoom = (name: string, token: string) =>

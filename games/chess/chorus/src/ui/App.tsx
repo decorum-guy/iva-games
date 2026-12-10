@@ -1,3 +1,8 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
+import { RulesText } from "@iva-games/chess-guide";
+import { guide } from "./rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EngineSearchResponse, SearchIdentity } from "@chess-2/engine-sdk";
 import { matchesSearchIdentity } from "@chess-2/engine-sdk";
@@ -163,6 +168,16 @@ export function App() {
     new URLSearchParams(location.search).has("room") ? "network" : "home",
   );
   const [returnPage, setReturnPage] = useState<Page>("home");
+  const rulesHeading = useRef<HTMLHeadingElement>(null);
+  const rulesButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (page === "rules") rulesHeading.current?.focus();
+  }, [page]);
+  function closeRules() {
+    setPage(returnPage);
+    requestAnimationFrame(() => rulesButton.current?.focus());
+  }
+
   const [language, setLanguage] = useState<Language>(() =>
     read<{ language?: Language }>(PREFS)?.language === "en" ? "en" : "ru",
   );
@@ -212,6 +227,7 @@ export function App() {
   }
 
   const [networkError, setNetworkError] = useState(false);
+  const [inviteFailure,setInviteFailure]=useState("");
   const [networkBusy, setNetworkBusy] = useState(false);
   const [roomCode, setRoomCode] = useState(
     () => new URLSearchParams(location.search).get("room") ?? "",
@@ -298,7 +314,7 @@ export function App() {
         if (closed || !sameSession(session, sessionRef.current)) return;
         adopt(snapshot, session);
         setNetworkError(false);
-        if (first && new URLSearchParams(location.search).has("room"))
+        if (first && new URLSearchParams(location.search).get("room")===session?.roomId)
           setPage("game");
         first = false;
       } catch {
@@ -429,13 +445,21 @@ export function App() {
     setHover(null);
     setPending(null);
   }
+  function chooseAction(action: PlayAction) {
+    if (!humanTurn || networkBusy) return;
+    if (action.kind === "king") {
+      void commit(action);
+      return;
+    }
+    setPending(action);
+    setHover(null);
+  }
   function onSquare(square: number) {
     if (!humanTurn || pending || networkBusy) return;
     const action = selected ? orderForSquare(square) : undefined;
     if (action) {
-      setPending(action);
-      setHover(null);
-      playSound("select");
+      if (action.kind !== "king") playSound("select");
+      chooseAction(action);
       return;
     }
     const piece = visible.pieces.find((p) => p.square === square);
@@ -564,22 +588,27 @@ export function App() {
     clearSelection();
   }
   function open(next: Page) {
-    setReturnPage(page === "game" ? "game" : "home");
+    setReturnPage(page);
     setPage(next);
   }
-  async function connect(join: boolean) {
+  useDirectInvitation(id=>{
+    if(!id){setInviteFailure("roomMissing");setPage("network");return}
+    void connect(true,id)
+  });
+  async function connect(join: boolean, requested=roomCode.trim()) {
     if (networkBusy) return;
     const requestGeneration = ++connectionGeneration.current;
+    setInviteFailure("");
     setNetworkBusy(true);
     setNetworkError(false);
     const pendingKey =
-      "iva.chorus.pending." + (join ? roomCode.trim() : "create");
+      "iva.chorus.pending." + (join ? requested : "create");
     const existing = read<{ token: string }>(pendingKey);
-    const auth = existing?.token ?? token();
+    const auth = (join ? archivedSeat("chorus",requested,session)?.token : null) ?? existing?.token ?? token();
     save(pendingKey, { token: auth });
     try {
       const result = join
-        ? await joinRoom(roomCode.trim(), auth)
+        ? await joinRoom(requested, auth)
         : await createRoom(auth);
       if (requestGeneration !== connectionGeneration.current) return;
       const s = {
@@ -587,6 +616,7 @@ export function App() {
         token: result.token ?? auth,
         side: result.side,
       };
+      rememberSeat("chorus",session,s);
       save(ONLINE, s);
       localStorage.removeItem(pendingKey);
       changeSession(s);
@@ -596,9 +626,12 @@ export function App() {
       setLessonDone(false);
       clearSelection();
       setPage("game");
-    } catch {
-      if (requestGeneration === connectionGeneration.current)
+    } catch (error) {
+      if (requestGeneration === connectionGeneration.current) {
+        setInviteFailure(error instanceof Error ? error.message : "connection");
         setNetworkError(true);
+        setPage("network");
+      }
     } finally {
       if (requestGeneration === connectionGeneration.current)
         setNetworkBusy(false);
@@ -619,6 +652,7 @@ export function App() {
           (rank(m.to) === 0 || rank(m.to) === 7),
       )
     : [];
+  useChessCameraOpening(page)
   const gameHeader = (
     <header className="game-header">
       <a className="wordmark" href="/">
@@ -626,6 +660,7 @@ export function App() {
         <span className="wordmark-waves">≋</span>
       </a>
       <div className="header-actions">
+        {view === "3d" && <ChessCameraControl ru={language === "ru"} />}
         <button
           onClick={() => setView(view === "3d" ? "2d" : "3d")}
           aria-label={t.view}
@@ -756,6 +791,7 @@ export function App() {
                 </div>
               </section>
               <aside className="score-panel">
+                {notice && !confirm && <div className="turn-notice" role="status">{notice}</div>}
                 {lesson ? (
                   <section className="lesson">
                     <div
@@ -835,25 +871,6 @@ export function App() {
                         <p className="order-title">
                           {orderLabel(pending, language)}
                         </p>
-                        <div className="order-counts">
-                          <span>
-                            <b>{movements.length}</b> {t.moving}
-                          </span>
-                          <span>
-                            <b>
-                              {Math.max(0, group.length - movements.length)}
-                            </b>{" "}
-                            {t.waiting}
-                          </span>
-                        </div>
-                        <div className="order-lines">
-                          {movements.map((m) => (
-                            <span key={m.id}>
-                              {squareName(m.from)} <b>→</b> {squareName(m.to)}
-                              {m.captured ? " ×" : ""}
-                            </span>
-                          ))}
-                        </div>
                         {promotionMoves.length > 0 && (
                           <fieldset className="promotion-picker">
                             <legend>{t.promote}</legend>
@@ -893,21 +910,42 @@ export function App() {
                             ))}
                           </fieldset>
                         )}
-                        <button
-                          className="primary"
-                          disabled={
-                            networkBusy || !isLegalAction(visible, pending)
-                          }
-                          onClick={() => void commit(pending)}
-                        >
-                          {t.confirm}
-                        </button>
-                        <button
-                          className="text-button"
-                          onClick={() => setPending(null)}
-                        >
-                          {t.cancel}
-                        </button>
+                        <div className="order-actions">
+                          <button
+                            className="primary"
+                            disabled={
+                              networkBusy || !isLegalAction(visible, pending)
+                            }
+                            onClick={() => void commit(pending)}
+                          >
+                            {t.confirm}
+                          </button>
+                          <button
+                            className="text-button"
+                            onClick={() => setPending(null)}
+                          >
+                            {t.cancel}
+                          </button>
+                        </div>
+                        <div className="order-counts">
+                          <span>
+                            <b>{movements.length}</b> {t.moving}
+                          </span>
+                          <span>
+                            <b>
+                              {Math.max(0, group.length - movements.length)}
+                            </b>{" "}
+                            {t.waiting}
+                          </span>
+                        </div>
+                        <div className="order-lines">
+                          {movements.map((m) => (
+                            <span key={m.id}>
+                              {squareName(m.from)} <b>→</b> {squareName(m.to)}
+                              {m.captured ? " ×" : ""}
+                            </span>
+                          ))}
+                        </div>
                       </>
                     ) : (
                       <>
@@ -956,9 +994,11 @@ export function App() {
                         <p>
                           {thinking
                             ? t.thinking
-                            : selectedPiece
-                              ? t.destination
-                              : t.help}
+                            : selectedPiece?.type === "K"
+                              ? t.kingDestination
+                              : selectedPiece
+                                ? t.destination
+                                : t.help}
                         </p>
                         {selectedPiece && (
                           <div className="legal-order-list">
@@ -987,10 +1027,7 @@ export function App() {
                                 key={actionKey(a)}
                                 onMouseEnter={() => setHover(a as PlayAction)}
                                 onMouseLeave={() => setHover(null)}
-                                onClick={() => {
-                                  setPending(a as PlayAction);
-                                  setHover(null);
-                                }}
+                                onClick={() => chooseAction(a as PlayAction)}
                               >
                                 {orderLabel(a, language)}
                               </button>
@@ -1006,24 +1043,7 @@ export function App() {
                     <p>
                       {t.room}: <strong>{online.roomId}</strong>
                     </p>
-                    <button
-                      onClick={() => {
-                        void navigator.clipboard
-                          .writeText(
-                            location.origin + "/chorus/?room=" + online.roomId,
-                          )
-                          .then(() => setNotice(t.copied))
-                          .catch(() =>
-                            setNotice(
-                              location.origin +
-                                "/chorus/?room=" +
-                                online.roomId,
-                            ),
-                          );
-                      }}
-                    >
-                      {t.copy}
-                    </button>
+                    <InviteAddress game="chorus" roomId={online.roomId} ru={language==="ru"}/>
                     {networkError && <p role="alert">{t.connection}</p>}
                   </section>
                 )}
@@ -1050,7 +1070,7 @@ export function App() {
                   </details>
                 )}
                 <div className="play-footer">
-                  <button onClick={() => open("rules")}>{t.rules}</button>
+                  <button ref={rulesButton} onClick={() => open("rules")}>{t.rules}</button>
                   {tutorial === null && !isOnline && undo.length > 0 && (
                     <button disabled={thinking} onClick={undoTurn}>
                       {t.undo}
@@ -1108,9 +1128,7 @@ export function App() {
       ) : (
         <>
           <header className="menu-header">
-            <a href="/">
-              Iva Games <span>/</span> {t.home}
-            </a>
+            <ChessCollectionLink lang={language} />
             <button
               className="language-button"
               onClick={() => setLanguage(language === "ru" ? "en" : "ru")}
@@ -1118,14 +1136,13 @@ export function App() {
               {language === "ru" ? "EN" : "RU"}
             </button>
           </header>
-          <main className="menu-layout">
+          <main className={page === "rules" ? "menu-layout chorus-rules-page" : "menu-layout"}>
             <div className="menu-copy">
               <a className="menu-wordmark" href="/chorus/">
                 {t.title}
                 <span>≋</span>
               </a>
-              <h1>{t.tagline}</h1>
-              <p>{t.intro}</p>
+              {page !== "rules" && <><h1>{t.tagline}</h1><p>{t.intro}</p></>}
               <div className="menu-body">
                 {page === "home" && (
                   <>
@@ -1150,6 +1167,7 @@ export function App() {
                     >
                       {t.newGame}
                     </button>
+                    <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <div className="menu-pairs">
                       <button onClick={startTutorial}>{t.tutorial}</button>
                       <button onClick={() => setPage("friends")}>
@@ -1212,6 +1230,7 @@ export function App() {
                     <button className="primary large" onClick={requestStart}>
                       {t.start}
                     </button>
+                    <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <button
                       className="text-button"
                       onClick={() => setPage("home")}
@@ -1272,7 +1291,7 @@ export function App() {
                     >
                       {t.join}
                     </button>
-                    {networkError && <p role="alert">{t.networkError}</p>}
+                    {(inviteFailure||networkError) && <p role="alert">{invitationError(inviteFailure,language==="ru")}</p>}
                     <button
                       className="text-button"
                       onClick={() => setPage("friends")}
@@ -1324,19 +1343,11 @@ export function App() {
                 )}
                 {page === "rules" && (
                   <>
-                    <h2>{t.rules}</h2>
-                    <div className="rules-copy">
-                      <p>{t.help}</p>
-                      <p>{t.help2}</p>
-                      <p>{t.help3}</p>
-                      <p>{t.help4}</p>
-                    </div>
-                    <button
-                      className="primary"
-                      onClick={() => setPage(returnPage)}
-                    >
-                      {t.back}
-                    </button>
+                    <header className="chorus-rules-bar">
+                      <h1 ref={rulesHeading} tabIndex={-1}>{t.rules}</h1>
+                      <button type="button" className="menu-option" onClick={closeRules}>{t.back}</button>
+                    </header>
+                    <RulesText language={language} {...guide[language]} />
                   </>
                 )}
               </div>
@@ -1400,7 +1411,7 @@ export function App() {
           </section>
         </div>
       )}
-      {notice && (
+      {notice && (page !== "game" || recoveringOnline || confirm) && (
         <div className="toast" role="status">
           {notice}
         </div>

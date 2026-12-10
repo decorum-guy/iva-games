@@ -8,8 +8,25 @@
 .territorial-actions :is(button,summary,input,select):focus-visible { outline: 3px solid #31858e; outline-offset: 3px; }
 .territorial-actions .ta-primary { color: #fff; background: #236a76; border-color: #236a76; }
 .territorial-actions .ta-primary:hover:not(:disabled) { background: #18515d; border-color: #18515d; }
-.territorial-actions .ta-end { background: #d7eae4; border-color: #80aaa0; color: #164f51; width: 100%; }
 .territorial-actions .ta-text { border-color: transparent; background: transparent; font-size: calc(12px * var(--table-text-scale, 1)); }
+.ta-build-tray { position: relative; margin-bottom: 9px; color: #244950; }
+.ta-build-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.ta-build-buttons button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; min-width: 0;
+  padding: 4px 3px; border: 1px solid #adc6bf; border-radius: 7px; background: #f5f7ef; color: #32575b;
+  font-family: inherit; font-size: calc(10px * var(--table-text-scale, 1)); font-weight: 700; line-height: 1.1;
+  text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.ta-build-buttons button[data-affordable=true] { background: #e5f1e7; border-color: #76a89f; }
+.ta-build-buttons button[aria-pressed=true] { color: #fff; background: #246773; border-color: #246773; }
+.ta-build-buttons button:focus-visible { outline: 2px solid #216d77; outline-offset: 2px; }
+.ta-build-glyph { font-size: 21px; line-height: .9; }
+.ta-build-cost { display: grid; gap: 4px; padding: 7px 8px; border: 1px solid #abc8bf; border-radius: 7px;
+  margin-top: 4px; background: #f8fbf7; font-size: calc(11px * var(--table-text-scale, 1)); }
+.ta-build-price-row { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; }
+.ta-build-price-row .ta-resource-art { width: 17px; height: 16px; flex-basis: 17px; }
+.ta-build-price-row .ta-resource-name { display: none; }
+.ta-build-cost button { min-height: 40px; border-radius: 6px; border: 1px solid #236a76; background: #236a76; color: #fff; cursor: pointer; }
+.ta-build-cost button:disabled { opacity: .52; cursor: default; }
+.ta-build-tooltip { position: absolute; z-index: 3; inset-inline: 0; top: 100%; pointer-events: none; box-shadow: 0 6px 18px #26495128; }
 .ta-selected,.ta-form,.ta-trades,.ta-tactic,.ta-offer,.ta-purchase { display: grid; gap: 8px; min-width: 0; }
 .ta-selected { padding: 12px; border: 1px solid #a5c6bf; border-radius: 10px; background: #eef6ef; }
 .ta-selected header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -130,7 +147,6 @@
 .ta-tactic-supply { background: #eff3df; }
 .ta-tactic-patrol { background: #eaf3f4; }
 .ta-card-confirm { padding-top: 8px; border-top: 1px solid #c4d6cd; display: grid; gap: 8px; }
-.ta-buy-card { display: grid; gap: 6px; padding: 2px 0 10px; }
 .ta-mandatory { padding: 12px; display: grid; gap: 8px; background: #f5ead4; border: 1px solid #c2a66f; border-radius: 9px; }
 .ta-action-hint { padding: 9px 0; color: #557c76; }
 @media (max-width: 400px) {
@@ -156,3 +172,4 @@
 .ta-clock-pin { fill:#8c6e3f; }
 @keyframes ta-clock-tick { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .ta-clock-second { animation:none; } }
+.ta-offer-reason { display: block; margin-top: 6px; color: #655027; }

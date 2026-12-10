@@ -19,6 +19,7 @@ const artifacts = join(harness.directory, 'audio-browser');
 await mkdir(artifacts);
 const checks = [], errors = [], requests = [], snapshots = [], traces = [];
 const assetReads = [], servedAssets = new Map();
+const audioUrls = new Map();
 const result = { technicalOnly: true, audioListened: false, outputMuted: true, realHttp: true,
   realSqlite: true, mockedGameApi: false, nativePlaybackReplaced: false, syntheticPositions: true,
   gitHead: harness.manifest.gitHead, sourceHasWorkingChanges: !!harness.manifest.gitStatus,
@@ -100,6 +101,7 @@ async function archive(label) {
 async function expectCue(cue, since) {
   await expect.poll(async () => (await starts()).slice(since).map(item => item.cue), { timeout: 7_000 }).toContain(cue);
   const events = (await starts()).slice(since);
+  assert.ok(events.filter(item => item.cue === cue).every(item => item.url === audioUrls.get(cue)), `Incorrect audio file for ${cue}`);
   assert.ok(events.every(item => item.state === 'running' && item.gain > 0), 'Native source must be running with a nonzero real gain');
   return events;
 }
@@ -189,6 +191,12 @@ try {
     }
   });
 
+  const audioDirectory = join(harness.directory, 'portal/assets/district/audio');
+  const [originalBank, actionBank] = await Promise.all(['manifest.json', 'actions-v2.json'].map(async filename =>
+    JSON.parse(await readFile(join(audioDirectory, filename), 'utf8'))));
+  const allClips = [...originalBank.clips, ...actionBank.clips];
+  for (const clip of allClips) audioUrls.set(clip.id, `${harness.origin}/assets/district/audio/${clip.path}`);
+
   // This fixture belongs to account 0. Start with the actual default, disabled.
   let entry = await open('coupon-free');
   assert.equal(entry.hostIndex, 0); assert.equal(await count(), 0);
@@ -199,7 +207,7 @@ try {
   await page.getByRole('dialog').getByLabel('Game sound', { exact: false }).check();
   await page.getByRole('button', { name: 'Test sound', exact: true }).click();
   await expectCue('house', 0);
-  // Muting during this real 460ms sample must stop it, not merely prevent future events.
+  // Muting during the sample must stop it and suppress future events.
   await page.getByRole('dialog').getByLabel('Game sound', { exact: false }).uncheck();
   await expect.poll(() => page.evaluate(() => window.__districtAudioProbe.events.filter(item => item.kind === 'stop').length)).toBeGreaterThan(0);
   await idle();
@@ -207,8 +215,7 @@ try {
   await closeSettings();
   passed('Settings unlocks native AudioContext; disabled preview stays silent; mute stops a playing source');
 
-  // Decode every delivered WAV in Chromium, retaining original bytes and hashes.
-  const manifest = JSON.parse(await readFile(join(harness.directory, 'portal/assets/district/audio/manifest.json'), 'utf8'));
+  // Decode every historical and active WAV in Chromium.
   result.decodedClips = await page.evaluate(async clips => {
     const audio = new AudioContext(), decoded = [];
     window.__districtAudioProbe.phase = 'all-files-decode-only';
@@ -225,9 +232,11 @@ try {
       }
     } finally { await audio.close(); window.__districtAudioProbe.phase = 'application'; }
     return decoded;
-  }, manifest.clips);
-  assert.equal(result.decodedClips.length, 56);
-  passed('All 56 delivered WAV files match manifest SHA-256 and decode with native Web Audio', { count: result.decodedClips.length });
+  }, allClips);
+  assert.equal(originalBank.clips.length, 56);
+  assert.equal(actionBank.clips.length, 7);
+  assert.equal(result.decodedClips.length, 63);
+  passed('All 63 historical and active WAV files match their SHA-256 and decode with native Web Audio', { count: result.decodedClips.length });
 
   let before = await count();
   await select('edge', entry.expected.land);
@@ -285,7 +294,7 @@ try {
   before = await count();
   await closeNews(); await page.locator('.tn-journal-open').click();
   await page.locator('.tn-journal-group button').first().click(); await closeNews();
-  await page.getByRole('button', { name: 'Turn history', exact: true }).click();
+  await page.getByRole('button', { name: 'Turns', exact: true }).click();
   await delay(1_250); assert.equal(await count(), before);
   passed('A newly published epidemic stage plays; reopening both journals and normal polling do not replay it', { stages: published.map(item => item.stage) });
 
@@ -371,11 +380,12 @@ try {
   }
   assert.equal(measured.length, 6);
   await observeRevision(entry, current.revision);
-  await expectCue('house', botCueOffset); await expectCue('road', botCueOffset); await expectCue('production', botCueOffset); await idle();
+  await expectCue('house', botCueOffset); await expectCue('road', botCueOffset); await expectCue('production', botCueOffset);
+  await expectCue('turn', botCueOffset); await idle();
   result.botTiming = { controlledClock: false, clock: 'Date.now()', humanActions: 'UI setup house and road',
     pollMs: 80, uiPollMs: 1100, exactExecutionTimestampRecorded: false,
     explanation: 'Execution is bracketed by HTTP observations. Intervals are observed wall-clock values, not exact per-action execution timestamps.', samples: measured };
-  passed('Real setup house, road and production cues include bot actions; six HTTP-observed bot intervals measured',
+  passed('Real setup actions play house, road and production cues, followed by the new sound when it is your turn',
     { intervalsMs: measured.map(item => item.intervalSincePreviousObservationMs), maxLatenessUpperMs: Math.max(...measured.map(item => item.latenessUpperMs)) });
 
   await archive('final-bots');

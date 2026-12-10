@@ -1,0 +1,72 @@
+{
+  "front": "01-master-front.png",
+  "side": "02-side-and-high.png",
+  "high": "02-side-and-high.png",
+  "front_baseline": 1,
+  "side_band": [
+    0,
+    0.49
+  ],
+  "high_band": [
+    0.51,
+    1
+  ],
+  "king_height": 1.38,
+  "elevation": 30,
+  "backdrop": "#615566",
+  "resolution": 176,
+  "sculpts": {
+    "pawn": {
+      "power": 3.5,
+      "relief": 0.17
+    },
+    "knight": {
+      "power": 2.6,
+      "relief": 0.17
+    },
+    "bishop": {
+      "power": 4.0,
+      "relief": 0.17
+    },
+    "rook": {
+      "power": 7.0,
+      "relief": 0.17,
+      "preserve_profiles": true
+    },
+    "queen": {
+      "power": 3.8,
+      "relief": 0.17
+    },
+    "king": {
+      "power": 4.3,
+      "relief": 0.17
+    }
+  },
+  "side_overrides": {
+    "pawn": {
+      "file": "03-pawn-knight-side.png",
+      "region": [
+        0,
+        0,
+        0.5,
+        1
+      ]
+    },
+    "knight": {
+      "file": "03-pawn-knight-side.png",
+      "region": [
+        0.51,
+        0,
+        1,
+        1
+      ]
+    }
+  },
+  "front_columns": [
+    0.136,
+    0.312,
+    0.46,
+    0.645,
+    0.817
+  ]
+}

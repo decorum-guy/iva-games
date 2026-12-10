@@ -65,6 +65,23 @@ function production(s: TerritoryState, node: TerritoryNode, resource: Resource, 
   return s.players[ownerId].hand[resource] - before;
 }
 
+it.each(['bonuses', 'setbacks', 'off'] as const)('runs only the room’s selected news effects (%s)', effects => {
+  const s = fresh('hard');
+  s.news.effects = effects;
+  target(s, 'G01', 2);
+  s.news.nextRound = s.round + 1;
+  advance(s, s.round + 70);
+  if (effects === 'off') expect(s.news.messages).toEqual([]);
+  else {
+    expect(s.news.messages.length).toBeGreaterThan(0);
+    for (const message of s.news.messages) {
+      const group = s.news.catalog.find(template => template.templateId === message.templateId)?.group;
+      if (effects === 'bonuses') expect(group).toBe('good');
+      else expect(group).not.toBe('good');
+    }
+  }
+});
+
 describe('District territorial news, actual operators', () => {
   it('has the 25 distinct production families and pins independent preset, catalog and schedule copies', () => {
     const expected = ['G01','G02','G03','G04','G05','G06','G07','G08','G09','G10','B01','B02','B03','B04','B05','B06','B07','B08','H01','H02','H03','H04','P01','P02','E01'];

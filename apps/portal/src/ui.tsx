@@ -1,3 +1,4 @@
+import districtHarbor from "./assets/district-harbor.svg";
 import grandHotelArt from "./assets/grand-hotel.svg";
 import { registration } from '@iva-games/game-registry';
 import { AVATARS } from "./types";
@@ -7,6 +8,7 @@ import type { ReactNode } from "react";
 import type { Language, PublicPlayer } from "./types";
 import { PortalLink } from "./navigation";
 import { ChessVariantArt } from './ChessVariantArt';
+import overdriveWorkshop from '@chess-2/overdrive/art/catalogue.webp';
 
 export const LanguageContext = createContext<{
   lang: Language;
@@ -120,15 +122,15 @@ export function Icon({
   );
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({ compact = false, href = '/' }: { compact?: boolean; href?: string }) {
   return (
-    <PortalLink href="/" className="brand" aria-label="Iva Games">
+    <PortalLink href={href} className="brand" aria-label="Iva Games">
       <span className="brand-die">
         <Icon name="games" size={34} />
       </span>
       {!compact && (
         <span>
-          Iva<span className="brand-small">games</span>
+          Iva{" "}<span className="brand-small">games</span>
         </span>
       )}
     </PortalLink>
@@ -255,7 +257,10 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
-  if (['wildcard', 'chorus', 'chimera', 'signal'].includes(kind)) return <ChessVariantArt kind={kind} />;
+  if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
+    <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
+  </div>;
+  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike'].includes(kind)) return <ChessVariantArt kind={kind} />;
 
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "grand-hotel") return <div className="game-art" style={{background:"#0b232b",padding:0}} aria-hidden="true"><img src={grandHotelArt} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
@@ -278,34 +283,7 @@ export function GameArt({ kind }: { kind: string }) {
       </div>
     );
   if (kind === "district")
-    return (
-      <div className="game-art district-art" aria-hidden="true">
-        <div className="city-base" />
-        <span className="city-building building-one">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-two">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-building building-three">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="city-tree tree-one" />
-        <span className="city-tree tree-two" />
-        <span className="city-path" />
-      </div>
-    );
+    return <div className="game-art district-art" aria-hidden="true"><img src={districtHarbor} alt="" loading="lazy" decoding="async" /></div>;
   if (kind === "harbor")
     return (
       <div className="game-art harbor-art" aria-hidden="true">

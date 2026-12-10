@@ -30,11 +30,11 @@
 @layer colossus {.mandatory-network-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}.mandatory-network-controls p,.mandatory-network-controls small{width:100%;color:#d6c08c;font-size:12px;}.mandatory-network-controls button{font-size:12px;min-height:36px;padding:7px 10px;}}
 
 @layer colossus {
-/* Short landscape screens keep a readable arena and scroll the page. */
+/* Small-screen type and feedback. Viewport geometry is set in experience.css. */
 @media(max-height:600px){
- body{overflow-y:auto}.colossus-app{height:auto;min-height:100svh;overflow:visible;grid-template-rows:53px auto}.setup-screen{height:auto;max-height:none;overflow:visible}.battle-layout{grid-template-rows:minmax(460px,auto) auto}.arena-column{min-height:460px}.intent-column{max-height:460px}.board-flat{width:auto;height:100%;max-width:100%;}.mode-caption,.boss-meter,.command-resource>span,.hand-heading h2,.draw-count{font-size:11px}.relic-card.compact{height:161px;min-height:161px;width:135px;min-width:135px}.compact .card-illustration{height:76px}.compact .card-name{font-size:12px}.card-rarity{font-size:10px}.card-rarity>span{font-size:8px}.hand-cards{padding-bottom:12px}.card-target-panel p,.tutorial-banner p{font-size:12px}.tutorial-banner h3{font-size:16px}.tutorial-banner button{font-size:12px;min-height:36px}.target-instruction{position:static;transform:none;margin:5px 0;max-width:100%}.result-overlay h2{font-size:24px}.result-overlay p{font-size:12px}
+ .mode-caption,.boss-meter,.command-resource>span,.hand-heading h2,.draw-count{font-size:11px}.relic-card.compact{height:161px;min-height:161px;width:135px;min-width:135px}.compact .card-illustration{height:76px}.compact .card-name{font-size:12px}.card-rarity{font-size:10px}.card-rarity>span{font-size:8px}.hand-cards{padding-bottom:12px}.card-target-panel p,.tutorial-banner p{font-size:12px}.tutorial-banner h3{font-size:16px}.tutorial-banner button{font-size:12px;min-height:36px}.target-instruction{position:static;transform:none;margin:5px 0;max-width:100%}.result-overlay h2{font-size:24px}.result-overlay p{font-size:12px}
 }
-@media(max-height:600px) and (max-width:760px){.battle-layout{grid-template-rows:auto minmax(420px,auto) auto}.arena-column{min-height:420px}.intent-column{max-height:none}.intent-column.expanded .intent-content{position:relative;left:auto;right:auto;top:auto;margin-top:5px;max-height:none}.hand-section .card-target-panel{min-height:150px}.boss-heading h1{font-size:23px}.piece-actions button,.end-button,.selection-hint{font-size:12px}.scene-hp b{font-size:11px}.scene-hp em{font-size:9px}.command-bar{min-height:66px}.mode-caption{font-size:10px}}
+@media(max-height:600px) and (max-width:760px){.boss-heading h1{font-size:23px}.piece-actions button,.end-button,.selection-hint{font-size:12px}.scene-hp b{font-size:11px}.scene-hp em{font-size:9px}.command-bar{min-height:66px}.mode-caption{font-size:10px}}
 }
 
 @layer colossus {
@@ -44,3 +44,9 @@
 
 @layer colossus {.scene-impact{display:inline-block;white-space:nowrap;background:#263431ec;color:#f4d29a;border:1px solid #cfb882b3;border-radius:5px;padding:4px 7px;font:bold 14px "Trebuchet MS",sans-serif;box-shadow:0 3px 8px #0006;pointer-events:none;}.scene-impact.wound{background:#572f28eb;color:#ffd5bd;border-color:#d88f6c;}.scene-impact.ward{background:#254847eb;color:#ccf5e3;border-color:#86c7af;}.scene-impact.boss-impact{font-size:15px;color:#ffe0a4;}.boss-square .flat-boss.resting{color:#6c9a84;filter:drop-shadow(0 0 5px #70b59066)}
 @media(max-width:760px){.scene-impact{font-size:12px;padding:3px 5px}.scene-impact.boss-impact{font-size:13px}}}
+
+.colossus-rules-cards { margin-block: 1rem; }
+.colossus-rules-cards summary { cursor: pointer; padding: .5rem 0; }
+.colossus-rules-cards dl div { margin-block: .8rem; }
+.colossus-rules-cards dt { font-weight: 600; }
+.colossus-rules-cards dd { margin: .25rem 0; }

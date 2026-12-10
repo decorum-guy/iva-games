@@ -62,12 +62,11 @@ export function createVariantsGateway(options: GatewayOptions) {
   return {
     services,
     async handle(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<boolean> {
-      const route = /^\/api\/(wildcard|chorus|chimera|signal)(?:\/(.*))?$/.exec(pathname);
-      if (!route) return false;
+      const route = /^\/api\/([a-z0-9-]+)(?:\/(.*))?$/.exec(pathname);
+      const service = route && services.get(route[1] as VariantId);
+      if (!service || !route) return false;
       try {
         if (closing) throw new VariantError('serverError', 503);
-        const service = services.get(route[1] as VariantId);
-        if (!service) throw new VariantError('roomMissing', 404);
         const address = options.clientAddress(request), path = route[2];
         if (!allow('ip/' + address, 900)) throw new VariantError('rateLimited', 429);
         if (path === 'health' && request.method === 'GET') {

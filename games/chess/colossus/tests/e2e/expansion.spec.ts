@@ -1,5 +1,5 @@
-import { BOSSES } from '../../src/core';
-import { activate, beginHunt, board, commands, expect, fitsViewport, heardCue, installAudioProbe, menu, openEnglish, response, test } from './helpers';
+import { BOSSES, createGame } from '../../src/core';
+import { activate, beginHunt, board, cell, commands, expect, fitsViewport, heardCue, installAudioProbe, menu, openEnglish, response, test } from './helpers';
 
 const additions = ['leviathan', 'oracle', 'furnace'] as const;
 
@@ -35,8 +35,7 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   test.setTimeout(180_000);
   await openEnglish(page);
   await activate(page.locator('.boss-choices').getByRole('button', { name: BOSSES[id].name.en, exact: true }));
-  await activate(page.locator('.setup-more summary'));
-  await activate(page.locator('.mode-tabs').getByRole('button', { name: 'Practice', exact: true }));
+  await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('practice');
   await beginHunt(page);
   let decisions = 0;
   for (; decisions < 120 && !await page.locator('.result-overlay').isVisible(); decisions++) {
@@ -65,4 +64,36 @@ for (const id of additions) test(`${id} completes an unedited practice through t
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.practice.v1') ?? 'null'));
   expect(stored.state).toMatchObject({ boss: { id }, phase: 'finished', outcome: { winner: 'army' } });
   expect(numbers).toContain('Round:');
+});
+
+test('Crimson Pulsar offers just two difficulties and declares a playable opening', async ({ page }) => {
+  await openEnglish(page);
+  await activate(page.locator('.boss-choices').getByRole('button', { name: 'Crimson Pulsar' }));
+  const levels = page.locator('#colossus-difficulty');
+  await expect(levels.locator('option')).toHaveText(['Veteran', 'Abyss']);
+  await expect(levels).toHaveValue('veteran');
+  await levels.selectOption('abyss');
+  await beginHunt(page);
+  await expect(board(page).locator('[data-boss="pulsar"].flat-boss-footprint')).toBeVisible();
+  await expect(page.locator('.pulsar-phase')).toHaveText('Phase 1/4 · Sealed core');
+  await response(page);
+  await expect(page.locator('.round-counter b')).toContainText('2');
+  await fitsViewport(page);
+});
+
+test('a saved fixed-slot Pulsar hunt resumes after the army builder moves into its own mode', async ({ page }) => {
+  const options = { mode: 'hunt', boss: 'pulsar', difficulty: 'abyss', formation: ['king','knight','knight-b','pawn-e','queen'], seed: 7 } as const;
+  const state = createGame({ ...options, formation: [...options.formation] });
+  await page.addInitScript(saved => {
+    if (!localStorage.getItem('colossus.save.v1')) localStorage.setItem('colossus.save.v1', JSON.stringify(saved));
+  }, { state, options, attemptId: 'legacy-fixed-squad' });
+  await openEnglish(page);
+  await expect(page.locator('.deployment-board')).toHaveCount(0);
+  await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
+  await expect(cell(page, 'b1')).toHaveAttribute('aria-label', /^b1, Knight/);
+  await expect(cell(page, 'g1')).toHaveAttribute('aria-label', /^g1, Knight/);
+  await response(page);
+  const resumed = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.save.v1')!));
+  expect(resumed.attemptId).toBe('legacy-fixed-squad');
+  expect(resumed.state.intent.name.en).toBe('Knightfall');
 });

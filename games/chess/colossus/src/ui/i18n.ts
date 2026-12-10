@@ -3,10 +3,15 @@ export const copy = {
  ru: {
   solo:'Соло',army:'Армия',bestHunts:'Лучшие охоты',assistedHunts:'С помощью',history:'История попыток',rankingRule:'В каждой категории: меньше раундов, меньше потерь, больше HP короля, затем армии.',bestiary:'Бестиарий',defeatedOn:'Побеждён на сложности',notDefeated:'Ещё не побеждён',earned:'Пройдено',themeAll:'Материал армии и доски',title:'Колосс', tagline:'Армия против великана', newHunt:'Новая охота', continue:'Продолжить', play:'Начать охоту', learn:'Пройти обучение',
   hint:'Подсказка',hintThinking:'Ищем ход…',hintUnavailable:'Подсказка сейчас недоступна.',hintAssisted:'С подсказкой — тренировочная попытка.',hintScope:'По текущему намерению',fallback3d:'3D недоступен. Включён 2D.',
-  hunt:'Охота', campaign:'Поход', practice:'Практика', coop:'Союз двух', localCoop:'На одном устройстве', online:'По сети',
+  builder:'Конструктор',hunt:'Охота', campaign:'Поход', practice:'Практика', coop:'Союз двух', localCoop:'На одном устройстве', online:'По сети',
   boss:'Противник', difficulty:'Сложность', deck:'Колода', collection:'Все карты', start:'Начать', menu:'Меню', close:'Закрыть', back:'Назад',
   round:'Раунд', commands:'Команды', focus:'Фокус', armour:'Броня', health:'Здоровье', intent:'Намерение', rest:'Восстановление',
   end:'Ответ босса', guard:'Оборона', move:'Ход', attack:'Удар', cancel:'Отмена', apply:'Применить', selected:'Выбрано',
+  endEarly:'Закончить раунд досрочно?', keepPlaying:'Вернуться к фигурам', unusedCommands:'Неиспользованные команды', earlyEffect:'Босс выполнит свой замысел. Оставшиеся команды сгорят.',
+  guardEffect:'Щит поглотит 1 урон во время ответа босса. Более сильный щит сохранится.', guardValue:'−1 урон',
+  actedThisRound:'Фигура уже действовала. Снова будет готова после ответа босса.', noCommands:'Команды закончились. Можно сыграть доступную карту или вызвать ответ босса.',
+  outOfRange:'Нет цели', noStrike:'С этой клетки фигура не достаёт до босса.', shadowAdvice:'Теневую пешку нельзя взять. Уведи фигуру со стрелки до ответа босса.',
+  readyCovered:'Оставшихся команд уже хватает всем готовым фигурам.', extraCommandSpent:'Дополнительная команда получена. Выбери готовую фигуру.',
   choosePiece:'Выбери фигуру', chooseSquare:'Выбери клетку хода', chooseTarget:'Выбери цель удара', chooseRetreat:'Выбери клетку отхода коня', responseReady:'Нажми «Ответ босса»',
   chooseCardTarget:'Выбери цель карты', chooseCardSquare:'Выбери клетку для карты', chooseAttack:'Открой намерение и выбери удар',
   cardUsed:'Карта раунда сыграна', insufficient:'Недостаточно фокуса', unavailable:'Нет подходящей цели',
@@ -45,10 +50,15 @@ export const copy = {
  en: {
   solo:'Solo',army:'Army',bestHunts:'Best hunts',assistedHunts:'Assisted hunts',history:'Attempt history',rankingRule:'Within each category: fewer rounds, fewer losses, more king HP, then army HP.',bestiary:'Bestiary',defeatedOn:'Defeated on',notDefeated:'Not yet defeated',earned:'Completed',themeAll:'Army and board material',title:'Colossus', tagline:'An army against a giant', newHunt:'New hunt', continue:'Continue', play:'Begin hunt', learn:'Learn to play',
   hint:'Hint',hintThinking:'Finding a move…',hintUnavailable:'No hint is available right now.',hintAssisted:'Using a hint marks this attempt as training.',hintScope:'Based on the current intent',fallback3d:'3D is unavailable. Using 2D.',
-  hunt:'Hunt', campaign:'Campaign', practice:'Practice', coop:'Two commanders', localCoop:'On one device', online:'Online',
+  builder:'Army builder',hunt:'Hunt', campaign:'Campaign', practice:'Practice', coop:'Two commanders', localCoop:'On one device', online:'Online',
   boss:'Opponent', difficulty:'Difficulty', deck:'Deck', collection:'All cards', start:'Begin', menu:'Menu', close:'Close', back:'Back',
   round:'Round', commands:'Commands', focus:'Focus', armour:'Armor', health:'Health', intent:'Intent', rest:'Recovery',
   end:'Boss response', guard:'Guard', move:'Move', attack:'Strike', cancel:'Cancel', apply:'Apply', selected:'Selected',
+  endEarly:'End the round early?', keepPlaying:'Return to your pieces', unusedCommands:'Unused commands', earlyEffect:'The boss will carry out its intention. Unused commands will expire.',
+  guardEffect:'The shield absorbs 1 damage during the boss response. A stronger shield is kept.', guardValue:'−1 damage',
+  actedThisRound:'This piece has acted. It will be ready again after the boss responds.', noCommands:'No commands left. Play an available card or let the boss respond.',
+  outOfRange:'No target', noStrike:'This piece cannot reach the boss from here.', shadowAdvice:'Shadow pawns cannot be captured. Move off the arrow before the boss responds.',
+  readyCovered:'You already have enough commands for every ready piece.', extraCommandSpent:'Extra command gained. Choose a ready piece.',
   choosePiece:'Choose a piece', chooseSquare:'Choose a destination', chooseTarget:'Choose an attack target', chooseRetreat:'Choose the knight’s retreat', responseReady:'Press Boss response',
   chooseCardTarget:'Choose the card’s target', chooseCardSquare:'Choose a destination for the card', chooseAttack:'Open the intent and choose a strike',
   cardUsed:'This round’s card is spent', insufficient:'Not enough focus', unavailable:'No eligible target',
@@ -91,7 +101,10 @@ export const rarityNames: Record<Rarity, Record<Language,string>> = {
 export function errorText(error: unknown, lang:Language):string {
  const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';
  if(code==='networkError')return copy[lang].networkError;
- if(['serverError','protocolMismatch','roomMissing','roomExpired','roomNotFound','invalidInvite','notInRoom','roomFull'].includes(code))
+ if(code==='roomFull')return lang==='ru'?'Оба места в комнате заняты.':'Both seats are taken.';
+ if(['inviteInvalid','invalidInvite'].includes(code))return lang==='ru'?'Ссылка недействительна. Попросите новое приглашение.':'This invitation is invalid. Ask for a new link.';
+ if(['roomMissing','roomExpired','roomNotFound'].includes(code))return lang==='ru'?'Комната закрыта или ссылка недействительна.':'This room is closed or the link is invalid.';
+ if(['serverError','protocolMismatch','notInRoom'].includes(code))
   return ({ru:'Не удалось открыть комнату. Проверь приглашение или создай новую.',en:'Could not open the room. Check the invitation or create a new one.'})[lang];
  return copy[lang].errorAction;
 }

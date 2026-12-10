@@ -9,13 +9,13 @@ const text = (ru: string, en: string): Localized => ({ ru, en });
 export const LESSONS: Lesson[] = [
   {
     title: text('Прочитай замысел', 'Read the intention'),
-    text: text('Луч Смотрителя нацелен на e1. Уведи короля на подсвеченную клетку.', 'The Warden’s ray targets e1. Move your king to a highlighted square.'),
-    done: text('Луч прошёл мимо. Босс следует показанному плану. Король жив, пока у него есть HP.', 'The ray missed. The boss follows its announced plan. Your king survives while it has HP.'),
+    text: text('Королю на e1 угрожают луч Смотрителя и теневая пешка с f2. Уведи короля на подсвеченную клетку.', 'The Warden’s ray and the shadow pawn on f2 both threaten your king on e1. Move the king to a highlighted square.'),
+    done: text('Луч прошёл мимо. Тень на f2 промахнулась и исчезла.', 'The ray missed. The shadow on f2 missed its capture and vanished.'),
   },
   {
     title: text('Сначала броня', 'Break the armor'),
-    text: text('Новая позиция. Ударь ладьёй с a6: она снимает 1 броню перед уроном.', 'New position. Strike with the rook on a6: it removes 1 armor before dealing damage.'),
-    done: text('Ладья разрушила броню, ферзь снял HP. Обе фигуры остались на месте.', 'The rook broke the armor; the queen dealt HP damage. Both pieces stayed in place.'),
+    text: text('Новая позиция. Ударь ладьёй с a5: она снимает 1 броню перед уроном.', 'New position. Strike with the rook on a5: it removes 1 armor before dealing damage.'),
+    done: text('Ферзь бьёт на 3 клетки по свободной линии. На сближение и удар понадобились два раунда.', 'The queen strikes up to 3 squares along a clear line. Closing the distance and striking took two rounds.'),
   },
   {
     title: text('Удар и отход', 'Strike and retreat'),
@@ -51,7 +51,7 @@ export function lessonState(index: number, fireComparison = false): GameState {
   if (!Number.isInteger(index) || index < 0 || index >= LESSONS.length) throw new RangeError('Invalid tutorial lesson');
   const state = createTutorialGame('warden-lesson-' + index);
   const positions: Record<string, number> = index === 0 ? { king: 4 }
-    : index === 1 ? { king: 4, rook: 40, queen: 34 }
+    : index === 1 ? { king: 4, rook: 32, queen: 3 }
       : index === 2 ? { king: 4, knight: 37 }
         : index === 6 ? { king: 4, 'pawn-c': 50 }
           : { king: 4, 'pawn-e': 12 };
@@ -60,12 +60,16 @@ export function lessonState(index: number, fireComparison = false): GameState {
     u.hp = u.square === null ? 0 : u.maxHp;
     u.firstMove = false;
   }
+  if (index === 1) state.boss.anchor = 35; // d5
   state.boss.armor = index === 1 ? 4 : 0;
   state.intent = teachingIntent();
-  if (index === 0) state.intent = {
-    ...teachingIntent(), name: text('Луч по вертикали e', 'Ray down the e-file'),
-    steps: [{ kind: 'rays', label: text('Луч на 2', 'Ray of 2'), cells: [36, 28, 20, 12, 4], rays: [[36, 28, 20, 12, 4]], damage: 2 }],
-  };
+  if (index === 0) {
+    state.shadowPawns = [13]; // f2 threatens the king on e1.
+    state.intent = {
+      ...teachingIntent(), name: text('Луч по вертикали e', 'Ray down the e-file'),
+      steps: [{ kind: 'rays', label: text('Луч на 2', 'Ray of 2'), cells: [36, 28, 20, 12, 4], rays: [[36, 28, 20, 12, 4]], damage: 2 }],
+    };
+  }
   if (index === 3) state.intent = {
     ...teachingIntent(), name: fireComparison ? text('Огонь по вертикали e', 'Fire down the e-file') : text('Луч по вертикали e', 'Ray down the e-file'),
     steps: fireComparison
@@ -95,11 +99,20 @@ export function lessonGuidance(index: number, state: GameState, fireComparison =
   if (state.phase !== 'finished' && state.mode === 'tutorial') {
     if (index === 0) {
       if (!unit(state, 'king').activated) keep = action => action.type === 'move' && action.unitId === 'king' && !previewResponse(applyAction(state, action)).damage.king;
-      else { message = text('Король вне луча. Нажми «Ответ босса».', 'Your king is outside the ray. Press Boss response.'); keep = action => action.type === 'end'; }
+      else { message = text('Король в безопасности. Нажми «Ответ босса».', 'Your king is safe. Press Boss response.'); keep = action => action.type === 'end'; }
     } else if (index === 1) {
-      const attacker = state.boss.armor > 0 ? 'rook' : 'queen';
-      if (attacker === 'queen') message = text('Броня разрушена. Ударь ферзём с c5 по HP Смотрителя.', 'Armor broken. Strike the Warden’s HP with the queen on c5.');
-      keep = action => action.type === 'attack' && action.unitId === attacker;
+      const queen = unit(state, 'queen');
+      if (state.boss.armor > 0) keep = a => a.type === 'attack' && a.unitId === 'rook';
+      else if (queen.square === 3) {
+        message = text('Броня снята. От d1 до d5 четыре клетки, а ферзь бьёт только на три. Точки показывают ход. Подведи ферзя с d1 на d3.', 'Armor broken. From d1 to d5 is four squares. The queen strikes up to three. Dots show moves. Move her from d1 to d3.');
+        keep = a => a.type === 'move' && a.unitId === 'queen' && a.to === 19;
+      } else if (queen.activated) {
+        message = text('Теперь цель в двух клетках. Ферзь уже двигался в этом раунде. Нажми «Ответ босса», чтобы он снова мог действовать.', 'Now the target is two squares away. The queen has used her action this round. Press Boss response to ready her again.');
+        keep = a => a.type === 'end';
+      } else {
+        message = text('Выбери ферзя на d3, нажми «Удар» и коснись d5. Между ферзём и целью должна быть свободная линия.', 'Select the queen on d3, press Strike and tap d5. The line between the queen and the target must be clear.');
+        keep = a => a.type === 'attack' && a.unitId === 'queen' && a.target === 35;
+      }
     } else if (index === 2) keep = action => action.type === 'attack' && action.unitId === 'knight' && action.retreat !== 37;
     else if (index === 3) {
       if (fireComparison) message = text('Та же позиция с огнём на вертикали e. Нажми «Ответ босса».', 'The same position with fire on the e-file. Press Boss response.');

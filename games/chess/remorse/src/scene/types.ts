@@ -16,7 +16,7 @@ export interface ScenePiece {
 
 export interface SceneMark {
   square: Square
-  kind: 'selected' | 'move' | 'capture' | 'friendly' | 'last' | 'check' | 'lesson' | 'focus'
+  kind: 'selected' | 'move' | 'capture' | 'friendly' | 'last' | 'check' | 'lesson' | 'focus' | 'influence'
 }
 
 export interface SceneFocus {
@@ -33,7 +33,6 @@ export interface BoardSceneProps {
   /** Only the latest committed decision's events. A new motion key snaps historical cues. */
   events?: readonly GameEvent[]
   flipped?: boolean
-  camera?: 'studio' | 'tactical' | 'top'
   quality?: 'high' | 'low'
   reducedMotion?: boolean
   followSystemMotion?: boolean

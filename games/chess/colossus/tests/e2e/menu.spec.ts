@@ -96,21 +96,20 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   expect(await controlPaint(chosenBoss), 'Selected boss has a distinct border/background treatment')
     .not.toEqual(await controlPaint(opponents.first()));
 
+  // Mode switching below exercises Initiation, which the Pulsar deliberately does not offer.
+  await activate(opponents.first());
+  await expect(difficulty).toHaveValue('initiate');
   await activate(page.locator('.setup-more>summary'));
-  const modes = page.locator('.mode-tabs');
+  const modes = page.getByRole('combobox', { name: 'Mode', exact: true });
+  await expect(modes).toHaveCount(1);
   const start = page.getByTestId('start-game');
   for (const [mode, action] of [
     ['Hunt', 'Start game'], ['Campaign', 'Begin campaign'],
     ['Two commanders', 'Play together'], ['Practice', 'Open practice'],
   ]) {
-    const selected = modes.getByRole('button', { name: mode, exact: true });
-    await activate(selected);
-    await expect(selected).toHaveAttribute('aria-pressed', 'true');
-    await expect(modes.locator('[aria-pressed="true"]')).toHaveCount(1);
-    await expect(selected.locator('.mode-check')).toHaveText('✓');
-    const other = modes.getByRole('button', { name: mode === 'Hunt' ? 'Practice' : 'Hunt', exact: true });
-    expect(await controlPaint(selected), 'Selected mode remains distinct after pointer activation')
-      .not.toEqual(await controlPaint(other));
+    await modes.selectOption({ label: mode });
+    await expect(modes.locator('option:checked')).toHaveText(mode);
+    await expect(page.locator('#colossus-mode-description')).toBeVisible();
     await expect(start).toHaveText(action);
     await reachable(start);
     await difficultyHasRoom(page);
@@ -126,6 +125,60 @@ test('menu preserves native pointer focus, accessible keyboard focus and clear m
   await activate(start);
   await expect(board(page)).toBeVisible();
   await expect(page.locator('.mode-caption')).toContainText('Practice · Initiation');
+});
+
+test('opponent, mode, difficulty and start fit short screens without menu scrolling', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Check the exact portrait and landscape dimensions once.');
+  await openEnglish(page);
+  for (const viewport of [
+    { width: 320, height: 568 }, { width: 568, height: 320 },
+    { width: 640, height: 360 }, { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await activate(page.locator('.boss-choices > button').last());
+    for (const mode of ['hunt', 'builder', 'campaign', 'coop', 'practice'] as const) {
+      const picker = page.getByLabel('Mode', { exact: true });
+      await picker.selectOption(mode);
+      await expect(picker).toHaveAccessibleDescription({
+        hunt: /single battle/, builder: /Buy pieces/, campaign: /three bosses/, coop: /Share an army/, practice: /board editor/,
+      }[mode]);
+      await expect(page.locator('#colossus-mode-description')).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => page.evaluate(() => {
+        const controls = document.querySelector<HTMLElement>('.setup-controls')!;
+        return {
+          pageFits: document.documentElement.scrollHeight <= innerHeight + 1,
+          menuFits: controls.scrollHeight <= controls.clientHeight + 1,
+          unreachable: ['.boss-choices > button.active', '#colossus-mode', '#colossus-difficulty', '.tutorial-invitation', '[data-testid="start-game"]'].filter(selector => {
+            const element = document.querySelector(selector)!;
+            const r = element.getBoundingClientRect();
+            return !element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }),
+        };
+      }), { message: `All menu actions fit ${viewport.width} × ${viewport.height} in ${mode}` }).toEqual({ pageFits: true, menuFits: true, unreachable: [] });
+    }
+  }
+});
+
+test('deck effects fit a 320px menu at 130% text and Start stays reachable', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'The explicit narrow viewport is covered once.');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openEnglish(page);
+  await activate(page.locator('.language-switch'));
+  await page.addStyleTag({ content: 'html { font-size: 130%; }' });
+  const start = page.getByTestId('start-game');
+  await expect(start).toBeInViewport({ ratio: 0.99 });
+  await activate(page.locator('.setup-more > summary'));
+  await activate(page.locator('.deck-button'));
+  const cards = page.locator('.collection-modal .card-collection .relic-card');
+  expect(await cards.count()).toBeGreaterThan(10);
+  const clipped = await cards.evaluateAll(elements => elements.filter(element => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('.card-name, .card-description, .card-rarity, .card-status')).some(child => {
+      const area = child.getBoundingClientRect();
+      return area.left < bounds.left - 1 || area.right > bounds.right + 1 || area.top < bounds.top - 1 || area.bottom > bounds.bottom + 1;
+    });
+  }).map(element => element.getAttribute('data-card')));
+  expect(clipped).toEqual([]);
 });
 
 async function fixedControls(dialog: Locator) {
@@ -168,6 +221,7 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await expect(close).toBeFocused();
   await expect(browser).toHaveAttribute('data-reduced-motion', 'true');
   const original = await fixedControls(dialog);
+  expect(original[1].height, 'The boss selector leaves room for cards').toBeLessThan(90);
 
   const selectedBoss = async (index: number) => {
     await expect(browser).toHaveAttribute('data-boss', roster[index].id);
@@ -179,7 +233,17 @@ test('bestiary keeps top controls fixed through scrolling, every boss, wrapping 
   await selectedBoss(roster.length - 1);
   await details.focus();
   await expect(details).toBeFocused();
-  expect(await details.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  const cards = dialog.locator('.bestiary-cards [data-card]');
+  for (const card of await cards.all()) {
+    const fits = await card.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return ['.card-name', '.card-description', '.card-rarity'].every(selector => {
+        const child = element.querySelector(selector)!.getBoundingClientRect();
+        return child.left >= rect.left && child.right <= rect.right + 1 && child.top >= rect.top && child.bottom <= rect.bottom + 1;
+      });
+    });
+    expect(fits, 'Each card contains its complete title, rarity and effect').toBe(true);
+  }
   await page.keyboard.press('End');
   await expect.poll(() => details.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop),
     { message: 'End reaches the bottom of the focused details pane' }).toBeLessThanOrEqual(1);
@@ -322,4 +386,43 @@ test('bestiary renders both slide directions and stops CSS animations when motio
   await expect(browser.locator('.bestiary-portrait-out')).toHaveCSS('display', 'none');
   expect(await browser.evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
   expect(await page.evaluate(() => (window as MotionWindow).__colossusMenuMotion!.length)).toBe(4);
+});
+
+test('desktop menu presents every boss and its portrait without scrolling the roster', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium');
+  await openEnglish(page);
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 1280, height: 540 }]) {
+    await page.setViewportSize(viewport);
+    const choices = page.locator('.boss-choices button');
+    for (const choice of await choices.all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      await choice.click();
+      await expect(page.locator('.setup-boss-name h1')).toHaveText(await choice.getAttribute('title') ?? '');
+      await expect(page.locator('.setup-monument')).toHaveAttribute('data-boss', await choice.locator('svg').getAttribute('data-boss') ?? '');
+      expect((await page.locator('.setup-monument').boundingBox())!.width).toBeGreaterThanOrEqual(150);
+      await expect(page.locator('.setup-boss-description')).toBeInViewport({ ratio: 1 });
+    }
+    const rail = page.locator('.boss-choices');
+    expect(await rail.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('start-game')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('switching bosses keeps menu buttons in place as translated text wraps', async ({ page }) => {
+  await openEnglish(page);
+  const choices = page.locator('.boss-choices button');
+  const controls = page.locator('.boss-choices button, .setup-encounter .bestiary-button, #colossus-mode, [data-testid="start-game"]');
+  const bounds = () => controls.evaluateAll(items => items.map(item => {
+    const rect = item.getBoundingClientRect();
+    return [rect.top, rect.height];
+  }));
+  for (const language of ['en', 'ru']) {
+    if (language === 'ru') await activate(page.locator('.language-switch'));
+    const expected = await bounds();
+    for (const choice of await choices.all()) {
+      await activate(choice);
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
+      expect(await bounds()).toEqual(expected);
+    }
+  }
 });

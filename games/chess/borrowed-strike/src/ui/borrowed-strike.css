@@ -1,0 +1,15 @@
+.borrowed-strike.ct-app {
+  --ct-page:#14263a; --ct-ink:#f4f4ee; --ct-muted:#c6d5e0; --ct-line:#9cb7ce65; --ct-card:#20354b; --ct-highlight:#304860;
+  --ct-background:linear-gradient(115deg,#182e43,#15263a 72%); --ct-brand-mark:linear-gradient(118deg,transparent 0 17%,#f0ba7e 17% 37%,transparent 37% 56%,#aac9d9 56% 78%,transparent 78%);
+  --ct-display:'Manrope Variable',system-ui,sans-serif;
+}
+.borrowed-strike .ct-brand { font-weight:800; letter-spacing:-.05em; }
+.borrowed-strike .ct-panel { box-shadow:inset 4px 0 #80abc2; border-block:0; border-inline-end:0; }
+.borrowed-strike .ct-panel h1,.borrowed-strike .ct-panel h2 { font-weight:800; letter-spacing:-.045em; }
+.borrowed-strike .ct-menu button { border-radius:2px; }
+.borrowed-strike .ct-primary { background:#ffc080; color:#1e3041; }
+.borrowed-strike .ct-capture { border-color:#ffcf91; outline:2px solid #263647; }
+.borrowed-strike .ct-tag { font-weight:800; color:#fff9ef; background:#24354a; padding-inline:.18em; border-radius:2px; }
+.borrowed-strike .bs-preview,.borrowed-strike .bs-hint { border-inline-start:2px solid #dfaa72; padding:.3rem .6rem; }
+.borrowed-strike .bs-legend { font-size:.8rem; color:#c8dce8; }
+@media (max-width:740px) and (orientation:portrait) { .borrowed-strike .ct-panel { border-inline:0; border-top:1px solid var(--ct-line); box-shadow:none; } }

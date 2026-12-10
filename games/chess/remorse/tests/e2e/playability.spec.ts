@@ -137,6 +137,8 @@ for (const viewport of [
   { width: 1512, height: 715, locale: 'ru' },
   { width: 1280, height: 800, locale: 'ru' },
   { width: 390, height: 844, locale: 'en' },
+  { width: 390, height: 600, locale: 'en' },
+  { width: 320, height: 568, locale: 'ru' },
   { width: 360, height: 800, locale: 'ru' },
   { width: 844, height: 390, locale: 'en' },
   { width: 568, height: 320, locale: 'ru' },
@@ -144,6 +146,11 @@ for (const viewport of [
   test(`${viewport.width}×${viewport.height}: the game and tutorial keep the current action on screen`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await open(page, viewport.locale)
+    await visibleAction(page.getByTestId('mode-friend'))
+    await noDocumentScroll(page)
+    await page.getByTestId('mode-ai').click()
+    await visibleAction(page.getByTestId('setup-start'))
+    await page.keyboard.press('Escape')
     const fixture = captureFixture('white', 6)
     await restoreGame(page, fixture.after.record)
     await expect(playfield(page)).toHaveAttribute('data-phase', 'bonus')

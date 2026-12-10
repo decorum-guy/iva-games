@@ -37,9 +37,7 @@ export async function openEnglish(page: Page, view: '2d' | '3d' = '2d') {
   await expect(page.locator('.language-switch')).toHaveText('RU');
 }
 export async function chooseMode(page: Page, name: string) {
-  const more = page.locator('.setup-more');
-  if (await more.getAttribute('open') === null) await activate(more.locator('summary'));
-  await activate(page.locator('.mode-tabs').getByRole('button', { name, exact: true }));
+  await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: name });
 }
 export async function beginHunt(page: Page, view: '2d' | '3d' = '2d') {
   await activate(page.getByTestId('start-game'));
@@ -73,7 +71,7 @@ export async function playCard(page: Page, id: string, target: string) {
   await activate(page.locator(`.hand-cards [data-card="${id}"]`));
   const targetCell = cell(page, target);
   await expect(targetCell).toBeVisible();
-  await targetCell.scrollIntoViewIfNeeded();
+  await expect(targetCell).toBeInViewport({ ratio: 1 });
   await expect.poll(() => targetCell.evaluate(element => {
     const rect = element.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -111,21 +109,24 @@ export async function response(page: Page) {
   const button = page.locator('.end-button');
   await expect(button).toBeEnabled();
   await activate(button);
+  const early = page.getByRole('dialog', { name: 'End the round early?', exact: true });
+  if (await early.isVisible()) await activate(early.getByRole('button', { name: 'Boss response', exact: true }));
 }
 export async function fitsViewport(page: Page) {
   const layout = page.locator('.battle-layout');
   const measures = await layout.evaluate(element => ({
-    width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
-    scrollHeight: document.documentElement.scrollHeight, clipTop: element.getBoundingClientRect().top,
-    scrolls: getComputedStyle(element).overflowY === 'auto' && element.scrollHeight > element.clientHeight,
+    width: innerWidth, height: innerHeight, pageWidth: document.documentElement.scrollWidth,
+    pageHeight: document.documentElement.scrollHeight, top: element.getBoundingClientRect().top,
+    clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop,
   }));
-  expect(measures.scrollWidth).toBeLessThanOrEqual(measures.width + 1);
-  expect(measures.scrollHeight).toBeLessThanOrEqual(measures.height + 1);
-  for (const control of [board(page), page.locator('.end-button')]) {
-    if (measures.scrolls) await control.scrollIntoViewIfNeeded();
+  expect(measures.pageWidth).toBeLessThanOrEqual(measures.width + 1);
+  expect(measures.pageHeight).toBeLessThanOrEqual(measures.height + 1);
+  expect(measures.scrollHeight, 'board and commands must fit without scrolling the battle').toBeLessThanOrEqual(measures.clientHeight + 1);
+  expect(measures.scrollTop).toBe(0);
+  for (const control of [layout.locator('[data-testid="board-2d"], [data-testid="board-3d"]'), page.locator('.end-button')]) {
     const bounds = (await control.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(-1);
-    expect(bounds.y).toBeGreaterThanOrEqual((measures.scrolls ? measures.clipTop : 0) - 1);
+    expect(bounds.y).toBeGreaterThanOrEqual(measures.top - 1);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(measures.width + 1);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(measures.height + 1);
     expect(bounds.width).toBeGreaterThan(10);

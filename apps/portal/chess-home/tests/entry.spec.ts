@@ -12,7 +12,7 @@ for (const lang of ['ru', 'en'] as const) {
     }, lang);
   });
 
-  test(`${lang}: REMORSE has one new-game route, a short friend choice and keeps its rated save`, async ({ page }) => {
+  test(`${lang}: REMORSE has one new-game route, a short friend choice and keeps its rated save`, async ({ page, isMobile }) => {
     await page.goto('/remorse/');
     const home = page.locator('.home-panel');
     await expect(home.locator('.play-options>.primary')).toHaveCount(1);
@@ -33,6 +33,11 @@ for (const lang of ['ru', 'en'] as const) {
     // Going home preserves the pending rated match and makes Continue primary.
     await page.locator('.brand').click();
     await expect(home.getByRole('button', { name: text('Продолжить', 'Continue'), exact: true })).toHaveClass(/primary/);
+    if (!isMobile) {
+      const stage = await page.locator('.view-home .board-stage').boundingBox();
+      expect(stage!.width).toBeGreaterThanOrEqual(stage!.height);
+      await expect(page.locator('.view-home .flat-board')).toBeInViewport({ ratio: 1 });
+    }
     await page.getByTestId('mode-ai').click();
     await expect(page.getByTestId('setup-start')).toBeDisabled();
     await page.getByTestId('setup-cancel').click();

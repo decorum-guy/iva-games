@@ -2,7 +2,10 @@ import type { GameEvent, GameState, Piece } from '../core'
 import { squarePoint } from './motion'
 import baked from './finale-contacts.json'
 
+interface FootRidge { reach: number; height: number }
+
 interface Direction {
+  foot: FootRidge[]
   dx: number
   dz: number
   rim: number
@@ -13,6 +16,7 @@ interface Direction {
 const directions = baked as Direction[]
 
 export interface KingFall {
+  foot: FootRidge[]
   king: string
   support: string | null
   dx: number
@@ -50,7 +54,7 @@ export function planKingFall(state: GameState): KingFall | null {
     }
     if (best && support && angle <= best.angle) continue
     const contactMs = 930 * Math.sqrt(angle / direction.floor)
-    best = {king: king.id, support, dx, dz, rim, angle, contactMs, duration: contactMs+480}
+    best = {king: king.id, support, dx, dz, rim, foot: direction.foot, angle, contactMs, duration: contactMs+480}
     if (!support) break
   }
   return best
@@ -63,9 +67,10 @@ export function checkmateEdge(gameId: string, before: GameState, after: GameStat
   return result ? JSON.stringify([gameId, result.id]) : null
 }
 
-export function rimPose(dx: number, dz: number, rim: number, angle: number, drop: number) {
+export function rimPose(dx: number, dz: number, rim: number, angle: number, drop: number, foot?: readonly FootRidge[]) {
   const travel = rim * (1-Math.cos(angle))
-  return {x: dx*travel, y: rim*Math.sin(angle)-drop, z: dz*travel, angle}
+  const height = foot ? Math.max(...foot.map(ridge => ridge.reach*Math.sin(angle)-ridge.height*Math.cos(angle))) : rim*Math.sin(angle)
+  return {x: dx*travel, y: height-drop, z: dz*travel, angle}
 }
 
 export function fallAngles(plan: KingFall, elapsed: number) {

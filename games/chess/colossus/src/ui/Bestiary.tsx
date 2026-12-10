@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { BOSSES, BOSS_CARD_LIST, DIFFICULTIES, HUNT_BOSSES } from '../core';
+import { SHADOW_WAVE_CHANCE, SHADOW_CAP, bossMaxHealth, bossDifficulties, BOSSES, BOSS_CARD_LIST, DIFFICULTIES, HUNT_BOSSES } from '../core';
 import type { Difficulty, HuntBossId, Language } from '../core';
 import { Card } from './Card';
 import { copy } from './i18n';
@@ -16,6 +16,7 @@ export interface BestiaryProps {
   initialBoss: HuntBossId;
   onClose: () => void;
   reducedMotion?: boolean;
+  builder?: boolean;
 }
 
 type Direction = -1 | 1;
@@ -29,7 +30,7 @@ function Portrait({ boss, language, titleId }: { boss: HuntBossId; language: Lan
 }
 
 /** The roster is shared with the hunt menu; tutorial guardians never enter this browser. */
-export function Bestiary({ language, difficulty, records, initialBoss, onClose, reducedMotion = false }: BestiaryProps) {
+export function Bestiary({ language, difficulty, records, initialBoss, onClose, builder = false, reducedMotion = false }: BestiaryProps) {
   const c = copy[language];
   const [selection, setSelection] = useState<Selection>(() => ({
     index: Math.max(0, HUNT_BOSSES.indexOf(initialBoss)), previous: null, direction: 1, revision: 0,
@@ -41,7 +42,9 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
   const id = useId();
   const bossId = HUNT_BOSSES[selection.index];
   const boss = BOSSES[bossId];
-  const level = DIFFICULTIES[difficulty];
+  const levels = bossDifficulties(bossId);
+  const selectedDifficulty = levels.includes(difficulty) ? difficulty : levels[0];
+  const level = DIFFICULTIES[selectedDifficulty];
   const wins = bossWinDifficulties(records, bossId);
   const cards = BOSS_CARD_LIST.filter(card => card.boss === bossId);
   const previousLabel = language === 'ru' ? 'Предыдущий босс' : 'Previous boss';
@@ -117,15 +120,27 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
         }}>
         <div key={selection.revision} className={`bestiary-detail-content${selection.revision ? ' bestiary-detail-in' : ''}`}>
           <p className="bestiary-description">{boss.description[language]}</p>
+          {bossId === 'pulsar' && <p>{language === 'ru'
+            ? 'В оболочке Пульсар бьёт на 4. Без брони бьёт на 5 и оставляет огненное эхо. При половине HP прыжок достигает четырёх клеток, кольцо расширяется до трёх, урон растёт до 6. В последней четверти урон достигает 7, за приземлением следует ещё одна волна радиуса 2. Смена фазы усиливает следующий объявленный замысел.'
+            : 'The sealed core hits for 4. Breaking the armor raises damage to 5 and adds a burning echo. At half health it leaps up to four squares, the outer ring reaches radius three and strikes deal 6. At quarter health strikes deal 7 and landing triggers an extra radius-two wave. A new phase strengthens the next announced intent.'}</p>}
+          <p className="bestiary-shadow-rule">{language === 'ru'
+            ? `Шанс призыва теней за раунд — ${Math.round(100 * SHADOW_WAVE_CHANCE[selectedDifficulty])}%, максимум — ${SHADOW_CAP[selectedDifficulty]}. Уводи фигуры с отмеченных диагоналей до ответа босса.`
+            : `Shadow summon chance per round is ${Math.round(100 * SHADOW_WAVE_CHANCE[selectedDifficulty])}%, up to ${SHADOW_CAP[selectedDifficulty]} per wave. Move off the marked diagonals before the boss responds.`}</p>
           <dl className="bestiary-stats">
             <div><dt>{c.difficulty}</dt><dd>{level.name[language]}</dd></div>
             <div><dt>{language === 'ru' ? 'Размер' : 'Size'}</dt><dd>{boss.width} × {boss.height}</dd></div>
             <div><dt>{c.armour}</dt><dd>{Math.ceil(boss.armor * level.numerator / level.denominator)}</dd></div>
-            <div><dt>{c.health}</dt><dd>{Math.ceil(boss.hp * level.numerator / level.denominator)} <small>HP</small></dd></div>
+            <div><dt>{c.health}</dt><dd>{bossMaxHealth(bossId, selectedDifficulty, builder)} <small>HP</small></dd></div>
           </dl>
+          {cards.length > 0 && <section className="bestiary-card-section" aria-labelledby={`${id}-cards`}>
+            <h3 id={`${id}-cards`}>{c.bossCards}</h3>
+            <p>{c.bossCardRule}</p>
+            <div className="bestiary-cards">{cards.map(card => <Card key={card.id} card={card} lang={language}/>)}</div>
+          </section>}
           <section className="bestiary-victories" aria-labelledby={`${id}-victories`}>
             <h3 id={`${id}-victories`}>{c.defeatedOn}</h3>
-            <ul className="bestiary-achievements">{Object.entries(DIFFICULTIES).map(([key, value]) => {
+            <ul className="bestiary-achievements">{levels.map(key => {
+              const value = DIFFICULTIES[key];
               const won = wins.has(key as Difficulty);
               return <li key={key} className={won ? 'earned' : ''}>
                 <span className="bestiary-medal" aria-hidden="true">{won ? '✦' : '◇'}</span>
@@ -133,11 +148,6 @@ export function Bestiary({ language, difficulty, records, initialBoss, onClose, 
               </li>;
             })}</ul>
           </section>
-          {cards.length > 0 && <section className="bestiary-card-section" aria-labelledby={`${id}-cards`}>
-            <h3 id={`${id}-cards`}>{c.bossCards}</h3>
-            <p>{c.bossCardRule}</p>
-            <div className="bestiary-cards">{cards.map(card => <Card key={card.id} card={card} lang={language}/>)}</div>
-          </section>}
         </div>
       </div>
     </div>

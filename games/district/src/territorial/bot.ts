@@ -30,7 +30,7 @@ export function chooseTerritoryBot(view: TerritoryView, difficulty: BotDifficult
   const handValue = (stock: Stock) => RESOURCES.reduce((p, r) => p + stock[r] * value(r), 0);
   const agreed = view.offers.find(offer => offer.authorId === id && offer.agreedAt !== undefined && offer.canAccept !== false);
   if (agreed && legal.trade) return { type: 'accept', offerId: agreed.id };
-  const incoming = view.offers.find(offer => offer.targetId === id && offer.agreedAt === undefined);
+  const incoming = view.offers.find(offer => offer.targetId === id && offer.agreedAt === undefined && offer.declinedAt === undefined);
   if (incoming && legal.trade) {
     if (incoming.canAccept !== false && covers(you.hand, incoming.receive) && handValue(incoming.give) >= handValue(incoming.receive) * (difficulty === 'hard' ? 1.15 : 0.75))
       return { type: 'accept', offerId: incoming.id };

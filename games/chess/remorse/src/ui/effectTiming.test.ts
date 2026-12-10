@@ -41,7 +41,7 @@ describe('exact selected-piece deadlines', () => {
       { side: 'white', type: 'rook', square: 'd4', affliction: timer === 'cure' ? 'guilt' : 'neutral' },
       { side: timer === 'cure' ? 'white' : 'black', type: 'bishop', square: 'e5' },
     ] })
-    const label = timer === 'cure' ? 'До исцеления' : 'До следующего этапа стыда'
+    const label = timer === 'cure' ? 'До исцеления' : 'Стыд · до вины'
     const rook = () => state.pieces.find(piece => piece.square === 'd4')!
     expect(effectTiming(rook(), state)[timer]).toBe(2)
     expect(card(state, 'd4', 'ru')).toContain(`${label}: 2 хода игроков`)
@@ -52,6 +52,12 @@ describe('exact selected-piece deadlines', () => {
     state = applyResolvedCommand(state, move('a8', 'b8')).state
     expect(rook().affliction).toBe(timer === 'cure' ? 'neutral' : 'guilt')
     expect(effectTiming(rook(), state)[timer]).toBe(timer === 'cure' ? null : 2)
+    if (timer === 'shame') {
+      expect(card(state, 'd4', 'ru')).toContain('до опустошения: 2 хода игроков')
+      state = applyResolvedCommand(state, move('g1', 'h1')).state
+      state = applyResolvedCommand(state, move('b8', 'a8')).state
+      expect(card(state, 'd4', 'ru')).toContain('до смены стороны: 2 хода игроков')
+    }
   })
 
   it('includes the current unfinished turn when a new aura starts during a bonus', () => {
@@ -70,7 +76,7 @@ describe('exact selected-piece deadlines', () => {
     expect(state).toMatchObject({ phase: 'bonus', turnSerial: 0 })
     expect(rook().shameArmedAt).toBe(1)
     expect(effectTiming(rook(), state).shame).toBe(3)
-    expect(card(state, 'e5', 'ru')).toContain('До следующего этапа стыда: 3 хода игроков')
+    expect(card(state, 'e5', 'ru')).toContain('Стыд · до опустошения: 3 хода игроков')
     expect(card(state, 'e5', 'ru')).not.toMatch(/цикл/)
     state = applyResolvedCommand(state, { type: 'endTurn' }).state
     expect(effectTiming(rook(), state).shame).toBe(2)

@@ -3,6 +3,7 @@ import { ShiftLobby, ShiftModal } from '@iva-games/shift/lobby';
 import type { LobbyMember } from '@iva-games/shift/lobby';
 import { ShiftOnlineMatch } from '@iva-games/shift/ui';
 import { request } from './api';
+import { GuestRoomLink } from './RoomGuests';
 import { go } from './navigation';
 import { useLanguage } from './ui';
 import type { Room, User, PublicPlayer, Invitation } from './types';
@@ -13,7 +14,9 @@ export function ShiftRoom({ room, user, friends, invitations, busy, perform, ref
   const closeInvite = useCallback(() => setInvite(false), []);
   const call = (suffix: string, body: Record<string, unknown> = {}) => { void perform(async () => { const latest = await request<{ room: Room }>(`/rooms/${room.roomId}`); await request(`/rooms/${room.roomId}${suffix}`, { ...body, expectedRevision: latest.room.revision }); await refresh(); }); };
   const remove = (member: LobbyMember) => call(member.controller.kind === 'bot' ? `/bots/${member.participantId}/remove` : '/kick', member.controller.kind === 'bot' ? {} : { participantId: member.participantId });
-  return <div className="shift-portal-stage">{room.matchId && ['playing', 'finished'].includes(room.state) ? <ShiftOnlineMatch key={room.matchId} roomId={room.roomId} matchId={room.matchId} language={lang} exit={() => go('rooms')} rematch={host ? () => call('/rematch') : undefined} rematchReady={room.state === 'finished' && !busy} /> : <ShiftLobby room={room} playerId={user.playerId} language={lang} busy={busy} actions={{
+  return <div className="shift-portal-stage">{room.matchId && ['playing', 'finished'].includes(room.state) ? <ShiftOnlineMatch key={room.matchId} roomId={room.roomId} matchId={room.matchId} language={lang} exit={() => go('rooms')} rematch={host ? () => call('/rematch') : undefined} rematchReady={room.state === 'finished' && !busy} /> : <ShiftLobby room={room} playerId={user.playerId} language={lang} busy={busy}
+    guestLink={host && room.state === 'lobby' ? <GuestRoomLink key={room.roomId} roomId={room.roomId} className="shift-button subtle" busy={busy} perform={perform} /> : undefined}
+    actions={{
     update: (settings, capacity) => call('/settings', { settings, ...(capacity ? { capacity } : {}) }), ready: () => call('/ready', { ready: !room.members.find(m => m.playerId === user.playerId)?.ready }), start: () => call('/start'),
     fillBots: difficulty => { void perform(async () => { for (let i = 0; i < 6; i++) { const latest = (await request<{ room: Room }>(`/rooms/${room.roomId}`)).room; if (latest.members.length + latest.reservedSeats >= latest.capacity) break; await request(`/rooms/${room.roomId}/bots`, { difficulty, expectedRevision: latest.revision }); } await refresh(); }); },
     remove, invite: () => setInvite(true), leave: () => { void perform(async () => { await request(`/rooms/${room.roomId}/${host ? 'cancel' : 'leave'}`, {}); go('rooms'); await refresh(); }); }, back: () => go('rooms'),

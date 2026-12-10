@@ -1,3 +1,7 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   actionKey,
@@ -29,6 +33,7 @@ import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
 import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
+import { ChimeraRules } from "./Rules";
 import "./chimera.css";
 type Lang = "ru" | "en";
 type Mode = "bot" | "hotseat" | "online";
@@ -190,6 +195,7 @@ export function App() {
     setRoom(next);
     return true;
   }, []);
+  useChessCameraOpening(screen)
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),
@@ -503,19 +509,29 @@ export function App() {
     setScreen("home");
     resetSelection();
   }
-  async function connect(join: boolean) {
+  useDirectInvitation((id) => {
+    if (!id) {
+      setModal("friends");
+      setError(invitationError("roomMissing", lang === "ru"));
+      return;
+    }
+    void connect(true, id);
+  });
+  async function connect(join: boolean, requested = roomId.trim()) {
     setConnecting(true);
     setError("");
     try {
-      const key = "chimera.pending." + (join ? roomId.trim() : "create");
-      let token = localStorage.getItem(key);
+      const key = "chimera.pending." + (join ? requested : "create");
+      const savedSeat = join ? archivedSeat("chimera", requested, session) : null;
+      let token = savedSeat?.token ?? localStorage.getItem(key);
       if (!token) {
         token = makeToken();
         localStorage.setItem(key, token);
       }
-      const next = await (join
-        ? joinRoom(roomId.trim(), name, token)
-        : createRoom(name, token));
+      let next: RoomSnapshot;
+      if (savedSeat) next = await readRoom(savedSeat);
+      else if (join) next = await joinRoom(requested, name, token);
+      else next = await createRoom(name, token);
       const s: RoomSession = {
         roomId: next.roomId,
         token: next.token ?? token,
@@ -528,9 +544,10 @@ export function App() {
         );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
-      window.history.replaceState(null, "", location.pathname);
+      rememberSeat("chimera", session, s);
       activeRoom.current = s.roomId;
       setSession(s);
+      setConnected(true);
       latestRoom.current = next;
       setRoom(next);
       setMode("online");
@@ -540,13 +557,9 @@ export function App() {
       setTraining(null);
       setLesson(null);
       resetSelection();
-    } catch {
-      setError(
-        t(
-          "Не удалось открыть комнату. Проверь её код и соединение.",
-          "Could not open the room. Check its code and your connection.",
-        ),
-      );
+    } catch (e) {
+      setModal("friends");
+      setError(invitationError(e instanceof Error ? e.message : "network", lang === "ru"));
     } finally {
       setConnecting(false);
     }
@@ -680,6 +693,7 @@ export function App() {
         <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
         {controls ? (
           <>
+            {settings.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
             <button
               className="view-toggle"
               onClick={() =>
@@ -705,16 +719,16 @@ export function App() {
   const onlineUnfinished =
     mode === "online" && session && (!room || !room.state.result);
   const showBoard = screen === "play";
+  const errorMessage = error && (
+    <div className="notice" role="alert">
+      {error}
+      <button onClick={() => setError("")} aria-label={t("Закрыть", "Close")}>×</button>
+    </div>
+  );
   return (
     <main className="chimera-app">
       <header className="topbar">
-        <a
-          href="/"
-          className="back-link"
-          aria-label={t("Все шахматы", "All chess games")}
-        >
-          Iva Games
-        </a>
+        <ChessCollectionLink lang={settings.lang} />
         <button className="wordmark" onClick={finishLesson}>
           {t("Химера", "Chimera")}
           <span>♜ + ♞</span>
@@ -739,39 +753,26 @@ export function App() {
           ) : null}
         </div>
       </header>
-      {error ? (
-        <div className="notice" role="alert">
-          {error}
-          <button
-            onClick={() => setError("")}
-            aria-label={t("Закрыть", "Close")}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
+      {(!showBoard || modal) && errorMessage}
       {!showBoard ? (
         <section className="home">
           <div className="home-copy">
-            <div className="chimera-emblem">
-              <PieceIcon
-                unit={{
-                  color: "white",
-                  components: [
-                    { id: "hero-r", kind: "R", moved: true, origin: 0 },
-                    { id: "hero-n", kind: "N", moved: true, origin: 1 },
-                  ],
-                }}
-                size={138}
+            <div className="home-intro">
+              <img
+                className="chimera-emblem"
+                src={chessArtUrl("/assets/chimera/atelier/w-knight-rook.webp")}
+                width={318}
+                height={366}
+                alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}
               />
+              <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
+              <p>
+                {t(
+                  "Соединяй фигуры. Переноси их через заслоны. Разделяй в нужный момент.",
+                  "Fuse pieces. Carry them past obstacles. Split at the right moment.",
+                )}
+              </p>
             </div>
-            <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
-            <p>
-              {t(
-                "Соединяй фигуры. Переноси их через заслоны. Разделяй в нужный момент.",
-                "Fuse pieces. Carry them past obstacles. Split at the right moment.",
-              )}
-            </p>
             <div className="home-buttons">
               {onlineUnfinished || (saved && !state.result) ? (
                 <>
@@ -818,6 +819,7 @@ export function App() {
                   <small>{t("Рядом или по сети", "Local or online")}</small>
                 </button>
               </div>
+              <button onClick={() => setModal("rules")}>{t("Правила", "Rules")}</button>
             </div>
             <div className="difficulty">
               <label htmlFor="level">
@@ -833,7 +835,7 @@ export function App() {
                   setSettings((s) => ({ ...s, level: Number(e.target.value) }))
                 }
               />
-              <span>≈{levels[settings.level - 1].elo} {t("Elo Химеры", "Chimera Elo")} · {t("условная шкала, не FIDE", "provisional scale, not FIDE")}</span>
+              <span>≈{levels[settings.level - 1].elo} {t("Elo Химеры", "Chimera Elo")}</span>
             </div>
             <button
               className="text-button"
@@ -859,9 +861,7 @@ export function App() {
                     <option value="black">{t("Чёрные", "Black")}</option>
                   </select>
                 </label>
-                <button onClick={() => setModal("rules")}>
-                  {t("Правила", "Rules")}
-                </button>
+
                 <button onClick={exportGame}>
                   {t("Скачать партию", "Download game")}
                 </button>
@@ -919,6 +919,7 @@ export function App() {
               lang={lang}
             />
             <div className="home-caption">
+              <ChessCameraControl ru={lang === "ru"} />
               <span>♜</span>
               <span>+</span>
               <span>♞</span>
@@ -991,6 +992,7 @@ export function App() {
             {playerStrip(flipped ? "black" : "white", true)}
           </div>
           <aside className="action-rail">
+            {!modal && errorMessage}
             <div className="turn-state" aria-live="polite">
               <span className="status-stroke" />
               <h2>
@@ -1024,7 +1026,7 @@ export function App() {
                               "Шах. Защити короля.",
                               "Check. Protect your king.",
                             )
-                          : t(
+                          : selectedUnit ? null : t(
                               "Выбери фигуру на поле",
                               "Choose a piece on the board",
                             )}
@@ -1035,24 +1037,7 @@ export function App() {
                 <small>
                   {t("Комната", "Room")} {session.roomId}
                 </small>
-                <button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(
-                        location.origin + "/chimera/?room=" + session.roomId,
-                      )
-                      .then(() =>
-                        setError(t("Ссылка скопирована", "Link copied")),
-                      )
-                      .catch(() =>
-                        setError(
-                          location.origin + "/chimera/?room=" + session.roomId,
-                        ),
-                      )
-                  }
-                >
-                  {t("Скопировать ссылку", "Copy link")}
-                </button>
+                <InviteAddress game="chimera" roomId={session.roomId} ru={lang==="ru"}/>
               </div>
             ) : null}
             <div className="inspector">
@@ -1571,51 +1556,7 @@ export function App() {
             {modal === "rules" ? (
               <>
                 <h2>{t("Как играть", "How to play")}</h2>
-                <p>
-                  {t(
-                    "Побеждай матом. Короля нельзя оставлять под шахом, даже ради соединения.",
-                    "Win by checkmate. Never leave your king in check, including after fusion.",
-                  )}
-                </p>
-                <dl>
-                  <dt>{t("Соединение", "Fusion")}</dt>
-                  <dd>
-                    {t(
-                      "Свои одиночные ладьи, слоны и кони соединяются ходом одной фигуры на клетку другой. Допустимы и одинаковые пары. Это весь ход.",
-                      "Your single rooks, bishops and knights fuse by moving one onto another. Identical pairs are allowed. Fusion takes the entire turn.",
-                    )}
-                  </dd>
-                  <dt>{t("Химера", "Chimera")}</dt>
-                  <dd>
-                    {t(
-                      "Имеет оба способа движения, но использует один за ход. Максимум две части. При взятии исчезают обе.",
-                      "Has both movement patterns, using one per turn. At most two components. A capture removes both.",
-                    )}
-                  </dd>
-                  <dt>{t("Разделение", "Splitting")}</dt>
-                  <dd>
-                    {t(
-                      "Одна часть делает свой обычный ход или взятие. Вторая остаётся. Это тоже весь ход.",
-                      "One component makes its own ordinary move or capture. The other stays. This also takes the whole turn.",
-                    )}
-                  </dd>
-                  <dt>{t("Обычные правила", "Ordinary rules")}</dt>
-                  <dd>
-                    {t(
-                      "Рокировка, взятие на проходе и выбор превращения сохраняются. Ладья после соединения навсегда теряет право рокировки. Третье повторение или 50 тихих ходов позволяют заявить ничью; пятое повторение или 75 ходов завершают её автоматически.",
-                      "Castling, en passant and promotion choices remain. A rook permanently loses castling rights after fusion. Claim a draw after three repetitions or 50 quiet moves; five repetitions or 75 moves draw automatically.",
-                    )}
-                  </dd>
-                </dl>
-                <button className="primary" onClick={startLesson}>
-                  {t("Попробовать в обучении", "Try the tutorial")}
-                </button>
-                <p className="muted">
-                  {t(
-                    "Уровни ботов — внутренние ориентиры, не рейтинг FIDE.",
-                    "Bot levels are internal estimates, not FIDE ratings.",
-                  )}
-                </p>
+                <ChimeraRules lang={settings.lang} />
               </>
             ) : null}
           </section>

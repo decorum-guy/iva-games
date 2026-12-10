@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { createFeedbackHarness } from './district-feedback-fixtures.mjs';
 
-const harness = await createFeedbackHarness({ scenarioIds: ['production-flight','atmosphere-expiry','seven-discard','coupon-free','coupon-surcharge','coupon-expiry','long-news'] });
+const harness = await createFeedbackHarness({ scenarioIds: ['production-flight','atmosphere-expiry','seven-discard','coupon-free','coupon-surcharge','coupon-expiry','long-news','context-build'] });
 const artifacts = join(harness.directory, 'browser');
 await mkdir(artifacts);
 const browser = await chromium.launch({ headless: true,
@@ -15,8 +15,8 @@ const browser = await chromium.launch({ headless: true,
 });
 const errors = [], results = { syntheticPositions: true, mockedApi: false, externalMessages: 0, scenarios: [], layouts: [], newsInputs: [] };
 const contexts = [], pages = [];
-for (const [index, account] of harness.manifest.accounts.entries()) {
-  const context = await browser.newContext({ storageState: account.storageState, viewport: { width: 1366, height: 768 }, hasTouch: index === 1 });
+for (const account of harness.manifest.accounts) {
+  const context = await browser.newContext({ storageState: account.storageState, viewport: { width: 1366, height: 768 }, hasTouch: true });
   await context.addInitScript(() => {
     if (['http:', 'https:'].includes(location.protocol) && !localStorage.getItem('iva.portal.language')) localStorage.setItem('iva.portal.language', 'en');
   });
@@ -51,14 +51,20 @@ async function select(page, kind, id) {
 }
 async function fits(page, label) {
   const geometry = await page.evaluate(() => {
-    const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right }; };
+    const box = selector => {
+      const r = [...document.querySelectorAll(selector)].find(element => element.getClientRects().length)?.getBoundingClientRect();
+      return r && { x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right };
+    };
     return { viewport:{width:innerWidth,height:innerHeight}, width:document.documentElement.scrollWidth, height:document.documentElement.scrollHeight,
-      board:box('.tb-surface'), panel:box('.territory-inspector'), dice:box('.territory-dice'), hand:box('.territory-hand') };
+      board:box('.tb-surface'), panel:box('.territory-inspector'), dice:box('.territory-dice'), hand:box('.territory-hand'), bank:box('.territory-bank') };
   });
   assert.ok(geometry.width <= geometry.viewport.width + 1, label + ': horizontal page overflow');
   assert.ok(geometry.height <= geometry.viewport.height + 1, label + ': vertical page overflow');
   assert.ok(geometry.board.height >= 100 && geometry.board.width >= 280, label + ': map too small');
-  for (const key of ['board','panel','dice','hand']) assert.ok(geometry[key].bottom <= geometry.viewport.height + 1, label + ': hidden ' + key);
+  for (const key of ['board','panel','dice','hand','bank']) {
+    if (key === 'dice' && !geometry.dice) continue;
+    assert.ok(geometry[key]?.bottom <= geometry.viewport.height + 1, label + ': hidden ' + key);
+  }
   results.layouts.push({ label, ...geometry });
 }
 async function readNewsByInput(page, input) {
@@ -111,7 +117,7 @@ try {
     const own=after.latestRoll.sources.filter(source=>source.ownerId===after.you.participantId);
     assert.ok(own.some(source=>source.tileId===entry.expected.tileId&&source.resource===entry.expected.resource));
     assert.ok(after.you.hand[entry.expected.resource]>before.you.hand[entry.expected.resource]);
-    const flight=page.locator('.territory-income-flight[data-source-tile="'+entry.expected.tileId+'"][data-resource="'+entry.expected.resource+'"]').first();
+    const flight=page.locator('.territory-income-flight[data-direction="from-bank"][data-source-tile="'+entry.expected.tileId+'"][data-resource="'+entry.expected.resource+'"]').first();
     await expect(flight).toBeVisible();
     await page.reload(); await expect(page.locator('.territory-match')).toBeVisible();
     await expect(page.locator('.territory-income-flight')).toHaveCount(0);
@@ -128,6 +134,18 @@ try {
   // A seven, both independent discards, actual blockade and persistence after a new turn.
   let entry = await harness.reset('seven-discard'); await open(entry);
   let page = pages[entry.hostIndex], other = pages[entry.guestIndex];
+  const house = page.getByRole('button', { name: 'House', exact: true });
+  const housePrice = page.getByRole('region', { name: 'Build and buy', exact: true });
+  await house.hover();
+  const missing = housePrice.getByRole('tooltip').locator('.ta-short [data-resource]');
+  await expect(missing).toHaveCount(2);
+  await expect(missing.nth(0)).toHaveAttribute('aria-label', 'Grain: 1');
+  await expect(missing.nth(1)).toHaveAttribute('aria-label', 'Wool: 1');
+  await page.screenshot({path:join(artifacts,'build-house-cost.png')});
+  await house.click();
+  await expect(housePrice.getByRole('status')).toHaveText('Roll the dice first.');
+  await expect(housePrice.locator('.ta-short [data-resource]')).toHaveCount(2);
+  await house.click();
   await other.locator('.tn-open').click();
   await expect(other.locator('.tn-issue')).toBeVisible();
   let rolled = await action(page, page.getByRole('button', { name:'Roll dice', exact:true }));
@@ -136,10 +154,19 @@ try {
   await expect(other.locator('.tn-issue')).toHaveCount(0);
   const label = `${rolled.latestRoll.dice[0]} + ${rolled.latestRoll.dice[1]} = 7`;
   await expect(page.locator('.territory-dice').first()).toHaveAttribute('aria-label',label);
-  await page.getByRole('spinbutton',{name:'Return resources to the bank · Wood',exact:true}).fill('4');
+  const pickGrain = other.getByRole('button',{name:'Set aside · Grain',exact:true});
+  await pickGrain.tap();
+  await other.getByRole('button',{name:'Put back · Grain',exact:true}).tap();
+  await expect(other.getByRole('button',{name:'Discard 0 / 4',exact:true})).toBeDisabled();
+  await expect(other.getByRole('region', { name: 'Resource bank' }).locator('[data-resource="grain"] > b')).toHaveText(String(rolled.bank.grain));
+  for (let index = 0; index < 4; index++) await pickGrain.tap();
+  await other.screenshot({path:join(artifacts,'discard-other-player.png')});
+  const otherDiscard = await action(other,other.getByRole('button',{name:'Discard 4 / 4',exact:true}),'touch');
+  assert.equal(otherDiscard.activeParticipantId, rolled.you.participantId);
+  assert.equal(otherDiscard.bank.grain, rolled.bank.grain + 4);
+  await expect(page.locator('.territory-income-flight[data-direction="to-bank"] .territory-flight-back')).toBeVisible();
+  for (let index = 0; index < 4; index++) await page.getByRole('button',{name:'Set aside · Wood',exact:true}).click();
   await action(page,page.getByRole('button',{name:'Discard 4 / 4',exact:true}));
-  await other.getByRole('spinbutton',{name:'Return resources to the bank · Grain',exact:true}).fill('4');
-  await action(other,other.getByRole('button',{name:'Discard 4 / 4',exact:true}));
   rolled = await view(entry);
   const block = rolled.legal.block.find(item => item.targets.length) ?? rolled.legal.block[0];
   await select(page,'tile',block.tileId);
@@ -155,14 +182,16 @@ try {
   await page.reload(); await select(page,'tile',block.tileId);
   await expect(page.locator('.territory-blockade')).toContainText('Seven');
   await closeNews(page);
-  await page.getByRole('button',{name:'Turn history',exact:true}).click();
+  await page.getByRole('button',{name:'Turns',exact:true}).click();
   await expect(page.locator('.territory-history')).toContainText(label);
-  results.scenarios.push({name:'seven',dice:rolled.latestRoll.dice,discardBoth:true,blockade:'seven',reload:true,laterTurn:true});
+  results.scenarios.push({name:'seven',dice:rolled.latestRoll.dice,discardBoth:true,offTurnDiscardsFirst:true,stagedUndo:true,
+    hiddenDiscardFlight:true,blockade:'seven',reload:true,laterTurn:true,houseMissing:{grain:1,wool:1}});
 
   // Coupon navigation uses exactly the server's list, with neighbouring/sea exclusions and final payment.
   for (const id of ['coupon-free','coupon-surcharge']) {
     entry = await harness.reset(id); await open(entry); page=pages[entry.hostIndex];
     const before = await view(entry), coupon = before.you.coupons.find(item => item.kind==='free-road');
+    if (!(await page.locator('.tn-coupon').isVisible())) await page.locator('.tn-open').click();
     await page.locator('.tn-coupon').getByRole('button',{name:'Show eligible roads',exact:true}).click();
     const highlighted = await page.locator('.tb-target.is-coupon-road').evaluateAll(items=>items.map(item=>item.dataset.boardTarget.slice(5)).sort());
     assert.deepEqual(highlighted,[...before.legal.couponRoutes[coupon.id]].sort());
@@ -170,12 +199,23 @@ try {
     await expect(page.locator('.ta-selected')).toContainText('different sector');
     await select(page,'edge',entry.expected.sea);
     await expect(page.locator('.ta-selected')).toContainText('land roads only');
+    await closeNews(page);
+    const builder = page.getByRole('region', { name: 'Build and buy', exact: true });
+    await expect(builder.getByRole('button')).toHaveCount(5);
+    const road = builder.getByRole('button', { name: 'Road', exact: true });
+    await road.hover();
+    await expect(builder.getByRole('tooltip').locator('strong').first()).toHaveText(/cost/i);
+    await road.click();
+    await expect(road).toHaveAttribute('aria-pressed', 'true');
+    const buildableRoads = before.legal.options.filter(option => option.kind === 'route' && before.map.edges.some(edge => edge.id === option.id && edge.kind === 'land')).map(option => 'edge:' + option.id).sort();
+    assert.deepEqual(await page.locator('.tb-target.is-available').evaluateAll(items => items.map(item => item.dataset.boardTarget).sort()), buildableRoads);
     await select(page,'edge',entry.expected.land);
     const price = before.legal.options.find(option=>option.id===entry.expected.land).cost;
-    const after = await action(page,page.getByRole('button',{name:'Build road',exact:true}));
+    const after = await action(page,page.getByRole('button',{name:'Build road here',exact:true}));
+    await expect(page.locator('.territory-floating-text')).toHaveText('Road built');
     for(const resource of Object.keys(before.you.hand)) assert.equal(before.you.hand[resource]-after.you.hand[resource],price[resource]);
     assert.ok(!after.you.coupons.some(item=>item.id===coupon.id));
-    results.scenarios.push({name:id,eligibleRoads:highlighted.length,price,neighbourExcluded:true,seaExcluded:true,paidMatches:true});
+    results.scenarios.push({name:id,eligibleRoads:highlighted.length,price,neighbourExcluded:true,seaExcluded:true,paidMatches:true,buildTray:true});
   }
   entry = await harness.reset('coupon-expiry'); await open(entry);
   await closeNews(pages[entry.guestIndex]);
@@ -187,6 +227,43 @@ try {
   assert.equal(expired.you.coupons.length,0);
   assert.equal(expired.legal.options.find(option=>option.id===entry.expected.land).cost.wood,1);
   results.scenarios.push({name:'coupon-expiry',expired:true,normalPriceRestored:true});
+
+  entry = await harness.reset('context-build'); await open(entry); page = pages[entry.hostIndex];
+  const controls = page.getByRole('group', { name: 'Build here', exact: true });
+  const resourceBank = page.getByRole('region', { name: 'Resource bank', exact: true });
+  const diceBox = await page.locator('.territory-dice').boundingBox();
+  const bankBox = await resourceBank.boundingBox();
+  assert.ok(bankBox.x >= diceBox.x + diceBox.width && bankBox.y < diceBox.y + diceBox.height, 'Desktop bank should be right of the dice');
+  await select(page, 'node', entry.expected.tooClose);
+  await expect(controls).toHaveCount(0);
+  await select(page, 'node', entry.expected.house);
+  await expect(controls.getByRole('button', { name: 'Upgrade this house' })).toBeEnabled();
+  const popup = await controls.boundingBox();
+  const trade = await page.locator('.ta-trade-entries').boundingBox();
+  assert.ok(popup.y >= trade.y + trade.height || popup.y + popup.height <= trade.y ||
+    popup.x >= trade.x + trade.width || popup.x + popup.width <= trade.x, 'Map controls must not cover the upgrade');
+  await page.screenshot({ path: join(artifacts, 'context-upgrade-desktop.png') });
+  const upgraded = await action(page, controls.getByRole('button', { name: 'Upgrade this house' }));
+  assert.equal(upgraded.buildings[entry.expected.house].level, 2);
+  await expect(controls).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(resourceBank).toBeInViewport();
+  const openEdge = page.locator('[data-board-target="edge:' + entry.expected.road + '"]');
+  await openEdge.tap();
+  await expect(controls.getByRole('button')).toHaveCount(2);
+  await expect(controls.getByRole('button', { name: 'Build road here' })).toBeEnabled();
+  await expect(controls.getByRole('button', { name: 'Build house here' })).toBeEnabled();
+  await expect(page.locator('.territory-floating-text')).toHaveCount(0);
+  await page.screenshot({ path: join(artifacts, 'context-road-and-house-mobile.png') });
+  const settled = await action(page, controls.getByRole('button', { name: 'Build house here' }), 'touch');
+  assert.equal(settled.buildings[entry.expected.settlement].level, 1);
+  await expect(controls).toHaveCount(0);
+  await openEdge.tap();
+  await expect(controls.getByRole('button')).toHaveCount(1);
+  const extended = await action(page, controls.getByRole('button', { name: 'Build road here' }), 'touch');
+  assert.equal(extended.routes[entry.expected.road], extended.you.participantId);
+  results.scenarios.push({ name: 'context-build', upgrade: true, rejectsAdjacentHouse: true, roadAndHouse: true, mobileTap: true, bankBesideDice: true });
+  await page.setViewportSize({ width: 1366, height: 768 });
 
   // Reading and reopening a long issue at desktop, short and touch-sized viewports.
   entry = await harness.reset('long-news'); await open(entry); page=pages[entry.hostIndex];
@@ -210,7 +287,10 @@ try {
     await fits(page,`${size.width}x${size.height}`);
     await page.screenshot({path:join(artifacts,`news-${size.width}x${size.height}.png`)});
     await closeNews(page);
-    await page.locator('.tn-journal-open').click();
+    if (size.width <= 620) {
+      await page.locator('.tn-open').click();
+      await page.getByRole('button', { name: 'News journal', exact: true }).click();
+    } else await page.locator('.tn-journal-open').click();
     await page.locator('.tn-journal-group button').filter({hasText:'TEST · Long district news issue'}).click();
     await expect(page.locator('.tn-card')).toContainText('END OF TEST ISSUE');
     await closeNews(page);
@@ -231,7 +311,7 @@ try {
   await dialog.getByLabel('Text size',{exact:true}).selectOption('130');
   await dialog.getByLabel('Reduce motion',{exact:false}).check();
   await dialog.getByLabel('Higher contrast',{exact:false}).check();
-  await dialog.getByRole('button',{name:'Match · everyone',exact:true}).click();
+  await dialog.getByRole('button',{name:'Match rules',exact:true}).click();
   await expect(dialog).toContainText('150 sec');
   await dialog.getByRole('button',{name:'Close',exact:true}).click();
   await fits(page,'text130');
@@ -244,19 +324,19 @@ try {
   await page.getByRole('dialog').getByLabel('Language',{exact:true}).selectOption('ru');
   await expect(page.getByRole('dialog')).toContainText('Размер текста');
   await page.getByRole('button',{name:'Закрыть',exact:true}).click();
-  await expect(page.locator('.territory-roll')).toContainText('Последний бросок');
+  await expect(page.getByRole('button', { name:'Место', exact:true })).toBeVisible();
   results.scenarios.push({name:'settings',persisted:true,text:130,motionReduced:true,contrast:true,languageChangedInPlace:true,roomRules:true});
 
   // Russian resource labels and the phase stay visible with enlarged text on short mobile layouts.
   for (const size of [{ width:390, height:844 }, { width:390, height:600 }]) {
     await page.setViewportSize(size); await closeNews(page);
     await fits(page, `ru-text130-${size.width}x${size.height}`);
-    await expect(page.locator('.territory-phase p')).toBeInViewport();
+    await expect(page.locator('.territory-phase :is(p,.territory-turn-action)')).toBeInViewport();
     const labels = page.locator('.territory-hand .ta-resource-name');
     assert.deepEqual(await labels.allTextContents(), ['Древесина','Кирпич','Зерно','Шерсть','Руда']);
     for (const label of await labels.all()) await expect(label).toBeInViewport();
     await expect(page.getByRole('button', { name:'Настройки', exact:true })).toBeVisible();
-    await expect(page.getByRole('button', { name:'Действия', exact:true })).toBeInViewport();
+    await expect(page.getByRole('button', { name:'Место', exact:true })).toBeInViewport();
     await page.screenshot({path:join(artifacts,`table-ru-text130-${size.width}x${size.height}.png`)});
   }
   for (const size of [{width:1366,height:768},{width:1024,height:600},{width:390,height:844},{width:390,height:600}]) {
@@ -272,12 +352,12 @@ try {
     await expect(page.locator('.tn-issue')).toHaveCount(0);
     await expect(page.locator('.tn-open')).toBeDisabled();
     await expect(page.locator('.tn-journal-open')).toBeDisabled();
-    const inputs = page.locator('.ta-map-required input');
+    const inputs = page.locator('.territory-hand .ta-hand-pick');
     await expect(inputs).toHaveCount(5);
     for (const input of await inputs.all()) await expect(input).toBeInViewport({ratio:1});
     await fits(page,`ru-text130-${size.width}x${size.height}-required-discard`);
-    await page.getByRole('spinbutton',{name:'Верните ресурсы в банк · Зерно',exact:true}).fill('4');
-    const discard = page.getByRole('button',{name:'Вернуть 4 / 4',exact:true});
+    for (let index = 0; index < 4; index++) await page.getByRole('button',{name:'Выбрать для сброса · Зерно',exact:true}).click();
+    const discard = page.getByRole('button',{name:'Сбросить 4 / 4',exact:true});
     await expect(discard).toBeInViewport({ratio:1});
     await page.screenshot({path:join(artifacts,`required-action-ru-text130-${size.width}x${size.height}.png`)});
     const input = size.width <= 620 ? 'touch' : size.width === 1366 ? 'keyboard' : 'mouse';

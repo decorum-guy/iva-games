@@ -112,6 +112,7 @@ function Border({ color, size, focused = false, strong = false }: {
 }
 
 const markerStyle = {
+  influence: { color: '#78d4c5', tint: .40, y: .010 },
   selected: { color: '#ffdf9b', tint: .22, y: .017 },
   capture: { color: '#ffb29a', tint: .18, y: .019 },
   friendly: { color: '#ffa5ca', tint: .20, y: .020 },
@@ -125,11 +126,11 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
   if (mark.kind === 'capture') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>
-        <ringGeometry args={[.315, .475, 48]} />
+        <ringGeometry args={[.305, .48, 64]} />
         <meshBasicMaterial color="#111a24" toneMapped={false} />
       </mesh>
       <mesh rotation={flatRotation} position-y={.003}>
-        <ringGeometry args={[.355, .435, 48]} />
+        <ringGeometry args={[.342, .448, 64]} />
         <meshBasicMaterial color="#ffb29a" toneMapped={false} />
       </mesh>
     </group>
@@ -137,11 +138,11 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
   if (mark.kind === 'move') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>
-        <circleGeometry args={[.205, 32]} />
+        <circleGeometry args={[.234, 48]} />
         <meshBasicMaterial color="#111a24" toneMapped={false} />
       </mesh>
       <mesh rotation={flatRotation} position-y={.003}>
-        <circleGeometry args={[.132, 32]} />
+        <circleGeometry args={[.159, 48]} />
         <meshBasicMaterial color="#ffe4ac" toneMapped={false} />
       </mesh>
     </group>
@@ -153,7 +154,7 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
         <planeGeometry args={[.987, .987]} />
         <meshBasicMaterial color={style.color} opacity={style.tint} transparent depthWrite={false} toneMapped={false} />
       </mesh>
-      {mark.kind !== 'last' && (
+      {mark.kind !== 'last' && mark.kind !== 'influence' && (
         <group position-y={.001}>
           <Border color={style.color} size={mark.kind === 'focus' ? .462 : .43}
             focused={mark.kind === 'focus'} strong={mark.kind === 'lesson'} />

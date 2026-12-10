@@ -1,3 +1,4 @@
+import { variantAdapters } from './variants/adapters'
 import { resolve } from 'node:path'
 import { createServerDiagnostics, parseTrustedProxyIps } from '@iva-games/session-kit/http'
 import { createOnlineServer } from './http'
@@ -16,8 +17,8 @@ const app = createOnlineServer({
   databasePath: resolve(process.env.DATABASE_PATH ?? 'data/remorse.sqlite'),
   overdriveDatabasePath: process.env.OVERDRIVE_DATABASE_PATH ? resolve(process.env.OVERDRIVE_DATABASE_PATH) : undefined,
   colossusDatabasePath: process.env.COLOSSUS_DATABASE_PATH ? resolve(process.env.COLOSSUS_DATABASE_PATH) : undefined,
-  variantDatabasePaths: Object.fromEntries(['wildcard', 'chorus', 'chimera', 'signal'].flatMap(id => {
-    const path = process.env[id.toUpperCase() + '_DATABASE_PATH'];
+  variantDatabasePaths: Object.fromEntries(variantAdapters.flatMap(({ id }) => {
+    const path = process.env[id.toUpperCase().replaceAll('-', '_') + '_DATABASE_PATH'];
     return path ? [[id, resolve(path)]] : [];
   })),
   staticDir: resolve(process.env.STATIC_DIR ?? 'dist'),

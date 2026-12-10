@@ -1,10 +1,11 @@
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
 
-export type Page = "home" | "chess" | "games" | "login" | "friends" | "rooms" | "invitations" | "profile";
-export type Route = { page: Page; roomId?: string; invitationId?: string };
+export type Page = "home" | "chess" | "games" | "login" | "friends" | "rooms" | "invitations" | "profile" | "join";
+export type Route = { page: Page; roomId?: string; invitationId?: string; guestToken?: string };
 
 export function readRoute(): Route {
   const url = new URL(window.location.href);
+  if (/^\/join\/?$/.test(url.pathname)) return { page: "join", guestToken: url.hash.slice(1) };
   // Keep previously shared room/invitation links working.
   const path = url.hash.startsWith("#/") ? url.hash.slice(1) : url.pathname;
   const bits = path.split("/").filter(Boolean);

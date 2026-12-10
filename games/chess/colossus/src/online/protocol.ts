@@ -1,13 +1,15 @@
-import type { Action, HuntBossId, CardId, Difficulty, GameState, Seat } from '../core/types';
+import type { Action, CreateOptions, HuntBossId, CardId, Difficulty, GameState, Seat } from '../core/types';
 
 export const ONLINE_PROTOCOL = 'colossus-online-v1' as const;
 export const ONLINE_SAVE_VERSION = 1 as const;
 export const PRESENCE_TIMEOUT_MS = 15_000;
 export const TAKEOVER_AFTER_MS = 60_000;
 export interface RoomOptions {
+  formation?: string[];
+  deployment?: CreateOptions['deployment'];
   boss?: HuntBossId;
   difficulty?: Difficulty;
-  mode?: 'hunt' | 'campaign';
+  mode?: 'hunt' | 'campaign' | 'builder';
   deck?: CardId[];
   bossCards?: boolean;
 }

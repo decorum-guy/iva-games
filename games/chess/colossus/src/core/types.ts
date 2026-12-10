@@ -3,11 +3,11 @@ export type Language = 'ru' | 'en';
 export type Localized = Record<Language, string>;
 export type UnitType = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
 export type PromotionType = 'Q' | 'R' | 'B' | 'N';
-export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'sentinel';
+export type BossId = 'regent' | 'spire' | 'archivist' | 'leviathan' | 'oracle' | 'furnace' | 'pulsar' | 'sentinel';
 /** Tutorial opponents never enter the hunt/campaign/network creation contract. */
 export type HuntBossId = Exclude<BossId, 'sentinel'>;
 export type Difficulty = 'initiate' | 'knight' | 'veteran' | 'abyss';
-export type Mode = 'hunt' | 'campaign' | 'practice' | 'tutorial';
+export type Mode = 'builder' | 'hunt' | 'campaign' | 'practice' | 'tutorial';
 export type Seat = 'A' | 'B';
 export type Actor = Seat | 'solo';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -28,6 +28,8 @@ export interface Unit {
   activated: boolean;
   firstMove: boolean;
   shield: number;
+  /** Remaining boss responses that begin with an ember hit. Absent when clear. */
+  burn?: 1 | 2;
   invulnerable: number;
   attackBonus: number;
   armorTip: boolean;
@@ -52,6 +54,8 @@ export interface IntentStep {
   /** Area/fire cells, or all geometric cells of rays/contact for visual highlighting. */
   cells: number[];
   damage: number;
+  /** Ignites surviving targets without immunity or at least two shield at impact. */
+  ignites?: true;
   /** Each ray stops at its first living unit; all rays in a step are simultaneous. */
   rays?: number[][];
   /** A frozen ordered list of future boss anchors. */
@@ -103,7 +107,13 @@ export interface BossDefinition {
   tutorialOnly?: true;
 }
 
+export interface DeploymentPiece { type: UnitType; square: number }
+
 export interface CreateOptions {
+  /** Optional switch for deterministic balance controls. */
+  shadowPawns?: boolean;
+  deployment?: DeploymentPiece[];
+  formation?: string[];
   boss?: HuntBossId;
   difficulty?: Difficulty;
   mode?: Exclude<Mode, 'tutorial'>;
@@ -115,7 +125,7 @@ export interface CreateOptions {
 }
 
 export interface GameEvent {
-  type: 'move' | 'attack' | 'damage' | 'death' | 'shield' | 'heal' | 'card' | 'boss-card'
+  type: 'eclipse' | 'move' | 'attack' | 'damage' | 'death' | 'shield' | 'heal' | 'card' | 'boss-card'
     | 'blocked' | 'fire' | 'promote' | 'round' | 'victory' | 'defeat' | 'camp' | 'transfer' | 'consent';
   unitId?: string;
   from?: number;
@@ -144,6 +154,12 @@ export interface SecretState {
 }
 
 export interface GameState {
+  /** Squares occupied until the next boss reply. Older encounters omit this field. */
+  shadowPawns?: number[];
+  /** Original purchased army and home squares, retained through movement and promotion. */
+  deployment?: DeploymentPiece[];
+  /** Home slots chosen for this hunt. Older saves and campaigns use the classic army. */
+  formation?: string[];
   version: typeof RULES_VERSION;
   revision: number;
   mode: Mode;

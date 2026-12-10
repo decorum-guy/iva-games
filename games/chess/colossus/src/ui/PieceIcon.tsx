@@ -81,6 +81,12 @@ const bossGlyphs: Record<BossId, ReactNode> = {
     <path d="M33 52v26M41 52v26M50 52v26M59 52v26M67 52v26" className="boss-inlay"/>
     <path d="M39 46h22" className="boss-eye"/><circle cx="24" cy="48" r="2" className="boss-core"/><circle cx="76" cy="48" r="2" className="boss-core"/>
   </>,
+  pulsar: <>
+    <path d="m8 18 21 9 2 17 10 5-12 9-9-18ZM92 18 71 27l-2 17-10 5 12 9 9-18ZM20 68l17 4 13 19 13-19 17-4-10 17-20 12-20-12Z" className="boss-facet"/>
+    <path d="m50 6 5 13-5 12-5-12ZM27 62l-8 7m54-7 8 7" className="boss-inlay"/>
+    <path d="m50 28 15 21-15 24-15-24Z" className="boss-core"/>
+    <ellipse cx="50" cy="50" rx="39" ry="12" transform="rotate(-32 50 50)" className="boss-inlay"/>
+  </>,
   sentinel: <>
     <path d="M37 74h10v17H32ZM53 74h10l5 17H53Z" className="boss-recess"/>
     <path d="M32 32h36l-4 42-14 9-14-9Z" className="boss-wood"/>

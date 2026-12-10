@@ -20,16 +20,10 @@ async function request(
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok)
-    throw new Error(
-      response.status === 409
-        ? "conflict"
-        : response.status === 404
-          ? "missing"
-          : response.status === 401
-            ? "session"
-            : "network",
-    );
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(typeof data.error === 'string' ? data.error : 'network');
+  }
   return response.json();
 }
 export const createRoom = (token: string, name = "") =>

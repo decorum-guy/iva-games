@@ -119,7 +119,9 @@ export class DistrictAudioCursor {
 }
 
 const clamp = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-export const districtAudioUrl = (cue: string) => `/assets/district/audio/${cue}.wav`;
+const reviewedActionCues = new Set(['house', 'road', 'upgrade', 'roll', 'trade', 'turn', 'offer']);
+export const districtAudioUrl = (cue: string) =>
+  `/assets/district/audio/${reviewedActionCues.has(cue) ? 'actions-v2/' : ''}${cue}.wav`;
 
 /** At most one effect and one news clip can play together; no looping or catch-up. */
 class DistrictAudioPlayer {

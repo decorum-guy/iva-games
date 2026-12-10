@@ -21,7 +21,7 @@ async function cell(page: Page, square: string) {
 async function confirm(page: Page) {
   await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
 }
-test("AI hand is revealed only when the player asks", async ({ page }, info) => {
+test("the opposing hand stays private while the starting deck is public", async ({ page }) => {
   const state = createInitialState(81);
   await page.addInitScript(saved => {
     localStorage.setItem("iva.wildcard.preferences.v1", JSON.stringify({ lang: "ru", view: "2d", volume: 0, level: 10 }));
@@ -29,14 +29,11 @@ test("AI hand is revealed only when the player asks", async ({ page }, info) => 
   }, state);
   await page.goto("/");
   await page.getByRole("button", { name: "Продолжить", exact: true }).click();
-  const reveal = page.getByRole("group", { name: "Рука ИИ" });
-  await expect(reveal).toHaveCount(0);
-  await page.getByRole("button", { name: "Показать карты ИИ" }).click();
-  await expect(reveal).toBeVisible();
-  await expect(reveal.locator("span")).toHaveCount(state.hands.black.length);
-  await page.screenshot({ path: info.outputPath("ai-hand-assist.png"), scale: "css" });
-  await page.getByRole("button", { name: "Скрыть карты ИИ" }).click();
-  await expect(reveal).toHaveCount(0);
+  await expect(page.locator(".enemy-cards")).toHaveAttribute("aria-label", "Карт соперника: 3");
+  await expect(page.locator(".enemy-cards button, .enemy-cards [title]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Состав колоды" }).click();
+  const deck = page.getByRole("dialog");
+  await expect(deck.getByRole("listitem").filter({ hasText: "Криостаз" })).toContainText("×3");
 });
 test("new game, legal move, bot, reload, RU/EN and protected replacement", async ({
   page,
