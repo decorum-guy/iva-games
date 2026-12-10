@@ -97,7 +97,7 @@ const base = kind === 'chess' ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4310
 const registry = JSON.parse(readFileSync('/app/game-registry.json', 'utf8'));
 const chess = registry.games.filter(game => game.chess);
 // Explicit transports: adding a registry entry never implies a legacy cookie API.
-const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike']);
+const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike']);
 const marker = '/data/ci-persistence.json';
 const persisted = phase === 'restored' ? JSON.parse(readFileSync(marker, 'utf8')) : null;
 let colossusRoom = null;

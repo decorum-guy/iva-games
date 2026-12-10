@@ -1,4 +1,4 @@
-export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal' | 'veil' | 'synchro' | 'paradox' | 'umbra' | 'two-faced' | 'doubles' | 'borrowed-strike';
+export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal' | 'echo' | 'veil' | 'synchro' | 'paradox' | 'umbra' | 'two-faced' | 'doubles' | 'borrowed-strike';
 export type Side = 'white' | 'black';
 
 /** The server owns the private state. Only view() may cross the HTTP boundary. */
