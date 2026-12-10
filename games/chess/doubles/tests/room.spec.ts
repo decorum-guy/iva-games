@@ -107,7 +107,13 @@ test('two guests share the open deal, pay both losses once, restore their seats 
     let polls = 0
     await white.route(pollUrl, async route => {
       if (++polls > 1) return route.continue()
-      const old = await route.fetch()
+      const headers = { ...route.request().headers() }
+      // This intercepted poll needs the full old snapshot, even if the current
+      // browser already has an ETag for it and would normally receive 304.
+      delete headers['if-none-match']
+      delete headers['if-modified-since']
+      const old = await route.fetch({ headers })
+      expect(old.status()).toBe(200)
       expect((await old.json()).state).toEqual(state)
       received()
       await delay
