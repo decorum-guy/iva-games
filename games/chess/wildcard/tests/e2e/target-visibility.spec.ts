@@ -211,11 +211,9 @@ for (const mode of ["2d", "3d"] as const) {
     await button(page, "Обучение").click();
     await page.getByRole("button", { name: /Карантин/ }).click();
     for (const s of ["b4", "c3", "d5"]) await cell(page, s).click();
-    await button(page, "Подтвердить").click();
     await button(page, "Дальше").click();
     await page.getByRole("button", { name: /Задний ход/ }).click();
     for (const s of ["c4", "d3"]) await cell(page, s).click();
-    await button(page, "Подтвердить").click();
     await button(page, "Дальше").click();
     await view(page, mode);
     const before = await shot(page, mode);
@@ -232,8 +230,7 @@ for (const mode of ["2d", "3d"] as const) {
     ).toBeLessThan(5);
     await page.getByRole("button", { name: /Криостаз/ }).click();
     await click(page, "a6", mode);
-    await expect(button(page, "Подтвердить")).toBeVisible();
-    await button(page, "Подтвердить").click();
+    await expect(button(page, "Подтвердить")).toHaveCount(0);
     await expect(button(page, "Дальше")).toBeVisible();
   });
   test(`${mode}: quiet moves and occupied captures remain visible on light and dark cells`, async ({

@@ -100,16 +100,13 @@ test("all seven card lessons commit real legal actions and preserve an ordinary 
   await cell(page, "b4");
   await cell(page, "c3");
   await cell(page, "d5");
-  await confirm(page);
   await page.getByRole("button", { name: "Дальше", exact: true }).click();
   await page.getByRole("button", { name: /Задний ход/ }).click();
   await cell(page, "c4");
   await cell(page, "d3");
-  await confirm(page);
   await page.getByRole("button", { name: "Дальше", exact: true }).click();
   await page.getByRole("button", { name: /Криостаз/ }).click();
   await cell(page, "a6");
-  await confirm(page);
   await page.getByRole("button", { name: "Дальше", exact: true }).click();
   await page.getByRole("button", { name: /Ледниковый фронт/ }).click();
   await cell(page, "c3");
