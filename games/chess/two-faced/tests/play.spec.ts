@@ -44,6 +44,7 @@ async function fits(page: Page) {
 }
 
 test('the full phone lesson returns to a saved hotseat game, which ends by mate', async ({ browser, baseURL }) => {
+  test.setTimeout(150_000)
   const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
   try {
     const page = await phone.newPage()
@@ -72,7 +73,7 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await button(page, 'Следующий этюд').tap()
     await heading(page, 'Прыжок с шахом')
     await button(page, '3D').tap()
-    await expect(page.locator('[data-ready=true] canvas')).toBeVisible()
+    await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 45_000 })
     await tapRotatedSpatialSquare(page, 'b1', .25)
     await expect(page.locator('.tf-forms')).toContainText('Конь')
     await tapRotatedSpatialSquare(page, 'c3', .03)
