@@ -62,7 +62,7 @@ const errors: Partial<Record<OnlineErrorCode, readonly [string, string]>> = {
   roomMissing: ['Комната не найдена или уже удалена.', 'This room was not found or has been deleted.'],
   roomFull: ['Оба места заняты. Попросите друга создать новую комнату.', 'Both seats are taken. Ask your friend to create a new room.'],
   sameGuest: ['Вы уже заняли место в этой комнате. Приглашение нужно открыть на устройстве друга.', 'You already have a seat in this room. Open the invitation on your friend’s device.'],
-  inviteInvalid: ['Приглашение уже использовано или заменено. Попросите новую ссылку.', 'This invitation was used or replaced. Ask for a new link.'],
+  inviteInvalid: ['Эта ссылка недействительна. Попросите новое приглашение.', 'This invitation is invalid. Ask for a new link.'],
   notYourSeat: ['В этом браузере место в комнате не занято. Откройте приглашение друга.', 'This browser has no seat in the room. Open your friend’s invitation.'],
   replaced: [ru.replaced, en.replaced],
   notReady: ['Дождитесь готовности обоих игроков.', 'Wait until both players are ready.'],

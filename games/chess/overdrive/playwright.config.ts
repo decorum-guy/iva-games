@@ -11,7 +11,7 @@ const prebuilt = process.env.OVERDRIVE_E2E_PREBUILT === '1'
 const chromiumLaunch = { args: ['--mute-audio'], ...(process.env.OVERDRIVE_CHROMIUM_PATH ? { executablePath: process.env.OVERDRIVE_CHROMIUM_PATH } : {}) }
 
 export default defineConfig({
-  testDir: `${gameRoot}/tests/e2e`, testMatch: ['overdrive.spec.ts', 'tutorial.spec.ts'],
+  testDir: `${gameRoot}/tests/e2e`, testMatch: ['overdrive.spec.ts', 'tutorial.spec.ts', 'visibility.spec.ts'],
   fullyParallel: true, workers: 2, timeout: 90_000, retries: 0,
   outputDir: `${repository}/.qa/overdrive-playwright`,
   use: { baseURL: origin, headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure' },

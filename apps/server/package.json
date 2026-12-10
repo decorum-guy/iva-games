@@ -17,6 +17,19 @@
     "better-sqlite3": "13.2.0",
     "ws": "8.23.0",
     "@chess-2/colossus": "1.0.0",
-    "@iva-games/game-registry": "0.1.0"
+    "@iva-games/game-registry": "0.1.0",
+    "@chess-2/wildcard": "1.0.0",
+    "@chess-2/chorus": "1.0.0",
+    "@chess-2/chimera": "1.0.0",
+    "@chess-2/signal": "1.0.0",
+    "@chess-2/echo": "1.0.0",
+    "@chess-2/veil": "1.0.0",
+    "@chess-2/synchro": "1.0.0",
+    "@chess-2/paradox": "1.0.0",
+    "@chess-2/umbra": "1.0.0",
+    "@iva-games/chess-match": "1.0.0",
+    "@chess-2/two-faced": "1.0.0",
+    "@chess-2/doubles": "1.0.0",
+    "@chess-2/borrowed-strike": "1.0.0"
   }
 }

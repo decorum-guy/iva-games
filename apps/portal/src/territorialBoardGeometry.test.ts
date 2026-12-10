@@ -56,12 +56,14 @@ describe('territorial board road hit geometry', () => {
     };
     // The old endpoint-to-endpoint midpoint really lands inside the roof, even without touch padding.
     expect(insideHouse((a.x + b.x) / 2, (a.y + b.y) / 2)).toBe(true);
-    const line = roadHitLine(a, b, unit, undefined, level);
-    const x = (line.x1 + line.x2) / 2, y = (line.y1 + line.y2) / 2;
-    expect(insideHouse(x, y)).toBe(false);
-    expect(Math.hypot(x - a.x, y - a.y)).toBeGreaterThan(7 * unit);
-    expect(Math.hypot(x - b.x, y - b.y)).toBeGreaterThan(7 * unit);
-    expect(x).toBe(a.x);
-    expect(line.y2).toBeGreaterThan(line.y1);
+    for (const siteRadius of [7, 8.5, 10]) {
+      const line = roadHitLine(a, b, unit, siteRadius, undefined, level);
+      const x = (line.x1 + line.x2) / 2, y = (line.y1 + line.y2) / 2;
+      expect(insideHouse(x, y)).toBe(false);
+      expect(Math.hypot(line.x1 - a.x, line.y1 - a.y)).toBeGreaterThan(siteRadius * unit);
+      expect(Math.hypot(x - b.x, y - b.y)).toBeGreaterThan(siteRadius * unit);
+      expect(x).toBe(a.x);
+      expect(line.y2).toBeGreaterThan(line.y1);
+    }
   });
 });

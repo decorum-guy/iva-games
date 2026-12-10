@@ -92,7 +92,7 @@ function NewsArticle({ item, view, lang, selectedId, onSelect, onShowCouponRoute
       <button type="button" className="tn-area" onClick={() => onShowCouponRoutes?.(coupon.id)}>{ru ? 'Показать подходящие дороги' : 'Show eligible roads'}</button>
     </div>)}
     {area && <button type="button" className="tn-area" aria-pressed={selected} onClick={() => onSelect(selected ? null : item.messageId)}>
-      {selected ? (ru ? 'Скрыть рамку' : 'Hide outline') : (ru ? 'Показать на карте' : 'Show on map')}
+      {selected ? (ru ? 'Скрыть рамку выделения' : 'Hide selection outline') : (ru ? 'Показать на карте' : 'Show on map')}
     </button>}
   </article>;
 }
@@ -147,7 +147,7 @@ export function TerritorialNews(props: NewsProps) {
   function read(id: string) { setArticleId(id); setMode('latest'); }
   return <section className="territorial-news" aria-label={ru ? 'Новости района' : 'District news'}>
     <header className="tn-header">
-      <button ref={opener} type="button" className="tn-open" onClick={() => open('latest')} aria-expanded={visible && mode !== 'journal'} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>
+      <button ref={opener} type="button" className="tn-open" onClick={() => open(latest ? 'latest' : 'journal')} aria-expanded={visible && (mode !== 'journal' || !latest)} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 4h15v16H5a2 2 0 0 1-2-2V8h2m0-4v14m3-10h9m-9 4h3m3 0h3m-9 4h9"/></svg>
         <strong>{ru ? 'Новости' : 'News'}</strong>{view.threats.length > 0 && <span className="tn-count">{view.threats.length}</span>}
       </button>
@@ -159,7 +159,9 @@ export function TerritorialNews(props: NewsProps) {
       <div className="tn-issue-label"><div><strong>{mode === 'journal' ? (ru ? 'Журнал новостей' : 'News journal') :
         level === 'urgent' ? (ru ? 'Срочно' : 'Urgent') : level === 'warning' ? (ru ? 'Внимание' : 'Attention') : (ru ? 'Новости района' : 'District news')}</strong>
         {mode !== 'journal' && ordered[0] && <span>{ru ? 'Круг ' : 'Round '}{ordered[0].round}</span>}</div>
-        <button type="button" onClick={close} aria-label={ru ? 'Свернуть новости' : 'Dismiss news'} className="tn-close-only"><span aria-hidden="true">×</span></button>
+        <button type="button" onClick={close} aria-label={ru ? 'Свернуть новости' : 'Dismiss news'} className="tn-close-only">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+        </button>
       </div>
       <div className="tn-issue-cards" tabIndex={0} aria-label={ru ? 'Текст новостей, можно прокрутить' : 'Scrollable news text'}
         onKeyDown={event => {

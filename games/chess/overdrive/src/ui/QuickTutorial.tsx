@@ -9,6 +9,7 @@ import { sceneTiming, type BoardMotion } from './motion'
 import type { OverdriveAudio } from './audio'
 import { quickLessonText } from './quickLessonText'
 import './quick-tutorial.css'
+import { boardTargetKinds } from './boardMarkers'
 
 type Status = 'ready' | 'showing' | 'opponent' | 'review' | 'complete'
 type Frame =
@@ -50,7 +51,6 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
   const attemptReady = ready && edgeAttempt && mode === step.expected.mode && selected === step.expected.pieceId
   const expectedSquare = destination(step.expected, step.state)
   const targets = expectedReady ? [expectedSquare] : []
-  const preview = ready ? commands.filter(action => !practice || action.type === 'ability').map(action => destination(action, state)) : []
   const basics = frame.track === 'quick' && frame.index < BASIC_LESSON_COUNT
   const formLesson = practice ? frame.practiceMode !== 'impulse' : ['activate', 'free', 'expire'].includes(step.id)
   const remaining = form?.remainingTurns ?? (ready && step.expected.mode === 'activate' ? 3 : 0)
@@ -162,7 +162,8 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
           <Capacitors energy={state.energy[chargeOwner]} bank={bank} language={language}/>
         </div>
         <div className="od-quick-board-space">
-          <Board2D state={state} selected={selected} targets={targets} previewTargets={preview} focusSquares={focusSquares}
+          <Board2D state={state} selected={selected} targets={targets} targetKinds={boardTargetKinds(state, expectedReady ? [step.expected] : [])} focusSquares={focusSquares}
+            lessonTarget={ready ? expectedSquare : undefined}
             onSquare={onSquare} flipped={false} language={language} motion={motion} reduced={reduced}/>
         </div>
         {formLesson && <div className="od-quick-timer" data-remaining={remaining} aria-label={tr(language, 'Форсаж: ' + remaining + ' своих ходов', 'Overdrive: ' + remaining + ' own turns')}>

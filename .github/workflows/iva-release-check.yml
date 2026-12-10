@@ -243,6 +243,16 @@ jobs:
             if [[ "$status" == 0 ]]; then
               if grep -Fxq "DEPLOYED $RELEASE_SHA" "$config/outcome" ||
                  grep -Fxq 'UNCHANGED release already current' "$config/outcome"; then
+                # Expose only the validated receipt, never the SSH output or
+                # credentials. Public job annotations remain reviewable when
+                # GitHub requires a login for the complete step logs.
+                if grep -Fxq "DEPLOYED $RELEASE_SHA" "$config/outcome"; then
+                  printf '::notice title=Iva Games deployment receipt::DEPLOYED %s\n' "$RELEASE_SHA"
+                  printf 'DEPLOYED `%s`\n' "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  printf '::notice title=Iva Games deployment receipt::UNCHANGED release already current (%s)\n' "$RELEASE_SHA"
+                  printf 'UNCHANGED release already current: `%s`\n' "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+                fi
                 # UNCHANGED permits a retry of the public check; it alone is
                 # not a claim of first delivery or completed initial activation.
                 echo 'check_catalogue=true' >> "$GITHUB_OUTPUT"

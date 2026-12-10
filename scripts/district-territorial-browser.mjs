@@ -293,7 +293,13 @@ async function newsFixtures(clients, pages, guest) {
       for (const page of pages) {
         const card = page.locator('[data-news-id="' + id + '"]');
         if (!(await card.count())) {
-          await page.locator('.tn-journal-open').click();
+          const journal = page.locator('.tn-journal-open');
+          if (await journal.isVisible()) {
+            await journal.click();
+          } else {
+            await page.locator('.tn-open').click();
+            await page.locator('.tn-issue').getByRole('button', { name: 'News journal', exact: true }).click();
+          }
           await page.locator('.tn-journal-group').getByRole('button').filter({ hasText: msg.headline.en }).last().click();
         }
         await expect(card).toBeVisible();
@@ -604,7 +610,7 @@ try {
         if (give && take) {
           await page.reload();
           if (await page.getByRole('button', { name: 'Dismiss news', exact: true }).isVisible()) await page.getByRole('button', { name: 'Dismiss news', exact: true }).click();
-          await page.getByRole('button', { name: 'Offer a trade', exact: true }).click();
+          await page.getByRole('button', { name: 'With players', exact: true }).click();
           const geometry = async p => p.locator('.tb-surface').evaluate(el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,scrollY:window.scrollY}; });
           await Promise.all(pages.map(p => p.evaluate(() => document.fonts.ready)));
           const headerLayout=async p=>p.evaluate(()=>Object.fromEntries(['.territory-top','.territory-phase','.territory-phase-heading','.territory-phase p','.territory-phase>small','.territory-roll','.territory-roll-copy','.territory-roll-copy>strong','.territory-roll-copy>small','.territory-roll-income'].map(selector=>{const el=document.querySelector(selector);const r=el?.getBoundingClientRect();return[selector,{text:el?.textContent,display:el?getComputedStyle(el).display:null,y:r?.y,height:r?.height,width:r?.width}]})));

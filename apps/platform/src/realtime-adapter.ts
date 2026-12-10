@@ -58,9 +58,11 @@ export function createForpostRegistration(options: AdapterOptions) {
     ...forpostUnavailable(), status: 'available', normalizeSettings,
     resolveRoomVersion: (rules, content) => rules === 'forpost-0.1' && content === 'forpost-content-1'
       ? { normalizeSettings, botVersion: 'forpost-bot-0.1' } : undefined,
-    validateStart(participants, settings) {
+    validateRoom(settings, capacity, participants) {
       const normalized = normalizeSettings(settings), size = Number(normalized.teamSize);
-      if (participants.length !== size * 2 || !participants.some(p => p.controller.kind === 'human')) throw new SessionError('PLAYER_COUNT', 'Заполните обе команды: по одному, два или три участника', 409);
+      if (capacity !== size * 2) throw new SessionError('PLAYER_COUNT', 'Выберите две равные команды', 400);
+      if (!participants) return;
+      if (participants.length !== capacity || !participants.some(p => p.controller.kind === 'human')) throw new SessionError('PLAYER_COUNT', 'Заполните обе команды: по одному, два или три участника', 409);
       const loadouts = normalized.loadouts as Record<string, {team: string}>;
       const a = participants.filter(p => (loadouts[p.participantId]?.team ?? (p.seatIndex % 2 === 0 ? 'A' : 'B')) === 'A').length;
       if (a !== size) throw new SessionError('TEAM_SIZE', 'В командах должно быть поровну участников', 409);

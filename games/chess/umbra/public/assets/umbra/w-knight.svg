@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
+<defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
+<stop stop-color="#fff8df"/><stop offset=".44" stop-color="#e7dab6"/><stop offset="1" stop-color="#b6ad92"/>
+</linearGradient><clipPath id="cut"><path d="M23 75 C25 65 34 58 43 51 Q49 45 47 39 L37 44 L32 48 Q29 49 25 46 L15 41 Q13 39 16 35 L27 23 L33 14 L41 12 L42 5 L50 12 L58 7 L61 16 C77 25 81 47 75 67 L72 75 Z"/></clipPath></defs>
+<g stroke-linejoin="round" stroke-linecap="round"><path d="M23 75 C25 65 34 58 43 51 Q49 45 47 39 L37 44 L32 48 Q29 49 25 46 L15 41 Q13 39 16 35 L27 23 L33 14 L41 12 L42 5 L50 12 L58 7 L61 16 C77 25 81 47 75 67 L72 75 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
+<path d="M27 71 H69 L69 76 L74 78 L74 82 H80 V89 H16 V82 H22 V78 L27 76 Z" fill="none" stroke="#fffae7" stroke-width="7"/>
+<path d="M23 75 C25 65 34 58 43 51 Q49 45 47 39 L37 44 L32 48 Q29 49 25 46 L15 41 Q13 39 16 35 L27 23 L33 14 L41 12 L42 5 L50 12 L58 7 L61 16 C77 25 81 47 75 67 L72 75 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
+<path d="M27 71 H69 L69 76 L74 78 L74 82 H80 V89 H16 V82 H22 V78 L27 76 Z" fill="url(#enamel)" stroke="#182431" stroke-width="3.4"/>
+<g clip-path="url(#cut)"><path d="M22 73 Q42 60 47 49 T74 26" stroke="#b1a68d" opacity=".6" stroke-width="2.5" fill="none"/></g>
+<path d="M59 19 Q70 26 72 40 M65 30 Q70 42 68 50" fill="none" stroke="#665d50" stroke-width="2.45"/>
+<path d="M24 37 L20 39" fill="none" stroke="#665d50" stroke-width="2.45"/>
+<path d="M48 38 Q56 34 57 29" fill="none" stroke="#665d50" stroke-width="2.45"/>
+<path d="M37 24 L42 22 L39 26 Z" fill="none" stroke="#665d50" stroke-width="2.45"/>
+<path d="M25 80 H71" fill="none" stroke="#182431" stroke-width="4"/>
+<path d="M25 80 H71" fill="none" stroke="#c7ac75" stroke-width="2.15"/></g></svg>

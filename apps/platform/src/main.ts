@@ -1,4 +1,8 @@
+import { createTestBenchRegistration } from '@iva-games/test-bench/runtime';
 import { createDistrictRegistration } from '@iva-games/district/runtime';
+import { createShiftRegistration } from '@iva-games/shift/runtime';
+import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
+import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createForpostRegistration, forpostUnavailable } from './realtime-adapter.js';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
@@ -14,8 +18,13 @@ const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabase
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
 const realtime = config.realtime ? createForpostRegistration(config.realtime) : undefined;
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab, district, realtime?.registration ?? forpostUnavailable()] });
-await platform.ready;
+const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath });
+const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url) });
+const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite') });
+// Keep the Practice Table runtime for stored matches and isolated development.
+const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, realtime?.registration ?? forpostUnavailable()] });
+await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
   portalOrigin: config.publicOrigin, timeoutMs: 10_000,
@@ -26,7 +35,9 @@ const telegram = config.telegram && telegramTransport ? new TelegramService({
   proofEncryptionKey: config.telegram.proofEncryptionKey, transport: telegramTransport, sendTimeoutMs: 10_000,
 }) : undefined;
 if (telegram) platform.setInvitationDelivery(invitationId => telegram.enqueueInvitation(invitationId));
-const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth) : undefined;
+const authTransport = config.telegramAuth?.botToken ? createTelegramTransport({ botToken: config.telegramAuth.botToken,
+  proxyUrl: config.telegramAuth.proxyUrl, portalOrigin: config.publicOrigin }) : undefined;
+const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth, Date.now, authTransport) : undefined;
 const server = createPlatformHttpServer(platform, {
   publicOrigin: config.publicOrigin, allowedOrigins: config.allowedOrigins,
   trustedProxyIps: config.trustedProxyIps,
@@ -51,6 +62,7 @@ server.listen(config.port, config.host, () => {
   console.info(`Iva Games platform listening on ${config.host}:${config.port}`);
   if (config.mailMode === 'file') console.info('Development file mailbox active. No email is sent.');
   console.info(telegram ? 'Telegram outbox enabled with an explicit proxy.' : 'Telegram integration is not configured.');
+  if (authTransport) console.info('Telegram login-code delivery enabled with an explicit proxy.');
   runWorkers();
 });
 let stopping = false;
@@ -69,7 +81,8 @@ const stop = (): void => {
     // Accepted HTTP handlers can start adapter work while they drain. Only now
     // is the runtime-work set stable; a response timeout is not cancellation.
     await Promise.all([platform.settle(), telegramWork]);
-    telegramTransport?.close(); platform.close(); lab.close(); district.close();
+    await testBench.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); shift.close(); hotel.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
   }, () => {

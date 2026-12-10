@@ -15,6 +15,7 @@ export interface User extends PublicPlayer {
   email: string;
   emailVerified: boolean;
   telegramVerified?: true;
+  guestRoomId?: string;
 }
 export interface Session {
   user: User | null;
@@ -48,6 +49,7 @@ export interface Member {
   playerId: string | null;
   handle: string;
   displayName: string;
+  guest?: true;
   avatar?: AvatarChoice;
   avatarVersion?: string;
   seatIndex: number;
@@ -89,6 +91,7 @@ export interface Room {
     queuePosition?: number;
     reservationExpiresAt?: number;
   };
+  startError?: "GAME_BUSY";
 }
 export type InvitationStatus =
   | "pending"

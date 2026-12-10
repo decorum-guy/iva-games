@@ -36,7 +36,7 @@ export function ray(from: number, direction: readonly number[], maximum = 8): nu
 }
 export const knightSquares = (from: number) => KNIGHT_OFFSETS.map(([x, y]) => shift(from, x, y)).filter((v): v is number => v !== null);
 export const unitAt = (state: Pick<GameState, 'units'>, square: number): Unit | undefined => state.units.find(u => u.hp > 0 && u.square === square);
-export const isFree = (state: Pick<GameState, 'units' | 'boss'>, square: number, excludingId?: string) => isSquare(square) && !bossCells(state.boss).includes(square) && !state.units.some(u => u.hp > 0 && u.square === square && u.id !== excludingId);
+export const isFree = (state: Pick<GameState, 'units' | 'boss' | 'shadowPawns'>, square: number, excludingId?: string) => isSquare(square) && !state.shadowPawns?.includes(square) && !bossCells(state.boss).includes(square) && !state.units.some(u => u.hp > 0 && u.square === square && u.id !== excludingId);
 export function frontRays(boss: Pick<Boss, 'id' | 'anchor'>, direction: readonly number[]): number[][] {
   const cells = bossCells(boss);
   return cells.filter(s => {

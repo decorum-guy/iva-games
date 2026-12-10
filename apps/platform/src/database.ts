@@ -95,6 +95,12 @@ export function openPlatformDatabase(path: string): Database.Database {
       outcome_json TEXT NOT NULL, accepted_at INTEGER NOT NULL, acknowledged_at INTEGER,
       PRIMARY KEY(game_id,match_id), UNIQUE(game_id,result_id)
     );
+    CREATE TABLE IF NOT EXISTS room_guest_links (
+      room_id TEXT PRIMARY KEY REFERENCES rooms(room_id), token TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS room_guests (
+      player_id TEXT PRIMARY KEY REFERENCES players(player_id), room_id TEXT NOT NULL REFERENCES rooms(room_id)
+    );
     CREATE TABLE IF NOT EXISTS player_avatar (
       player_id TEXT PRIMARY KEY REFERENCES players(player_id),
       avatar TEXT NOT NULL CHECK(avatar IN ('king','queen','rook','bishop','knight','pawn'))
@@ -118,6 +124,13 @@ export function openPlatformDatabase(path: string): Database.Database {
     );
     CREATE INDEX IF NOT EXISTS telegram_auth_expiry ON telegram_auth_attempts(expires_at);
     CREATE INDEX IF NOT EXISTS telegram_auth_recipient ON telegram_auth_attempts(bot_id,telegram_user_id,reply_at);
+    CREATE TABLE IF NOT EXISTS telegram_auth_chats (
+      bot_id TEXT NOT NULL, telegram_user_id TEXT NOT NULL, chat_id TEXT NOT NULL,
+      PRIMARY KEY (bot_id, telegram_user_id)
+    );
+    CREATE TABLE IF NOT EXISTS telegram_auth_devices (
+      token_hash TEXT PRIMARY KEY, bot_id TEXT NOT NULL, telegram_user_id TEXT NOT NULL, expires_at INTEGER NOT NULL
+    );
     -- A player's room-list cleanup never deletes rooms or other participants' history.
     CREATE TABLE IF NOT EXISTS room_list_hidden (
       player_id TEXT NOT NULL REFERENCES players(player_id),

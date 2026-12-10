@@ -1,48 +1,60 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows, Line, OrthographicCamera, useGLTF } from '@react-three/drei'
-import { Color, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { ContactShadows, Line, useGLTF } from '@react-three/drei'
+import { Color, Group, Mesh, MeshStandardMaterial, PMREMGenerator, Vector3 } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { isInCheck, PIECE_TYPES, type GameEvent, type GameState, type Piece, type PieceType, type Side } from '../core'
 import { fallAngles, planKingFall, rimPose, stepFall, type FallPlayback, type KingFall } from './finale'
 import { activationPulseAt, effectStrengthAt, motionTrails, piecePoseAt, progressAt, sceneTiming, squarePoint, type BoardMotion, type MotionTrail } from './motion'
+import type { BoardTargetKind } from './boardMarkers'
 
-const WHITE = new Color('#eef1eb'), BLUE = new Color('#245b86'), ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
+const ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
 const FRAME_WIDTH = 9.12
-const CAMERA_POSITION = new Vector3(1.2, 17, 8.4)
-const projectedWidth = FRAME_WIDTH * (CAMERA_POSITION.x + CAMERA_POSITION.z) / Math.hypot(CAMERA_POSITION.x, CAMERA_POSITION.z)
-const projectedHeight = projectedWidth * CAMERA_POSITION.y / CAMERA_POSITION.length() + .45
-const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.07,point.z] }
+const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.05,point.z] }
+function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) {
+  const frame = kind === 'selected' || kind === 'focus'
+  const perimeter = kind === 'capture' || kind === 'ability'
+  return <group position-y={.065}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]}>
+      {frame ? <ringGeometry args={[.53,.69,4,1,Math.PI / 4]}/>
+        : perimeter ? <ringGeometry args={[.315,.475,48]}/> : <circleGeometry args={[.24,32]}/>}
+      <meshBasicMaterial color="#142e40" toneMapped={false}/>
+    </mesh>
+    <mesh position-y={.003} rotation={[-Math.PI / 2, 0, 0]}>
+      {frame ? <ringGeometry args={[.575,.645,4,1,Math.PI / 4]}/>
+        : perimeter ? <ringGeometry args={[.355,.435,48]}/> : <circleGeometry args={[.155,32]}/>}
+      <meshBasicMaterial color={kind === 'capture' ? '#ffb788' : kind === 'ability' ? '#b7edff' : '#fff0bb'} toneMapped={false}/>
+    </mesh>
+  </group>
+}
 export interface Board3DProps {
   playback: FallPlayback | null; onArenaMounted(ready: boolean): void
   state: GameState; selected: string | null; targets: readonly string[]; focusSquares: readonly string[]
+  lastSquares?: readonly string[]
+  targetKinds?: Readonly<Record<string, BoardTargetKind>>
   onSquare(square: string): void; flipped: boolean; motion: BoardMotion | null; reduced: boolean
-}
-function ArenaCamera() {
-  const { width, height } = useThree(state => state.size)
-  // Keep the rotated frame in view on both wide and tall canvases.
-  const zoom = .97 * Math.min(width / projectedWidth, height / projectedHeight)
-  return <OrthographicCamera makeDefault position={CAMERA_POSITION} zoom={zoom} near={.1} far={70} onUpdate={camera=>camera.lookAt(0,0,0)} />
 }
 interface FigureProps { piece:Piece;selected:boolean;active:boolean;checked?:boolean;defeated?:boolean;motion:BoardMotion|null;reduced:boolean;onSquare:(s:string)=>void }
 function FigureBody({piece,modelType,selected,active,checked=false,defeated=false,motion,reduced}:FigureProps & {modelType:PieceType}) {
-  const loaded=useGLTF(`/assets/overdrive/models/${modelType}.glb`)
+  const loaded=useGLTF(chessArtUrl(`/assets/overdrive/models/${modelType}.glb`))
   const root=useRef<Group>(null)
   const {body,surfaces}=useMemo(()=>{
-    const clone=loaded.scene.clone(true)
+    const master=loaded.scene.getObjectByName((piece.side==='white'?'w_':'b_')+modelType)!
+    const clone=master.clone(true)
     const surfaces:{mesh:Mesh;material:MeshStandardMaterial;baseScale:Vector3}[]=[]
     clone.traverse(node=>{
       if(!(node instanceof Mesh)) return
       node.castShadow=true;node.receiveShadow=true
       const original=node.material as MeshStandardMaterial
       const material=original.clone()
-      if(material.name==='ceramic') material.color.copy(piece.side==='white'?WHITE:BLUE)
-      if(material.name==='aluminium' && piece.side==='black') material.color.set('#5b8097')
-      material.transparent=true
       node.material=material
       surfaces.push({mesh:node,material,baseScale:node.scale.clone()})
     })
     return {body:clone,surfaces}
-  },[loaded.scene,piece.side])
+  },[loaded.scene,piece.side,modelType])
   useEffect(()=>()=>{for(const surface of surfaces)surface.material.dispose()},[surfaces])
   useFrame(()=>{
     if(!root.current)return
@@ -59,12 +71,14 @@ function FigureBody({piece,modelType,selected,active,checked=false,defeated=fals
     const showDefeat=defeated&&(!timing||elapsed>=timing.result)
     for(const {mesh,material:m,baseScale} of surfaces){
       m.opacity=pose?.opacity??1
+      const fading=m.opacity<1
+      if(m.transparent!==fading){m.transparent=fading;m.needsUpdate=true}
       m.depthWrite=m.opacity>.98
       if(m.name==='power') {
         m.emissiveIntensity=(showDefeat?.03:powered?1.15:showCheck?.8:selected?.5:.10)+pulse*2
-        if(mesh.name==='power_collar')mesh.scale.copy(baseScale).multiplyScalar(reduced?1:1+pulse*.35)
+        if(mesh.name.endsWith('power_collar'))mesh.scale.copy(baseScale).multiplyScalar(reduced?1:1+pulse*.35)
       }
-      if(m.name==='ceramic'){
+      if(m.name.startsWith('ceramic_')){
         m.emissive.copy(selected||powered||showCheck||pulse>0?ORANGE:BLACK)
         m.emissiveIntensity=(showCheck?.14:selected?.09:powered?.045:0)+pulse*.16
       }
@@ -90,10 +104,10 @@ function Figure(props:FigureProps & {fall:KingFall|null;playback:FallPlayback|nu
     const elapsed=motion?performance.now()-motion.startedAt:0
     const pose=motion?piecePoseAt(motion,piece.id,elapsed,reduced):null
     const point=pose??{...squarePoint(piece.square),lift:0,scale:1,visible:true,presentationType:piece.type}
-    group.current.position.set(point.x,.07+point.lift,point.z)
+    group.current.position.set(point.x,.05+point.lift,point.z)
     group.current.scale.setScalar(point.scale)
     group.current.visible=point.visible
-    if(facing.current)facing.current.rotation.y=point.presentationType==='knight'?(piece.side==='white'?Math.PI/4:-3*Math.PI/4):0
+    if(facing.current)facing.current.rotation.y=point.presentationType==='knight'&&piece.side==='black'?Math.PI:0
     if(!tip.current)return
     if(!fall){
       if(lastAngle.current!==null){
@@ -109,7 +123,7 @@ function Figure(props:FigureProps & {fall:KingFall|null;playback:FallPlayback|nu
     const angles=fallAngles(fall,frame)
     const angle=king?angles.king:angles.neighbour
     if(lastAngle.current===angle)return
-    const offset=rimPose(fall.dx,fall.dz,fall.rim,angle,king?.02*Math.min(1,angle/.08):0)
+    const offset=rimPose(fall.dx,fall.dz,fall.rim,angle,0,king?fall.foot:undefined)
     tip.current.position.set(offset.x,offset.y,offset.z)
     tip.current.quaternion.setFromAxisAngle(axis,angle)
     lastAngle.current=angle
@@ -203,31 +217,26 @@ function Arena(props:Board3DProps) {
       canvas.removeEventListener('webglcontextrestored',restored)
     }
   },[gl,onArenaMounted])
-  useFrame(()=>{
+  useFrame(({invalidate})=>{
     if(fall&&playback&&!playback.settled&&!document.hidden)stepFall(playback,fall,performance.now())
+    if(!document.hidden && (props.motion || (fall && playback && !playback.settled)))invalidate()
   },-1)
-  const rotation=useRef<Group>(null)
-  const currentAngle=useRef(props.flipped?Math.PI:0)
-  useFrame((_,delta)=>{
-    currentAngle.current+=( (props.flipped?Math.PI:0)-currentAngle.current)*Math.min(1,delta*8)
-    if(rotation.current)rotation.current.rotation.y=props.reduced?(props.flipped?Math.PI:0):currentAngle.current
-  })
   const targets=new Set(props.targets),focus=new Set(props.focusSquares)
   const pieces=[...props.state.pieces,...(props.motion?.before.pieces.filter(piece=>!props.state.pieces.some(current=>current.id===piece.id))??[])]
   const checked=isInCheck(props.state,props.state.side)
-  return <group ref={rotation}>
+  return <group>
     <mesh position={[0,-.20,0]} receiveShadow castShadow><boxGeometry args={[FRAME_WIDTH,.30,FRAME_WIDTH]}/><meshStandardMaterial color="#8eacbb" metalness={.62} roughness={.29}/></mesh>
     <mesh position={[0,-.06,0]} receiveShadow><boxGeometry args={[8.25,.08,8.25]}/><meshStandardMaterial color="#17374b" metalness={.55} roughness={.38}/></mesh>
     {Array.from({length:64},(_,i)=>{
       const x=i%8,y=Math.floor(i/8),square=String.fromCharCode(97+x)+(y+1),p=xy(square)
       const chosen=props.state.pieces.find(q=>q.square===square)?.id===props.selected
       const kingInCheck=checked&&props.state.pieces.some(piece=>piece.square===square&&piece.side===props.state.side&&piece.type==='king')
-      const color=kingInCheck?'#cf3f39':chosen?'#c88753':(x+y)%2===0?'#456578':'#b4c7ce'
+      const color=kingInCheck?'#cf3f39':chosen?'#c88753':props.lastSquares?.includes(square)?'#b8a474':(x+y)%2===0?'#456578':'#b4c7ce'
       return <group key={square} position={[p[0],0,p[2]]}>
         <mesh receiveShadow onClick={e=>{e.stopPropagation();props.onSquare(square)}}><boxGeometry args={[.982,.10,.982]}/><meshStandardMaterial color={color} metalness={.25} roughness={.33}/></mesh>
-        {(targets.has(square)||focus.has(square))&&<mesh position={[0,.057,0]} rotation={[-Math.PI/2,0,0]}>
-          {targets.has(square)?<circleGeometry args={[.105,24]}/>:<ringGeometry args={[.37,.39,4,1,Math.PI/4]}/>}<meshBasicMaterial color={targets.has(square)?'#e95e25':'#f7cb8c'} transparent opacity={.9} depthWrite={false}/>
-        </mesh>}
+        {chosen && <TileMarker kind="selected"/>}
+        {!chosen && targets.has(square) && <TileMarker kind={props.targetKinds?.[square] ?? (props.state.pieces.some(piece=>piece.square===square) ? 'ability' : 'move')}/>}
+        {!chosen && !targets.has(square) && focus.has(square) && <TileMarker kind="focus"/>}
       </group>
     })}
     {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={`${x}/${z}`} position={[x*4.38,-.025,z*4.38]} rotation={[-Math.PI/2,0,0]}><cylinderGeometry args={[.09,.09,.03,6]}/><meshStandardMaterial color="#294960" metalness={.9} roughness={.21}/></mesh>))}
@@ -237,14 +246,32 @@ function Arena(props:Board3DProps) {
     <ActionEffect motion={props.motion} reduced={props.reduced}/>
   </group>
 }
+function WorkshopLighting() {
+  const {gl,scene}=useThree()
+  useLayoutEffect(()=>{
+    // This local studio gives cobalt glaze and polished steel distinct reflections.
+    const environment=new RoomEnvironment()
+    const generator=new PMREMGenerator(gl)
+    const target=generator.fromScene(environment)
+    scene.environment=target.texture
+    scene.environmentIntensity=.52
+    generator.dispose()
+    environment.dispose()
+    return ()=>{scene.environment=null;target.dispose()}
+  },[gl,scene])
+
+  return null
+}
+
 export default function Board3D(props:Board3DProps) {
-  return <Canvas shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <ArenaCamera/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
-    <directionalLight position={[-4,10,5]} intensity={3.1} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.04}/>
-    <directionalLight position={[6,4,-5]} intensity={1.9} color="#b8daee"/>
+  const [density, setDensity] = useState(1)
+  return <Canvas frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={density} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+    <BoardSampling onDensity={setDensity}/><WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
+    <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
+    <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>
   </Canvas>
 }
 
 // Promotion may need a model absent from a teaching position. Load its resource before the contact frame.
-for(const type of PIECE_TYPES)useGLTF.preload(`/assets/overdrive/models/${type}.glb`)
+for(const type of PIECE_TYPES)useGLTF.preload(chessArtUrl(`/assets/overdrive/models/${type}.glb`))
