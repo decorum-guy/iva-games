@@ -1,5 +1,11 @@
 # Iva Games — latest project direction
 
+## Приёмка графики и повторяющиеся ошибки
+
+Перед работой открой [журнал повторяющихся ошибок](docs/iva-games/RECURRING_ERRORS.md). Для шахмат сопоставь одну игровую позицию в 2D и 3D на обычном ноутбуке, Retina и телефоне. На полной расстановке и на занятой цели проверь все шесть фигур обеих армий, светлые и тёмные клетки, контуры, объём, тени и метку назначения. Смотри кадры в реальном размере интерфейса и фрагменты 1:1 при исходной плотности. Проверяй зерно, ступеньки пикселей и мерцание тонких деталей при движении. Запиши CSS-размер доски, фактический буфер WebGL и DPR. Проверь касание после разворота и основной игровой шаг на коротком экране. После исправления повтори исходную сцену на том же профиле и проверь финальную сборку. Для опубликованной игры отдельно пройди её публичную версию.
+
+При обнаружении знакомого дефекта дополни его запись новым проявлением, причиной, исправлением и проверенной ревизией. Это журнал всего проекта. Снимки, видео и трассы храни вне Git.
+
 ## Public infrastructure details — 1 December 2026
 
 The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.
