@@ -1,20 +1,60 @@
 # Iva Games — latest project direction
 
-## Тяга и Форпост: автономные исполнители до публичной версии — 28 ноября 2026
+## Приёмка графики и повторяющиеся ошибки
 
-Владелец запросил по одному запускающему промпту для двух отдельных чатов: [Тяга](prompts/IMPLEMENT_TYAGA.md) и [Форпост](prompts/IMPLEMENT_FORPOST.md). Переданный исполнителю промпт поручает полный цикл реализации, собственные ассеты, локальный запуск, реальную игру в браузере, проверку всех применимых состояний UI, исправления и повторные раунды приёмки, затем штатное слияние и один плановый публичный выпуск для просмотра владельцем. Обычные шаги уже порученного цикла не требуют нового разрешения.
+Перед работой открой [журнал повторяющихся ошибок](docs/iva-games/RECURRING_ERRORS.md). Для шахмат сопоставь одну игровую позицию в 2D и 3D на обычном ноутбуке, Retina и телефоне. На полной расстановке и на занятой цели проверь все шесть фигур обеих армий, светлые и тёмные клетки, контуры, объём, тени и метку назначения. Смотри кадры в реальном размере интерфейса и фрагменты 1:1 при исходной плотности. Проверяй зерно, ступеньки пикселей и мерцание тонких деталей при движении. Запиши CSS-размер доски, фактический буфер WebGL и DPR. Проверь касание после разворота и основной игровой шаг на коротком экране. После исправления повтори исходную сцену на том же профиле и проверь финальную сборку. Для опубликованной игры отдельно пройди её публичную версию.
 
-Каждая игра разрабатывается в своей ветке и отдельном worktree/clone. Каждый исполнитель интегрирует необходимые общие изменения в своей ветке, сохраняя чужую работу; первый принятый общий слой становится базой следующего выпуска. Обязательный третий чат интегратора не нужен. Соблюдай [EXECUTION_PROTOCOL](docs/game-design/EXECUTION_PROTOCOL.md): никакого force-push, принятия общего файла целиком через ours/theirs или конкурирующего ручного deploy.
+При обнаружении знакомого дефекта дополни его запись новым проявлением, причиной, исправлением и проверенной ревизией. Это журнал всего проекта. Снимки, видео и трассы храни вне Git.
 
-Приёмка владельцем следует после самостоятельного браузерного QA исполнителя. Финальная передача содержит фактическое число раундов, сборки, найденные и перепроверенные дефекты, реальный публичный URL и подтверждение доставки. Браузерная игра агента, автоматизация, физическое устройство, человеческая партия и прослушивание различаются честно. Не найденная модель, сложное слияние или необходимость общего runtime не являются основанием закончить работу. Реальные ограничения доступа не обходятся, а неподтверждённая публикация не называется выполненной.
+## Фигуры и камера шахматных игр
 
-## Самостоятельный дизайн каждой игры и полный цикл ассетов — 28 ноября 2026
+Для каждого нового варианта изготовь тематический набор из шести узнаваемых шахматных фигур и собственную доску. Проверь их силуэты, центр опоры, контакт с клеткой, три ракурса вокруг центра доски и реальное касание в игре. На главном экране и при входе в игру камера по умолчанию стоит ниже и чуть справа. Альтернативы — прямо и ещё правее. Проверь равный масштаб экранных осей и видимость обода и фигур после разворота. Требования к камере действуют и для опубликованных игр, и для новых. [Процесс моделирования и приёмки с рабочими исходниками](docs/iva-games/CHESS_SET_ART.md).
 
-Владелец закрепил это как часть УТП Iva Games: **каждая игра имеет полностью обособленный дизайн**. Собственными должны быть композиция экранов и HUD, типографика, формы и модели, материалы, палитра и свет, движения, эффекты, звук, обучение и презентация. Общие аккаунты, комнаты и технические библиотеки не задают одинаковую художественную систему игр. Перекраска одного набора панелей и моделей не выполняет это требование.
+## Обязательный фото-референс шахматных фигур
 
-Исполнитель ищет подходящие лицензированные 3D-модели, проверяет происхождение, адаптирует и интегрирует их. Если подходящей готовой модели нет, **создаёт собственную** доступными средствами и продолжает работу. Поиск, собственное моделирование, анимация, оптимизация, звук, интерфейс, онлайн, боты, обучение, исправления и приёмка входят в порученный полный цикл. Отсутствие модели и временные технические примитивы не являются основанием завершить работу или сократить финальный результат. Обычные шаги уже порученной реализации выполняются без повторного запроса «продолжать ли».
+Для каждой шахматной игры сначала создай встроенным ImageGen уникальный тематический фото-референс всех шести узнаваемых шахматных ролей. До моделирования сохрани оригинал в GitHub в папке игры и поставь на него ссылку из её README. Затем изготовь фигуры по этому изображению в локальном Blender. Сравни каждую экспортированную скульптуру с оригиналом при одинаковом масштабе и ракурсе. Исправляй геометрию и материалы и повторяй сравнение до близкого к оригиналу сходства каждой фигуры. Это относится также к переработке уже выпущенных наборов. [Порядок работы, хранения и приёмки](docs/iva-games/CHESS_SCULPTURE_REFERENCES.md).
 
-Прочитай [полный стандарт производства](docs/game-design/ART_PRODUCTION_STANDARD.md). Для выбранных «Тяги» и «Форпоста» подготовлен [проектный пакет](docs/game-design/README.md) с полными правилами, собственными художественными паспортами, картами, общей realtime-архитектурой и заданиями исполнителям. Сам пакет является документацией; кодирование запускается поручением реализовать игру. Сохраняй фактические ограничения доступа и действующие разрешения на выпуск; не называй готовым несуществующий результат. Принятые игры, их ассеты и сохранения не переписываются вне порученной задачи.
+## Доска и камера шахматных игр
+
+Изготовь для варианта собственную доску. Проверь центр опоры каждой фигуры, контакт с клеткой, три ракурса вокруг центра поля и реальное касание в игре. На главном экране и при входе в партию или урок используй среднюю высоту и вид чуть справа. Три высоты и три горизонтальных ракурса выбираются независимо. Сохраняй угол на разных экранах, а при смене ракурса плавно перемещай камеру вокруг центра поля. [Посадка, камера и проверка на доске](docs/iva-games/CHESS_SET_ART.md).
+
+## Public infrastructure details — 1 December 2026
+
+The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.
+
+Preserve the accepted release and existing access controls. Reading a private configuration does not authorize publishing its values. Ordinary file redaction does not erase old commits, PR references, other branches or third-party clones; report that limit accurately. See [the redaction record](docs/iva-games/PUBLIC_INFRASTRUCTURE_REDACTION_2026_12_01.md).
+
+## Shift and Test Bench — authorized completion and release, 29 November 2026
+
+The owner assigned this coordinator to complete **Shift** and **Test Bench** through rigorous game acceptance and the existing main/CI/deploy pipeline, with an intended 5–6 hour working window. Use real subagents; models/graphics are assigned to **GPT-6 Astra**. The coordinator also works directly and personally checks delegated results. Knock First belongs to another agent; do not resume the stopped historical Terra assignment or change the other unpublished games as part of this release.
+
+The owner subsequently clarified: **human playtests, physical-device/Safari checks and the owner's own review are deferred until later**. They are not prerequisites for these two releases. Preserve their original SPEC entries as follow-up requirements and record them as unrun; never label automated clients as humans or emulated viewports as physical devices. All feasible software, native-renderer/browser, gameplay, teaching, recovery, privacy, performance and integration checks still apply. A deadline does not turn a failing check into acceptance. Current work, exact revisions and evidence belong in [the two-game release journal](docs/iva-games/SHIFT_BENCH_RELEASE_2026_11_29.md).
+
+Обязательная проектная память о качестве: [решения владельца и уроки критической приёмки](docs/iva-games/GAME_QUALITY_LESSONS.md). Там сохранены работа с GPT‑6 Astra, последующая остановка Terra, реальные отклонённые результаты и требования к собственной проверке. Применяй эти уроки к новым играм; старые назначения агентов не возобновляются автоматически.
+
+## Knock First — owner rejected 3D, 28 November 2026
+
+Latest owner direction, 29 November: **Terra is explicitly stopped; do not resume her. The coordinator personally owns all remaining game acceptance.** Preserve the improved first-person hands as a starting point, but repair the limp/clawed left relaxed pose, oversized/high framing, floating wrist gadgets, clipping and motion. The hammer needs a forward-facing working head and a thinner handle with visible fingers in actual gameplay. Knock First is explicitly desktop-only: the shared registry device guard must run before creating a live controller/WebSocket/readiness/takeover. Keep the portal accessible on phones. The separate shared mouse sticker is advice, not a device restriction; follow [INPUT_RECOMMENDATIONS](docs/iva-games/INPUT_RECOMMENDATIONS.md). Every new actual-play defect must be fixed and replayed; passing a course or a rig test alone does not accept the whole game.
+
+The owner rejected the actual Terra screenshot of Knock First and explicitly assigned GPT-6.1 Terra to functional browser acceptance and **GPT-6 Astra (not 6.2)** to a substantial 3D/models/materials/lighting/animation rework. Read [the concrete art and integration contract](docs/iva-games/KNOCK_FIRST_3D_REWORK_2026_11_28.md). These are explicitly coordinated parallel assignments, not a second game implementation. Use isolated branches/worktrees and agree on renderer/input files before overlapping edits. Old asset counts, CPU rig checks and pre-rework functional observations do not accept the new visuals. Preserve rules, privacy, collisions, sound, saves and the current main release; Knock First is not accepted or released by these assignments alone.
+
+The owner subsequently liked the external operative/player model seen on the bot teammate. Preserve that visual design; its clipping, lighting and motion are not thereby accepted. First-person hands are a separate model. Fix clipping and animation discontinuities before cosmetic polish. Keep lesson guidance compact on the right and put skipping inside the released-pointer pause menu, not on the active mouse-look HUD.
+
+For visual audits of this and future games, the coordinator must personally inspect actual game frames and motion, compare them with named references from other games, and find defects beyond the owner's list. Check ordinary movement, stopping, turning, interaction and close geometry. An attractive isolated render, asset counts, rig assertions and a successful build cannot substitute for that review. Do not present visibly broken intermediate demonstrations as a finished improvement.
+
+## Chess menus — shared player journey, 28 November 2026
+
+Follow [the chess entry contract](docs/iva-games/CHESS_ENTRY_FLOW.md) for all current and future chess variants: New game / Continue, Tutorial, With a friend, Settings. Preserve each game's visual identity. Put rare options behind an explicit disclosure, protect unfinished saves, and verify desktop/mobile RU/EN entry and recovery before release. Do not add another first-screen section for each new feature.
+
+## Обязательное правило для новых игр
+
+**Одна игра, один ИИ-исполнитель, полный цикл до сайта.** Если владелец поручил сделать игру, прочитай [порядок полного цикла](docs/iva-games/GAME_WORKFLOW.md) и доведи её сам: правила, код, ассеты, интерфейс, звук, тесты, полная браузерная приёмка, исправления, рабочая ветка и PR, разрешённый штатный выпуск, проверка на iva-games.pro. Не отдавай владельцу или следующему чату незакрытые обычные этапы. PR и зелёный CI не равны готовой игре. Недостающий доступ или непройденная обязательная проверка — блокер, а не основание объявлять выпуск.
+
+Это общее правило разработки новых игр; старые задачи и отчёты ниже описывают свои этапы. ТЗ игры может добавлять обязательные проверки. Короткий вход для исполнителя: [GAME_EXECUTOR.md](prompts/GAME_EXECUTOR.md). Для обычных чатов используй [инструкцию проекта ChatGPT](prompts/CHATGPT_PROJECT_INSTRUCTIONS.md).
+
+## Тяга и Форпост
+
+Продолжайте существующие реализации в отдельных рабочих копиях по [заданию «Тяги»](prompts/IMPLEMENT_TYAGA.md) и [заданию «Форпоста»](prompts/IMPLEMENT_FORPOST.md). Для каждой игры подготовлены [правила, карты и план реализации](docs/game-design/README.md), [порядок игровой приёмки](docs/game-design/EXECUTION_PROTOCOL.md) и [стандарт изготовления собственных ассетов](docs/game-design/ART_PRODUCTION_STANDARD.md). Каждый исполнитель проходит игру в браузере, воспроизводит и исправляет дефекты, затем проверяет выпуск по его публичному адресу. При совместной интеграции сохраните уже принятый сетевой контракт и чтение сохранений обеих игр.
 
 ## Active release policy: game updates follow main — 28 November 2026
 
@@ -64,7 +104,7 @@ The owner requested Telegram-only production accounts on 26 November 2026. The p
 
 ## Previous activation: new VPS, SSH and owner-managed DNS
 
-On 26 November 2026 the owner requested the local activation prompt with placeholders for the new VPS IP and initial root password. The local executor is authorized to configure the supplied VPS, project-specific SSH keys and Apple Keychain, move SSH from 22 to **2233** (the support-recommended example), verify an independent connection, then disable password/keyboard-interactive access and close 22. Prepare rollback and preserve the old live session until replacement access is verified. Account for ssh.socket, effective sshd configuration, persistent firewall rules and fail2ban on the selected port. Use a separate tested sudo administrator before disabling SSH root login; rotate the initial root password and store recovery credentials in Keychain. The Mac private key remains a protected file; Keychain stores its passphrase.
+On 26 November 2026 the owner requested the local activation prompt with placeholders for the new VPS IP and initial root password. The local executor is authorized to configure the supplied VPS, project-specific SSH keys and Apple Keychain, move SSH from 22 to the owner-selected port recorded in private SSH configuration, verify an independent connection, then disable password/keyboard-interactive access and close 22. Prepare rollback and preserve the old live session until replacement access is verified. Account for ssh.socket, effective sshd configuration, persistent firewall rules and fail2ban on the selected port. Use a separate tested sudo administrator before disabling SSH root login; rotate the initial root password and store recovery credentials in Keychain. The Mac private key remains a protected file; Keychain stores its passphrase.
 
 The owner will change DNS personally later. Do not edit registrar records. Install a real persistent systemd activation service/timer on the supplied VPS that waits for **both iva-games.pro and chess.iva-games.pro**, checks A/CNAME and any AAAA, verifies required application/SMTP readiness, and activates a pinned accepted release once. Preserve ACME state and avoid repeated Caddy/container restarts. The activation handler and deployment updates share a lock and readiness gate. A waiting timer is not evidence of a live site or external browser acceptance.
 
@@ -222,4 +262,3 @@ Sound selection is complete according to `docs/SHOWCASE_SFX.md`: preserve the ch
 ## Completion
 
 Run the application, play both modes, finish the tutorial and continue its game, verify special rules and browser behavior, inspect motion, fix observed defects, and leave a working local preview with reproducible startup instructions. Report only verified outcomes and remaining limitations.
-

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
+import { canonicalJson } from '@iva-games/session-kit';
 import type { Participant, StartMatchRequest } from '@iva-games/session-kit';
 import { randomStream } from '../src/random';
 import { applyTerritory, createTerritory, fallbackTerritory, viewTerritory } from '../src/territorial/core';
@@ -21,9 +22,9 @@ const bot = (id: string, seatIndex: number): Participant => ({
   controller: { kind: 'bot', botProfileId: 'district:normal', botVersion: TERRITORY_BOT, difficulty: 'normal' },
 });
 const stock = (values: Partial<Stock>): Stock => ({ ...emptyStock(), ...values });
-function fresh() {
+function fresh(discardFrom?: number) {
   const s = createTerritory({ matchId: 'table-test', roomId: 'room-test', map: territoryMaps.find(map => map.id === 'two-shores')!,
-    participants: [human('a', 0), human('b', 1), human('c', 2)], seed: 'table-test-seed', preset: 'medium', now: 1_000 });
+    participants: [human('a', 0), human('b', 1), human('c', 2)], seed: 'table-test-seed', preset: 'medium', now: 1_000, discardFrom });
   s.phase = 'play'; s.turn = 1; s.round = 1; s.news.processedRound = 1; s.news.nextRound = 1_000;
   return s;
 }
@@ -38,6 +39,37 @@ function seedFor(s: TerritoryState, wanted: number) {
 const act = (s: TerritoryState, id: string, action: TerritoryAction) => applyTerritory(s, id, action, 2_000 + s.revision);
 
 describe('Persistent and private table feedback', () => {
+  it.each([[undefined, 8], [11, 11]] as const)('discards from the pinned threshold %s inclusively after a seven', (discardFrom, threshold) => {
+    const state = fresh(discardFrom);
+    state.phase = 'roll';
+    state.players.a.hand = stock({ wood: threshold - 1 });
+    state.players.b.hand = stock({ wood: threshold });
+    seedFor(state, 7);
+    const rolled = act(JSON.parse(JSON.stringify(state)), 'a', { type: 'roll' });
+    expect(rolled.phase).toBe('discard');
+    expect(rolled.discard).toMatchObject({ a: 0, b: Math.floor(threshold / 2) });
+  });
+  it.each([[7, 7, 0], [7, 9, 4], [10, 10, 0], [10, 11, 5]])(
+    'with threshold %i and %i cards only the roller discards %i', (limit, cards, required) => {
+      const state = fresh(limit + 1);
+      state.rules.discardScope = 'roller';
+      state.phase = 'roll';
+      state.players.a.hand = stock({ wood: cards });
+      state.players.b.hand = stock({ grain: 12 });
+      state.players.c.hand = stock({ ore: 14 });
+      seedFor(state, 7);
+      const rolled = act(JSON.parse(JSON.stringify(state)), 'a', { type: 'roll' });
+      expect(rolled.discard).toEqual({ a: required, b: 0, c: 0 });
+      expect(rolled.phase).toBe(required ? 'discard' : 'block');
+      expect(rolled.pendingBlockade?.actorId).toBe('a');
+      if (required) {
+        expect(() => act(rolled, 'b', { type: 'discard', resources: stock({ grain: required }) })).toThrow();
+        const discarded = act(rolled, 'a', { type: 'discard', resources: stock({ wood: required }) });
+        expect(discarded.phase).toBe('block');
+        expect(discarded.players.b.hand.grain).toBe(12);
+      }
+    },
+  );
   it('keeps the actual last roll, actor, production and blockade after turn changes and serialization', () => {
     let s = fresh(); s.phase = 'roll';
     const tile = s.map.tiles.find(tile => tile.number === 6)!;
@@ -126,28 +158,29 @@ describe('Persistent and private table feedback', () => {
     s = act(s, 'a', offer);
     const first = s.offers[0].id;
     expect(viewTerritory(s, 'b', 2_000).offers[0].canAccept).toBe(true);
-    expect(viewTerritory(s, 'c', 2_000).history).toEqual([]);
+    expect(viewTerritory(s, 'c', 2_000).offers).toHaveLength(1);
     s = act(s, 'a', { type: 'bank', give: 'wood', receive: 'grain' });
     expect(viewTerritory(s, 'b', 2_000).offers[0]).toMatchObject({ id: first, canAccept: false, unavailableReason: 'author-resources' });
     expect(s.offerHistory).toEqual([]);
     expect(() => act(s, 'b', { type: 'accept', offerId: first })).toThrow();
     s = act(s, 'b', { type: 'decline', offerId: first });
-    expect(s.offerHistory!.at(-1)?.status).toBe('declined');
+    expect(s.offers.find(o=>o.id===first)?.declinedAt).toBeDefined();
     s.players.a.hand = stock({ wood: 4 });
     s = act(s, 'a', offer);
-    const second = s.offers[0].id;
+    const second = s.offers.find(offer => offer.targetId === 'b')!.id;
     s = act(s, 'b', { type: 'offer', targetId: 'a', parentId: second, give: stock({ brick: 1 }), receive: stock({ wood: 2 }) });
-    expect(s.offerHistory!.at(-1)).toMatchObject({ id: second, status: 'replaced' });
-    s = act(s, 'a', { type: 'accept', offerId: s.offers[0].id });
-    expect(s.offerHistory!.at(-1)?.status).toBe('accepted');
-    expect(viewTerritory(s, 'a', 2_000).history!.at(-1)).toMatchObject({ kind: 'accept', paid: stock({ wood: 2 }), received: stock({ brick: 1 }) });
+    expect(s.offerHistory!.find(offer => offer.id === second)).toMatchObject({ id: second, status: 'replaced' });
+    const counter = s.offers.find(offer => offer.authorId === 'b' && offer.targetId === 'a')!;
+    s = act(s, 'a', { type: 'accept', offerId: counter.id });
+    s = act(s, 'b', { type: 'accept', offerId: counter.id });
+    expect(s.offerHistory!.find(offer => offer.id === counter.id)?.status).toBe('accepted');
+    expect(viewTerritory(s, 'a', 2_000).history!.some(entry => entry.kind === 'accept' && entry.offerStatus === 'accepted')).toBe(true);
     s = act(s, 'a', offer); s = act(s, 'a', { type: 'cancel', offerId: s.offers[0].id });
     expect(s.offerHistory!.at(-1)?.status).toBe('withdrawn');
     s = act(s, 'a', offer); s = act(s, 'a', { type: 'end' });
     expect(s.offerHistory!.at(-1)).toMatchObject({ status: 'expired', closedTurn: 1, closedRound: 1, closedRevision: s.revision });
     const outsider = viewTerritory(s, 'c', 2_000);
-    expect(outsider.offerHistory).toEqual([]);
-    expect(outsider.history!.every(entry => entry.offerId === undefined)).toBe(true);
+    expect(outsider.offerHistory!.every(offer => offer.targetId === 'c')).toBe(true);
   });
 
   it('loads legacy schema-one history honestly, without inventing an actor or missing past events', () => {
@@ -288,11 +321,17 @@ describe('SQLite replay and paced bots', () => {
         const delayMs = scheduled.botActionAt! - f.clock.now;
         expect(Number.isFinite(delayMs)).toBe(true);
         const range = category.startsWith('setup-') ? [1_000, 1_600] : category === 'end' ? [2_200, 3_500] :
-          category === 'human-response' ? [40_000, 40_000] : category === 'deadline-clamp' ? [400, 400] : [1_800, 5_500];
+          category === 'human-response' ? [10_000, 10_000] : category === 'deadline-clamp' ? [400, 400] : category === 'accept' ? [800, 1200] : [1_800, 5_500];
         expect(delayMs).toBeGreaterThanOrEqual(range[0]); expect(delayMs).toBeLessThanOrEqual(range[1]);
         f.clock.now = scheduled.botActionAt!;
-        const performed = await f.runtime.viewForPlayer(matchId, 'a');
-        const action = performed.history!.find(entry => entry.revision === s.revision + 1 && entry.kind !== 'offer-closed')!;
+        let performed = await f.runtime.viewForPlayer(matchId, 'a');
+        if(category==='human-response') {
+          expect(f.read(matchId).offerHistory?.at(-1)).toMatchObject({responseExpired:true});
+          expect(performed.botActionAt).toBeGreaterThan(f.clock.now);
+          f.clock.now=performed.botActionAt!;
+          performed=await f.runtime.viewForPlayer(matchId,'a');
+        }
+        const action = performed.history!.find(entry => entry.revision > s.revision && entry.kind !== 'offer-closed')!;
         expect(action).toBeDefined();
         const expectedAction = category === 'setup-home' || category === 'deadline-clamp' ? 'place' : category === 'setup-route' ? 'route' : category === 'human-response' ? 'end' : category;
         expect(action.kind).toBe(expectedAction);
@@ -313,7 +352,7 @@ describe('SQLite replay and paced bots', () => {
         sourceHashes: Object.fromEntries(files.map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')])),
         previous: { actionLoopMaximum: 32, computeBudgetMs: 65, perActionDelayMs: 0, humanResponseWindowMs: 8_000 },
         current: { attemptsPerPollMaximum: 4, setupMs: [1_000, 1_600], importantMs: [1_800, 4_500], rareImportantMs: [4_800, 5_500],
-          endMs: [2_200, 3_500], humanResponseWindowMs: 40_000, cappedByPhaseDeadline: true, sleepsInHttpRequest: false },
+          endMs: [2_200, 3_500], humanResponseWindowMs: 10_000, cappedByPhaseDeadline: true, sleepsInHttpRequest: false },
         history: { truncated: false, legacyMissingHistoryFabricated: false, completenessField: 'historyComplete', automaticSourceField: 'history.source / latestRoll.source' },
         roundBoundary: { stateRoundMeans: 'completed rounds', displayedCurrentRound: 'state.round + 1',
           couponExample: { issuedStateRound: 1, endsAfterRound: 2, validThroughDisplayedRound: 2, absentAtDisplayedRound: 3 },
@@ -383,14 +422,36 @@ describe('SQLite replay and paced bots', () => {
       payload: { phaseId: offered.phaseId, type: 'accept', offerId: offered.offers[0].id } };
     const receipt = await f.runtime.applyAction(matchId, 'a', command);
     expect(f.read(matchId).botSchedule).toBeUndefined();
-    expect(receipt.you.hand).toEqual(stock({ wood: 1 }));
+    expect(receipt.you.hand).toEqual(stock({ brick: 1 }));
+    expect(receipt.offers[0].agreedAt).toBeDefined();
     f.reopen(); f.clock.now++;
     const after = await f.runtime.viewForPlayer(matchId, 'a');
     expect(after.revision).toBe(receipt.revision);
     expect(after.botActionAt).toBeGreaterThan(f.clock.now);
     expect(await f.runtime.applyAction(matchId, 'a', command)).toEqual(receipt);
+    f.clock.now = after.botActionAt!;
+    await f.runtime.viewForPlayer(matchId, 'a');
     expect(f.read(matchId).offerHistory!.filter(offer => offer.status === 'accepted')).toHaveLength(1);
-    expect(f.read(matchId).history!.filter(entry => entry.kind === 'accept')).toHaveLength(1);
+    expect(f.read(matchId).history!.filter(entry => entry.kind === 'accept' && entry.offerStatus === 'accepted')).toHaveLength(1);
+  });
+
+  it('withdraws a stale consent for an inactive bot author without starving the active turn', async () => {
+    const f = runtimeFixture();
+    const {matchId} = await f.runtime.createMatch(start([human('a',0),bot('owner',1),human('c',2)]));
+    let s=f.read(matchId); s.phase='play'; s.turn=1;
+    s.players.owner.hand=stock({wood:1}); s.players.a.hand=stock({brick:1});
+    s=applyTerritory(s,'owner',{type:'offer',targetId:'a',give:stock({wood:1}),receive:stock({brick:1})},f.clock.now);
+    s=applyTerritory(s,'a',{type:'accept',offerId:s.offers[0].id},f.clock.now);
+    s.players.a.hand=emptyStock();
+    const before=structuredClone(s.players); f.write(s);
+    const scheduled=await f.runtime.viewForPlayer(matchId,'a');
+    expect(scheduled.botParticipantId).toBe('owner');
+    f.clock.now=scheduled.botActionAt!;
+    const recovered=await f.runtime.viewForPlayer(matchId,'a');
+    expect(recovered.activeParticipantId).toBe('a');
+    expect(f.read(matchId).players).toEqual(before);
+    expect(f.read(matchId).offers).toEqual([]);
+    expect(f.read(matchId).offerHistory!.every(offer=>offer.status==='withdrawn')).toBe(true);
   });
 
   it('declines an unaffordable bot offer once and preserves the next scheduled action', async () => {
@@ -406,7 +467,7 @@ describe('SQLite replay and paced bots', () => {
     f.clock.now = answer.botActionAt!;
     const afterUnavailableAnswer = await f.runtime.viewForPlayer(matchId, 'a');
     expect(afterUnavailableAnswer.revision).toBe(s.revision + 1);
-    expect(f.read(matchId).offerHistory!.at(-1)?.status).toBe('declined');
+    expect(f.read(matchId).offers.find(o=>o.targetId==='recipient')?.declinedAt).toBeDefined();
     expect(afterUnavailableAnswer.botParticipantId).toBe('active');
     for (let poll = 0; poll < 3; poll++) {
       const unchanged = await f.runtime.viewForPlayer(matchId, 'a');
@@ -416,11 +477,42 @@ describe('SQLite replay and paced bots', () => {
     f.clock.now = afterUnavailableAnswer.botActionAt!;
     const advanced = await f.runtime.viewForPlayer(matchId, 'a');
     expect(advanced.revision).toBeGreaterThan(s.revision);
-    expect(advanced.activeParticipantId).toBe('recipient');
-    expect(f.read(matchId).offerHistory!.at(-1)?.status).toBe('declined');
+    expect(advanced.botActionAt).toBeGreaterThan(f.clock.now);
+    expect(f.read(matchId).offerHistory!.some(offer => offer.targetId === 'recipient' && offer.status === 'declined')).toBe(true);
   });
 
-  it('leaves forty seconds for a human counteroffer while preserving the deadline and real expiry', async () => {
+  it('lets all three bots answer within ten seconds despite polling, revisions and restart', async()=>{
+    const f=runtimeFixture();
+    const {matchId}=await f.runtime.createMatch(start([human('a',0),bot('b',1),bot('c',2),bot('d',3)]));
+    let s=f.read(matchId); s.phase='play'; s.turn=1;
+    s.players.a.hand=stock({wood:3});
+    for(const id of ['b','c','d']) s.players[id].hand=stock({brick:1});
+    s=applyTerritory(s,'a',{type:'offer',targetId:'b',give:stock({wood:2}),receive:stock({brick:1})},f.clock.now);
+    f.write(s); const before=structuredClone(s.players), sentAt=f.clock.now;
+    const last=s.offers.find(offer=>offer.targetId==='d')!;
+    let worstSeed='';
+    for(let i=0;i<10_000;i++) {
+      const seed='worst-third-reply-'+i;
+      const draw=Number.parseInt(createHash('sha256').update(canonicalJson([seed,last.id,'d'])).digest('hex').slice(0,8),16)%401;
+      if(draw===400) { worstSeed=seed; break; }
+    }
+    expect(worstSeed).not.toBe(''); f.seed(matchId,worstSeed);
+    for(let tick=0;tick<8;tick++) {
+      if(tick===1 || tick===3) { const changed=f.read(matchId); changed.revision++; delete changed.botSchedule; f.write(changed); f.reopen(); }
+      f.clock.now=sentAt+tick*1100;
+      await f.runtime.viewForPlayer(matchId,'a');
+      if(f.read(matchId).offers.every(offer=>offer.agreedAt!==undefined)) break;
+    }
+    const answered=f.read(matchId);
+    expect(answered.offers).toHaveLength(3);
+    expect(answered.offers.every(offer=>offer.agreedAt!==undefined && offer.agreedAt<=sentAt+4400)).toBe(true);
+    expect(answered.players).toEqual(before);
+    f.clock.now=sentAt+10_000; f.reopen();
+    expect((await f.runtime.viewForPlayer(matchId,'a')).offers).toHaveLength(3);
+    expect(f.read(matchId).players).toEqual(before);
+  });
+
+  it('leaves ten seconds for a human counteroffer while preserving the deadline and real expiry', async () => {
     const f = runtimeFixture();
     const { matchId } = await f.runtime.createMatch(start([bot('bot', 0), human('a', 1)]));
     let s = f.read(matchId); s.phase = 'play'; s.turn = 1; s.deadlineAt = f.clock.now + 60_000;
@@ -428,7 +520,7 @@ describe('SQLite replay and paced bots', () => {
     s = applyTerritory(s, 'bot', { type: 'offer', targetId: 'a', give: stock({ wood: 1 }), receive: stock({ brick: 1 }) }, f.clock.now);
     f.write(s);
     const offered = await f.runtime.viewForPlayer(matchId, 'a');
-    expect(offered.botActionAt).toBe(f.clock.now + 40_000);
+    expect(offered.botActionAt).toBe(f.clock.now + 10_000);
     f.clock.now += 8_001;
     f.reopen();
     expect((await f.runtime.viewForPlayer(matchId, 'a')).offers).toHaveLength(1);
@@ -461,8 +553,10 @@ describe('Grouped negotiations and visual production receipts', () => {
     expect(answer).toMatchObject({ type: 'offer', targetId: 'a', parentId, give: stock({ brick: 1 }), receive: stock({ wood: 1 }) });
     s = act(s, 'b', answer!);
     expect(s.offerHistory?.find(o => o.id === parentId)?.status).toBe('replaced');
-    const id = s.offers[0].id;
+    const id = s.offers.find(offer => offer.authorId === 'b' && offer.targetId === 'a')!.id;
     s = act(s, 'a', { type: 'accept', offerId: id });
+    expect(s.players.a.hand).toEqual(stock({wood:1}));
+    s = act(s, 'b', { type: 'accept', offerId: id });
     expect(s.players.a.hand).toEqual(stock({ brick: 1 }));
     expect(s.players.b.hand).toEqual(stock({ wood: 2, brick: 1 }));
     expect(() => act(s, 'a', { type: 'accept', offerId: id })).toThrow();

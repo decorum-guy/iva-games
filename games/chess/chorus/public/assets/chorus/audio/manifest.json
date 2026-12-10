@@ -1,0 +1,45 @@
+{
+  "author": "Kenney",
+  "license": "CC0-1.0",
+  "source": "https://kenney.nl/assets/interface-sounds",
+  "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+  "selectedBy": "Descriptive filename; no human listening claim",
+  "files": [
+    {
+      "role": "select",
+      "file": "select.ogg",
+      "sourceFile": "pluck_001.ogg",
+      "sha256": "be97ec4893a02d6eccfb678daa76c83e34cb2583b834ec2593d2641def739fa4"
+    },
+    {
+      "role": "move",
+      "file": "move.ogg",
+      "sourceFile": "drop_002.ogg",
+      "sha256": "4ac4d1cef7e936965cbf795852ca2020300b9e2ba7daa59f2bf4f1f7bf416218"
+    },
+    {
+      "role": "capture",
+      "file": "capture.ogg",
+      "sourceFile": "glass_002.ogg",
+      "sha256": "08e972c73e53c91d6d310e107e80db60edce78ae47225889a028e628a6f3da49"
+    },
+    {
+      "role": "promotion",
+      "file": "promotion.ogg",
+      "sourceFile": "confirmation_002.ogg",
+      "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c"
+    },
+    {
+      "role": "check",
+      "file": "check.ogg",
+      "sourceFile": "bong_001.ogg",
+      "sha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710"
+    },
+    {
+      "role": "finish",
+      "file": "finish.ogg",
+      "sourceFile": "confirmation_004.ogg",
+      "sha256": "568967a3d9f8a8f6af54ea01729c4882284308f2a27d78c07ffd7ee0d6951661"
+    }
+  ]
+}

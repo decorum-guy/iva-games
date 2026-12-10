@@ -43,6 +43,8 @@ export function Inspector({ t, locale, piece, state, compact = false }: {
 }) {
   if (!piece) return <div className="inspector idle-inspector">{t('game.inspect')}</div>;
   const { removal, cure, shame } = effectTiming(piece, state);
+  const shameDeadline = piece.affliction === 'devastated' ? 'game.conversionDue'
+    : piece.affliction === 'guilt' ? 'game.devastationDue' : 'game.guiltDue';
   return <div className={`inspector ${compact ? 'compact-inspector' : ''}`} data-testid="inspector"
     data-selected={piece.square} data-state={piece.affliction} data-compact={compact}>
     <div className="inspector-heading">
@@ -50,10 +52,13 @@ export function Inspector({ t, locale, piece, state, compact = false }: {
       <div><h3>{t('game.pieceSquare', { piece: t(`piece.${piece.type}`), square: piece.square })}</h3>
         <span className={`affliction-label ${piece.affliction}`}><StateMark state={piece.affliction} />{t(`state.${piece.affliction}`)}</span></div>
     </div>
+    {(piece.type === 'bishop' || piece.type === 'king') && <p className="influence-caption">
+      {t(piece.type === 'bishop' ? 'game.bishopInfluence' : 'game.kingInfluence')}
+    </p>}
     <div className="inspector-timers">
       {removal !== null && <span>{t('game.removalDue', { count: countText(locale, 'turn', removal) })}</span>}
       {cure !== null && <span>{t('game.cureDue', { count: countText(locale, 'turn', cure) })}</span>}
-      {shame !== null && <span>{t('game.shameDue', { count: countText(locale, 'turn', shame) })}</span>}
+      {shame !== null && <span>{t(shameDeadline, { count: countText(locale, 'turn', shame) })}</span>}
     </div>
     {!compact && <details className="piece-details">
       <summary>{t('game.selected')}</summary>

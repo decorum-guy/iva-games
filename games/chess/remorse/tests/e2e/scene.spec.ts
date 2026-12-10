@@ -1,3 +1,4 @@
+import { marbleProjection } from './marbleProjection'
 import { expect, test } from './fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { createPosition } from '../../src/core'
@@ -8,6 +9,7 @@ import { exportMatch } from '../../src/session/save'
 const surface = (page: Page) => page.locator('[data-renderer="3d"][data-scene-ready="true"]')
 
 async function startHotseat(page: Page) {
+  await page.getByTestId('mode-friend').click()
   await page.getByTestId('mode-hotseat').click()
   await page.getByTestId('setup-start').click()
   await expect(page.getByTestId('playfield')).toHaveAttribute('data-mode', 'hotseat')
@@ -18,26 +20,19 @@ async function readyCanvas(page: Page) {
   return surface(page).locator('canvas')
 }
 
-async function topCamera(page: Page) {
+async function setHotseatCamera(page: Page) {
   await page.getByTestId('settings').click()
-  await page.getByRole('dialog').getByRole('combobox', { name: /^(Камера|Camera)$/ }).selectOption('top')
+  const settings = page.getByRole('dialog')
+  await settings.getByRole('combobox', { name: /Ракурс доски|Board angle/ }).selectOption('far-right')
+  await settings.getByRole('combobox', { name: /Высота камеры|Camera height/ }).selectOption('low')
   await page.getByTestId('dialog-close').click()
 }
-
-// The top-view marble slab is 9.55 cells wide. Use square centers so pointer and
-// touch events go through the actual rendered board and the normal picking path.
 async function cellCenter(canvas: Locator, square: string, flipped = false) {
-  await canvas.scrollIntoViewIfNeeded()
   const box = await canvas.evaluate(element => {
     const rect = element.closest('[data-renderer="3d"]')!.getBoundingClientRect()
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
   })
-  const cell = Math.min(box.width, box.height) / 10
-  const orientation = flipped ? -1 : 1
-  return {
-    x: box.x + box.width / 2 + (square.charCodeAt(0) - 100.5) * cell * orientation,
-    y: box.y + box.height / 2 + (4.5 - Number(square[1])) * cell * orientation,
-  }
+  return marbleProjection(box, 'far-right', flipped, 'low')(square)
 }
 
 test.use({ reducedMotion: 'reduce' })
@@ -77,7 +72,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   await page.goto('/remorse/')
   const canvas = await readyCanvas(page)
   await startHotseat(page)
-  await topCamera(page)
+  await setHotseatCamera(page)
   await expect(canvas).toBeVisible()
   const game = page.getByTestId('playfield')
   const id = (await game.getAttribute('data-game-id'))!
@@ -257,11 +252,23 @@ test('a manual 3D flip uses the larger canvas throughout one continuous orbit', 
   }).toBeLessThan(2)
   const canvasBefore = await canvas.boundingBox()
   expect(canvasBefore!.width).toBeGreaterThan(dimensions.width * 1.4)
-  await page.getByTestId('flip').click()
-  await expect(scene).toHaveAttribute('data-camera-orbit', '')
-  await expect(stage).toHaveCSS('overflow', 'visible')
-  const canvasDuring = await scene.locator('canvas').boundingBox()
-  expect(canvasDuring).toEqual(canvasBefore)
+  // Observe the actual intermediate frame before dispatching the click.
+  // An 850 ms orbit can finish before a busy software renderer returns from click().
+  const during = scene.evaluate(el => new Promise<{ overflow: string; width: number; height: number }>((resolve, reject) => {
+    const timeout = setTimeout(() => { observer.disconnect(); reject(Error('The camera never entered its orbit')) }, 8_000)
+    const observer = new MutationObserver(() => {
+      if (!el.hasAttribute('data-camera-orbit')) return
+      observer.disconnect()
+      clearTimeout(timeout)
+      const bounds = el.querySelector('canvas')!.getBoundingClientRect()
+      resolve({ overflow: getComputedStyle(el.closest('.board-stage')!).overflow, width: bounds.width, height: bounds.height })
+    })
+    observer.observe(el, { attributes: true, attributeFilter: ['data-camera-orbit'] })
+  }))
+  const [sample] = await Promise.all([during, page.getByTestId('flip').click()])
+  expect(sample.overflow).toBe('visible')
+  expect(sample.width).toBe(canvasBefore!.width)
+  expect(sample.height).toBe(canvasBefore!.height)
   await expect(scene).not.toHaveAttribute('data-camera-orbit')
   await expect(stage).toHaveCSS('overflow', 'hidden')
   expect(await scene.locator('canvas').boundingBox()).toEqual(canvasBefore)

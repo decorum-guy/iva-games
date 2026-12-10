@@ -1,0 +1,14 @@
+{
+  "workshop": {"builder": "sculpt-observatory.py", "front": "01-master-front.png"},
+  "front": "01-master-front.png", "side": "04-side-corrected.png", "high": "03-high.png",
+  "master_height": 779, "king_height": 1.42, "elevation": 36,
+  "backdrop": "#526568", "resolution": 184,
+  "sculpts": {
+    "pawn": {"power": 2.45, "relief": 0.22},
+    "knight": {"power": 2.3, "relief": 0.43},
+    "bishop": {"power": 2.45, "relief": 0.38},
+    "rook": {"power": 6, "relief": 0.22},
+    "queen": {"power": 2.65, "relief": 0.34},
+    "king": {"power": 3.5, "relief": 0.26}
+  }
+}

@@ -1,3 +1,7 @@
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { invalidSignedLink } from '@iva-games/chess-guide/invitation'
+import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
+import { OverdriveRules } from './Rules'
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ABILITIES, attackMap, commandKey, createInitialState, isInCheck, legalCommands, opposite, resign, transition, type Action, type ActionMode, type Command, type GameEvent, type GameState, type Side } from '../core'
@@ -13,15 +17,16 @@ import { PieceIcon } from './PieceIcon'
 import { abilityDescription, abilityName, lessonText, onlineErrorText, outcomeReason, outcomeText, pieceName, sideName, tr, type Language } from './i18n'
 import { checkmateEdge, type FallPlayback } from './finale'
 import { sceneTiming, readingDuration, type BoardMotion } from './motion'
-import { loadLocalSession, loadOverdriveSettings, saveLocalSession, saveOverdriveSettings, type LocalSessionRecord } from './session'
+import { loadLocalSession, replayLocalActions, loadOverdriveSettings, saveLocalSession, saveOverdriveSettings, type LocalSessionRecord } from './session'
 import { useBot } from './useBot'
 import { OverdriveAudio } from './audio'
 import { canInteractOnline } from './presentation'
 import { Capacitors } from './Capacitors'
 import { QuickTutorial } from './QuickTutorial'
+import { boardTargetKinds } from './boardMarkers'
 
 const Board3D = lazy(()=>import('./Board3D'))
-type Panel = 'setup'|'rules'|'settings'|'history'|'online'|null
+type Panel = 'setup'|'friends'|'rules'|'settings'|'history'|'online'|null
 type PlayMode = 'bot'|'local'|'tutorial'|'online'
 const administrativeLabel = (command:Command,language:Language) => command.type==='resign'?tr(language,'Сдача','Resignation'):command.type==='agreeDraw'?tr(language,'Ничья по соглашению','Draw by agreement'):tr(language,'Заявление ничьей','Draw claim')
 const identity = commandKey
@@ -49,7 +54,9 @@ function commandLabel(action:Action,state:GameState,language:Language) {
 }
 
 export function OverdriveApp() {
-  const [initial]=useState(()=>{const saved=loadLocalSession();return saved??{record:newRecord(),state:createInitialState()}})
+  const [initial]=useState(()=>{const saved=loadLocalSession();return saved?{...saved,restored:true}:{record:newRecord(),state:createInitialState(),events:[],restored:false}})
+  const [hasStarted,setHasStarted]=useState(initial.restored)
+  const [pendingStart,setPendingStart]=useState<LocalSessionRecord|null>(null)
   const [record,setRecord]=useState<LocalSessionRecord>(initial.record)
   const [quickTutorial,setQuickTutorial]=useState(false)
   const quickTutorialRef=useRef(false);quickTutorialRef.current=quickTutorial
@@ -59,7 +66,10 @@ export function OverdriveApp() {
   const [settings,setSettings]=useState(loadOverdriveSettings)
   const language=settings.lang
   const [mode,setMode]=useState<PlayMode>(initial.record.mode)
-  const [panel,setPanel]=useState<Panel>(()=>onlineLocation(location.hash)?'online':initial.record.actions.length||initial.record.mode==='tutorial'||initial.state.outcome?null:'setup')
+  const [panel,setPanel]=useState<Panel>(()=>{
+    const linked=onlineLocation(location.hash)
+    return linked||invalidSignedLink(location.hash,linked)?'online':initial.restored?null:'setup'
+  })
   const [selected,setSelected]=useState<string|null>(null)
   const [power,setPower]=useState<'normal'|'impulse'|'activate'>('normal')
   const [choices,setChoices]=useState<readonly Action[]>([])
@@ -77,7 +87,7 @@ export function OverdriveApp() {
   },[])
   const motionTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
   const [notice,setNotice]=useState('')
-  const [recentEvents,setRecentEvents]=useState<readonly GameEvent[]>([])
+  const [recentEvents,setRecentEvents]=useState<readonly GameEvent[]>(initial.events)
   const [setupMode,setSetupMode]=useState<'bot'|'local'>('bot')
   const [setupLevel,setSetupLevel]=useState(record.level)
   const [setupSide,setSetupSide]=useState<Side>(record.humanSide)
@@ -111,19 +121,19 @@ export function OverdriveApp() {
   useEffect(()=>{const unlock=()=>{void audio.unlock()};document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);return()=>{document.removeEventListener('pointerdown',unlock);document.removeEventListener('keydown',unlock)}},[audio])
   useEffect(()=>()=>{audio.dispose();client.current?.destroy();if(motionTimer.current)clearTimeout(motionTimer.current)},[audio])
   useEffect(()=>{const query=matchMedia('(prefers-reduced-motion: reduce)');const listener=()=>setSystemReduced(query.matches);query.addEventListener('change',listener);return()=>query.removeEventListener('change',listener)},[])
-  useEffect(()=>{if(!saveLocalSession(record))setNotice(tr(languageRef.current,'Не удалось сохранить партию на устройстве. Освободите место или разрешите хранение данных.','Could not save this game on your device. Free space or enable local storage.'))},[record])
-  useEffect(()=>{const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setChoices([]);setSelected(null);setPower('normal');setConfirmResign(false);if(panel!=='setup')setPanel(null)}};document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape)},[panel])
+  useEffect(()=>{if(hasStarted&&!saveLocalSession(record))setNotice(tr(languageRef.current,'Не удалось сохранить партию на устройстве. Освободите место или разрешите хранение данных.','Could not save this game on your device. Free space or enable local storage.'))},[record,hasStarted])
+  useEffect(()=>{const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setChoices([]);setSelected(null);setPower('normal');setConfirmResign(false);if(pendingStart){setPendingStart(null);return}if(panel!=='setup')setPanel(hasStarted||room?null:'setup')}};document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape)},[panel,pendingStart,hasStarted,room])
   useEffect(()=>{
-    if(!panel&&!choices.length&&!confirmResign)return
+    if(!panel&&!choices.length&&!confirmResign&&!pendingStart)return
     const dialogs=document.querySelectorAll<HTMLElement>('.od-overlay [role="dialog"]')
     const dialog=dialogs[dialogs.length-1];if(!dialog)return
     const previous=document.activeElement instanceof HTMLElement?document.activeElement:null
-    const controls=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]'))
+    const controls=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')).filter(element=>element.getClientRects().length>0)
     controls()[0]?.focus({preventScroll:true})
     const trap=(event:KeyboardEvent)=>{if(event.key!=='Tab')return;const items=controls();if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus()}else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus()}}
     dialog.addEventListener('keydown',trap)
     return()=>{dialog.removeEventListener('keydown',trap);if(previous?.isConnected)previous.focus({preventScroll:true})}
-  },[panel,choices.length,confirmResign])
+  },[panel,choices.length,confirmResign,pendingStart])
 
 
   const animate=useCallback((before:GameState,after:GameState,events:readonly GameEvent[],scope:string=gameId)=>{
@@ -143,7 +153,7 @@ export function OverdriveApp() {
     setRecentEvents(events);audio.playEvents(events,before.rulesVersion==='overdrive-v1'?5:3)
     motionTimer.current=setTimeout(()=>{setMotion(null);lockedRef.current=false;setLocked(false);drainRef.current()},duration+readingDuration(events,reduced))
   },[audio,reduced,gameId])
-  const resetMotion=useCallback(()=>{if(finale.current)finale.current.settled=true;finale.current=null;if(motionTimer.current)clearTimeout(motionTimer.current);motionTimer.current=null;setMotion(null);setLocked(false);lockedRef.current=false;audio.stop();setSelected(null);setPower('normal');setChoices([]);setRecentEvents([])},[audio])
+  const resetMotion=useCallback((events:readonly GameEvent[]=[])=>{if(finale.current)finale.current.settled=true;finale.current=null;if(motionTimer.current)clearTimeout(motionTimer.current);motionTimer.current=null;setMotion(null);setLocked(false);lockedRef.current=false;audio.stop();setSelected(null);setPower('normal');setChoices([]);setRecentEvents(events)},[audio])
   useEffect(()=>{
     const visible=()=>{
       if(!document.hidden){drainRef.current();return}
@@ -151,7 +161,7 @@ export function OverdriveApp() {
       const snapshot=roomRef.current
       if(!snapshot||!queue.current.length)return
       // Catch up silently to the last authoritative position while hidden.
-      queue.current=[];resetMotion();displayRef.current=snapshot.game.state
+      queue.current=[];resetMotion(snapshot.game.actions.at(-1)?.events);displayRef.current=snapshot.game.state
       displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision}
       setOnlineDisplay(snapshot.game.state)
     }
@@ -166,12 +176,18 @@ export function OverdriveApp() {
     if(!lockedRef.current)return
     // A preference change ends the old visual/audio clock without undoing its committed action.
     // Layout cleanup prevents a frame rendered with new durations and old scheduled sound.
-    resetMotion();drainRef.current()
-  },[reduced,resetMotion])
+    resetMotion(recentEvents);drainRef.current()
+  },[reduced,resetMotion,recentEvents])
   const leaveOnline=useCallback(()=>{client.current?.destroy();client.current=null;queue.current=[];roomRef.current=null;displayRef.current=null;displayedGame.current=null;setRoom(null);setOnlineDisplay(null);clearRoomLocation()},[])
   const start=useCallback((next:LocalSessionRecord,nextState=next.root)=>{
-    leaveOnline();resetMotion();setRecord(next);setLocalState(nextState);setMode(next.mode);setGameId(crypto.randomUUID());setFlipped(next.mode==='bot'&&next.humanSide==='black');setPanel(null);setNotice('');setConfirmResign(false)
+    leaveOnline();resetMotion();setHasStarted(true);setRecord(next);setLocalState(nextState);setMode(next.mode);setGameId(crypto.randomUUID());setFlipped(next.mode==='bot'&&next.humanSide==='black');setPanel(null);setNotice('');setConfirmResign(false)
   },[leaveOnline,resetMotion])
+
+  const canContinue=mode==='online'?!!room&&!state.outcome:hasStarted&&!localState.outcome
+  const requestStart=(next:LocalSessionRecord)=>{
+    if((hasStarted&&!localState.outcome&&record.mode!=='tutorial')||canContinue)setPendingStart(next)
+    else start(next)
+  }
 
   const applyLocal=useCallback((command:Command)=>{
     if(lockedRef.current)return
@@ -184,7 +200,7 @@ export function OverdriveApp() {
     }catch{setNotice(tr(language,'Этот ход недоступен. Выберите подсвеченную клетку.','This move is unavailable. Choose a highlighted square.'))}
   },[animate,mode,lesson,record.lessonAck,language])
   const botError=useCallback(()=>setNotice(tr(languageRef.current,'Движок не смог завершить расчёт. Откройте меню и продолжите партию.','The engine could not complete its search. Open the menu and resume the game.')),[])
-  const thinking=useBot({state:localState,gameId,level:record.level,humanSide:record.humanSide,enabled:mode==='bot'&&!quickTutorial&&!locked&&!panel&&!choices.length&&!confirmResign&&!localState.outcome,onCommand:applyLocal,onError:botError})
+  const thinking=useBot({state:localState,gameId,level:record.level,humanSide:record.humanSide,enabled:hasStarted&&mode==='bot'&&!quickTutorial&&!locked&&!panel&&!choices.length&&!confirmResign&&!localState.outcome,onCommand:applyLocal,onError:botError})
 
   const drain=useCallback(()=>{
     if(lockedRef.current||document.hidden)return
@@ -196,7 +212,7 @@ export function OverdriveApp() {
     animate(before,pending.snapshot.game.state,pending.action.events,pending.snapshot.game.id)
   },[animate]);drainRef.current=drain
   const connectRoom=useCallback((snapshot:RoomSnapshot,invitation='')=>{
-    leaveOnline();resetMotion();setMode('online');setRoom(snapshot);roomRef.current=snapshot;displayRef.current=snapshot.game.state;displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision};setOnlineDisplay(snapshot.game.state);setFlipped(snapshot.you==='black');setInvite(invitation);setPanel(null);setNotice('');rememberRoom(snapshot.id)
+    leaveOnline();resetMotion(snapshot.game.actions.at(-1)?.events);setMode('online');setRoom(snapshot);roomRef.current=snapshot;displayRef.current=snapshot.game.state;displayedGame.current={id:snapshot.game.id,revision:snapshot.game.revision};setOnlineDisplay(snapshot.game.state);setFlipped(snapshot.you==='black');setInvite(invitation);setPanel(null);setNotice('');rememberRoom(snapshot.id)
     const connection=new OnlineRoomClient(snapshot.id,{
       onTransport:setTransport,
       onError:code=>setNotice(onlineErrorText(code,languageRef.current)),
@@ -204,11 +220,11 @@ export function OverdriveApp() {
         const previous=roomRef.current
         setRoom(next);roomRef.current=next
         if(previous?.game.id===next.game.id&&previous.game.revision===next.game.revision)return
-        if(quickTutorialRef.current){queue.current=[];displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
-        if(kind==='welcome'||!previous||previous.game.id!==next.game.id||document.hidden){queue.current=[];resetMotion();displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
+        if(quickTutorialRef.current){queue.current=[];setRecentEvents(next.game.actions.at(-1)?.events??[]);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
+        if(kind==='welcome'||!previous||previous.game.id!==next.game.id||document.hidden){queue.current=[];resetMotion(next.game.actions.at(-1)?.events);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state);setFlipped(next.you==='black');return}
         if(next.game.revision>previous.game.revision){
           if(action&&next.game.revision===previous.game.revision+1){queue.current.push({snapshot:next,action});drainRef.current()}
-          else {queue.current=[];resetMotion();displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state)}
+          else {queue.current=[];resetMotion(next.game.actions.at(-1)?.events);displayRef.current=next.game.state;displayedGame.current={id:next.game.id,revision:next.game.revision};setOnlineDisplay(next.game.state)}
         }
       },
     });client.current=connection;connection.connect()
@@ -223,7 +239,11 @@ export function OverdriveApp() {
         let parsed=onlineLocation(location.hash)
         if(inviteInput.trim()){try{parsed=onlineLocation(new URL(inviteInput.trim()).hash)}catch{parsed=onlineLocation(inviteInput.trim())}}
         if(!parsed?.invite)throw new Error('inviteInvalid')
-        const result=await joinOnlineRoom(parsed.roomId,{name:name.trim(),invite:parsed.invite});connectRoom(result.snapshot)
+        const displayName=name.trim() || tr(language,'Гость','Guest')
+        let snapshot:RoomSnapshot
+        try { ({snapshot}=await joinOnlineRoom(parsed.roomId,{name:displayName,invite:parsed.invite})) }
+        catch(error){if(!error||typeof error!=='object'||!('code' in error)||error.code!=='sameGuest')throw error;({snapshot}=await fetchOnlineRoom(parsed.roomId))}
+        connectRoom(snapshot)
       }else{
         const roomId=onlineLocation(location.hash)?.roomId??lastRoom();if(!roomId)throw new Error('roomMissing')
         const result=await fetchOnlineRoom(roomId);connectRoom(result.snapshot)
@@ -231,6 +251,14 @@ export function OverdriveApp() {
     }catch(error){setNotice(onlineErrorText(error&&typeof error==='object'&&'code'in error?String(error.code):error instanceof Error?error.message:'serverError',language))}
     finally{setBusy(false)}
   }
+  const openedLink=useRef(false)
+  useEffect(()=>{
+    const linked=onlineLocation(location.hash)
+    if(invalidSignedLink(location.hash,linked)){setNotice(onlineErrorText('inviteInvalid',language));return}
+    if(!linked||openedLink.current)return
+    openedLink.current=true
+    void openOnline(linked.invite?'join':'resume')
+  },[])
   const sendOnline=(command:OnlineCommand)=>{
     if(!client.current?.send(command))setNotice(tr(language,'Дождитесь синхронизации комнаты.','Wait for the room to synchronise.'))
   }
@@ -240,7 +268,8 @@ export function OverdriveApp() {
   const actionMode:ActionMode=power==='impulse'&&hasForm?'form':power
   const selectedActions=useMemo(()=>allCommands.filter((c):c is Action=>(c.type==='move'||c.type==='ability')&&c.pieceId===selected&&c.mode===actionMode),[allCommands,selected,actionMode])
   const targets=[...new Set(selectedActions.map(c=>targetSquare(c,state)))]
-  const inputAllowed=!quickTutorial&&!locked&&!panel&&!confirmResign&&!state.outcome&&!(mode==='bot'&&state.side!==record.humanSide)&&!(mode==='tutorial'&&record.lessonAck)&&(mode!=='online'||canInteractOnline({room,displayedGame:displayedGame.current,side:state.side,transport,queuedActions:queue.current.length}))
+  const targetKinds=useMemo(()=>boardTargetKinds(state,selectedActions),[state,selectedActions])
+  const inputAllowed=(mode==='online'||hasStarted)&&!quickTutorial&&!locked&&!panel&&!confirmResign&&!state.outcome&&!(mode==='bot'&&state.side!==record.humanSide)&&!(mode==='tutorial'&&record.lessonAck)&&(mode!=='online'||canInteractOnline({room,displayedGame:displayedGame.current,side:state.side,transport,queuedActions:queue.current.length}))
   const perform=(command:Command)=>{if(!inputAllowed)return;if(mode==='online'){if(command.type!=='agreeDraw')sendOnline(command)}else applyLocal(command)}
   const onSquare=(square:string)=>{
     if(!inputAllowed)return
@@ -258,7 +287,7 @@ export function OverdriveApp() {
   }
   const tutorialStart=()=>{
     tutorialReturnPanel.current=panel==='setup'?'setup':null
-    resetMotion()
+    resetMotion(mode==='online' ? roomRef.current?.game.actions.at(-1)?.events : recentEvents)
     // An authoritative reply may already be queued behind the current animation.
     // Consume that visual backlog before replacing the board; no room command is sent.
     const current=roomRef.current
@@ -268,9 +297,12 @@ export function OverdriveApp() {
   const undo=()=>{
     if(mode==='online'||mode==='tutorial'||locked)return
     let commands=record.actions.slice(0,-1)
-    let rebuilt=record.root;for(const command of commands)rebuilt=transition(rebuilt,command).state
-    if(mode==='bot'&&rebuilt.side!==record.humanSide&&commands.length){commands=commands.slice(0,-1);rebuilt=record.root;for(const command of commands)rebuilt=transition(rebuilt,command).state}
-    resetMotion();setGameId(crypto.randomUUID());setLocalState(rebuilt);setRecord({...record,actions:commands})
+    let rebuilt=replayLocalActions(record.root,commands)
+    if(mode==='bot'&&rebuilt.state.side!==record.humanSide&&commands.length){
+      commands=commands.slice(0,-1)
+      rebuilt=replayLocalActions(record.root,commands)
+    }
+    resetMotion(rebuilt.events);setGameId(crypto.randomUUID());setLocalState(rebuilt.state);setRecord({...record,actions:commands})
   }
   const replay=useMemo(()=>{
     if(panel!=='history')return []
@@ -296,7 +328,13 @@ export function OverdriveApp() {
   const energy=state.energy[state.side]
   const bank=state.rulesVersion === 'overdrive-v1' ? 5 : 3
   const claim=allCommands.find(c=>c.type==='claimDraw')
-  const boardProps={state,selected,targets,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  const lastSquares=useMemo(()=>recentEvents.flatMap(event=>{
+    if(event.type==='move'||event.type==='ability')return [event.from,event.to]
+    if(event.type==='capture')return [event.victim.square]
+    return []
+  }),[recentEvents])
+  const boardProps={inputDisabled:mode==='online'&&!inputAllowed,state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  useChessCameraOpening(panel === 'setup')
   const focusableBoard=<Board2D {...boardProps} language={language}/>
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}
@@ -306,22 +344,22 @@ export function OverdriveApp() {
   return <main className="od-app" data-mode={mode} data-turn={state.turnSerial} data-rules-version={state.rulesVersion} data-locked={locked}>
     <header className="od-header">
       <button className="od-wordmark" onClick={()=>setPanel('setup')} aria-label={tr(language,'Форсаж — меню','Overdrive menu')}><span className="od-emblem"><i/><i/></span>OVERDRIVE<span className="od-brand-family">Chess 2</span></button>
-      <div className="od-header-actions"><button className="od-text-button od-tutorial-entry" onClick={tutorialStart}>{tr(language,'Обучение','Tutorial')}</button><button className="od-text-button od-move-book-entry" onClick={()=>setPanel('rules')}>{tr(language,'Приёмы','Move book')}</button><button className="od-icon-button od-sound-toggle" onClick={()=>setSettings({...settings,mute:!settings.mute})} aria-label={settings.mute?tr(language,'Включить звук','Unmute sound'):tr(language,'Выключить звук','Mute sound')} title={settings.mute?tr(language,'Звук выключен','Sound off'):tr(language,'Звук включён','Sound on')}>{settings.mute?<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 5 6m0-6-5 6"/></svg>:<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q5 4 0 8m3-11q8 7 0 14"/></svg>}</button><button className="od-icon-button" onClick={()=>setPanel('settings')} aria-label={tr(language,'Настройки','Settings')}><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18m-12-15v6m6 0v6m-8 0v6"/></svg></button><button className="od-primary od-new-game" onClick={()=>setPanel('setup')}>{tr(language,'Новая партия','New game')}</button></div>
+      <div className="od-header-actions">{!panel&&<button className="od-text-button od-tutorial-entry" onClick={tutorialStart}>{tr(language,'Обучение','Tutorial')}</button>}<button className="od-text-button od-move-book-entry" onClick={()=>setPanel('rules')}>{tr(language,'Приёмы','Move book')}</button><button className="od-icon-button od-sound-toggle" onClick={()=>setSettings({...settings,mute:!settings.mute})} aria-label={settings.mute?tr(language,'Включить звук','Unmute sound'):tr(language,'Выключить звук','Mute sound')} title={settings.mute?tr(language,'Звук выключен','Sound off'):tr(language,'Звук включён','Sound on')}>{settings.mute?<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 5 6m0-6-5 6"/></svg>:<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q5 4 0 8m3-11q8 7 0 14"/></svg>}</button><button className="od-icon-button" onClick={()=>setPanel('settings')} aria-label={tr(language,'Настройки','Settings')}><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18m-12-15v6m6 0v6m-8 0v6"/></svg></button><button className="od-secondary od-new-game" onClick={()=>setPanel('setup')}>{tr(language,'Меню','Menu')}</button></div>
     </header>
     <section className="od-game-layout">
       <div className="od-arena-column">
         <PlayerRail state={state} side={flipped?'white':'black'} language={language} name={owner(flipped?'white':'black')} connected={mode==='online'?room?.players[flipped?'white':'black']?.connected:undefined} thinking={thinking&&state.side===(flipped?'white':'black')}/>
-        <div className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}>
+        <div aria-disabled={mode==='online'&&!inputAllowed||undefined} className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}>
           {settings.view==='3d'?<SceneBoundary fallback={focusableBoard}><Suspense fallback={focusableBoard}><Board3D {...boardProps} playback={finale.current} onArenaMounted={onArenaMounted}/></Suspense></SceneBoundary>:focusableBoard}
           {settings.view==='3d'&&<Board2D {...boardProps} language={language} accessibleOnly/>}
         </div>
         <PlayerRail state={state} side={flipped?'black':'white'} language={language} name={owner(flipped?'black':'white')} connected={mode==='online'?room?.players[flipped?'black':'white']?.connected:undefined} thinking={thinking&&state.side===(flipped?'black':'white')}
-          tools={<div className="od-board-tools"><button onClick={()=>setFlipped(!flipped)} aria-label={tr(language,'Перевернуть доску','Flip board')}><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 15a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg></button><button onClick={()=>setSettings({...settings,view:settings.view==='3d'?'2d':'3d'})}>{settings.view==='3d'?'2D':'3D'}</button></div>}/>
+          tools={<div className="od-board-tools">{settings.view === '3d' && <ChessCameraControl ru={language === 'ru'} />}<button onClick={()=>setFlipped(!flipped)} aria-label={tr(language,'Перевернуть доску','Flip board')}><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 15a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg></button><button onClick={()=>setSettings({...settings,view:settings.view==='3d'?'2d':'3d'})}>{settings.view==='3d'?'2D':'3D'}</button></div>}/>
       </div>
       <aside className="od-workbench">
         <div className="od-match-line"><span>{mode==='tutorial'?`${tr(language,'Учебник','Move book')} ${record.lessonIndex+1}/${TEACHING_FIXTURES.length}`:mode==='online'?tr(language,'Сетевая партия','Online game'):mode==='local'?tr(language,'Вдвоём за доской','Two at the board'):tr(language,'Тренировка с движком','Engine practice')}</span><button onClick={()=>setPanel('history')}>{tr(language,'Ходы','Moves')} <b>{Math.floor(state.turnSerial/2)+1}</b></button></div>
         {state.outcome?<div className="od-result" role="status"><span className="od-result-glyph">{state.outcome.winner==='white'?'1:0':state.outcome.winner==='black'?'0:1':'½:½'}</span><h1>{outcomeText(state.outcome,language)}</h1><p>{outcomeReason(state.outcome.reason,language)}</p>{mode==='online'?<><button className="od-primary" onClick={()=>sendOnline({type:'rematch',accept:true})} disabled={room?.rematchVotes.includes(room.you)}>{room?.rematchVotes.includes(room.you)?tr(language,'Ждём реванша','Waiting for rematch'):tr(language,'Реванш','Rematch')}</button><small>{tr(language,'В реванше стороны меняются.','Colours swap in the rematch.')}</small></>:<button className="od-primary" onClick={()=>start(newRecord(record.mode==='tutorial'?'bot':record.mode,record.level,record.humanSide))}>{tr(language,'Сыграть ещё','Play again')}</button>}</div>:
-        mode==='online'&&room?.status==='waiting'?<div className="od-lobby"><h1>{tr(language,'Встречаемся за доской','Meet at the board')}</h1><p>{room.players.white&&room.players.black?tr(language,'Оба игрока на месте. Подтвердите готовность.','Both players are here. Confirm you are ready.'):tr(language,'Отправьте приглашение второму игроку.','Send the invitation to the second player.')}</p>{invite&&<><label>{tr(language,'Ссылка на комнату','Room invitation')}<input readOnly value={roomLink(room.id,invite)} onFocus={e=>e.currentTarget.select()}/></label><button className="od-secondary" onClick={()=>{void navigator.clipboard.writeText(roomLink(room.id,invite)).then(()=>setNotice(tr(language,'Приглашение скопировано.','Invitation copied.'))).catch(()=>setNotice(tr(language,'Выделите ссылку и скопируйте её.','Select and copy the invitation link.')))}}>{tr(language,'Скопировать','Copy invitation')}</button></>}{!invite&&!(room.players.white&&room.players.black)&&<button className="od-secondary" onClick={()=>{void refreshOnlineInvite(room.id).then(r=>setInvite(r.invite)).catch(()=>setNotice(onlineErrorText('serverError',language)))}}>{tr(language,'Показать приглашение','Show invitation')}</button>}<div className="od-ready-list">{(['white','black']as const).map(side=><span key={side}>{owner(side)}<b>{room.players[side]?.ready?'✓':tr(language,'ожидаем','waiting')}</b></span>)}</div><button className="od-primary" disabled={transport.status!=='connected'||transport.pending} onClick={()=>sendOnline({type:'ready',ready:!room.players[room.you]?.ready})}>{room.players[room.you]?.ready?tr(language,'Отменить готовность','Not ready'):tr(language,'Я готов','I’m ready')}</button></div>:
+        mode==='online'&&room?.status==='waiting'?<div className="od-lobby"><h1>{tr(language,'Встречаемся за доской','Meet at the board')}</h1><p>{room.players.white&&room.players.black?tr(language,'Оба игрока на месте. Подтвердите готовность.','Both players are here. Confirm you are ready.'):tr(language,'Отправьте приглашение второму игроку.','Send the invitation to the second player.')}</p>{invite&&<><label>{tr(language,'Ссылка на комнату','Room invitation')}<input readOnly value={roomLink(room.id,invite)} onFocus={e=>e.currentTarget.select()}/></label><button className="od-secondary" onClick={()=>{void Promise.resolve().then(()=>navigator.clipboard.writeText(roomLink(room.id,invite))).then(()=>setNotice(tr(language,'Приглашение скопировано.','Invitation copied.'))).catch(()=>setNotice(tr(language,'Выделите ссылку и скопируйте её.','Select and copy the invitation link.')))}}>{tr(language,'Скопировать ссылку','Copy invite link')}</button></>}{!invite&&!(room.players.white&&room.players.black)&&<button className="od-secondary" onClick={()=>{void refreshOnlineInvite(room.id).then(r=>setInvite(r.invite)).catch(()=>setNotice(onlineErrorText('serverError',language)))}}>{tr(language,'Показать приглашение','Show invitation')}</button>}<div className="od-ready-list">{(['white','black']as const).map(side=><span key={side}>{owner(side)}<b>{room.players[side]?.ready?'✓':tr(language,'ожидаем','waiting')}</b></span>)}</div><button className="od-primary" disabled={transport.status!=='connected'||transport.pending} onClick={()=>sendOnline({type:'ready',ready:!room.players[room.you]?.ready})}>{room.players[room.you]?.ready?tr(language,'Отменить готовность','Not ready'):tr(language,'Я готов','I’m ready')}</button></div>:
         <>
           {lessonCopy?<div className="od-lesson"><div className="od-progress-track">{TEACHING_FIXTURES.map((f,i)=><i key={f.id} className={i<=record.lessonIndex?'complete':''}/>)}</div><h1>{lessonCopy[0]}</h1><p>{record.lessonAck?lessonCopy[2]:lessonCopy[1]}</p>{record.lessonAck&&!locked&&(record.lessonIndex<TEACHING_FIXTURES.length-1?<button className="od-primary" onClick={nextLesson}>{tr(language,'Следующий приём','Next exercise')}</button>:<div className="od-finish-lesson"><button className="od-primary" onClick={()=>start({...newRecord('bot',4,'white'),root:state})}>{tr(language,'Продолжить с движком','Continue with the engine')}</button><button className="od-secondary" onClick={()=>start(newRecord('bot',4,'white'))}>{tr(language,'Играть с начала','Play from the start')}</button></div>)}</div>:<div className="od-turn-heading"><span className={`od-turn-indicator ${check?'check':''}`}/><h1>{thinking?tr(language,'Движок думает','Engine thinking'):check?tr(language,'Шах','Check'):`${tr(language,'Ход','To move:')} ${tr(language,state.side==='white'?'белых':'синих',sideName(state.side,language))}`}</h1>{check&&<p className={abilityCheck?'od-ability-check-hint':undefined}>{checkHint}</p>}</div>}
           <div className={`od-piece-control ${piece?'selected':''}`}>
@@ -348,12 +386,47 @@ export function OverdriveApp() {
 
     {choices.length>0&&<div className="od-overlay"><section className="od-dialog od-command-dialog" role="dialog" aria-modal="true" aria-labelledby="od-choice-title"><button className="od-close" onClick={()=>setChoices([])} aria-label={tr(language,'Отменить выбор','Cancel choice')}>×</button><h2 id="od-choice-title">{choices.some(a=>a.promotion)?tr(language,'Выберите превращение','Choose a promotion'):tr(language,'Уточните приём','Choose the action')}</h2><p>{tr(language,'Все перемещения выполнятся одним ходом.','All movements resolve as one turn.')}</p><div className="od-action-choices">{choices.map((action,i)=><button key={i} onClick={()=>{setChoices([]);perform(action)}}>{action.promotion&&<PieceIcon type={action.promotion} side={state.side}/>}<span>{commandLabel(action,state,language)}</span></button>)}</div></section></div>}
     {confirmResign&&<div className="od-overlay"><section className="od-dialog" role="dialog" aria-modal="true" aria-labelledby="od-resign-title"><h2 id="od-resign-title">{tr(language,'Завершить партию сдачей?','Resign this game?')}</h2><p>{tr(language,'Победа достанется сопернику.','Your opponent will win.')}</p><div className="od-dialog-actions"><button className="od-secondary" onClick={()=>setConfirmResign(false)}>{tr(language,'Продолжить','Keep playing')}</button><button className="od-primary" onClick={()=>{setConfirmResign(false);if(mode==='online')sendOnline({type:'resign'});else {const old=stateRef.current;const own=mode==='bot'?record.humanSide:old.side;const next=resign(old,own);resetMotion();setLocalState(next.state);setRecord({...record,resignedBy:own});animate(old,next.state,next.events)}}}>{tr(language,'Сдаться','Resign')}</button></div></section></div>}
-    {panel&&<div className="od-overlay"><section className={`od-dialog od-panel-${panel}`} role="dialog" aria-modal="true" aria-labelledby="od-panel-title"><button className="od-close" onClick={()=>setPanel(null)} aria-label={tr(language,'Закрыть','Close')}>×</button>
-      {panel==='setup'&&<><div className="od-dialog-brand">OVERDRIVE</div><h1 id="od-panel-title">{tr(language,'Новая партия','New game')}</h1><div className="od-setup-tabs"><button aria-pressed={setupMode==='bot'} onClick={()=>setSetupMode('bot')}>{tr(language,'С движком','With the engine')}</button><button aria-pressed={setupMode==='local'} onClick={()=>setSetupMode('local')}>{tr(language,'За одной доской','At one board')}</button></div>{setupMode==='bot'&&<><label className="od-level-label">{tr(language,'Сложность','Difficulty')}<strong>{setupLevel}<span>/10</span></strong><input type="range" min="1" max="10" value={setupLevel} onChange={e=>setSetupLevel(Number(e.target.value))}/></label><div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span><small>{tr(language,'Предварительная внутренняя шкала','Provisional internal scale')}</small></div><div className="od-side-choice"><span>{tr(language,'Ваша сторона','Your side')}</span><button aria-pressed={setupSide==='white'} onClick={()=>setSetupSide('white')}><i className="white"/>{tr(language,'Белые','White')}</button><button aria-pressed={setupSide==='black'} onClick={()=>setSetupSide('black')}><i className="black"/>{tr(language,'Синие','Blue')}</button></div></>}<button className="od-primary od-start" onClick={()=>start(newRecord(setupMode,setupLevel,setupSide))}>{tr(language,'Начать партию','Start game')}<svg viewBox="0 0 24 24"><path d="m8 5 10 7-10 7z"/></svg></button><div className="od-setup-links"><button onClick={tutorialStart}><svg viewBox="0 0 24 24"><path d="M3 4h7l2 2 2-2h7v16h-7l-2-2-2 2H3zm9 2v12"/></svg><span>{tr(language,'Обучение на доске','Learn on the board')}<small>{tr(language,'Ходы, импульс и три хода форсажа','Moves, Impulse and the Overdrive timer')}</small></span></button><button onClick={()=>setPanel('online')}><svg viewBox="0 0 24 24"><path d="M7 8a4 4 0 1 0 0-.1M3 21v-3a4 4 0 0 1 8 0v3m6-13a3 3 0 1 0 0-.1m-3 13v-3a4 4 0 0 1 7 0v3"/></svg><span>{tr(language,'Играть по сети','Play online')}<small>{tr(language,'Пригласите друга ссылкой','Invite a friend with a link')}</small></span></button></div>{(record.actions.length>0||mode==='online')&&<button className="od-resume" onClick={()=>setPanel(null)}>{tr(language,'Вернуться к текущей партии','Return to the current game')}</button>}</>}
-      {panel==='rules'&&<><h1 id="od-panel-title">{tr(language,'Учебник приёмов','Move book')}</h1><p className="od-dialog-lead">{tr(language,'Мат остаётся целью. Энергию приносит атака.','Checkmate is still the goal. Attack earns energy.')}</p><div className="od-rules-energy"><div><b>{bank===5?'+1':'+1–4'}</b><span>{tr(language,'за взятие','for a capture')}</span></div><div><b>+2</b><span>{tr(language,'за новый шах','for a new check')}</span></div><div><b>{bank}</b><span>{tr(language,'один приём','one ability')}</span></div><div><b>{bank*2}</b><span>{tr(language,'форма на 3 хода','form for 3 turns')}</span></div></div><div className="od-rules-scroll">{(['pawn','knight','bishop','rook','queen','king']as const).map(type=><article className="od-rule" key={type}><PieceIcon type={type} size={54}/><div><h2>{abilityName(ABILITIES[type],language)} <span>{pieceName(type,language)}</span></h2><p>{abilityDescription(ABILITIES[type],language,state.rulesVersion)}</p></div></article>)}<details><summary>{tr(language,'Шах, сроки и особые случаи','Check, duration and special cases')}</summary><p>{bank===5?tr(language,'Две банки по пять. Любое взятие +1, новый шах +2.','Two banks of five. Any capture +1, a new check +2.'):tr(language,'Две банки по три. Пешка +1, конь и слон +2, ладья +3, ферзь +4; новый шах +2. Повтор шаха за ту же расстановку энергию не приносит.','Two banks of three. Pawn +1, knight and bishop +2, rook +3, queen +4; a new check +2. Repeating the same checking position gives no extra energy.')}</p><p>{tr(language,'При полной банке или действующей форме конь угрожает королю на пролёте, слон — за одним заслоном. Эти угрозы учитываются сразу, включая рокировку и мат.','With a full bank or an active form, the knight threatens the king along a raid and the bishop behind one screen. These threats immediately count for castling and mate.')}</p><p>{tr(language,'Форсаж расходует две банки и включает текущий ход в срок из трёх своих ходов. В этот ход действует усиленная фигура. На следующих можно ходить другими, но срок всё равно уменьшается. Форма следует за фигурой при превращении и исчезает, если её взяли.','Overdrive costs two banks and includes the current turn in its three-turn duration. The activated piece must act now. Moving another piece later still uses a turn of the form. The form survives promotion and ends if the piece is captured.')}</p><p>{tr(language,'Свою пешку на последней горизонтали можно превратить в любую из четырёх фигур. Принудительно перемещённая чужая пешка превращается в ферзя. Сдвиг снимает прежнее право двойного хода и рокировки; на проходе создаётся только обычным двойным шагом.','Choose any of the four promotions for your pawn on its last rank. A forced enemy promotion always becomes a queen. Displacement removes original double-step and castling rights. Only a normal double pawn step creates en passant.')}</p><p>{tr(language,'Королей нельзя брать или толкать. Составной приём проверяется целиком. Третье повторение или 50 ходов без сброса позволяют заявить ничью; пятое повторение и 75 ходов завершают партию автоматически. Мат имеет приоритет.','Kings cannot be captured or pushed. A compound ability is checked as one complete action. Claim a draw after three repetitions or 50 moves without a reset; five repetitions or 75 moves draw automatically. Mate takes priority.')}</p></details></div><button className="od-primary" onClick={tutorialStart}>{tr(language,'Попробовать на доске','Try on the board')}</button></>}
-      {panel==='settings'&&<><h1 id="od-panel-title">{tr(language,'Настройки','Settings')}</h1><label className="od-setting-row"><span>{tr(language,'Язык','Language')}</span><select value={language} onChange={e=>setSettings({...settings,lang:e.target.value as Language})}><option value="ru">Русский</option><option value="en">English</option></select></label><label className="od-setting-row"><span>{tr(language,'Объёмная доска','3D board')}</span><input type="checkbox" checked={settings.view==='3d'} onChange={e=>setSettings({...settings,view:e.target.checked?'3d':'2d'})}/></label><label className="od-setting-row"><span>{tr(language,'Звук','Sound')}</span><input type="checkbox" checked={!settings.mute} onChange={e=>setSettings({...settings,mute:!e.target.checked})}/></label><label className="od-setting-row"><span>{tr(language,'Громкость','Volume')}</span><input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={e=>setSettings({...settings,volume:Number(e.target.value)})}/></label><label className="od-setting-row"><span>{tr(language,'Спокойные анимации','Reduced motion')}</span><input type="checkbox" checked={reduced} onChange={e=>setSettings({...settings,reduced:e.target.checked})}/></label><p className="od-settings-note">{tr(language,'Настройки Форсажа независимы от REMORSE.','Overdrive settings are independent of REMORSE.')}</p><button className="od-primary" onClick={()=>setPanel(null)}>{tr(language,'Вернуться к доске','Return to the board')}</button></>}
-      {panel==='history'&&<><h1 id="od-panel-title">{tr(language,'История партии','Game history')}</h1><ol className="od-history">{replay.length?replay.map((a,i)=><li key={i}><span>{i+1}</span><i className={a.side}/><p>{a.label}</p></li>):<li>{tr(language,'Первый ход ещё впереди.','The first move is still ahead.')}</li>}</ol><button className="od-primary" onClick={()=>setPanel(null)}>{tr(language,'Вернуться к доске','Return to the board')}</button></>}
+    {panel&&<div className="od-overlay"><section className={`od-dialog od-panel-${panel}`} role="dialog" aria-modal="true" aria-labelledby="od-panel-title">{(panel!=='setup'||hasStarted||room)&&<button className="od-close" onClick={()=>setPanel(hasStarted||room?null:'setup')} aria-label={tr(language,'Закрыть','Close')}>×</button>}
+      {panel==='setup'&&<>
+        <ChessCollectionLink lang={language} />
+        <h1 id="od-panel-title">{tr(language,canContinue?'Продолжить партию':'Новая партия',canContinue?'Continue game':'New game')}</h1>
+        {canContinue&&<button className="od-primary od-start" data-testid="continue-game" onClick={()=>setPanel(null)}>{tr(language,'Продолжить','Continue')}</button>}
+        <details className="od-new-options" open={!canContinue} key={String(canContinue)}>
+          <summary hidden={!canContinue}>{tr(language,'Новая партия','New game')}</summary>
+          <div className="od-setup-tabs"><button aria-pressed={setupMode==='bot'} onClick={()=>setSetupMode('bot')}>{tr(language,'С ИИ','With AI')}</button><button aria-pressed={setupMode==='local'} onClick={()=>setSetupMode('local')}>{tr(language,'На одном устройстве','On one device')}</button></div>
+          {setupMode==='bot'&&<>
+            <label className="od-level-label">{tr(language,'Сложность','Difficulty')}<strong>{setupLevel}<span>/10</span></strong><input type="range" min="1" max="10" value={setupLevel} onChange={e=>setSetupLevel(Number(e.target.value))}/></label>
+            <div className="od-level-caption"><span>≈{PRESETS[setupLevel-1].anchor} {tr(language,'Elo Форсажа','Overdrive Elo')}</span></div>
+            <details className="od-more-options"><summary>{tr(language,'Ваш цвет','Your side')}</summary>
+              <div className="od-side-choice"><span>{tr(language,'Ваша сторона','Your side')}</span><button aria-pressed={setupSide==='white'} onClick={()=>setSetupSide('white')}><i className="white"/>{tr(language,'Белые','White')}</button><button aria-pressed={setupSide==='black'} onClick={()=>setSetupSide('black')}><i className="black"/>{tr(language,'Синие','Blue')}</button></div>
+            </details>
+          </>}
+          <button className={canContinue?'od-secondary od-start':'od-primary od-start'} onClick={()=>requestStart(newRecord(setupMode,setupLevel,setupSide))}>{tr(language,'Начать партию','Start game')}</button>
+        </details>
+        <div className="od-setup-links">
+          <button onClick={tutorialStart}>{tr(language,'Обучение','Tutorial')}</button>
+          <button onClick={()=>setPanel('rules')}>{tr(language,'Правила игры','Game rules')}</button>
+          <button data-testid="mode-friend" onClick={()=>setPanel('friends')}>{tr(language,'С другом','With a friend')}</button>
+        </div>
+      </>}
+      {panel==='friends'&&<>
+        <h1 id="od-panel-title">{tr(language,'С другом','With a friend')}</h1>
+        <div className="od-friend-options"><button className="od-secondary" onClick={()=>requestStart(newRecord('local',setupLevel,setupSide))}>{tr(language,'На одном устройстве','On one device')}</button><button className="od-secondary" onClick={()=>setPanel('online')}>{tr(language,'По сети','Online')}</button></div>
+        <button className="od-resume" onClick={()=>setPanel('setup')}>{tr(language,'В меню','Menu')}</button>
+      </>}
+      {panel==='rules'&&<>
+        <h1 id="od-panel-title">{tr(language,'Правила Форсажа','Overdrive rules')}</h1>
+        <OverdriveRules language={language} version={state.rulesVersion}/>
+        <button className="od-primary" onClick={tutorialStart}>{tr(language,'Попробовать на доске','Try on the board')}</button>
+      </>}
+      {panel==='settings'&&<><h1 id="od-panel-title">{tr(language,'Настройки','Settings')}</h1><label className="od-setting-row"><span>{tr(language,'Язык','Language')}</span><select value={language} onChange={e=>setSettings({...settings,lang:e.target.value as Language})}><option value="ru">Русский</option><option value="en">English</option></select></label><label className="od-setting-row"><span>{tr(language,'Объёмная доска','3D board')}</span><input type="checkbox" checked={settings.view==='3d'} onChange={e=>setSettings({...settings,view:e.target.checked?'3d':'2d'})}/></label><label className="od-setting-row"><span>{tr(language,'Звук','Sound')}</span><input type="checkbox" checked={!settings.mute} onChange={e=>setSettings({...settings,mute:!e.target.checked})}/></label><label className="od-setting-row"><span>{tr(language,'Громкость','Volume')}</span><input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={e=>setSettings({...settings,volume:Number(e.target.value)})}/></label><label className="od-setting-row"><span>{tr(language,'Спокойные анимации','Reduced motion')}</span><input type="checkbox" checked={reduced} onChange={e=>setSettings({...settings,reduced:e.target.checked})}/></label><p className="od-settings-note">{tr(language,'Настройки Форсажа независимы от REMORSE.','Overdrive settings are independent of REMORSE.')}</p><button className="od-primary" onClick={()=>setPanel(hasStarted||room?null:'setup')}>{tr(language,hasStarted||room?'Вернуться к доске':'В меню',hasStarted||room?'Return to the board':'Menu')}</button></>}
+      {panel==='history'&&<><h1 id="od-panel-title">{tr(language,'История партии','Game history')}</h1><ol className="od-history">{replay.length?replay.map((a,i)=><li key={i}><span>{i+1}</span><i className={a.side}/><p>{a.label}</p></li>):<li>{tr(language,'Первый ход ещё впереди.','The first move is still ahead.')}</li>}</ol><button className="od-primary" onClick={()=>setPanel(hasStarted||room?null:'setup')}>{tr(language,hasStarted||room?'Вернуться к доске':'В меню',hasStarted||room?'Return to the board':'Menu')}</button></>}
       {panel==='online'&&<><h1 id="od-panel-title">{tr(language,'Встретимся за доской','Meet at the board')}</h1><p className="od-dialog-lead">{tr(language,'Создайте комнату и отправьте другу приглашение.','Create a room and send your friend the invitation.')}</p><label className="od-field">{tr(language,'Ваше имя','Your name')}<input maxLength={24} autoComplete="nickname" value={name} onChange={e=>setName(e.target.value)} placeholder={tr(language,'Как вас зовут?','What’s your name?')}/></label><div className="od-side-choice"><span>{tr(language,'Ваша сторона','Your side')}</span><button aria-pressed={setupSide==='white'} onClick={()=>setSetupSide('white')}>{tr(language,'Белые','White')}</button><button aria-pressed={setupSide==='black'} onClick={()=>setSetupSide('black')}>{tr(language,'Синие','Blue')}</button></div><button className="od-primary" disabled={busy||!name.trim()} onClick={()=>void openOnline('create')}>{busy?tr(language,'Соединяемся…','Connecting…'):tr(language,'Создать комнату','Create room')}</button><div className="od-join-section"><label className="od-field">{tr(language,'Уже есть приглашение?','Already have an invitation?')}<input value={inviteInput} onChange={e=>setInviteInput(e.target.value)} placeholder={onlineLocation(location.hash)?.invite?tr(language,'Приглашение из открытой ссылки','Invitation from the opened link'):'https://…'}/></label><button className="od-secondary" disabled={busy||!name.trim()||(!inviteInput.trim()&&!onlineLocation(location.hash)?.invite)} onClick={()=>void openOnline('join')}>{tr(language,'Присоединиться','Join room')}</button></div>{(lastRoom()||onlineLocation(location.hash))&&<button className="od-resume" disabled={busy} onClick={()=>void openOnline('resume')}>{tr(language,'Вернуться в свою комнату','Return to your room')}</button>}{notice&&<div className="od-notice" role="status">{notice}</div>}</>}
+    </section></div>}
+    {pendingStart&&<div className="od-overlay"><section className="od-dialog" role="dialog" aria-modal="true" aria-labelledby="od-replace-title">
+      <h2 id="od-replace-title">{tr(language,'Начать новую партию?','Start a new game?')}</h2>
+      <p>{hasStarted&&!localState.outcome?tr(language,'Незаконченная партия на устройстве будет заменена.','The unfinished game on this device will be replaced.'):tr(language,'Вы выйдете из комнаты. Вернуться можно по ссылке.','You will leave this room. You can return with its link.')}</p>
+      <div className="od-dialog-actions"><button className="od-secondary" onClick={()=>setPendingStart(null)}>{tr(language,'Отмена','Cancel')}</button><button className="od-primary" onClick={()=>{const next=pendingStart;setPendingStart(null);start(next)}}>{tr(language,'Начать новую','Start new game')}</button></div>
     </section></div>}
   </main>
 }

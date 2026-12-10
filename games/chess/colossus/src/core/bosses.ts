@@ -1,6 +1,9 @@
-import { BOSS_CARDS, BOSSES } from './data';
+import { builderPressure, builderPulsarStyle } from './builder';
+import { shadowThreats } from './shadows';
+import { pulsarStyle } from './formations';
+import { pulsarPhase, BOSS_CARDS, BOSSES } from './data';
 import { cloneGame, resolveResponse } from './combat';
-import { allLines, bodyDistance, bodyRing, bossCells, DIRECTIONS, file, frontRays, knightSquares, ORTHOGONAL, rank, ray, shift, unique } from './geometry';
+import { allLines, bodyDistance, bodyRing, bossCells, DIAGONAL, DIRECTIONS, file, frontRays, knightSquares, ORTHOGONAL, rank, ray, shift, unique } from './geometry';
 import type { Boss, BossId, GameState, Intent, IntentStep, Localized, MoveMode, ResponsePreview } from './types';
 
 const names = (ru: string, en: string): Localized => ({ ru, en });
@@ -109,6 +112,130 @@ function archivistPlans(state: GameState, pattern: number): Intent[] {
   return result;
 }
 
+/** Tide alternates a screened broadside with an outer wave, leaving a close safe pocket. */
+function leviathanPlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 2) return [intent(pattern, names('Прилив', 'Rising Tide'), [area(bodyRing(b, 2), b.armor > 0 ? 1 : 2, names('Дальняя волна', 'Outer Wave'))])];
+  return ORTHOGONAL.flatMap(d => {
+    if (pattern === 1) return [intent(pattern, names('Бортовой залп', 'Broadside'), [rays(frontRays(b, d), 2, names('Бортовой залп', 'Broadside'))])];
+    const to = shift(b.anchor, d[0], d[1]);
+    if (!validAnchor(b, to)) return [];
+    return [intent(pattern, names('Ход киля', 'Keel Advance'), [movement(b, [to], 'ram', 1, names('Киль', 'Keel')),
+      rays(frontRays({ ...b, anchor: to }, [-d[0], -d[1]]), 2, names('Кормовой залп', 'Stern Volley'), 0)])];
+  });
+}
+
+/** The oracle's narrow footprint trades staying power for geometry and blocked landings. */
+function oraclePlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 1) return DIAGONAL.map(d => intent(pattern, names('Зеркальный луч', 'Mirror Beam'), [rays([ray(b.anchor, d), ray(b.anchor, [-d[0], -d[1]])], 2, names('Отражение', 'Reflection'))]));
+  if (pattern === 2) return [intent(pattern, names('Серебряный венец', 'Silver Halo'), [area(bodyRing(b, 2), 2, names('Венец', 'Halo'))])];
+  return knightSquares(b.anchor).map(to => intent(pattern, names('Смена отражения', 'Shifting Reflection'), [
+    movement(b, [to], 'jump', 2, names('Переход', 'Passage')),
+    rays(DIAGONAL.map(d => ray(to, d)), b.armor > 0 ? 1 : 2, names('Осколки света', 'Splinters of Light'), 0),
+  ]));
+}
+
+const cornerCells = (b: Boss) => bodyRing(b).filter(cell => {
+  const cells = bossCells(b);
+  return cells.every(body => file(body) !== file(cell) && rank(body) !== rank(cell));
+});
+function furnacePlans(state: GameState, pattern: number): Intent[] {
+  const b = state.boss;
+  if (pattern === 2) return [intent(pattern, names('Жар горнила', 'Furnace Heat'), [area(bodyRing(b), 1, names('Жар', 'Heat'))])];
+  return ORTHOGONAL.flatMap(d => {
+    if (pattern === 1) return [intent(pattern, names('Выдох кузницы', 'Forge Breath'), [rays(frontRays(b, d).map(line => line.slice(0, 3)), 2, names('Раскалённый веер', 'Heated Fan'))])];
+    const to = shift(b.anchor, d[0], d[1]);
+    if (!validAnchor(b, to)) return [];
+    return [intent(pattern, names('Угольный шаг', 'Cinder Step'), [movement(b, [to], 'contact', 2, names('Шаг', 'Step')),
+      fire(cornerCells({ ...b, anchor: to }), 0)])];
+  });
+}
+
+function expansionCardPlans(state: GameState, _base: Intent[], cardId: string, pattern: number): Intent[] {
+  const b = state.boss, label = BOSS_CARDS[cardId]?.name;
+  if (!label) return [];
+  const wrap = (steps: IntentStep[]) => intent(pattern, label, steps, cardId);
+  if (cardId === 'leviathan_crosswake') return ORTHOGONAL.map((d, i) => wrap([rays([...frontRays(b, d), ...frontRays(b, ORTHOGONAL[(i + 1) % 4])], 1, label)]));
+  if (cardId === 'leviathan_riptide') return [wrap([area(bodyRing(b), 2, label), area(bodyRing(b, 2), 1, label)])];
+  if (cardId === 'oracle_prism') return [wrap([rays(DIAGONAL.map(d => ray(b.anchor, d)), 1, label)])];
+  if (cardId === 'oracle_eclipse') return [wrap([area(knightSquares(b.anchor), 2, label)])];
+  if (cardId === 'oracle_refraction') return knightSquares(b.anchor).map(to => wrap([movement(b, [to], 'jump', 1, label), rays(ORTHOGONAL.map(d => ray(to, d)), 1, label, 0)]));
+  if (cardId === 'furnace_cinders') return [wrap([fire(cornerCells(b))])];
+  if (cardId === 'furnace_bellows') return ORTHOGONAL.slice(0, 2).map(d => wrap([rays([...frontRays(b, d), ...frontRays(b, [-d[0], -d[1]])], 2, label)]));
+  if (cardId === 'leviathan_breach' || cardId === 'furnace_eruption') return ORTHOGONAL.flatMap(d => {
+    const leap = cardId === 'leviathan_breach', to = shift(b.anchor, d[0] * (leap ? 2 : 1), d[1] * (leap ? 2 : 1));
+    if (!validAnchor(b, to)) return [];
+    const destination = { ...b, anchor: to };
+    return [wrap([movement(b, [to], leap ? 'jump' : 'contact', 2, label), leap ? area(bodyRing(destination), 1, label, 0) : fire(bodyRing(destination), 0)])];
+  });
+  return [];
+}
+
+// All footprints lock when the intent is announced, including across phase changes.
+function pulsarPlans(state: GameState, pattern: number): Intent[] {
+  const boss = state.boss, phase = pulsarPhase(boss);
+  const style = state.deployment ? builderPulsarStyle(state.deployment) : pulsarStyle(state.formation ?? []);
+  const damage = 4 + phase;
+  const radius = phase < 2 ? 2 : 3;
+  const speed = Math.min(4, 2 + phase + Number(state.difficulty === 'abyss'));
+  const plans: Intent[] = [];
+  for (const [dx, dy] of DIRECTIONS) {
+    for (let distance = 2; distance <= speed; distance++) {
+      const to = shift(boss.anchor, dx * distance, dy * distance);
+      if (to === null) break;
+      const landing = { ...boss, anchor: to };
+      const leap = movement(boss, [to], 'jump', damage, names('Падение ядра', 'Core impact'));
+      let name: Localized;
+      let steps: IntentStep[];
+      if (pattern === 1) {
+        name = names('Ударная волна', 'Shock front');
+        steps = [leap, area(bodyRing(landing, radius), damage, name, 0)];
+      } else if (pattern === 2) {
+        name = names('Двойное эхо', 'Double echo');
+        steps = [area(bodyRing(boss, radius), damage, names('Первое эхо', 'First echo')), leap,
+          area(bodyRing(landing), damage, names('Второе эхо', 'Second echo'), 1)];
+      } else {
+        if (style === 'knight') {
+          name = names('Конный разлом', 'Knightfall');
+          steps = [leap, area(knightSquares(to), damage, name, 0)];
+        } else {
+          const diagonal = style === 'diagonal' || (style === 'mixed' && dx !== 0 && dy !== 0);
+          const axes = diagonal ? DIAGONAL : ORTHOGONAL;
+          name = diagonal ? names('Косой разлом', 'Diagonal rift') : names('Крест разлома', 'Cross rift');
+          steps = [leap, rays(axes.map(axis => ray(to, axis)), damage, name, 0)];
+        }
+        steps[1].ignites = true;
+      }
+      if (phase >= 1) {
+        const wake = bodyRing(boss, phase === 1 ? 1 : 2);
+        steps.push(area(wake, phase + 1, names('Обратный импульс', 'Backpulse')), fire(wake, steps.indexOf(leap)));
+      }
+      if (phase >= 2) {
+        // The diagonal seams are safe routes through the outer corona.
+        const corona = bodyRing(landing, radius).filter(s => Math.abs(file(s) - file(to)) !== Math.abs(rank(s) - rank(to)));
+        steps.push(area(corona, damage, names('Выброс короны', 'Coronal ejection'), steps.indexOf(leap)));
+      }
+      if (phase === 3) steps.push(area(bodyRing(landing, 2), damage, names('Вспышка сверхновой', 'Supernova flash'), steps.indexOf(leap)));
+      plans.push(intent(pattern, name, steps));
+    }
+  }
+  return plans;
+}
+
+function pulsarCardPlans(state: GameState, base: Intent[], cardId: string): Intent[] {
+  const boss = state.boss, label = BOSS_CARDS[cardId].name;
+  return base.map(plan => {
+    const leap = plan.steps.findIndex(step => step.kind === 'move');
+    const to = plan.steps[leap].path!.at(-1)!;
+    let steps = [...plan.steps];
+    if (cardId === 'pulsar_corona') {
+      steps = [area(bodyRing(boss), 2, label), ...steps.map(s => s.requires === undefined ? s : { ...s, requires: s.requires + 1 })];
+    } else if (cardId === 'pulsar_spikes') steps.push(area(knightSquares(to), 2, label, leap));
+    else steps.push(fire(allLines('rank')[rank(boss.anchor)], leap));
+    return { ...plan, steps, bossCard: cardId };
+  });
+}
 function sentinelPlans(state: GameState, pattern: number): Intent[] {
   const b = state.boss;
   if (pattern === 1) return [intent(pattern, names('Указующий луч', 'Guiding ray'), [rays(frontRays(b, [0, -1]).slice(-1), 1, names('Луч на 1', 'Ray of 1'))])];
@@ -131,6 +258,10 @@ export const BOSS_BEHAVIORS: Record<BossId, BossBehavior> = {
   regent: { plans: regentPlans, cardPlans: builtInCardPlans, recoveryName: names('Пролом', 'Recovery'), approachDirections: ORTHOGONAL, approachMode: 'ram', approachDamage: 2 },
   spire: { plans: spirePlans, cardPlans: builtInCardPlans, recoveryName: names('Сломанный ритм', 'Recovery'), approachDirections: DIRECTIONS, approachMode: 'contact', approachDamage: 1 },
   archivist: { plans: archivistPlans, cardPlans: builtInCardPlans, recoveryName: names('Пустая страница', 'Recovery'), approachDirections: ORTHOGONAL, approachMode: 'contact', approachDamage: 2 },
+  leviathan: { plans: leviathanPlans, cardPlans: expansionCardPlans, recoveryName: names('Отлив', 'Low Tide'), approachDirections: ORTHOGONAL, approachMode: 'ram', approachDamage: 1 },
+  oracle: { plans: oraclePlans, cardPlans: expansionCardPlans, recoveryName: names('Тусклое зеркало', 'Dimmed Mirror'), approachDirections: DIRECTIONS, approachMode: 'contact', approachDamage: 1 },
+  furnace: { plans: furnacePlans, cardPlans: expansionCardPlans, recoveryName: names('Остывание', 'Cooling'), approachDirections: ORTHOGONAL, approachMode: 'contact', approachDamage: 2 },
+  pulsar: { plans: pulsarPlans, cardPlans: pulsarCardPlans, recoveryName: names('Остывание ядра', 'Core cooldown'), approachDirections: DIRECTIONS, approachMode: 'jump', approachDamage: 3 },
   sentinel: { plans: sentinelPlans, recoveryName: names('Открытый механизм', 'Open mechanism'), approachDirections: [], approachMode: 'step', approachDamage: 0, fixedTrainingPattern: true },
 };
 
@@ -257,11 +388,16 @@ export function planIntent(state: GameState): Intent {
   let patterns = state.difficulty === 'abyss' ? [1, 2, 3] : state.difficulty === 'veteran' ? [pointer, pointer % 3 + 1] : [pointer];
   if (state.difficulty === 'veteran' || state.difficulty === 'abyss') patterns = patterns.filter(p => p !== state.boss.lastPattern);
   if (!patterns.length) patterns = [pointer];
+  if (state.boss.id === 'pulsar' && (state.deployment || state.formation) && state.boss.combatCount === 1) patterns = [3];
   let candidates: Intent[] = patterns.flatMap(p => basePlans(state, p));
   if (state.bossCardsEnabled) for (const card of state.bossHand) {
     const modified = patterns.flatMap(p => behavior.cardPlans?.(state, basePlans(state, p), card, p) ?? []);
     if (modified.length) { candidates = modified; break; }
   }
+  const extraDamage = state.mode === 'builder' ? builderPressure(state.boss.id, state.difficulty).extraDamage : 0;
+  if (extraDamage) candidates = candidates.map(candidate => ({
+    ...candidate, steps: candidate.steps.map(step => step.damage > 0 ? { ...step, damage: step.damage + extraDamage } : step),
+  }));
   let best = candidates[0] ?? intent(pointer, BOSSES[state.boss.id].name, []);
   let score = scorePlan(state, best), key = stablePlanKey(best);
   for (let i = 1; i < candidates.length; i++) {
@@ -282,7 +418,7 @@ export function previewResponse(state: GameState): ResponsePreview {
     state: predicted, events: predicted.events, damage,
     deaths: predicted.units.filter(u => u.hp <= 0 && state.units.find(old => old.id === u.id)!.hp > 0).map(u => u.id),
     kingDies: predicted.units.some(u => u.type === 'K' && u.hp <= 0),
-    threatenedCells: unique([...state.fire, ...state.intent.steps.filter((s, i) => i !== state.intent.cancelledStep && s.damage > 0).flatMap(s => s.cells)]),
+    threatenedCells: unique([...(state.shadowPawns ?? []).flatMap(shadowThreats), ...state.fire, ...state.intent.steps.filter((s, i) => i !== state.intent.cancelledStep && s.damage > 0).flatMap(s => s.cells)]),
     blockedSteps: predicted.events.filter(e => e.type === 'blocked' && e.step !== undefined).map(e => e.step!),
   };
 }

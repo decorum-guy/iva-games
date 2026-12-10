@@ -15,6 +15,9 @@ function offered(recipientHasBrick: boolean) {
   state.phase='play';state.turn=1;
   grant(state,'wood','author',1);
   grant(state,recipientHasBrick ? 'brick' : 'ore','target',1);
+  // The bank is public. Keep the total economy and all public hand counts
+  // identical while changing who privately holds the requested resource.
+  grant(state,recipientHasBrick ? 'ore' : 'brick','observer',1);
   state=applyTerritory(state,'author',{type:'offer',targetId:'target',
     give:{...emptyStock(),wood:1},receive:{...emptyStock(),brick:1}},1_100);
   return state;
@@ -25,7 +28,7 @@ describe('Unanswered trade proposals preserve hidden recipient hands', () => {
     const canPay=offered(true),cannotPay=offered(false);
     const authorCanPay=viewTerritory(canPay,'author',1_200);
     const authorCannotPay=viewTerritory(cannotPay,'author',1_200);
-    expect(authorCanPay.offers).toHaveLength(1);
+    expect(authorCanPay.offers).toHaveLength(2);
     expect(authorCanPay).toEqual(authorCannotPay);
     expect(authorCannotPay.offers[0]).not.toHaveProperty('unavailableReason');
     expect(JSON.stringify(authorCannotPay)).not.toContain('target-resources');
@@ -45,6 +48,10 @@ describe('Unanswered trade proposals preserve hidden recipient hands', () => {
 
   it('sends neither the quote nor its closure history to an uninvolved participant', () => {
     const state=offered(false);
+    // Persisted pre-broadcast quote: old rooms keep their private addressed offer.
+    state.offers = state.offers.filter(offer => offer.targetId === 'target');
+    state.history = state.history?.filter(entry => entry.targetId !== 'observer');
+    delete state.offers[0].groupId;
     const observer=viewTerritory(state,'observer',1_200);
     expect(observer.offers).toEqual([]);
     expect(observer.history?.some(item=>item.kind==='offer')).toBe(false);

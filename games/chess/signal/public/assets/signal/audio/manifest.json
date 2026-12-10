@@ -1,0 +1,82 @@
+{
+  "author": "Kenney",
+  "pack": "Interface Sounds 1.0",
+  "license": "CC0-1.0",
+  "page": "https://kenney.nl/assets/interface-sounds",
+  "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+  "selection": "Selected by descriptive source titles; waveforms decoded and measured. No claim of listening.",
+  "cues": {
+    "move": {
+      "source": "drop_001.ogg",
+      "sourceSha256": "692ee3a6f1821402ca649ff735bee9591dc4846c8098fc7d6a90fd15fa57c1af",
+      "file": "move.wav",
+      "sha256": "85cee0b002fb29b7b0c7213ac90bc3319821931418b5912d052b3f34e6019d25",
+      "duration": 0.13209375,
+      "peakDbFS": -7.04,
+      "clippedSamples": 0
+    },
+    "capture": {
+      "source": "glass_004.ogg",
+      "sourceSha256": "2379b58f953e3d86982aa8cddcae763022c6258e9820171bf905ce58b4e97766",
+      "file": "capture.wav",
+      "sha256": "2c413391b8d2488e98ba68fc34460fbe9349102ce31aa06f6816678232ad7460",
+      "duration": 0.48,
+      "peakDbFS": -5.16,
+      "clippedSamples": 0
+    },
+    "connect": {
+      "source": "confirmation_001.ogg",
+      "sourceSha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+      "file": "connect.wav",
+      "sha256": "b4a8ca305071bc83c55065f4deeb452659a281facd2ea8c91b3f9f0fb86a3182",
+      "duration": 0.28984375,
+      "peakDbFS": -6.94,
+      "clippedSamples": 0
+    },
+    "disconnect": {
+      "source": "glitch_001.ogg",
+      "sourceSha256": "da78c642bbd95da2c364ed0e991ebbfc5a4c0d281165d932b5819e0dd31a39d2",
+      "file": "disconnect.wav",
+      "sha256": "22af7ff5eee88b8ef1d6833dfa6cda99daa068eb0e2634659e81567a03990aa6",
+      "duration": 0.017125,
+      "peakDbFS": -12.95,
+      "clippedSamples": 0
+    },
+    "check": {
+      "source": "question_002.ogg",
+      "sourceSha256": "46056f10c70dda860e93bd27b66f4d33c0b7154eff28def06471b50028efa5b3",
+      "file": "check.wav",
+      "sha256": "8afc2073870ed251872e04b359c5c20959a1dad9fe8780093da5e9150ca38719",
+      "duration": 0.33253125,
+      "peakDbFS": -6.93,
+      "clippedSamples": 0
+    },
+    "finish": {
+      "source": "confirmation_004.ogg",
+      "sourceSha256": "568967a3d9f8a8f6af54ea01729c4882284308f2a27d78c07ffd7ee0d6951661",
+      "file": "finish.wav",
+      "sha256": "b1ac9bc02971f720b7f85f1b3129fe681718459ca7b333a3a3e936975c6d02a9",
+      "duration": 0.48,
+      "peakDbFS": -7.87,
+      "clippedSamples": 0
+    },
+    "promotion": {
+      "source": "glass_006.ogg",
+      "sourceSha256": "840500be48078f1210f1fd7a9ac4e5665ed9b6f4a2b8dce91a237152a65e94cc",
+      "file": "promotion.wav",
+      "sha256": "188b86328239714d85acb1473d19061655be8a838107e041fc5b309f547ff505",
+      "duration": 0.13209375,
+      "peakDbFS": -6.66,
+      "clippedSamples": 0
+    },
+    "select": {
+      "source": "click_002.ogg",
+      "sourceSha256": "adcd1f4adc35f1b41bc1b5bbefeff7aa44f2f3f0d96d3199b544140c7c1e761c",
+      "file": "select.wav",
+      "sha256": "f2843488339d056dc62f5c1d63a750ff066b53b23ccebd454bfe6f3802974fb3",
+      "duration": 0.011625,
+      "peakDbFS": -10.34,
+      "clippedSamples": 0
+    }
+  }
+}

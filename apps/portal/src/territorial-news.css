@@ -14,7 +14,6 @@
 .tn-issue-label strong { font-size: calc(16px * var(--table-text-scale,1)); }
 .tn-issue-label span { font-size: 10px; }
 .tn-issue-label button { padding: 4px 7px; color: #fff; background: #ffffff17; border-radius: 6px; font-size: 11px; display: flex; align-items: center; gap: 6px; }
-.tn-issue-label button span { font-size: 22px; line-height: 1; }
 .tn-urgency-warning .tn-issue-label { background: #896329; }
 .tn-urgency-urgent .tn-issue-label { background: #a34736; }
 .tn-issue-cards { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px; scroll-padding: 12px; }

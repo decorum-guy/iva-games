@@ -132,6 +132,9 @@ async function expectPromotionReaction(page: Page, locale: 'ru' | 'en') {
   await expect(page.locator('.board-stage')).toHaveAttribute('data-focus-square', 'h8')
   await expect(page.locator('.board-stage')).toHaveAttribute('data-focus-subject', 'piece')
   await expect(square(page, 'h8')).toHaveAttribute('data-teaching-focus', 'piece')
+  const captured = page.locator('.player-row[data-side="white"]')
+  await expect(captured.locator('.trophy-group')).toHaveCount(1)
+  await expect(captured.locator('.material')).toHaveAccessibleName(t('hud.materialChange', { before: '-5', after: '0' }))
   await expect(page.getByTestId('end-turn')).toHaveCount(0)
   const next = page.getByTestId('lesson-next')
   await expect(next).toBeEnabled()
@@ -296,6 +299,7 @@ test('a held explanation survives the rules and menu, and restarting from the me
   await page.getByTestId('flat-mode').click()
   await page.getByTestId('mode-ai').click()
   await page.getByTestId('setup-rated').click()
+  await page.locator('.setup-more > summary').click();
   await page.getByTestId('setup-white').click()
   await page.getByTestId('setup-start').click()
   await expect(playfield(page)).toHaveAttribute('data-mode', 'rated')
@@ -382,6 +386,10 @@ for (const locale of ['ru', 'en'] as const) {
       await expect(tutorial(page)).toHaveAttribute('data-step', 'start-two-cures')
       await interactable(page)
       await play(page, move('c1', 'e3'), mobile)
+      const reach = page.locator('.flat-board .mark-influence')
+      await expect(reach).toHaveCount(8)
+      expect((await reach.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('data-square')))).sort()).toEqual(
+        ['d2', 'd3', 'd4', 'e2', 'e4', 'f2', 'f3', 'f4'])
       await acknowledgeResults(page, LESSONS[3].positions[0].steps.find(step => step.id === 'start-two-cures')!, locale, mobile)
       await expect(tutorial(page)).toHaveAttribute('data-step', 'cure-two-pieces')
       await interactable(page)
@@ -636,6 +644,7 @@ for (const locale of ['ru', 'en'] as const) {
       expect(await boardIdentity(page)).toEqual(completed)
       await page.getByTestId('lesson-new').click()
       await page.getByTestId('setup-practice').click()
+      await page.locator('.setup-more > summary').click();
       await page.getByTestId('setup-white').click()
       await page.getByTestId('setup-start').click()
       await expect(playfield(page)).toHaveAttribute('data-mode', 'practice')

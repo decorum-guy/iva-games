@@ -1,0 +1,57 @@
+{
+  "source": "https://kenney.nl/assets/casino-audio",
+  "mirror": "https://cc0-sounds.exi.software/collection/kenney_casinoaudio/",
+  "author": "Kenney Vleugels",
+  "license": "CC0-1.0",
+  "assets": [
+    {
+      "file": "chipsCollide1.ogg",
+      "sha256": "f41b3d106360fc68ebc061a211d4265b4cb5fa1fbe86e4d57d3673510e2c3784",
+      "duration": 0.258753,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "cardPlace2.ogg",
+      "sha256": "903d5050718595e87864dd755643b476ab1a5533080dcc2dddc72570d33ba9f8",
+      "duration": 0.459388,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "chipsStack1.ogg",
+      "sha256": "12bf175b9afcea112175b241ad3336c6244ac5fdcdff8b5942ecc03f2225e0c4",
+      "duration": 0.287483,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "chipLay1.ogg",
+      "sha256": "4b2111252ccb64eed67f171e061053849cfbb29873536c03948646f244a3905c",
+      "duration": 0.172494,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "cardSlide1.ogg",
+      "sha256": "006cf9822d15d7063f8899e56041f41646df30adb6fbd8b974ee5d5420012690",
+      "duration": 0.600771,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "cardShuffle.ogg",
+      "sha256": "96c84883a30845ede723a4cf2e8369e9837e7dd4e0d4eb0212b0a7ed21b0f544",
+      "duration": 3.063492,
+      "sampleRate": "44100",
+      "channels": 2
+    },
+    {
+      "file": "cardFan1.ogg",
+      "sha256": "7a9758ccad8899baef1b9f60b4064e4baa724a548293832fdaea07e6e07e638d",
+      "duration": 0.720816,
+      "sampleRate": "44100",
+      "channels": 2
+    }
+  ]
+}

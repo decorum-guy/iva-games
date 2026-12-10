@@ -1,3 +1,4 @@
+import { createStaticCachePolicy } from './static-art-cache'
 import { chessEntryForPath } from '@iva-games/game-registry'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -16,6 +17,9 @@ import { RoomStore } from './store'
 import { clientMessage, createRequest, emptyRequest, identifier, joinRequest, OnlineError } from './validation'
 import { createOverdriveGateway } from './overdrive/http'
 import { createColossusGateway } from './colossus/http'
+import { createVariantsGateway } from './variants/http'
+import { variantAdapters } from './variants/adapters'
+import type { VariantId } from './variants/types'
 
 const MAX_BODY = 16_384
 const COOKIE = 'remorse_guest'
@@ -32,6 +36,7 @@ export interface OnlineServerOptions extends RoomOptions {
   shutdownGraceMs?: number
   colossusDatabasePath?: string
   colossusPresenceTimeoutMs?: number
+  variantDatabasePaths?: Partial<Record<VariantId, string>>
 }
 
 class RateLimit {
@@ -92,6 +97,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
   const allowed = new Set([...(origin ? [origin] : []), ...(options.allowedOrigins ?? []).map(value => new URL(value).origin)])
   const secure = options.secureCookies ?? origin?.startsWith('https:') ?? false
   const root = options.staticDir ? resolve(options.staticDir) : null
+  const cachePolicy = createStaticCachePolicy(root)
   let closing = false
 
   function validOrigin(request: IncomingMessage): boolean {
@@ -117,13 +123,24 @@ export function createOnlineServer(options: OnlineServerOptions) {
     presenceTimeoutMs: options.colossusPresenceTimeoutMs,
   })
 
+  const variants = createVariantsGateway({
+    adapters: variantAdapters, databasePaths: Object.fromEntries(variantAdapters.map(adapter => [adapter.id,
+      options.variantDatabasePaths?.[adapter.id] ?? (options.databasePath === ':memory:' ? ':memory:' : options.databasePath + '.' + adapter.id + '.sqlite'),
+    ])) as Record<VariantId, string>,
+    validOrigin, clientAddress, now: options.now, inactiveMs: options.inactiveMs, finishedMs: options.finishedMs,
+  })
+
   const server = createServer((request, response) => { void lifecycle.run(async () => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     response.setHeader('X-Frame-Options', 'DENY')
     try {
       if (closing) throw new OnlineError('serverError', 503)
-      const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
+      const requestUrl = new URL(request.url ?? '/', 'http://localhost')
+      const pathname = requestUrl.pathname
+      if (variantAdapters.some(({ id }) => pathname === '/api/' + id || pathname.startsWith('/api/' + id + '/'))) {
+        await variants.handle(request, response, pathname); return
+      }
       if (await overdrive.handle(request, response, pathname)) return
       if (await colossus.handle(request, response, pathname)) return
       if (pathname === '/api/health' && request.method === 'GET') {
@@ -190,7 +207,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
       }
       if (!info?.isFile()) { json(response, 503, { error: 'serverError' }); return }
       response.writeHead(200, { 'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
-        'Content-Length': info.size, 'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' })
+        'Content-Length': info.size, 'Cache-Control': await cachePolicy(requestUrl) })
       if (request.method === 'HEAD') response.end()
       else {
         const stream = createReadStream(file)
@@ -294,7 +311,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
   let closeWork: Promise<void> | undefined
 
   return {
-    server, service, store, overdrive, colossus,
+    server, service, store, overdrive, colossus, variants,
     async listen(port = 4173, host = '127.0.0.1') {
       await new Promise<void>((resolveListen, reject) => {
         server.once('error', reject)
@@ -312,9 +329,9 @@ export function createOnlineServer(options: OnlineServerOptions) {
       const httpClosed = lifecycle.close()
       for (const ws of sockets.clients) ws.terminate()
       const socketsClosed = new Promise<void>(resolveClose => sockets.close(() => resolveClose()))
-      // All three games share HTTP. Keep their stores open until accepted requests
+      // All games share HTTP. Keep their stores open until accepted requests
       // finish, including actions whose client disconnected during the drain.
-      closeWork = Promise.all([httpClosed, socketsClosed, overdrive.close(httpClosed), colossus.close(httpClosed)]).then(() => { service.close() })
+      closeWork = Promise.all([httpClosed, socketsClosed, overdrive.close(httpClosed), colossus.close(httpClosed), variants.close(httpClosed)]).then(() => { service.close() })
       return closeWork
     },
   }

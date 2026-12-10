@@ -1,0 +1,12 @@
+{
+  "name": "@iva-games/chess-guide",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/RulesText.tsx",
+    "./invitation": "./src/invitation.tsx",
+    "./collection-link": "./src/ChessCollectionLink.tsx"
+  },
+  "peerDependencies": { "react": "^19.3.1" }
+}

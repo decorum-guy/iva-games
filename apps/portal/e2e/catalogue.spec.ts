@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { chessGames } from '@iva-games/game-registry';
 import type { Page } from '@playwright/test';
 
 const player = { playerId: 'self', handle: 'player', displayName: 'Player', email: 'player@example.test', emailVerified: true };
 const games = [
-  { gameId: 'platform-lab', collectionId: 'other', title: 'Пробный стол', minPlayers: 2, maxPlayers: 6, supportsBots: true, rulesVersion: '1', contentVersion: '1', status: 'available' },
   { gameId: 'remorse', collectionId: 'chess', title: 'Remorse', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'overdrive', collectionId: 'chess', title: 'Форсаж', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'colossus', collectionId: 'chess', title: 'Колосс', minPlayers: 1, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
-  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'planned' },
+  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: true, rulesVersion: 'district@0.4', contentVersion: 'fixture', status: 'available' },
   { gameId: 'harbor', collectionId: 'other', title: 'Гавань', minPlayers: 3, maxPlayers: 6, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'planned' },
 ];
 
@@ -45,7 +45,7 @@ test('guests can browse two distinct collections with direct links, reload and h
   await expect(page.getByRole('heading', { name: 'Во что сыграем?' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Шахматы', exact: true }).click();
   await expect(page).toHaveURL(/\/chess$/);
-  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByRole('article')).toHaveCount(chessGames.length);
   await expect(page.getByRole('heading', { name: 'Форсаж', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Район', exact: true })).toHaveCount(0);
   await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Remorse', exact: true }) }).getByRole('link', { name: 'Играть', exact: true }))
@@ -54,10 +54,11 @@ test('guests can browse two distinct collections with direct links, reload and h
     .toHaveAttribute('href', 'http://127.0.0.1:5195/');
   await page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Другие игры', exact: true }).click();
   await expect(page).toHaveURL(/\/games$/);
-  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Форсаж', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Колосс', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Об игре', exact: true })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Об игре', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Пробный стол', exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Шахматы', exact: true })).toBeVisible();
   await page.goForward();
@@ -75,7 +76,7 @@ test('collections remain readable on a narrow screen in Russian and English', as
   await expect(page.getByRole('heading', { name: 'Chess', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Colossus', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Other games', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Practice table', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'District', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Iva Games', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'What shall we play?' })).toBeVisible();
@@ -132,4 +133,74 @@ test('verification and recovery links still reach their forms outside the public
   await page.getByRole('button', { name: 'Сохранить пароль', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Войти в Iva Games' })).toBeVisible();
   expect(requests.find(request => request.path === '/auth/reset-password')?.body).toEqual({ token: 'recovery-fixture', password: 'a long replacement password' });
+});
+
+test('keyboard collection navigation focuses the new heading and keeps the selected link', async ({ page }) => {
+  await mockPortal(page);
+  await page.goto('/');
+  const cover = page.getByRole('link', { name: 'Другие игры Стратегии и игры для компании' });
+  await cover.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Другие игры', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Разделы игр' }).getByRole('link', { name: 'Другие игры' }))
+    .toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Во что сыграем?' })).toBeFocused();
+});
+
+test('catalogue reports loading and a failed connection, then recovers in place', async ({ page }) => {
+  await mockPortal(page);
+  let failSession!: () => void;
+  const failureSignal = new Promise<void>(resolve => { failSession = resolve; });
+  await page.route('**/api/platform/v1/session', async route => {
+    await failureSignal;
+    await route.abort();
+  }, { times: 1 });
+  await page.goto('/games');
+  await expect(page.getByRole('status')).toContainText('Загружаем игры');
+  await expect(page.getByRole('article')).toHaveCount(0);
+  failSession();
+  await expect(page.getByRole('status')).toContainText('Нет связи');
+  await expect(page.getByText('Игры скоро появятся')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Обновить', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await expect(page.getByText('Нет связи', { exact: false })).toHaveCount(0);
+});
+
+test('reduced motion disables cover movement without moving the collection link', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockPortal(page);
+  await page.goto('/');
+  const cover = page.getByRole('link', { name: 'Шахматы Классика и новые варианты' });
+  const image = cover.locator('img');
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const position = await cover.boundingBox();
+  await cover.hover();
+  await expect(image).toHaveCSS('transform', 'none');
+  await expect(image).toHaveCSS('transition-duration', '0s');
+  expect(await cover.boundingBox()).toEqual(position);
+});
+
+test('a signed-in player can reach account actions on the chess tab at 320px', async ({ page }) => {
+  await mockPortal(page, { ...player, displayName: 'Player with a deliberately long profile name' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/chess');
+  const account = page.locator('.library-account-menu summary');
+  await account.focus();
+  await account.press('Enter');
+  const profile = page.getByRole('link', { name: 'Мой профиль', exact: true });
+  await expect(profile).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Мои комнаты', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await profile.focus();
+  await page.keyboard.press('Escape');
+  await expect(profile).toBeHidden();
+  await expect(account).toBeFocused();
+  await account.click();
+  await page.getByRole('button', { name: 'RU', exact: true }).click();
+  await expect(profile).toBeHidden();
+  await account.click();
+  await profile.click();
+  await expect(page).toHaveURL(/\/profile$/);
 });

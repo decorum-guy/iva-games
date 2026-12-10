@@ -293,7 +293,13 @@ async function newsFixtures(clients, pages, guest) {
       for (const page of pages) {
         const card = page.locator('[data-news-id="' + id + '"]');
         if (!(await card.count())) {
-          await page.locator('.tn-journal-open').click();
+          const journal = page.locator('.tn-journal-open');
+          if (await journal.isVisible()) {
+            await journal.click();
+          } else {
+            await page.locator('.tn-open').click();
+            await page.locator('.tn-issue').getByRole('button', { name: 'News journal', exact: true }).click();
+          }
           await page.locator('.tn-journal-group').getByRole('button').filter({ hasText: msg.headline.en }).last().click();
         }
         await expect(card).toBeVisible();
@@ -318,19 +324,33 @@ async function newsFixtures(clients, pages, guest) {
     }
   }
 }
-async function training(page, roomId) {
+async function training(page, roomId, touch = false) {
   await page.goto(origin + '/district-training?room=' + roomId);
   await page.getByRole('button', { name: 'EN', exact: true }).click();
   const lesson = page.locator('.territory-lesson');
+  let checkedNewsLayout = false;
   for (let step = 0; step < 12; step++) {
     if (await lesson.getByRole('link', { name: 'Play', exact: true }).isVisible()) break;
     const highlighted = page.locator('.tb-target.is-available').first();
-    if (await highlighted.count()) await highlighted.focus().then(() => highlighted.press('Enter'));
-    if (await page.getByRole('button', { name: 'Dismiss news', exact: true }).isVisible()) await page.getByRole('button', { name: 'Dismiss news', exact: true }).click();
+    if (await highlighted.count()) await (touch ? highlighted.tap() : highlighted.focus().then(() => highlighted.press('Enter')));
     const button = lesson.locator('button.primary');
+    const issue = page.locator('.tn-issue');
+    if (!checkedNewsLayout && await issue.isVisible()) {
+      const [lessonBox, issueBox, textBox] = await Promise.all([
+        lesson.boundingBox(), issue.boundingBox(), page.locator('.tn-issue-cards').boundingBox(),
+      ]);
+      assert.ok(lessonBox && issueBox && textBox && textBox.height >= 60, 'Lesson and a readable news area must be present');
+      assert.ok(lessonBox.y + lessonBox.height <= issueBox.y || issueBox.y + issueBox.height <= lessonBox.y,
+        'An open news issue must not cover the current lesson');
+      await lesson.scrollIntoViewIfNeeded();
+      await mkdir(artifacts, { recursive: true });
+      await page.screenshot({ path: join(artifacts, touch ? 'practice-news-mobile.png' : 'practice-news-desktop.png') });
+      checkedNewsLayout = true;
+    }
     result.tutorialSteps.push(await button.innerText());
-    await button.click();
+    if (touch) await button.tap(); else await button.click();
   }
+  assert.ok(checkedNewsLayout, 'The practice news layout was exercised');
   await expect(lesson.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
   await lesson.getByRole('button', { name: 'Prepare for a threat' }).click();
   const forecast = page.locator('.tn-stage-confirmed');
@@ -455,15 +475,53 @@ try {
     boardHeight: Math.round(wide.height),
   });
   await training(pages[0], room.roomId);
-  async function clickAction(page, button) {
+  await training(pages[1], room.roomId, true);
+  async function clickAction(page, button, uiRetries = false) {
     if (await page.getByRole('button', { name: 'Dismiss news', exact: true }).isVisible()) await page.getByRole('button', { name: 'Dismiss news', exact: true }).click();
-    const pendingResponse = page.waitForResponse(
-      (r) => r.url().endsWith(path + '/actions') && r.request().method() === 'POST',
-    );
-    await button.click();
-    const response = await pendingResponse;
-    assert.equal(response.status(), 200, await response.text());
-    result.uiActions.push(response.request().postDataJSON().payload.type);
+    const responses = [];
+    const isAction = r => r.url().endsWith(path+'/actions') && r.request().method()==='POST';
+    const recordResponse = r => { if (isAction(r)) responses.push(r); };
+    page.on('response', recordResponse);
+    let injected = false;
+    const forceStale = async route => {
+      const command = route.request().postDataJSON();
+      if (!injected) {
+        injected = true;
+        assert.ok(command.expectedRevision > 0);
+        // Explicit diagnostic: the real server rejects an outdated command;
+        // game state and the UI's retry command remain untouched.
+        await route.continue({ postData: JSON.stringify({ ...command, expectedRevision: command.expectedRevision - 1 }) });
+      } else await route.continue();
+    };
+    const injectStale = uiRetries && process.env.DISTRICT_FORCE_AUTHOR_STALE === '1';
+    if (injectStale) await page.route(origin+'/api/platform/v1'+path+'/actions', forceStale);
+    try {
+    for(let attempt=0;attempt<3;attempt++) {
+      const pendingResponse=page.waitForResponse(async r => {
+        if (!isAction(r)) return false;
+        // Author decisions already refresh/retry inside the production UI.
+        // A second test click can race that retry and target a removed quote.
+        return !(uiRetries && r.status()===409 && (await r.json()).error?.code==='STALE_REVISION');
+      });
+      await button.click(); const response=await pendingResponse;
+      const data=await response.json();
+      if(response.status()===409&&data.error?.code==='STALE_REVISION'&&attempt<2) {
+        await page.waitForResponse(r=>r.url().endsWith(path+'/match')&&r.request().method()==='GET'&&r.ok());
+        continue;
+      }
+      assert.equal(response.status(),200,JSON.stringify(data));
+      if (uiRetries) {
+        assert.equal(new Set(responses.map(r=>r.request().postDataJSON().actionId)).size,1,'One author click retains one action ID through UI retries');
+        if (injectStale) assert.ok(injected && responses.some(r=>r.status()===409),'The forced outdated command reached the real server');
+        (result.authorDecisionRetries ??= []).push({ action: response.request().postDataJSON().payload.type,
+          statuses: responses.map(r=>r.status()), forcedStale: injectStale, oneActionId: true });
+      }
+      result.uiActions.push(response.request().postDataJSON().payload.type); return;
+    }
+    } finally {
+      page.off('response',recordResponse);
+      if (injectStale) await page.unroute(origin+'/api/platform/v1'+path+'/actions',forceStale);
+    }
   }
   let done;
   for (let step = 0; step < 3500; step++) {
@@ -524,15 +582,22 @@ try {
         if (give && take) {
           await page.reload();
           if (await page.getByRole('button', { name: 'Dismiss news', exact: true }).isVisible()) await page.getByRole('button', { name: 'Dismiss news', exact: true }).click();
-          await page.getByRole('button', { name: 'Offer a trade', exact: true }).click();
-          const counterpart = view.players.find((p) => p.participantId === other.you.participantId);
-          await page.locator('.ta-trade-editor select').selectOption(counterpart.participantId);
+          await page.getByRole('button', { name: 'With players', exact: true }).click();
+          const geometry = async p => p.locator('.tb-surface').evaluate(el => { const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,scrollY:window.scrollY}; });
+          await Promise.all(pages.map(p => p.evaluate(() => document.fonts.ready)));
+          const headerLayout=async p=>p.evaluate(()=>Object.fromEntries(['.territory-top','.territory-phase','.territory-phase-heading','.territory-phase p','.territory-phase>small','.territory-roll','.territory-roll-copy','.territory-roll-copy>strong','.territory-roll-copy>small','.territory-roll-income'].map(selector=>{const el=document.querySelector(selector);const r=el?.getBoundingClientRect();return[selector,{text:el?.textContent,display:el?getComputedStyle(el).display:null,y:r?.y,height:r?.height,width:r?.width}]})));
+          const unsynchronizedHeaders=await Promise.all(pages.map(headerLayout));
+          if(view.latestRoll) for(const p of pages) {
+            await expect(p.locator('.territory-roll-copy>small')).toHaveText(`Round ${view.latestRoll.round+1} \u00b7 turn ${view.latestRoll.turn}`);
+          }
+          const beforeHeaders=await Promise.all(pages.map(headerLayout));
+          const beforeGeometry = await Promise.all(pages.map(geometry));
           const resourceName = (r) => r.charAt(0).toUpperCase() + r.slice(1);
           await page.getByRole('button', { name: 'I give + ' + resourceName(give), exact: true }).click();
           await page.getByRole('button', { name: 'I receive + ' + resourceName(take), exact: true }).click();
           await clickAction(page, page.getByRole('button', { name: 'Send offer', exact: true }));
           const otherPage = pages[1 - index];
-          await otherPage.reload();
+          await expect(otherPage.locator('.ta-offer').filter({hasText: nameOfHuman(view)})).toBeVisible();
           await clickAction(
             otherPage,
             otherPage
@@ -540,6 +605,37 @@ try {
               .filter({ hasText: nameOfHuman(view) })
               .getByRole('button', { name: 'Accept', exact: true }),
           );
+          await expect(page.locator('.ta-offer[data-offer-status=agreed]').first()).toBeVisible();
+          const consentView = await current(client);
+          assert.deepEqual(consentView.you.hand, view.you.hand, 'Consent cannot transfer the author hand');
+          for (const [i,p] of pages.entries()) assert.deepEqual(await geometry(p), beforeGeometry[i], 'Offer appearance/consent keeps board and page geometry '+JSON.stringify({before:beforeHeaders[i],after:await headerLayout(p)}));
+          await mkdir(artifacts, {recursive:true});
+          for (const [i,p] of pages.entries()) await p.screenshot({path:join(artifacts,i ? 'trade-mobile.png' : 'trade-desktop.png')});
+          await clickAction(page, page.getByRole('button', {name: new RegExp('^Trade with '+other.players.find(p=>p.participantId===other.you.participantId).displayName)}), true);
+          await expect(page.locator('.ta-offer[data-offer-status=agreed]')).toHaveCount(0);
+          for (const [i,p] of pages.entries()) assert.deepEqual(await geometry(p), beforeGeometry[i], 'Offer removal keeps board and page geometry');
+          // The common author cross remains actionable after consent, without a transfer.
+          await page.locator('.ta-trade-open').click();
+          if (await page.getByRole('button',{name:'Discard draft',exact:true}).isVisible()) {
+            await page.getByRole('button',{name:'Discard draft',exact:true}).click();
+            await page.getByRole('button',{name:'Discard',exact:true}).click();
+            await page.locator('.ta-trade-open').click();
+          }
+          await page.getByRole('button', {name:'I give + '+resourceName(take),exact:true}).click();
+          await page.getByRole('button', {name:'I receive + '+resourceName(give),exact:true}).click();
+          await clickAction(page,page.getByRole('button',{name:'Send offer',exact:true}));
+          const cancelBaseline=await current(client);
+          const cancellation=cancelBaseline.offers.find(offer=>offer.authorId===view.you.participantId&&offer.targetId===other.you.participantId);
+          await clickAction(otherPage,otherPage.locator(`[data-offer-id="${cancellation.id}"]`).getByRole('button',{name:'Accept',exact:true}));
+          await expect(page.locator(`[data-offer-id="${cancellation.id}"][data-offer-status=agreed]`)).toBeVisible();
+          await clickAction(page,page.getByRole('button',{name:'Withdraw offer for everyone',exact:true}), true);
+          const cancelled=await current(client);
+          assert.deepEqual(cancelled.you.hand,cancelBaseline.you.hand,'The author cross never transfers consented resources');
+          assert.equal(cancelled.offers.some(offer=>offer.groupId===cancellation.groupId),false);
+          for (const [i,p] of pages.entries()) assert.deepEqual(await geometry(p),beforeGeometry[i],'Group cancellation keeps geometry');
+          result.groupCancel=true;
+          result.tradeGeometry = beforeGeometry;
+          result.tradeHeaderLayout={unsynchronized:unsynchronizedHeaders,before:beforeHeaders,after:await Promise.all(pages.map(headerLayout))};
           result.trade = true;
         } else await post(client, view, action);
       } else await post(client, view, action);
@@ -547,11 +643,13 @@ try {
       played = true;
       break;
     }
+    if (process.env.DISTRICT_TRADE_ONLY === '1' && result.trade) { done = await current(alice); break; }
     // Bots now publish a real, persistent scheduled action. Wait for that
     // action instead of hammering two match endpoints every 8 ms.
     if (!played) await delay(Math.min(1200, Math.max(500,
       (snapshot.botActionAt ?? snapshot.serverNow + 900) - snapshot.serverNow + 50)));
   }
+  if (process.env.DISTRICT_TRADE_ONLY !== '1') {
   assert.ok(done?.outcome?.winnerParticipantIds.length, 'Match did not finish with a winner');
   for (const [index, client] of clients.entries()) {
     const final = await current(client);
@@ -562,15 +660,16 @@ try {
   }
   await checkCoastalMap(bob, pages[1], origin);
   await newsFixtures(clients, pages, guest);
+  }
   assert.deepEqual(errors, []);
-  assert.ok(result.restarted && result.trade);
+  assert.ok(result.trade && (process.env.DISTRICT_TRADE_ONLY === '1' || result.restarted));
   console.log(
     JSON.stringify(
       {
         ...result,
         rounds: done.round,
         revision: done.revision,
-        winners: done.outcome.winnerParticipantIds.length,
+        winners: done.outcome?.winnerParticipantIds.length ?? 0,
         newsMessages: done.news.length,
       },
       null,

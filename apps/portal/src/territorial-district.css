@@ -73,10 +73,10 @@
 .territory-panel-scroll { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 13px; scrollbar-width: thin; scrollbar-color: #8aacae transparent; scroll-padding: 12px; }
 .territory-notice,.territory-blockade { margin-bottom: 10px; border-left: 3px solid #c59d58; padding: 10px; background: #fff2db; font-size: calc(12px * var(--table-text-scale)); }
 .territory-notice .button { margin-top: 7px; }
-.territory-trade-notice { padding: 7px 9px; background: #dbefe9; margin-bottom: 10px; font-size: 12px; }
 .territory-action-receipt { display: grid; gap: 5px; margin-top: 16px; padding-top: 11px; border-top: 1px solid #c7d8d7; font-size: 12px; }
 .territory-action-receipt small { color: #647b80; font-size: 10px; }
 .territory-action-receipt > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.territory-trade-notice { padding: 7px 9px; background: #dbefe9; margin-bottom: 10px; font-size: 12px; }
 .territory-history { display: grid; gap: 12px; font-size: calc(12px * var(--table-text-scale)); }
 .territory-history-filters { display: flex; flex-wrap: wrap; gap: 5px; }
 .territory-history-filters button { padding: 6px 9px; border-radius: 6px; min-height: 44px; background: #e9f1ee; font-size: 11px; }
@@ -116,7 +116,10 @@
 .territory-help { display: grid; gap: 10px; line-height: 1.5; padding-left: 20px; font-size: 14px; }
 .territory-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .territory-practice { padding: 12px 16px; height: 100dvh; background: #e7f0f1; }
-.territory-practice .territory-inspector { grid-template-rows: minmax(0,1fr) auto; }
+.territory-practice .territory-layout { grid-template-areas: "map lesson" "map news"; grid-template-rows: minmax(0, 1fr) auto; }
+.territory-practice .territory-map-column { grid-area: map; }
+.territory-practice .territory-lesson { grid-area: lesson; align-content: start; min-width: 0; padding: 13px; overflow-y: auto; background: #f9fcfa; border: 1px solid #bed3d3; border-radius: 12px; }
+.territory-practice-news { grid-area: news; min-width: 0; }
 .territory-lesson { display: grid; gap: 11px; font-size: 14px; }
 .territory-lesson h3 { font-size: 20px; }
 .territory-lesson .button { min-height: 44px; }
@@ -126,7 +129,17 @@
 .territory-lobby { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; border: 1px solid #b6cecc; border-radius: 12px; padding: 12px 15px; margin-bottom: 12px; background: #eef6f1; }
 .territory-lobby > div { display: grid; gap: 3px; }
 .territory-lobby small { color: #45665d; }
-.territory-lobby .button { margin-left: auto; }
+.territory-lobby .territory-lobby-map { display: flex; align-items: center; gap: 8px; }
+.territory-lobby-map > div { display: grid; gap: 3px; }
+.territory-lobby-map .territorial-map-thumb { width: 76px; }
+.territorial-map-thumb { display: block; width: 100%; aspect-ratio: 1.75; min-height: 0; border-radius: 6px; background: #cde6e6; }
+.territorial-map-cards.district-map-cards { max-height: none; overflow: visible; }
+.territorial-map-picker .district-map-card strong { margin-block: 2px 0; }
+.territorial-news-settings { color: #335a54; font-size: 14px; }
+.territorial-news-settings summary { cursor: pointer; padding-block: 5px; }
+.territorial-news-settings[open] > label { margin-block: 7px; }
+.territory-room-rule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.territory-room-rule-fields > :first-child { grid-column: 1 / -1; }
 .territory-compact .territory-panel-scroll { padding: 9px; }
 .territory-compact .territorial-actions { gap: 7px; }
 .territory-compact .ta-selected,.territory-compact .ta-tactic,.territory-compact .ta-offer { padding: 8px; }
@@ -222,3 +235,38 @@
   .territory-hand-heading { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .territory-match *, .territory-match *::before, .territory-match *::after { animation: none !important; transition: none !important; } }
+
+/* Keep the current lesson visible while the learner reads an issue. */
+.territory-practice .territorial-news { display: flex; flex-direction: column; min-height: 0; max-height: min(42dvh, 350px); }
+.territory-practice .tn-header { flex: 0 0 auto; }
+.territory-practice .tn-issue { position: static; inset: auto; flex: 1 1 auto; height: auto; min-height: 0; max-height: none; box-shadow: none; }
+@media (max-width: 620px) {
+  .territory-practice { height: auto; min-height: 100dvh; grid-template-rows: auto auto auto auto; }
+  .territory-practice .territory-layout { grid-template-areas: "lesson" "map" "news"; grid-template-rows: auto minmax(300px, 40dvh) auto; }
+  .territory-practice .territory-lesson { overflow: visible; }
+  .territorial-map-cards.district-map-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .territory-practice .territorial-news { max-height: none; }
+  .territory-practice .tn-issue { flex: none; height: min(42dvh, 350px); }
+}
+
+/* Map choices use the same coastline as the playable chart. */
+.territorial-map-picker .territorial-map-thumb { background:radial-gradient(ellipse at 40% 40%,#4b8b88,#245861); border-radius:4px; padding:3px; }
+.territorial-map-picker .district-map-card { position:relative; padding:5px; background:#f6f1e4; border:1px solid #d5cdba; border-radius:6px; }
+.territorial-map-picker .district-map-card:has(input:checked) { background:#e9eddf; border-color:#3a7466; box-shadow:inset 0 0 0 1px #3a7466; }
+.territorial-map-picker .district-map-card:has(input:checked)::after { content:'✓'; position:absolute; top:9px; right:9px; display:grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#fff3d4; color:#204f44; font-weight:800; }
+.territory-lobby { display:grid; grid-template-columns:minmax(230px,1fr) minmax(0,1.5fr); gap:0; align-items:stretch; overflow:hidden; padding:0; border:1px solid #c8caba; border-radius:10px; background:#f8f4e8; }
+.territory-lobby .territory-lobby-map { display:flex; flex-direction:row-reverse; justify-content:space-between; align-items:center; gap:5px; padding:12px 18px; color:#fff2cd; background:radial-gradient(ellipse at 70% 45%,#448581,#22535c); }
+.territory-lobby .territory-lobby-map>div { display:grid; gap:4px; }
+.territory-lobby .territory-lobby-map small { color:#f3d9a1; font-weight:800; text-transform:uppercase; letter-spacing:.14em; }
+.territory-lobby .territory-lobby-map strong { font:500 clamp(20px,2.1vw,30px)/1.07 Georgia,serif; color:#fff2d6; }
+.territory-lobby-map span { color:#e4efe1; font-size:11px; }
+.territory-lobby .territory-lobby-map .territorial-map-thumb { width:42%; max-width:145px; aspect-ratio:1.45; background:transparent; }
+.territory-lobby .district-lobby-facts { display:flex; flex-wrap:wrap; align-content:center; gap:10px 20px; padding:14px 18px; }
+.district-lobby-facts>div { display:grid; gap:2px; }
+@media (max-width:760px) { .territory-lobby { grid-template-columns:minmax(0,1fr); } .territory-lobby .territory-lobby-map .territorial-map-thumb { max-height:84px; } }
+
+.territory-room-rule-fields > .district-dice-option { grid-column:1/-1; display:flex; flex-direction:row; align-items:center; gap:11px; min-height:52px; padding:8px 11px; border:1px solid #c9cbbb; border-radius:6px; cursor:pointer; }
+.district-dice-option:has(input:checked) { background:#e8eee1; }
+.territory-room-rule-fields .district-dice-option input { width:20px; height:20px; min-height:20px; flex:none; margin:0; accent-color:#285c4b; }
+.district-dice-option span { display:grid; gap:3px; }
+.district-dice-option small { line-height:1.35; }

@@ -1,16 +1,17 @@
 import type { Participant } from '@iva-games/session-kit';
 import { randomStream, shuffled } from '../random';
 import { DistrictError } from '../types';
+import { drawTerritoryDice } from './dice';
 import { canAddRoute, canSettle, countLevel, covers, grant, inZone, pay, portRate, price, sumStock, tradeRate } from './economy';
 import { hasRoom, longestRoute, mapGraph } from './graph';
 import { exposedThreat, initNews, newsBoundary, produce } from './news';
 import type { TerritoryMap, Resource } from './maps';
-import type { NewsPreset } from './news-catalog';
-import { CARD_KINDS, COSTS, LIMITS, RESOURCES, TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE, emptyStock } from './types';
+import type { NewsEffects, NewsPreset } from './news-catalog';
+import { CARD_KINDS, COSTS, DISCARD_THRESHOLD, LIMITS, RESOURCES, TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE, TURN_SECONDS, VICTORY_POINTS, emptyStock } from './types';
 import type { Stock, StoredTerritoryHistoryEntry, TerritoryAction, TerritoryHistoryEntry, TerritoryOfferStatus, TerritoryOption, TerritoryPricing, TerritoryState, TerritoryView } from './types';
 
 const DEFAULT_RULES = {
-  costs: COSTS, limits: LIMITS, stockPerResource: 24,
+  costs: COSTS, limits: LIMITS, stockPerResource: 19,
   deck: { patrol: 12, survey: 4, supply: 5, charter: 5 },
   bankRate: 4, portRate: 3, specialisedPortRate: 2, routeAward: 5, patrolAward: 3,
 };
@@ -20,10 +21,27 @@ function requireAction(ok: unknown): asserts ok {
 }
 export function createTerritory(input: {
   matchId: string; roomId: string; map: TerritoryMap; participants: Participant[]; preset: NewsPreset; seed: string; now: number;
+  discardFrom?: number; discardScope?: 'roller'; newsEffects?: NewsEffects; pointsToWin?: number; turnSeconds?: number;
+  stockPerResource?: 19 | 24; balancedDice?: boolean;
 }): TerritoryState {
   const { matchId, roomId, map, participants, preset, now, seed } = input;
   requireAction(map.supportedPlayers.includes(participants.length));
-  const rules = structuredClone(DEFAULT_RULES);
+  const rules: TerritoryState['rules'] = structuredClone(DEFAULT_RULES);
+  if (input.balancedDice !== undefined) rules.balancedDice = input.balancedDice;
+  if (input.discardScope) rules.discardScope = input.discardScope;
+  if (input.stockPerResource !== undefined) rules.stockPerResource = input.stockPerResource;
+  if (input.discardFrom !== undefined) {
+    requireAction(Number.isInteger(input.discardFrom) && input.discardFrom >= DISCARD_THRESHOLD.min && input.discardFrom <= DISCARD_THRESHOLD.max);
+    rules.limits.handLimit = input.discardFrom - 1;
+  }
+  if (input.pointsToWin !== undefined) {
+    requireAction(VICTORY_POINTS.includes(input.pointsToWin));
+    rules.limits.target = input.pointsToWin;
+  }
+  if (input.turnSeconds !== undefined) {
+    requireAction(TURN_SECONDS.includes(input.turnSeconds));
+    rules.limits.turnMs = input.turnSeconds * 1000;
+  }
   return {
     schemaVersion: TERRITORY_SAVE, rulesVersion: TERRITORY_RULES, contentVersion: TERRITORY_CONTENT, botVersion: TERRITORY_BOT,
     matchId, roomId, map, participants: [...participants].sort((a, b) => a.seatIndex - b.seatIndex),
@@ -34,7 +52,7 @@ export function createTerritory(input: {
     deck: shuffled(CARD_KINDS.flatMap(kind => Array<typeof kind>(rules.deck[kind]).fill(kind)), randomStream(seed, 'deck')),
     seed, blockedTileId: null, discard: {}, lastRoll: null, playedCard: false, protectedThisTurn: false,
     freeRoutes: 0, routeHolder: null, patrolHolder: null, offerNumber: 0, offers: [], left: [], outcome: null,
-    history: [], latestRoll: null, blockade: null, pendingBlockade: null, offerHistory: [], news: initNews(seed, preset),
+    history: [], latestRoll: null, blockade: null, pendingBlockade: null, offerHistory: [], news: initNews(seed, preset, input.newsEffects),
   };
 }
 
@@ -51,15 +69,24 @@ function remember(s: TerritoryState, entry: Omit<StoredTerritoryHistoryEntry, 'i
   return item;
 }
 
+export const TRADE_RESPONSE_MS = 10_000;
+/** Old timestamped quotes inherit the same clock; undated saves retain their turn deadline. */
+function responseDue(offer: TerritoryState['offers'][number]) {
+  return offer.responseDeadlineAt ?? (offer.offeredAt === undefined ? Infinity : offer.offeredAt + TRADE_RESPONSE_MS);
+}
+export function tradeResponseDeadline(offer: TerritoryState['offers'][number], turnDeadline: number | null) {
+  return Math.min(responseDue(offer), turnDeadline ?? Infinity);
+}
+
 function closeOffers(s: TerritoryState, predicate: (offer: TerritoryState['offers'][number]) => boolean,
-  status: TerritoryOfferStatus, actorId: string) {
+  status: TerritoryOfferStatus, actorId: string, responseExpired = false) {
   const closing = s.offers.filter(predicate);
   for (const offer of closing) {
-    (s.offerHistory ??= []).push({ ...offer, status, closedRevision: s.revision + 1, closedTurn: s.turn, closedRound: s.round });
+    (s.offerHistory ??= []).push({ ...offer, ...(responseExpired ? {responseExpired:true} : {}), status, closedRevision: s.revision + 1, closedTurn: s.turn, closedRound: s.round });
     // Manual answers already have an action entry; automatic closure needs its own explanation.
     if (status !== 'accepted' && status !== 'declined' && status !== 'withdrawn') remember(s, {
       kind: 'offer-closed', actorId, offerId: offer.id, targetId: offer.targetId, offerStatus: status,
-      reason: status, audienceIds: [offer.authorId, offer.targetId],
+      reason: responseExpired ? 'response-timeout' : status, audienceIds: [offer.authorId, offer.targetId],
     });
   }
   s.offers = s.offers.filter(offer => !predicate(offer));
@@ -128,8 +155,7 @@ function finish(s: TerritoryState, winnerParticipantIds: string[], reason: 'poin
   s.deadlineAt = null;
 }
 function roll(s: TerritoryState) {
-  const rand = randomStream(s.seed, `roll:${s.turn}`);
-  s.lastRoll = [rand(6) + 1, rand(6) + 1];
+  s.lastRoll = drawTerritoryDice(s);
   const number = s.lastRoll[0] + s.lastRoll[1];
   const latest = s.latestRoll = { eventId: '', revision: s.revision + 1, actorId: currentId(s), round: s.round,
     turn: s.turn, dice: s.lastRoll, sum: number,
@@ -137,10 +163,12 @@ function roll(s: TerritoryState) {
     sources: [] as NonNullable<NonNullable<TerritoryState['latestRoll']>['sources']>,
     production: [] as NonNullable<TerritoryState['latestRoll']>['production'], blocked: [] as NonNullable<TerritoryState['latestRoll']>['blocked'] };
   if (number === 7) {
-    s.pendingBlockade = { actorId: currentId(s), reason: 'seven' };
+    const roller = currentId(s);
+    s.pendingBlockade = { actorId: roller, reason: 'seven' };
     s.discard = Object.fromEntries(s.participants.map(({ participantId }) => {
       const size = sumStock(s.players[participantId].hand);
-      return [participantId, size > s.rules.limits.handLimit ? Math.floor(size / 2) : 0];
+      const eligible = s.rules.discardScope !== 'roller' || participantId === roller;
+      return [participantId, eligible && size > s.rules.limits.handLimit ? Math.floor(size / 2) : 0];
     }));
     s.phase = Object.values(s.discard).some(Boolean) ? 'discard' : 'block';
     return;
@@ -270,28 +298,36 @@ function deal(s: TerritoryState, id: string, action: Extract<TerritoryAction, { 
   const player = s.players[id];
   if (action.type === 'offer') {
     const { targetId, give, receive, parentId } = action;
-    const targets = action.targetIds ?? [targetId];
-    requireAction(targets.length > 0 && targets.length <= 3 && targets[0] === targetId && new Set(targets).size === targets.length && (!parentId || targets.length === 1));
-    requireAction(targets.every(target => Object.hasOwn(s.players, target) && !s.left.includes(target) && target !== id && (id === currentId(s) || target === currentId(s))));
+    const targets = s.participants.map(participant => participant.participantId).filter(target => target !== id && !s.left.includes(target));
+    requireAction(targets.length > 0 && targets.length <= 3 && new Set(targets).size === targets.length);
+    requireAction(targets.every(target => Object.hasOwn(s.players, target) && !s.left.includes(target) && target !== id));
     requireAction(sumStock(give) && sumStock(receive) && covers(player.hand, give) && RESOURCES.every(resource => !(give[resource] && receive[resource])));
     if (parentId) {
       const parent = s.offers.find(offer => offer.id === parentId);
-      requireAction(parent?.targetId === id && parent.authorId === targetId);
+      requireAction(parent?.targetId === id && parent.authorId === targetId && (parent.agreedAt !== undefined || now < tradeResponseDeadline(parent, s.deadlineAt)));
     }
     closeOffers(s, offer => offer.id === parentId || offer.authorId === id && targets.includes(offer.targetId), 'replaced', id);
     if (!parentId) (s.volunteered ??= []).push(id);
-    const groupId = targets.length > 1 ? 'group-' + (s.offerNumber + 1) : undefined;
-    for (const target of targets) s.offers.push({ id: 'offer-' + ++s.offerNumber, authorId: id, targetId: target, offeredAt: now, give: { ...give }, receive: { ...receive }, ...(parentId ? { parentId } : {}), ...(groupId ? { groupId } : {}) });
+    const groupId = 'group-' + (s.offerNumber + 1);
+    for (const target of targets) s.offers.push({ id: 'offer-' + ++s.offerNumber, authorId: id, targetId: target, offeredAt: now, responseDeadlineAt: now + TRADE_RESPONSE_MS, give: { ...give }, receive: { ...receive }, ...(parentId ? { parentId } : {}), ...(groupId ? { groupId } : {}) });
     return;
   }
   const offer = s.offers.find(item => item.id === action.offerId);
   const confirming = action.type === 'accept' && offer?.authorId === id && !!offer.groupId && offer.agreedAt !== undefined;
   requireAction(offer && (action.type === 'cancel' ? offer.authorId === id : offer.targetId === id || confirming));
+  if (action.type === 'decline' && offer.groupId) {
+    requireAction(now < tradeResponseDeadline(offer, s.deadlineAt));
+    delete offer.agreedAt; offer.declinedAt = now;
+    return;
+  }
   if (action.type === 'accept') {
+    if (!confirming) requireAction(now < tradeResponseDeadline(offer, s.deadlineAt));
+    if (!offer.groupId || confirming) requireAction(offer.authorId === currentId(s) || offer.targetId === currentId(s));
     const author = s.players[offer.authorId], recipient = s.players[offer.targetId];
     requireAction(covers(author.hand, offer.give) && covers(recipient.hand, offer.receive) && !s.left.includes(offer.targetId));
     if (offer.groupId && !confirming) {
       requireAction(offer.agreedAt === undefined);
+      delete offer.declinedAt;
       offer.agreedAt = now;
       return;
     }
@@ -302,6 +338,7 @@ function deal(s: TerritoryState, id: string, action: Extract<TerritoryAction, { 
     }
   }
   closeOffers(s, item => item.id === offer.id, action.type === 'accept' ? 'accepted' : action.type === 'decline' ? 'declined' : 'withdrawn', id);
+  if (action.type === 'cancel' && offer.groupId) closeOffers(s, item => item.groupId === offer.groupId && item.authorId === id, 'withdrawn', id);
   if (confirming) closeOffers(s, item => item.groupId === offer.groupId && item.authorId === id, 'withdrawn', id);
 }
 
@@ -569,9 +606,26 @@ export function blockAction(option: TerritoryView['legal']['block'][number], tar
 }
 
 export function advanceTerritory(previous: TerritoryState, now: number): TerritoryState {
-  if (previous.deadlineAt === null || previous.deadlineAt > now) return previous;
-  const ids = previous.phase === 'discard' ? Object.keys(previous.discard).filter(id => previous.discard[id]) : [currentId(previous)];
-  let s = previous;
+  let advanced = previous;
+  const turnOpen = previous.deadlineAt === null || previous.deadlineAt > now;
+  if (turnOpen && previous.offers.some(offer=>offer.agreedAt===undefined && offer.responseDeadlineAt===undefined)) {
+    advanced=structuredClone(previous);
+    for(const offer of advanced.offers) if(offer.agreedAt===undefined && offer.responseDeadlineAt===undefined) offer.responseDeadlineAt=(offer.offeredAt??now)+TRADE_RESPONSE_MS;
+    delete advanced.botSchedule;
+  }
+  const timedOut = (offer: TerritoryState['offers'][number]) => offer.agreedAt === undefined && responseDue(offer) <= now && responseDue(offer) < (advanced.deadlineAt ?? Infinity);
+  if (advanced.offers.some(timedOut)) {
+    advanced = structuredClone(advanced);
+    const historyStart=advanced.history?.length??0;
+    closeOffers(advanced, offer => timedOut(offer) && offer.declinedAt !== undefined, 'declined', currentId(advanced));
+    closeOffers(advanced, timedOut, 'expired', currentId(advanced), true);
+    for(const entry of advanced.history?.slice(historyStart)??[]) entry.source='timeout';
+    advanced.revision++;
+    delete advanced.botSchedule;
+  }
+  if (advanced.deadlineAt === null || advanced.deadlineAt > now) return advanced;
+  const ids = advanced.phase === 'discard' ? Object.keys(advanced.discard).filter(id => advanced.discard[id]) : [currentId(advanced)];
+  let s = advanced;
   for (const id of ids) {
     const action = fallbackTerritory(viewTerritory(s, id, now));
     if (action) s = applyTerritory(s, id, action, now, 'timeout');
@@ -609,17 +663,18 @@ export function viewTerritory(s: TerritoryState, id: string, now: number, clone 
       discard: s.discard[id] ?? 0, points: points(s, id, true), coupons: news.coupons.filter(coupon => coupon.ownerId === id),
       volunteered: s.volunteered?.includes(id) ?? false,
       protected: news.chains.flatMap(chain => chain.protected.filter(nodeId => s.buildings[nodeId]?.ownerId === id)) },
-    bank: Object.fromEntries(RESOURCES.map(resource => [resource, Math.min(2, s.bank[resource])])) as Stock, cardsAvailable: s.deck.length, lastRoll: s.lastRoll, blockedTileId: s.blockedTileId,
+    bank: { ...s.bank }, cardsAvailable: s.deck.length, lastRoll: s.lastRoll, blockedTileId: s.blockedTileId,
     routeHolder: s.routeHolder, patrolHolder: s.patrolHolder, goal: s.rules.limits.target,
     offers: s.offers.filter(offer => offer.targetId === id || offer.authorId === id).map(offer => ({
       id: offer.id, authorId: offer.authorId, targetId: offer.targetId, give: offer.give, receive: offer.receive,
       ...(offer.parentId ? { parentId: offer.parentId } : {}),
       ...(offer.offeredAt !== undefined ? { offeredAt: offer.offeredAt } : {}),
-      ...(offer.groupId ? { groupId: offer.groupId } : {}), ...(offer.agreedAt !== undefined ? { agreedAt: offer.agreedAt } : {}),
+      ...(Number.isFinite(tradeResponseDeadline(offer, s.deadlineAt)) ? {responseDeadlineAt:tradeResponseDeadline(offer, s.deadlineAt)} : {}),
+      ...(offer.groupId ? { groupId: offer.groupId } : {}), ...(offer.agreedAt !== undefined ? { agreedAt: offer.agreedAt } : {}), ...(offer.declinedAt !== undefined ? {declinedAt:offer.declinedAt} : {}),
       canAccept: phase === 'play' && !s.left.includes(id) &&
-        (offer.targetId === id && offer.agreedAt === undefined && covers(s.players[offer.authorId].hand, offer.give) && covers(s.players[id].hand, offer.receive) ||
-          offer.authorId === id && !!offer.groupId && offer.agreedAt !== undefined && covers(s.players[id].hand, offer.give)),
-      ...(!covers(s.players[offer.authorId].hand, offer.give) ? { unavailableReason: 'author-resources' as const } :
+        (offer.targetId === id && offer.agreedAt === undefined && now < tradeResponseDeadline(offer, s.deadlineAt) && covers(s.players[offer.authorId].hand, offer.give) && covers(s.players[id].hand, offer.receive) ||
+          offer.authorId === id && !!offer.groupId && offer.agreedAt !== undefined && (offer.authorId === currentId(s) || offer.targetId === currentId(s)) && covers(s.players[id].hand, offer.give)),
+      ...(offer.authorId === id && offer.agreedAt !== undefined && offer.authorId !== currentId(s) && offer.targetId !== currentId(s) ? { unavailableReason: 'inactive-pair' as const } : !covers(s.players[offer.authorId].hand, offer.give) ? { unavailableReason: 'author-resources' as const } :
         // Only the recipient can inspect their own shortage. Publishing it to the
         // sender would turn unanswered proposals into probes of a hidden hand.
         offer.targetId === id && !covers(s.players[id].hand, offer.receive) ? { unavailableReason: 'target-resources' as const } : {}),
@@ -633,7 +688,7 @@ export function viewTerritory(s: TerritoryState, id: string, now: number, clone 
     news: news.messages, threats, activeEffects: news.modifiers.filter(modifier => modifier.endsAfterRound > s.round).flatMap(modifier => {
       const message = news.messages.find(item => item.eventInstanceId === modifier.eventInstanceId && 'changes' in item);
       return message ? [{ eventInstanceId: modifier.eventInstanceId, templateId: message.templateId, zone: modifier.zone, endsAfterRound: modifier.endsAfterRound }] : [];
-    }), preset: news.preset, outcome: s.outcome,
+    }), preset: news.preset, ...(news.effects ? { newsEffects: news.effects } : {}), outcome: s.outcome,
     legal: { roll: active && phase === 'roll', end: playing, options, block: active && phase === 'block' ? blockOptions(s) : [],
       bank: Object.fromEntries(RESOURCES.map(resource => [resource, tradeRate(s, id, resource)])) as Record<Resource, number>,
       buyCard: playing && s.deck.length ? cardPricing.total : null, buyCardPricing: cardPricing,

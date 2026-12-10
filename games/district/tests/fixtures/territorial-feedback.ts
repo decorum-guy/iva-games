@@ -18,6 +18,7 @@ export const feedbackScenarios = [
   { id: 'production-flight', title: 'ТЕСТ · Доход с клетки', checks: ['Полететь из фактической клетки в руку; не повторять после reload.'] },
   { id: 'atmosphere-expiry', title: 'ТЕСТ · Эффект района', checks: ['Применённый эффект виден до окончания срока.'] },
   { id: 'trade-draft', title: 'ТЕСТ · Встречная сделка', checks: ['Второй аккаунт редактирует встречные условия входящего предложения.', 'Первый завершает ход: сервер закрывает предложение как expired.', 'Второй сохраняет черновик и может вручную использовать его в новом законном контексте.'] },
+  { id: 'context-build', title: 'ТЕСТ · Стройка на карте', checks: ['Улучшить свой дом и построить дом или дорогу через значки на карте.'] },
 ] as const;
 export type FeedbackScenarioId = typeof feedbackScenarios[number]['id'];
 const stock = (values: Partial<Stock>): Stock => ({ ...emptyStock(), ...values });
@@ -129,6 +130,21 @@ export function prepareFeedbackFixture(baseline: TerritoryState, scenario: Feedb
   } else if (scenario === 'trade-draft') {
     apply(board.ownerId, { type: 'offer', targetId: board.otherId, give: stock({ wood: 1 }), receive: stock({ brick: 1 }) });
     metadata.offerId = s.offers[0].id;
+  } else if (scenario === 'context-build') {
+    const first = s.map.edges.find(edge => edge.id === board.land)!;
+    s.buildings = { [first.a]: { ownerId: board.ownerId, level: 1 } };
+    const second = s.map.edges.find(edge => edge.kind === 'land' && edge.id !== first.id &&
+      (edge.a === first.b ? hasRoom(s, edge.b) : edge.b === first.b && hasRoom(s, edge.a)));
+    ensure(second, 'the settlement must be two roads from the existing house');
+    const settlement = second.a === first.b ? second.b : second.a;
+    apply(board.ownerId, { type: 'route', edgeId: first.id });
+    apply(board.ownerId, { type: 'route', edgeId: second.id });
+    const road = s.map.edges.find(edge => edge.kind === 'land' && edge.id !== second.id && (edge.a === settlement || edge.b === settlement));
+    ensure(road, 'extension next to the settlement');
+    const options = viewTerritory(s, board.ownerId, now).legal.options;
+    ensure(options.some(option => option.kind === 'route' && option.id === road.id) &&
+      options.some(option => option.kind === 'settle' && option.id === settlement), 'both options must be legal');
+    Object.assign(metadata, { road: road.id, settlement, tooClose: first.b });
   }
   metadata.phase = s.phase; metadata.round = s.round; metadata.revision = s.revision;
   metadata.actorId = s.participants[s.activeIndex].participantId;
