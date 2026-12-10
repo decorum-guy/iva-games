@@ -1,5 +1,4 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Line, useGLTF } from '@react-three/drei'
@@ -34,15 +33,6 @@ export interface Board3DProps {
   lastSquares?: readonly string[]
   targetKinds?: Readonly<Record<string, BoardTargetKind>>
   onSquare(square: string): void; flipped: boolean; motion: BoardMotion | null; reduced: boolean
-}
-function ArenaCamera() {
-  const { camera, size, invalidate } = useThree()
-  const side = useChessCameraSide()
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side)
-    invalidate()
-  }, [camera, size, side, invalidate])
-  return null
 }
 interface FigureProps { piece:Piece;selected:boolean;active:boolean;checked?:boolean;defeated?:boolean;motion:BoardMotion|null;reduced:boolean;onSquare:(s:string)=>void }
 function FigureBody({piece,modelType,selected,active,checked=false,defeated=false,motion,reduced}:FigureProps & {modelType:PieceType}) {
@@ -260,7 +250,7 @@ function Arena(props:Board3DProps) {
 }
 export default function Board3D(props:Board3DProps) {
   return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={[1,1.6]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <ArenaCamera/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
+    <ChessCameraRig reduced={props.reduced}/><ambientLight intensity={1.0}/><hemisphereLight args={['#f5f9fa','#315a73',1.2]}/>
     <directionalLight position={[-4,10,5]} intensity={3.1} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.04}/>
     <directionalLight position={[6,4,-5]} intensity={1.9} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>
