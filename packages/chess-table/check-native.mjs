@@ -42,6 +42,7 @@ async function measureRows(page, png, box, unit, dpr) {
     return { pixels, outliers, outliersPerMillion:Math.round(1_000_000 * outliers / pixels) }
   }, { bytes:png.toString('base64'), box, unit, dpr })
 }
+const echo = game === 'echo'
 const reports = []
 for (const name of ['chrome','webkit']) {
   const browser = name === 'chrome' ? await chromium.launch({channel:'chrome', args:['--mute-audio']}) : await webkit.launch()
@@ -55,7 +56,7 @@ for (const name of ['chrome','webkit']) {
         await stage.waitFor()
         const size = await inspectCanvas(stage, dpr)
         const box = await stage.boundingBox()
-        const unit = Math.min(box.width / 9.06, box.height / 7.98)
+        const unit = Math.min(box.width / (echo ? 9.52 : 9.06), box.height / (echo ? 8.32 : 7.98))
         const path = suffix => join(output, name + '-' + label + '-' + suffix + '.png')
         const frame = await stage.screenshot({path:path('3d'), scale:'device'})
         const grain = await measureRows(page, frame, box, unit, dpr)
@@ -65,11 +66,11 @@ for (const name of ['chrome','webkit']) {
           x:Math.floor(x - .58 * unit), y:Math.floor(y - .7 * unit),
           width:Math.ceil(1.35 * unit), height:Math.ceil(1.45 * unit),
         }})
-        await page.getByRole('button',{name:'Развернуть доску'}).click()
+        await page.getByRole('button',{name:echo ? 'Повернуть доску' : 'Развернуть доску'}).click()
         await stage.screenshot({path:path('reverse'),scale:'device'})
         await page.getByRole('button',{name:'2D',exact:true}).click()
-        await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
-        await page.locator('.ct-flat').screenshot({path:path('2d'),scale:'device'})
+        await page.locator(echo ? '.flat-grid img' : '.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
+        await page.locator(echo ? '.flat-frame' : '.ct-flat').screenshot({path:path('2d'),scale:'device'})
         reports.push({name,label,...size,...grain})
       } finally { await ctx.close() }
     }
