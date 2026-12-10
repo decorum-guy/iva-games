@@ -22,7 +22,7 @@ See [product and commands](../../../docs/chorus/README.md), [rules](../../../doc
 | Ферзь | Пять открытых раструбов веером выходят из чашки. Пространство между внешними трубами остаётся открытым. |
 | Король | У камертона две стойки с закруглёнными концами. В нижнем просвете на шпинделе закреплён шар. |
 
-[Редактируемый источник Blender](art/sculpt.py) · [Шесть игровых GLB и размеры](public/assets/chorus/models/manifest.json) · [Съёмка экспорта](art/photograph.py) · [Двенадцать изображений для 2D](public/assets/chorus/portraits).
+[Редактируемая сцена Blender](art/chorus.blend) · [Построение мастер-моделей](art/sculpt.py) · [Шесть игровых GLB и размеры](public/assets/chorus/models/manifest.json) · [Съёмка экспорта](art/photograph.py) · [Двенадцать изображений для 2D](public/assets/chorus/portraits).
 
 Из корня репозитория:
 
@@ -30,6 +30,9 @@ See [product and commands](../../../docs/chorus/README.md), [rules](../../../doc
 blender -b --python-exit-code 1 -P games/chess/chorus/art/sculpt.py -- --blend .qa/chorus-workshop/chorus.blend
 blender -b --python-exit-code 1 -P games/chess/chorus/art/photograph.py -- --output .qa/chorus-workshop
 blender -b --python-exit-code 1 -P games/chess/chorus/art/photograph.py -- --portraits --output games/chess/chorus/public/assets/chorus/portraits
+blender -b --python-exit-code 1 -P games/chess/chorus/art/photograph.py -- --catalogue --output packages/chess-match/art/portraits
 ```
 
 Первая команда сохраняет в редактируемой сцене подробные мастер-модели и оригинал ImageGen. Экспорт для игры сохраняет отверстия, края оснований и силуэты. Повторный импорт нужен для всех студийных видов и прозрачных 2D-портретов. На iPhone 13 Pro Max в Safari симулятора проверены обе армии в 2D и 3D, разворот и девять сочетаний ракурса и высоты. Фактический буфер составил 1818×1818 с четырьмя выборками MSAA.
+
+В матче световой фон заполняет весь экран. При ширине окна 1366 пикселей доска сохраняет ширину 598 пикселей, а при 390 — 366. В 3D её отделяет тонкая окантовка вокруг координат. В 2D тот же край проходит за пределами клеток. На ширинах 390, 844, 1366, 1512 и 1920 сверены полные игровые кадры до и после в обоих видах.

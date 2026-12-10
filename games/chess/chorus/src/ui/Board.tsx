@@ -218,23 +218,7 @@ function GroundMarker({
   const ring = kind === "capture" || kind === "preview";
   const outline = useMemo(() => {
     if (!frame) return null;
-    const make = (outer: number, inner: number) => {
-      const shape = new THREE.Shape();
-      shape.moveTo(-outer, -outer);
-      shape.lineTo(outer, -outer);
-      shape.lineTo(outer, outer);
-      shape.lineTo(-outer, outer);
-      shape.closePath();
-      const hole = new THREE.Path();
-      hole.moveTo(-inner, -inner);
-      hole.lineTo(-inner, inner);
-      hole.lineTo(inner, inner);
-      hole.lineTo(inner, -inner);
-      hole.closePath();
-      shape.holes.push(hole);
-      return new THREE.ShapeGeometry(shape);
-    };
-    return [make(0.48, 0.35), make(0.445, 0.395)];
+    return [squareRim(.48, .35), squareRim(.445, .395)].map((s) => new THREE.ShapeGeometry(s));
   }, [frame]);
   useEffect(() => () => outline?.forEach((g) => g.dispose()), [outline]);
   return (
@@ -266,6 +250,34 @@ function GroundMarker({
     </group>
   );
 }
+function squareRim(outer: number, inner: number) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-outer, -outer);
+  shape.lineTo(outer, -outer);
+  shape.lineTo(outer, outer);
+  shape.lineTo(-outer, outer);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-inner, -inner);
+  hole.lineTo(-inner, inner);
+  hole.lineTo(inner, inner);
+  hole.lineTo(inner, -inner);
+  hole.closePath();
+  shape.holes.push(hole);
+  return shape;
+}
+
+// A continuous binding sits outside both the squares and the engraved coordinates.
+function BoardBinding() {
+  const shape = useMemo(() => squareRim(4.34, 4.275), []);
+  return (
+    <mesh position={[0, -0.067, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <extrudeGeometry args={[shape, { depth: .027, bevelEnabled: true, bevelSize: .009, bevelThickness: .008, bevelSegments: 2 }]} />
+      <meshStandardMaterial color="#695445" roughness={.5} metalness={.16} />
+    </mesh>
+  );
+}
+
 function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   const reduce =
     typeof matchMedia !== "undefined" &&
@@ -295,10 +307,15 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
       />
       <directionalLight position={[6, 5, -4]} intensity={0.62} color="#aeced5" />
       <group>
-        <mesh position={[0, -0.27, 0]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.55, 0]} receiveShadow>
+          <planeGeometry args={[32, 32]} />
+          <shadowMaterial transparent opacity={.19} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -0.27, 0]} castShadow receiveShadow>
           <boxGeometry args={[8.7, 0.42, 8.7]} />
           <meshStandardMaterial color="#d3cfbd" roughness={0.68} />
         </mesh>
+        <BoardBinding />
         <mesh position={[0, -0.49, 0]}>
           <boxGeometry args={[8.38, 0.1, 8.38]} />
           <meshStandardMaterial color="#203d47" roughness={0.4} />
@@ -463,7 +480,7 @@ export function Board(props: Props) {
               onCreated={({ gl }) => {
                 gl.shadowMap.type = gl.extensions.has('EXT_color_buffer_float') ? THREE.VSMShadowMap : THREE.PCFShadowMap;
                 gl.domElement.dataset.chorusRenderer = "webgl";
-                gl.setClearColor("#b8c7c2", 1);
+                gl.setClearAlpha(0);
               }}
             >
               <PorcelainStudio onDensity={setDensity} />

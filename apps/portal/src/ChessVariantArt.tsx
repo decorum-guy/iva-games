@@ -1,3 +1,4 @@
+import chorusCast from '@iva-games/chess-match/art/chorus.webp'
 import exchangeCast from '@iva-games/chess-match/art/market.webp'
 import loomCast from '@iva-games/chess-match/art/seam.webp'
 import theatreCast from '@iva-games/chess-match/art/impostor.webp'
@@ -7,7 +8,7 @@ import crystalCast from '@iva-games/chess-match/art/paradox.webp'
 import arcadeCast from '@iva-games/chess-match/art/umbra.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
-  market: exchangeCast, seam: loomCast, impostor: theatreCast,
+  chorus: chorusCast, market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,
 }
 
@@ -33,18 +34,6 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(118 105) rotate(-22)"><rect x="-38" y="-60" width="76" height="117" rx="9" fill="#fff1cf" stroke="#c59349" strokeWidth="3"/><rect x="-29" y="-51" width="58" height="99" rx="5" fill="none" stroke="#c59349"/><path d="m0-29 8 20 20 8-20 8-8 20-8-20-20-8 20-8Z" fill="#b6565e" /></g>
       <g transform="translate(193 91) rotate(8)"><rect x="-38" y="-60" width="76" height="117" rx="9" fill="#fff1cf" stroke="#c59349" strokeWidth="3"/><rect x="-29" y="-51" width="58" height="99" rx="5" fill="none" stroke="#c59349"/><path d="M0-31v63M-27-15l54 30M-27 15l54-30m-20-9-7 7-7-7M7 24l-7-7-7 7" fill="none" stroke="#348a92" strokeWidth="5" strokeLinecap="round"/></g>
       <g transform="translate(282 121) scale(1.35)" fill="#254941" stroke="#e3bd71" strokeWidth="2"><path d={knight}/><circle cx="6" cy="-17" r="2" fill="#e3bd71"/></g>
-    </svg>
-  </div>;
-  if (kind === 'chorus') return <div className="game-art variant-art chorus-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <path d="M38 158 195 101l166 57-164 57Z" fill="#74586e" opacity=".35"/>
-      {[92, 200, 308].map((x, i) => <g key={x} transform={`translate(${x} ${133 - (i === 1 ? 25 : 0)})`}>
-        <ellipse cy="33" rx="31" ry="9" fill="#583752" opacity=".2"/>
-        <path d={knight} fill={i === 1 ? '#ece9dd' : '#c8c1de'} stroke="#624e73" strokeWidth="2"/>
-        <circle cx="6" cy="-17" r="2" fill="#624e73"/>
-        <path d="M-10-46v-13h26m-8-7 8 7-8 7" fill="none" stroke="#ae6b46" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      </g>)}
-      <path d="M67 54Q200-15 333 54M91 59Q200 6 309 59" fill="none" stroke="#bba6cd" strokeWidth="2"/>
     </svg>
   </div>;
   if (kind === 'chimera') return <div className="game-art variant-art chimera-art" aria-hidden="true">

@@ -13,7 +13,9 @@ from sculpt import CENTRES, MODELS, PAINT, TERRACOTTA, U, ROLES, rgb
 
 args=argparse.ArgumentParser()
 args.add_argument('--output',type=Path,required=True)
-args.add_argument('--portraits',action='store_true')
+mode=args.add_mutually_exclusive_group()
+mode.add_argument('--portraits',action='store_true')
+mode.add_argument('--catalogue',action='store_true')
 args.add_argument('--quick',action='store_true')
 options=args.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=options.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -57,7 +59,28 @@ def photo(name,scale,pitch,centre,alpha):
     camera.location=(cx,cy-7*math.cos(angle),cz+7*math.sin(angle));aim(camera,centre)
     camera.data.ortho_scale=scale;sc.render.film_transparent=alpha;floor.hide_render=alpha
     sc.render.filepath=str(out/name);bpy.ops.render.render(write_still=True)
-if options.portraits:
+if options.catalogue:
+    # The mobile catalogue allocates a 1.35:1 photograph. Put three complete
+    # feet on each shelf and fit their actual projected bounds inside the card.
+    layout={'P':(-.75,-.53,0),'N':(.01,-.53,0),'R':(.80,-.53,0),
+            'B':(-.83,.69,.78),'Q':(-.01,.69,.78),'K':(.84,.69,.78)}
+    for role,model in masters.items():
+        model.location=layout[role];glaze(model,role in ('P','B','Q'))
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(0,1.38,.387))
+    shelf=bpy.context.object;shelf.dimensions=(6,2.4,.78)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    bevel=shelf.modifiers.new('Ceramic display shelf edge','BEVEL');bevel.width=.025;bevel.segments=4
+    shelf.data.materials.append(floor_mat)
+    bpy.context.view_layer.update()
+    pitch=14;a=math.radians(pitch)
+    points=[model.matrix_world@v.co for model in masters.values() for v in model.data.vertices]
+    xs=[v.x for v in points];ys=[v.y*math.sin(a)+v.z*math.cos(a) for v in points]
+    aspect=864/640
+    scale=max((max(xs)-min(xs))/.91,aspect*(max(ys)-min(ys))/.90)
+    centre=((min(xs)+max(xs))*.5,0,(min(ys)+max(ys))*.5/math.cos(a))
+    sc.render.resolution_x=864;sc.render.resolution_y=640
+    photo('chorus.webp',scale,pitch,centre,False)
+elif options.portraits:
     sc.render.resolution_x=sc.render.resolution_y=640
     sc.render.image_settings.color_mode='RGBA'
     for m in masters.values():m.hide_render=True
