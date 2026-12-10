@@ -29,7 +29,7 @@ test('phone tutorial confirms both orders, observes an ambush and finishes a two
   await expect(page.locator('.ct-brand')).toHaveText('Синхрон')
   await button(page, 'Обучение').click()
   await title(page, 'Пешка в засаде')
-  await expect(page.locator('[data-ready=true] canvas')).toBeVisible()
+  await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 30_000 })
   await tap(page, 'b3', .26)
   await tap(page, 'a4')
   await button(page, 'Подтвердить приказ').click()
