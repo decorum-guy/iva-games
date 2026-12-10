@@ -1,6 +1,8 @@
 # Forpost acceptance evidence
 
-## Status
+The latest local review covers six complete map and renderer combinations, personal deliveries, live invite recovery, iPhone Simulator interaction and a three-client single-slot test. Current results and exact revisions are in [STATUS.md](STATUS.md).
+
+## Archived review through R6
 
 Implementation is in progress. This document records observed results, not a release certificate. Executor-operated browser passages: **0**. Completed automated UI rounds: **6**, none accepted as a whole; one automated full match (FP02, 2D). No public Forpost release has been made by this task.
 

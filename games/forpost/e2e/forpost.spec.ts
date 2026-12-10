@@ -515,6 +515,7 @@ test('clean guest joins the copied link and both regain control after an empty-r
       for (const returning of [guest, page]) {
         await expect(returning.getByText('Ваше место в очереди — 1.', { exact: false })).toBeVisible({ timeout: 15_000 })
         await expect(returning.locator('.fp-mode-switch')).toBeDisabled()
+        await expect(returning.locator('.fp-toast').filter({ hasText: 'Связь прервалась' })).toHaveCount(0)
       }
       const occupied = await liveHealth()
       expect(occupied.rooms).toBe(1); expect(occupied.admission.waitingReturns).toBe(1)

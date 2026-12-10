@@ -51,6 +51,7 @@ export function App() {
   const [settings, setSettings] = useState(loadSettings), [options, setOptions] = useState<PracticeOptions>(initialOptions)
   const [view, setView] = useState<WorldView | null>(null), [screen, setScreen] = useState<'menu' | 'game'>('menu'), [status, setStatus] = useState<ConnectionState>('connecting')
   const [waitingPosition, setWaitingPosition] = useState<number | null>(null)
+  const connectionNotice = useRef('')
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [settingsOpen, setSettingsOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false), [exitOpen, setExitOpen] = useState(false)
   const [selected, setSelected] = useState<string[]>([]), [inspectorOpen, setInspectorOpen] = useState(true), [preview, setPreview] = useState<{ padId: string; kind: BuildingKind } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
@@ -104,7 +105,21 @@ export function App() {
       eventCursor.current = Math.max(eventCursor.current, event.seq)
     }
   }
-  function connection(next: ConnectionState, code?: string, position?: number) { setStatus(next); setWaitingPosition(position ?? null); if (next === 'reconnecting' || next === 'waiting' || next === 'paused') { controls.current?.neutral(); eventCursor.current = -1; audio.current?.clear() }; if (code) notify(errorText(code, current.current.settings.language)) }
+  function connection(next: ConnectionState, code?: string, position?: number) {
+    setStatus(next); setWaitingPosition(position ?? null)
+    if (next === 'reconnecting' || next === 'waiting' || next === 'paused') {
+      controls.current?.neutral(); eventCursor.current = -1; audio.current?.clear()
+    }
+    if (code) {
+      const notice = errorText(code, current.current.settings.language)
+      if (next === 'reconnecting' || next === 'error') connectionNotice.current = notice
+      notify(notice)
+    } else if (connectionNotice.current && ['waiting', 'connected', 'spectating', 'paused'].includes(next)) {
+      const previous = connectionNotice.current
+      connectionNotice.current = ''
+      setMessage(message => message === previous ? '' : message)
+    }
+  }
   function resetControlInput() { controls.current?.neutral(); if (controls.current) controls.current.value.firePressSeq = 0 }
   function resetGameUi() { resetControlInput(); setBusy(false); setSelected([]); setPreview(null); setOrderTarget(null); setCameraTarget(null); setZoom(1); setAim(null); setInspectorOpen(window.innerWidth >= 1024); setMessage(''); eventCursor.current = -1; setLesson(null) }
   async function startPractice() {

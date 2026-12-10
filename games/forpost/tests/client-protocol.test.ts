@@ -139,6 +139,24 @@ describe('client realtime protocol', () => {
     expect(resumed.sent.at(-1)).toMatchObject({ type: 'input', controllerGeneration: 2, inputSeq: 1 })
     expect(statuses.at(-1)).toBe('connected')
   })
+  it('holds a returning seat in the displayed queue across renewals and restores control automatically', async () => {
+    const status = vi.fn(), renew = vi.fn(async () => ({ ...info, ticket: 'next-ticket' }))
+    session = new OnlineSession(info, renew, () => {}, status)
+    const first = Wire.instances[0]
+    first.receive({ type: 'error', code: 'SERVER_BUSY', waiting: { reason: 'capacity', queuePosition: 2 } })
+    first.close()
+    expect(status).toHaveBeenLastCalledWith('waiting', undefined, 2)
+    await vi.advanceTimersByTimeAsync(500)
+    const second = Wire.instances[1]
+    second.onerror?.()
+    expect(status).toHaveBeenLastCalledWith('waiting', undefined, 2)
+    second.receive({ type: 'error', code: 'SERVER_BUSY', waiting: { reason: 'capacity', queuePosition: 1 } })
+    second.close(); await vi.advanceTimersByTimeAsync(1000)
+    expect(status).toHaveBeenLastCalledWith('waiting', undefined, 1)
+    Wire.instances[2].hello()
+    expect(status).toHaveBeenLastCalledWith('connected', undefined)
+    expect(renew).toHaveBeenCalledTimes(2)
+  })
   it('stops gameplay messages after the finished host snapshot while still acknowledging it', async () => {
     const { socket, view } = connect()
     socket.receive({ type: 'full', epoch: 1, snapshotSeq: 2, phase: 'finished', view: { ...view, phase: 'finished' } })
