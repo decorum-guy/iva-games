@@ -87,8 +87,16 @@ export default function ColossusApp(){
  },[game,options,attempt,snapshot,lesson,c.saveError,hasStarted]);
  useEffect(()=>{if(!game.outcome||lesson!==null||game.mode==='tutorial')return;const id=snapshot?.id??attempt;setRecords(old=>{if(old.some(r=>r.id===id))return old;const record:ResultRecord={id,boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,coop:game.coop,cards:game.bossCardsEnabled,round:game.round,lost:game.units.filter(u=>u.hp<=0).length,kingHp:game.units.find(u=>u.type==='K')?.hp??0,armyHp:game.units.filter(u=>u.type!=='K').reduce((n,u)=>n+u.hp,0),winner:game.outcome!.winner,assisted:game.assisted,rulesVersion:game.version,seed:game.secret?.runSeed??null,...(game.mode==='campaign'&&game.outcome!.winner==='army'?{campaignBosses:[...CAMPAIGN_BOSSES]}:{})};const result=retainResultRecords([record,...old]);try{localStorage.setItem(RECORDS,JSON.stringify(result));}catch{/* result stays visible */}return result;});},[game,attempt,snapshot?.id,lesson]);
  useEffect(()=>{const onPageHide=()=>client.current?.stop();window.addEventListener('pagehide',onPageHide);return()=>{window.removeEventListener('pagehide',onPageHide);client.current?.stop();};},[]);
- useEffect(()=>{const query=new URLSearchParams(location.search);const room=query.get('room');const invitation=query.get('invite');const previous=read<string|null>(ROOM,null);if(!room&&!previous)return;const connection=new ColossusOnlineClient();client.current=connection;setBusy(true);
- const work=room&&invitation?connection.join(room,invitation,lang==='ru'?'Командир':'Commander'):connection.load(room??previous!);
+ useEffect(()=>{const query=new URLSearchParams(location.search);const room=query.get('room');const invitation=query.get('invite');const previous=read<string|null>(ROOM,null);
+ if((query.has('room')||query.has('invite'))&&(!room||!/^[a-zA-Z0-9_-]{8,100}$/.test(room)||query.has('invite')&&!invitation)){
+   setError(errorText({code:'inviteInvalid'},lang));return;
+ }
+ if(!room&&!previous)return;const connection=new ColossusOnlineClient();client.current=connection;setBusy(true);
+ const joinLinked=async(id:string,token:string)=>{
+   try{return await connection.join(id,token,lang==='ru'?'Командир':'Commander')}
+   catch(error){if(!(error instanceof Error)||error.message!=='sameGuest'&&(!('code' in error)||error.code!=='sameGuest'))throw error;return connection.load(id)}
+ };
+ const work=room&&invitation?joinLinked(room,invitation):connection.load(room??previous!);
  void work.then(s=>{adopt(s);setSetup(false);connection.start(adopt,e=>setError(errorText(e,lang)));rememberRoom(s.id);historyReplaceRoom(s.id);}).catch(e=>{setError(errorText(e,lang));setBusy(false);connection.stop(false);client.current=null;});
  // Reconnect once; changing language does not create or join another room.
  },[]);

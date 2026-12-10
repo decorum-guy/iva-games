@@ -10,6 +10,8 @@ export interface StoredSeat { guest: string; name: string; connected: boolean; l
 export interface StoredRoom {
   version: typeof ONLINE_SAVE_VERSION;
   id: string; owner: string; createRequest: string; createPayload: string; inviteHash: string | null;
+  // Last revision that changed play, seats or control. Older saves initialize on their first presence change.
+  playRevision?: number;
   revision: number; status: RoomSnapshot['status']; players: Record<Seat, StoredSeat | null>;
   state: GameState; returnRequested: Seat | null; restoreScheduled: boolean;
   createdAt: number; updatedAt: number; expiresAt: number;

@@ -26,7 +26,7 @@ export class ColossusRooms {
       for (const room of this.store.active()) {
         let changed = false;
         for (const seat of ['A', 'B'] as const) { const p = room.players[seat]; if (p?.connected) { p.connected = false; p.disconnectedAt = Math.min(this.now(), p.lastSeen + this.presenceTimeout); changed = true; } }
-        if (changed) { room.revision++; this.store.save(room); }
+        if (changed) { room.playRevision ??= room.revision; room.revision++; this.store.save(room); }
       }
     });
   }
@@ -57,7 +57,7 @@ export class ColossusRooms {
         player.connected = false; player.disconnectedAt = player.lastSeen + this.presenceTimeout; changed = true;
       }
     }
-    if (changed) { room.revision++; this.store.save(room); }
+    if (changed) { room.playRevision ??= room.revision; room.revision++; this.store.save(room); }
   }
   private public(room: StoredRoom, guest: string): RoomSnapshot {
     const you = this.seat(room, guest); const other = room.players[opposite(you)];
@@ -107,7 +107,7 @@ export class ColossusRooms {
       if (room.status !== 'waiting' || room.players.B) throw new ColossusError('roomFull', 409);
       if (!room.inviteHash || !timingSafeEqual(Buffer.from(room.inviteHash, 'hex'), Buffer.from(hash(input.invite), 'hex'))) throw new ColossusError('inviteInvalid', 403);
       room.players.B = { guest, name: input.name, connected: true, lastSeen: this.now(), disconnectedAt: null };
-      room.inviteHash = null; room.status = 'playing'; room.revision++; room.updatedAt = this.now(); room.expiresAt = this.now() + this.inactiveMs;
+      room.inviteHash = null; room.status = 'playing'; room.playRevision = ++room.revision; room.updatedAt = this.now(); room.expiresAt = this.now() + this.inactiveMs;
       this.store.save(room); return this.public(room, guest);
     });
   }
@@ -121,7 +121,7 @@ export class ColossusRooms {
   presence(id: string, guest: string, connected: boolean) {
     return this.store.transaction(() => {
       const room = this.load(id); const player = room.players[this.seat(room, guest)]!;
-      if (player.connected !== connected) room.revision++;
+      if (player.connected !== connected) { room.playRevision ??= room.revision; room.revision++; }
       player.connected = connected;
       if (connected) { player.lastSeen = this.now(); player.disconnectedAt = null; }
       else player.disconnectedAt ??= this.now();
@@ -137,7 +137,10 @@ export class ColossusRooms {
         return { ack: previous.ack, snapshot: this.public(room, guest) };
       }
       if (room.status === 'expired') throw new ColossusError('roomExpired', 410);
-      if (input.expectedRevision !== room.revision) throw new ColossusError('staleRevision', 409);
+      // Presence transitions may race a displayed move. Only an unchanged
+      // playable position can accept that command across presence revisions.
+      const oldest = input.command.type === 'action' ? (room.playRevision ?? room.revision) : room.revision;
+      if (input.expectedRevision < oldest || input.expectedRevision > room.revision) throw new ColossusError('staleRevision', 409);
       if (room.status === 'waiting') throw new ColossusError('notReady', 409);
       if (room.status === 'finished') throw new ColossusError('finished', 409);
       if (!room.players[seat]?.connected) throw new ColossusError('notConnected', 409);
@@ -163,7 +166,7 @@ export class ColossusRooms {
           room.state = setControl(room.state, 'shared'); room.restoreScheduled = false; room.returnRequested = null;
         }
       }
-      room.revision++; room.updatedAt = this.now();
+      room.playRevision = ++room.revision; room.updatedAt = this.now();
       if (room.state.phase === 'finished') room.status = 'finished';
       room.expiresAt = this.now() + (room.status === 'finished' ? this.finishedMs : this.inactiveMs);
       const ack = { commandId: input.commandId, revision: room.revision, gameRevision: room.state.revision };
@@ -177,7 +180,7 @@ export class ColossusRooms {
       for (const room of this.store.active()) {
         let changed = false;
         for (const seat of ['A', 'B'] as const) { const p = room.players[seat]; if (p?.connected) { p.connected = false; p.disconnectedAt = Math.min(this.now(), p.lastSeen + this.presenceTimeout); changed = true; } }
-        if (changed) { room.revision++; this.store.save(room); }
+        if (changed) { room.playRevision ??= room.revision; room.revision++; this.store.save(room); }
       }
     });
     this.store.close();

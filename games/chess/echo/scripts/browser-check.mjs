@@ -34,6 +34,14 @@ async function flat(p) {
   await button(p, '2D').click()
   await expect(square(p, 'e4')).toBeVisible()
 }
+async function resumeSaved(p, boardSelector) {
+  await p.reload({ waitUntil: 'domcontentloaded' })
+  await expect(p.locator(boardSelector)).toBeVisible({ timeout: 30000 })
+  const resume = p.locator('.panel').getByRole('button', { name: /^Продолжить/ })
+  await expect(resume).toBeEnabled({ timeout: 20000 })
+  await resume.click({ timeout: 20000 })
+  await expect(p.getByRole('button', { name: /Запись ходов/ })).toBeVisible({ timeout: 20000 })
+}
 async function move(p, from, to) {
   await square(p, from).click()
   await square(p, to).click()
@@ -86,8 +94,7 @@ try {
   await button(desk, 'Продолжить тренировку').click()
   await desk.getByRole('button', { name: /Запись ходов 4/ }).waitFor({ timeout: 15000 })
   await button(desk, 'Меню').click()
-  await desk.reload()
-  await desk.getByRole('button', { name: /Продолжить/ }).click()
+  await resumeSaved(desk, '.echo-three[data-ready="true"]')
   await button(desk, 'EN').click()
   await expect(desk.locator('html')).toHaveAttribute('lang', 'en')
   await flat(desk)
@@ -134,8 +141,7 @@ try {
       phone.getByRole('button', { name: new RegExp('Запись ходов ' + (i + 1) + ' ') }),
     ).toBeVisible()
     if (i === 2) {
-      await phone.reload()
-      await phone.getByRole('button', { name: /Продолжить/ }).click()
+      await resumeSaved(phone, '.flat-frame')
       await expect(square(phone, 'b3').locator('img')).toHaveCount(1)
     }
   }

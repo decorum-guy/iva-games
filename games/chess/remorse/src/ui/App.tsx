@@ -1,4 +1,5 @@
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { invalidSignedLink } from '@iva-games/chess-guide/invitation';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
@@ -31,7 +32,7 @@ import { OnlinePanel, OnlineSetup } from './OnlinePanel';
 type Modal =
   | { kind: 'settings' | 'rules' | 'profile' | 'saves' | 'resign' | 'draw' | 'exit' | 'restart' | 'restart-all' | 'repeat' | 'technical' | 'friends' }
   | { kind: 'setup'; hotseat: boolean; choice?: boolean }
-  | { kind: 'online'; invitation?: { roomId: string; invite: string } }
+  | { kind: 'online'; invalidLink?: boolean; invitation?: { roomId: string; invite: string } }
   | { kind: 'capture'; side: Side };
 
 const cabinet = new Cabinet();
@@ -70,6 +71,7 @@ export function App() {
   const soundedRoyal = useRef<string | undefined>(undefined);
   const [modal, setModal] = useState<Modal | null>(() => {
     const invitation = onlineLocation(location.hash);
+    if (invalidSignedLink(location.hash, invitation)) return { kind: 'online', invalidLink: true };
     return invitation?.invite ? { kind: 'online', invitation: { roomId: invitation.roomId, invite: invitation.invite } } : null;
   });
   const [selection, setSelection] = useState<{ key: string; id: string | null; clearedAt?: string; pickedFor?: string } | null>(null);
@@ -214,10 +216,23 @@ export function App() {
 
   const homeContinue = pending ?? resume;
 
+  const openingInvitation = useRef(false);
   useEffect(() => {
-    void cabinet.initialize().then(() => {
+    void cabinet.initialize().then(async () => {
       const linked = onlineLocation(location.hash);
-      if (linked && !linked.invite) { void cabinet.resumeRoom(linked.roomId); return; }
+      if (invalidSignedLink(location.hash, linked)) return;
+      if (linked) {
+        if (openingInvitation.current) return;
+        openingInvitation.current = true;
+        if (!linked.invite) {
+          if (!await cabinet.resumeRoom(linked.roomId)) setModal({ kind: 'online' });
+          return;
+        }
+        let name = settings.locale === 'ru' ? 'Гость' : 'Guest';
+        try { name = localStorage.getItem('remorse-online-name-v1')?.trim() || name; } catch { /* Optional nickname. */ }
+        if (await cabinet.joinRoom(linked.roomId, linked.invite, name)) setModal(null);
+        return;
+      }
       try {
         const saved = localStorage.getItem(VIEW_STORAGE_KEY);
         if (!linked && saved?.startsWith('online/')) void cabinet.resumeRoom(saved.slice(7));
@@ -635,7 +650,7 @@ export function App() {
       </div>
     </Dialog>}
     {modal?.kind === 'online' && <OnlineSetup t={t} locale={settings.locale} invitation={modal.invitation} previousRoom={lastRoom()}
-      busy={!snap.ready || snap.onlineWorking} error={snap.onlineError} onClose={close}
+      busy={!snap.ready || snap.onlineWorking} error={snap.onlineError ?? (modal.invalidLink ? 'inviteInvalid' : null)} onClose={close}
       onCreate={(name, side) => { void cabinet.createRoom(name, side).then(ok => { if (ok) { close(); setFlip(false); } }); }}
       onJoin={(roomId, invite, name) => { void cabinet.joinRoom(roomId, invite, name).then(ok => { if (ok) { close(); setFlip(false); } }); }}
       onResume={roomId => { void cabinet.resumeRoom(roomId).then(ok => { if (ok) { close(); setFlip(false); } }); }} />}

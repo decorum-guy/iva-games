@@ -538,7 +538,7 @@ export function Board3D(props: BoardProps & { fallback: () => void }) {
           shadows
           orthographic
           camera={{ position: [0, 12, 7], zoom: 60, near: 0.1, far: 50 }}
-          dpr={[1, 2]}
+          dpr={[1, 3]}
           gl={{ antialias: true, alpha: false }}
         >
           <FirstFrame onReady={onReady} />

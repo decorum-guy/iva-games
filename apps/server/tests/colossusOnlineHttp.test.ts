@@ -185,6 +185,18 @@ describe('Colossus real HTTP cooperative rooms', () => {
     await act(id, b, { type: 'guard', unitId: unit(end.data.snapshot, 'Q') });
   });
 
+  it('accepts a displayed move across presence changes while rejecting a changed position', async () => {
+    const {a,b,id}=await pair();
+    const before=await snapshot(id,a);
+    const action:CommandEnvelope['command']={type:'action',action:{type:'guard',unitId:unit(before,'K')}};
+    const envelope={protocol:ONLINE_PROTOCOL,expectedRevision:before.revision,commandId:randomUUID(),command:action};
+    await request('/rooms/'+id+'/presence',{protocol:ONLINE_PROTOCOL,connected:false},b);
+    expect((await command(id,a,action,envelope)).data.error).toBe('partnerOffline');
+    await request('/rooms/'+id+'/presence',{protocol:ONLINE_PROTOCOL,connected:true},b);
+    expect((await command(id,a,action,envelope)).response.status).toBe(200);
+    expect((await command(id,a,action,{...envelope,commandId:randomUUID()})).data.error).toBe('staleRevision');
+  });
+
   it('deduplicates exact commands, rejects changed payloads and stale proposals without spending resources', async () => {
     const { a, b, id } = await pair(); const start = await snapshot(id, a);
     const first = await act(id, a, { type: 'guard', unitId: unit(start, 'K') });

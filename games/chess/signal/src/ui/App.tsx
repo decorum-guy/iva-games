@@ -1,4 +1,5 @@
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { useDirectInvitation, InviteAddress, rememberSeat } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
 import { guide } from './rules'
@@ -158,7 +159,6 @@ export function App() {
       () => new URLSearchParams(location.search).get('room') ?? '',
     ),
     [playerName, setPlayerName] = useState(''),
-    [copied, setCopied] = useState(false),
     [drawOffer, setDrawOffer] = useState<Side | null>(null)
   const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const awaitingRoom = !!session && !online && lesson === null
@@ -481,14 +481,20 @@ export function App() {
     setSelected(null)
     setDrawOffer(null)
   }
-  async function enterRoom(join: boolean) {
+  useDirectInvitation(id=>{
+    if(!id){setMenu('friend');setOnlineError('missing');return}
+    setMenu('friend')
+    void enterRoom(true,id)
+  })
+  async function enterRoom(join: boolean, requested=roomCode.trim()) {
     setOnlineBusy(true)
     setOnlineError('')
     const archive = read(ROOMS) as Record<string, OnlineSession> | null
-    const previous = join ? archive?.[roomCode.trim()] : null
+    const previous = join ? (session?.roomId===requested?session:archive?.[requested]) : null
     if (previous && typeof previous.token === 'string' && typeof previous.roomId === 'string') {
       try {
         const snapshot = await getRoom(previous)
+        rememberSeat("signal",session,previous)
         persist(ROOM, previous)
         sessionRef.current = previous
         setSession(previous)
@@ -501,18 +507,19 @@ export function App() {
         /* Expired archived seats may be joined with a fresh identity. */
       }
     }
-    const tokenKey = `signal:pending-seat:${join ? roomCode : 'new'}`,
+    const tokenKey = `signal:pending-seat:${join ? requested : 'new'}`,
       token = (read(tokenKey) as string | null) || createToken()
     persist(tokenKey, token)
     try {
       const snapshot = join
-        ? await joinRoom(roomCode.trim(), token, playerName)
+        ? await joinRoom(requested, token, playerName)
         : await createRoom(token, playerName)
       const nextSession = {
         roomId: snapshot.roomId,
         token: snapshot.token ?? token,
         side: snapshot.side,
       }
+      rememberSeat("signal",session,nextSession)
       persist(ROOM, nextSession)
       persist(
         ROOMS,
@@ -974,24 +981,7 @@ export function App() {
                   {online?.status === 'waiting' ? (
                     <div className="invite-panel">
                       <p>{t.invite}</p>
-                      <input
-                        readOnly
-                        value={`${location.origin}${location.pathname}?room=${online.roomId}`}
-                        aria-label={t.invite}
-                      />
-                      <button
-                        className="primary"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(
-                              `${location.origin}${location.pathname}?room=${online.roomId}`,
-                            )
-                            .then(() => setCopied(true))
-                            .catch(() => setCopied(false))
-                        }}
-                      >
-                        {copied ? t.copied : t.copy}
-                      </button>
+                      <InviteAddress game="signal" roomId={online.roomId} ru={prefs.lang==="ru"}/>
                       <p>
                         {t.room}: <strong>{online.roomId}</strong>
                       </p>

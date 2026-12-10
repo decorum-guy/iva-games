@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/RulesText.tsx",
+    "./invitation": "./src/invitation.tsx",
     "./collection-link": "./src/ChessCollectionLink.tsx"
   },
   "peerDependencies": { "react": "^19.3.1" }

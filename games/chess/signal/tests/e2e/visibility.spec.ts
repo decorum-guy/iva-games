@@ -404,24 +404,28 @@ test('3d selection keeps the opposing pawn still until its actual move', async (
   expect(await blackPawnTop(page, 'e5')).not.toBeNull()
 })
 
-for (const density of [1, 2]) {
+for (const density of [1, 2, 3]) {
   test.describe(`at ${density}x display density`, () => {
     test.use({ deviceScaleFactor: density })
     test('3d pieces render at display resolution with antialiasing', async ({ page }, info) => {
       await openPosition(page, '3d', createGame())
-      const buffer = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const readBuffer = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
         const gl = canvas.getContext('webgl2')!
         const rect = canvas.getBoundingClientRect()
         return {
           width: gl.drawingBufferWidth / rect.width,
           height: gl.drawingBufferHeight / rect.height,
           antialias: gl.getContextAttributes()?.antialias,
+          samples: gl.getParameter(gl.SAMPLES) as number,
         }
       })
+      await expect.poll(async () => (await readBuffer()).width).toBeCloseTo(density, 2)
+      const buffer = await readBuffer()
       await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
       expect(buffer.width).toBeCloseTo(density, 2)
       expect(buffer.height).toBeCloseTo(density, 2)
       expect(buffer.antialias).toBe(true)
+      expect(buffer.samples).toBeGreaterThan(0)
     })
   })
 }
