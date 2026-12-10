@@ -6,6 +6,10 @@
 
 При обнаружении знакомого дефекта дополни его запись новым проявлением, причиной, исправлением и проверенной ревизией. Это журнал всего проекта. Снимки, видео и трассы храни вне Git.
 
+## Обязательный фото-референс шахматных фигур
+
+Для каждой шахматной игры сначала создай встроенным ImageGen уникальный тематический фото-референс всех шести узнаваемых шахматных ролей. До моделирования сохрани оригинал в GitHub в папке игры и поставь на него ссылку из её README. Затем изготовь фигуры по этому изображению в локальном Blender. Сравни каждую экспортированную скульптуру с оригиналом при одинаковом масштабе и ракурсе. Исправляй геометрию и материалы и повторяй сравнение до близкого к оригиналу сходства каждой фигуры. Это относится также к переработке уже выпущенных наборов. [Порядок работы, хранения и приёмки](docs/iva-games/CHESS_SCULPTURE_REFERENCES.md).
+
 ## Public infrastructure details — 1 December 2026
 
 The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.
