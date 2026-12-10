@@ -1,3 +1,4 @@
+import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { WildcardRules, CardCatalogue } from "./Rules";
 import {
@@ -254,14 +255,11 @@ export default function App() {
     window.addEventListener("keydown", dismiss);
     return () => window.removeEventListener("keydown", dismiss);
   }, [cardId, modal, clearChoice]);
-  useEffect(() => {
-    const invitation = new URLSearchParams(location.search).get("room");
-    if (!invitation) return;
-    if (credentials?.roomId === invitation) {
-      setMode("online");
-      setScreen("play");
-    } else setModal("friend");
-  }, []);
+  useDirectInvitation(id => {
+    setModal("friend");
+    if (!id) { setNetworkError("roomMissing"); return; }
+    void connect(true, id);
+  });
   useEffect(() => {
     document.documentElement.lang = lang;
     writePreferences(prefs);
@@ -332,7 +330,7 @@ export default function App() {
         activeSession.current?.roomId !== requested.roomId
       )
         return;
-      if (error instanceof Error && error.message === "conflict") {
+      if (error instanceof Error && ["conflict","commandConflict","staleRevision"].includes(error.message)) {
         try {
           adoptRoom(await readRoom(requested), requested);
           setOnlinePending(null);
@@ -800,12 +798,12 @@ export default function App() {
     checkedSquare: checkSquare,
     disabled: !canAct || !!pending,
   };
-  async function connect(join: boolean) {
+  async function connect(join: boolean, requested = roomInput.trim()) {
     setNetworkBusy(true);
     setNetworkError("");
     try {
       const pendingKey = "iva.wildcard.pending-room.v1",
-        intent = join ? roomInput.trim() : "create";
+        intent = join ? requested : "create";
       let savedPending: { intent: string; token: string } | null = null;
       try {
         savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
@@ -813,7 +811,7 @@ export default function App() {
         /* A new invitation may be prepared. */
       }
       const token =
-        savedPending?.intent === intent ? savedPending.token : newToken();
+        archivedSeat("wildcard",intent,credentials)?.token ?? (savedPending?.intent === intent ? savedPending.token : newToken());
       localStorage.setItem(pendingKey, JSON.stringify({ intent, token }));
       const next = join
         ? await joinRoom(intent, token)
@@ -823,6 +821,7 @@ export default function App() {
         token: next.token ?? token,
         side: next.side,
       };
+      rememberSeat("wildcard",credentials,c);
       writeCredentials(c);
       rememberSession("online");
       activeSession.current = c;
@@ -838,8 +837,8 @@ export default function App() {
       setScreen("play");
       setCurtain(false);
       localStorage.removeItem(pendingKey);
-    } catch {
-      setNetworkError("network");
+    } catch (e) {
+      setNetworkError(e instanceof Error ? e.message : "network");
     } finally {
       setNetworkBusy(false);
     }
@@ -1389,24 +1388,7 @@ export default function App() {
                       "Send your friend this table link:",
                     )}
                   </p>
-                  <input
-                    readOnly
-                    value={`${location.origin}/wildcard/?room=${room.roomId}`}
-                    aria-label={t("Ссылка приглашения", "Invitation link")}
-                  />
-                  <button
-                    onClick={() =>
-                      void navigator.clipboard
-                        .writeText(
-                          `${location.origin}/wildcard/?room=${room.roomId}`,
-                        )
-                        .then(() =>
-                          setToast(t("Ссылка скопирована", "Link copied")),
-                        )
-                    }
-                  >
-                    {t("Копировать", "Copy")}
-                  </button>
+                  <InviteAddress game="wildcard" roomId={room.roomId} ru={lang==="ru"}/>
                 </div>
               )}
               {networkError && mode === "online" && (
@@ -1724,10 +1706,7 @@ export default function App() {
           )}
           {networkError && (
             <p role="alert">
-              {t(
-                "Не удалось подключиться. Проверьте код и повторите.",
-                "Could not connect. Check the code and retry.",
-              )}
+              {invitationError(networkError,lang==="ru")}
             </p>
           )}
         </Modal>

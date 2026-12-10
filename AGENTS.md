@@ -6,6 +6,10 @@
 
 При обнаружении знакомого дефекта дополни его запись новым проявлением, причиной, исправлением и проверенной ревизией. Это журнал всего проекта. Снимки, видео и трассы храни вне Git.
 
+## Фигуры и камера новых шахматных игр
+
+Для каждого нового варианта изготовь тематический набор из шести узнаваемых шахматных фигур и собственную доску. Проверь их силуэты, центр опоры, контакт с клеткой, три ракурса вокруг центра доски и реальное касание в игре. Эти настройки камеры и проверка посадки действуют для всего шахматного каталога. По умолчанию доска открывается чуть справа с опущенной камерой. Для каждого нового варианта изготовь свой комплект. [Процесс моделирования и приёмки с рабочими исходниками](docs/iva-games/CHESS_SET_ART.md).
+
 ## Public infrastructure details — 1 December 2026
 
 The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.
