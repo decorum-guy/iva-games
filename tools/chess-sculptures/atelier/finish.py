@@ -121,6 +121,40 @@ def balance_wheel(game,kind,dims,obj,side):
             b.rod((direction*w*start,0,z),(direction*w*end,0,z),radius*h,role=role,sides=32)
     part=b.join(side+'_bearing_caps');part.parent=obj
 
+def lyre_strings(game,kind,dims,obj,side):
+    if (game,kind)!=('echo','queen'):return
+    w,d,h=dims
+    b=Bench(palette('lyre'+side,[('#774425',.56,.10),('#c49a56',.36,.54)]))
+    y=-d*.164
+    b.rod((-.184*w,y,.862*h),(.184*w,y,.862*h),h*.010,role='metal',sides=24)
+    for i in range(4):
+        x=(i-1.5)*.0715*w
+        b.rod((x,y,.396*h),(x,y,.864*h),h*.0035,role='metal',sides=12)
+        b.orb((x,y-.006,.396*h),(.010*h,.010*h,.013*h),'metal',20)
+    part=b.join(side+'_four_strings');part.parent=obj
+
+def portal_pins(game,kind,dims,obj,side):
+    if (game,kind)!=('paradox','rook'):return
+    w,d,h=dims
+    b=Bench(palette('portal'+side,[('#cba06c',.35,.48)]))
+    for center,lo,hi in ((-.352,.365,.552),(.299,.60,.797)):
+        b.rod((center*w,0,lo*h),(center*w,0,hi*h),.039*w,role='body',sides=28)
+    part=b.join(side+'_two_pins');part.parent=obj
+
+def organ_pipes(game,kind,dims,obj,side):
+    if (game,kind)!=('echo','rook'):return
+    w,d,h=dims
+    b=Bench(palette('organ'+side,[('#6c431e',.60,.14),('#be914a',.36,.51)]))
+    for x,high in ((-.194,.72),(0,.788),(.197,.86)):
+        r=.064*w;y=-.058*d
+        # Tapered foot, speaking mouth, rolled pipe rim and deep dark bore.
+        p=[(.389*h,.014*w),(.40*h,.025*w),(.502*h,.056*w),
+           (.527*h,r),((high-.012)*h,r),(high*h,r*1.04),(high*h,r*.82),((high-.055)*h,r*.82)]
+        b.turn(p,'metal',36,center=(x*w,y))
+        b.turn([((high-.056)*h,0),((high-.056)*h,r*.84)],'body',36,center=(x*w,y))
+        b.box((x*w,y-r*.974,.538*h),(.085*w,.004,.021*h),'body',.003)
+    part=b.join(side+'_three_open_pipes');part.parent=obj
+
 def clock_key(game,kind,dims,obj,side):
     if (game,kind)!=('synchro','king'):return
     w,d,h=dims
@@ -165,6 +199,9 @@ def make_models(game,config,folder):
             optical_details(game,kind,dims,owner,side)
             clock_key(game,kind,dims,owner,side)
             balance_wheel(game,kind,dims,owner,side)
+            lyre_strings(game,kind,dims,owner,side)
+            portal_pins(game,kind,dims,owner,side)
+            organ_pipes(game,kind,dims,owner,side)
         # Calibrate the joined sculpt after bevels, cutouts, custom fittings and
         # decimation. Preserve the master's front aspect and the approved side's depth.
         bpy.context.view_layer.update()

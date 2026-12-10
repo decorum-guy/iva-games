@@ -157,6 +157,30 @@ def build(game,kind,config):
         # Keep the new rear wall strictly inside both reference outlines.
         rear=np.minimum(np.minimum(rear,sm*d/side.w),broad)
         field=np.maximum(field,rear)
+    if game=='paradox' and kind=='rook':
+        # The separated stone rails rest on two metal pins of different heights.
+        for center,lo,hi in ((-.352,.390,.524),(.299,.634,.756)):
+            pin=(np.abs(x/w-center)<.059)&(z/h>lo)&(z/h<hi)
+            field=np.where(pin,np.minimum(field,-scale),field)
+    if game=='echo' and kind=='rook':
+        # Recess the cabinet in front of its backboard. Three individually bored
+        # organ pipes sit inside this space, behind the cabinet's side cheeks.
+        mouth=(np.abs(x)<.286*w)&(z/h>.399)&(z/h<.883)&(y<.143*d)
+        field=np.where(mouth,np.minimum(field,-scale),field)
+    if game=='umbra' and kind=='bishop':
+        # The lancets are open passages with a central mullion. Reflections in
+        # the reference shadow must not become stone in the two narrow windows.
+        for center in (-.122,.122):
+            gap=np.abs(x/w-center)/.062
+            top=.554+.043*(1-np.minimum(gap,1))
+            window=(gap<1)&(z/h>.229)&(z/h<top)
+            field=np.where(window,np.minimum(field,-scale),field)
+    if game=='echo' and kind=='queen':
+        # The dark space between the four strings is air. The mask of a polished
+        # wire can include the photographic backdrop; cut this narrow window in 3D.
+        soundboard=h*(.521-.051*np.minimum(1,np.abs(x/w)/.18)**2)
+        aperture=(np.abs(x)<.168*w)&(z>soundboard)&(z<.850*h)
+        field=np.where(aperture,np.minimum(field,-scale),field)
     if game=='synchro' and kind=='king':
         field=np.minimum(field,h*.856-z)
     if game=='veil' and kind=='king':

@@ -25,7 +25,7 @@ if args.stage in ('prepare','all'):
         for kind,entry in cfg.get(view+'_overrides',{}).items():
             file,region=(entry,None) if isinstance(entry,str) else (entry['file'],entry['region'])
             overrides[kind]=(art/'references'/file,region)
-        prepare(args.game,view,art/'references'/cfg[view],cfg.get(view+'_baseline',1),args.depth_model,cfg.get(view+'_band'),overrides)
+        prepare(args.game,view,art/'references'/cfg[view],cfg.get(view+'_baseline',1),args.depth_model,cfg.get(view+'_band'),overrides,cfg.get(view+'_columns'))
 if args.stage in ('volume','all'):
     for kind in KINDS:build(args.game,kind,cfg)
 if args.stage in ('finish','all'):

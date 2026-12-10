@@ -10,7 +10,7 @@ KINDS = ('pawn','knight','bishop','rook','queen','king')
 ROOT=Path(__file__).resolve().parents[3]
 CACHE=ROOT/'.qa/atelier'
 
-def prepare(game,view,source,baseline,model_path,band=None,overrides=None):
+def prepare(game,view,source,baseline,model_path,band=None,overrides=None,columns=None):
     import torch
     from transformers import AutoImageProcessor,AutoModelForDepthEstimation
     out=CACHE/game/view
@@ -32,7 +32,13 @@ def prepare(game,view,source,baseline,model_path,band=None,overrides=None):
     labels,groups=ndi.label(active)
     spans=[np.flatnonzero(labels==n) for n in range(1,groups+1)]
     spans=[a for a in spans if len(a)>w*.019]
-    if len(spans)==6:
+    if columns:
+        # Fixed gutters belong to the archived photograph. A missing Vision mask
+        # must never shift all following ranks or split a wide rook in half.
+        cuts=[0,*[round(x*w) for x in columns],w]
+        if len(cuts)!=7 or sorted(cuts)!=cuts:
+            raise ValueError(f'Expected five ordered dividers on {game} {view}')
+    elif len(spans)==6:
         cuts=[0]+[(a[-1]+b[0]+1)//2 for a,b in zip(spans,spans[1:])]+[w]
     else:
         left,right=np.flatnonzero(occupied)[[0,-1]]
