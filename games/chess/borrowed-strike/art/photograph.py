@@ -13,12 +13,19 @@ ROLES=('pawn','knight','bishop','rook','queen','king')
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
 parser.add_argument('--portraits',action='store_true')
+parser.add_argument('--detail',action='store_true',help='Photograph the knight and queen in four orientations')
+parser.add_argument('--views',nargs='+',choices=('front','quarter','side','reverse'),
+                    default=('front','quarter','side','reverse'),help='Angles to photograph in detail mode')
+parser.add_argument('--sides',nargs='+',choices=('bw','wb'),default=('bw','wb'),
+                    help='Choose the knight and queen colours in detail mode')
+parser.add_argument('--roles',nargs='+',choices=ROLES,default=ROLES,help='Limit transparent portrait output')
+parser.add_argument('--model',type=Path,default=ART/'pieces.glb',help='GLB to re-import')
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(ART/'pieces.glb'))
+bpy.ops.import_scene.gltf(filepath=str(args.model.resolve()))
 pieces={o.name:o for o in bpy.context.scene.objects if o.name in [s+'_'+r for s in 'wb' for r in ROLES]}
 assert len(pieces)==12
 def parts(obj):
@@ -84,6 +91,7 @@ if args.portraits:
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)
     for name,obj in pieces.items():
+        if name.split('_')[1] not in args.roles:continue
         visible(obj,True);obj.rotation_euler.z=0
         # A common photographic elevation plus an individual crop keeps small
         # features readable at both 42px phone cells and 90px desktop cells.
@@ -99,6 +107,20 @@ if args.portraits:
         scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
         photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
         visible(obj,False)
+elif args.detail:
+    scene.render.resolution_x=850 if args.quick else 1400
+    scene.render.resolution_y=round(scene.render.resolution_x*.73)
+    for obj in pieces.values(): visible(obj,False)
+    for sides in args.sides:
+        selected=[pieces[sides[0]+'_knight'],pieces[sides[1]+'_queen']]
+        for x,obj in zip((-.40,.40),selected):
+            obj.location.x=x
+            visible(obj,True)
+        for label,yaw,pitch in (('front',0,5),('quarter',35,8),('side',90,7),('reverse',180,7)):
+            if label not in args.views:continue
+            for obj in selected:obj.rotation_euler.z=math.radians(yaw)
+            photograph(sides+'-'+label+'.webp',1.72,pitch,.535)
+        for obj in selected:visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
     xy=tuple((u-1086)*.00210 for u in (181,514,850,1197,1557,1947))

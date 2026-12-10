@@ -213,95 +213,96 @@ def pawn(b):
 
 def knight(b):
     b.foot(133)
-    # Dramatic concave throat at the back of the muzzle and under the cantilever.
-    # The upper and lower bodies are separated by an opening around the conrod.
-    neck=[(449,402),(472,373),(486,342),(489,315),(477,300),(492,271),(527,246),
-          (552,249),(575,272),(590,313),(588,349),(567,371),(539,401),(501,412)]
-    b.plate('Neck casting and open throat',neck,62,'body',5,rounded=True)
-    # Eight changing transverse sections cut a convex brow, chamfron, jaw
-    # and muzzle in the round. Flat cheeks catch different highlights as the
-    # board turns. The 2D reference contour remains visible in elevation.
-    head=[(526,252,31,37),(516,246,41,46),(499,247,44,47),(479,253,43,47),
-          (457,264,38,43),(435,279,33,38),(414,299,28,34),(396,318,24,29),
-          (384,332,20,22),(381,342,17,14),(386,348,14,9)]
+    # The neck is a single volume from the poll to the projecting chest. Its
+    # transverse ovals change width and centre as the throat curves inward.
+    neck=[(191,478,517,13),(202,470,537,28),(220,468,555,37),(243,474,569,43),
+          (267,483,581,46),(292,490,589,45),(316,495,595,42),(340,492,596,43),
+          (363,482,594,45),(382,470,589,44),(399,450,582,43),(409,457,575,37)]
     rings=[]
-    for x,z,d,h in head:
-        # forward tilted upper facets end in a squared mouth
-        rings.append([b.point(x+offset,y*d,z+height*h) for offset,y,height in
-            ((-6,-.52,-1),(-2,.52,-1),(2,1,-.60),(5,1,.34),(7,.48,1),(3,-.48,1),(-1,-1,.46),(-4,-1,-.54))])
-    skin('Eight-facet nasal bridge and jaw',rings,b.p['body'],False)
-    for f in (-1,1):
-        for name,points in [
-            ('Milled forehead shield',[(396,303,23),(440,246,32),(481,218,30),(507,229,32),(482,252,44),(442,274,36)]),
-            ('Raised cheek plate',[(428,293,33),(463,267,43),(495,270,42),(484,296,40),(462,309,30),(429,328,24)]),
-            ('Bevel on the nose',[(381,328,19),(398,311,23),(419,304,29),(416,320,29),(396,345,21),(385,349,17)])]:
-            verts=[b.point(x,f*(y+1),z) for x,z,y in points]
-            # Make each armour plate convex rather than printing a flat decal.
-            center=sum((Vector(v) for v in verts),Vector())/len(verts)
-            center.y+=f*5*K;n=len(verts)
-            mesh(name,verts+[center],[(i,(i+1)%n,n) for i in range(n)],b.p['body'],False)
-    # The temple sits over a separate bearing cup, as on a horse bridle.
-    # It projects beyond both side shells and its seam follows the cheekbone.
-    for sign in (-1,1):
-        b.forging('Chamfron from brow to nose',[(x,sign*d,z,w,4) for x,z,d,w in
-                  ((488,219,36,6),(469,233,42,10),(449,252,42,9),(426,279,35,7),(404,309,29,5))],'facet')
-        b.forging('Bevelled articulated cheek',[(x,sign*d,z,w,h) for x,z,d,w,h in
-                  ((510,259,35,7,5),(500,277,43,12,7),(485,290,43,12,7),(466,297,39,9,5),(443,309,34,4,3))],'body')
-        b.line('Cheek reveals the dark seam behind its lower lip',
-               [(444,sign*36,314),(466,sign*43,304),(485,sign*47,296),(500,sign*45,279)],'dark',1.8)
+    for z,lo,hi,d in smooth_points(neck,4):
+        rows=[]
+        for j in range(48):
+            a=TAU*j/48
+            x=(lo+hi)/2+(hi-lo)/2*math.copysign(abs(C(a))**.81,C(a))
+            y=d*math.copysign(abs(S(a))**.81,S(a))
+            rows.append(b.point(x,y,z))
+        rings.append(rows)
+    skin('Continuous equine neck casting',rings,b.p['body'])
 
-    for side in (-1,1):
-        b.axle('Flanged gemstone socket',(461,side*40,265),(461,side*48,265),
-               [(0,13),(.23,15),(.47,15),(1,12)],'copper')
-        b.oval('Optical eye',460,side*48,265,10,5.5,10,'deep')
-        b.oval('Pupil reflection',457,side*54,262,2.1,1.0,2.4,'iris_light')
-        b.oval('Milled nostril',393,side*23.5,335,5,3.8,8,'dark')
-        b.plate('Lower lip of the muzzle',[(382,342),(392,348),(414,332),(428,320),(433,322),
-            (425,335),(410,352),(399,359),(388,359),(382,354)],16,'body',2.2,side*14)
-        b.line('Split muzzle',[(387,side*22.2,351),(394,side*22.6,353),(408,side*22.6,347),(420,side*21.6,335)],'dark',1.25)
-        dx=0 if side==-1 else 28
+    # Stations run along the oblique axis of the skull. The wide brow tapers
+    # towards a blunt, slightly flared muzzle; the jaw is modelled underneath.
+    # Upper and lower stations are taken from the actual nasal profile.
+    # This preserves the planar forehead and the square nostril face while
+    # the temple retains almost twice the transverse width of the muzzle.
+    head=[(378,323,342,13),(384,313,361,22),(393,297,363,26),(408,274,351,29),
+          (425,250,335,32),(443,228,323,37),(466,211,309,39),(486,205,306,41),
+          (505,211,302,40),(519,226,287,36),(526,239,274,30)]
+    silhouette=((-1,-.38),(-.83,-.76),(-.46,-1),(.38,-1),(.83,-.77),(1,-.38),
+                (1,.37),(.80,.77),(.37,1),(-.38,.96),(-.82,.74),(-1,.37))
+    rings=[]
+    for x,upper,lower,depth in smooth_points(head,2):
+        rings.append([b.point(x,depth*side,(upper+lower)/2+(lower-upper)/2*height)
+                      for side,height in silhouette])
+    skin('Ground planes of the equine muzzle and forehead',rings,b.p['body'],False)
+    for f in (-1,1):
+        # The cheek is a curved, independent boss which stands proud of the
+        # skull. Rear fastener, cheek shell and chin have different depths.
+        b.forging('Convex cheek casting',[(510,f*34,247,11,8),(498,f*39,264,16,10),
+            (482,f*40,280,17,10),(466,f*37,294,15,9),(450,f*31,304,10,7),(438,f*25,308,4,4)],'body')
+        b.forging('Edge of the lower jaw',[(477,f*27,297,6,5),(456,f*27,308,8,6),
+            (435,f*26,321,7,5),(416,f*20,337,6,4),(398,f*18,354,5,3),(387,f*14,352,3,2)],'body')
+        b.forging('Central bevel of forehead',[(490,f*22,212,7,6),(466,f*29,226,9,6),
+            (442,f*30,247,8,5),(418,f*26,278,6,4),(395,f*20,310,4,2)],'facet')
+        b.axle('Bevelled seat of the eye',(461,f*36,264),(461,f*49,264),
+               [(0,13),(.36,16),(.60,15.8),(1,13)],'copper')
+        b.oval('Deep jade optical eye',461,f*49,264,10.5,6.6,10.5,'deep')
+        b.oval('Reflected window in the eye',458,f*54.2,260,2.2,1.2,2.1,'iris_light')
+        b.oval('Recessed nostril on the square muzzle',391,f*25.8,334,7.8,4,9.3,'dark')
+        b.oval('Deep bore of nostril',390,f*28.5,334,4.5,1.6,6.9,'deep')
+        b.line('Split of lips',[(388,f*22.2,346),(397,f*22.4,348),(408,f*21.2,339),(419,f*19.4,328)],'dark',1.45)
+        # The ears turn gently inwards. Their broad hollow faces and the
+        # pointed ends stay separated around the poll from either army.
+        dx=0 if f<0 else 31
+        ear=[]
+        for x,z,w,d in ((458,226,17,12),(452,214,18,12),(443,198,14.5,11),(434,183,9,7.5),(422,168,1.5,1.2)):
+            row=[]
+            for j in range(28):
+                a=j*TAU/28
+                row.append(b.point(x+dx+w*C(a),f*(21+d*S(a)),z-(5 if f>0 else 0)))
+            ear.append(row)
+        skin('Swept cast ear',ear,b.p['body'])
+        b.forging('Scooped inside of ear',[(452+dx,f*29,214,4,1.5),(446+dx,f*30,204,5,1.8),
+            (438+dx,f*28,191,3.8,1.6),(430+dx,f*26,178,1,1)],'shade')
+
+    # Each leaf has a full, cambered cross section across the spine. It
+    # starts inside its predecessor and curls over a genuinely undercut lip.
+    locks=[((474,207),(493,193),(526,186),(564,191),24,10),
+           ((487,218),(520,209),(554,208),(599,226),31,13),
+           ((509,236),(545,225),(586,239),(624,271),34,15),
+           ((528,262),(567,252),(608,281),(644,323),37,16),
+           ((543,294),(579,287),(618,327),(648,368),37,16),
+           ((550,331),(584,326),(619,369),(640,400),34,15),
+           ((553,367),(583,363),(607,395),(627,437),30,14)]
+    for start,m1,m2,end,width,thickness in locks:
         rings=[]
-        for x,z,rx,ry in ((456,223,13,9),(451,211,12,10),(442,195,9,8),(431,180,6,6),(421,170,1.2,1.1)):
-            rings.append([b.point(x+dx+rx*C(a*TAU/14),side*22+ry*S(a*TAU/14),z-(5 if dx else 0)) for a in range(14)])
-        skin('Forged ear with cupped taper',rings,b.p['body'])
-        b.plate('Recess in ear',[(430+dx,184),(448+dx,198),(459+dx,218),(451+dx,212)],2.5,'dark',.7,side*30)
-    # Each leaf of the mane has a different sweep; the lower scales flange at their ends.
-    mane_shapes=[
-        [(485,200),(503,191),(528,185),(550,185),(563,191),(544,196),(526,206),(513,213)],
-        [(500,214),(518,202),(546,201),(571,207),(591,219),(600,227),(577,223),(551,224),(531,232)],
-        [(522,233),(541,219),(565,219),(589,232),(611,252),(623,270),(594,258),(571,253),(553,255)],
-        [(540,257),(562,246),(583,249),(613,271),(634,302),(644,323),(613,306),(590,297),(566,298)],
-        [(550,291),(576,281),(602,295),(624,317),(642,351),(648,368),(616,349),(589,335),(566,336)],
-        [(557,329),(579,320),(606,337),(628,372),(640,400),(616,387),(588,372),(570,370)],
-        [(560,365),(580,360),(603,378),(616,403),(627,437),(603,422),(578,409),(566,411)]]
-    for i,outline in enumerate(mane_shapes):
-        b.plate('Overlapping curved armoured mane',outline,48-i*1.6,'body',3)
-        for f in (-1,1):
-            # The chamfer follows the top rake of each plate, leaving a broad
-            # blue plane and a narrow highlight, as on stamped metal.
-            top=outline[1:5]
-            b.line('Rounded edge to the mane plate',[(x,f*(24-i*.8),z,1.3) for x,z in top],'shade',1.3)
-    for f in (-1,1):
-        for name,outline,bulge in [
-            ('Main curved cheek of the neck',[(499,394),(511,361),(524,333),(532,306),(534,276),
-               (546,268),(568,280),(584,312),(589,339),(580,369),(562,399),(540,409)],12),
-            ('Raised median ridge of neck',[(454,401),(467,386),(480,372),(492,350),(503,327),
-               (510,307),(517,309),(516,335),(508,357),(496,376),(477,398)],5)]:
-            verts=[b.point(x,f*31,z) for x,z in outline];center=sum((Vector(v) for v in verts),Vector())/len(verts)
-            center.y+=f*bulge*K;n=len(verts)
-            mesh(name,verts+[center],[(i,(i+1)%n,n) for i in range(n)],b.p['body'],False)
-    # Bottom fork is a pair of concave piers, leaving a true through opening at the foot.
-    b.forging('Convex neck between layered cheek and backbone',
-              [(540,0,254,13,28),(556,0,278,22,32),(565,0,302,24,34),
-               (562,0,328,24,36),(549,0,353,28,38),(527,0,384,32,39),(507,0,403,28,37)],'body')
-    for f in (-1,1):
-        b.forging('Raised lateral crest running down the neck',
-                  [(545,f*27,273,3,3),(555,f*32,292,5,4),(556,f*36,323,6,5),
-                   (541,f*36,350,7,5),(523,f*37,374,6,5),(502,f*35,395,4,3)],'facet')
-        b.forging('Broad rear cheek of the cantilever',[(583,f*29,351,7,5),(584,f*28,379,11,7),
-                  (580,f*29,414,13,7),(566,f*28,444,10,7),(542,f*28,463,8,7)],'body')
-    b.forging('Stepped undercut between the two exposed hinges',
-              [(444,0,482,15,37),(455,0,462,19,37),(470,0,443,18,35),(488,0,421,14,34)],'body')
+        for j in range(23):
+            t=j/22;u=1-t
+            x=u**3*start[0]+3*u*u*t*m1[0]+3*u*t*t*m2[0]+t**3*end[0]
+            z=u**3*start[1]+3*u*u*t*m1[1]+3*u*t*t*m2[1]+t**3*end[1]
+            dx=3*u*u*(m1[0]-start[0])+6*u*t*(m2[0]-m1[0])+3*t*t*(end[0]-m2[0])
+            dz=3*u*u*(m1[1]-start[1])+6*u*t*(m2[1]-m1[1])+3*t*t*(end[1]-m2[1])
+            length=math.hypot(dx,dz)
+            breadth=width*1.52*(.32+.68*math.sin(math.pi*t)**.68)*(1-.91*t**3)
+            depth=thickness*1.76*(.77+.23*S(math.pi*t))*(1-.93*t**3.25)
+            row=[]
+            for q in range(28):
+                angle=q*TAU/28
+                across=math.copysign(abs(C(angle))**.61,C(angle))
+                around=math.copysign(abs(S(angle))**.69,S(angle))
+                row.append(b.point(x+dz/length*depth*around,breadth*across,
+                                   z-dx/length*depth*around))
+            rings.append(row)
+        skin('Swept shield of the armoured mane',rings,b.p['body'])
     b.plate('Rear fork',[(442,542),(461,493),(468,477),(482,470),(547,469),(580,443),
            (590,436),(580,489),(580,521),(599,547),(566,547),(552,518),(538,506),
            (507,501),(481,505),(463,516),(453,543)],70,'body',4)
@@ -321,9 +322,14 @@ def knight(b):
                (512,f*48,462),(572,f*48,331),[(0,10),(.045,11),(.10,6.6),(.18,6),(.82,6),(.91,6.6),(.96,10),(1,10)],'copper')
         b.rod('Machined highlight on the piston shaft',(520,f*52,445),(565,f*52,349),1.25,'edge')
         b.forging('Load bearing rocker from the poll to the rear pin',
-                  [(524,f*28,257,9,4),(545,f*30,280,8,7),(565,f*35,311,7,6),(573,f*39,330,10,5)],'body')
+                  [(524,f*52,257,12,6),(537,f*51,266,10,7),(554,f*51,286,9,7),
+                   (565,f*50,302,9,6),(573,f*47,330,11,6)],'body')
         b.forging('Brake shoe under the forward hinge',
                   [(453,f*29,477,6,6),(479,f*36,477,10,7),(507,f*39,465,9,5),(518,f*33,448,5,4)],'shade')
+        b.forging('Cut edge of the arched throat',[(514,f*37,281,8,5),(517,f*40,307,12,7),
+            (507,f*42,339,12,6),(493,f*41,367,11,6),(469,f*39,395,10,5),(457,f*37,403,4,3)],'shade')
+        b.forging('Raised cheek muscle beneath the eye',[(503,f*37,248,9,6),(489,f*43,259,12,8),
+                 (473,f*40,278,13,7),(450,f*32,300,9,5),(436,f*30,309,3,2)],'body')
         b.rod('Lower link',(485,f*37,422),(587,f*37,422),4,'copper')
         b.forging('Copper cheek stay from poll bushing to jaw',
                   [(524,f*49,256,4.4,2.3),(521,f*49,273,5,2.5),(516,f*48,292,5.3,2.6),(510,f*43,304,4,2.5),(497,f*40,308,2,2)],'copper')
@@ -332,8 +338,8 @@ def knight(b):
         b.forging('Convex web embracing the lower rocker',
                   [(460,f*27,533,6,6),(466,f*30,507,9,7),(484,f*33,492,9,7),
                    (508,f*34,485,13,7),(535,f*32,476,10,7),(565,f*31,462,8,7)],'body')
-    for x,z,r in ((524,257,14),(573,330,14),(512,462,15),(486,421,8),(587,422,8)):
-        b.pivot(x,z,r,108 if (x,z) in ((573,330),(512,462)) else (88 if r>8 else 78))
+    for x,z,r,span in ((524,257,15,120),(560,296,7.3,112),(573,330,15,112),(512,462,15,108),(486,421,8,78),(587,422,8,78)):
+        b.pivot(x,z,r,span)
 
 def bishop(b):
     # Lower ivory casting is pierced by six half-round recesses.
@@ -472,54 +478,85 @@ def rook(b):
 
 def queen(b):
     b.foot(145)
-    # Each swept petal has actual thickness, a convex quarter, and a bevel.
-    # Three opposed pairs interlace below the iris. Endpoints carry copper pins.
-    # Front, middle and rear pairs follow the perimeter of six visibly
-    # separate vanes. Their hand-ground wide faces meet at the central ridge,
-    # leaving a second narrow bevel along each edge.
-    profiles=[
-        [(1555,552,24,16),(1557,529,17,14),(1558,501,13,14),(1561,472,18,14),
-         (1578,448,22,14),(1571,408,22,15),(1553,368,23,15),(1529,341,23,15),
-         (1500,313,22,15),(1475,287,17,13),(1458,267,5,7)],
-        [(1624,551,21,17),(1611,526,17,14),(1598,497,14,14),(1587,471,14,13),
-         (1575,430,19,13),(1559,389,21,14),(1534,348,21,14),(1507,313,22,14),
-         (1476,275,25,15),(1475,242,25,15),(1489,203,22,14),(1516,165,18,13),(1558,137,3,5)],
-        [(1485,552,18,15),(1506,523,16,14),(1519,492,13,13),(1519,461,13,13),
-         (1508,416,15,13),(1485,368,16,14),(1456,323,15,14),(1436,285,14,13),
-         (1428,248,14,12),(1430,207,12,10),(1442,181,9,8),(1471,150,3,4)]]
-    section=((-1,-.60),(-.83,-.91),(-.18,-1),(.72,-.92),(1,-.52),(1,.49),(.77,.85),
-             (.07,.92),(-.70,.87),(-1,.58))
+    # A circular pedestal leaves four true arches. Above its collar the
+    # vane roots can start on the entire circumference of the instrument.
+    for quadrant in range(4):
+        axis=quadrant*TAU/4
+        rings=[]
+        for z,r,half in ((555,111,.74),(550,111,.69),(546,106,.49),(539,96,.31),
+                         (522,82,.25),(505,72,.25),(496,70,.36),(490,70,.57),(486,71,.77)):
+            angles=[axis+half*(1-2*j/12) for j in range(13)]
+            rings.append([b.point(1557+radius*C(a),radius*S(a),z)
+                         for radius,arc in ((r,angles),(r-12,list(reversed(angles)))) for a in arc])
+        skin('Machined flared pier under the optical collar',rings,b.p['body'])
+    b.turn('Copper joint behind collar',[(490,79),(488,81),(485,81)],'copper')
+    b.turn('Swaged shoulder under flare',[(557,112),(555,113),(549,113),(546,110)],'facet')
+    b.turn('Bridging collar under rotor',[(489,81),(486,86),(472,86),(469,83),(469,79),(473,78)],'body')
+
+    # Each station records x, depth, elevation on the reference, half-width
+    # and half-thickness. An independent transported frame keeps the ribbon
+    # broad face tangent to the circular housing instead of the picture plane.
+    front=[(11,-67,475,18,12),(16,-73,445,20,12),(13,-82,412,21,12),
+           (3,-86,383,22,12),(-16,-83,355,23,11),(-40,-73,328,22,11),
+           (-65,-57,302,18,10),(-84,-39,281,13,9),(-96,-25,268,6,6)]
+    rear=[(51,47,475,18,12),(55,68,447,17,12),(56,83,415,19,13),
+          (61,90,379,22,13),(72,88,344,23,12),(85,70,308,23,12),
+          (90,53,274,24,12),(80,40,239,25,15), (62,29,206,24,17),
+          (45,19,179,21,15),(29,13,160,15,12),(3,0,139,5,6)]
+    rim=[(-56,32,475,17,12),(-65,31,446,17,12),(-70,24,410,17,12),
+         (-76,12,374,19,13),(-90,-3,338,20,13),(-111,-12,299,20,12),
+         (-124,-14,256,17,12),(-124,1,218,14,10),(-112,17,183,11,9),
+         (-88,30,151,5,5)]
+    # The shallowly convex faces and rounded narrow edge remain distinct at
+    # ninety degrees. Opposing front blades cross at different depths.
+    section=((-1,-.18),(-.98,-.53),(-.87,-.79),(-.59,-.99),(0,-1.05),(.61,-.94),
+             (.87,-.76),(.97,-.53),(1,-.18),(1,.22),(.97,.53),(.85,.76),
+             (.59,.92),(0,1.01),(-.62,.92),(-.87,.74),(-.98,.49),(-1,.22))
     for sign in (-1,1):
-        for k,stations in enumerate(profiles):
-            rows=[]
-            for j,(xx,z,w,d) in enumerate(smooth_points(stations,4)):
-                t=j/(4*(len(stations)-1)); x=1557+sign*(xx-1557)
-                y=((-53+sign*20*math.sin(math.pi*t)) if k==0 else (12 if k==1 else 1+13*math.cos(math.pi*t)))
-                y+=6*sign
-                yaw=(.13+.34*math.sin(math.pi*t))*sign
-                rows.append([b.point(x+w*dx*C(yaw)-d*dy*S(yaw),y+w*dx*S(yaw)+d*dy*C(yaw),z)
-                             for dx,dy in section])
-            blade=skin('Faceted ribbon of the measuring crown',rows,b.p['body'],True)
-            blade.data.materials.append(b.p['facet']);blade.data.materials.append(b.p['shade'])
-            for idx,face in enumerate(list(blade.data.polygons)[1:-1]):
-                facet=idx%len(section)
-                face.material_index=1 if facet in (0,5) else (2 if facet in (4,8) else 0)
+        for family,stations in enumerate((front,rear,rim)):
+            path=smooth_points(stations,4)
+            centres=[]
+            for index,(x,y,z,unused_width,unused_depth) in enumerate(path):
+                t=index/(len(path)-1)
+                # Mirror the paired blades around the lens and offset the
+                # foreground crossing physically, along the viewing axis.
+                if family==0: y+=sign*17*S(math.pi*t)
+                if family==1: y+=sign*13*S(math.pi*t)
+                if family==2: y*=sign
+                centres.append(Vector(b.point(1557+sign*x,y,z)))
+            rings=[]
+            for i,((x,y,z,width,depth),centre) in enumerate(zip(path,centres)):
+                t=i/(len(path)-1)
+                tangent=(centres[min(len(path)-1,i+1)]-centres[max(0,i-1)]).normalized()
+                radius=Vector((centre.x,centre.y,0))
+                if radius.length<.05:radius=Vector((sign,sign if family==1 else -1,0))
+                outward=(radius-tangent*radius.dot(tangent)).normalized()
+                transverse=tangent.cross(outward).normalized()
+                roll=sign*(.10+.16*S(math.pi*t))*(1 if family!=1 else -1)
+                face=outward*C(roll)+transverse*S(roll)
+                wide=transverse*C(roll)-outward*S(roll)
+                if family==1 and z<320:
+                    # The master shows a broad shell wrapped around the glass,
+                    # tapering to the shared copper apex.
+                    width*=1.32
+                    depth*=1.52
+                rings.append([centre+K*(wide*width*u+face*depth*v) for u,v in section])
+            blade=skin('Three-dimensional twisted iris vane',rings,b.p['body'])
+            count=len(section)
             for edge in blade.data.edges:
                 ia,ib=edge.vertices
-                if ia%len(section)==ib%len(section):edge.use_edge_sharp=True
-            xx,z,_,_=stations[-1];x=1557+sign*(xx-1557)
-            y=(-53 if k==0 else 12 if k==1 else -12)+6*sign
-            if k!=1 or sign>0:b.oval('Polished copper fastener at tip',x,y,z,8.5,9,8.5,'copper')
-            if k==0:
-                b.axle('Countersunk pivot in the crown blade',(x,y-6,z),(x,y-12,z),[(0,6),(.2,7),(1,5.5)],'edge')
-                b.line('Slot of crown pivot',[(x-2.8,y-12.15,z+1.6),(x+2.8,y-12.15,z-1.6)],'dark',.85)
-            if k==2:b.oval('Upper pin of the outer petal',1557+sign*(1442-1557),1+6*sign,181,7.7,9,7.7,'copper')
-    b.turn('Bridging collar under the rotor',[(488,81),(485,86),(472,86),(469,83),(469,79),(473,78)],'body')
-    b.turn('Swaged shoulder under the flare',[(557,112),(555,113),(549,113),(546,110)],'facet')
+                if ia%count==ib%count and ia%count in (1,8,10,16):edge.use_edge_sharp=True
+            tip=centres[-1]
+            if family!=1 or sign==1:ball('Copper swivel on the petal',tip,(8.6*K,9.3*K,8.6*K),b.p['copper'])
+            if family==2:
+                joint=centres[-5]
+                ball('Retaining button on outer horn',joint,(7.3*K,7.3*K,7.3*K),b.p['edge'])
+    # The lens barrel is a real cylinder; its two trunnions terminate at the
+    # two front vanes and never bisect the glass visible from the side.
     for sign in (-1,1):
-        b.axle('Separate iris trunnion',(1557+sign*50,0,269),(1557+sign*98,0,269),
-               [(0,9),(.14,9),(.22,5),(.74,5),(.81,9),(1,8)],'copper')
-    optics(b,1557,269,51,13)
+        b.axle('Cranked spindle from lens to ball joint',(1557+sign*50,0,269),
+               (1557+sign*96,-25,268),[(0,10),(.1,10),(.18,6),(.78,6),(.89,9),(1,8)],'copper')
+    optics(b,1557,269,51,24)
 
 def king(b):
     b.foot(156)
@@ -616,6 +653,15 @@ def build(output,blend):
         ref=bpy.data.objects.new('Original ImageGen instrument plate',None);bpy.context.collection.objects.link(ref)
         ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept.png'));ref.data.pack()
         ref.empty_display_size=2172*K;ref.rotation_euler.x=math.pi/2;ref.location=(0,.46,(BASE-362)*K);ref.empty_image_depth='BACK'
+        alternate=bpy.data.objects.new('Supplementary three-quarter reference — knight and queen',None)
+        bpy.context.collection.objects.link(alternate)
+        alternate.empty_display_type='IMAGE'
+        alternate.data=bpy.data.images.load(str(ART/'references/2026-12-10-knight-queen/01-three-quarter.png'))
+        alternate.data.pack()
+        alternate.empty_display_size=2.90
+        alternate.rotation_euler.x=math.pi/2
+        alternate.location=(0,2.52,.62)
+        alternate.empty_image_depth='BACK'
         bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 
 if __name__=='__main__':
