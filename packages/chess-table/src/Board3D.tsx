@@ -1,6 +1,7 @@
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
-import { carvedPiece, carvedSet } from './carved'
+import { carvedPiece, getCarvedSet } from './carved'
+import { discardFailedSculptures, loadSculptures } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -18,6 +19,20 @@ function texture(props: BoardProps, tile: number) {
   ctx.fillStyle = colors.frame; ctx.fillRect(0, 0, dimension, dimension)
   ctx.strokeStyle = colors.rim; ctx.lineWidth = 2
   ctx.strokeRect(edge - 5, edge - 5, 8 * tile + 10, 8 * tile + 10)
+  if (colors.inlay) {
+    ctx.strokeStyle = colors.inlay
+    ctx.lineWidth = Math.max(2, 3 * factor)
+    for (const margin of [tile * .025, edge - tile * .036]) {
+      ctx.strokeRect(margin, margin, dimension - 2 * margin, dimension - 2 * margin)
+    }
+    const corner = tile * .16
+    for (const [x, y, dx, dy] of [[0,0,1,1],[dimension,0,-1,1],[0,dimension,1,-1],[dimension,dimension,-1,-1]]) {
+      ctx.beginPath()
+      ctx.moveTo(x + dx * corner, y + dy * tile * .026)
+      ctx.lineTo(x + dx * tile * .026, y + dy * corner)
+      ctx.stroke()
+    }
+  }
   for (let at = 0; at < 64; at++) {
     const row = 7 - rank(at), col = file(at), x = edge + col * tile, y = edge + row * tile
     const light = (row + col) % 2 === 0, cell = props.cells[at]
@@ -65,7 +80,9 @@ function cornerShape() {
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
-  const sculpts = use(carvedSet)
+  const source = props.palette.sculptures
+  const originals = source ? use(loadSculptures(source)) : null
+  const carved = source ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
@@ -73,6 +90,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   useEffect(() => {
     const mount = host.current
     if (!mount) return
+    if (source && !originals) {
+      live.current.onFail()
+      discardFailedSculptures(source)
+      return
+    }
     const colors = live.current.palette
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
@@ -126,11 +148,15 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const master = sculpts?.get(kind)
+      const key = side * kind
+      const original = originals?.get(key)
+      if (original) { models.set(key, original); continue }
+      const master = carved?.get(kind)
       const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
+    if (originals) mount.dataset.sculptures = String(originals.size)
     const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
     const dotOutline = geo(new T.CircleGeometry(.15, 24))
     const panel = geo(new T.PlaneGeometry(.96, .96))
@@ -169,9 +195,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         pool.set(at, node)
       }
       node.position.copy(world(at))
-      node.rotation.y = piece > 0 ? -.18 : Math.PI - .18
-      node.scale.x = node.scale.z = ghost ? .82 : 1.07
-      node.scale.y = ghost ? .52 : 1
+      node.rotation.y = piece > 0 ? 0 : Math.PI
+      node.scale.setScalar(ghost ? .69 : .86)
       return node
     }
     let disposed = false
@@ -300,7 +325,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       renderer.dispose()
       update.current = () => undefined
     }
-  }, [])
+  }, [source, originals, carved])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

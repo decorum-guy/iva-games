@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -54,6 +55,7 @@ for (const name of ['chrome','webkit']) {
         await page.goto(address)
         const stage = page.locator('[data-ready=true] canvas')
         await stage.waitFor()
+        assert.equal(await stage.locator('..').getAttribute('data-sculptures'), '12', 'Both commissioned armies loaded')
         const size = await inspectCanvas(stage, dpr)
         const box = await stage.boundingBox()
         const unit = Math.min(box.width / (echo ? 9.52 : 9.06), box.height / (echo ? 8.32 : 7.98))
@@ -69,10 +71,27 @@ for (const name of ['chrome','webkit']) {
         await page.getByRole('button',{name:echo ? 'Повернуть доску' : 'Развернуть доску'}).click()
         await stage.screenshot({path:path('reverse'),scale:'device'})
         await page.getByRole('button',{name:'2D',exact:true}).click()
-        await page.locator(echo ? '.flat-grid img' : '.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
+        const portraits = await page.locator(echo ? '.flat-grid img' : '.ct-grid img').evaluateAll(async imgs => {
+          await Promise.all(imgs.map(img => img.decode()))
+          return imgs.map(img => ({ width: img.naturalWidth, url: new URL(img.currentSrc).pathname }))
+        })
+        assert.ok(portraits.length >= 16)
+        assert.ok(portraits.every(img => img.width >= 512 && img.url.includes('/sculpted-v1/')), 'Full-size matching portraits')
         await page.locator(echo ? '.flat-frame' : '.ct-flat').screenshot({path:path('2d'),scale:'device'})
         reports.push({name,label,...size,...grain})
       } finally { await ctx.close() }
+    }
+    if (name === 'chrome') {
+      const guest = await browser.newContext()
+      try {
+        const page = await guest.newPage()
+        await page.route(/\.glb(?:$|\?)/, route => route.abort('internetdisconnected'), { times: 1 })
+        await page.goto(address)
+        await page.locator(echo ? '.flat-grid img' : '.ct-grid img').first().waitFor()
+        await page.getByRole('button', { name: '3D', exact: true }).click()
+        await page.locator('[data-sculptures="12"] canvas').waitFor()
+        console.log('Recovered all twelve sculptures after an interrupted GLB request.')
+      } finally { await guest.close() }
     }
   } finally { await browser.close() }
 }

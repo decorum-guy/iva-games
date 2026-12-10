@@ -31,7 +31,7 @@ try {
       await Promise.all(images.map(img => img.decode()))
       return images.map(img => [img.naturalWidth, img.naturalHeight])
     })
-    assert.deepEqual(sources, [[640, 640], [640, 640], [640, 640]])
+    assert.deepEqual(sources, [[704, 704], [704, 704], [704, 704]])
     await page.waitForTimeout(420)
     await page.screenshot({path:out + label + '-2d.png'})
     await page.getByRole('button', { name: '3D', exact: true }).click()
