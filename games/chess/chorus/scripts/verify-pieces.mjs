@@ -10,7 +10,7 @@ const comparison = process.env.CHORUS_COMPARE ?? 'accepted'
 const engine = process.env.CHORUS_BROWSER ?? 'chromium'
 const output = fileURLToPath(new URL('../../../../.qa/chorus-quality/' + comparison + '-' + engine + '/',import.meta.url))
 await mkdir(output,{recursive:true})
-const browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({args:['--mute-audio','--enable-unsafe-swiftshader']})
+const browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({channel:engine==='chrome'?'chrome':undefined,args:['--mute-audio','--enable-unsafe-swiftshader']})
 try {
   for (const [label,width,height,dpr] of [['laptop',1280,720,1],['retina',1280,800,2],['phone',390,844,3]]) {
     const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr,hasTouch:true,isMobile:label==='phone'})
@@ -20,13 +20,20 @@ try {
       await page.getByRole('button',{name:'Обучение',exact:true}).click()
       const canvas=page.locator('canvas[data-chorus-pieces="32"]')
       await canvas.waitFor()
-      const size=await canvas.evaluate(node=>{
+      const measure = () => canvas.evaluate(node => {
         const gl=node.getContext('webgl2'), b=node.getBoundingClientRect()
         return {css:[b.width,b.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],samples:gl.getParameter(gl.SAMPLES),floatingShadows:!!gl.getExtension('EXT_color_buffer_float')}
       })
+      const size=await measure()
       console.log(JSON.stringify({comparison,engine,label,...size}))
-      if(comparison==='accepted') for(const axis of [0,1]) assert(size.buffer[axis]>=Math.floor(size.css[axis]*dpr), label+' native resolution')
-      const shot=part=>canvas.screenshot({path:output+label+'-'+part+'.png', scale:'device'})
+      const shot=async part=>{
+        if(comparison==='accepted'){
+          const current=await measure()
+          assert.deepEqual(current.buffer,size.buffer,label+' density during '+part)
+          for(const axis of [0,1]) assert(current.buffer[axis]>=Math.floor(current.css[axis]*dpr),label+' native resolution during '+part)
+        }
+        await canvas.screenshot({path:output+label+'-'+part+'.png',scale:'device'})
+      }
       await shot('initial')
       const box=await canvas.boundingBox(), camera=new OrthographicCamera()
       fitChessCamera(camera,box.width,box.height)

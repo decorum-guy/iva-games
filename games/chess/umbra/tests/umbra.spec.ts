@@ -8,7 +8,6 @@ const title = (p: Page, n: string) => expect(p.locator('.ct-panel h2')).toHaveTe
 async function move(p: Page, a: string, b: string) {
   await cell(p, a).click()
   await cell(p, b).click()
-  await p.getByRole('button', { name: /^(Подтвердить ход|Confirm move)/ }).click()
 }
 async function tap(p: Page, at: string, flipped = false) {
   const box = await p.locator('[data-ready=true] canvas').boundingBox()
@@ -19,19 +18,10 @@ async function tap(p: Page, at: string, flipped = false) {
     pt = new Vector3(s * (at.charCodeAt(0) - 100.5), 0.09, s * (4.5 - Number(at[1]))).project(camera)
   await p.touchscreen.tap(box.x + ((pt.x + 1) * box.width) / 2, box.y + ((1 - pt.y) * box.height) / 2)
 }
-test('from catalogue through the phone lesson: choose the layer, seal the exit, escape and compare mate', async ({
-  browser,
-  baseURL,
-}) => {
-  const ctx = await browser.newContext({
-    baseURL,
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 3,
-    isMobile: true,
-    hasTouch: true,
-  })
-  try {
-    const p = await ctx.newPage()
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+
+  test('from catalogue through the lesson: choose the layer, seal the exit, escape and compare mate', async ({ page: p }) => {
     await p.goto('/')
     await p.getByRole('article').filter({ hasText: 'Изнанка' }).getByRole('link', { name: 'Играть' }).click()
     await expect(p.locator('.ct-brand')).toHaveText('Изнанка')
@@ -39,7 +29,6 @@ test('from catalogue through the phone lesson: choose the layer, seal the exit, 
     await p.locator('[data-ready=true] canvas').waitFor()
     await tap(p, 'a1')
     await tap(p, 'a4')
-    await p.getByRole('button', { name: /Подтвердить ход/ }).click()
     await button(p, 'Выбрать слой').click()
     await button(p, 'Развернуть доску').click()
     await tap(p, 'a4', true)
@@ -49,35 +38,74 @@ test('from catalogue through the phone lesson: choose the layer, seal the exit, 
     await button(p, 'Тень · Чёрные, ладья').click()
     await expect(p.locator('.ub-inspect')).toContainText('Тень')
     await tap(p, 'b4', true)
-    await p.getByRole('button', { name: /Подтвердить ход/ }).click()
     await button(p, 'Спасти короля').click()
-    await button(p, '2D').click()
-    await cell(p, 'h8').click()
+    await tap(p, 'h8', true)
     await button(p, 'Перейти в Тень').click()
-    await p.getByRole('button', { name: /Подтвердить ход/ }).click()
+    const preview = p.locator('.ub-shift-confirm')
+    await expect(preview).toContainText('h8')
+    await expect(preview).toContainText(/якор/i)
+    await button(p, 'Отмена').click()
+    await expect(preview).toHaveCount(0)
+    await expect(button(p, 'Сравнить с якорем')).toHaveCount(0)
+    await button(p, 'Перейти в Тень').click()
+    await button(p, 'Подтвердить переход в Тень').click()
+    await button(p, '2D').click()
     await expect(cell(p, 'h8')).toHaveAccessibleName(/Тень.*якорь/)
     await button(p, 'Сравнить с якорем').click()
     await cell(p, 'h8').click()
     await expect(p.locator('.ub-outcome')).toContainText('Мат')
     await expect(p.locator('.ub-inspect')).toContainText('С якорем')
     await button(p, 'В меню').click()
-    await button(p, 'English').click()
-    await expect(p.locator('.ct-brand')).toHaveText('Umbra')
-    await button(p, 'New game').click()
-    await button(p, 'Start game').click()
-    await move(p, 'e2', 'e4')
-    await expect(p.getByText('History · 2', { exact: true })).toBeVisible()
-    await button(p, 'Menu').click()
-    await button(p, 'Tutorial').click()
-    await button(p, 'Menu').click()
-    await button(p, 'Continue').click()
-    await p.reload()
-    await button(p, 'Continue').click()
-    await expect(p.getByText('History · 2', { exact: true })).toBeVisible()
-  } finally {
-    await ctx.close()
-  }
+    await button(p, 'Новая партия').click()
+    await expect(button(p, 'Начать партию')).toBeVisible()
+  })
+
+  test('an English Worker game resumes after visiting the tutorial and reloading', async ({ page }) => {
+    await page.goto('/umbra/')
+    await button(page, '2D').click()
+    await button(page, 'English').click()
+    await expect(page.locator('.ct-brand')).toHaveText('Umbra')
+    await button(page, 'New game').click()
+    await button(page, 'Start game').click()
+    for (const [language, groupName, view] of [
+      ['Русский', 'Видимые слои', 'Тень'],
+      ['English', 'Visible layers', 'Both layers'],
+    ]) {
+      await button(page, language).click()
+      const layers = page.getByRole('group', { name: groupName })
+      await layers.getByRole('button', { name: view }).click()
+      await expect(layers.getByRole('button', { pressed: true })).toHaveText(view)
+      await page.evaluate(async () => { await document.fonts.ready })
+      const geometry = await layers.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+        const bounds = button.getBoundingClientRect()
+        const text = document.createRange()
+        text.selectNodeContents(button)
+        const label = text.getBoundingClientRect()
+        return {
+          name: button.textContent ?? '', height: bounds.height,
+          offsetX: Math.abs(label.left + label.width / 2 - bounds.left - bounds.width / 2),
+          offsetY: Math.abs(label.top + label.height / 2 - bounds.top - bounds.height / 2),
+        }
+      }))
+      expect(geometry).toHaveLength(3)
+      for (const { name, height, offsetX, offsetY } of geometry) {
+        expect(height, name).toBeGreaterThanOrEqual(44)
+        expect(offsetX, name).toBeLessThanOrEqual(1)
+        expect(offsetY, name).toBeLessThanOrEqual(1)
+      }
+    }
+    await move(page, 'e2', 'e4')
+    await expect(page.getByText('History · 2', { exact: true })).toBeVisible()
+    await button(page, 'Menu').click()
+    await button(page, 'Tutorial').click()
+    await button(page, 'Menu').click()
+    await button(page, 'Continue').click()
+    await page.reload()
+    await button(page, 'Continue').click()
+    await expect(page.getByText('History · 2', { exact: true })).toBeVisible()
+  })
 })
+
 test('actual copied invitation, both layers, disconnect, sealed king checkmate and same-room rematch', async ({
   browser,
   baseURL,
@@ -102,10 +130,23 @@ test('actual copied invitation, both layers, disconnect, sealed king checkmate a
     await b.goto(url)
     await button(b, '2D').click()
     await title(a, 'Ваш ход')
+    const hostCommands: unknown[] = []
+    a.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/commands'))
+        hostCommands.push(request.postDataJSON().command)
+    })
     await cell(a, 'g1').click()
     await button(a, 'Перейти в Тень').click()
-    await a.getByRole('button', { name: /Подтвердить ход/ }).click()
+    await expect(a.locator('.ub-shift-confirm')).toContainText('g1')
+    await button(a, 'Отмена').click()
+    await title(a, 'Ваш ход')
+    await title(b, 'Ход соперника')
+    await expect(cell(b, 'g1')).toHaveAccessibleName(/Явь.*конь/i)
+    expect(hostCommands).toEqual([])
+    await button(a, 'Перейти в Тень').click()
+    await button(a, 'Подтвердить переход в Тень').click()
     await title(b, 'Ваш ход')
+    expect(hostCommands).toEqual([{ kind: 'shift', layer: 0, from: 6 }])
     await expect(cell(b, 'g1')).toHaveAccessibleName(/Тень.*якорь/)
     await move(b, 'e7', 'e5')
     await title(a, 'Ваш ход')
@@ -152,7 +193,8 @@ test('actual copied invitation, both layers, disconnect, sealed king checkmate a
     await guest.close()
   }
 })
-test('keyboard, local two-player and move sound preserve the chosen layer', async ({ page: p }) => {
+test('keyboard and hotseat distinguish entering, cancelling and leaving Shadow', async ({ page: p }) => {
+  await p.setViewportSize({ width: 1280, height: 800 })
   await p.addInitScript(() => {
     const create = AudioContext.prototype.createOscillator
     AudioContext.prototype.createOscillator = function () {
@@ -163,22 +205,115 @@ test('keyboard, local two-player and move sound preserve the chosen layer', asyn
     }
   })
   await p.goto('/umbra/')
+  await button(p, 'English').click()
   await button(p, '2D').click()
-  await button(p, 'Звук').click()
-  await button(p, 'С другом').click()
-  await button(p, 'На одном устройстве').click()
-  const board = p.getByRole('group', { name: 'Шахматная доска' })
+  await button(p, 'Sound').click()
+  await button(p, 'With a friend').click()
+  await button(p, 'On one device').click()
+  const board = p.getByRole('group', { name: 'Chessboard' })
   await board.focus()
   await board.press('Enter')
-  await button(p, 'Перейти в Тень').click()
-  await p.getByRole('button', { name: /Подтвердить ход/ }).click()
+  await button(p, 'Cross to Shadow').dblclick()
+  await expect(p.getByText('History · 0', { exact: true })).toBeVisible()
+  const preview = p.locator('.ub-shift-confirm')
+  await expect(preview).toContainText('a1')
+  await expect(preview).toContainText(/anchor/i)
+  await button(p, 'Cancel').press('Enter')
+  const enterShadow = button(p, 'Cross to Shadow')
+  await expect(enterShadow).toBeFocused()
+  await p.keyboard.press('Enter')
+  await expect(preview).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await expect(enterShadow).toBeFocused()
+  await expect(p.getByText('History · 0', { exact: true })).toBeVisible()
+  await expect(cell(p, 'a1')).toHaveAccessibleName(/Waking.*rook/i)
+  await button(p, 'Cross to Shadow').click()
+  await button(p, 'Confirm crossing to Shadow').click()
+  await expect(cell(p, 'a1')).toHaveAccessibleName(/Shadow.*anchored/i)
   expect(await p.locator('html').getAttribute('data-voices')).toBeNull()
-  await button(p, 'Звук').click()
+  await button(p, 'Sound').click()
   await move(p, 'e7', 'e5')
   await expect
     .poll(async () => Number(await p.locator('html').getAttribute('data-voices')))
     .toBeGreaterThan(0)
-  await button(p, 'Тень').click()
+  await button(p, 'Shadow').click()
   await expect(cell(p, 'a1').locator('img')).toHaveCount(1)
   await expect(cell(p, 'e5').locator('img')).toHaveCount(0)
+  await move(p, 'a1', 'a3')
+  await button(p, 'Both layers').click()
+  await move(p, 'a7', 'a6')
+  await cell(p, 'a3').click()
+  await button(p, 'Cross to Waking').click()
+  await expect(cell(p, 'a3')).toHaveAccessibleName(/Waking.*rook.*anchored/i)
+  await expect(p.getByText('History · 5', { exact: true })).toBeVisible()
+  await expect(preview).toHaveCount(0)
+})
+
+test('a capture commits on its target and a promoting capture waits for the chosen piece', async ({ page }) => {
+  await page.goto('/umbra/')
+  await button(page, '2D').click()
+  await button(page, 'С другом').click()
+  await button(page, 'На одном устройстве').click()
+
+  await move(page, 'a2', 'a4')
+  await move(page, 'b7', 'b5')
+  await move(page, 'a4', 'b5')
+  await expect(cell(page, 'b5')).toHaveAccessibleName(/Явь.*Белые, пешка/)
+  await expect(page.getByText('История · 3', { exact: true })).toBeVisible()
+  await move(page, 'h7', 'h5')
+  await move(page, 'b5', 'b6')
+  await move(page, 'h5', 'h4')
+  await move(page, 'b6', 'b7')
+  await move(page, 'h4', 'h3')
+
+  await move(page, 'b7', 'a8')
+  const choice = page.locator('.ub-promotion')
+  for (const piece of ['ферзь', 'ладья', 'слон', 'конь'])
+    await expect(choice.getByRole('button', { name: 'Белые, ' + piece, exact: true })).toBeVisible()
+  const board = page.getByRole('group', { name: 'Шахматная доска' })
+  await choice.getByRole('button', { name: 'Белые, конь', exact: true }).press('Escape')
+  await expect(choice).toHaveCount(0)
+  await expect(board).toBeFocused()
+  await expect(cell(page, 'b7')).toHaveClass(/ct-selected/)
+  await cell(page, 'a8').click()
+  await button(page, 'Отмена').press('Enter')
+  await expect(choice).toHaveCount(0)
+  await expect(board).toBeFocused()
+  await expect(cell(page, 'b7')).toHaveClass(/ct-selected/)
+  await expect(page.getByText('История · 8', { exact: true })).toBeVisible()
+  await expect(cell(page, 'b7')).toHaveAccessibleName(/Белые, пешка/)
+  await expect(cell(page, 'a8')).toHaveAccessibleName(/Чёрные, ладья/)
+  await move(page, 'b7', 'a8')
+  await choice.getByRole('button', { name: 'Белые, конь', exact: true }).click()
+  await expect(cell(page, 'a8')).toHaveAccessibleName(/Явь.*Белые, конь/)
+  await expect(page.getByText('История · 9', { exact: true })).toBeVisible()
+})
+
+test('a repeated tap on the Shadow entry button leaves confirmation pending', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL, viewport: { width: 768, height: 1024 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  })
+  try {
+    const page = await context.newPage()
+    await page.goto('/umbra/')
+    await button(page, '2D').tap()
+    await button(page, 'С другом').tap()
+    await button(page, 'На одном устройстве').tap()
+    await cell(page, 'e2').tap()
+    const trigger = button(page, 'Перейти в Тень')
+    await trigger.scrollIntoViewIfNeeded()
+    const bounds = await trigger.boundingBox()
+    if (!bounds) throw Error('Shadow entry button unavailable')
+    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x, y)
+    await expect(page.getByText('История · 0', { exact: true })).toBeVisible()
+    await expect(cell(page, 'e2')).toHaveAccessibleName(/Явь.*Белые, пешка/)
+    await button(page, 'Подтвердить переход в Тень').tap()
+    await expect(page.getByText('История · 1', { exact: true })).toBeVisible()
+    await expect(cell(page, 'e2')).toHaveAccessibleName(/Тень.*Белые, пешка.*якорь/)
+  } finally {
+    await context.close()
+  }
 })

@@ -5,7 +5,7 @@ import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table, colorName } from '@iva-games/chess-table/controls'
 import { useOpenMatch } from '@iva-games/chess-table/open-match'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
-import { apply, create, inCheck, orders, replay, textOrder, valid } from '../core/paradox'
+import { apply, create, inCheck, orders, outcomes, replay, textOrder, valid } from '../core/paradox'
 import type { Command, Entry, Order, State } from '../core/paradox'
 import { theme } from './theme'
 import { exercise } from './lesson'
@@ -113,13 +113,20 @@ export function App() {
         setFirst(at)
         return
       }
-      setDraft(
-        choices.filter((o) =>
-          o.kind === 'move'
-            ? o.to === at
-            : (o.to === first && o.twin === at) || (o.twin === first && o.to === at),
-        ),
+      const selected = choices.filter((o) =>
+        o.kind === 'move'
+          ? o.to === at
+          : (o.to === first && o.twin === at) || (o.twin === first && o.to === at),
       )
+      const [order] = selected
+      if (
+        order.kind === 'split' ||
+        (selected.length === 1 && !order.promotion && outcomes(state, order).length === 1)
+      ) {
+        commit(order)
+      } else {
+        setDraft(selected)
+      }
       return
     }
     clear()
@@ -289,7 +296,7 @@ export function App() {
                     {pieceLabel(sign(actor) * o.promotion, pref.ru)}
                   </>
                 ) : (
-                  t('Подтвердить ход', 'Confirm move')
+                  t('Бросить монету', 'Toss the coin')
                 )}{' '}
                 · {textOrder(o)}
               </button>

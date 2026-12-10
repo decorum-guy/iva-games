@@ -156,7 +156,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const generator = new T.PMREMGenerator(renderer)
       environment = generator.fromScene(room, .04)
       scene.environment = environment.texture
-      scene.environmentIntensity = boardUnits ? .65 : .24
+      scene.environmentIntensity = colors.reflectionIntensity ?? (boardUnits ? .65 : .24)
       generator.dispose(); room.dispose()
       const softbox = new T.DirectionalLight('#fff1df', .25)
       softbox.position.set(1,3,7); scene.add(softbox)
@@ -193,11 +193,17 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       color:side>0?'#b6dadc':'#385875', emissive:side>0?'#5c8b96':'#274b60', emissiveIntensity:.24, metalness:.26, roughness:.39,
     })))
     const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
-    const splitMat = new Map<number, T.Material>()
-    for (const sign of [-1, 1]) splitMat.set(sign, mat(new T.MeshStandardMaterial({
-      color: sign > 0 ? colors.white : colors.black, emissive: colors.signal, emissiveIntensity: .12,
-      transparent: true, opacity: .79, roughness: .27,
-    })))
+    const splitFinishes = new Map<T.Material, T.Material>()
+    function splitFinish(original: T.Material) {
+      let finish = splitFinishes.get(original)
+      if (!finish) {
+        finish = mat(original.clone())
+        finish.transparent = true
+        finish.opacity *= .81
+        splitFinishes.set(original, finish)
+      }
+      return finish
+    }
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
       const key = side * kind
@@ -247,7 +253,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         if (node) node.removeFromParent()
         node = models.get(piece)!.clone(true)
         if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
-          child.material = shadow ? layerMaterials.get(Math.sign(piece))! : ghost ? ghostMat : splitMat.get(Math.sign(piece))!
+          if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
+          else if (ghost) child.material = ghostMat
+          else child.material = Array.isArray(child.material)
+            ? child.material.map(splitFinish)
+            : splitFinish(child.material)
           child.castShadow = !ghost
         }
         node.userData = { at, piece, half }
