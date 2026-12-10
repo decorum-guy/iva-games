@@ -3,27 +3,32 @@ import { expect, test, type Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createPosition } from '../../src/core'
 
+type PixelRegion = { x:number; y:number; width:number; height:number }
+
 // PNG pixel coverage catches transparent, tiny and piece-occluded markers.
-async function pixelCoverage(page: Page, png: Buffer, capture = false, ability = false) {
-  return page.evaluate(async ({ encoded, capture, ability }) => {
+async function pixelCoverage(page: Page, png: Buffer, capture = false, ability = false, region?: PixelRegion) {
+  return page.evaluate(async ({ encoded, capture, ability, region }) => {
     const image = new Image(); image.src = 'data:image/png;base64,' + encoded; await image.decode()
-    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height
-    const context = canvas.getContext('2d')!; context.drawImage(image, 0, 0)
-    const data = context.getImageData(0, 0, image.width, image.height).data
+    const canvas = document.createElement('canvas')
+    canvas.width = region ? Math.round(region.width) : image.width
+    canvas.height = region ? Math.round(region.height) : image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, region ? -Math.round(region.x) : 0, region ? -Math.round(region.y) : 0)
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data
     let light = 0, dark = 0, sideLight = 0, sideArea = 0
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
       const bright = ability ? r > 145 && g > 215 && b > 230 && b - r > 40 && g - r > 25 : capture ? r > 230 && g > 140 && g < 205 && b > 100 && b < 190 : r > 220 && g > 190 && b > 110 && b < 210
       if (bright) light++
       if (r < 50 && g < 70 && b < 90) dark++
-      const x = (i / 4 % image.width) / image.width, y = Math.floor(i / 4 / image.width) / image.height
+      const x = (i / 4 % canvas.width) / canvas.width, y = Math.floor(i / 4 / canvas.width) / canvas.height
       if ((x < .24 || x > .76) && y > .38 && y < .62) { sideArea++; if (bright) sideLight++ }
     }
     return { light: light / (data.length / 4), dark: dark / (data.length / 4), side: sideLight / sideArea }
-  }, { encoded: png.toString('base64'), capture, ability })
+  }, { encoded: png.toString('base64'), capture, ability, region })
 }
-async function assertInk(page: Page, png: Buffer, capture = false, ability = false) {
-  const coverage = await pixelCoverage(page, png, capture, ability)
+async function assertInk(page: Page, png: Buffer, capture = false, ability = false, region?: PixelRegion) {
+  const coverage = await pixelCoverage(page, png, capture, ability, region)
   expect(coverage.light, 'opaque marker must occupy enough visible pixels').toBeGreaterThan(.035)
   expect(coverage.dark, 'dark marker backing must survive on a light square').toBeGreaterThan(.025)
   if (capture || ability) expect(coverage.side, 'occupied target perimeter must remain beside the model instead of beneath it').toBeGreaterThan(.06)
@@ -114,13 +119,13 @@ test('3D markers are visible around occupied models at desktop and 390px', async
     }
     await expect(page.locator('.od-piece-control.selected')).toContainText('d4')
     await page.waitForTimeout(150)
+    const frame = await page.screenshot({ scale: 'css', path: info.outputPath('visible-models-' + (ability ? 'ability-' : '') + width + '.png') })
     for (const square of ability ? ['c5', 'e4'] : ['d2', 'd3', 'c5', 'e4']) {
       const corners = [-.49, .49].flatMap(x => [-.49, .49].map(z => point(square, x, z)))
       const x = Math.min(...corners.map(p => p.x)), y = Math.min(...corners.map(p => p.y))
       const width = Math.max(...corners.map(p => p.x)) - x, height = Math.max(...corners.map(p => p.y)) - y
-      await assertInk(page, await page.screenshot({ clip: { x, y, width, height } }), !ability && (square === 'c5' || square === 'e4'), ability)
+      await assertInk(page, frame, !ability && (square === 'c5' || square === 'e4'), ability, {x,y,width,height})
     }
-    await page.screenshot({ path: info.outputPath('visible-models-' + (ability ? 'ability-' : '') + width + '.png') })
   }
   }
 })

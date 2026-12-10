@@ -215,8 +215,9 @@ function Arena(props:Board3DProps) {
       canvas.removeEventListener('webglcontextrestored',restored)
     }
   },[gl,onArenaMounted])
-  useFrame(()=>{
+  useFrame(({invalidate})=>{
     if(fall&&playback&&!playback.settled&&!document.hidden)stepFall(playback,fall,performance.now())
+    if(!document.hidden && (props.motion || (fall && playback && !playback.settled)))invalidate()
   },-1)
   const targets=new Set(props.targets),focus=new Set(props.focusSquares)
   const pieces=[...props.state.pieces,...(props.motion?.before.pieces.filter(piece=>!props.state.pieces.some(current=>current.id===piece.id))??[])]
@@ -249,7 +250,7 @@ function WorkshopLighting() {
     // This local studio gives cobalt glaze and polished steel distinct reflections.
     const environment=new RoomEnvironment()
     const generator=new PMREMGenerator(gl)
-    const target=generator.fromScene(environment,.03)
+    const target=generator.fromScene(environment)
     scene.environment=target.texture
     scene.environmentIntensity=.52
     generator.dispose()
@@ -278,7 +279,7 @@ function WorkshopLighting() {
 }
 
 export default function Board3D(props:Board3DProps) {
-  return <Canvas orthographic camera={{ near: .1, far: 70 }} shadows dpr={1} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+  return <Canvas frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={1} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
     <WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
     <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
     <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
