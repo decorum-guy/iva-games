@@ -36,6 +36,18 @@ export function endText(r: Result, t: L10n) {
   }
   return (r.winner ? colorName(r.winner, t) + t(' победили',' win') : t('Ничья','Draw')) + ' · ' + reasons[r.reason]
 }
+export function SeamPreview({ from, rows, t }: { from: number; rows: Map<number, Set<boolean>>; t: L10n }) {
+  return <div className="match-sitter">
+    {t('Новый шов','New seam')} · {Array.from(rows, ([row, checks]) => {
+      const to = name(row * 8 + file(from))
+      let label = to + ' → a' + (row + 1) + ' ↔ h' + (row + 1)
+      if (checks.has(true)) label += checks.has(false)
+        ? t(' (шах зависит от превращения)',' (check depends on promotion)') : t(' (шах)',' (check)')
+      return label
+    }).join(' · ')}
+  </div>
+}
+
 export function Mechanic({ v, viewer, t, ru }: { v: View; viewer: Side; t: L10n; ru: boolean }) {
   const d = v.special
   if (d.game === 'market') return <div className="match-market">

@@ -582,7 +582,6 @@ function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
       <ChessCameraRig flipped={props.flipped} reduced={props.reduced} />
-      <color attach="background" args={["#ccc2d4"]} />
       <ambientLight intensity={1.25} />
       <directionalLight
         position={[-4, 12, 5]}
