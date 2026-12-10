@@ -91,7 +91,7 @@ async function settle(ui, yaw, pitch) {
       12000,
     )
   } catch (e) {
-    throw Error(e.message + '; observed ' + JSON.stringify((await readFrames(ui)).slice(-4)))
+    throw Error(e.message + '; observed ' + JSON.stringify((await readFrames(ui)).slice(-4)), { cause: e })
   }
   return readFrames(ui)
 }
