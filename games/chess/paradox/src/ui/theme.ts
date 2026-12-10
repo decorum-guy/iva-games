@@ -4,9 +4,10 @@ export const theme: TableTheme = {
   id: 'paradox',
   palette: {
     inlay: '#ad8a9e',
-    sculptures,
-    light: '#c7c0c9',
-    dark: '#82758a',
+    sculptures: { url: sculptures, units: 'squares' },
+    reflectionIntensity: .34,
+    light: '#9b94a1',
+    dark: '#62586b',
     fog: '#3f414f',
     fogLight: '#5a5865',
     frame: '#392c41',

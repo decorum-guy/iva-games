@@ -91,7 +91,8 @@ try {
   await shot(desk, 'lesson-wide-3d-target')
   await click3d(desk, 'e4')
   await expect(desk.locator('.instruction')).toContainText('Чёрные ответили')
-  await button(desk, 'Сыграть эхо 2').click()
+  // Replacing the 3D position redraws both armies on CI's software WebGL context.
+  await button(desk, 'Сыграть эхо 2').click({ timeout: 30000 })
   await click3d(desk, 'd2', true)
   await click3d(desk, 'd4')
   await desk.getByRole('button', { name: /Подтвердить эхо/ }).click()
