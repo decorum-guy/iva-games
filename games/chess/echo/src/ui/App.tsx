@@ -50,11 +50,14 @@ function moveText(a: Action) {
 }
 function targetFromInput(text: string) {
   try {
-    const hash = new URL(text, window.location.href).hash
-    return new URLSearchParams(hash.slice(1)).get('room') ?? text.trim()
+    const url = new URL(text, window.location.href)
+    return new URLSearchParams(url.hash.slice(1)).get('room') ?? url.searchParams.get('room') ?? text.trim()
   } catch {
     return text.trim()
   }
+}
+function linkedRoom() {
+  return new URLSearchParams(location.hash.slice(1)).get('room') ?? new URLSearchParams(location.search).get('room')
 }
 export default function App() {
   const lastRoomEvent = useRef<{ id: string; count: number; ended: boolean } | null>(null)
@@ -72,13 +75,14 @@ export default function App() {
   const [training, setTraining] = useState<State>(fresh),
     [stage, setStage] = useState(0),
     [online, setOnline] = useState(false),
-    [roomInput, setRoomInput] = useState(() => new URLSearchParams(location.hash.slice(1)).get('room') ?? ''),
+    [roomInput, setRoomInput] = useState(() => linkedRoom() ?? ''),
     [copied, setCopied] = useState(false)
   const [savedGames, setSavedGames] = useState<Match[]>([])
   const [confirm, setConfirm] = useState<'new' | 'resign' | null>(null),
     [history, setHistory] = useState(false),
     [returnTo, setReturnTo] = useState<Screen>('home')
-  const invitation = useRef(new URLSearchParams(location.hash.slice(1)).get('room'))
+  const invitation = useRef(linkedRoom())
+  const attemptedInvite = useRef<string | null>(null)
   const [visible, setVisible] = useState(() => !document.hidden)
   const [busy, setBusy] = useState(false),
     saving = useRef(false),
@@ -185,8 +189,8 @@ export default function App() {
       .finally(() => {
         if (mounted) setLoaded(true)
       })
-    const id = new URLSearchParams(location.hash.slice(1)).get('room')
-    if (id && roomPattern.test(id)) {
+    const id = linkedRoom()
+    if (id !== null) {
       setScreen('friend')
       setRoomInput(id)
     }
@@ -194,6 +198,13 @@ export default function App() {
       mounted = false
     }
   }, [])
+  useEffect(() => {
+    const id = invitation.current
+    if (screen !== 'friend' || id === null || id === net.seat?.roomId || attemptedInvite.current === id) return
+    attemptedInvite.current = id
+    if (!roomPattern.test(id)) { setError('roomMissing'); return }
+    void net.connect(id)
+  }, [screen, net.seat?.roomId])
   useEffect(() => {
     if (invitation.current && invitation.current === net.seat?.roomId && net.snap && screen === 'friend') {
       invitation.current = null
@@ -887,7 +898,7 @@ export default function App() {
               </p>
               {network && net.snap!.status === 'waiting' && (
                 <>
-                  <input aria-label={t('Ссылка на комнату', 'Room link')} readOnly value={roomLink} />
+                  <input aria-label={t('Ссылка на комнату', 'Room link')} readOnly onFocus={e => e.currentTarget.select()} value={roomLink} />
                   <button
                     onClick={async () => {
                       try {
@@ -898,7 +909,7 @@ export default function App() {
                       }
                     }}
                   >
-                    {copied ? t('Скопировано', 'Copied') : t('Копировать ссылку', 'Copy link')}
+                    {copied ? t('Скопировано', 'Copied') : t('Скопировать ссылку', 'Copy invite link')}
                   </button>
                 </>
               )}

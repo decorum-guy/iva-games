@@ -48,12 +48,15 @@ export default function useRoom() {
     setBusy(true)
     try {
       const key = 'echo.connect.' + (id ?? 'create'),
-        token = sessionStorage.getItem(key) ?? credential()
+        remembered = id ? localStorage.getItem('echo.seat.' + id) : null,
+        token = remembered ?? sessionStorage.getItem(key) ?? credential()
       sessionStorage.setItem(key, token)
-      const result = await room(id ? '/' + encodeURIComponent(id) + '/join' : '', token, {
+      const result = id && remembered ? await room('/' + encodeURIComponent(id), token) : await room(id ? '/' + encodeURIComponent(id) + '/join' : '', token, {
         name: id ? 'Black' : 'White',
       })
       const next = { roomId: result.roomId, token }
+      if (current.current) localStorage.setItem('echo.seat.' + current.current.roomId, current.current.token)
+      localStorage.setItem('echo.seat.' + next.roomId, token)
       localStorage.setItem('echo.seat', JSON.stringify(next))
       sessionStorage.removeItem(key)
       current.current = next
