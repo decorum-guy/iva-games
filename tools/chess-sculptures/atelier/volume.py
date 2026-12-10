@@ -92,6 +92,35 @@ def recolor(image,game,light_source):
     mixed=rgb*(1-weight[:,:,None])+replacement*weight[:,:,None]
     return np.uint8(np.clip(mixed*255,0,255))
 
+def high_relief(field,axis,drawing,w,h,elevation,lo,hi):
+    """Fit the photographed relief in the third camera, including the forehead and muzzle."""
+    x,y,z=np.meshgrid(*axis,indexing='ij',sparse=True)
+    sine,cosine=np.sin(elevation),np.cos(elevation)
+    screen=y*sine+z*cosine
+    towards=z*sine-y*cosine
+    n=len(axis[2])
+    ix,iy,iz=np.where(field>0)
+    row=np.clip(np.rint((screen[0,iy,iz]-lo)/(hi-lo)*(n-1)).astype(int),0,n-1)
+    near=np.full((len(axis[0]),n),-np.inf)
+    np.maximum.at(near,(ix,row),towards[0,iy,iz])
+    qx=axis[0][:,None]/w+.5
+    qy=np.linspace(0,1,n)[None,:]
+    silhouette,raw=drawing.sample(qx,1-qy)
+    used=np.isfinite(near)&(silhouette>3)
+    lift=np.broadcast_to(qy,near.shape)
+    coefficients=np.column_stack((np.ones(used.sum()),raw[used],lift[used]))
+    distances=near[used]
+    fit=np.linalg.lstsq(coefficients,distances,rcond=None)[0]
+    for _ in range(2):
+        residual=distances-coefficients@fit
+        keep=np.abs(residual)<np.percentile(np.abs(residual),85)
+        fit=np.linalg.lstsq(coefficients[keep],distances[keep],rcond=None)[0]
+    projection=np.clip((screen-lo)/(hi-lo),0,1)
+    edge,depth=drawing.sample(x/w+.5,1-projection)
+    photographed=fit[0]+max(0,fit[1])*depth+fit[2]*projection
+    limit=photographed+h*.046-towards
+    return np.minimum(field,np.where((edge>2)&(z>h*.20),limit,field))
+
 def build(game,kind,config):
     front=View(game,'front',kind);side=View(game,'side',kind);high=View(game,'high',kind)
     master_height=Image.open(CACHE/game/'front'/'king.png').height
@@ -135,6 +164,18 @@ def build(game,kind,config):
     projected=z*np.cos(ang)+y*np.sin(ang)
     hm,hd=high.sample(u,1-(projected-lo)/(hi-lo))
     field=np.minimum(field,hm*w/high.w+scale*spec.get('high_margin',4.5))
+    if kind=='knight':
+        relief_face=cy-ry*(.29+.79*fd)
+        relief_side=cx+rx*(.47+.61*sd)
+        carved=np.minimum(field,np.minimum(y-relief_face,relief_side-x))
+        field=np.where(z>h*.22,carved,field)
+        field=high_relief(field,axis,high,w,h,ang,lo,hi)
+    if game=='synchro' and kind=='knight':
+        # The bronze flywheel stands out from the clockwork body on an axle.
+        # Leave a recessed, shaded backplate behind its physical spokes.
+        rim=np.sqrt((x-.133*w)**2+(z-.419*h)**2)
+        recess=(rim<.181*h)&(y<.014*d)
+        field=np.where(recess,np.minimum(field,-scale),field)
     if spec.get('preserve_profiles'):
         # The lyre has thin lateral arms; the portal has deep end pillars. Preserve
         # their visible contours with rounded ribs in the appropriate plane.

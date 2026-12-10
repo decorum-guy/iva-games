@@ -1,7 +1,7 @@
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
 import { carvedPiece, getCarvedSet } from './carved'
-import { loadSculptures } from './sculptures'
+import { discardFailedSculptures, loadSculptures } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -90,7 +90,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   useEffect(() => {
     const mount = host.current
     if (!mount) return
-    if (source && !originals) { live.current.onFail(); return }
+    if (source && !originals) {
+      live.current.onFail()
+      discardFailedSculptures(source)
+      return
+    }
     const colors = live.current.palette
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }

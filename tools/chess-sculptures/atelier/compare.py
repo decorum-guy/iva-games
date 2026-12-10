@@ -1,6 +1,9 @@
 """Publish an inspection card using the archived master and the re-imported game models."""
 from pathlib import Path
 import sys
+import json
+import math
+import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[3]
 game=sys.argv[1]
@@ -20,5 +23,34 @@ def plate(renders,file):
     y=0
     for im in rows:full.paste(im,(0,y));y+=im.height
     full.save(art/file,quality=91,method=6)
-plate([(names[game]+' · исходный рисунок',art/'references/01-master-front.png'),('Экспортированные игровые фигуры · тот же порядок',views/'front.webp')],'comparison.webp')
+def align_reference():
+    # Keep one photographic scale for all six ranks, exactly the scale of the
+    # imported GLB on the row underneath. Centre the foot, including on knights.
+    config=json.loads((art/'studies.json').read_text())
+    source=views.parent/'front'
+    kinds=('pawn','knight','bishop','rook','queen','king')
+    master=Image.open(source/'king.png').height
+    unit=config['king_height']/master
+    images=[Image.open(source/(k+'.png')).convert('RGBA') for k in kinds]
+    widths=[im.width*unit for im in images]
+    total=sum(widths)+.07*(len(kinds)-1)
+    actual=Image.open(views/'front.webp')
+    pixels=actual.width/(1.065*total)
+    base=actual.height/2+.688*math.cos(math.radians(2))*pixels
+    reference=Image.new('RGB',actual.size,config['backdrop'])
+    edge=(actual.width-total*pixels)/2
+    for im,w in zip(images,widths):
+        alpha=np.asarray(im.getchannel('A'))>128
+        xx=np.nonzero(alpha[round(.885*im.height):])[1]
+        foot=(xx.min()+xx.max()+1)/2 if len(xx) else im.width/2
+        scale=unit*pixels
+        photo=im.resize((round(im.width*scale),round(im.height*scale)),Image.Resampling.LANCZOS)
+        left=round(edge+w*pixels/2-foot*scale)
+        reference.paste(photo,(left,round(base-photo.height)),photo)
+        edge+=(w+.07)*pixels
+    path=views/'aligned-reference.png'
+    reference.save(path)
+    return path
+
+plate([(names[game]+' · исходный рисунок в масштабе моделей',align_reference()),('Экспортированный игровой GLB · тот же масштаб',views/'front.webp')],'comparison.webp')
 plate([('Спереди',views/'front.webp'),('Справа',views/'side.webp'),('Сзади',views/'back.webp'),('В игровом ракурсе',views/'high.webp')],'model-views.webp')

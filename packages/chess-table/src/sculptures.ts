@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const kinds = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
 type SculptureSet = Map<number, Group>
 const library = new Map<string, Promise<SculptureSet | null>>()
+const failures = new Set<string>()
 
 async function readSculptures(url: string): Promise<SculptureSet> {
   const { scene } = await new GLTFLoader().loadAsync(url)
@@ -30,8 +31,16 @@ async function readSculptures(url: string): Promise<SculptureSet> {
 export function loadSculptures(url: string) {
   let loading = library.get(url)
   if (!loading) {
-    loading = readSculptures(url).catch(() => null)
+    loading = readSculptures(url).catch(() => {
+      failures.add(url)
+      return null
+    })
     library.set(url, loading)
   }
   return loading
+}
+
+/** Called once the board has committed the 2D fallback, so the next 3D selection can retry. */
+export function discardFailedSculptures(url: string) {
+  if (failures.delete(url)) library.delete(url)
 }

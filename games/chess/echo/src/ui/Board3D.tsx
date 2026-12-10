@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
-import { loadSculptures } from '@iva-games/chess-table/sculptures'
+import { discardFailedSculptures, loadSculptures } from '@iva-games/chess-table/sculptures'
 import sculptures from '../../art/pieces.glb?url'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '../core/position.ts'
@@ -290,6 +290,7 @@ export default function Board3D(props: BoardProps) {
       if (closed) return
       if (!set) {
         live.current.onFail()
+        discardFailedSculptures(sculptures)
         return
       }
       sources = set

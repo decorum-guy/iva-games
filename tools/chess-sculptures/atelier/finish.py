@@ -155,6 +155,21 @@ def organ_pipes(game,kind,dims,obj,side):
         b.box((x*w,y-r*.974,.538*h),(.085*w,.004,.021*h),'body',.003)
     part=b.join(side+'_three_open_pipes');part.parent=obj
 
+def flywheel(game,kind,dims,obj,side):
+    if (game,kind)!=('synchro','knight'):return
+    w,d,h=dims
+    b=Bench(palette('train'+side,[('#734b30',.52,.23),('#bf9254',.36,.54)]))
+    x,z=.133*w,.419*h;y=-.321*d;r=.172*h
+    b.ring((x,y,z),r,.013*h,'metal',normal=(0,-1,0))
+    b.ring((x,y+.018*h,z),r,.014*h,'body',normal=(0,-1,0))
+    b.rod((x,-d*.39,z),(x,.105*d,z),h*.026,role='metal',sides=32)
+    b.rod((x,y-.020*h,z),(x,y+.024*h,z),h*.037,role='metal',sides=32)
+    for i in range(6):
+        a=.18+i*math.tau/6
+        dx,dz=math.cos(a),math.sin(a)
+        b.rod((x+dx*.022*h,y,z+dz*.022*h),(x+dx*r,y,z+dz*r),h*.012,h*.009,role='metal',sides=12)
+    part=b.join(side+'_six_spoke_flywheel');part.parent=obj
+
 def clock_key(game,kind,dims,obj,side):
     if (game,kind)!=('synchro','king'):return
     w,d,h=dims
@@ -202,6 +217,7 @@ def make_models(game,config,folder):
             lyre_strings(game,kind,dims,owner,side)
             portal_pins(game,kind,dims,owner,side)
             organ_pipes(game,kind,dims,owner,side)
+            flywheel(game,kind,dims,owner,side)
         # Calibrate the joined sculpt after bevels, cutouts, custom fittings and
         # decimation. Preserve the master's front aspect and the approved side's depth.
         bpy.context.view_layer.update()

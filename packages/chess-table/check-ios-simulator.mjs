@@ -95,6 +95,8 @@ try {
   })
   session = started.sessionId
   const report = { phone: phone.deviceTypeIdentifier, safari: started.capabilities.browserVersion, games: [] }
+  const orientation = process.env.CHESS_QA_ORIENTATION
+  if (orientation && !['portrait', 'landscape'].includes(orientation)) throw Error('Unknown screen orientation')
   for (const id of games) {
     await api('/session/' + session + '/url', { url: new URL('/' + id + '/', origin).href })
     const canvas = '[data-ready="true"] canvas'
@@ -102,10 +104,13 @@ try {
       () => inPage('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="3D")'),
       id + ' controls',
     )
+    if (orientation) {
+      await waitFor(() => inPage('return matchMedia("(orientation: " + arguments[0] + ")").matches', orientation), orientation + ' viewport')
+    }
     await choose('3D')
     await waitFor(() => inPage('return !!document.querySelector(arguments[0])', canvas), id + ' models')
     const metrics = await inPage(
-      'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio}',
+      'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio,screen:[innerWidth,innerHeight]}',
       canvas,
     )
     assert.equal(await inPage('return document.querySelector(arguments[0]).parentElement.dataset.sculptures', canvas), '12', id + ' native models')
