@@ -10,7 +10,7 @@ import { checked, create, isLight, moves, play, reach, valid } from '../core/rul
 import type { Command } from '../core/rules'
 import { endText, entryText, formText, pieceName } from './description'
 import { advanceLesson, lessonView, startExercise } from './lesson'
-import { loadSculptures, theme } from './theme'
+import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
 import type { Mode } from './useLocalGame'
 
@@ -301,7 +301,7 @@ export function App() {
       {active && formLegend}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}

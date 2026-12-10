@@ -87,7 +87,9 @@ function cornerShape(outer = .425, inner = .365) {
 export default function Board3D(props: BoardProps & { focus?: number }) {
   const customSculpture = props.loadSculptures ? use(props.loadSculptures()) : undefined
   const art = props.art
-  const source = art || customSculpture ? undefined : props.palette.sculptures
+  const set = art || customSculpture ? undefined : props.palette.sculptures
+  const boardUnits = typeof set === 'object' && set.units === 'squares'
+  const source = typeof set === 'string' ? set : set?.url
   const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
   const carved = art || source || customSculpture ? null : use(getCarvedSet())
@@ -109,7 +111,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       return
     }
     const colors = live.current.palette
-    const pieceBase = customSculpture || art ? 0 : .012
+    const pieceBase = customSculpture || boardUnits || art ? 0 : .012
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
     catch { live.current.onFail(); return }
@@ -140,12 +142,12 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })
     scene.add(group); group.add(people, marks)
     let environment: T.WebGLRenderTarget | undefined
-    if (art) {
+    if (art || boardUnits) {
       const room = new RoomEnvironment()
       const generator = new T.PMREMGenerator(renderer)
       environment = generator.fromScene(room, .04)
       scene.environment = environment.texture
-      scene.environmentIntensity = .24
+      scene.environmentIntensity = boardUnits ? .65 : .24
       generator.dispose(); room.dispose()
       const softbox = new T.DirectionalLight('#fff1df', .25)
       softbox.position.set(1,3,7); scene.add(softbox)
@@ -243,7 +245,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         pool.set(at, node)
       }
       const centre = world(at, pieceBase)
-      if (customSculpture) {
+      if (customSculpture || boardUnits) {
         placeCustomSculpture(node, centre, piece > 0, ghost)
       } else {
         node.position.copy(centre)
@@ -381,7 +383,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [customSculpture, art, authored, source, originals, carved])
+  }, [customSculpture, art, authored, boardUnits, source, originals, carved])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }
