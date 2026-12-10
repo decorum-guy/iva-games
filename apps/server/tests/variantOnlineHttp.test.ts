@@ -306,3 +306,18 @@ it('Paradox persists the chosen half and the original coin receipt across a serv
   const replay = await (await request('paradox','/rooms/'+room.id+'/commands',probe.envelope,room.white)).json();
   expect(replay.state).toEqual(probe.data.state); expect(replay.ack).toEqual(probe.data.ack);
 });
+
+it('Umbra restores the same layers and anchor for both seats after restart and duplicate delivery', async () => {
+  const room = await pair('umbra')
+  const shifted = await send('umbra', room.id, room.white, {kind:'shift',layer:0,from:12})
+  expect(shifted.response.status).toBe(200)
+  expect(shifted.data.state).toMatchObject({anchors:[76]})
+  await app.close(); await boot()
+  expect((await snapshot('umbra',room.id,room.black)).state).toEqual(shifted.data.state)
+  const retry=await (await request('umbra','/rooms/'+room.id+'/commands',shifted.envelope,room.white)).json()
+  expect(retry.ack).toEqual(shifted.data.ack)
+  expect((await send('umbra',room.id,room.black,{kind:'move',layer:0,from:52,to:36})).response.status).toBe(200)
+  expect((await send('umbra',room.id,room.white,{kind:'shift',layer:1,from:12})).response.status).toBe(400)
+  const step=await send('umbra',room.id,room.white,{kind:'move',layer:1,from:12,to:28})
+  expect(step.data.state).toMatchObject({anchors:[],epLayer:1})
+})

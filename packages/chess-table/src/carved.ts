@@ -50,6 +50,11 @@ export function carvedPiece(master: T.BufferGeometry, kind: number, white: boole
       const facet = pos.getX(i) + pos.getZ(i) * .55 + y * .11
       color = facetColor.lerpColors(body, trim, Math.max(0, Math.min(.38, facet * .84)))
     }
+    if (style.profile === 'obelisk' && !band) {
+      // A broad stratum through the marble, visible at phone size.
+      const level = Math.sin(8 * pos.getX(i) + 2.8 * pos.getZ(i) + relative * 5)
+      color = facetColor.lerpColors(body, trim, Math.max(0,level) * .17)
+    }
     colors.push(color.r, color.g, color.b)
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))

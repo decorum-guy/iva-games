@@ -31,6 +31,10 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'umbra') return <div className="game-art variant-art" aria-hidden="true"><svg viewBox="0 0 310 144">
+    <path d="m55 89 115-47 90 40-114 48z" fill="#243f49" stroke="#76b7c1" strokeWidth="2"/><path d="m55 63 115-47 90 40-114 48z" fill="#8a9686" stroke="#eee1bd" strokeWidth="2"/>
+    <path d="m97 58 16-6-2-10-4-3v-8l5-2v4l4-1v-5l6-2v5l5-2v-4l5-2v10l-6 7 2 11 8 1 1 6-37 14z" fill="#f3e7c7"/>
+    <path d="M197 75a13 13 0 1 0 11 18 14 14 0 0 1-11-18z" fill="#95d7dd"/></svg></div>;
   if (kind === 'paradox') return <div className="game-art variant-art" aria-hidden="true"><svg viewBox="0 0 310 144">
     <path d="M56 36h198v83H56z" fill="#222436" stroke="#958bb0"/><path d="m93 94 99-56" stroke="#92d7dc" strokeWidth="3"/>
     {[93,192].map((x,i)=><g key={x} transform={'translate('+x+' '+(i?54:95)+')'}><path d="m-20 14 9-17-10-4 5-15 17-11 13 3 8 12-6 15 4 17z" fill={i?'#9782b2':'#cbdce1'} stroke="#58546c" strokeWidth="2"/><path d="m-5-17 5-2" stroke="#29263b" strokeWidth="3"/></g>)}
