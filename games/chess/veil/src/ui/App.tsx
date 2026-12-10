@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { initialPosition, name, opposite, sign, square, King } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
-import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
+import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, TableIcon, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
 import type { Page, L10n } from '@iva-games/chess-table/controls'
 import { invite, read, write, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
@@ -176,12 +176,12 @@ export function App() {
     <h1>{t('Найдите короля', 'Find the king')}</h1>
     <p>{t('Видно только то, что под ударом ваших фигур. Разведайте участок и сыграйте по открывшейся карте.', 'See the squares your pieces attack. Scout a sector, then move with what you discover.')}</p>
     <div className="ct-menu">
-      {continuing && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); go(returnPage === 'online' ? 'online' : 'local') }}>{t('Продолжить', 'Continue')}</button>}
+      {continuing && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); go(returnPage === 'online' ? 'online' : 'local') }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
       {otherContinue && <button onClick={() => { setReturn('online'); go('online') }}>{t('Вернуться в онлайн-комнату', 'Return to online room')}</button>}
-      <button className={continuing ? '' : 'ct-primary'} onClick={() => go('new')}>{t('Новая партия', 'New game')}</button>
-      <button onClick={() => { unlockSound(pref.sound); setLesson(beginLesson()); setFlip(false); go('lesson') }}>{t('Обучение', 'Tutorial')}</button>
-      <button onClick={() => go('friend')}>{t('С другом', 'With a friend')}</button>
-      <button onClick={() => go('settings')}>{t('Настройки', 'Settings')}</button>
+      <button className={continuing ? '' : 'ct-primary'} onClick={() => go('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
+      <button onClick={() => { unlockSound(pref.sound); setLesson(beginLesson()); setFlip(false); go('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</button>
+      <button onClick={() => go('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
+      <button onClick={() => go('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
     </div>
     <button className="ct-text" onClick={() => go('help')}>{t('Правила', 'Rules')}</button>
   </>
@@ -219,7 +219,7 @@ export function App() {
   if (page === 'lesson') panel = <>
     <h2>{lessonText[0]}</h2><p>{lessonText[1]}</p>
     {lesson.step === 0 && <button className="ct-primary veil-ability" onClick={() => setRecon(!recon)}>
-      {recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')} <b>{map.charges}/2</b>
+      <span><TableIcon name="scout" />{recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')}</span> <b>{map.charges}/2</b>
     </button>}
     {lesson.step === 2 && <button className="ct-primary" onClick={() => setLesson(proceed(lesson))}>{t('Показать ответ чёрных', 'Show Black’s reply')}</button>}
     {lesson.step === 3 && <button className="ct-primary" onClick={() => setLesson(proceed(lesson))}>{t('Открыть позицию с королём', 'Open the king exercise')}</button>}
@@ -256,7 +256,7 @@ export function App() {
         </p>}
         <button className={recon ? 'ct-primary veil-ability' : 'veil-ability'} disabled={!playable || !!promotion || map.charges < 1 || map.scout !== null}
           onClick={() => { setSelected(undefined); setRecon(!recon) }}>
-          {recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')} <b>{map.charges}/2</b>
+          <span><TableIcon name="scout" />{recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')}</span> <b>{map.charges}/2</b>
         </button>
         {map.charges < 2 && <p className="veil-note">{t('До заряда', 'Next charge')} · {map.progress}/4</p>}
         {last?.attempted !== undefined && last.side === side && <p aria-live="polite">{historyText(last, t)}</p>}
@@ -301,7 +301,7 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
   const visibleFrom = last?.from !== undefined && last.to !== undefined ? [{ from: last.from, to: last.to }, ...castling] : castling
   const spotlight = page === 'lesson' ? recon ? square('e4') : selected !== undefined ? undefined : lessonHint[lesson.step] ?? undefined : undefined
-  return <Table theme={theme}
+  return <Table theme={theme} page={page}
     header={<Header title={t('Завеса', 'Veil')} t={t} pref={pref} change={change} menu={active ? nav : undefined} />}
     top={<><Player side={opposite(bottom)} title={opponentName(opposite(bottom)) ?? label(opposite(bottom))} active={active && !blocked && map.turn === opposite(bottom)} />
       <div className="veil-legend"><span><i className="watch" />{t('Обзор', 'Visible')}</span><span><i className="fog" />{t('Туман', 'Fog')}</span></div></>}
