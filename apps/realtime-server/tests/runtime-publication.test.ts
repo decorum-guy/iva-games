@@ -316,6 +316,20 @@ describe('publication waits for durable writer confirmation', () => {
     await vi.advanceTimersByTimeAsync(1000); expect((await runtime.saved(matchId))!.tick).toBe(paused.tick);
   });
 
+  it('can drain during an empty-room commit without writing to the archived lease', async () => {
+    const { runtime, matchId, peer } = await fixture();
+    runtime.disconnect(peer);
+    await vi.advanceTimersByTimeAsync(9990);
+    const block = blockedCommit();
+    await vi.advanceTimersByTimeAsync(50);
+    const pending = await block.started;
+    expect(pending.match).toMatchObject({ phase: 'paused', pauseReason: 'NO_HUMANS' });
+    const drain = runtime.drain();
+    block.release(); await vi.advanceTimersByTimeAsync(0); await drain;
+    expect(runtime.health().rooms).toBe(0);
+    expect(await runtime.saved(matchId)).toMatchObject({ pauseReason: 'NO_HUMANS', journalSeq: pending.match.journalSeq });
+  });
+
   it('does not let an admission that began before drain unpause the room after the durable drain succeeds', async () => {
     const { runtime, matchId, peer } = await fixture();
     let release!: () => void;

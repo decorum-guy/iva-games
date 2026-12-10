@@ -133,16 +133,19 @@ export class RealtimeRuntime {
             await new Promise(resolveWait => setTimeout(resolveWait, 250));
           }
         }
-        if (match.rulesVersion !== 'forpost-0.1' || match.manifest.serializer !== 'forpost-world-1') throw new Error('UNSUPPORTED_SAVED_RUNTIME');
-        if (this.options.contentDirectory) retainedClientDirectory(this.options.contentDirectory, match.manifest.client);
-        if (!verifiedArtifacts.has(match.manifest.runtime)) {
-          if (this.options.artifactDirectory) retainedWorkerDirectory(this.options.artifactDirectory, match.manifest.runtime);
-          else if (match.manifest.runtime !== this.options.artifactId) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
-          verifiedArtifacts.add(match.manifest.runtime);
+        try {
+          if (match.rulesVersion !== 'forpost-0.1' || match.manifest.serializer !== 'forpost-world-1') throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+          if (this.options.contentDirectory) retainedClientDirectory(this.options.contentDirectory, match.manifest.client);
+          if (!verifiedArtifacts.has(match.manifest.runtime)) {
+            if (this.options.artifactDirectory) retainedWorkerDirectory(this.options.artifactDirectory, match.manifest.runtime);
+            else if (match.manifest.runtime !== this.options.artifactId) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+            verifiedArtifacts.add(match.manifest.runtime);
+          }
+        } finally {
+          // A stopped process has no connected players. Even an incompatible
+          // candidate must release the fence so the prior image can recover.
+          await this.store.call('release', this.leaseOwner, match.matchId, match.ownerEpoch);
         }
-        // Nobody is connected after a process restart. Validate the checkpoint
-        // and fence the former owner without reserving a worker for every save.
-        await this.store.call('release', this.leaseOwner, match.matchId, match.ownerEpoch);
       } catch (error) {
         if (error instanceof Error && error.message === 'MATCH_OWNED') throw new Error('ACTIVE_OWNER_LEASE', { cause: error });
         throw error;
@@ -342,6 +345,7 @@ export class RealtimeRuntime {
         if (attached) { this.returnQueue.delete(id); return; }
       }
       if (this.draining || this.closed) throw new Error('SERVER_BUSY');
+      if (this.samples.storageFailures) throw new Error('SERVER_UNAVAILABLE');
       const saved = await this.store.call<StoredMatch | null>('get', id);
       if (!saved || saved.phase === 'abandoned' || saved.expiresAt <= Date.now()) { this.returnQueue.delete(id); throw new Error('AUTH_REQUIRED'); }
       this.pruneReturns();
@@ -351,11 +355,14 @@ export class RealtimeRuntime {
         throw new StartWaitingError({ reason: 'capacity', queuePosition: [...this.returnQueue.keys()].indexOf(id) + 1, retryAt: Date.now() + 1000 });
       }
       const acquired = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner);
-      const worker = this.worker(acquired.manifest.runtime);
+      let worker: WorkerRpc | undefined;
       let result: SimulationResult;
-      try { result = await worker.call<SimulationResult>('load', acquired.world); }
+      try {
+        worker = this.worker(acquired.manifest.runtime);
+        result = await worker.call<SimulationResult>('load', acquired.world);
+      }
       catch (error) {
-        try { await this.dropWorld(worker, id); }
+        try { if (worker) await this.dropWorld(worker, id); }
         finally { await this.store.call('release', this.leaseOwner, id, acquired.ownerEpoch); }
         throw error;
       }
@@ -682,6 +689,7 @@ export class RealtimeRuntime {
     const failures: unknown[] = [];
     for (const room of this.rooms.values()) {
       try { await this.locked(room, async () => {
+        if (this.rooms.get(room.stored.matchId) !== room) return;
         if (room.failed) throw new Error('RECOVERY_REQUIRED');
         if (!['finished', 'abandoned'].includes(room.stored.phase)) { room.stored.phase = 'paused'; room.stored.pausedAt ??= Date.now(); room.stored.pauseReason = 'SERVER_UPDATING'; }
         await this.persist(room, { type: 'drain' });
@@ -693,6 +701,7 @@ export class RealtimeRuntime {
   async resume(): Promise<void> {
     if (this.closed || this.samples.storageFailures) throw new Error('SERVER_UNAVAILABLE');
     for (const room of this.rooms.values()) await this.locked(room, async () => {
+      if (this.rooms.get(room.stored.matchId) !== room) return;
       if (room.stored.phase === 'paused' && room.peers.size) {
         room.stored.phase = 'running'; room.stored.pauseReason = null; room.stored.countdownUntil = Date.now() + 3000; room.nextTickAt = performance.now();
         await this.persist(room, { type: 'resumeAfterDrain' });
