@@ -93,6 +93,7 @@ for (const name of ['chrome','webkit']) {
         await page.route(/\.glb(?:$|\?)/, route => route.abort('internetdisconnected'), { times: 1 })
         await page.goto(address)
         await page.locator(echo ? '.flat-grid img' : '.ct-grid img').first().waitFor()
+        await page.getByRole('button', { name: '2D', exact: true, pressed: true }).waitFor()
         await page.getByRole('button', { name: '3D', exact: true }).click()
         await page.locator('[data-sculptures="12"] canvas').waitFor()
         console.log('Recovered all twelve sculptures after an interrupted GLB request.')
