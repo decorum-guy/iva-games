@@ -202,7 +202,6 @@ function Scene(props: BoardProps) {
   return (
     <>
       <ChessCameraRig flipped={props.flipped} />
-      <color attach="background" args={["#173d39"]} />
       <ambientLight intensity={0.65} />
       <hemisphereLight args={["#fff4d8", "#294a45", 0.85]} />
       <directionalLight
@@ -338,7 +337,7 @@ export default function Board3D(props: BoardProps) {
         shadows
         dpr={density}
         camera={{ position: [0, 10.7, 7.6], zoom: 50, near: 0.1, far: 40 }}
-        gl={{ antialias: true, alpha: false }}
+        gl={{ antialias: true, alpha: true }}
       >
         <BoardSampling onDensity={setDensity}/>
         <Suspense fallback={null}>

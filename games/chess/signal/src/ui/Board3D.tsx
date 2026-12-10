@@ -366,7 +366,6 @@ function Scene(props: BoardProps) {
   return (
     <>
       <ChessCameraRig flipped={flipped} reduced={props.reducedMotion} />
-      <color attach="background" args={['#b6c9cf']} />
       <ambientLight intensity={0.9} />
       <hemisphereLight color="#f2f5ee" groundColor="#637d88" intensity={1.3} />
       <directionalLight
@@ -521,7 +520,7 @@ export function Board3D(props: BoardProps & { fallback: () => void }) {
           orthographic
           camera={{ position: [0, 12, 7], zoom: 60, near: 0.1, far: 50 }}
           dpr={[1, 3]}
-          gl={{ antialias: true, alpha: false }}
+          gl={{ antialias: true, alpha: true }}
         >
           <FirstFrame onReady={onReady} />
           <Scene {...props} />
