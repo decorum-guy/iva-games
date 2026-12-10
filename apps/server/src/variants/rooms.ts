@@ -37,12 +37,20 @@ export class VariantRooms {
     if (room.players.black?.tokenHash === hash) return 'black';
     throw new VariantError('notYourSeat', 403);
   }
+  private revision(room: VariantRoom, side: Side) {
+    const current = room.revision - (room.revisionOffsets?.[side] ?? 0);
+    return this.adapter.revision?.(room.state, side, current) ?? current;
+  }
+  private canAct(room: VariantRoom, side: Side) {
+    return this.adapter.canAct?.(room.state, side) ?? this.adapter.turn(room.state) === side;
+  }
   private snapshot(room: VariantRoom, side: Side): VariantSnapshot {
     return { roomId: room.id, game: this.adapter.id, protocol: this.adapter.id + '-online-v1', rulesVersion: this.adapter.rulesVersion,
-      side, revision: room.revision, status: room.status,
+      side, revision: this.revision(room, side), status: room.status,
+      ...(this.adapter.rematch ? { rematch: room.rematch ?? [] } : {}),
       players: { white: { name: room.players.white.name }, black: room.players.black ? { name: room.players.black.name } : null },
       state: this.adapter.view(room.state, side),
-      legalActions: room.status === 'playing' && this.adapter.turn(room.state) === side ? this.adapter.legal(room.state) : [],
+      legalActions: room.status === 'playing' && this.canAct(room, side) ? this.adapter.legal(room.state, side) : [],
     };
   }
   private refresh(room: VariantRoom) {
@@ -106,20 +114,34 @@ export class VariantRooms {
         if (previous.tokenHash !== hash || previous.payload !== payload) throw new VariantError('commandConflict', 409);
         return { ...this.snapshot(room, side), ack: { commandId, revision: previous.revision } };
       }
-      if (room.status === 'finished') throw new VariantError('finished', 409);
-      if (room.status !== 'playing') throw new VariantError('notReady', 409);
-      if (request.expectedRevision !== room.revision) throw new VariantError('staleRevision', 409);
-      const resign = canonical(request.command) === canonical({ kind: 'resign' }) && this.adapter.resign;
-      if (!resign && this.adapter.turn(room.state) !== side && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
-      try { if (!resign && !this.adapter.accepts(room.state, request.command)) throw new VariantError('illegalAction'); }
-      catch { throw new VariantError('illegalAction'); }
-      try { room.state = resign ? resign(room.state, side) : this.adapter.apply(room.state, request.command, side); }
-      catch { throw new VariantError('illegalAction'); }
+      if (request.expectedRevision !== this.revision(room, side)) throw new VariantError('staleRevision', 409);
+      if (room.status === 'finished') {
+        if (!this.adapter.rematch || canonical(request.command) !== canonical({ kind: 'rematch' })) throw new VariantError('finished', 409);
+        if (room.rematch?.includes(side)) throw new VariantError('commandConflict', 409);
+        room.rematch = [...(room.rematch ?? []), side];
+        if (room.rematch.length === 2) {
+          room.revisionOffsets = {
+            white: room.revision - this.revision(room, 'white'),
+            black: room.revision - this.revision(room, 'black'),
+          };
+          room.state = this.adapter.create(randomBytes(4).readUInt32LE());
+          room.rematch = [];
+        }
+      } else {
+        if (room.status !== 'playing') throw new VariantError('notReady', 409);
+        const resign = canonical(request.command) === canonical({ kind: 'resign' }) && this.adapter.resign;
+        if (!resign && !this.canAct(room, side) && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
+        try {
+          if (!resign && !this.adapter.accepts(room.state, request.command, side)) throw new VariantError('illegalAction');
+          room.state = resign ? resign(room.state, side) : this.adapter.apply(room.state, request.command, side);
+        } catch { throw new VariantError('illegalAction'); }
+      }
       if (!this.adapter.valid(room.state)) throw new VariantError('serverError', 500);
       room.revision++; room.status = this.adapter.finished(room.state) ? 'finished' : 'playing';
       this.refresh(room); this.store.save(room);
-      this.store.saveReceipt(id, commandId, { tokenHash: hash, payload, revision: room.revision });
-      return { ...this.snapshot(room, side), ack: { commandId, revision: room.revision } };
+      const revision = this.revision(room, side);
+      this.store.saveReceipt(id, commandId, { tokenHash: hash, payload, revision });
+      return { ...this.snapshot(room, side), ack: { commandId, revision } };
     });
   }
   cleanup() { this.store.prune(this.now()); }

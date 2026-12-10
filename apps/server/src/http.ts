@@ -135,7 +135,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
     try {
       if (closing) throw new OnlineError('serverError', 503)
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
-      if (/^\/api\/(wildcard|chorus|chimera|signal|echo)(?:\/|$)/.test(pathname)) {
+      if (variantAdapters.some(({ id }) => pathname === '/api/' + id || pathname.startsWith('/api/' + id + '/'))) {
         await variants.handle(request, response, pathname); return
       }
       if (await overdrive.handle(request, response, pathname)) return

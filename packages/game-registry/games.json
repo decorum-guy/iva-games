@@ -233,6 +233,126 @@
       }
     },
     {
+      "gameId": "veil",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Завеса",
+        "en": "Veil"
+      },
+      "description": {
+        "ru": "Разведайте доску, действуйте в тумане и найдите чужого короля.",
+        "en": "Scout the fogbound board and hunt the opposing king."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/veil",
+        "source": "games/chess/veil",
+        "route": "/veil/",
+        "developmentUrl": "http://127.0.0.1:5221/",
+        "health": {
+          "path": "/api/veil/health",
+          "protocol": "veil-online-v1",
+          "rulesVersion": "veil-v1"
+        },
+        "database": {
+          "file": "veil.sqlite",
+          "environment": "VEIL_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "synchro",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Синхрон",
+        "en": "Synchro"
+      },
+      "description": {
+        "ru": "Подтвердите тайный приказ и перехватите маршрут соперника.",
+        "en": "Commit a secret order and intercept the opposing route."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/synchro",
+        "source": "games/chess/synchro",
+        "route": "/synchro/",
+        "developmentUrl": "http://127.0.0.1:5231/",
+        "health": {
+          "path": "/api/synchro/health",
+          "protocol": "synchro-online-v1",
+          "rulesVersion": "synchro-v1"
+        },
+        "database": {
+          "file": "synchro.sqlite",
+          "environment": "SYNCHRO_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "paradox",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Парадокс",
+        "en": "Paradox"
+      },
+      "description": {
+        "ru": "Расщепите фигуру между двумя клетками и разыграйте взятие монетой.",
+        "en": "Split a piece between two squares and resolve captures with a coin."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/paradox",
+        "source": "games/chess/paradox",
+        "route": "/paradox/",
+        "developmentUrl": "http://127.0.0.1:5241/",
+        "health": {
+          "path": "/api/paradox/health",
+          "protocol": "paradox-online-v1",
+          "rulesVersion": "paradox-v1"
+        },
+        "database": {
+          "file": "paradox.sqlite",
+          "environment": "PARADOX_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "umbra",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Изнанка",
+        "en": "Umbra"
+      },
+      "description": {
+        "ru": "Переводите фигуры между Явью и Тенью и перекрывайте выходы сопернику.",
+        "en": "Cross between the waking and shadow boards and seal your opponent’s exits."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/umbra",
+        "source": "games/chess/umbra",
+        "route": "/umbra/",
+        "developmentUrl": "http://127.0.0.1:5251/",
+        "health": {
+          "path": "/api/umbra/health",
+          "protocol": "umbra-online-v1",
+          "rulesVersion": "umbra-v1"
+        },
+        "database": {
+          "file": "umbra.sqlite",
+          "environment": "UMBRA_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

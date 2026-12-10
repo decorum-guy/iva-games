@@ -248,3 +248,76 @@ describe('variant security and lifecycle', () => {
     expect(bytes.includes(Buffer.from(room.white))).toBe(false); expect(bytes.includes(Buffer.from(room.black))).toBe(false);
   });
 });
+
+describe('Veil · private scouting and durable rematch', () => {
+  it('keeps the opposing revision, saves a spent scout and preserves both seats', async () => {
+    const room = await pair('veil')
+    const before = await snapshot('veil', room.id, room.black)
+    const scout = await send('veil', room.id, room.white, { kind: 'scout', center: 28 })
+    expect(scout.response.status).toBe(200)
+    expect(scout.data.state).toMatchObject({ scout: 28, charges: 1, ply: 0 })
+    expect(await snapshot('veil', room.id, room.black)).toEqual(before)
+    await app.close(); await boot()
+    const replay = await request('veil', '/rooms/' + room.id + '/commands', scout.envelope, room.white)
+    expect((await replay.json()).ack).toEqual(scout.data.ack)
+    expect(await snapshot('veil', room.id, room.black)).toEqual(before)
+    const move = await send('veil', room.id, room.white, { kind: 'move', move: { from: 12, to: 28 } })
+    expect(move.response.status).toBe(200)
+    const otherTurn = await snapshot('veil', room.id, room.black)
+    expect(otherTurn.revision).toBe(before.revision + 1)
+    expect(otherTurn.state).toMatchObject({ scout: null, charges: 2, turn: 'black' })
+    const resigned = await send('veil', room.id, room.black, { kind: 'resign' })
+    expect(resigned.data.status).toBe('finished')
+    expect((await send('veil', room.id, room.black, { kind: 'rematch' })).data.rematch).toEqual(['black'])
+    const newGame = await send('veil', room.id, room.white, { kind: 'rematch' })
+    expect(newGame.data).toMatchObject({ side: 'white', status: 'playing', rematch: [] })
+    const newBlack = await snapshot('veil', room.id, room.black)
+    expect(newBlack.revision).toBe(resigned.data.revision + 2)
+    expect(newBlack.state).toMatchObject({ scout: null, charges: 2, turn: 'white', ply: 0 })
+  })
+})
+
+describe('Synchro · simultaneous HTTP orders', () => {
+  it('accepts both revisions concurrently, reveals a stable round and restores it from disk', async () => {
+    const room = await pair('synchro')
+    const white = await snapshot('synchro', room.id, room.white)
+    const black = await snapshot('synchro', room.id, room.black)
+    const [a, b] = await Promise.all([
+      send('synchro', room.id, room.white, { kind: 'order', mode: 'move', move: { from: 12, to: 28 } }, white.revision),
+      send('synchro', room.id, room.black, { kind: 'order', mode: 'move', move: { from: 52, to: 36 } }, black.revision),
+    ])
+    expect([a.response.status, b.response.status]).toEqual([200, 200])
+    const revealed = await snapshot('synchro', room.id, room.white)
+    expect(revealed.state).toMatchObject({ round: 1, pending: null })
+    await app.close(); await boot()
+    expect(await snapshot('synchro', room.id, room.white)).toEqual(revealed)
+  })
+})
+
+it('Paradox persists the chosen half and the original coin receipt across a server restart', async () => {
+  const room = await pair('paradox');
+  expect((await send('paradox', room.id, room.white, {kind:'split',from:12,to:20,twin:28})).response.status).toBe(200);
+  expect((await send('paradox', room.id, room.black, {kind:'move',from:51,to:35})).response.status).toBe(200);
+  const probe = await send('paradox', room.id, room.white, {kind:'move',from:28,to:35});
+  expect(probe.response.status).toBe(200);
+  expect((probe.data.state as {history:{coins:unknown[]}[]}).history.at(-1)?.coins).toHaveLength(1);
+  await app.close(); await boot();
+  expect((await snapshot('paradox', room.id, room.black)).state).toEqual(probe.data.state);
+  const replay = await (await request('paradox','/rooms/'+room.id+'/commands',probe.envelope,room.white)).json();
+  expect(replay.state).toEqual(probe.data.state); expect(replay.ack).toEqual(probe.data.ack);
+});
+
+it('Umbra restores the same layers and anchor for both seats after restart and duplicate delivery', async () => {
+  const room = await pair('umbra')
+  const shifted = await send('umbra', room.id, room.white, {kind:'shift',layer:0,from:12})
+  expect(shifted.response.status).toBe(200)
+  expect(shifted.data.state).toMatchObject({anchors:[76]})
+  await app.close(); await boot()
+  expect((await snapshot('umbra',room.id,room.black)).state).toEqual(shifted.data.state)
+  const retry=await (await request('umbra','/rooms/'+room.id+'/commands',shifted.envelope,room.white)).json()
+  expect(retry.ack).toEqual(shifted.data.ack)
+  expect((await send('umbra',room.id,room.black,{kind:'move',layer:0,from:52,to:36})).response.status).toBe(200)
+  expect((await send('umbra',room.id,room.white,{kind:'shift',layer:1,from:12})).response.status).toBe(400)
+  const step=await send('umbra',room.id,room.white,{kind:'move',layer:1,from:12,to:28})
+  expect(step.data.state).toMatchObject({anchors:[],epLayer:1})
+})

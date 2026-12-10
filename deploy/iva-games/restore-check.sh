@@ -30,7 +30,8 @@ case "$service" in
     args=(--env PUBLIC_ORIGIN=https://chess.iva-games.pro
           --env OVERDRIVE_DATABASE_PATH=/data/overdrive.sqlite --env COLOSSUS_DATABASE_PATH=/data/colossus.sqlite
           --env WILDCARD_DATABASE_PATH=/data/wildcard.sqlite --env CHORUS_DATABASE_PATH=/data/chorus.sqlite
-          --env CHIMERA_DATABASE_PATH=/data/chimera.sqlite --env SIGNAL_DATABASE_PATH=/data/signal.sqlite --env ECHO_DATABASE_PATH=/data/echo.sqlite)
+          --env CHIMERA_DATABASE_PATH=/data/chimera.sqlite --env SIGNAL_DATABASE_PATH=/data/signal.sqlite
+          --env ECHO_DATABASE_PATH=/data/echo.sqlite --env VEIL_DATABASE_PATH=/data/veil.sqlite --env SYNCHRO_DATABASE_PATH=/data/synchro.sqlite --env PARADOX_DATABASE_PATH=/data/paradox.sqlite --env UMBRA_DATABASE_PATH=/data/umbra.sqlite)
     ;;
   platform)
     # An isolated, in-container health probe. No route or mail delivery.

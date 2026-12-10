@@ -23,6 +23,10 @@ services:
       CHIMERA_DATABASE_PATH: /data/chimera.sqlite
       SIGNAL_DATABASE_PATH: /data/signal.sqlite
       ECHO_DATABASE_PATH: /data/echo.sqlite
+      VEIL_DATABASE_PATH: /data/veil.sqlite
+      SYNCHRO_DATABASE_PATH: /data/synchro.sqlite
+      PARADOX_DATABASE_PATH: /data/paradox.sqlite
+      UMBRA_DATABASE_PATH: /data/umbra.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data

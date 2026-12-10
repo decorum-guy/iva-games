@@ -4,6 +4,10 @@ import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as echo from '@chess-2/echo/core';
 import * as signal from '@chess-2/signal/core';
+import * as veil from '@chess-2/veil/core';
+import * as umbra from '@chess-2/umbra/core';
+import * as paradox from '@chess-2/paradox/core';
+import * as synchro from '@chess-2/synchro/core';
 import type { VariantAdapter } from './types';
 import { canonical } from './types';
 
@@ -100,5 +104,52 @@ export const variantAdapters: readonly VariantAdapter[] = [
     outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
     view: state => state,
     resign: (state, viewer) => signal.resign(state as signal.GameState, viewer),
+  },
+  {
+    id: 'veil', rulesVersion: 'veil-v1', create: () => veil.create(), valid: veil.valid, rematch: true,
+    turn: state => (state as veil.State).position.turn, finished: state => Boolean((state as veil.State).end),
+    legal: state => veil.actions(veil.view(state as veil.State, (state as veil.State).position.turn)),
+    accepts: (state, command) => equalCommand(veil.actions(veil.view(state as veil.State, (state as veil.State).position.turn)), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => veil.apply(state as veil.State, command as veil.Command, side),
+    view: (state, side) => veil.view(state as veil.State, side),
+    revision: (state, side, revision) => veil.revision(state as veil.State, side, revision),
+    resign: (state, side) => veil.apply(state as veil.State, { kind: 'resign' }, side),
+  },
+  {
+    id: 'synchro', rulesVersion: 'synchro-v1', create: () => synchro.create(), valid: synchro.valid, rematch: true,
+    turn: () => 'white', finished: state => Boolean((state as synchro.State).end),
+    canAct: (state, side) => synchro.canOrder(state as synchro.State, side),
+    legal: (state, side) => synchro.orders((state as synchro.State).position, side),
+    accepts: (state, command, side) => equalCommand(synchro.orders((state as synchro.State).position, side), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => synchro.apply(state as synchro.State, command as synchro.Command, side),
+    view: (state, side) => synchro.view(state as synchro.State, side),
+    revision: (state, side, revision) => synchro.revision(state as synchro.State, side, revision),
+    resign: (state, side) => synchro.apply(state as synchro.State, { kind: 'resign' }, side),
+  },
+  {
+    id: 'paradox', rulesVersion: paradox.VERSION, create: () => paradox.create(), valid: paradox.valid, rematch: true,
+    turn: state => (state as paradox.State).position.turn, finished: state => Boolean((state as paradox.State).end),
+    legal: state => paradox.orders(state as paradox.State),
+    accepts: (state, command) => equalCommand(paradox.orders(state as paradox.State), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => paradox.apply(state as paradox.State, command as paradox.Command, () => randomInt(2) === 1, side),
+    view: state => state,
+    resign: (state, side) => paradox.apply(state as paradox.State, {kind:'resign'}, () => false, side),
+  },
+  {
+    id: 'umbra', rulesVersion: umbra.VERSION, create: () => umbra.create(), valid: umbra.valid, rematch: true,
+    turn: state => (state as umbra.State).position.turn, finished: state => Boolean((state as umbra.State).end),
+    legal: state => umbra.orders(state as umbra.State),
+    accepts: (state, command) => equalCommand(umbra.orders(state as umbra.State), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => umbra.apply(state as umbra.State, command as umbra.Command, side),
+    view: state => state,
+    resign: (state, side) => umbra.apply(state as umbra.State, {kind:'resign'}, side),
   },
 ];
