@@ -330,7 +330,9 @@ test('3d network toggle paints legible solid and dashed links across both tile c
       let visible = 0, columns = 0
       for (let x = Math.ceil(left.x); x < right.x; x++) {
         let changed = 0, contrast = 1
-        for (let y = Math.round(left.y) - 5; y <= Math.round(left.y) + 5; y++) {
+        const along = (x + .5 - left.x) / (right.x - left.x)
+        const center = Math.round(left.y + along * (right.y - left.y))
+        for (let y = center - 5; y <= center + 5; y++) {
           const a = relativeLuminance(off.rows[y], x * off.channels)
           const b = relativeLuminance(on.rows[y], x * on.channels)
           const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
