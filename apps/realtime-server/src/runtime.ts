@@ -269,8 +269,8 @@ export class RealtimeRuntime {
       return;
     }
     if (previous) value.precedingTick = previous.value;
-    const traceTicks = previous?.qaTick === undefined ? qaTick :
-      qaTick === undefined ? previous.qaTick : [previous.qaTick, qaTick];
+    let traceTicks: number | readonly number[] | undefined = qaTick;
+    if (previous?.qaTick !== undefined) traceTicks = qaTick === undefined ? previous.qaTick : [previous.qaTick, qaTick];
     try {
       type Confirmation = { batchSize?: number; writer?: Record<string, unknown> } | undefined;
       const confirmation = await (traceTicks === undefined ? this.store.call<Confirmation>('commit', value)

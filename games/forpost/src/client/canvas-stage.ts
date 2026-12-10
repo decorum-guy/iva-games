@@ -2,7 +2,7 @@ import { BUILDINGS, RULES } from '../core/constants'
 import { getMap } from '../core/maps'
 import type { BuildingKind, GameEvent, MapData, Point, Rect, Team, WorldView } from '../core/types'
 import { visibleContours, type Stage, type StageOptions, type StageState } from './scene'
-import type { Settings } from './settings'
+import { fieldPixelRatio, type Settings } from './settings'
 
 const SQUASH = Math.sqrt(3) / 2
 const COLOR = { A: '#47c9e5', B: '#ffb25b', neutral: '#e5d8ac' }
@@ -35,7 +35,7 @@ export class CanvasStage implements Stage {
     this.resize = new ResizeObserver(() => this.size()); this.resize.observe(host); this.size(); this.raf = requestAnimationFrame(this.draw)
   }
   private size(): void {
-    const r = this.host.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, this.settings.quality === 'low' ? 1 : 1.75)
+    const r = this.host.getBoundingClientRect(), dpr = fieldPixelRatio(r.width, r.height, devicePixelRatio, this.settings.quality)
     this.canvas.width = Math.max(1, Math.floor(r.width * dpr)); this.canvas.height = Math.max(1, Math.floor(r.height * dpr)); this.canvas.style.width = '100%'; this.canvas.style.height = '100%'
   }
   setView(view: WorldView): void {

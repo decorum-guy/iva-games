@@ -3,6 +3,11 @@ export interface Settings {
   language: Language; master: number; effects: number; interfaceVolume: number; muted: boolean
   reducedMotion: boolean; textScale: number; assist: boolean; renderer: '3d' | '2d'; quality: 'high' | 'low'; touch: boolean
 }
+/** Preserve the panel's native density on a phone while bounding large desktop framebuffers. */
+export function fieldPixelRatio(width: number, height: number, dpr: number, quality: Settings['quality']): number {
+  const pixelBudget = quality === 'low' ? 3_000_000 : 5_000_000
+  return Math.min(dpr, Math.sqrt(pixelBudget / Math.max(1, width * height)))
+}
 export const SETTINGS_KEY = 'iva.forpost.settings.v1'
 export function loadSettings(): Settings {
   const touch = window.matchMedia('(pointer: coarse)').matches

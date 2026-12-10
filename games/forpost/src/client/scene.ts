@@ -5,7 +5,7 @@ import { animateForpostModel, applyForpostModelState, cloneForpostModel, makeFor
 import { getMap } from '../core/maps'
 import { BUILDINGS, RULES, VISION, WEAPONS } from '../core/constants'
 import type { BuildingKind, GameEvent, MapData, Point, Rect, Team, WorldView } from '../core/types'
-import type { Settings } from './settings'
+import { fieldPixelRatio, type Settings } from './settings'
 
 const COLORS = { A: '#47c9e5', B: '#ffb25b', neutral: '#ebdca8' }
 const assets = `${import.meta.env.BASE_URL}assets/forpost/`
@@ -235,7 +235,6 @@ export class ThreeStage implements Stage {
   constructor(private host: HTMLElement, settings: Settings, private options: StageOptions) {
     this.settings = settings
     this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== 'low', alpha: false, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'low' ? 1 : 1.75))
     this.renderer.setClearColor('#101c24'); this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = settings.quality !== 'low'; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.25
@@ -252,7 +251,11 @@ export class ThreeStage implements Stage {
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost)
     this.raf = requestAnimationFrame(this.frame)
   }
-  private size(): void { const r = this.host.getBoundingClientRect(); this.renderer.setSize(Math.max(1, r.width), Math.max(1, r.height), false); this.updateCamera(1) }
+  private size(): void {
+    const rect = this.host.getBoundingClientRect(), width = Math.max(1, rect.width), height = Math.max(1, rect.height)
+    this.renderer.setDrawingBufferSize(width, height, fieldPixelRatio(width, height, devicePixelRatio, this.settings.quality))
+    this.updateCamera(1)
+  }
   private model(id: string): Promise<THREE.Group> {
     const key = `${id}${this.settings.quality === 'low' ? '-low' : ''}`
     if (!this.models.has(key)) this.models.set(key, this.loader.loadAsync(`${assets}models/${key}.glb`).then(gltf => gltf.scene).catch(error => { this.options.onLoadError(key); throw error }))
@@ -676,8 +679,8 @@ export class ThreeStage implements Stage {
   }
   setSettings(settings: Settings): void {
     const qualityChanged = settings.quality !== this.settings.quality
-    this.settings = settings; this.renderer.shadowMap.enabled = settings.quality !== 'low'; this.renderer.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'low' ? 1 : 1.75))
-    if (qualityChanged && this.view) { this.mapKey = ''; this.setView(this.view) }
+    this.settings = settings; this.renderer.shadowMap.enabled = settings.quality !== 'low'
+    if (qualityChanged) { this.size(); if (this.view) { this.mapKey = ''; this.setView(this.view) } }
   }
   setState(state: StageState): void {
     const start = this.qaTiming ? performance.now() : 0

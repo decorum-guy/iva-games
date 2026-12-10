@@ -81,9 +81,24 @@ function observeView(page: Page, onView?: (view: WorldView) => void) {
 async function clickWithinOperation(locator: Locator, latest: () => WorldView | undefined): Promise<boolean> {
   const before = latest()
   if (!before || before.phase === 'operationResult' || before.phase === 'finished') return false
-  // These tactical controls only dispatch an in-place command. Its receipt and
-  // effect are checked against the separate authoritative snapshot below.
-  try { await locator.click({ timeout: 5000, noWaitAfter: true }); return true }
+  // The target may be in a scrolling inspector. Hit-test its visible center and
+  // dispatch a real mouse click, without waiting for two WebGL composited frames.
+  // The caller independently checks the authoritative command receipt or effect.
+  const deadline = Date.now() + 5000
+  try {
+    while (Date.now() < deadline) {
+      const point = await locator.evaluate(element => {
+        if (!(element instanceof HTMLButtonElement) || element.disabled || element.getAttribute('aria-disabled') === 'true') return null
+        element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+        const rect = element.getBoundingClientRect()
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+        return rect.width && rect.height && element.contains(document.elementFromPoint(x, y)) ? { x, y } : null
+      }, undefined, { timeout: Math.max(1, deadline - Date.now()) })
+      if (point) { await locator.page().mouse.click(point.x, point.y); return true }
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    throw new errors.TimeoutError(`Tactical control did not receive pointer hit testing: ${locator}`)
+  }
   catch (error) {
     const after = latest()
     // Suppress only a click timeout accompanied by the actually observed result transition.
@@ -269,9 +284,15 @@ test('actual tutorial construction, queue, power state and isolated save', async
 
 test.describe('mobile controls', () => {
   // The fixture owns teardown, preserving the original error if a test times out.
-  test.use({ viewport: { width: 390, height: 600 }, isMobile: true, hasTouch: true })
+  test.use({ viewport: { width: 390, height: 600 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
   test('touch viewport, 130 percent text, renderer fallback and rotation keep controls usable', async ({ page }) => {
     await lesson(page, 0)
+    const field = page.locator('.fp-stage')
+    const nativeField = () => field.evaluate(element => {
+      const canvas = element.querySelector('canvas'), rect = canvas?.getBoundingClientRect()
+      return !!canvas && !!rect && Math.abs(canvas.width - rect.width * devicePixelRatio) <= 1 && Math.abs(canvas.height - rect.height * devicePixelRatio) <= 1
+    })
+    await expect.poll(nativeField).toBe(true)
     await expect(page.getByRole('button', { name: 'Джойстик движения', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Меню партии', exact: true }).click()
     await page.getByRole('dialog', { name: 'Меню партии', exact: true }).getByRole('button', { name: 'Настройки', exact: true }).click()
@@ -282,6 +303,7 @@ test.describe('mobile controls', () => {
     await expect(settings).not.toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(nativeField).toBe(true)
     await expect(page.getByRole('button', { name: 'Огонь', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Меню партии', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Продолжить', exact: true })).toBeVisible()

@@ -37,7 +37,7 @@ export class StoreQueue {
       const group: (StoreRequest & { qaReceivedUs?: number })[] = [];
       let transitions = 0;
       while (i < work.length && work[i].op === 'commit') {
-        const count = (work[i].args[0] as Commit).precedingTick ? 2 : 1;
+        const count = (work[i].args[0] as Commit | undefined)?.precedingTick ? 2 : 1;
         if (transitions + count > 32) break;
         transitions += count;
         this.observeQueue?.(performance.now() - work[i].queuedAt); group.push(work[i++]);

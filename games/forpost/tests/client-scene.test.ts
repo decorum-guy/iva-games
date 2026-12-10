@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTutorialWorld, getMap, viewForPlayer } from '../src/core/index'
 import { visibleContours } from '../src/client/scene'
+import { fieldPixelRatio } from '../src/client/settings'
 
 function fixture() {
   const view = viewForPlayer(createTutorialWorld(0), 'learner')
@@ -75,5 +76,20 @@ describe('rendering contour cache preserves current permitted geometry', () => {
     view.units[0].x = 30
     const next = visibleContours(view, map)
     expect(next).not.toBe(initial); expect(next).toEqual(initial)
+  })
+})
+
+
+describe('field drawing buffer', () => {
+  it('uses the screen density at the measured laptop, Retina and phone sizes', () => {
+    expect(fieldPixelRatio(1160, 756, 1, 'high')).toBe(1)
+    expect(fieldPixelRatio(1160, 756, 2, 'high')).toBe(2)
+    expect(fieldPixelRatio(428, 625, 3, 'low')).toBe(3)
+  })
+  it('bounds large surfaces independently for each detail level', () => {
+    for (const [quality, budget] of [['low', 3_000_000], ['high', 5_000_000]] as const) {
+      const ratio = fieldPixelRatio(2560, 1440, 3, quality)
+      expect(2560 * 1440 * ratio ** 2).toBeCloseTo(budget, 3)
+    }
   })
 })
