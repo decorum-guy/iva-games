@@ -4,7 +4,7 @@ import { Workshop, bezel, cabochon, carve, turn, turned, wire, type Finish, type
 
 /** A split pomander. The two stone valves hang from the pin through the central pearl. */
 function pawn(w: Workshop) {
-  w.set(turned([[0,.008],[.18,.008],[.238,.03],[.24,.062],[.214,.081],[.152,.094],[.123,.14],[.137,.183],[0,.184]]))
+  w.set(turned([[0,0],[.18,0],[.238,.03],[.24,.062],[.214,.081],[.152,.094],[.123,.14],[.137,.183],[0,.184]]))
   w.set(bezel(.219,.012),'gold',0,.073)
   for (const hand of [-1,1]) {
     const valve: Section[] = [
@@ -23,7 +23,7 @@ function pawn(w: Workshop) {
 
 /** Janus horses. Each neck, cheek, muzzle and ear is carved all around. */
 function knight(w: Workshop) {
-  w.set(turned([[0,.008],[.215,.008],[.284,.032],[.285,.067],[.26,.091],[.195,.109],[.175,.146],[0,.154]],32).scale(1,1,.84))
+  w.set(turned([[0,0],[.215,0],[.284,.032],[.285,.067],[.26,.091],[.195,.109],[.175,.146],[0,.154]],32).scale(1,1,.84))
   w.set(bezel(.263,.014).scale(1,1,.84),'gold',0,.083)
   for (const hand of [-1,1]) {
     const yaw = hand > 0 ? .30 : Math.PI + .30
@@ -73,7 +73,7 @@ function knight(w: Workshop) {
 
 /** The mitre is two curved, deep-cut leaves held by a pierced jeweller's collar. */
 function bishop(w: Workshop) {
-  w.set(turned([[0,.007],[.212,.007],[.267,.032],[.263,.073],[.218,.099],[.172,.12],
+  w.set(turned([[0,0],[.212,0],[.267,.032],[.263,.073],[.218,.099],[.172,.12],
     [.149,.177],[.12,.269],[.126,.323],[.183,.357],[.178,.392],[0,.401]],36))
   w.set(bezel(.246,.014),'gold',0,.078)
   w.set(bezel(.174,.019),'gold',0,.372)
@@ -99,7 +99,7 @@ function bishop(w: Workshop) {
 
 /** A bridge carried by twin watchtowers, with an open passage below the keystone. */
 function rook(w: Workshop) {
-  w.set(turned([[0,.008],[.29,.008],[.367,.035],[.364,.081],[.328,.105],[0,.11]],8)
+  w.set(turned([[0,0],[.29,0],[.367,.035],[.364,.081],[.328,.105],[0,.11]],8)
     .rotateY(Math.PI/8).scale(1,.98,.79))
   for (const hand of [-1,1]) {
     const x = hand*.218
@@ -131,7 +131,7 @@ function rook(w: Workshop) {
 
 /** Interlaced crown. Its open bays and their two crossing borders run around the bowl. */
 function queen(w: Workshop) {
-  w.set(turned([[0,.009],[.209,.009],[.268,.031],[.27,.067],[.238,.091],[.179,.11],
+  w.set(turned([[0,0],[.209,0],[.268,.031],[.27,.067],[.238,.091],[.179,.11],
     [.15,.151],[.117,.22],[.116,.287],[.147,.324],[.183,.339],[.184,.367],[.134,.397],[0,.402]],40))
   w.set(bezel(.248,.013),'gold',0,.083)
   w.set(bezel(.173,.017),'gold',0,.363)
@@ -164,7 +164,7 @@ function queen(w: Workshop) {
 
 /** Two actual signet rings, skewed through each other's openings, support the royal seal. */
 function king(w: Workshop) {
-  w.set(turned([[0,.008],[.244,.008],[.312,.04],[.309,.087],[.262,.11],[.205,.131],
+  w.set(turned([[0,0],[.244,0],[.312,.04],[.309,.087],[.262,.11],[.205,.131],
     [.174,.169],[.156,.219],[.173,.251],[.168,.279],[0,.28]],8).rotateY(Math.PI/8))
   w.set(bezel(.284,.014),'gold',0,.087)
   for (const hand of [-1,1]) {
