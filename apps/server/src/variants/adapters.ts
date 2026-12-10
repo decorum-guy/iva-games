@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
+import * as echo from '@chess-2/echo/core';
 import * as signal from '@chess-2/signal/core';
 import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
@@ -63,6 +64,19 @@ function openBoardAdapter<State extends { position: { turn: Side }; end: unknown
 
 /** Thin adapters only: all movement and outcome decisions remain in the game's rules core. */
 export const variantAdapters: readonly VariantAdapter[] = [
+  {
+    id: 'echo', rulesVersion: echo.version, create: () => echo.start(), valid: echo.valid,
+    turn: state => (state as echo.State).pos.turn, finished: state => Boolean((state as echo.State).result),
+    legal: state => echo.actions(state as echo.State),
+    accepts: (state, command) => equalCommand(echo.actions(state as echo.State), command)
+      || equalCommand([{ kind: 'offerDraw' }, { kind: 'acceptDraw' }], command),
+    apply: (state, command, viewer) => canonical(command) === canonical({ kind: 'offerDraw' }) ? echo.offerDraw(state as echo.State, viewer)
+      : canonical(command) === canonical({ kind: 'acceptDraw' }) ? echo.acceptDraw(state as echo.State, viewer)
+      : echo.apply(state as echo.State, command as echo.Action),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offerDraw' }, { kind: 'acceptDraw' }], command),
+    view: state => state,
+    resign: (state, viewer) => echo.resign(state as echo.State, viewer),
+  },
   {
     id: 'wildcard', rulesVersion: 'wildcard-v1', create: createPrivateWildcard, valid: wildcard.validateState,
     turn: state => (state as wildcard.GameState).side, finished: state => Boolean((state as wildcard.GameState).outcome),
