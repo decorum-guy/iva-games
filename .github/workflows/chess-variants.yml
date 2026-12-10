@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -50,7 +50,7 @@ jobs:
       # Screenshots and traces remain local; no QA artifacts are uploaded.
 
   legacy-targets:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -76,7 +76,7 @@ jobs:
           visibility.spec.ts --project ${{ matrix.project }} --project ${{ matrix.mobile-project }} --workers=1
 
   online:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -116,7 +116,7 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/borrowed-strike
 
   market-seam-impostor:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6

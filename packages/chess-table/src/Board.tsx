@@ -1,5 +1,5 @@
 import { chessArtUrl } from './art-url'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
 import type { BoardArt, Palette, SculptureFactory } from './theme'
@@ -29,7 +29,8 @@ export type BoardProps = {
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
-  const { cells, ru, flipped, three, onPick, marked, accent, danger, targets, selected } = props
+  const { cells, ru, flipped, three, onPick, targets } = props
+  const stage = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<number>()
   const order = Array.from({ length: 64 }, (_, i) => flipped ? i ^ 7 : i ^ 56)
   function label(at: number) {
@@ -54,54 +55,64 @@ export function Board(props: BoardProps) {
       onPick(initial)
     }
   }
-  const flatPoint = (at: number) => [flipped ? 7.5 - file(at) : .5 + file(at), flipped ? .5 + rank(at) : 7.5 - rank(at)]
-  const linkPath = props.link ? 'M' + flatPoint(props.link.from).join(' ') + 'L' + flatPoint(props.link.to).join(' ') : ''
-  return <div className={'ct-stage' + (three ? ' ct-spatial' : '')} role="group" tabIndex={0}
+  const flat = <FlatBoard {...props} order={order} focus={focus} label={label} onPick={at => {
+    if (three) stage.current?.focus({ preventScroll: true })
+    setFocus(undefined)
+    onPick(at)
+  }} />
+  return <div ref={stage} className={'ct-stage' + (three ? ' ct-spatial' : '')} role="group" tabIndex={0}
     aria-label={ru ? 'Шахматная доска' : 'Chessboard'} onKeyDown={keyboard}
     onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) setFocus(order[56]) }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(undefined) }}>
     {three
-      ? <Suspense fallback={<div className="ct-loading">{ru ? 'Расставляем фигуры…' : 'Setting the pieces…'}</div>}>
+      ? <Suspense fallback={flat}>
         <Spatial {...props} focus={focus} />
       </Suspense>
-      : <div className="ct-flat">
-        <div className="ct-files">{order.slice(0, 8).map(at => <span key={at}>{name(at)[0]}</span>)}</div>
-        <div className="ct-ranks">{order.filter((_, n) => n % 8 === 0).map(at => <span key={at}>{rank(at) + 1}</span>)}</div>
-        <div className="ct-grid">
-          {props.links?.length ? <svg className="ct-links" viewBox="0 0 8 8" aria-hidden="true">
-            {props.links.map(([a,b]) => {
-              const i=order.indexOf(a), j=order.indexOf(b)
-              const x=i%8+.5, y=Math.floor(i/8)+.5
-              const dx=j%8+.5-x, dy=Math.floor(j/8)+.5-y, unit=Math.hypot(dx,dy)
-              if(!unit)return null
-              const points={x1:x+.30*dx/unit,y1:y+.30*dy/unit,x2:x+dx-.30*dx/unit,y2:y+dy-.30*dy/unit}
-              return <g key={a+'-'+b}><line {...points} stroke="#282637" strokeWidth=".095"/><line {...points} stroke="var(--ct-signal)" strokeWidth=".052"/></g>
-            })}
-          </svg> : null}
-          {order.map(at => {
-            const cell = cells[at]
-            return <button type="button" className={[
-              'ct-cell', (file(at) + rank(at)) % 2 ? 'ct-light' : 'ct-dark', cell.hidden ? 'ct-fog' : '',
-              selected === at ? 'ct-selected' : '', focus === at ? 'ct-focus' : '',
-              marked?.includes(at) ? 'ct-marked' : '', accent?.includes(at) ? 'ct-accent' : '',
-              danger?.includes(at) ? 'ct-danger' : '', cell.fragment ? 'ct-fragment' : '',
-              cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
-            ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
-              onClick={() => { setFocus(undefined); onPick(at) }}>
-              {cell.piece ? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
-              {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}
-              {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
-              {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
-              {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
-            </button>
-          })}
-          {props.link && <svg aria-hidden="true" viewBox="0 0 8 8" preserveAspectRatio="none"
-            style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}>
-            <path d={linkPath} fill="none" stroke={props.palette.frame} strokeWidth=".085" />
-            <path d={linkPath} fill="none" stroke={props.palette.signal} strokeWidth=".045" strokeDasharray=".16 .075" />
-          </svg>}
-        </div>
-      </div>}
+      : flat}
     {focus !== undefined && <span className="ct-sr" aria-live="polite">{label(focus)}</span>}
+  </div>
+}
+
+function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(at: number): string }) {
+  const { cells, order, flipped, focus, selected, marked, accent, danger, targets, label, onPick } = props
+  const flatPoint = (at: number) => [flipped ? 7.5 - file(at) : .5 + file(at), flipped ? .5 + rank(at) : 7.5 - rank(at)]
+  const linkPath = props.link ? 'M' + flatPoint(props.link.from).join(' ') + 'L' + flatPoint(props.link.to).join(' ') : ''
+  return <div className="ct-flat">
+    <div className="ct-files">{order.slice(0, 8).map(at => <span key={at}>{name(at)[0]}</span>)}</div>
+    <div className="ct-ranks">{order.filter((_, n) => n % 8 === 0).map(at => <span key={at}>{rank(at) + 1}</span>)}</div>
+    <div className="ct-grid">
+      {props.links?.length ? <svg className="ct-links" viewBox="0 0 8 8" aria-hidden="true">
+        {props.links.map(([a,b]) => {
+          const i=order.indexOf(a), j=order.indexOf(b)
+          const x=i%8+.5, y=Math.floor(i/8)+.5
+          const dx=j%8+.5-x, dy=Math.floor(j/8)+.5-y, unit=Math.hypot(dx,dy)
+          if(!unit)return null
+          const points={x1:x+.30*dx/unit,y1:y+.30*dy/unit,x2:x+dx-.30*dx/unit,y2:y+dy-.30*dy/unit}
+          return <g key={a+'-'+b}><line {...points} stroke="#282637" strokeWidth=".095"/><line {...points} stroke="var(--ct-signal)" strokeWidth=".052"/></g>
+        })}
+      </svg> : null}
+      {order.map(at => {
+        const cell = cells[at]
+        return <button type="button" className={[
+          'ct-cell', (file(at) + rank(at)) % 2 ? 'ct-light' : 'ct-dark', cell.hidden ? 'ct-fog' : '',
+          selected === at ? 'ct-selected' : '', focus === at ? 'ct-focus' : '',
+          marked?.includes(at) ? 'ct-marked' : '', accent?.includes(at) ? 'ct-accent' : '',
+          danger?.includes(at) ? 'ct-danger' : '', cell.fragment ? 'ct-fragment' : '',
+          cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
+        ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
+          onClick={() => onPick(at)}>
+          {cell.piece ? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
+          {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}
+          {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
+          {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
+          {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
+        </button>
+      })}
+      {props.link && <svg aria-hidden="true" viewBox="0 0 8 8" preserveAspectRatio="none"
+        style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}>
+        <path d={linkPath} fill="none" stroke={props.palette.frame} strokeWidth=".085" />
+        <path d={linkPath} fill="none" stroke={props.palette.signal} strokeWidth=".045" strokeDasharray=".16 .075" />
+      </svg>}
+    </div>
   </div>
 }
