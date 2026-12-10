@@ -1,0 +1,29 @@
+{
+  "name": "@iva-games/chess-match",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./rules": "./src/rules.ts",
+    "./engine": "./src/engine.ts",
+    "./client": "./src/App.tsx",
+    "./themes": "./src/themes.ts",
+    "./lessons": "./src/lessons.ts",
+    "./art/chorus.webp": "./art/portraits/chorus.webp",
+    "./art/market.webp": "./art/portraits/market.webp",
+    "./art/two-faced.webp": "./art/portraits/two-faced.webp",
+    "./art/doubles.webp": "./art/portraits/doubles.webp",
+    "./art/borrowed-strike.webp": "./art/portraits/borrowed-strike.webp",
+    "./art/seam.webp": "./art/portraits/seam.webp",
+    "./art/impostor.webp": "./art/portraits/impostor.webp",
+    "./art/veil.webp": "./art/portraits/veil.webp",
+    "./art/synchro.webp": "./art/portraits/synchro.webp",
+    "./art/paradox.webp": "./art/portraits/paradox.webp",
+    "./art/umbra.webp": "./art/portraits/umbra.webp"
+  },
+  "dependencies": {
+    "@chess-2/engine-sdk": "1.0.0",
+    "@iva-games/chess-table": "1.0.0",
+    "react": "^19.3.1"
+  }
+}

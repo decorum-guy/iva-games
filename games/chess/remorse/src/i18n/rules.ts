@@ -37,6 +37,27 @@ export const quickRules = {
   },
 } satisfies Record<string, Copy>;
 
+export const openingGuide: readonly RuleSection[] = [
+  {
+    id: 'turn',
+    title: { ru: 'Твой ход', en: 'Your turn' },
+    body: [{
+      ru: 'Выбери свою фигуру и клетку назначения. Ладья ходит по прямой, слон по диагонали, ферзь в обоих направлениях. Им нужен свободный путь. Конь прыгает буквой Г, король ходит на соседнюю безопасную клетку. Пешка идёт вперёд и берёт наискосок.',
+      en: 'Select a piece and a destination. Rooks move along ranks and files, bishops along diagonals, and queens in either direction. They need a clear path. Knights jump in an L. A king steps to a safe neighboring square. Pawns move forward and capture diagonally.',
+    }, {
+      ru: 'Белые начинают. После твоего хода отвечает соперник. Если под ударом твой король, выбери ход, который его спасает. Слон здесь служит лекарем и никогда не берёт.',
+      en: 'White plays first. After your move it is your opponent’s turn. If your king is under attack, choose a move that keeps it safe. In this game the bishop is a healer and can never capture.',
+    }],
+  }, {
+    id: 'first-capture-example',
+    title: { ru: 'Что может случиться после взятия', en: 'What can happen after a capture' },
+    body: [{
+      ru: 'Представь, что ладья впервые берёт обычную пешку и выпадает 2. Пешка снята, а ладья чувствует вину. На следующем ходу ладья ещё может перекрыть линию перед своим королём, но взять следующую пешку уже не сможет. Подведи к ней своего короля, чтобы вылечить её сразу.',
+      en: 'Suppose your rook takes an ordinary pawn on its first capture and rolls a 2. The pawn leaves the board and the rook feels guilty. Next turn the rook can still block a line in front of your king, but it cannot take another pawn. Bring your king next to it to heal it immediately.',
+    }],
+  },
+];
+
 export const reactionRules: readonly {
   readonly faces: readonly DieFace[];
   readonly reaction: Exclude<CaptureReaction, 'unassigned'>;
@@ -124,8 +145,8 @@ export const sourceRules: readonly RuleSection[] = [
       ru: 'Вражеский слон вызывает стыд. За каждый полный цикл соседства состояние ухудшается на один этап: вина → опустошение → обращение в другую армию. Если фигура уже испытывает вину или опустошение, отсчёт начинается с её текущего состояния. Стыд не меняет запомненную реакцию на взятия.',
       en: 'An enemy bishop causes shame. Each full cycle of contact advances one stage: guilt → devastation → conversion to the other side. A piece that is already guilty or devastated starts from its current state. Shame does not change its remembered capture reaction.',
     }, {
-      ru: 'Свой слон сразу блокирует стыд от чужого; само исцеление занимает цикл. Слон не лечит себя. Вина и опустошение не отключают его влияние на соседей.',
-      en: 'A friendly bishop blocks enemy shame immediately; healing still takes a cycle. It cannot heal itself. Guilt and devastation do not switch off its influence on neighbors.',
+      ru: 'Одного своего слона рядом достаточно для защиты от любого числа чужих. Стыд прекращается сразу, исцеление занимает цикл. Несколько слонов не ускоряют отсчёт. Даже опустошённый слон влияет на соседей, но себя не лечит.',
+      en: 'One adjacent friendly bishop protects against any number of enemy bishops. Shame stops immediately and healing takes a cycle. Extra bishops do not speed the countdown. Even a devastated bishop influences its neighbors, but it cannot heal itself.',
     }, {
       ru: 'При обращении фигура остаётся на клетке и переходит на сторону слона. Она теряет прежнее состояние, запомненную реакцию и счётчик взятий. Для следующих взятий снова действуют правила первого взятия; конь снова пропускает первый бросок.',
       en: 'Conversion leaves the piece on its square and changes it to the bishop’s side. Its old state, remembered reaction, and capture count are cleared. The first-capture rules apply again, so a knight skips its first roll again.',

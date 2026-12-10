@@ -1,6 +1,8 @@
 // All odds are integer percentages. Times count completed rounds, excluding setup.
 export const newsCatalogVersion = 'district-news@1';
 export type NewsPreset = 'easy' | 'medium' | 'hard' | 'very-hard';
+export const NEWS_EFFECTS = ['all', 'bonuses', 'setbacks', 'off'] as const;
+export type NewsEffects = typeof NEWS_EFFECTS[number];
 export type NewsResource = 'wood' | 'brick' | 'grain' | 'wool' | 'ore';
 export type NewsGroup = 'good' | 'setback' | 'hazard';
 export type NewsStage = 'forecast' | 'update' | 'confirmed' | 'applied' | 'success' | 'cancelled';

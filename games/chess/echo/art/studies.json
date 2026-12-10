@@ -1,0 +1,48 @@
+{
+  "workshop": {
+    "builder": "refine.py",
+    "front": "01-master-front.png"
+  },
+  "front": "01-master-front.png",
+  "side": "02-side-and-high.png",
+  "high": "02-side-and-high.png",
+  "side_band": [
+    0,
+    0.484
+  ],
+  "high_band": [
+    0.487,
+    1
+  ],
+  "king_height": 1.39,
+  "elevation": 31,
+  "backdrop": "#766d59",
+  "resolution": 180,
+  "sculpts": {
+    "pawn": {
+      "power": 2.45,
+      "relief": 0.29
+    },
+    "knight": {
+      "power": 2.6,
+      "relief": 0.33
+    },
+    "bishop": {
+      "power": 3.3,
+      "relief": 0.22
+    },
+    "rook": {
+      "power": 6.9,
+      "relief": 0.26
+    },
+    "queen": {
+      "power": 2.75,
+      "relief": 0.22,
+      "preserve_profiles": true
+    },
+    "king": {
+      "power": 2.6,
+      "relief": 0.25
+    }
+  }
+}

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { bossCells, squareName, BOSSES } from '../core';
+import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
 import { battleFeedback } from './battleFeedback';
-import { nextBoardSquare, squareLabel } from './boardHelpers';
+import { boardMarker, bossThreatAt, nextBoardSquare, shadowSources, squareLabel } from './boardHelpers';
 import type { BoardProps } from './boardHelpers';
+import { ShadowIcon } from './ShadowIcon';
+import { useShadowMisses } from './useShadowMisses';
 import './board.css';
 
 export type { BoardProps } from './boardHelpers';
@@ -16,6 +18,7 @@ export function Board2D(p: BoardProps) {
   const grid = useRef<HTMLDivElement>(null);
   const previous = useRef(p.state);
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
+  const wave = useShadowMisses(feedback, !!p.reducedMotion);
   const lastPositions = useRef(new Map(p.state.units.map(u => [u.id, u.square ?? u.startSquare])));
   const body = bossCells(p.state.boss);
   const definition = BOSSES[p.state.boss.id];
@@ -27,14 +30,18 @@ export function Board2D(p: BoardProps) {
     const element = host.current;
     if (!element) return;
     const measure = () => {
-      const bounds = element.getBoundingClientRect();
-      setSize(Math.max(0, Math.floor(Math.min(bounds.width - 34, bounds.height - 30))));
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      setSize(Math.max(0, Math.floor(Math.min(width, height))));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const eclipseCells = p.state.events.find(e => e.type === 'eclipse')?.cells;
   const bossStyle: CSSProperties = {
     left: `${(p.state.boss.anchor % 8) * 12.5}%`,
     top: `${(8 - Math.floor(p.state.boss.anchor / 8) - definition.height) * 12.5}%`,
@@ -48,8 +55,9 @@ export function Board2D(p: BoardProps) {
             const sq = (7 - row) * 8 + file;
             const unit = p.state.units.find(u => u.square === sq);
             const target = p.targets.includes(sq), attack = p.attackTargets.includes(sq);
-            const threat = p.preview?.threatenedCells.includes(sq), fire = p.state.fire.includes(sq);
+            const threat = bossThreatAt(p, sq), fire = p.state.fire.includes(sq);
             return <button type="button" role="gridcell" key={sq} data-square={squareName(sq)} aria-colindex={file + 1}
+              data-shadow-pawn={p.state.shadowPawns?.includes(sq) || undefined} data-shadow-threat={shadowSources(p.state, sq).length > 0 || undefined}
               aria-label={squareLabel(p, sq)} aria-selected={unit?.id === p.selected} tabIndex={focus === sq ? 0 : -1}
               className={['square', (7 - row + file) % 2 ? 'light' : 'dark', target ? 'legal' : '', attack ? 'attack-target' : '', threat ? 'threat' : '', fire ? 'burning' : '', unit?.id === p.selected ? 'unit-selected' : '', body.includes(sq) ? 'boss-square' : '', p.guideSquares?.includes(sq) ? 'guide-square' : ''].join(' ')}
               onFocus={() => setFocus(sq)} onClick={() => !p.disabled && p.onSquare(sq)}
@@ -61,12 +69,20 @@ export function Board2D(p: BoardProps) {
                 }
               }}>
               {(threat || fire) && <span className="threat-pattern" aria-hidden="true"/>}
+              {eclipseCells?.includes(sq) && <span className="eclipse-afterimage" aria-hidden="true"/>}
+              {p.state.shadowPawns?.includes(sq) && <span className="flat-shadow-pawn" aria-hidden="true"><ShadowIcon/></span>}
               {fire && <span className="flat-fire" aria-hidden="true">♨</span>}
-              {target && !unit && <span className="legal-dot" aria-hidden="true"/>}
-              {attack && <span className="attack-mark" aria-hidden="true"/>}
             </button>;
           })}
         </div>)}
+        {Boolean(p.state.shadowPawns?.length) && <svg className="shadow-arrows" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
+          {p.state.shadowPawns!.flatMap(square => shadowThreats(square).map(target => {
+            const right = target % 8 > square % 8;
+            return <path key={square + '-' + target} data-shadow-arrow={squareName(square) + '-' + squareName(target)}
+              transform={`translate(${(square % 8 + .5) * 100} ${(7.5 - Math.floor(square / 8)) * 100}) rotate(${right ? -45 : 45})`}
+              d="M-3.5 26H3.5V76H14L0 98L-14 76H-3.5Z"/>;
+          }))}
+        </svg>}
         <div className={`flat-boss-footprint ${p.state.intent.rest ? 'resting' : ''} ${p.state.boss.armor === 0 ? 'unarmoured' : ''} ${p.state.boss.hp <= 0 ? 'defeated' : ''}`} style={bossStyle} aria-hidden="true" data-boss={p.state.boss.id}>
           <span className="boss-ground-seal"/>
           <BossIcon id={p.state.boss.id} className="flat-boss" stretch/>
@@ -79,12 +95,33 @@ export function Board2D(p: BoardProps) {
             return <div key={unit.id} className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
               <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
                 <PieceIcon kind={unit.type}/>
-                <span className="unit-health"><b>{unit.hp}</b>{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
+                <span className="unit-health"><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
                 {unit.activated && <span className="activated-dot">✓</span>}
                 {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}
                 {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}
               </span>
             </div>;
+          })}
+        </div>
+        {wave?.shadowMisses.map(({from, to}) => <div key={wave.key + '-' + from} className="shadow-flight" aria-hidden="true"
+          data-shadow-flight={squareName(from) + '-' + squareName(to)} style={{
+            left: (from % 8) * 12.5 + '%', top: (7 - Math.floor(from / 8)) * 12.5 + '%',
+            '--flight-x': (to % 8 - from % 8) * 100 + '%',
+          } as CSSProperties}>
+          <div className="shadow-flight-arc"><ShadowIcon/><i className="shadow-cinders"/></div>
+        </div>)}
+        <div className="board-marker-layer" aria-hidden="true">
+          {Array.from({ length: 64 }, (_, square) => {
+            const marker = boardMarker(p, square);
+            return marker && <span key={square} className={`board-marker marker-${marker}`} data-marker={marker} data-marker-square={squareName(square)} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
+              <svg viewBox="0 0 100 100">
+                {marker === 'move' ? <><circle className="marker-outer" cx="50" cy="50" r="19"/><circle className="marker-inner" cx="50" cy="50" r="13"/></> : <>
+                  <path className="marker-shadow" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
+                  <path className="marker-line" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
+                  {marker === 'attack' && <path className="marker-attack-notch" d="M38 8L50 20L62 8 M38 92L50 80L62 92"/>}
+                </>}
+              </svg>
+            </span>;
           })}
         </div>
       </div>

@@ -40,7 +40,7 @@ describe('Telegram accounts and the private bot menu', () => {
   });
 
   async function call(path: string, body?: unknown, headers: Record<string, string> = {}) {
-    return new Promise<{ status: number; cookie?: string; body: ReturnType<typeof JSON.parse> }>((resolve, reject) => {
+    return new Promise<{ status: number; cookie?: string; cookies?: string[]; body: ReturnType<typeof JSON.parse> }>((resolve, reject) => {
       const req = httpRequest(base + path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { host: 'games.example.test', origin: ORIGIN, 'content-type': 'application/json', ...headers },
@@ -48,6 +48,7 @@ describe('Telegram accounts and the private bot menu', () => {
         const chunks: Buffer[] = [];
         res.on('data', chunk => chunks.push(Buffer.from(chunk)));
         res.on('end', () => resolve({ status: res.statusCode!, cookie: res.headers['set-cookie']?.[0]?.split(';')[0],
+          cookies: res.headers['set-cookie']?.map(value => value.split(';')[0]),
           body: JSON.parse(Buffer.concat(chunks).toString()) }));
         res.on('error', reject);
       });
@@ -59,16 +60,21 @@ describe('Telegram accounts and the private bot menu', () => {
   async function browser() {
     let cookie = '';
     let csrf = '';
+    const jar = new Map<string, string>();
+    const updateCookies = (cookies?: string[]) => {
+      for (const value of cookies ?? []) jar.set(value.split('=')[0], value);
+      cookie = [...jar.values()].join('; ');
+    };
     return {
       async session() {
         const response = await call('/api/platform/v1/session', undefined, { cookie });
-        if (response.cookie) cookie = response.cookie;
+        updateCookies(response.cookies);
         csrf = response.body.csrfToken;
         return response.body;
       },
       async post(path: string, body: unknown) {
         const response = await call('/api/platform/v1' + path, body, { 'x-csrf-token': csrf, cookie });
-        if (response.cookie) cookie = response.cookie;
+        updateCookies(response.cookies);
         return response;
       },
       async get(path: string) {
@@ -101,18 +107,62 @@ describe('Telegram accounts and the private bot menu', () => {
     update_id: ++update, callback_query: { id: String(update), data, from: { id, is_bot: false, language_code: 'en' },
       message: { chat: { id, type: 'private' }, from: { id: Number(BOT.botId), is_bot: true } } },
   });
+  function returnToken(reply: { reply_markup: { inline_keyboard: Array<Array<{ url?: string }>> } }): string {
+    const url = new URL(reply.reply_markup.inline_keyboard[0][0].url!);
+    expect(url.origin + url.pathname + url.search).toBe(ORIGIN + '/login');
+    const token = new URLSearchParams(url.hash.slice(1)).get('telegram');
+    expect(token).toMatch(/^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/);
+    return token!;
+  }
   type Browser = Awaited<ReturnType<typeof browser>>;
-  async function challenge(client: Browser, id: number) {
+  async function challenge(client: Browser, id: number, locale = 'en') {
     await client.session();
-    const issued = await client.post('/auth/telegram/start', { locale: 'en' });
+    const issued = await client.post('/auth/telegram/start', { locale });
     expect(issued.status).toBe(201);
     const payload = new URL(issued.body.deepLink).searchParams.get('start');
     const sender = command(id, `/start ${payload}`);
     const response = await webhook(sender);
-    expect(response.body).toMatchObject({ method: 'sendMessage', chat_id: String(id), protect_content: true });
-    const code = /code: ([A-Z2-7]{8})/.exec(response.body.text)![1];
-    return { attemptId: issued.body.attemptId as string, code, sender };
+    expect(response.body).toMatchObject({ method: 'sendMessage', chat_id: String(id) });
+    const code = /(?:code|Iva Games): ([A-Z2-7]{8})/.exec(response.body.text)![1];
+    expect(response.body.protect_content).not.toBe(true);
+    expect(response.body.entities).toEqual([{ type: 'code', offset: response.body.text.indexOf(code), length: code.length }]);
+    expect(response.body.reply_markup.inline_keyboard).toEqual([
+      [{ text: locale === 'en' ? 'Sign in on the website' : 'Войти на сайт', url: expect.any(String) }],
+      [{ text: locale === 'en' ? 'Copy code' : 'Скопировать код', copy_text: { text: code } }],
+    ]);
+    return { attemptId: issued.body.attemptId as string, code, sender, token: returnToken(response.body) };
   }
+
+  it('formats the Russian login code as copyable text with a native copy button', async () => {
+    const client = await browser();
+    const { attemptId, code } = await challenge(client, 72000, 'ru');
+    expect((await client.post('/auth/telegram/finish', { attemptId, code })).body).toEqual({ profileRequired: true });
+  });
+
+  it('sends repeat login codes to the remembered chat and offers a fallback on delivery failure', async () => {
+    const { user } = await register(72030, 'remembered');
+    expect(platform.db.prepare('SELECT chat_id FROM telegram_auth_chats WHERE bot_id=? AND telegram_user_id=?')
+      .get(BOT.botId, '72030')).toEqual({ chat_id: '72030' });
+    const messages: Array<{ chatId: string; text: string; copyCode?: { value: string }; button?: { text: string; url: string } }> = [];
+    const transport = { async sendMessage(message: typeof messages[number]) {
+      messages.push(message);
+      return { outcome: 'accepted' as const, messageId: '1' };
+    } };
+    const auth = new TelegramAuth(platform, BOT, () => now, transport);
+    const device = auth.rememberDevice(user.playerId, undefined)!;
+    const session = platform.createSession(null).session;
+    const sent = await auth.start(session, 'ru', device);
+    expect(sent.delivery).toBe('sent');
+    expect(messages[0].chatId).toBe('72030');
+    expect(messages[0].button).toMatchObject({ text: 'Войти на сайт', url: expect.stringMatching(/^https:\/\/games\.example\.test\/login#telegram=/) });
+    expect(auth.finish(session, { attemptId: sent.attemptId, code: messages[0].copyCode!.value })).toMatchObject({ user: { playerId: user.playerId } });
+    const failed = new TelegramAuth(platform, BOT, () => now, { sendMessage: async () => { throw new Error('blocked'); } });
+    expect((await failed.start(platform.createSession(null).session, 'ru', device)).delivery).toBe('failed');
+    const alternate = platform.createSession(null).session;
+    expect((await auth.start(alternate, 'ru', device, true)).delivery).toBe('open_bot');
+    expect((await auth.start(alternate, 'ru', device)).delivery).toBe('open_bot');
+    expect(messages).toHaveLength(1);
+  });
 
   async function register(id: number, handle: string) {
     const client = await browser();
@@ -143,6 +193,54 @@ describe('Telegram accounts and the private bot menu', () => {
     expect(platform.db.prepare('SELECT count(*) AS n FROM players').get()).toEqual({ n: 1 });
   });
 
+  it('lets a private bot start register and sign in from a fresh browser without requesting a code on the site', async () => {
+    expect((await webhook(command(72040, '/start', { chat: { id: 72040, type: 'group' } }))).body).toEqual({ ok: true });
+    expect((await webhook(command(72040, '/start', { forward_origin: {} }))).body).toEqual({ ok: true });
+    expect((await webhook(command(72040, '/start@some_other_bot'))).body).toEqual({ ok: true });
+    const update = command(72040, '/start');
+    const response = (await webhook(update)).body;
+    expect(response.text).toMatch(/Iva Games code: [A-Z2-7]{8}/);
+    const token = returnToken(response);
+    expect(returnToken((await webhook(update)).body)).toBe(token);
+    expect(JSON.stringify(platform.db.prepare('SELECT * FROM telegram_auth_attempts').all())).not.toContain(token.split('.')[1]);
+    const client = await browser();
+    expect((await client.session()).user).toBeNull();
+    expect((await client.post('/auth/telegram/return', { token })).body).toEqual({ profileRequired: true });
+    const result = await client.post('/auth/telegram/return', { token, handle: 'bot_start', displayName: 'Player' });
+    expect(result.body.user).toMatchObject({ handle: 'bot_start', telegramVerified: true });
+    expect(result.cookies).toHaveLength(2);
+    expect((await client.session()).user.playerId).toBe(result.body.user.playerId);
+    const second = await browser();
+    await second.session();
+    expect((await second.post('/auth/telegram/return', { token })).body.error.code).toBe('TELEGRAM_RETURN_EXPIRED');
+    expect((await webhook(update)).body).toEqual({ ok: true });
+  });
+
+  it('checks one-time return proofs and lets a valid link or the original browser code complete the attempt only once', async () => {
+    const { user, client: signedIn } = await register(72041, 'returning');
+    now += 11_000;
+    const owner = await browser();
+    const issued = await challenge(owner, 72041);
+    const receiver = await browser();
+    await receiver.session();
+    const invalid = issued.token.slice(0, -1) + (issued.token.endsWith('A') ? 'B' : 'A');
+    expect((await receiver.post('/auth/telegram/return', { token: invalid })).body.error.code).toBe('TELEGRAM_RETURN_EXPIRED');
+    expect((await signedIn.post('/auth/telegram/return', { token: issued.token })).body.error.code).toBe('AUTH_ALREADY_SIGNED_IN');
+    expect((await signedIn.session()).user.playerId).toBe(user.playerId);
+    const outcomes = await Promise.all([
+      receiver.post('/auth/telegram/return', { token: issued.token }),
+      owner.post('/auth/telegram/finish', { attemptId: issued.attemptId, code: issued.code }),
+    ]);
+    expect(outcomes.map(result => result.status).sort()).toEqual([200, 400]);
+    expect(outcomes.find(result => result.status === 200)!.body.user.playerId).toBe(user.playerId);
+    now += 11_000;
+    const old = returnToken((await webhook(command(72041, '/start'))).body);
+    now += 10 * 60_000;
+    const guest = await browser();
+    await guest.session();
+    expect((await guest.post('/auth/telegram/return', { token: old })).body.error.code).toBe('TELEGRAM_RETURN_EXPIRED');
+  });
+
   it('rejects forwarded and group starts, another browser, and brute-force and expired codes', async () => {
     const owner = await browser();
     await owner.session();
@@ -168,13 +266,13 @@ describe('Telegram accounts and the private bot menu', () => {
   });
 
   it('shares profiles, avatars, search, incoming requests and decisions across the portal and bot', async () => {
-    expect((await webhook(command(72021, '/start'))).body.reply_markup.inline_keyboard).toEqual([[
+    expect((await webhook(command(72021, '/menu'))).body.reply_markup.inline_keyboard).toEqual([[
       { text: 'Iva Games', url: `${ORIGIN}/login`, style: 'primary' },
     ]]);
     const alice = await register(72021, 'alice');
     const boris = await register(72022, 'boris');
     const charlie = await register(72023, 'charlie');
-    expect((await webhook(command(72022, '/start'))).body.reply_markup.keyboard).toEqual([[
+    expect((await webhook(command(72022, '/menu'))).body.reply_markup.keyboard).toEqual([[
       { text: '/profile' }, { text: '/friends' }, { text: '/requests', style: 'primary' },
     ]]);
     expect((await alice.client.get('/players?handle=bor')).body.players[0].handle).toBe('boris');

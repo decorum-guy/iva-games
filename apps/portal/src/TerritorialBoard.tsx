@@ -1,8 +1,11 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { TerritoryBlockade, TerritoryMap, TerritoryView } from '@iva-games/district/territorial';
 import { coastalHeathForms, distanceToRoad, houseOutline, roadHitLine, coastPath as traceCoast, territoryCoastLoops } from './territorialBoardGeometry';
+import { ChartHint, ChartNavigator } from './DistrictCartography';
 import { TerritorialCoast } from './TerritorialCoast';
+import { cameraZoom, rotatePoint } from './territorialCamera';
+import { useTerritorialCamera } from './useTerritorialCamera';
 import './territorial-board.css';
 
 export type BoardSelection = { kind: 'tile' | 'node' | 'edge'; id: string };
@@ -17,8 +20,12 @@ interface BoardProps {
   players: { participantId: string; seatIndex: number; displayName: string }[];
   blockedTileId: string | null;
   selection: BoardSelection | null;
-  onSelect: (target: BoardSelection) => void;
+  onSelect: (target: BoardSelection, point?: Point) => void;
+  contextActions?: ReactNode;
+  contextSite?: string;
   candidates?: readonly string[];
+  tradeControls?: boolean;
+  resourceFocus?: TerritoryMap['tiles'][number]['resource'];
   newsArea?: { sectorId: string; kind: 'risk' | 'applied' } | null;
   rolledTileIds?: readonly string[];
   highlightedRoadIds?: readonly string[];
@@ -36,22 +43,57 @@ const terrainPaint = {
   wool: ['#b5ce87', '#83a76e'], ore: ['#b9b9ac', '#8d9c98'], bare: ['#f4d5b0', '#dbad90']
 } as const;
 const coastalTerrainPaint = {
-  wood: ['#83ae78', '#438466'], brick: ['#efb27e', '#cc805e'], grain: ['#f5d565', '#d4aa49'],
+  wood: ['#79aa7e', '#4c866a'], brick: ['#e7ac83', '#c77d5e'], grain: ['#f2d479', '#cba54a'],
   wool: ['#bdd78c', '#89b16c'], ore: ['#b9c4c0', '#829ba0'], bare: ['#f6dec2', '#d9a98f'],
 } as const;
 const ownerColors = ['#ca4e37', '#2867a8', '#79498f', '#2c7954'];
 const asPoints = (points: Point[]) => points.map(({ x, y }) => x + ',' + y).join(' ');
-const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 const keyOf = (s: BoardSelection) => s.kind + ':' + s.id;
 
 function TerrainArt({ kind, heathForm }: { kind: Terrain; heathForm: number }) {
   switch (kind) {
-    case 'wood': return <g>{[[-17,-3,0.77],[-4,-6,0.96],[7,0,0.77],[-10,5,0.83]].map(([x,y,s], i) =>
-      <g key={i} transform={`translate(${x} ${y}) scale(${s})`}><ellipse cx="3" cy="4" rx="7" ry="2.7" fill="#355945" opacity=".25"/><path d="M0 5v-7" stroke="#725c3e" strokeWidth="2.9"/><path d="M-7 1 -4 -5 -6 -4 0 -16 5 -6 3 -7 7 1 1 3z" fill="#326a51"/><path d="M0 -16 0 2 -7 1 -4 -5 -6 -4z" fill="#568659"/></g>)}</g>;
-    case 'brick': return <g strokeLinejoin="round"><path d="m-22 4 10-11 16-3 12 6-4 7-22 6z" fill="#ab6847"/><path d="m-22 2 11-11 15-3 12 6-7 1-4-2-12 4-6 6z" fill="#f1bd87"/><path d="m-16 5 8-7 11-4m-12 12 9-7 10-2" fill="none" stroke="#d78d62" strokeWidth="2.5"/><path d="m6 5 6-2 4 2-7 3z" fill="#8c654e"/></g>;
-    case 'grain': return <g><path d="m-22 -1 20-10 17 7-19 12z" fill="#a7904f"/><path d="m-22 -3 20-10 17 7-19 12z" fill="#d0ae4d"/>{[-10,-6,-2,2,6,10].map(n=><path key={n} d={`M${n-8} ${-4+(n+10)*.41}l17 -9`} stroke="#f6d86e" strokeWidth="2.3"/>)}<path d="m-5 7 18-10" stroke="#8d8450" strokeWidth="1.6"/></g>;
-    case 'wool': return <g><path d="M-21 5q13-11 33-5M-17 8q13-8 25-5" fill="none" stroke="#75975f" strokeWidth="1.5"/>{[[-10,-5],[4,-2],[-4,4]].map(([x,y],i)=><g transform={`translate(${x} ${y})`} key={i}><ellipse cx="1" cy="3" rx="5" ry="1.6" fill="#6d865a"/><ellipse cx="0" cy="0" rx="4.1" ry="2.8" fill="#fcf0d5"/><circle cx="3.6" cy=".7" r="1.6" fill="#596151"/></g>)}</g>;
-    case 'ore': return <g><path d="m-23 7 10-17 6 5 8-12 15 23-14 5z" fill="#697e7b"/><path d="m-23 7 10-17-1 10-4 5zm17-1 7-23 3 10-3 2 6 9z" fill="#d4d4c3"/><path d="m-14 0 1-10 6 5-1 4zm15-17 15 23-10-2-4-9 3-2z" fill="#879592"/><path d="m-5 8 6-3 8 1 4 3-10 2z" fill="#586e70"/></g>;
+    case 'wood': return <g>
+      <path d="M-32 6q7-12 18-11 13-9 24-2l18 11-22 6Z" fill="#578764"/>
+      {[[-20,-1,.78],[-6,-6,.94],[9,-4,.79],[19,2,.63],[-13,4,.9],[3,4,1]].map(([x,y,size],i) =>
+        <g key={i} transform={`translate(${x} ${y}) scale(${size})`}><ellipse cx="3" cy="3" rx="8" ry="2.5" fill="#355b46" opacity=".55"/>
+          <path d="M-1 4v-8h2v8Z" fill="#805d40"/><path d="m0-23-6 10 3-1-6 8 4-1-5 7 11 2 9-3-5-7 3 1-6-9 2 1Z" fill="#285a48"/>
+          <path d="m0-23-6 10 4-1-6 8 5-2-6 8 7-2 3-6-3 1 4-9-3 1Z" fill="#79a16c"/>
+        </g>)}
+      <path d="m14 7 9-4 4 2-9 5Z" fill="#ad8153"/><ellipse cx="16" cy="8" rx="2.6" ry="2" fill="#f3cb85"/>
+    </g>;
+    case 'brick': return <g strokeLinejoin="round">
+      <path d="m-31-3 12-10 15-1 12-7 19 6-7 9-11 2-9 6-19 2Z" fill="#a45b40"/>
+      <path d="m-31-3 12-12 14-1 12-7 21 7-12 2-9-3-10 6-14 1Z" fill="#f1bc86"/>
+      <path d="m-28 3 12-6 15-1 12-7 9-1-7 8-11 5-18 2-9 6Z" fill="#c67b52"/>
+      <path d="m-27 4 11-8 15-1 12-7 9 2-10 2-10 6-15 2Z" fill="#ffce91"/>
+      {[[-9,6],[1,8],[9,4]].map(([x,y],i) => <g key={i} transform={`translate(${x} ${y})`}><path d="m0-3 6-3 7 3-6 4Z" fill="#ffc28b"/><path d="m0-3 7 3v5L0 2Z" fill="#b65c3f"/><path d="m7 0 6-3v5l-6 3Z" fill="#8f4e3a"/></g>)}
+    </g>;
+    case 'grain': return <g>
+      <path d="m-33 0 19-12 35 6 8 7-29 10Z" fill="#b18b40"/><path d="m-33-2 20-12 34 6 8 7-29 9Z" fill="#dfb84c"/>
+      <path d="m-29 0 20-12m-13 14 20-13M-15 3 3-9m-11 15L12-8M0 7l19-12" stroke="#f9de84" strokeWidth="2"/>
+      <path d="m0 0 3-16 8-2 6 17-8 5Z" fill="#f8eaca" stroke="#947444" strokeWidth=".8"/><path d="m9 4 8-5-6-17Z" fill="#caac76"/>
+      <path d="m1-15 5-9 7 2 2 7-6 2Z" fill="#97543a"/><path d="M7 1v-5l3-1v5Z" fill="#715b42"/>
+      <g transform="translate(6 -15) rotate(32)" stroke="#745c43" strokeWidth="1.15" fill="#fff1cd">
+        {[0,90,180,270].map(angle => <g key={angle} transform={`rotate(${angle})`}><path d="M0-1v-13h3v9H0"/><path d="M0-10h3m-3 3h3" strokeWidth=".65"/></g>)}<circle r="1.5" fill="#6a5842"/>
+      </g>
+    </g>;
+    case 'wool': return <g>
+      <path d="M-33 2q10-14 24-9 18-12 36-4-10 0-23 8-17-4-37 5Z" fill="#81a566"/>
+      <path d="M-23 5q14-7 28-4m6-11q8-4 14-2" stroke="#d4d69a" strokeWidth="1.4" fill="none"/>
+      {[[-13,-7,1],[9,-4,.84],[-3,4,.74]].map(([x,y,size],i) => <g key={i} transform={`translate(${x} ${y}) scale(${size})`}>
+        <ellipse cx="3" cy="4" rx="8" ry="2" fill="#78905c"/><path d="M-4 1v4m7-3v3" stroke="#555849" strokeWidth="2"/>
+        <path d="M-7 0q-3-4 1-5 1-4 5-3 3-2 5 1 5 0 4 5 0 5-7 5-5 1-8-3Z" fill="#fff5d8" stroke="#a9a282" strokeWidth=".7"/>
+        <path d="m5-4 4-.5 2 2-1 4-3-1Z" fill="#4d554c"/>
+      </g>)}
+    </g>;
+    case 'ore': return <g strokeLinejoin="round">
+      <path d="m-30 6 12-23 8 6L1-27l9 9 5-3L30 4 5 10Z" fill="#647f85"/>
+      <path d="m-30 6 12-23-1 9-4 3-1 5Zm18-2L1-27l3 9-4 5-1 7-4-2Z" fill="#d2d7c6"/>
+      <path d="m1-27 9 9 5-3L30 4 18 2 13-9l-3 3-6-12Z" fill="#8ea3a4"/>
+      <path d="m-3 4 5-12 12 1 7 11-19 5Z" fill="#6f7469"/><path d="m2 6 1-11 11 1 4 9Z" fill="#394e4e"/>
+      <path d="m1 6 1-12 13 1 3 10m-15-9 11 1" stroke="#cda671" strokeWidth="2" fill="none"/>
+      <path d="m6 3-7 6m12-6-7 7" stroke="#ad987e" strokeWidth="1.2"/>
+    </g>;
     case 'bare':
       if (heathForm === 2) return <g className="tb-heath-art" strokeLinejoin="round">
         <path d="m-26 8 16-8 9 1 13-6 13 9-14 9-20 1Z" fill="#c89777"/>
@@ -90,44 +132,6 @@ function TerrainDetail({ kind, variant }: { kind: Terrain; variant: number }) {
     {kind === 'grain' && <g fill="none" stroke="#967b38" strokeLinecap="round"><path d="m-3 4 2-8m2 7 3-7m-2 4 2-.5m-4-.5-2-2m2 1 2-2" strokeWidth="1.2"/></g>}
     {kind === 'wool' && <g fill="none" stroke="#6e8f60" strokeWidth="1.4" strokeLinecap="round"><path d="m-4 2 3-2m-1 2 4-1m2-2 2-1"/></g>}
   </g>;
-}
-
-/** Landscape silhouettes sit above the token line and never receive pointer input. */
-function CoastalTerrain({ kind, variant }: { kind: Terrain; variant: number }) {
-  switch (kind) {
-    case 'wood': return <g>
-      <path d="M-31-5q11-15 25-11 15-7 30 6L10 0-13 4Z" fill="#528966"/>
-      <path d="m-28-7 6-12 6 12-4-1 4 5-11 1 3-5zm34-6 5-10 6 10-3-1 4 5-12 1 3-6Z" fill="#39705c"/>
-      <path d="m-22-19-4 9 4-2zm33-4-3 8 4-2Z" fill="#76aa82"/>
-      <path d="m16 2 7-3 5 1-6 3Z" fill="#819c65"/>
-    </g>;
-    case 'grain': return <g>
-      <path d="m-31-4 17-10 11 4-17 12Z" fill="#c58f39"/>
-      <path d="m-26-4 15-8m-11 10 15-8m-10 9 13-8" fill="none" stroke="#f8e390" strokeWidth="1.5"/>
-      <path d="m12-16 7-1 2 4-6 2-4-2Z" fill="#a77939"/>
-      <path d="m11-16 7-3 5 3-8 2Z" fill="#ffe49d"/>
-      <path d="M15-17v4m4-5v4" stroke="#c79040"/>
-    </g>;
-    case 'brick': return <g>
-      <path d="m-30-8 13-9 13 1 12-4 15 5-11 6-15 1-15 7Z" fill="#b87957"/>
-      <path d="m-29-9 13-9 13 1 10-4 15 5-15-2-8 4-14-1Z" fill="#f5c99e"/>
-      <path d="m16 1 4-2 5 2-4 3Zm-2 3 4-2 4 2-4 3Z" fill="#a8664a" stroke="#d89b70" strokeWidth=".8"/>
-    </g>;
-    case 'wool': return <g>
-      <path d="M-31-3q10-17 26-10 15-13 32-1-13-3-24 5-17-6-34 6Z" fill="#77a469"/>
-      <path d="M-27-4q10-10 20-8m10 0q10-8 20-3" fill="none" stroke="#d2dc95" strokeWidth="1.6"/>
-      <g transform={`translate(${variant % 2 ? 19 : -21} 1)`} fill="#ffe7a0">
-        <circle cx="-3" cy="1" r="1.25"/><circle cx="0" cy="-1" r="1.4"/><circle cx="3" cy="1" r="1"/>
-      </g>
-    </g>;
-    case 'ore': return <g>
-      <path d="m-29 0 10-16 7 5 9-13 12 8 5-4 12 16-20-4-20 6Z" fill="#739092"/>
-      <path d="m-27-2 8-14 4 3-4-1-3 8Zm17-9 7-13 8 5-7-1-4 7Z" fill="#d7ddd0"/>
-      <path d="m10 5 7-3 9 2-8 4Z" fill="#697f80"/>
-      <path d="m17 3 3 2 3-1" fill="none" stroke="#c5b68a" strokeWidth="1.2"/>
-    </g>;
-    default: return null;
-  }
 }
 
 function House({ level, color, seat }: { level: number; color: string; seat: number }) {
@@ -181,15 +185,48 @@ function Port({ resource, angle }: { resource: PortResource; angle?: number }) {
   return <g pointerEvents="none" strokeLinecap="round"><path d="M-1 1 10 6M1-2l11 6" stroke="#765e48" strokeWidth="3"/><path d="m3 0-1 4m4-2-1 4m4-2-1 4" stroke="#d5a873" strokeWidth="2"/><circle cx="12" cy="8" r="5.5" fill={resource?'#265e6b':'#326e80'} stroke="#f3e2b8" strokeWidth="1"/><path d="M12 5v6m-3-3q3 5 6 0m-5-2h4" fill="none" stroke="#fff1cc" strokeWidth="1.15"/></g>;
 }
 
-export function TerritorialBoard({ map, lang, buildings, routes, players, blockedTileId, selection, onSelect, candidates, newsArea, rolledTileIds, highlightedRoadIds, blockade, blockMode, activeEffects = [] }: BoardProps) {
+export function TerritorialBoard({ map, lang, buildings, routes, players, blockedTileId, selection, onSelect, contextActions, contextSite, candidates, resourceFocus, tradeControls = false, newsArea, rolledTileIds, highlightedRoadIds, blockade, blockMode, activeEffects = [] }: BoardProps) {
   const ru = lang === 'ru';
   const uid = useId().replace(/:/g, '');
-  const svg = useRef<SVGSVGElement>(null);
-  const gesture = useRef<{ pointerId: number; x: number; y: number; cx: number; cy: number; dragged: boolean } | null>(null);
-  const suppressClick = useRef(false);
-  const [camera, setCamera] = useState({ zoom: 1, cx: .5, cy: .5 });
+  const [mapOnly, setMapOnly] = useState(false);
+  const { svg, camera, pixelsPerUnit, viewBox, suppressClick, handleDown, handleMove, finishDrag, moveCamera, reveal, fitBoard, centerOn } = useTerritorialCamera(map.width, map.height, tradeControls && !mapOnly);
+  const artwork = useRef<SVGGElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [focusKey, setFocusKey] = useState<string>('');
   const [hoverLabel, setHoverLabel] = useState('');
+  const expandButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mapOnly) return;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        setMapOnly(false);
+        expandButton.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [mapOnly]);
+  function inspect(selection: BoardSelection, point?: Point) {
+    setMapOnly(false);
+    onSelect(selection, point);
+  }
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState(false);
+  useEffect(() => {
+    const changed = () => setFullscreen(document.fullscreenElement === svg.current?.closest('.territory-match'));
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, [svg]);
+  const toggleFullscreen = async () => {
+    const target = svg.current?.closest('.territory-match');
+    if (!target) return;
+    setFullscreenError(false);
+    try {
+      if (document.fullscreenElement === target) await document.exitFullscreen();
+      else await target.requestFullscreen();
+    } catch { setFullscreenError(true); }
+  };
+
   const nodeMap = useMemo(() => new Map(map.nodes.map(node => [node.id,node])), [map.nodes]);
   const ports = useMemo(() => new Map(map.ports.map(port => [port.nodeId,port])), [map.ports]);
   const portAngles = useMemo(() => {
@@ -214,75 +251,84 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
   const tiles = useMemo(() => map.tiles.map(tile => ({...tile, points:asPoints(tile.nodeIds.map(id=>nodeMap.get(id)!))})), [map.tiles,nodeMap]);
   const [first, second] = tiles[0].nodeIds.map(id=>nodeMap.get(id)!);
   const unit = Math.hypot(first.x-second.x, first.y-second.y) / 42;
+  // Road targets stay generous at play scale without swallowing hex centres in the overview.
+  const roadHitWidth = Math.min(22, 24 * unit * pixelsPerUnit);
+  const siteHitRadius = Math.max(7, Math.min(10, 8 / (unit * pixelsPerUnit)));
   const edges = useMemo(() => map.edges.map(edge => ({...edge,start:nodeMap.get(edge.a)!,end:nodeMap.get(edge.b)!})), [map.edges,nodeMap]);
   const roadHits = useMemo(() => new Map(edges.map(edge => [edge.id,
-    roadHitLine(edge.start, edge.end, unit, buildings[edge.a]?.level, buildings[edge.b]?.level)])), [edges, unit, buildings]);
+    roadHitLine(edge.start, edge.end, unit, siteHitRadius, buildings[edge.a]?.level, buildings[edge.b]?.level)])), [edges, unit, siteHitRadius, buildings]);
   const targets = useMemo(() => [
     ...map.nodes.map(node=>({kind:'node' as const,id:node.id,x:node.x,y:node.y})),
     ...edges.map(edge=>({kind:'edge' as const,id:edge.id,x:(edge.start.x+edge.end.x)/2,y:(edge.start.y+edge.end.y)/2})),
     ...tiles.map(tile=>({kind:'tile' as const,id:tile.id,x:tile.x,y:tile.y}))
   ],[map.nodes,edges,tiles]);
+  const anchor = contextActions && selection ? targets.find(item => keyOf(item) === keyOf(selection)) : undefined;
+  useLayoutEffect(() => {
+    const popup = menu.current, surface = svg.current;
+    if (!popup || !surface || !anchor) return;
+    const board = popup.parentElement!;
+    const toolbar = board.closest('.territory-map-shell')?.querySelector('.territory-map-tools');
+    const controls = [board.querySelector('.tb-navigation'), board.querySelector('.tb-expand-map'), board.querySelector('.tb-minimap'), board.parentElement?.querySelector('.territory-map-title'), toolbar?.querySelector('.ta-trade-entries'),
+      toolbar?.querySelector('.ta-cards > summary')];
+    const position = () => {
+      const matrix = artwork.current?.getScreenCTM();
+      if (!matrix) return;
+      const bounds = surface.getBoundingClientRect();
+      const point = new DOMPoint(anchor.x, anchor.y).matrixTransform(matrix);
+      const x = point.x - bounds.left, y = point.y - bounds.top;
+      const visible = x >= 0 && x <= bounds.width && y >= 0 && y <= bounds.height;
+      popup.style.visibility = visible ? 'visible' : 'hidden';
+      if (!visible) return;
+      const { offsetWidth: width, offsetHeight: height } = popup;
+      const center = Math.max(width / 2 + 5, Math.min(bounds.width - width / 2 - 5, x));
+      const aboveTop = y - height - 11, belowTop = y + 11;
+      const overlapsControl = (top: number) => controls.some(control => {
+        if (!control || getComputedStyle(control).visibility === 'hidden') return false;
+        const rect = control.getBoundingClientRect();
+        return rect.width > 0 && bounds.left + center - width / 2 < rect.right && bounds.left + center + width / 2 > rect.left &&
+          bounds.top + top < rect.bottom && bounds.top + top + height > rect.top;
+      });
+      const above = (aboveTop >= 5 && !overlapsControl(aboveTop)) ||
+        (belowTop + height > bounds.height - 5 || overlapsControl(belowTop));
+      const top = Math.max(5, Math.min(bounds.height - height - 5, above ? aboveTop : belowTop));
+      popup.style.left = `${center}px`;
+      popup.style.top = `${top}px`;
+      popup.style.setProperty('--context-tip', `${Math.max(9, Math.min(width - 9, width / 2 + x - center))}px`);
+      popup.dataset.side = above ? 'above' : 'below';
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(surface);
+    observer.observe(popup);
+    controls.forEach(control => { if (control) observer.observe(control); });
+    return () => observer.disconnect();
+  }, [anchor, camera.angle, svg, viewBox]);
   const seats = new Map(players.map(p=>[p.participantId,p]));
   const sectors = new Map(map.sectors.map(s=>[s.id,s.name[lang]]));
   const colorFor = (ownerId:string) => ownerColors[(seats.get(ownerId)?.seatIndex ?? 0)%ownerColors.length];
   const availability = (id: string, occupied = false) => candidates === undefined ? '' : available.has(id)
     ? (ru ? ' · Доступно сейчас' : ' · Available now')
-    : occupied ? (ru ? ' · Занято' : ' · Occupied') : (ru ? ' · Недоступно сейчас' : ' · Not available now');
+    : occupied ? '' : (ru ? ' · Недоступно сейчас' : ' · Not available now');
   const blockadeLabel = blockade?.actorId ?
     `${seats.get(blockade.actorId)?.displayName ?? (ru ? 'Игрок' : 'Player')} · ${blockade.reason === 'seven'
       ? (ru ? 'после семёрки' : 'after a seven') : blockade.reason === 'patrol' ? (ru ? 'патруль' : 'patrol') : (ru ? 'блокада' : 'blockade')}` :
     ru ? 'Производство заблокировано' : 'Production blocked';
   const highlighted = newsArea?.sectorId==='all' ? undefined : map.sectors.find(s=>s.id===newsArea?.sectorId);
   const areaLabel = newsArea && (highlighted || newsArea.sectorId==='all') ? (newsArea.kind==='risk' ? (ru?'Зона риска':'Risk area') : (ru?'Событие произошло':'Event took effect'))+' · '+(highlighted?.name[lang] ?? (ru?'Весь район':'Whole district')) : '';
-  const vw=map.width/camera.zoom, vh=map.height/camera.zoom;
-  const viewBox=[camera.cx*map.width-vw/2,camera.cy*map.height-vh/2,vw,vh].join(' ');
-  const center=(pos:number,zoom:number)=>limit(pos,.5/zoom,1-.5/zoom);
-  const zoomBy=(factor:number)=>setCamera(current=>{
-    const zoom=limit(current.zoom*factor,1,3.6);
-    return {zoom,cx:center(current.cx,zoom),cy:center(current.cy,zoom)};
-  });
   const revealTarget = (item: BoardSelection) => {
     const target = targets.find(target => keyOf(target) === keyOf(item));
-    if (!target) return;
-    setCamera(current => {
-      if (current.zoom === 1) return current;
-      const x = target.x / map.width, y = target.y / map.height;
-      const cx = Math.abs(x - current.cx) > .38 / current.zoom ? center(x, current.zoom) : current.cx;
-      const cy = Math.abs(y - current.cy) > .38 / current.zoom ? center(y, current.zoom) : current.cy;
-      return cx === current.cx && cy === current.cy ? current : { ...current, cx, cy };
-    });
-  };
-  const handleDown=(e:PointerEvent<SVGSVGElement>)=>{
-    if(e.button!==0||!e.isPrimary) return;
-    suppressClick.current=false;
-    gesture.current={pointerId:e.pointerId,x:e.clientX,y:e.clientY,cx:camera.cx,cy:camera.cy,dragged:false};
-  };
-  const handleMove=(e:PointerEvent<SVGSVGElement>)=>{
-    const drag=gesture.current;
-    if(!drag||drag.pointerId!==e.pointerId) return;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.dragged&&Math.hypot(dx,dy)<6) return;
-    drag.dragged=true;
-    suppressClick.current=true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const scale=e.currentTarget.getScreenCTM()?.a;
-    if(!scale) return;
-    setCamera(current=>({...current,cx:center(drag.cx-dx/scale/map.width,current.zoom),cy:center(drag.cy-dy/scale/map.height,current.zoom)}));
-  };
-  const finishDrag=(e:PointerEvent<SVGSVGElement>)=>{
-    if(gesture.current?.pointerId!==e.pointerId) return;
-    if(e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    gesture.current=null;
+    if (target) reveal(target);
   };
   const keys=(event:KeyboardEvent<SVGGElement>, item:BoardSelection)=>{
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(item);return;}
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();inspect(item);return;}
     const direction=({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]} as Record<string,number[]>)[event.key];
     if(!direction) return;
     event.preventDefault();
     const origin=targets.find(t=>keyOf(t)===keyOf(item))!;
     let nearest:typeof origin|undefined, best=Infinity;
     for(const target of targets){
-      const dx=target.x-origin.x,dy=target.y-origin.y,along=dx*direction[0]+dy*direction[1];
+      const { x: dx, y: dy } = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, camera.angle);
+      const along=dx*direction[0]+dy*direction[1];
       const side=Math.abs(dx*direction[1]-dy*direction[0]);
       if(along<=.01||side>along||blockMode&&(target.kind!=='tile'||!available.has(target.id))) continue;
       const cost=along+side*2;
@@ -305,17 +351,18 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
       'data-board-target':key,onClick:(event:MouseEvent<SVGGElement>)=>{
         if(suppressClick.current || blockMode && item.kind !== 'tile') return;
         let target = item;
-        const transform = svg.current?.getScreenCTM();
-        if (item.kind === 'edge' && transform) {
+        const transform = artwork.current?.getScreenCTM();
+        const point = transform && event.detail !== 0
+          ? new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()) : undefined;
+        if (item.kind === 'edge' && point) {
           // Wide touch strokes can overlap. Choose the nearest visible road, not SVG paint order.
-          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse());
           let nearest = Infinity;
           for (const [id, hit] of roadHits) {
             const distance = distanceToRoad(point, hit);
             if (distance < nearest) { nearest = distance; target = { kind: 'edge', id }; }
           }
         }
-        setFocusKey(keyOf(target));onSelect(target);
+        setFocusKey(keyOf(target));inspect(target, point);
       },
       onKeyDown:(e:KeyboardEvent<SVGGElement>)=>keys(e,item),onFocus:(event:FocusEvent<SVGGElement>)=>{
         setFocusKey(key);setHoverLabel(label);
@@ -326,41 +373,54 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
   };
   const paint = map.projection === 'regular-hex' ? coastalTerrainPaint : terrainPaint;
   const paintId = (id:string) => uid+'-'+id;
-  return <div className={'territorial-board' + (blockMode ? ' tb-block-mode' : '')} data-territory-map={map.id} data-large-board={map.projection === 'regular-hex' || undefined}>
-    <svg ref={svg} className="tb-surface" viewBox={viewBox} aria-label={map.name[lang]} role="group" onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={finishDrag} onPointerCancel={finishDrag} onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)) finishDrag(e);}}
+  return <div className={'territorial-board' + (blockMode ? ' tb-block-mode' : '')} data-territory-map={map.id} data-map-only={mapOnly || undefined} data-large-board={map.projection === 'regular-hex' || undefined}>
+    <svg ref={svg} className="tb-surface" viewBox={viewBox} aria-label={map.name[lang]} role="group" data-board-zoom={camera.zoom}
+      onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={finishDrag} onPointerCancel={finishDrag}
+      onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId)) finishDrag(e);}}
       onKeyDown={event => {
-        if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomBy(1.35); }
-        if (event.key === '-') { event.preventDefault(); zoomBy(1 / 1.35); }
-        if (event.key === 'Home') { event.preventDefault(); setCamera({ zoom: 1, cx: .5, cy: .5 }); }
+        if (event.key === '+' || event.key === '=') { event.preventDefault(); moveCamera(1.35); }
+        if (event.key === '-') { event.preventDefault(); moveCamera(1 / 1.35); }
+        if (event.key === 'Home') { event.preventDefault(); fitBoard(); }
       }}>
       <defs>
         {(Object.keys(terrainPaint) as Terrain[]).map(kind=><linearGradient key={kind} id={paintId(kind)} x2=".45" y2="1"><stop stopColor={paint[kind][0]}/><stop offset="1" stopColor={paint[kind][1]}/></linearGradient>)}
+        {(['wood','brick','grain','wool','ore'] as const).map(kind =>
+          <g key={kind} id={paintId('art-' + kind)}><TerrainArt kind={kind} heathForm={1}/></g>)}
+        <pattern id={paintId('land-etch')} width={unit*19} height={unit*14} patternUnits="userSpaceOnUse">
+          <g transform={`scale(${unit})`} stroke="#fff1cd" opacity=".22" fill="none" strokeWidth=".65" strokeLinecap="round">
+            <path d="m2 5 3-1m1 1 1-.4m7 6 3-1"/><circle cx="10" cy="3" r=".4"/>
+          </g>
+        </pattern>
         <pattern id={paintId('swell')} width={unit*84} height={unit*52} patternUnits="userSpaceOnUse"><g transform={'scale('+unit+')'} fill="none" stroke="#b9e8dc" strokeLinecap="round" strokeWidth="1.1" opacity=".31"><path d="M4 13q5-2 12 0m4 0h4M51 39q5-2 11-.4"/></g></pattern>
       </defs>
+      <g ref={artwork} className="tb-artwork" transform={`rotate(${camera.angle} ${camera.x} ${camera.y})`}>
       {map.projection === 'regular-hex' ? <TerritorialCoast loops={coastLoops} unit={unit} id={paintId('coast')}/> : <>
-      <rect width={map.width} height={map.height} fill={'url(#'+paintId('swell')+')'}/>
+      <rect x={-2*map.width} y={-2*map.height} width={5*map.width} height={5*map.height} pointerEvents="none" fill={'url(#'+paintId('swell')+')'}/>
       {[['#367e87',22,4],['#5da7a6',15,1],['#a8cbb1',9,1],['#806d58',6,4],['#e2cca0',4,0]].map(([color,width,dy])=>
         <path key={color} d={coastPath} fillRule="evenodd" pointerEvents="none" transform={'translate(0 '+Number(dy)*unit+')'} stroke={String(color)} fill={String(color)} strokeWidth={Number(width)*unit} strokeLinejoin="round"/>)}</>}
       {tiles.map((tile,index)=>{
         const kind:Terrain=tile.resource??'bare';
         const blocked=tile.id===blockedTileId;
+        const chance = tile.number ? 6 - Math.abs(7 - tile.number) : 0;
         const label=terrainNames[kind][ru?0:1]+(tile.number?' · '+tile.number:(ru?' · Не производит ресурсы':' · No resource production'))+
           (rolled.has(tile.id)?(ru?' · Совпало с последним броском':' · Matches the latest roll'):'')+(blocked?' · '+blockadeLabel:'');
-        return <g key={tile.id} {...propsFor({kind:'tile',id:tile.id},label)}>
+        return <g key={tile.id} data-terrain={kind} data-muted={Boolean(resourceFocus && resourceFocus !== kind) || undefined} {...propsFor({kind:'tile',id:tile.id},label)}>
           <title>{label}</title><polygon data-tile-origin={tile.id} points={tile.points} fill={'url(#'+paintId(kind)+')'} stroke="#696b51" strokeOpacity=".32" strokeWidth={unit}/>
+          <polygon points={tile.points} fill={'url(#'+paintId('land-etch')+')'} pointerEvents="none"/>
           <g transform={`translate(${tile.x} ${tile.y}) scale(${unit})`} pointerEvents="none">
-            {map.projection === 'regular-hex' && <g transform="translate(0 -4)"><CoastalTerrain kind={kind} variant={index}/></g>}
-            <TerrainDetail kind={kind} variant={index}/><g transform={`translate(${index%2===0?1:-1} -6) scale(${index%3===0?.91:1})`}><TerrainArt kind={kind} heathForm={heathForms.get(tile.id) ?? map.landmasses}/></g>
-            {tile.number!==null?<g transform="translate(0 12)" className="tb-number-token"><circle cy="1.8" r="10" fill="#726f58"/>
-              <circle className="tb-roll-halo" r="12.4" fill="none" strokeWidth="2"/>
-              <circle r="10" fill={blocked?'#33484a':'#fbefd2'} stroke="#7d8067" strokeWidth="1.1"/>
-              <text className="tb-number" y="4.1" fill={blocked?'#fff3da':tile.number===6||tile.number===8?'#a34432':'#263b3d'}>{tile.number}</text>
+            <TerrainDetail kind={kind} variant={index}/><g transform={`translate(${index%2===0?1:-1} -6) scale(${index%3===0?.91:1})`}>{kind === 'bare' ? <TerrainArt kind="bare" heathForm={heathForms.get(tile.id) ?? map.landmasses}/> : <use href={'#'+paintId('art-'+kind)}/>}</g>
+            {tile.number!==null?<g transform="translate(0 12)" className="tb-number-token"><circle cy="1.6" r="11.5" fill="#796748"/>
+              <circle className="tb-roll-halo" r="13.4" fill="none" strokeWidth="2"/>
+              <circle r="11.5" fill={blocked?'#33484a':'#fff2cc'} stroke="#7c7357" strokeWidth="1.1"/>
+              <text className="tb-number" y="2.3" fill={blocked?'#fff3da':tile.number===6||tile.number===8?'#a34432':'#263b3d'}>{tile.number}</text>
+              <g aria-hidden="true" fill={blocked ? '#fff2d6' : chance === 5 ? '#a34432' : '#514d3c'}>{Array.from({length:chance}, (_, i) =>
+                <circle key={i} cx={(i - (chance - 1) / 2) * 2.45} cy="6.3" r=".92"/>)}</g>
               {blocked&&<path d="M-7-7 7 7" stroke="#f6bb76" strokeWidth="2.4"/>}</g>:null}
           </g><polygon className="tb-tile-select" points={tile.points} strokeWidth={2.6*unit}/>
         </g>;
       })}
       <g data-board-layer="atmosphere" pointerEvents="none" aria-hidden="true">
-        {tiles.map(tile => {
+        {activeEffects.length > 0 && tiles.map(tile => {
           const contains = (polygon: Point[]) => polygon.reduce((inside, a, i) => {
             const b = polygon[(i+1)%polygon.length];
             return (a.y > tile.y) !== (b.y > tile.y) && tile.x < (b.x-a.x)*(tile.y-a.y)/(b.y-a.y)+a.x ? !inside : inside;
@@ -370,7 +430,7 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
             weather: effects.some(e=>['B04','B05','B07','B08'].includes(e.templateId)),
             setback: effects.some(e=>['B01','B03','B06'].includes(e.templateId)),
             boon: effects.some(e=>/^[GP]/.test(e.templateId)) };
-          return <g key={tile.id}>{Object.entries(kinds).map(([kind,active])=><g key={kind} className={'tb-atmosphere tb-atmosphere-'+kind+(active?' is-live':'')} data-effect-tile={tile.id} data-effect-kind={kind}>
+          return <g key={tile.id}>{Object.entries(kinds).map(([kind,active])=>active && <g key={kind} className={'tb-atmosphere tb-atmosphere-'+kind+' is-live'} data-effect-tile={tile.id} data-effect-kind={kind}>
             <polygon points={tile.points}/>
             <g transform={`translate(${tile.x} ${tile.y}) scale(${unit})`}>{[-12,0,12].map((x,i)=><circle key={i} className="tb-mote" cx={x} cy={i===1?-10:4} r={kind==='weather'?1.5:2.3} style={{animationDelay:`${-i*1.1}s`}}/>)}</g>
           </g>)}</g>;
@@ -385,7 +445,7 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
           availability(edge.id, Boolean(owner))+(couponRoads.has(edge.id)?(ru?' · Подходит для купона':' · Coupon applies'):'');
         const line={x1:a.x,y1:a.y,x2:b.x,y2:b.y};
         return <g key={edge.id} data-board-layer="route" {...propsFor({kind:'edge',id:edge.id},label)}><title>{label}</title>
-          <line {...roadHits.get(edge.id)!} className="tb-edge-hit" strokeWidth="22" vectorEffect="non-scaling-stroke"/>
+          <line {...roadHits.get(edge.id)!} className="tb-edge-hit" strokeWidth={roadHitWidth} vectorEffect="non-scaling-stroke"/>
           {(owner||sea)&&<g pointerEvents="none" strokeLinecap="round"><line {...line} stroke={owner?'#33494a':'#e2e5bb'} strokeWidth={(owner?5.2:1.9)*unit} strokeDasharray={sea&&!owner?`${4*unit} ${5*unit}`:undefined}/>
           {owner&&<><line {...line} stroke={colorFor(owner)} strokeWidth={3.8*unit}/><line {...line} stroke="#fff1d5" strokeWidth={unit} strokeDasharray={`${(2+(seat?.seatIndex??0))*unit} ${6*unit}`}/></>}</g>}
           <line {...line} className="tb-edge-select" strokeWidth={4*unit}/>
@@ -395,21 +455,46 @@ export function TerritorialBoard({ map, lang, buildings, routes, players, blocke
       {map.nodes.map((node,index)=>{
         const b=buildings[node.id],seat=b&&seats.get(b.ownerId),port=ports.get(node.id);
         const portText=port ? ' · '+(ru?'Порт':'Port')+(map.projection === 'regular-hex' ? port.resource ? ' 2:1' : ' 3:1' : '')+(port.resource?' · '+({wood:['древесина','wood'],brick:['кирпич','brick'],grain:['зерно','grain'],wool:['шерсть','wool'],ore:['руда','ore']}[port.resource][ru?0:1]):'') : '';
-        const label=(b?(ru?'Дом':'Building')+' '+b.level+' · '+(seat?.displayName??''):(ru?'Участок':'Building site'))+' · '+(index+1)+portText+' · '+sectors.get(node.eventSectorId)+availability(node.id,Boolean(b));
+        const place = b ? (b.level === 2 ? (ru ? 'Улучшенный дом' : 'Upgraded house') : (ru ? 'Дом' : 'House'))
+          : (ru ? 'Участок ' : 'Building site ') + (index + 1);
+        const label = place + (seat ? ' · ' + seat.displayName : '') + portText + ' · ' + sectors.get(node.eventSectorId) + availability(node.id, Boolean(b));
         return <g key={node.id} data-board-layer="building" transform={`translate(${node.x} ${node.y}) scale(${unit})`} {...propsFor({kind:'node',id:node.id},label)}>
-          <title>{label}</title><circle r="7" className="tb-node-hit"/>
+          <title>{label}</title><circle r={siteHitRadius} className="tb-node-hit"/>
           {b&&<path d={houseOutline(b.level)} className="tb-house-hit"/>}{port&&<Port resource={port.resource} angle={portAngles.get(node.id)}/>}
           {b?<House level={b.level} color={colorFor(b.ownerId)} seat={seat?.seatIndex??0}/>:<circle r="1.8" fill="#f2e5c1" stroke="#627166" strokeWidth=".8"/>}
           {!b&&<circle className="tb-node-select" r="5.5" strokeWidth="2.3"/>}
+          {node.id === contextSite && <circle className="tb-context-site" r="7" aria-hidden="true"/>}
         </g>;
       })}
+      </g>
     </svg>
+    <button type="button" className="tb-expand-map" ref={expandButton} onClick={() => setMapOnly(!mapOnly)} aria-pressed={mapOnly}
+        aria-label={mapOnly ? (ru ? 'Вернуть панель стола' : 'Show table panel') : (ru ? 'Только карта' : 'Map only')}
+        title={mapOnly ? (ru ? 'Вернуть панель стола' : 'Show table panel') : (ru ? 'Только карта' : 'Map only')}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2"/><path d={mapOnly ? 'M15 5v14m-4-10-3 3 3 3' : 'M15 5v14m-7-10 3 3-3 3'}/>
+        </svg><span>{mapOnly ? (ru ? 'Вернуть панель' : 'Show panel') : (ru ? 'Только карта' : 'Map only')}</span>
+      </button>
+    {map.projection === 'regular-hex' && camera.zoom > 1.05 && <ChartNavigator map={map} camera={camera} viewBox={viewBox} lang={lang} center={centerOn}/>}
+    {anchor && <div className="tb-context" ref={menu}>{contextActions}</div>}
     {areaLabel&&<span className={'tb-area-caption '+newsArea!.kind}>{areaLabel}</span>}
-    {hoverLabel&&<span className="tb-tip" aria-hidden="true">{hoverLabel}</span>}
-    <div className="tb-navigation" role="group" aria-label={ru?'Масштаб карты':'Map zoom'}>
-      <button type="button" aria-label={ru?'Уменьшить':'Zoom out'} disabled={camera.zoom===1} onClick={()=>zoomBy(1/1.35)}>−</button>
-      <button type="button" aria-label={ru?'Показать всю карту':'Fit whole map'} onClick={()=>setCamera({zoom:1,cx:.5,cy:.5})}><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg></button>
-      <button type="button" aria-label={ru?'Увеличить':'Zoom in'} disabled={camera.zoom===3.6} onClick={()=>zoomBy(1.35)}>+</button>
+    {hoverLabel && <ChartHint text={hoverLabel}/>}
+    {fullscreenError && <span className="tb-tip" role="status">{ru ? 'Не удалось открыть весь экран' : 'Could not open fullscreen'}</span>}
+    <div className="tb-navigation" role="group" aria-label={ru?'Управление картой':'Map controls'}>
+      <button type="button" aria-label={ru?'Повернуть карту':'Rotate map'} title={ru?'Поворот · Alt + прокрутка':'Rotate · Alt + scroll'} onClick={()=>moveCamera(1, 60)}>
+        <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#a9c8b7" fill="none"/>
+          <g transform={`rotate(${camera.angle} 12 12)`}><path d="m12 2 4 12-4-2-4 2Z" fill="#f3cf83"/><path d="m12 22-4-8 4 1 4-1Z" fill="#c1ddd1"/></g>
+        </svg></button>
+      <button type="button" aria-label={ru?'Уменьшить':'Zoom out'} title={ru?'Уменьшить · Ctrl + колесо':'Zoom out · Ctrl + scroll'} disabled={camera.zoom===cameraZoom.min} onClick={()=>moveCamera(1/1.35)}>−</button>
+      <button type="button" aria-label={ru?'Показать всю карту':'Fit whole map'} title={ru?'Показать всю карту':'Fit whole map'} onClick={fitBoard} className="tb-zoom-level">{Math.round(camera.zoom * 100)}%</button>
+      <button type="button" aria-label={ru?'Увеличить':'Zoom in'} title={ru?'Увеличить · Ctrl + колесо':'Zoom in · Ctrl + scroll'} disabled={camera.zoom===cameraZoom.max} onClick={()=>moveCamera(1.35)}>+</button>
+      {document.fullscreenEnabled && <button type="button" onClick={() => void toggleFullscreen()}
+        aria-label={fullscreen ? (ru ? 'Выйти из полноэкранного режима' : 'Exit fullscreen') : (ru ? 'На весь экран' : 'Fullscreen')}
+        title={fullscreen ? (ru ? 'Выйти из полноэкранного режима' : 'Exit fullscreen') : (ru ? 'На весь экран' : 'Fullscreen')}>
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+          <path d={fullscreen ? "M3 8h5V3m9 5h-5V3m-9 9h5v5m9-5h-5v5" : "M8 3H3v5m9-5h5v5M3 12v5h5m9-5v5h-5"} fill="none" stroke="currentColor" strokeWidth="1.8"/>
+        </svg>
+      </button>}
     </div>
   </div>;
 }

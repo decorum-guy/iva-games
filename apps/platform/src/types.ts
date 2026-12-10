@@ -20,12 +20,14 @@ export interface Account extends PublicPlayer {
   email: string;
   emailVerified: boolean;
   telegramVerified?: true;
+  guestRoomId?: string;
 }
 export interface Participant {
   participantId: string;
   playerId: string | null;
   handle: string;
   displayName: string;
+  guest?: true;
   avatar?: AvatarChoice;
   avatarVersion?: string;
   seatIndex: number;
@@ -52,7 +54,7 @@ export interface GameRuntime {
   syncAdmissions?(sessionIds: string[]): Promise<unknown>;
   confirmResult?(matchId: string, resultId: string): Promise<unknown>;
 }
-export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion'> {
+export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch'> {
   gameId: string;
   collectionId?: 'chess' | 'other';
   title: string;
@@ -62,6 +64,7 @@ export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoom
   rulesVersion: string;
   contentVersion: string;
   status: 'available' | 'unavailable' | 'planned';
+  listed?: boolean;
   /** Validate and freeze game-owned room settings before players confirm readiness. */
   normalizeSettings?: (input: unknown) => Record<string, unknown>;
   runtime?: GameRuntime;
@@ -83,6 +86,8 @@ export interface Room {
   outcome: unknown;
   createdAt: number;
   startStatus?: { state: 'starting' | 'queued'; code?: string; position?: number; retryAfterMs?: number };
+  /** A definitive pre-create capacity rejection; the room is editable again. */
+  startError?: 'GAME_BUSY';
 }
 export interface Invitation {
   invitationId: string;

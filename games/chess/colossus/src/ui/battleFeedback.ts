@@ -1,4 +1,4 @@
-import { bossCells } from '../core';
+import { bossCells, DIAGONAL, ORTHOGONAL, ray } from '../core';
 import type { GameState, PromotionType } from '../core';
 
 export interface UnitFeedback {
@@ -9,13 +9,13 @@ export interface UnitFeedback {
 }
 export interface BattleFeedback {
  key:number;units:Record<string,UnitFeedback>;bossDamage:number;bossArmor:number;
- bossStrike:boolean;bossArmorBroken:boolean;rays:number[][];fire:number[];
+ shadowMisses:{from:number;to:number}[];bossStrike:boolean;bossArmorBroken:boolean;rays:number[][];fire:number[];
 }
 /** Relates committed events to the intent that actually resolved, never the newly announced one. */
 export function battleFeedback(before:GameState,after:GameState):BattleFeedback|null{
  if(before===after||before.revision>=after.revision)return null;
  const events=after.events;
- if(!events.some(e=>['attack','damage','fire','shield','round','blocked','promote','death'].includes(e.type)))return null;
+ if(!events.some(e=>e.key==='shadow-miss'||['attack','damage','fire','shield','round','blocked','promote','death'].includes(e.type)))return null;
  const center=bossCells(before.boss).reduce((v,s)=>[v[0]+s%8,v[1]+Math.floor(s/8)] as [number,number],[0,0] as [number,number]).map(x=>x/bossCells(before.boss).length);
  const units:Record<string,UnitFeedback>={};
  for(const event of events){
@@ -33,7 +33,10 @@ export function battleFeedback(before:GameState,after:GameState):BattleFeedback|
  }
  const response=events.some(e=>e.type==='damage'||e.type==='fire'||e.type==='round'||e.type==='blocked'||e.type==='move'&&e.unitId==='boss');
  const blocked=new Set(events.filter(e=>e.type==='blocked').map(e=>e.step));
- const rays:number[][]=[];
+ const eclipse=events.find(event=>event.type==='eclipse');
+ const rays:number[][]=eclipse?.from!==undefined
+  ? (eclipse.key==='diagonal'?DIAGONAL:ORTHOGONAL).map(axis=>ray(eclipse.from!,axis,3))
+  : [];
  if(response&&!before.intent.rest)before.intent.steps.forEach((step,index)=>{
   if(step.kind!=='rays'||before.intent.cancelledStep===index||blocked.has(index))return;
   for(const ray of step.rays??[]){
@@ -43,6 +46,7 @@ export function battleFeedback(before:GameState,after:GameState):BattleFeedback|
  });
  return{
   key:after.revision,units,
+  shadowMisses:events.flatMap(e=>e.key==='shadow-miss' && e.from!==undefined && e.to!==undefined ? [{from:e.from,to:e.to}] : []),
   bossArmorBroken:before.boss.armor>0&&after.boss.armor===0,
   bossDamage:events.filter(e=>e.type==='attack').reduce((n,e)=>n+(e.hp??0),0),
   bossArmor:events.filter(e=>e.type==='attack').reduce((n,e)=>n+(e.armor??0),0),
