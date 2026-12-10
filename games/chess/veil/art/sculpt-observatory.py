@@ -114,6 +114,7 @@ def globe(parent, name, center, radii, finish):
 
 
 def telescope(obj, m):
+    pointed_ears(obj, m)
     # The barrel projects forward from the brow and toward the observer in the
     # master view. Its stepped lip is a real open tube with a concave interior.
     start = (0.072, 0.043, 0.837)
@@ -175,35 +176,254 @@ def telescope(obj, m):
         )
 
 
+def pointed_ears(obj, m):
+    trim_top(obj, 0.938)
+    ivory = obj.name.startswith("w_")
+    lining = material(obj.name + " ear lining", "9f8868" if ivory else "192a2b", 0.48, 0.10)
+    for sign in (-1, 1):
+        cx, cy = (-0.018, -0.044) if sign < 0 else (0.030, 0.045)
+        base = 0.916
+        height = 0.139 if sign < 0 else 0.132
+        vertices = []
+        faces = []
+        indices = []
+        rows = 20
+        cols = 12
+        # The dark hollow runs the length of the pointed ear. The far ear
+        # sits slightly farther forward, as on the preserved front plate.
+        for back in (False, True):
+            for i in range(rows + 1):
+                t = i / rows
+                x = cx + (0.084 if sign > 0 else 0.062) * t + 0.006 * math.sin(math.pi * t)
+                y = cy + sign * 0.017 * t
+                breadth = (0.026 * (1 - t) ** 0.70 + 0.013 * math.sin(math.pi * t)) + 0.0007
+                for j in range(cols + 1):
+                    u = 2 * j / cols - 1
+                    bulge = math.sin(math.pi * t) ** 0.73 * (1 - u * u)
+                    if back:
+                        dx = -0.018 * (1 - u * u) * (1 - t) ** 0.40
+                    else:
+                        dx = 0.010 * (1 - t) - 0.009 * bulge + 0.008 * (abs(u) ** 3) * (1 - t) ** 0.4
+                    vertices.append(
+                        (
+                            x + u * breadth * 0.66 + dx,
+                            y + sign * (u * breadth * 0.78 - dx * 0.52),
+                            base + height * t,
+                        )
+                    )
+        layer = (rows + 1) * (cols + 1)
+        for i in range(rows):
+            for j in range(cols):
+                a = i * (cols + 1) + j
+                q = (a, a + cols + 1, a + cols + 2, a + 1)
+                faces.extend((q, tuple(k + layer for k in reversed(q))))
+                indices.extend((0 if j in (0, cols - 1) or i > rows - 3 else 1, 2))
+        edge = [
+            *range(cols + 1),
+            *[(r + 1) * (cols + 1) - 1 for r in range(1, rows + 1)],
+            *[rows * (cols + 1) + c for c in range(cols - 1, -1, -1)],
+            *[r * (cols + 1) for r in range(rows - 1, 0, -1)],
+        ]
+        for j, a in enumerate(edge):
+            b = edge[(j + 1) % len(edge)]
+            faces.append((a, b, b + layer, a + layer))
+            indices.append(0)
+        ear = surface(
+            obj,
+            "far pointed ear" if sign > 0 else "near pointed ear",
+            vertices,
+            faces,
+            [m["edge"], lining, m["case"]],
+            indices,
+        )
+        recalc(ear)
+
+
+def recalc(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def mantle(obj, m):
+    """Loft a single C-shaped shell around the lens and turn its open hem."""
+    # The seven columns are z, left and right contour in front, respective
+    # depths in profile, and the two edges of the lens opening in front.
+    levels = [
+        (0.222, -0.178, 0.181, -0.156, 0.153, -0.065, -0.064),
+        (0.260, -0.158, 0.165, -0.137, 0.140, -0.087, -0.086),
+        (0.33, -0.141, 0.138, -0.124, 0.126, -0.107, -0.106),
+        (0.40, -0.144, 0.137, -0.127, 0.128, -0.113, -0.112),
+        (0.465, -0.153, 0.138, -0.135, 0.136, -0.105, -0.095),
+        (0.510, -0.158, 0.147, -0.151, 0.146, -0.098, -0.041),
+        (0.560, -0.166, 0.164, -0.165, 0.156, -0.091, 0.055),
+        (0.608, -0.180, 0.187, -0.171, 0.169, -0.086, 0.120),
+        (0.660, -0.191, 0.191, -0.164, 0.176, -0.067, 0.151),
+        (0.710, -0.170, 0.181, -0.157, 0.179, -0.049, 0.150),
+        (0.766, -0.146, 0.174, -0.132, 0.171, -0.028, 0.145),
+        (0.817, -0.113, 0.166, -0.109, 0.165, 0.010, 0.140),
+        (0.858, -0.094, 0.157, -0.097, 0.161, 0.064, 0.136),
+        (0.884, -0.078, 0.153, -0.086, 0.155, 0.116, 0.127),
+        (0.908, -0.064, 0.148, -0.078, 0.146, 0.119, 0.120),
+        (0.955, -0.028, 0.128, -0.059, 0.132, 0.095, 0.096),
+        (1.01, 0.003, 0.107, -0.024, 0.112, 0.077, 0.078),
+        (1.066, 0.032, 0.093, 0.003, 0.099, 0.070, 0.071),
+        (1.112, 0.060, 0.079, 0.047, 0.085, 0.070, 0.071),
+        (1.124, 0.070, 0.074, 0.063, 0.071, 0.071, 0.072),
+    ]
+    trim_top(obj, 0.225)
+    import numpy as np
+
+    knots = np.array(levels)
+    # Shape-preserving Hermite slopes keep the profile smooth at the narrow
+    # tip and preserve the convex change of direction at the lower fold.
+    dz = np.diff(knots[:, 0])
+    sec = np.diff(knots[:, 1:], axis=0) / dz[:, None]
+    slopes = np.vstack((sec[0], (sec[:-1] + sec[1:]) * 0.5, sec[-1]))
+    for k in range(1, len(knots) - 1):
+        ok = sec[k - 1] * sec[k] > 0
+        slopes[k] = np.where(
+            ok,
+            np.sign(slopes[k]) * np.minimum(abs(slopes[k]), 2 * np.minimum(abs(sec[k - 1]), abs(sec[k]))),
+            0,
+        )
+    stations = []
+    for k, h in enumerate(dz):
+        for j in range(3):
+            t = j / 3
+            row = (
+                (2 * t**3 - 3 * t * t + 1) * knots[k, 1:]
+                + (-2 * t**3 + 3 * t * t) * knots[k + 1, 1:]
+                + (t**3 - 2 * t * t + t) * h * slopes[k]
+                + (t**3 - t * t) * h * slopes[k + 1]
+            )
+            stations.append((knots[k, 0] + t * h, *row))
+    stations.append(levels[-1])
+    N = 64
+    verts = []
+    faces = []
+    indices = []
+    for inside in (False, True):
+        for z, left, right, near, far, opening_l, opening_r in stations:
+            cx, cy = (left + right) / 2, (near + far) / 2
+            rx, ry = (right - left) / 2, (far - near) / 2
+            angle = lambda x: math.asin(max(-0.997, min(0.997, (x - cx) / rx)))
+            a, b = angle(opening_r), TAU + angle(opening_l)
+            hi = min(1.0, max(0.0, (z - 0.24) / 0.28)) * min(1.0, max(0.0, (1.12 - z) / 0.20))
+            for j in range(N + 1):
+                theta = a + (b - a) * j / N
+                arc = lambda pos: math.atan2(math.sin(theta - pos), math.cos(theta - pos))
+                # One diagonal leading ridge winds from the back over the
+                # shoulder to the upper lip. Below it the stem carries three
+                # broad flutes, continuously blended into the hood.
+                rtheta = 0.61 + 1.34 * math.exp(-(((z - 0.69) / 0.169) ** 2))
+                groove = arc(rtheta)
+                shoulder_width = 0.22 if groove < 0 else 0.63
+                relief = hi * (
+                    0.071 * math.exp(-((groove / shoulder_width) ** 2))
+                    - 0.041 * math.exp(-(((groove + 0.235) / 0.18) ** 2))
+                )
+                relief += hi * 0.025 * math.exp(-(((theta - a - 0.12) / 0.19) ** 2))
+                relief += (
+                    0.018 * (1 + math.cos(3 * theta + 5.3 * z)) * max(0.0, min(1.0, (0.58 - z) / 0.20))
+                )
+                if inside:
+                    relief -= min(0.021, 0.34 * min(rx, ry))
+                dx = (rx + relief) * math.sin(theta)
+                dy = -(ry + relief) * math.cos(theta)
+                verts.append((cx + dx, cy + dy, z))
+    layer = (N + 1) * len(stations)
+    for i in range(len(stations) - 1):
+        for j in range(N):
+            a = i * (N + 1) + j
+            q = (a, a + 1, a + N + 2, a + N + 1)
+            faces.extend((q, tuple(x + layer for x in reversed(q))))
+            indices.extend((0, 2))
+    edge = [
+        *range(N + 1),
+        *[(r + 1) * (N + 1) - 1 for r in range(1, len(stations))],
+        *[(len(stations) - 1) * (N + 1) + c for c in range(N - 1, -1, -1)],
+        *[r * (N + 1) for r in range(len(stations) - 2, 0, -1)],
+    ]
+    for j, a in enumerate(edge):
+        b = edge[(j + 1) % len(edge)]
+        faces.append((a, b, b + layer, a + layer))
+        indices.append(1)
+    hood = surface(obj, "folded stone hood", verts, faces, [m["case"], m["edge"], m["reverse"]], indices)
+    uv = hood.data.uv_layers.new(name="Stonework")
+    for loop in hood.data.loops:
+        i, j = divmod(loop.vertex_index % layer, N + 1)
+        uv.data[loop.index].uv = (j / N, i / (len(stations) - 1))
+    recalc(hood)
+
+
 def bishop(obj, m):
-    # The front hood encloses the opal. Seat the turned cup inside its folds.
-    for vertex in obj.data.vertices:
-        x, y, z = vertex.co
-        radial = ((x - 0.015) / 0.082) ** 2 + ((z - 0.706) / 0.114) ** 2
-        if y < -0.025 and radial < 1:
-            vertex.co.y += 0.052 * (1 - radial) ** 0.65
-    center = V((0.015, -0.078, 0.706))
-    axis = V((0.09, -1, 0.15)).normalized()
+    mantle(obj, m)
+    center = V((0.042, -0.067, 0.687))
+    axis = V((0.16, -1, 0.10)).normalized()
     mats = [m[k] for k in ("bronze", "brass", "black", "pearl")]
+    lathe(
+        obj,
+        "flared socket behind the opal",
+        center,
+        axis,
+        [
+            (-0.09, 0, 0),
+            (-0.076, 0.078, 0),
+            (-0.043, 0.106, 0),
+            (-0.017, 0.104, 0),
+            (0.030, 0.093, 1),
+            (0.041, 0.084, 1),
+            (0.034, 0.079, 0),
+        ],
+        mats,
+        (1.10, 1.58),
+    )
     lathe(
         obj,
         "opal behind the folded hood",
         center,
         axis,
         [
-            (-0.038, 0.057, 0),
-            (0.002, 0.076, 0),
-            (0.013, 0.077, 1),
-            (0.014, 0.073, 1),
-            (0.012, 0.071, 0),
-            (0.007, 0.070, 2),
-            (0.014, 0.069, 3),
-            (0.030, 0.055, 3),
-            (0.039, 0.032, 3),
-            (0.042, 0, 3),
+            (-0.075, 0.050, 0),
+            (-0.035, 0.069, 0),
+            (0.025, 0.079, 0),
+            (0.057, 0.082, 1),
+            (0.065, 0.083, 1),
+            (0.071, 0.080, 1),
+            (0.071, 0.073, 1),
+            (0.064, 0.070, 2),
+            (0.071, 0.069, 3),
+            (0.088, 0.064, 3),
+            (0.105, 0.049, 3),
+            (0.119, 0.027, 3),
+            (0.124, 0, 3),
         ],
         mats,
-        (1, 1.37),
+        (1, 1.51),
+    )
+    u = axis.cross(V((0, 0, 1))).normalized()
+    v = axis.cross(u)
+    for i in range(8):
+        t = TAU * (i + 0.33) / 8
+        pos = center + axis * 0.070 + u * 0.077 * math.cos(t) + v * 0.117 * math.sin(t)
+        globe(obj, "opal bezel rivet", pos, (0.0044, 0.0037, 0.0049), m["lip"])
+    lathe(
+        obj,
+        "mantle hinge",
+        (-0.111, -0.089, 0.379),
+        (-0.65, -1, 0),
+        [
+            (0, 0.032, 0),
+            (0.018, 0.035, 0),
+            (0.021, 0.033, 1),
+            (0.022, 0.023, 2),
+            (0.029, 0.020, 1),
+            (0.032, 0, 1),
+        ],
+        mats,
     )
 
 
@@ -334,11 +554,7 @@ def iris_leaf(obj, m, i, rear=False):
     for loop in part.data.loops:
         row, col = divmod(loop.vertex_index % layer, across + 1)
         uv.data[loop.index].uv = (0.12 + i * 0.096 + 0.68 * col / across, 0.04 + 0.91 * row / along)
-    bm = bmesh.new()
-    bm.from_mesh(part.data)
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.to_mesh(part.data)
-    bm.free()
+    recalc(part)
 
 
 def queen(obj, m):
@@ -350,7 +566,6 @@ def queen(obj, m):
         t = max(0, (vertex.co.z - 0.408) / 0.132)
         vertex.co.x *= 1 - 0.25 * t
         vertex.co.y *= 1 - 0.52 * t
-    fired_stone(m["case"])
     lathe(
         obj,
         "rear iris pin",
@@ -475,6 +690,7 @@ def make(args):
     pieces = []
     for side in "wb":
         m = finishes(side)
+        fired_stone(m["case"])
         for role, work in (("knight", telescope), ("bishop", bishop), ("queen", queen), ("king", compass)):
             work(bpy.data.objects[side + "_" + role], m)
         for role in CAST:
@@ -513,6 +729,7 @@ def make(args):
 
 parser = argparse.ArgumentParser()
 sources = parser.add_mutually_exclusive_group()
+sources.add_argument("--resculpt", action="store_true", help="Rebuild the master from its original carving")
 sources.add_argument("--source", type=Path, help="Archived GLB to resculpt")
 sources.add_argument("--from-blend", type=Path, help="Export the artist-edited workbench")
 
@@ -520,6 +737,8 @@ parser.add_argument("--output", type=Path, default=ART / "pieces.glb")
 parser.add_argument("--blend", type=Path, default=ART / "observatory.blend")
 options = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 sys.dont_write_bytecode = True
+if not (options.resculpt or options.source or options.from_blend) and options.blend.is_file():
+    options.from_blend = options.blend
 if options.from_blend:
     from_workshop(options)
 else:
