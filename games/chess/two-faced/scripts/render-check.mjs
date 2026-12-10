@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { OrthographicCamera, Vector3 } from 'three'
+import { defaultCameraSide, fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -13,15 +14,13 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 
+const angleControl = page => page.getByRole('combobox', { name: /^(Ракурс доски|Board angle)$/ })
+
 async function select3d(page, at, reversed, touch) {
   const box = await page.locator('[data-ready=true] canvas').boundingBox()
   assert.ok(box)
-  const aspect = box.width / box.height
-  const half = Math.max(4.53 / aspect, 3.99)
-  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, .1, 50)
-  camera.position.set(0, 13, 10.1)
-  camera.lookAt(0, .13, 0)
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height, await angleControl(page).inputValue())
   const sign = reversed ? -1 : 1
   const point = new Vector3(sign * (at.charCodeAt(0) - 100.5), .04, sign * (4.5 - Number(at[1]))).project(camera)
   const x = box.x + (point.x + 1) * box.width / 2
@@ -31,10 +30,10 @@ async function select3d(page, at, reversed, touch) {
 }
 
 try {
-  for (const [label, viewport, dpr, mobile] of [
-    ['laptop', { width:1280, height:640 }, 1, false],
-    ['retina', { width:1280, height:800 }, 2, false],
-    ['phone', { width:390, height:844 }, 3, true],
+  for (const [label, viewport, dpr, mobile, side] of [
+    ['laptop', { width:1280, height:640 }, 1, false, 'front'],
+    ['retina', { width:1280, height:800 }, 2, false, 'right'],
+    ['phone', { width:390, height:844 }, 3, true, 'far-right'],
   ]) {
     const context = await browser.newContext({viewport, deviceScaleFactor:dpr, isMobile:mobile, hasTouch:mobile})
     const page = await context.newPage()
@@ -46,6 +45,8 @@ try {
     const canvas = page.locator('[data-ready=true] canvas')
     await canvas.waitFor()
     const metrics = await inspectCanvas(canvas, dpr)
+    assert.equal(await angleControl(page).inputValue(), defaultCameraSide)
+    await angleControl(page).selectOption(side)
     await capture('initial-3d')
     await button('2D').click()
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
@@ -57,6 +58,7 @@ try {
     await capture('target-2d')
     await button('3D').click()
     await canvas.waitFor()
+    await angleControl(page).selectOption(side)
     await capture('target-3d')
     await select3d(page, 'e4', false, mobile)
     await page.getByText(/Сделайте ответ чёрных/).waitFor()
@@ -77,7 +79,7 @@ try {
     }))
     assert.ok(bounds.scrollW <= bounds.w && bounds.scrollH <= bounds.h, 'The viewport overflows')
     assert.deepEqual(errors, [])
-    console.log(JSON.stringify({profile:label,...metrics,viewport:bounds}))
+    console.log(JSON.stringify({profile:label,side,...metrics,viewport:bounds}))
     await context.close()
   }
 } finally { await browser.close() }
