@@ -915,11 +915,11 @@ export function App() {
               onSelect={() => undefined}
               view="3d"
               flipped={false}
-              preview
               reduced={settings.reduced}
               lang={lang}
             />
             <div className="home-caption">
+              <ChessCameraControl ru={lang === "ru"} />
               <span>♜</span>
               <span>+</span>
               <span>♞</span>

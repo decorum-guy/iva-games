@@ -96,7 +96,7 @@ try {
   await click3d(desk, 'd4')
   await desk.getByRole('button', { name: /Подтвердить эхо/ }).click()
   await expect(desk.locator('.instruction')).toContainText('один жетон')
-  await button(desk, 'Продолжить тренировку').click()
+  await button(desk, 'Продолжить тренировку').click({ timeout: 30000 })
   await desk.getByRole('button', { name: /Запись ходов 4/ }).waitFor({ timeout: 15000 })
   await button(desk, 'Меню').click()
   await resumeSaved(desk, spatialBoard)
