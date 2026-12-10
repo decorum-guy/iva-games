@@ -1,4 +1,6 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
 import * as T from 'three';
@@ -21,26 +23,6 @@ const materials = {
 const at = (square: number): [number, number, number] => [square % 8 - 3.5, .11, 3.5 - Math.floor(square / 8)];
 const noRaycast = () => undefined;
 type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => void;
-
-function Camera() {
-  const { camera, size } = useThree();
-  useLayoutEffect(() => {
-    if (!(camera instanceof T.OrthographicCamera)) return;
-    camera.position.set(0, 11.8, 10.4);
-    camera.lookAt(0, .2, 0);
-    camera.updateMatrixWorld(true);
-    const bounds = new T.Box3();
-    for (const x of [-4.6, 4.6]) for (const y of [-.65, 2.2]) for (const z of [-4.6, 4.6]) {
-      bounds.expandByPoint(new T.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
-    }
-    const center = bounds.getCenter(new T.Vector3());
-    camera.position.addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), center.y);
-    camera.zoom = Math.min(size.width / (bounds.max.x - bounds.min.x + .35), size.height / (bounds.max.y - bounds.min.y + .3));
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld(true);
-  }, [camera, size]);
-  return null;
-}
 
 function ContextWatch({ onLost }: { onLost: () => void }) {
   const { gl } = useThree();
@@ -81,7 +63,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   unit: Unit; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
   onSquare: ModelSquareHandler; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${names[unit.type]}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${names[unit.type]}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), burst = useRef<T.Group>(null);
   const age = useRef(10), floating = useRef<HTMLSpanElement>(null);
@@ -184,7 +166,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   boss: Boss; reduced: boolean; rest: boolean; feedback: BattleFeedback | null;
   onSquare: ModelSquareHandler; targets: number[]; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${boss.id}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${boss.id}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), floating = useRef<HTMLSpanElement>(null), age = useRef(10);
   const definition = BOSSES[boss.id], position = at(boss.anchor);
@@ -426,7 +408,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     p.onSquare(file >= 0 && file < 8 && rank >= 0 && rank < 8 && boardMarker(p, square) ? square : fallback);
   };
   return <>
-    <Camera/>
+    <ChessCameraRig reduced={p.reducedMotion} crown={2.2} rim={9.2}/>
     <ambientLight intensity={.75}/><hemisphereLight args={['#d5e5df', '#263b40', 1.5]}/>
     <directionalLight position={[-4, 9, 6]} intensity={2.8} color="#fff0cf" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-bias={-.0008}/>
     <directionalLight position={[3, 5, -5]} intensity={1.7} color="#9fc8d0"/>

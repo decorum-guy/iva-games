@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -87,6 +88,7 @@ async function view(p: Page, mode: "2d" | "3d") {
   await p.waitForTimeout(300);
 }
 async function setup(p: Page) {
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await p.addInitScript(() =>
     localStorage.setItem(
       "iva.wildcard.preferences.v1",
@@ -97,19 +99,8 @@ async function setup(p: Page) {
 }
 async function floor(p: Page, s: string, dx = 0, dz = 0, height = 0.09) {
   const box = (await p.locator("canvas").boundingBox())!;
-  const c = new OrthographicCamera(
-    -box.width / 2,
-    box.width / 2,
-    box.height / 2,
-    -box.height / 2,
-    0.1,
-    40,
-  );
-  c.position.set(0, 10.7, 7.6);
-  c.lookAt(0, 0, 0);
-  c.zoom = Math.min(box.width / 10, box.height / 9.3);
-  c.updateProjectionMatrix();
-  c.updateMatrixWorld();
+  const c = new OrthographicCamera()
+  fitChessCamera(c, box.width, box.height)
   const q = new Vector3(
     s.charCodeAt(0) - 97 - 3.5 + dx,
     height,
@@ -130,6 +121,12 @@ async function click(p: Page, s: string, mode: "2d" | "3d", occupied = true) {
 }
 async function shot(p: Page, mode: "2d" | "3d") {
   await p.waitForTimeout(120);
+  if (mode === "3d") {
+    const canvas = p.locator(".wc-board-3d[data-model=sculpted] canvas");
+    await canvas.waitFor({ state: "visible" });
+    const density = await canvas.evaluate((el: HTMLCanvasElement) => el.width / el.getBoundingClientRect().width);
+    expect(density, "rendered density after a player action").toBeGreaterThanOrEqual(1.95);
+  }
   return pixels(
     await p
       .locator(mode === "3d" ? "canvas" : ".board-wrap>.wc-board-2d")

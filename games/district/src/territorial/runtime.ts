@@ -5,9 +5,9 @@ import type { ActionEnvelope, GameRuntime, StartMatchRequest } from '@iva-games/
 import { chooseTerritoryBot } from './bot';
 import { currentId, TRADE_RESPONSE_MS, tradeResponseDeadline, advanceTerritory, applyTerritory, createTerritory, fallbackTerritory, parseTerritoryAction, phaseIdOf, viewTerritory } from './core';
 import { getTerritoryMap, territoryMaps } from './maps';
-import { newsCatalogVersion, newsProfiles } from './news-catalog';
-import type { NewsPreset } from './news-catalog';
-import { TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE } from './types';
+import { NEWS_EFFECTS, newsCatalogVersion, newsProfiles } from './news-catalog';
+import type { NewsEffects, NewsPreset } from './news-catalog';
+import { DISCARD_THRESHOLD, LIMITS, TERRITORY_BOT, TERRITORY_CONTENT, TERRITORY_RULES, TERRITORY_SAVE, TURN_SECONDS, VICTORY_POINTS } from './types';
 import type { TerritoryAction, TerritoryState, TerritoryView } from './types';
 import { DistrictError } from '../types';
 
@@ -23,19 +23,40 @@ function botDelay(state: TerritoryState, botSeed: string, participantId: string,
   return 1_800 + draw % 2_701;
 }
 
-export function territorySettings(input: unknown): { mapId: string; mapVersion: string; newsPreset: NewsPreset } {
+export function territorySettings(input: unknown): {
+  mapId: string; mapVersion: string; newsPreset: NewsPreset; discardFrom?: number; discardScope?: 'roller'; newsEffects?: NewsEffects;
+  pointsToWin?: number; turnSeconds?: number; balancedDice?: boolean;
+} {
   if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input))) {
     throw new SessionError('INVALID_SETTINGS', 'Проверьте настройки игры.');
   }
   const data = (input ?? {}) as Record<string, unknown>;
-  const { mapId = territoryMaps[0].id, mapVersion, newsPreset = 'medium' } = data;
-  if (Object.keys(data).some(key => !['mapId', 'mapVersion', 'newsPreset'].includes(key)) ||
-    typeof mapId !== 'string' || (mapVersion !== undefined && typeof mapVersion !== 'string') || typeof newsPreset !== 'string' || !Object.hasOwn(newsProfiles, newsPreset)) {
+  const { mapId = territoryMaps[0].id, mapVersion, newsPreset = 'medium', discardFrom, discardScope, newsEffects = 'all', balancedDice,
+    pointsToWin = LIMITS.target, turnSeconds = LIMITS.turnMs / 1000 } = data;
+  if (Object.keys(data).some(key => !['mapId', 'mapVersion', 'newsPreset', 'discardFrom', 'discardScope', 'newsEffects', 'pointsToWin', 'turnSeconds', 'balancedDice'].includes(key)) ||
+    typeof mapId !== 'string' || (mapVersion !== undefined && typeof mapVersion !== 'string') || typeof newsPreset !== 'string' || !Object.hasOwn(newsProfiles, newsPreset) ||
+    (discardScope !== undefined && discardScope !== 'roller') || !NEWS_EFFECTS.includes(newsEffects as NewsEffects)) {
     throw new SessionError('INVALID_SETTINGS', 'Проверьте карту и настройку новостей.');
+  }
+  if (balancedDice !== undefined && typeof balancedDice !== 'boolean') {
+    throw new SessionError('INVALID_SETTINGS', 'Проверьте режим кубиков.');
+  }
+  if (discardFrom !== undefined && (typeof discardFrom !== 'number' || !Number.isInteger(discardFrom) ||
+      discardFrom < DISCARD_THRESHOLD.min || discardFrom > DISCARD_THRESHOLD.max)) {
+    throw new SessionError('INVALID_DISCARD_THRESHOLD', 'Укажите порог сброса от 1 до 29 карт.');
+  }
+  if (typeof pointsToWin !== 'number' || !VICTORY_POINTS.includes(pointsToWin) ||
+      typeof turnSeconds !== 'number' || !TURN_SECONDS.includes(turnSeconds)) {
+    throw new SessionError('INVALID_SETTINGS', 'Проверьте цель партии и время на ход.');
   }
   try {
     const map = getTerritoryMap(mapId, mapVersion);
-    return { mapId, mapVersion: map.version, newsPreset: newsPreset as NewsPreset };
+    return { mapId, mapVersion: map.version, newsPreset: newsPreset as NewsPreset,
+      ...(discardScope ? { discardScope } : {}),
+      ...(balancedDice !== undefined ? { balancedDice } : {}),
+      ...(discardFrom === undefined || discardFrom === DISCARD_THRESHOLD.default ? {} : { discardFrom }),
+      ...(newsEffects === 'all' ? {} : { newsEffects: newsEffects as NewsEffects }),
+      ...(pointsToWin === LIMITS.target ? {} : { pointsToWin }), ...(turnSeconds * 1000 === LIMITS.turnMs ? {} : { turnSeconds }) };
   } catch { throw new SessionError('INVALID_SETTINGS', 'Выберите доступную карту.'); }
 }
 
@@ -68,7 +89,7 @@ export class TerritoryRuntime implements GameRuntime {
 
   async createMatch(input: StartMatchRequest): Promise<{ matchId: string }> {
     const requestHash = hash(input);
-    const { mapId, mapVersion, newsPreset } = territorySettings(input.settings);
+    const { mapId, mapVersion, newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds, balancedDice } = territorySettings(input.settings);
     const result = this.db.transaction(() => {
       const prior = this.db.prepare('SELECT match_id,request_hash FROM district_territorial_matches WHERE room_id=? OR start_command_id=?')
         .get(input.roomId, input.startCommandId) as { match_id: string; request_hash: string } | undefined;
@@ -78,7 +99,9 @@ export class TerritoryRuntime implements GameRuntime {
       }
       const matchId = 'd4-' + randomUUID();
       const state = createTerritory({ matchId, roomId: input.roomId, map: getTerritoryMap(mapId, mapVersion),
-        participants: input.participants, preset: newsPreset, seed: randomBytes(32).toString('hex'), now: this.now() });
+        participants: input.participants, preset: newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds, balancedDice,
+        stockPerResource: discardScope === 'roller' ? 19 : 24,
+        seed: randomBytes(32).toString('hex'), now: this.now() });
       this.db.prepare('INSERT INTO district_territorial_matches VALUES (?,?,?,?,?,?)')
         .run(matchId, input.startCommandId, input.roomId, requestHash, JSON.stringify(state), randomBytes(32).toString('hex'));
       return { matchId };
@@ -135,7 +158,7 @@ export class TerritoryRuntime implements GameRuntime {
       if (scheduled && scheduled.at > this.now()) return;
       const active = currentId(state);
       // Only the public board and this bot's own hand cross the policy boundary.
-      const recipients = new Set(state.offers.filter(offer => offer.agreedAt === undefined).map(offer => offer.targetId));
+      const recipients = new Set(state.offers.filter(offer => offer.agreedAt === undefined && offer.declinedAt === undefined).map(offer => offer.targetId));
       // Once another eligible bot has been scheduled, an unfulfillable incoming
       // offer must not keep replacing its timer on every poll.
       const priority = (id: string) => scheduled?.participantId === id ? -1 : recipients.has(id) ? 0 : id === active ? 1 : 2;
@@ -144,10 +167,10 @@ export class TerritoryRuntime implements GameRuntime {
       let changed = false;
       for (const p of eligible) {
         const id = p.participantId;
-        if (id !== active && !state.discard[id] && !state.offers.some(offer => offer.targetId === id && offer.agreedAt === undefined || offer.authorId === id && offer.agreedAt !== undefined)) continue;
+        if (id !== active && !state.discard[id] && !state.offers.some(offer => offer.targetId === id && offer.agreedAt === undefined && offer.declinedAt === undefined || offer.authorId === id && offer.agreedAt !== undefined)) continue;
         const now = this.now();
         // Keep a real response window, including when a client refreshes or the process restarts.
-        const responseUntil = id === active ? Math.max(0, ...state.offers.filter(offer => offer.authorId === id && offer.agreedAt === undefined &&
+        const responseUntil = id === active ? Math.max(0, ...state.offers.filter(offer => offer.authorId === id && offer.agreedAt === undefined && offer.declinedAt === undefined &&
           !state.left.includes(offer.targetId) && state.participants.some(member => member.participantId === offer.targetId && member.controller.kind === 'human'))
           .map(offer => tradeResponseDeadline(offer,state.deadlineAt))) : 0;
         const view = viewTerritory(state, id, now, false);
@@ -157,7 +180,7 @@ export class TerritoryRuntime implements GameRuntime {
         if (!action) continue;
         // Reply slots are anchored to this quote, not to the latest revision or
         // the completion of another bot's delay. Three recipients fit well inside 10 s.
-        const reply = state.offers.find(offer => offer.targetId === id && offer.agreedAt === undefined &&
+        const reply = state.offers.find(offer => offer.targetId === id && offer.agreedAt === undefined && offer.declinedAt === undefined &&
           ((action.type === 'accept' || action.type === 'decline') && action.offerId === offer.id || action.type === 'offer' && action.parentId === offer.id));
         const replyAt = reply ? Math.min((reply.offeredAt ?? (reply.responseDeadlineAt ?? now + TRADE_RESPONSE_MS) - TRADE_RESPONSE_MS) +
           800 + p.seatIndex * 500 + Number.parseInt(hash([botSeed, reply.id, id]).slice(0,8),16) % 401,
@@ -219,9 +242,12 @@ export class TerritoryRuntime implements GameRuntime {
       const now = this.now();
       const state = advanceTerritory(previous, now);
       if (state !== previous) this.write(state);
-      if (state.revision !== command.expectedRevision) return { error: new SessionError('STALE_REVISION', 'Игра обновилась. Выберите ещё раз.', 409) };
       if (!command.payload || typeof command.payload !== 'object' || Array.isArray(command.payload)) throw new SessionError('INVALID_ACTION', 'Выберите действие ещё раз.');
       const { phaseId, ...payload } = command.payload as Record<string, unknown>;
+      // Other players can return cards simultaneously without changing this player's required discard.
+      const sameDiscard = state.phase === 'discard' && phaseId === phaseIdOf(state) &&
+        payload.type === 'discard' && state.discard[id] > 0 && command.expectedRevision < state.revision;
+      if (state.revision !== command.expectedRevision && !sameDiscard) return { error: new SessionError('STALE_REVISION', 'Игра обновилась. Выберите ещё раз.', 409) };
       if (phaseId !== phaseIdOf(state)) throw new SessionError('STALE_PHASE', 'Ход завершён. Выберите новое действие.', 409);
       const next = applyTerritory(state, id, parseTerritoryAction(payload), now);
       const view = viewTerritory(next, id, now);

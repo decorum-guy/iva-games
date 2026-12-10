@@ -1,3 +1,5 @@
+import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraHeight, useChessCameraSide } from '@iva-games/chess-table/camera'
 import {
   Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
@@ -14,7 +16,7 @@ import { BoardSurface } from './BoardSurface'
 import { DepartingPiece, VisualPiece } from './Piece'
 import { clearChessAssetLoad, studioHDR, useChessAssets } from './assets'
 import { CAMERA_OVERSCAN, CAMERA_TRAVEL_MS, frameCamera, frameCameraOrbit, framePromotionCamera, frameRoyalCamera, overscanFov, sameCameraRig, sampleCameraTravel } from './cameraFocus'
-import type { CameraFrame, CameraRig } from './cameraFocus'
+import type { CameraFrame, CameraRig, OrbitAperture } from './cameraFocus'
 import { easeRange, mateGroundContact, promotionRoyalLead, royalTiming, sampleRoyal } from './royalMotion'
 import type { RoyalCue } from './royalMotion'
 import { RoyalEffects } from './RoyalEffects'
@@ -45,27 +47,63 @@ class GraphicsBoundary extends Component<{ children: ReactNode; onFailure?: () =
 
 const emptyEvents: readonly GameEvent[] = []
 const emptyMarks: readonly SceneMark[] = []
-const toRadians = Math.PI / 180
 
-function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit }: {
+function visibleFlipAperture(canvas: HTMLCanvasElement): OrbitAperture | undefined {
+  const board = canvas.closest('.remorse-scene')?.getBoundingClientRect()
+  if (!board?.width || !board.height) return
+  const screen = window.visualViewport
+  const rect = canvas.getBoundingClientRect()
+  let left = Math.max(rect.left, screen?.offsetLeft ?? 0)
+  let right = Math.min(rect.right, (screen?.offsetLeft ?? 0) + (screen?.width ?? window.innerWidth))
+  let top = Math.max(rect.top, screen?.offsetTop ?? 0)
+  let bottom = Math.min(rect.bottom, (screen?.offsetTop ?? 0) + (screen?.height ?? window.innerHeight))
+  // During a flip the stage deliberately opens into its surroundings, but an
+  // ancestor or the physical screen can still clip the outer part of the canvas.
+  for (let parent = canvas.closest('.board-stage')?.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent)
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
+    const box = parent.getBoundingClientRect()
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, box.left)
+      right = Math.min(right, box.right)
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, box.top)
+      bottom = Math.min(bottom, box.bottom)
+    }
+  }
+  const x = board.x + board.width / 2, y = board.y + board.height / 2
+  if (x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1) return
+  return {
+    aspect: board.width / board.height,
+    left: 2 * (x - left - 1) / board.width, right: 2 * (right - x - 1) / board.width,
+    top: 2 * (y - top - 1) / board.height, bottom: 2 * (bottom - y - 1) / board.height,
+  }
+}
+
+function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
   flipped: boolean
-  preset: NonNullable<BoardSceneProps['camera']>
   reduced: boolean
   focus?: SceneFocus
   royal?: RoyalCue
   promotion?: PromotionCue
-  onOrbit: (active: boolean) => void
+  onOrbit: (active: boolean, flip?: boolean) => void
 }) {
   const camera = useThree(state => state.camera) as PerspectiveCamera
   const size = useThree(state => state.size)
+  const canvas = useThree(state => state.gl.domElement)
   const invalidate = useThree(state => state.invalidate)
   const mobile = size.width / CAMERA_OVERSCAN < 515
-  const height = (preset === 'top' ? 89.98 : preset === 'tactical' ? 75 : mobile ? 67 : 58) * toRadians
-  const yaw = (preset === 'studio' ? (mobile ? .6 : 3.5) : 0) * toRadians + (flipped ? Math.PI : 0)
+  const side = useChessCameraSide()
+  const height = cameraPitch(useChessCameraHeight())
+  const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
   const rig = useRef<CameraRig | null>(null)
   const aspect = size.width / Math.max(1, size.height)
   const applied = useRef<CameraFrame | null>(null)
-  const change = useRef<{ from: CameraRig; to: CameraRig; start: number; orbitFrom?: CameraFrame } | null>(null)
+  const change = useRef<{
+    from: CameraRig; to: CameraRig; start: number; orbitFrom?: CameraFrame
+    flip: boolean; elapsed: number; lastFrame: number; aperture?: OrbitAperture
+  } | null>(null)
   const configured = useRef<CameraRig | null>(null)
   const lastRoyal = useRef<CameraFrame | null>(null)
   const returnRoyal = useRef<{ from: CameraFrame; start: number } | null>(null)
@@ -82,7 +120,7 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
 
   useLayoutEffect(() => {
     const target: CameraRig = {
-      elevation: height, yaw, fov: preset === 'top' ? 26 : 35,
+      elevation: height, yaw, fov: 35,
       focusAmount: focus && !reduced ? 1 : 0,
       focusPoint: focus ? squarePoint(focus.square) : rig.current?.focusPoint ?? [0, 0],
     }
@@ -94,16 +132,26 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
       // At overview scale the unused anchor can move without moving the camera.
       if (rig.current.focusAmount === 0) rig.current = { ...rig.current, focusPoint: target.focusPoint }
       const yawDelta = target.yaw - rig.current.yaw
-      const turning = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > .04 ||
+      const turning = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > .0001 ||
+        Math.abs(target.elevation - rig.current.elevation) > .0001 ||
         Boolean(change.current?.orbitFrom)
       const orbitFrom = turning ? applied.current ?? frameCamera(rig.current, aspect, mobile) : undefined
-      change.current = sameCameraRig(rig.current, target) ? null : { from: rig.current, to: target, start: performance.now(), orbitFrom }
+      if (orbitFrom && lastRoyal.current) {
+        // A manual choice can interrupt a moving king or promotion close-up.
+        // Take the first angle from the frame already visible on the board.
+        const view = orbitFrom.position.clone().sub(orbitFrom.target).normalize()
+        rig.current = { ...rig.current, yaw: Math.atan2(view.x, view.z), elevation: Math.asin(view.y) }
+      }
+      const flip = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > Math.PI / 2 || Boolean(change.current?.flip)
+      const start = performance.now()
+      change.current = sameCameraRig(rig.current, target) ? null : { from: rig.current, to: target, start, orbitFrom, flip, elapsed: 0, lastFrame: start }
     }
+    if (change.current?.flip) change.current.aperture = visibleFlipAperture(canvas)
     configured.current = target
-    onOrbit(Boolean(change.current?.orbitFrom))
+    onOrbit(Boolean(change.current?.orbitFrom), change.current?.flip)
     apply(rig.current, change.current?.orbitFrom ? applied.current ?? undefined : undefined)
     invalidate()
-  }, [aspect, camera, height, yaw, invalidate, mobile, onOrbit, preset, reduced, focus?.square, focus?.key])
+  }, [aspect, camera, canvas, height, yaw, invalidate, mobile, onOrbit, reduced, size.width, size.height, focus?.square, focus?.key])
 
   useLayoutEffect(() => {
     if (!royal && !promotion && lastRoyal.current && !change.current && !reduced) {
@@ -119,10 +167,14 @@ function Viewpoint({ flipped, preset, reduced, focus, royal, promotion, onOrbit 
     const travel = change.current
     let overview: CameraFrame | undefined
     if (travel) {
-      const elapsed = now - travel.start
+      // Give a slow WebGL frame time to show intermediate manual angles.
+      // Teaching and effect choreography still use their original clock.
+      travel.elapsed += Math.min(64, Math.max(0, now - travel.lastFrame))
+      travel.lastFrame = now
+      const elapsed = travel.orbitFrom ? travel.elapsed : now - travel.start
       rig.current = sampleCameraTravel(travel.from, travel.to, elapsed)
       overview = travel.orbitFrom
-        ? frameCameraOrbit(rig.current, travel.orbitFrom, frameCamera(travel.to, aspect, mobile), elapsed)
+        ? frameCameraOrbit(rig.current, travel.orbitFrom, frameCamera(travel.to, aspect, mobile), elapsed, travel.aperture)
         : frameCamera(rig.current, aspect, mobile)
       if (elapsed >= CAMERA_TRAVEL_MS) {
         change.current = null
@@ -321,7 +373,7 @@ interface PointerOrigin {
 
 export default function BoardScene({
   pieces, marks = emptyMarks, events = emptyEvents, flipped = false,
-  camera = 'studio', quality, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
+  quality, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
   focus, royal, promotion, onSquare, onDragSquare, onFailure, onReady: onLoaded, loadingLabel,
 }: BoardSceneProps) {
   const reduced = useReducedMotion(reducedMotion, followSystemMotion)
@@ -341,8 +393,13 @@ export default function BoardScene({
   }), [])
   const onReady = useCallback(() => setReady(true), [])
   useEffect(() => { if (ready) onLoaded?.() }, [ready, onLoaded])
-  const onOrbit = useCallback((active: boolean) => {
+  const onOrbit = useCallback((active: boolean, flip = false) => {
     board.current?.toggleAttribute('data-camera-orbit', active)
+    board.current?.toggleAttribute('data-camera-flip', active && flip)
+    if (active && pointer.current) {
+      pointer.current = null
+      setDragTarget(null)
+    }
   }, [])
   const activeFocus = ready && focus && pieces.some(piece => piece.square === focus.square) ? focus : undefined
   const shownMarks: readonly SceneMark[] = dragTarget && !marks.some(mark => mark.square === dragTarget && mark.kind === 'focus')
@@ -435,7 +492,7 @@ export default function BoardScene({
           shadows={low ? false : 'percentage'}
           onCreated={state => { scene.current = state; state.gl.toneMappingExposure = .97 }}
         >
-          <Viewpoint key={cameraResetKey} flipped={flipped} preset={camera} reduced={reduced} focus={activeFocus} royal={royal} promotion={promotion} onOrbit={onOrbit} />
+          <Viewpoint key={cameraResetKey} flipped={flipped} reduced={reduced} focus={activeFocus} royal={royal} promotion={promotion} onOrbit={onOrbit} />
           <ContextLifecycle onFailure={onFailure} />
           <Lighting low={low} royal={royal} />
           <RoyalEffects cue={royal} promotion={promotion} low={low} reduced={reduced} />

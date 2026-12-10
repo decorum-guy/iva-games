@@ -8,6 +8,7 @@ import {
   type Kind,
   type State,
 } from "../../src/core";
+import { frameBoardCamera } from "../../src/ui/boardCamera";
 import { lessons } from "../../src/ui/tutorial";
 
 type View = "2d" | "3d";
@@ -44,7 +45,7 @@ async function enter(page: Page, view: View, state?: State) {
 
 function board(page: Page, view: View) {
   return page.locator(
-    view === "3d" ? ".match-main canvas" : ".match-main .flat-board",
+    view === "3d" ? ".match-main .three-board[data-model=sculpted] canvas" : ".match-main .flat-board",
   );
 }
 
@@ -75,11 +76,7 @@ async function targetQuad(
     0.1,
     80,
   );
-  camera.position.set(7, 11, 9);
-  camera.lookAt(0, 0, 0);
-  camera.zoom = Math.min(bounds.width, bounds.height) / 12.7;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  frameBoardCamera(camera, bounds.width, bounds.height, false);
   const x = "abcdefgh".indexOf(at[0]) - 3.5;
   const z = 3.5 - (Number(at[1]) - 1);
   return [
@@ -131,11 +128,7 @@ async function clickGuideNumber(page: Page, at: string) {
     0.1,
     80,
   );
-  camera.position.set(7, 11, 9);
-  camera.lookAt(0, 0, 0);
-  camera.zoom = Math.min(bounds.width, bounds.height) / 12.7;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  frameBoardCamera(camera, bounds.width, bounds.height, false);
   const point = new Vector3(
     "abcdefgh".indexOf(at[0]) - 3.5 + 0.38,
     0.16,
@@ -574,4 +567,31 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await tap(page.getByRole("button", { name: "Fuse", exact: true }));
   await tap(board(page, "2d").locator('[data-square="d3"]'));
   await tap(page.getByRole("button", { name: "Next", exact: true }));
+});
+
+test("3d back rank fills the board width and faces the player after a flip", async ({ page }) => {
+  await enter(page, "3d", createGame());
+  const canvas = board(page, "3d");
+  // The near ranks slope after a rightward orbit. Both rooks must still
+  // occupy opposite ends of the visible board and respond to real clicks.
+  async function selectRooks(left: string, right: string, flipped: boolean) {
+    await frame(page, "3d");
+    const bounds = (await canvas.boundingBox())!;
+    const camera = new OrthographicCamera();
+    frameBoardCamera(camera, bounds.width, bounds.height, flipped);
+    for (const [at, isLeft] of [[left, true], [right, false]] as const) {
+      const v = new Vector3(at.charCodeAt(0) - 100.5, .15, 4.5 - Number(at[1])).project(camera);
+      const x = (1 + v.x) / 2, y = (1 - v.y) / 2;
+      expect(isLeft ? x : 1 - x).toBeLessThan(.27);
+      expect(y).toBeGreaterThan(.57);
+      await canvas.click({ position: { x: x * bounds.width, y: y * bounds.height } });
+      await expect(page.locator(".unit-heading")).toContainText(at);
+      await expect(page.locator(".unit-heading h3")).toHaveText("Rook");
+    }
+  }
+  await selectRooks("a1", "h1", false);
+  await clickSquare(page, "3d", "e2");
+  await clickSquare(page, "3d", "e4");
+  await page.getByRole("button", { name: "Flip board", exact: true }).click();
+  await selectRooks("h8", "a8", true);
 });

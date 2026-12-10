@@ -1,3 +1,4 @@
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { RulesText } from '@iva-games/chess-guide';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -135,11 +136,9 @@ export function SetupDialog({ t, hotseat, durable, busy, pending, onStart, onClo
 }
 
 export type BoardMode = '3d' | '2d';
-export type CameraMode = 'studio' | 'tactical' | 'top';
 export interface Settings {
   readonly locale: Locale;
   readonly board: BoardMode;
-  readonly camera: CameraMode;
   readonly quality: 'auto' | 'high' | 'low';
   readonly autoFlip: boolean;
   readonly reduce: boolean;
@@ -147,8 +146,8 @@ export interface Settings {
   readonly volume: number;
 }
 
-export function SettingsDialog({ t, settings, onChange, onClose, exportFile, importFile, changeLevel, level }: {
-  t: Translate; settings: Settings; onChange: (fields: Partial<Settings>) => void; onClose: () => void;
+export function SettingsDialog({ t, settings, onChange, onCameraChange, onClose, exportFile, importFile, changeLevel, level }: {
+  t: Translate; settings: Settings; onCameraChange: () => void; onChange: (fields: Partial<Settings>) => void; onClose: () => void;
   exportFile?: () => void; importFile: (text: string) => void; changeLevel?: (level: number) => void; level?: number;
 }) {
   const file = useRef<HTMLInputElement>(null);
@@ -163,12 +162,9 @@ export function SettingsDialog({ t, settings, onChange, onClose, exportFile, imp
           <button type="button" aria-pressed={settings.board === '2d'} onClick={() => onChange({ board: '2d' })}>2D</button>
         </div>
       </div>
-      <label className="setting">
-        <span>{t('settings.camera')}</span>
-        <select value={settings.camera} onChange={event => onChange({ camera: event.target.value as CameraMode })}>
-          {(['studio', 'tactical', 'top'] as const).map(value => <option key={value} value={value}>{t(`settings.${value}`)}</option>)}
-        </select>
-      </label>
+      <div className="setting"><span>{t('settings.camera')}</span>
+        <ChessCameraControl ru={settings.locale === 'ru'} onChoose={onCameraChange} />
+      </div>
       <label className="setting">
         <span>{t('settings.quality')}</span>
         <select value={settings.quality} onChange={event => onChange({ quality: event.target.value as Settings['quality'] })}>

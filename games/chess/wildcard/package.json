@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./core": "./src/core/index.ts",
+    "./art/catalogue.webp": "./art/catalogue.webp",
     "./online/protocol": "./src/online/protocol.ts"
   },
   "scripts": {
@@ -14,6 +15,7 @@
     "balance": "node --experimental-strip-types scripts/balance.mjs"
   },
   "dependencies": {
+    "@iva-games/chess-table": "1.0.0",
     "@iva-games/chess-guide": "1.0.0",
     "@chess-2/engine-sdk": "1.0.0",
     "@react-three/fiber": "^9.8.2",

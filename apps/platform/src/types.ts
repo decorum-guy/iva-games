@@ -20,12 +20,14 @@ export interface Account extends PublicPlayer {
   email: string;
   emailVerified: boolean;
   telegramVerified?: true;
+  guestRoomId?: string;
 }
 export interface Participant {
   participantId: string;
   playerId: string | null;
   handle: string;
   displayName: string;
+  guest?: true;
   avatar?: AvatarChoice;
   avatarVersion?: string;
   seatIndex: number;

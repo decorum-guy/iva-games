@@ -13,6 +13,7 @@ import type { Account, AvatarChoice, Controller, Difficulty, GameRegistration, I
 const DAY = 86_400_000;
 const INVITE_TTL = 30 * 60_000;
 const RESERVATION_TTL = 2 * 60_000;
+const GUEST_SESSION_TTL = 24 * 60 * 60_000;
 const LEGACY_AVATARS = new Set(['king', 'queen', 'rook', 'bishop', 'knight', 'pawn']);
 // The library's Argon2id enum value is 2; its ambient const enum cannot be imported with verbatim modules.
 const PASSWORD_OPTIONS = { algorithm: 2 as const, memoryCost: 19_456, timeCost: 2, parallelism: 1, outputLen: 32 };
@@ -153,13 +154,22 @@ export class PlatformService {
   }
   avatarPhoto(playerId: string, viewerId?: string): Buffer | undefined {
     if (viewerId && viewerId !== playerId && this.blocked(viewerId, playerId)) return undefined;
+    const guestRoom = this.guestRoom(viewerId);
+    if (viewerId && guestRoom && (!this.hasSeat(viewerId, guestRoom) || !this.hasSeat(playerId, guestRoom))) return undefined;
     return (this.db.prepare("SELECT photo FROM player_avatar_extra WHERE player_id=? AND avatar='photo'").get(playerId) as { photo: Buffer } | undefined)?.photo;
   }
   account(playerId: string): Account {
     const row = this.playerRow(playerId);
+    const guestRoomId = this.guestRoom(playerId);
     const telegram = this.row('SELECT 1 FROM telegram_login_accounts WHERE player_id=?', playerId);
-    return { ...this.publicPlayer(playerId), email: telegram ? '' : String(row.email),
-      emailVerified: !!row.email_verified, ...(telegram ? { telegramVerified: true as const } : {}) };
+    return { ...this.publicPlayer(playerId), email: telegram || guestRoomId ? '' : String(row.email),
+      emailVerified: !!row.email_verified, ...(telegram ? { telegramVerified: true as const } : {}),
+      ...(guestRoomId ? { guestRoomId } : {}) };
+  }
+  guestRoom(playerId: string | null | undefined): string | undefined {
+    if (!playerId) return undefined;
+    const guest = this.row('SELECT room_id FROM room_guests WHERE player_id=?', playerId);
+    return guest ? String(guest.room_id) : undefined;
   }
   requireVerified(playerId: string): Account {
     const user = this.account(playerId);
@@ -468,6 +478,9 @@ export class PlatformService {
   }
   private roomRow(roomId: string): Row { return this.row('SELECT * FROM rooms WHERE room_id=?', roomId) ?? fail('NOT_FOUND', 'Комната не найдена', 404); }
   private member(actor: string, roomId: string): Row { return this.row('SELECT * FROM room_members WHERE room_id=? AND player_id=?', roomId, actor) ?? fail('FORBIDDEN', 'Нет доступа к комнате', 403); }
+  private hasSeat(actor: string, roomId: string): boolean {
+    return !!this.row('SELECT 1 FROM room_members WHERE room_id=? AND player_id=?', roomId, actor);
+  }
   private host(actor: string, roomId: string): Row {
     const row = this.roomRow(roomId);
     if (row.host_player_id !== actor) fail('FORBIDDEN', 'Только хозяин комнаты может это сделать', 403);
@@ -483,9 +496,14 @@ export class PlatformService {
     if (resetReady) this.run("UPDATE room_members SET ready=CASE WHEN player_id IS NULL THEN 1 ELSE 0 END WHERE room_id=?", roomId);
   }
   private participants(roomId: string): Participant[] {
-    return this.rows('SELECT m.*,p.handle,p.display_name AS account_name,a.avatar AS legacy_avatar,e.avatar AS extra_avatar,e.photo_version FROM room_members m LEFT JOIN players p ON p.player_id=m.player_id LEFT JOIN player_avatar a ON a.player_id=m.player_id LEFT JOIN player_avatar_extra e ON e.player_id=m.player_id WHERE room_id=? ORDER BY seat_index', roomId).map(row => ({
+    return this.rows(`SELECT m.*,p.handle,p.display_name AS account_name,a.avatar AS legacy_avatar,
+      e.avatar AS extra_avatar,e.photo_version,g.player_id AS guest_id FROM room_members m
+      LEFT JOIN players p ON p.player_id=m.player_id LEFT JOIN player_avatar a ON a.player_id=m.player_id
+      LEFT JOIN player_avatar_extra e ON e.player_id=m.player_id LEFT JOIN room_guests g ON g.player_id=m.player_id
+      WHERE m.room_id=? ORDER BY seat_index`, roomId).map(row => ({
       participantId: String(row.participant_id), playerId: row.player_id ? String(row.player_id) : null,
-      handle: row.handle ? String(row.handle) : '', displayName: String(row.account_name ?? row.display_name),
+      handle: row.handle && !row.guest_id ? String(row.handle) : '', displayName: String(row.account_name ?? row.display_name),
+      ...(row.guest_id ? { guest: true as const } : {}),
       ...(row.extra_avatar || row.legacy_avatar ? { avatar: (row.extra_avatar ?? row.legacy_avatar) as AvatarChoice } : {}),
       ...(row.extra_avatar === 'photo' && row.photo_version ? { avatarVersion: String(row.photo_version) } : {}),
       seatIndex: Number(row.seat_index), ready: !!row.ready, controller: JSON.parse(String(row.controller_json)) as Controller,
@@ -575,7 +593,8 @@ export class PlatformService {
     if (capacity < this.occupancy(roomId) || this.participants(roomId).some(p => p.seatIndex >= capacity)) fail('ROOM_FULL', 'Сначала освободите занятые места', 409);
     const title = input.title === undefined ? String(row.title) : textField(input.title, 'title', 1, 60).trim();
     if (!title) fail('INVALID_INPUT', 'Укажите название комнаты');
-    const settings = this.roomGameVersion(game, row).normalizeSettings(input.settings === undefined ? JSON.parse(String(row.settings_json)) : input.settings);
+    const savedSettings = JSON.parse(String(row.settings_json)) as Record<string, unknown>;
+    const settings = this.roomGameVersion(game, row).normalizeSettings(input.settings === undefined ? savedSettings : input.settings, savedSettings);
     game.validateRoom?.(settings, capacity);
     this.run('UPDATE rooms SET capacity=?,title=?,settings_json=? WHERE room_id=?', capacity, title, JSON.stringify(settings), roomId); this.bump(roomId, true);
     return this.roomView(roomId);
@@ -583,12 +602,15 @@ export class PlatformService {
   transferHost(actor: string, roomId: string, input: Record<string, unknown>): Room {
     const row = this.host(actor, roomId); this.lobby(row); this.revision(row, input.expectedRevision);
     const target = textField(input.playerId, 'playerId', 1, 64); this.member(target, roomId);
+    if (this.guestRoom(target)) fail('GUEST_ROOM_ONLY', 'Хозяином может стать только игрок с аккаунтом', 403);
     this.run('UPDATE rooms SET host_player_id=? WHERE room_id=?', target, roomId); this.bump(roomId, true);
+    this.run('DELETE FROM room_guest_links WHERE room_id=?', roomId);
     // Invitations authored by the former host no longer grant new lobby access.
     for (const invite of this.rows("SELECT invitation_id FROM invitations WHERE room_id=? AND state IN ('pending','accepted')", roomId)) this.revokeInvitation(actor, String(invite.invitation_id), true);
     return this.roomView(roomId);
   }
   private revokeRoomInvites(roomId: string): void {
+    this.run('DELETE FROM room_guest_links WHERE room_id=?', roomId);
     this.run("UPDATE invitations SET state='revoked',reason='room_closed' WHERE room_id=? AND state='pending'", roomId);
     this.run("UPDATE invitations SET state='revoked',reason='room_closed' WHERE room_id=? AND state='accepted' AND invitation_id IN (SELECT invitation_id FROM seat_reservations WHERE room_id=?)", roomId, roomId);
     this.run('DELETE FROM seat_reservations WHERE room_id=?', roomId);
@@ -736,10 +758,73 @@ export class PlatformService {
     this.canJoin(actor, roomId);
     const reservation = this.row('SELECT * FROM seat_reservations WHERE room_id=? AND player_id=? AND expires_at>?', roomId, actor, this.now());
     if (!reservation) fail('RESERVATION_REQUIRED', 'Сначала примите приглашение в эту комнату', 403);
+    return this.seatPlayer(actor, roomId, this.publicPlayer(actor).displayName);
+  }
+  private seatPlayer(actor: string, roomId: string, displayName: string): Room {
     const room = this.roomRow(roomId);
-    this.run('INSERT INTO room_members VALUES (?,?,?,?,0,?,?)', randomUUID(), roomId, actor, this.vacantSeat(roomId, Number(room.capacity)), JSON.stringify({ kind: 'human', playerId: actor }), this.publicPlayer(actor).displayName);
+    this.run('INSERT INTO room_members VALUES (?,?,?,?,0,?,?)', randomUUID(), roomId, actor, this.vacantSeat(roomId, Number(room.capacity)), JSON.stringify({ kind: 'human', playerId: actor }), displayName);
     this.run('DELETE FROM seat_reservations WHERE room_id=? AND player_id=?', roomId, actor);
     this.bump(roomId, true); return this.roomView(roomId);
+  }
+  createGuestLink(actor: string, roomId: string): { url: string } {
+    this.requireVerified(actor);
+    const room = this.host(actor, roomId);
+    this.lobby(room);
+    this.checkGuestGame(room);
+    this.run('INSERT OR IGNORE INTO room_guest_links VALUES (?,?)', roomId, secret());
+    const token = this.row('SELECT token FROM room_guest_links WHERE room_id=?', roomId)!.token;
+    return { url: new URL(`/join#${token}`, this.publicOrigin).href };
+  }
+  revokeGuestLink(actor: string, roomId: string): void {
+    this.host(actor, roomId);
+    this.run('DELETE FROM room_guest_links WHERE room_id=?', roomId);
+  }
+  leaveGuestLobby(actor: string, roomId: string): void {
+    this.db.transaction(() => {
+      if (this.roomRow(roomId).state === 'lobby' && this.hasSeat(actor, roomId)) this.leaveRoom(actor, roomId);
+    }).immediate();
+  }
+  private checkGuestGame(room: Row): void {
+    const game = this.games.get(String(room.game_id));
+    if (!game?.runtime || game.status !== 'available') fail('GAME_UNAVAILABLE', 'Эта игра пока недоступна', 409);
+  }
+  joinByGuestLink(session: SessionRecord, token: unknown, displayName: unknown): { roomId: string; expiresAt: number } {
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
+      fail('GUEST_LINK_INVALID', 'Ссылка больше не действует', 404);
+    return this.db.transaction(() => {
+      const link = this.row('SELECT room_id FROM room_guest_links WHERE token=?', token);
+      if (!link) fail('GUEST_LINK_INVALID', 'Ссылка больше не действует', 404);
+      const roomId = String(link.room_id);
+      const room = this.roomRow(roomId);
+      this.checkGuestGame(room);
+      const actor = session.playerId;
+      if (actor && this.hasSeat(actor, roomId)) return { roomId, expiresAt: session.expiresAt };
+      this.lobby(room);
+      if (actor) {
+        if (this.guestRoom(actor)) fail('GUEST_ROOM_ONLY', 'Сначала выйдите из гостевой комнаты', 403);
+        this.canJoin(actor, roomId);
+      }
+      this.expire();
+      const reservation = actor && this.row('SELECT 1 FROM seat_reservations WHERE room_id=? AND player_id=?', roomId, actor);
+      if (!reservation && this.occupancy(roomId) >= Number(room.capacity)) fail('ROOM_FULL', 'В комнате нет свободных мест', 409);
+      if (actor) {
+        this.seatPlayer(actor, roomId, this.publicPlayer(actor).displayName);
+        this.run("UPDATE invitations SET state='accepted',accepted_at=? WHERE room_id=? AND invitee_id=? AND state='pending'",
+          this.now(), roomId, actor);
+        return { roomId, expiresAt: session.expiresAt };
+      }
+      const name = displayNameField(displayName);
+      const playerId = randomUUID();
+      const handle = `guest-${playerId}`;
+      const now = this.now();
+      const expiresAt = now + GUEST_SESSION_TTL;
+      this.run('INSERT INTO players VALUES (?,?,?,?,?,0,?)', playerId, handle, name, `${handle}@guest.invalid`, '', now);
+      this.run('INSERT INTO room_guests VALUES (?,?)', playerId, roomId);
+      this.seatPlayer(playerId, roomId, name);
+      // Keep the issued browser token so a lost response can be retried without creating a second seat.
+      this.run('UPDATE web_sessions SET player_id=?,expires_at=? WHERE session_hash=?', playerId, expiresAt, session.sessionHash);
+      return { roomId, expiresAt };
+    }).immediate();
   }
   startRoom(actor: string, roomId: string, input: Record<string, unknown>): Room {
     const row = this.host(actor, roomId);

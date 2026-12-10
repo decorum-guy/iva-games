@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./core": "./src/core/index.ts",
+    "./art/catalogue.webp": "./art/catalogue.webp",
     "./online/protocol": "./src/online/protocol.ts",
     "./online/validation": "./src/online/validation.ts"
   },
@@ -20,6 +21,7 @@
     "balance": "node scripts/overdrive-balance.mjs"
   },
   "dependencies": {
+    "@iva-games/chess-table": "1.0.0",
     "@iva-games/chess-guide": "1.0.0",
     "@chess-2/engine-sdk": "1.0.0",
     "@react-three/drei": "^10.7.9",

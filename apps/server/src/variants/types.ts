@@ -1,4 +1,4 @@
-export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal';
+export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal' | 'echo' | 'veil' | 'synchro' | 'market' | 'seam' | 'impostor' | 'paradox' | 'umbra' | 'two-faced' | 'doubles' | 'borrowed-strike';
 export type Side = 'white' | 'black';
 
 /** The server owns the private state. Only view() may cross the HTTP boundary. */
@@ -9,11 +9,14 @@ export interface VariantAdapter {
   valid(state: unknown): boolean;
   turn(state: unknown): Side;
   finished(state: unknown): boolean;
-  legal(state: unknown): readonly unknown[];
-  accepts(state: unknown, command: unknown): boolean;
+  canAct?(state: unknown, viewer: Side): boolean;
+  legal(state: unknown, viewer: Side): readonly unknown[];
+  accepts(state: unknown, command: unknown, viewer: Side): boolean;
   apply(state: unknown, command: unknown, viewer: Side): unknown;
   outOfTurn?(state: unknown, command: unknown, viewer: Side): boolean;
   view(state: unknown, viewer: Side): unknown;
+  revision?(state: unknown, viewer: Side, revision: number): number;
+  rematch?: boolean;
   resign?(state: unknown, viewer: Side): unknown;
 }
 export interface StoredSeat { name: string; tokenHash: string }
@@ -25,6 +28,8 @@ export interface VariantRoom {
   status: 'waiting' | 'playing' | 'finished';
   players: { white: StoredSeat; black: StoredSeat | null };
   state: unknown;
+  revisionOffsets?: Record<Side, number>;
+  rematch?: Side[];
   createdAt: number;
   updatedAt: number;
   expiresAt: number;
@@ -40,6 +45,7 @@ export interface VariantSnapshot {
   players: { white: { name: string }; black: { name: string } | null };
   state: unknown;
   legalActions: readonly unknown[];
+  rematch?: Side[];
 }
 export interface StoredReceipt { tokenHash: string; payload: string; revision: number }
 export class VariantError extends Error {

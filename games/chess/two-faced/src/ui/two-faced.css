@@ -1,0 +1,30 @@
+.two-faced.ct-app {
+  --ct-page: #241e2a;
+  --ct-card: #352c3b;
+  --ct-ink: #fff3e2;
+  --ct-muted: #d7c6d3;
+  --ct-line: #b7a3b54d;
+  --ct-highlight: #49394c;
+  --ct-background: linear-gradient(110deg, #362e3c, #29232e 57%, #231f28);
+  --ct-brand-mark: linear-gradient(90deg, #eccf9e 50%, #a67c98 50%);
+  --ct-display: 'Manrope Variable', system-ui, sans-serif;
+}
+.two-faced .ct-brand { font-weight: 800; letter-spacing: -.055em; }
+.two-faced .ct-brand i { transform: rotate(45deg); border-radius: 0 42% 0 42%; }
+.two-faced .ct-panel { border: 0; border-radius: 0 22px 0 22px; box-shadow: inset 3px 0 #b599ae; }
+.two-faced .ct-panel h1, .two-faced .ct-panel h2 { font-weight: 800; letter-spacing: -.05em; }
+.two-faced .ct-menu button, .two-faced .ct-invite button { border-radius: 0 9px 0 9px; }
+.two-faced .ct-primary { background: #eccf9e; color: #271d2a; }
+.two-faced .ct-flat { border-radius: 5px; }
+.two-faced .ct-cell .ct-tag { font-size: clamp(.52rem, 2cqw, .88rem); font-weight: 800; color: #fff8f1; background: #382734; border-radius: 3px; padding: 0 2px; }
+.two-faced .tf-forms { display: grid; grid-template-columns: repeat(auto-fit,minmax(7.5rem,1fr)); gap: .55rem; margin-block: .5rem; }
+.two-faced .tf-forms > * { background: #443849; border-inline-start: 2px solid #d5b79c; padding: .5rem .65rem; font-size: .82rem; }
+.two-faced .tf-forms b, .two-faced .tf-forms strong { display: block; color: var(--ct-ink); }
+.two-faced .tf-hint { padding-inline-start: .7rem; border-inline-start: 2px solid var(--ct-signal); }
+.two-faced .tf-form-key { font-size: .78rem; color: var(--ct-muted); }
+.two-faced .tf-history { font-variant-numeric: tabular-nums; }
+@media (max-width:740px) and (orientation:portrait) {
+  .two-faced .ct-panel { border-radius: 0; box-shadow: none; border-top: 1px solid var(--ct-line); }
+  .two-faced .tf-forms { gap: .3rem; }
+  .two-faced .tf-forms > * { padding: .25rem .4rem; }
+}

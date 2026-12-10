@@ -48,7 +48,7 @@ try {
     for(const p of s.participants) s.players[p.participantId].hand=stock({});
     s.players[owner].hand=stock({wood:1,brick:1,ore:1});
     s.players[other].hand=stock({brick:1});if(!noneAgree) s.players[bots[0].participantId].hand=stock({brick:1});
-    for(const key of Object.keys(s.bank)) s.bank[key]=24-Object.values(s.players).reduce((n,p)=>n+p.hand[key],0);
+    for(const key of Object.keys(s.bank)) s.bank[key]=s.rules.stockPerResource-Object.values(s.players).reduce((n,p)=>n+p.hand[key],0);
     // Stable wide gap between the two bot replies makes the delayed-POST regression deterministic.
     let seed=0;
     const draw=(offer,id)=>parseInt(createHash('sha256').update(JSON.stringify([String(seed),offer,id])).digest('hex').slice(0,8),16)%401;
@@ -77,13 +77,14 @@ try {
     const panel=page.locator(`[data-group-id="${group}"]`);
     await expect(panel.locator('.ta-response-list>article,.ta-response-list>.ta-closed-response')).toHaveCount(3);
     await expect(panel.getByRole('button',{name:new RegExp(lang==='ru'?'Обменяться':'Trade with')})).toHaveCount(noneAgree?0:1);
-    await expect(panel.locator('.ta-closed-response')).toHaveCount(noneAgree?2:1);
-    await expect(panel.getByRole('img',{name:lang==='ru'?'Ждём ответа':'Awaiting response',exact:true})).toBeVisible();
+    await expect(panel.locator('.ta-closed-response,[data-offer-status="declined"]')).toHaveCount(noneAgree?2:1);
+    await expect(panel.getByRole('button',{name:lang==='ru'?/ · Думает$/:/ · Thinking$/})).toBeVisible();
     const layout=await panel.evaluate(el=>{
       const rect=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
-      return{panel:rect(el),cells:[...el.querySelectorAll('.ta-response-list>article,.ta-response-list>.ta-closed-response')].map(cell=>({box:rect(cell),avatar:rect(cell.querySelector('.ta-player-dot')),emoji:rect(cell.querySelector('button,span[role=img]'))})),terms:[...el.querySelectorAll('.ta-offer-terms>div')].map(rect),text:el.innerText};
+      return{panel:rect(el),cells:[...el.querySelectorAll('.ta-response-list>article,.ta-response-list>.ta-closed-response')].map(cell=>({box:rect(cell),avatar:rect(cell.querySelector('.ta-player-dot')),emoji:rect(cell.querySelector('.ta-trade-seal')??cell.querySelector('button,span[role=img]')),target:rect(cell.querySelector('button,span[role=img]'))})),terms:[...el.querySelectorAll('.ta-offer-terms>div')].map(rect),text:el.innerText};
     });
-    assert.equal(layout.cells.length,3);assert.ok(layout.cells.every(c=>c.avatar.bottom<=c.emoji.y&&c.emoji.width>=44&&c.emoji.height>=44));
+    assert.equal(layout.cells.length,3);
+    assert.ok(layout.cells.every(c=>c.avatar.bottom<=c.emoji.y+.5&&c.target.width>=44&&c.target.height>=44), JSON.stringify(layout.cells));
     assert.ok(layout.cells.every(c=>c.box.y===layout.cells[0].box.y),'Three recipients fit on one row');
     assert.ok(layout.terms.every(row=>row.width>=layout.panel.width*.6),'Terms use the full available column');
     assert.ok(!/awaiting|agreed|declined|You →|\d+\s?s\b/.test(layout.text));
@@ -96,6 +97,13 @@ try {
     const afterPositions=await panel.locator('.ta-response-list>article,.ta-response-list>.ta-closed-response').evaluateAll(cells=>cells.map(cell=>{const r=cell.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};}));
     assert.deepEqual(afterPositions,positions,'Response expiry keeps every slot in place');
     assert.deepEqual((await current(a)).you.hand,before.players[owner].hand);
+    const expired = panel.getByRole('button', { name: lang==='ru' ? / · Нет ответа$/ : / · No response$/ }).first();
+    if (noneAgree) {
+      await expired.click();
+      await expect(page.locator('.territory-floating-text')).toHaveText('No response');
+      assert.deepEqual(await geometry(),boardBefore);
+      await expect(page.locator('.territory-floating-text')).toHaveCount(0);
+    }
     if(!noneAgree) {
     await panel.getByRole('button',{name:lang==='ru'?'Отменить предложение всем':'Withdraw offer for everyone',exact:true}).click();
     await expect(panel).toHaveCount(0);assert.deepEqual(await geometry(),boardBefore);
@@ -112,7 +120,7 @@ try {
       await page.route('**/match',matchRoute);
       await post(b,{type:'accept',offerId:quote.id});
       await expect.poll(async()=>{frozen=await current(a);return frozen.offers.filter(o=>o.groupId===quote.groupId&&o.agreedAt!==undefined).length;},{intervals:[10],timeout:5000}).toBe(2);
-      assert.ok(frozen.offers.some(o=>o.groupId===quote.groupId&&o.targetId===bots[1].participantId&&o.agreedAt===undefined),'Third bot is still deciding at the rendered snapshot');
+      assert.ok(frozen.offers.some(o=>o.groupId===quote.groupId&&o.targetId===bots[1].participantId&&o.agreedAt===undefined&&o.declinedAt===undefined),'Third bot is still deciding at the rendered snapshot');
       releaseView();
 
       const nextPanel=page.locator(`[data-group-id="${quote.groupId}"]`);
@@ -124,7 +132,7 @@ try {
         const command=route.request().postDataJSON();
         if(command.payload.type===actionType&&!delayed) {
           delayed=true;
-          await expect.poll(async()=>{const v=await current(a);return v.offerHistory?.some(o=>o.groupId===quote.groupId&&o.targetId===bots[1].participantId);},{intervals:[20],timeout:5000}).toBe(true);
+          await expect.poll(async()=>{const v=await current(a);return v.offers.some(o=>o.groupId===quote.groupId&&o.targetId===bots[1].participantId&&o.declinedAt!==undefined)||v.offerHistory?.some(o=>o.groupId===quote.groupId&&o.targetId===bots[1].participantId);},{intervals:[20],timeout:5000}).toBe(true);
           await page.unroute('**/match',matchRoute);
         }
         if(command.payload.type===actionType&&delayed) {
@@ -176,7 +184,7 @@ try {
   const accept=incoming.getByRole('button',{name:'Accept',exact:true});
   await expect(accept).toBeDisabled();
   await expect(accept).toHaveAccessibleDescription('Missing: 4 Brick');
-  await expect(incoming).not.toContainText('Missing');
+  await expect(incoming.getByText('Missing: 4 Brick', { exact: true })).toBeVisible();
   let submitted=0;
   recipient.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/actions')) submitted++;});
   const hit=await accept.evaluate(el=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;const target=document.elementFromPoint(x,y);return{x,y,visible:target===el||el.contains(target)};});

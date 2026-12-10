@@ -1,3 +1,6 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
+import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -192,6 +195,7 @@ export function App() {
     setRoom(next);
     return true;
   }, []);
+  useChessCameraOpening(screen)
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),
@@ -505,19 +509,29 @@ export function App() {
     setScreen("home");
     resetSelection();
   }
-  async function connect(join: boolean) {
+  useDirectInvitation((id) => {
+    if (!id) {
+      setModal("friends");
+      setError(invitationError("roomMissing", lang === "ru"));
+      return;
+    }
+    void connect(true, id);
+  });
+  async function connect(join: boolean, requested = roomId.trim()) {
     setConnecting(true);
     setError("");
     try {
-      const key = "chimera.pending." + (join ? roomId.trim() : "create");
-      let token = localStorage.getItem(key);
+      const key = "chimera.pending." + (join ? requested : "create");
+      const savedSeat = join ? archivedSeat("chimera", requested, session) : null;
+      let token = savedSeat?.token ?? localStorage.getItem(key);
       if (!token) {
         token = makeToken();
         localStorage.setItem(key, token);
       }
-      const next = await (join
-        ? joinRoom(roomId.trim(), name, token)
-        : createRoom(name, token));
+      let next: RoomSnapshot;
+      if (savedSeat) next = await readRoom(savedSeat);
+      else if (join) next = await joinRoom(requested, name, token);
+      else next = await createRoom(name, token);
       const s: RoomSession = {
         roomId: next.roomId,
         token: next.token ?? token,
@@ -530,9 +544,10 @@ export function App() {
         );
       localStorage.setItem(ROOM, JSON.stringify(s));
       localStorage.removeItem(key);
-      window.history.replaceState(null, "", location.pathname);
+      rememberSeat("chimera", session, s);
       activeRoom.current = s.roomId;
       setSession(s);
+      setConnected(true);
       latestRoom.current = next;
       setRoom(next);
       setMode("online");
@@ -542,13 +557,9 @@ export function App() {
       setTraining(null);
       setLesson(null);
       resetSelection();
-    } catch {
-      setError(
-        t(
-          "Не удалось открыть комнату. Проверь её код и соединение.",
-          "Could not open the room. Check its code and your connection.",
-        ),
-      );
+    } catch (e) {
+      setModal("friends");
+      setError(invitationError(e instanceof Error ? e.message : "network", lang === "ru"));
     } finally {
       setConnecting(false);
     }
@@ -682,6 +693,7 @@ export function App() {
         <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
         {controls ? (
           <>
+            {settings.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
             <button
               className="view-toggle"
               onClick={() =>
@@ -746,18 +758,13 @@ export function App() {
         <section className="home">
           <div className="home-copy">
             <div className="home-intro">
-              <div className="chimera-emblem">
-                <PieceIcon
-                  unit={{
-                    color: "white",
-                    components: [
-                      { id: "hero-r", kind: "R", moved: true, origin: 0 },
-                      { id: "hero-n", kind: "N", moved: true, origin: 1 },
-                    ],
-                  }}
-                  size={138}
-                />
-              </div>
+              <img
+                className="chimera-emblem"
+                src={chessArtUrl("/assets/chimera/atelier/w-knight-rook.webp")}
+                width={318}
+                height={366}
+                alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}
+              />
               <h1>{t("Сила — в сочетании.", "Strength in combination.")}</h1>
               <p>
                 {t(
@@ -912,6 +919,7 @@ export function App() {
               lang={lang}
             />
             <div className="home-caption">
+              <ChessCameraControl ru={lang === "ru"} />
               <span>♜</span>
               <span>+</span>
               <span>♞</span>
@@ -1029,24 +1037,7 @@ export function App() {
                 <small>
                   {t("Комната", "Room")} {session.roomId}
                 </small>
-                <button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(
-                        location.origin + "/chimera/?room=" + session.roomId,
-                      )
-                      .then(() =>
-                        setError(t("Ссылка скопирована", "Link copied")),
-                      )
-                      .catch(() =>
-                        setError(
-                          location.origin + "/chimera/?room=" + session.roomId,
-                        ),
-                      )
-                  }
-                >
-                  {t("Скопировать ссылку", "Copy link")}
-                </button>
+                <InviteAddress game="chimera" roomId={session.roomId} ru={lang==="ru"}/>
               </div>
             ) : null}
             <div className="inspector">

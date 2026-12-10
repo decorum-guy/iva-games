@@ -59,7 +59,7 @@ export async function createFeedbackHarness({ scenarioIds } = {}) {
   } });
   const fixture = await import(pathToFileURL(join(directory, 'fixtures/fixtures.mjs')).href);
   // Keep the real room limit intact: each harness provisions only the cases it needs.
-  const chosen = scenarioIds ?? fixture.feedbackScenarios.filter(item => !['production-flight','atmosphere-expiry'].includes(item.id)).map(item => item.id);
+  const chosen = scenarioIds ?? fixture.feedbackScenarios.filter(item => !['production-flight','atmosphere-expiry','context-build'].includes(item.id)).map(item => item.id);
   assert.ok(chosen.length > 0 && chosen.length <= 10 && new Set(chosen).size === chosen.length, 'Select 1–10 distinct fixtures per isolated harness');
   for (const id of chosen) assert.ok(fixture.feedbackScenarios.some(item => item.id === id), 'Unknown fixture: ' + id);
   manifest.buildHashes.server = digest(await readFile(join(serverDirectory, 'main.js')));
@@ -174,7 +174,7 @@ export async function createFeedbackHarness({ scenarioIds } = {}) {
       const hostIndex = manifest.scenarios.filter(item => item.hostIndex === preferred).length < 5 ? preferred : 1 - preferred;
       const guestIndex = 1 - hostIndex, host = clients[hostIndex], guest = clients[guestIndex];
       let room = (await host.request('/rooms', { gameId: 'district', capacity: 2, title: scenario.title,
-        settings: { mapId: 'two-shores', mapVersion: '2', newsPreset: 'medium' } })).room;
+        settings: { mapId: 'two-shores', mapVersion: '2', newsPreset: 'medium', balancedDice: false } })).room;
       const path = '/rooms/' + room.roomId;
       const invitation = (await host.request(path + '/invitations', { playerId: guest.user.playerId })).invitation;
       await guest.request('/invitations/' + invitation.invitationId + '/accept', {});

@@ -1,26 +1,16 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
-import { screenshotPixels } from './screenshotPixels'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
 
 type View = '2d' | '3d'
 async function point(page: Page, cell: string, dx = 0, height = 0.104, dz = 0) {
   const box = (await page.locator('canvas').boundingBox())!
-  const camera = new OrthographicCamera(
-    -box.width / 2,
-    box.width / 2,
-    box.height / 2,
-    -box.height / 2,
-    0.1,
-    50,
-  )
-  camera.position.set(0, 12, 7)
-  camera.zoom = Math.min(box.width / 10.2, box.height / 9.8)
-  camera.lookAt(0, 0, 0)
-  camera.updateProjectionMatrix()
-  camera.updateMatrixWorld()
+  const camera = new OrthographicCamera()
+  fitChessCamera(camera, box.width, box.height)
   const n = square(cell)
   const v = new Vector3((n % 8) - 3.5 + dx, height, 3.5 - Math.floor(n / 8) + dz).project(camera)
   return { x: box.x + ((v.x + 1) * box.width) / 2, y: box.y + ((1 - v.y) * box.height) / 2 }
@@ -133,9 +123,23 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
 }
 async function ready(page: Page, view: View) {
   if (view === '3d') {
-    await expect(page.locator('canvas')).toBeVisible()
+    await page.locator('canvas').waitFor({ state: 'visible', timeout: 30000 })
     await page.locator('.three-loading').waitFor({ state: 'detached' })
   }
+}
+async function openPosition(page: Page, view: View, state: GameState) {
+  await page.addInitScript(
+    ({ view, state }) => {
+      localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false }))
+      localStorage.setItem(
+        'signal:save:1',
+        JSON.stringify({ state, mode: 'local', color: 'white', level: 1, undo: [] }),
+      )
+    },
+    { view, state },
+  )
+  await page.goto('/')
+  await ready(page, view)
 }
 for (const view of ['2d', '3d'] as const) {
   test(`${view} tutorial source and destination remain visibly marked through every selection`, async ({
@@ -186,6 +190,54 @@ for (const view of ['2d', '3d'] as const) {
     }
     expect(errors).toEqual([])
   })
+  test(`${view} diagonal link crosses the selected pawn's frame on b3`, async ({ page }, info) => {
+    const state: GameState = {
+      ...createGame(),
+      repetition: {},
+      pieces: [
+        { id: 'wk', kind: 'king', color: 'white', square: square('f1'), virgin: false },
+        { id: 'bk', kind: 'king', color: 'black', square: square('h4'), virgin: false },
+        { id: 'a', kind: 'pawn', color: 'white', square: square('a2'), virgin: false },
+        { id: 'b', kind: 'pawn', color: 'white', square: square('b3'), virgin: false },
+      ],
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openPosition(page, view, state)
+    await click(page, view, 'b3', true)
+    const toggle = page.getByRole('button', { name: 'Связи', exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const off = screenshotPixels(await page.screenshot({ scale: 'css', path: info.outputPath('frame.png') }))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    const on = screenshotPixels(
+      await page.screenshot({ scale: 'css', path: info.outputPath('b3.png') }),
+    )
+
+    // Only count pixels that were the cyan selection frame before enabling the link.
+    const cell = view === '2d'
+      ? (await page.locator('.board2d [data-square="b3"]').boundingBox())!
+      : null
+    const left = cell
+      ? { x: cell.x, y: cell.y + cell.height / 2 }
+      : await point(page, 'b3', -0.5)
+    const bottom = cell
+      ? { x: cell.x + cell.width / 2, y: cell.y + cell.height }
+      : await point(page, 'b3', 0, 0.104, 0.5)
+    let crossed = 0
+    for (let y = Math.ceil(left.y); y < bottom.y; y++) {
+      for (let x = Math.ceil(left.x); x < bottom.x; x++) {
+        const offset = x * off.channels
+        const row = off.rows[y]
+        const wasCyan = row[offset] < 30 &&
+          Math.abs(row[offset + 1] - 187) < 25 && Math.abs(row[offset + 2] - 197) < 25
+        // The warm island stroke reduces blue even when antialiased at phone scale.
+        if (wasCyan && row[offset + 2] - on.rows[y][x * on.channels + 2] > 20) crossed++
+      }
+    }
+    expect(crossed, 'The path must paint over the cyan frame towards a2').toBeGreaterThan(0)
+  })
+
   test(`${view} normal quiet and occupied capture targets contrast on both square colors`, async ({
     page,
   }, info) => {
@@ -212,18 +264,7 @@ for (const view of ['2d', '3d'] as const) {
     }
     for (const to of ['e4', 'e5', 'd7', 'f4'])
       expect(legalMoves(state)).toContainEqual({ from: square('d4'), to: square(to) })
-    await page.addInitScript(
-      ({ view, state }) => {
-        localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false }))
-        localStorage.setItem(
-          'signal:save:1',
-          JSON.stringify({ state, mode: 'local', color: 'white', level: 1, undo: [] }),
-        )
-      },
-      { view, state },
-    )
-    await page.goto('/')
-    await ready(page, view)
+    await openPosition(page, view, state)
     await click(page, view, 'd4', true)
     await assertMarkers(
       page,
@@ -251,3 +292,181 @@ for (const view of ['2d', '3d'] as const) {
     expect(dimensions.height).toBeLessThanOrEqual(dimensions.h)
   })
 }
+
+test('3d network toggle paints legible solid and dashed links across both tile colors', async ({
+  page,
+}, info) => {
+  const state: GameState = {
+    ...createGame(),
+    repetition: {},
+    pieces: [
+      { id: 'wk', kind: 'king', color: 'white', square: square('a8'), virgin: false },
+      { id: 'bk', kind: 'king', color: 'black', square: square('h2'), virgin: false },
+      { id: 'relay', kind: 'rook', color: 'black', square: square('c2'), virgin: false },
+      { id: 'island', kind: 'rook', color: 'black', square: square('b5'), virgin: false },
+      { id: 'pawn', kind: 'pawn', color: 'black', square: square('g5'), virgin: false },
+    ],
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openPosition(page, '3d', state)
+  const toggle = page.getByRole('button', { name: 'Связи', exact: true })
+  for (const [source, rank] of [['h2', '2'], ['g5', '5']]) {
+    const solid = rank === '2'
+    await click(page, '3d', source, true)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const off = screenshotPixels(await page.screenshot({ scale: 'css' }))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    const on = screenshotPixels(await page.screenshot({
+      scale: 'css', path: info.outputPath(solid ? 'connected.png' : 'island.png'),
+    }))
+    for (const file of ['e', 'f']) {
+      const cell = file + rank
+      const left = await point(page, cell, -0.44, 0.21)
+      const right = await point(page, cell, 0.44, 0.21)
+      // Between piece bases, measure the visible stroke against the same
+      // unpainted tile. Shadows, tile color and selection are present in both frames.
+      let visible = 0, columns = 0
+      for (let x = Math.ceil(left.x); x < right.x; x++) {
+        let changed = 0, contrast = 1
+        const along = (x + .5 - left.x) / (right.x - left.x)
+        const center = Math.round(left.y + along * (right.y - left.y))
+        for (let y = center - 5; y <= center + 5; y++) {
+          const a = relativeLuminance(off.rows[y], x * off.channels)
+          const b = relativeLuminance(on.rows[y], x * on.channels)
+          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+          if (ratio > 1.4) changed++
+          contrast = Math.max(contrast, ratio)
+        }
+        if (changed >= 4 && contrast >= 3) visible++
+        columns++
+      }
+      const coverage = visible / columns
+      expect(coverage, cell + ' visible stroke coverage').toBeGreaterThan(solid ? 0.9 : 0.35)
+      if (!solid) expect(coverage, cell + ' dashed gaps').toBeLessThan(0.85)
+    }
+  }
+})
+
+function relativeLuminance(row: Uint8Array, offset: number) {
+  return [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+    const value = row[offset + channel] / 255
+    return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  }, 0)
+}
+
+async function blackPawnTop(page: Page, cell: string) {
+  // Read only the middle of the pawn's crown, above the square overlays.
+  // Blender measures the pawn at .7336 cells; its seated crown reaches .8186.
+  const top = await point(page, cell, 0, 1.06)
+  const bottom = await point(page, cell, 0, .63)
+  const frame = screenshotPixels(await page.screenshot({ scale: 'css' }))
+  const x = Math.round(top.x) * frame.channels
+  for (let y = Math.floor(top.y); y <= Math.ceil(bottom.y); y++) {
+    const row = frame.rows[y]
+    if (row[x] < 35 && row[x + 1] < 95 && row[x + 2] > row[x + 1] + 8) return y
+  }
+  return null
+}
+
+test('3d selection keeps the opposing pawn still until its actual move', async ({ page }) => {
+  const state: GameState = {
+    ...createGame(),
+    repetition: {},
+    pieces: [
+      { id: 'wk', kind: 'king', color: 'white', square: square('d1'), virgin: false },
+      { id: 'white-pawn-4', kind: 'pawn', color: 'white', square: square('e2'), virgin: true },
+      { id: 'bk', kind: 'king', color: 'black', square: square('f7'), virgin: false },
+      { id: 'bp', kind: 'pawn', color: 'black', square: square('e6'), virgin: false },
+    ],
+  }
+  const start = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: start })
+  await openPosition(page, '3d', state)
+  await page.clock.pauseAt(new Date(start.getTime() + 3600000))
+  await page.clock.runFor(400)
+  const resting = await blackPawnTop(page, 'e6')
+  expect(resting).not.toBeNull()
+  for (const cell of ['e6', 'e2']) {
+    await click(page, '3d', cell, true)
+    await page.clock.runFor(160)
+    await expect(page.locator(`.board-access [data-square="${cell}"]`)).toHaveAttribute('aria-pressed', 'true')
+    expect(await blackPawnTop(page, 'e6'), `mid-selection of ${cell}`).toBe(resting)
+    await page.clock.runFor(240)
+    expect(await blackPawnTop(page, 'e6'), `after selecting ${cell}`).toBe(resting)
+  }
+  await click(page, '3d', 'e4')
+  await page.clock.runFor(400)
+  await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
+  await click(page, '3d', 'e6', true)
+  await click(page, '3d', 'e5')
+  await page.clock.runFor(400)
+  await expect(page.locator('.board-access [data-square="e5"] svg')).toHaveCount(1)
+  expect(await blackPawnTop(page, 'e6')).toBeNull()
+  expect(await blackPawnTop(page, 'e5')).not.toBeNull()
+})
+
+for (const density of [1, 2, 3]) {
+  test.describe(`at ${density}x display density`, () => {
+    test.use({ deviceScaleFactor: density })
+    test('3d pieces render at display resolution with antialiasing', async ({ page }, info) => {
+      await openPosition(page, '3d', createGame())
+      const readBuffer = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const gl = canvas.getContext('webgl2')!
+        const rect = canvas.getBoundingClientRect()
+        return {
+          width: gl.drawingBufferWidth / rect.width,
+          height: gl.drawingBufferHeight / rect.height,
+          antialias: gl.getContextAttributes()?.antialias,
+          samples: gl.getParameter(gl.SAMPLES) as number,
+        }
+      })
+      const rect = (await page.locator('canvas').boundingBox())!
+      // At 3× on a wide desktop, the pixel budget can be reached before 4.5×.
+      const minimum = Math.min(Math.max(2, 1.5 * density), Math.sqrt(8_000_000 / (rect.width * rect.height)))
+      await expect.poll(async () => (await readBuffer()).width, { timeout: 30000 })
+        .toBeGreaterThanOrEqual(minimum - .01)
+      const initial = await readBuffer()
+      expect(initial.height).toBeGreaterThanOrEqual(minimum - .01)
+      expect(initial.width).toBeGreaterThanOrEqual(density - .01)
+      await click(page, '3d', 'e2', true)
+      await expect(page.locator('.board-access [data-square="e2"]')).toHaveAttribute('aria-pressed', 'true')
+      await click(page, '3d', 'e4')
+      await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
+      const buffer = await readBuffer()
+      await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
+      expect(buffer.width).toBeCloseTo(initial.width, 2)
+      expect(buffer.height).toBeCloseTo(initial.height, 2)
+      expect(buffer.antialias).toBe(true)
+      expect(buffer.samples).toBeGreaterThan(0)
+    })
+  })
+}
+
+test('the cold 3D board keeps both back ranks reachable while its sculpture loads', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The rectangular desktop board exercises the loading layout.')
+  let resume!: () => void
+  const gate = new Promise<void>(resolve => { resume = resolve })
+  await page.route(url => url.pathname === '/assets/signal/atelier/pieces.glb', async route => {
+    await gate
+    await route.continue()
+  })
+  try {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+    const loading = page.locator('.three-loading .board2d')
+    for (const cell of ['a8', 'h8', 'a1', 'h1']) {
+      const square = loading.locator('[data-square="' + cell + '"]')
+      expect(await square.evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })).toBe(true)
+    }
+    await loading.locator('[data-square="e2"]').click()
+    await expect(loading.locator('[data-square="e4"]')).toHaveClass(/target/)
+    resume()
+    await page.locator('.three-loading').waitFor({ state: 'detached', timeout: 30000 })
+    await expect(page.locator('.board-access [data-square="e2"]')).toHaveAttribute('aria-pressed', 'true')
+  } finally { resume() }
+})

@@ -472,7 +472,7 @@
 .chess-edition {
   min-width: 0;
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr) max-content;
+  grid-template-columns: clamp(90px, 8.5vw, 116px) minmax(0, 1fr) max-content;
   gap: 14px;
   align-items: center;
   border-bottom: 1px solid var(--library-line);
@@ -506,7 +506,7 @@
   .chess-feature .chess-edition-copy p { margin-bottom: 8px; font-size: .84rem; }
   .chess-feature .chess-edition-action { align-self: end; padding: 8px 10px 14px; }
   .chess-feature .chess-edition-action .button { min-width: 0; }
-  .chess-edition { grid-template-columns: 63px minmax(0, 1fr) max-content; gap: 9px; }
+  .chess-edition { grid-template-columns: clamp(68px, 21vw, 94px) minmax(0, 1fr) max-content; gap: 9px; }
   .chess-edition-art .chess-art { zoom: .3; }
   .chess-edition .button, .chess-feature .button { padding-inline: 9px; }
 }

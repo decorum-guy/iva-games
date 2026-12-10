@@ -1,5 +1,6 @@
 /** Original sculpted geometry for CHORUS: porcelain resonators with brass voices. */
 import * as T from "three";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -26,13 +27,13 @@ await mkdir(out, { recursive: true });
 const ceramic = new T.MeshStandardMaterial({
   name: "porcelain",
   color: "#eee9db",
-  roughness: 0.23,
+  roughness: 0.37,
   metalness: 0.03,
 });
 const brass = new T.MeshStandardMaterial({
   name: "brass",
   color: "#ba8355",
-  roughness: 0.29,
+  roughness: 0.34,
   metalness: 0.74,
 });
 const shadow = new T.MeshStandardMaterial({
@@ -48,10 +49,10 @@ function mesh(g, geo, mat, pos = [0, 0, 0], name = "sculpture") {
   g.add(m);
   return m;
 }
-function ring(g, r, y, thickness = 0.012) {
+function ring(g, r, y, thickness = 0.014) {
   const m = mesh(
     g,
-    new T.TorusGeometry(r, thickness, 6, 40),
+    new T.TorusGeometry(r, thickness, 10, 64),
     brass,
     [0, y, 0],
     "inlaid_brass",
@@ -63,7 +64,7 @@ function lathe(g, points, mat = ceramic, name = "turned_porcelain") {
     g,
     new T.LatheGeometry(
       points.map(([x, y]) => new T.Vector2(x, y)),
-      40,
+      64,
     ),
     mat,
     [0, 0, 0],
@@ -71,7 +72,7 @@ function lathe(g, points, mat = ceramic, name = "turned_porcelain") {
   );
 }
 function orb(g, r, pos, mat = ceramic) {
-  return mesh(g, new T.SphereGeometry(r, 24, 16), mat, pos, "orb");
+  return mesh(g, new T.SphereGeometry(r, 32, 24), mat, pos, "orb");
 }
 function base() {
   const g = new T.Group();
@@ -79,7 +80,10 @@ function base() {
     [0, 0],
     [0.27, 0],
     [0.31, 0.035],
-    [0.31, 0.075],
+    [0.31, 0.072],
+    [0.293, 0.078],
+    [0.288, 0.088],
+    [0.29, 0.096],
     [0.28, 0.11],
     [0.24, 0.13],
     [0.21, 0.17],
@@ -87,23 +91,15 @@ function base() {
     [0.115, 0.35],
     [0.13, 0.43],
     [0.19, 0.46],
+    [0.177, 0.469],
+    [0.177, 0.478],
+    [0.19, 0.486],
     [0.19, 0.5],
     [0.13, 0.53],
     [0, 0.53],
   ]);
-  ring(g, 0.29, 0.085);
-  ring(g, 0.176, 0.47);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    const m = mesh(
-      g,
-      new T.BoxGeometry(0.012, 0.034, 0.02),
-      brass,
-      [Math.sin(a) * 0.294, 0.055, Math.cos(a) * 0.294],
-      "base_score",
-    );
-    m.rotation.y = a;
-  }
+  ring(g, 0.296, 0.087);
+  ring(g, 0.186, 0.474);
   return g;
 }
 const manifest = {};
@@ -112,7 +108,7 @@ for (const type of ["P", "N", "B", "R", "Q", "K"]) {
   g.name = "Chorus_" + type;
   if (type === "P") {
     orb(g, 0.164, [0, 0.66, 0]);
-    ring(g, 0.158, 0.66, 0.009);
+    ring(g, 0.165, 0.66, 0.012);
     orb(g, 0.03, [0, 0.83, 0], brass);
   }
   if (type === "N") {
@@ -260,6 +256,23 @@ for (const type of ["P", "N", "B", "R", "Q", "K"]) {
     ring(g, 0.177, 0.74);
   }
   g.updateMatrixWorld(true);
+  // Bake ornament transforms and batch the complete figure by material.
+  // Three draws per role leave headroom for proper multisampling on a phone.
+  const surfaces = new Map();
+  g.traverse(node => {
+    if (!node.isMesh) return;
+    let geometry = node.geometry.clone().applyMatrix4(node.matrixWorld);
+    if (!geometry.index) geometry = mergeVertices(geometry);
+    if (!surfaces.has(node.material)) surfaces.set(node.material, []);
+    surfaces.get(node.material).push(geometry);
+  });
+  const piece = new T.Group();
+  piece.name = g.name;
+  for (const [material, parts] of surfaces) {
+    const merged = mergeGeometries(parts);
+    if (!merged) throw Error("Incompatible geometry for " + type + " " + material.name);
+    mesh(piece, merged, material, [0, 0, 0], material.name);
+  }
   let triangles = 0;
   g.traverse((o) => {
     if (o.isMesh)
@@ -268,7 +281,7 @@ for (const type of ["P", "N", "B", "R", "Q", "K"]) {
   });
   const bounds = new T.Box3().setFromObject(g);
   const data = Buffer.from(
-    await new GLTFExporter().parseAsync(g, { binary: true }),
+    await new GLTFExporter().parseAsync(piece, { binary: true }),
   );
   await writeFile(new URL(type + ".glb", out), data);
   manifest[type] = {

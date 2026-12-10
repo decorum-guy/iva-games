@@ -1,3 +1,5 @@
+import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry';
+import { projectedSquare } from './projectedSquare';
 import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { BOSSES, HUNT_BOSSES } from '../../src/core/data';
@@ -71,13 +73,8 @@ async function rendered3D(page: Page) {
 }
 
 async function canvasSquare(page: Page, square: string) {
-  // Read the actual projected coordinate labels from the rendered board. Camera
-  // matrices/game state are not injected or used to bypass pointer hit testing.
-  const labels = page.getByTestId('board-3d').locator('.scene-coordinate');
-  const file = await labels.filter({ hasText: new RegExp('^' + square[0] + '$') }).boundingBox();
-  const rank = await labels.filter({ hasText: new RegExp('^' + square[1] + '$') }).boundingBox();
-  expect(file).not.toBeNull(); expect(rank).not.toBeNull();
-  await page.mouse.click(file!.x + file!.width / 2, rank!.y + rank!.height / 2);
+  const { center } = await projectedSquare(page, '3d', square);
+  await page.mouse.click(center.x, center.y);
 }
 
 test('real WebGL renders production models, accepts pointer moves and survives context loss', async ({ page }) => {
@@ -96,6 +93,18 @@ test('real WebGL renders production models, accepts pointer moves and survives c
   await activate(page.locator('.boss-choices').getByRole('button', { name: 'The Stone Regent', exact: true }));
   await beginHunt(page, '3d');
   await rendered3D(page);
+  const side = page.getByRole('combobox', { name: 'Board angle' });
+  await side.selectOption('far-right');
+  await page.getByRole('combobox', { name: 'Camera height' }).selectOption('low');
+  await expect(side).toHaveValue('far-right');
+  // The selector updates at the start of the orbit. Wait until the rendered
+  // file and rank axes reach the requested angles before locating a1.
+  await expect.poll(async () => {
+    const { right, down } = await projectedSquare(page, '3d', 'a1');
+    const yaw = Math.atan2(-down.x, right.x);
+    const pitch = Math.asin(Math.hypot(right.y, down.y) / Math.hypot(right.x, down.x));
+    return Math.max(Math.abs(yaw - cameraYaw('far-right')), Math.abs(pitch - cameraPitch('low')));
+  }, { message: 'Rendered board reaches the far-right, low camera pose' }).toBeLessThan(.0002);
   await canvasSquare(page, 'a1');
   await expect(page.getByTestId('board-3d').locator('[data-square="a1"]')).toHaveAttribute('aria-selected', 'true');
   await canvasSquare(page, 'a4');

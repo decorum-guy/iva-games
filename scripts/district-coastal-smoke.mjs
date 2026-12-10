@@ -7,7 +7,7 @@ export async function checkCoastalMap(client, phone, origin) {
   const path = '/rooms/' + room.roomId;
   await phone.goto(origin + path);
   await phone.getByRole('button', { name: 'Room settings' }).click();
-  await phone.getByLabel('District map').selectOption('longwater');
+  await phone.locator('.territorial-map-picker .district-map-card').filter({ hasText: 'Great Estuary' }).tap();
   await phone.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(phone.locator('.territory-lobby')).toContainText('Great Estuary');
   const saved = (await client.request(path)).room;

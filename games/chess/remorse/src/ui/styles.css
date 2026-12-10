@@ -110,7 +110,7 @@ h1, h2, h3, p { margin: 0; }
 
 .playfield {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(295px, 350px); gap: 25px;
-  max-width: 1300px; margin: 18px auto 0; align-items: start;
+  width: 100%; max-width: 1300px; margin: 18px auto 0; align-items: start;
   padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
 .table-column { position: relative; min-width: 0; }
@@ -753,8 +753,8 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
 
 
 /* Extra canvas area gives the orbit room while the resting board keeps its size. */
-.board-stage:has(.remorse-scene[data-camera-orbit]) { overflow: visible; z-index: 2; }
-.board-stage:has(.remorse-scene[data-camera-orbit])::after { z-index: -1; }
+.board-stage:has(.remorse-scene[data-camera-flip]) { overflow: visible; z-index: 2; }
+.board-stage:has(.remorse-scene[data-camera-flip])::after { z-index: -1; }
 .home-intro .home-introduction { max-width: 39ch; }
 
 .flat-board { position: relative; isolation: isolate; }
@@ -852,12 +852,21 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
 #root:has(> .view-home) { height: 100dvh; display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr); }
 .view-home {
   height: 100%; min-height: 0; margin-block: 0; align-items: center;
+  grid-template-rows: minmax(0, 1fr);
 }
 .view-home .table-column { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .view-home .board-stage { min-height: 0; height: 100%; aspect-ratio: auto; container-type: size; }
 .view-home .flat-board { width: min(calc(100cqw - 24px), calc(100cqh - 24px)); height: min(calc(100cqw - 24px), calc(100cqh - 24px)); }
-.view-home .game-aside { margin-top: 0; }
+.view-home .game-aside { margin-top: 0; align-self: safe center; }
 .in-match #root { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 741px) and (min-height: 536px) and (max-height: 700px) {
+  .view-home .home-intro { padding-bottom: .8rem; }
+  .view-home .home-intro h1 { font-size: clamp(2rem, 4vw, 3rem); }
+  .view-home .home-intro p { margin-top: .5rem; }
+  .view-home .play-options { gap: 5px; }
+  .view-home .mode-button { min-height: 44px; }
+  .view-home .home-footer { margin-top: 4px; gap: 0 6px; }
+}
 @media (max-width: 740px) and (orientation: portrait) {
   .view-home { grid-template-rows: minmax(0, 1fr) auto; gap: 4px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .view-home .table-column { grid-template-rows: minmax(0, 1fr) 36px; }
@@ -873,6 +882,13 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
   .top-actions .icon-button { width: 36px; }
 }
 @media (max-width: 740px) and (max-height: 700px) and (orientation: portrait) {
+  .view-home .table-column { grid-template-rows: minmax(0, 1fr) 44px; }
+  .view-home .play-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view-home .play-options:has(> :nth-child(5)) > .primary { grid-column: 1 / -1; }
+  .view-home .mode-button { grid-template-columns: 16px minmax(0, 1fr); gap: 6px; min-height: 44px; padding: 6px 8px; font-size: .82rem; }
+  .view-home .mode-button .icon { width: 16px; height: 16px; }
+  .view-home .mode-button > .icon:last-child { display: none; }
+  .view-home .home-footer { gap: 0 6px; }
   .in-match .view-game { grid-template-rows: minmax(0, 1fr) min(235px, 40dvh); }
   .view-game .table-column { grid-template-rows: 36px minmax(0, 1fr) 36px; }
   .view-game .player-row { padding-block: 0; }
@@ -909,11 +925,15 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
   .online-invitation { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .online-invitation :is(p, small) { grid-column: 1 / -1; }
 }
-@media (max-width: 740px) and (max-height: 375px) and (orientation: landscape) {
-  .view-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 54%); }
+@media (max-height: 440px) and (orientation: landscape) {
+  .view-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 44%); }
   .view-home .play-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view-home .play-options:has(> :nth-child(5)) > .primary { grid-column: 1 / -1; }
   .view-home .mode-button { grid-template-columns: 16px minmax(0, 1fr); padding-inline: 6px; gap: 4px; font-size: .76rem; }
   .view-home .mode-button > .icon:last-child { display: none; }
+}
+@media (max-width: 740px) and (max-height: 375px) and (orientation: landscape) {
+  .view-home { grid-template-columns: minmax(0, 1fr) minmax(290px, 54%); }
   .dialog:has(.setup-form) .dialog-body { padding-block: 3px; }
   .setup-form { gap: 3px 10px; }
   .setup-form .setup-more > summary { padding-block: 5px; }
