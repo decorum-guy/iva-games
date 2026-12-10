@@ -607,7 +607,7 @@ export default function App() {
         <a
           href="/"
           className="collection chess-collection-link"
-          aria-label={t('Эхо · Все шахматы', 'Echo · All chess games')}
+          aria-label={t('Все шахматы', 'All chess games')}
         >
           <span className="brand-disc" aria-hidden="true" /> {t('Эхо', 'Echo')}
         </a>
