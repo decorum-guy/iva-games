@@ -1,6 +1,6 @@
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { CDPSession, Page } from '@playwright/test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { OrthographicCamera, Vector3 } from 'three'
@@ -25,8 +25,20 @@ async function click(page: Page, view: View, cell: string, piece = false) {
   }
 }
 type Mark = { cell: string; accent?: 'cyan' | 'coral'; flagHeight?: number }
+type Clip = { x: number; y: number; width: number; height: number }
+async function compositorFrame(session: CDPSession, clip: Clip) {
+  const capture = async (scale: number) => Buffer.from((await session.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
+    clip: { ...clip, scale },
+  })).data, 'base64')
+  const png = await capture(1)
+  // A separate debugger session can capture at CSS or native resolution,
+  // including when the page itself emulates a higher devicePixelRatio.
+  const width = png.readUInt32BE(16)
+  return width === clip.width ? png : capture(clip.width / width)
+}
 async function assertMarkers(page: Page, view: View, marks: Mark[], path: string) {
-  const clips: { x: number; y: number; width: number; height: number }[] = []
+  const clips: Clip[] = []
   for (const { cell, flagHeight } of marks) {
     if (view === '2d')
       clips.push((await page.locator(`.board2d [data-square="${cell}"]`).boundingBox())!)
@@ -52,7 +64,6 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
   let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture, source: compositor ? 'compositor' : 'page' }
   const started = Date.now()
   try {
-    const scale = compositor ? 1 / await page.evaluate(() => devicePixelRatio) : 1
     await mkdir(dirname(path), { recursive: true })
     await expect
       .poll(
@@ -62,10 +73,8 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
           diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
           // Read the already-composited WebGL frame. Preparing a page screenshot
           // can stall a software renderer while synchronising unrelated layout.
-          const png = compositor ? Buffer.from((await compositor.send('Page.captureScreenshot', {
-            format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
-            clip: { ...capture, scale },
-          })).data, 'base64') : await page.screenshot({ scale: 'css', clip: capture })
+          const png = compositor ? await compositorFrame(compositor, capture)
+            : await page.screenshot({ scale: 'css', clip: capture })
           const decoding = Date.now()
           await writeFile(path, png)
           diagnostics = {
