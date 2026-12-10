@@ -443,6 +443,96 @@
       }
     },
     {
+      "gameId": "two-faced",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двуликие",
+        "en": "Two-Faced"
+      },
+      "description": {
+        "ru": "Перепрыгните стену конём и дайте шах по прямой. На светлых и тёмных клетках у фигур разные ходы.",
+        "en": "Jump a wall with a knight and give check along a file. Each piece moves differently on light and dark squares."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/two-faced",
+        "source": "games/chess/two-faced",
+        "route": "/two-faced/",
+        "developmentUrl": "http://127.0.0.1:5284/",
+        "health": {
+          "path": "/api/two-faced/health",
+          "protocol": "two-faced-online-v1",
+          "rulesVersion": "two-faced-v1"
+        },
+        "database": {
+          "file": "two-faced.sqlite",
+          "environment": "TWO_FACED_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "doubles",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двойники",
+        "en": "Doubles"
+      },
+      "description": {
+        "ru": "Шесть пар связывают две армии. Возьмите связанную фигуру, и вместе с ней исчезнет ваш двойник.",
+        "en": "Six pairs link the two armies. Capture a linked piece and its partner in your army leaves the board too."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/doubles",
+        "source": "games/chess/doubles",
+        "route": "/doubles/",
+        "developmentUrl": "http://127.0.0.1:5232/",
+        "health": {
+          "path": "/api/doubles/health",
+          "protocol": "doubles-online-v1",
+          "rulesVersion": "doubles-v1"
+        },
+        "database": {
+          "file": "doubles.sqlite",
+          "environment": "DOUBLES_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "borrowed-strike",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Чужой удар",
+        "en": "Borrowed Strike"
+      },
+      "description": {
+        "ru": "Ладья может взять слона по диагонали или коня прыжком. Чтобы взять офицера, сыграйте по правилам цели.",
+        "en": "A rook can take a bishop diagonally or leap to capture a knight. Capture officers using the target’s geometry."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/borrowed-strike",
+        "source": "games/chess/borrowed-strike",
+        "route": "/borrowed-strike/",
+        "developmentUrl": "http://127.0.0.1:5286/",
+        "health": {
+          "path": "/api/borrowed-strike/health",
+          "protocol": "borrowed-strike-online-v1",
+          "rulesVersion": "borrowed-strike-v1"
+        },
+        "database": {
+          "file": "borrowed-strike.sqlite",
+          "environment": "BORROWED_STRIKE_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

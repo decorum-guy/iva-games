@@ -47,7 +47,7 @@ for (const pkg of packages) {
         }
         return
       }
-      if (pkg.manifest.name === '@chess-2/engine-sdk' || (sourceIsCore && specifier !== '@chess-2/engine-sdk/geometry')) {
+      if (pkg.manifest.name === '@chess-2/engine-sdk' || (sourceIsCore && !['@chess-2/engine-sdk', '@chess-2/engine-sdk/geometry'].includes(specifier))) {
         failures.push(`${relative(root, file)}: pure rules/search imports an external dependency: ${specifier}`)
       }
       if (!specifier.startsWith('@chess-2/') && !specifier.startsWith('@iva-games/')) return

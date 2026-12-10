@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
-import type { BoardArt, Palette } from './theme'
+import type { BoardArt, Palette, SculptureFactory } from './theme'
 
 const Spatial = lazy(() => import('./Board3D'))
 const kinds = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
@@ -10,17 +10,21 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl({ id, palette }: Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+  const id = typeof theme === 'string' ? theme : theme.id
   const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
-  return '/assets/' + id + '/' + (palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
+  return '/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
 }
 export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
+  loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
-  links?: readonly (readonly [number, number])[]; danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
+  links?: readonly (readonly [number, number])[]
+  link?: { from: number; to: number }; badgeTags?: boolean
+  danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
@@ -49,6 +53,8 @@ export function Board(props: BoardProps) {
       onPick(initial)
     }
   }
+  const flatPoint = (at: number) => [flipped ? 7.5 - file(at) : .5 + file(at), flipped ? .5 + rank(at) : 7.5 - rank(at)]
+  const linkPath = props.link ? 'M' + flatPoint(props.link.from).join(' ') + 'L' + flatPoint(props.link.to).join(' ') : ''
   return <div className={'ct-stage' + (three ? ' ct-spatial' : '')} role="group" tabIndex={0}
     aria-label={ru ? 'Шахматная доска' : 'Chessboard'} onKeyDown={keyboard}
     onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) setFocus(order[56]) }}
@@ -88,6 +94,11 @@ export function Board(props: BoardProps) {
               {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
             </button>
           })}
+          {props.link && <svg aria-hidden="true" viewBox="0 0 8 8" preserveAspectRatio="none"
+            style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}>
+            <path d={linkPath} fill="none" stroke={props.palette.frame} strokeWidth=".085" />
+            <path d={linkPath} fill="none" stroke={props.palette.signal} strokeWidth=".045" strokeDasharray=".16 .075" />
+          </svg>}
         </div>
       </div>}
     {focus !== undefined && <span className="ct-sr" aria-live="polite">{label(focus)}</span>}
