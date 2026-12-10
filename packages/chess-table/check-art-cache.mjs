@@ -49,8 +49,12 @@ async function start(checkout, dist) {
   for (let i = 0; i < 100; i++) {
     if (running.exitCode !== null) throw Error('server failed')
     try {
-      if ((await fetch(origin + '/api/health')).ok) return
-    } catch {}
+      const health = await fetch(origin + '/api/health')
+      if (!health.ok) throw Error('chess server health returned ' + health.status)
+      return
+    } catch (error) {
+      if (error.cause?.code !== 'ECONNREFUSED') throw error
+    }
     await delay(100)
   }
   throw Error('server did not start')
