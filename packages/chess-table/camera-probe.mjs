@@ -75,6 +75,11 @@ export function installCameraProbe(early = false) {
       const clip = multiply(p, multiply(v, [x, y, z, 1]))
       return [rect.x + ((1 + clip[0] / clip[3]) * rect.width) / 2, rect.y + ((1 - clip[1] / clip[3]) * rect.height) / 2]
     }
+    // Width of one horizontal world unit through the centre. This is also
+    // meaningful for a perspective board whose near and far ranks differ.
+    const center = project(0, .30, 0)
+    const across = project(v[0], .30, v[8])
+    const cellScale = Math.hypot(across[0] - center[0], across[1] - center[1])
     const corners = []
     for (const x of [-4, 4]) for (const z of [-4, 4]) corners.push(project(x, 0, z))
     const margin = Math.min(...corners.flatMap(([x, y]) => [x - left, right - x, y - top, bottom - y]))
@@ -91,6 +96,7 @@ export function installCameraProbe(early = false) {
         pitch,
         margin,
         corners,
+        cellScale,
         time: performance.now(),
         canvas: [rect.left, rect.top, rect.right, rect.bottom],
         clip: [left, top, right, bottom],
