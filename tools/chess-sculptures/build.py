@@ -19,6 +19,22 @@ import json
 game=HERE.parents[1]/"games"/"chess"/args.game
 art=game/"art"
 icons=game/"public"/"assets"/args.game/"sculpted-v1"
+# Hand-sculpted clockwork has its own measured source and photograph setup.
+if args.game=="synchro":
+    import shutil
+    import subprocess
+    studio=HERE.parents[1]/".qa"/"clockwork"/"studio"
+    def clock_job(script, *arguments):
+        subprocess.run([bpy.app.binary_path,"-b","-t","4","--python-exit-code","1","-P",
+                        str(art/script),"--",*map(str,arguments)],check=True)
+    if args.only in ("models","all"):
+        clock_job("sculpt-clockwork.py","--output",art/"pieces.glb")
+    if args.only in ("studio","all"):
+        clock_job("photograph-clockwork.py","--output",studio)
+        shutil.copyfile(studio/"front.webp",art/"studio.webp")
+    if args.only in ("icons","all"):
+        clock_job("photograph-clockwork.py","--portraits","--output",icons)
+    sys.exit(0)
 art.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 profile=art/"studies.json"
