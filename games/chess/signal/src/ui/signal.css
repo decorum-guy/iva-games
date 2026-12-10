@@ -1256,7 +1256,6 @@ details label {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: #bbcdd2;
 }
 .board-frame.three > .board2d,
 .three-loading .board2d,
