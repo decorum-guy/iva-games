@@ -164,6 +164,76 @@ test('3D scene loads the six independent models and retains a keyboard board', a
   await info.attach('overdrive-3d-desktop', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+test('a slow first 3D load preserves the selected pawn through context loss', async ({ page, context }) => {
+  await preferences(context)
+  let releaseModels!: () => void
+  const modelsPending = new Promise<void>(resolve => { releaseModels = resolve })
+  const requested = new Set<string>()
+  await page.route(url => url.pathname.startsWith('/assets/overdrive/models/'), async route => {
+    requested.add(route.request().url())
+    await modelsPending
+    await route.continue()
+  })
+  await page.goto('/overdrive/')
+  const supportsLoss = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const extension = gl?.getExtension('WEBGL_lose_context')
+    extension?.loseContext()
+    return Boolean(extension)
+  })
+  test.skip(!supportsLoss, 'This browser cannot create a WebGL context with a loss extension')
+  const board = page.locator('.od-board-host')
+  await page.getByRole('button', { name: 'On one device', exact: true }).click()
+  await page.getByRole('button', { name: 'Start game', exact: true }).click()
+  await page.locator('.od-board-tools').getByRole('button', { name: '3D', exact: true }).click()
+  try {
+    await expect.poll(() => requested.size).toBe(6)
+    await expect(board.getByRole('gridcell')).toHaveCount(64)
+    await clickSquare(page, 'e2')
+    await expect(cell(page, 'e2')).toHaveAttribute('aria-selected', 'true')
+    await expect(cell(page, 'e4')).toHaveAttribute('data-target', 'true')
+  } finally { releaseModels() }
+  await expect(board).toHaveAttribute('data-army', 'ready', { timeout: 30000 })
+  await expect.poll(() => board.locator('canvas').evaluate(canvas => {
+    const rect = canvas.getBoundingClientRect()
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === canvas
+  })).toBe(true)
+  await board.locator('canvas').evaluate(element => {
+    const gl = (element as HTMLCanvasElement).getContext('webgl2')
+    const extension = gl?.getExtension('WEBGL_lose_context')
+    if (!extension) throw new Error('Missing context loss extension on the playing board')
+    extension.loseContext()
+  })
+  await expect(board).not.toHaveAttribute('data-army', 'ready')
+  await expect(cell(page, 'e2')).toHaveAttribute('aria-selected', 'true')
+  await clickSquare(page, 'e4')
+  await expect.poll(async () => (await saved(page)).actions.length).toBe(1)
+})
+
+test('a failed 3D model can be downloaded again in the same game', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'One independent client exercises a failed model and retry')
+  await preferences(context)
+  let pawnRequests = 0
+  await page.route(url => url.pathname.endsWith('/overdrive/models/pawn.glb'), async route => {
+    pawnRequests++
+    if (pawnRequests === 1) await route.abort()
+    else await route.continue()
+  })
+  await page.goto('/overdrive/')
+  await page.getByRole('button', { name: 'On one device', exact: true }).click()
+  await page.getByRole('button', { name: 'Start game', exact: true }).click()
+  await clickSquare(page, 'e2')
+  const spatial = page.locator('.od-board-tools').getByRole('button', { name: '3D', exact: true })
+  await spatial.click()
+  await expect.poll(() => pawnRequests).toBe(1)
+  await expect(spatial).toBeVisible()
+  await expect(cell(page, 'e2')).toHaveAttribute('aria-selected', 'true')
+  await spatial.click()
+  await expect(page.locator('.od-board-host')).toHaveAttribute('data-army', 'ready', { timeout: 30000 })
+  expect(pawnRequests).toBe(2)
+  await expect(cell(page, 'e2')).toHaveAttribute('aria-selected', 'true')
+})
+
 test('two independent players: ready, metadata, move, reload, resignation and swapped-colour rematch', async ({ page, context, browser, baseURL }) => {
   await preferences(context)
   let syncFrames = 0

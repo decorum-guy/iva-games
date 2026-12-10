@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { basename, extname, resolve, sep } from 'node:path';
 import { createClientAddressReader, createHttpLifecycle } from '@iva-games/session-kit/http';
 import { realtimeRegistrations } from '@iva-games/game-registry';
 import { PlatformError } from './types.js';
@@ -142,9 +142,15 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         if (gameRoot && candidate !== gameRoot && !candidate.startsWith(gameRoot + sep)) error('NOT_FOUND', 'Страница не найдена', 404);
         const present = existsSync(candidate) && statSync(candidate).isFile();
         if (!present && extname(decoded)) error('NOT_FOUND', 'Файл не найден', 404);
-        const file = present ? candidate : resolve(gameRoot ?? staticRoot, 'index.html');
+        const nestedIndex = resolve(candidate, 'index.html');
+        const hasIndex = !present && existsSync(nestedIndex) && statSync(nestedIndex).isFile();
+        if (hasIndex && !decoded.endsWith('/')) {
+          response.writeHead(308, { Location: './' + encodeURIComponent(basename(candidate)) + '/' + url.search, 'Cache-Control': 'no-store' });
+          response.end(); return;
+        }
+        const file = present ? candidate : hasIndex ? nestedIndex : resolve(gameRoot ?? staticRoot, 'index.html');
         if (!existsSync(file)) error('NOT_FOUND', 'Сайт пока недоступен', 404);
-        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.json': 'application/json' };
+        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff': 'font/woff', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.json': 'application/json' };
         response.setHeader('Content-Type', mime[extname(file)] ?? 'application/octet-stream');
         if (extname(file) !== '.html') response.setHeader('Cache-Control', 'public, max-age=3600');
         if (method === 'HEAD') response.end();
