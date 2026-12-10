@@ -19,7 +19,7 @@ try {
   const page = await browser.newPage()
   await page.goto(server.resolvedUrls.local[0] + 'render-pieces')
   const images = await page.evaluate(async (id) => {
-    const { renderPieceImages } = await import('/packages/chess-table/src/model.ts')
+    const { renderPieceImages } = await import('/packages/chess-table/draw-pieces.ts')
     const { theme } = await import('/games/chess/' + id + '/src/ui/theme.ts')
     return renderPieceImages(theme.palette)
   }, id)

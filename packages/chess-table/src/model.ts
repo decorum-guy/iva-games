@@ -2,8 +2,6 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Palette } from './theme'
 
-export const pieces = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
-
 /** Original turned bodies with a separate cut, crown or profile for each piece. */
 export function sculpture(kind: number, white: boolean, style: Palette) {
   const segments = style.facets
@@ -43,9 +41,9 @@ export function sculpture(kind: number, white: boolean, style: Palette) {
     horse.lineTo(-.04, .955); horse.lineTo(.027, 1.026); horse.lineTo(.087, .944)
     horse.bezierCurveTo(.27, .892, .29, .677, .18, .495)
     horse.closePath()
-    mount(new T.ExtrudeGeometry(horse, { depth: .206, bevelEnabled: true, bevelSize: .022, bevelThickness: .022, bevelSegments: 3, steps: 1, curveSegments: 9 }).rotateY(.12), body, 0, 0, -.103)
-    for (const z of [-.118, .118]) mount(new T.SphereGeometry(.027, 12, 8), trim, -.145, .832, z)
-    mount(new T.BoxGeometry(.145, .04, .246).rotateZ(.2), trim, -.145, .642)
+    mount(new T.ExtrudeGeometry(horse, { depth: .255, bevelEnabled: true, bevelSize: .022, bevelThickness: .022, bevelSegments: 3, steps: 1, curveSegments: 9 }).rotateY(.12), body, 0, 0, -.1275)
+    for (const z of [-.15, .15]) mount(new T.SphereGeometry(.035, 12, 8), trim, -.145, .832, z)
+    mount(new T.BoxGeometry(.145, .04, .30).rotateZ(.2), trim, -.145, .642)
   }
   if (kind === 3) {
     lathe([[0, .58], [.162, .58], [.199, .649], [.17, .745], [.104, .846], [.026, .937], [0, .945]])
@@ -74,8 +72,8 @@ export function sculpture(kind: number, white: boolean, style: Palette) {
   if (kind === 6) {
     globe(.19, .88, .718)
     ring(.18, .012, .742)
-    mount(new T.BoxGeometry(.1, .27, .103), trim, 0, .926)
-    mount(new T.BoxGeometry(.268, .079, .095), trim, 0, .965)
+    mount(new T.BoxGeometry(.098, .29, .145), trim, 0, .926)
+    mount(new T.BoxGeometry(.31, .092, .15), trim, 0, .965)
   }
   const group = new T.Group()
   const color = white ? style.white : style.black
@@ -87,13 +85,13 @@ export function sculpture(kind: number, white: boolean, style: Palette) {
     group.add(mesh)
     for (const part of parts) part.dispose()
   }
-  group.scale.y = scale
+  group.scale.y = scale * 1.13
   return group
 }
 
 export function lights(scene: T.Scene, palette: Palette, shadows: boolean, size: number) {
-  scene.add(new T.HemisphereLight(palette.key, palette.fill, 2.0))
-  const key = new T.DirectionalLight(palette.key, 2.35)
+  scene.add(new T.HemisphereLight(palette.key, palette.fill, 1.12))
+  const key = new T.DirectionalLight(palette.key, 2.05)
   key.position.set(-5, 8, 4)
   key.castShadow = shadows
   key.shadow.mapSize.set(size, size)
@@ -101,34 +99,8 @@ export function lights(scene: T.Scene, palette: Palette, shadows: boolean, size:
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = .018
   key.shadow.bias = -.00012
-  const rim = new T.DirectionalLight(palette.fill, 2.0)
+  const rim = new T.DirectionalLight(palette.fill, 1.0)
   rim.position.set(3, 5, -6)
   scene.add(key, rim)
   return key
-}
-
-export function renderPieceImages(palette: Palette) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-  renderer.setSize(640, 640, false)
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  const scene = new T.Scene()
-  lights(scene, palette, false, 1)
-  const camera = new T.OrthographicCamera(-.69, .69, .69, -.69, .1, 25)
-  camera.position.set(.2, 1.32, 4)
-  camera.lookAt(0, .55, 0)
-  const images: Record<string, string> = {}
-  for (const side of [true, false]) for (let kind = 1; kind < pieces.length; kind++) {
-    const figure = sculpture(kind, side, palette)
-    if (kind !== 2) figure.rotateY(-.1)
-    scene.add(figure)
-    renderer.render(scene, camera)
-    images[(side ? 'w-' : 'b-') + pieces[kind]] = renderer.domElement.toDataURL('image/png').split(',')[1]
-    figure.children.forEach(child => {
-      const mesh = child as T.Mesh<T.BufferGeometry, T.Material>
-      mesh.geometry.dispose(); mesh.material.dispose()
-    })
-    scene.remove(figure)
-  }
-  renderer.dispose()
-  return images
 }

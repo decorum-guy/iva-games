@@ -25,6 +25,21 @@ export function usePreference(id: string) {
   return { pref, change, t: ((ru, en) => pref.ru ? ru : en) as L10n }
 }
 
+const iconPaths = {
+  start: 'M6 4l13 8-13 8z',
+  lesson: 'M3 5q5-2 9 1q4-3 9-1v13q-5-2-9 1q-4-3-9-1zM12 6v13',
+  friend: 'M5 8a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0M2 19v-2q0-4 6-4t6 4v2M15 5a3 3 0 0 1 0 6m1 2q6 0 6 5',
+  settings: 'M3 7h6m4 0h8M3 17h11m4 0h3M9 4v6m6 4v6',
+  rotate: 'M4 10a8 8 0 1 1 2 8M4 4v6h6',
+  angle: 'M3 17l15-11 3 11zM8 17l10-11',
+  copy: 'M8 7h12v14H8zM15 7V3H4v13h4',
+  scout: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12l6-6M12 2v3m0 14v3M2 12h3m14 0h3',
+}
+export function TableIcon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg className="ct-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>
+}
+
 export function Header({ title, t, pref, change, menu }: {
   title: string; t: L10n; pref: Preference
   change: <K extends keyof Preference>(key: K, value: Preference[K]) => void
@@ -47,8 +62,8 @@ export function Header({ title, t, pref, change, menu }: {
     </div>
   </header>
 }
-export function Table({ theme, header, board, top, bottom, panel, controls }: {
-  theme: TableTheme; header: ReactNode; board: ReactNode; top: ReactNode; bottom: ReactNode
+export function Table({ theme, page, header, board, top, bottom, panel, controls }: {
+  theme: TableTheme; page?: Page; header: ReactNode; board: ReactNode; top: ReactNode; bottom: ReactNode
   panel: ReactNode; controls: ReactNode
 }) {
   const p = theme.palette
@@ -57,7 +72,7 @@ export function Table({ theme, header, board, top, bottom, panel, controls }: {
     '--ct-frame': p.frame, '--ct-rim': p.rim, '--ct-signal': p.signal, '--ct-target': p.target,
     '--ct-danger': p.danger, '--ct-white': p.white, '--ct-black': p.black,
   } as CSSProperties
-  return <main className={'ct-app ' + theme.id} style={style}>
+  return <main className={'ct-app ' + theme.id} data-page={page} style={style}>
     {header}
     <div className="ct-shell">
       <section className="ct-table">
@@ -76,8 +91,8 @@ export function BoardTools({ t, pref, change, onFlip, flipped }: {
   return <div className="ct-toolbar ct-board-tools">
     <button aria-pressed={!pref.three} onClick={() => change('three', false)}>2D</button>
     <button aria-pressed={pref.three} onClick={() => change('three', true)}>3D</button>
-    {pref.three && <button aria-pressed={pref.lowAngle} aria-label={t('Ракурс', 'View angle')} title={t('Ракурс', 'View angle')} onClick={() => change('lowAngle', !pref.lowAngle)}>◩</button>}
-    <button aria-pressed={flipped} aria-label={t('Развернуть доску', 'Flip board')} title={t('Развернуть доску', 'Flip board')} onClick={onFlip}>↻</button>
+    {pref.three && <button aria-pressed={pref.lowAngle} aria-label={t('Ракурс', 'View angle')} title={t('Ракурс', 'View angle')} onClick={() => change('lowAngle', !pref.lowAngle)}><TableIcon name="angle" /></button>}
+    <button aria-pressed={flipped} aria-label={t('Развернуть доску', 'Flip board')} title={t('Развернуть доску', 'Flip board')} onClick={onFlip}><TableIcon name="rotate" /></button>
   </div>
 }
 export function Player({ side, title, active, children }: { side: Side; title: string; active?: boolean; children?: ReactNode }) {
@@ -120,7 +135,7 @@ export function InvitePanel({ url, t }: { url: string; t: L10n }) {
         input.current?.focus(); input.current?.select()
         setCopy('manual')
       }
-    }}>{t('Скопировать ссылку', 'Copy invite link')}</button>
+    }}><TableIcon name="copy" />{t('Скопировать ссылку', 'Copy invite link')}</button>
     {copy && <p role="status">{copy === 'copied' ? t('Ссылка скопирована', 'Link copied') : t('Адрес выделен. Скопируйте его из поля.', 'The address is selected. Copy it from the field.')}</p>}
   </div>
 }

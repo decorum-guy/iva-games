@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
+import { carvedPiece, carvedSet } from './carved'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -61,6 +62,7 @@ function cornerShape() {
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
+  const sculpts = use(carvedSet)
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
@@ -102,11 +104,16 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     group.add(rim, line, face)
     const place = new Map<number, T.Object3D>()
     const ghosts = new Map<number, T.Object3D>()
-    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .31, depthWrite: false }))
-    const splitMat = mat(new T.MeshStandardMaterial({ color: colors.signal, transparent: true, opacity: .79, roughness: .27 }))
+    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
+    const splitMat = new Map<number, T.Material>()
+    for (const sign of [-1, 1]) splitMat.set(sign, mat(new T.MeshStandardMaterial({
+      color: sign > 0 ? colors.white : colors.black, emissive: colors.signal, emissiveIntensity: .12,
+      transparent: true, opacity: .79, roughness: .27,
+    })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const model = sculpture(kind, side > 0, colors)
+      const master = sculpts && (colors.profile === 'watchtower' || kind === 2) ? sculpts.get(kind) : null
+      const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
@@ -138,9 +145,10 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const pool = ghost ? ghosts : place
       let node = pool.get(at)
       if (node?.userData.piece !== piece || node.userData.half !== half) {
+        if (node) node.removeFromParent()
         node = models.get(piece)!.clone(true)
         if (ghost || half) for (const child of node.children as T.Mesh[]) {
-          child.material = ghost ? ghostMat : splitMat
+          child.material = ghost ? ghostMat : splitMat.get(Math.sign(piece))!
           child.castShadow = !ghost
         }
         node.userData = { at, piece, half }
@@ -148,7 +156,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       node.position.copy(world(at))
       node.rotation.y = piece > 0 ? -.18 : Math.PI - .18
-      node.scale.set(.92, node.scale.y, .92)
+      node.scale.x = node.scale.z = ghost ? .82 : 1.07
+      if (ghost) node.scale.y = .52
       return node
     }
     let disposed = false
@@ -165,8 +174,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
-      const aspect = width / height, half = Math.max(4.53 / aspect, p.lowAngle ? 3.92 : 4.27)
-      camera.position.set(0, 13, p.lowAngle ? 10 : 6.7); camera.lookAt(0, .13, 0)
+      const aspect = width / height, half = Math.max(4.53 / aspect, p.lowAngle ? 3.55 : 3.99)
+      camera.position.set(0, 13, p.lowAngle ? 15.2 : 10.1); camera.lookAt(0, .13, 0)
       Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
       camera.updateProjectionMatrix(); camera.updateMatrixWorld()
       group.rotation.y = p.flipped ? Math.PI : 0

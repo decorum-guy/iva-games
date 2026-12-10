@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 
 type Seat = { roomId: string; token: string }
+type PendingCommand = { commandId: string; expectedRevision: number; command: unknown }
+const transient = (error: string) => ['connection', 'serverError', 'rateLimited'].includes(error)
 export type Snapshot<View> = {
   roomId: string; side: Side; revision: number; status: 'waiting' | 'playing' | 'finished'
   state: View; players: Record<Side, { name: string } | null>; rematch?: Side[]
@@ -46,7 +48,9 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
   const [busy, setBusy] = useState(false)
   const current = useRef(seat)
   const flight = useRef(false)
-  const retry = useRef<{ roomId: string; revision: number; id: string; key: string } | null>(null)
+  const pending = useRef<{ roomId: string; envelope: PendingCommand } | null>(null)
+  const pendingFor = useCallback((roomId: string) => pending.current?.roomId === roomId
+    ? pending.current.envelope : read<PendingCommand | null>(prefix + '.pending.' + roomId, null), [prefix])
   const request = useCallback(async (path: string, token: string, body?: unknown): Promise<Snapshot<View>> => {
     const response = await fetch('/api/' + game + '/rooms' + path, {
       method: body === undefined ? 'GET' : 'POST',
@@ -56,7 +60,9 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
     })
     const payload = await response.json().catch(() => undefined)
     if (!response.ok) throw new Error(typeof payload?.error === 'string' ? payload.error : 'connection')
-    if (payload?.protocol !== game + '-online-v1' || !roomPattern.test(payload.roomId) || !valid(payload.state)) throw new Error('protocolMismatch')
+    if (payload?.protocol !== game + '-online-v1' || !roomPattern.test(payload.roomId)
+      || !Number.isSafeInteger(payload.revision) || payload.revision < 0 || !['white', 'black'].includes(payload.side)
+      || !['waiting', 'playing', 'finished'].includes(payload.status) || !valid(payload.state)) throw new Error('protocolMismatch')
     return payload as Snapshot<View>
   }, [game, valid])
   const accept = useCallback((received: Snapshot<View>) => {
@@ -64,6 +70,21 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
       old?.roomId === received.roomId && old.revision >= received.revision ? old : received,
     )
   }, [])
+  const deliver = useCallback(async (player: Seat, envelope: PendingCommand) => {
+    const key = prefix + '.pending.' + player.roomId
+    const clear = () => {
+      if (pending.current?.envelope.commandId === envelope.commandId) pending.current = null
+      if (read<PendingCommand | null>(key, null)?.commandId === envelope.commandId) write(key, null)
+    }
+    try {
+      const result = await request('/' + player.roomId + '/commands', player.token, envelope)
+      clear()
+      return result
+    } catch (failure) {
+      if (!transient(message(failure))) clear()
+      throw failure
+    }
+  }, [prefix, request])
   useEffect(() => {
     if (!seat) return
     let disposed = false
@@ -71,8 +92,13 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
     const poll = async () => {
       let terminal = false
       try {
-        const received = await request('/' + seat.roomId, seat.token)
-        if (!disposed) { accept(received); setError(old => old === 'connection' ? '' : old) }
+        const unconfirmed = pendingFor(seat.roomId)
+        const received = unconfirmed && !flight.current
+          ? await deliver(seat, unconfirmed) : await request('/' + seat.roomId, seat.token)
+        if (!disposed && current.current?.roomId === seat.roomId) {
+          accept(received)
+          if (!pendingFor(seat.roomId)) setError(old => transient(old) ? '' : old)
+        }
       } catch (failure) {
         const status = message(failure)
         terminal = ['roomMissing', 'guestRequired', 'notYourSeat', 'protocolMismatch'].includes(status)
@@ -83,7 +109,7 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
     }
     void poll()
     return () => { disposed = true; clearTimeout(timer) }
-  }, [request, seat, accept])
+  }, [request, seat, accept, deliver, pendingFor])
 
   async function connect(id?: string, label?: string) {
     if (flight.current) return false
@@ -106,7 +132,6 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
       setSnapshot(result)
       setDirect(result.roomId)
       replaceInvite(result.roomId)
-      retry.current = null
       setError('')
       return true
     } catch (failure) {
@@ -119,17 +144,14 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
     if (flight.current || !seat || !snapshot || snapshot.roomId !== seat.roomId) return false
     flight.current = true
     setBusy(true)
-    const key = JSON.stringify(action)
-    const old = retry.current
-    const attempt = old?.roomId === seat.roomId && old.revision === snapshot.revision && old.key === key
-      ? old : { roomId: seat.roomId, revision: snapshot.revision, id: crypto.randomUUID(), key }
-    retry.current = attempt
+    const existing = pendingFor(seat.roomId)
+    const attempt = existing ?? { expectedRevision: snapshot.revision, commandId: credential(), command: action }
+    if (!existing) {
+      pending.current = { roomId: seat.roomId, envelope: attempt }
+      write(prefix + '.pending.' + seat.roomId, attempt)
+    }
     try {
-      const received = await request('/' + seat.roomId + '/commands', seat.token, {
-        expectedRevision: attempt.revision, commandId: attempt.id, command: action,
-      })
-      accept(received)
-      retry.current = null
+      accept(await deliver(seat, attempt))
       setError('')
       return true
     } catch (failure) {

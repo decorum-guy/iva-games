@@ -22,3 +22,13 @@
  .veil .veil-legend { display:none; }
  .veil .veil-note { font-size:.7rem; }
 }
+.veil .veil-ability { border-color:#8fc2c295; background:#24464f; border-radius:6px; }
+.veil .veil-ability span { display:inline-flex; align-items:center; }
+.veil .veil-ability b { border-left:1px solid currentColor; padding-inline-start:11px; font-variant-numeric:tabular-nums; }
+.veil .veil-ability.ct-primary { background:var(--ct-signal); }
+@media (max-width:740px) and (orientation:portrait) {
+  .veil .ct-panel { border-top:1px solid #8fc2c27d; }
+  .veil .ct-player { letter-spacing:.01em; }
+  .veil .ct-player.ct-active { color:#b6ede6; }
+  .veil .ct-header { border-color:#779ba44f; }
+}

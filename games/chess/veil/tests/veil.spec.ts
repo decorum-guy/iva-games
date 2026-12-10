@@ -12,9 +12,9 @@ async function move(page: Page, from: string, to: string) {
 async function tap3d(page: Page, at: string, height = .02, rotate = false) {
   const box = await page.locator('[data-ready=true] canvas').boundingBox()
   if (!box) throw new Error('board unavailable')
-  const aspect = box.width / box.height, half = Math.max(4.53 / aspect, 4.27)
+  const aspect = box.width / box.height, half = Math.max(4.53 / aspect, 3.99)
   const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, .1, 50)
-  camera.position.set(0, 13, 6.7); camera.lookAt(0, .13, 0); camera.updateMatrixWorld()
+  camera.position.set(0, 13, 10.1); camera.lookAt(0, .13, 0); camera.updateMatrixWorld()
   const sign = rotate ? -1 : 1
   const projected = new Vector3(sign * (at.charCodeAt(0) - 100.5), height, sign * (4.5 - Number(at[1]))).project(camera)
   const x = box.x + (projected.x + 1) * box.width / 2, y = box.y + (1 - projected.y) * box.height / 2
@@ -159,4 +159,41 @@ test('one-device handoff, keyboard movement, and understandable invalid invite',
   await title(page, 'Передайте устройство')
   await page.goto('/veil/?room=invalid')
   await expect(page.getByText('Ссылка недействительна или комната закрыта.')).toBeVisible()
+})
+
+test('reload recovers a confirmed scout whose HTTP reply never reached its owner', async ({ browser, baseURL }) => {
+  const host = await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'] })
+  const guest = await browser.newContext({ baseURL, viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true })
+  try {
+    const a = await host.newPage(), b = await guest.newPage()
+    await a.goto('/veil/')
+    await button(a, '2D').click()
+    await button(a, 'С другом').click()
+    await button(a, 'Создать комнату').click()
+    await button(a, 'Скопировать ссылку').click()
+    await b.goto(await a.evaluate(() => navigator.clipboard.readText()))
+    await title(a, 'Ваш ход')
+    const commandIds: string[] = []
+    await a.route('**/commands', async route => {
+      commandIds.push(route.request().postDataJSON().commandId)
+      if (commandIds.length > 1) { await route.continue(); return }
+      const accepted = await route.fetch()
+      expect(accepted.ok()).toBe(true)
+      await route.abort('connectionclosed')
+    })
+    await a.getByRole('button', { name: /Разведка/ }).click()
+    await square(a, 'e4').click()
+    await expect(a.getByRole('alert')).toContainText('Связь прервалась')
+    await a.reload()
+    await expect(a.getByText('Участок открыт. Сделайте ход по этой карте.')).toBeVisible()
+    await expect.poll(() => commandIds.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(commandIds).size).toBe(1)
+    await expect(a.getByRole('button', { name: /Разведка/ })).toHaveText(/1\/2/)
+    await move(a, 'e2', 'e4')
+    await title(b, 'Ваш ход')
+    await button(b, '2D').click()
+    await square(b, 'e7').tap()
+    await square(b, 'e5').tap()
+    await title(a, 'Ваш ход')
+  } finally { await host.close(); await guest.close() }
 })
