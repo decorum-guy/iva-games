@@ -114,15 +114,20 @@ function observe(state:State, legal:Move[], choice:Move, c:Counts, first:{ queen
   }
 }
 export function playGame(series:Series, pair:number, leg:number) {
-  const seeds = [seedsStart+2*pair,seedsStart+2*pair+1], opening = describeStart(series,pair)
-  let state = start(opening.line)
+  const opening = describeStart(series,pair)
+  return playPosition(start(opening.line), series, pair, leg, opening.id, opening.line, plan.limit)
+}
+
+export function playPosition(initial:State, series:Series, pair:number, leg:number, id:string, prefix:string, limit:number) {
+  const seeds = [seedsStart+2*pair,seedsStart+2*pair+1]
+  let state = initial
   const tape:ReturnType<typeof decision>[] = []
-  while (!state.end && state.ply < plan.limit) {
+  while (!state.end && state.ply < limit) {
     const turn = decision(state,series,leg,seeds)
     tape.push(turn)
     state = apply(state,{kind:'move',move:turn.move})
   }
-  let replay = start(opening.line), nodes = 0
+  let replay = structuredClone(initial), nodes = 0
   const counts:Counts = {}, depths:Counts = {}, first:{queen?:Side,nonordinary?:number}={}
   for (const {move,depth,nodes:used} of tape) {
     const legal = moves(replay)
@@ -134,10 +139,64 @@ export function playGame(series:Series, pair:number, leg:number) {
   }
   if (JSON.stringify(state)!==JSON.stringify(replay)) throw Error('Replay diverged')
   const outcome = state.end?.winner ?? (state.end ? 'draw' : 'limit')
-  return {series,pair,leg,opening:opening.id,prefix:opening.line,seeds,whitePolicy:policies[leg],plies:state.ply,
+  return {series,pair,leg,opening:id,prefix,seeds,whitePolicy:policies[leg],plies:state.ply,
     outcome,reason:state.end?.reason ?? 'limit',counts,depths,nodes,first,tape,replayed:true}
 }
 type Game=ReturnType<typeof playGame>
+// Diagnose whether the preselected Scandinavian trap is forced. Test every
+// defence one ply before ...Nc6 while leaving the variant rules untouched.
+function openingDefenses() {
+  const pos = start('e2e4 d7d5 e4d5 d8d5 g1f3').position
+  const rows = []
+  for (const reflected of [false,true]) {
+    const position:Position = reflected ? { ...pos, board:pos.board.map((_,at) => -pos.board[at^56]),
+      turn:opposite(pos.turn), ep:-1 } : pos
+    const state = create(position), legal = moves(state)
+    const escapes = new Set(legal.filter(move => {
+      const after = apply(state,{kind:'move',move})
+      return !moves(after).some(reply => Math.abs(after.position.board[capturedAt(after.position,reply)]) === Queen)
+    }).map(notation))
+    for (const budget of [128,512,8192]) for (const policy of policies) {
+      const { action,diagnostics } = searchBorrowedStrike(state,budget===8192?10:4,{
+        policy,seed:plan.seed,maxDepth:budget===8192?5:plan.maxDepth,nodeLimit:budget,timeLimitMs:Infinity,now:()=>0,
+      })
+      if (!action) throw Error('Missing opening defence')
+      rows.push({reflected,policy,budget,depth:diagnostics.depth,legal:legal.length,escapes:[...escapes],
+        reply:notation(action),savesQueen:escapes.has(notation(action))})
+    }
+  }
+  return rows
+}
+function earlyQueenDefenses(games: Game[]) {
+  const cases = []
+  for (const g of games.filter(g => !!g.first.queen && !g.series.startsWith('targeted'))) {
+    let state = start(g.prefix), beforeDefense = state
+    for (const turn of g.tape.slice(0,plan.earlyPlies)) {
+      if (Math.abs(state.position.board[capturedAt(state.position,turn.move)]) === Queen) {
+        const responses = moves(beforeDefense)
+        const escapes = new Set(responses.filter(reply => {
+          const next = apply(beforeDefense, {kind:'move',move:reply})
+          return !moves(next).some(move => Math.abs(next.position.board[capturedAt(next.position,move)]) === Queen)
+        }).map(notation))
+        const choices = policies.map(policy => {
+          const {action,diagnostics}=searchBorrowedStrike(beforeDefense,10,{
+            policy,seed:plan.seed,maxDepth:5,nodeLimit:8192,timeLimitMs:Infinity,now:()=>0,
+          })
+          if (!action) throw Error('Missing reply in free opening')
+          return {policy,reply:notation(action),savesQueen:escapes.has(notation(action)),depth:diagnostics.depth}
+        })
+        cases.push({series:g.series,pair:g.pair,leg:g.leg,ply:state.ply+1,
+          prefix:g.tape.slice(0,beforeDefense.ply).map(t=>notation(t.move)),
+          actualDefense:notation(g.tape[beforeDefense.ply].move),capture:notation(turn.move),
+          legal:responses.length,escapes:[...escapes],choices})
+        break
+      }
+      beforeDefense=state
+      state=apply(state,{kind:'move',move:turn.move})
+    }
+  }
+  return cases
+}
 export function variantReport(games:Game[]) {
   const openings:Record<string,Counts>={}, earlyQueen:Record<string,Counts>={}, matched: Record<string,Counts>={}
   for(const g of games) {
@@ -151,7 +210,7 @@ export function variantReport(games:Game[]) {
     }
     if(g.pair<16) inc(matched[g.series]??={},g.outcome)
   }
-  return {openings,earlyQueen,matched}
+  return {openings,earlyQueen,matched,openingDefenses:openingDefenses(),earlyQueenDefenses:earlyQueenDefenses(games)}
 }
 export function pairedControls() {
   const studied = [

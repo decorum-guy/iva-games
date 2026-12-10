@@ -65,7 +65,7 @@ function summarize(games) {
     plies, nodes, depths, counts }
 }
 
-export async function runPairedSeries(variant, rules) {
+export async function runPairedSeries(variant, rules, script = 'balance') {
   const destination = process.argv[2]
   if (!destination) throw Error('Supply an empty output directory and optionally the worker count')
   const out = path.resolve(destination)
@@ -84,12 +84,12 @@ export async function runPairedSeries(variant, rules) {
   const buildDir = await mkdtemp(path.join(os.tmpdir(), variant + '-balance-'))
   await build({ root, configFile: false, logLevel: 'error', build: {
     outDir: buildDir, emptyOutDir: false, target: 'node22', minify: false,
-    lib: { entry: folder + '/scripts/balance-runner.ts', formats: ['es'], fileName: () => 'runner.mjs' },
+    lib: { entry: folder + '/scripts/' + script + '-runner.ts', formats: ['es'], fileName: () => 'runner.mjs' },
   } })
   const bundle = pathToFileURL(path.join(buildDir, 'runner.mjs')).href
   const { plan, pairedControls, variantReport, describeStart } = await import(bundle)
   const manifest = { revision, sources, plan, rules, start: new Date().toISOString(),
-    command: 'node ' + folder + '/scripts/balance.mjs OUTPUT_DIRECTORY ' + workers,
+    command: 'node ' + folder + '/scripts/' + script + '.mjs OUTPUT_DIRECTORY ' + workers,
     decision: 'Investigate colour score outside 40–60% in both budgets for completed pairs, or repeatable one-piece tactic at both budgets in both policies. Exclude experimental stops from score. Report 95% pair bootstrap and per-policy results.' }
   const jobs = []
   for (const series of Object.keys(plan.series)) for (let pair = 0; pair < plan.series[series].pairs; pair++) jobs.push({ series, pair })
