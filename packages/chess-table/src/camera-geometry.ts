@@ -7,18 +7,29 @@ export const defaultCameraSide: CameraSide = 'right'
 const radians = Math.PI / 180
 export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 8, 'far-right': 16 })[side] * radians
 
-// The lower two positions match the side profile seen in the published Chorus and Colossus sets.
-export const cameraPitch = (side: CameraSide, compact: boolean) =>
-  ((side === 'front' ? 51 : 48) + (compact ? 2 : 0)) * radians
+export const cameraHeights = ['low', 'medium', 'high'] as const
+export type CameraHeight = typeof cameraHeights[number]
+export const defaultCameraHeight: CameraHeight = 'medium'
+const elevations = { low: 36, medium: 48, high: 60 }
 
-/** One world unit has the same pixel scale on both axes. Pitch alone gives the ranks depth. */
+export const cameraPitch = (height: CameraHeight) => elevations[height] * radians
+
+export interface CameraFraming { flipped?: boolean; height?: CameraHeight; rim?: number; crown?: number }
+
+/** Project a settled preset at any viewport size, including a black-side view. */
 export function fitChessCamera(
   camera: OrthographicCamera, width: number, height: number, side: CameraSide = defaultCameraSide,
-  { flipped = false, rim = 9.10, crown = 1.65 }: { flipped?: boolean; rim?: number; crown?: number } = {},
+  { flipped, height: level = defaultCameraHeight, ...framing }: CameraFraming = {},
+) {
+  fitChessOrbit(camera, width, height, cameraYaw(side) + (flipped ? Math.PI : 0), cameraPitch(level), framing)
+}
+
+/** Refit the entire board at the actual orbital angles, including flips in flight. */
+export function fitChessOrbit(
+  camera: OrthographicCamera, width: number, height: number, yaw: number, pitch: number,
+  { rim = 9.10, crown = 1.65 }: Pick<CameraFraming, 'rim' | 'crown'> = {},
 ) {
   if (width <= 0 || height <= 0) return
-  const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
-  const pitch = cameraPitch(side, width < 500)
   const rise = Math.sin(pitch), run = Math.cos(pitch)
   const aim = .16, reach = 18
   camera.position.set(reach * run * Math.sin(yaw), aim + reach * rise, reach * run * Math.cos(yaw))
