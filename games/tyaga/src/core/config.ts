@@ -1,6 +1,6 @@
 import type { EntityKind, GameMode, ItemKind, MapId, MaterialId, TyagaInput, Vec3 } from './types';
 export const RULES_VERSION = 'tyaga@0.1';
-export const CONTENT_VERSION = 'tyaga-expedition@4';
+export const CONTENT_VERSION = 'tyaga-expedition@5';
 export const DT = 1 / 60;
 export const PHYSICS_VERSION = 'rapier3d-compat@0.21.0';
 export const SERIALIZER_VERSION = 1;

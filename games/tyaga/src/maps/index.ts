@@ -83,20 +83,39 @@ function valley(): TyagaMap {
   b.road('ford-turnout',[[60,-.2,50],[64,-.1,41]],7.5,'mud');
   b.edges.push({from:'ford-turnout:1',to:'ford:3',width:5,kind:'road',bidirectional:true});
   b.road('hill',[[94,0,32],[102,1,32],[110,5,32],[118,6,32],[132,6,32]],4,'stone');
-  b.road('hill-bypass',[[90,0,32],[90,0,16],[122,6,16],[126,6,32]],4);
-  b.pad('hill-corner-a',[90,0,16],8,8); b.pad('hill-corner-b',[122,6,16],8,8);
+  // The truck enters the climbing road over a broad level switchback.
+  b.pad('bypass-entry-turnout',[88,0,30],10,10);
+  b.road('bypass-entry',[[90,0,32],[90,0,16]],4);
+  b.pad('hill-corner-a',[90,0,16],8,8);
+  const hillGrade = (x:number) => Math.min(6, Math.max(0, (x - 90) * 6 / 32));
+  b.road('bypass-lower-apron',[[90,0,16],[99,hillGrade(99),16]],13);
+  b.road('bypass-climb',[[99,hillGrade(99),16],[113,hillGrade(113),16]],4);
+  // Blend the incline into the plateau before the mid-turn rear wheels arrive.
+  // A level pad across the slope creates a vertical face under the frame.
+  const upperTurnHeight = (x:number,z:number) => {
+    const ramp = hillGrade(x);
+    const turn = Math.min(1, Math.max(0, (z - 18) / 5));
+    return ramp + (6 - ramp) * turn;
+  };
+  b.surfaces.push({...gradedRoad('bypass-upper-turn',V(113,0,17),V(128,0,17),13,0,upperTurnHeight),material:'soil'});
+  b.nodes.push({id:'bypass-upper-bend',position:V(122,6,16)});
+  b.road('bypass-to-camp',[[123.75,6,23],[126,6,32]],7);
+  for(const [from,to] of [
+    ['bypass-entry:1','bypass-lower-apron:0'], ['bypass-lower-apron:1','bypass-climb:0'],
+    ['bypass-climb:1','bypass-upper-bend'], ['bypass-upper-bend','bypass-to-camp:0'],
+  ]) b.edges.push({from,to,width:4,kind:'road',bidirectional:true});
   b.pad('checkpoint-a',[76,0,32]); b.pad('checkpoint-b',[132,6,32]);
   b.road('final-approach',[[132,6,32],[146,6,32]],6);
   b.road('final-step',[[146,6.55,32],[151,6.55,32]],6,'stone');
   b.road('final-exit',[[151,6,32],[168,6,32]],6);
-  b.road('final-bypass',[[140,6,32],[147,6,43],[156,6,43],[161,6,32]],4);
+  b.road('final-bypass',[[140,6,32],[147,6,43],[156,6,43],[161,6,32]],6);
   b.pad('finish-pad',[168,6,32],16,14,'wood');
   b.ring('ford-near-ring',[40,.4,54]); b.ring('ford-far-ring',[62,.4,46]); b.ring('hill-ring',[115,6.5,32]);
   b.road('ford-near-foot',[[36,-.2,50],[40,.1,54]],1.2,'stone','walk');
   b.road('ford-far-foot',[[60,-.2,50],[62,.1,46]],1.2,'stone','walk');
   b.road('hill-foot',[[101,1,29],[107,3.5,29],[115,6,30],[115,6,32]],1.2,'stone','walk');
   const graph = b.connectGraphs();
-  return { id:'valley',version:'valley@3',name:{ru:'Мостовая долина',en:'Bridge Valley'},subtitle:{ru:'Две переправы. Один большой генератор.',en:'Two crossings. One enormous generator.'},bounds:V(180,40,64),abyssY:-12,start:V(12,0,32),surfaces:b.surfaces,anchors:b.anchors,
+  return { id:'valley',version:'valley@4',name:{ru:'Мостовая долина',en:'Bridge Valley'},subtitle:{ru:'Две переправы. Один большой генератор.',en:'Two crossings. One enormous generator.'},bounds:V(180,40,64),abyssY:-12,start:V(12,0,32),surfaces:b.surfaces,anchors:b.anchors,
     waterVolumes:[{id:'river',min:V(43,-4,24),max:V(53,0,57),baseLevel:0,amplitude:0,period:90,flow:V()}],
     checkpoints:[zone('valley-cp1',[76,0,32],'Долинная стоянка','Valley camp'),zone('valley-cp2',[132,6,32],'Стоянка на плато','Plateau camp')],finish:zone('valley-finish',[168,6,32],'Станция «Долина»','Valley station',16,14),
     roadGraph:graph,footGraph:graph,cargo:['generator-large','optics','pump'],tools:{deck:4,beam:4,winch:1,anchor:4,strap:10,jack:2,repair:6},startBodies:[],windProfile:null,
