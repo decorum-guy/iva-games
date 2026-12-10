@@ -1,3 +1,5 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
@@ -23,23 +25,13 @@ const noRaycast = () => undefined;
 type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => void;
 
 function Camera() {
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree()
+  const side = useChessCameraSide()
   useLayoutEffect(() => {
-    if (!(camera instanceof T.OrthographicCamera)) return;
-    camera.position.set(0, 11.8, 10.4);
-    camera.lookAt(0, .2, 0);
-    camera.updateMatrixWorld(true);
-    const bounds = new T.Box3();
-    for (const x of [-4.6, 4.6]) for (const y of [-.65, 2.2]) for (const z of [-4.6, 4.6]) {
-      bounds.expandByPoint(new T.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
-    }
-    const center = bounds.getCenter(new T.Vector3());
-    camera.position.addScaledVector(new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), center.y);
-    camera.zoom = Math.min(size.width / (bounds.max.x - bounds.min.x + .35), size.height / (bounds.max.y - bounds.min.y + .3));
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld(true);
-  }, [camera, size]);
-  return null;
+    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side, { crown: 2.2, rim: 9.2 })
+    invalidate()
+  }, [camera, size, side, invalidate])
+  return null
 }
 
 function ContextWatch({ onLost }: { onLost: () => void }) {

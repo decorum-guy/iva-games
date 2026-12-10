@@ -1,3 +1,4 @@
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test, type Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createPosition } from '../../src/core'
@@ -95,12 +96,9 @@ test('3D markers are visible around occupied models at desktop and 390px', async
   if (ability) { await rotationPosition(page); await expect(canvas).toBeVisible(); await page.waitForTimeout(1000) }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 }); await page.waitForTimeout(350)
-    const box = (await canvas.boundingBox())!, position = new Vector3(1.2, 17, 8.4)
-    const projectedWidth = 9.12 * (position.x + position.z) / Math.hypot(position.x, position.z)
-    const projectedHeight = projectedWidth * position.y / position.length() + .45
-    const camera = new OrthographicCamera(-box.width / 2, box.width / 2, box.height / 2, -box.height / 2, .1, 70)
-    camera.position.copy(position); camera.zoom = .97 * Math.min(box.width / projectedWidth, box.height / projectedHeight)
-    camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+    const box = (await canvas.boundingBox())!
+    const camera = new OrthographicCamera()
+    fitChessCamera(camera, box.width, box.height)
     const point = (square: string, x = 0, z = 0) => {
       const v = new Vector3(square.charCodeAt(0) - 100.5 + x, .07, 4.5 - Number(square[1]) + z).project(camera)
       return { x: box.x + (v.x + 1) * box.width / 2, y: box.y + (1 - v.y) * box.height / 2 }

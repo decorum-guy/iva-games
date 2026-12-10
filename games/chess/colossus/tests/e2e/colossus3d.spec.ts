@@ -1,3 +1,4 @@
+import { projectedSquare } from './projectedSquare';
 import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { BOSSES, HUNT_BOSSES } from '../../src/core/data';
@@ -71,13 +72,8 @@ async function rendered3D(page: Page) {
 }
 
 async function canvasSquare(page: Page, square: string) {
-  // Read the actual projected coordinate labels from the rendered board. Camera
-  // matrices/game state are not injected or used to bypass pointer hit testing.
-  const labels = page.getByTestId('board-3d').locator('.scene-coordinate');
-  const file = await labels.filter({ hasText: new RegExp('^' + square[0] + '$') }).boundingBox();
-  const rank = await labels.filter({ hasText: new RegExp('^' + square[1] + '$') }).boundingBox();
-  expect(file).not.toBeNull(); expect(rank).not.toBeNull();
-  await page.mouse.click(file!.x + file!.width / 2, rank!.y + rank!.height / 2);
+  const { center } = await projectedSquare(page, '3d', square);
+  await page.mouse.click(center.x, center.y);
 }
 
 test('real WebGL renders production models, accepts pointer moves and survives context loss', async ({ page }) => {

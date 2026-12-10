@@ -1,5 +1,9 @@
+import { fitChessCamera } from './camera-geometry'
+import { useChessCameraSide } from './camera'
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { authoredCabinet, authoredPiece, authoredSet, discardFailedAuthoredSet } from './authored'
 import { carvedPiece, getCarvedSet } from './carved'
 import { discardFailedSculptures, loadSculptures } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -8,7 +12,7 @@ import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
 
 const size = 8.84
-const world = (s: number) => new T.Vector3(file(s) - 3.5, .012, 3.5 - rank(s))
+const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
 const atNames = 'abcdefgh'
 function texture(props: BoardProps, tile: number) {
   const edge = tile * 7 / 16
@@ -58,12 +62,14 @@ function texture(props: BoardProps, tile: number) {
       ctx.restore()
     }
   }
+  props.art?.drawFrame(ctx, tile, edge, props.openRank)
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
   ctx.font = '500 ' + 58 * factor + 'px system-ui'
+  const labelInset = props.art ? edge * .69 : edge / 2
   for (let i = 0; i < 8; i++) {
     const p = edge + tile * (i + .5)
-    for (const [x, y, label] of [[p, edge / 2, atNames[i]], [p, dimension - edge / 2, atNames[i]],
-      [edge / 2, p, String(8 - i)], [dimension - edge / 2, p, String(8 - i)]] as const) {
+    for (const [x, y, label] of [[p, labelInset, atNames[i]], [p, dimension - labelInset, atNames[i]],
+      [labelInset, p, String(8 - i)], [dimension - labelInset, p, String(8 - i)]] as const) {
       ctx.save(); ctx.translate(x, y)
       if (props.flipped) ctx.rotate(Math.PI)
       ctx.fillText(label, 0, 0); ctx.restore()
@@ -80,16 +86,24 @@ function cornerShape() {
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
-  const source = props.palette.sculptures
+  const art = props.art
+  const source = art ? undefined : props.palette.sculptures
+  const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
-  const carved = source ? null : use(getCarvedSet())
+  const carved = art || source ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
-  const live = useRef(props)
+  const side = useChessCameraSide()
+  const live = useRef({ ...props, side })
   const update = useRef<() => void>(() => undefined)
-  live.current = props
+  live.current = { ...props, side }
   useEffect(() => {
     const mount = host.current
     if (!mount) return
+    if (art && !authored) {
+      live.current.onFail()
+      discardFailedAuthoredSet(art.url)
+      return
+    }
     if (source && !originals) {
       live.current.onFail()
       discardFailedSculptures(source)
@@ -115,7 +129,19 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
     const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
     scene.add(group); group.add(people, marks)
+    let environment: T.WebGLRenderTarget | undefined
+    if (art) {
+      const room = new RoomEnvironment()
+      const generator = new T.PMREMGenerator(renderer)
+      environment = generator.fromScene(room, .04)
+      scene.environment = environment.texture
+      scene.environmentIntensity = .24
+      generator.dispose(); room.dispose()
+      const softbox = new T.DirectionalLight('#fff1df', .25)
+      softbox.position.set(1,3,7); scene.add(softbox)
+    }
     const sun = lights(scene, colors, true, mount.clientWidth < 480 ? 1024 : 2048)
+    if (art) { sun.intensity=1.79; sun.position.set(-5.4,8.5,4.0) }
     sun.shadow.radius = softShadows ? 3.5 : 0
     sun.shadow.blurSamples = 8
     sun.shadow.intensity = .62
@@ -129,10 +155,15 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const line = new T.Mesh(geo(new RoundedBoxGeometry(size + .1, .024, size + .1, 2, .013)),
       mat(new T.MeshStandardMaterial({ color: colors.rim, roughness: .42, metalness: .4 })))
     line.position.y = -.07
-    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness: .91 }))
+    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:art ? '#d3cec5' : '#ffffff' }))
     const face = new T.Mesh(geo(new T.PlaneGeometry(size + .035, size + .035).rotateX(-Math.PI / 2)), faceMaterial)
     face.receiveShadow = true
     group.add(rim, line, face)
+    if (art && authored) {
+      const cabinet = authoredCabinet(authored,art)
+      for (const mesh of cabinet.children as T.Mesh<T.BufferGeometry,T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
+      group.add(cabinet)
+    }
     const place = new Map<number, T.Object3D>()
     const ghosts = new Map<number, T.Object3D>()
     const under = new Map<number, T.Object3D>()
@@ -152,7 +183,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const original = originals?.get(key)
       if (original) { models.set(key, original); continue }
       const master = carved?.get(kind)
-      const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
+      const model = art && authored ? authoredPiece(authored,kind,side > 0,art) :
+        master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
@@ -194,9 +226,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         node.userData = { at, piece, half }
         pool.set(at, node)
       }
-      node.position.copy(world(at))
-      node.rotation.y = piece > 0 ? 0 : Math.PI
-      node.scale.setScalar(ghost ? .69 : .86)
+      node.position.copy(world(at, art ? 0 : .012))
+      const ownerFacing = piece > 0 ? 0 : Math.PI
+      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) : ownerFacing
+      if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
+      else node.scale.setScalar(ghost ? .69 : .86)
       return node
     }
     let disposed = false
@@ -216,12 +250,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
-      const aspect = width / height, half = Math.max(4.53 / aspect, p.lowAngle ? 3.55 : 3.99)
-      camera.position.set(0, 13, p.lowAngle ? 15.2 : 10.1); camera.lookAt(0, .13, 0)
-      Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
-      camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+      fitChessCamera(camera, width, height, p.side)
       group.rotation.y = p.flipped ? Math.PI : 0
-      const mapKey = String(p.flipped) + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
+      const mapKey = String(p.flipped) + '/' + (p.openRank ?? '-') + '/' + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
@@ -270,7 +301,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from), to: world(move.to) }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, art ? 0 : .012), to: world(move.to, art ? 0 : .012), wrap: move.wrap ?? 0 }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
@@ -278,8 +309,10 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         const start = performance.now()
         function frame(time: number) {
           const t = Math.min(1, (time - start) / 230)
-          for (const { object, from, to } of transitions) {
-            object.position.lerpVectors(from, to, 1 - (1 - t) ** 3)
+          for (const { object, from, to, wrap } of transitions) {
+            const progress = 1 - (1 - t) ** 3
+            object.position.lerpVectors(from, to, progress)
+            if (wrap) object.position.x = T.MathUtils.euclideanModulo(object.position.x + 8 * wrap * progress + 4, 8) - 4
             object.position.y += .10 * Math.sin(t * Math.PI)
           }
           renderer.render(scene, camera)
@@ -288,6 +321,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         animation = requestAnimationFrame(frame)
       } else renderer.render(scene, camera)
       mount.dataset.ready = 'true'
+      if (art) mount.dataset.sculpture = art.name
     }
     update.current = draw
     const observer = new ResizeObserver(draw)
@@ -322,10 +356,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()
-      renderer.dispose()
+      environment?.dispose(); renderer.dispose()
+      delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [source, originals, carved])
-  useEffect(() => update.current(), [props])
+  }, [art, authored, source, originals, carved])
+  useEffect(() => update.current(), [props, side])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

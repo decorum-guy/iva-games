@@ -10,6 +10,10 @@
 
 Для каждой шахматной игры сначала создай встроенным ImageGen уникальный тематический фото-референс всех шести узнаваемых шахматных ролей. До моделирования сохрани оригинал в GitHub в папке игры и поставь на него ссылку из её README. Затем изготовь фигуры по этому изображению в локальном Blender. Сравни каждую экспортированную скульптуру с оригиналом при одинаковом масштабе и ракурсе. Исправляй геометрию и материалы и повторяй сравнение до близкого к оригиналу сходства каждой фигуры. Это относится также к переработке уже выпущенных наборов. [Порядок работы, хранения и приёмки](docs/iva-games/CHESS_SCULPTURE_REFERENCES.md).
 
+## Доска и камера шахматных игр
+
+Изготовь для варианта собственную доску. Проверь центр опоры каждой фигуры, контакт с клеткой, три ракурса вокруг центра поля и реальное касание в игре. На главном экране и при входе в партию или урок камера по умолчанию стоит ниже и чуть справа. Ещё два положения показывают поле прямо и чуть дальше справа. [Посадка, камера и проверка на доске](docs/iva-games/CHESS_SET_ART.md).
+
 ## Public infrastructure details — 1 December 2026
 
 The owner requested removal of concrete server connection details from this public repository. Keep actual VPS/previous DNS IPs, administrator usernames, chosen SSH ports, private preview addresses and personal LAN addresses in the existing private SSH/host configuration. Public instructions use explicit placeholders; test fixtures use documentation address ranges. Do not copy filled connection details into source, reports, pull-request descriptions or logs.

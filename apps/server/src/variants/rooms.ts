@@ -114,7 +114,13 @@ export class VariantRooms {
         if (previous.tokenHash !== hash || previous.payload !== payload) throw new VariantError('commandConflict', 409);
         return { ...this.snapshot(room, side), ack: { commandId, revision: previous.revision } };
       }
-      if (request.expectedRevision !== this.revision(room, side)) throw new VariantError('staleRevision', 409);
+      const revisionBefore = this.revision(room, side);
+      // The other player's just-recorded vote commutes with this vote on the same finished game.
+      const joiningRematch = room.status === 'finished' && this.adapter.rematch
+        && room.rematch?.length === 1 && room.rematch[0] !== side
+        && canonical(request.command) === canonical({ kind: 'rematch' })
+        && request.expectedRevision === revisionBefore - 1;
+      if (request.expectedRevision !== revisionBefore && !joiningRematch) throw new VariantError('staleRevision', 409);
       if (room.status === 'finished') {
         if (!this.adapter.rematch || canonical(request.command) !== canonical({ kind: 'rematch' })) throw new VariantError('finished', 409);
         if (room.rematch?.includes(side)) throw new VariantError('commandConflict', 409);

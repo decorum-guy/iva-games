@@ -159,3 +159,12 @@
   .od-game-layout:has(.od-piece-control) .od-workbench { max-height: 37dvh; }
   .od-game-layout:has(.od-piece-control) .od-arena-column { grid-template-rows: 28px minmax(0, 1fr) 30px; }
 }
+
+.od-arena-column { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.od-arena-column > .od-player-rail { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) {
+  .od-board-tools .chess-camera-choice select { width: 43px; padding: 0; color: transparent; }
+  .od-board-tools .chess-camera-choice select option { color: CanvasText; }
+  .od-board-tools .chess-camera-choice > svg { left: 7px; }
+  .od-board-tools .chess-camera-choice > .chess-camera-chevron { left: auto; right: 4px; width: 8px; }
+}

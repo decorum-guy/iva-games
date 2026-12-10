@@ -1,4 +1,6 @@
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { Suspense, useLayoutEffect, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -348,12 +350,12 @@ function TileMarker({
   );
 }
 function Scene(props: BoardProps) {
-  const { size, camera, gl } = useThree();
-  useEffect(() => {
-    const c = camera as THREE.OrthographicCamera;
-    c.zoom = Math.min(size.width / 10.0, size.height / 9.3);
-    c.updateProjectionMatrix();
-  }, [size, camera]);
+  const { size, camera, gl, invalidate } = useThree();
+  const side = useChessCameraSide();
+  useLayoutEffect(() => {
+    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side);
+    invalidate();
+  }, [size, camera, side, invalidate]);
   useEffect(() => {
     const canvas = gl.domElement;
     const handler = (e: Event) => {
@@ -501,7 +503,6 @@ export default function Board3D(props: BoardProps) {
         dpr={[1, 1.5]}
         camera={{ position: [0, 10.7, 7.6], zoom: 50, near: 0.1, far: 40 }}
         gl={{ antialias: true, alpha: false }}
-        onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
       >
         <Suspense fallback={null}>
           <Scene {...props} />

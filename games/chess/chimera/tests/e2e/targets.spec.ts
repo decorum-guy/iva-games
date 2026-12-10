@@ -572,20 +572,26 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
 test("3d back rank fills the board width and faces the player after a flip", async ({ page }) => {
   await enter(page, "3d", createGame());
   const canvas = board(page, "3d");
-  // Hit the two ends of the near rank at the same screen height. These
-  // positions are independent of the camera used to project tutorial markers.
-  async function selectRooks(left: string, right: string) {
+  // The near ranks slope after a rightward orbit. Both rooks must still
+  // occupy opposite ends of the visible board and respond to real clicks.
+  async function selectRooks(left: string, right: string, flipped: boolean) {
     await frame(page, "3d");
-    for (const [at, fraction] of [[left, 0.12], [right, 0.88]] as const) {
-      const bounds = (await canvas.boundingBox())!;
-      await canvas.click({ position: { x: fraction * bounds.width, y: 0.8 * bounds.height } });
+    const bounds = (await canvas.boundingBox())!;
+    const camera = new OrthographicCamera();
+    frameBoardCamera(camera, bounds.width, bounds.height, flipped);
+    for (const [at, isLeft] of [[left, true], [right, false]] as const) {
+      const v = new Vector3(at.charCodeAt(0) - 100.5, .15, 4.5 - Number(at[1])).project(camera);
+      const x = (1 + v.x) / 2, y = (1 - v.y) / 2;
+      expect(isLeft ? x : 1 - x).toBeLessThan(.27);
+      expect(y).toBeGreaterThan(.57);
+      await canvas.click({ position: { x: x * bounds.width, y: y * bounds.height } });
       await expect(page.locator(".unit-heading")).toContainText(at);
       await expect(page.locator(".unit-heading h3")).toHaveText("Rook");
     }
   }
-  await selectRooks("a1", "h1");
+  await selectRooks("a1", "h1", false);
   await clickSquare(page, "3d", "e2");
   await clickSquare(page, "3d", "e4");
   await page.getByRole("button", { name: "Flip board", exact: true }).click();
-  await selectRooks("h8", "a8");
+  await selectRooks("h8", "a8", true);
 });
