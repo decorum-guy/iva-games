@@ -5,6 +5,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   CanvasTexture,
   ExtrudeGeometry,
+  Plane,
+  Vector3,
+  type Ray,
   Group,
   Shape,
   SRGBColorSpace,
@@ -246,7 +249,7 @@ function SculptedUnit({
 }: {
   unit: Unit;
   at: number;
-  onSelect: () => void;
+  onSelect: (ray: Ray) => void;
   reduced: boolean;
   spawnAt?: number;
   docking: boolean;
@@ -278,7 +281,7 @@ function SculptedUnit({
       scale={[1.1, 1, 1.1]}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect();
+        onSelect(e.ray);
       }}
       rotation={[0, unit.color === "white" ? 0 : Math.PI, 0]}
     >
@@ -570,7 +573,23 @@ interface BoardMarks {
   checkedSquare: number;
   lastSquares: number[];
 }
+const squarePlane = new Plane(new Vector3(0, 1, 0), -.078);
 function BoardScene(props: BoardProps & BoardMarks) {
+  function pickFigure(at: number, ray: Ray) {
+    const point = ray.intersectPlane(squarePlane, new Vector3());
+    if (point) {
+      const col = Math.floor(point.x + 4), row = Math.floor(4 - point.z);
+      if (col >= 0 && col < 8 && row >= 0 && row < 8) {
+        const cell = row * 8 + col;
+        const centre = Math.max(Math.abs(point.x - col + 3.5), Math.abs(point.z + row - 3.5)) <= .24;
+        if (centre || props.targets.includes(cell) || props.fusionTargets.includes(cell)) {
+          props.onSelect(cell);
+          return;
+        }
+      }
+    }
+    props.onSelect(at);
+  }
   return (
     <>
       <CameraFit flipped={props.flipped} />
@@ -662,7 +681,7 @@ function BoardScene(props: BoardProps & BoardMarks) {
               .join("+")}
             unit={unit}
             at={at}
-            onSelect={() => props.onSelect(at)}
+            onSelect={ray => pickFigure(at, ray)}
             reduced={props.reduced}
             docking={
               props.state.history.at(-1)?.action.kind === "fuse" &&
