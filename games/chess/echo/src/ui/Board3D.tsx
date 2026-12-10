@@ -31,15 +31,6 @@ function boardTexture(flipped: boolean, anisotropy: number) {
         y = rim + row * tile
       ctx.fillStyle = (row + col) % 2 ? '#748c79' : '#d0c8ac'
       ctx.fillRect(x, y, tile, tile)
-      ctx.strokeStyle = (row + col) % 2 ? '#6b827433' : '#aa9d7e45'
-      ctx.lineWidth = 1
-      for (let n = 0; n < 6; n++) {
-        const z = (n * 31 + col * 13 + row * 17) % tile
-        ctx.beginPath()
-        ctx.moveTo(x, y + z)
-        ctx.bezierCurveTo(x + 45, y + z - 2, x + 91, y + z + 3, x + tile, y + z)
-        ctx.stroke()
-      }
     }
   ctx.strokeStyle = '#c19a61'
   ctx.lineWidth = 3
@@ -117,7 +108,8 @@ export default function Board3D(props: BoardProps) {
     renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFShadowMap
+    const filteredShadows = renderer.extensions.has('EXT_color_buffer_float')
+    renderer.shadowMap.type = filteredShadows ? T.VSMShadowMap : T.PCFShadowMap
     renderer.outputColorSpace = T.SRGBColorSpace
     renderer.setClearColor(0, 0)
     host.append(renderer.domElement)
@@ -132,7 +124,9 @@ export default function Board3D(props: BoardProps) {
     sun.position.set(-4, 8, 4)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
-    sun.shadow.radius = 2
+    sun.shadow.radius = filteredShadows ? 3.5 : 0
+    sun.shadow.blurSamples = 8
+    sun.shadow.intensity = 0.72
     Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.1, far: 22 })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.014
@@ -166,7 +160,7 @@ export default function Board3D(props: BoardProps) {
       new T.MeshStandardMaterial({ color: '#ded2b4', roughness: 0.35, metalness: 0.08 }),
     ]
     const groove = new T.MeshStandardMaterial({ color: '#66533d', roughness: 0.63 })
-    const gold = new T.MeshStandardMaterial({ color: '#d2a35f', metalness: 0.48, roughness: 0.34 })
+    const gold = new T.MeshStandardMaterial({ color: '#d2a35f', metalness: 0.4, roughness: 0.48 })
     const pool = new Map<string, T.Object3D>(),
       sources = new Map<number, T.Object3D>(),
       owned = new Set<T.BufferGeometry>()

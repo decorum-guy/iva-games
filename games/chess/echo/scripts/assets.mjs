@@ -51,10 +51,6 @@ function turned(g, profile, mat = shell) {
     mat,
   )
 }
-function band(g, r, y, width, mat) {
-  const m = add(g, new T.TorusGeometry(r, width, 12, 72), mat, 0, y)
-  m.rotation.x = Math.PI / 2
-}
 function ball(g, r, x, y, z, mat = shell) {
   return add(g, new T.SphereGeometry(r, r < 0.06 ? 16 : 36, r < 0.06 ? 10 : 24), mat, x, y, z)
 }
@@ -88,25 +84,25 @@ for (const type of names) {
     [0, 0],
     [0.255, 0],
     [0.303, 0.029],
-    [0.309, 0.065],
-    [0.283, 0.093],
-    [0.273, 0.124],
+    [0.309, 0.067],
+  ])
+  // Adjacent turned surfaces share a rim. A separate torus here used to
+  // intersect the foot and sample alternating metal and lacquer in one pixel.
+  turned(g, [[0.309, 0.067], [0.308, 0.082], [0.292, 0.106], [0.279, 0.115]], brass)
+  turned(g, [
+    [0.279, 0.115],
+    [0.265, 0.13],
     [0.223, 0.147],
     [0.19, 0.18],
     [0.155, 0.24],
     [0.107, neck - 0.085],
     [0.143, neck - 0.047],
-    [0.184, neck - 0.027],
-    [0.188, neck],
-    [0.142, neck + 0.025],
-    [0, neck + 0.025],
+    [0.18, neck - 0.029],
   ])
-  band(g, 0.289, 0.086, 0.014, brass)
-  band(g, 0.265, 0.122, 0.01, line)
-  band(g, 0.176, neck - 0.012, 0.012, brass)
+  turned(g, [[0.18, neck - 0.029], [0.187, neck - 0.019], [0.188, neck], [0.17, neck + 0.01]], brass)
+  turned(g, [[0.17, neck + 0.01], [0.142, neck + 0.025], [0, neck + 0.025]])
   if (type === 'pawn') {
     ball(g, 0.144, 0, 0.554, 0)
-    band(g, 0.124, 0.486, 0.009, brass)
   }
   if (type === 'knight') {
     const head = new T.Shape()
@@ -183,6 +179,10 @@ for (const type of names) {
       [0.204, 0.58],
       [0.216, 0.633],
       [0.19, 0.665],
+    ])
+    turned(g, [[0.19, 0.665], [0.197, 0.675], [0.198, 0.705]], brass)
+    turned(g, [
+      [0.198, 0.705],
       [0.205, 0.79],
       [0, 0.79],
     ])
@@ -198,7 +198,6 @@ for (const type of names) {
       )
       m.rotation.y = a
     }
-    band(g, 0.191, 0.687, 0.012, brass)
   }
   if (type === 'queen') {
     turned(g, [
@@ -270,6 +269,8 @@ for (const type of names) {
   const bytes = await new GLTFExporter().parseAsync(polished, { binary: true })
   await writeFile(out + '/' + type + '.glb', Buffer.from(bytes))
 }
+if (process.argv.includes('--models-only')) process.exit(0)
+
 // Original cut-paper profiles for flat play. The game serves raster images.
 const profiles = [
   'M27 67Q34 61 36 51L39 46Q31 43 31 34A13 13 0 1 1 57 34Q57 43 49 46L52 53Q53 62 61 67Z',
