@@ -260,7 +260,7 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
     <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
   </div>;
-  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra'].includes(kind)) return <ChessVariantArt kind={kind} />;
+  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike'].includes(kind)) return <ChessVariantArt kind={kind} />;
 
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "grand-hotel") return <div className="game-art" style={{background:"#0b232b",padding:0}} aria-hidden="true"><img src={grandHotelArt} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
