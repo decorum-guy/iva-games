@@ -68,7 +68,7 @@ export function createTelegramTransport(options: { botToken: string; proxyUrl: s
       let entities: Array<{ type: 'code'; offset: number; length: number }> | undefined;
       if (message.copyCode) {
         const { value, offset, buttonText } = message.copyCode;
-        if (message.button || !value || value.length > 256 || !buttonText || buttonText.length > 100 ||
+        if (!value || value.length > 256 || !buttonText || buttonText.length > 100 ||
           !Number.isSafeInteger(offset) || offset < 0 || message.text.slice(offset, offset + value.length) !== value) {
           throw new TelegramTransportError('INVALID_CONFIGURATION', 'Некорректный код для копирования.');
         }
@@ -77,9 +77,15 @@ export function createTelegramTransport(options: { botToken: string; proxyUrl: s
       }
       if (message.button) {
         let target: URL;
-        try { target = new URL(message.button.url); } catch { throw new TelegramTransportError('INVALID_CONFIGURATION', 'Некорректная ссылка приглашения.'); }
-        if (target.origin !== portal.origin || target.username || target.password || !/^\/invitations\/[A-Za-z0-9_-]+$/.test(target.pathname) || target.search || target.hash || !message.button.text || message.button.text.length > 100) throw new TelegramTransportError('INVALID_CONFIGURATION', 'Ссылка должна вести к приглашению на портале.');
-        markup = { inline_keyboard: [[{ text: message.button.text, url: target.href }]] };
+        try { target = new URL(message.button.url); } catch { throw new TelegramTransportError('INVALID_CONFIGURATION', 'Некорректная ссылка Iva Games.'); }
+        const validPath = message.copyCode
+          ? target.protocol === 'https:' && target.pathname === '/login' && /^#telegram=[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/.test(target.hash)
+          : /^\/invitations\/[A-Za-z0-9_-]+$/.test(target.pathname) && !target.hash;
+        if (target.origin !== portal.origin || target.username || target.password || target.search || !validPath ||
+          !message.button.text || message.button.text.length > 100) {
+          throw new TelegramTransportError('INVALID_CONFIGURATION', 'Ссылка должна вести на Iva Games.');
+        }
+        markup = { inline_keyboard: [[{ text: message.button.text, url: target.href }], ...(markup?.inline_keyboard ?? [])] };
       }
       let response: HttpResult;
       try {

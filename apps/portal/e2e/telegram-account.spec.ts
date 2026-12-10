@@ -67,6 +67,60 @@ test('shows the Telegram link when repeat delivery fails', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Открыть бота' })).toHaveAttribute('href', start);
 });
 
+test('redeems the Telegram button from a fresh page and clears its proof from the address', async ({ page }) => {
+  const token = '99999999-1111-4111-8111-999999999999.' + 'x'.repeat(43);
+  const player = { playerId: 'returner', email: '', emailVerified: false, telegramVerified: true, handle: 'returner', displayName: 'Player' };
+  let signedIn = false;
+  let redemptions = 0;
+  await page.route('**/api/platform/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
+    if (path === '/auth/telegram/return') {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({ token });
+      expect(page.url()).not.toContain('#telegram=');
+      signedIn = true;
+      redemptions++;
+    }
+    const replies: Record<string, unknown> = {
+      '/session': { user: signedIn ? player : null, csrfToken: 'fixture', auth: { email: false, telegram: true } },
+      '/games': { games: [] },
+      '/rooms': { rooms: [] },
+      '/friends': { friends: [], incoming: [], outgoing: [], blocked: [] },
+      '/invitations': { invitations: [] },
+      '/telegram': { available: false, linked: false },
+      '/auth/telegram/return': { user: player },
+    };
+    await route.fulfill({ json: replies[path] ?? {} });
+  });
+  await page.goto('/login#telegram=' + token);
+  await expect(page).toHaveURL(url => url.pathname === '/' && url.hash === '');
+  await expect(page.locator('.library-account-menu summary')).toBeVisible();
+  await expect(page.getByLabel('Код из Telegram')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.library-account-menu summary')).toBeVisible();
+  expect(redemptions).toBe(1);
+});
+
+test('keeps code sign-in available after a Telegram return link expires', async ({ page }) => {
+  await page.route('**/api/platform/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
+    if (path === '/auth/telegram/return') {
+      await route.fulfill({ status: 400, json: { error: { code: 'TELEGRAM_RETURN_EXPIRED' } } });
+      return;
+    }
+    const replies: Record<string, unknown> = {
+      '/session': { user: null, csrfToken: 'fixture', auth: { email: false, telegram: true } },
+      '/games': { games: [] },
+    };
+    await route.fulfill({ json: replies[path] ?? {} });
+  });
+  await page.goto('/login#telegram=expired');
+  await expect(page.getByText('Ссылка истекла или уже использована.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Войти по коду' }).click();
+  await expect(page.getByRole('button', { name: 'Продолжить через Telegram' })).toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname === '/login' && url.hash === '');
+});
+
 test('chooses a character and uploads, previews and saves a profile photo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let player: Record<string, unknown> = { playerId: '99999999-1111-4111-8111-999999999999', email: '', emailVerified: false,

@@ -188,6 +188,7 @@ const errorCopy: Record<string, [string, string]> = {
   TELEGRAM_AUTH_PENDING: ["Откройте бота и нажмите «Старт».", "Open the bot and press Start."],
   TELEGRAM_AUTH_INVALID: ["Проверьте код.", "Check the code."],
   TELEGRAM_AUTH_EXPIRED: ["Запросите новый код.", "Request another code."],
+  TELEGRAM_RETURN_EXPIRED: ["Ссылка истекла или уже использована. Запросите новую через /start в боте.", "This link expired or was already used. Send /start to the bot for another one."],
   AUTH_ALREADY_SIGNED_IN: ["Вы уже вошли.", "You are already signed in."],
   AUTH_BUSY: [
     "Не получилось войти. Попробуйте ещё раз.",
@@ -325,6 +326,10 @@ export default function App() {
   const guestRoomId = user?.guestRoomId;
   const verified = Boolean(user?.emailVerified || user?.telegramVerified);
   const cataloguePage = !entrance && (route.page === "home" || route.page === "chess" || route.page === "games") ? route.page : null;
+
+  useEffect(() => {
+    if (user && !guestRoomId && entrance?.kind === "telegram") go("home", undefined, true);
+  }, [entrance, guestRoomId, user]);
 
   useEffect(() => {
     setCreateGame(null);
@@ -748,7 +753,7 @@ export default function App() {
               if (readRoute().page === "login" && !entrance) go("home", undefined, true);
             }}
             auth={session?.auth}
-            entrance={entrance}
+            entrance={user && entrance?.kind === "telegram" ? null : entrance}
             clearEntrance={() => {
               setEntrance(null);
               go(user ? "profile" : "login", undefined, true);
