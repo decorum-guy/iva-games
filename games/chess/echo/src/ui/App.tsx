@@ -607,9 +607,9 @@ export default function App() {
         <a
           href="/"
           className="collection chess-collection-link"
-          aria-label={t('Все шахматы', 'All chess games')}
+          aria-label={t('Эхо · Все шахматы', 'Echo · All chess games')}
         >
-          <span className="brand-disc" /> Iva Games <span>/</span> {t('Шахматы', 'Chess')}
+          <span className="brand-disc" aria-hidden="true" /> {t('Эхо', 'Echo')}
         </a>
         <div className="tools">
           <button onClick={() => change('language', ru ? 'en' : 'ru')}>{ru ? 'EN' : 'RU'}</button>

@@ -84,16 +84,11 @@ button:disabled {
   padding-bottom: 12px;
 }
 .collection {
-  gap: 0.72em;
-  color: #dfdfcb;
-  font-size: 0.82rem;
-  font-weight: 650;
+  gap: 0.45em;
+  color: var(--ivory);
+  font: 700 clamp(1.45rem, 3vw, 1.95rem)/1 'Cormorant Garamond Variable', Georgia, serif;
   text-decoration: none;
-  letter-spacing: 0.045em;
-}
-.collection > span:not(.brand-disc) {
-  color: var(--gold);
-  font-weight: 400;
+  white-space: nowrap;
 }
 .brand-disc,
 .wave {
@@ -743,11 +738,6 @@ button:disabled {
 @media (max-width: 380px) and (orientation: portrait) {
   .echo-app {
     padding-inline: 8px;
-  }
-  .collection {
-    gap: 0.36em;
-    white-space: nowrap;
-    font-size: 0.73rem;
   }
   .tools button {
     padding: 6px 5px;
