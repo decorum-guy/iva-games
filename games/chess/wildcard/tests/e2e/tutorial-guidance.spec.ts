@@ -37,9 +37,8 @@ const lessons = [
     steps: [
       { square: "b4", targets: ["c3"] },
       { square: "c3", targets: knightMoves },
-      { square: "d5", targets: ["d5"] },
     ],
-    back: knightMoves,
+    finish: { square: "d5", hint: "Выберите подсвеченную клетку для хода. Касание цели разыграет карту." },
     invalid: "g7",
   },
   {
@@ -48,17 +47,16 @@ const lessons = [
     hint: "Выберите подсвеченную пешку.",
     steps: [
       { square: "c4", targets: ["d3"] },
-      { square: "d3", targets: ["d3"] },
     ],
-    back: ["d3"],
+    finish: { square: "d3", hint: "Выберите подсвеченную клетку для отступления. Касание цели разыграет карту." },
     invalid: "c3",
   },
   {
     name: "Криостаз",
     initial: ["a6"],
-    hint: "Выберите подсвеченную цель.",
-    steps: [{ square: "a6", targets: ["a6"] }],
-    back: ["a6"],
+    hint: "Выберите подсвеченную цель. Касание цели разыграет карту.",
+    steps: [],
+    finish: { square: "a6", hint: "Выберите подсвеченную цель. Касание цели разыграет карту." },
     invalid: "b2",
   },
   {
@@ -118,7 +116,6 @@ test("returning to the previous game from a completed lesson restores playable t
   await button(page, "Обучение").click();
   await card(page, "Карантин").click();
   for (const square of ["b4", "c3", "d5"]) await cell(page, square).click();
-  await button(page, "Подтвердить").click();
   await expect(button(page, "Дальше")).toBeVisible();
   await button(page, "Меню").click();
   await button(page, "Новая партия").click();
@@ -189,6 +186,27 @@ test("all seven lessons keep legal hints, previews and cancellation coherent", a
         await cell(page, step.square).click();
         await targets(page, step.targets);
       }
+      if (lesson.finish) {
+        const ready = lesson.steps.at(-1)?.targets ?? lesson.initial;
+        await expect(page.locator(".next-action")).toHaveText(lesson.finish.hint);
+        await cell(page, lesson.invalid).click();
+        await targets(page, ready);
+        await expect(button(page, "Дальше")).toHaveCount(0);
+        await expect(button(page, "Подтвердить")).toHaveCount(0);
+        await button(page, "Отменить карту").click();
+        await targets(page, []);
+        expect(await squares(page, '[aria-selected="true"]')).toEqual([]);
+
+        await card(page, lesson.name).click();
+        await targets(page, lesson.initial);
+        for (const step of lesson.steps) await cell(page, step.square).click();
+        await cell(page, lesson.finish.square).click();
+        await expect(button(page, "Дальше")).toBeVisible();
+        await expect(page.locator(".confirm-action")).toHaveCount(0);
+        await button(page, "Дальше").click();
+        return;
+      }
+
       await expect(button(page, "Подтвердить")).toBeVisible();
       await expect(page.locator(".next-action")).toHaveText(
         "Проверьте цели и подтвердите карту.",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { applyCommand, createInitialState, PREVIOUS_DECK } from "../../src/core";
+import { applyCommand, createInitialState, createPosition, PREVIOUS_DECK } from "../../src/core";
 import type { CardType, GameState } from "../../src/core";
 
 function putInHand(state: GameState, side: "white" | "black", type: CardType) {
@@ -20,6 +20,65 @@ async function open(page: import("@playwright/test").Page, state: GameState) {
 }
 const cell = (page: import("@playwright/test").Page, square: string) => page.locator(`.board-wrap>.wc-board-2d [data-square="${square}"]`);
 const saved = (page: import("@playwright/test").Page) => page.evaluate(() => JSON.parse(localStorage.getItem("iva.wildcard.save.v1")!).state as GameState);
+
+for (const [type, title, path, action] of [
+  ["cryo", "Криостаз", ["d3"], { targetId: "bn" }],
+  ["reverse", "Задний ход", ["c4", "d3"], { targetId: "wp", move: { pieceId: "wp", to: "d3" } }],
+  ["quarantine", "Карантин", ["b4", "c4", "c5"], { target: "b4", move: { pieceId: "wp", to: "c5" } }],
+] as const) {
+  test(`${title} leaves cancellation private and spends the card once on the final square`, async ({ page }) => {
+    const initial = putInHand(createPosition([
+      { id: "wk", side: "white", type: "king", square: "h1" },
+      { id: "bk", side: "black", type: "king", square: "h8" },
+      { id: "wp", side: "white", type: "pawn", square: "c4" },
+      { id: "bn", side: "black", type: "knight", square: "d3" },
+    ]), "white", type);
+    const card = initial.hands.white[0];
+    const expected = applyCommand(initial, { type: "play", cardId: card.id, ...action }).state;
+    await open(page, initial);
+    const hand = page.locator(".hand").getByRole("button", { name: new RegExp(title) }).first();
+    const choose = async () => {
+      await hand.click();
+      for (const square of path.slice(0, -1)) await cell(page, square).click();
+      await expect(cell(page, path.at(-1)!)).toHaveClass(/target/);
+      await expect(page.locator(".next-action")).toContainText("Касание цели разыграет карту.");
+      expect(await saved(page)).toEqual(initial);
+      await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", "");
+    };
+    await choose();
+    await page.getByRole("button", { name: "Отменить карту", exact: true }).click();
+    expect(await saved(page)).toEqual(initial);
+    await choose();
+    await cell(page, path.at(-1)!).click();
+    await expect.poll(() => saved(page)).toEqual(expected);
+    await expect(page.locator(".confirm-action")).toHaveCount(0);
+    await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", type);
+  });
+}
+
+test("Quarantine keeps the card until the player chooses a promotion", async ({ page }) => {
+  const initial = putInHand(createPosition([
+    { id: "wk", side: "white", type: "king", square: "h1" },
+    { id: "bk", side: "black", type: "king", square: "h8" },
+    { id: "wp", side: "white", type: "pawn", square: "c7" },
+  ]), "white", "quarantine");
+  await open(page, initial);
+  await page.locator(".hand").getByRole("button", { name: /Карантин/ }).first().click();
+  await cell(page, "b4").click();
+  await cell(page, "c7").click();
+  await expect(page.locator(".next-action")).toContainText("фигуру превращения");
+  await cell(page, "c8").click();
+  const promotion = page.getByLabel("Превращение", { exact: true });
+  await expect(promotion.locator("option")).toHaveCount(4);
+  expect(await saved(page)).toEqual(initial);
+  await promotion.selectOption("knight");
+  await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
+  const expected = applyCommand(initial, {
+    type: "play", cardId: initial.hands.white[0].id, target: "b4",
+    move: { pieceId: "wp", to: "c8", promotion: "knight" },
+  }).state;
+  await expect.poll(() => saved(page)).toEqual(expected);
+});
 
 test("Double makes a visible, selectable copy and confirms to the saved game", async ({ page }, info) => {
   await open(page, putInHand(createInitialState(9), "white", "duplicate"));
@@ -44,9 +103,9 @@ test("Metamorphosis promotes the chosen pawn in place", async ({ page }, info) =
 });
 
 test("card confirmation remains fully visible beside the board", async ({ page }, info) => {
-  await open(page, putInHand(createInitialState(12), "white", "cryo"));
-  await page.getByRole("button", { name: /Криостаз/ }).first().click();
-  await cell(page, "e7").click();
+  await open(page, putInHand(createInitialState(12), "white", "debt"));
+  await page.getByRole("button", { name: /Долг крови/ }).first().click();
+  await cell(page, "e2").click();
   const button = page.getByRole("button", { name: "Подтвердить", exact: true });
   await expect(button).toBeVisible();
   const buttonBox = await button.boundingBox();
@@ -135,7 +194,7 @@ test("the four finishes stay distinct in hand and the played pile fits the lower
 test("a short phone keeps the hand, board and card controls in reach", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phone layout");
   await page.setViewportSize({ width: 320, height: 568 });
-  await open(page, putInHand(createInitialState(12), "white", "cryo"));
+  await open(page, putInHand(createInitialState(12), "white", "debt"));
   const panel = page.locator(".action-panel");
   const cells = page.locator(".board-wrap > .wc-board-2d button");
   await expect(cells).toHaveCount(64);
@@ -143,20 +202,20 @@ test("a short phone keeps the hand, board and card controls in reach", async ({ 
     const rect = square.getBoundingClientRect();
     return !square.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
   }).map(square => square.dataset.square))).toEqual([]);
-  const handCard = page.locator(".hand").getByRole("button", { name: /Криостаз/ });
+  const handCard = page.locator(".hand").getByRole("button", { name: /Долг крови/ }).first();
   await expect(handCard).toBeInViewport({ ratio: 1 });
   await handCard.click();
-  const details = page.getByRole("button", { name: "Описание карты: Криостаз" });
+  const details = page.getByRole("button", { name: "Описание карты: Долг крови" });
   await expect(details).toBeInViewport({ ratio: 1 });
   await details.click();
   await expect(page.getByRole("dialog")).toContainText("Редкая");
   await page.getByRole("button", { name: "Close / Закрыть" }).click();
   await expect(panel.locator(".next-action")).toBeInViewport({ ratio: 1 });
-  await cell(page, "e7").click();
+  await cell(page, "e2").click();
   await expect(page.locator(".board-wrap > .wc-board-2d")).toBeInViewport({ ratio: 1 });
   const confirm = page.getByRole("button", { name: "Подтвердить", exact: true });
   await expect(confirm).toBeInViewport({ ratio: 1 });
   expect(await panel.evaluate(element => element.scrollTop)).toBe(0);
   await confirm.click();
-  await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", "cryo");
+  await expect(page.locator(".played-pile-face")).toHaveAttribute("data-card-type", "debt");
 });

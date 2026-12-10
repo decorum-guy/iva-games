@@ -42,8 +42,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     card: "cryo",
-    ru: "Ладья a6 даёт шах. Нажмите «Криостаз» в руке, выберите ладью на доске и подтвердите заморозку.",
-    en: "The rook on a6 is giving check. Tap Cryostasis in your hand, select the rook on the board and confirm.",
+    ru: "Ладья a6 даёт шах. Нажмите «Криостаз» в руке, затем ладью на a6, чтобы заморозить её. На это уйдёт весь ход.",
+    en: "The rook on a6 is giving check. Tap Cryostasis in your hand, then tap the rook on a6 to freeze it. This uses your whole turn.",
     afterRu:
       "Шах снят. Чёрные сходят другой фигурой, затем ходите вы. Ладья снова атакует в конце второго хода чёрных. До этого она остаётся на a6 и перекрывает линию.",
     afterEn:
