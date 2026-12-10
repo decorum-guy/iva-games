@@ -1,0 +1,64 @@
+.paradox.ct-app {
+  --ct-page: #191728;
+  --ct-ink: #f6f1ff;
+  --ct-muted: #c6c1d9;
+  --ct-card: #262336;
+  --ct-line: #a69ab659;
+  --ct-highlight: #3e3a51;
+  --ct-background: radial-gradient(ellipse at 32% 53%, #373749, #211e31 56%, #151421);
+  --ct-brand-mark:
+    linear-gradient(47deg, transparent 35%, #9ee3e4 36% 49%, transparent 50%),
+    linear-gradient(-47deg, transparent 36%, #d1a5d6 37% 50%, transparent 51%);
+}
+.paradox .ct-panel {
+  border-top: 2px solid #bea3ce;
+}
+.paradox .px-prompt {
+  align-self: center;
+  color: var(--ct-muted);
+}
+.paradox .px-check {
+  color: var(--ct-danger);
+}
+.px-coins {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.px-coins li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.84rem;
+}
+.px-coins li b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px double #dbceec;
+  color: #ede8ff;
+  background: #4d475f;
+}
+.px-promo {
+  width: 32px;
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .px-coins li b {
+    animation: px-turn 0.45s ease-out;
+  }
+  .px-coins li + li b {
+    animation-delay: 0.27s;
+  }
+  @keyframes px-turn {
+    from {
+      transform: rotateY(150deg);
+    }
+    to {
+      transform: rotateY(0);
+    }
+  }
+}
