@@ -20,6 +20,9 @@ describe('platform to standalone realtime bridge', () => {
   it('serves registered game entry points, preserves the portal and returns 404 for missing assets or unregistered game paths', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'iva-game-static-'));
     await mkdir(join(directory, 'play/tyaga/assets'), { recursive: true });
+    await mkdir(join(directory, 'playtests/a-bell-for-two'), { recursive: true });
+    await writeFile(join(directory, 'playtests/a-bell-for-two/index.html'), '<h1>Bell fixture</h1>');
+    await writeFile(join(directory, 'playtests/a-bell-for-two/music.mp3'), 'audio fixture');
     await writeFile(join(directory, 'index.html'), '<h1>Portal fixture</h1>');
     await writeFile(join(directory, 'play/tyaga/index.html'), '<h1>Tyaga fixture</h1>');
     await writeFile(join(directory, 'play/tyaga/assets/world.glb'), 'glTF fixture');
@@ -38,6 +41,9 @@ describe('platform to standalone realtime bridge', () => {
       expect(await get('/play/tyaga?room=fixture')).toMatchObject({ status: 308, location: '/play/tyaga/?room=fixture' });
       for (const path of ['/play/tyaga/', '/play/tyaga/room']) expect((await get(path)).body).toBe('<h1>Tyaga fixture</h1>');
       expect((await get('/games')).body).toBe('<h1>Portal fixture</h1>');
+      expect(await get('/playtests/a-bell-for-two?chapter=2')).toMatchObject({ status: 308, location: './a-bell-for-two/?chapter=2' });
+      expect((await get('/playtests/a-bell-for-two/')).body).toBe('<h1>Bell fixture</h1>');
+      expect(await get('/playtests/a-bell-for-two/music.mp3')).toMatchObject({ status: 200, contentType: 'audio/mpeg' });
       expect(await get('/play/tyaga/assets/world.glb')).toMatchObject({ status: 200, contentType: 'model/gltf-binary' });
       expect(await get('/play/tyaga/assets/font.ttf')).toMatchObject({ status: 200, contentType: 'font/ttf' });
       for (const path of ['/play/tyaga/assets/missing.glb', '/play/unknown/', '/assets/missing.js']) expect((await get(path)).status).toBe(404);
