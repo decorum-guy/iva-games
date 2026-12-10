@@ -60,7 +60,8 @@ export function renderPieceImages(palette: Palette) {
     const inlay = white ? palette.whiteTrim : palette.blackTrim
     const clock = palette.profile === 'chamfer'
     const crystal = palette.profile === 'crystal'
-    const paints = crystal
+    const marble = palette.profile === 'obelisk'
+    const paints = marble ? white ? ['#fff8df','#e7dab6','#b6ad92'] : ['#65817e','#334e50','#192d32'] : crystal
       ? white ? ['#fff9ff', '#e7e2f1', '#a8bed2'] : ['#7e738b', '#4b4169', '#242139']
       : white ? ['#fffdf1', clock ? '#f3d9aa' : '#f5ebd2', '#c8b397']
       : [clock ? '#835b51' : '#526775', clock ? '#513338' : '#2c3c4b', '#121e2c']
@@ -74,6 +75,7 @@ export function renderPieceImages(palette: Palette) {
       const drawing = [
         ...silhouette.map(d => stroke(d, border, 7)),
         ...silhouette.map(d => stroke(d, contour, 3.4, 'url(#enamel)')),
+        ...(marble ? [`<g clip-path="url(#cut)"><path d="M22 73 Q42 60 47 49 T74 26" stroke="${white ? '#b1a68d' : '#81a9a7'}" opacity=".6" stroke-width="2.5" fill="none"/></g>`] : []),
         ...(crystal ? [`<g clip-path="url(#cut)"><path d="M17 79 L47 15 L54 35 L37 74 Z" fill="${white ? '#ffffff' : '#cbbde1'}" opacity=".39"/><path d="M45 73 L68 29 L78 54 L66 76 Z" fill="${inlay}" opacity=".36"/></g>`] : []),
         ...figure.lines.map(d => stroke(d, detail, 2.45)),
         stroke(band, contour, 4), stroke(band, inlay, 2.15),
@@ -82,7 +84,7 @@ export function renderPieceImages(palette: Palette) {
         `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
 <defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
 <stop stop-color="${paints[0]}"/><stop offset=".44" stop-color="${paints[1]}"/><stop offset="1" stop-color="${paints[2]}"/>
-</linearGradient>${crystal ? '<clipPath id="cut"><path d="' + figure.body + '"/></clipPath>' : ''}</defs>
+</linearGradient>${(marble || crystal) ? '<clipPath id="cut"><path d="' + figure.body + '"/></clipPath>' : ''}</defs>
 <g stroke-linejoin="round" stroke-linecap="round">${drawing.join('\n')}</g></svg>\n`
     }
   }

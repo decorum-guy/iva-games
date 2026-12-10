@@ -303,6 +303,36 @@
       }
     },
     {
+      "gameId": "umbra",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Изнанка",
+        "en": "Umbra"
+      },
+      "description": {
+        "ru": "Переводите фигуры между Явью и Тенью и перекрывайте выходы сопернику.",
+        "en": "Cross between the waking and shadow boards and seal your opponent’s exits."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/umbra",
+        "source": "games/chess/umbra",
+        "route": "/umbra/",
+        "developmentUrl": "http://127.0.0.1:5251/",
+        "health": {
+          "path": "/api/umbra/health",
+          "protocol": "umbra-online-v1",
+          "rulesVersion": "umbra-v1"
+        },
+        "database": {
+          "file": "umbra.sqlite",
+          "environment": "UMBRA_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

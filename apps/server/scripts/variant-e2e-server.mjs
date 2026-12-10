@@ -9,7 +9,7 @@ const directory = await mkdtemp(join(tmpdir(), 'iva-variant-browser-'));
 const port = process.argv[2] ?? '5291';
 const env = { ...process.env, NODE_ENV: 'test', PORT: port, HOST: '127.0.0.1',
   PUBLIC_ORIGIN: 'http://127.0.0.1:' + port, STATIC_DIR: join(root, 'dist'), DATABASE_PATH: join(directory, 'remorse.sqlite') };
-for (const game of ['overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'paradox']) env[game.toUpperCase() + '_DATABASE_PATH'] = join(directory, game + '.sqlite');
+for (const game of ['overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal', 'veil', 'synchro', 'paradox', 'umbra']) env[game.toUpperCase() + '_DATABASE_PATH'] = join(directory, game + '.sqlite');
 const child = spawn(process.execPath, ['dist-server/main.js'], { cwd: root, env, stdio: 'inherit' });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => child.kill(signal));
 child.once('error', async error => { console.error(error.message); await rm(directory, { recursive: true, force: true }); process.exitCode = 1; });

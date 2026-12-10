@@ -13,7 +13,7 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
 export function imageUrl(id: string, piece: number) {
   return '/assets/' + id + '/' + (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + '.svg'
 }
-export type Cell = { piece?: number; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
+export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
@@ -30,7 +30,7 @@ export function Board(props: BoardProps) {
     const info = cell.hidden
       ? (ru ? 'туман' : 'fog') + (cell.ghost ? ', ' + (ru ? 'ранее ' : 'last seen ') + pieceLabel(cell.ghost, ru) : '')
       : pieceLabel(cell.piece ?? 0, ru)
-    return [name(at), info, cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
+    return [name(at), cell.description ?? info, cell.tag, targets?.includes(at) ? ru ? 'цель' : 'destination' : ''].filter(Boolean).join(', ')
   }
   function keyboard(event: KeyboardEvent) {
     const initial = focus ?? order[56]
@@ -76,10 +76,11 @@ export function Board(props: BoardProps) {
               selected === at ? 'ct-selected' : '', focus === at ? 'ct-focus' : '',
               marked?.includes(at) ? 'ct-marked' : '', accent?.includes(at) ? 'ct-accent' : '',
               danger?.includes(at) ? 'ct-danger' : '', cell.fragment ? 'ct-fragment' : '',
-              cell.locked ? 'ct-locked' : '',
+              cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
             ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
               onClick={() => { setFocus(undefined); onPick(at) }}>
               {cell.piece ? <img alt="" draggable="false" src={imageUrl(id, cell.piece)} /> : null}
+              {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(id, cell.shadowPiece)} /> : null}
               {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(id, cell.ghost)} /> : null}
               {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
               {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
