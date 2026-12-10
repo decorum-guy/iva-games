@@ -1,6 +1,5 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
 import * as T from 'three';
@@ -23,16 +22,6 @@ const materials = {
 const at = (square: number): [number, number, number] => [square % 8 - 3.5, .11, 3.5 - Math.floor(square / 8)];
 const noRaycast = () => undefined;
 type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => void;
-
-function Camera() {
-  const { camera, size, invalidate } = useThree()
-  const side = useChessCameraSide()
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side, { crown: 2.2, rim: 9.2 })
-    invalidate()
-  }, [camera, size, side, invalidate])
-  return null
-}
 
 function ContextWatch({ onLost }: { onLost: () => void }) {
   const { gl } = useThree();
@@ -418,7 +407,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     p.onSquare(file >= 0 && file < 8 && rank >= 0 && rank < 8 && boardMarker(p, square) ? square : fallback);
   };
   return <>
-    <Camera/>
+    <ChessCameraRig reduced={p.reducedMotion} crown={2.2} rim={9.2}/>
     <ambientLight intensity={.75}/><hemisphereLight args={['#d5e5df', '#263b40', 1.5]}/>
     <directionalLight position={[-4, 9, 6]} intensity={2.8} color="#fff0cf" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-bias={-.0008}/>
     <directionalLight position={[3, 5, -5]} intensity={1.7} color="#9fc8d0"/>

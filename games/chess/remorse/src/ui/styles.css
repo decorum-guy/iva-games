@@ -753,8 +753,8 @@ html.in-match, .in-match body { height: 100%; overflow: hidden; overscroll-behav
 
 
 /* Extra canvas area gives the orbit room while the resting board keeps its size. */
-.board-stage:has(.remorse-scene[data-camera-orbit]) { overflow: visible; z-index: 2; }
-.board-stage:has(.remorse-scene[data-camera-orbit])::after { z-index: -1; }
+.board-stage:has(.remorse-scene[data-camera-flip]) { overflow: visible; z-index: 2; }
+.board-stage:has(.remorse-scene[data-camera-flip])::after { z-index: -1; }
 .home-intro .home-introduction { max-width: 39ch; }
 
 .flat-board { position: relative; isolation: isolate; }
