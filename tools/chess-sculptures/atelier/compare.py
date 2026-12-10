@@ -55,4 +55,9 @@ def align_reference():
     return path
 
 plate([(names[game]+' · исходный рисунок в масштабе моделей',align_reference()),('Экспортированный игровой GLB · тот же масштаб',views/'front.webp')],'comparison.webp')
-plate([('Спереди',views/'front.webp'),('Справа',views/'side.webp'),('Сзади',views/'back.webp'),('В игровом ракурсе',views/'high.webp')],'model-views.webp')
+angles=[('Спереди',views/'front.webp'),
+        ('Со стороны раструба' if game == 'echo' else 'Справа',views/'side.webp')]
+if game == 'echo':
+    angles.append(('Со стороны морды коня',views/'opposite.webp'))
+angles.extend([('Сзади',views/'back.webp'),('В игровом ракурсе',views/'high.webp')])
+plate(angles,'model-views.webp')
