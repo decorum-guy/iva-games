@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const [origin, udid, ...selection] = process.argv.slice(2)
-const compatible = ['veil', 'synchro', 'paradox', 'umbra', 'echo']
+const compatible = ['veil', 'synchro', 'paradox', 'umbra', 'echo', 'market', 'seam', 'impostor', 'chorus']
 const games = selection.length ? selection : compatible
 if (!origin || !udid || games.some((id) => !compatible.includes(id))) {
   throw Error(
-    'Usage: node packages/chess-table/check-ios-simulator.mjs ORIGIN SIMULATOR_UDID [veil synchro paradox umbra echo]',
+    'Usage: node packages/chess-table/check-ios-simulator.mjs ORIGIN SIMULATOR_UDID [' + compatible.join(' ') + ']',
   )
 }
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8' })
@@ -59,6 +59,18 @@ const choose = async (...labels) => {
   )
   assert.ok(ok, 'Missing board control: ' + labels.join(' / '))
 }
+const angleSelector = '.chess-camera-choice select'
+async function setAngle(value) {
+  const selected = await inPage(
+    `const s=document.querySelector(arguments[0]); s.value=arguments[1];
+     s.dispatchEvent(new Event('change',{bubbles:true})); return s.value`, angleSelector, value,
+  )
+  assert.equal(selected, value)
+  await api('/session/' + session + '/execute/async', {
+    script: 'const done=arguments[arguments.length-1];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))',
+    args: [],
+  })
+}
 async function capture(id, name, selector) {
   const element = await api('/session/' + session + '/element', { using: 'css selector', value: selector })
   const key = element['element-6066-11e4-a52e-4f735466cecf']
@@ -98,13 +110,18 @@ try {
   const report = { phone: phone.deviceTypeIdentifier, safari: started.capabilities.browserVersion, games: [] }
   for (const id of games) {
     await api('/session/' + session + '/url', { url: new URL('/' + id + '/', origin).href })
-    const canvas = '[data-ready="true"] canvas'
-    await waitFor(
-      () => inPage('return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="3D")'),
-      id + ' controls',
-    )
-    await choose('3D')
+    const chorus = id === 'chorus'
+    const canvas = chorus ? 'canvas[data-chorus-pieces="32"]' : '[data-ready="true"] canvas'
+    const entry = chorus ? 'Обучение' : '3D'
+    await waitFor(() => inPage(
+      'return [...document.querySelectorAll("button")].some(b=>b.textContent.trim()===arguments[0])', entry,
+    ), id + ' controls')
+    await choose(entry)
     await waitFor(() => inPage('return !!document.querySelector(arguments[0])', canvas), id + ' models')
+    const angles = await inPage(
+      'const s=document.querySelector(arguments[0]);return [s.value,...Array.from(s.options,o=>o.value)]', angleSelector,
+    )
+    assert.deepEqual(angles, ['right', 'front', 'right', 'far-right'], id + ' camera choices')
     const metrics = await inPage(
       'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio}',
       canvas,
@@ -116,16 +133,21 @@ try {
     )
     const flip = () => choose('Развернуть доску', 'Повернуть доску', 'Flip board')
     await capture(id, '3d', canvas)
-    await choose('Ракурс', 'Tilt', 'View angle')
+    await setAngle('front')
+    await capture(id, '3d-front', canvas)
+    await setAngle('far-right')
+    await capture(id, '3d-far-right', canvas)
     await flip()
     await capture(id, '3d-reverse', canvas)
     await choose('2D')
-    const flat = id === 'echo' ? '.flat-frame' : '.ct-flat'
+    const flat = chorus ? '.board-grid' : id === 'echo' ? '.flat-frame' : '.ct-flat'
     await waitFor(
       () =>
         inPage(
-          'const e=document.querySelector(arguments[0]),imgs=e&&[...e.querySelectorAll("img")];return imgs?.length>=8&&imgs.every(i=>i.complete&&i.naturalWidth>0)',
-          flat,
+          `const e=document.querySelector(arguments[0]);if(!e)return false;
+           if(arguments[1])return e.querySelectorAll('svg.piece-icon').length===32;
+           const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&i.naturalWidth>0)`,
+          flat, chorus,
         ),
       id + ' 2D artwork',
     )
