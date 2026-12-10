@@ -3,6 +3,7 @@ import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as signal from '@chess-2/signal/core';
+import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
 import type { VariantAdapter } from './types';
 import { canonical } from './types';
@@ -99,5 +100,16 @@ export const variantAdapters: readonly VariantAdapter[] = [
     view: (state, side) => veil.view(state as veil.State, side),
     revision: (state, side, revision) => veil.revision(state as veil.State, side, revision),
     resign: (state, side) => veil.apply(state as veil.State, { kind: 'resign' }, side),
+  },
+  {
+    id: 'two-faced', rulesVersion: 'two-faced-v1', create: () => twoFaced.create(), valid: twoFaced.valid, rematch: true,
+    turn: state => (state as twoFaced.State).position.turn,
+    finished: state => Boolean((state as twoFaced.State).end),
+    legal: state => twoFaced.actions(state as twoFaced.State),
+    accepts: (state, command, side) => twoFaced.accepts(state as twoFaced.State, command, side),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => twoFaced.apply(state as twoFaced.State, command as twoFaced.Command, side),
+    view: state => state,
+    resign: (state, side) => twoFaced.apply(state as twoFaced.State, { kind: 'resign' }, side),
   },
 ];

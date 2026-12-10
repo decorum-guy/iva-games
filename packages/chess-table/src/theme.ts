@@ -7,3 +7,5 @@ export type Palette = {
 }
 export type PieceStyle = { color: string; trim: string }
 export type TableTheme = { id: string; palette: Palette; notes: readonly number[]; timbre: OscillatorType }
+
+export type SculptureFactory = (kind: number, white: boolean, style: Palette) => import('three').Group

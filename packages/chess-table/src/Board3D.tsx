@@ -65,7 +65,8 @@ function cornerShape() {
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
-  const sculpts = use(carvedSet)
+  const customSculpture = props.loadSculptures ? use(props.loadSculptures()) : undefined
+  const sculpts = customSculpture ? null : use(carvedSet)
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
@@ -122,7 +123,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
       const master = sculpts && (['watchtower', 'chamfer'].includes(colors.profile) || kind === 2) ? sculpts.get(kind) : null
-      const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
+      const model = customSculpture ? customSculpture(kind, side > 0, colors)
+        : master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
@@ -274,7 +276,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       renderer.dispose()
       update.current = () => undefined
     }
-  }, [])
+  }, [customSculpture, sculpts])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

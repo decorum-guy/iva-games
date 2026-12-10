@@ -31,6 +31,23 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
+    <svg viewBox="0 0 400 190" focusable="false">
+      <path d="M66 144 213 57l127 55-147 86Z" fill="#372b40" />
+      {Array.from({ length: 20 }, (_, i) => {
+        const file = i % 4, rank = Math.floor(i / 4);
+        const x = 70 + file * 31 + rank * 29, y = 138 + file * 13 - rank * 17;
+        return <path key={i} d={`M${x} ${y}l31 13 29-17-31-13Z`}
+          fill={(file + rank) % 2 ? '#ddc6a9' : '#95798e'} stroke="#674e60" strokeWidth="1.2" />;
+      })}
+      <path d="m117 149 58-34 31 13 81-47" fill="none" stroke="#fff1d1" strokeWidth="3" strokeDasharray="5 5" />
+      <ellipse cx="204" cy="125" rx="26" ry="7" fill="#442831" opacity=".48" />
+      <g transform="translate(201 78) scale(1.48)" fill="#f3d9a8" stroke="#53313a" strokeWidth="2" strokeLinejoin="round">
+        <path d={knight} /><path d="m1-24 8-4 4 10-5 17-11 5" fill="#c39258" stroke="none"/>
+        <circle cx="7" cy="-19" r="2" fill="#53313a"/>
+      </g>
+    </svg>
+  </div>;
   if (kind === 'veil') return <div className="game-art variant-art veil-art" aria-hidden="true">
     <svg viewBox="0 0 310 144">
       <path d="M56 39h198v82H56z" fill="#162e40" stroke="#90b6c4" />

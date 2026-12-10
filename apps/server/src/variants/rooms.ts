@@ -111,9 +111,15 @@ export class VariantRooms {
         if (previous.tokenHash !== hash || previous.payload !== payload) throw new VariantError('commandConflict', 409);
         return { ...this.snapshot(room, side), ack: { commandId, revision: previous.revision } };
       }
-      if (request.expectedRevision !== this.revision(room, side)) throw new VariantError('staleRevision', 409);
+      const currentRevision = this.revision(room, side);
+      const voting = room.status === 'finished' && this.adapter.rematch && canonical(request.command) === canonical({ kind: 'rematch' });
+      // Both players can vote on the same result before either sees the other's vote.
+      // With exactly one opposite vote the previous revision is that result.
+      const concurrentVote = voting && room.rematch?.length === 1 && room.rematch[0] !== side
+        && request.expectedRevision === currentRevision - 1;
+      if (request.expectedRevision !== currentRevision && !concurrentVote) throw new VariantError('staleRevision', 409);
       if (room.status === 'finished') {
-        if (!this.adapter.rematch || canonical(request.command) !== canonical({ kind: 'rematch' })) throw new VariantError('finished', 409);
+        if (!voting) throw new VariantError('finished', 409);
         if (room.rematch?.includes(side)) throw new VariantError('commandConflict', 409);
         room.rematch = [...(room.rematch ?? []), side];
         if (room.rematch.length === 2) {
@@ -129,7 +135,7 @@ export class VariantRooms {
         const resign = canonical(request.command) === canonical({ kind: 'resign' }) && this.adapter.resign;
         if (!resign && this.adapter.turn(room.state) !== side && !this.adapter.outOfTurn?.(room.state, request.command, side)) throw new VariantError('notYourTurn', 409);
         try {
-          if (!resign && !this.adapter.accepts(room.state, request.command)) throw new VariantError('illegalAction');
+          if (!resign && !this.adapter.accepts(room.state, request.command, side)) throw new VariantError('illegalAction');
           room.state = resign ? resign(room.state, side) : this.adapter.apply(room.state, request.command, side);
         } catch { throw new VariantError('illegalAction'); }
       }

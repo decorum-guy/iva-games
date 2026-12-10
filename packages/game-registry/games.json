@@ -243,6 +243,36 @@
       }
     },
     {
+      "gameId": "two-faced",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двуликие",
+        "en": "Two-Faced"
+      },
+      "description": {
+        "ru": "Перепрыгните стену конём и дайте шах по прямой. На светлых и тёмных клетках у фигур разные ходы.",
+        "en": "Jump a wall with a knight and give check along a file. Each piece moves differently on light and dark squares."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/two-faced",
+        "source": "games/chess/two-faced",
+        "route": "/two-faced/",
+        "developmentUrl": "http://127.0.0.1:5231/",
+        "health": {
+          "path": "/api/two-faced/health",
+          "protocol": "two-faced-online-v1",
+          "rulesVersion": "two-faced-v1"
+        },
+        "database": {
+          "file": "two-faced.sqlite",
+          "environment": "TWO_FACED_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

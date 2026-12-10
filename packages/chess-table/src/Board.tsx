@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
-import type { Palette } from './theme'
+import type { Palette, SculptureFactory } from './theme'
 
 const Spatial = lazy(() => import('./Board3D'))
 const kinds = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
@@ -17,6 +17,7 @@ export type Cell = { piece?: number; hidden?: boolean; ghost?: number; tag?: str
 export type Motion = { from: number; to: number; piece?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
+  loadSculptures?: () => Promise<SculptureFactory>
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void

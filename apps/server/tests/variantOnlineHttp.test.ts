@@ -45,7 +45,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'two-faced'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1' });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
@@ -90,8 +90,8 @@ for (const game of ['wildcard', 'chorus', 'chimera', 'signal'] as const) describ
     const ended = await send(game, room.id, room.white, game === 'wildcard' ? { type: 'resign' } : { kind: 'resign' });
     expect(ended.response.status).toBe(200); expect(ended.data.status).toBe('finished');
     const opponent = await snapshot(game, room.id, room.black); expect(opponent.status).toBe('finished');
-    const result = (opponent.state as { result?: { winner: string }; outcome?: { winner: string } });
-    expect((result.result ?? result.outcome)?.winner).toBe('black');
+    const result = opponent.state as Partial<Record<'result' | 'outcome' | 'end', { winner: string }>>;
+    expect((result.result ?? result.outcome ?? result.end)?.winner).toBe('black');
     expect((await send(game, room.id, room.white, game === 'wildcard' ? { type: 'resign' } : { kind: 'resign' })).data.error).toBe('finished');
   });
 
@@ -276,3 +276,36 @@ describe('Veil · private scouting and durable rematch', () => {
     expect(newBlack.state).toMatchObject({ scout: null, charges: 2, turn: 'white', ply: 0 })
   })
 })
+
+describe('Two-Faced guest room', () => {
+  it('pins the rules, records a knight changing form, and restarts only after both seats agree', async () => {
+    const game = 'two-faced';
+    const room = await pair(game);
+    const first = await send(game, room.id, room.white, { kind: 'move', move: { from: 1, to: 18 } });
+    expect(first.response.status).toBe(200);
+    expect(first.data).toMatchObject({
+      rulesVersion: 'two-faced-v1',
+      state: { version: 'two-faced@1', ply: 1, position: { turn: 'black' },
+        log: [{ side: 'white', move: { from: 1, to: 18 } }] },
+    });
+    const replied = await send(game, room.id, room.black, { kind: 'move', move: { from: 62, to: 45 } });
+    expect(replied.response.status).toBe(200);
+    expect((await snapshot(game, room.id, room.white)).state).toEqual(replied.data.state);
+    expect((await send(game, room.id, room.black, { kind: 'offer-draw' })).response.status).toBe(200);
+    expect((await send(game, room.id, room.black, { kind: 'accept-draw' })).response.status).toBe(400);
+    const draw = await send(game, room.id, room.white, { kind: 'accept-draw' });
+    expect(draw.data).toMatchObject({ status: 'finished', state: { end: { reason: 'agreement', winner: null } } });
+    const waiting = await send(game, room.id, room.black, { kind: 'rematch' });
+    expect(waiting.data).toMatchObject({ status: 'finished', rematch: ['black'] });
+    await app.close(); await boot();
+    expect((await snapshot(game, room.id, room.white)).rematch).toEqual(['black']);
+    const tooEarly = await send(game, room.id, room.white, { kind: 'rematch' }, draw.data.revision - 1);
+    expect(tooEarly.data.error).toBe('staleRevision');
+    const again = await send(game, room.id, room.white, { kind: 'rematch' }, draw.data.revision);
+    expect(again.data).toMatchObject({
+      roomId: room.id, status: 'playing', rematch: [], revision: draw.data.revision + 2,
+      state: { version: 'two-faced@1', ply: 0, end: null, position: { turn: 'white' } },
+    });
+    expect((await snapshot(game, room.id, room.black)).state).toEqual(again.data.state);
+  });
+});

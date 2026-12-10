@@ -1,0 +1,24 @@
+{
+  "name": "@chess-2/two-faced",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./core": "./src/core/rules.ts"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5231 --strictPort",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@chess-2/engine-sdk": "1.0.0",
+    "@iva-games/chess-table": "1.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/cormorant-garamond": "^5.3.0",
+    "three": "^0.187.0"
+  }
+}
