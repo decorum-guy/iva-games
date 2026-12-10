@@ -58,6 +58,11 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
   await tap(p, 'e2', true)
   await title(p, 'Король защищён')
   await button(p, 'В меню').click()
+  await ctx.close()
+})
+
+test('the engine replies to a direct move, and a lesson preserves the saved match', async ({ page: p }) => {
+  await p.goto('/paradox/')
   await button(p, '2D').click()
   await button(p, 'English').click()
   await expect(p.locator('.ct-brand')).toHaveText('Paradox')
@@ -72,8 +77,8 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
   await p.reload()
   await button(p, 'Continue').click()
   await expect(p.locator('summary').filter({ hasText: 'History' })).toContainText('2')
-  await ctx.close()
 })
+
 test('actual copied invitation, steps from both seats, disconnect, checkmate and same-room rematch', async ({
   browser,
   baseURL,
