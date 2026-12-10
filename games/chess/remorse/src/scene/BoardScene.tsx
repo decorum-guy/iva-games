@@ -16,7 +16,7 @@ import { BoardSurface } from './BoardSurface'
 import { DepartingPiece, VisualPiece } from './Piece'
 import { clearChessAssetLoad, studioHDR, useChessAssets } from './assets'
 import { CAMERA_OVERSCAN, CAMERA_TRAVEL_MS, frameCamera, frameCameraOrbit, framePromotionCamera, frameRoyalCamera, overscanFov, sameCameraRig, sampleCameraTravel } from './cameraFocus'
-import type { CameraFrame, CameraRig } from './cameraFocus'
+import type { CameraFrame, CameraRig, OrbitAperture } from './cameraFocus'
 import { easeRange, mateGroundContact, promotionRoyalLead, royalTiming, sampleRoyal } from './royalMotion'
 import type { RoyalCue } from './royalMotion'
 import { RoyalEffects } from './RoyalEffects'
@@ -48,6 +48,39 @@ class GraphicsBoundary extends Component<{ children: ReactNode; onFailure?: () =
 const emptyEvents: readonly GameEvent[] = []
 const emptyMarks: readonly SceneMark[] = []
 
+function visibleFlipAperture(canvas: HTMLCanvasElement): OrbitAperture | undefined {
+  const board = canvas.closest('.remorse-scene')?.getBoundingClientRect()
+  if (!board?.width || !board.height) return
+  const screen = window.visualViewport
+  const rect = canvas.getBoundingClientRect()
+  let left = Math.max(rect.left, screen?.offsetLeft ?? 0)
+  let right = Math.min(rect.right, (screen?.offsetLeft ?? 0) + (screen?.width ?? window.innerWidth))
+  let top = Math.max(rect.top, screen?.offsetTop ?? 0)
+  let bottom = Math.min(rect.bottom, (screen?.offsetTop ?? 0) + (screen?.height ?? window.innerHeight))
+  // During a flip the stage deliberately opens into its surroundings, but an
+  // ancestor or the physical screen can still clip the outer part of the canvas.
+  for (let parent = canvas.closest('.board-stage')?.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent)
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
+    const box = parent.getBoundingClientRect()
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, box.left)
+      right = Math.min(right, box.right)
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, box.top)
+      bottom = Math.min(bottom, box.bottom)
+    }
+  }
+  const x = board.x + board.width / 2, y = board.y + board.height / 2
+  if (x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1) return
+  return {
+    aspect: board.width / board.height,
+    left: 2 * (x - left - 1) / board.width, right: 2 * (right - x - 1) / board.width,
+    top: 2 * (y - top - 1) / board.height, bottom: 2 * (bottom - y - 1) / board.height,
+  }
+}
+
 function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
   flipped: boolean
   reduced: boolean
@@ -58,6 +91,7 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
 }) {
   const camera = useThree(state => state.camera) as PerspectiveCamera
   const size = useThree(state => state.size)
+  const canvas = useThree(state => state.gl.domElement)
   const invalidate = useThree(state => state.invalidate)
   const mobile = size.width / CAMERA_OVERSCAN < 515
   const side = useChessCameraSide()
@@ -68,7 +102,7 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
   const applied = useRef<CameraFrame | null>(null)
   const change = useRef<{
     from: CameraRig; to: CameraRig; start: number; orbitFrom?: CameraFrame
-    flip: boolean; elapsed: number; lastFrame: number
+    flip: boolean; elapsed: number; lastFrame: number; aperture?: OrbitAperture
   } | null>(null)
   const configured = useRef<CameraRig | null>(null)
   const lastRoyal = useRef<CameraFrame | null>(null)
@@ -112,11 +146,12 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
       const start = performance.now()
       change.current = sameCameraRig(rig.current, target) ? null : { from: rig.current, to: target, start, orbitFrom, flip, elapsed: 0, lastFrame: start }
     }
+    if (change.current?.flip) change.current.aperture = visibleFlipAperture(canvas)
     configured.current = target
     onOrbit(Boolean(change.current?.orbitFrom), change.current?.flip)
     apply(rig.current, change.current?.orbitFrom ? applied.current ?? undefined : undefined)
     invalidate()
-  }, [aspect, camera, height, yaw, invalidate, mobile, onOrbit, reduced, focus?.square, focus?.key])
+  }, [aspect, camera, canvas, height, yaw, invalidate, mobile, onOrbit, reduced, size.width, size.height, focus?.square, focus?.key])
 
   useLayoutEffect(() => {
     if (!royal && !promotion && lastRoyal.current && !change.current && !reduced) {
@@ -139,7 +174,7 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
       const elapsed = travel.orbitFrom ? travel.elapsed : now - travel.start
       rig.current = sampleCameraTravel(travel.from, travel.to, elapsed)
       overview = travel.orbitFrom
-        ? frameCameraOrbit(rig.current, travel.orbitFrom, frameCamera(travel.to, aspect, mobile), elapsed)
+        ? frameCameraOrbit(rig.current, travel.orbitFrom, frameCamera(travel.to, aspect, mobile), elapsed, travel.aperture)
         : frameCamera(rig.current, aspect, mobile)
       if (elapsed >= CAMERA_TRAVEL_MS) {
         change.current = null
