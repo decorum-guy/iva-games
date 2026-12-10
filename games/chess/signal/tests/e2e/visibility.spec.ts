@@ -358,8 +358,9 @@ function relativeLuminance(row: Uint8Array, offset: number) {
 
 async function blackPawnTop(page: Page, cell: string) {
   // Read only the middle of the pawn's crown, above the square overlays.
-  const top = await point(page, cell, 0, 1.9)
-  const bottom = await point(page, cell, 0, 0.96)
+  // Blender measures the pawn at .7336 cells; its seated crown reaches .8186.
+  const top = await point(page, cell, 0, 1.06)
+  const bottom = await point(page, cell, 0, .63)
   const frame = screenshotPixels(await page.screenshot({ scale: 'css' }))
   const x = Math.round(top.x) * frame.channels
   for (let y = Math.floor(top.y); y <= Math.ceil(bottom.y); y++) {
@@ -421,13 +422,45 @@ for (const density of [1, 2, 3]) {
           samples: gl.getParameter(gl.SAMPLES) as number,
         }
       })
-      await expect.poll(async () => (await readBuffer()).width).toBeCloseTo(density, 2)
+      const target = Math.max(2, 1.5 * density)
+      await expect.poll(async () => (await readBuffer()).width).toBeCloseTo(target, 2)
+      await click(page, '3d', 'e2', true)
+      await expect(page.locator('.board-access [data-square="e2"]')).toHaveAttribute('aria-pressed', 'true')
+      await click(page, '3d', 'e4')
+      await expect(page.locator('.board-access [data-square="e4"] svg')).toHaveCount(1)
       const buffer = await readBuffer()
       await page.screenshot({ scale: 'device', path: info.outputPath('pieces.png') })
-      expect(buffer.width).toBeCloseTo(density, 2)
-      expect(buffer.height).toBeCloseTo(density, 2)
+      expect(buffer.width).toBeCloseTo(target, 2)
+      expect(buffer.height).toBeCloseTo(target, 2)
       expect(buffer.antialias).toBe(true)
       expect(buffer.samples).toBeGreaterThan(0)
     })
   })
 }
+
+test('the cold 3D board keeps both back ranks reachable while its sculpture loads', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The rectangular desktop board exercises the loading layout.')
+  let resume!: () => void
+  const gate = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/assets/signal/atelier/pieces.glb', async route => {
+    await gate
+    await route.continue()
+  })
+  try {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Начать партию', exact: true }).click()
+    const loading = page.locator('.three-loading .board2d')
+    for (const cell of ['a8', 'h8', 'a1', 'h1']) {
+      const square = loading.locator('[data-square="' + cell + '"]')
+      expect(await square.evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })).toBe(true)
+    }
+    await loading.locator('[data-square="e2"]').click()
+    await expect(loading.locator('[data-square="e4"]')).toHaveClass(/target/)
+    resume()
+    await page.locator('.three-loading').waitFor({ state: 'detached', timeout: 30000 })
+    await expect(page.locator('.board-access [data-square="e2"]')).toHaveAttribute('aria-pressed', 'true')
+  } finally { resume() }
+})
