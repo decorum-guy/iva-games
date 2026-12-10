@@ -26,8 +26,9 @@ describe('Overdrive isolated local session persistence', () => {
     const snapshot = structuredClone(source)
     expect(saveLocalSession(source, storage)).toBe(true)
     const loaded = loadLocalSession(storage)!
-    const expected = transition(transition(source.root, e4).state, e5).state
-    expect(loaded.state).toEqual(expected)
+    const expected = transition(transition(source.root, e4).state, e5)
+    expect(loaded.state).toEqual(expected.state)
+    expect(loaded.events).toEqual(expected.events)
     expect(loaded.state.turnSerial).toBe(2)
     expect(loaded.state).not.toEqual(loaded.record.root)
     expect(source).toEqual(snapshot)

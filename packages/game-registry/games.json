@@ -1,0 +1,627 @@
+{
+  "version": 1,
+  "chessOrigin": "https://chess.iva-games.pro",
+  "games": [
+    {
+      "gameId": "remorse",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Remorse",
+        "en": "Remorse"
+      },
+      "description": {
+        "ru": "Шахматы, в которых у каждого взятия есть последствия.",
+        "en": "Chess where every capture has consequences."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/remorse",
+        "source": "games/chess/remorse",
+        "route": "/remorse/",
+        "developmentUrl": "http://127.0.0.1:4173/remorse/",
+        "health": {
+          "path": "/api/health",
+          "protocol": "remorse-online-v1",
+          "rulesVersion": "remorse-digital-v1"
+        },
+        "database": {
+          "file": "remorse.sqlite",
+          "environment": "DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "overdrive",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Форсаж",
+        "en": "Overdrive"
+      },
+      "description": {
+        "ru": "Шахматные фигуры с характером и собственными усилениями.",
+        "en": "Chess pieces with their own character and abilities."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/overdrive",
+        "source": "games/chess/overdrive",
+        "route": "/overdrive/",
+        "developmentUrl": "http://127.0.0.1:4185/overdrive/",
+        "health": {
+          "path": "/api/overdrive/health",
+          "protocol": "overdrive-online-v2",
+          "rulesVersion": "overdrive-v3"
+        },
+        "database": {
+          "file": "overdrive.sqlite",
+          "environment": "OVERDRIVE_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "colossus",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Колосс",
+        "en": "Colossus"
+      },
+      "description": {
+        "ru": "Восемь фигур против босса. Читайте его замысел, разбивайте броню и разыгрывайте карты — сами или вдвоём.",
+        "en": "Eight pieces against a boss. Read its intent, break its armour and play your cards — alone or together."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/colossus",
+        "source": "games/chess/colossus",
+        "route": "/colossus/",
+        "developmentUrl": "http://127.0.0.1:5195/",
+        "health": {
+          "path": "/api/colossus/health",
+          "protocol": "colossus-online-v1",
+          "rulesVersion": "colossus-v1"
+        },
+        "database": {
+          "file": "colossus.sqlite",
+          "environment": "COLOSSUS_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "wildcard",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Джокер",
+        "en": "Wildcard"
+      },
+      "description": {
+        "ru": "Шахматы с тайной рукой карт. Замораживайте фигуры, меняйте позиции и находите неожиданные защиты.",
+        "en": "Chess with a secret hand of cards. Freeze pieces, reshape positions and find unexpected defences."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/wildcard",
+        "source": "games/chess/wildcard",
+        "route": "/wildcard/",
+        "developmentUrl": "http://127.0.0.1:5191/",
+        "health": {
+          "path": "/api/wildcard/health",
+          "protocol": "wildcard-online-v1",
+          "rulesVersion": "wildcard-v1"
+        },
+        "database": {
+          "file": "wildcard.sqlite",
+          "environment": "WILDCARD_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "chorus",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Хор",
+        "en": "Chorus"
+      },
+      "description": {
+        "ru": "Один приказ для всех фигур одного типа. Предвидьте каждый прыжок и ведите армию в унисон.",
+        "en": "One order for every piece of a kind. Anticipate every leap and command your army in unison."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/chorus",
+        "source": "games/chess/chorus",
+        "route": "/chorus/",
+        "developmentUrl": "http://127.0.0.1:5192/",
+        "health": {
+          "path": "/api/chorus/health",
+          "protocol": "chorus-online-v1",
+          "rulesVersion": "chorus-v1"
+        },
+        "database": {
+          "file": "chorus.sqlite",
+          "environment": "CHORUS_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "chimera",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Химера",
+        "en": "Chimera"
+      },
+      "description": {
+        "ru": "Соединяйте фигуры, сочетайте их ходы и разделяйтесь в нужный момент.",
+        "en": "Fuse pieces, combine their movement and split at the right moment."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/chimera",
+        "source": "games/chess/chimera",
+        "route": "/chimera/",
+        "developmentUrl": "http://127.0.0.1:5193/",
+        "health": {
+          "path": "/api/chimera/health",
+          "protocol": "chimera-online-v1",
+          "rulesVersion": "chimera-v1"
+        },
+        "database": {
+          "file": "chimera.sqlite",
+          "environment": "CHIMERA_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "signal",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Связь",
+        "en": "Signal"
+      },
+      "description": {
+        "ru": "Стройте цепь от короля. Сохраняйте связь своих фигур и разрывайте чужую.",
+        "en": "Build a chain from your king. Keep your pieces connected and sever the enemy network."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/signal",
+        "source": "games/chess/signal",
+        "route": "/signal/",
+        "developmentUrl": "http://127.0.0.1:5194/",
+        "health": {
+          "path": "/api/signal/health",
+          "protocol": "signal-online-v1",
+          "rulesVersion": "signal-v1"
+        },
+        "database": {
+          "file": "signal.sqlite",
+          "environment": "SIGNAL_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "echo",
+      "collectionId": "chess",
+      "title": { "ru": "Эхо", "en": "Echo" },
+      "description": {
+        "ru": "Соперник ответил. Потратьте жетон, вернитесь к своему прошлому ходу и сыграйте иначе.",
+        "en": "You have seen the reply. Spend a token to rewind to your previous turn and make a different move."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/echo",
+        "source": "games/chess/echo",
+        "route": "/echo/",
+        "developmentUrl": "http://127.0.0.1:5211/echo/",
+        "health": { "path": "/api/echo/health", "protocol": "echo-online-v1", "rulesVersion": "echo-v1" },
+        "database": { "file": "echo.sqlite", "environment": "ECHO_DATABASE_PATH" }
+      }
+    },
+    {
+      "gameId": "veil",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Завеса",
+        "en": "Veil"
+      },
+      "description": {
+        "ru": "Разведайте доску, действуйте в тумане и найдите чужого короля.",
+        "en": "Scout the fogbound board and hunt the opposing king."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/veil",
+        "source": "games/chess/veil",
+        "route": "/veil/",
+        "developmentUrl": "http://127.0.0.1:5221/",
+        "health": {
+          "path": "/api/veil/health",
+          "protocol": "veil-online-v1",
+          "rulesVersion": "veil-v1"
+        },
+        "database": {
+          "file": "veil.sqlite",
+          "environment": "VEIL_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "synchro",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Синхрон",
+        "en": "Synchro"
+      },
+      "description": {
+        "ru": "Подтвердите тайный приказ и перехватите маршрут соперника.",
+        "en": "Commit a secret order and intercept the opposing route."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/synchro",
+        "source": "games/chess/synchro",
+        "route": "/synchro/",
+        "developmentUrl": "http://127.0.0.1:5231/",
+        "health": {
+          "path": "/api/synchro/health",
+          "protocol": "synchro-online-v1",
+          "rulesVersion": "synchro-v1"
+        },
+        "database": {
+          "file": "synchro.sqlite",
+          "environment": "SYNCHRO_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "paradox",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Парадокс",
+        "en": "Paradox"
+      },
+      "description": {
+        "ru": "Расщепите фигуру между двумя клетками и разыграйте взятие монетой.",
+        "en": "Split a piece between two squares and resolve captures with a coin."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/paradox",
+        "source": "games/chess/paradox",
+        "route": "/paradox/",
+        "developmentUrl": "http://127.0.0.1:5241/",
+        "health": {
+          "path": "/api/paradox/health",
+          "protocol": "paradox-online-v1",
+          "rulesVersion": "paradox-v1"
+        },
+        "database": {
+          "file": "paradox.sqlite",
+          "environment": "PARADOX_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "umbra",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Изнанка",
+        "en": "Umbra"
+      },
+      "description": {
+        "ru": "Переводите фигуры между Явью и Тенью и перекрывайте выходы сопернику.",
+        "en": "Cross between the waking and shadow boards and seal your opponent’s exits."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/umbra",
+        "source": "games/chess/umbra",
+        "route": "/umbra/",
+        "developmentUrl": "http://127.0.0.1:5251/",
+        "health": {
+          "path": "/api/umbra/health",
+          "protocol": "umbra-online-v1",
+          "rulesVersion": "umbra-v1"
+        },
+        "database": {
+          "file": "umbra.sqlite",
+          "environment": "UMBRA_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "market",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Биржа",
+        "en": "Market"
+      },
+      "description": {
+        "ru": "Цены фигур растут после каждого взятия. Удержите перевес в 8 очков или поставьте мат.",
+        "en": "Every capture raises a price. Hold an eight-point lead or deliver checkmate."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/market",
+        "source": "games/chess/market",
+        "route": "/market/",
+        "developmentUrl": "http://127.0.0.1:5261/",
+        "health": {
+          "path": "/api/market/health",
+          "protocol": "market-online-v1",
+          "rulesVersion": "market-v1"
+        },
+        "database": {
+          "file": "market.sqlite",
+          "environment": "MARKET_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "seam",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Шов",
+        "en": "Seam"
+      },
+      "description": {
+        "ru": "Пешка соединяет края одного ряда. Проложите ладье или ферзю путь в обход защиты.",
+        "en": "A pawn joins the edges of one rank. Send a rook or queen around the defence."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/seam",
+        "source": "games/chess/seam",
+        "route": "/seam/",
+        "developmentUrl": "http://127.0.0.1:5262/",
+        "health": {
+          "path": "/api/seam/health",
+          "protocol": "seam-online-v1",
+          "rulesVersion": "seam-v1"
+        },
+        "database": {
+          "file": "seam.sqlite",
+          "environment": "SEAM_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "impostor",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Самозванец",
+        "en": "Impostor"
+      },
+      "description": {
+        "ru": "Завербуйте чужого коня или слона и подготовьте клетку для его перехода.",
+        "en": "Secretly recruit an enemy knight or bishop and prepare a safe square for its defection."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/impostor",
+        "source": "games/chess/impostor",
+        "route": "/impostor/",
+        "developmentUrl": "http://127.0.0.1:5263/",
+        "health": {
+          "path": "/api/impostor/health",
+          "protocol": "impostor-online-v1",
+          "rulesVersion": "impostor-v1"
+        },
+        "database": {
+          "file": "impostor.sqlite",
+          "environment": "IMPOSTOR_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "two-faced",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двуликие",
+        "en": "Two-Faced"
+      },
+      "description": {
+        "ru": "Перепрыгните стену конём и дайте шах по прямой. На светлых и тёмных клетках у фигур разные ходы.",
+        "en": "Jump a wall with a knight and give check along a file. Each piece moves differently on light and dark squares."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/two-faced",
+        "source": "games/chess/two-faced",
+        "route": "/two-faced/",
+        "developmentUrl": "http://127.0.0.1:5284/",
+        "health": {
+          "path": "/api/two-faced/health",
+          "protocol": "two-faced-online-v1",
+          "rulesVersion": "two-faced-v1"
+        },
+        "database": {
+          "file": "two-faced.sqlite",
+          "environment": "TWO_FACED_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "doubles",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двойники",
+        "en": "Doubles"
+      },
+      "description": {
+        "ru": "Шесть пар связывают две армии. Возьмите связанную фигуру, и вместе с ней исчезнет ваш двойник.",
+        "en": "Six pairs link the two armies. Capture a linked piece and its partner in your army leaves the board too."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/doubles",
+        "source": "games/chess/doubles",
+        "route": "/doubles/",
+        "developmentUrl": "http://127.0.0.1:5232/",
+        "health": {
+          "path": "/api/doubles/health",
+          "protocol": "doubles-online-v1",
+          "rulesVersion": "doubles-v1"
+        },
+        "database": {
+          "file": "doubles.sqlite",
+          "environment": "DOUBLES_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "borrowed-strike",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Чужой удар",
+        "en": "Borrowed Strike"
+      },
+      "description": {
+        "ru": "Ладья может взять слона по диагонали или коня прыжком. Чтобы взять офицера, сыграйте по правилам цели.",
+        "en": "A rook can take a bishop diagonally or leap to capture a knight. Capture officers using the target’s geometry."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/borrowed-strike",
+        "source": "games/chess/borrowed-strike",
+        "route": "/borrowed-strike/",
+        "developmentUrl": "http://127.0.0.1:5286/",
+        "health": {
+          "path": "/api/borrowed-strike/health",
+          "protocol": "borrowed-strike-online-v1",
+          "rulesVersion": "borrowed-strike-v1"
+        },
+        "database": {
+          "file": "borrowed-strike.sqlite",
+          "environment": "BORROWED_STRIKE_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "district",
+      "collectionId": "other",
+      "title": {
+        "ru": "Район",
+        "en": "District"
+      },
+      "description": {
+        "ru": "Общий город, личные планы и сделки, о которых вы ещё поспорите.",
+        "en": "A shared city, personal plans and deals worth arguing about."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "planned"
+    },
+    {
+      "gameId": "shift",
+      "collectionId": "other",
+      "title": {
+        "ru": "Сдвиг",
+        "en": "Shift"
+      },
+      "description": {
+        "ru": "Пилоты сражаются за батарею. Штурманы передвигают комнаты прямо во время боя.",
+        "en": "Pilots fight for the battery. Navigators move entire rooms during the battle."
+      },
+      "minPlayers": 4,
+      "maxPlayers": 6,
+      "roomStatus": "runtime"
+    },
+    {
+      "gameId": "harbor",
+      "collectionId": "other",
+      "title": {
+        "ru": "Гавань",
+        "en": "Harbor"
+      },
+      "description": {
+        "ru": "Грузы, корабли и торговля. Узнайте, кто лучше договорится.",
+        "en": "Cargo, ships and trading. Find out who makes the best deals."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "planned"
+    },
+    {
+      "gameId": "grand-hotel",
+      "collectionId": "other",
+      "title": {
+        "ru": "Гранд-отель: До утра",
+        "en": "Grand Hotel: Until Morning"
+      },
+      "description": {
+        "ru": "Двенадцать опасных развлечений в отеле, который не отпускает гостей до утра. Соревнуйтесь и спасайте друг друга.",
+        "en": "Twelve perilous diversions in a hotel that keeps its guests until dawn. Compete and rescue each other."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "inputRecommendation": "mouse"
+    },
+    {
+      "gameId": "platform-lab",
+      "collectionId": "other",
+      "title": {
+        "ru": "Пробный стол",
+        "en": "Practice table"
+      },
+      "description": {
+        "ru": "Выберите число, перехитрите друзей и наберите больше очков за три раунда.",
+        "en": "Pick a number, outsmart your friends and score the most points in three rounds."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime"
+    },
+    {
+      "gameId": "test-bench",
+      "collectionId": "other",
+      "title": {
+        "ru": "Испытательный стенд",
+        "en": "Test Bench"
+      },
+      "description": {
+        "ru": "Собери машину, сохрани груз и пройди три испытания. Две переделки между заездами.",
+        "en": "Build a machine, protect your cargo and take on three trials. Two changes between runs."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime"
+    }
+  ]
+}

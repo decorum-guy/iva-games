@@ -1,0 +1,266 @@
+/* Map-first table. HUD controls never take part in board hit testing. */
+.territory-map-first { grid-template-rows:auto auto minmax(0,1fr); gap:7px; }
+.territory-map-first .territory-top { gap:10px; }
+.territory-map-first .territory-map-title { flex:0 0 auto; padding-right:12px; border-right:1px solid #97b4b6; gap:8px; }
+.territory-map-first .territory-map-title h2 { font-size:clamp(17px,1.65vw,25px); }
+.territory-map-first .territory-top .territory-players { flex:1 1 0; min-width:0; gap:5px; }
+.territory-map-first .territory-players>li { padding:5px 7px; gap:2px 5px; border:2px solid #bfd2d5; }
+.territory-map-first .territory-players>.is-active { border-color:#287981; box-shadow:inset 0 2px #287981,inset 0 -2px #287981; }
+.territory-map-first .territory-player-trade { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.territory-player-card-count { display:none; }
+.territory-map-first .territory-layout { grid-template-columns:minmax(0,1fr) clamp(292px,25vw,380px); gap:9px; }
+.territory-map-first .territory-panel-scroll { padding:10px; }
+.territory-map-first .territory-inspector { grid-template-areas:'tabs' 'actions' 'news';grid-template-rows:auto minmax(0,1fr) 45px; }
+.territory-map-first .territory-tabs { grid-area:tabs; }
+.territory-map-first .territory-panel-scroll { grid-area:actions; }
+.territory-map-first .territorial-news { grid-area:actions-start / 1 / news-end / -1;position:relative;z-index:1;display:grid;grid-template-rows:minmax(0,1fr) 45px;border:0;background:transparent;pointer-events:none; }
+.territory-map-first .territorial-news > .tn-header { grid-row:2;background:#e5f0f0;border-top:1px solid #bdd3d5;pointer-events:auto; }
+.territory-map-first .territorial-news > .tn-issue { grid-row:1;position:relative;inset:auto;pointer-events:auto; }
+.territory-turn-action { justify-self:start;min-height:34px;border:1px solid #195f68;border-radius:7px;padding:4px 11px;background:#256e76;color:#fff;font-size:calc(12px * var(--table-text-scale));font-weight:750; }
+.territory-turn-action:disabled { opacity:.55; }
+.territory-map-first .territorial-actions { gap:7px;font-size:calc(12px * var(--table-text-scale,1)); }
+.territory-map-first .ta-selected { padding:9px; }
+.territory-map-first .territory-map-shell { overflow:visible; isolation:isolate; }
+.territory-map-first .territory-map-shell > .territorial-board { border-radius:14px; }
+.territory-map-tools { position:absolute;inset:0;z-index:4;pointer-events:none; }
+.territory-map-tools :is(button,summary,input,select) { pointer-events:auto; }
+.territory-trade-dock { position:absolute;inset:0;display:block;pointer-events:none; }
+.territory-map-tools .ta-trade-open,.territory-map-tools .ta-cards>summary { position:absolute;top:8px;left:8px;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 10px #123d4750;background:#f8fbf5;border:1px solid #a4bcad;border-radius:12px;min-height:44px;color:#245761;padding:8px 10px; }
+.territory-map-tools .ta-trade-open { left:74px; }
+.territory-map-tools .ta-trade-open[aria-expanded=true] { background:#d1e9e2; }
+.territory-map-tools .ta-cards { position:absolute;inset:0;border:0;pointer-events:none; }
+.territory-map-tools .ta-cards>summary { width:60px;list-style:none; }
+.territory-map-tools .ta-cards>summary::-webkit-details-marker { display:none; }
+.territory-map-tools .ta-cards>summary>span { min-width:18px;margin:0;font-size:10px; }
+.territory-map-tools .ta-card-panel,.ta-trade-window { position:absolute;top:60px;left:8px;max-height:calc(100% - 68px);width:min(410px,calc(100% - 16px));overflow:auto;overscroll-behavior:contain;background:#f7fbf8;border:1px solid #83aaa9;border-radius:13px;box-shadow:0 8px 26px #183e4860;pointer-events:auto;padding:10px;animation:td-open .19s ease-out both; }
+.territory-map-tools .ta-card-panel { z-index:2; }
+.territory-map-tools .ta-cards[open]>summary { background:#d1e9e2; }
+.territory-map-tools .ta-trade-window { z-index:5;width:min(340px,calc(100% - 16px));padding:0;scroll-padding-top:55px; }
+.territory-map-tools .ta-trade-tabs { position:sticky;top:0;z-index:3;display:flex;gap:4px;align-items:center;padding:6px 8px;background:#f7fbf8;border-bottom:1px solid #c5d9d4; }
+.territory-map-tools .ta-trade-tabs button { min-height:40px;padding:5px 10px;background:transparent;border-color:transparent; }
+.territory-map-tools .ta-trade-tabs button[aria-pressed=true] { background:#e0eee7;border-color:#b0cbbc; }
+.territory-map-tools .ta-trade-tabs .ta-close { flex:0 0 40px;margin-inline-start:auto;padding:0;font-size:22px; }
+.territory-map-tools .ta-trade-tabs .ta-trade-reset { margin-inline-start:auto;font-size:calc(11px * var(--table-text-scale,1));color:#52756c; }
+.territory-map-tools .ta-trade-reset + .ta-close { margin-inline-start:0; }
+.territory-map-tools .ta-card-heading { position:sticky;top:-10px;z-index:3;margin:-10px -10px 0;padding:6px 10px;background:#f7fbf8;border-bottom:1px solid #c5d9d4;display:flex;align-items:center;justify-content:space-between;gap:8px; }
+.territory-map-tools .ta-card-heading .ta-close { min-height:38px;min-width:38px;padding:3px;font-size:23px; }
+.ta-discard-selection { display:flex; min-height:42px; }
+.ta-discard p { margin:0;line-height:1.25; }
+.ta-discard-selection .ta-resources { gap:5px; }
+.ta-discard-selection [data-resource] { position:relative; min-height:40px; min-width:40px; justify-content:center; padding:3px 6px; background:#f1e3d5; border:1px solid #ceab91; border-radius:7px; }
+.ta-discard-selection .ta-resource-name { display:none; }
+.territory-map-tools .ta-bank { border:0; }
+.territory-map-tools .ta-bank > .ta-form { padding:10px 12px 12px; }
+.territory-map-tools .ta-bank-palette { display:grid;grid-template-columns:repeat(5,1fr);gap:5px; }
+.territory-map-tools .ta-bank-palette button { padding:3px;min-height:38px; }
+.territory-map-tools .ta-bank-palette [aria-pressed=true] { background:#d8ebd9;outline:2px solid #4c8b75; }
+.territory-map-tools .ta-offers-panel { position:absolute;top:8px;right:8px;width:min(275px,42%);max-height:calc(100% - 75px);display:flex;flex-direction:column;min-height:0;pointer-events:auto;z-index:4;border:1px solid #8caaa4;border-radius:12px;background:#f8fbf6;box-shadow:0 4px 14px #123d4740;overflow:hidden; }
+.territory-map-tools .ta-offer-heading { display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 7px;flex:0 0 auto;border-bottom:1px solid #c5d9d4; }
+.territory-map-tools .ta-offer-heading strong { display:flex;align-items:center;gap:5px;font-size:12px; }
+.territory-map-tools .ta-offer-heading button { min-height:38px;padding:4px 7px;font-size:11px; }
+.territory-map-tools .ta-offer-heading strong span,.territory-map-tools .ta-offer-toggle b { border-radius:8px;background:#d9ebe4;padding:1px 5px; }
+.territory-map-tools .ta-offer-toggle { position:absolute;top:8px;right:8px;min-height:44px;display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:12px;box-shadow:0 3px 10px #123d4740;z-index:4; }
+.territory-map-tools .ta-offer-stack { min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;overscroll-behavior:contain; }
+.territory-map-tools .ta-offer { pointer-events:auto;position:relative;background:#f8fbf6;border:1px solid #8caaa4;box-shadow:0 4px 14px #123d4740;padding:7px;gap:5px;border-radius:11px;animation:td-open .24s ease-out both; }
+.territory-map-tools .ta-offer-status { display:flex;align-items:center;gap:3px;line-height:1.25;flex-wrap:wrap; }
+.territory-map-tools .ta-offer-status i { display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:15px;font-weight:800;font-style:normal;background:#e5ece7;color:#54796c; }
+.territory-map-tools .ta-offer[data-offer-status=agreed] .ta-offer-status i { color:#23704c;background:#d5edd5; }
+.territory-map-tools .ta-offer .ta-buttons { gap:4px; }
+.territory-map-tools .ta-offer .ta-buttons button { min-height:34px;padding:5px 6px;font-size:11px; }
+.territory-map-tools .ta-map-required { position:absolute;left:8px;bottom:8px;z-index:6;max-height:calc(100% - 16px);width:min(420px,calc(100% - 16px));overflow:auto;pointer-events:auto;box-shadow:0 6px 16px #183e4860;border-radius:10px; }
+.territory-map-tools.is-mandatory :is(.ta-trade-window,.ta-card-panel,.ta-offers-panel,.ta-offer-toggle) { visibility:hidden;pointer-events:none; }
+.territory-map-tools.is-mandatory .ta-map-required .ta-mandatory { padding:8px;gap:5px; }
+.territory-map-first .tb-area-caption { top:59px;left:8px;max-width:50%; }
+.territory-map-first .tb-block-mode [data-board-layer=route] *, .territory-map-first .tb-block-mode [data-board-layer=building] * { pointer-events:none!important; }
+.territory-map-first .tb-block-mode .tb-target.is-available .tb-tile-select { stroke-width:4;stroke-dasharray:none;stroke:#fff3ad; }
+.territory-map-first .territory-hand .ta-resource-cards>span:has(.ta-hand-pick:not(:disabled)) { cursor:pointer;transition:transform .15s,box-shadow .15s; }
+.territory-map-first .territory-hand .ta-resource-cards>span:has(.ta-hand-pick:hover:not(:disabled)) { transform:translateY(-3px);box-shadow:0 4px 8px #52785c50; }
+.territory-map-first .ta-hand-pick { position:absolute;inset:0;background:none;border:none;padding:0;border-radius:7px;cursor:pointer; }
+.territory-map-first .ta-hand-pick:disabled { cursor:default; }
+.territory-map-first .ta-hand-pick:focus-visible { outline:2px solid #287981;outline-offset:2px; }
+.territorial-news .tn-close-only { display:grid;place-items:center;padding:0;width:40px;height:40px;min-height:40px;flex:0 0 40px; }
+.territorial-actions .ta-pick-cell { display:grid;justify-items:center;gap:3px;min-width:0;font-size:calc(10px * var(--table-text-scale,1)); }
+.territorial-actions .ta-pick-cell>span { text-align:center;overflow-wrap:anywhere;max-width:100%; }
+@keyframes td-open { from {opacity:0;transform:translateY(-8px)} to {opacity:1;transform:translateY(0)} }
+@media(max-width:1120px) { .territory-map-first .territory-top { flex-wrap:wrap; } .territory-map-first .territory-top .territory-players { order:3;flex:1 0 100%; } .territory-map-first .territory-map-title { border:0; } }
+@media(max-width:820px) { .territory-map-first .territory-layout {grid-template-columns:minmax(0,1fr) minmax(285px,38%);} }
+@media(max-width:620px) {
+  .territory-map-first .territory-layout {grid-template-columns:minmax(0,1fr);}
+  .territory-map-first .territory-top .territory-players { display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));overflow:visible; }
+  .territory-map-first .territory-person small { display:none; }
+  .territory-map-first .territory-player-card-count { display:block;color:#526e76;font-size:10px;white-space:nowrap; }
+  .territory-map-first .territory-map-tools .ta-map-required { width:calc(100% - 16px); }
+  .territory-map-first .territory-map-tools .ta-trade-open { min-height:40px; }
+  .territory-map-first .territory-map-tools .ta-cards>summary { min-height:40px; }
+}
+
+/* Live map atmosphere is derived from applied server effects, never from forecast text. */
+.tb-atmosphere { opacity:0; transition:opacity .55s ease; pointer-events:none; }
+.tb-atmosphere.is-live { opacity:1; }
+.tb-atmosphere polygon { stroke:none; }
+.tb-atmosphere-illness polygon { fill:#77867d;fill-opacity:.49; }
+.tb-atmosphere-weather polygon { fill:#7096aa;fill-opacity:.28; }
+.tb-atmosphere-setback polygon { fill:#978052;fill-opacity:.25; }
+.tb-atmosphere-boon polygon { fill:#e9d479;fill-opacity:.23; }
+.tb-mote { fill:#e9e4ce; opacity:0; }
+.tb-atmosphere.is-live .tb-mote { animation:td-mote 3.8s ease-in-out infinite; }
+.tb-atmosphere-weather .tb-mote { fill:#d4eff6; }
+.tb-atmosphere-boon .tb-mote { fill:#fff6b9; }
+@keyframes td-mote { 0%,100%{opacity:0;transform:translateY(5px)} 30%,65%{opacity:.76} 95%{opacity:0;transform:translateY(-13px)} }
+.territory-income-motion { position:fixed;inset:0;z-index:25;pointer-events:none;overflow:hidden; }
+.territory-income-flight { position:absolute;left:var(--x);top:var(--y);width:38px;height:34px;display:grid;place-items:center;opacity:0;filter:drop-shadow(0 2px 3px #163d48a0);animation:td-flight 1.45s cubic-bezier(.35,.55,.4,1) var(--delay) both; }
+.territory-income-flight .ta-resource-art { width:38px;height:34px; }
+.territory-income-flight b { position:absolute;right:-5px;top:-3px;border-radius:9px;background:#f9fbec;color:#285e4c;font-size:11px;padding:1px 4px; }
+.territory-flight-back { width:20px;height:27px;border:2px solid #fff8df;border-radius:4px;background:repeating-linear-gradient(45deg,#296978 0 4px,#427f86 4px 8px); }
+.territory-floating-layer { position:fixed;inset:0;z-index:26;pointer-events:none; }
+.territory-floating-text { position:absolute;transform:translate(-50%,-100%);max-width:calc(100vw - 16px);width:max-content;color:white;font-size:calc(14px * var(--table-text-scale));font-weight:800;text-align:center;line-height:1.18;paint-order:stroke fill;-webkit-text-stroke:2px #1f4048;text-shadow:0 1px 3px #142e37;animation:td-feedback 1.4s ease-out both; }
+@keyframes td-feedback {
+  0% { opacity:0;transform:translate(-50%,-75%); }
+  14%,65% { opacity:1; }
+  100% { opacity:0;transform:translate(-50%,calc(-100% - 24px)); }
+}
+@keyframes td-flight { 0%{opacity:0;transform:translate(-50%,-50%) scale(.6)} 13%{opacity:1;transform:translate(-50%,calc(-50% - 12px)) scale(1.08)} 82%{opacity:1;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) - 8px)) scale(.8)} 100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.48)} }
+.territory-map-first .ta-card-panel { z-index:5; }
+.territory-map-first .territory-hand { position:relative;z-index:6; }
+.territory-map-first .territory-hand .ta-resource-cards { grid-template-columns:repeat(5,minmax(0,1fr)); }
+@media(min-width:821px) {
+ .territory-map-first .territory-hand .ta-resource-cards .ta-resource-art { grid-row:1;justify-self:center; }
+ .territory-map-first .territory-hand .ta-resource-cards .ta-resource-name { grid-column:1 / -1;justify-self:center;white-space:nowrap; }
+}
+.territory-table-resources { display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0; }
+.territory-bank { display:flex;align-items:center;justify-content:space-between;gap:7px;padding:6px 8px;border:1px solid #bfd3d3;border-radius:10px;background:#f6fbf9;font-size:calc(11px * var(--table-text-scale)); }
+.territory-bank .ta-resources { flex-wrap:nowrap;gap:4px; }
+.territory-bank [data-resource] { gap:2px;min-width:32px;justify-content:center;font-variant-numeric:tabular-nums; }
+.territory-bank [data-resource] > b { font-size:calc(12px * var(--table-text-scale)); }
+.territory-bank [data-resource].is-empty { opacity:.55; }
+.territory-bank .ta-resource-art { width:17px;height:17px;flex-basis:17px; }
+.territory-bank .ta-resource-name { display:none; }
+.territory-bank-by-dice { display:none; }
+.territory-bank-by-hand .territory-bank { padding:3px 8px; }
+@media(min-width:1141px) {
+ .territory-bank-by-dice { display:block;flex:0 0 auto;margin-inline-start:auto; }
+ .territory-bank-by-dice .territory-bank { background:transparent;border-color:transparent;border-left-color:#bfd3d3;border-radius:0;padding-inline:9px 0; }
+ .territory-roll:has(.territory-bank-by-dice) .territory-roll-details { flex:0 0 auto;margin-inline-start:0; }
+ .territory-bank-by-hand { display:none; }
+}
+.territory-map-first .territory-hand.is-discarding { border-color:#ac7136;box-shadow:0 0 0 1px #ac7136; }
+@media(max-width:1100px) {
+ .territory-bank { padding:3px 8px;justify-content:flex-start; }
+ .territory-bank .ta-resources { flex:1;justify-content:space-evenly; }
+}
+.territory-map-first .territory-phase-heading strong { overflow-wrap:anywhere; }
+.territory-map-first .territory-blockade { padding:6px 8px;margin-bottom:6px; }
+.territory-map-first .territory-blockade p { margin:3px 0; }
+.territory-map-first.territory-reduce-motion .tb-mote { animation:none!important; }
+.territory-map-first.territory-reduce-motion .tb-atmosphere { transition:none; }
+@media(prefers-reduced-motion:reduce) { .tb-mote,.territory-income-flight { animation:none!important; } .tb-atmosphere { transition:none; } }
+@media(max-width:620px) {
+ .territory-map-first .territory-map-column { position:relative;z-index:3; }
+ .territory-map-first .territory-layout { grid-template-rows:minmax(200px,1.7fr) minmax(125px,1fr); }
+ .territory-map-first .ta-build-buttons button { min-height:42px; }
+ .territory-map-first .territory-tabs button,.territory-map-first .territorial-news :is(.tn-open,.tn-journal-open) { min-height:36px;padding-block:4px; }
+ .territory-map-first .territory-inspector { grid-template-rows:auto minmax(0,1fr) 37px; }
+ .territory-map-first .territorial-news { grid-template-rows:minmax(0,1fr) 37px; }
+ .territory-map-first .territorial-news:has(> .tn-issue) { z-index:9; }
+ .territory-map-first .territorial-news > .tn-issue { position:fixed;inset:auto 8px 44px;height:min(65dvh,530px);max-height:none; }
+ /* Reserve the controls' row: a tap on a road must never open Cards or Trade. */
+ .territory-map-first .territory-map-shell { padding-top:54px; }
+ .territory-map-first .territory-map-shell:has(.territory-map-tools.is-mandatory) { padding-top:0; }
+ .territory-map-first .territory-map-tools.is-mandatory :is(.ta-trade-entries,.ta-cards>summary) { visibility:hidden; }
+ .territory-map-first .territory-hand .ta-resource-name { font-size:clamp(8px,2.45vw,10px); }
+ .territory-map-first .territory-map-tools .ta-trade-open,.territory-map-first .territory-map-tools .ta-cards>summary,.territory-map-first .territory-map-tools .ta-offer-toggle { top:3px; }
+ .territory-map-first .territory-map-tools :is(.ta-trade-window,.ta-card-panel,.ta-offers-panel) { top:auto;bottom:5px;max-height:min(400px,var(--map-sheet-height,calc(100dvh - 210px))); }
+ .territory-map-first .territory-map-tools .ta-trade-window { right:8px;width:auto;max-width:380px; }
+ .territory-map-first .territory-map-tools .ta-offers-panel { left:8px;right:8px;width:auto; }
+ .territory-map-first .territory-map-tools .ta-offer h4 { font-size:calc(12px * var(--table-text-scale,1)); }
+ .territory-map-first .territory-map-tools .ta-offer-status { font-size:calc(10px * var(--table-text-scale,1)); }
+ .territory-map-first .territory-map-tools .ta-offer .ta-buttons button { min-height:40px;font-size:calc(10px * var(--table-text-scale,1)); }
+ .territory-map-first .territory-map-tools .ta-offer-heading button { min-height:40px; }
+ .territory-map-first .tb-area-caption { top:8px; }
+ .territory-map-first .territory-map-tools .ta-map-required { max-height:calc(100% - 16px); }
+ .territory-map-first .ta-discard { grid-template-columns:minmax(0,1fr) auto;align-items:center; }
+ .territory-map-first .ta-discard :is(h4,p) { grid-column:1 / -1; }
+ .territory-map-first .ta-discard-selection { min-width:0; }
+ .territory-map-first .ta-discard-selection .ta-resources { gap:3px; }
+ .territory-map-first .ta-discard-selection [data-resource] { padding:2px 4px; }
+}
+@media(min-width:621px) and (max-height:700px) {
+ .territory-map-first .territorial-news:has(> .tn-issue) { z-index:9; }
+ .territory-map-first .territorial-news > .tn-issue { position:fixed;inset:110px 16px 56px auto;width:min(40vw,370px); }
+}
+@media(max-height:690px) and (max-width:620px) {
+ .territory-map-first .territory-statusbar { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+ .territory-map-first .territory-roll { gap:4px;padding:4px; }
+ .territory-map-first .territory-die,.territory-map-first .territory-die-empty { width:23px;height:23px; }
+ .territory-map-first .territory-roll-details { min-width:0;padding:3px; }
+ .territory-map-first .territory-roll-details small { display:none; }
+ .territory-map-first .territory-dice-total { min-width:16px;font-size:17px; }
+}
+@media(max-width:620px) and (max-height:630px) {
+ .territory-map-first { gap:5px; }
+ .territory-map-first .territory-top { row-gap:4px; }
+ .territory-map-first .territory-players>li { padding-block:3px; }
+ .territory-map-first .territory-map-tools .ta-offer { padding-block:3px 5px;gap:3px; }
+ .territory-map-first .territory-roll { min-height:35px;padding-block:3px;gap:5px; }
+ .territory-map-first .territory-die,.territory-map-first .territory-die-empty { width:26px;height:26px; }
+ .territory-map-first .territory-roll-copy>small { display:none; }
+}
+
+.territory-map-first .ta-offer-group { display:grid;gap:5px;border:1px solid #b1bca6;background:#f7f5e8;box-shadow:0 4px 14px #123d4740;border-radius:12px;padding:8px;animation:td-open .24s ease-out both; }
+.territory-map-first .ta-offer-group>strong { font-size:12px;color:#46635b; }
+.territory-map-first .ta-offer-group .ta-offer { box-shadow:none;padding:5px; }
+.territory-map-first .ta-offer-group .ta-offer header { gap:2px; }
+.territory-map-first .ta-offer-group .ta-offer h4 { margin:0;font-size:12px; }
+.territory-map-first .ta-offer-group .ta-buttons button { min-height:29px; }
+.territory-map-first .ta-trade-window .ta-buttons>button { min-height:34px;padding:5px 8px; }
+.territory-map-first .ta-trade-window .ta-buttons { gap:4px; }
+.territory-map-first .ta-map-required .ta-mandatory h4 { margin:0; }
+.territory-map-first .ta-map-required .ta-mandatory { background:#fff7df; }
+
+/* Offer changes stay in the overlay; hidden docks must not create focus/scroll targets. */
+.territory-trade-dock [hidden] { display:none!important; }
+.territory-trade-dock .ta-offer { animation:none; }
+.ta-player-dot { display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px; }
+.ta-declined { padding:7px;color:#8a453c;font-size:12px; }
+.territory-map-first .territory-player-trade { min-height:1.3em;line-height:1.3; }
+@media(max-width:620px) and (max-height:630px) {
+ .territory-map-first .territory-layout { grid-template-rows:minmax(180px,1.85fr) minmax(110px,1fr); }
+}
+
+.ta-group-heading { display:flex;align-items:center;justify-content:space-between;gap:5px; }
+.ta-group-heading strong { font-size:12px; }
+.territory-map-first .ta-group-cancel { min-height:34px;padding:4px 6px;font-size:11px; }
+/* Sent quotes have two terms lines and fixed response slots; no numeric countdown or status paragraphs. */
+.territory-map-tools .ta-offer-terms { display:grid;gap:3px;font-size:11px; }
+.territory-map-tools .ta-offer-terms>div { display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px; }
+.territory-map-tools .ta-offer-terms .ta-resources { gap:3px; }
+.territory-map-tools .ta-offer-terms .ta-resource-name { display:none; }
+.territory-map-tools .ta-offer-group { padding:6px;gap:5px;animation:none; }
+.territory-map-tools .ta-group-heading { align-items:start; }
+.territory-map-tools .ta-group-cancel { min-width:36px;min-height:36px;padding:3px; }
+.territory-map-tools .ta-response-list { display:flex;flex-wrap:wrap;gap:4px; }
+.territory-map-tools .ta-offer.is-outgoing,.territory-map-tools .ta-closed-response { flex:0 0 44px;width:44px;height:48px;padding:0;box-sizing:border-box;border:1px solid #b7cbc3;border-radius:8px;background:#f8fbf6;box-shadow:none;display:flex;align-items:center;justify-content:center;position:relative; }
+.territory-map-tools .ta-response-chip { display:flex;align-items:center;gap:4px;min-height:36px; }
+.territory-map-tools .ta-response-chip>button,.territory-map-tools .ta-closed-response>button { display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;font-size:18px; }
+.territory-map-tools .ta-response-info { background:transparent;border-color:transparent; }
+.territory-map-tools .ta-player-dot { display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;margin:0;border-radius:50%;font-size:12px;color:white;font-weight:800; }
+.territory-map-tools .ta-offer:not(.is-outgoing) { padding:6px;gap:5px; }
+.territory-map-tools .ta-offer-terms { grid-template-columns:minmax(0,1fr);width:100%; }
+.territory-map-tools .ta-offer-terms>div { grid-column:1;grid-row:auto;justify-self:stretch;text-align:left;width:100%; }
+.territory-map-tools .ta-offer-terms .ta-resources:nth-child(2) { justify-content:flex-start; }
+.territory-map-tools .ta-group-cancel-space { display:block;flex:0 0 36px;width:36px;height:36px; }
+
+/* Independent trade entry points and compact, fixed-size response badges. */
+.territory-map-tools .ta-trade-entries { position:absolute;top:8px;left:74px;display:flex;gap:5px;align-items:center;width:max-content; }
+.territory-map-tools .ta-trade-entries>button { position:static;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:5px 9px;font-size:12px; }
+@media(max-width:620px) {
+ .territory-map-tools .ta-trade-entries { top:3px;left:68px; }
+ .territory-map-tools .ta-trade-entries>button { min-height:40px;padding-inline:6px;font-size:11px; }
+}
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip { position:relative;width:44px;height:48px;gap:0; }
+.territory-map-tools .ta-offer.is-outgoing .ta-player-dot,.territory-map-tools .ta-closed-response>.ta-player-dot { position:absolute;top:1px;left:4px;width:22px;height:22px;z-index:1;pointer-events:none; }
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip>button,.territory-map-tools .ta-closed-response>button { position:absolute;bottom:0;right:0;display:flex;align-items:flex-end;justify-content:flex-end;width:44px;height:44px;padding:0 2px 1px; }
+.territory-map-tools .ta-offer.is-outgoing .ta-trade-seal,.territory-map-tools .ta-closed-response .ta-trade-seal { width:22px;height:22px;border-radius:50%;background:#f7f5e8; }
+
+.territory-map-tools .ta-response-chip .ta-trade-seal,.territory-map-tools .ta-closed-response .ta-trade-seal { border-radius:50%;background:#f7f5e8;border:1px solid currentColor; }
+.territory-map-tools .ta-response-chip .ta-seal-rim,.territory-map-tools .ta-response-chip .ta-seal-inset,.territory-map-tools .ta-closed-response .ta-seal-rim,.territory-map-tools .ta-closed-response .ta-seal-inset { display:none; }

@@ -1,3 +1,4 @@
+import { variantAdapters } from './variants/adapters'
 import { resolve } from 'node:path'
 import { parseTrustedProxyIps } from '@iva-games/session-kit/http'
 import { createOnlineServer } from './http'
@@ -13,6 +14,11 @@ if (process.env.NODE_ENV === 'production' && !publicOrigin) throw new Error('PUB
 const app = createOnlineServer({
   databasePath: resolve(process.env.DATABASE_PATH ?? 'data/remorse.sqlite'),
   overdriveDatabasePath: process.env.OVERDRIVE_DATABASE_PATH ? resolve(process.env.OVERDRIVE_DATABASE_PATH) : undefined,
+  colossusDatabasePath: process.env.COLOSSUS_DATABASE_PATH ? resolve(process.env.COLOSSUS_DATABASE_PATH) : undefined,
+  variantDatabasePaths: Object.fromEntries(variantAdapters.flatMap(({ id }) => {
+    const path = process.env[id.toUpperCase().replaceAll('-', '_') + '_DATABASE_PATH'];
+    return path ? [[id, resolve(path)]] : [];
+  })),
   staticDir: resolve(process.env.STATIC_DIR ?? 'dist'),
   publicOrigin,
   trustedProxyIps: parseTrustedProxyIps(process.env.TRUSTED_PROXY_IPS),
@@ -21,7 +27,20 @@ const app = createOnlineServer({
   finishedMs: positive(process.env.FINISHED_ROOM_MS, 7 * 86_400_000),
 })
 const address = await app.listen(positive(process.env.PORT, 4173), process.env.HOST ?? '0.0.0.0')
-console.log('REMORSE HTTP/WebSocket listening on ' + address.host + ':' + address.port)
+console.log('Iva Games chess HTTP/WebSocket listening on ' + address.host + ':' + address.port)
+let stopping = false
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
-  void app.close().then(() => process.exit(0), () => process.exit(1))
+  if (stopping) return
+  stopping = true
+  const deadline = setTimeout(() => {
+    console.error('Chess shutdown exceeded 30s; durable state retained for recovery.')
+    process.exit(1)
+  }, 30_000)
+  void app.close().then(() => {
+    clearTimeout(deadline); process.exit(0)
+  }, () => {
+    clearTimeout(deadline)
+    console.error('Chess shutdown failed; durable state retained for recovery.')
+    process.exit(1)
+  })
 })

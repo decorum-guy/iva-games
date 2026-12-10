@@ -1,9 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
-import { ABILITIES, transition } from '../../src/core'
-import { TEACHING_FIXTURES } from '../../src/core/teaching'
-import type { TeachingFixture } from '../../src/core/teaching'
-import { abilityName, lessonText } from '../../src/ui/i18n'
+import { RULES_VERSION, transition } from '../../src/core'
 import type { Language } from '../../src/ui/i18n'
 import type { LocalSessionRecord } from '../../src/ui/session'
 
@@ -32,68 +29,10 @@ async function move(page: Page, from: string, to: string) {
 async function saved(page: Page): Promise<LocalSessionRecord> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('overdrive-local-v1')!) as LocalSessionRecord)
 }
-async function exercise(page: Page, fixture: TeachingFixture, lang: Language) {
-  const piece = fixture.state.pieces.find(item => item.id === fixture.expected.pieceId)!
-  const target = fixture.expected.to ?? fixture.state.pieces.find(item => item.id === fixture.expected.targetId)!.square
-  await ready(page)
-  await clickSquare(page, piece.square)
-  if (fixture.expected.mode !== 'normal') {
-    const mode = fixture.expected.mode === 'activate' ? (lang === 'ru' ? 'Форсаж' : 'Overdrive') : (lang === 'ru' ? 'Импульс' : 'Impulse')
-    await page.locator('.od-power-switch').getByRole('button', { name: new RegExp(mode) }).click()
-  }
-  await clickSquare(page, target)
-  if (await page.locator('.od-command-dialog').isVisible()) {
-    const title = abilityName(ABILITIES[piece.type], lang)
-    await page.locator('.od-action-choices').getByRole('button', { name: new RegExp(title) }).click()
-  }
-  await expect(app(page)).toHaveAttribute('data-turn', '1')
-  await ready(page)
-  await expect(page.locator('.od-lesson')).toContainText(lessonText[fixture.id][lang][2])
-}
-
-for (const lang of ['ru', 'en'] as const) for (const finish of ['continue', 'new'] as const) {
-  test(`${lang}: nine lessons, persisted acknowledgements and ${finish} exit`, async ({ page, context }) => {
-    await preferences(context, lang)
-    await page.goto('/overdrive/')
-    await page.getByRole('button', { name: new RegExp(lang === 'ru' ? 'Освоить приёмы' : 'Learn the abilities') }).click()
-    for (const [index, fixture] of TEACHING_FIXTURES.entries()) {
-      await expect(app(page)).toHaveAttribute('data-mode', 'tutorial')
-      await expect(page.locator('.od-lesson')).toContainText(lessonText[fixture.id][lang][0])
-      await expect(page.locator('.od-lesson')).toContainText(lessonText[fixture.id][lang][1])
-      await exercise(page, fixture, lang)
-      // Actual reload of the just-played lesson: no localStorage replacement.
-      await page.reload()
-      await expect(page.locator('.od-lesson')).toContainText(lessonText[fixture.id][lang][2])
-      await expect(app(page)).toHaveAttribute('data-turn', '1')
-      if (index < TEACHING_FIXTURES.length - 1) {
-        await page.getByRole('button', { name: lang === 'ru' ? 'Следующий приём' : 'Next exercise', exact: true }).click()
-        if (index === 0) {
-          await page.reload()
-          await expect(app(page)).toHaveAttribute('data-turn', '0')
-          await expect(page.locator('.od-lesson')).toContainText(lessonText[TEACHING_FIXTURES[1].id][lang][0])
-        }
-      }
-    }
-    await page.getByRole('button', { name: finish === 'continue'
-      ? (lang === 'ru' ? 'Продолжить с движком' : 'Continue with the engine')
-      : (lang === 'ru' ? 'Играть с начала' : 'Play from the start'), exact: true }).click()
-    await expect(app(page)).toHaveAttribute('data-mode', 'bot')
-    const persisted = await saved(page)
-    if (finish === 'continue') {
-      expect(persisted.root.forms.white).toEqual({ pieceId: 'wn', remainingTurns: 2 })
-      expect(persisted.root.turnSerial).toBe(1)
-    } else {
-      expect(persisted.root.pieces).toHaveLength(32)
-      expect(persisted.root.turnSerial).toBe(0)
-      expect(persisted.root.energy).toEqual({ white: 0, black: 0 })
-    }
-  })
-}
-
 test('local launch, repeat-click/tap and Escape deselection, keyboard, save and language/view switching', async ({ page, context }) => {
   await preferences(context)
   await page.goto('/overdrive/')
-  await page.getByRole('button', { name: 'At one board', exact: true }).click()
+  await page.getByRole('button', { name: 'On one device', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect(app(page)).toHaveAttribute('data-mode', 'local')
   for (const square of ['a1', 'h1', 'a8', 'h8']) {
@@ -119,6 +58,13 @@ test('local launch, repeat-click/tap and Escape deselection, keyboard, save and 
   await expect(app(page)).toHaveAttribute('data-turn', '2')
   await ready(page)
   const before = await saved(page)
+  const newGame = page.getByRole('button', { name: 'Menu', exact: true })
+  await expect(newGame).toBeInViewport({ ratio: 1 })
+  await newGame.click()
+  await expect(page.getByRole('dialog', { name: 'Continue game' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  expect(await saved(page)).toEqual(before)
+  await expect(app(page)).toHaveAttribute('data-rules-version', RULES_VERSION)
   await page.reload()
   await expect(app(page)).toHaveAttribute('data-mode', 'local')
   await expect(app(page)).toHaveAttribute('data-turn', '2')
@@ -135,11 +81,33 @@ test('local launch, repeat-click/tap and Escape deselection, keyboard, save and 
   expect(size.scrollHeight).toBeLessThanOrEqual(size.height + 1)
 })
 
+test('compact setup, board, powers and match controls fit together without scrolling', async ({ page, context }) => {
+  await preferences(context)
+  for (const [width, height] of [[320, 568], [390, 600], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/overdrive/')
+    const start = page.getByRole('button', { name: 'Start game', exact: true })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.od-setup-links')).toBeInViewport({ ratio: 1 })
+    await page.getByRole('button', { name: 'On one device', exact: true }).click()
+    await start.click()
+    await clickSquare(page, 'e2')
+    for (const region of [page.locator('.od-board-2d'), page.locator('.od-power-switch'), page.locator('.od-match-actions')]) {
+      await expect(region).toBeInViewport({ ratio: 1 })
+    }
+    expect(await page.locator('.od-workbench').evaluate(panel => panel.scrollTop === 0 && panel.scrollHeight <= panel.clientHeight + 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && scrollY === 0)).toBe(true)
+    await clickSquare(page, 'e4')
+    await expect(app(page)).toHaveAttribute('data-turn', '1')
+    await page.evaluate(() => localStorage.removeItem('overdrive-local-v1'))
+  }
+})
+
 test('changing motion preference finishes the current scene without undoing or duplicating its action', async ({ page, context }) => {
   await preferences(context, 'en', null)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/overdrive/')
-  await page.getByRole('button', { name: 'At one board', exact: true }).click()
+  await page.getByRole('button', { name: 'On one device', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   for (const [index, [from, to, reduced]] of [['e2', 'e4', 'reduce'], ['e7', 'e5', 'no-preference']].entries()) {
     await move(page, from, to)
@@ -184,10 +152,10 @@ test('3D scene loads the six independent models and retains a keyboard board', a
   const models = new Set<string>()
   page.on('response', response => { if (response.ok() && /\/assets\/overdrive\/models\/.*\.glb/.test(response.url())) models.add(response.url()) })
   await page.goto('/overdrive/')
-  await page.getByRole('button', { name: 'At one board', exact: true }).click()
+  await page.getByRole('button', { name: 'On one device', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await page.locator('.od-board-tools').getByRole('button', { name: '3D', exact: true }).click()
-  await expect(page.locator('.od-board-host canvas')).toBeVisible()
+  await page.locator('.od-board-host canvas').waitFor({state:'visible'})
   await expect.poll(() => models.size).toBe(6)
   await page.locator('.od-board-accessible [data-square="e2"]').focus()
   await page.keyboard.press('Enter')
@@ -208,14 +176,24 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
   const guest = await guestContext.newPage()
   try {
     await page.goto('/overdrive/')
-    await page.getByRole('button', { name: /Play online/ }).click()
+    await page.getByTestId('mode-friend').click()
+    await page.getByRole('button', { name: 'Online', exact: true }).click()
     await page.getByLabel('Your name', { exact: true }).fill('Alpha')
     await page.getByRole('button', { name: 'Create room', exact: true }).click()
     await expect(page.locator('.od-lobby input')).toBeVisible()
-    const invitation = await page.locator('.od-lobby input').inputValue()
+    const initialSize = page.viewportSize()!
+    for (const [width, height] of [[320, 568], [844, 390]]) {
+      await page.setViewportSize({ width, height })
+      await expect(page.locator('.od-lobby input')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'I’m ready', exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    await page.setViewportSize(initialSize)
+    // WebKit grants writes on the real copy-button gesture and exposes only the read permission.
+    await context.grantPermissions(browser.browserType().name()==='webkit'?['clipboard-read']:['clipboard-read','clipboard-write'])
+    await page.getByRole('button',{name:'Copy invite link',exact:true}).click()
+    const invitation=await page.evaluate(()=>navigator.clipboard.readText())
+    expect(invitation).toBe(await page.locator('.od-lobby input').inputValue())
     await guest.goto(invitation)
-    await guest.getByLabel('Your name', { exact: true }).fill('Beta')
-    await guest.getByRole('button', { name: 'Join room', exact: true }).click()
     await expect(page.locator('.od-connection')).toHaveCount(0)
     await expect(guest.locator('.od-connection')).toHaveCount(0)
     await page.getByRole('button', { name: 'I’m ready', exact: true }).click()
@@ -234,7 +212,6 @@ test('two independent players: ready, metadata, move, reload, resignation and sw
     await move(guest, 'e7', 'e5')
     for (const current of [page, guest]) { await expect(app(current)).toHaveAttribute('data-turn', '2'); await ready(current) }
     await guest.reload()
-    await guest.getByRole('button', { name: 'Return to your room', exact: true }).click()
     await expect(guest.locator('.od-connection')).toHaveCount(0)
     await expect(app(guest)).toHaveAttribute('data-mode', 'online')
     await move(page, 'g1', 'f3')

@@ -1,3 +1,8 @@
+import { createTestBenchRegistration } from '@iva-games/test-bench/runtime';
+import { createDistrictRegistration } from '@iva-games/district/runtime';
+import { createShiftRegistration } from '@iva-games/shift/runtime';
+import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
+import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
 import { loadPlatformConfig } from './config.js';
@@ -9,8 +14,15 @@ import { TelegramService } from './telegram/index.js';
 process.umask(0o077);
 const config = loadPlatformConfig();
 const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabasePath });
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [lab] });
-await platform.ready;
+// New rooms follow this deployed release; stored rooms retain their own version.
+const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
+const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath });
+const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url) });
+const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite') });
+// Keep the Practice Table runtime for stored matches and isolated development.
+const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel] });
+await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
   portalOrigin: config.publicOrigin, timeoutMs: 10_000,
@@ -21,7 +33,9 @@ const telegram = config.telegram && telegramTransport ? new TelegramService({
   proofEncryptionKey: config.telegram.proofEncryptionKey, transport: telegramTransport, sendTimeoutMs: 10_000,
 }) : undefined;
 if (telegram) platform.setInvitationDelivery(invitationId => telegram.enqueueInvitation(invitationId));
-const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth) : undefined;
+const authTransport = config.telegramAuth?.botToken ? createTelegramTransport({ botToken: config.telegramAuth.botToken,
+  proxyUrl: config.telegramAuth.proxyUrl, portalOrigin: config.publicOrigin }) : undefined;
+const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth, Date.now, authTransport) : undefined;
 const server = createPlatformHttpServer(platform, {
   publicOrigin: config.publicOrigin, allowedOrigins: config.allowedOrigins,
   trustedProxyIps: config.trustedProxyIps,
@@ -44,15 +58,34 @@ server.listen(config.port, config.host, () => {
   console.info(`Iva Games platform listening on ${config.host}:${config.port}`);
   if (config.mailMode === 'file') console.info('Development file mailbox active. No email is sent.');
   console.info(telegram ? 'Telegram outbox enabled with an explicit proxy.' : 'Telegram integration is not configured.');
+  if (authTransport) console.info('Telegram login-code delivery enabled with an explicit proxy.');
   runWorkers();
 });
 let stopping = false;
 const stop = (): void => {
   if (stopping) return;
   stopping = true; clearInterval(timer);
-  server.close(() => { void Promise.all([platform.settle(), telegramWork]).then(() => {
-    telegramTransport?.close(); platform.close(); lab.close();
-  }); });
+  platform.stopReconciliation();
+  // Compose allows 60s. A failed drain exits nonzero before Docker's SIGKILL,
+  // so deployment can reject it instead of describing a forced exit as clean.
+  const deadline = setTimeout(() => {
+    console.error('Platform shutdown exceeded 30s; durable state retained for recovery.');
+    process.exit(1);
+  }, 30_000);
+  void (async () => {
+    await server.shutdown();
+    // Accepted HTTP handlers can start adapter work while they drain. Only now
+    // is the runtime-work set stable; a response timeout is not cancellation.
+    await Promise.all([platform.settle(), telegramWork]);
+    await testBench.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); shift.close(); hotel.close();
+  })().then(() => {
+    clearTimeout(deadline); process.exit(0);
+  }, () => {
+    clearTimeout(deadline);
+    console.error('Platform shutdown failed; durable state retained for recovery.');
+    process.exit(1);
+  });
 };
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);

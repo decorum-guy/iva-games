@@ -3,18 +3,19 @@ import { AVATARS, PlatformError } from '../types.js';
 import type { AvatarStyle, PublicPlayer } from '../types.js';
 
 const PAGE = 12;
-const COMMAND = /^\/(start|profile|friends|requests|name)(?:_(\d{1,5}))?(?:@([A-Za-z0-9_]+))?(?: (.*))?$/;
+const COMMAND = /^\/(start|menu|profile|friends|requests|name)(?:_(\d{1,5}))?(?:@([A-Za-z0-9_]+))?(?: (.*))?$/;
 type KeyboardButton = { text: string; style?: 'primary' | 'success' | 'danger' };
-type InlineKeyboardButton = KeyboardButton & ({ callback_data: string } | { url: string });
+type InlineKeyboardButton = KeyboardButton & ({ callback_data: string } | { url: string } | { copy_text: { text: string } });
 type Language = (ru: string, en: string) => string;
 export type BotReply =
   | { ok: true }
   | { method: 'answerCallbackQuery'; callback_query_id: string; text: string }
-  | { method: 'sendMessage'; chat_id: string; text: string; protect_content?: true;
+  | { method: 'sendMessage'; chat_id: string; text: string;
+      entities?: Array<{ type: 'code'; offset: number; length: number }>;
       reply_markup?: { inline_keyboard: InlineKeyboardButton[][] } | { keyboard: KeyboardButton[][]; resize_keyboard: true } };
 
 const label = (player: PublicPlayer): string =>
-  `${player.avatar ? AVATARS[player.avatar] + ' ' : ''}${player.displayName} (@${player.handle})`;
+  `${player.avatar ? (player.avatar === 'photo' ? '📷' : AVATARS[player.avatar]) + ' ' : ''}${player.displayName} (@${player.handle})`;
 
 export class TelegramAccountBot {
   constructor(
@@ -40,7 +41,7 @@ export class TelegramAccountBot {
     });
     if (!playerId) return send(t('Откройте Iva Games и выберите вход через Telegram.', 'Open Iva Games and choose Telegram sign-in.'),
       [[{ text: 'Iva Games', url: `${this.platform.publicOrigin}/login`, style: 'primary' }]]);
-    if (cmd === 'start') return { method: 'sendMessage', chat_id: telegramId,
+    if (cmd === 'start' || cmd === 'menu') return { method: 'sendMessage', chat_id: telegramId,
       text: t('Что хотите открыть?', 'What would you like to open?'),
       reply_markup: { keyboard: [[{ text: '/profile' }, { text: '/friends' }, { text: '/requests', style: 'primary' }]], resize_keyboard: true } };
     if (cmd === 'name') {
@@ -55,9 +56,10 @@ export class TelegramAccountBot {
     }
     if (cmd === 'profile') {
       const player = this.platform.publicPlayer(playerId);
+      const avatars = (Object.keys(AVATARS) as AvatarStyle[]).map(avatar => ({ text: AVATARS[avatar], callback_data: `avatar:${avatar}` }));
       return send(`${label(player)}\n${t('Выберите аватар. Чтобы изменить имя, введите /name и новое имя.', 'Choose an avatar. To change your name, enter /name and your new name.')}`,
         [
-          (Object.keys(AVATARS) as AvatarStyle[]).map(avatar => ({ text: AVATARS[avatar], callback_data: `avatar:${avatar}` })),
+          ...Array.from({ length: Math.ceil(avatars.length / 7) }, (_, index) => avatars.slice(index * 7, (index + 1) * 7)),
           [{ text: t('Инициалы', 'Initials'), callback_data: 'avatar:initials' }, { text: t('Профиль на сайте', 'Profile on the website'), url: `${this.platform.publicOrigin}/profile`, style: 'primary' }],
         ]);
     }

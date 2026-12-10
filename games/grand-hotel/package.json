@@ -1,0 +1,24 @@
+{
+  "name": "@iva-games/grand-hotel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts",
+    "./client": "./src/client/HotelApp.tsx",
+    "./settings": "./src/client/HotelSettings.tsx"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@iva-games/session-kit": "0.1.0",
+    "three": "^0.187.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "better-sqlite3": "13.2.0"
+  }
+}

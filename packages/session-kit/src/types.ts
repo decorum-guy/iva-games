@@ -41,9 +41,22 @@ export interface GameRegistration {
   minPlayers: number;
   maxPlayers: number;
   supportsBots: boolean;
+  /** Opt in only when the runtime preserves old matches while starting another in the same room. */
+  supportsRoomRematch?: boolean;
   rulesVersion: string;
   contentVersion: string;
   status: 'available' | 'unavailable' | 'planned';
+  /** Validate and freeze game-owned room settings before players confirm readiness. */
+  normalizeSettings?: (input: unknown) => Record<string, unknown>;
+  /** Game-owned capacity and roster invariants are checked before a lobby is frozen. */
+  validateRoom?: (settings: Record<string, unknown>, capacity: number, participants?: Participant[]) => void;
+  /** Keep game-owned team/role selections consistent after membership changes. */
+  reconcileRoster?: (settings: Record<string, unknown>, participants: Participant[]) => Record<string, unknown>;
+  /** Resolve settings and bot policy against a persisted room's version pair. */
+  resolveRoomVersion?: (rulesVersion: string, contentVersion: string) => {
+    normalizeSettings: (input: unknown, savedSettings?: Record<string, unknown>) => Record<string, unknown>;
+    botVersion: string;
+  } | undefined;
   runtime?: GameRuntime;
 }
 

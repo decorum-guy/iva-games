@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,11 +25,17 @@ async function withStaticFiles(files: Record<string, string>, check: (origin: st
 describe('workspace production entry points', () => {
   it('serves the distinct entries and unchanged asset URLs from a combined build', async () => {
     await withStaticFiles({
-      'index.html': '<title>REMORSE</title>',
+      'index.html': '<title>Chess catalogue</title>',
+      'remorse/index.html': '<title>REMORSE</title>',
       'overdrive/index.html': '<title>OVERDRIVE</title>',
       'assets/overdrive/entry.js': 'export const game = "overdrive"',
     }, async origin => {
-      expect(await (await fetch(origin + '/')).text()).toBe('<title>REMORSE</title>')
+      expect(await (await fetch(origin + '/')).text()).toBe('<title>Chess catalogue</title>')
+      for (const path of ['/remorse', '/remorse/', '/remorse/room']) {
+        const response = await fetch(origin + path)
+        expect(response.status).toBe(200)
+        expect(await response.text()).toBe('<title>REMORSE</title>')
+      }
       for (const path of ['/overdrive', '/overdrive/', '/overdrive/room']) {
         const response = await fetch(origin + path)
         expect(response.status).toBe(200)
@@ -40,6 +47,28 @@ describe('workspace production entry points', () => {
       const head = await fetch(origin + '/overdrive/', { method: 'HEAD' })
       expect(head.headers.get('content-length')).toBe(String('<title>OVERDRIVE</title>'.length))
       expect(await head.text()).toBe('')
+    })
+  })
+
+  it('caches a named artwork for a year only under the digest of its served bytes', async () => {
+    const asset = '/assets/echo/sculpted-v1/w-rook.webp'
+    const digest = createHash('sha256').update('updated drawing').digest('hex')
+    await withStaticFiles({
+      [asset.slice(1)]: 'updated drawing', 'assets/index-Dg3f83Ld.js': 'bundle', 'assets/rook-portrait.webp': 'named',
+      'cache-manifests/echo.json': JSON.stringify({ revisions: { [asset]: digest }, bundled: ['/assets/index-Dg3f83Ld.js'] }),
+    }, async origin => {
+      for (const [path, policy] of [
+        [asset, 'no-cache'],
+        ['/assets/rook-portrait.webp', 'no-cache'],
+        [asset + '?v=old', 'no-cache'],
+        [asset + '?v=' + '0'.repeat(64), 'no-cache'],
+        [asset + '?v=' + digest, 'public, max-age=31536000, immutable'],
+        ['/assets/index-Dg3f83Ld.js', 'public, max-age=31536000, immutable'],
+      ]) {
+        const response = await fetch(origin + path)
+        expect(response.status).toBe(200)
+        expect(response.headers.get('cache-control')).toBe(policy)
+      }
     })
   })
 
