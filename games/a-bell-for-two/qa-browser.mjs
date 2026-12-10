@@ -14,6 +14,7 @@ import {ledgerPages} from './ledger.js';
 const root = dirname(fileURLToPath(import.meta.url));
 const supplied = process.argv[2] || join(root, '.qa/portable/A Bell for Two.html');
 const hosted = /^https?:\/\//.test(supplied);
+const catalogue = process.argv[3];
 const html = hosted ? await (async () => {
   const response = await fetch(supplied);
   assert.equal(response.status, 200);
@@ -134,7 +135,16 @@ async function campaign(lang, ledger, ally, ending, viewport) {
     await page.screenshot({path:join(artifacts,`${lang}-echo.png`)});
   }
   try {
-    await page.goto(url); await expect(button('new')).toBeVisible();
+    if (catalogue) {
+      await page.goto(catalogue);
+      const title = lang === 'ru' ? /Колокол на двоих|A Bell for Two/ : /A Bell for Two|Колокол на двоих/;
+      const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });
+      await expect(card).toBeVisible();
+      await expect.poll(() => card.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+      await card.getByRole('link', { name: /Играть|Play/ }).click();
+      await expect(page).toHaveURL(url);
+    } else await page.goto(url);
+    await expect(button('new')).toBeVisible();
     if (!hosted) {
       await context.setOffline(true);
       assert.equal(await page.evaluate(()=>navigator.onLine),false);
