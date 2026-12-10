@@ -1,0 +1,68 @@
+name: Public chess room acceptance
+
+on:
+  push:
+    branches: [codex/chess-public-acceptance]
+    paths: ['.github/workflows/chess-public-acceptance.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-chess-room-acceptance
+  cancel-in-progress: false
+
+jobs:
+  public-rooms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VARIANT_E2E_BASE_URL: https://chess.iva-games.pro
+      VEIL_E2E_URL: https://chess.iva-games.pro
+      SYNCHRO_E2E_URL: https://chess.iva-games.pro
+      PARADOX_E2E_URL: https://chess.iva-games.pro
+      UMBRA_E2E_URL: https://chess.iva-games.pro
+      ECHO_BROWSER_URL: https://chess.iva-games.pro/echo/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Reach the published portal and chess origin over HTTPS
+        run: |
+          for page in https://iva-games.pro/chess "$VARIANT_E2E_BASE_URL/"; do
+            curl --fail --silent --show-error --connect-timeout 8 --max-time 25 -o /dev/null \
+              -w '%{url_effective} HTTP %{http_code}, TLS %{time_appconnect}s\n' "$page"
+          done
+      - name: Play a host and a clean guest, reconnect and continue every published room
+        shell: bash
+        run: |
+          failures=0
+          public_check() {
+            local game="$1"
+            shift
+            local output="$RUNNER_TEMP/public-chess-$game.log"
+            echo "::group::$game"
+            if "$@" > "$output" 2>&1; then
+              sed -nE '/✓|[0-9]+ passed|independent HTTP clients|remote moves|browser checks passed/p' "$output"
+              echo "$game accepted"
+            else
+              sed -E 's#https?://[^[:space:]"]+#<public URL>#g' "$output" |
+                sed -nE '/✘|Error:|Timeout|Expected:|Received:|[0-9]+ failed|::error/p' | tail -n 25
+              echo "::error::$game public browser test failed"
+              failures=$((failures + 1))
+            fi
+            echo "::endgroup::"
+          }
+          public_check catalogue npm run chess:online:e2e -- --workers=1
+          for game in veil synchro paradox umbra; do
+            public_check "$game" npm run test:e2e --workspace "@chess-2/$game"
+          done
+          public_check echo npm run echo:e2e
+          test "$failures" -eq 0
