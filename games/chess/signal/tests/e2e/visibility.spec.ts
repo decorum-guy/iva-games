@@ -1,6 +1,8 @@
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { CDPSession, Page } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { OrthographicCamera, Vector3 } from 'three'
 import { createGame, legalMoves, square } from '../../src/core'
 import type { GameState } from '../../src/core'
@@ -23,8 +25,33 @@ async function click(page: Page, view: View, cell: string, piece = false) {
   }
 }
 type Mark = { cell: string; accent?: 'cyan' | 'coral'; flagHeight?: number }
+type Clip = { x: number; y: number; width: number; height: number }
+async function compositorFrame(session: CDPSession, clip: Clip) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      captureFrame(session, clip),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Chromium compositor did not return a screenshot')), 7_000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function captureFrame(session: CDPSession, clip: Clip) {
+  const capture = async (scale: number) => Buffer.from((await session.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
+    clip: { ...clip, scale },
+  })).data, 'base64')
+  const png = await capture(1)
+  // A separate debugger session can capture at CSS or native resolution,
+  // including when the page itself emulates a higher devicePixelRatio.
+  const width = png.readUInt32BE(16)
+  return width === clip.width ? png : capture(clip.width / width)
+}
 async function assertMarkers(page: Page, view: View, marks: Mark[], path: string) {
-  const clips: { x: number; y: number; width: number; height: number }[] = []
+  const clips: Clip[] = []
   for (const { cell, flagHeight } of marks) {
     if (view === '2d')
       clips.push((await page.locator(`.board2d [data-square="${cell}"]`).boundingBox())!)
@@ -44,17 +71,34 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
   const right = Math.min(viewport.width, Math.ceil(Math.max(...clips.map(clip => clip.x + clip.width))))
   const bottom = Math.min(viewport.height, Math.ceil(Math.max(...clips.map(clip => clip.y + clip.height))))
   const capture = { x, y, width: right - x, height: bottom - y }
-  let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture }
+  const context = page.context()
+  let compositor = view === '3d' && context.browser()?.browserType().name() === 'chromium'
+    ? await context.newCDPSession(page) : undefined
+  let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture, source: compositor ? 'compositor' : 'page' }
   const started = Date.now()
   try {
+    await mkdir(dirname(path), { recursive: true })
     await expect
       .poll(
         async () => {
           // Decode a single actual screenshot, never marker assets or DOM attributes.
           const capturing = Date.now()
           diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
-          const png = await page.screenshot({ path, scale: 'css', clip: capture })
+          // Read the already-composited WebGL frame. Preparing a page screenshot
+          // can stall a software renderer while synchronising unrelated layout.
+          let png: Buffer | undefined
+          if (compositor) {
+            try {
+              png = await compositorFrame(compositor, capture)
+            } catch (error) {
+              await compositor.detach().catch(() => undefined)
+              compositor = undefined
+              diagnostics = { ...diagnostics, source: 'page', compositorError: String(error) }
+            }
+          }
+          png ??= await page.screenshot({ scale: 'css', clip: capture, timeout: 7_000 })
           const decoding = Date.now()
+          await writeFile(path, png)
           diagnostics = {
             ...diagnostics,
             phase: 'decode',
@@ -62,6 +106,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
             bytes: png.length,
           }
           const frame = screenshotPixels(png)
+          expect([frame.width, frame.height]).toEqual([capture.width, capture.height])
           const colors = {
             ink: [8, 44, 66],
             paper: [255, 253, 241],
@@ -125,6 +170,8 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
       JSON.stringify({ ...diagnostics, totalMs: Date.now() - started }),
     )
     throw error
+  } finally {
+    await compositor?.detach()
   }
 }
 async function ready(page: Page, view: View) {
@@ -162,6 +209,7 @@ for (const view of ['2d', '3d'] as const) {
       (view) => localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false })),
       view,
     )
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
     await page.getByRole('button', { name: 'Обучение', exact: true }).click()
     await ready(page, view)

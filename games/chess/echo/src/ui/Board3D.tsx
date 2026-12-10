@@ -287,9 +287,9 @@ export default function Board3D(props: BoardProps) {
         return
       }
       sources = set
-      host.dataset.ready = 'true'
       host.dataset.sculptures = String(set.size)
       draw()
+      host.dataset.ready = 'true'
     })
     const ray = new T.Raycaster(),
       mouse = new T.Vector2()

@@ -14,7 +14,7 @@ const browser = await chromium.launch({
   args: ['--mute-audio', '--enable-unsafe-swiftshader'],
 })
 const errors = []
-async function open(width = 1220, height = 820, link = url.href) {
+async function open(width = 1220, height = 820, link = url.href, beforeOpen) {
   const context = await browser.newContext({
     viewport: { width, height },
     hasTouch: width < 500,
@@ -23,7 +23,8 @@ async function open(width = 1220, height = 820, link = url.href) {
   const p = await context.newPage()
   p.setDefaultTimeout(7500)
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(link)
+  if (beforeOpen) await beforeOpen(p)
+  await p.goto(link, { waitUntil: beforeOpen ? 'domcontentloaded' : 'load' })
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -112,20 +113,37 @@ try {
     'Wide 3D lesson, real figure and tile picks, echo, worker reply, saved practice and English passed.',
   )
 
-  const phone = await open(390, 844)
+  let releaseModels
+  const modelsPending = new Promise(resolve => { releaseModels = resolve })
+  const phone = await open(390, 844, url.href, page => page.route(
+    requestUrl => requestUrl.pathname.endsWith('.glb'),
+    async route => { await modelsPending; await route.continue() },
+  ))
+  try {
+    await dimensions(phone)
+    await button(phone, 'Обучение').tap()
+    await expect(phone.locator('.flat-grid img')).toHaveCount(32)
+    await square(phone, 'e2').tap()
+    await expect(square(phone, 'e2')).toHaveClass(/selected/)
+    await expect(square(phone, 'e4').locator('.target')).toBeVisible()
+    await expect(phone.locator('.board-stage')).toBeFocused()
+    await shot(phone, 'lesson-phone-models-pending')
+  } finally { releaseModels() }
   await waitForBoard(phone, spatialBoard)
-  await dimensions(phone)
-  await shot(phone, 'home-phone-3d')
-  await button(phone, 'Обучение').click()
-  await click3d(phone, 'e2', true)
+  await expect(phone.locator('.flat-frame')).toBeHidden()
   await shot(phone, 'lesson-phone-3d-target')
   await click3d(phone, 'e4')
   await expect(phone.locator('.instruction')).toContainText('Чёрные ответили')
   await phone.locator('.top').getByRole('button', { name: 'Меню' }).click()
+  await waitForBoard(phone, spatialBoard)
+  await shot(phone, 'home-phone-3d')
   await flat(phone)
   await shot(phone, 'home-phone-2d')
   await button(phone, 'С другом').click()
   await button(phone, 'На одном устройстве').click()
+  // The board remains visible while the new hotseat match commits to IndexedDB.
+  // Wait for the playable instructions before sending its first actual move.
+  await expect(phone.locator('.instruction')).toHaveText('Выберите фигуру, затем клетку.')
   const sequence = ['a2a3', 'a7a6', '@b2b3', 'a7a6', 'f2f3', 'e7e5', '@f2f4', 'e7e5', 'g2g4', 'd8h4']
   for (const [i, s] of sequence.entries()) {
     const m = s.replace('@', '')

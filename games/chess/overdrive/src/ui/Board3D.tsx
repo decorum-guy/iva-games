@@ -265,7 +265,7 @@ function WorkshopLighting() {
 
 export default function Board3D(props:Board3DProps) {
   const [density, setDensity] = useState(1)
-  return <Canvas frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={density} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
+  return <Canvas className="od-volume" frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={density} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
     <BoardSampling onDensity={setDensity}/><WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
     <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
     <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
@@ -275,3 +275,7 @@ export default function Board3D(props:Board3DProps) {
 
 // Promotion may need a model absent from a teaching position. Load its resource before the contact frame.
 for(const type of PIECE_TYPES)useGLTF.preload(chessArtUrl(`/assets/overdrive/models/${type}.glb`))
+
+export function clearPieceModels() {
+  for (const type of PIECE_TYPES) useGLTF.clear(chessArtUrl(`/assets/overdrive/models/${type}.glb`))
+}

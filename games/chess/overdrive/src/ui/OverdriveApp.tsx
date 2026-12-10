@@ -40,10 +40,11 @@ function PlayerRail({state,side,language,name,connected,thinking,tools}:{state:G
     <div className="od-rail-tools"><Capacitors energy={state.energy[side]} language={language} bank={state.rulesVersion === 'overdrive-v1' ? 5 : 3}/>{tools}</div>
   </div>
 }
-class SceneBoundary extends Component<{children:ReactNode;fallback:ReactNode},{failed:boolean}> {
+class SceneBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}> {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
-  render(){return this.state.failed?this.props.fallback:this.props.children}
+  componentDidCatch(){this.props.onFailure()}
+  render(){return this.state.failed?null:this.props.children}
 }
 function commandLabel(action:Action,state:GameState,language:Language) {
   const piece=state.pieces.find(p=>p.id===action.pieceId), target=state.pieces.find(p=>p.id===action.targetId)
@@ -79,10 +80,12 @@ export function OverdriveApp() {
   const lockedRef=useRef(false)
   const motionId=useRef(0)
   const arenaReady=useRef(false)
+  const [arenaVisible,setArenaVisible]=useState(false)
   const finale=useRef<FallPlayback|null>(null)
   const lastMate=useRef<string|null>(null)
   const onArenaMounted=useCallback((ready:boolean)=>{
     arenaReady.current=ready
+    setArenaVisible(ready)
     if(!ready&&finale.current)finale.current.settled=true
   },[])
   const motionTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -335,7 +338,10 @@ export function OverdriveApp() {
   }),[recentEvents])
   const boardProps={inputDisabled:mode==='online'&&!inputAllowed,state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
   useChessCameraOpening(panel === 'setup')
-  const focusableBoard=<Board2D {...boardProps} language={language}/>
+  function recoverBoard() {
+    void import('./Board3D').then(module => module.clearPieceModels(), () => {})
+    setSettings(current => ({ ...current, view: '2d' }))
+  }
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}
     onLanguage={()=>setSettings({...settings,lang:language==='ru'?'en':'ru'})}
@@ -349,9 +355,16 @@ export function OverdriveApp() {
     <section className="od-game-layout">
       <div className="od-arena-column">
         <PlayerRail state={state} side={flipped?'white':'black'} language={language} name={owner(flipped?'white':'black')} connected={mode==='online'?room?.players[flipped?'white':'black']?.connected:undefined} thinking={thinking&&state.side===(flipped?'white':'black')}/>
-        <div aria-disabled={mode==='online'&&!inputAllowed||undefined} className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}>
-          {settings.view==='3d'?<SceneBoundary fallback={focusableBoard}><Suspense fallback={focusableBoard}><Board3D {...boardProps} playback={finale.current} onArenaMounted={onArenaMounted}/></Suspense></SceneBoundary>:focusableBoard}
-          {settings.view==='3d'&&<Board2D {...boardProps} language={language} accessibleOnly/>}
+        <div aria-disabled={mode==='online'&&!inputAllowed||undefined} className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}
+          data-army={settings.view==='3d'&&arenaVisible?'ready':undefined}>
+          {settings.view==='3d' && (
+            <SceneBoundary onFailure={recoverBoard}>
+              <Suspense fallback={null}>
+                <Board3D {...boardProps} playback={finale.current} onArenaMounted={onArenaMounted}/>
+              </Suspense>
+            </SceneBoundary>
+          )}
+          <Board2D {...boardProps} language={language} accessibleOnly={settings.view==='3d'&&arenaVisible}/>
         </div>
         <PlayerRail state={state} side={flipped?'black':'white'} language={language} name={owner(flipped?'black':'white')} connected={mode==='online'?room?.players[flipped?'black':'white']?.connected:undefined} thinking={thinking&&state.side===(flipped?'black':'white')}
           tools={<div className="od-board-tools">{settings.view === '3d' && <ChessCameraControl ru={language === 'ru'} />}<button onClick={()=>setFlipped(!flipped)} aria-label={tr(language,'Перевернуть доску','Flip board')}><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 15a8 8 0 0 1-14 3l-2-3m0 6v-6h6"/></svg></button><button onClick={()=>setSettings({...settings,view:settings.view==='3d'?'2d':'3d'})}>{settings.view==='3d'?'2D':'3D'}</button></div>}/>
