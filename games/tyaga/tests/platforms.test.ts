@@ -9,6 +9,28 @@ function place(w:TyagaWorld,id:string,p:{x:number;y:number;z:number}){const b=w.
 function moveLoadedTruck(w:TyagaWorld,p:{x:number;y:number;z:number}){
  const delta=sub(p,w.body('truck').translation());for(const id of ['truck','equipment-crate','cargo-1','cargo-2','cargo-3']){const b=w.body(id);b.setTranslation(add(b.translation(),delta),true);b.setLinvel(V(),true);b.setAngvel(V(),true);}w.state.truck.grips=[];
 }
+it('keeps the free assembly pontoon reachable through a full 90-second tide',async()=>{
+ const w=await TyagaWorld.create({matchId:'ferry-berth-tide',mapId:'quarry',participants:crew.slice(0,2)});
+ try{
+  const right=w.body('pontoon-right'),start={...right.translation()},samples=[];
+  const floor=w.ground(V(65,-4,64),4);
+  expect(floor?.bodyId).toBe('surface:ferry-basin-floor');
+  expect(floor?.point.y).toBeCloseTo(-6,4);
+  for(let i=0;i<5400;i++){
+   w.step();
+   if((i+1)%300)continue;
+   const p=right.translation();
+   samples.push([p.y,p.z]);
+   expect(Math.abs(p.x-43)).toBeLessThan(.2);
+   expect(p.z).toBeGreaterThan(66.2);
+   expect(p.z).toBeLessThan(66.55);
+   expect(Math.abs(p.y-(w.waterLevel()!+.2833))).toBeLessThan(.12);
+  }
+  expect(Math.max(...samples.map(([y])=>y))-Math.min(...samples.map(([y])=>y))).toBeGreaterThan(.4);
+  expect(Object.values(w.state.links).some(link=>link.kind==='ferry-lock')).toBe(false);
+  evidence('loose-ferry-pontoon-tide',{start,samples,bedHeight:floor!.point.y,seconds:90});
+ }finally{w.dispose();}
+});
 it('P11/P12 real second-map truck and six capsules float and produce lateral heel',async()=>{
  const w=await TyagaWorld.create({matchId:'ferry-physical-fixture',mapId:'quarry',mode:'practice',participants:crew});try{
   const ferry=w.state.machinery.ferry!;

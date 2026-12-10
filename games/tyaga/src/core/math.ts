@@ -1,4 +1,4 @@
-import type { Quat, Vec3 } from './types';
+import type { MapZone, Quat, Vec3 } from './types';
 export const V = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 export const Q = (): Quat => ({ x: 0, y: 0, z: 0, w: 1 });
 export const add = (a: Vec3, b: Vec3): Vec3 => V(a.x + b.x, a.y + b.y, a.z + b.z);
@@ -28,3 +28,11 @@ export const yaw = (q: Quat): number => Math.atan2(2 * (q.w * q.y - q.x * q.z), 
 export const angleDifference = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const localPoint = (position: Vec3, rotation: Quat, world: Vec3): Vec3 => rotate(conjugate(rotation), sub(world, position));
 export const worldPoint = (position: Vec3, rotation: Quat, local: Vec3): Vec3 => add(position, rotate(rotation, local));
+
+export function bodyInZone(zone:MapZone,position:Vec3,rotation:Quat,size:Vec3):boolean {
+  for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){
+    const corner=worldPoint(position,rotation,V(x*size.x/2,y*size.y/2,z*size.z/2));
+    if(Math.abs(corner.x-zone.position.x)>zone.size.x/2||Math.abs(corner.z-zone.position.z)>zone.size.z/2||corner.y<zone.position.y-.2||corner.y>zone.position.y+zone.size.y)return false;
+  }
+  return true;
+}

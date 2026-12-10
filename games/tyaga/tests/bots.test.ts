@@ -1,8 +1,43 @@
 import { expect, it } from 'vitest';
 import { TyagaWorld } from '../src/server-world/world';
 import { NEUTRAL_INPUT } from '../src/core/config';
-import { V, distance } from '../src/core/math';
+import { V, add, distance } from '../src/core/math';
 import { evidence } from './evidence';
+it('waits inside the parked camp with six crew members and reports the three-second readiness delay',async()=>{
+ const participants=Array.from({length:6},(_,seatIndex)=>({
+  participantId:`crew-${seatIndex}`,displayName:`Crew ${seatIndex}`,seatIndex,bot:seatIndex>0&&seatIndex<5,
+ }));
+ const w=await TyagaWorld.create({matchId:'six-in-camp',mapId:'valley',participants});
+ try{
+  for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate']){
+   const body=w.body(id);
+   body.setTranslation(add(body.translation(),V(63.44,0,.15)),true);
+   body.setLinvel(V(),true);
+   body.setAngvel(V(),true);
+  }
+  const places=[[78.2,33.41],[72.95,34.75],[71.7,30.9],[72.36,34.85],[71.63,30.3],[70.23,33.87]];
+  for(const [seat,[x,z]] of places.entries()){
+   const body=w.body(`person:crew-${seat}`);
+   body.setTranslation(V(x,.88,z),true);
+   body.setLinvel(V(),true);
+  }
+  let firstReady=0,waitingShown=false;
+  for(let n=0;n<360;n++){
+   w.step();
+   const status=w.view('crew-0').checkpoint;
+   if(!status.ready&&status.reason.en==='Stay still for three seconds')waitingShown=true;
+   if(status.ready&&!firstReady)firstReady=w.state.tick;
+   if(firstReady)expect(status.ready).toBe(true);
+  }
+  expect(waitingShown).toBe(true);
+  expect(firstReady).toBeGreaterThanOrEqual(180);
+  expect(w.state.events.some(e=>e.type==='jump')).toBe(false);
+  expect(w.action('crew-0',{type:'checkpoint',checkpointId:'valley-cp1'}).result.ok).toBe(true);
+  expect(w.action('crew-5',{type:'vote',yes:true}).result.ok).toBe(true);
+  expect(w.state.checkpointId).toBe('valley-cp1');
+  evidence('six-person-parked-camp',{firstReady,grounded:Object.values(w.state.characters).map(c=>c.grounded),checkpointId:w.state.checkpointId});
+ }finally{w.dispose();}
+});
 it('a helper reaches the real free deck handle and cooperates through normal commands',async()=>{
  const w=await TyagaWorld.create({matchId:'bot-carry',mapId:'tutorial',participants:[{participantId:'human',displayName:'Human',seatIndex:0,bot:false},{participantId:'helper',displayName:'Helper',seatIndex:1,bot:true}]});
  try{

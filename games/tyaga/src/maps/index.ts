@@ -145,6 +145,16 @@ function quarry(): TyagaMap {
   b.pad('ferry-near-dock',[34.6,-2.8,64],6.2,8,'wood');
   b.pad('ferry-near-dock-ramp-wing',[38.1,-2.8,62.75],.8,5.5,'wood');
   b.pad('ferry-near-dock-outer-wing',[38.1,-2.8,67.55],.8,.9,'wood');
+  // The cut has a real floor and banks at the boundary of the tidal volume.
+  // Both piers stay open at their designated approaches and propeller well.
+  b.box('ferry-basin-floor',V(62,-6,64),V(49,.6,17),'wet-stone','rock');
+  for(const z of [55.8,72.2])b.box(`ferry-basin-bank-${z}`,V(62,-2.55,z),V(48.8,3.8,.4),'wet-stone','rock');
+  for(const x of [37.8,86.2])for(const z of [58,70]){
+    b.box(`ferry-basin-end-${x}-${z}`,V(x,-2.55,z),V(.4,3.8,4),'wet-stone','rock');
+  }
+  // The unlatched pontoon can be pulled inward from its 0.7 m offset.
+  // Two timber fenders catch it when the current pushes outward at the berth.
+  for(const x of [40.9,45.1])b.box(`ferry-berth-fender-${x}`,V(x,-2.23,67.01),V(.3,3.85,.3),'wood','frame');
   b.road('ferry-far-approach',[[84,-2.8,64],[90,0,48]],8,'wet-stone'); b.pad('ferry-far-dock',[86,-2.8,64],4,8,'wood');
   const junction=b.surfaces.findIndex(s=>s.id==='ferry-far-approach-surface-1');
   b.surfaces[junction]=gradedRoad('ferry-far-approach-surface-1',V(84,-2.8,64),V(90,0,48),8,-21,(x,z,t)=>{
@@ -190,7 +200,7 @@ function quarry(): TyagaMap {
   b.road('shelf-foot',[[119,0,44],[124,1.6,44],[140,4.1,44],[148,4,44]],1.2,'stone','walk');
   b.pad('equipment-niche',[82,1,20],5,5,'stone'); b.road('equipment-foot',[[75,1,24],[82,1,20]],1.2,'stone','walk');
   const graph=b.connectGraphs();
-  return {id:'quarry',version:'quarry@5',name:{ru:'Затопленный карьер',en:'Flooded Quarry'},subtitle:{ru:'Мачта, мокрый камень и свой паром.',en:'A long mast, wet rock and your own ferry.'},bounds:V(224,40,96),abyssY:-18,start:V(12,0,48),surfaces:b.surfaces,anchors:b.anchors,
+  return {id:'quarry',version:'quarry@6',name:{ru:'Затопленный карьер',en:'Flooded Quarry'},subtitle:{ru:'Мачта, мокрый камень и свой паром.',en:'A long mast, wet rock and your own ferry.'},bounds:V(224,40,96),abyssY:-18,start:V(12,0,48),surfaces:b.surfaces,anchors:b.anchors,
     waterVolumes:[{id:'low-water',min:V(44,-4,40),max:V(76,-3.2,54),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)},{id:'ferry-basin',min:V(38,-6,56),max:V(86,-3.2,72),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)},{id:'ferry-service-well',min:V(37.7,-6,65.5),max:V(38,-3.2,67.1),baseLevel:-3.2,amplitude:.25,period:90,flow:V(0,0,250)}],
     checkpoints:[zone('quarry-cp1',[100,0,48],'Верхняя стоянка','Upper camp'),zone('quarry-cp2',[162,4,48],'Каменная стоянка','Stone camp')],finish:zone('quarry-finish',[210,4,48],'Станция «Карьер»','Quarry station',16,14),roadGraph:graph,footGraph:graph,
     cargo:['mast','generator','pump'],tools:{deck:3,beam:6,winch:1,anchor:6,strap:12,jack:2,repair:8},windProfile:null,

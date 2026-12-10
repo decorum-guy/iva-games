@@ -1,12 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
 import { BODY, CONTENT_VERSION, DT, FRICTION, NEUTRAL_INPUT, PHYSICS, RULES_VERSION, normalizeInput } from '../core/config';
-import { add, angleDifference, clamp, conjugate, cross, distance, dot, length, localPoint, mix, mul, norm, Q, quatAxis, quatMul, rotate, sub, V, worldPoint, yaw, yawQuat } from '../core/math';
+import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, length, localPoint, mix, mul, norm, Q, quatAxis, quatMul, rotate, sub, V, worldPoint, yaw, yawQuat } from '../core/math';
 import type { ActionResult, ControllerState, EntityView, MapZone, MaterialId, Quat, SocketView, TyagaInput, TyagaMap, TyagaView, Vec3, WorldOptions } from '../core/types';
 import { getMap, validateMap } from '../maps';
 import { socketsFor } from './objects';
 import type { BodyOptions, EntityRecord, GameState, LinkRecord, SavedWorld } from './state';
-import { performAction, finishOperation, interactionsFor, zoneConditions } from './actions';
+import { performAction, finishOperation, interactionsFor, zoneConditions, zoneReadiness } from './actions';
 import { chooseBotAction } from '../bots';
 import { advanceTutorial, tutorialView } from '../tutorial';
 import { bridgeMountParts, deckParts, HOOK_JAW, HOOK_ROPE_EYE, hookShape, rockRingParts } from './compound';
@@ -855,9 +855,10 @@ export class TyagaWorld {
   }
   updateZones():void{for(const zone of [...this.map.checkpoints,this.map.finish]){const valid=zoneConditions(this,zone).ok;this.state.zoneReadySeconds[zone.id]=valid?(this.state.zoneReadySeconds[zone.id]??0)+DT:0;}}
   zoneContains(zone:MapZone,id:string):boolean{
-    const e=this.state.entities[id];if(!e?.active)return false;const b=this.body(id);const p=b.translation(),q=b.rotation();
-    for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){const corner=worldPoint(p,q,V(x*e.size.x/2,y*e.size.y/2,z*e.size.z/2));if(Math.abs(corner.x-zone.position.x)>zone.size.x/2||Math.abs(corner.z-zone.position.z)>zone.size.z/2||corner.y<zone.position.y-.2||corner.y>zone.position.y+zone.size.y)return false;}
-    return true;
+    const record=this.state.entities[id];
+    if(!record?.active)return false;
+    const body=this.body(id);
+    return bodyInZone(zone,body.translation(),body.rotation(),record.size);
   }
   afterRewind(meta:{attempt:number;elapsedSeconds:number}):void{this.state.rewinds=meta.attempt;this.state.elapsedSeconds=meta.elapsedSeconds;this.state.phase='running';this.state.vote=null;for(const id of Object.keys(this.state.operations))this.cancelOperation(id);this.inputs={};for(const c of Object.values(this.state.characters)){c.holding=null;c.task=c.controller.kind==='bot'?{kind:'follow',status:'following',failures:0,failedAt:0}:null;}this.state.truck.brake=true;this.emit('rewound');if(this.map.id==='tutorial'&&this.state.tutorial.step===7&&this.state.tutorial.checkpointDone){this.state.tutorial.completed=true;this.state.tutorial.step=8;}}
   entityView(e:EntityRecord):EntityView{
@@ -876,7 +877,7 @@ export class TyagaWorld {
   view(participantId:string):TyagaView{
     if(!this.state.characters[participantId])throw new Error('NOT_A_PARTICIPANT');
     const checkpoint=this.map.checkpoints.find(z=>this.zoneContains(z,'truck'))??this.map.checkpoints.find(z=>z.id!==this.state.checkpointId)??this.map.checkpoints.at(-1)!;
-    const checkpointCondition=zoneConditions(this,checkpoint);const finishCondition=zoneConditions(this,this.map.finish);const wind=this.wind();
+    const checkpointCondition=zoneReadiness(this,checkpoint);const finishCondition=zoneReadiness(this,this.map.finish);const wind=this.wind();
     const entities=Object.values(this.state.entities).filter(e=>e.active&&e.kind!=='rope-segment').map(e=>this.entityView(e));
     const truck=this.body('truck');
     const carried=this.carriedBodyIds();const load=this.cargoMass()-(carried.has('equipment-crate')?50:0)+(truck.mass()-1000);
@@ -888,7 +889,7 @@ export class TyagaWorld {
       connections:Object.values(this.state.links).map(l=>({id:l.id,kind:l.kind,fromId:l.fromId,fromSocket:l.fromSocket,toId:l.toId,toSocket:l.toSocket,...(l.itemId?{itemId:l.itemId}:{}),...(l.hookId?{hookId:l.hookId}:{}),...(l.detached?{detached:true}:{}),points:l.kind==='rope'&&l.segments?[l.broken&&l.collarId?{...this.body(l.collarId).translation()}:this.socket(l.fromId,l.fromSocket)?.world??V(),...l.segments.filter(s=>this.state.entities[s.id]?.active).map(s=>({...this.body(s.id).translation()})),l.hookId?{...this.body(l.hookId).translation()}:this.socket(l.toId,l.toSocket)?.world??V()]:[this.socket(l.fromId,l.fromSocket)?.world??V(),this.socket(l.toId,l.toSocket)?.world??V()],length:l.length,tension:l.tension,limit:l.limit,broken:l.broken})),
       inventory:Object.values(this.state.inventory).map(i=>({...i})),operations:Object.values(this.state.operations).map(o=>({participantId:o.participantId,type:o.action.type,targetId:o.targetId,progress:clamp(1-o.remaining/o.duration,0,1),duration:o.duration})),interactions:interactionsFor(this,participantId),events:this.state.events.map(e=>({...e})),
       truck:{integrity:this.state.entities.truck.integrity??0,speed:dot(truck.linvel(),rotate(truck.rotation(),V(1,0,0))),load,capacity:2100,brake:this.state.truck.brake,brakeHolder:this.state.truck.brakeHolder,driver:this.state.truck.driver,wheels:this.state.truck.wheels.map(w=>({...w}))},machinery,weather:{waterLevel:this.waterLevel(),wind:wind.force,gust:wind.gust,warning:wind.warning},
-      checkpoint:{id:this.state.checkpointId,ready:checkpointCondition.ok&&(this.state.zoneReadySeconds[checkpoint.id]??0)>=3,reason:checkpointCondition.message,nextId:checkpoint.id,leftBehind:Object.values(this.state.entities).filter(e=>e.active&&!e.fixed&&!e.required&&e.kind!=='character'&&e.kind!=='rope-segment'&&!this.zoneContains(checkpoint,e.id)).length},finishReady:this.map.id!=='tutorial'&&finishCondition.ok&&(this.state.zoneReadySeconds[this.map.finish.id]??0)>=3,finishReason:finishCondition.message,
+      checkpoint:{id:this.state.checkpointId,ready:checkpointCondition.ok,reason:checkpointCondition.message,nextId:checkpoint.id,leftBehind:Object.values(this.state.entities).filter(e=>e.active&&!e.fixed&&!e.required&&e.kind!=='character'&&e.kind!=='rope-segment'&&!this.zoneContains(checkpoint,e.id)).length},finishReady:this.map.id!=='tutorial'&&finishCondition.ok,finishReason:finishCondition.message,
       vote:this.state.vote?{kind:this.state.vote.kind,initiator:this.state.vote.initiator,checkpointId:this.state.vote.checkpointId,voters:[...this.state.vote.voters],yes:[...this.state.vote.yes],remainingSeconds:this.state.vote.remaining}:null,outcome:this.state.outcome,tutorial:this.map.id==='tutorial'?tutorialView(this):null,map:this.map};
   }
 }

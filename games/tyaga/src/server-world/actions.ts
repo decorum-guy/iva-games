@@ -279,9 +279,9 @@ export function performAction(w:TyagaWorld,pid:string,value:unknown):ActionResul
         if(c.controller.kind!=='human'||!c.controller.connected)fail('NOT_HUMAN');if(state.voteCooldown>0)fail('VOTE_COOLDOWN');
         let checkpointId:string|undefined;
         if(a.type==='checkpoint'){
-          const zone=a.checkpointId?w.map.checkpoints.find(z=>z.id===a.checkpointId):w.map.checkpoints.find(z=>w.zoneContains(z,'truck'));if(!zone)fail('BRING_TRUCK');const ready=zoneConditions(w,zone);if(!ready.ok)fail(ready.code);if((state.zoneReadySeconds[zone.id]??0)<3)fail('WAIT_STILL');checkpointId=zone.id;
+          const zone=a.checkpointId?w.map.checkpoints.find(z=>z.id===a.checkpointId):w.map.checkpoints.find(z=>w.zoneContains(z,'truck'));if(!zone)fail('BRING_TRUCK');const ready=zoneReadiness(w,zone);if(!ready.ok)fail(ready.code);checkpointId=zone.id;
         }else if(a.type==='finish'){
-          if(w.map.id==='tutorial')fail('TRAINING_ONLY');const ready=zoneConditions(w,w.map.finish);if(!ready.ok)fail(ready.code);if((state.zoneReadySeconds[w.map.finish.id]??0)<3)fail('WAIT_STILL');
+          if(w.map.id==='tutorial')fail('TRAINING_ONLY');const ready=zoneReadiness(w,w.map.finish);if(!ready.ok)fail(ready.code);
         }else checkpointId=state.checkpointId;
         const voters=Object.values(state.characters).filter(x=>x.controller.kind==='human'&&x.controller.connected).map(x=>x.participant.participantId);
         state.vote={kind:a.type==='checkpoint'?'checkpoint':a.type==='finish'?'finish':'rewind',initiator:pid,checkpointId,voters,yes:[pid],remaining:30,controllerFingerprint:w.controllerFingerprint()};state.phase='voting';for(const id of Object.keys(state.characters))w.inputs[id]={moveX:0,moveZ:0,run:false,throttle:0,steer:0,brake:true,tool:0};w.emit('vote',undefined,pid);return completeVote(w);
@@ -332,6 +332,12 @@ export function zoneConditions(w:TyagaWorld,zone:MapZone):{ok:boolean;code:strin
     }};
   }
   return result('OK');
+}
+
+export function zoneReadiness(w:TyagaWorld,zone:MapZone){
+  const condition=zoneConditions(w,zone);
+  if(condition.ok&&(w.state.zoneReadySeconds[zone.id]??0)<3)return {ok:false,code:'WAIT_STILL',message:MESSAGES.WAIT_STILL};
+  return condition;
 }
 
 export function finishOperation(w:TyagaWorld,pid:string,operation:OperationRecord):void{

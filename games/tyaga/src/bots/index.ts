@@ -1,7 +1,7 @@
 import { footWaypoint } from './navigation';
 import type { NavigationMemory } from './navigation';
 import { NEUTRAL_INPUT } from '../core/config';
-import { add, angleDifference, clamp, conjugate, cross, distance, dot, localPoint, mul, norm, rotate, sub, V, yaw } from '../core/math';
+import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, localPoint, mul, norm, rotate, sub, V, yaw } from '../core/math';
 import type { EntityView, Quat, Surface, TyagaAction, TyagaInput, TyagaView, Vec3 } from '../core/types';
 
 export interface BotMemory extends NavigationMemory { nextActionAt:number;lastPosition:Vec3;stuckFor:number;lastJumpAt:number; input?:TyagaInput;carryOffset?:Vec3;carryObject?:string;carryWith?:string;carryHeightDifference?:number }
@@ -192,8 +192,18 @@ export function chooseBotAction(view:TyagaView,memory:BotMemory,now:number):BotD
   // Autonomous helper follows from the ground. It neither claims a steering
   // wheel unasked nor approves a checkpoint on behalf of a human.
   if(me.controlling||me.holding)return act({type:'release'});
+  const humans=view.participants.filter(p=>p.controller==='human'&&p.connected);
+  if(view.truck.brake&&!view.truck.driver&&humans.length){
+    const camp=[...view.map.checkpoints,view.map.finish].find(zone=>bodyInZone(zone,truck.position,truck.rotation,truck.size));
+    if(camp){
+      const inside=(body:EntityView|undefined)=>body&&bodyInZone(camp,body.position,body.rotation,body.size);
+      // A grounded crew must remain assembled for three seconds. Once the
+      // humans park here, an available helper already inside can wait in place.
+      if(inside(actor)&&humans.every(human=>inside(view.entities.find(e=>e.id===human.entityId))))return output;
+    }
+  }
   let goal=add(truck.position,rotate(truck.rotation,V(-2.8+Math.floor(me.seatIndex/2)*1.8,0,me.seatIndex%2?1.7:-1.7)));
-  const humans=view.participants.filter(p=>p.controller==='human'&&p.connected);const leader=humans.length===1?view.entities.find(e=>e.id===humans[0].entityId):undefined;
+  const leader=humans.length===1?view.entities.find(e=>e.id===humans[0].entityId):undefined;
   if(leader&&distance(leader.position,truck.position)>10)goal=add(leader.position,V(-1.5,0,me.seatIndex%2?1:-1));
   return walk(goal,.65);
 }
