@@ -18,3 +18,14 @@
 .synchro .sync-ruler button[aria-current=step] { background:var(--ct-signal); color:#211d1c; }
 .synchro .sync-report { padding:6px 9px; border-left:3px solid #ff9879; color:#ffe4d5; margin-block:6px; font-size:.84rem; }
 .synchro .sync-curtain { display:grid; place-items:center; background:repeating-linear-gradient(115deg,#231e20 0 17px,#403431 18px 19px); }
+
+@media (max-width:740px) and (orientation:portrait) {
+  .synchro .ct-panel { box-shadow:none; border-top:2px solid #bd9566; padding-inline:8px; }
+  .synchro .sync-ruler { gap:3px; margin-block:7px; }
+  .synchro .sync-ruler button { min-height:42px; }
+  .synchro .sync-report { padding:5px 8px; }
+  .synchro .sync-tracks { margin:6px 0; }
+}
+.synchro .ct-panel button.ct-primary { background:#eeba69; color:#261b17; border-color:#efc380; }
+.synchro .ct-panel button.ct-primary:hover:not(:disabled) { background:#f6cb83; }
+.synchro .sync-ruler button[aria-current=step] { background:#eeba69; color:#261b17; }

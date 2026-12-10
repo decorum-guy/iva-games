@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { name, opposite, sign } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
-import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
+import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, TableIcon, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
 import type { L10n, Page } from '@iva-games/chess-table/controls'
 import { invite, read, write, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
@@ -188,11 +188,11 @@ export function App() {
     <h1>{t('Сыграйте одновременно', 'Move at the same time')}</h1>
     <p>{t('Запечатайте приказ. Вскройте оба маршрута и перехватите чужой ход.', 'Seal an order. Reveal both routes and intercept your opponent.')}</p>
     <div className="ct-menu">
-      {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); navigate(resume) }}>{t('Продолжить', 'Continue')}</button>}
-      <button className={resume ? '' : 'ct-primary'} onClick={() => navigate('new')}>{t('Новая партия', 'New game')}</button>
-      <button onClick={() => { unlockSound(pref.sound); setLesson(lessonStart(0)); setExercise(0); setLessonDone(false); setFlip(false); navigate('lesson') }}>{t('Обучение', 'Tutorial')}</button>
-      <button onClick={() => navigate('friend')}>{t('С другом', 'With a friend')}</button>
-      <button onClick={() => navigate('settings')}>{t('Настройки', 'Settings')}</button>
+      {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); navigate(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
+      <button className={resume ? '' : 'ct-primary'} onClick={() => navigate('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
+      <button onClick={() => { unlockSound(pref.sound); setLesson(lessonStart(0)); setExercise(0); setLessonDone(false); setFlip(false); navigate('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</button>
+      <button onClick={() => navigate('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
+      <button onClick={() => navigate('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
     </div>
     <button className="ct-text" onClick={() => navigate('help')}>{t('Правила', 'Rules')}</button>
   </>
@@ -297,7 +297,7 @@ export function App() {
   const indicate = draft?.[0].move ?? map.pending?.move
   const marks = tick?.clashes.map(hit => hit.at)
   const bottom = flipped ? 'black' : 'white'
-  return <Table theme={theme}
+  return <Table theme={theme} page={page}
     header={<Header title={t('Синхрон', 'Synchro')} t={t} pref={pref} change={change} menu={playing ? () => { if (page !== 'lesson') setLastPage(page); navigate('menu') } : undefined} />}
     top={<><Player side={opposite(bottom)} title={who(opposite(bottom))} active={active && side !== bottom} />
       {playing && <span className="sync-round">{t('Раунд', 'Round')} {watch?.round.no ?? map.round + Number(!map.end)}</span>}</>}
