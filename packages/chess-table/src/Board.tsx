@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
-import type { BoardArt, Palette } from './theme'
+import type { BoardArt, Palette, SculptureFactory } from './theme'
 
 const Spatial = lazy(() => import('./Board3D'))
 const kinds = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
@@ -10,14 +10,16 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl({ id, palette }: Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+  const id = typeof theme === 'string' ? theme : theme.id
   const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
-  return '/assets/' + id + '/' + (palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
+  return '/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
 }
 export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
+  loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]; danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean

@@ -278,9 +278,8 @@ p {
   height: auto;
 }
 .home-board .three-board {
-  border-radius: 50%;
+  border-radius: 12px;
   overflow: hidden;
-  mask-image: radial-gradient(ellipse, #000 54%, transparent 74%);
 }
 .home-caption {
   display: flex;

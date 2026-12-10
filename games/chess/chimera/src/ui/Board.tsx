@@ -25,7 +25,6 @@ export interface BoardProps {
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
-  preview?: boolean;
   reduced: boolean;
   lang: "ru" | "en";
 }

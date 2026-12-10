@@ -4,7 +4,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { authoredCabinet, authoredPiece, authoredSet, discardFailedAuthoredSet } from './authored'
 import { carvedPiece, getCarvedSet } from './carved'
-import { discardFailedSculptures, loadSculptures } from './sculptures'
+import { discardFailedSculptures, loadSculptures, placeCustomSculpture } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -78,18 +78,19 @@ function texture(props: BoardProps, tile: number) {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-function cornerShape() {
+function cornerShape(outer = .425, inner = .365) {
   const shape = new T.Shape()
-  shape.moveTo(-.425, -.225); shape.lineTo(-.425, -.425); shape.lineTo(-.225, -.425)
-  shape.lineTo(-.225, -.365); shape.lineTo(-.365, -.365); shape.lineTo(-.365, -.225); shape.closePath()
+  shape.moveTo(-outer, -.225); shape.lineTo(-outer, -outer); shape.lineTo(-.225, -outer)
+  shape.lineTo(-.225, -inner); shape.lineTo(-inner, -inner); shape.lineTo(-inner, -.225); shape.closePath()
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
+  const customSculpture = props.loadSculptures ? use(props.loadSculptures()) : undefined
   const art = props.art
-  const source = art ? undefined : props.palette.sculptures
+  const source = art || customSculpture ? undefined : props.palette.sculptures
   const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
-  const carved = art || source ? null : use(getCarvedSet())
+  const carved = art || source || customSculpture ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
   const live = useRef(props)
   const update = useRef<() => void>(() => undefined)
@@ -108,6 +109,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       return
     }
     const colors = live.current.palette
+    const pieceBase = customSculpture || art ? 0 : .012
     let renderer: T.WebGLRenderer
     try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
     catch { live.current.onFail(); return }
@@ -191,12 +193,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const original = originals?.get(key)
       if (original) { models.set(key, original); continue }
       const master = carved?.get(kind)
-      const model = art && authored ? authoredPiece(authored,kind,side > 0,art) :
+      const model = customSculpture ? customSculpture(kind, side > 0, colors) :
+        art && authored ? authoredPiece(authored,kind,side > 0,art) :
         master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
-      models.set(side * kind, model)
+      models.set(key, model)
     }
     if (originals) mount.dataset.sculptures = String(originals.size)
+    const cornerBack = geo(cornerShape(.448, .342))
     const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
     const dotOutline = geo(new T.CircleGeometry(.15, 24))
     const panel = geo(new T.PlaneGeometry(.96, .96))
@@ -218,8 +222,12 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       node.rotation.set(-Math.PI / 2, 0, angle)
       marks.add(node)
     }
-    function brackets(at: number, color: string, height: number) {
-      for (let n = 0; n < 4; n++) paint(at, corner, color, 1, height, n * Math.PI / 2)
+    function brackets(at: number, color: string, height: number, back?: string) {
+      for (let n = 0; n < 4; n++) {
+        const angle = n * Math.PI / 2
+        if (back) paint(at, cornerBack, back, 1, height - .004, angle)
+        paint(at, corner, color, 1, height, angle)
+      }
     }
     function figure(at: number, piece: number, ghost: boolean, half: boolean, shadow = false) {
       const pool = shadow ? under : ghost ? ghosts : place
@@ -234,11 +242,16 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         node.userData = { at, piece, half }
         pool.set(at, node)
       }
-      node.position.copy(world(at, art ? 0 : .012))
-      const ownerFacing = piece > 0 ? 0 : Math.PI
-      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? facing : ownerFacing
-      if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
-      else node.scale.setScalar(ghost ? .69 : .86)
+      const centre = world(at, pieceBase)
+      if (customSculpture) {
+        placeCustomSculpture(node, centre, piece > 0, ghost)
+      } else {
+        node.position.copy(centre)
+        const ownerFacing = piece > 0 ? 0 : Math.PI
+        node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? facing : ownerFacing
+        if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
+        else node.scale.setScalar(ghost ? .69 : .86)
+      }
       return node
     }
     let disposed = false
@@ -289,7 +302,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .042)
+        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
         else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
       }
       for (const [a,b] of p.links ?? []) {
@@ -308,7 +321,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, art ? 0 : .012), to: world(move.to, art ? 0 : .012), wrap: move.wrap ?? 0 }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0 }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
@@ -368,7 +381,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [art, authored, source, originals, carved])
+  }, [customSculpture, art, authored, source, originals, carved])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }
