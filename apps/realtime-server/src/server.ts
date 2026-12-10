@@ -70,6 +70,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
   const admission = (match: StoredMatch, playerId: string, admissionId: string, keyId: string, issuer: TicketClaims['issuer']): TicketClaims => {
     const participant = match.roster.find(p => p.playerId === playerId && p.controller === 'human'); if (!participant) throw new Error('AUTH_REQUIRED');
     const now = Date.now();
+    if (match.phase === 'abandoned' || match.expiresAt <= now) throw new Error('MATCH_UNAVAILABLE');
     return { issuer, audience: 'iva-realtime', keyId, ticketId: newTicketId(), playerId, participantId: participant.participantId,
       matchId: match.matchId, roomId: match.roomId, rosterHash: match.rosterHash, gameId: 'forpost', protocolVersion: 1,
       rulesVersion: match.rulesVersion, contentVersion: match.contentVersion, allowedOrigin: origin, permission: 'control',

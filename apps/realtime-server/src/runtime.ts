@@ -52,7 +52,8 @@ export class RealtimeRuntime {
   readonly leaseOwner = randomUUID();
   readonly rooms = new Map<string, Room>();
   readonly ready: Promise<void>;
-  private readonly workers = new Map<string, WorkerRpc[]>();
+  private readonly currentWorkers: WorkerRpc[];
+  private readonly retainedWorkers = new Set<WorkerRpc>();
   private readonly projections = new WeakMap<Peer, ProjectionStream<WorldView>>();
   private readonly stepTiming = new TimingHistogram();
   private readonly commitTiming = new TimingHistogram();
@@ -96,7 +97,7 @@ export class RealtimeRuntime {
     this.qaTrace = createQaTrace({ buildRevision: options.buildRevision, artifactId: options.artifactId });
     this.store = new WorkerRpc(new URL('store-worker.js', directory), { path: options.databasePath }, this.qaTrace);
     const simulationDirectory = options.artifactDirectory ? retainedWorkerDirectory(options.artifactDirectory, options.artifactId) : directory;
-    this.workers.set(options.artifactId, Array.from({ length: 2 }, () => new WorkerRpc(new URL('simulation-worker.js', simulationDirectory))));
+    this.currentWorkers = Array.from({ length: 2 }, () => new WorkerRpc(new URL('simulation-worker.js', simulationDirectory)));
     this.loopDelay.enable();
     this.ready = this.restore().then(() => {
       this.baselineMemoryBytes = process.memoryUsage().rss;
@@ -105,18 +106,22 @@ export class RealtimeRuntime {
     });
   }
   private worker(artifactId = this.options.artifactId): WorkerRpc {
-    let workers = this.workers.get(artifactId);
-    if (!workers) {
-      if (!this.options.artifactDirectory) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
-      const directory = retainedWorkerDirectory(this.options.artifactDirectory, artifactId);
-      workers = Array.from({ length: 2 }, () => new WorkerRpc(new URL('simulation-worker.js', directory)));
-      this.workers.set(artifactId, workers);
-    }
-    return workers[this.workerIndex++ % workers.length];
+    if (artifactId === this.options.artifactId) return this.currentWorkers[this.workerIndex++ % this.currentWorkers.length];
+    if (!this.options.artifactDirectory) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+    const directory = retainedWorkerDirectory(this.options.artifactDirectory, artifactId);
+    // Admitted archived worlds own their worker only while resident. Returning
+    // through many retained versions must not leave a process pool for each.
+    const worker = new WorkerRpc(new URL('simulation-worker.js', directory));
+    this.retainedWorkers.add(worker); return worker;
+  }
+  private async dropWorld(worker: WorkerRpc, matchId: string): Promise<void> {
+    try { await worker.call('drop', matchId); }
+    finally { if (this.retainedWorkers.delete(worker)) await worker.stop(); }
   }
   private async restore(): Promise<void> {
     this.queuedStarts = await this.store.call<StoredStart[]>('starts');
     const ids = await this.store.call<string[]>('restorableIds');
+    const verifiedArtifacts = new Set<string>();
     for (const id of ids) {
       try {
         let match: StoredMatch | undefined;
@@ -130,8 +135,11 @@ export class RealtimeRuntime {
         }
         if (match.rulesVersion !== 'forpost-0.1' || match.manifest.serializer !== 'forpost-world-1') throw new Error('UNSUPPORTED_SAVED_RUNTIME');
         if (this.options.contentDirectory) retainedClientDirectory(this.options.contentDirectory, match.manifest.client);
-        if (this.options.artifactDirectory) retainedWorkerDirectory(this.options.artifactDirectory, match.manifest.runtime);
-        else if (match.manifest.runtime !== this.options.artifactId) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+        if (!verifiedArtifacts.has(match.manifest.runtime)) {
+          if (this.options.artifactDirectory) retainedWorkerDirectory(this.options.artifactDirectory, match.manifest.runtime);
+          else if (match.manifest.runtime !== this.options.artifactId) throw new Error('UNSUPPORTED_SAVED_RUNTIME');
+          verifiedArtifacts.add(match.manifest.runtime);
+        }
         // Nobody is connected after a process restart. Validate the checkpoint
         // and fence the former owner without reserving a worker for every save.
         await this.store.call('release', this.leaseOwner, match.matchId, match.ownerEpoch);
@@ -263,13 +271,13 @@ export class RealtimeRuntime {
       try {
         const saved = await this.store.call<StoredMatch>('create', match, this.leaseOwner, reservationId);
         if (saved.matchId !== matchId) {
-          await worker.call('drop', matchId);
+          await this.dropWorld(worker, matchId);
           // A second process may have completed the same immutable start. Its
           // lease remains authoritative; never publish this speculative world.
           return saved;
         }
         this.rooms.set(saved.matchId, this.room(saved, worker, result)); return saved;
-      } catch (error) { await worker.call('drop', matchId); throw error; }
+      } catch (error) { await this.dropWorld(worker, matchId); throw error; }
   }
   get(matchId: string): StoredMatch | null { return this.rooms.get(matchId)?.published.match ?? null; }
   async saved(matchId: string): Promise<StoredMatch | null> {
@@ -344,7 +352,13 @@ export class RealtimeRuntime {
       }
       const acquired = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner);
       const worker = this.worker(acquired.manifest.runtime);
-      const result = await worker.call<SimulationResult>('load', acquired.world);
+      let result: SimulationResult;
+      try { result = await worker.call<SimulationResult>('load', acquired.world); }
+      catch (error) {
+        try { await this.dropWorld(worker, id); }
+        finally { await this.store.call('release', this.leaseOwner, id, acquired.ownerEpoch); }
+        throw error;
+      }
       const restored = this.room(acquired, worker, result);
       this.rooms.set(id, restored); this.returnQueue.delete(id);
       await this.locked(restored, () => this.attach(restored, peer));
@@ -409,7 +423,7 @@ export class RealtimeRuntime {
       phase: match.phase, pauseReason: match.pauseReason ?? null, countdownUntil: match.countdownUntil, resumeUntil: match.expiresAt });
   }
   async message(peer: Peer, message: Exclude<ClientMessage, {type: 'authenticate'}>): Promise<void> {
-    const room = this.rooms.get(peer.claims.matchId); if (!room || message.matchId !== room.stored.matchId) throw new Error('MATCH_UNAVAILABLE');
+    const room = this.rooms.get(peer.claims.matchId); if (!room || room.peers.get(peer.id) !== peer || message.matchId !== room.stored.matchId) throw new Error('MATCH_UNAVAILABLE');
     if (room.failed) throw new Error('SERVER_UNAVAILABLE');
     peer.lastSeen = Date.now();
     if (message.epoch !== room.stored.epoch) { this.samples.resyncs++; this.resyncReasons.staleEpoch++; this.full(room, peer); throw new Error('STALE_EPOCH'); }
@@ -420,6 +434,7 @@ export class RealtimeRuntime {
       return;
     }
     await this.locked(room, async () => {
+      if (room.peers.get(peer.id) !== peer) throw new Error('MATCH_UNAVAILABLE');
       if (room.failed) throw new Error('SERVER_UNAVAILABLE');
       const control = room.stored.controls[peer.claims.participantId];
       if (message.controllerGeneration !== control.generation) throw new Error('STALE_CONTROLLER');
@@ -461,7 +476,7 @@ export class RealtimeRuntime {
     if (this.draining || this.closed) return;
     const now = performance.now();
     if (now >= this.nextExpiryAt && !this.expiring) {
-      this.nextExpiryAt = now + 5000; this.expiring = true;
+      this.nextExpiryAt = now + 5000; this.expiring = true; this.pruneReturns();
       void this.store.call('expireSaved', this.leaseOwner).catch(() => { this.samples.storageFailures++; }).finally(() => { this.expiring = false; });
     }
     if (this.queuedStarts.length && now >= this.nextAdmissionAt) {
@@ -514,15 +529,23 @@ export class RealtimeRuntime {
     }
     if (room.stored.expiresAt < now && ['finished', 'abandoned'].includes(room.stored.phase)) {
       for (const peer of room.peers.values()) peer.close(1000, 'MATCH_CLOSED');
-      await room.worker.call('drop', room.stored.matchId); this.rooms.delete(room.stored.matchId); return;
+      await this.dropWorld(room.worker, room.stored.matchId); this.rooms.delete(room.stored.matchId); return;
     }
     if (['paused', 'finished'].includes(room.stored.phase) && !present.length && now - lastSignal >= LIMITS.pauseAfterMs && room.stored.expiresAt >= now) {
-      for (const peer of room.peers.values()) peer.close(1013, 'ROOM_PAUSED');
-      if (!room.peers.size) {
-        await room.worker.call('drop', room.stored.matchId);
-        await this.store.call('release', this.leaseOwner, room.stored.matchId, room.stored.ownerEpoch);
-        this.rooms.delete(room.stored.matchId); return;
+      // An offline TCP client can hold the close handshake for 30 seconds.
+      // Detach its seat now so that handshake cannot reserve simulation capacity.
+      if (room.peers.size) {
+        for (const peer of room.peers.values()) {
+          peer.close(1013, 'ROOM_PAUSED');
+          const control = room.stored.controls[peer.claims.participantId];
+          if (control.connectionId === peer.id) control.connectionId = null;
+        }
+        room.peers.clear();
+        await this.persist(room, { type: 'park' });
       }
+      await this.dropWorld(room.worker, room.stored.matchId);
+      await this.store.call('release', this.leaseOwner, room.stored.matchId, room.stored.ownerEpoch);
+      this.rooms.delete(room.stored.matchId); return;
     }
     for (const peer of room.peers.values()) {
       if (now - peer.lastAdmissionCheck >= 60_000) {
@@ -642,7 +665,7 @@ export class RealtimeRuntime {
           room.stored.expiresAt = Date.now();
           await this.persist(room, { type: 'practiceAbandoned' });
           for (const peer of room.peers.values()) { this.full(room, peer); peer.close(1000, 'MATCH_CLOSED'); }
-          await room.worker.call('drop', matchId); this.rooms.delete(matchId);
+          await this.dropWorld(room.worker, matchId); this.rooms.delete(matchId);
           return true;
         });
         if (abandoned) return;
@@ -685,7 +708,7 @@ export class RealtimeRuntime {
     for (const room of this.rooms.values()) for (const peer of room.peers.values()) peer.close(1012, 'SERVER_UPDATING');
     try { await this.store.call('release', this.leaseOwner); } catch (error) { failures.push(error); }
     try { await this.store.call('close'); } catch (error) { failures.push(error); }
-    await Promise.all([...[...this.workers.values()].flat().map(worker => worker.stop()), this.store.stop()]);
+    await Promise.all([...[...this.currentWorkers, ...this.retainedWorkers].map(worker => worker.stop()), this.store.stop()]);
     this.qaTrace?.close();
     if (failures.length) throw new AggregateError(failures, 'RECOVERY_REQUIRED');
   }

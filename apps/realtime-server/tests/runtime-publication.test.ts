@@ -310,9 +310,10 @@ describe('publication waits for durable writer confirmation', () => {
   it('pauses a silent still-open socket ten seconds after the last signal, without adding a second grace period', async () => {
     const { runtime, matchId } = await fixture(); await vi.advanceTimersByTimeAsync(9990);
     expect(runtime.get(matchId)!.phase).toBe('running');
-    await vi.advanceTimersByTimeAsync(50); const paused = runtime.get(matchId)!;
+    await vi.advanceTimersByTimeAsync(50); const paused = (await runtime.saved(matchId))!;
     expect(paused.phase).toBe('paused'); expect(paused.pauseReason).toBe('NO_HUMANS'); expect(paused.tick).toBeGreaterThan(0);
-    await vi.advanceTimersByTimeAsync(1000); expect(runtime.get(matchId)!.tick).toBe(paused.tick);
+    expect(runtime.rooms.has(matchId)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000); expect((await runtime.saved(matchId))!.tick).toBe(paused.tick);
   });
 
   it('does not let an admission that began before drain unpause the room after the durable drain succeeds', async () => {
