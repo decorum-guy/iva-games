@@ -3,6 +3,7 @@ import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as signal from '@chess-2/signal/core';
+import * as veil from '@chess-2/veil/core';
 import type { VariantAdapter } from './types';
 import { canonical } from './types';
 
@@ -86,5 +87,17 @@ export const variantAdapters: readonly VariantAdapter[] = [
     outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
     view: state => state,
     resign: (state, viewer) => signal.resign(state as signal.GameState, viewer),
+  },
+  {
+    id: 'veil', rulesVersion: 'veil-v1', create: () => veil.create(), valid: veil.valid, rematch: true,
+    turn: state => (state as veil.State).position.turn, finished: state => Boolean((state as veil.State).end),
+    legal: state => veil.actions(veil.view(state as veil.State, (state as veil.State).position.turn)),
+    accepts: (state, command) => equalCommand(veil.actions(veil.view(state as veil.State, (state as veil.State).position.turn)), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => veil.apply(state as veil.State, command as veil.Command, side),
+    view: (state, side) => veil.view(state as veil.State, side),
+    revision: (state, side, revision) => veil.revision(state as veil.State, side, revision),
+    resign: (state, side) => veil.apply(state as veil.State, { kind: 'resign' }, side),
   },
 ];

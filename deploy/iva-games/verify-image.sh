@@ -97,7 +97,7 @@ const base = kind === 'chess' ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:4310
 const registry = JSON.parse(readFileSync('/app/game-registry.json', 'utf8'));
 const chess = registry.games.filter(game => game.chess);
 // Explicit transports: adding a registry entry never implies a legacy cookie API.
-const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal']);
+const bearerGames = new Set(['wildcard', 'chorus', 'chimera', 'signal', 'veil']);
 const marker = '/data/ci-persistence.json';
 const persisted = phase === 'restored' ? JSON.parse(readFileSync(marker, 'utf8')) : null;
 let colossusRoom = null;
@@ -274,6 +274,11 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     assert.equal(value.rulesVersion, entry.chess.health.rulesVersion);
     assert.ok(!('token' in value), 'Routine snapshots must not return credentials');
     assert.ok(!JSON.stringify(value).includes('"tokenHash"'), 'Seat hashes must remain private');
+    if (entry.gameId === 'veil') {
+      assert.equal(value.state.viewer, value.side);
+      assert.ok(value.state.board.some(square => square === null));
+      for (const key of ['intel', 'position', 'logs', 'privateRevisions']) assert.ok(!(key in value.state), 'VEIL leaked ' + key);
+    }
     if (entry.gameId === 'wildcard') {
       assert.equal(value.state.viewer, value.side);
       assert.ok(Array.isArray(value.state.hand));
@@ -296,7 +301,10 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     assert.deepEqual(accepted.ack, { commandId: command.commandId, revision: accepted.revision });
     const other = await snapshot(created.roomId, joined.token); checkView(other);
     assert.equal(other.revision, accepted.revision);
-    if (entry.gameId !== 'wildcard') assert.deepEqual(other.state, accepted.state, 'Both players must agree on public state');
+    if (entry.gameId === 'veil') {
+      assert.equal(other.state.ply, accepted.state.ply);
+      assert.notDeepEqual(other.state.board, accepted.state.board, 'Each seat receives its own observation');
+    } else if (entry.gameId !== 'wildcard') assert.deepEqual(other.state, accepted.state, 'Both players must agree on public state');
     else {
       for (const card of accepted.state.hand) assert.ok(!other.state.hand.some(candidate => candidate.id === card.id), 'The opponent cannot receive the creator’s hand');
       assert.deepEqual(other.state.pieces, accepted.state.pieces);
