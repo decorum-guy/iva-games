@@ -1,5 +1,5 @@
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
-import { Component, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Component, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
@@ -15,7 +15,6 @@ import {
 } from "three";
 import { file, inCheck, kingSquare, rank, squareName, unitName } from "../core";
 import type { Kind, State, Unit } from "../core";
-import { frameBoardCamera } from "./boardCamera";
 import { PieceIcon } from "./PieceIcon";
 export interface BoardProps {
   state: State;
@@ -26,7 +25,6 @@ export interface BoardProps {
   onSelect: (at: number) => void;
   view: "2d" | "3d";
   flipped: boolean;
-  preview?: boolean;
   reduced: boolean;
   lang: "ru" | "en";
 }
@@ -320,15 +318,6 @@ function SculptedUnit({
     </group>
   );
 }
-function CameraFit({ flipped }: Pick<BoardProps, "flipped">) {
-  const { camera, size, invalidate } = useThree();
-  const side = useChessCameraSide();
-  useLayoutEffect(() => {
-    frameBoardCamera(camera, size.width, size.height, flipped, side);
-    invalidate();
-  }, [camera, size, flipped, side, invalidate]);
-  return null;
-}
 function EdgeLabel({
   text,
   position,
@@ -592,7 +581,7 @@ function BoardScene(props: BoardProps & BoardMarks) {
   }
   return (
     <>
-      <CameraFit flipped={props.flipped} />
+      <ChessCameraRig flipped={props.flipped} reduced={props.reduced} />
       <color attach="background" args={["#ccc2d4"]} />
       <ambientLight intensity={1.25} />
       <directionalLight
