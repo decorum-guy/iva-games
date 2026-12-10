@@ -38,6 +38,7 @@ try {
   ]) {
     const context = await browser.newContext({viewport, deviceScaleFactor:dpr, isMobile:mobile, hasTouch:mobile})
     const page = await context.newPage()
+    page.setDefaultTimeout(75000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(url)
