@@ -402,9 +402,14 @@ button.primary:hover:not(:disabled) {
   justify-content: center;
 }
 .wc-board-3d {
+  position: absolute;
+  inset: 0;
   height: 100%;
   width: 100%;
   min-height: 150px;
+}
+.wc-board-3d:not([data-model="sculpted"]) {
+  visibility: hidden;
 }
 .wc-board-3d canvas {
   touch-action: none;
@@ -418,12 +423,6 @@ button.primary:hover:not(:disabled) {
   border-color: #b49a64;
   font-size: 12px;
   z-index: 4;
-}
-.board-loading {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  color: #bbd2bb;
 }
 .wc-board-2d {
   display: grid;
@@ -554,13 +553,17 @@ button.primary:hover:not(:disabled) {
   place-items: center;
 }
 .keyboard-board {
+  display: contents;
+}
+.board-wrap:has(.wc-board-3d[data-model="sculpted"]) > .keyboard-board {
+  display: block;
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.keyboard-board:focus-within {
+.board-wrap:has(.wc-board-3d[data-model="sculpted"]) > .keyboard-board:has(:focus-visible) {
   width: min(100%, 600px);
   height: 100%;
   clip-path: none;
@@ -1411,9 +1414,6 @@ button.primary:hover:not(:disabled) {
   .wc-modal header h2 {
     font-size: 27px;
   }
-  .keyboard-board:focus-within {
-    display: none;
-  }
 }
 @media (max-height: 620px) and (min-width: 601px) {
   .wc-topbar {
@@ -1724,7 +1724,7 @@ button.primary:hover:not(:disabled) {
     height: auto;
     max-height: none;
   }
-  .board-wrap > .wc-board-2d { width: min(100cqw, 100cqh); height: auto; }
+  .board-wrap .wc-board-2d { width: min(100cqw, 100cqh); height: auto; }
   .action-panel {
     min-height: 0;
     max-height: 48dvh;
@@ -1742,7 +1742,7 @@ button.primary:hover:not(:disabled) {
   .opponent-row { grid-area: 1/1/2/3; }
   .table-layout { display: contents; }
   .board-wrap { grid-area: 2/1/4/2; container-type: size; }
-  .board-wrap > .wc-board-2d {
+  .board-wrap .wc-board-2d {
     width: min(100cqw, 100cqh);
     max-width: 100%;
     height: auto;

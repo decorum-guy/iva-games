@@ -46,8 +46,8 @@ test("both players place cards in one persistent public pile", async ({ page }, 
   await review.getByRole("button", { name: "Close / Закрыть" }).click();
 
   await page.getByRole("button", { name: /Криостаз/ }).click();
+  await expect(pile(page)).toHaveAttribute("aria-label", /Метаморфоза, Белые.*1/);
   await cell(page, "e2").click();
-  await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
   await page.getByRole("button", { name: "Показать мою руку", exact: true }).click();
   await expect(pile(page)).toHaveAttribute("aria-label", /Криостаз, Чёрные.*2/);
   await expect(pile(page).locator("[data-card-type]")).toHaveAttribute("data-card-type", "cryo");
