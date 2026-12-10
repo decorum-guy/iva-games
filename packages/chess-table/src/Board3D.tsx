@@ -9,10 +9,11 @@ import type { BoardProps } from './Board'
 const size = 8.84
 const world = (s: number) => new T.Vector3(file(s) - 3.5, .012, 3.5 - rank(s))
 const atNames = 'abcdefgh'
-function texture(props: BoardProps) {
-  const edge = 56, tile = 128
+function texture(props: BoardProps, tile: number) {
+  const edge = tile * 7 / 16
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = tile * 8 + 2 * edge
+  const factor = tile / 256
   const ctx = canvas.getContext('2d')!, dimension = canvas.width, colors = props.palette
   ctx.fillStyle = colors.frame; ctx.fillRect(0, 0, dimension, dimension)
   ctx.strokeStyle = colors.rim; ctx.lineWidth = 2
@@ -22,26 +23,28 @@ function texture(props: BoardProps) {
     const light = (row + col) % 2 === 0, cell = props.cells[at]
     ctx.fillStyle = cell.hidden ? light ? colors.fogLight : colors.fog : light ? colors.light : colors.dark
     ctx.fillRect(x, y, tile, tile)
-    ctx.save()
-    ctx.beginPath(); ctx.rect(x, y, tile, tile); ctx.clip()
-    ctx.lineWidth = 1
-    ctx.strokeStyle = cell.hidden ? '#cce0f02b' : '#f2eee116'
-    for (let step = -tile; step <= tile; step += cell.hidden ? 26 : 84) {
-      ctx.beginPath(); ctx.moveTo(x + step, y + tile); ctx.lineTo(x + step + tile, y); ctx.stroke()
+    if (cell.hidden) {
+      ctx.save()
+      ctx.beginPath(); ctx.rect(x, y, tile, tile); ctx.clip()
+      ctx.lineWidth = 3 * factor
+      ctx.strokeStyle = '#cce0f026'
+      for (let step = -tile; step <= tile; step += 64 * factor) {
+        ctx.beginPath(); ctx.moveTo(x + step, y + tile); ctx.lineTo(x + step + tile, y); ctx.stroke()
+      }
+      ctx.restore()
     }
-    ctx.restore()
     if (cell.tag) {
       ctx.save()
-      ctx.translate(x + (props.flipped ? 15 : tile - 15), y + (props.flipped ? 15 : tile - 15))
+      ctx.translate(x + (props.flipped ? 30 * factor : tile - 30 * factor), y + (props.flipped ? 30 * factor : tile - 30 * factor))
       if (props.flipped) ctx.rotate(Math.PI)
-      ctx.font = 'bold 20px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
+      ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
       ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
       ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
       ctx.restore()
     }
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
-  ctx.font = '500 29px system-ui'
+  ctx.font = '500 ' + 58 * factor + 'px system-ui'
   for (let i = 0; i < 8; i++) {
     const p = edge + tile * (i + .5)
     for (const [x, y, label] of [[p, edge / 2, atNames[i]], [p, dimension - edge / 2, atNames[i]],
@@ -80,14 +83,20 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.06
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = T.PCFShadowMap
+    // This filter blurs the light's depth map in two fixed passes. Randomly
+    // rotated per-pixel shadow samples sparkle along the trim on a moving piece.
+    const softShadows = renderer.extensions.has('EXT_color_buffer_float')
+    renderer.shadowMap.type = softShadows ? T.VSMShadowMap : T.PCFShadowMap
     const gl = renderer.getContext()
     const limits = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
     const maxSide = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, limits[0], limits[1])
     const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
     const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
     scene.add(group); group.add(people, marks)
-    const sun = lights(scene, colors, true, mount.clientWidth < 480 ? 1536 : 2048)
+    const sun = lights(scene, colors, true, mount.clientWidth < 480 ? 1024 : 2048)
+    sun.shadow.radius = softShadows ? 3.5 : 0
+    sun.shadow.blurSamples = 8
+    sun.shadow.intensity = .62
     const ownedGeometries = new Set<T.BufferGeometry>()
     const ownedMaterials = new Set<T.Material>()
     function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
@@ -112,7 +121,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     })))
     const models = new Map<number, T.Group>()
     for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
-      const master = sculpts && (colors.profile === 'watchtower' || kind === 2) ? sculpts.get(kind) : null
+      const master = sculpts && (['watchtower', 'chamfer'].includes(colors.profile) || kind === 2) ? sculpts.get(kind) : null
       const model = master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
@@ -166,11 +175,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const p = live.current, width = mount.clientWidth, height = mount.clientHeight
       if (width < 2 || height < 2) return
       display = devicePixelRatio || 1
-      const density = Math.min(Math.max(1.7, display * 1.26), 3.65, Math.sqrt(7_500_000 / (width * height)), maxSide / width, maxSide / height)
+      const area = width * height
+      const pixelBudget = Math.max(8_000_000, Math.min(16_000_000, area * display ** 2))
+      const density = Math.min(Math.max(2, display * 1.5), 4.5, Math.sqrt(pixelBudget / area), maxSide / width, maxSide / height)
       const key = [width, height, density].join(':')
       if (densityKey !== key) {
         densityKey = key
-        renderer.setDrawingBufferSize(width, height, density)
+        if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density)
+        renderer.setSize(width, height, false)
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
@@ -183,7 +195,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
-        faceMaterial.map = texture(p)
+        faceMaterial.map = texture(p, renderer.capabilities.maxTextureSize >= 2272 ? 256 : 128)
         faceMaterial.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
         faceMaterial.needsUpdate = true
       }
@@ -256,7 +268,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     return () => {
       disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
       canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
-      mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.map?.dispose()
+      mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()
       renderer.dispose()

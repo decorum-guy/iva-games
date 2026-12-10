@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -17,10 +18,10 @@ try {
     const page = await context.newPage()
     await page.goto(url)
     await page.locator('[data-ready=true] canvas').waitFor()
-    await page.screenshot({path:output + label + '-army-3d.png', scale:'css'})
+    await page.screenshot({path:output + label + '-army-3d.png'})
     await page.getByRole('button', { name: '2D', exact:true }).click()
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
-    await page.screenshot({path:output + label + '-army-2d.png', scale:'css'})
+    await page.screenshot({path:output + label + '-army-2d.png'})
     await page.getByRole('button', { name: 'Обучение', exact: true }).click()
     await page.getByRole('button', { name: '2D', exact: true }).click()
     await page.getByRole('button', { name: /^Разведка/ }).click()
@@ -36,9 +37,7 @@ try {
     await page.getByRole('button', { name: '3D', exact: true }).click()
     const canvas = page.locator('[data-ready=true] canvas')
     await canvas.waitFor()
-    const metrics = await canvas.evaluate(c => ({ css: [c.clientWidth, c.clientHeight], buffer: [c.width, c.height], samples: c.dataset.samples, dpr: c.dataset.dpr }))
-    assert.ok(metrics.buffer[0] >= dpr * metrics.css[0] && metrics.buffer[1] >= dpr * metrics.css[1])
-    assert.equal(Number(metrics.dpr), dpr)
+    const metrics = await inspectCanvas(canvas, dpr)
     await page.screenshot({ path: output + label + '-comparison-3d.png' })
     console.log(JSON.stringify({ label, ...metrics }))
     await context.close()

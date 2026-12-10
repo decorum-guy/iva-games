@@ -31,6 +31,9 @@ export function carvedPiece(master: T.BufferGeometry, kind: number, white: boole
   const body = new T.Color(white ? style.white : style.black)
   const trim = new T.Color(white ? style.whiteTrim : style.blackTrim)
   const edge = body.clone().lerp(trim, .84)
+  // Machine-turned brass feet are painted on the body itself. Intersecting
+  // concentric rings produce competing depth samples when only a pixel wide.
+  const machined = style.profile === 'chamfer'
   geometry.computeBoundingBox()
   const height = geometry.boundingBox!.max.y
   const shoulder = kind === 2 ? .27 : kind === 1 ? .57 : .62
@@ -40,7 +43,8 @@ export function carvedPiece(master: T.BufferGeometry, kind: number, white: boole
     const y = pos.getY(i)
     const relative = y / height
     const band = (y >= .054 && y <= .105) || (relative > shoulder && relative < shoulder + .04) || relative > crown
-    const color = band ? edge : body
+    const bandOnFoot = machined && relative > .105 && relative < .16
+    const color = band || bandOnFoot ? edge : body
     colors.push(color.r, color.g, color.b)
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
