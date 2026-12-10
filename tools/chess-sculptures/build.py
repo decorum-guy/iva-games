@@ -42,8 +42,23 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 profile=art/"studies.json"
 sculpted=profile.is_file()
 if sculpted:
-    from atelier.finish import make_models
     config=json.loads(profile.read_text())
+    if config.get("workshop"):
+        import runpy
+        import shutil
+        def run(path, arguments):
+            sys.argv=[str(path), "--", *map(str,arguments)]
+            runpy.run_path(str(path),run_name="__main__")
+        if args.only in ("models","all"):
+            run(art/config["workshop"]["builder"],[])
+        if args.only in ("studio","all"):
+            views=HERE.parents[1]/".qa"/"atelier"/args.game/"views"
+            run(art/"photograph.py",["--output",views])
+            shutil.copyfile(views/"front.webp",art/"studio.webp")
+        if args.only in ("icons","all"):
+            run(art/"photograph.py",["--output",icons,"--portraits"])
+        raise SystemExit(0)
+    from atelier.finish import make_models
     pieces=make_models(args.game,config,HERE.parents[1])
     backdrop=config["backdrop"]
 else:
