@@ -12,13 +12,7 @@ export type CameraHeight = typeof cameraHeights[number]
 export const defaultCameraHeight: CameraHeight = 'medium'
 const elevations = { low: 36, medium: 48, high: 60 }
 
-// Older scene adapters supplied a side and a compact flag. Their default view
-// has the same elevation until they subscribe to the independent height control.
-export function cameraPitch(height: CameraHeight): number
-export function cameraPitch(side: CameraSide, compact: boolean): number
-export function cameraPitch(height: CameraHeight | CameraSide) {
-  return elevations[height in elevations ? height as CameraHeight : defaultCameraHeight] * radians
-}
+export const cameraPitch = (height: CameraHeight) => elevations[height] * radians
 
 export interface CameraFraming { flipped?: boolean; height?: CameraHeight; rim?: number; crown?: number }
 
