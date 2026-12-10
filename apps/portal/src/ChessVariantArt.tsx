@@ -5,10 +5,14 @@ import lanternCast from '@iva-games/chess-match/art/veil.webp'
 import clockworkCast from '@iva-games/chess-match/art/synchro.webp'
 import crystalCast from '@iva-games/chess-match/art/paradox.webp'
 import arcadeCast from '@iva-games/chess-match/art/umbra.webp'
+import janusCast from '@iva-games/chess-match/art/two-faced.webp'
+import pairedCast from '@iva-games/chess-match/art/doubles.webp'
+import borrowedCast from '@iva-games/chess-match/art/borrowed-strike.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
   market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,
+  'two-faced': janusCast, doubles: pairedCast, 'borrowed-strike': borrowedCast,
 }
 
 export function ChessVariantArt({ kind }: { kind: string }) {
@@ -54,58 +58,6 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(304 124)" fill="#94b8b0" stroke="#3f6e69" strokeWidth="2"><path d="M-22 31h44l-6-9-4-35 7-7v-16h-10v9H4v-9h-8v9h-5v-9h-10v16l7 7-4 35Z"/></g>
       <path d="m130 122 15-8m112 8-15-8" stroke="#b58a60" strokeWidth="3" strokeLinecap="round"/>
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
-    </svg>
-  </div>;
-  if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <path d="M66 144 213 57l127 55-147 86Z" fill="#372b40" />
-      {Array.from({ length: 20 }, (_, i) => {
-        const file = i % 4, rank = Math.floor(i / 4);
-        const x = 70 + file * 31 + rank * 29, y = 138 + file * 13 - rank * 17;
-        return <path key={i} d={`M${x} ${y}l31 13 29-17-31-13Z`}
-          fill={(file + rank) % 2 ? '#ddc6a9' : '#95798e'} stroke="#674e60" strokeWidth="1.2" />;
-      })}
-      <path d="m117 149 58-34 31 13 81-47" fill="none" stroke="#fff1d1" strokeWidth="3" strokeDasharray="5 5" />
-      <ellipse cx="204" cy="125" rx="26" ry="7" fill="#442831" opacity=".48" />
-      <g transform="translate(201 78) scale(1.48)" fill="#f3d9a8" stroke="#53313a" strokeWidth="2" strokeLinejoin="round">
-        <path d={knight} /><path d="m1-24 8-4 4 10-5 17-11 5" fill="#c39258" stroke="none"/>
-        <circle cx="7" cy="-19" r="2" fill="#53313a"/>
-      </g>
-    </svg>
-  </div>;
-  if (kind === 'doubles') return <div className="game-art variant-art doubles-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <path d="m52 141 88-40 69 36-90 43Z" fill="#cfd2a8" stroke="#718a73" />
-      <path d="m200 120 89-40 70 35-90 45Z" fill="#7fa38b" stroke="#718a73" />
-      <path d="M124 145c15 14 29 18 42 13m68-23 32-19" stroke="#936e3e" strokeWidth="5" strokeLinecap="round" fill="none" />
-      {[171, 190, 209, 228].map((x, i) => <ellipse key={x} cx={x} cy={157 - i * 6} rx="14" ry={i % 2 ? 5 : 8}
-        transform={`rotate(-17 ${x} ${157 - i * 6})`} stroke="#ad864c" strokeWidth="3" fill="none" />)}
-      <g transform="translate(122 106) scale(1.48)" fill="#fff3ce" stroke="#695739" strokeWidth="2">
-        <path d={pawn} /><circle cy="-12" r="10" /><path d="M-9 5H9" stroke="#ab854d" />
-      </g>
-      <g transform="translate(221 25)" fill="#185a50" stroke="#f4e3b6" strokeWidth="2.6" strokeLinejoin="round">
-        <path d="m23 91 5-12 9-5 5-23-8-7-13-29 17 15 1-15 9 10 5-18 6 18 10-10-2 16 17-17-12 30-10 7 6 23 10 5 5 12Z" />
-        <path d="M32 43q21 8 41 0M38 77q16 4 30 0" fill="none" stroke="#9ec5ac" />
-      </g>
-    </svg>
-  </div>;
-  if (kind === 'borrowed-strike') return <div className="game-art variant-art borrowed-strike-art" aria-hidden="true">
-    <svg viewBox="0 0 400 190" focusable="false">
-      <path d="M37 139 225 48l142 53-188 93Z" fill="#6a91a8" stroke="#293d52" />
-      {[0, 1, 2, 3].map(i => <g key={i} stroke="#b6ccd8" fill="none">
-        <path d={`M${37+47*i} ${139-22.75*i}l142 53`} />
-        <path d={`M${37+35.5*i} ${139+13.25*i}l188-91`} />
-      </g>)}
-      <path d="m103 146 166-48" stroke="#ffca86" strokeWidth="5" strokeDasharray="9 3" fill="none" />
-      <path d="m257 93 14 4-10 10" stroke="#ffca86" strokeWidth="4" fill="none" />
-      <g transform="translate(46 51) scale(1.05)" fill="#f3f6f7" stroke="#203454" strokeWidth="2.8" strokeLinejoin="round">
-        <path d="M21 81 25 72 33 68 38 43 28 38 26 16H38V26H44V14H56V26H62V16H74L72 38 62 43 67 68 75 72 79 81Z" />
-        <path d="M22 79H78L82 84 78 89H22L18 84Z"/><path d="m35 70 28-9m-31-25h36" stroke="#4f7b99" />
-      </g>
-      <g transform="translate(224 8)" fill="#263658" stroke="#d7ecf6" strokeWidth="2.8" strokeLinejoin="round">
-        <path d="m24 81 3-8 10-7 5-17c-10-5-13-13-7-23l14-16 4-4 3 8-11 17 6 3 10-14q12 16-3 29l5 17 10 7 3 8Z" />
-        <path d="M22 79H78L82 84 78 89H22L18 84Z"/><path d="m37 45 22-6" stroke="#8eb7c9" />
-      </g>
     </svg>
   </div>;
   if (kind === 'signal') return <div className="game-art variant-art signal-art" aria-hidden="true">

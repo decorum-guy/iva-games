@@ -26,7 +26,7 @@ test('studio portraits fit the full chess card in both catalogues', async ({ pag
   const portal = `http://127.0.0.1:${process.env.CHESS_HOME_PORTAL_TEST_PORT ?? '5217'}`;
   for (const address of ['/', portal + '/chess']) {
     await page.goto(address);
-    for (const game of ['market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra']) {
+    for (const game of ['market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike']) {
       const row = page.getByRole('article').filter({ has: page.locator('#chess-title-' + game) });
       const play = row.getByRole('link', { name: 'Играть' });
       expect(await play.evaluate((link: HTMLAnchorElement) => new URL(link.href).pathname)).toBe('/' + game + '/');
