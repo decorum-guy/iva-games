@@ -6,6 +6,7 @@ import * as signal from '@chess-2/signal/core';
 import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
+import * as synchro from '@chess-2/synchro/core';
 import type { Side, VariantAdapter, VariantId } from './types';
 import { canonical } from './types';
 
@@ -123,6 +124,19 @@ export const variantAdapters: readonly VariantAdapter[] = [
     view: (state, side) => veil.view(state as veil.State, side),
     revision: (state, side, revision) => veil.revision(state as veil.State, side, revision),
     resign: (state, side) => veil.apply(state as veil.State, { kind: 'resign' }, side),
+  },
+  {
+    id: 'synchro', rulesVersion: 'synchro-v1', create: () => synchro.create(), valid: synchro.valid, rematch: true,
+    turn: () => 'white', finished: state => Boolean((state as synchro.State).end),
+    canAct: (state, side) => synchro.canOrder(state as synchro.State, side),
+    legal: (state, side) => synchro.orders((state as synchro.State).position, side),
+    accepts: (state, command, side) => equalCommand(synchro.orders((state as synchro.State).position, side), command)
+      || equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => synchro.apply(state as synchro.State, command as synchro.Command, side),
+    view: (state, side) => synchro.view(state as synchro.State, side),
+    revision: (state, side, revision) => synchro.revision(state as synchro.State, side, revision),
+    resign: (state, side) => synchro.apply(state as synchro.State, { kind: 'resign' }, side),
   },
   openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
   openBoardAdapter('doubles', () => doubles.create(doubles.startPosition(max => randomInt(max))), doubles),

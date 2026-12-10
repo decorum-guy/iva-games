@@ -28,6 +28,22 @@ const figures = {
   },
 }
 
+// The two clockwork armies are cut from angular plates, with a different head and stem for each rank.
+const clockwork: typeof figures = {
+  pawn: { body:'M24 75 L36 62 L42 47 L34 42 L33 30 L40 19 L48 15 L57 19 L64 30 L63 42 L54 47 L60 63 L72 75 Z',
+    lines:['M34 34 L48 40 L62 34', 'M40 43 H56', 'M45 51 L42 62'] },
+  knight: { body:'M24 74 L32 60 L46 45 L40 40 L32 47 L17 43 L16 36 L28 23 L33 13 L43 15 L47 5 L56 13 L65 16 L76 32 L75 52 L69 64 L73 74 Z',
+    lines:['M60 20 L69 33 L70 45','M43 25 L36 28 L40 29 Z','M21 36 L27 33','M51 40 L57 35'] },
+  bishop: { body:'M23 74 L35 62 L40 51 L30 44 L29 35 L45 12 L49 6 L54 11 L47 23 L54 31 L59 25 L55 19 L59 16 L70 34 L66 44 L56 51 L61 63 L73 74 Z',
+    lines:['M34 42 L48 48 L63 42','M39 34 L44 27','M44 55 L40 64'] },
+  rook: { body:'M22 75 L30 65 L34 42 L25 36 L20 30 L20 10 H33 V19 H41 V10 H55 V19 H63 V10 H76 V30 L70 36 L61 42 L66 65 L74 75 Z',
+    lines:['M24 29 H72','M33 37 H63','M40 46 L38 62 M54 46 L56 62'] },
+  queen: { body:'M22 75 L34 62 L36 54 L30 48 L18 21 L33 32 L31 11 L44 28 L48 6 L54 28 L67 11 L64 32 L79 21 L67 48 L60 54 L62 62 L74 75 Z',
+    lines:['M31 44 L48 48 L66 44','M36 53 H61', 'M45 33 L48 29 L51 33 L48 39 Z'] },
+  king: { body:'M22 75 L35 62 L38 54 L29 47 L25 32 L29 25 L38 24 L44 28 V19 H35 V11 H44 V4 H53 V11 H62 V19 H53 V28 L60 24 L68 25 L72 32 L67 47 L58 54 L62 62 L74 75 Z',
+    lines:['M32 44 L48 40 L65 44','M37 52 H59','M48 30 V36','M34 28 L39 33'] },
+}
+
 const pedestal = {
   watchtower: 'M27 72 Q48 69 69 72 L71 77 Q78 78 79 83 L80 87 Q80 89 76 89 L20 89 Q16 89 16 87 L17 83 Q18 78 25 77 Z',
   chamfer: 'M27 71 H69 L73 76 V79 L81 84 L78 89 H18 L15 84 L23 79 V76 Z',
@@ -50,7 +66,7 @@ export function renderPieceImages(palette: Palette) {
       : palette.profile === 'crystal' ? 'M25 81 L48 76 L71 81' : 'M25 80 H71'
     const stroke = (path: string, ink: string, weight: number, fill = 'none') =>
       `<path d="${path}" fill="${fill}" stroke="${ink}" stroke-width="${weight}"/>`
-    for (const [kind, figure] of Object.entries(figures)) {
+    for (const [kind, figure] of Object.entries(clock ? clockwork : figures)) {
       const silhouette = [figure.body, foot]
       const drawing = [
         ...silhouette.map(d => stroke(d, border, 7)),

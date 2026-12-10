@@ -1,0 +1,31 @@
+.synchro.ct-app {
+  --ct-page:#241e20; --ct-ink:#f7ecd9; --ct-muted:#ddc8b7; --ct-card:#34282a;
+  --ct-line:#b590755a; --ct-highlight:#503b38; --ct-display:'Manrope Variable',system-ui,sans-serif;
+  --ct-background:radial-gradient(ellipse at 29% 56%, #4f3d37 0%, #31282a 51%, #221b20 88%);
+  --ct-brand-mark:linear-gradient(112deg,transparent 11%,#f0b968 12% 33%,transparent 34% 50%,#9dd2e0 51% 72%,transparent 73%);
+}
+.synchro .ct-brand { letter-spacing:-.07em; font-weight:850; }
+.synchro .ct-panel { box-shadow:inset 4px 0 #f0b968; }
+.synchro .ct-panel h2 { font-size:clamp(1.38rem,3vw,2.1rem); letter-spacing:-.045em; }
+.synchro .sync-round { color:var(--ct-muted); font:600 .79rem/1.2 ui-monospace,monospace; }
+.synchro .sync-order { display:grid; grid-template-columns:1fr auto; align-items:center; gap:5px; margin-block:8px; }
+.synchro .sync-order b { font:700 1rem/1.2 ui-monospace,monospace; color:var(--ct-signal); }
+.synchro .sync-tracks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-block:8px; }
+.synchro .sync-tracks div { border-top:2px solid #eeba69; padding-top:5px; text-align:center; font:600 .8rem/1.15 ui-monospace,monospace; }
+.synchro .sync-tracks div+div { border-color:#9fd1da; }
+.synchro .sync-ruler { display:flex; gap:4px; margin:9px 0; }
+.synchro .sync-ruler button { display:grid; place-items:center; flex:1; min-height:32px; padding:2px; font-variant-numeric:tabular-nums; min-width:0; }
+.synchro .sync-ruler button[aria-current=step] { background:var(--ct-signal); color:#211d1c; }
+.synchro .sync-report { padding:6px 9px; border-left:3px solid #ff9879; color:#ffe4d5; margin-block:6px; font-size:.84rem; }
+.synchro .sync-curtain { display:grid; place-items:center; background:repeating-linear-gradient(115deg,#231e20 0 17px,#403431 18px 19px); }
+
+@media (max-width:740px) and (orientation:portrait) {
+  .synchro .ct-panel { box-shadow:none; border-top:2px solid #bd9566; padding-inline:8px; }
+  .synchro .sync-ruler { gap:3px; margin-block:7px; }
+  .synchro .sync-ruler button { min-height:42px; }
+  .synchro .sync-report { padding:5px 8px; }
+  .synchro .sync-tracks { margin:6px 0; }
+}
+.synchro .ct-panel button.ct-primary { background:#eeba69; color:#261b17; border-color:#efc380; }
+.synchro .ct-panel button.ct-primary:hover:not(:disabled) { background:#f6cb83; }
+.synchro .sync-ruler button[aria-current=step] { background:#eeba69; color:#261b17; }

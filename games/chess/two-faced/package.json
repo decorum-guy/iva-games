@@ -7,7 +7,7 @@
     "./core": "./src/core/rules.ts"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5231 --strictPort",
+    "dev": "vite --host 127.0.0.1 --port 5284 --strictPort",
     "build": "vite build",
     "test": "vitest run",
     "test:e2e": "playwright test"
