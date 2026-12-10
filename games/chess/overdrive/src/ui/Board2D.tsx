@@ -19,6 +19,7 @@ export interface Board2DProps {
   onSquare(square: string): void
   flipped: boolean
   language: Language
+  inputDisabled?: boolean
   accessibleOnly?: boolean
   motion?: BoardMotion | null
   reduced?: boolean
@@ -88,7 +89,7 @@ function spriteStyle(sprite: BoardSprite): CSSProperties {
 }
 
 export function Board2D({ state, selected, targets, targetKinds = {}, lastSquares = [], previewTargets = [], focusSquares, lessonTarget, onSquare, flipped, language,
-  accessibleOnly = false, motion = null, reduced = false }: Board2DProps) {
+  inputDisabled = false, accessibleOnly = false, motion = null, reduced = false }: Board2DProps) {
   const [frame, setFrame] = useState<{ id: number; elapsed: number } | null>(null)
   useEffect(() => {
     if (!motion) return
@@ -123,7 +124,7 @@ export function Board2D({ state, selected, targets, targetKinds = {}, lastSquare
         data-target={target} data-target-kind={target ? kind : undefined} data-lesson-target={lessonTarget === square || undefined}
         data-last={lastSquares.includes(square) || undefined} data-preview={previewTargets.includes(square)} data-focus={focus} data-check={square === checkedSquare} className={`od-cell ${(x + y) % 2 ? 'light' : 'dark'}`}
         aria-label={`${square}${piece ? `, ${sideName(piece.side, language)}, ${pieceName(piece.type, language)}` : ''}${target ? kind === 'capture' ? tr(language, ', доступное взятие', ', available capture') : kind === 'ability' ? tr(language, ', цель приёма', ', ability target') : tr(language, ', доступный ход', ', available move') : ''}${square === checkedSquare ? tr(language, ', шах', ', check') : ''}`}
-        aria-selected={chosen} onClick={() => onSquare(square)} onKeyDown={event => {
+        aria-selected={chosen} aria-disabled={inputDisabled || undefined} onClick={() => onSquare(square)} onKeyDown={event => {
           const direction = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 } as Record<string, number>)[event.key]
           if (direction !== undefined) {
             event.preventDefault()

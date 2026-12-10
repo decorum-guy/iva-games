@@ -20,10 +20,16 @@ async function view(ctx: BrowserContext, id: string) {
   }, id)
 }
 async function ordinary(p: Page, game: string, from: string, to: string) {
-  if (game === 'remorse') await expect(cell(p, from)).toHaveAttribute('draggable', 'true')
-  else await expect(p.locator('.od-app')).toHaveAttribute('data-locked', 'false')
-  if (!(await cell(p, from).getAttribute('class'))?.split(' ').includes('mark-selected'))
-    await cell(p, from).click()
+  if (game === 'remorse') {
+    await expect(cell(p, from)).toHaveAttribute('draggable', 'true')
+    if (!(await cell(p, from).getAttribute('class'))?.split(' ').includes('mark-selected'))
+      await cell(p, from).click()
+  } else {
+    await expect(p.locator('.od-lobby')).toHaveCount(0)
+    await expect(cell(p, from)).toBeEnabled()
+    if (await cell(p, from).getAttribute('aria-selected') !== 'true') await cell(p, from).click()
+    await expect(cell(p, to)).toHaveAttribute('data-target', 'true')
+  }
   await cell(p, to).click()
 }
 async function guard(p: Page, at: string) {

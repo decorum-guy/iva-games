@@ -332,7 +332,7 @@ export function OverdriveApp() {
     if(event.type==='capture')return [event.victim.square]
     return []
   }),[recentEvents])
-  const boardProps={state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
+  const boardProps={inputDisabled:mode==='online'&&!inputAllowed,state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
   const focusableBoard=<Board2D {...boardProps} language={language}/>
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}
@@ -347,7 +347,7 @@ export function OverdriveApp() {
     <section className="od-game-layout">
       <div className="od-arena-column">
         <PlayerRail state={state} side={flipped?'white':'black'} language={language} name={owner(flipped?'white':'black')} connected={mode==='online'?room?.players[flipped?'white':'black']?.connected:undefined} thinking={thinking&&state.side===(flipped?'white':'black')}/>
-        <div className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}>
+        <div aria-disabled={mode==='online'&&!inputAllowed||undefined} className={`od-board-host ${settings.view==='3d'?'is-3d':''}`}>
           {settings.view==='3d'?<SceneBoundary fallback={focusableBoard}><Suspense fallback={focusableBoard}><Board3D {...boardProps} playback={finale.current} onArenaMounted={onArenaMounted}/></Suspense></SceneBoundary>:focusableBoard}
           {settings.view==='3d'&&<Board2D {...boardProps} language={language} accessibleOnly/>}
         </div>
