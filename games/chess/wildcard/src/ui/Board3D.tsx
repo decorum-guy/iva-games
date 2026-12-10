@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { file, frozen, marked, pieceAt, rank, squareAt } from "../core";
 import type { Piece } from "../core";
 import type { BoardProps } from "./Board2D";
-const sculptureUrl = '/assets/wildcard/atelier/pieces.glb'
+const sculptureUrl = chessArtUrl('/assets/wildcard/atelier/pieces.glb')
 
 function Figure({piece, master, ice, blood, selected, onClick}: {
   piece: Piece

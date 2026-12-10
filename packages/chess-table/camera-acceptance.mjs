@@ -5,7 +5,7 @@ import { installCameraProbe } from './camera-probe.mjs'
 export const sideSelector = '.chess-camera-side select'
 export const heightSelector = '.chess-camera-height select'
 const sides = { front: 0, right: 8, 'far-right': 16 }
-const heights = { low: 36, medium: 48, high: 60 }
+const heights = { low: 48, medium: 54, high: 60 }
 
 export async function until(read, description, ms = 20000) {
   const end = Date.now() + ms
@@ -74,7 +74,7 @@ export async function enterBoard(ui, game) {
 
 const readFrames = (ui) =>
   ui.evaluate(() =>
-    window.chessProbe.history.map(({ yaw, pitch, rawYaw, margin, time }) => ({ yaw, pitch, rawYaw, margin, time })),
+    window.chessProbe.history.map(({ yaw, pitch, rawYaw, margin, time, cellScale }) => ({ yaw, pitch, rawYaw, margin, time, cellScale })),
   )
 async function settle(ui, yaw, pitch) {
   try {
@@ -103,10 +103,17 @@ const minimumSteps = (from, to, rows, axis) =>
       .map((r) => r[axis].toFixed(2)),
   ).size
 async function change(ui, before, after, reduced = false) {
+  const initialScale = await ui.evaluate(() => window.chessProbe.history.at(-1).cellScale)
   await ui.evaluate(() => window.chessProbe.reset())
   const horizontal = before.side !== after.side
   await ui.select(horizontal ? sideSelector : heightSelector, horizontal ? after.side : after.height)
   const rows = await settle(ui, sides[after.side], heights[after.height])
+  if (!horizontal) {
+    // Includes intermediate GPU frames. A subpixel tolerance allows tiny
+    // perspective-centre drift while an off-centre target moves on its orbit.
+    assert(rows.every(r => Math.abs(r.cellScale - initialScale) < .5),
+      'Changing height zoomed the board: ' + JSON.stringify(rows.map(r => [r.pitch, r.cellScale])))
+  }
   const axis = horizontal ? 'yaw' : 'pitch',
     fixed = horizontal ? 'pitch' : 'yaw'
   const from = (horizontal ? sides : heights)[horizontal ? before.side : before.height]
@@ -163,10 +170,10 @@ async function flipAndSettle(ui, button, start, target) {
   const distance = (a, b) => Math.abs(((a - b + 540) % 360) - 180)
   await until(
     () =>
-      ui.evaluate((expected) => {
+      ui.evaluate(([expected, medium]) => {
         const r = window.chessProbe.history.at(-1)
-        return r && Math.abs(((r.rawYaw - expected + 540) % 360) - 180) < 0.00015 && Math.abs(r.pitch - 48) < 0.00015
-      }, target),
+        return r && Math.abs(((r.rawYaw - expected + 540) % 360) - 180) < 0.00015 && Math.abs(r.pitch - medium) < 0.00015
+      }, [target, heights.medium]),
     'completed board rotation to ' + target,
     14000,
   )
@@ -184,7 +191,7 @@ async function flipAndSettle(ui, button, start, target) {
 export async function runCameraMatrix(ui, game) {
   await enterBoard(ui, game)
   // Wait for the opening GPU frame and the model loader before sending a choice.
-  await settle(ui, 8, 48)
+  await settle(ui, 8, heights.medium)
   if (ui.keyboard) await ui.keyboard(sideSelector, heightSelector)
   const sequence = []
   let previous = { side: 'right', height: 'medium' }
@@ -214,11 +221,11 @@ export async function runCameraMatrix(ui, game) {
   const middle = { side: 'far-right', height: 'medium' }
   await change(ui, previous, middle)
   const at = await interrupt(ui, sideSelector, 'far-right', 'front', 'far-right', 'yaw', 3, 13)
-  const after = await settle(ui, 16, 48)
+  const after = await settle(ui, 16, heights.medium)
   assert(Math.abs(after[0].yaw - at) < 4 && minimumSteps(at, 16, after, 'yaw') >= 1, 'Interrupted yaw jumped')
-  const up = await interrupt(ui, heightSelector, 'medium', 'high', 'medium', 'pitch', 50, 57)
-  const down = await settle(ui, 16, 48)
-  assert(Math.abs(down[0].pitch - up) < 4 && minimumSteps(48, up, down, 'pitch') >= 1, 'Interrupted elevation jumped')
+  const up = await interrupt(ui, heightSelector, 'medium', 'high', 'medium', 'pitch', heights.medium + 0.6, heights.high - 0.6)
+  const down = await settle(ui, 16, heights.medium)
+  assert(Math.abs(down[0].pitch - up) < 4 && minimumSteps(heights.medium, up, down, 'pitch') >= 1, 'Interrupted elevation jumped')
   await change(ui, middle, { side: 'right', height: 'medium' })
   const flipPattern = '^(Развернуть( доску)?|Перевернуть доску|Повернуть доску|Flip board)$'
   const canFlip = await ui.evaluate(

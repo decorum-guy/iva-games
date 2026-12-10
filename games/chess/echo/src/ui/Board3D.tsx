@@ -6,7 +6,7 @@ import sculptures from '../../art/pieces.glb?url'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '../core/position.ts'
 
-const world = (s: number) => new T.Vector3(file(s) - 3.5, 0.015, 3.5 - rank(s))
+const world = (s: number) => new T.Vector3(file(s) - 3.5, 0, 3.5 - rank(s))
 function boardTexture(flipped: boolean, anisotropy: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 2304
@@ -174,6 +174,7 @@ export default function Board3D(props: BoardProps) {
       const m = new T.Mesh(geo, inks.get(key))
       m.rotation.x = -Math.PI / 2
       m.position.copy(world(at))
+      m.position.y = 0.015
       marks.add(m)
     }
     let previousFlip: boolean | undefined,

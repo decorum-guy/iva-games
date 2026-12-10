@@ -1,3 +1,4 @@
+import { createStaticCachePolicy } from './static-art-cache'
 import { chessEntryForPath } from '@iva-games/game-registry'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -96,6 +97,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
   const allowed = new Set([...(origin ? [origin] : []), ...(options.allowedOrigins ?? []).map(value => new URL(value).origin)])
   const secure = options.secureCookies ?? origin?.startsWith('https:') ?? false
   const root = options.staticDir ? resolve(options.staticDir) : null
+  const cachePolicy = createStaticCachePolicy(root)
   let closing = false
 
   function validOrigin(request: IncomingMessage): boolean {
@@ -134,7 +136,8 @@ export function createOnlineServer(options: OnlineServerOptions) {
     response.setHeader('X-Frame-Options', 'DENY')
     try {
       if (closing) throw new OnlineError('serverError', 503)
-      const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
+      const requestUrl = new URL(request.url ?? '/', 'http://localhost')
+      const pathname = requestUrl.pathname
       if (variantAdapters.some(({ id }) => pathname === '/api/' + id || pathname.startsWith('/api/' + id + '/'))) {
         await variants.handle(request, response, pathname); return
       }
@@ -204,7 +207,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
       }
       if (!info?.isFile()) { json(response, 503, { error: 'serverError' }); return }
       response.writeHead(200, { 'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
-        'Content-Length': info.size, 'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' })
+        'Content-Length': info.size, 'Cache-Control': await cachePolicy(requestUrl) })
       if (request.method === 'HEAD') response.end()
       else {
         const stream = createReadStream(file)

@@ -448,7 +448,7 @@ test('the cold 3D board keeps both back ranks reachable while its sculpture load
   test.skip(info.project.name !== 'desktop', 'The rectangular desktop board exercises the loading layout.')
   let resume!: () => void
   const gate = new Promise<void>(resolve => { resume = resolve })
-  await page.route('**/assets/signal/atelier/pieces.glb', async route => {
+  await page.route(url => url.pathname === '/assets/signal/atelier/pieces.glb', async route => {
     await gate
     await route.continue()
   })

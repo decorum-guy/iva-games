@@ -1,3 +1,4 @@
+import { chessArtUrl } from './art-url'
 import { lazy, Suspense, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
@@ -13,7 +14,7 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
 export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
   const id = typeof theme === 'string' ? theme : theme.id
   const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
-  return '/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg')
+  return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
 export type Cell = { piece?: number; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }

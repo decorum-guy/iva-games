@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -759,7 +760,7 @@ export function App() {
             <div className="home-intro">
               <img
                 className="chimera-emblem"
-                src="/assets/chimera/atelier/w-knight-rook.webp"
+                src={chessArtUrl("/assets/chimera/atelier/w-knight-rook.webp")}
                 width={318}
                 height={366}
                 alt={t("Ладья и конь на одном основании", "Rook and knight on one base")}

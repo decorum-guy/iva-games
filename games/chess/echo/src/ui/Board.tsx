@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { lazy, Suspense, useState } from 'react'
 import type { BoardProps } from './Board3D'
 import { file, name, rank } from '../core/position.ts'
@@ -14,7 +15,7 @@ export function pieceLabel(v: number, ru: boolean) {
       : 'empty'
 }
 export function imageUrl(v: number) {
-  return '/assets/echo/sculpted-v1/' + (v > 0 ? 'w' : 'b') + '-' + pieceNames[Math.abs(v)] + '.webp'
+  return chessArtUrl('/assets/echo/sculpted-v1/' + (v > 0 ? 'w' : 'b') + '-' + pieceNames[Math.abs(v)] + '.webp')
 }
 type Props = Omit<BoardProps, 'focus'> & { ru: boolean; three: boolean }
 export default function Board(p: Props) {

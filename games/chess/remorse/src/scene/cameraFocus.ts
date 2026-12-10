@@ -1,3 +1,4 @@
+import { cameraHeights, cameraPitch } from '@iva-games/chess-table/camera-geometry'
 import { Vector3 } from 'three'
 
 export const CAMERA_TRAVEL_MS = 850
@@ -122,7 +123,18 @@ function fitFrame(points: readonly Point3[], origin: Vector3, view: Vector3, fov
 /** Framing follows the existing orientation: teaching focus never adds a turn. */
 export function frameCamera(rig: CameraRig, aspect: number, compact: boolean): CameraFrame {
   const view = viewDirection(rig)
-  const overview = fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, view, rig.fov, aspect, compact ? .986 : .968)
+  const room = compact ? .986 : .968
+  const fitted = fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, view, rig.fov, aspect, room)
+  let overview = fitted
+  // Use the same framing radius for all three player views. The orbit
+  // then keeps its radius while each rank retains its natural perspective.
+  if (rig.elevation >= cameraPitch('low') && rig.elevation <= cameraPitch('high')) {
+    const radius = Math.max(overview.distance, ...cameraHeights.map(height => {
+      const direction = viewDirection({ ...rig, elevation: cameraPitch(height) })
+      return fitFrame(BOARD_FRAMING_POINTS, overviewOrigin, direction, rig.fov, aspect, room).distance
+    }))
+    overview = { ...fitted, distance: radius, position: fitted.target.clone().addScaledVector(view, radius) }
+  }
   const amount = clamp(rig.focusAmount)
   if (amount === 0) return overview
   const [x, z] = rig.focusPoint

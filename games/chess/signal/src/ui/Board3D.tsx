@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -180,7 +181,7 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 function Scene(props: BoardProps) {
   const { state, selected, targets, onSquare, flipped, showNetwork, reducedMotion, guidance } =
     props
-  const models = useLoader(GLTFLoader, '/assets/signal/atelier/pieces.glb').scene
+  const models = useLoader(GLTFLoader, chessArtUrl('/assets/signal/atelier/pieces.glb')).scene
   const { gl, scene } = useThree()
   useLayoutEffect(() => {
     const studio = new RoomEnvironment()

@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -62,7 +63,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   unit: Unit; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
   onSquare: ModelSquareHandler; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${names[unit.type]}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${names[unit.type]}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), burst = useRef<T.Group>(null);
   const age = useRef(10), floating = useRef<HTMLSpanElement>(null);
@@ -165,7 +166,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   boss: Boss; reduced: boolean; rest: boolean; feedback: BattleFeedback | null;
   onSquare: ModelSquareHandler; targets: number[]; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(`/assets/colossus/models/${boss.id}.glb`);
+  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${boss.id}.glb`));
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), floating = useRef<HTMLSpanElement>(null), age = useRef(10);
   const definition = BOSSES[boss.id], position = at(boss.anchor);

@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -31,7 +32,7 @@ export interface BoardProps {
   reduced: boolean;
   lang: "ru" | "en";
 }
-const sculptureUrl = "/assets/chimera/atelier/pieces.glb";
+const sculptureUrl = chessArtUrl("/assets/chimera/atelier/pieces.glb");
 
 function Sculpture({master}: {master: Object3D}) {
   const model = useMemo(() => {
