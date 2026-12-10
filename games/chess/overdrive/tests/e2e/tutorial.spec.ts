@@ -134,7 +134,7 @@ test('skip chess basics, six abilities in all three power modes and replay prese
     }
   }
   await page.getByRole('button', { name: 'Restart course', exact: true }).click()
-  await expect(tutorial(page)).toHaveAttribute('data-step', 'pawn')
+  await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
   await page.keyboard.press('Escape')
   await expect(app(page)).toHaveAttribute('data-turn', '1')
   expect(await localSave(page)).toBe(before)
