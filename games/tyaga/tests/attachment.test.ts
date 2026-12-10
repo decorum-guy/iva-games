@@ -1,8 +1,32 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { describe, expect, it } from 'vitest';
-import { add, distance, norm, sub, V } from '../src/core/math';
+import { add, distance, norm, quatMul, sub, V } from '../src/core/math';
 import { TyagaWorld } from '../src/server-world/world';
 import { evidence } from './evidence';
+
+it('opens a visible equipment door when cargo covers a closer tie-down', async () => {
+  const w = await TyagaWorld.create({ matchId: 'ridge-crate-door', mapId: 'ridge', participants: [
+    { participantId: 'driver', displayName: 'Driver', seatIndex: 0, bot: false },
+    { participantId: 'helper', displayName: 'Helper', seatIndex: 1, bot: true },
+  ] });
+  try {
+    // Both positions and the obstructing cargo orientation are relative to
+    // the crate in the observed expedition on the lower ridge shelf.
+    w.addBody({
+      id: 'shelf-cargo', kind: 'optics', fixed: true,
+      position: w.bodyPoint('equipment-crate', V(2.255, -.073, 1.738)),
+      rotation: quatMul(w.body('equipment-crate').rotation(), { x: -.011, y: .75905, z: .65081, w: -.01276 }),
+    });
+    const position = w.bodyPoint('equipment-crate', V(1.47, -.09, 1.69));
+    w.body('person:driver').setTranslation(position, true);
+    w.step();
+    expect(w.canReach('driver', 'equipment-crate', 'ring-1').code).toBe('BLOCKED');
+    const door = w.canReach('driver', 'equipment-crate', 'door-right');
+    expect(door.ok).toBe(true);
+    expect(w.canReach('driver', 'equipment-crate')).toEqual(door);
+    expect(w.view('driver').interactions.find(item => item.id === 'unpack-deck')?.enabled).toBe(true);
+  } finally { w.dispose(); }
+});
 
 async function detachedSmallCargoFixture() {
   const w = await TyagaWorld.create({ matchId: 'R04-strap-reach', mapId: 'tutorial', participants: [

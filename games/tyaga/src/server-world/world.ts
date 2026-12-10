@@ -194,7 +194,17 @@ export class TyagaWorld {
     const d=distance(chest,target);if(d>range)return{ok:false,distance:d,code:'TOO_FAR'};
     const ray=new RAPIER.Ray(chest,norm(sub(target,chest)));
     const hit=this.physics.castRay(ray,Math.max(0,d-.08),true,undefined,undefined,undefined,actor,collider=>{const eid=this.state.colliderBodies[collider.handle];return (collider.collisionGroups()&0xffff)!==0&&eid!==id&&eid!==c.bodyId&&(consumedItemId===undefined||eid!==consumedItemId)&&!eid?.startsWith('rope:');});
-    if(hit)return{ok:false,distance:d,code:'BLOCKED'};return{ok:true,distance:d,code:'OK'};
+    if(hit){
+      // Cargo can cover the nearest tie-down ring while a crate
+      // door remains within reach. Named sockets always use their own ray.
+      if(!socketId&&e.kind==='crate')for(const door of e.sockets){
+        if(door.role!=='crate'||door.id===socket?.id)continue;
+        const reach=this.canReach(participantId,id,door.id,range,consumedItemId);
+        if(reach.ok)return reach;
+      }
+      return{ok:false,distance:d,code:'BLOCKED'};
+    }
+    return{ok:true,distance:d,code:'OK'};
   }
   ground(position:Vec3,max=4,excludeId?:string):{point:Vec3;normal:Vec3;bodyId:string|null;material:MaterialId;collider:Collider}|null{
     const origin=add(position,V(0,.1,0));const ray=new RAPIER.Ray(origin,V(0,-1,0));const body=excludeId?this.maybeBody(excludeId):undefined;
