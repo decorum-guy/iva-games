@@ -1,6 +1,6 @@
-import { footWaypoint } from './navigation';
+import { footAboveWater, footWaypoint } from './navigation';
 import type { NavigationMemory } from './navigation';
-import { NEUTRAL_INPUT } from '../core/config';
+import { NEUTRAL_INPUT, PHYSICS } from '../core/config';
 import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, localPoint, mul, norm, rotate, sub, V, yaw } from '../core/math';
 import type { EntityView, Quat, Surface, TyagaAction, TyagaInput, TyagaView, Vec3 } from '../core/types';
 
@@ -74,7 +74,25 @@ function walkTo(view:TyagaView,actor:EntityView,target:Vec3,stop=.8,allowGap=fal
   const delta=sub(target,actor.position),horizontal=Math.hypot(delta.x,delta.z);if(horizontal<stop)return{...NEUTRAL_INPUT};
   const direction=norm(V(delta.x,0,delta.z));
   const step=add(actor.position,mul(direction,Math.min(horizontal,.65)));const ground=observedGround(view,step);
-  if(!allowGap&&(ground===null||ground<actor.position.y-2.8))return{...NEUTRAL_INPUT};
+  if(!allowGap&&(ground===null||ground<actor.position.y-2.8)){
+    // A capsule can be resting on the lip while its centre is already over
+    // the void. Step back onto the same real road before resuming the route.
+    if(observedGround(view,actor.position)===null){
+      const standingHeight=actor.position.y-actor.size.y/2;
+      const supported=(p:Vec3)=>{
+        const h=observedGround(view,p);
+        return h!==null&&Math.abs(h-standingHeight)<.55&&footAboveWater(view,p,h);
+      };
+      const heading=Math.atan2(direction.z,direction.x);
+      for(const turn of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
+        const angle=heading+turn*Math.PI/6,side=V(Math.cos(angle),0,Math.sin(angle));
+        if(supported(add(actor.position,mul(side,PHYSICS.characterRadius*.8)))&&supported(add(actor.position,mul(side,.65)))){
+          return{...NEUTRAL_INPUT,moveX:side.x,moveZ:side.z};
+        }
+      }
+    }
+    return{...NEUTRAL_INPUT};
+  }
   const approachSpeed=clamp(horizontal/.65,0,1);
   return{...NEUTRAL_INPUT,moveX:direction.x*approachSpeed,moveZ:direction.z*approachSpeed,run:horizontal>6};
 }

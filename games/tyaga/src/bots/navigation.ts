@@ -22,6 +22,9 @@ function graph(map:TyagaMap):Map<string,Node>{
  }
  cache.set(map,result);return result;
 }
+export function footAboveWater(view:TyagaView,p:Vec3,height:number):boolean{
+ return !view.map.waterVolumes.some(w=>p.x>w.min.x&&p.x<w.max.x&&p.z>w.min.z&&p.z<w.max.z&&height+BODY.character.size.y/2<w.baseLevel+w.amplitude+.15);
+}
 function groundPath(view:TyagaView,a:Vec3,b:Vec3,ground:(v:TyagaView,p:Vec3)=>number|null):boolean{
  const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.8));let previous:number|null=null;
  for(let i=0;i<=count;i++){
@@ -40,7 +43,7 @@ function groundPath(view:TyagaView,a:Vec3,b:Vec3,ground:(v:TyagaView,p:Vec3)=>nu
   // A walkable riverbed is not a safe foot route. Plan against the published
   // high-water mark so a helper does not enter a crossing that floods while
   // following a moving truck. The existing raised footpath remains usable.
-  if(view.map.waterVolumes.some(w=>p.x>w.min.x&&p.x<w.max.x&&p.z>w.min.z&&p.z<w.max.z&&h+BODY.character.size.y/2<w.baseLevel+w.amplitude+.15))return false;
+  if(!footAboveWater(view,p,h))return false;
   previous=h;
  }
  return true;

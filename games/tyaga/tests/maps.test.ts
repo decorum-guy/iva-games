@@ -14,8 +14,11 @@ it('Quarry junctions share the real main-road grade and bots query the actual tr
    const expected=-4+4*clamp((x-72)/18,0,1),physical=w.ground(V(x,4,z),10)?.point.y,observed=observedGround(view,V(x,2,z));
    expect(physical).toBeCloseTo(expected,3);expect(observed).toBeCloseTo(physical!,3);
   }
-  // Inside the mesh's bounding box but outside the actual road footprint.
-  expect(w.ground(V(80.5,2,60),10)).toBeNull();expect(observedGround(view,V(80.5,2,60))).toBeNull();
+  // Outside the junction's actual triangles, the first solid surface is the basin floor.
+  const basinProbe=V(80.5,2,60);
+  expect(w.ground(basinProbe,6)).toBeNull();
+  expect(w.ground(basinProbe,10)?.point.y).toBeCloseTo(-6,3);
+  expect(observedGround(view,basinProbe)).toBeCloseTo(-6,3);
  }finally{w.dispose();}
 });
 

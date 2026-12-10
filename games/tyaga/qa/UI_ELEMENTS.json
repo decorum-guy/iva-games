@@ -166,8 +166,8 @@
     {
       "file": "games/tyaga/src/core/config.ts",
       "bytes": 6058,
-      "sha256": "681f7da521b403b353e45fccb3477a71a017bac3cbcd12690496d0ac36c44141",
-      "gitBlobSha1": "9604fae291419b86a2018bc20fee7d7f6b503e41"
+      "sha256": "26d3d13560546b04550aa670038a2a6f701eb6a35daac926a16f63c0e2aab9c2",
+      "gitBlobSha1": "1d5632e374e32b21b7010c19d142e190b005edc0"
     },
     {
       "file": "games/tyaga/src/core/types.ts",

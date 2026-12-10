@@ -38,6 +38,40 @@ it('waits inside the parked camp with six crew members and reports the three-sec
   evidence('six-person-parked-camp',{firstReady,grounded:Object.values(w.state.characters).map(c=>c.grounded),checkpointId:w.state.checkpointId});
  }finally{w.dispose();}
 });
+it('steps onto the bypass from its physical lip and brings all six seats to the finish',async()=>{
+ const participants=Array.from({ length:6 },(_,seatIndex)=>({
+  participantId:`crew-${seatIndex}`,displayName:`Crew ${seatIndex}`,seatIndex,bot:seatIndex>0&&seatIndex<5,
+ }));
+ const w=await TyagaWorld.create({matchId:'six-at-valley-finish',mapId:'valley',participants});
+ try{
+  for(const id of ['truck','cargo-1','cargo-2','cargo-3','equipment-crate']){
+   const body=w.body(id);
+   body.setTranslation(add(body.translation(),V(155.39,6,.15)),true);
+   body.setLinvel(V(),true);
+   body.setAngvel(V(),true);
+  }
+  // The fourth helper's capsule still touches the horizontal road, while a
+  // vertical centre ray and the first diagonal step towards the goal miss it.
+  const places=[[170.15,33.46],[164.95,34.65],[163.7,31.15],[166.49,34.59],[153.5484,39.89265],[161.4,33.34]];
+  for(const [seat,[x,z]] of places.entries()){
+   const body=w.body(`person:crew-${seat}`);
+   body.setTranslation(V(x,seat===4?6.858324:6.875,z),true);
+   body.setLinvel(V(),true);
+  }
+  let readyAt=0;
+  for(let n=0;n<800&&!readyAt;n++){
+   w.step();
+   if(w.view('crew-0').finishReady)readyAt=w.state.tick;
+  }
+  expect(readyAt).toBeGreaterThan(180);
+  expect(w.body('person:crew-4').translation().x).toBeGreaterThan(160);
+  expect(w.state.events.some(e=>e.type==='rescue')).toBe(false);
+  expect(w.action('crew-0',{type:'finish'}).result.ok).toBe(true);
+  expect(w.action('crew-5',{type:'vote',yes:true}).result.ok).toBe(true);
+  expect(w.view('crew-0').outcome?.success).toBe(true);
+ }finally{w.dispose();}
+});
+
 it('a helper reaches the real free deck handle and cooperates through normal commands',async()=>{
  const w=await TyagaWorld.create({matchId:'bot-carry',mapId:'tutorial',participants:[{participantId:'human',displayName:'Human',seatIndex:0,bot:false},{participantId:'helper',displayName:'Helper',seatIndex:1,bot:true}]});
  try{
