@@ -31,7 +31,8 @@ const button = (p, name) => p.getByRole('button', { name, exact: true })
 const square = (p, name) => p.locator('[data-square="' + name + '"]')
 const shot = (p, name) => p.screenshot({ path: output + name + '.png' })
 async function flat(p) {
-  await button(p, '2D').click()
+  // A clean second client's WebGL asset decode can occupy the software renderer on CI.
+  await button(p, '2D').click({ timeout: 30000 })
   await expect(square(p, 'e4')).toBeVisible()
 }
 async function resumeSaved(p, boardSelector) {
@@ -190,9 +191,9 @@ try {
   const invite = await host.evaluate(() => navigator.clipboard.readText())
   assert.equal(invite, await host.getByLabel('Ссылка на комнату').inputValue())
   const guest = await open(390, 844, invite)
+  await ready(guest, 'Ход белых')
   await flat(guest)
   await ready(host, 'Ход белых')
-  await ready(guest, 'Ход белых')
   const own = await host.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token)
   assert.notEqual(own, await guest.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token))
   await move(host, 'e2', 'e4')

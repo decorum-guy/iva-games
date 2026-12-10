@@ -3,3 +3,8 @@
 One order moves every eligible piece of one type, using the original board snapshot. Checkmate wins. Independent versioned rules, variant-aware worker search, 3D porcelain set, 2D SVG fallback, six practical lessons, RU/EN, local recovery and authoritative guest rooms.
 
 See [product and commands](../../../docs/chorus/README.md), [rules](../../../docs/chess-2/CHORUS_RULES.md), [assets](../../../docs/chorus/ASSETS.md), [balance evidence](../../../docs/chorus/BALANCE.md) and [validation](../../../docs/chorus/VALIDATION.md). Public delivery is tracked by the integration coordinator; a source build alone does not claim deployment.
+
+
+## Проверка качества фигур
+
+Соберите шахматные клиенты через `npm run build` и запустите `node apps/server/scripts/variant-e2e-server.mjs 54681`. Команда `node games/chess/chorus/scripts/verify-pieces.mjs` проходит первый приказ пешкам и сохраняет локальные кадры обеих армий на ноутбуке, Retina и телефоне. Повторите с `CHORUS_BROWSER=webkit`. У игрового GLB есть версия по хешу содержимого. Исходник набора — [фарфоровые резонаторы с латунными вставками](scripts/generate-models.mjs).

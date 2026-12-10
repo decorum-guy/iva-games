@@ -126,11 +126,11 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
   if (mark.kind === 'capture') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>
-        <ringGeometry args={[.315, .475, 48]} />
+        <ringGeometry args={[.305, .48, 64]} />
         <meshBasicMaterial color="#111a24" toneMapped={false} />
       </mesh>
       <mesh rotation={flatRotation} position-y={.003}>
-        <ringGeometry args={[.355, .435, 48]} />
+        <ringGeometry args={[.342, .448, 64]} />
         <meshBasicMaterial color="#ffb29a" toneMapped={false} />
       </mesh>
     </group>
@@ -138,11 +138,11 @@ function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'
   if (mark.kind === 'move') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>
-        <circleGeometry args={[.205, 32]} />
+        <circleGeometry args={[.234, 48]} />
         <meshBasicMaterial color="#111a24" toneMapped={false} />
       </mesh>
       <mesh rotation={flatRotation} position-y={.003}>
-        <circleGeometry args={[.132, 32]} />
+        <circleGeometry args={[.159, 48]} />
         <meshBasicMaterial color="#ffe4ac" toneMapped={false} />
       </mesh>
     </group>
