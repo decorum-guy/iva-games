@@ -49,6 +49,8 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await button(page, 'Открыть позицию с королём').click()
   await button(page, '3D').click()
   await expect(page.locator('[data-ready=true] canvas')).toBeVisible()
+  // Project the capture only once the flipped board reaches its endpoint.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: 'Развернуть доску' }).click()
   await tap3d(page, 'g1', .25, true)
   await tap3d(page, 'g7', .25, true)
