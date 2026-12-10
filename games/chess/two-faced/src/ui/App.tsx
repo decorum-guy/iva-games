@@ -149,7 +149,7 @@ export function App() {
     : label(side)
   const formLegend = <div className="tf-form-key">{t('○ светлая · ◆ тёмная', '○ light · ◆ dark')}</div>
   const formGuide = selected === undefined ? null : <div className="tf-forms">
-    <strong>{pieceName(board[selected], t)} · {name(selected)}</strong>
+    <strong>{pieceName(board[selected], t)} · {name(selected)} <span aria-label={isLight(selected) ? t('Светлая форма', 'Light form') : t('Тёмная форма', 'Dark form')}>{isLight(selected) ? '○' : '◆'}</span></strong>
     <div><b>○</b> {formText(board[selected], true, t)}</div>
     <div><b>◆</b> {formText(board[selected], false, t)}</div>
   </div>
