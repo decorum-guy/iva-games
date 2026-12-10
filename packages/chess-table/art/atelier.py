@@ -126,6 +126,9 @@ def share_army_geometry(path):
             views.append(desc)
         remap.append(views_by_content[key])
     doc['bufferViews']=views
+    for image in doc.get('images', []):
+        if 'bufferView' in image:
+            image['bufferView'] = remap[image['bufferView']]
     accessors=[]; accessors_by_content={}; lookup=[]
     for desc in doc['accessors']:
         desc['bufferView']=remap[desc['bufferView']]

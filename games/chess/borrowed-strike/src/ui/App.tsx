@@ -10,7 +10,7 @@ import { borrowed, canCapture, capturePath, checked, create, isOfficer, moves, p
 import type { Command } from '../core/rules'
 import { endText, entryText, pieceName, routeName } from './description'
 import { exercises, lessonMove, startExercise } from './lesson'
-import { loadSculptures, theme } from './theme'
+import { theme } from './theme'
 import { useLocalGame } from './useLocalGame'
 import type { Mode } from './useLocalGame'
 
@@ -161,7 +161,7 @@ export function App() {
   function targeting() {
     if (promotion) return <div className="ct-promotion" aria-label={t('Превращение','Promotion')}>
       {promotion.map(move => <button key={move.promotion} aria-label={pieceName(move.promotion!,t)} onClick={() => chooseMove(move)}>
-        <img src={imageUrl(theme.id,sign(actor) * move.promotion!)} alt=""/></button>)}
+        <img src={imageUrl(theme,sign(actor) * move.promotion!)} alt=""/></button>)}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
     if (selected === undefined) return null
@@ -325,7 +325,7 @@ export function App() {
       {active && selected !== undefined && <span className="bs-legend">{t('× чужой удар','× borrowed strike')}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
+    board={<Board id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={preview && allowed && !kingMap ? {from:preview.from,to:preview.to} : undefined} accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}
