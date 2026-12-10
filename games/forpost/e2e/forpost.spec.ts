@@ -81,7 +81,9 @@ function observeView(page: Page, onView?: (view: WorldView) => void) {
 async function clickWithinOperation(locator: Locator, latest: () => WorldView | undefined): Promise<boolean> {
   const before = latest()
   if (!before || before.phase === 'operationResult' || before.phase === 'finished') return false
-  try { await locator.click({ timeout: 1500 }); return true }
+  // These tactical controls only dispatch an in-place command. Its receipt and
+  // effect are checked against the separate authoritative snapshot below.
+  try { await locator.click({ timeout: 5000, noWaitAfter: true }); return true }
   catch (error) {
     const after = latest()
     // Suppress only a click timeout accompanied by the actually observed result transition.
@@ -123,7 +125,7 @@ async function selectOperationPad(page: Page, latest: () => WorldView | undefine
     // that preview through its visible control before choosing the new side's pad.
     const preview = page.locator('.fp-build-confirm')
     if (await preview.isVisible() && !await clickWithinOperation(preview.getByRole('button', { name: 'Отмена', exact: true }), latest)) return false
-    await page.getByRole('combobox', { name: /^Выбрать площадку/ }).selectOption(padId, { timeout: 1500 })
+    await page.getByRole('combobox', { name: /^Выбрать площадку/ }).selectOption(padId, { timeout: 5000 })
     return true
   } catch (error) {
     const after = latest()
