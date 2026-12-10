@@ -116,7 +116,12 @@ try {
     )
     const flip = () => choose('Развернуть доску', 'Повернуть доску', 'Flip board')
     await capture(id, '3d', canvas)
-    await choose('Ракурс', 'Tilt', 'View angle')
+    const angle = await inPage(
+      `const s=document.querySelector('select[aria-label="Ракурс доски"], select[aria-label="Board angle"]');
+       if (!s) return false;
+       s.value='far-right'; s.dispatchEvent(new Event('change',{bubbles:true})); return s.value;`,
+    )
+    assert.equal(angle, 'far-right')
     await flip()
     await capture(id, '3d-reverse', canvas)
     await choose('2D')
