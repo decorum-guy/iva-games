@@ -295,6 +295,13 @@ try {
 finally {
   for(const client of clients)client.stop();
   try{clearImpairment();}catch(error){report.passed=false;report.cleanupError=error.message;}
+  if(prepared&&!report.passed){
+    try {
+      const {gateway}=await bridge('/internal/realtime/v1/metrics',{},'GET');
+      const {rateLimitKinds,coalescedInputs,expiredInputs,maxQueuedFrames,queueOverflows,backpressureCloses}=gateway.totals;
+      report.transport={rateLimitKinds,coalescedInputs,expiredInputs,maxQueuedFrames,queueOverflows,backpressureCloses};
+    }catch(error){report.transportUnavailable=error.message;}
+  }
   writeFileSync(output,JSON.stringify(report,null,2));
 }
 console.log(JSON.stringify({event:'network-summary',...report,initialUnpack:summarizeUnpackEvidence(report.initialUnpack),diagnosticReportPath:output}));process.exitCode=report.passed?0:1;
