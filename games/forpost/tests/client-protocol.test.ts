@@ -118,15 +118,24 @@ describe('client realtime protocol', () => {
     session.input(input); expect(socket.sent.at(-1)).toMatchObject({ type: 'input', inputSeq: 1 })
     expect(statuses.at(-1)).toBe('connected')
   })
-  it('resumes after closing a paused session and opening the renewed admission used by App', () => {
-    const { socket, view, statuses } = connect()
-    socket.receive({ type: 'phaseChanged', phase: 'paused' }); session!.close()
-    session = new OnlineSession({ ...info, ticket: 'new-resume-admission' }, async () => info, () => {}, status => statuses.push(status))
+  it('renews a paused connection in place and retains an unacknowledged action and its original receipt', async () => {
+    const renew = vi.fn(async () => ({ ...info, ticket: 'new-resume-admission' }))
+    const { socket, view, statuses } = connect(renew)
+    const payload = { type: 'mode', mode: 'tactics' } as const
+    const receipt = session!.action(payload), actionId = socket.sent.at(-1)!.actionId
+    socket.receive({ type: 'phaseChanged', phase: 'paused' })
+    session!.reconnect(); session!.reconnect(); await vi.advanceTimersByTimeAsync(0)
+    expect(renew).toHaveBeenCalledTimes(1)
+    expect(Wire.instances).toHaveLength(2)
     const resumed = Wire.instances.at(-1)!
     resumed.hello(true, 2)
     expect(resumed.sent[0]).toEqual({ type: 'authenticate', ticket: 'new-resume-admission' })
+    expect(resumed.sent.filter(message => message.type === 'action')).toEqual([expect.objectContaining({ actionId, payload, controllerGeneration: 2 })])
+    socket.receive({ type: 'full', epoch: 1, snapshotSeq: 19, phase: 'abandoned', view })
+    resumed.receive({ type: 'actionAck', actionId, result: { ok: true, code: 'ok' } })
+    await expect(receipt).resolves.toEqual({ ok: true, code: 'ok' })
     resumed.receive({ type: 'full', epoch: 1, snapshotSeq: 1, phase: 'running', view })
-    session.input(input)
+    session!.input(input)
     expect(resumed.sent.at(-1)).toMatchObject({ type: 'input', controllerGeneration: 2, inputSeq: 1 })
     expect(statuses.at(-1)).toBe('connected')
   })

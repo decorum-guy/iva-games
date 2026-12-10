@@ -64,7 +64,14 @@ describe('exact visibility optimization', () => {
   it('preserves frozen baseline world and six safe views through firing, expiry and save/load', () => {
     // Captured from the archived unoptimized core 22a7132d…, using these exact input fixtures.
     // The comparison covers every authoritative field and viewer-local event, not only match scores.
-    const golden = [
+    // V8's transcendental math has platform-specific last-bit results. The Mac
+    // arm64 hashes were independently captured from the pre-optimization source
+    // at 0120205d and compared with this implementation on the same fixtures.
+    const golden = process.platform === 'darwin' && process.arch === 'arm64' ? [
+      ['ae3ed5e28d882455e99c123250679b0a7851acec262193baf3eb4edf430cc18c', 'c146236aa1b01d2e921470307d1d073463fa85e1d96d7a5ed9c64ce9896b1df2', '44c4045a0c8592a76405dc7bc60f8bde9d67c05fe0d57cbdfa21588f7889f267'],
+      ['f2a2c917be4f63d5a8ca11a52ab7e37951bcd0d48233493008f3869bf0c6045a', 'd3305dd7cffa4307ae0a3ebcafbfa7f998e80c3a50d390dbd6bdc6f601adefdc', 'ccd854808958b5cf2b4846013d3b0a9d1ebd03bb7c455238023779effbdedc0d'],
+      ['982a12f6e5aac7cb0b3d17ceecc4508d592556bd287501f731a7a618b45679fe', '00f55317b63114ec1f62b3f9ef290049b810392b85e9528a532127eadfe963bf', '1e8abbd2b1bcb70a2082e20ccc10a104d06176f2860f4cacddfadd3cdc4b74da'],
+    ] : [
       ['75df9d81776a366d9014b525d09705b4a0d2b5033f86a3423f8376ce1f8d3328', '5af6f5b55bbf9854e3bfc05f6d9184aca37140fb6bb2c90c0e3da5bbca97f690', 'c0f218753f354f597f1f5e10a6b7d533073aca68b9cc87097ea5df63b3f86cc5'],
       ['5d622877845eb2992187f12c7f79982855a40f05c2e72a65f8a2df5b62c6ec53', 'd3305dd7cffa4307ae0a3ebcafbfa7f998e80c3a50d390dbd6bdc6f601adefdc', 'ccd854808958b5cf2b4846013d3b0a9d1ebd03bb7c455238023779effbdedc0d'],
       ['9f653924629b6024ce8943a30092f961017b61e3c82aaeef65fa7a5659aeaa6e', '00f55317b63114ec1f62b3f9ef290049b810392b85e9528a532127eadfe963bf', '1e8abbd2b1bcb70a2082e20ccc10a104d06176f2860f4cacddfadd3cdc4b74da'],

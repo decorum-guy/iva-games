@@ -11,7 +11,9 @@ export function Inspector({ view, selected, onSelect, lang, busy, preview, setPr
 }) {
   const t = (ru: string, en: string) => text(lang, ru, en), map = getMap(view.mapId), me = view.participants.find(p => p.id === view.you)!
   const memory = view.memories.find(item => item.id === selected[0])
-  const id = selected[0], unit = view.units.find(u => u.id === id), building = view.buildings.find(b => b.id === id), transport = view.transports.find(item => item.id === id), pad = map.pads.find(p => p.id === id)
+  const id = selected[0], unit = view.units.find(u => u.id === id), transport = view.transports.find(item => item.id === id)
+  const building = view.buildings.find(b => b.id === id || b.padId === id)
+  const pad = building ? undefined : map.pads.find(p => p.id === id)
   const ownUnits = view.units.filter(u => selected.includes(u.id) && u.ownerId === view.you)
   const order = (value: Order) => void act({ type: 'order', unitIds: ownUnits.map(u => u.id), order: value })
   const title = preview ? t('Подтвердить строительство', 'Confirm construction') : pad ? `${t('Площадка', 'Pad')} ${pad.id}` : unit ? name(unit.kind, lang) : building ? name(building.kind, lang) : transport ? t('Транспорт', 'Transport') : memory ? name(memory.kind, lang) : t('План операции', 'Operation plan')

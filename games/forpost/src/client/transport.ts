@@ -8,6 +8,7 @@ export interface SessionClient {
   input(value: Input): void
   action(value: Action): Promise<ActionResult>
   claim(): void
+  reconnect?(): void
   close(): void
   getView(): WorldView | null
   getPrediction?(): PredictedFighter | null
@@ -76,7 +77,7 @@ export class OnlineSession implements SessionClient {
     // ID/payload can recover a lost ACK even after the match has finished.
     if (this.controlling) for (const [actionId, pending] of this.pending) this.sendPending(actionId, pending)
   }
-  private scheduleReconnect(code?: string): void {
+  private scheduleReconnect(code?: string, immediate = false): void {
     if (this.closed || this.reconnectTimer || this.renewing) return
     this.onStatus('reconnecting', code); this.retries++
     this.reconnectTimer = setTimeout(() => {
@@ -94,7 +95,7 @@ export class OnlineSession implements SessionClient {
         if (TERMINAL_RENEW_ERRORS.has(failure.message)) { this.rejectPending(failure); this.onStatus('error', failure.message) }
         else this.scheduleReconnect(failure.message)
       })
-    }, Math.min(500 * this.retries, 5000))
+    }, immediate ? 0 : Math.min(500 * this.retries, 5000))
   }
   private connect(): void {
     if (this.closed) return
@@ -144,10 +145,25 @@ export class OnlineSession implements SessionClient {
     }
     socket.onclose = () => {
       if (this.closed || this.socket !== socket) return
-      this.socket = null; this.connected = false; this.controlling = false; this.inputHistory = []; this.predicted = null; if (this.heartbeat) clearInterval(this.heartbeat)
-      this.heartbeat = null; this.pausePending(); this.scheduleReconnect()
+      this.disconnect()
+      this.scheduleReconnect()
     }
     socket.onerror = () => { if (!this.closed && this.socket === socket) this.onStatus('reconnecting') }
+  }
+  private disconnect(): void {
+    this.socket = null; this.connected = false; this.controlling = false
+    this.inputHistory = []; this.predicted = null
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    this.heartbeat = null; this.pausePending(); this.onInputReset()
+  }
+  reconnect(): void {
+    if (this.closed || this.renewing) return
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = null
+    const old = this.socket
+    this.disconnect()
+    old?.close()
+    this.scheduleReconnect(undefined, true)
   }
   private remember(sequence: number, view: WorldView): void {
     this.baselines.set(sequence, view); while (this.baselines.size > 32) this.baselines.delete(this.baselines.keys().next().value!)

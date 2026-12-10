@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { WorldView } from '../src/core/types'
 import { getMap } from '../src/core/maps'
+import { insideRect } from '../src/core/geometry'
 import { installDiagnostics } from './diagnostics'
 
 installDiagnostics(test)
@@ -36,20 +37,35 @@ async function account(page: Page, prefix: string) {
 function observeView(page: Page, onView?: (view: WorldView) => void) {
   let latest: WorldView | undefined
   let serverOverloadObserved = false
-  const bases = new Map<number, WorldView>()
-  let epoch: number | undefined
-  page.on('websocket', socket => socket.on('framereceived', event => {
-    const packet = JSON.parse(String(event.payload))
-    if (packet.type === 'phaseChanged' && packet.phase === 'paused' && packet.reason === 'SERVER_BUSY') serverOverloadObserved = true
-    if (packet.type === 'hello') { epoch = packet.epoch; bases.clear(); latest = undefined; return }
-    if (packet.type === 'full') { if (epoch !== packet.epoch) bases.clear(); epoch = packet.epoch; latest = packet.view }
-    else if (packet.type === 'delta') {
-      const baseline = bases.get(packet.baselineSnapshotSeq)
-      if (packet.epoch !== epoch || !baseline) return
-      latest = { ...baseline, ...packet.patch }
-    } else return
-    if (latest) { bases.set(packet.snapshotSeq, latest); while (bases.size > 64) bases.delete(bases.keys().next().value!); onView?.(latest) }
-  }))
+  let activeSocket = 0
+  page.on('websocket', socket => {
+    if (new URL(socket.url()).pathname !== '/ws/realtime/v1') return
+    const stream = ++activeSocket
+    let epoch: number | undefined, sequence = 0
+    const bases = new Map<number, WorldView>()
+    latest = undefined
+    socket.on('framereceived', event => {
+      if (stream !== activeSocket) return
+      const packet = JSON.parse(String(event.payload))
+      if (packet.type === 'phaseChanged' && packet.phase === 'paused' && packet.reason === 'SERVER_BUSY') serverOverloadObserved = true
+      if (packet.type === 'hello') { epoch = packet.epoch; bases.clear(); sequence = 0; return }
+      if (packet.type === 'full') {
+        if (epoch !== undefined && packet.epoch < epoch) return
+        if (packet.epoch !== epoch) { bases.clear(); sequence = 0 }
+        if (packet.snapshotSeq <= sequence) return
+        epoch = packet.epoch; latest = packet.view
+      } else if (packet.type === 'delta') {
+        const baseline = bases.get(packet.baselineSnapshotSeq)
+        if (packet.epoch !== epoch || packet.snapshotSeq <= sequence || !baseline) return
+        latest = { ...baseline, ...packet.patch }
+      } else return
+      if (latest) {
+        sequence = packet.snapshotSeq; bases.set(sequence, latest)
+        while (bases.size > 64) bases.delete(bases.keys().next().value!)
+        onView?.(latest)
+      }
+    })
+  })
   return () => {
     // A real overload pause already violates this continuous-match scenario.
     // Fail at the next observation instead of waiting out the 20-minute match
@@ -126,10 +142,15 @@ async function maintainOwnedSquad(page: Page, latest: () => WorldView | undefine
   if (!view || ['operationResult', 'finished'].includes(view.phase)) return
   const ownId = view.you
   const player = view.participants.find(participant => participant.id === ownId)!
+  const toggle = page.locator('.fp-mode-switch')
   if (player.mode !== 'tactics') {
-    if (!await clickWithinOperation(page.locator('.fp-mode-switch'), latest)) return
+    if (!await clickWithinOperation(toggle, latest)) return
     if (!await waitForActionView(latest, view.operation, next => next.participants.find(participant => participant.id === next.you)?.mode === 'tactics')) return
   }
+  await expect.poll(async () => {
+    const next = latest()
+    return !!next && (next.operation !== view!.operation || ['operationResult', 'finished'].includes(next.phase) || await toggle.getAttribute('aria-pressed') === 'true')
+  }).toBe(true)
   // The route is a normal player choice. The current vehicle keeps its route;
   // the next one uses the selected southern road, including FP03's shorter road.
   view = latest()!
@@ -149,11 +170,17 @@ async function maintainOwnedSquad(page: Page, latest: () => WorldView | undefine
   if (dock && ownedDroneCount + (dock.droneQueue?.length ?? 0) < 2 && (view.participants.find(participant => participant.id === ownId)?.credits ?? 0) >= 60) {
     if (!await selectOperationPad(page, latest, dock.padId)) return
     const produce = page.getByRole('button', { name: /^Заказать дрон/ })
-    if (await produce.isEnabled()) {
+    const stillOwnsDock = (next: WorldView) => next.buildings.some(building => building.id === dock.id && building.ownerId === ownId && building.powered)
+    if (await produce.isVisible() && await produce.isEnabled()) {
       const knownOrders = new Set(dock.droneQueue?.map(order => order.id) ?? [])
       const knownDrones = new Set(view.units.filter(unit => unit.ownerId === ownId && unit.kind === 'drone').map(unit => unit.id))
-      if (!await clickWithinOperation(produce, latest)) return
-      await waitForActionView(latest, view.operation, next => next.buildings.some(building => building.id === dock.id && building.droneQueue?.some(order => !knownOrders.has(order.id))) || next.units.some(unit => unit.ownerId === next.you && unit.kind === 'drone' && !knownDrones.has(unit.id)))
+      try {
+        if (!await clickWithinOperation(produce, latest)) return
+      } catch (error) {
+        if (error instanceof errors.TimeoutError && latest() && !stillOwnsDock(latest()!)) return
+        throw error
+      }
+      await waitForActionView(latest, view.operation, next => !stillOwnsDock(next) || next.buildings.some(building => building.id === dock.id && building.droneQueue?.some(order => !knownOrders.has(order.id))) || next.units.some(unit => unit.ownerId === next.you && unit.kind === 'drone' && !knownDrones.has(unit.id)))
     }
   }
   view = latest()!
@@ -316,13 +343,18 @@ test.describe('three complete network matches through visible controls', () => {
     await stage.click(); const side = latest()!.teams[latest()!.yourTeam].side
     const beforeMove = latest()!.units.find(unit => unit.ownerId === latest()!.you && unit.kind === 'fighter')!
     await page.keyboard.down(side === 'L' ? 'KeyD' : 'KeyA')
-    try { await page.waitForTimeout(1200) } finally { await page.keyboard.up(side === 'L' ? 'KeyD' : 'KeyA') }
+    try {
+      await expect.poll(() => {
+        const current = latest(), unit = current?.units.find(candidate => candidate.id === beforeMove.id)
+        return !!unit && unit.hp > 0 && !insideRect(unit, getMap(map).protected[side])
+      }).toBe(true)
+    } finally { await page.keyboard.up(side === 'L' ? 'KeyD' : 'KeyA') }
+    await expect.poll(() => latest()?.units.find(unit => unit.id === beforeMove.id)?.protected).toBe(false)
     await expect.poll(() => { const unit = latest()?.units.find(unit => unit.ownerId === latest()!.you && unit.kind === 'fighter'); return unit ? Math.hypot(unit.x - beforeMove.x, unit.z - beforeMove.z) : 0 }).toBeGreaterThan(.5)
     const magazine = latest()!.units.find(unit => unit.ownerId === latest()!.you && unit.kind === 'fighter')!.magazine!
     await page.mouse.move(bounds.x + bounds.width * (side === 'L' ? .7 : .3), bounds.y + bounds.height / 2)
     await page.mouse.down(); try { await page.waitForTimeout(400) } finally { await page.mouse.up() }
     await expect.poll(() => latest()?.units.find(unit => unit.ownerId === latest()!.you && unit.kind === 'fighter')?.magazine ?? magazine).toBeLessThan(magazine)
-    await page.locator('.fp-mode-switch').click()
     const started = Date.now()
     while (Date.now() - started < 1_220_000 && latest()?.phase !== 'finished') {
       if (latest()?.phase === 'operationResult') { await page.waitForTimeout(1000); continue }
