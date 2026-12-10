@@ -36,41 +36,34 @@ const pedestal = {
 }
 
 export function renderPieceImages(palette: Palette) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 640
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw Error('A 2D context is required to export pieces.')
-  ctx.scale(640 / 96, 640 / 96)
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
   const images: Record<string, string> = {}
   for (const white of [true, false]) {
     const contour = '#182431'
     const border = white ? '#fffae7' : '#cbe0dc'
     const detail = white ? '#665d50' : '#c4d2d3'
     const inlay = white ? palette.whiteTrim : palette.blackTrim
-    const enamel = ctx.createLinearGradient(22, 16, 70, 72)
-    enamel.addColorStop(0, white ? '#fffdf1' : '#526775')
-    enamel.addColorStop(.44, white ? '#f5ebd2' : '#2c3c4b')
-    enamel.addColorStop(1, white ? '#c8b397' : '#121e2c')
-    const inkLine = (d: string, color: string, width: number) => {
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(new Path2D(d))
-    }
+    const clock = palette.profile === 'chamfer'
+    const paints = white ? ['#fffdf1', clock ? '#f3d9aa' : '#f5ebd2', '#c8b397']
+      : [clock ? '#835b51' : '#526775', clock ? '#513338' : '#2c3c4b', '#121e2c']
+    const foot = pedestal[palette.profile]
+    const band = palette.profile === 'watchtower' ? 'M25 81 Q48 78 71 81'
+      : palette.profile === 'crystal' ? 'M25 81 L48 76 L71 81' : 'M25 80 H71'
+    const stroke = (path: string, ink: string, weight: number, fill = 'none') =>
+      `<path d="${path}" fill="${fill}" stroke="${ink}" stroke-width="${weight}"/>`
     for (const [kind, figure] of Object.entries(figures)) {
-      ctx.clearRect(0, 0, 96, 96)
-      const foot = pedestal[palette.profile]
-      // A light keyline outside the dark ink keeps both armies readable in fog and on ivory.
-      for (const d of [figure.body, foot]) inkLine(d, border, 7)
-      for (const d of [figure.body, foot]) {
-        ctx.fillStyle = enamel; ctx.fill(new Path2D(d)); inkLine(d, contour, 3.4)
-      }
-      for (const line of figure.lines) inkLine(line, detail, 2.45)
-      const band = palette.profile === 'watchtower' ? 'M25 81 Q48 78 71 81'
-        : palette.profile === 'crystal' ? 'M25 81 L48 76 L71 81'
-        : 'M25 80 H71'
-      inkLine(band, contour, 4)
-      inkLine(band, inlay, 2.15)
-      images[(white ? 'w-' : 'b-') + kind] = canvas.toDataURL('image/png').split(',')[1]
+      const silhouette = [figure.body, foot]
+      const drawing = [
+        ...silhouette.map(d => stroke(d, border, 7)),
+        ...silhouette.map(d => stroke(d, contour, 3.4, 'url(#enamel)')),
+        ...figure.lines.map(d => stroke(d, detail, 2.45)),
+        stroke(band, contour, 4), stroke(band, inlay, 2.15),
+      ]
+      images[(white ? 'w-' : 'b-') + kind] =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
+<defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
+<stop stop-color="${paints[0]}"/><stop offset=".44" stop-color="${paints[1]}"/><stop offset="1" stop-color="${paints[2]}"/>
+</linearGradient></defs>
+<g stroke-linejoin="round" stroke-linecap="round">${drawing.join('\n')}</g></svg>\n`
     }
   }
   return images

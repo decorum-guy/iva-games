@@ -11,7 +11,7 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
 export function imageUrl(id: string, piece: number) {
-  return '/assets/' + id + '/' + (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + '.png'
+  return '/assets/' + id + '/' + (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + '.svg'
 }
 export type Cell = { piece?: number; hidden?: boolean; ghost?: number; tag?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number }

@@ -92,7 +92,7 @@ export function sculpture(kind: number, white: boolean, style: Palette) {
 export function lights(scene: T.Scene, palette: Palette, shadows: boolean, size: number) {
   scene.add(new T.HemisphereLight(palette.key, palette.fill, 1.12))
   const key = new T.DirectionalLight(palette.key, 2.05)
-  key.position.set(-5, 8, 4)
+  key.position.set(-4.2, 11, 3.5)
   key.castShadow = shadows
   key.shadow.mapSize.set(size, size)
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: .5, far: 22 })
