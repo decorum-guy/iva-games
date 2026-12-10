@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { freemem } from 'node:os';
+import { describe, expect, it, vi } from 'vitest';
 import { canAdmit, capacityProfile, forpostDemand, ResourceProbe, sumDemand } from '../src/capacity';
 import type { CapacityProfile, ResourceSample } from '../src/capacity';
+
+vi.mock('node:os', { spy: true });
 
 const MiB = 1024 * 1024;
 const profile: CapacityProfile = { schema: 'iva-realtime-capacity-1', gameId: 'forpost', artifactId: 'qa-artifact', source: 'test-fixture',
@@ -52,6 +55,26 @@ describe('admission resource headroom', () => {
 });
 
 describe('container resource sampling', () => {
+  it.each([['darwin', 700, 'READY'], ['linux', 64, 'MEMORY_BUDGET']] as const)(
+    'uses the host memory measure for %s and retains the one-room reserve', (platform, expectedMiB, expectedDecision) => {
+      const usage = process.memoryUsage();
+      const machine = Object.create(process, {
+        platform: { value: platform }, availableMemory: { value: () => 700 * MiB },
+        constrainedMemory: { value: () => 0 }, memoryUsage: { value: () => ({ ...usage, rss: 120 * MiB }) },
+      });
+      vi.mocked(freemem).mockReturnValue(64 * MiB);
+      vi.stubGlobal('process', machine);
+      try {
+        const sample = new ResourceProbe(() => null).sample();
+        expect(sample.availableMemoryBytes).toBe(expectedMiB * MiB);
+        const admitted = canAdmit({ resources: sample, demand: forpostDemand(2, 1), occupied: sumDemand([]),
+          maxRooms: 1, baselineMemoryBytes: sample.memoryUsedBytes, actualConnections: 0, backlogMs: 0, draining: false });
+        expect(admitted).toMatchObject({ reason: expectedDecision, mode: 'conservative', maxRooms: 1 });
+      } finally {
+        vi.unstubAllGlobals();
+        vi.mocked(freemem).mockReset();
+      }
+    });
   it('uses numeric cgroup max/current rather than the machine-wide free memory', () => {
     const values: Record<string, string> = { '/sys/fs/cgroup/memory.max': String(1024 * MiB), '/sys/fs/cgroup/memory.current': String(900 * MiB), '/sys/fs/cgroup/cpu.max': '50000 100000' };
     const sample = new ResourceProbe(path => values[path] ?? null).sample();

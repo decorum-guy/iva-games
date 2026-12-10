@@ -87,7 +87,12 @@ export class ResourceProbe {
     const memoryLimitBytes = Math.min(totalmem(), effectiveCgroup ?? Number.POSITIVE_INFINITY,
       processLimit ?? Number.POSITIVE_INFINITY, memorySource === 'conservative-fallback' ? 1024 * MiB : Number.POSITIVE_INFINITY);
     const memoryUsedBytes = Math.max(rss, effectiveCgroup !== null && cgroupCurrent !== null ? cgroupCurrent : 0);
-    const availableMemoryBytes = Math.max(0, Math.min(freemem(), process.availableMemory(), memoryLimitBytes - memoryUsedBytes,
+    // Darwin's immediately free pages exclude the reclaimable file cache. Use
+    // the kernel's per-process availability there, still bounded by the service
+    // limit, every observed cgroup and the existing admission reserve.
+    const processAvailable = process.availableMemory();
+    const hostAvailable = process.platform === 'darwin' ? processAvailable : Math.min(freemem(), processAvailable);
+    const availableMemoryBytes = Math.max(0, Math.min(hostAvailable, memoryLimitBytes - memoryUsedBytes,
       ...memoryLimits.map(group => group.limit - (group.current ?? group.limit))));
     const memoryAdmissionHeadroomBytes = Math.max(0, Math.min(memoryLimitBytes * 0.75 - memoryUsedBytes,
       ...memoryLimits.map(group => group.limit * 0.75 - (group.current ?? group.limit))));
