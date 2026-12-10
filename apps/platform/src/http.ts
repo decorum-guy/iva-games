@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { resolve, sep } from 'node:path';
+import { basename, resolve, sep } from 'node:path';
 import { createClientAddressReader, createHttpLifecycle, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from '@iva-games/session-kit/http';
 import type { ServerDiagnostics } from '@iva-games/session-kit/http';
 import { PlatformError } from './types.js';
@@ -30,6 +30,12 @@ export interface HttpOptions {
   diagnostics?: ServerDiagnostics;
 }
 function error(code: string, message: string, status = 400): never { throw new PlatformError(code, message, status); }
+function statIfPresent(file: string) {
+  return stat(file).catch(caught => {
+    if (caught?.code === 'ENOENT' || caught?.code === 'ENOTDIR') return null;
+    throw caught;
+  });
+}
 function only(body: Record<string, unknown>, fields: string[]): void {
   if (Object.keys(body).some(key => !fields.includes(key))) error('INVALID_INPUT', 'Обновите страницу и попробуйте снова');
 }
@@ -149,17 +155,20 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         const candidate = resolve(staticRoot, `.${decoded}`);
         if (!candidate.startsWith(`${staticRoot}${sep}`) && candidate !== staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
         let file = candidate;
-        let info = await stat(file).catch(caught => {
-          if (caught?.code === 'ENOENT' || caught?.code === 'ENOTDIR') return null;
-          throw caught;
-        });
+        let info = await statIfPresent(file);
+        if (info?.isDirectory()) {
+          file = resolve(candidate, 'index.html');
+          info = await statIfPresent(file);
+          if (info?.isFile() && !url.pathname.endsWith('/')) {
+            response.writeHead(308, { Location: './' + encodeURIComponent(basename(candidate)) + '/' + url.search });
+            response.end();
+            return;
+          }
+        }
         if (!info?.isFile()) {
-          if (isStaticAssetPath(decoded)) error('NOT_FOUND', 'Файл не найден', 404);
+          if (isStaticAssetPath(decoded) || decoded.startsWith('/playtests/')) error('NOT_FOUND', 'Файл не найден', 404);
           file = resolve(staticRoot, 'index.html');
-          info = await stat(file).catch(caught => {
-            if (caught?.code === 'ENOENT' || caught?.code === 'ENOTDIR') return null;
-            throw caught;
-          });
+          info = await statIfPresent(file);
         }
         if (!info?.isFile()) error('NOT_FOUND', 'Сайт пока недоступен', 404);
         response.setHeader('Content-Type', staticContentType(file));

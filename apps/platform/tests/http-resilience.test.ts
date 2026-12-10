@@ -73,6 +73,24 @@ describe('platform HTTP recovery contract', () => {
     expect(f.diagnostics.snapshot().errors).toBe(0);
   });
 
+  it('serves the playtest directory and keeps relative game assets on the same route', async () => {
+    const base = '/playtests/a-bell-for-two';
+    const f = await fixture({
+      'index.html': '<title>Portal</title>',
+      'playtests/a-bell-for-two/index.html': '<title>Bell</title>',
+      'playtests/a-bell-for-two/music.html': '<title>Music</title>',
+    });
+    const redirect = await f.request(base + '?lang=en');
+    expect(redirect.status).toBe(308);
+    expect(new URL(redirect.headers.get('location')!, 'https://portal.test' + base).pathname).toBe(base + '/');
+    expect(redirect.headers.get('location')).toContain('?lang=en');
+    expect(await (await f.request(base + '/')).text()).toBe('<title>Bell</title>');
+    expect(await (await f.request(base + '/music.html')).text()).toBe('<title>Music</title>');
+    expect((await f.request(base + '/missing')).status).toBe(404);
+    expect((await f.request(base + '/missing.glb')).status).toBe(404);
+    expect(await (await f.request('/proof/')).text()).toBe('<title>Portal</title>');
+  });
+
   it('serves models, fonts, media and modules with correct MIME and cache lifetimes', async () => {
     const types = {
       'assets/index-aB3dEf_9.js': 'application/javascript',
