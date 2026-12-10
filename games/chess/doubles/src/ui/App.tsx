@@ -204,7 +204,7 @@ export function App() {
   function actionPreview() {
     if (promotion) return <div className="ct-promotion" aria-label={t('Превращение','Promotion')}>
       {promotion.map(move => <button key={move.promotion} aria-label={pieceName(move.promotion!,t)} onClick={() => chooseMove(move)}>
-        <img src={imageUrl(theme.id,sign(actor) * move.promotion!)} alt=""/></button>)}
+        <img src={imageUrl(theme, sign(actor) * move.promotion!)} alt=""/></button>)}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
     if (!proposal || !impact?.victim) return selected !== undefined && <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
