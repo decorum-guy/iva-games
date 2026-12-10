@@ -101,7 +101,7 @@ test('redeems the Telegram button from a fresh page and clears its proof from th
   expect(redemptions).toBe(1);
 });
 
-test('keeps code sign-in available after a Telegram return link expires', async ({ page }) => {
+test('handles a return in the already-open login tab and keeps code sign-in after the link expires', async ({ page }) => {
   await page.route('**/api/platform/v1/**', async route => {
     const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
     if (path === '/auth/telegram/return') {
@@ -114,7 +114,9 @@ test('keeps code sign-in available after a Telegram return link expires', async 
     };
     await route.fulfill({ json: replies[path] ?? {} });
   });
-  await page.goto('/login#telegram=expired');
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Продолжить через Telegram' })).toBeVisible();
+  await page.evaluate(() => { location.hash = 'telegram=expired'; });
   await expect(page.getByText('Ссылка истекла или уже использована.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Войти по коду' }).click();
   await expect(page.getByRole('button', { name: 'Продолжить через Telegram' })).toBeVisible();

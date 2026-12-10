@@ -355,11 +355,17 @@ export default function App() {
   }, [lang]);
   useEffect(() => {
     const listener = () => {
+      const returnEntrance = location.hash.startsWith("#telegram=") ? readEntrance() : null;
       setRoute(readRoute());
       setSelectedRoom(null);
       setGuestRoomMissing(false);
-      if (!/^\/(verify|reset(?:-password)?)\/?$/.test(location.pathname) || location.hash.startsWith("#/"))
-        setEntrance(null);
+      if (returnEntrance) setEntrance(returnEntrance);
+      else if (!/^\/(verify|reset(?:-password)?)\/?$/.test(location.pathname) || location.hash.startsWith("#/")) {
+        // A fragment change can dispatch both popstate and hashchange.
+        // The second event sees the clean login URL after the first saved the proof.
+        const cleanedLogin = /^\/login\/?$/.test(location.pathname) && !location.hash;
+        setEntrance(current => cleanedLogin && current?.kind === "telegram" ? current : null);
+      }
     };
     window.addEventListener("hashchange", listener);
     window.addEventListener("popstate", listener);

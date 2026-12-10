@@ -37,6 +37,7 @@ export function TelegramSignIn({ busy, perform, onAuthenticated, returnToken, di
   useEffect(() => {
     if (returnToken === undefined || busy || attemptedReturn.current === returnToken) return;
     attemptedReturn.current = returnToken;
+    setProfileRequired(false);
     redeem();
   }, [busy, redeem, returnToken]);
   const start = (otherAccount = false) => void perform(async () => {
