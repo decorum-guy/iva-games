@@ -129,6 +129,9 @@ const chromiumFocusTest = test.extend({
   page: async ({ context, viewport }, use) => {
     const page = context.pages()[0] ?? await context.newPage()
     if (viewport) await page.setViewportSize(viewport)
+    // The existing CDP tab can be visible but unfocused on a fresh X display.
+    // Activate it before the first UI click needs a composited stable frame.
+    await page.bringToFront()
     await use(page)
     // Keep the actual page alive for diagnostics; browser teardown owns cleanup.
   },
