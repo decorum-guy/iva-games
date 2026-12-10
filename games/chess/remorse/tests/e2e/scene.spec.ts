@@ -140,10 +140,15 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
 })
 
 test('a failed chess model leaves a playable 2D board and retries the asset on demand', async ({ page }) => {
-  const model = '**/assets/chess/chess_set_1k.gltf'
-  await page.route(model, route => route.abort('failed'))
+  const model = (url: URL) => url.pathname.endsWith('/assets/chess/chess_set_1k.gltf')
+  let blockedModel = false
+  await page.route(model, route => {
+    blockedModel = true
+    return route.abort('failed')
+  })
   await page.goto('/remorse/')
   await expect(page.getByTestId('fallback')).toBeVisible({ timeout: 15000 })
+  expect(blockedModel).toBe(true)
   await startHotseat(page)
   await page.locator('[data-square="e2"]').click()
   await page.locator('[data-square="e4"]').click()
@@ -160,7 +165,7 @@ test('a failed chess model leaves a playable 2D board and retries the asset on d
 
 test('studio lighting stays playable without its optional HDR reflection map', async ({ page }) => {
   let missingReflection = false
-  await page.route('**/assets/chess/studio_small_09_1k.hdr', route => {
+  await page.route(url => url.pathname.endsWith('/assets/chess/studio_small_09_1k.hdr'), route => {
     missingReflection = true
     return route.abort('failed')
   })
@@ -269,7 +274,9 @@ test('a manual 3D flip uses the larger canvas throughout one continuous orbit', 
   expect(sample.overflow).toBe('visible')
   expect(sample.width).toBe(canvasBefore!.width)
   expect(sample.height).toBe(canvasBefore!.height)
-  await expect(scene).not.toHaveAttribute('data-camera-orbit')
+  // The orbit needs at least 14 rendered frames (64 ms maximum per step).
+  // Software WebGL can deliver fewer than three frames a second.
+  await expect(scene).not.toHaveAttribute('data-camera-orbit', { timeout: 15000 })
   await expect(stage).toHaveCSS('overflow', 'hidden')
   expect(await scene.locator('canvas').boundingBox()).toEqual(canvasBefore)
   await expect(page.locator('.table-column .player-row').last()).toHaveAttribute('data-side', 'black')
