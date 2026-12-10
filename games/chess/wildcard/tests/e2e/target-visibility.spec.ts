@@ -88,6 +88,7 @@ async function view(p: Page, mode: "2d" | "3d") {
   await p.waitForTimeout(300);
 }
 async function setup(p: Page) {
+  await p.emulateMedia({ reducedMotion: "reduce" });
   await p.addInitScript(() =>
     localStorage.setItem(
       "iva.wildcard.preferences.v1",
@@ -120,6 +121,12 @@ async function click(p: Page, s: string, mode: "2d" | "3d", occupied = true) {
 }
 async function shot(p: Page, mode: "2d" | "3d") {
   await p.waitForTimeout(120);
+  if (mode === "3d") {
+    const canvas = p.locator(".wc-board-3d[data-model=sculpted] canvas");
+    await canvas.waitFor({ state: "visible" });
+    const density = await canvas.evaluate((el: HTMLCanvasElement) => el.width / el.getBoundingClientRect().width);
+    expect(density, "rendered density after a player action").toBeGreaterThanOrEqual(1.95);
+  }
   return pixels(
     await p
       .locator(mode === "3d" ? "canvas" : ".board-wrap>.wc-board-2d")

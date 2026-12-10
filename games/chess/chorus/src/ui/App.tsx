@@ -445,13 +445,21 @@ export function App() {
     setHover(null);
     setPending(null);
   }
+  function chooseAction(action: PlayAction) {
+    if (!humanTurn || networkBusy) return;
+    if (action.kind === "king") {
+      void commit(action);
+      return;
+    }
+    setPending(action);
+    setHover(null);
+  }
   function onSquare(square: number) {
     if (!humanTurn || pending || networkBusy) return;
     const action = selected ? orderForSquare(square) : undefined;
     if (action) {
-      setPending(action);
-      setHover(null);
-      playSound("select");
+      if (action.kind !== "king") playSound("select");
+      chooseAction(action);
       return;
     }
     const piece = visible.pieces.find((p) => p.square === square);
@@ -986,9 +994,11 @@ export function App() {
                         <p>
                           {thinking
                             ? t.thinking
-                            : selectedPiece
-                              ? t.destination
-                              : t.help}
+                            : selectedPiece?.type === "K"
+                              ? t.kingDestination
+                              : selectedPiece
+                                ? t.destination
+                                : t.help}
                         </p>
                         {selectedPiece && (
                           <div className="legal-order-list">
@@ -1017,10 +1027,7 @@ export function App() {
                                 key={actionKey(a)}
                                 onMouseEnter={() => setHover(a as PlayAction)}
                                 onMouseLeave={() => setHover(null)}
-                                onClick={() => {
-                                  setPending(a as PlayAction);
-                                  setHover(null);
-                                }}
+                                onClick={() => chooseAction(a as PlayAction)}
                               >
                                 {orderLabel(a, language)}
                               </button>
