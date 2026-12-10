@@ -27,6 +27,19 @@ async function click(page: Page, view: View, cell: string, piece = false) {
 type Mark = { cell: string; accent?: 'cyan' | 'coral'; flagHeight?: number }
 type Clip = { x: number; y: number; width: number; height: number }
 async function compositorFrame(session: CDPSession, clip: Clip) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      captureFrame(session, clip),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Chromium compositor did not return a screenshot')), 7_000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function captureFrame(session: CDPSession, clip: Clip) {
   const capture = async (scale: number) => Buffer.from((await session.send('Page.captureScreenshot', {
     format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true,
     clip: { ...clip, scale },
@@ -59,7 +72,7 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
   const bottom = Math.min(viewport.height, Math.ceil(Math.max(...clips.map(clip => clip.y + clip.height))))
   const capture = { x, y, width: right - x, height: bottom - y }
   const context = page.context()
-  const compositor = view === '3d' && context.browser()?.browserType().name() === 'chromium'
+  let compositor = view === '3d' && context.browser()?.browserType().name() === 'chromium'
     ? await context.newCDPSession(page) : undefined
   let diagnostics: Record<string, unknown> = { view, path, marks, clips, capture, source: compositor ? 'compositor' : 'page' }
   const started = Date.now()
@@ -73,8 +86,17 @@ async function assertMarkers(page: Page, view: View, marks: Mark[], path: string
           diagnostics = { ...diagnostics, phase: 'screenshot', elapsedMs: capturing - started }
           // Read the already-composited WebGL frame. Preparing a page screenshot
           // can stall a software renderer while synchronising unrelated layout.
-          const png = compositor ? await compositorFrame(compositor, capture)
-            : await page.screenshot({ scale: 'css', clip: capture })
+          let png: Buffer | undefined
+          if (compositor) {
+            try {
+              png = await compositorFrame(compositor, capture)
+            } catch (error) {
+              await compositor.detach().catch(() => undefined)
+              compositor = undefined
+              diagnostics = { ...diagnostics, source: 'page', compositorError: String(error) }
+            }
+          }
+          png ??= await page.screenshot({ scale: 'css', clip: capture, timeout: 7_000 })
           const decoding = Date.now()
           await writeFile(path, png)
           diagnostics = {
@@ -187,6 +209,7 @@ for (const view of ['2d', '3d'] as const) {
       (view) => localStorage.setItem('signal:settings:1', JSON.stringify({ view, sound: false })),
       view,
     )
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
     await page.getByRole('button', { name: 'Обучение', exact: true }).click()
     await page.getByTestId('tutorial-start').click()
