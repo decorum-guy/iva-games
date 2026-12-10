@@ -1,9 +1,9 @@
 import { chromium } from 'playwright'
-import { OrthographicCamera, Vector3 } from 'three'
-import { defaultCameraSide, fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { defaultCameraSide } from '@iva-games/chess-table/camera-geometry'
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { installCameraProbe } from '../../../../packages/chess-table/camera-probe.mjs'
 import { inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
 
 const url = process.env.DOUBLES_RENDER_URL ?? 'http://127.0.0.1:5232/doubles/'
@@ -17,14 +17,13 @@ const browser = await chromium.launch({
 const angleControl = page => page.getByRole('combobox', { name: /^(Ракурс доски|Board angle)$/ })
 
 async function select3d(page, at, reversed, touch) {
-  const box = await page.locator('[data-ready=true] canvas').boundingBox()
-  assert.ok(box)
-  const camera = new OrthographicCamera()
-  fitChessCamera(camera, box.width, box.height, await angleControl(page).inputValue())
-  const sign = reversed ? -1 : 1
-  const point = new Vector3(sign * (at.charCodeAt(0) - 100.5), .04, sign * (4.5 - Number(at[1]))).project(camera)
-  const x = box.x + (point.x + 1) * box.width / 2
-  const y = box.y + (1 - point.y) * box.height / 2
+  const targetYaw = {front:0,right:8,'far-right':16}[await angleControl(page).inputValue()]
+  await page.waitForFunction(([yaw,flip]) => {
+    const probe=window.chessProbe, frame=probe?.history.at(-1)
+    return probe?.canvas.isConnected && frame && Math.abs(frame.yaw-yaw)<.02 && (Math.abs(frame.rawYaw)>90)===flip
+  }, [targetYaw,reversed])
+  const [x,y] = await page.evaluate(square =>
+    window.chessProbe.project(square.charCodeAt(0)-100.5,.04,4.5-Number(square[1])),at)
   if (touch) await page.touchscreen.tap(x, y)
   else await page.mouse.click(x, y)
 }
@@ -40,6 +39,7 @@ try {
     page.setDefaultTimeout(75000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(installCameraProbe,true)
     await page.goto(url)
     const capture = suffix => page.screenshot({path:resolve(output, label + '-' + suffix + '.png')})
     const button = text => page.getByRole('button', {name:text, exact:true})
