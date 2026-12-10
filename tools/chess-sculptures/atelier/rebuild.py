@@ -15,9 +15,9 @@ p.add_argument('--blender',default='blender')
 p.add_argument('--stage',choices=['prepare','volume','finish','all'],default='all')
 args=p.parse_args()
 studio=Path(__file__).parent
-if args.game=="synchro" and args.stage in ("all","finish"):
+if args.game in ("synchro","paradox") and args.stage in ("all","finish"):
     subprocess.run([args.blender,"-b","-t","4","--python-exit-code","1","-P",
-                    str(studio.parent/"build.py"),"--","synchro"],check=True)
+                    str(studio.parent/"build.py"),"--",args.game],check=True)
     sys.exit(0)
 art=ROOT/'games/chess'/args.game/'art'
 cfg=json.loads((art/'studies.json').read_text())

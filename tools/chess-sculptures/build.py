@@ -35,6 +35,24 @@ if args.game=="synchro":
     if args.only in ("icons","all"):
         clock_job("photograph-clockwork.py","--portraits","--output",icons)
     sys.exit(0)
+if args.game == 'paradox':
+    # This set was recut from the archived elevations. Keep the existing
+    # build entry points tied to the same solids and material as the game.
+    import runpy
+    from shutil import copyfile
+    studio=HERE.parents[1]/'.qa'/'paradox-workshop'
+    if args.only in ('models','all'):
+        sys.argv=['blender','--','--blend',str(art/'paradox.blend')]
+        runpy.run_path(str(art/'sculpt.py'),run_name='__main__')
+    if args.only in ('studio','all'):
+        sys.argv=['blender','--','--output',str(studio)]
+        runpy.run_path(str(art/'photograph.py'),run_name='__main__')
+        copyfile(studio/'front.webp',art/'studio.webp')
+    if args.only in ('icons','all'):
+        sys.argv=['blender','--','--portraits','--output',str(icons)]
+        runpy.run_path(str(art/'photograph.py'),run_name='__main__')
+    sys.exit(0)
+
 art.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 profile=art/"studies.json"
