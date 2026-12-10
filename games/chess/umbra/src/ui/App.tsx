@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { King, name, opposite, sign, square } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table } from '@iva-games/chess-table/controls'
@@ -18,6 +17,7 @@ const spec = {
   worker: () => new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' }),
 }
 const layers = [0, 1] as const
+type MoveChoice = { kind: 'enter-shadow' } | { kind: 'promotion'; to: number }
 export function App() {
   const m = useOpenMatch<State, Order>(spec),
     { page, pref, t } = m
@@ -27,19 +27,20 @@ export function App() {
   const [filter, setFilter] = useState<'both' | Layer>('both'),
     [choice, setChoice] = useState<number>()
   const [sel, select] = useState<{ at: number; layer: Layer }>(),
-    [draft, setDraft] = useState<Order[]>()
+    [decision, setDecision] = useState<MoveChoice>()
+  const submittedSelection = useRef<typeof sel>(undefined)
+  const decisionPanel = useRef<HTMLDivElement>(null)
   const learning = page === 'lesson',
     s = learning ? demo : m.state,
     turn = s.position.turn
-  const actor = learning ? turn : m.player,
-    last = s.history.at(-1),
+  const last = s.history.at(-1),
     bottom = m.flipped ? 'black' : 'white'
   const layerName = (l: Layer) => (l === 0 ? t('Явь', 'Waking') : t('Тень', 'Shadow'))
   const hasAnchor = (l: Layer, at: number) => s.anchors.includes(slot(l, at))
   function clear() {
     setChoice(undefined)
     select(undefined)
-    setDraft(undefined)
+    setDecision(undefined)
   }
   function reset(n: number) {
     setStep(n)
@@ -50,7 +51,10 @@ export function App() {
   }
   useEffect(() => {
     clear()
-  }, [page, m.state.history.length])
+  }, [page, s.history.length, s.end, m.room.seat?.roomId])
+  useEffect(() => {
+    if (decision) decisionPanel.current?.focus({ preventScroll: true })
+  }, [decision])
   const heard = useRef(s.history.length)
   useEffect(() => {
     if (heard.current < s.history.length && last && m.active)
@@ -81,11 +85,13 @@ export function App() {
       : []
   const moves = actions.filter((o) => o.kind === 'move'),
     shift = actions.find((o) => o.kind === 'shift')
+  const destinations = decision ? [] : [...new Set(moves.map((o) => o.to))]
+  const promotions = decision?.kind === 'promotion' ? moves.filter((o) => o.to === decision.to) : []
   const available = (at: number) =>
     layers.filter((l) => (filter === 'both' || filter === l) && board(s, l)[at])
   function choose(at: number, layer: Layer) {
     setChoice(undefined)
-    setDraft(undefined)
+    setDecision(undefined)
     select({ at, layer })
     if (
       learning &&
@@ -98,12 +104,12 @@ export function App() {
       setDone(true)
   }
   function pick(at: number) {
-    if (!m.active) return
+    if (!m.active || decision) return
     unlockSound(pref.sound)
     const targets = moves.filter((o) => o.to === at)
     if (targets.length) {
-      setDraft(targets)
-      setChoice(undefined)
+      if (targets.length === 1) commit(targets[0])
+      else setDecision({ kind: 'promotion', to: at })
       return
     }
     const opts = available(at)
@@ -112,15 +118,16 @@ export function App() {
     else if (opts.length) choose(at, opts[0])
   }
   function commit(o: Order) {
-    if (!active) return
+    if (!active || !sel || submittedSelection.current === sel) return
+    submittedSelection.current = sel
     if (learning) {
       setDemo(apply(demo, o))
       setDone(true)
     } else m.submit(o)
     clear()
   }
-  const desc = (at: number) =>
-    layers
+  function desc(at: number) {
+    const occupants = layers
       .filter((l) => board(s, l)[at])
       .map(
         (l) =>
@@ -130,13 +137,12 @@ export function App() {
           (hasAnchor(l, at) ? t(' · якорь', ' · anchored') : ''),
       )
       .join(' / ')
+    if (!sel || !destinations.includes(at)) return occupants
+    const action = sel.layer === 0 ? t('Ход в Яви', 'Move in Waking') : t('Ход в Тени', 'Move in Shadow')
+    return [occupants, action].filter(Boolean).join(' · ')
+  }
   const filterControl = (
-    <div
-      className="ub-layers"
-      role="group"
-      aria-label={t('Видимые слои', 'Visible layers')}
-      style={{ '--layer': filter === 'both' ? 0 : filter + 1 } as CSSProperties}
-    >
+    <div className="ub-layers" role="group" aria-label={t('Видимые слои', 'Visible layers')}>
       {(['both', 0, 1] as const).map((f) => (
         <button
           key={f}
@@ -210,8 +216,8 @@ export function App() {
         'Select a4, choose the black shadow rook and move it to b4.',
       ),
       t(
-        'Чёрным шах. Выберите короля h8 и перейдите на свободный нижний слой.',
-        'Black is in check. Select the king on h8 and cross to the empty layer below.',
+        'Чёрным шах. Выберите короля h8, нажмите «Перейти в Тень» и подтвердите переход.',
+        'Black is in check. Select the king on h8, choose “Cross to Shadow” and confirm.',
       ),
       t(
         'Та же позиция. Выберите h8 и проверьте якорь короля.',
@@ -263,7 +269,11 @@ export function App() {
         ) : null}
         {filterControl}
         {choice !== undefined && (
-          <div className="ct-actions ub-layer-choices">
+          <div
+            className="ct-actions ub-layer-choices"
+            role="group"
+            aria-label={t('Фигура на ', 'Piece on ') + name(choice)}
+          >
             {available(choice).map((l) => (
               <button key={l} onClick={() => choose(choice, l)}>
                 <img alt="" src={imageUrl(theme, board(s, l)[choice])} />
@@ -282,33 +292,60 @@ export function App() {
             {sealText}
           </p>
         )}
-        {shift && !draft && (
-          <button className="ct-primary" onClick={() => setDraft([shift])}>
+        {shift && !decision && (
+          <button
+            className="ct-primary"
+            onClick={() => shift.layer === 0 ? setDecision({ kind: 'enter-shadow' }) : commit(shift)}
+          >
             {shift.layer === 0
               ? t('Перейти в Тень', 'Cross to Shadow')
               : t('Перейти в Явь', 'Cross to Waking')}
           </button>
         )}
-        {draft && (
-          <div className="ct-menu">
-            {draft.map((o) => (
-              <button
-                className="ct-primary"
-                key={o.kind === 'move' ? (o.promotion ?? 0) : 'shift'}
-                onClick={() => commit(o)}
-              >
-                {o.kind === 'move' && o.promotion ? (
-                  <>
-                    <img className="ub-promote" alt="" src={imageUrl(theme, o.promotion * sign(actor))} />
-                    {pieceLabel(o.promotion * sign(actor), pref.ru)}
-                  </>
-                ) : (
-                  t('Подтвердить ход', 'Confirm move')
-                )}{' '}
-                · {orderText(o)}
-              </button>
-            ))}
-            <button onClick={() => setDraft(undefined)}>{t('Отмена', 'Cancel')}</button>
+        {shift?.layer === 0 && decision?.kind === 'enter-shadow' && (
+          <div
+            className="ct-menu ub-shift-confirm"
+            ref={decisionPanel}
+            tabIndex={-1}
+            role="group"
+            aria-label={t('Переход в Тень', 'Crossing to Shadow')}
+            aria-describedby="ub-shift-effect"
+            onClickCapture={(event) => {
+              // The panel can reflow beneath the pointer between clicks of a double-click.
+              if (event.detail > 1) event.stopPropagation()
+            }}
+          >
+            <p id="ub-shift-effect">
+              {name(shift.from)} · {layerName(0)} → {layerName(1)}.{' '}
+              {t(
+                'Якорь останется до обычного хода этой фигурой.',
+                'The piece stays anchored until it moves normally.',
+              )}
+            </p>
+            <button className="ct-primary" onClick={() => commit(shift)}>
+              {t('Подтвердить переход в Тень', 'Confirm crossing to Shadow')}
+            </button>
+            <button onClick={() => setDecision(undefined)}>{t('Отмена', 'Cancel')}</button>
+          </div>
+        )}
+        {promotions.length > 0 && (
+          <div
+            className="ct-menu ub-promotion"
+            ref={decisionPanel}
+            tabIndex={-1}
+            role="group"
+            aria-label={t('Превращение пешки', 'Pawn promotion')}
+          >
+            <p>{t('Превратите пешку на ', 'Promote the pawn on ') + name(promotions[0].to)}</p>
+            {promotions.map((o) =>
+              o.promotion && (
+                <button className="ct-primary" key={o.promotion} onClick={() => commit(o)}>
+                  <img className="ub-promote" alt="" src={imageUrl(theme, o.promotion * sign(turn))} />
+                  {pieceLabel(o.promotion * sign(turn), pref.ru)}
+                </button>
+              ),
+            )}
+            <button onClick={() => setDecision(undefined)}>{t('Отмена', 'Cancel')}</button>
           </div>
         )}
         {learning && done && (
@@ -381,7 +418,7 @@ export function App() {
             }
           })}
           selected={sel?.at ?? choice}
-          targets={moves.map((o) => o.to)}
+          targets={destinations}
           danger={kingAt !== undefined && inCheck(s) ? [kingAt] : []}
           marked={
             last ? (last.order.kind === 'shift' ? [last.order.from] : [last.order.from, last.order.to]) : []
