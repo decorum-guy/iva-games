@@ -22,6 +22,33 @@ test('shows the chess collection and opens each game at its own path', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('studio portraits fit the full chess card in both catalogues', async ({ page }) => {
+  const portal = `http://127.0.0.1:${process.env.CHESS_HOME_PORTAL_TEST_PORT ?? '5217'}`;
+  for (const address of ['/', portal + '/chess']) {
+    await page.goto(address);
+    for (const game of ['market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra']) {
+      const row = page.getByRole('article').filter({ has: page.locator('#chess-title-' + game) });
+      const play = row.getByRole('link', { name: 'Играть' });
+      expect(await play.evaluate((link: HTMLAnchorElement) => new URL(link.href).pathname)).toBe('/' + game + '/');
+      const photo = row.locator('.sculpture-art img');
+      await photo.scrollIntoViewIfNeeded();
+      const { fit, sourceAspect, frameAspect, width } = await photo.evaluate(async (node: HTMLImageElement) => {
+        await node.decode();
+        const frame = node.getBoundingClientRect();
+        return {
+          fit: getComputedStyle(node).objectFit,
+          sourceAspect: node.naturalWidth / node.naturalHeight,
+          frameAspect: frame.width / frame.height,
+          width: node.naturalWidth,
+        };
+      });
+      expect(fit).toBe('contain');
+      expect(sourceAspect).toBeCloseTo(frameAspect, 1);
+      expect(width).toBeGreaterThanOrEqual(360);
+    }
+  }
+});
+
 test('each game menu links back to the collection', async ({ page }) => {
   for (const { gameId, title, chess } of chessGames) {
     await test.step(gameId, async () => {
