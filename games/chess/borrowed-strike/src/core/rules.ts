@@ -51,10 +51,33 @@ export function canCapture(pos: Position, from: number, to: number): boolean {
   }
   return piece * victim < 0 && Math.abs(victim) !== King && geometricCapture(pos.board, from, to, victim)
 }
+const directions = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],
+  [1,2],[-1,2],[1,-2],[-1,-2],[2,1],[-2,1],[2,-1],[-2,-1]]
+// A query starts at the hypothetical victim. Only the first piece on a ray
+// can reach it. Knight jumps have a one-square list and skip all blockers.
+const incoming = Array.from({ length: 64 }, (_, target) => directions.map(([dx,dy]) => {
+  const jump = Math.abs(dx * dy) === 2, diagonal = Boolean(dx && dy)
+  const cells: number[] = []
+  for (let distance = 1; distance <= (jump ? 1 : 7); distance++) {
+    const x = file(target) + dx * distance, y = rank(target) + dy * distance
+    if (x < 0 || x >= 8 || y < 0 || y >= 8) break
+    cells.push(y * 8 + x)
+  }
+  return { cells, jump, diagonal, pawnColor: diagonal && !jump ? -dy : 0 }
+}))
 export function attackersTo(board: number[], target: number, targetType: number, by: Side): number[] {
-  const result: number[] = [], color = sign(by)
-  for (let from = 0; from < 64; from++) {
-    if (board[from] * color > 0 && geometricCapture(board, from, target, targetType)) result.push(from)
+  const result: number[] = [], color = sign(by), victim = Math.abs(targetType)
+  for (const ray of incoming[target]) {
+    for (let i = 0; i < ray.cells.length; i++) {
+      const from = ray.cells[i], piece = board[from]
+      if (!piece) continue
+      if (piece * color > 0) {
+        const kind = isOfficer(piece) && isOfficer(victim) ? victim : Math.abs(piece)
+        if (ray.jump ? kind === Knight : kind === Queen || kind === (ray.diagonal ? Bishop : Rook)
+          || (i === 0 && (kind === King || (kind === Pawn && ray.pawnColor === color)))) result.push(from)
+      }
+      break
+    }
   }
   return result
 }
