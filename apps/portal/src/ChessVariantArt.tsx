@@ -66,6 +66,23 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <path d="m151 73 10 10m0-10-10 10" stroke="#252729" strokeWidth="2"/>
     </svg>
   </div>;
+  if (kind === 'two-faced') return <div className="game-art variant-art two-faced-art" aria-hidden="true">
+    <svg viewBox="0 0 400 190" focusable="false">
+      <path d="M66 144 213 57l127 55-147 86Z" fill="#372b40" />
+      {Array.from({ length: 20 }, (_, i) => {
+        const file = i % 4, rank = Math.floor(i / 4);
+        const x = 70 + file * 31 + rank * 29, y = 138 + file * 13 - rank * 17;
+        return <path key={i} d={`M${x} ${y}l31 13 29-17-31-13Z`}
+          fill={(file + rank) % 2 ? '#ddc6a9' : '#95798e'} stroke="#674e60" strokeWidth="1.2" />;
+      })}
+      <path d="m117 149 58-34 31 13 81-47" fill="none" stroke="#fff1d1" strokeWidth="3" strokeDasharray="5 5" />
+      <ellipse cx="204" cy="125" rx="26" ry="7" fill="#442831" opacity=".48" />
+      <g transform="translate(201 78) scale(1.48)" fill="#f3d9a8" stroke="#53313a" strokeWidth="2" strokeLinejoin="round">
+        <path d={knight} /><path d="m1-24 8-4 4 10-5 17-11 5" fill="#c39258" stroke="none"/>
+        <circle cx="7" cy="-19" r="2" fill="#53313a"/>
+      </g>
+    </svg>
+  </div>;
   if (kind === 'veil') return <div className="game-art variant-art veil-art" aria-hidden="true">
     <svg viewBox="0 0 310 144">
       <path d="M56 39h198v82H56z" fill="#162e40" stroke="#90b6c4" />

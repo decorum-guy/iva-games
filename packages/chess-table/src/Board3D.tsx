@@ -79,10 +79,10 @@ function texture(props: BoardProps, tile: number) {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-function cornerShape() {
+function cornerShape(outer = .425, inner = .365) {
   const shape = new T.Shape()
-  shape.moveTo(-.425, -.225); shape.lineTo(-.425, -.425); shape.lineTo(-.225, -.425)
-  shape.lineTo(-.225, -.365); shape.lineTo(-.365, -.365); shape.lineTo(-.365, -.225); shape.closePath()
+  shape.moveTo(-outer, -.225); shape.lineTo(-outer, -outer); shape.lineTo(-.225, -outer)
+  shape.lineTo(-.225, -inner); shape.lineTo(-inner, -inner); shape.lineTo(-inner, -.225); shape.closePath()
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
@@ -90,7 +90,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   const source = art ? undefined : props.palette.sculptures
   const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
-  const carved = art || source ? null : use(getCarvedSet())
+  const custom = props.loadSculptures && !art && !source ? use(props.loadSculptures()) : undefined
+  const carved = art || source || custom ? null : use(getCarvedSet())
   const host = useRef<HTMLDivElement>(null)
   const side = useChessCameraSide()
   const live = useRef({ ...props, side })
@@ -183,12 +184,13 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const original = originals?.get(key)
       if (original) { models.set(key, original); continue }
       const master = carved?.get(kind)
-      const model = art && authored ? authoredPiece(authored,kind,side > 0,art) :
+      const model = custom ? custom(kind, side > 0, colors) : art && authored ? authoredPiece(authored,kind,side > 0,art) :
         master ? carvedPiece(master, kind, side > 0, colors) : sculpture(kind, side > 0, colors)
       for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
       models.set(side * kind, model)
     }
     if (originals) mount.dataset.sculptures = String(originals.size)
+    const cornerBack = geo(cornerShape(.448, .342))
     const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
     const dotOutline = geo(new T.CircleGeometry(.15, 24))
     const panel = geo(new T.PlaneGeometry(.96, .96))
@@ -210,8 +212,12 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       node.rotation.set(-Math.PI / 2, 0, angle)
       marks.add(node)
     }
-    function brackets(at: number, color: string, height: number) {
-      for (let n = 0; n < 4; n++) paint(at, corner, color, 1, height, n * Math.PI / 2)
+    function brackets(at: number, color: string, height: number, back?: string) {
+      for (let n = 0; n < 4; n++) {
+        const angle = n * Math.PI / 2
+        if (back) paint(at, cornerBack, back, 1, height - .004, angle)
+        paint(at, corner, color, 1, height, angle)
+      }
     }
     function figure(at: number, piece: number, ghost: boolean, half: boolean, shadow = false) {
       const pool = shadow ? under : ghost ? ghosts : place
@@ -282,7 +288,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .042)
+        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
         else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
       }
       for (const [a,b] of p.links ?? []) {
@@ -360,7 +366,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [art, authored, source, originals, carved])
+  }, [art, authored, source, originals, carved, custom])
   useEffect(() => update.current(), [props, side])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

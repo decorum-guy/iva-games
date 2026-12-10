@@ -215,7 +215,10 @@
     {
       "gameId": "echo",
       "collectionId": "chess",
-      "title": { "ru": "Эхо", "en": "Echo" },
+      "title": {
+        "ru": "Эхо",
+        "en": "Echo"
+      },
       "description": {
         "ru": "Соперник ответил. Потратьте жетон, вернитесь к своему прошлому ходу и сыграйте иначе.",
         "en": "You have seen the reply. Spend a token to rewind to your previous turn and make a different move."
@@ -228,8 +231,15 @@
         "source": "games/chess/echo",
         "route": "/echo/",
         "developmentUrl": "http://127.0.0.1:5211/echo/",
-        "health": { "path": "/api/echo/health", "protocol": "echo-online-v1", "rulesVersion": "echo-v1" },
-        "database": { "file": "echo.sqlite", "environment": "ECHO_DATABASE_PATH" }
+        "health": {
+          "path": "/api/echo/health",
+          "protocol": "echo-online-v1",
+          "rulesVersion": "echo-v1"
+        },
+        "database": {
+          "file": "echo.sqlite",
+          "environment": "ECHO_DATABASE_PATH"
+        }
       }
     },
     {
@@ -349,6 +359,36 @@
         "database": {
           "file": "umbra.sqlite",
           "environment": "UMBRA_DATABASE_PATH"
+        }
+      }
+    },
+    {
+      "gameId": "two-faced",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Двуликие",
+        "en": "Two-Faced"
+      },
+      "description": {
+        "ru": "Перепрыгните стену конём и дайте шах по прямой. На светлых и тёмных клетках у фигур разные ходы.",
+        "en": "Jump a wall with a knight and give check along a file. Each piece moves differently on light and dark squares."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/two-faced",
+        "source": "games/chess/two-faced",
+        "route": "/two-faced/",
+        "developmentUrl": "http://127.0.0.1:5284/",
+        "health": {
+          "path": "/api/two-faced/health",
+          "protocol": "two-faced-online-v1",
+          "rulesVersion": "two-faced-v1"
+        },
+        "database": {
+          "file": "two-faced.sqlite",
+          "environment": "TWO_FACED_DATABASE_PATH"
         }
       }
     },

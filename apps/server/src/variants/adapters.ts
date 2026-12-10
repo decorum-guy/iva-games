@@ -5,6 +5,7 @@ import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as echo from '@chess-2/echo/core';
 import * as signal from '@chess-2/signal/core';
+import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
 import * as umbra from '@chess-2/umbra/core';
 import * as paradox from '@chess-2/paradox/core';
@@ -167,5 +168,16 @@ export const variantAdapters: readonly VariantAdapter[] = [
     apply: (state, command, side) => umbra.apply(state as umbra.State, command as umbra.Command, side),
     view: state => state,
     resign: (state, side) => umbra.apply(state as umbra.State, {kind:'resign'}, side),
+  },
+  {
+    id: 'two-faced', rulesVersion: 'two-faced-v1', create: () => twoFaced.create(), valid: twoFaced.valid, rematch: true,
+    turn: state => (state as twoFaced.State).position.turn,
+    finished: state => Boolean((state as twoFaced.State).end),
+    legal: state => twoFaced.actions(state as twoFaced.State),
+    accepts: (state, command, side) => twoFaced.accepts(state as twoFaced.State, command, side),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => twoFaced.apply(state as twoFaced.State, command as twoFaced.Command, side),
+    view: state => state,
+    resign: (state, side) => twoFaced.apply(state as twoFaced.State, { kind: 'resign' }, side),
   },
 ];
