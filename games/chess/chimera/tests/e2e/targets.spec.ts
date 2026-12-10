@@ -45,7 +45,7 @@ async function enter(page: Page, view: View, state?: State) {
 
 function board(page: Page, view: View) {
   return page.locator(
-    view === "3d" ? ".match-main canvas" : ".match-main .flat-board",
+    view === "3d" ? ".match-main .three-board[data-model=sculpted] canvas" : ".match-main .flat-board",
   );
 }
 
