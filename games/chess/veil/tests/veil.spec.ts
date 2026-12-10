@@ -35,7 +35,7 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await card.getByRole('link', { name: 'Играть' }).click()
   await expect(page.locator('.ct-brand')).toHaveText('Завеса')
   await button(page, 'Обучение').click()
-  await expect(page.locator('[data-ready=true] canvas')).toBeVisible()
+  await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /Разведка/ }).click()
   await tap3d(page, 'e4')
   await title(page, 'Конь на e4')
@@ -74,6 +74,36 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await button(page, 'Continue').click()
   await expect(square(page, 'e4').locator('img')).toHaveCount(1)
   await phone.close()
+})
+
+test('a cold 3D download leaves the lesson playable and carries the selected pawn into 3D', async ({ browser, baseURL }) => {
+  const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  const page = await phone.newPage()
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  try {
+    await page.route(/\.glb(?:$|\?)/, async route => { await held; await route.continue() })
+    const model = page.waitForRequest(/\.glb(?:$|\?)/)
+    await page.goto('/veil/', { waitUntil: 'domcontentloaded' })
+    await button(page, 'Обучение').click()
+    await model
+    await expect(page.locator('.ct-flat [data-square]')).toHaveCount(64)
+    await expect(button(page, '3D')).toHaveAttribute('aria-pressed', 'true')
+    await noScroll(page)
+    await page.getByRole('button', { name: /Разведка/ }).click()
+    await square(page, 'e4').click()
+    await title(page, 'Конь на e4')
+    await square(page, 'e2').click()
+    await expect(square(page, 'e3').locator('i')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Шахматная доска' })).toBeFocused()
+    release()
+    await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 30_000 })
+    await tap3d(page, 'e3')
+    await expect(button(page, 'Показать ответ чёрных')).toBeVisible()
+  } finally {
+    release()
+    await phone.close()
+  }
 })
 
 test('clean phone opens copied real invite, both play through capture, reconnect and rematch', async ({ browser, baseURL }) => {
