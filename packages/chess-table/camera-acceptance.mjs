@@ -258,6 +258,9 @@ export async function runCameraMatrix(ui, game) {
           [square, square === from],
         )
         await ui.tap(...xy)
+        if (square === from) {
+          await until(() => ui.evaluate(s => document.querySelector('.keyboard-board [data-square="' + s + '"]')?.getAttribute('aria-selected') === 'true', square), 'selected ' + square)
+        }
       }
       await flipAndSettle(ui, hand, start, target)
       await ui.capture(example)

@@ -29,7 +29,6 @@ const phone = Object.entries(devices)
   .flatMap(([, entries]) => entries)
   .find((item) => item.udid === udid && item.deviceTypeIdentifier?.includes('iPhone'))
 assert.ok(phone, 'Pass the UDID of an available iPhone Simulator.')
-if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
 const out = fileURLToPath(new URL('../../.qa/ios-simulator/' + Date.now() + '/', import.meta.url))
 await mkdir(out, { recursive: true })
 const socket = createServer()
@@ -131,7 +130,28 @@ async function capture(id, name, selector) {
   await writeFile(join(out, id + '-' + name + '-board.png'), bytes)
   simctl('io', udid, 'screenshot', '--type=png', join(out, id + '-' + name + '-screen.png'))
 }
+// The UDID passed to this command is reserved for the duration of this run.
+let usedSimulator = false
+function releaseSimulator() {
+  if (!usedSimulator) return
+  driver.kill()
+  const states = () => Object.values(JSON.parse(simctl('list', 'devices', '--json')).devices).flat()
+  if (states().some(device => device.udid === udid && ['Booted', 'Booting'].includes(device.state))) {
+    simctl('shutdown', udid)
+  }
+  if (!states().some(device => ['Booted', 'Booting'].includes(device.state))) {
+    execFileSync('osascript', ['-e',
+      'if application id "com.apple.iphonesimulator" is running then tell application id "com.apple.iphonesimulator" to quit',
+    ])
+  }
+  usedSimulator = false
+}
+process.once('SIGINT', () => process.exit(130))
+process.once('SIGTERM', () => process.exit(143))
+process.once('exit', releaseSimulator)
 try {
+  usedSimulator = true
+  if (phone.state !== 'Booted') simctl('bootstatus', udid, '-b')
   await waitFor(async () => {
     if (driver.exitCode !== null) throw Error('safaridriver exited with ' + driver.exitCode)
     try {
@@ -201,8 +221,8 @@ try {
               }, pattern),
             pattern,
           ),
-        tap: (x, y) =>
-          api('/session/' + session + '/actions', {
+        tap: async (x, y) => {
+          await api('/session/' + session + '/actions', {
             actions: [
               {
                 type: 'pointer',
@@ -211,11 +231,16 @@ try {
                 actions: [
                   { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y), origin: 'viewport' },
                   { type: 'pointerDown', button: 0 },
+                  { type: 'pause', duration: 80 },
                   { type: 'pointerUp', button: 0 },
                 ],
               },
             ],
-          }),
+          })
+          // Safari Simulator can keep the virtual finger down across requests.
+          // Release at this square before moving the input source to the next.
+          await api('/session/' + session + '/actions', undefined, 'DELETE')
+        },
         select: (selector, value) =>
           evaluate(
             ([s, v]) => {
@@ -336,7 +361,10 @@ try {
       () =>
         inPage(
           `const e=document.querySelector(arguments[0]);if(!e)return false;
-           if(arguments[1])return e.querySelectorAll('svg.piece-icon').length===32;
+           if(arguments[1]){
+             const icons=Array.from(e.querySelectorAll('img.piece-icon'));
+             return icons.length===32 && icons.every(i=>i.complete && i.naturalWidth===640 && i.naturalHeight===640);
+           }
            const imgs=Array.from(e.querySelectorAll('img'));return imgs.length>=8&&imgs.every(i=>i.complete&&(arguments[2] ? i.naturalWidth>=512&&i.currentSrc.includes('/sculpted-v1/') : i.naturalWidth>0))`,
           flat,
           chorus,
@@ -357,6 +385,6 @@ try {
   try {
     if (session) await api('/session/' + session, undefined, 'DELETE')
   } finally {
-    driver.kill()
+    releaseSimulator()
   }
 }

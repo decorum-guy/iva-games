@@ -9,6 +9,7 @@
     "./client": "./src/App.tsx",
     "./themes": "./src/themes.ts",
     "./lessons": "./src/lessons.ts",
+    "./art/chorus.webp": "./art/portraits/chorus.webp",
     "./art/market.webp": "./art/portraits/market.webp",
     "./art/two-faced.webp": "./art/portraits/two-faced.webp",
     "./art/doubles.webp": "./art/portraits/doubles.webp",

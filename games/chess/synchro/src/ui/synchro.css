@@ -4,6 +4,8 @@
   --ct-background:radial-gradient(ellipse at 29% 56%, #4f3d37 0%, #31282a 51%, #221b20 88%);
   --ct-brand-mark:linear-gradient(112deg,transparent 11%,#f0b968 12% 33%,transparent 34% 50%,#9dd2e0 51% 72%,transparent 73%);
 }
+/* Flat cells use the colours observed under the 3D table lighting. */
+.synchro .ct-flat { --ct-light:#c1ac9e; --ct-dark:#957b7e; }
 .synchro .ct-brand { letter-spacing:-.07em; font-weight:850; }
 .synchro .ct-panel { box-shadow:inset 4px 0 #f0b968; }
 .synchro .ct-panel h2 { font-size:clamp(1.38rem,3vw,2.1rem); letter-spacing:-.045em; }

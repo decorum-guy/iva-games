@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./core": "./src/core/index.ts",
+    "./art/catalogue.webp": "./art/catalogue.webp",
     "./online/protocol": "./src/online/protocol.ts"
   },
   "scripts": {

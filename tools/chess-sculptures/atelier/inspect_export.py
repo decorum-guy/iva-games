@@ -12,6 +12,13 @@ from workshop import KINDS,rgb
 game=sys.argv[sys.argv.index('--')+1]
 art=ROOT/'games/chess'/game/'art'
 output=ROOT/'.qa/atelier'/game/'views';output.mkdir(exist_ok=True,parents=True)
+config=json.loads((art/'studies.json').read_text())
+if config.get('workshop'):
+    import runpy
+    script=art/'photograph.py'
+    sys.argv=[str(script),'--','--output',str(output)]
+    runpy.run_path(str(script),run_name='__main__')
+    raise SystemExit(0)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(art/'pieces.glb'))
 show=[]

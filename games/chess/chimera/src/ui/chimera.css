@@ -14,6 +14,8 @@
 }
 body {
   margin: 0;
+  background: radial-gradient(ellipse at 72% 38%, #eee7ef00 20%, #d1c5de 100%);
+  background-color: #d9d1e2;
 }
 button,
 input,
@@ -91,7 +93,6 @@ p {
   min-height: 100dvh;
   max-width: 1680px;
   margin: auto;
-  background: radial-gradient(ellipse at 72% 38%, #eee7ef00 20%, #d1c5de 100%);
 }
 .chimera-app:has(> .home) {
   display: grid;
@@ -324,10 +325,12 @@ p {
   overflow: hidden;
   box-shadow: 0 20px 38px #493b5f1c;
 }
+.board-shell:has(.three-board) {
+  box-shadow: none;
+}
 .three-board {
   width: 100%;
   height: 100%;
-  background: #ccc2d4;
   min-height: 0;
 }
 .flat-board {
@@ -449,23 +452,7 @@ p {
   pointer-events: none;
   z-index: 4;
 }
-.piece-icon path {
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-.piece-icon.white path {
-  fill: #f1e6cd;
-  stroke: #665775;
-}
-.piece-icon.black path {
-  fill: #304366;
-  stroke: #d3c8da;
-}
-.piece-icon .hybrid-base,
-.piece-icon .binding {
-  fill: #c2a064 !important;
-  stroke: #866b38 !important;
-}
+.piece-icon { object-fit: contain; pointer-events: none; user-select: none; }
 .coordinate {
   position: absolute;
   bottom: 3px;
@@ -485,6 +472,7 @@ p {
   overflow: hidden;
   clip-path: inset(50%);
 }
+.three-board:not([data-model]) + .keyboard-board,
 .keyboard-board:focus-within {
   width: 100%;
   height: 100%;
@@ -827,7 +815,7 @@ p {
   font-size: 12px;
   padding: 7px 3px;
 }
-.promotion-options svg {
+.promotion-options .piece-icon {
   max-width: 100%;
 }
 .modal dt {
@@ -1068,7 +1056,7 @@ p {
     width: 43%;
     min-height: 45px;
   }
-  .unit-heading svg {
+  .unit-heading .piece-icon {
     width: 42px;
     height: 42px;
     flex-shrink: 0;
@@ -1280,7 +1268,7 @@ p {
   .turn-state p, .operation-help { font-size:12px; }
   .inspector { min-height:0; padding-block:8px; }
   .unit-heading { margin-bottom:6px; }
-  .unit-heading svg { width:36px; height:40px; }
+  .unit-heading .piece-icon { width:36px; height:40px; }
   .unit-heading h3 { font-size:18px; }
   .split-parts { margin-top:5px; }
   .split-parts p { margin-bottom:4px; }
