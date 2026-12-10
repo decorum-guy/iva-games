@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { King, name, opposite, sign, square } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table } from '@iva-games/chess-table/controls'
@@ -30,6 +31,8 @@ export function App() {
     [decision, setDecision] = useState<MoveChoice>()
   const submittedSelection = useRef<typeof sel>(undefined)
   const decisionPanel = useRef<HTMLDivElement>(null)
+  const crossingButton = useRef<HTMLButtonElement>(null)
+  const focusAfterCancel = useRef<MoveChoice['kind'] | null>(null)
   const learning = page === 'lesson',
     s = learning ? demo : m.state,
     turn = s.position.turn
@@ -52,8 +55,12 @@ export function App() {
   useEffect(() => {
     clear()
   }, [page, s.history.length, s.end, m.room.seat?.roomId])
-  useEffect(() => {
-    if (decision) decisionPanel.current?.focus({ preventScroll: true })
+  useLayoutEffect(() => {
+    let target: HTMLElement | null = decisionPanel.current
+    if (focusAfterCancel.current === 'enter-shadow') target = crossingButton.current
+    if (focusAfterCancel.current === 'promotion') target = document.querySelector<HTMLElement>('.umbra .ct-stage')
+    target?.focus({ preventScroll: true })
+    focusAfterCancel.current = null
   }, [decision])
   const heard = useRef(s.history.length)
   useEffect(() => {
@@ -125,6 +132,17 @@ export function App() {
       setDone(true)
     } else m.submit(o)
     clear()
+  }
+  function cancelDecision() {
+    if (!decision) return
+    focusAfterCancel.current = decision.kind
+    setDecision(undefined)
+  }
+  function decisionKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    cancelDecision()
   }
   function desc(at: number) {
     const occupants = layers
@@ -295,6 +313,7 @@ export function App() {
         {shift && !decision && (
           <button
             className="ct-primary"
+            ref={crossingButton}
             onClick={() => shift.layer === 0 ? setDecision({ kind: 'enter-shadow' }) : commit(shift)}
           >
             {shift.layer === 0
@@ -310,6 +329,7 @@ export function App() {
             role="group"
             aria-label={t('Переход в Тень', 'Crossing to Shadow')}
             aria-describedby="ub-shift-effect"
+            onKeyDown={decisionKey}
             onClickCapture={(event) => {
               // The panel can reflow beneath the pointer between clicks of a double-click.
               if (event.detail > 1) event.stopPropagation()
@@ -325,7 +345,7 @@ export function App() {
             <button className="ct-primary" onClick={() => commit(shift)}>
               {t('Подтвердить переход в Тень', 'Confirm crossing to Shadow')}
             </button>
-            <button onClick={() => setDecision(undefined)}>{t('Отмена', 'Cancel')}</button>
+            <button onClick={cancelDecision}>{t('Отмена', 'Cancel')}</button>
           </div>
         )}
         {promotions.length > 0 && (
@@ -335,6 +355,7 @@ export function App() {
             tabIndex={-1}
             role="group"
             aria-label={t('Превращение пешки', 'Pawn promotion')}
+            onKeyDown={decisionKey}
           >
             <p>{t('Превратите пешку на ', 'Promote the pawn on ') + name(promotions[0].to)}</p>
             {promotions.map((o) =>
@@ -345,7 +366,7 @@ export function App() {
                 </button>
               ),
             )}
-            <button onClick={() => setDecision(undefined)}>{t('Отмена', 'Cancel')}</button>
+            <button onClick={cancelDecision}>{t('Отмена', 'Cancel')}</button>
           </div>
         )}
         {learning && done && (
