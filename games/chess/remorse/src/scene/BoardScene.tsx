@@ -1,5 +1,5 @@
 import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
+import { useChessCameraHeight, useChessCameraSide } from '@iva-games/chess-table/camera'
 import {
   Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
@@ -54,19 +54,22 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
   focus?: SceneFocus
   royal?: RoyalCue
   promotion?: PromotionCue
-  onOrbit: (active: boolean) => void
+  onOrbit: (active: boolean, flip?: boolean) => void
 }) {
   const camera = useThree(state => state.camera) as PerspectiveCamera
   const size = useThree(state => state.size)
   const invalidate = useThree(state => state.invalidate)
   const mobile = size.width / CAMERA_OVERSCAN < 515
   const side = useChessCameraSide()
-  const height = cameraPitch(side, mobile)
+  const height = cameraPitch(useChessCameraHeight())
   const yaw = cameraYaw(side) + (flipped ? Math.PI : 0)
   const rig = useRef<CameraRig | null>(null)
   const aspect = size.width / Math.max(1, size.height)
   const applied = useRef<CameraFrame | null>(null)
-  const change = useRef<{ from: CameraRig; to: CameraRig; start: number; orbitFrom?: CameraFrame } | null>(null)
+  const change = useRef<{
+    from: CameraRig; to: CameraRig; start: number; orbitFrom?: CameraFrame
+    flip: boolean; elapsed: number; lastFrame: number
+  } | null>(null)
   const configured = useRef<CameraRig | null>(null)
   const lastRoyal = useRef<CameraFrame | null>(null)
   const returnRoyal = useRef<{ from: CameraFrame; start: number } | null>(null)
@@ -95,13 +98,22 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
       // At overview scale the unused anchor can move without moving the camera.
       if (rig.current.focusAmount === 0) rig.current = { ...rig.current, focusPoint: target.focusPoint }
       const yawDelta = target.yaw - rig.current.yaw
-      const turning = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > .04 ||
+      const turning = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > .0001 ||
+        Math.abs(target.elevation - rig.current.elevation) > .0001 ||
         Boolean(change.current?.orbitFrom)
       const orbitFrom = turning ? applied.current ?? frameCamera(rig.current, aspect, mobile) : undefined
-      change.current = sameCameraRig(rig.current, target) ? null : { from: rig.current, to: target, start: performance.now(), orbitFrom }
+      if (orbitFrom && lastRoyal.current) {
+        // A manual choice can interrupt a moving king or promotion close-up.
+        // Take the first angle from the frame already visible on the board.
+        const view = orbitFrom.position.clone().sub(orbitFrom.target).normalize()
+        rig.current = { ...rig.current, yaw: Math.atan2(view.x, view.z), elevation: Math.asin(view.y) }
+      }
+      const flip = Math.abs(Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))) > Math.PI / 2 || Boolean(change.current?.flip)
+      const start = performance.now()
+      change.current = sameCameraRig(rig.current, target) ? null : { from: rig.current, to: target, start, orbitFrom, flip, elapsed: 0, lastFrame: start }
     }
     configured.current = target
-    onOrbit(Boolean(change.current?.orbitFrom))
+    onOrbit(Boolean(change.current?.orbitFrom), change.current?.flip)
     apply(rig.current, change.current?.orbitFrom ? applied.current ?? undefined : undefined)
     invalidate()
   }, [aspect, camera, height, yaw, invalidate, mobile, onOrbit, reduced, focus?.square, focus?.key])
@@ -120,7 +132,11 @@ function Viewpoint({ flipped, reduced, focus, royal, promotion, onOrbit }: {
     const travel = change.current
     let overview: CameraFrame | undefined
     if (travel) {
-      const elapsed = now - travel.start
+      // Give a slow WebGL frame time to show intermediate manual angles.
+      // Teaching and effect choreography still use their original clock.
+      travel.elapsed += Math.min(64, Math.max(0, now - travel.lastFrame))
+      travel.lastFrame = now
+      const elapsed = travel.orbitFrom ? travel.elapsed : now - travel.start
       rig.current = sampleCameraTravel(travel.from, travel.to, elapsed)
       overview = travel.orbitFrom
         ? frameCameraOrbit(rig.current, travel.orbitFrom, frameCamera(travel.to, aspect, mobile), elapsed)
@@ -342,8 +358,13 @@ export default function BoardScene({
   }), [])
   const onReady = useCallback(() => setReady(true), [])
   useEffect(() => { if (ready) onLoaded?.() }, [ready, onLoaded])
-  const onOrbit = useCallback((active: boolean) => {
+  const onOrbit = useCallback((active: boolean, flip = false) => {
     board.current?.toggleAttribute('data-camera-orbit', active)
+    board.current?.toggleAttribute('data-camera-flip', active && flip)
+    if (active && pointer.current) {
+      pointer.current = null
+      setDragTarget(null)
+    }
   }, [])
   const activeFocus = ready && focus && pieces.some(piece => piece.square === focus.square) ? focus : undefined
   const shownMarks: readonly SceneMark[] = dragTarget && !marks.some(mark => mark.square === dragTarget && mark.kind === 'focus')
