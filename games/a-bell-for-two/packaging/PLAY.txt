@@ -1,0 +1,12 @@
+Колокол на двоих / A Bell for Two
+Iva Games · Playtest demo
+
+RU
+Распакуйте архив и откройте «A Bell for Two.html» в современном настольном браузере. В игру встроены обе локализации, модели, иллюстрации и звук. Интернет для прохождения не требуется. Игра сохраняется в браузере. Открывайте её тем же способом и из той же папки, чтобы продолжить.
+
+Если браузер блокирует локальные HTML-файлы, запустите в распакованной папке python3 launch.py (Windows: py launch.py). Откроется игра на вашем компьютере. Оставьте это окно открытым до конца игры.
+
+EN
+Extract this archive and open “A Bell for Two.html” in a modern desktop browser. Both languages, models, illustrations and audio are included. You can play offline. The browser keeps your save. To continue, use the same browser, folder and launch method.
+
+If your browser blocks local HTML files, run python3 launch.py in the extracted folder (Windows: py launch.py). This opens the game locally. Keep the launcher running while you play.

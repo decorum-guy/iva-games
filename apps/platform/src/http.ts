@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { basename, extname, resolve, sep } from 'node:path';
 import { createClientAddressReader, createHttpLifecycle } from '@iva-games/session-kit/http';
 import { PlatformError } from './types.js';
 import { MAX_PROFILE_BODY } from './avatar-photo.js';
@@ -132,9 +132,18 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         try { decoded = decodeURIComponent(path); } catch { error('INVALID_URL', 'Неверный адрес'); }
         const candidate = resolve(staticRoot, `.${decoded}`);
         if (!candidate.startsWith(`${staticRoot}${sep}`) && candidate !== staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
-        const file = existsSync(candidate) && statSync(candidate).isFile() ? candidate : resolve(staticRoot, 'index.html');
+        let file = candidate;
+        if (!existsSync(candidate) || !statSync(candidate).isFile()) {
+          const index = resolve(candidate, 'index.html');
+          if (existsSync(index) && !decoded.endsWith('/')) {
+            response.writeHead(308, { Location: './' + encodeURIComponent(basename(candidate)) + '/' + url.search });
+            response.end();
+            return;
+          }
+          file = existsSync(index) ? index : resolve(staticRoot, 'index.html');
+        }
         if (!existsSync(file)) error('NOT_FOUND', 'Сайт пока недоступен', 404);
-        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.wav': 'audio/wav' };
+        const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.woff': 'font/woff', '.glb': 'model/gltf-binary' };
         response.setHeader('Content-Type', mime[extname(file)] ?? 'application/octet-stream');
         if (extname(file) !== '.html') response.setHeader('Cache-Control', 'public, max-age=3600');
         if (method === 'HEAD') response.end();

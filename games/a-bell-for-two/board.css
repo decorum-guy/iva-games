@@ -1,0 +1,448 @@
+.bb-frame {
+  --bb-wood: #3e3a32;
+  --bb-paper: #c7c3a9;
+  --bb-gold: #e9bb6a;
+  display: grid;
+  grid-template-columns: 1.55rem minmax(0, 1fr) 1.55rem;
+  grid-template-rows: 1.5rem auto auto auto;
+  width: 100%;
+  margin: auto;
+  color: var(--bb-paper);
+  font-family: Georgia, "Times New Roman", serif;
+  box-sizing: border-box;
+  isolation: isolate;
+  border: 1px solid #625b48;
+  background:
+    repeating-linear-gradient(
+      5deg,
+      transparent 0 2px,
+      #4a4b3b22 2px 3px,
+      transparent 4px 9px
+    ),
+    linear-gradient(116deg, #3b403a, #1c292a 45%, #353b34);
+  box-shadow:
+    inset 0 0 0 3px #222923,
+    inset 0 0 0 4px #666750,
+    0 6px 16px #09101044,
+    0 1px 2px #0e1719;
+}
+.bb-frame * {
+  box-sizing: border-box;
+}
+.bb-files,
+.bb-ranks {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  color: #ddd4ae;
+  font:
+    600 0.68rem/1 ui-monospace,
+    monospace;
+  text-shadow: 0 1px #111;
+  user-select: none;
+}
+.bb-files {
+  grid-column: 2;
+  grid-row: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.bb-ranks {
+  grid-column: 1;
+  grid-row: 2;
+  grid-auto-rows: 1fr;
+}
+.bb-field {
+  position: relative;
+  grid-row: 2;
+  grid-column: 2;
+  aspect-ratio: 1.1;
+  min-width: 0;
+  isolation: isolate;
+  background: #587678;
+  box-shadow:
+    0 0 0 2px #151e1c,
+    0 0 0 3px #968c68;
+}
+.bb-field > .bb-plate,
+.bb-field > .bb-chart,
+.bb-field > .bb-targets,
+.bb-canvas,
+.bb-captions,
+.bb-sprites,
+.bb-grid {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bb-plate {
+  z-index: 0;
+}
+.bb-chart {
+  z-index: 1;
+}
+.bb-targets {
+  z-index: 2;
+}
+.bb-canvas,
+.bb-sprites {
+  z-index: 3;
+}
+.bb-captions {
+  z-index: 4;
+}
+.bb-grid {
+  z-index: 5;
+  pointer-events: auto !important;
+  display: grid !important;
+  grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
+  touch-action: manipulation;
+}
+.bb-row {
+  display: grid;
+  grid-template-columns: repeat(var(--board-size), minmax(0, 1fr));
+}
+.bb-frame .bb-cell {
+  display: block;
+  position: relative;
+  box-shadow: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  appearance: none;
+  touch-action: manipulation;
+  cursor: crosshair;
+  outline: none;
+  overflow: visible;
+}
+.bb-frame .bb-cell[data-legal="true"] {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .bb-frame .bb-cell:hover {
+    background: #ffdf9422;
+    box-shadow: inset 0 0 0 2px #f7ddb58a;
+  }
+}
+.bb-frame .bb-cell:focus-visible {
+  background: #fce4b62b;
+  box-shadow:
+    inset 0 0 0 2px #fff3cd,
+    inset 0 0 0 4px #563d23;
+}
+.bb-ray {
+  stroke: #66392f;
+  stroke-width: 3;
+  opacity: 0.88;
+}
+.bb-ray-2 {
+  stroke: #643e35;
+  stroke-dasharray: 4 6;
+  opacity: 0.83;
+}
+.bb-origin {
+  fill: #4d2c29;
+  stroke: #e3a283;
+  stroke-width: 2;
+}
+.bb-origin-2 {
+  fill: #814e3e;
+}
+.bb-danger path:first-child {
+  fill: #aa4838;
+  stroke: #421e1b;
+  stroke-width: 1.3;
+}
+.bb-danger.bb-danger-2 path:first-child {
+  fill: #b77755;
+}
+.bb-em {
+  fill: none;
+  stroke: #fff1cf;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.bb-portal {
+  fill: #bd984b;
+  stroke: #263b39;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px #19232499);
+}
+.bb-brake {
+  fill: #b99055;
+  stroke: #303b34;
+  stroke-width: 2;
+}
+.bb-brake.held {
+  fill: #fae3aa;
+}
+.bb-lamp-ground {
+  fill: #283e40;
+  stroke: #babc9c;
+  stroke-width: 1.4;
+}
+.bb-lamp-ground.lit {
+  fill: #ffdc91;
+  stroke: #e9a845;
+  stroke-width: 4;
+}
+.bb-lamp {
+  fill: #778e86;
+  stroke: #e3dfc5;
+  stroke-width: 2.1;
+}
+.bb-lamp.lit {
+  fill: #fbd964;
+  stroke: #684e2a;
+  stroke-width: 2.1;
+}
+.bb-corner {
+  fill: none;
+  stroke: #f9da8d;
+  stroke-width: 3.5;
+  paint-order: stroke;
+  filter: drop-shadow(0 0.8px 0.35px #493b22);
+}
+.bb-choice-dot {
+  stroke: #e9d39f;
+  stroke-width: 1.5;
+  fill: #3a493e;
+}
+.bb-choice-ink {
+  fill: #f6dfa4;
+  stroke: #f6dfa4;
+  stroke-width: 1.1;
+}
+.bb-action-pass .bb-corner {
+  stroke: #d1f6e8;
+}
+.bb-action-ring .bb-corner,
+.bb-action-strike .bb-corner {
+  stroke: #ffe8b1;
+}
+.bb-action-pass .bb-choice-ink {
+  fill: none;
+  stroke-width: 2.8;
+}
+.bb-tag {
+  position: absolute;
+  margin-top: 0.18%;
+  margin-left: 0.5%;
+  min-width: clamp(12px, 1.3vw, 19px);
+  height: clamp(12px, 1.3vw, 19px);
+  display: grid;
+  place-items: center;
+  font:
+    700 clamp(9px, 0.85vw, 13px) / 1 ui-monospace,
+    monospace;
+  letter-spacing: 0;
+  border: 1px solid #213331;
+  box-shadow: 0 1px 1px #203a3544;
+}
+.bb-lamp-number {
+  background: #c9d2b9;
+  color: #344a47;
+  border-radius: 1px;
+}
+.bb-lamp-number.next {
+  background: #fce3a2;
+  color: #333d36;
+}
+.bb-lamp-number.burning {
+  background: #f4bd63;
+  color: #583b24;
+}
+.bb-lamp-number.locked {
+  background: #516c6c;
+  color: #d4decb;
+}
+.bb-clock {
+  margin-left: calc(100% / var(--bb-n) - clamp(12px, 1.3vw, 19px) - 0.55%);
+  margin-top: 0.45%;
+  border-radius: 50%;
+  background: #814838;
+  color: #fff4d5;
+  border: 1.5px solid #e8c89c;
+}
+.bb-clock.urgent {
+  background: #943e31;
+}
+.bb-clock.muted {
+  background: #395453;
+}
+.bb-sprite {
+  position: absolute;
+  width: calc(100% / var(--bb-n));
+  height: calc(100% / var(--bb-n));
+  display: grid;
+  place-items: center;
+  transition:
+    left 0.28s ease,
+    top 0.28s ease;
+}
+.bb-sprite.bb-real {
+  visibility: hidden;
+}
+.bb-stamp,
+.bb-symbol {
+  width: 93%;
+  height: 98%;
+  object-fit: contain;
+  filter: drop-shadow(1px 2px 2px #1f302fbb);
+}
+.bb-symbol {
+  height: 82%;
+  width: 82%;
+}
+.bb-symbol-ink {
+  fill: #d7aa69;
+  stroke: #25333a;
+  stroke-width: 1.6;
+}
+.bb-stamp[hidden] {
+  display: none;
+}
+.bb-detail {
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.65rem 0 0.55rem;
+  min-height: 1.95rem;
+  font:
+    500 0.78rem/1.26 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+.bb-detail-coord {
+  font:
+    600 0.73rem/1 ui-monospace,
+    monospace;
+  color: #e8c585;
+}
+.bb-detail-text {
+  color: #e0e1cc;
+}
+.bb-companion[hidden] {
+  display: none;
+}
+.bb-companion {
+  grid-row: 4;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0 0.44rem;
+  color: #d5ddc8;
+  font:
+    500 0.74rem/1.1 system-ui,
+    sans-serif;
+}
+.bb-companion img {
+  width: 34px;
+  height: 35px;
+  object-fit: contain;
+}
+.bb-impact {
+  z-index: 6;
+  pointer-events: none;
+  position: absolute;
+  width: calc(100% / var(--bb-n) * 0.68);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 4px double #ffedc2;
+  border-radius: 50%;
+  animation: bb-wake 0.62s cubic-bezier(0.15, 0.55, 0.3, 1) both;
+}
+.bb-impact.hit {
+  border-color: #b24435;
+  box-shadow: inset 0 0 15px #8f3326;
+}
+.bb-impact.pass {
+  border-color: #c6ffff;
+}
+.bb-impact.light {
+  border-color: #ffe7a0;
+  background: #ffca5533;
+}
+@keyframes bb-wake {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+@media (max-width: 600px) {
+  .bb-frame {
+    grid-template-columns: 1.05rem minmax(0, 1fr) 0.55rem;
+    grid-template-rows: 1.12rem auto auto auto;
+  }
+  .bb-files,
+  .bb-ranks {
+    font-size: 0.55rem;
+  }
+  .bb-detail {
+    font-size: 0.72rem;
+    min-height: 1.62rem;
+    padding: 0.46rem 0;
+  }
+  .bb-companion img {
+    width: 25px;
+    height: 25px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-sprite {
+    transition: none;
+  }
+  .bb-impact {
+    animation-duration: 0.16s;
+  }
+}
+.bb-ray-3 {
+  stroke-dasharray: 2 8;
+  opacity: 0.65;
+}
+.bb-ray.bb-jump {
+  stroke-dasharray: 1.75 5.5;
+  stroke-width: 1.8;
+  opacity: 0.6;
+}
+.bb-ray-tip {
+  stroke: #683a29;
+  stroke-width: 2.7;
+}
+.bb-strike-count {
+  fill: #fff0d6;
+  stroke: none;
+  font:
+    700 13px ui-monospace,
+    monospace;
+}
+.bb-danger.bb-danger-3 path:first-child {
+  fill: #7b6350;
+}
+.bb-mooring {
+  fill: #917453;
+  stroke: #423e33;
+  stroke-width: 2;
+}
+.bb-mooring path + path {
+  stroke: #d4be85;
+  stroke-width: 1.5;
+}
