@@ -58,6 +58,11 @@ button:disabled { cursor:default; opacity:.5; }
   width:min(100cqw,100cqh); aspect-ratio:1; position:relative; container-type:inline-size;
   background:var(--ct-frame); border:1px solid var(--ct-rim); box-shadow:0 14px 40px #02070c63; border-radius:3px;
 }
+/* A second, quiet inlay belongs to the cabinet; all 64 playing surfaces stay clear. */
+.ct-flat::before {
+  content:""; position:absolute; inset:.5%; border:1px solid var(--ct-inlay,var(--ct-rim));
+  opacity:.75; pointer-events:none;
+}
 .ct-files, .ct-ranks { position:absolute; color:var(--ct-rim); font-size:clamp(.56rem,2.4cqw,.84rem); }
 .ct-files { display:grid; grid-template-columns:repeat(8,1fr); bottom:0; left:3.1%; right:3.1%; text-align:center; }
 .ct-ranks { display:grid; grid-template-rows:repeat(8,1fr); top:3.1%; bottom:3.1%; left:0; width:3%; place-items:center; }

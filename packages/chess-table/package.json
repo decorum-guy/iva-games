@@ -7,12 +7,14 @@
     "./board": "./src/Board.tsx",
     "./controls": "./src/controls.tsx",
     "./room": "./src/room.ts",
+    "./sculptures": "./src/sculptures.ts",
     "./sound": "./src/sound.ts",
     "./theme": "./src/theme.ts",
     "./style": "./src/table.css",
     "./open-match": "./src/open-match.tsx",
     "./camera": "./src/camera.tsx",
-    "./camera-geometry": "./src/camera-geometry.ts"
+    "./camera-geometry": "./src/camera-geometry.ts",
+    "./testing/screenshot-pixels": "./testing/screenshotPixels.ts"
   },
   "dependencies": {
     "@chess-2/engine-sdk": "1.0.0",

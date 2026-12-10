@@ -1,3 +1,4 @@
+import * as match from '@iva-games/chess-match/rules';
 import { randomInt } from 'node:crypto';
 import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
@@ -64,7 +65,22 @@ function openBoardAdapter<State extends { position: { turn: Side }; end: unknown
 }
 
 /** Thin adapters only: all movement and outcome decisions remain in the game's rules core. */
+function chessMatch(id: match.Game): VariantAdapter {
+  const meta = [{ kind: 'offer-draw' }, { kind: 'accept-draw' }];
+  return {
+    id, rulesVersion: id + '-v1', create: () => match.initial(id), rematch: true,
+    valid: state => match.validState(state) && state.special.game === id,
+    turn: state => match.actor(state as match.State), finished: state => !!(state as match.State).result,
+    legal: state => match.actions(state as match.State),
+    accepts: (state, command) => equalCommand(meta, command) || equalCommand(match.actions(state as match.State), command),
+    outOfTurn: (_state, command) => equalCommand(meta, command),
+    apply: (state, command, side) => match.apply(state as match.State, command as match.Command, side),
+    view: (state, side) => match.view(state as match.State, side),
+    resign: (state, side) => match.apply(state as match.State, { kind: 'resign' }, side),
+  };
+}
 export const variantAdapters: readonly VariantAdapter[] = [
+  ...match.games.map(chessMatch),
   {
     id: 'echo', rulesVersion: echo.version, create: () => echo.start(), valid: echo.valid,
     turn: state => (state as echo.State).pos.turn, finished: state => Boolean((state as echo.State).result),

@@ -8,3 +8,5 @@ See [product and commands](../../../docs/chorus/README.md), [rules](../../../doc
 ## Проверка качества фигур
 
 Соберите шахматные клиенты через `npm run build` и запустите `node apps/server/scripts/variant-e2e-server.mjs 54681`. Команда `node games/chess/chorus/scripts/verify-pieces.mjs` проходит первый приказ пешкам и сохраняет локальные кадры обеих армий на ноутбуке, Retina и телефоне. Повторите с `CHORUS_BROWSER=webkit`. У игрового GLB есть версия по хешу содержимого. Исходник набора — [фарфоровые резонаторы с латунными вставками](scripts/generate-models.mjs).
+
+В Safari 26.5 на симуляторе iPhone 13 Pro Max при поле 404×404 CSS-пикселя буфер составил 1818×1818 с четырьмя выборками сглаживания. Порядок трёх ракурсов и разворот проверены [на игровом экране](../../../packages/chess-table/check-ios-simulator.mjs). Этот набор изначально построен генератором геометрии Three.js. Исходный фото-референс ImageGen для него в проверенной версии не найден. [Аудит происхождения фигур](../../../docs/iva-games/CHESS_SCULPTURE_INVENTORY_2026_12_10.md).
