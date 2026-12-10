@@ -97,6 +97,7 @@ export async function continueLocal(page: Page, mode: 'Hunt' | 'Practice' = 'Hun
 export async function openTutorial(page: Page) {
   await activate(page.getByRole('button', { name: 'Rules', exact: true }));
   await activate(page.getByRole('dialog', { name: 'Rules', exact: true }).getByRole('button', { name: 'Replay tutorial', exact: true }));
+  await activate(page.getByTestId('tutorial-start'));
   await expect(lesson(page)).toBeVisible();
   await expect(page.locator('.boss-heading h1')).toHaveText('The Warden');
 }

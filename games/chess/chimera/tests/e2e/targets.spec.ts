@@ -41,6 +41,7 @@ async function enter(page: Page, view: View, state?: State) {
   await page
     .getByRole("button", { name: state ? /Continue/ : /Tutorial/ })
     .click();
+  if (!state) await page.getByTestId("tutorial-start").click();
 }
 
 function board(page: Page, view: View) {
@@ -496,6 +497,7 @@ test("leaving a completed lesson through Menu does not block the saved ordinary 
   await enter(page, "2d", createGame());
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: /Tutorial/ }).click();
+  await page.getByTestId('tutorial-start').click();
   await clickSquare(page, "2d", "d1");
   await page.getByRole("button", { name: "Fuse", exact: true }).click();
   await clickSquare(page, "2d", "d3");
@@ -561,6 +563,7 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
   await tap(page.getByRole("button", { name: /Tutorial/ }));
+  await page.getByTestId('tutorial-start').tap();
   await expect(board(page, "2d")).toBeInViewport({ ratio: 0.99 });
   expect((await board(page, "2d").boundingBox())!.width).toBeGreaterThan(170);
   await tap(board(page, "2d").locator('[data-square="d1"]'));

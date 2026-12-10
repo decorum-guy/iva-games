@@ -78,6 +78,7 @@ test("entry, worker move, save recovery and protected tutorial", async ({
   expect(JSON.stringify((await saved(page)).state)).toBe(before);
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   await page.getByRole("button", { name: "Обучение", exact: true }).click();
+  await page.getByTestId('tutorial-start').click();
   const steps = [
     ["a2", "a4"],
     ["b1", "c3"],

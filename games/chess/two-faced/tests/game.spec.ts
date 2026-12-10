@@ -26,6 +26,7 @@ test('plays each lesson, returns to the saved board and finishes a local match',
   await expect(page.getByRole('button',{name:'Сыграть b3'})).toHaveCount(0)
   await page.getByRole('button', {name:'Меню'}).click()
   await page.getByRole('button', {name:'Обучение'}).click()
+  await page.getByTestId('tutorial-start').click()
 
   await cell(page, 'a8').click()
   await expect(page.getByRole('status')).toContainText('Попробуйте')

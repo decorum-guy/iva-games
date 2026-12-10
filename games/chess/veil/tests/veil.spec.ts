@@ -35,6 +35,7 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await card.getByRole('link', { name: 'Играть' }).click()
   await expect(page.locator('.ct-brand')).toHaveText('Завеса')
   await button(page, 'Обучение').click()
+  await page.getByTestId('tutorial-start').click()
   await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /Разведка/ }).click()
   await tap3d(page, 'e4')
@@ -67,6 +68,7 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await expect(page.locator('.ct-panel summary').filter({ hasText: 'History' })).toContainText('2')
   await button(page, 'Menu').click()
   await button(page, 'Tutorial').click()
+  await page.getByTestId('tutorial-start').click()
   await button(page, 'Menu').click()
   await button(page, 'Continue').click()
   await expect(square(page, 'e4').locator('img')).toHaveCount(1)
@@ -86,6 +88,7 @@ test('a cold 3D download leaves the lesson playable and carries the selected paw
     const model = page.waitForRequest(/\.glb(?:$|\?)/)
     await page.goto('/veil/', { waitUntil: 'domcontentloaded' })
     await button(page, 'Обучение').click()
+    await page.getByTestId('tutorial-start').click()
     await model
     await expect(page.locator('.ct-flat [data-square]')).toHaveCount(64)
     await expect(button(page, '3D')).toHaveAttribute('aria-pressed', 'true')

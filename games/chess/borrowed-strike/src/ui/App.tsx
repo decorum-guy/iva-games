@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { King, Knight, Rook, name, opposite, sameMove, sign, square } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
@@ -202,7 +203,7 @@ export function App() {
       <div className="ct-menu">
         {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); visit(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
         <button className={resume ? '' : 'ct-primary'} onClick={() => visit('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-        <button onClick={() => { unlockSound(pref.sound); setLesson(startExercise()); setRotate(false); visit('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</button>
+        <TutorialEntry game="borrowed-strike" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(startExercise()); setRotate(false); visit('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
         <button onClick={() => visit('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
         <button onClick={() => visit('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
         {local.game && (local.game.state.end || resume === 'online') && <button onClick={() => visit('local')}>{local.game.state.end ? t('Последняя партия', 'Last game') : t('К игре на устройстве', 'Open local game')}</button>}

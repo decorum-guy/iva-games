@@ -61,6 +61,7 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await expect(rows(page)).toHaveText(['Пешка d2 → c3'])
     await button(page, 'Меню').click()
     await button(page, 'Обучение').click()
+    await page.getByTestId('tutorial-start').click()
     await heading(page, 'Два удара пешки')
     await cell(page, 'e3').tap()
     await cell(page, 'a4').tap()

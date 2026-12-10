@@ -16,6 +16,7 @@
     "balance": "node --experimental-strip-types scripts/balance.ts"
   },
   "dependencies": {
+    "@iva-games/chess-guide": "1.0.0",
     "@iva-games/chess-table": "1.0.0",
     "three": "^0.187.0",
     "react": "^19.3.1",

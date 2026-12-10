@@ -28,6 +28,9 @@ async function normalGame(page: Page, lang: Language) {
 }
 async function openTutorial(page: Page, lang: Language) {
   await page.getByRole('button', { name: lang === 'ru' ? 'Обучение' : 'Tutorial', exact: true }).click()
+  await page.getByTestId('tutorial-start').click()
+  await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
+  await page.getByRole('button', { name: lang === 'ru' ? 'Обычные ходы' : 'Ordinary chess moves' }).click()
   await expect(tutorial(page)).toHaveAttribute('data-step', 'pawn')
 }
 async function play(page: Page, state: GameState, action: Action, lang: Language, blocked = false, practice = false) {
@@ -145,11 +148,14 @@ test('move-book entry and reloading an unfinished lesson preserve the normal sav
   if (await page.getByRole('button', { name: 'Move book', exact: true }).isVisible()) {
     await page.getByRole('button', { name: 'Move book', exact: true }).click()
     await page.getByRole('button', { name: 'Try on the board', exact: true }).click()
+    await page.getByTestId('tutorial-start').click()
   } else {
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await page.locator('.od-panel-setup').getByRole('button', { name: 'Tutorial', exact: true }).click()
+    await page.getByTestId('tutorial-start').click()
   }
-  await play(page, QUICK_LESSONS[0].state, QUICK_LESSONS[0].expected, 'en')
+  const first = QUICK_LESSONS[BASIC_LESSON_COUNT]
+  await play(page, first.state, first.expected, 'en')
   expect(await localSave(page)).toBe(before)
   await page.reload()
   await expect(tutorial(page)).toHaveCount(0)
@@ -219,7 +225,8 @@ test('online tutorial consumes a queued reply and returns the latest room withou
     await expect(app(page)).toHaveAttribute('data-turn', '1')
     await expect(app(page)).toHaveAttribute('data-locked', 'true')
     await page.getByRole('button', { name: 'Tutorial', exact: true }).click({ force: true })
-    await expect(tutorial(page)).toHaveAttribute('data-step', 'pawn')
+    await page.getByTestId('tutorial-start').click({ force: true })
+    await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
     await page.getByRole('button', { name: /Back to game/ }).click({ force: true })
     await expect(app(page)).toHaveAttribute('data-turn', '2')
     await expect(app(page)).toHaveAttribute('data-locked', 'false')

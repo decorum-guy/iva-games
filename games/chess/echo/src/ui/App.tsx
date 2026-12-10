@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeCaptures, apply, material, options, origin, resign, start, tokens } from '../core/echo.ts'
@@ -677,7 +678,7 @@ export default function App() {
                 <b>↗</b>
               </button>
               <div className="menu-list">
-                <button onClick={tutorial}>{t('Обучение', 'Tutorial')}</button>
+                <TutorialEntry game="echo" language={pref.language} onStart={tutorial}>{t('Обучение', 'Tutorial')}</TutorialEntry>
                 <button onClick={() => aux('friend')}>{t('С другом', 'With a friend')}</button>
                 <button onClick={() => aux('settings')}>{t('Настройки', 'Settings')}</button>
                 <button onClick={() => aux('rules')}>{t('Правила', 'Rules')}</button>

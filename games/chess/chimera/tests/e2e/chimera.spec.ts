@@ -50,6 +50,7 @@ test("seven real tutorial actions, promotion and final checkmate preserve ordina
   );
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   await page.getByRole("button", { name: /Обучение/ }).click();
+  await page.getByTestId('tutorial-start').click();
   const steps = [
     ["d1", "d3", "Соединить", ""],
     ["d3", "f4", "", ""],

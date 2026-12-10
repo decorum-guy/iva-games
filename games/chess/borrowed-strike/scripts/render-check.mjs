@@ -54,6 +54,7 @@ try {
     await capture('initial-2d')
 
     await button('Обучение').click()
+    await page.getByTestId('tutorial-start').click()
     await page.locator('[data-square=d4]').click()
     await page.locator('.ct-capture').waitFor()
     await capture('target-2d')

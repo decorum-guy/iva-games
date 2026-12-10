@@ -1,3 +1,4 @@
+import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -929,9 +930,9 @@ export default function App() {
                 : t("Новая партия", "New game")}
             </button>
             <div className="home-links">
-              <button onClick={() => startLesson(0)}>
+              <TutorialEntry game="wildcard" language={lang} onStart={() => startLesson(0)}>
                 {t("Обучение", "Tutorial")}
-              </button>
+              </TutorialEntry>
               <button onClick={() => setModal("friend")}>
                 {t("С другом", "With a friend")}
               </button>
@@ -1724,9 +1725,9 @@ export default function App() {
           <button onClick={() => setModal("new")}>
             {t("Новая партия", "New game")}
           </button>
-          <button onClick={() => startLesson(0)}>
+          <TutorialEntry game="wildcard" language={lang} onStart={() => startLesson(0)}>
             {t("Обучение", "Tutorial")}
-          </button>
+          </TutorialEntry>
           <button onClick={() => setModal("friend")}>
             {t("С другом", "With a friend")}
           </button>

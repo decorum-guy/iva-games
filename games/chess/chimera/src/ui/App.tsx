@@ -1,3 +1,4 @@
+import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
@@ -810,10 +811,10 @@ export function App() {
                 </button>
               )}
               <div className="home-secondary">
-                <button onClick={startLesson}>
+                <TutorialEntry game="chimera" language={lang} onStart={startLesson}>
                   {t("Обучение", "Tutorial")}
                   <small>{t("7 коротких действий", "7 short actions")}</small>
-                </button>
+                </TutorialEntry>
                 <button onClick={() => setModal("friends")}>
                   {t("С другом", "With a friend")}
                   <small>{t("Рядом или по сети", "Local or online")}</small>

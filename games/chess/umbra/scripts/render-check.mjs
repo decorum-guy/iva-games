@@ -13,7 +13,8 @@ for(const engine of ['chrome','webkit']){
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr,hasTouch:dpr===3,isMobile:dpr===3})
    try{
     const p=await ctx.newPage(), button=name=>p.getByRole('button',{name,exact:true})
-    await p.goto(address);await button('Обучение').click();await button('2D').click()
+    await p.goto(address);await button('Обучение').click()
+    await p.getByTestId('tutorial-start').click();await button('2D').click()
     await p.locator('[data-square=a1]').click();await p.locator('[data-square=a4]').click()
     await button('Выбрать слой').click();await p.locator('[data-square=a4]').click()
     await button('Тень · Чёрные, ладья').waitFor()

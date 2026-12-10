@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { eclipseAnnounced } from '../core/eclipse';
 import { Component,useCallback,useEffect,useMemo,useRef,useState } from 'react';
@@ -54,7 +55,7 @@ export default function ColossusApp(){
  const [game,setGame]=useState<GameState>(()=>saved?.state??createGame({seed:crypto.randomUUID(),bossCards:true}));
  const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',deck:BASE_DECK,bossCards:true});
  const [attempt,setAttempt]=useState(saved?.attemptId??crypto.randomUUID());const [setup,setSetup]=useState(true);
- const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const tutorialReturn=useRef<SavedRun|null>(null);
+ const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const tutorialReturn=useRef<SavedRun|null>(null);const lessonRoom=useRef<RoomSnapshot|null>(null);
  const [inspectShadow,setInspectShadow]=useState(false);
  const [endEarly,setEndEarly]=useState(false);
  const [selected,setSelected]=useState<string|null>(null);const [actionMode,setActionMode]=useState<'move'|'attack'>('move');
@@ -144,9 +145,26 @@ export default function ColossusApp(){
  const isInteractive=!busy&&!paused&&game.phase==='army'&&!game.mustDiscard&&!setup&&!lessonDone;
  const hintEnabled=game.mode==='practice'&&!game.coop&&!snapshot&&!setup&&game.phase==='army'&&!game.mustDiscard;
  const hint=useHint(game,hintEnabled,()=>setGame(old=>({...old,assisted:true})));
+ function restoreLessonRoom(){
+  const previous=lessonRoom.current;
+  if(!previous)return false;
+  lessonRoom.current=null;
+  setSnapshot(previous);
+  setGame(previous.state);
+  lastNetworkGame.current=-1;
+  lastRoomSnapshot.current=null;
+  return true;
+ }
  function menu(){
   stopSounds();client.current?.stop();setPanel(null);clearSelection();hint.cancel();
-  if(lesson!==null){setLesson(null);setLessonDone(false);setHistory([]);const previous=tutorialReturn.current;setHasStarted(!!previous);if(previous){setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');}}
+  if(lesson!==null){
+   setLesson(null);setLessonDone(false);setHistory([]);
+   if(!restoreLessonRoom()){
+    const previous=tutorialReturn.current;
+    setHasStarted(!!previous);
+    if(previous){setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');}
+   }
+  }
   setSetup(true);
  }
  async function resume(slot:SaveKind='normal'){
@@ -212,8 +230,35 @@ export default function ColossusApp(){
  async function networkCommand(command:Parameters<ColossusOnlineClient['send']>[0]){
   if(!client.current)return;setBusy(true);setError('');try{adopt((await client.current.send(command)).snapshot);}catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
  }
- function beginLesson(index=0,fire=false){stopSounds();unlockSounds();hint.cancel();setAttempt('tutorial-'+crypto.randomUUID());if(lesson===null)tutorialReturn.current=hasStarted&&game.secret&&!snapshot?{state:game,options,attemptId:attempt}:null;disconnect();setLesson(index);setFireComparison(fire);setLessonDone(false);setGame(lessonState(index,fire));setSetup(false);setHistory([]);setLocalSeat('A');clearSelection();setPanel(null);setError('');}
- function nextLesson(){hint.cancel();if(lesson===null)return;stopSounds();if(lesson===3&&!fireComparison){beginLesson(3,true);return;}if(lesson<LESSONS.length-1){beginLesson(lesson+1);return;}setTutorialDone(true);try{localStorage.setItem(TUTORIAL,'true');}catch{/* tutorial completion remains in session */}const previous=tutorialReturn.current;if(previous){setLesson(null);setLessonDone(false);setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setHasStarted(true);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');setHistory([]);clearSelection();setError('');}else void start({...options,coop:false,mode:'hunt',boss:'regent',formation:undefined,deployment:undefined});}
+ function beginLesson(index=0,fire=false){
+  stopSounds();unlockSounds();hint.cancel();
+  if(lesson===null){
+   tutorialReturn.current=hasStarted&&game.secret&&!snapshot?{state:game,options,attemptId:attempt}:null;
+   if(snapshot){
+    lessonRoom.current=snapshot;
+    client.current?.stop(false);
+    setSnapshot(null);
+   }
+  }
+  setAttempt('tutorial-'+crypto.randomUUID());
+  setLesson(index);setFireComparison(fire);setLessonDone(false);
+  setGame(lessonState(index,fire));setSetup(false);setHistory([]);setLocalSeat('A');
+  clearSelection();setPanel(null);setError('');
+ }
+ function nextLesson(){
+  hint.cancel();if(lesson===null)return;stopSounds();
+  if(lesson===3&&!fireComparison){beginLesson(3,true);return;}
+  if(lesson<LESSONS.length-1){beginLesson(lesson+1);return;}
+  setTutorialDone(true);
+  try{localStorage.setItem(TUTORIAL,'true');}catch{/* tutorial completion remains in session */}
+  if(lessonRoom.current){menu();return;}
+  const previous=tutorialReturn.current;
+  if(previous){
+   setLesson(null);setLessonDone(false);setGame(previous.state);setOptions(previous.options);
+   setAttempt(previous.attemptId);setHasStarted(true);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');
+   setHistory([]);clearSelection();setError('');
+  }else void start({...options,coop:false,mode:'hunt',boss:'regent',formation:undefined,deployment:undefined});
+ }
  function undo(){if(lesson!==null||snapshot||game.coop)return;const previous=history.at(-1);if(!previous)return;stopSounds();try{setGame(undoGame(game,previous));setHistory(old=>old.slice(0,-1));clearSelection();}catch(e){setError(errorText(e,lang));}}
  function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
  const takenByShadows = new Set(forecast?.events.filter(e => e.key === 'shadow-capture').map(e => e.unitId));
@@ -329,7 +374,7 @@ export default function ColossusApp(){
  {!setup&&(game.phase==='promotion'||choice.length>0)&&<Modal title={c.promote} dismissible={game.phase!=='promotion'} onClose={()=>setChoice([])}><p>{actor===active?c.promotionHp:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="promotion-choices">{(choice.length?choice:allActions.filter(a=>a.type==='promote')).map((action,i)=>{const kind=action.type==='move'||action.type==='promote'?action.promotion:action.type==='card'?Object.values(action.promotions??{})[0]:undefined;return <button type="button" key={i} onClick={()=>{setChoice([]);void dispatch(action);}}>{kind&&<PieceIcon kind={kind}/>}<span>{kind?UNIT_NAMES[kind][lang]:c.apply}</span></button>})}</div></Modal>}
  {!setup&&game.phase==='camp'&&<Modal title={c.camp} dismissible={false} onClose={()=>{}}><p>{actor===active?c.campText:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="camp-army">{game.units.map(u=><span key={u.id} className={u.hp<=0?'fallen':''}><PieceIcon kind={u.type}/>{u.hp}/{u.maxHp}</span>)}</div><div className="camp-choices">{allActions.filter((a):a is Extract<Action,{type:'camp'}>=>a.type==='camp').map((a,i)=><button type="button" key={i} className="secondary-button" onClick={()=>void dispatch(a)}>{a.reviveId?c.revive+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.reviveId)!.type][lang]:a.healId?c.heal+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.healId)!.type][lang]:c.leaveCamp}</button>)}</div></Modal>}
  {panel&&<Modal title={panel==='boss-cards'?c.catalog:panel==='online'?c.invitation:panel==='editor'?c.editor:c[panel==='rules'?'help':panel]} onClose={()=>setPanel(null)} className={panel==='boss-cards'?'boss-catalog-modal':''}>
- {panel==='rules'&&<><RulesBook lang={lang} boss={game.boss.id === 'sentinel' ? 'regent' : game.boss.id}/><HuntGuide state={game} lang={lang}/>{game.boss.id==='pulsar' && <p>{lang==='ru'?'Разлом Пульсара оставляет на фигуре ожог. Перед каждым из двух следующих ответов босса он снимает 1 щит или 1 HP. Он действует и после отхода, даже в передышку. «Перевязка» тушит ожог. Щит 2 в момент попадания или неуязвимость защищают от поджога.':'Pulsar rifts burn a piece for the next two boss responses, even if it moves or the boss rests. Each ember consumes 1 shield or 1 HP before the attack. Bandage extinguishes it. Two shield at impact or invulnerability prevent ignition.'}</p>}<button type="button" className="primary-button" onClick={()=>beginLesson()}>{c.learnAgain}</button></>}
+ {panel==='rules'&&<><RulesBook lang={lang} boss={game.boss.id === 'sentinel' ? 'regent' : game.boss.id}/><HuntGuide state={game} lang={lang}/>{game.boss.id==='pulsar' && <p>{lang==='ru'?'Разлом Пульсара оставляет на фигуре ожог. Перед каждым из двух следующих ответов босса он снимает 1 щит или 1 HP. Он действует и после отхода, даже в передышку. «Перевязка» тушит ожог. Щит 2 в момент попадания или неуязвимость защищают от поджога.':'Pulsar rifts burn a piece for the next two boss responses, even if it moves or the boss rests. Each ember consumes 1 shield or 1 HP before the attack. Bandage extinguishes it. Two shield at impact or invulnerability prevent ignition.'}</p>}<TutorialEntry game="colossus" language={lang} className="primary-button" disabled={busy || client.current?.hasPendingCommand()} onStart={()=>beginLesson()}>{c.learnAgain}</TutorialEntry></>}
  {panel==='boss-cards'&&<><p>{c.bossCardRule}</p><div className="boss-card-catalog bestiary-cards">{BOSS_CARD_LIST.filter(card=>card.boss===game.boss.id).map(card=><Card key={card.id} card={card} lang={lang} selected={game.intent.bossCard===card.id} status={game.intent.bossCard===card.id?c.intent:game.bossDiscard.includes(card.id)?c.usedCard:game.bossHand.includes(card.id)?c.waitingCard:c.future}/>)}</div></>}
  {panel==='settings'&&<div className="settings-list"><label className="check-row"><input type="checkbox" checked={prefs.sound} onChange={e=>{setSoundEnabled(e.target.checked);unlockSounds();setPrefs(old=>({...old,sound:e.target.checked}));}}/>{c.sound}</label><label className="check-row"><input type="checkbox" checked={prefs.reduced} onChange={e=>setPrefs(old=>({...old,reduced:e.target.checked}))}/>{c.reduced}</label><div className="segmented"><button type="button" className={prefs.view==='3d'?'active':''} onClick={()=>setPrefs(old=>({...old,view:'3d'}))}>3D</button><button type="button" className={prefs.view==='2d'?'active':''} onClick={()=>setPrefs(old=>({...old,view:'2d'}))}>2D</button></div>{prefs.view === '3d' && !setup && <ChessCameraControl ru={lang === 'ru'} />}<label className="field-label">{c.themeAll}<select value={prefs.theme} onChange={e=>setPrefs(old=>({...old,theme:e.target.value as Preferences['theme']}))}><option value="ivory">{c.ivory}</option><option value="jade" disabled={wins.length<1}>{c.jade} · 1 {lang==='ru'?'победа':'victory'}</option><option value="bronze" disabled={!wins.some(r=>r.mode==='campaign')&&new Set(wins.map(r=>r.boss)).size<3}>{c.bronze} · 3 {lang==='ru'?'босса':'bosses'}</option></select></label><button type="button" className="secondary-button" onClick={()=>setPanel('records')}>{c.records}</button>{snapshot&&<button type="button" className="secondary-button" onClick={()=>setPanel('online')}>{c.room}</button>}</div>}
  {panel==='records'&&<div className="records-list"><h3>{c.bestHunts}</h3><p>{c.rankingRule}</p>{bestHunts.length?bestHunts.map(recordCard):<p>{c.noRecords}</p>}{assistedHunts.length>0&&<><h3>{c.assistedHunts}</h3>{assistedHunts.map(recordCard)}</>}<details className="record-history" open={!bestHunts.length&&!assistedHunts.length}><summary>{c.history} · {records.length}</summary><div>{records.map(recordCard)}</div></details></div>}

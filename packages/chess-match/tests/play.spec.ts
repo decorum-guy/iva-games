@@ -98,6 +98,7 @@ for (const g of all) {
     await btn(page,'Back to menu').click()
     await btn(page,'Русский').click()
     await btn(page,'Обучение').click()
+    await page.getByTestId('tutorial-start').click()
     const steps = g==='market' ? [move('a4','a6'),move('f8','f2')] : g==='seam' ?
       [move('e3','e4'),move('a4','h4'),move('e2','e3')] : [recruit('b8'),move('e3','g5','reveal'),move('c3','a2','reveal')]
     for (const [i,a] of steps.entries()) {
@@ -135,7 +136,10 @@ for (const g of all) {
     const stored=await saved(page,g)
     await page.reload(); await btn(page,'Продолжить').click()
     await uncover(page); expect((await saved(page,g)).state).toEqual(stored.state)
-    await btn(page,'Меню').click(); await btn(page,'Обучение').click(); await btn(page,'Меню').click()
+    await btn(page,'Меню').click()
+    await btn(page,'Обучение').click()
+    await page.getByTestId('tutorial-start').click()
+    await btn(page,'Меню').click()
     expect((await saved(page,g)).state).toEqual(stored.state)
     await btn(page,'Продолжить').click()
     for(const a of fools.slice(1)){await uncover(page);await input(page,a)}

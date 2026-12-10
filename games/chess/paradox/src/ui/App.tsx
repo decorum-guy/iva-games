@@ -24,6 +24,7 @@ export function App() {
   const [step, setStep] = useState(0),
     [demo, setDemo] = useState(() => exercise(0)),
     [done, setDone] = useState(false)
+  const [retry, setRetry] = useState(false)
   const [from, select] = useState<number>(),
     [split, setSplit] = useState(false),
     [first, setFirst] = useState<number>()
@@ -95,6 +96,7 @@ export function App() {
   function start(n: number) {
     setStep(n)
     setDone(false)
+    setRetry(false)
     setDemo(exercise(n))
     clear()
   }
@@ -109,6 +111,7 @@ export function App() {
       return
     }
     if (targets.includes(at)) {
+      setRetry(false)
       if (split && first === undefined) {
         setFirst(at)
         return
@@ -130,12 +133,9 @@ export function App() {
       return
     }
     clear()
-    if (
-      (layout.board[at] ?? 0) * sign(actor) > 0 &&
-      at !== from &&
-      (!learning || at === [square('e4'), square('c3'), square('e1')][step])
-    )
-      select(at)
+    const correctSource = at === [square('e4'), square('c3'), square('e1')][step]
+    if (learning) setRetry(!correctSource)
+    if ((layout.board[at] ?? 0) * sign(actor) > 0 && at !== from && (!learning || correctSource)) select(at)
   }
   function commit(order: Order) {
     if (learning) {
@@ -181,6 +181,7 @@ export function App() {
     </>
   )
   let panel = m.entry(
+    'paradox',
     t('Одна фигура, две клетки', 'One piece, two squares'),
     t(
       'Расщепите фигуру и создайте две угрозы. Монета решит, где она окажется при взятии.',
@@ -240,7 +241,9 @@ export function App() {
     panel = (
       <>
         <h2>{heading}</h2>
-        {learning && <p>{done ? lessonAfter[step] : lessonIntro[step]}</p>}
+        {learning && <p role="status">{done ? lessonAfter[step] : <>
+          {retry && t('Попробуйте ещё раз. ', 'Try again. ')}{lessonIntro[step]}
+        </>}</p>}
         {!learning && ended && (
           <p>
             {

@@ -96,6 +96,7 @@ test("all seven card lessons commit real legal actions and preserve an ordinary 
   );
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   await page.getByRole("button", { name: "Обучение", exact: true }).click();
+  await page.getByTestId('tutorial-start').click();
   await page.getByRole("button", { name: /Карантин/ }).click();
   await cell(page, "b4");
   await cell(page, "c3");

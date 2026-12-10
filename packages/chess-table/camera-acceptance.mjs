@@ -28,7 +28,11 @@ export async function enterBoard(ui, game) {
   } else if (game === 'wildcard') {
     for (const label of ['С другом', 'На одном устройстве', 'Показать мою руку']) await ui.button('^' + label + '$')
   } else if (game === 'colossus') await ui.click('[data-testid="start-game"]')
-  else await ui.button(game === 'overdrive' ? '^Начать партию$' : '^Обучение')
+  else if (game === 'overdrive') await ui.button('^Начать партию$')
+  else {
+    await ui.button('^Обучение')
+    await ui.click('[data-testid="tutorial-start"]')
+  }
   await until(
     () =>
       ui.evaluate(

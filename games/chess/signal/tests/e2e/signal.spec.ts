@@ -54,6 +54,7 @@ test('all interactive lessons use real moves and preserve normal saves', async (
   const before = await readSave(page)
   await page.getByRole('button', { name: 'Меню', exact: true }).click()
   await page.getByRole('button', { name: 'Обучение', exact: true }).click()
+  await page.getByTestId('tutorial-start').click()
   for (const [i, [from, to]] of [
     ['c3', 'b1'],
     ['c3', 'd5'],

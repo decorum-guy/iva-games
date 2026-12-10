@@ -131,6 +131,7 @@ test('Warden has its own 3D model and a promoted piece stays playable across vie
   const models = modelsLoaded(page);
   await openEnglish(page, '3d');
   await activate(page.locator('.tutorial-invitation'));
+  await activate(page.getByTestId('tutorial-start'));
   await expect(lesson(page)).toContainText('Read the intention');
   await expect(page.locator('.boss-heading h1')).toHaveText('The Warden');
   await expect.poll(() => models.loaded.has('sentinel')).toBe(true);

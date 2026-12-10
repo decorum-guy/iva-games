@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/RulesText.tsx",
+    "./tutorial": "./src/TutorialEntry.tsx",
     "./invitation": "./src/invitation.tsx",
     "./collection-link": "./src/ChessCollectionLink.tsx"
   },

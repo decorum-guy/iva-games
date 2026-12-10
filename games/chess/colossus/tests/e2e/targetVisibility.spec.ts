@@ -109,6 +109,7 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   await activate(page.locator('.card-target-panel').getByRole('button', { name: 'Apply', exact: true }));
   await activate(page.getByRole('button', { name: 'Rules', exact: true }));
   await activate(page.getByRole('dialog', { name: 'Rules', exact: true }).getByRole('button', { name: 'Replay tutorial', exact: true }));
+  await activate(page.getByTestId('tutorial-start'));
   const lesson = page.locator('.tutorial-banner');
   await expect(lesson).toContainText('Read the intention');
   await visibleMarker(page, view, 'd1', 'guide');

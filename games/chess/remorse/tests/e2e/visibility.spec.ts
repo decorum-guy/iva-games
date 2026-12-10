@@ -62,6 +62,7 @@ test('2D move and capture markers remain visible on both square colours', async 
 test('tutorial draws a persistent visible route and capture perimeter in 2D', async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: '2d', locale: 'en', sound: false, reducedMotion: true })))
   await page.goto('/remorse/'); await page.getByTestId('mode-learn').click()
+  await page.getByTestId('tutorial-start').click()
   await assertInk(page, await cell(page, 'e3').screenshot(), false, .01)
   await page.waitForTimeout(1200)
   await assertInk(page, await cell(page, 'e3').screenshot(), false, .01)

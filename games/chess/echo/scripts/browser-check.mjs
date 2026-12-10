@@ -87,6 +87,7 @@ try {
   await dimensions(desk)
   await shot(desk, 'home-wide-3d')
   await button(desk, 'Обучение').click()
+  await desk.getByTestId('tutorial-start').click()
   await ready(desk, 'Учимся эху')
   await click3d(desk, 'e2', true)
   await shot(desk, 'lesson-wide-3d-target')
@@ -122,6 +123,7 @@ try {
   try {
     await dimensions(phone)
     await button(phone, 'Обучение').tap()
+    await phone.getByTestId('tutorial-start').tap()
     await expect(phone.locator('.flat-grid img')).toHaveCount(32)
     await square(phone, 'e2').tap()
     await expect(square(phone, 'e2')).toHaveClass(/selected/)

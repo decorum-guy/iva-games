@@ -67,6 +67,8 @@ test('2D destinations and occupied captures have visible distinct markers on lig
 
 test('tutorial destination stays visible before action and capture does not cover the victim', async ({ page }, info) => {
   await preferences(page, '2d'); await page.getByRole('button', { name: 'Tutorial', exact: true }).click()
+  await page.getByTestId('tutorial-start').click()
+  await page.getByRole('button', { name: 'Ordinary chess moves', exact: true }).click()
   await assertInk(page, await cell(page, 'e4').screenshot())
   const rejected = await pixelCoverage(page, await cell(page, 'e3').screenshot())
   expect(rejected.light, 'engine-legal but lesson-rejected e3 must not look actionable').toBeLessThan(.005)

@@ -164,6 +164,7 @@ for (const view of ['2d', '3d'] as const) {
     )
     await page.goto('/')
     await page.getByRole('button', { name: 'Обучение', exact: true }).click()
+    await page.getByTestId('tutorial-start').click()
     await ready(page, view)
     const pairs = [
       ['c3', 'b1'],

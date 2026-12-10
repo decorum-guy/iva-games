@@ -106,6 +106,7 @@ for (const view of ["2d", "3d"] as const) {
     await settings(page, view);
     await page.goto("./");
     await page.getByRole("button", { name: "Tutorial", exact: true }).click();
+    await page.getByTestId('tutorial-start').click();
     for (let i = 0; i < lessons.length; i++) {
       const lesson = lessons[i];
       await expect(
@@ -211,6 +212,7 @@ for (const view of ["2d", "3d"] as const) {
     await settings(page, view);
     await page.goto("./");
     await page.getByRole("button", { name: "Tutorial", exact: true }).click();
+    await page.getByTestId('tutorial-start').click();
     const board = page.locator(".board-frame");
     if (view === "3d") await expect(page.locator("canvas")).toHaveAttribute("data-chorus-pieces", "32");
     const lesson = lessons[0];
@@ -258,6 +260,7 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("./");
   await tap(button("Tutorial"));
+  await page.getByTestId('tutorial-start').tap();
   await tap(page.locator('[data-square="a2"]'));
   await tap(page.locator('[data-square="a4"]'));
   await tap(button("Give the order"));
