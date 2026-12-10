@@ -24,6 +24,7 @@ services:
       SIGNAL_DATABASE_PATH: /data/signal.sqlite
       VEIL_DATABASE_PATH: /data/veil.sqlite
       TWO_FACED_DATABASE_PATH: /data/two-faced.sqlite
+      DOUBLES_DATABASE_PATH: /data/doubles.sqlite
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data

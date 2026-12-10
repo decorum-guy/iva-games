@@ -213,6 +213,18 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         if (cell.locked) brackets(at, colors.danger, .038)
       }
       for (const [at, ghost] of ghosts) if (!p.cells[at].ghost || p.cells[at].piece) group.remove(ghost)
+      if (p.link) {
+        const a = world(p.link.from), b = world(p.link.to)
+        const distance = a.distanceTo(b)
+        for (const [width, height, color] of [[.075, .047, colors.frame], [.036, .050, colors.signal]] as const) {
+          const line = new T.Mesh(panel, ink(color, 1))
+          line.position.addVectors(a,b).multiplyScalar(.5)
+          line.position.y = height
+          line.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x))
+          line.scale.set(distance / .96, width / .96, 1)
+          marks.add(line)
+        }
+      }
       for (const at of p.accent ?? []) { paint(at, panel, colors.signal, .29, .017); brackets(at, colors.signal, .028) }
       for (const at of p.marked ?? []) paint(at, panel, colors.rim, .43, .021)
       for (const at of p.danger ?? []) brackets(at, colors.danger, .03)

@@ -1,3 +1,4 @@
+import { chessGames } from '../../../packages/game-registry/src/index.ts';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,9 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const directory = await mkdtemp(join(tmpdir(), 'iva-variant-browser-'));
-const env = { ...process.env, NODE_ENV: 'test', PORT: '5291', HOST: '127.0.0.1',
-  PUBLIC_ORIGIN: 'http://127.0.0.1:5291', STATIC_DIR: join(root, 'dist'), DATABASE_PATH: join(directory, 'remorse.sqlite') };
-for (const game of ['overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal', 'veil', 'two-faced']) env[game.toUpperCase().replaceAll('-', '_') + '_DATABASE_PATH'] = join(directory, game + '.sqlite');
+const port = process.argv[2] ?? '5291';
+const env = { ...process.env, NODE_ENV: 'test', PORT: port, HOST: '127.0.0.1',
+  PUBLIC_ORIGIN: 'http://127.0.0.1:' + port, STATIC_DIR: join(root, 'dist') };
+for (const { chess } of chessGames) {
+  if (chess.database) env[chess.database.environment] = join(directory, chess.database.file);
+}
 const child = spawn(process.execPath, ['dist-server/main.js'], { cwd: root, env, stdio: 'inherit' });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => child.kill(signal));
 child.once('error', async error => { console.error(error.message); await rm(directory, { recursive: true, force: true }); process.exitCode = 1; });

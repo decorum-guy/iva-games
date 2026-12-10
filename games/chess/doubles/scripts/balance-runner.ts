@@ -1,4 +1,4 @@
-import { Bishop, King, Knight, Pawn, Queen, Rook, attacked, checked, file, name, notation, opposite, rank, play as ordinary } from '@chess-2/engine-sdk/geometry'
+import { Bishop, King, Knight, Pawn, Queen, Rook, attacked, checked, file, initialPosition, name, notation, opposite, rank, square, play as ordinary } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import { apply, create, moves, play, positionFrom, preview, pseudoMoves, startPosition } from '../src/core/rules.ts'
 import type { Position, State } from '../src/core/rules.ts'
@@ -51,6 +51,7 @@ function observe(state: State, move: Move, legal: Move[], after: State, counts: 
     const owner = opposite(pos.turn), victim = pair[owner], payment = pair[pos.turn]
     if (Math.abs(pos.board[victim]) !== Pawn || price[Math.abs(pos.board[payment])] < 5) continue
     const initialPair = initial.pairs.find(p => p.id === pair.id)!
+    if (Math.abs(initial.board[initialPair[owner]]) !== Pawn || price[Math.abs(initial.board[initialPair[pos.turn]])] < 5) continue
     const group = zone(initialPair[owner])
     const across = owner === 'white' ? rank(victim) >= 4 : rank(victim) <= 3
     if (across) tick(counts, 'insuredPawnAdvancedTurns.' + group)
@@ -135,6 +136,18 @@ export function describeStart(series: Series, pair: number) {
   return { series, pair, stake, drawSeed, pairs }
 }
 
+function decide(state: State, series: Series, leg: number, seeds: number[]) {
+  const seat = Number(state.position.turn === 'black') ^ leg, batch = plan.series[series]
+  const result = searchDoubles(state, plan.level, {
+    seed: turnSeed(seeds[seat], Math.floor(state.ply / 2) + 1), policy: policies[seat],
+    maxDepth: plan.maxDepth, nodeLimit: batch.nodes, timeLimitMs: Infinity, now: () => 0,
+  })
+  if (!result.action || result.diagnostics.stopReason === 'deadline' || result.diagnostics.nodes > batch.nodes) {
+    throw Error('Invalid search result')
+  }
+  return { move: result.action, nodes: result.diagnostics.nodes, depth: result.diagnostics.depth }
+}
+
 export function playGame(series: Series, pair: number, leg: number) {
   const batch = plan.series[series], stake = stakes[pair % 3], drawSeed = plan.drawSeed + pair
   const original = startPosition(drawSeed, stake)
@@ -145,16 +158,9 @@ export function playGame(series: Series, pair: number, leg: number) {
   let state = create(position)
   const tape: { move: Move, nodes: number, depth: number }[] = []
   while (!state.end && state.ply < plan.limit) {
-    const index = seat(state.position.turn)
-    const result = searchDoubles(state, plan.level, {
-      seed: turnSeed(seeds[index], Math.floor(state.ply / 2) + 1), policy: policies[index],
-      maxDepth: plan.maxDepth, nodeLimit: batch.nodes, timeLimitMs: Infinity, now: () => 0,
-    })
-    if (!result.action || result.diagnostics.stopReason === 'deadline' || result.diagnostics.nodes > batch.nodes) {
-      throw Error('Invalid search result')
-    }
-    tape.push({ move: result.action, nodes: result.diagnostics.nodes, depth: result.diagnostics.depth })
-    state = apply(state, { kind: 'move', move: result.action })
+    const turn = decide(state, series, leg, seeds)
+    tape.push(turn)
+    state = apply(state, { kind: 'move', move: turn.move })
   }
   const counts: Counts = {}, depths: Counts = {}, first = { any: false, stake: false }
   let nodes = 0, replay = create(position)
@@ -180,6 +186,27 @@ export function playGame(series: Series, pair: number, leg: number) {
     reason: state.end?.reason ?? 'limit', counts, depths, nodes, tape, replayed: true }
 }
 type Game = ReturnType<typeof playGame>
+// Extend only games interrupted by the protocol; leave their primary tally untouched.
+export function extendStop(game: Game) {
+  const pos: Position = { ...initialPosition(), pairs: game.pairs.map(p => ({id:p.id, white:square(p.white), black:square(p.black)})) }
+  let state = create(pos)
+  for (const turn of game.tape) state = apply(state, {kind:'move',move:turn.move})
+  const tail = []
+  while (!state.end && state.ply < 400) {
+    const turn = decide(state, game.series, game.leg, game.seeds)
+    tail.push(turn)
+    state = apply(state, {kind:'move',move:turn.move})
+  }
+  let replay = create(pos)
+  for (const {move} of [...game.tape,...tail]) {
+    if (!moves(replay).some(option => notation(option) === notation(move))) throw Error('Illegal extended replay')
+    replay = apply(replay, {kind:'move',move})
+  }
+  if (JSON.stringify(state) !== JSON.stringify(replay)) throw Error('Extended replay diverged')
+  return {series:game.series, pair:game.pair, leg:game.leg, plies:state.ply, tail, replayed:true,
+    outcome:state.end?.winner ?? (state.end ? 'draw' : 'limit'), reason:state.end?.reason ?? 'limit'}
+}
+
 function summarize(games: Game[]) {
   const results: Counts = {}, counts: Counts = {}, formations: Record<string, Counts> = {}
   for (const game of games) {
@@ -204,6 +231,10 @@ export function pairedControls() {
       'black', 0, [['a4','h5'],['d1','a6']]), target: 'c6a4' },
     { id: 'central-insurance', setup: positionFrom({ g1:King, d1:Queen, d4:Pawn, e8:-King, h5:-Queen, b6:-Bishop, a6:-Pawn },
       'black', 0, [['d4','h5'],['d1','a6']]), target: 'b6d4' },
+    { id: 'flank-passed-pawn', setup: positionFrom({ e3:King, b7:Pawn, f8:-King, c8:-Bishop, g8:-Queen },
+      'black', 0, [['b7','g8']]), target: 'c8b7' },
+    { id: 'central-pawn-check', setup: positionFrom({ e5:King, e6:Pawn, f7:-King, d7:-Bishop, a6:-Queen },
+      'black', 0, [['e6','a6']]), target: 'a6e6' },
     { id: 'open-rook-mate', setup: positionFrom({ g1:King, e1:Rook, e3:Bishop, c3:Knight, e8:-King,
       d5:-Knight, d7:-Pawn, f7:-Pawn, d8:-Rook, f8:-Rook }, 'white', 0, [['e3','d5']]), target:'c3d5' },
     { id: 'own-king-exposed', setup: positionFrom({ e1:King, e2:Rook, c3:Knight, a8:-King, e8:-Rook, d5:-Pawn },
@@ -221,7 +252,8 @@ export function pairedControls() {
       if (!result.action) throw Error('Missing tactical action')
       rows.push({ study:study.id, mirror, linked, target, targetLegal:!!option,
         targetMates:option ? apply(state, {kind:'move',move:option}).end?.reason === 'checkmate' : false,
-        actual:notation(result.action), pickedTarget:notation(result.action) === target, depth:result.diagnostics.depth, policy, budget })
+        actual:notation(result.action), pickedTarget:notation(result.action) === target,
+        pickedVictim:notation(result.action).slice(2, 4) === target.slice(2, 4), depth:result.diagnostics.depth, policy, budget })
     }
   }
   return rows

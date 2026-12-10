@@ -3,9 +3,10 @@ import * as wildcard from '@chess-2/wildcard/core';
 import * as chorus from '@chess-2/chorus/core';
 import * as chimera from '@chess-2/chimera/core';
 import * as signal from '@chess-2/signal/core';
+import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
-import type { VariantAdapter } from './types';
+import type { Side, VariantAdapter, VariantId } from './types';
 import { canonical } from './types';
 
 function equalCommand(options: readonly unknown[], command: unknown): boolean {
@@ -33,6 +34,28 @@ function createPrivateWildcard(): wildcard.GameState {
   }
   state.repetition = { [wildcard.positionKey(state)]: 1 };
   return state;
+}
+
+/** Full-information board variants use the same commands and publish the authoritative board. */
+function openBoardAdapter<State extends { position: { turn: Side }; end: unknown }, Command>(
+  id: VariantId, create: () => State,
+  rules: {
+    valid(value: unknown): value is State;
+    actions(state: State): Command[];
+    accepts(state: State, command: unknown, actor: Side): command is Command;
+    apply(state: State, command: Command, actor: Side): State;
+  },
+): VariantAdapter {
+  return {
+    id, rulesVersion: id + '-v1', create, valid: rules.valid, rematch: true,
+    turn: state => (state as State).position.turn,
+    finished: state => Boolean((state as State).end),
+    legal: state => rules.actions(state as State),
+    accepts: (state, command, side) => rules.accepts(state as State, command, side),
+    outOfTurn: (_state, command) => equalCommand([{ kind: 'resign' }, { kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
+    apply: (state, command, side) => rules.apply(state as State, command as Command, side),
+    view: state => state,
+  };
 }
 
 /** Thin adapters only: all movement and outcome decisions remain in the game's rules core. */
@@ -101,15 +124,6 @@ export const variantAdapters: readonly VariantAdapter[] = [
     revision: (state, side, revision) => veil.revision(state as veil.State, side, revision),
     resign: (state, side) => veil.apply(state as veil.State, { kind: 'resign' }, side),
   },
-  {
-    id: 'two-faced', rulesVersion: 'two-faced-v1', create: () => twoFaced.create(), valid: twoFaced.valid, rematch: true,
-    turn: state => (state as twoFaced.State).position.turn,
-    finished: state => Boolean((state as twoFaced.State).end),
-    legal: state => twoFaced.actions(state as twoFaced.State),
-    accepts: (state, command, side) => twoFaced.accepts(state as twoFaced.State, command, side),
-    outOfTurn: (_state, command) => equalCommand([{ kind: 'offer-draw' }, { kind: 'accept-draw' }], command),
-    apply: (state, command, side) => twoFaced.apply(state as twoFaced.State, command as twoFaced.Command, side),
-    view: state => state,
-    resign: (state, side) => twoFaced.apply(state as twoFaced.State, { kind: 'resign' }, side),
-  },
+  openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
+  openBoardAdapter('doubles', () => doubles.create(doubles.startPosition(max => randomInt(max))), doubles),
 ];

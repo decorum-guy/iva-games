@@ -10,11 +10,15 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 
 async function executeJobs({ bundle, jobs, out }) {
-  const { playGame } = await import(bundle)
+  const { playGame, extendStop } = await import(bundle)
   for (const { series, pair } of jobs) {
     for (const leg of [0, 1]) {
       const result = playGame(series, pair, leg)
       await writeFile(path.join(out, `${series}-${pair}-${leg}.json`), JSON.stringify(result), { flag: 'wx' })
+      if (result.outcome === 'limit' && extendStop) {
+        const extension = extendStop(result)
+        await writeFile(path.join(out, `extension-${series}-${pair}-${leg}.json`), JSON.stringify(extension), {flag: 'wx'})
+      }
     }
   }
 }
