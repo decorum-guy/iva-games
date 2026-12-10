@@ -1,6 +1,5 @@
-import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
-import { useChessCameraSide } from '@iva-games/chess-table/camera'
-import { Suspense, useLayoutEffect, useEffect, useMemo, useRef } from "react";
+import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -350,12 +349,7 @@ function TileMarker({
   );
 }
 function Scene(props: BoardProps) {
-  const { size, camera, gl, invalidate } = useThree();
-  const side = useChessCameraSide();
-  useLayoutEffect(() => {
-    if ('isOrthographicCamera' in camera) fitChessCamera(camera, size.width, size.height, side);
-    invalidate();
-  }, [size, camera, side, invalidate]);
+  const { gl } = useThree();
   useEffect(() => {
     const canvas = gl.domElement;
     const handler = (e: Event) => {
@@ -369,6 +363,7 @@ function Scene(props: BoardProps) {
   }, [gl]);
   return (
     <>
+      <ChessCameraRig flipped={props.flipped} />
       <color attach="background" args={["#173d39"]} />
       <ambientLight intensity={0.65} />
       <hemisphereLight args={["#fff4d8", "#294a45", 0.85]} />
@@ -388,7 +383,7 @@ function Scene(props: BoardProps) {
         intensity={0.75}
         color="#8ac9bc"
       />
-      <group rotation={[0, props.flipped ? Math.PI : 0, 0]}>
+      <group>
         <RoundedBox
           args={[9, 0.35, 9]}
           radius={0.16}
