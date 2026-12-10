@@ -135,7 +135,16 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const maxSide = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, limits[0], limits[1])
     const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
     const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
-    const orbit = connectChessCamera(camera, () => renderer.render(scene, camera))
+    let facing = 0
+    const orbit = connectChessCamera(camera, turn => {
+      if (art?.frontFacing && turn !== facing) {
+        for (const pool of [place, ghosts, under]) for (const node of pool.values()) {
+          if (Math.abs(node.userData.piece) !== 2) node.rotation.y = turn
+        }
+      }
+      facing = turn
+      renderer.render(scene, camera)
+    })
     scene.add(group); group.add(people, marks)
     let environment: T.WebGLRenderTarget | undefined
     if (art) {
@@ -241,7 +250,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       node.position.copy(world(at, art ? 0 : .012))
       const ownerFacing = piece > 0 ? 0 : Math.PI
-      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? (live.current.flipped ? Math.PI : 0) : ownerFacing
+      node.rotation.y = art?.frontFacing && Math.abs(piece) !== 2 ? facing : ownerFacing
       if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
       else node.scale.setScalar(ghost ? .69 : .86)
       return node
@@ -263,8 +272,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
-      orbit.fit(width, height)
-      group.rotation.y = p.flipped ? Math.PI : 0
+      facing = orbit.fit(width, height, { flipped: p.flipped })
       const mapKey = String(p.flipped) + String(!!p.badgeTags) + '/' + (p.openRank ?? '-') + '/' + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey

@@ -4,7 +4,7 @@ import { createChessCameraOrbit, type ViewOptions } from './camera'
 
 /** Apply the matrix in Fiber's own frame. Demand-mode boards render every
  * intermediate view, and pointer picking uses the same camera as the pixels. */
-export function ChessCameraRig({ flipped, rim, crown, reduced }: ViewOptions) {
+export function ChessCameraRig({ flipped, height, rim, crown, reduced }: ViewOptions) {
   const { camera, size, invalidate } = useThree()
   const orbit = useRef<ReturnType<typeof createChessCameraOrbit> | null>(null)
   useLayoutEffect(() => {
@@ -14,9 +14,9 @@ export function ChessCameraRig({ flipped, rim, crown, reduced }: ViewOptions) {
     return () => { view.dispose(); orbit.current = null }
   }, [camera, invalidate])
   useLayoutEffect(() => {
-    orbit.current?.fit(size.width, size.height, { flipped, rim, crown, reduced })
+    orbit.current?.fit(size.width, size.height, { flipped, height, rim, crown, reduced })
     invalidate()
-  }, [camera, invalidate, size.width, size.height, flipped, rim, crown, reduced])
+  }, [camera, invalidate, size.width, size.height, flipped, height, rim, crown, reduced])
   useFrame(() => orbit.current?.advance(performance.now()), -1)
   return null
 }

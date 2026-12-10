@@ -1,3 +1,4 @@
+.chess-camera-controls { display: inline-flex; flex: none; align-items: center; gap: 3px; vertical-align: middle; }
 .chess-camera-choice {
   position: relative; display: inline-flex; flex: none; align-items: center; vertical-align: middle;
   color: inherit; isolation: isolate; max-width: 100%; font: inherit; line-height: 1;
@@ -13,5 +14,8 @@
 .chess-camera-choice option { color: CanvasText; background: Canvas; }
 .chess-camera-choice select:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 @media (max-width: 740px), (pointer: coarse) {
-  .chess-camera-choice > select { height: 42px; }
+  .chess-camera-choice > select { width: 44px; height: 44px; padding: 0; color: transparent; }
+  .chess-camera-choice > svg { width: 18px; height: 18px; left: 7px; }
+  .chess-camera-choice > .chess-camera-chevron { left: auto; right: 4px; width: 8px; }
+  .chess-camera-choice option { color: CanvasText; }
 }

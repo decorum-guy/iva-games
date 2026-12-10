@@ -7,32 +7,35 @@ export const defaultCameraSide: CameraSide = 'right'
 const radians = Math.PI / 180
 export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 8, 'far-right': 16 })[side] * radians
 
-// The lower two positions match the side profile seen in the published Chorus and Colossus sets.
-export const cameraPitch = (side: CameraSide, compact: boolean) =>
-  ((side === 'front' ? 51 : 48) + (compact ? 2 : 0)) * radians
+export const cameraHeights = ['low', 'medium', 'high'] as const
+export type CameraHeight = typeof cameraHeights[number]
+export const defaultCameraHeight: CameraHeight = 'medium'
+const elevations = { low: 36, medium: 48, high: 60 }
 
-export interface CameraFraming { flipped?: boolean; rim?: number; crown?: number }
-
-/** One world unit has the same pixel scale on both axes. Pitch alone gives the ranks depth. */
-export function fitChessCamera(
-  camera: OrthographicCamera, width: number, height: number, side: CameraSide = defaultCameraSide,
-  framing: CameraFraming = {},
-) {
-  fitChessOrbit(camera, width, height, cameraYaw(side), framing)
+// Older scene adapters supplied a side and a compact flag. Their default view
+// has the same elevation until they subscribe to the independent height control.
+export function cameraPitch(height: CameraHeight): number
+export function cameraPitch(side: CameraSide, compact: boolean): number
+export function cameraPitch(height: CameraHeight | CameraSide) {
+  return elevations[height in elevations ? height as CameraHeight : defaultCameraHeight] * radians
 }
 
-/** Refit the entire board at the actual orbital angle, including frames between presets. */
+export interface CameraFraming { flipped?: boolean; height?: CameraHeight; rim?: number; crown?: number }
+
+/** Project a settled preset at any viewport size, including a black-side view. */
+export function fitChessCamera(
+  camera: OrthographicCamera, width: number, height: number, side: CameraSide = defaultCameraSide,
+  { flipped, height: level = defaultCameraHeight, ...framing }: CameraFraming = {},
+) {
+  fitChessOrbit(camera, width, height, cameraYaw(side) + (flipped ? Math.PI : 0), cameraPitch(level), framing)
+}
+
+/** Refit the entire board at the actual orbital angles, including flips in flight. */
 export function fitChessOrbit(
-  camera: OrthographicCamera, width: number, height: number, angle: number,
-  { flipped = false, rim = 9.10, crown = 1.65 }: CameraFraming = {},
+  camera: OrthographicCamera, width: number, height: number, yaw: number, pitch: number,
+  { rim = 9.10, crown = 1.65 }: Pick<CameraFraming, 'rim' | 'crown'> = {},
 ) {
   if (width <= 0 || height <= 0) return
-  const yaw = angle + (flipped ? Math.PI : 0)
-  const fraction = Math.min(1, Math.max(0, angle / cameraYaw('right')))
-  const blend = fraction * fraction * (3 - 2 * fraction)
-  const compact = width < 500
-  const frontPitch = cameraPitch('front', compact)
-  const pitch = frontPitch + (cameraPitch('right', compact) - frontPitch) * blend
   const rise = Math.sin(pitch), run = Math.cos(pitch)
   const aim = .16, reach = 18
   camera.position.set(reach * run * Math.sin(yaw), aim + reach * rise, reach * run * Math.cos(yaw))
