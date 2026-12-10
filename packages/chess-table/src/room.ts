@@ -58,7 +58,10 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(6500),
     })
-    const payload = await response.json().catch(() => undefined)
+    const payload = await response.json().catch((failure: unknown) => {
+      if (failure instanceof SyntaxError) return undefined
+      throw failure
+    })
     if (!response.ok) throw new Error(typeof payload?.error === 'string' ? payload.error : 'connection')
     if (payload?.protocol !== game + '-online-v1' || !roomPattern.test(payload.roomId)
       || !Number.isSafeInteger(payload.revision) || payload.revision < 0 || !['white', 'black'].includes(payload.side)

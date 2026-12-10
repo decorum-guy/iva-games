@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 
@@ -116,5 +118,46 @@ test('two guest seats keep the same board through a lost receipt, delayed poll, 
   } finally {
     releaseLate?.()
     await Promise.all([host.close(), guest.close()])
+  }
+})
+
+test('both players recover from a partial room response and a malformed snapshot still requires a reload', async ({ page: white, browser, baseURL }) => {
+  const black = await browser.newPage({ baseURL })
+  const incomplete = createServer((_request, response) => {
+    response.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Content-Length': '100' })
+    response.write('{"state":')
+  })
+  try {
+    await new Promise<void>(resolve => incomplete.listen(0, '127.0.0.1', resolve))
+    const partialUrl = 'http://127.0.0.1:' + (incomplete.address() as AddressInfo).port + '/partial'
+    await white.goto('/two-faced/')
+    await button(white, '2D').click()
+    await button(white, 'С другом').click()
+    await button(white, 'Создать комнату').click()
+    const invite = await white.getByLabel('Пригласительная ссылка').inputValue()
+    await black.goto(invite)
+    await button(black, '2D').click()
+    await myTurn(white)
+
+    const poll = '**/api/two-faced/rooms/' + new URL(invite).searchParams.get('room')
+    const headers = black.waitForResponse(partialUrl)
+    await black.route(poll, route => route.fulfill({ status: 307, headers: { Location: partialUrl } }), { times: 1 })
+    expect((await headers).status()).toBe(200)
+    incomplete.closeAllConnections()
+    await expect(black.getByRole('alert')).toContainText('Восстанавливаем соединение')
+    await move(white, 'b1', 'c3')
+    await myTurn(black)
+    await expect(black.getByRole('alert')).toHaveCount(0)
+    await move(black, 'g8', 'f6')
+    await myTurn(white)
+    await expect(cell(white, 'f6').locator('img')).toBeVisible()
+    await expect(black).toHaveURL(invite)
+
+    await black.route(poll, route => route.fulfill({ status: 200, contentType: 'application/json', body: '{' }), { times: 1 })
+    await expect(black.getByRole('alert')).toHaveText('Обновите страницу для новой версии игры.')
+  } finally {
+    incomplete.closeAllConnections()
+    await new Promise<void>(resolve => incomplete.close(() => resolve()))
+    await black.close()
   }
 })
