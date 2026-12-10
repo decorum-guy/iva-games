@@ -354,7 +354,7 @@ export class RealtimeRuntime {
         this.returnQueue.set(id, Date.now());
         throw new StartWaitingError({ reason: 'capacity', queuePosition: [...this.returnQueue.keys()].indexOf(id) + 1, retryAt: Date.now() + 1000 });
       }
-      const acquired = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner);
+      const acquired = await this.store.call<StoredMatch>('acquire', id, this.leaseOwner, true);
       let worker: WorkerRpc | undefined;
       let result: SimulationResult;
       try {

@@ -104,6 +104,19 @@ describe('durable acceptance and fenced ownership', () => {
       expect(store.restorableIds()).toEqual([other.matchId]);
     } finally { store.close(); }
   });
+  it('keeps the game epoch across a parked network return and increments it after a process restart', () => {
+    const { path } = database(), store = new RealtimeStore(path);
+    try {
+      const initial = fixture(); store.create(initial, 'service'); store.release('service', initial.matchId, initial.ownerEpoch);
+      const resumed = store.acquire(initial.matchId, 'service', Date.now(), true);
+      expect(resumed).toMatchObject({ epoch: initial.epoch, ownerEpoch: initial.ownerEpoch + 1 });
+      store.release('service', resumed.matchId, resumed.ownerEpoch);
+      const restarted = store.acquire(initial.matchId, 'new-process');
+      expect(restarted).toMatchObject({ epoch: initial.epoch + 1, ownerEpoch: resumed.ownerEpoch + 1 });
+      store.release('new-process', restarted.matchId, restarted.ownerEpoch);
+      expect(store.acquire(initial.matchId, 'new-process', Date.now(), true).epoch).toBe(restarted.epoch);
+    } finally { store.close(); }
+  });
   it('lets only the practice owner discard an archived game before expiry, including retries', () => {
     const { path } = database(), store = new RealtimeStore(path);
     try {

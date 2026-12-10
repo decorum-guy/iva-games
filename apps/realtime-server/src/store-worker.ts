@@ -40,7 +40,7 @@ const queue = new StoreQueue(message => {
       case 'get': value = store.get(a[0] as string); break;
       case 'byStart': value = store.byStart(a[0] as string); break;
       case 'create': value = store.create(a[0] as StoredMatch, a[1] as string, a[2] as string | undefined); break;
-      case 'acquire': value = store.acquire(a[0] as string, a[1] as string); break;
+      case 'acquire': value = store.acquire(a[0] as string, a[1] as string, Date.now(), a[2] === true); break;
       case 'starts': value = store.starts(); break;
       case 'enqueueStart': value = store.enqueueStart(a[0] as Pick<StoredStart, 'startId' | 'hostId' | 'fingerprint' | 'requestJson'>); break;
       case 'reserveStart': value = store.reserveStart(a[0] as string, a[1] as string, a[2] as string, a[3] as string); break;

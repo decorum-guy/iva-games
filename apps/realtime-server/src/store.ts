@@ -46,7 +46,8 @@ export class RealtimeStore {
         lease_owner TEXT NOT NULL, lease_until INTEGER NOT NULL, journal_seq INTEGER NOT NULL,
         expires_at INTEGER NOT NULL, phase TEXT NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS rt_matches_expiry ON rt_matches(phase, expires_at);
+      DROP INDEX IF EXISTS rt_matches_expiry;
+      CREATE INDEX IF NOT EXISTS rt_parked_expiry ON rt_matches(expires_at) WHERE phase='paused';
       CREATE TABLE IF NOT EXISTS rt_journal (
         match_id TEXT NOT NULL REFERENCES rt_matches(match_id), seq INTEGER NOT NULL,
         tick INTEGER NOT NULL, record_json TEXT NOT NULL, world_hash TEXT NOT NULL,
@@ -185,15 +186,24 @@ export class RealtimeStore {
       return match;
     }).immediate();
   }
-  acquire(matchId: string, leaseOwner: string, now = Date.now()): StoredMatch {
+  acquire(matchId: string, leaseOwner: string, now = Date.now(), resumeParked = false): StoredMatch {
     return this.db.transaction(() => {
       const row = this.statement('SELECT lease_owner,lease_until FROM rt_matches WHERE match_id=?').get(matchId) as {lease_owner: string; lease_until: number} | undefined;
       if (!row) throw new Error('MATCH_UNAVAILABLE');
       if (row.lease_owner !== leaseOwner && row.lease_until > now) throw new Error('MATCH_OWNED');
       const match = this.get(matchId)!;
-      match.ownerEpoch++; match.epoch++; match.countdownUntil = now + 3000;
-      for (const control of Object.values(match.controls)) { control.connectionId = null; control.generation++; control.lastActivity = 0; control.lastInputAt = 0; }
-      if (!['finished', 'abandoned'].includes(match.phase)) { match.phase = 'paused'; match.pausedAt ??= now; match.pauseReason = 'RECOVERY'; }
+      const cleanReturn = resumeParked && row.lease_until === 0 && row.lease_owner === '' && ['paused', 'finished'].includes(match.phase);
+      match.ownerEpoch++;
+      if (!cleanReturn) match.epoch++;
+      match.countdownUntil = now + 3000;
+      for (const control of Object.values(match.controls)) {
+        control.connectionId = null; if (!cleanReturn) control.generation++;
+        control.lastActivity = 0; control.lastInputAt = 0;
+      }
+      if (!['finished', 'abandoned'].includes(match.phase)) {
+        match.phase = 'paused'; match.pausedAt ??= now;
+        if (!cleanReturn) match.pauseReason = 'RECOVERY';
+      }
       this.statement('UPDATE rt_matches SET record_json=?,owner_epoch=?,lease_owner=?,lease_until=?,phase=? WHERE match_id=?').run(
         JSON.stringify(match), match.ownerEpoch, leaseOwner, now + 15_000, match.phase, matchId);
       return match;
