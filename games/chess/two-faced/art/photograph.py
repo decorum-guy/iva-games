@@ -14,6 +14,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
 parser.add_argument('--portraits',action='store_true')
 parser.add_argument('--detail', choices=('king','knight'))
+parser.add_argument('--registered-knight', action='store_true')
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -79,7 +80,24 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
 
-if args.detail:
+if args.registered_knight:
+    # Study the two gazes at identical size and altitude to the 404px-wide
+    # portion of the original plate (x=304, y=149; 1.6 display samples/px).
+    for obj in pieces.values(): visible(obj,False)
+    visible(pieces['b_knight'],True)
+    for obj in scene.objects:
+        if obj.type=='LIGHT': obj.hide_render=True
+    scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.235,.133,.137,1)
+    scene.world.node_tree.nodes['Background'].inputs[1].default_value=.69
+    softbox('Slender key on the eyebrow',(-2.7,-3.3,4.2),1.2,3.8,235,(1,.91,.86))
+    softbox('Satin along the nasal bone',(3.6,-1.45,3.3),.52,3.7,186,(.97,.91,1))
+    softbox('Back of the ear',(-1.3,1.9,3.65),1.43,2.1,220,(1,.80,.69))
+    softbox('Diffused frontal bounce',(-.4,-3.7,2.2),3.7,4.1,45,(1,.90,.87))
+    scene.render.resolution_x=646; scene.render.resolution_y=480; scene.cycles.samples=64
+    photo_x=(323-316)*.00148
+    photo_z=.40+(445-240)*.00148
+    photograph('aligned.webp',.00148*646,0,photo_z,center_x=photo_x)
+elif args.detail:
     scene.render.resolution_x=900
     scene.render.resolution_y=720
     scene.cycles.samples=48

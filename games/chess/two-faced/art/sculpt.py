@@ -303,6 +303,8 @@ def knight(p):
 
     foot(.324,p)
     double_scroll(p,.30,.298)
+    sys.path.insert(0,str(ART))
+    from equine_glaze import slip
     def equine(small, porcelain, hair):
         # The study coordinates are measured on the enlarged crop of concept.png
         # (404 × 506 px at original offset 304,149, enlarged to 646 × 810).
@@ -310,12 +312,20 @@ def knight(p):
         porcelain=porcelain.copy()
         porcelain.name += ' · hand-burnished horse'
         surface_node=porcelain.node_tree.nodes.get('Principled BSDF')
-        surface_node.inputs['Roughness'].default_value=.265
-        surface_node.inputs['Coat Weight'].default_value=.33
+        surface_node.inputs['Roughness'].default_value=.30 if small else .29
+        surface_node.inputs['Coat Weight'].default_value=.22
+        # Match the oxide glaze on the adjoining small eyelids, pinnae and
+        # nasal folds. Preserve the same two ceramic editions at playing size.
+        local_parts=set(bpy.context.scene.objects)
         unit=.00148
         sx,sy,sz=(-.675,.74,.735) if small else (1.,1.,1.)
         ox,oy,oz=(449.,149.,-21.) if small else (0.,0.,0.)
         def point(x,y,d):
+            if small:
+                # The foreground horse bows from the poll; the large horse
+                # carries its forehead more upright. Keep the footing fixed.
+                turn=max(0.,min(1.,(x-380.)/126.))
+                y+=17.*turn*turn*(3.-2.*turn)*max(0.,min(1.,(445.-y)/90.))
             return Vector(((ox+sx*x-316)*unit,(oz+sy*d)*unit,.40+(445-oy-sz*y)*unit))
         def bell(u):
             return math.exp(-u*u)
@@ -364,14 +374,25 @@ def knight(p):
             (595,210,320,58),(608,232,309,55),(618,250,302,46),
             (624,263,293,33),(626,275,285,15),
         ]
+        eye_x,eye_y=(524.,161.) if small else (513.,161.)
         def facial_relief(x,y):
             rod=199.+.98*(x-528.)
-            return (26*field(x,y,423,199,54,49) + 10*field(x,y,428,230,41,23)
+            def along(ax,ay,bx,by,length,width):
+                u=max(0.,min(1.,((x-ax)*(bx-ax)+(y-ay)*(by-ay))/((bx-ax)**2+(by-ay)**2)))
+                dist=math.hypot(x-ax-(bx-ax)*u,y-ay-(by-ay)*u)
+                return S(math.pi*u)**.65*bell(dist/width)*length
+            planes=(along(389,160,452,245,12,23)
+                    +along(466,168,526,249,10,12)-along(470,182,511,239,9,10)
+                    +along(506,245,578,308,13,13)-along(513,259,573,310,9,7)
+                    +along(522,240,605,275,9,10))
+            return (planes+30*field(x,y,423,199,54,49) + 10*field(x,y,428,230,41,23)
                 - 22*field(x,y,482,209,22,32)
                 + 12*field(x,y,478,177,22,12) - 6*field(x,y,464,245,21,17)
                 + 11*bell((y-rod)/10)*bell((x-539)/42)
-                + 10*field(x,y,499,139,28,12)
-                - 13*field(x,y,504,162,20,13)
+                + 19*field(x,y,eye_x-17,eye_y-21,35,13)
+                + 9*field(x,y,eye_x+12,eye_y-7,17,13)
+                - 13*field(x,y,eye_x,eye_y,23,14)
+                + 9*bell((x-eye_x-8-.62*(y-eye_y))/8)*bell((y-eye_y-36)/34)
                 - 8*field(x,y,559,242,22,18)
                 + 14*field(x,y,576,271,26,23) + 10*field(x,y,557,309,16,16)
                 - 17*field(x,y,598,281,11,15)
@@ -413,7 +434,7 @@ def knight(p):
         for side in (-1,1):
             cx,cy=598.5,277.5
             centre=depth_at(cx,cy,side)-1.
-            radii=(14.4,18.5,9.1);rotation=1.04
+            radii=(14.8,16.,8.1);rotation=1.04
             cutter_rings=[]
             for j in range(19):
                 lat=-math.pi*.5+math.pi*(j+.008)/18.016
@@ -473,18 +494,117 @@ def knight(p):
                 rings.append(ring)
             skin(label,rings,material)
 
+        # Equine eyes are lateral; the upper lid hood drops over the inner
+        # canthus and the iris follows the convex cornea. Use the actual lid
+        # aperture to trim the globe instead of stacking two shiny flat badges.
+        dark='Aubergine' in p['body'].name
+        glazed_body=porcelain.copy()
+        glazed_body.name+=' with registered underglaze'
+        bust.data.materials[0]=glazed_body
+        slip(bust,glazed_body,small,dark)
+        rusk=('73464b' if small else '492534') if dark else '80685e'
+        orbital=clay('Rich slip under the hooded eyelid',rusk,.41,coat=.09)
+        glass=clay('Convex fired equine iris','785956',.45,coat=.025)
+        glass.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=.17
+        eye_colors=glass.node_tree.nodes.new('ShaderNodeVertexColor');eye_colors.layer_name='Equine underglaze'
+        glass.node_tree.links.new(eye_colors.outputs['Color'],glass.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+        def tint(hexcode):
+            vals=[int(hexcode[k:k+2],16)/255 for k in (0,2,4)]
+            return [n/12.92 if n<=.04045 else ((n+.055)/1.055)**2.4 for n in vals]
+        colours=['644249','745053','472d34'] if small else ['39212c','56343a','24131b']
+        if not dark:colours=['8d766c','a78f7c','59483c']
+        sclera,tawny,centre=map(tint,colours)
         for side in (-1,1):
-            brow=[(468,143,.03,-2),(478,146,.49,-1.7),(490,150,1,-1.2),(503,151,1,-1.6),
-                  (516,153,.74,-1),(525,159,.29,-.5),(533,169,.03,-2)]
-            leaf('Orbit, supraorbital rim',brow,9.1,3.8,porcelain,side)
-            inset('Almond cornea',505,162,13.7,8.0,.22,side,p['shade'],
-                  [(1.0,.2),(.84,3.8),(.55,6.2),(.14,7.1),(.001,7.1)],.44)
-            inset('Dark horizontal equine pupil',505,162,7.1,3.7,.22,side,p['eye'],
-                  [(1.,4.7),(.7,6.7),(.001,7.55)],.39)
-            leaf('Upper eyelid',[(490,159,.05,.4),(497,155.1,.7,1.2),(505,154.6,1,1.6),
-                  (512,157,.78,1.1),(519,164,.09,0)],3.8,4,porcelain,side)
-            leaf('Lower eyelid',[(491,160,.03,0),(497,165,.65,1.0),(504,169.2,1,.6),
-                  (512,168,.64,.8),(520,164,.06,0)],3.1,2.9,porcelain,side)
+            angle=.31 if small else .21
+            cs,sn=C(angle),S(angle)
+            def eye_uv(u,v):
+                return eye_x+u*cs-v*sn, eye_y+u*sn+v*cs
+            def eyelid(u,t):
+                k=(u+1)*.5
+                opening=max(0.,1-u*u)**.82
+                centreline=-1.1+2.2*k
+                upper=centreline-(5.4 if small else 8.5)*opening
+                lower=centreline+(6.4 if small else 9.5)*opening
+                x,y=eye_uv(17.6*u,upper+(lower-upper)*t)
+                return x,y,opening
+            def dome(u,t):
+                x,y,o=eyelid(u,t)
+                x0,y0,_=eyelid(u,0);x1,y1,_=eyelid(u,1)
+                d0=depth_at(x0,y0,side);d1=depth_at(x1,y1,side)
+                depth=(1-t)*d0+t*d1+1.3+4.0*o*S(math.pi*t)
+                depth+=3.8*math.exp(-((u-.09)/.50)**2)*S(math.pi*t)
+                return point(x,y,side*depth)
+            n=52;rows=29;vertices=[];tones=[];faces=[]
+            for j in range(rows):
+                t=j/(rows-1)
+                for i in range(n+1):
+                    u=-1+2*i/n;x,y,o=eyelid(u,t)
+                    vertices.append(dome(u,t))
+                    # A bisque iris is a rounded disk behind the eyelids. Its
+                    # limbal ring and pupil must survive both the GLB and the
+                    # grazing studio highlight without baking light onto the cornea.
+                    dx=(u-.06)*17.6
+                    dy=(t-(.34 if small else .42))*(13 if small else 19.6)*o
+                    radius=6.9 if small else 9.2
+                    r=math.hypot(dx,dy)/radius
+                    disk=max(0.,min(1.,(1.03-r)*13))
+                    pupil=max(0.,min(1.,(1-math.hypot(dx/(radius*.72),dy/(radius*.64)))*7))
+                    ring=1-.52*math.exp(-((r-.91)/.105)**2)
+                    shadow=1-.17*math.exp(-t*t/.045)
+                    colour=[(a+(b*ring-a)*disk)*(1-pupil)+c*pupil for a,b,c in zip(sclera,tawny,centre)]
+                    tones.append((*[v*shadow for v in colour],1))
+            for j in range(rows-1):
+                for i in range(n):
+                    a=j*(n+1)+i;faces.append((a,a+1,a+n+2,a+n+1))
+            eye=mesh('Single convex iris, pupil and underglazed eye',vertices,faces,glass)
+            layer=eye.data.color_attributes.new(name='Equine underglaze',type='BYTE_COLOR',domain='POINT')
+            for index,colour in enumerate(tones):layer.data[index].color=colour
+            for upper in (True,False):
+                loops=[]
+                for j in range(14):
+                    w=j/13;loop=[]
+                    for i in range(n+1):
+                        u=-1+2*i/n;x,y,o=eyelid(u,0 if upper else 1)
+                        width=(9.0 if upper else 6.7)*o
+                        offset=(-1 if upper else 1)*width*w
+                        X=x-sn*offset;Y=y+cs*offset
+                        # The outer edge blends into the same cheek mesh.
+                        d=depth_at(X,Y,side)+(1-w)*1.46+o*(4.4 if upper else 3.2)*S(math.pi*w)-.44*w
+                        loop.append(point(X,Y,side*d))
+                    loops.append(loop)
+                vv=[v for loop in loops for v in loop]
+                plates=[(j*(n+1)+i,j*(n+1)+i+1,(j+1)*(n+1)+i+1,(j+1)*(n+1)+i)
+                        for j in range(13) for i in range(n)]
+                lid=mesh('Full upper palpebral fold' if upper else 'Rounded lower palpebral fold',vv,plates,porcelain)
+                # The upper and lower lid margins are rolled porcelain.
+                # They meet in a tear caruncle at the nasal end of the eye.
+                margin=[]
+                for i in range(41):
+                    u=-1+2*i/40;x,y,o=eyelid(u,0 if upper else 1)
+                    margin.append((x,y,.015+.985*o,2.1 if upper else 1.65))
+                leaf('Rolled upper eyelid' if upper else 'Rolled lower eyelid',
+                     margin,2.35 if upper else 1.7,1.95 if upper else 1.4,porcelain,side)
+                if upper:
+                    line=[]
+                    for i in range(33):
+                        u=-1+2*i/32;x,y,o=eyelid(u,.035)
+                        line.append((x,y,.01+.99*o,2.0))
+                    leaf('Tapered wine-coloured upper lash',line,.80,.62,orbital,side)
+            tx,ty=eye_uv(17,1)
+            leaf('Soft teardrop at the nasal corner',[(tx-1,ty-1,.04,.5),(tx+1.7,ty+1.6,.95,1.),
+                 (tx+3.1,ty+3.4,.74,.5),(tx+4.4,ty+4.3,.03,-.35)],1.9,1.4,porcelain,side)
+            brow=[]
+            for u,v,full,lift in [(-50,-6,.05,-2),(-39,-12,.56,-1),(-24,-15,.94,0),
+                                   (-10,-16,1,1),(3,-15,.83,1),(12,-11,.54,.2),
+                                   (18,-6,.27,-.8),(21,-.5,.04,-1.2)]:
+                x,y=eye_uv(u,v);brow.append((x,y,full,lift))
+            leaf('Long supraorbital arch flowing into bridge',brow,9.0,3.8,porcelain,side)
+            # The tear channel sinks at the medial corner, then traces the
+            # side of the nasal bone. Its twin ridges bound a genuine valley.
+            x0,y0=eye_uv(17.,1.)
+            leaf('Tear duct into nasal plane',[(x0,y0,.03,0),(x0+2,y0+6,.68,.0),
+                (x0+5,y0+16,.83,.3),(x0+12,y0+27,.62,.2),(x0+22,y0+39,.04,-1)],
+                 4.1,2.4,porcelain,side)
             # Deep dark glaze inside the nostril ends below the projecting
             # ala. A full-size nostril should survive even at chessboard scale.
             inset('Recessed nostril',598.5,277.5,8.4,4.2,1.04,side,p['eye'],
@@ -502,7 +622,7 @@ def knight(p):
             # toward the cheekbone, disappears before the lips.
             leaf('Rolled lower border of cheek',[(396,217,.03,-2),(407,231,.48,-.6),
                  (428,244,.72,.3),(451,247,.72,-.3),(472,239,.46,-1),(481,232,.02,-1)],
-                 8.3,4.0,porcelain,side)
+                 9.5,2.1,porcelain,side)
 
         # Cupped pinnae: the inner lining recedes into the wide ear, with a
         # narrow rolled lip. Far and near ears are raked independently.
@@ -513,24 +633,40 @@ def knight(p):
             earrows=[];lining=[]
             for dx,dy,w,base_depth in chain(blade):
                 if side>0:dy*=.80
-                if small and side<0:dx+=21.;dy+=13.
+                if small and side<0:
+                    t=max(0.,min(1.,-dy/66.))
+                    dx+=25.+42.*t;dy+=7.+6.*t
+                if small and side>0:dx-=7.5
                 dx+=3.*max(0.,-dy/66.)**1.5
-                w*=1.38
+                if small and side<0:
+                    t=max(0.,min(1.,-dy/62.))
+                    dx-=12*t
+                    dy+=7*t
+                w*=1.75 if small else 1.91
                 row=[];inside=[]
                 for k in range(32):
                     a=k*TAU/32; u=C(a);v=S(a)
                     X=cx+dx+w*u;Y=cy+dy-2.6*u
-                    proud=base_depth+(w*.48*v if v<0 else w*(.7*v-.91*v**3))
+                    proud=base_depth+(w*.48*v if v<0 else w*(.7*v-1.23*v**3))
                     row.append(point(X,Y,side*proud))
                 for k in range(13):
                     u=(k/12-.5)*1.44
                     v=math.sqrt(max(0,1-u*u))
                     inside.append(point(cx+dx+w*u,cy+dy-2.6*u,
-                        side*(base_depth+w*(.7*v-.91*v**3)+.47)))
+                        side*(base_depth+w*(.7*v-1.23*v**3)+.47)))
                 earrows.append(row);lining.append(inside)
             skin('Cupped tapered pinna',earrows,porcelain)
             mesh('Warm porcelain in the ear', [v for ring in lining[4:-3] for v in ring],
                  [(i*13+j,i*13+j+1,(i+1)*13+j+1,(i+1)*13+j) for i in range(len(lining)-8) for j in range(12)],hair)
+
+        # The folds and the skin were fired in one body. Apply the same
+        # registered pigment on the eyelids, cheeks, ear backs and nasal rim
+        # so a change of viewing angle never reveals a cut-out outline.
+        for detail in set(bpy.context.scene.objects)-local_parts:
+            if detail==bust or detail.type!='MESH': continue
+            if len(detail.data.materials)!=1 or detail.data.materials[0]!=porcelain: continue
+            detail.data.materials[0]=glazed_body
+            slip(detail,glazed_body,small,dark,connect=False)
 
         # A continuous curved crest supports the staggered tresses. Follow
         # the rising tips at the poll and carry the last layer into the shoulder.
