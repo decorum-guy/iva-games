@@ -1,0 +1,24 @@
+.veil.ct-app {
+  --ct-page:#0d1924;
+  --ct-card:#122431;
+  --ct-background:radial-gradient(ellipse at 32% 56%, #294855 0%, #142735 47%, #0c1925 78%);
+  --ct-brand-mark:repeating-radial-gradient(circle at 50% 50%, #9cddd7 0 2px, transparent 3px 5px, #9cddd7 6px 7px, transparent 8px 10px);
+}
+.veil .ct-panel { border-top:2px solid #8fc2c2; }
+.veil .veil-legend { display:flex; align-items:center; gap:10px; font-size:.76rem; color:var(--ct-muted); }
+.veil .veil-legend span { display:inline-flex; align-items:center; gap:6px; }
+.veil .veil-legend i { width:18px; height:12px; border:1px solid var(--ct-line); display:inline-block; }
+.veil .veil-legend i.fog { background:repeating-linear-gradient(135deg,#9cb5bd55 0 1px,transparent 1px 4px); }
+.veil .veil-legend i.watch { background:#80b0b4; }
+.veil .veil-charge { display:flex; align-items:center; gap:5px; color:var(--ct-signal); font-size:.79rem; white-space:nowrap; }
+.veil .veil-charge b { font-size:1.28rem; line-height:1; letter-spacing:.12em; }
+.veil .veil-ability { display:flex; justify-content:space-between; align-items:center; width:100%; }
+.veil .veil-ability b { color:inherit; }
+.veil .veil-brief { padding-left:10px; border-left:2px solid var(--ct-signal); }
+.veil .veil-note { font-size:.78rem; }
+.veil .veil-private { position:absolute; inset:0; display:grid; place-content:center; text-align:center; padding:14px; }
+.veil .veil-private div { aspect-ratio:1; width:min(40vw,28vh); justify-self:center; opacity:.54; background:repeating-radial-gradient(circle,#9cddd7 0 2px,transparent 3px 15px); mask-image:radial-gradient(circle,#000,transparent 68%); }
+@media (max-width:740px) and (orientation:portrait) {
+ .veil .veil-legend { display:none; }
+ .veil .veil-note { font-size:.7rem; }
+}

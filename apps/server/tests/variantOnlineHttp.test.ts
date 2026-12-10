@@ -248,3 +248,31 @@ describe('variant security and lifecycle', () => {
     expect(bytes.includes(Buffer.from(room.white))).toBe(false); expect(bytes.includes(Buffer.from(room.black))).toBe(false);
   });
 });
+
+describe('Veil · private scouting and durable rematch', () => {
+  it('keeps the opposing revision, saves a spent scout and preserves both seats', async () => {
+    const room = await pair('veil')
+    const before = await snapshot('veil', room.id, room.black)
+    const scout = await send('veil', room.id, room.white, { kind: 'scout', center: 28 })
+    expect(scout.response.status).toBe(200)
+    expect(scout.data.state).toMatchObject({ scout: 28, charges: 1, ply: 0 })
+    expect(await snapshot('veil', room.id, room.black)).toEqual(before)
+    await app.close(); await boot()
+    const replay = await request('veil', '/rooms/' + room.id + '/commands', scout.envelope, room.white)
+    expect((await replay.json()).ack).toEqual(scout.data.ack)
+    expect(await snapshot('veil', room.id, room.black)).toEqual(before)
+    const move = await send('veil', room.id, room.white, { kind: 'move', move: { from: 12, to: 28 } })
+    expect(move.response.status).toBe(200)
+    const otherTurn = await snapshot('veil', room.id, room.black)
+    expect(otherTurn.revision).toBe(before.revision + 1)
+    expect(otherTurn.state).toMatchObject({ scout: null, charges: 2, turn: 'black' })
+    const resigned = await send('veil', room.id, room.black, { kind: 'resign' })
+    expect(resigned.data.status).toBe('finished')
+    expect((await send('veil', room.id, room.black, { kind: 'rematch' })).data.rematch).toEqual(['black'])
+    const newGame = await send('veil', room.id, room.white, { kind: 'rematch' })
+    expect(newGame.data).toMatchObject({ side: 'white', status: 'playing', rematch: [] })
+    const newBlack = await snapshot('veil', room.id, room.black)
+    expect(newBlack.revision).toBe(resigned.data.revision + 2)
+    expect(newBlack.state).toMatchObject({ scout: null, charges: 2, turn: 'white', ply: 0 })
+  })
+})

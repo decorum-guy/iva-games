@@ -1,0 +1,259 @@
+import { useEffect, useRef } from 'react'
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { file, rank } from '@chess-2/engine-sdk/geometry'
+import { lights, sculpture } from './model'
+import type { BoardProps } from './Board'
+
+const size = 8.84
+const world = (s: number) => new T.Vector3(file(s) - 3.5, .012, 3.5 - rank(s))
+const atNames = 'abcdefgh'
+function texture(props: BoardProps) {
+  const edge = 56, tile = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = tile * 8 + 2 * edge
+  const ctx = canvas.getContext('2d')!, dimension = canvas.width, colors = props.palette
+  ctx.fillStyle = colors.frame; ctx.fillRect(0, 0, dimension, dimension)
+  ctx.strokeStyle = colors.rim; ctx.lineWidth = 2
+  ctx.strokeRect(edge - 5, edge - 5, 8 * tile + 10, 8 * tile + 10)
+  for (let at = 0; at < 64; at++) {
+    const row = 7 - rank(at), col = file(at), x = edge + col * tile, y = edge + row * tile
+    const light = (row + col) % 2 === 0, cell = props.cells[at]
+    ctx.fillStyle = cell.hidden ? light ? colors.fogLight : colors.fog : light ? colors.light : colors.dark
+    ctx.fillRect(x, y, tile, tile)
+    ctx.save()
+    ctx.beginPath(); ctx.rect(x, y, tile, tile); ctx.clip()
+    ctx.lineWidth = 1
+    ctx.strokeStyle = cell.hidden ? '#cce0f02b' : '#f2eee116'
+    for (let step = -tile; step <= tile; step += cell.hidden ? 26 : 84) {
+      ctx.beginPath(); ctx.moveTo(x + step, y + tile); ctx.lineTo(x + step + tile, y); ctx.stroke()
+    }
+    ctx.restore()
+    if (cell.tag) {
+      ctx.save()
+      ctx.translate(x + (props.flipped ? 15 : tile - 15), y + (props.flipped ? 15 : tile - 15))
+      if (props.flipped) ctx.rotate(Math.PI)
+      ctx.font = 'bold 20px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
+      ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
+      ctx.fillStyle = '#fff6db'; ctx.fillText(cell.tag, 0, 0)
+      ctx.restore()
+    }
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
+  ctx.font = '500 29px system-ui'
+  for (let i = 0; i < 8; i++) {
+    const p = edge + tile * (i + .5)
+    for (const [x, y, label] of [[p, edge / 2, atNames[i]], [p, dimension - edge / 2, atNames[i]],
+      [edge / 2, p, String(8 - i)], [dimension - edge / 2, p, String(8 - i)]] as const) {
+      ctx.save(); ctx.translate(x, y)
+      if (props.flipped) ctx.rotate(Math.PI)
+      ctx.fillText(label, 0, 0); ctx.restore()
+    }
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  return map
+}
+function cornerShape() {
+  const shape = new T.Shape()
+  shape.moveTo(-.425, -.225); shape.lineTo(-.425, -.425); shape.lineTo(-.225, -.425)
+  shape.lineTo(-.225, -.365); shape.lineTo(-.365, -.365); shape.lineTo(-.365, -.225); shape.closePath()
+  return new T.ShapeGeometry(shape)
+}
+export default function Board3D(props: BoardProps & { focus?: number }) {
+  const host = useRef<HTMLDivElement>(null)
+  const live = useRef(props)
+  const update = useRef<() => void>(() => undefined)
+  live.current = props
+  useEffect(() => {
+    const mount = host.current
+    if (!mount) return
+    const colors = live.current.palette
+    let renderer: T.WebGLRenderer
+    try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
+    catch { live.current.onFail(); return }
+    const canvas = renderer.domElement
+    mount.append(canvas)
+    canvas.setAttribute('aria-hidden', 'true')
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.06
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
+    const gl = renderer.getContext()
+    const limits = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array
+    const maxSide = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, limits[0], limits[1])
+    const scene = new T.Scene(), group = new T.Group(), people = new T.Group(), marks = new T.Group()
+    const camera = new T.OrthographicCamera(-5, 5, 5, -5, .1, 50)
+    scene.add(group); group.add(people, marks)
+    const sun = lights(scene, colors, true, mount.clientWidth < 480 ? 1536 : 2048)
+    const ownedGeometries = new Set<T.BufferGeometry>()
+    const ownedMaterials = new Set<T.Material>()
+    function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
+    function mat<M extends T.Material>(m: M) { ownedMaterials.add(m); return m }
+    const rim = new T.Mesh(geo(new RoundedBoxGeometry(size + .08, .235, size + .08, 3, .04)),
+      mat(new T.MeshStandardMaterial({ color: colors.frame, roughness: .48, metalness: .22 })))
+    rim.position.y = -.138; rim.receiveShadow = true
+    const line = new T.Mesh(geo(new RoundedBoxGeometry(size + .1, .024, size + .1, 2, .013)),
+      mat(new T.MeshStandardMaterial({ color: colors.rim, roughness: .42, metalness: .4 })))
+    line.position.y = -.07
+    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness: .91 }))
+    const face = new T.Mesh(geo(new T.PlaneGeometry(size + .035, size + .035).rotateX(-Math.PI / 2)), faceMaterial)
+    face.receiveShadow = true
+    group.add(rim, line, face)
+    const place = new Map<number, T.Object3D>()
+    const ghosts = new Map<number, T.Object3D>()
+    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .31, depthWrite: false }))
+    const splitMat = mat(new T.MeshStandardMaterial({ color: colors.signal, transparent: true, opacity: .79, roughness: .27 }))
+    const models = new Map<number, T.Group>()
+    for (let kind = 1; kind < 7; kind++) for (const side of [-1, 1]) {
+      const model = sculpture(kind, side > 0, colors)
+      for (const mesh of model.children as T.Mesh<T.BufferGeometry, T.Material>[]) { geo(mesh.geometry); mat(mesh.material) }
+      models.set(side * kind, model)
+    }
+    const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
+    const dotOutline = geo(new T.CircleGeometry(.15, 24))
+    const panel = geo(new T.PlaneGeometry(.96, .96))
+    const accents = new Map<string, T.MeshBasicMaterial>()
+    let lastTexture = '', lastPosition = '', densityKey = '', display = 0, animation = 0
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    function ink(color: string, opacity: number) {
+      const key = color + opacity
+      let cache = accents.get(key)
+      if (!cache) {
+        cache = mat(new T.MeshBasicMaterial({ color, opacity, transparent: opacity < 1, polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false }))
+        accents.set(key, cache)
+      }
+      return cache
+    }
+    function paint(at: number, geom: T.BufferGeometry, color: string, opacity: number, height: number, angle = 0) {
+      const node = new T.Mesh(geom, ink(color, opacity))
+      node.position.copy(world(at)); node.position.y = height
+      node.rotation.set(-Math.PI / 2, 0, angle)
+      marks.add(node)
+    }
+    function brackets(at: number, color: string, height: number) {
+      for (let n = 0; n < 4; n++) paint(at, corner, color, 1, height, n * Math.PI / 2)
+    }
+    function figure(at: number, piece: number, ghost: boolean, half: boolean) {
+      const pool = ghost ? ghosts : place
+      let node = pool.get(at)
+      if (node?.userData.piece !== piece || node.userData.half !== half) {
+        node = models.get(piece)!.clone(true)
+        if (ghost || half) for (const child of node.children as T.Mesh[]) {
+          child.material = ghost ? ghostMat : splitMat
+          child.castShadow = !ghost
+        }
+        node.userData = { at, piece, half }
+        pool.set(at, node)
+      }
+      node.position.copy(world(at))
+      node.rotation.y = piece > 0 ? -.18 : Math.PI - .18
+      node.scale.set(.92, node.scale.y, .92)
+      return node
+    }
+    let disposed = false
+    function draw() {
+      if (disposed || !mount) return
+      const p = live.current, width = mount.clientWidth, height = mount.clientHeight
+      if (width < 2 || height < 2) return
+      display = devicePixelRatio || 1
+      const density = Math.min(Math.max(1.7, display * 1.26), 3.65, Math.sqrt(7_500_000 / (width * height)), maxSide / width, maxSide / height)
+      const key = [width, height, density].join(':')
+      if (densityKey !== key) {
+        densityKey = key
+        renderer.setDrawingBufferSize(width, height, density)
+        canvas.dataset.dpr = String(display)
+        canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
+      }
+      const aspect = width / height, half = Math.max(4.53 / aspect, p.lowAngle ? 3.92 : 4.27)
+      camera.position.set(0, 13, p.lowAngle ? 10 : 6.7); camera.lookAt(0, .13, 0)
+      Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half })
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+      group.rotation.y = p.flipped ? Math.PI : 0
+      const mapKey = String(p.flipped) + p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '')).join('/')
+      if (mapKey !== lastTexture) {
+        lastTexture = mapKey
+        faceMaterial.map?.dispose()
+        faceMaterial.map = texture(p)
+        faceMaterial.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        faceMaterial.needsUpdate = true
+      }
+      marks.clear(); people.clear()
+      for (const [at, cell] of p.cells.entries()) {
+        if (cell.piece) people.add(figure(at, cell.piece, false, !!cell.fragment))
+        else if (cell.ghost) group.add(figure(at, cell.ghost, true, false))
+        if (cell.locked) brackets(at, colors.danger, .038)
+      }
+      for (const [at, ghost] of ghosts) if (!p.cells[at].ghost || p.cells[at].piece) group.remove(ghost)
+      for (const at of p.accent ?? []) { paint(at, panel, colors.signal, .29, .017); brackets(at, colors.signal, .028) }
+      for (const at of p.marked ?? []) paint(at, panel, colors.rim, .43, .021)
+      for (const at of p.danger ?? []) brackets(at, colors.danger, .03)
+      if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
+      if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
+      for (const at of p.targets ?? []) {
+        if (p.cells[at].piece) brackets(at, colors.target, .042)
+        else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+      }
+      const newPosition = p.cells.map(c => c.piece ?? 0).join(',')
+      const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
+        ? (p.motion ?? []).flatMap(move => {
+          const object = place.get(move.to)
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from), to: world(move.to) }] : []
+        }) : []
+      lastPosition = newPosition
+      cancelAnimationFrame(animation)
+      if (transitions.length) {
+        const start = performance.now()
+        function frame(time: number) {
+          const t = Math.min(1, (time - start) / 230)
+          for (const { object, from, to } of transitions) {
+            object.position.lerpVectors(from, to, 1 - (1 - t) ** 3)
+            object.position.y += .10 * Math.sin(t * Math.PI)
+          }
+          renderer.render(scene, camera)
+          if (t < 1) animation = requestAnimationFrame(frame)
+        }
+        animation = requestAnimationFrame(frame)
+      } else renderer.render(scene, camera)
+      mount.dataset.ready = 'true'
+    }
+    update.current = draw
+    const observer = new ResizeObserver(draw)
+    observer.observe(mount)
+    const monitor = window.setInterval(() => { if (!document.hidden && display !== devicePixelRatio) draw() }, 600)
+    const ray = new T.Raycaster(), cursor = new T.Vector2()
+    function pick(event: PointerEvent) {
+      const box = canvas.getBoundingClientRect()
+      cursor.set(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height)
+      ray.setFromCamera(cursor, camera)
+      const onFace = ray.intersectObject(face)[0]
+      let square: number | undefined
+      if (onFace) {
+        const local = group.worldToLocal(onFace.point)
+        const x = Math.floor(local.x + 4), y = Math.floor(4 - local.z)
+        if (x >= 0 && x < 8 && y >= 0 && y < 8) square = y * 8 + x
+      }
+      const p = live.current
+      if (!p.pickTile && (square === undefined || !p.targets?.includes(square))) {
+        const hit = ray.intersectObject(people, true)[0]
+        if (hit && hit.object.parent) square = hit.object.parent.userData.at as number
+      }
+      if (square !== undefined) p.onPick(square)
+    }
+    const onLost = (event: Event) => { event.preventDefault(); live.current.onFail() }
+    canvas.addEventListener('pointerup', pick)
+    canvas.addEventListener('webglcontextlost', onLost)
+    draw()
+    return () => {
+      disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
+      canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
+      mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.map?.dispose()
+      for (const geometry of ownedGeometries) geometry.dispose()
+      for (const material of ownedMaterials) material.dispose()
+      renderer.dispose()
+      update.current = () => undefined
+    }
+  }, [])
+  useEffect(() => update.current(), [props])
+  return <div ref={host} className="ct-canvas" data-testid="board-3d" />
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@iva-games/chess-table",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./board": "./src/Board.tsx",
+    "./controls": "./src/controls.tsx",
+    "./room": "./src/room.ts",
+    "./sound": "./src/sound.ts",
+    "./theme": "./src/theme.ts",
+    "./style": "./src/table.css"
+  },
+  "dependencies": {
+    "@chess-2/engine-sdk": "1.0.0",
+    "react": "^19.3.1",
+    "three": "^0.187.0"
+  }
+}

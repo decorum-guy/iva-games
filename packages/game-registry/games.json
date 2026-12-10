@@ -213,6 +213,36 @@
       }
     },
     {
+      "gameId": "veil",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Завеса",
+        "en": "Veil"
+      },
+      "description": {
+        "ru": "Разведайте доску, действуйте в тумане и найдите чужого короля.",
+        "en": "Scout the fogbound board and hunt the opposing king."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/veil",
+        "source": "games/chess/veil",
+        "route": "/veil/",
+        "developmentUrl": "http://127.0.0.1:5221/",
+        "health": {
+          "path": "/api/veil/health",
+          "protocol": "veil-online-v1",
+          "rulesVersion": "veil-v1"
+        },
+        "database": {
+          "file": "veil.sqlite",
+          "environment": "VEIL_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

@@ -31,6 +31,16 @@ export function ChessVariantArt({ kind }: { kind: string }) {
       <g transform="translate(200 108) scale(1.5)"><path d="M-23 32h46l-5-8h-36Z" fill="#b78c56" stroke="#6c503c" strokeWidth="1.5"/><path d="M-16 23-12-18h23l7 41Z" fill="#8cb3aa" stroke="#426e68" strokeWidth="1.5"/><path d="M-15-15v-18h8v7h6v-7h8v7h6v-7h8v18Z" fill="#a9c7be" stroke="#426e68" strokeWidth="1.5"/><path d="M-9 21 0-5l13-4 1-16-9-13-4 7-10 5-5 10 10 3-8 17Z" fill="#f1d39b" stroke="#8b663f" strokeWidth="1.5"/><circle cx="8" cy="-24" r="1.5" fill="#543b2d"/></g>
     </svg>
   </div>;
+  if (kind === 'veil') return <div className="game-art variant-art veil-art" aria-hidden="true">
+    <svg viewBox="0 0 310 144">
+      <path d="M56 39h198v82H56z" fill="#162e40" stroke="#90b6c4" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map(x => <path key={x} d={`M${56+24.75*x} 39v82`} stroke="#608996" />)}
+      {[0, 1, 2, 3, 4].map(y => <path key={y} d={`M56 ${39+20.5*y}h198`} stroke="#608996" />)}
+      <path d="M130 59.5h74.25V121H130z" fill="#85b5b4" fillOpacity=".5" stroke="#bce3d8" strokeWidth="2" />
+      <path d="M161 109h19m-9.5-2V84m-5.8 7h11.6" stroke="#f4e3bf" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="170" cy="99" r="29" fill="none" stroke="#e1ffed" strokeOpacity=".55" strokeDasharray="3 5" />
+    </svg>
+  </div>;
   if (kind === 'signal') return <div className="game-art variant-art signal-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <path d="m66 143 134-45 132 45-133 44Z" fill="#193c53" stroke="#4c7182"/>
