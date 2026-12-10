@@ -24,7 +24,7 @@ test('plays the book including an impossible strike, a jumping reply and a file 
   await button(page,'Показать угрозы королю').click()
   await expect(cell(page,'d8')).toHaveClass(/ct-accent/)
   await expect(cell(page,'e5')).not.toHaveClass(/ct-accent/)
-  await expect(cell(page,'f6')).toHaveAccessibleName(/↗, цель/)
+  await expect(cell(page,'f6')).toHaveAccessibleName(/×, цель/)
   await cell(page,'f6').click()
   await expect(page.locator('.bs-preview')).toContainText('d4 → e5 → f6')
   await expect(page.locator('.bs-preview')).toContainText('Шах своей обычной геометрией')

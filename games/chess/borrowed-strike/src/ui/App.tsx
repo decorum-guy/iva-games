@@ -141,7 +141,7 @@ export function App() {
   const highlight = path.length ? path : kingMap && selected !== undefined ? reach(board,selected)
     : page === 'lesson' && hint !== undefined ? [hint] : []
   const cells = board.map((piece,at) => ({piece,
-    tag:borrowedTargets.some(m => m.to === at) ? '↗' : undefined,
+    tag:borrowedTargets.some(m => m.to === at) ? '×' : undefined,
     locked:preview?.to === at && !allowed,
   }))
   const motion = last ? [last.move] : []
@@ -167,7 +167,7 @@ export function App() {
     if (selected === undefined) return null
     if (!preview) return <div className="bs-targeting">
       <strong>{pieceName(board[selected],t)} · {name(selected)}</strong>
-      {borrowedTargets.length > 0 && <p>{t('↗ Можно взять по геометрии цели','↗ Captures using the target’s geometry')} · {borrowedTargets.map(m => name(m.to)).join(', ')}</p>}
+      {borrowedTargets.length > 0 && <p>{t('× Можно взять по геометрии цели','× Captures using the target’s geometry')} · {borrowedTargets.map(m => name(m.to)).join(', ')}</p>}
       <button aria-pressed={kingMap} onClick={() => setKingMap(!kingMap)}>{kingMap ? t('Скрыть угрозы королю','Hide king attacks') : t('Показать угрозы королю','Show king attacks')}</button>
       {kingMap && <p>{t('Выделены обычные атаки этой фигуры. На таком поле она дала бы шах королю.', 'Highlighted squares show the piece’s ordinary attacks. A king on one of them would be in check.')}</p>}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
@@ -320,7 +320,7 @@ export function App() {
     header={<Header title={t('Чужой удар', 'Borrowed Strike')} t={t} pref={pref} change={change}
       menu={active ? () => { if (page === 'online') online.exit(); visit('menu') } : undefined}/>}
     top={<><Player side={opposite(bottom)} title={playerName(opposite(bottom))} active={active && !end && position.turn === opposite(bottom)}/>
-      {active && selected !== undefined && <span className="bs-legend">{t('↗ чужой удар','↗ borrowed strike')}</span>}</>}
+      {active && selected !== undefined && <span className="bs-legend">{t('× чужой удар','× borrowed strike')}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
     board={<Board id={theme.id} palette={theme.palette} loadSculptures={loadSculptures} badgeTags cells={cells} ru={pref.ru}
