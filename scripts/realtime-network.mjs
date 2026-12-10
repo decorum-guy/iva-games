@@ -236,7 +236,7 @@ try {
   } catch (error) {
     if (error.message === 'INITIAL_UNPACK_DEADLINE') {
       initialUnpack.classification = classifyUnpackEvidence(initialUnpack, true);
-      throw new Error(initialUnpack.classification.message);
+      throw new Error(initialUnpack.classification.message, { cause: error });
     }
     throw error;
   } finally {
