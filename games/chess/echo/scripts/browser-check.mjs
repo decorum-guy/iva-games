@@ -141,6 +141,9 @@ try {
   await shot(phone, 'home-phone-2d')
   await button(phone, 'С другом').click()
   await button(phone, 'На одном устройстве').click()
+  // The board remains visible while the new hotseat match commits to IndexedDB.
+  // Wait for the playable instructions before sending its first actual move.
+  await expect(phone.locator('.instruction')).toHaveText('Выберите фигуру, затем клетку.')
   const sequence = ['a2a3', 'a7a6', '@b2b3', 'a7a6', 'f2f3', 'e7e5', '@f2f4', 'e7e5', 'g2g4', 'd8h4']
   for (const [i, s] of sequence.entries()) {
     const m = s.replace('@', '')
