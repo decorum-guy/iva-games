@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium, expect } from '@playwright/test'
+import { OrthographicCamera, Vector3 } from 'three'
+
+const url = new URL(process.env.ECHO_BROWSER_URL ?? 'http://127.0.0.1:5212/echo/')
+const output = fileURLToPath(new URL('../../../../.qa/echo/', import.meta.url))
+await mkdir(output, { recursive: true })
+const browser = await chromium.launch({
+  executablePath: chromium.executablePath(),
+  headless: true,
+  args: ['--mute-audio', '--enable-unsafe-swiftshader'],
+})
+const errors = []
+async function open(width = 1220, height = 820, link = url.href) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    hasTouch: width < 500,
+    deviceScaleFactor: 1,
+  })
+  const p = await context.newPage()
+  p.setDefaultTimeout(7500)
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(link)
+  await p.evaluate(() => document.fonts.ready)
+  return p
+}
+const button = (p, name) => p.getByRole('button', { name, exact: true })
+const square = (p, name) => p.locator('[data-square="' + name + '"]')
+const shot = (p, name) => p.screenshot({ path: output + name + '.png' })
+async function flat(p) {
+  await button(p, '2D').click()
+  await expect(square(p, 'e4')).toBeVisible()
+}
+async function move(p, from, to) {
+  await square(p, from).click()
+  await square(p, to).click()
+}
+async function ready(p, name) {
+  await expect(p.locator('.panel h2')).toHaveText(name)
+}
+async function status(p, name) {
+  await expect(p.locator('.table-state')).toHaveText(name)
+}
+async function dimensions(p) {
+  const d = await p.evaluate(() => ({
+    w: document.documentElement.scrollWidth,
+    h: document.documentElement.scrollHeight,
+    vw: innerWidth,
+    vh: innerHeight,
+  }))
+  assert.ok(d.w <= d.vw && d.h <= d.vh, JSON.stringify(d))
+}
+async function click3d(p, at, piece = false) {
+  const r = await p.locator('.echo-three canvas').boundingBox()
+  assert.ok(r)
+  const aspect = r.width / r.height,
+    half = Math.max(4.76 / aspect, 4.16)
+  const camera = new OrthographicCamera(-half * aspect, half * aspect, half, -half, 0.1, 60)
+  camera.position.set(0, 12, 7)
+  camera.lookAt(0, 0.15, 0)
+  camera.updateMatrixWorld()
+  const v = new Vector3(at.charCodeAt(0) - 97 - 3.5, piece ? 0.31 : 0.015, 3.5 - (Number(at[1]) - 1)).project(
+    camera,
+  )
+  const x = r.x + ((v.x + 1) * r.width) / 2,
+    y = r.y + ((1 - v.y) * r.height) / 2
+  if ((await p.evaluate(() => navigator.maxTouchPoints)) > 0) await p.touchscreen.tap(x, y)
+  else await p.mouse.click(x, y)
+}
+try {
+  const desk = await open()
+  await expect(desk.locator('header .chess-collection-link')).toHaveText('Эхо')
+  await expect(desk.locator('[data-ready=true]')).toBeVisible()
+  await dimensions(desk)
+  await shot(desk, 'home-wide-3d')
+  await button(desk, 'Обучение').click()
+  await ready(desk, 'Учимся эху')
+  await click3d(desk, 'e2', true)
+  await shot(desk, 'lesson-wide-3d-target')
+  await click3d(desk, 'e4')
+  await expect(desk.locator('.instruction')).toContainText('Чёрные ответили')
+  await button(desk, 'Сыграть эхо 2').click()
+  await click3d(desk, 'd2', true)
+  await click3d(desk, 'd4')
+  await desk.getByRole('button', { name: /Подтвердить эхо/ }).click()
+  await expect(desk.locator('.instruction')).toContainText('один жетон')
+  await button(desk, 'Продолжить тренировку').click()
+  await desk.getByRole('button', { name: /Запись ходов 4/ }).waitFor({ timeout: 15000 })
+  await button(desk, 'Меню').click()
+  await desk.reload()
+  await desk.getByRole('button', { name: /Продолжить/ }).click()
+  await button(desk, 'EN').click()
+  await expect(desk.locator('html')).toHaveAttribute('lang', 'en')
+  await flat(desk)
+  await status(desk, 'White to move')
+  await desk.getByRole('button', { name: /Move record/ }).click()
+  await expect(desk.locator('.history li')).toHaveCount(4)
+  await desk.context().close()
+  console.log(
+    'Wide 3D lesson, real figure and tile picks, echo, worker reply, saved practice and English passed.',
+  )
+
+  const phone = await open(390, 844)
+  await expect(phone.locator('[data-ready=true]')).toBeVisible()
+  await dimensions(phone)
+  await shot(phone, 'home-phone-3d')
+  await button(phone, 'Обучение').click()
+  await click3d(phone, 'e2', true)
+  await shot(phone, 'lesson-phone-3d-target')
+  await click3d(phone, 'e4')
+  await expect(phone.locator('.instruction')).toContainText('Чёрные ответили')
+  await phone.locator('.top').getByRole('button', { name: 'Меню' }).click()
+  await flat(phone)
+  await shot(phone, 'home-phone-2d')
+  await button(phone, 'С другом').click()
+  await button(phone, 'На одном устройстве').click()
+  const sequence = ['a2a3', 'a7a6', '@b2b3', 'a7a6', 'f2f3', 'e7e5', '@f2f4', 'e7e5', 'g2g4', 'd8h4']
+  for (const [i, s] of sequence.entries()) {
+    const m = s.replace('@', '')
+    if (s[0] === '@') {
+      await phone.getByRole('button', { name: /Сыграть эхо/ }).click()
+      if (i === 2) {
+        await expect(square(phone, 'a2').locator('img')).toHaveCount(1)
+        await phone.getByRole('button', { name: /Вернуться в настоящее/ }).click()
+        await expect(square(phone, 'a3').locator('img')).toHaveCount(1)
+        await phone.getByRole('button', { name: /Сыграть эхо/ }).click()
+      }
+    }
+    await move(phone, m.slice(0, 2), m.slice(2))
+    if (s[0] === '@') {
+      await shot(phone, 'replacement-phone-2d')
+      await phone.getByRole('button', { name: /Подтвердить эхо/ }).click()
+    }
+    await expect(
+      phone.getByRole('button', { name: new RegExp('Запись ходов ' + (i + 1) + ' ') }),
+    ).toBeVisible()
+    if (i === 2) {
+      await phone.reload()
+      await phone.getByRole('button', { name: /Продолжить/ }).click()
+      await expect(square(phone, 'b3').locator('img')).toHaveCount(1)
+    }
+  }
+  await ready(phone, 'Чёрные победили')
+  await expect(phone.locator('.instruction')).toHaveText('Мат')
+  await shot(phone, 'mate-phone-2d')
+  await button(phone, 'Ещё партия').click()
+  await ready(phone, 'Ход белых')
+  await phone.context().close()
+  console.log(
+    'Portrait touch lesson, local two-player mate after two paid rewinds, cancel, reload and rematch passed.',
+  )
+
+  const wide = await open(844, 390)
+  await dimensions(wide)
+  await flat(wide)
+  await wide.getByRole('button', { name: /Новая партия/ }).click()
+  await wide.getByLabel('Формат следующей партии').selectOption('rated')
+  await wide.getByLabel('Сложность движка').selectOption('1')
+  await button(wide, 'Начать партию').click()
+  // The preview is visible while IndexedDB opens the new rated match.
+  await ready(wide, 'Ход белых')
+  await square(wide, 'e2').click()
+  await expect(square(wide, 'e4').locator('.target')).toBeVisible()
+  await square(wide, 'e4').click()
+  await expect(square(wide, 'e4').locator('img')).toBeVisible()
+  await expect(wide.getByRole('button', { name: /Запись ходов 2 / })).toBeVisible({ timeout: 15000 })
+  await wide.getByText('Действия партии', { exact: true }).click()
+  await button(wide, 'Сдаться').click()
+  await button(wide, 'Подтвердить').click()
+  await ready(wide, 'Чёрные победили')
+  await wide.reload()
+  await button(wide, 'Настройки').click()
+  await expect(wide.locator('.panel>small')).toContainText('0/0/1')
+  await dimensions(wide)
+  await wide.context().close()
+  console.log('Short landscape, rated worker game and single settlement after reload passed.')
+
+  const host = await open()
+  await flat(host)
+  await button(host, 'С другом').click()
+  await button(host, 'Создать комнату').click()
+  await ready(host, 'Комната открыта')
+  await host.context().grantPermissions(['clipboard-read','clipboard-write'])
+  await button(host, 'Скопировать ссылку').click()
+  const invite = await host.evaluate(() => navigator.clipboard.readText())
+  assert.equal(invite, await host.getByLabel('Ссылка на комнату').inputValue())
+  const guest = await open(390, 844, invite)
+  await flat(guest)
+  await ready(host, 'Ход белых')
+  await ready(guest, 'Ход белых')
+  const own = await host.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token)
+  assert.notEqual(own, await guest.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token))
+  await move(host, 'e2', 'e4')
+  await ready(guest, 'Ход чёрных')
+  await move(guest, 'e7', 'e5')
+  await ready(host, 'Ход белых')
+  await guest.context().setOffline(true)
+  await host.getByRole('button', { name: /Сыграть эхо/ }).click()
+  await move(host, 'd2', 'd4')
+  await host.getByRole('button', { name: /Подтвердить эхо/ }).click()
+  await guest.context().setOffline(false)
+  await guest.goto(invite)
+  await ready(guest, 'Ход чёрных')
+  await expect(square(guest, 'e7').locator('img')).toHaveCount(1)
+  await guest.context().setOffline(true)
+  await guest.context().setOffline(false)
+  await guest.reload()
+  await ready(guest, 'Ход чёрных')
+  await expect(square(guest, 'd4').locator('img')).toHaveCount(1)
+  await guest.getByText('Действия партии', { exact: true }).click()
+  await button(guest, 'Предложить ничью').click()
+  await host.getByText('Действия партии', { exact: true }).click()
+  await button(host, 'Принять ничью').click()
+  await ready(host, 'Ничья')
+  await ready(guest, 'Ничья')
+  await host.reload()
+  await ready(host, 'Ничья')
+  await button(host, 'Ещё партия').click()
+  await button(host, 'Создать комнату').click()
+  await ready(host, 'Комната открыта')
+  assert.notEqual(await host.getByLabel('Ссылка на комнату').inputValue(), invite)
+  await host.locator('.collection').click()
+  await expect(host.getByRole('heading', { name: 'Эхо', exact: true })).toBeVisible()
+  await host
+    .getByRole('article')
+    .filter({ has: host.getByRole('heading', { name: 'Эхо', exact: true }) })
+    .getByRole('link', { name: 'Играть' })
+    .click()
+  await expect(host.locator('.wordmark h1')).toHaveText('Эхо')
+  await guest.context().close()
+  await host.context().close()
+  console.log(
+    'Two independent HTTP clients, remote moves, rewind, reconnect, draw, new invitation and catalogue passed.',
+  )
+  const fallback = await open(320, 568)
+  await fallback.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type === 'webgl2' || type === 'webgl') return null
+      return original.call(this, type, ...args)
+    }
+  })
+  await fallback.reload()
+  await expect(square(fallback, 'e2')).toBeVisible()
+  await dimensions(fallback)
+  await shot(fallback, 'small-fallback')
+  const primary = fallback.getByRole('button', { name: /Новая партия/ })
+  const r = await primary.boundingBox()
+  assert.ok(r && r.y >= 0 && r.y + r.height <= 568)
+  await fallback.context().close()
+  assert.deepEqual(errors, [])
+  console.log('320px WebGL fallback, primary action and no document overflow passed.')
+} finally {
+  await browser.close()
+}

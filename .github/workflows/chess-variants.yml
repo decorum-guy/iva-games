@@ -98,6 +98,16 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/paradox
       - name: Verify Umbra layers, anchors and guest recovery
         run: npm run test:e2e --workspace @chess-2/umbra
+      - name: Play Echo and verify its board framebuffers on three display densities
+        env:
+          ECHO_BROWSER_URL: http://127.0.0.1:5291/echo/
+        run: |
+          node apps/server/scripts/variant-e2e-server.mjs &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:5291/api/echo/health
+          npm run echo:e2e
+          npm run echo:render
 
   market-seam-impostor:
     runs-on: ubuntu-latest

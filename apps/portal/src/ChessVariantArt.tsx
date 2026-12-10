@@ -6,6 +6,15 @@ import theatreCast from '@iva-games/game-registry/art/impostor.webp'
 export function ChessVariantArt({ kind }: { kind: string }) {
   const knight = 'M-19 30h40l-5-9H-12l6-18 18-4 2-18-12-17-4 9-12 8-5 13 12 3-6 17Z';
   const pawn = 'M-12 24h24l-4-6-3-20h-10l-3 20Z';
+  if (kind === 'echo') return <div className="game-art variant-art" aria-hidden="true" style={{ background: '#203d32' }}>
+    <svg viewBox="0 0 400 190" focusable="false">
+      {[110, 82, 54].map(r => <circle key={r} cx="240" cy="93" r={r} stroke="#b89961" opacity=".47" fill="none"/>)}
+      {[110, 150, 192].map((x,i) => <g key={x} transform={'translate('+x+' 107) scale(1.65)'} opacity={[.25,.48,1][i]}>
+        <path d={knight} fill={i===2?'#e7d8b8':'#203d32'} stroke="#d4ae71" strokeWidth="2"/>
+        <circle cx="6" cy="-17" r="2" fill="#604c34"/>
+      </g>)}
+    </svg>
+  </div>;
   if (kind === 'wildcard') return <div className="game-art variant-art wildcard-art" aria-hidden="true">
     <svg viewBox="0 0 400 190" focusable="false">
       <ellipse cx="200" cy="169" rx="139" ry="12" fill="#142e2c" opacity=".35" />
