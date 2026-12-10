@@ -1,4 +1,4 @@
-export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal' | 'veil';
+export type VariantId = 'wildcard' | 'chorus' | 'chimera' | 'signal' | 'veil' | 'synchro';
 export type Side = 'white' | 'black';
 
 /** The server owns the private state. Only view() may cross the HTTP boundary. */
@@ -9,8 +9,9 @@ export interface VariantAdapter {
   valid(state: unknown): boolean;
   turn(state: unknown): Side;
   finished(state: unknown): boolean;
-  legal(state: unknown): readonly unknown[];
-  accepts(state: unknown, command: unknown): boolean;
+  canAct?(state: unknown, viewer: Side): boolean;
+  legal(state: unknown, viewer: Side): readonly unknown[];
+  accepts(state: unknown, command: unknown, viewer: Side): boolean;
   apply(state: unknown, command: unknown, viewer: Side): unknown;
   outOfTurn?(state: unknown, command: unknown, viewer: Side): boolean;
   view(state: unknown, viewer: Side): unknown;
