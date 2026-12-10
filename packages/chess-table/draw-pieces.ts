@@ -59,7 +59,10 @@ export function renderPieceImages(palette: Palette) {
     const detail = white ? '#665d50' : '#c4d2d3'
     const inlay = white ? palette.whiteTrim : palette.blackTrim
     const clock = palette.profile === 'chamfer'
-    const paints = white ? ['#fffdf1', clock ? '#f3d9aa' : '#f5ebd2', '#c8b397']
+    const crystal = palette.profile === 'crystal'
+    const paints = crystal
+      ? white ? ['#fff9ff', '#e7e2f1', '#a8bed2'] : ['#7e738b', '#4b4169', '#242139']
+      : white ? ['#fffdf1', clock ? '#f3d9aa' : '#f5ebd2', '#c8b397']
       : [clock ? '#835b51' : '#526775', clock ? '#513338' : '#2c3c4b', '#121e2c']
     const foot = pedestal[palette.profile]
     const band = palette.profile === 'watchtower' ? 'M25 81 Q48 78 71 81'
@@ -71,6 +74,7 @@ export function renderPieceImages(palette: Palette) {
       const drawing = [
         ...silhouette.map(d => stroke(d, border, 7)),
         ...silhouette.map(d => stroke(d, contour, 3.4, 'url(#enamel)')),
+        ...(crystal ? [`<g clip-path="url(#cut)"><path d="M17 79 L47 15 L54 35 L37 74 Z" fill="${white ? '#ffffff' : '#cbbde1'}" opacity=".39"/><path d="M45 73 L68 29 L78 54 L66 76 Z" fill="${inlay}" opacity=".36"/></g>`] : []),
         ...figure.lines.map(d => stroke(d, detail, 2.45)),
         stroke(band, contour, 4), stroke(band, inlay, 2.15),
       ]
@@ -78,7 +82,7 @@ export function renderPieceImages(palette: Palette) {
         `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 96 96">
 <defs><linearGradient id="enamel" x1="0" x2="1" y1="0" y2="1">
 <stop stop-color="${paints[0]}"/><stop offset=".44" stop-color="${paints[1]}"/><stop offset="1" stop-color="${paints[2]}"/>
-</linearGradient></defs>
+</linearGradient>${crystal ? '<clipPath id="cut"><path d="' + figure.body + '"/></clipPath>' : ''}</defs>
 <g stroke-linejoin="round" stroke-linecap="round">${drawing.join('\n')}</g></svg>\n`
     }
   }

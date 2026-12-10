@@ -18,7 +18,7 @@ export type Motion = { from: number; to: number; piece?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
-  danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
+  links?: readonly (readonly [number, number])[]; danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onPick(at: number): void; onFail(): void
 }
 export function Board(props: BoardProps) {
@@ -59,6 +59,16 @@ export function Board(props: BoardProps) {
         <div className="ct-files">{order.slice(0, 8).map(at => <span key={at}>{name(at)[0]}</span>)}</div>
         <div className="ct-ranks">{order.filter((_, n) => n % 8 === 0).map(at => <span key={at}>{rank(at) + 1}</span>)}</div>
         <div className="ct-grid">
+          {props.links?.length ? <svg className="ct-links" viewBox="0 0 8 8" aria-hidden="true">
+            {props.links.map(([a,b]) => {
+              const i=order.indexOf(a), j=order.indexOf(b)
+              const x=i%8+.5, y=Math.floor(i/8)+.5
+              const dx=j%8+.5-x, dy=Math.floor(j/8)+.5-y, unit=Math.hypot(dx,dy)
+              if(!unit)return null
+              const points={x1:x+.30*dx/unit,y1:y+.30*dy/unit,x2:x+dx-.30*dx/unit,y2:y+dy-.30*dy/unit}
+              return <g key={a+'-'+b}><line {...points} stroke="#282637" strokeWidth=".095"/><line {...points} stroke="var(--ct-signal)" strokeWidth=".052"/></g>
+            })}
+          </svg> : null}
           {order.map(at => {
             const cell = cells[at]
             return <button type="button" className={[

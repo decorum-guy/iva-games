@@ -293,3 +293,16 @@ describe('Synchro · simultaneous HTTP orders', () => {
     expect(await snapshot('synchro', room.id, room.white)).toEqual(revealed)
   })
 })
+
+it('Paradox persists the chosen half and the original coin receipt across a server restart', async () => {
+  const room = await pair('paradox');
+  expect((await send('paradox', room.id, room.white, {kind:'split',from:12,to:20,twin:28})).response.status).toBe(200);
+  expect((await send('paradox', room.id, room.black, {kind:'move',from:51,to:35})).response.status).toBe(200);
+  const probe = await send('paradox', room.id, room.white, {kind:'move',from:28,to:35});
+  expect(probe.response.status).toBe(200);
+  expect((probe.data.state as {history:{coins:unknown[]}[]}).history.at(-1)?.coins).toHaveLength(1);
+  await app.close(); await boot();
+  expect((await snapshot('paradox', room.id, room.black)).state).toEqual(probe.data.state);
+  const replay = await (await request('paradox','/rooms/'+room.id+'/commands',probe.envelope,room.white)).json();
+  expect(replay.state).toEqual(probe.data.state); expect(replay.ack).toEqual(probe.data.ack);
+});

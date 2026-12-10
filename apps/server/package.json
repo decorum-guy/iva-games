@@ -23,6 +23,7 @@
     "@chess-2/chimera": "1.0.0",
     "@chess-2/signal": "1.0.0",
     "@chess-2/veil": "1.0.0",
-    "@chess-2/synchro": "1.0.0"
+    "@chess-2/synchro": "1.0.0",
+    "@chess-2/paradox": "1.0.0"
   }
 }
