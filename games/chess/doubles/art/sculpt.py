@@ -17,20 +17,36 @@ def palette(white):
     def make(name,colour,rough,metal=0):
         return bpy.data.materials.get(name) or clay(name,colour,rough,metal,.29)
     return dict(stone=make('Carved ivory' if white else 'Polished nephrite','eddabb' if white else '304127',.27),
-                groove=make('Warm ivory relief' if white else 'Deep green relief','d4b992' if white else '233324',.32),
-                gold=make('Old matte gold','be9147',.23,.72),bright=make('Polished edge of the seal','e4b660',.21,.77),
+                groove=make('Warm ivory relief' if white else 'Deep green relief','c49f78' if white else '203527',.34),
+                gold=make('Old matte gold','a67c37',.36,.62),bright=make('Burnished edge of the seal','cfaa62',.31,.68),
+                bead=make('Forest jade bead' if white else 'Pale celadon bead','427536' if white else 'a2c3a0',.22,.04),
                 gem=make('Translucent jade cabochon','466840',.15,.12),pearl=make('Cultured pearl','eddfbf',.22,.13),
                 incision=make('Shadow in carved stone','42392b' if white else '172119',.37))
 
 def ring(name,r,z,minor,mat,center=(0,0),facets=64):
-    lathe(name,[(z+minor*S(a*TAU/12),r+minor*C(a*TAU/12)) for a in range(13)],mat,n=facets,center=center)
+    hollow_surface(name,[
+        [(center[0]+(r+minor*C(a*TAU/12))*C(i*TAU/facets),
+          center[1]+(r+minor*C(a*TAU/12))*S(i*TAU/facets),z+minor*S(a*TAU/12))
+         for i in range(facets)] for a in range(12)
+    ],mat)
+
+def hollow_surface(name, rings, material):
+    """Close the section around the rim, preserving the opening when seen from above."""
+    n=len(rings[0])
+    return mesh(name,[vertex for row in rings for vertex in row],[
+        (i*n+j,i*n+(j+1)%n,((i+1)%len(rings))*n+(j+1)%n,((i+1)%len(rings))*n+j)
+        for i in range(len(rings)) for j in range(n)
+    ],material)
 
 def setting(p,x,y,z,size,gem=None):
     ball('Burnished cabochon rim',(x,y,z),(size*1.14,size*.50,size*1.30),p['gold'],24,16)
     ball('Proud faceted stone',(x,y-.009 if y<0 else y+.009,z),(size*.92,size*.52,size*1.03),gem or p['gem'],28,15)
 
 def bullion(p,r,z0,z1):
-    lathe('Stamped gold cuff',[(z0,r*.96),(z0+.007,r),(z1-.007,r),(z1,r*.97)],p['gold'])
+    profile=[(z0,r*.96),(z0+.007,r),(z1-.007,r),(z1,r*.97),(z1,r*.90),(z0,r*.90)]
+    hollow_surface('Stamped gold cuff',[
+        [(rad*C(i*TAU/52),rad*S(i*TAU/52),z) for i in range(52)] for z,rad in profile
+    ],p['gold'])
     for z in (z0+.005,z1-.005): ring('Rope border',r,z,.004,p['bright'])
     for i in range(16):
         a=TAU*i/16
@@ -100,41 +116,63 @@ def flutes(p,r,z0,z1):
         stem('Rounded palmette ridge',path,p['stone'],samples=1,sides=6)
 
 def pawn(p):
-    foot(p,.252,.14)
-    lathe('Foot of the twin hands',[(.118,.203),(.147,.202),(.162,.168),(.174,.150),(.190,.135)],p['stone'])
-    for side in (-1,1):
-        cx=side*.073
-        section('Wrist and turned palm',[ (.166,cx,0,.064,.072),(.207,cx,0,.068,.075),
-            (.280,side*.084,0,.066,.077),(.329,side*.113,0,.075,.074),
-            (.385,side*.145,0,.058,.081),(.433,side*.156,0,.050,.079),(.476,side*.146,0,.042,.063),
-            (.498,side*.130,0,.028,.049)],p['stone'])
-        # Four articulated fingers turn inwards at their knuckles to form the closed mandorla.
-        for finger in range(4):
-            # The index finger forms the peak. The other fingers run behind it
-            # at lower heights, so each joint has its own profile in front view.
-            y=(finger-1.5)*.032
-            lift=1-.042*finger
-            pts=[(.155,.398,.032),(.164,.434,.034),(.168,.451,.034),(.154,.475,.027),
-                 (.137,.496,.025),(.129,.515,.027),(.115,.529,.026),(.095,.543,.022),
-                 (.078,.560,.020),(.066,.577,.024),(.052,.584,.023),(.035,.593,.018),
-                 (.016+.006*finger,.611,.013),(.000,.622,.005)]
-            coords=[(side*(x-.006*finger*S(math.pi*(z-.398)/.224)),y+.015*S(z*10),z*lift,
-                     r*(1-.055*finger)) for x,z,r in pts]
-            stem('Rounded articulated finger',coords,p['stone'],samples=3,sides=14)
-            # Nails are shallow lenses on the outer face of the distal phalanx.
-            if finger<2:
-                ball('Polished nail of the distal joint',(side*.035,y-.015,.595*lift),
-                     (.020,.009,.009),p['stone'],18,10,side*.72)
-        lathe('Solid wrist bracelet',[(.187,.066),(.192,.074),(.200,.074),(.222,.074),
-              (.233,.069),(.239,.066)],p['gold'],n=36,center=(cx,0))
-        stem('Carved thumb',[(side*.086,-.052,.278,.029),(side*.077,-.063,.323,.037),
-            (side*.076,-.073,.360,.031),(side*.092,-.069,.393,.021),(side*.106,-.055,.416,.008)],p['stone'],samples=4,sides=16)
-        # Bracelets run around each wrist independently.
-        for z,r in ((.196,.070),(.212,.073),(.234,.068)):
-            ring('Engraved twin cuff',r,z,.007,p['gold'],center=(cx,0),facets=32)
-    lathe('Pin of the suspended jade',[(.331,.007),(.348,.012),(.378,.009),(.482,.009),(.52,.007)],p['gold'],n=22)
-    ball('Jade enclosed by the two hands',(0,0,.429),(.058,.058,.066),p['gem'],38,22)
-    for z in (.355,.373,.491,.508):ball('Turned bead terminal',(0,0,z),(.014,.014,.011),p['bright'],16,8)
+    foot(p, .216, .112)
+    lathe('Low turned foot beneath the hands', [
+        (.096, .172), (.112, .179), (.124, .165), (.138, .128), (.147, .117),
+    ], p['stone'])
+    for side in (-1, 1):
+        cx = side * .058
+        section('Heel, thenar pad and outside of the cupped palm', [
+            (.132, cx, 0, .051, .059), (.162, cx, 0, .052, .062),
+            (.193, cx, 0, .053, .064), (.215, side*.061, 0, .060, .071),
+            (.242, side*.076, 0, .074, .076), (.267, side*.095, .002, .067, .075),
+            (.289, side*.116, .003, .056, .064), (.309, side*.138, .006, .039, .053),
+            (.318, side*.150, .010, .022, .039),
+        ], p['stone'])
+        # Four parted fingers curl up from below the bead. Open air above
+        # their tips is the distinction between the pawn and the tall mitre.
+        for finger, (depth, reach, rise) in enumerate((
+            (-.049, .133, .344), (-.018, .160, .367),
+            (.017, .170, .372), (.049, .155, .348),
+        )):
+            joints = [
+                (side*.097, depth*.60, .250, .027),
+                (side*.120, depth*.85, .281, .025),
+                (side*(reach-.008), depth, .309, .020),
+                (side*(reach+.004), depth+.003, rise-.023, .017),
+                (side*reach, depth+.006, rise-.009, .014),
+                (side*(reach-.006), depth+.007, rise, .004),
+            ]
+            stem('Rounded finger %d' % (finger+1), joints, p['stone'], samples=5, sides=16)
+            ball('Polished fingernail', (side*(reach+.012),depth+.003,rise-.020),
+                 (.004, .011, .014), p['groove'],18,12,side*.19)
+        for face in (-1, 1):
+            stem('Fold at the cupped palm', [
+                (side*.040, face*.054, .216, .001),
+                (side*.065, face*.071, .226, .003),
+                (side*.080, face*.073, .246, .003),
+                (side*.097, face*.068, .257, .001),
+            ], p['groove'],samples=3)
+        stem('Thumb curling under the jade', [
+            (side*.052,-.038,.212,.025), (side*.063,-.059,.234,.030),
+            (side*.056,-.070,.255,.027), (side*.039,-.068,.274,.021),
+            (side*.029,-.057,.288,.013), (side*.026,-.050,.294,.004),
+        ], p['stone'], samples=5, sides=16)
+        lathe('Separate gold bracelet', [
+            (.153,.054), (.157,.060), (.185,.060), (.195,.054),
+        ], p['gold'], n=40, center=(cx,0))
+        for z in (.157,.190):
+            ring('Bracelet lip', .060, z, .004, p['bright'], center=(cx,0), facets=36)
+        for i in range(10):
+            a=i*TAU/10
+            stem('Stamped scroll on cuff', [
+                (cx+.060*C(a+j*.06),.060*S(a+j*.06),.174+.007*S(j*math.pi/4),.0023)
+                for j in range(9)
+            ],p['bright'],samples=1)
+    lathe('Bezel where the palms meet',[(.262,.042),(.276,.057),(.281,.056),(.289,.044)],
+          p['gold'],n=36)
+    ball('Round cabochon resting in the open hands',(0,0,.371),(.095,.095,.095),
+         p['bead'],48,28)
 
 def knight(p):
     foot(p,.298,.154,20)
@@ -254,36 +292,60 @@ def knight(p):
     setting(p,0,-.224,.198,.032)
 
 def bishop(p):
-    foot(p,.27,.12,22)
-    flutes(p,.250,.132,.332)
-    bullion(p,.145,.322,.397)
-    for f in (-1,1):
-        setting(p,0,f*.141,.357,.034)
-    # Chiselled leaf blades with deep space around the central gilded pin.
-    stations=[(.388,.047,.044,.067),(.446,.069,.056,.076),(.527,.107,.068,.084),
-        (.638,.150,.074,.092),(.719,.170,.064,.101),(.804,.166,.057,.091),
-        (.885,.138,.048,.077),(.948,.087,.036,.059),(1.009,.044,.023,.042),(1.061,.012,.013,.024)]
-    for sign in (-1,1):
-        section('Opposed nephrite leaf of the mitre',[(z,sign*x,0,w,d) for z,x,w,d in stations],p['stone'])
-        for f in (-1,1):
-            stem('Gold edge of the split leaf',[(sign*(x-.77*w),f*d*.66,z,.005) for z,x,w,d in stations],p['gold'])
-            stem('Raised centre vein',[(sign*(x+.13*w),f*d*1.02,z,.007) for z,x,w,d in stations],p['stone'])
-            for i in range(8):
-                idx=1+i
-                z,x,w,d=stations[idx]
-                stem('Incised foliate vein',[(sign*x,f*(d+.001),z-.041,.0015),
-                     (sign*(x+.40*w),f*d*.98,z-.020,.0045),(sign*(x+.64*w),f*d*.86,z+.009,.003),
-                     (sign*(x+.72*w),f*d*.77,z+.019,.001)],p['groove'])
-    lathe('Golden axle of the pearl',[(.399,.008),(.611,.008),(.621,.018),(.637,.011),(.664,.008),
-          (.77,.008),(.792,.016),(.813,.014),(.826,.006),(1.062,.006)],p['gold'],n=24)
-    ball('Central pearl',(0,0,.700),(.060,.060,.064),p['pearl'],40,24)
-    for x in (-.061,.061):
-        stem('Lateral jewel pin',[(x,0,.700),(x*1.95,0,.700)],p['gold'],.007)
-    for sign in (-1,1):
-        stem('Gold fleur at peak',[(0,0,1.023,.008),(sign*.014,0,1.057,.011),
-            (sign*.048,0,1.081,.013),(sign*.069,0,1.072,.009),(sign*.061,0,1.063,.003)],p['gold'])
-    section('Cast lily finial',[(1.047,0,0,.008,.012),(1.076,0,0,.015,.020),(1.096,0,0,.019,.016),
-            (1.118,0,0,.008,.008),(1.125,0,0,.001,.001)],p['bright'])
+    foot(p,.262,.122,22)
+    flutes(p,.248,.127,.319)
+    bullion(p,.143,.312,.384)
+    for face in (-1,1):
+        setting(p,0,face*.142,.349,.029)
+    # The wide solid leaf and its bevel remain visible from a raised camera.
+    # The two leaves meet at the ends but stay separated in the middle.
+    stations=[
+        (.376,.048,.045,.072),(.425,.071,.061,.084),(.507,.118,.074,.100),
+        (.606,.147,.079,.108),(.685,.155,.078,.115),(.768,.143,.074,.111),
+        (.846,.112,.060,.094),(.904,.080,.045,.074),(.953,.046,.032,.055),
+        (.990,.019,.018,.034),(1.004,.012,.014,.025),
+    ]
+    def blade_face(z, fraction, side, face, offset=0):
+        for lower,upper in zip(stations,stations[1:]):
+            if z<=upper[0]:
+                t=max(0,(z-lower[0])/(upper[0]-lower[0]))
+                x,w,d=[lower[i]+t*(upper[i]-lower[i]) for i in (1,2,3)]
+                return (side*(x+w*fraction),face*(d*math.sqrt(1-fraction*fraction)+offset),z)
+        raise ValueError('Relief outside mitre')
+    for side in (-1,1):
+        section('Full carved leaf of the mitre',[
+            (z,side*x,0,w,d) for z,x,w,d in stations
+        ],p['stone'],n=48,interp=4)
+        for face in (-1,1):
+            stem('Recess along the inner bevel',[
+                (side*(x-.77*w),face*d*.68,z,.008) for z,x,w,d in stations
+            ],p['groove'],samples=3,sides=10)
+            stem('Inlaid border of the inner leaf',[
+                (side*(x-.81*w),face*d*.64,z,.005) for z,x,w,d in stations
+            ],p['gold'],samples=3,sides=10)
+            stem('Midrib of the upright leaf',[
+                (side*(x+.10*w),face*d*.98,z,.010) for z,x,w,d in stations
+            ],p['stone'],samples=3,sides=12)
+            for z,_,_,_ in stations[2:8]:
+                rows=[]
+                for j in range(13):
+                    t=j/12
+                    mid=.05+.62*t
+                    half=.17*S(math.pi*t)**.8+.006
+                    rows.append([blade_face(z-.030+.069*t,mid+half*C(k*TAU/14),
+                        side,face,.001+.009*S(math.pi*t)*S(k*TAU/14)) for k in range(14)])
+                skin('Laurel leaflet carved in the thickness of the mitre',rows,p['groove'])
+    lathe('Axle of the suspended pearl',[
+        (.380,.009),(.574,.009),(.581,.017),(.595,.012),(.610,.008),
+        (.712,.009),(.730,.017),(.746,.011),(.754,.007),(.996,.007),
+    ],p['gold'],n=28)
+    ball('Pearl in the open leaf',(0,0,.649),(.054,.054,.056),p['pearl'],40,24)
+    for side in (-1,1):
+        stem('Transverse pearl pin',[(side*.049,0,.649),(side*.106,0,.649)],p['gold'],.007)
+    lathe('Pointed lily finial',[
+        (.982,.012),(.991,.028),(1.003,.027),(1.010,.018),
+        (1.021,.030),(1.034,.036),(1.050,.027),(1.079,.001),
+    ],p['gold'],n=12)
 
 def block(name,loc,dimensions,p,bevel=.004):
     bpy.ops.mesh.primitive_cube_add(size=1,location=(0,0,0))
@@ -322,7 +384,10 @@ def rook(p):
             path=[(x-.031,face*.126,.398),(x-.031,face*.126,.467),(x-.020,face*.128,.489),
                   (x,face*.129,.505),(x+.020,face*.128,.489),(x+.031,face*.126,.467),(x+.031,face*.126,.398)]
             stem('Engaged lancet at tower window',path,p['stone'],.009,samples=3)
-        lathe('Capital of tower',[(.602,.119),(.626,.124),(.641,.136),(.651,.142),(.663,.141)],p['stone'],n=40,center=(x,0))
+        wall=[(.602,.119),(.626,.124),(.641,.136),(.651,.142),(.663,.141),(.663,.091),(.602,.086)]
+        hollow_surface('Open capital of the watchtower',[
+            [(x+r*C(i*TAU/40),r*S(i*TAU/40),z) for i in range(40)] for z,r in wall
+        ],p['stone'])
         for z,r in ((.631,.127),(.662,.141)):ring('Gold collar of crown',r,z,.006,p['gold'],center=(x,0),facets=42)
         for i in range(12):
             a=TAU*i/12
@@ -354,52 +419,88 @@ def rook(p):
         for i in range(5):block('Parapet bridge stone',(-.132+i*.066,f*.094,.521),(.065,.019,.044),p['stone'])
 
 def queen(p):
-    foot(p,.286,.155)
-    flutes(p,.250,.157,.490)
-    bullion(p,.159,.469,.510)
-    for f in (-1,1):setting(p,0,f*.240,.172,.030)
-    # Two alternating whorls make double pointed arches from either side.
-    def arc(theta,base,end,height,radius,thickness):
-        path=[]
-        for j in range(25):
-            t=j/24
-            a=theta + (end-theta)*(.5-.5*C(math.pi*t))
-            r=radius*(.86+.25*S(math.pi*t))+.046*(t-.5)
-            path.append((r*C(a),r*S(a),base+height*t,thickness*(.70+.39*S(math.pi*t))))
-        return path
+    foot(p,.294,.147)
+    flutes(p,.259,.142,.405)
+    bullion(p,.155,.395,.449)
+    for face in (-1,1):
+        setting(p,0,face*.244,.152,.027)
+    # The five radial leaves share a coronet but open towards separate pearls.
+    # Its deep central well and the scallops between leaves read at board height.
+    collar=[(.420,.133),(.432,.160),(.454,.171),(.479,.169),(.480,.143),
+            (.457,.140),(.436,.123),(.421,.123)]
+    hollow_surface('Gold lip around the hollow crown',[
+        [(r*S(j*TAU/70),-.86*r*C(j*TAU/70),z) for j in range(70)] for z,r in collar
+    ],p['gold'])
+    rims=[]
+    for radius,z,crest in ((.141,.435,0),(.163,.443,0),(.164,.463,.045),
+                            (.149,.466,.044),(.139,.441,0)):
+        rim=[]
+        for j in range(120):
+            theta=j*TAU/120
+            scallop=(.5+.5*C(5*theta))**1.5
+            rim.append((radius*S(theta),-.86*radius*C(theta),z+crest*scallop))
+        rims.append(rim)
+    hollow_surface('Continuous scalloped ivory circlet under the five leaves',rims,p['stone'])
+    bowl=[(.454,.140),(.465,.141),(.460,.129),(.440,.105),(.427,.055),(.424,.002),
+          (.413,.002),(.415,.086)]
+    hollow_surface('Concave fluted stone below the open crown',[
+        [(r*S(j*TAU/100),-.86*r*C(j*TAU/100),z+.003*C(j*TAU/100*10)*r/.14)
+         for j in range(100)] for z,r in bowl
+    ],p['groove'])
     for i in range(5):
-        a=i*TAU/5+math.pi/2
+        angle=i*TAU/5
+        high=.917-.113*abs(S(angle))**1.5
+        depth_scale=.86
+        def at(radius, tangential, z):
+            return (radius*S(angle)+tangential*C(angle),
+                    depth_scale*(-radius*C(angle)+tangential*S(angle)),z)
+        # Each station describes a sculpted, convex lance with a separate
+        # rear face. Its shoulders widen above the valleys into a cusped leaf.
+        stations=[
+            (0,.145,.092,.032),(.09,.153,.087,.033),
+            (.22,.170,.061,.029),(.37,.191,.043,.027),
+            (.52,.220,.041,.028),(.64,.247,.057,.032),
+            (.72,.263,.073,.035),(.78,.273,.052,.030),
+            (.88,.288,.028,.021),(1,.304,.015,.013),
+        ]
+        rows=[]
+        for t,r,width,thickness in smooth_points(stations,4):
+            z=.447+(high-.447)*t
+            rows.append([at(r+thickness*C(j*TAU/24),width*S(j*TAU/24),z) for j in range(24)])
+        skin('Carved ivory petal with sculpted outer cusp',rows,p['stone'])
+        for face in (-1,1):
+            stem('Raised centre rib on the crown leaf',[
+                (*at(r+face*d,0,.447+(high-.447)*t), .003+.004*S(t*math.pi))
+                for t,r,_,d in stations
+            ],p['stone'],samples=3,sides=10)
         for side in (-1,1):
-            lower=arc(a+side*.49,.507,a,.186,.155,.018)
-            upper=arc(a,.700,a+side*math.pi/5,.288,.200,.028)
-            stem('Small lower ivory arcade',lower,p['stone'],samples=1,sides=16)
-            stem('Tall enclosing arch of crown',upper,p['stone'],samples=1,sides=16)
-            stem('Gold inner rim',[(x*1.02,y*1.02,z,r*.17) for x,y,z,r in upper],p['gold'],samples=1)
-        x,y=.167*C(a),.167*S(a)
-        ball('Pearl at the arcade meeting',(x,y,.697),(.024,.024,.027),p['pearl'])
-        jewel_angle=a+math.pi/5
-        bulb=arc(jewel_angle,.986,jewel_angle,.040,.200,.021)
-        stem('Gilt corona cup',bulb,p['gold'])
-        xt,yt=bulb[-1][:2]
-        ball('Pearl on a crown point',(xt,yt,1.039),(.036,.036,.043),p['pearl'])
-        # The high central pearl is supported by five inward-recurving branches.
-        stem('Crown rib to the central pearl',[(xt,yt,1.003,.014),(xt*.82,yt*.82,1.056,.021),
-             (xt*.48,yt*.48,1.093,.022),(0,0,1.110,.014)],p['stone'],samples=5,sides=14)
-    lathe('Pearl cup',[(1.100,.018),(1.110,.043),(1.121,.048),(1.131,.034)],p['gold'],n=32)
-    ball('Pearl at the summit',(0,0,1.171),(.044,.045,.047),p['pearl'],32,18)
+            stem('Incised petal near the cusp',[
+                (*at(r+.84*d,side*width*.5,.447+(high-.447)*t),.001+.004*S(t*math.pi))
+                for t,r,width,d in stations[2:-1]
+            ],p['groove'],samples=3)
+        x,y,_=at(.304,0,high)
+        lathe('Gilt pearl cup on each of five leaves',[
+            (high-.013,.012),(high-.005,.022),(high+.005,.029),
+            (high+.012,.029),(high+.017,.023),
+        ],p['gold'],n=32,center=(x,y))
+        ball('One pearl on each distinct crown tip',(x,y,high+.042),(.033,.033,.036),p['pearl'],32,20)
 
 def king(p):
     foot(p,.323,.127,24)
     flutes(p,.263,.128,.281);bullion(p,.190,.273,.310)
+    lathe('Sloped stone socket beneath the upright signets',[
+        (.302,.173),(.313,.181),(.320,.173),(.329,.147),(.342,.123),(.345,.101),
+    ],p['stone'],n=48)
+    ring('Inlay surrounding the signet socket',.149,.328,.0035,p['gold'])
     for sign in (-1,1):
         # The rings genuinely interlock. One tilts into the front-right plane;
         # the other retreats across it, so their inner surfaces cross in depth.
-        cy=sign*.017;cz=.606+sign*.118
+        cy=sign*.026;cz=.606+sign*.128
         yaw=math.radians(26)*sign; tilt=math.radians(-18)*sign
         def rail(a,outer,depth):
             x=outer*C(a);z=outer*1.05*S(a)
             xx=x*C(tilt)-z*S(tilt); zz=x*S(tilt)+z*C(tilt)
-            return (xx*C(yaw)-depth*S(yaw)+sign*.025,cy+xx*S(yaw)+depth*C(yaw),cz+zz)
+            return (xx*C(yaw)-depth*S(yaw)+sign*.035,cy+xx*S(yaw)+depth*C(yaw),cz+zz)
         profile=[(.233,-.034),(.245,-.022),(.247,.025),(.237,.042),(.158,.048),
                  (.139,.030),(.136,-.023),(.155,-.047),(.220,-.048)]
         n=64
@@ -430,37 +531,47 @@ def king(p):
     # Cast cross pattée: narrow neck, flared tips; full relief on both sides.
     for i in range(4):
         a=i*math.pi/2
-        rows=[(.004,.023,.018),(.041,.019,.016),(.073,.021,.017),(.105,.034,.023),(.110,.034,.020)]
+        rows=[(.004,.023,.018),(.041,.019,.016),(.074,.027,.023),(.109,.041,.027),(.116,.040,.024)]
         rings=[]
         for length,w,d in rows:
-            ring=[]
+            cross_section=[]
             for j in range(16):
                 u=TAU*j/16;x=w*C(u);y=d*S(u)
-                ring.append((x*C(a)+length*S(a),y,1.166-x*S(a)+length*C(a)))
-            rings.append(ring)
+                cross_section.append((x*C(a)+length*S(a),y,1.166-x*S(a)+length*C(a)))
+            rings.append(cross_section)
         skin('Flared arm of the signet cross',rings,p['bright'])
     for f in (-1,1):setting(p,0,f*.026,1.166,.021)
     for f in (-1,1):setting(p,0,f*.30,.100,.037)
 
-def add_mineral_colour(obj,stone,white):
+def add_mineral_colour(obj,p,white):
     # Controlled, three-dimensional mineral variation follows the carving
     # right through the bore of each seal. No UV seam on the inside of a ring.
-    stone_vertices={idx for poly in obj.data.polygons if obj.data.materials[poly.material_index]==stone for idx in poly.vertices}
+    stone_vertices=set()
+    bead_vertices=set()
+    for poly in obj.data.polygons:
+        material=obj.data.materials[poly.material_index]
+        if material==p['stone']: stone_vertices.update(poly.vertices)
+        elif material==p['bead']: bead_vertices.update(poly.vertices)
     layer=obj.data.color_attributes.new(name='Mineral',type='BYTE_COLOR',domain='POINT')
     for v,entry in zip(obj.data.vertices,layer.data):
-        if v.index not in stone_vertices:
+        if v.index not in stone_vertices and v.index not in bead_vertices:
             entry.color=(1,1,1,1)
             continue
         pos=v.co
         broad=noise.noise(pos*8.6,noise_basis='PERLIN_NEW')
         fine=noise.noise(pos*39+Vector((2,0,4)),noise_basis='PERLIN_NEW')
         u=max(0,min(1,.50+1.72*broad+.32*fine))
-        if white: rgb=(.75+.19*u,.57+.24*u,.36+.22*u)
-        else: rgb=(.013+.047*u,.025+.075*u,.012+.032*u)
+        if v.index in bead_vertices:
+            if white: rgb=(.029+.053*u,.065+.100*u,.017+.040*u)
+            else: rgb=(.30+.13*u,.44+.15*u,.32+.12*u)
+        elif white: rgb=(.62+.16*u,.45+.16*u,.28+.14*u)
+        else: rgb=(.017+.024*u,.042+.053*u,.025+.031*u)
         entry.color=(*rgb,1)
-    if not stone.node_tree.nodes.get('Mineral colour'):
-        attr=stone.node_tree.nodes.new('ShaderNodeVertexColor');attr.name='Mineral colour';attr.layer_name='Mineral'
-        stone.node_tree.links.new(attr.outputs['Color'],stone.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
+    for mineral in (p['stone'],p['bead']):
+        if not mineral.node_tree.nodes.get('Mineral colour'):
+            attr=mineral.node_tree.nodes.new('ShaderNodeVertexColor')
+            attr.name='Mineral colour';attr.layer_name='Mineral'
+            mineral.node_tree.links.new(attr.outputs['Color'],mineral.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
 
 def build(output,blend):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -485,7 +596,7 @@ def build(output,blend):
             master.hide_render=True;master.hide_viewport=True
             mod=obj.modifiers.new('Board-scale surface reduction','DECIMATE');mod.ratio=.33
             bpy.ops.object.modifier_apply(modifier=mod.name)
-            add_mineral_colour(obj,p['stone'],side=='w')
+            add_mineral_colour(obj,p,side=='w')
     bpy.ops.object.select_all(action='DESELECT')
     for role in ROLES:
         for side in ('w','b'):
@@ -501,8 +612,9 @@ def build(output,blend):
                 preview.location=(centers[i],0 if side==('w' if i%2==0 else 'b') else 1.65,0)
                 master=bpy.data.objects['Master '+side+'_'+role]
                 master.location=preview.location.copy()
-        ref=bpy.data.objects.new('Original ImageGen seal workshop',None);bpy.context.collection.objects.link(ref)
-        ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept.png'));ref.data.pack()
+        original=bpy.data.images.load(str(ART/'concept.png'));original.pack();original.use_fake_user=True
+        ref=bpy.data.objects.new('ImageGen silhouette revision',None);bpy.context.collection.objects.link(ref)
+        ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept-silhouettes-v2.png'));ref.data.pack()
         ref.empty_display_size=4.60;ref.rotation_euler.x=math.pi/2;ref.location=(0,.46,.60);ref.empty_image_depth='BACK'
         bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 
