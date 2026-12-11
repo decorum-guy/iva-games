@@ -1050,7 +1050,26 @@ async function initialTutorialCrossing(player) {
 async function tutorialComparisonAttempt(player, kind, attempt, fastHealth) {
   const throttleTapMs = 100;
   const slowTargetSpeed = 1.1;
-  const trace = { profile: player.name, name: `${kind === 'fast' ? 'Fast' : 'Slow'} tutorial attempt ${attempt}`, comparison: kind, attempt, status: 'running', controlPolicy: kind === 'fast' ? 'Hold W until the visible comparison stops' : `Visible-HUD speed feedback with ${throttleTapMs} ms accelerator taps, extended when almost stopped`, requestedTargetSpeed: kind === 'slow' ? slowTargetSpeed : null, targetIsHardCap: false, fastBaselineIntegrity: fastHealth ?? null, timingMethod: 'Runner times of actual keyboard command dispatch/acknowledgement and visible-HUD observations, not DOM event timestamps', observationCount: 0, observations: [], droppedObservations: 0, keyTransitionCount: 0, droppedKeyTransitions: 0, keyTransitions: [], droppedKeyTransitions: 0 };
+  const trace = {
+    profile: player.name,
+    name: `${kind === 'fast' ? 'Fast' : 'Slow'} tutorial attempt ${attempt}`,
+    comparison: kind,
+    attempt,
+    status: 'running',
+    controlPolicy: kind === 'fast'
+      ? 'Hold W until the visible comparison stops'
+      : `Visible-HUD speed feedback with ${throttleTapMs} ms accelerator taps, extended when almost stopped`,
+    requestedTargetSpeed: kind === 'slow' ? slowTargetSpeed : null,
+    targetIsHardCap: false,
+    fastBaselineIntegrity: fastHealth ?? null,
+    timingMethod: 'Runner times of actual keyboard command dispatch/acknowledgement and visible-HUD observations, not DOM event timestamps',
+    observationCount: 0,
+    observations: [],
+    droppedObservations: 0,
+    keyTransitionCount: 0,
+    keyTransitions: [],
+    droppedKeyTransitions: 0,
+  };
   report.localDriverTraces.push(trace); player.localKeyTrace = trace;
   const retryStatus = 'retry-' + kind;
   const terminal = hud => hud.attemptStatus === 'complete' || hud.attemptStatus === retryStatus;
