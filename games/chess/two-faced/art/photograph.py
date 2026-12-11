@@ -115,8 +115,8 @@ elif args.portraits:
     for obj in pieces.values(): visible(obj,False)
     pitch = 13
     a = math.radians(pitch)
-    # Keep the court at one scale. Match the pawn separately to its measured
-    # footprint on a square at the middle 3D camera height.
+    # The pawn's starting frame matches its footprint at the middle board
+    # height. The paired review then called for 6% less pawn and 4% more bishop.
     widths = {}
     heights = {}
     for name,obj in pieces.items():
@@ -130,7 +130,8 @@ elif args.portraits:
         horizontal, vertical = widths[name], heights[name]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        portrait_scale = 1.06 if name.endswith('_pawn') else scale
+        role = name.split('_')[1]
+        portrait_scale = {'pawn': 1.06 / .94, 'bishop': scale / 1.04}.get(role, scale)
         photograph(name.replace('_','-')+'.webp', portrait_scale, pitch, height, True, center_x)
         visible(obj,False)
 else:
