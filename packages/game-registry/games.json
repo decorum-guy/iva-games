@@ -585,7 +585,7 @@
       "minPlayers": 2,
       "maxPlayers": 6,
       "roomStatus": "runtime",
-      "platform": { "rulesVersion": "tyaga@0.1", "contentVersion": "tyaga-expedition@15", "supportsBots": true },
+      "platform": { "rulesVersion": "tyaga@0.1", "contentVersion": "tyaga-expedition@16", "supportsBots": true },
       "realtime": {
         "workspace": "@iva-games/tyaga",
         "source": "games/tyaga",

@@ -523,7 +523,18 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
       const liveHealth = async () => (await third.request.get('/api/realtime/v1/health')).json()
       await expect.poll(async () => (await liveHealth()).rooms).toBe(0)
       await third.goto('/play/forpost/')
-      await third.getByRole('button', { name: 'Начать тренировку', exact: true }).click()
+      const practice = third.getByRole('button', { name: 'Начать тренировку', exact: true })
+      await expect(async () => {
+        const reply = third.waitForResponse(response => new URL(response.url()).pathname === '/api/realtime/v1/practice' &&
+          response.request().method() === 'POST')
+        await practice.click()
+        const response = await reply
+        if (response.status() === 503) {
+          const health = await liveHealth()
+          console.log(JSON.stringify({ practiceWaiting: health.admission.reason, rooms: health.rooms }))
+        }
+        expect(response.status()).toBe(201)
+      }).toPass({ timeout: 18_000, intervals: [1500, 2500, 4000] })
       await expect.poll(() => independentView()?.tick ?? 0).toBeGreaterThan(0)
       expect(independentView()!.matchId).not.toBe(matchId)
       expect((await liveHealth()).capacity).toBe(1)

@@ -249,17 +249,21 @@ function ridge(): TyagaMap {
   // A visible 1.2m service catwalk reaches both piers; width excludes trucks.
   b.road('gorge-foot',[[114.5,10,56.3],[119,10,56.3],[123,10,56.3],[127.5,10,56.3]],1.2,'steel','walk');
   for(const x of [119,123]) b.road(`pier-foot-${x}`,[[x,10,56.3],[x,10,52]],1.2,'steel','walk');
-  b.road('lower-entry',[[104,10,52],[108,8,82],[116.5,8,82]],3.4,'stone');
+  b.road('lower-entry',[[104,10,52],[108,8,82],[116.5,8,82]],6,'stone');
   const lowerApproach = b.surfaces.findIndex(surface => surface.id === 'lower-entry-surface-1');
   const lowerGrade = (_x:number,z:number) => 10-2*clamp((z-54)/26,0,1);
   b.surfaces.splice(lowerApproach,1,
     {...gradedRoad('lower-entry-turn',V(98,10,53),V(110,10,53),11,-33,lowerGrade),material:'stone'},
-    {...gradedRoad('lower-entry-surface-1',V(104,10,52),V(108,8,82),3.4,-33,lowerGrade),material:'stone'});
+    {...gradedRoad('lower-entry-surface-1',V(104,10,52),V(108,8,82),6,-33,lowerGrade),material:'stone'});
   b.road('lower-step-a',[[116.5,8.55,82],[118.5,8.55,82]],3.4,'stone');
   b.road('lower-middle',[[118.5,8,82],[130.5,8,82]],3.4,'stone');
   b.road('lower-step-b',[[130.5,8.55,82],[132.5,8.55,82]],3.4,'stone');
   b.road('lower-exit',[[132.5,8,82],[138,8,82],[150,10,52]],3.4,'stone');
-  b.pad('lower-turn-a',[108,8,82],9,9);b.pad('lower-turn-b',[138,8,82],9,9);
+  // Extend the incoming grade across the turnout. A level box cuts
+  // across the approach here and its front edge can catch the truck nose.
+  b.surfaces.push({...gradedRoad('lower-turn-a',V(108,0,72),V(108,0,87),12,-33,lowerGrade),material:'stone'});
+  b.nodes.push({id:'pad:lower-turn-a',position:V(108,8,82)});
+  b.pad('lower-turn-b',[138,8,82],9,9);
   b.pad('checkpoint-b',[164,10,52]);
   b.road('last-climb',[[200,10,52],[215,16,52],[242,16,52]],4,'stone');
   b.road('last-bypass',[[182,10,52],[188,10,28],[224,16,28],[232,16,52]],4);
@@ -280,7 +284,7 @@ function ridge(): TyagaMap {
   b.road('climb-foot',[[39,1,49],[48,3.6,49],[67,10.1,49],[76,10,49]],1.2,'stone','walk');
   b.road('last-foot',[[198,10,49],[219,16.1,49]],1.2,'stone','walk');
   const graph=b.connectGraphs();
-  return {id:'ridge',version:'ridge@3',name:{ru:'Ветровой хребет',en:'Wind Ridge'},subtitle:{ru:'Большой насос. Высота. Ветер.',en:'A giant pump. Height. Wind.'},bounds:V(260,56,104),abyssY:-30,start:V(12,0,52),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
+  return {id:'ridge',version:'ridge@4',name:{ru:'Ветровой хребет',en:'Wind Ridge'},subtitle:{ru:'Большой насос. Высота. Ветер.',en:'A giant pump. Height. Wind.'},bounds:V(260,56,104),abyssY:-30,start:V(12,0,52),surfaces:b.surfaces,anchors:b.anchors,waterVolumes:[],
     checkpoints:[zone('ridge-cp1',[92,10,52],'Стоянка у ущелья','Gorge camp'),zone('ridge-cp2',[164,10,52],'Высокая стоянка','High camp')],finish:zone('ridge-finish',[242,16,52],'Станция «Хребет»','Ridge station',16,14),roadGraph:graph,footGraph:graph,
     cargo:['pump-large','generator','optics'],tools:{deck:4,beam:4,winch:1,anchor:4,strap:12,jack:2,repair:8},
     startBodies:[{id:'lift-platform',kind:'lift',position:V(222,10.1,72),mass:450},{id:'lift-drive',kind:'drive',position:V(212,10.65,68)},{id:'lift-barrier-near',kind:'barrier',position:V(217.9,10.6,72)},{id:'lift-barrier-far',kind:'barrier',position:V(226.1,10.6,72)}],
