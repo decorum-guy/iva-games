@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, REALTIME_SOCKET_PATH, RealtimeError } from '@iva-games/tyaga-realtime-kit';
+import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, TYAGA_SOCKET_PATH, RealtimeError } from '@iva-games/tyaga-realtime-kit';
 import type { TicketClaims, TicketResponse } from '@iva-games/tyaga-realtime-kit';
 import type { GameRegistration, GameRuntime, StartMatchRequest } from '@iva-games/session-kit';
 import { privateKey, signBridge, signTicket } from './crypto.js';
@@ -45,7 +45,7 @@ export class RealtimeBridge {
       roomId: info.status.roomId, rosterHash: info.status.rosterHash,
       gameId: info.status.manifest.gameId, rulesVersion: info.status.manifest.rulesVersion, contentVersion: info.status.manifest.contentVersion,
       protocolVersion: REALTIME_PROTOCOL, allowedOrigin: origin, permission: 'play', sessionId, issuedAt, expiresAt };
-    return { ticket: signTicket(claims, this.key), websocketPath: REALTIME_SOCKET_PATH, protocolVersion: REALTIME_PROTOCOL,
+    return { ticket: signTicket(claims, this.key), websocketPath: TYAGA_SOCKET_PATH, protocolVersion: REALTIME_PROTOCOL,
       expiresAt, matchId, subprotocol: REALTIME_SUBPROTOCOL, participantId: info.participantId,
       ...(info.status.manifest.clientContentHash && info.status.manifest.clientRoute ? { clientContentHash: info.status.manifest.clientContentHash,
         launchUrl: `${info.status.manifest.clientRoute}?room=${encodeURIComponent(info.status.roomId)}` } : {}) };

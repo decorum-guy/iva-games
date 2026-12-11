@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import type { KeyObject } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { INPUT_TIMEOUT_MS, MAX_FRAME_BYTES, REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, REALTIME_SOCKET_PATH, RateWindow, RealtimeError, exactFields, identifier, object, parseClientMessage, viewChanges } from '@iva-games/tyaga-realtime-kit';
+import { INPUT_TIMEOUT_MS, MAX_FRAME_BYTES, REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, REALTIME_SOCKET_PATH, TYAGA_SOCKET_PATH, RateWindow, RealtimeError, exactFields, identifier, object, parseClientMessage, viewChanges } from '@iva-games/tyaga-realtime-kit';
 import type { ClientMessage, DeltaSnapshot, Snapshot, TicketClaims } from '@iva-games/tyaga-realtime-kit';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import type { RuntimeClient } from './rpc.js';
@@ -214,7 +214,8 @@ export function createRealtimeHttpServer(options: RealtimeHttpOptions): Server &
     finally { peer.snapshotPending = false; }
   };
   server.on('upgrade', (request, socket, head) => {
-    if (stopping || request.url !== REALTIME_SOCKET_PATH || typeof request.headers.origin !== 'string' || !origins.has(request.headers.origin) || !request.headers.host || !hosts.has(request.headers.host) || request.headers['sec-websocket-protocol'] !== REALTIME_SUBPROTOCOL || peers.size >= 256) {
+    const tyagaRoute = request.url === TYAGA_SOCKET_PATH || request.url === REALTIME_SOCKET_PATH;
+    if (stopping || !tyagaRoute || typeof request.headers.origin !== 'string' || !origins.has(request.headers.origin) || !request.headers.host || !hosts.has(request.headers.host) || request.headers['sec-websocket-protocol'] !== REALTIME_SUBPROTOCOL || peers.size >= 256) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
     const origin = request.headers.origin;

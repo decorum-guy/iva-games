@@ -7,6 +7,7 @@ export const REALTIME_PROTOCOL = 'iva-realtime@1';
 /** RFC 6455 subprotocol tokens cannot contain '@'; JSON version is independent. */
 export const REALTIME_SUBPROTOCOL = 'iva-realtime-v1';
 export const REALTIME_SOCKET_PATH = '/ws/realtime/v1';
+export const TYAGA_SOCKET_PATH = '/ws/realtime/v1/tyaga';
 export const INPUT_TIMEOUT_MS = 250;
 export const BOT_TAKEOVER_MS = 5_000;
 export const EMPTY_PAUSE_MS = 10_000;
@@ -88,7 +89,7 @@ export interface TicketClaims {
 }
 export interface TicketResponse {
   ticket: string;
-  websocketPath: typeof REALTIME_SOCKET_PATH;
+  websocketPath: typeof REALTIME_SOCKET_PATH | typeof TYAGA_SOCKET_PATH;
   protocolVersion: typeof REALTIME_PROTOCOL;
   subprotocol: typeof REALTIME_SUBPROTOCOL;
   expiresAt: number;
