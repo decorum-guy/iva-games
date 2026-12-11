@@ -6,6 +6,7 @@ import * as chimera from '@chess-2/chimera/core';
 import * as echo from '@chess-2/echo/core';
 import * as signal from '@chess-2/signal/core';
 import * as borrowed from '@chess-2/borrowed-strike/core';
+import * as passage from '@chess-2/right-of-passage/core';
 import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
@@ -195,5 +196,6 @@ export const variantAdapters: readonly VariantAdapter[] = [
   },
   openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
   openBoardAdapter('borrowed-strike', () => borrowed.create(), borrowed),
+  openBoardAdapter('right-of-passage', () => passage.create(), passage),
   openBoardAdapter('doubles', () => doubles.create(doubles.startPosition(max => randomInt(max))), doubles),
 ];

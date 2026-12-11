@@ -1,6 +1,6 @@
 import { chessArtUrl } from './art-url'
 import { lazy, Suspense, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
 import type { BoardArt, Palette, SculptureFactory } from './theme'
 
@@ -22,6 +22,8 @@ export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
+  drawFrame?: (ctx: CanvasRenderingContext2D, tile: number, edge: number) => void
+  renderPiece?(piece: number): ReactNode
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean
@@ -131,7 +133,7 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           onPointerDown={props.onInspect && (event => { if (event.pointerType === 'touch') props.onInspect?.(at, true) })}
           onFocus={props.onInspect && (() => props.onInspect?.(at))}
           onClick={() => onPick(at)}>
-          {cell.piece ? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
+          {cell.piece ? props.renderPiece?.(cell.piece) ?? <img alt="" draggable="false" src={imageUrl(props, cell.piece)} /> : null}
           {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}
           {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
           {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}

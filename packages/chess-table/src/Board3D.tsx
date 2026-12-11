@@ -72,7 +72,8 @@ function texture(props: BoardProps, tile: number) {
       ctx.restore()
     }
   }
-  props.art?.drawFrame(ctx, tile, edge, props.openRank)
+  if (props.drawFrame) props.drawFrame(ctx, tile, edge)
+  else props.art?.drawFrame(ctx, tile, edge, props.openRank)
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
   ctx.font = '500 ' + 58 * factor + 'px system-ui'
   const labelInset = props.art ? edge * .69 : edge / 2

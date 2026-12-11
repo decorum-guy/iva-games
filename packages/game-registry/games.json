@@ -552,6 +552,36 @@
       }
     },
     {
+      "gameId": "right-of-passage",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Право прохода",
+        "en": "Right of Passage"
+      },
+      "description": {
+        "ru": "Проведите посла к одному из двух выходов. Пропуск помогает перепрыгнуть чужую фигуру. Для победы удержите выход до своего следующего хода.",
+        "en": "Guide your envoy to one of two exits. Spend a pass to jump an enemy piece, then hold the exit until your next turn."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/right-of-passage",
+        "source": "games/chess/right-of-passage",
+        "route": "/right-of-passage/",
+        "developmentUrl": "http://127.0.0.1:5287/",
+        "health": {
+          "path": "/api/right-of-passage/health",
+          "protocol": "right-of-passage-online-v1",
+          "rulesVersion": "right-of-passage-v1"
+        },
+        "database": {
+          "file": "right-of-passage.sqlite",
+          "environment": "RIGHT_OF_PASSAGE_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

@@ -155,7 +155,19 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       {t('Назад', 'Back')}
     </button>
   )
-  function entry(game: TutorialGame, heading: string, description: string, help: ReactNode, startLesson: () => void): ReactNode {
+  function startTutorial(startLesson: () => void) {
+    unlockSound(pref.sound)
+    startLesson()
+    go('lesson')
+  }
+  function entry(
+    game: TutorialGame,
+    heading: string,
+    description: string,
+    help: ReactNode,
+    startLesson: () => void,
+    resumeLesson = false,
+  ): ReactNode {
     if (overwrite)
       return (
         <>
@@ -184,13 +196,10 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
               <TableIcon name="start" />
               {t('Новая партия', 'New game')}
             </button>
-            <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={() => {
-              unlockSound(pref.sound)
-              startLesson()
-              go('lesson')
-            }}>
+            <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} resume={resumeLesson}
+              onStart={() => startTutorial(startLesson)}>
               <TableIcon name="lesson" />
-              {t('Обучение', 'Tutorial')}
+              {resumeLesson ? t('Продолжить обучение', 'Resume tutorial') : t('Обучение', 'Tutorial')}
             </TutorialEntry>
             <button onClick={() => go('friend')}>
               <TableIcon name="friend" />
@@ -363,6 +372,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
     menu,
     label,
     entry,
+    startTutorial,
     matchActions,
     submit,
     savingError,

@@ -116,6 +116,8 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/doubles
       - name: Verify Borrowed Strike play, guest captures and recovery
         run: npm run test:e2e --workspace @chess-2/borrowed-strike
+      - name: Verify Right of Passage lessons, race and guest reconnect
+        run: npm run test:e2e --workspace @chess-2/right-of-passage
 
   market-seam-impostor:
     runs-on: ubuntu-24.04
