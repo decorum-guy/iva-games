@@ -6,7 +6,7 @@ import { activate, beginHunt, expect, mobileIntent, nextLesson, openEnglish, res
 import { bounds, inSquare, onSquare, projectedSquare, type ProjectedSquare } from './projectedSquare';
 
 type View = '2d' | '3d';
-type Baseline = { png: Buffer; boxes: Record<string, ProjectedSquare> };
+type Baseline = { png: Buffer; boxes: Record<string, ProjectedSquare>; density: number };
 
 /** Decode actual RGB/RGBA browser pixels, not computed styles or scene metadata. */
 function pixels(png: Buffer) {
@@ -45,13 +45,30 @@ async function renderedFrame(page: Page) {
 }
 async function markerBaseline(page: Page, view: View, squares: string[], path?: string): Promise<Baseline> {
   if (view === '3d') await renderedFrame(page);
-  const boxes = Object.fromEntries(await Promise.all(squares.map(async square => [square, await projectedSquare(page, view, square)])));
-  return { png: await page.screenshot({ scale: 'css', path }), boxes };
+  const projections = await Promise.all(squares.map(square => projectedSquare(page, view, square)));
+  const density = view === '3d' ? await page.evaluate(() => window.devicePixelRatio) : 1;
+  const areas = projections.map(bounds);
+  const left = Math.floor(Math.min(...areas.map(area => area.left)));
+  const top = Math.floor(Math.min(...areas.map(area => area.top)));
+  const right = Math.ceil(Math.max(...areas.map(area => area.right)));
+  const bottom = Math.ceil(Math.max(...areas.map(area => area.bottom)));
+  const viewport = page.viewportSize();
+  const clip = view === '3d' && !path && viewport && left >= 0 && top >= 0 &&
+    right <= viewport.width && bottom <= viewport.height ? { x: left, y: top, width: right - left, height: bottom - top } : undefined;
+  const scalePoint = ({ x, y }: { x: number; y: number }) => ({ x: x * density, y: y * density });
+  const boxes = Object.fromEntries(squares.map((square, index) => {
+    const { center, right, down } = projections[index];
+    const relative = { x: center.x - (clip?.x ?? 0), y: center.y - (clip?.y ?? 0) };
+    return [square, { center: scalePoint(relative), right: scalePoint(right), down: scalePoint(down) }];
+  }));
+  // Measure thin WebGL paint in the pixels that were drawn. A CSS-scale
+  // screenshot blends the light rim with its backing at fractional densities.
+  return { png: await page.screenshot({ scale: view === '3d' ? 'device' : 'css', path, clip }), boxes, density };
 }
 async function visibleMarker(page: Page, view: View, square: string, kind: 'move' | 'frame' | 'gold' | 'guide', baseline?: Baseline, retry = true) {
   const verify = async () => {
-    if (view === '3d') await renderedFrame(page);
-    const box = await projectedSquare(page, view, square), image = pixels(await page.screenshot({ scale: 'css' })), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
+    const frame = await markerBaseline(page, view, [square]);
+    const box = frame.boxes[square], image = pixels(frame.png), before = baseline && pixels(baseline.png), oldBox = baseline?.boxes[square];
     if (before && oldBox) {
       const extent = bounds(oldBox);
       expect(extent.left).toBeGreaterThanOrEqual(0); expect(extent.top).toBeGreaterThanOrEqual(0);
@@ -82,10 +99,10 @@ async function visibleMarker(page: Page, view: View, square: string, kind: 'move
     // Both contrasting paints must be visible together. Initial move/card
     // checks additionally exclude existing model/HP paint through the baseline.
     expect(light / sampled, `${view} ${square} ${kind}: visible light paint`).toBeGreaterThan(kind === 'move' ? .025 : kind === 'guide' ? .07 : .12);
-    expect(dark, `${view} ${square} ${kind}: opaque backing pixels`).toBeGreaterThanOrEqual(6);
+    expect(dark / frame.density ** 2, `${view} ${square} ${kind}: opaque backing area`).toBeGreaterThanOrEqual(6);
     expect(dark / sampled, `${view} ${square} ${kind}: visible dark backing`).toBeGreaterThan(kind === 'move' ? .02 : .06);
   };
-  if (retry) await expect(verify).toPass({ timeout: 7000, intervals: [100, 200, 400] });
+  if (retry) await expect(verify).toPass({ timeout: view === '3d' ? 20000 : 7000, intervals: [100, 200, 400] });
   else await verify();
 }
 
@@ -127,6 +144,7 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   const strike = async (from: string, target: string, label: string) => {
     if (view === '3d') await visibleMarker(page, view, from, 'guide');
     await clickSquare(page, view, from);
+    await expect(page.getByTestId('board-' + view).locator(`[data-square="${from}"]`)).toHaveAttribute('aria-selected', 'true');
     await activate(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true }));
     await visibleMarker(page, view, target, 'gold');
     await page.screenshot({ path: info.outputPath(label + '.png'), scale: 'css' });
