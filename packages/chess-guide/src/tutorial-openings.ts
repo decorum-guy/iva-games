@@ -110,6 +110,12 @@ export const tutorialOpenings = {
     rule: ['Атакующий идёт способом жертвы. Слона берут по диагонали, ладью по прямой, коня прыжком. После взятия нападающий остаётся фигурой своего типа.', 'The attacker uses the victim’s movement. Capture a bishop along a diagonal, a rook in a straight line and a knight with an L-shaped leap. The attacker keeps its own identity afterwards.'],
     exercise: ['На d4 стоит белая ладья, на f6 — чёрный слон. Если e5 свободно, ладья может взять слона по его диагонали. Затем сравните позицию с конём на f6.', 'A white rook stands on d4 and a black bishop on f6. With e5 clear, the rook can take the bishop along its diagonal. Then compare what happens with a knight on f6.'],
   },
+  fms: {
+    title: ['О чем игра', 'About the game'],
+    change: ['Два управления соревнуются за квартальную премию. Поставьте мат или устройте двух разных пешек на работу. У белых вакансии на c5 и f5, у черных на c4 и f4.', 'Two offices compete for a quarterly bonus. Checkmate or get two different pawns hired. White has jobs on c5 and f5, Black on c4 and f4.'],
+    rule: ['Слон выдает разрешение, ладья принимает заявление. Соперник может сорвать оформление за один ход. Иногда выгодно открыть линию для ладьи, даже если придется отдать фигуру.', 'Bishops issue permits. Rooks file applications. Your opponent has one move to intervene. Opening a line for your rook may be worth sacrificing a piece.'],
+    exercise: ['В первом примере белой пешке e4 нужно попасть на завод f5 с белой табличкой. Слон c3 поможет ей получить право на один шаг вбок.', 'In the first position the white pawn on e4 needs to reach the factory with the white plate on f5. The c3 bishop can give it one sideways move.'],
+  },
   'right-of-passage': {
     title: ['О чем игра', 'About the game'],
     change: ['Это гонка двух послов. Проведите своего к одному из двух выходов на противоположном краю и удержите клетку до начала своего следующего хода. Белые идут к b8 или g8, чёрные — к b1 или g1.', 'Two envoys race across a chessboard. Guide yours to one of two exits on the far edge and hold it until your next turn begins. White heads for b8 or g8, Black for b1 or g1.'],

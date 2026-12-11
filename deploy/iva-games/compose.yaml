@@ -33,6 +33,7 @@ services:
       TWO_FACED_DATABASE_PATH: ${TWO_FACED_DATABASE_PATH:-/data/two-faced.sqlite}
       DOUBLES_DATABASE_PATH: ${DOUBLES_DATABASE_PATH:-/data/doubles.sqlite}
       BORROWED_STRIKE_DATABASE_PATH: ${BORROWED_STRIKE_DATABASE_PATH:-/data/borrowed-strike.sqlite}
+      FMS_DATABASE_PATH: ${FMS_DATABASE_PATH:-/data/fms.sqlite}
       RIGHT_OF_PASSAGE_DATABASE_PATH: ${RIGHT_OF_PASSAGE_DATABASE_PATH:-/data/right-of-passage.sqlite}
       STATIC_DIR: /app/dist
     volumes:

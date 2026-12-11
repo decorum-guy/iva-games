@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./art/catalogue.webp": "./art/catalogue.webp",
     "./core": "./src/core/rules.ts"
   },
   "scripts": {

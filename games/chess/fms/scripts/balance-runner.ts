@@ -1,7 +1,7 @@
 import { King, Knight, Pawn, Rook, checked, notation, square } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { search, type Strategy } from '../src/core/engine'
-import { apply, create, diagram, full, moves, office, ready, sideways, valid, type State, type Features } from '../src/core/rules'
+import { apply, create, diagram, full, moves, office, ready, sideways, valid, type Features } from '../src/core/rules'
 
 const holdout = process.env.FMS_HOLDOUT === '1'
 const openings = holdout ? [
