@@ -11,11 +11,12 @@ const openings = [
 const pairings: [Strategy, Strategy][] = [
   ['balanced','balanced'], ['director','balanced'], ['classic','director'], ['balanced','classic'],
 ]
-const budget = (sponsor: boolean, team: boolean, mobile = false, nodes = 350, pairs = 40) =>
-  ({ swap:true, queue:true, mobile, team, sponsor, nodes, pairs })
+const budget = (sponsor: boolean, nodes = 360, pairs = 56, swap = true, queue = true) =>
+  ({ swap, queue, sponsor, nodes, pairs })
 export const plan = {
-  series: { base: budget(false,false), team: budget(false,true),
-    express: budget(true,false), all: budget(true,false,true), deeper: budget(true,false,false,900,40) },
+  series: { base: budget(false,360,40,false,false), swap: budget(false,360,40,true,false),
+    queue: budget(false,360,40,false,true), standard: budget(false), sponsor: budget(true),
+    standardDeep: budget(false,1000), sponsorDeep: budget(true,1000) },
   seed: 493011, maxDepth: 4, limit: 420, openings, pairings,
 }
 type Series = keyof typeof plan.series
@@ -27,7 +28,7 @@ function add(row: Counts, key: string, value = 1) {
   if (value) row[key] = (row[key] ?? 0) + value
 }
 function start(prefix: string, rules: Features) {
-  let s = create()
+  let s = create(undefined, {profile: rules.sponsor ? "sponsor" : "standard"})
   for (const token of prefix.split(' ').filter(Boolean)) {
     const move = moves(s,rules).find(m => notation(m) === token)
     if (!move) throw Error(token)
@@ -76,7 +77,7 @@ export function playGame(series: Series, pair: number, leg: number) {
   }
   let replay = start(prefix,rules)
   for (const {move} of tape) replay = apply(replay, {kind:'move',move}, replay.position.turn,rules)
-  if (JSON.stringify(s) !== JSON.stringify(replay) || (!rules.sponsor && !rules.mobile && !rules.team && !valid(s))) throw Error('Replay mismatch')
+  if (JSON.stringify(s) !== JSON.stringify(replay) || (rules.swap && rules.queue && !valid(s))) throw Error('Replay mismatch')
   for (const name of Object.keys(counts)) counts['games.' + name] = 1
   return { series, pair, leg, prefix, whitePolicy:strategies[leg], blackPolicy:strategies[1-leg], plies:s.ply,
     outcome:s.end?.winner ?? (s.end ? 'draw' : 'limit'), reason:s.end?.reason ?? 'limit', tape, nodes, counts, depths, replayed:true }
@@ -103,7 +104,8 @@ export function variantReport(games: ReturnType<typeof playGame>[]) {
   return Object.keys(plan.series).map(series => {
     const group = games.filter(g => g.series === series)
     const sorted = group.map(g => g.plies).sort((a,b) => a-b)
-    const baseline = games.filter(g => g.series === 'base')
+    const baseline = games.filter(g => g.series === (series.endsWith('Deep') ? 'standardDeep' :
+      group.length > 80 ? 'standard' : 'base'))
     const changes = group.filter((g,i) => g.tape.map(e => notation(e.move)).join() !== baseline[i].tape.map(e => notation(e.move)).join())
     return {series, median:sorted[Math.floor(sorted.length/2)], changedGames:changes.length,
       changedResult:changes.filter(g => g.outcome !== baseline[g.pair*2+g.leg].outcome).length}

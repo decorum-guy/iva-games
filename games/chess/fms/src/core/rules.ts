@@ -4,6 +4,8 @@ import {
 } from '@chess-2/engine-sdk/geometry'
 import type { Move, Position, Side } from '@chess-2/engine-sdk/geometry'
 
+export const profiles = ['standard','sponsor'] as const
+export type Profile = typeof profiles[number]
 export const VERSION = 'fms@1'
 export const sites: Record<Side, readonly number[]> = {
   white: [square('c5'), square('f5')], black: [square('f4'), square('c4')],
@@ -28,6 +30,7 @@ export type Entry = {
 }
 export type State = {
   version: typeof VERSION
+  profile: Profile
   position: Position
   files: Files
   filled: number[]
@@ -40,9 +43,11 @@ export type State = {
   end: End | null
 }
 // Counterfactuals are passed by the offline runner, never by saved or network commands.
-export type Features = { swap: boolean; queue: boolean; sponsor?: boolean; mobile?: boolean; team?: boolean }
+export type Features = { swap: boolean; queue: boolean; sponsor?: boolean }
 export const full: Features = { swap: true, queue: true }
 
+const enhanced: Features = { ...full, sponsor: true }
+export const rulesFor = (s: Pick<State, 'profile'>) => s.profile === 'sponsor' ? enhanced : full
 export function diagram(pieces: Record<string, number>, turn: Side = 'white'): Position {
   const board = Array<number>(64).fill(0)
   for (const [at, piece] of Object.entries(pieces)) {
@@ -64,16 +69,11 @@ export function sees(board: number[], at: number, piece: number) {
   }
   return false
 }
-type Bureau = Pick<State, 'files' | 'filled' | 'position'>
-export function office(s: Bureau, at: number, side: Side, rules: Features = full) {
+type Bureau = Pick<State, 'files' | 'filled' | 'position' | 'profile'>
+export function office(s: Bureau, at: number, side: Side, rules: Features = rulesFor(s)) {
   const { board } = s.position, color = sign(side)
   if (s.files[at] & PERMIT && sees(board, at, color * Rook)) return 'rook'
-  if (rules.mobile && s.files[at] & PERMIT) {
-    for (const [dx,dy] of [...straight, ...diagonal]) {
-      if (board[at + dx + dy * 8] === color * Knight) return 'knight'
-    }
-  }
-  if ((rules.team && s.files[at] & PERMIT) || rules.sponsor) {
+  if (rules.sponsor) {
     for (const dx of [-1,1]) {
       const back = at - color * 8 + dx
       if (board[back] === color * Pawn && s.files[back] && !(s.files[back] & HIRED)) return 'team'
@@ -81,7 +81,7 @@ export function office(s: Bureau, at: number, side: Side, rules: Features = full
   }
   return null
 }
-export function ready(state: Bureau, at: number, side: Side, rules: Features = full) {
+export function ready(state: Bureau, at: number, side: Side, rules: Features = rulesFor(state)) {
   const board = state.position.board
   return board[at] === Pawn * sign(side) && !(state.files[at] & HIRED) &&
     !state.filled.includes(at) && sites[side].includes(at) && !!office(state, at, side, rules)
@@ -90,8 +90,7 @@ export function score(state: Pick<State, 'filled'>, side: Side) {
   return sites[side].filter(at => state.filled.includes(at)).length
 }
 export function sideways(position: Position, move: Move) {
-  return Math.abs(position.board[move.from]) === Pawn && (rank(move.from) === rank(move.to) ||
-    position.board[move.from] * position.board[move.to] > 0)
+  return Math.abs(position.board[move.from]) === Pawn && rank(move.from) === rank(move.to)
 }
 function relocate(position: Position, { from, to }: Move): Position {
   const board = position.board.slice()
@@ -99,7 +98,7 @@ function relocate(position: Position, { from, to }: Move): Position {
   board[to] = position.board[from]
   return { board, turn: opposite(position.turn), ep: -1, castle: position.castle, quiet: 0 }
 }
-export function moves(state: State, features: Features = full): Move[] {
+export function moves(state: State, features: Features = rulesFor(state)): Move[] {
   if (state.end) return []
   const { position, files } = state
   const { board, turn } = position
@@ -119,7 +118,7 @@ export function moves(state: State, features: Features = full): Move[] {
   return result
 }
 export function positionKey(state: State) {
-  return [boardKey(state.position), JSON.stringify(state.files), state.filled.join('.'),
+  return [state.profile, boardKey(state.position), JSON.stringify(state.files), state.filled.join('.'),
     state.pending.join('.'), state.queue ?? '-'].join('/')
 }
 
@@ -151,18 +150,18 @@ function settle(state: State, features: Features) {
     count >= 3 ? 'repetition' : position.quiet >= 100 ? 'quiet' : null
   return reason ? { winner: null, reason } as End : null
 }
-type Setup = Partial<Pick<State, 'files' | 'filled' | 'pending' | 'queue'>>
+type Setup = Partial<Pick<State, 'files' | 'filled' | 'pending' | 'queue' | 'profile'>>
 export function create(position: Position = initialPosition(), setup: Setup = {}): State {
   const state: State = {
-    version: VERSION, position, files: { ...setup.files }, filled: [...(setup.filled ?? [])].sort((a,b) => a-b),
+    version: VERSION, profile: setup.profile ?? profiles[0], position, files: { ...setup.files }, filled: [...(setup.filled ?? [])].sort((a,b) => a-b),
     pending: setup.pending?.slice() ?? [], queue: setup.queue ?? null,
     history: [], drawOffer: null, end: null, ply: 0, repetition: {},
   }
-  state.end = settle(state, full)
+  state.end = settle(state, rulesFor(state))
   return state
 }
 
-export function advance(state: State, move: Move, features: Features = full): State {
+export function advance(state: State, move: Move, features: Features = rulesFor(state)): State {
   const before = state.position, { from, to } = move
   const side = before.turn, color = sign(side)
   const pawn = before.board[from] === Pawn * color
@@ -183,7 +182,8 @@ export function advance(state: State, move: Move, features: Features = full): St
     drawOffer: state.drawOffer === side ? side : null,
     repetition: !position.quiet ? {} : { ...state.repetition },
   }
-  const instant = features.queue && state.queue === to && !!captured && !!(state.files[from] & PERMIT) && (ready(next, to, side, features) || ((features.team || features.sponsor) === true && !(files[to] & HIRED)))
+  const instant = features.queue && state.queue === to && !!captured && !!(state.files[from] & PERMIT) &&
+    !(files[to] & HIRED) && (features.sponsor === true || ready(next, to, side, features))
   const entry: Entry = {
     side, move, captured, issued, instant, signed: [], filed: [], blocked: [],
     transfer: lateral ? before.board[to] ? 'swap' : 'step' : null,
@@ -224,7 +224,7 @@ function cleanMove(input: unknown): input is Move {
     Number.isInteger(input.from) && Number.isInteger(input.to) &&
     (input.promotion === undefined || Number.isInteger(input.promotion))
 }
-export function accepts(state: State, input: unknown, actor: Side, features: Features = full): input is Command {
+export function accepts(state: State, input: unknown, actor: Side, features: Features = rulesFor(state)): input is Command {
   if (state.end || !record(input) || (actor !== 'white' && actor !== 'black')) return false
   if (input.kind === 'move') {
     const move = input.move
@@ -236,7 +236,7 @@ export function accepts(state: State, input: unknown, actor: Side, features: Fea
   if (input.kind === 'accept-draw') return state.drawOffer === opposite(actor)
   return input.kind === 'resign'
 }
-export function apply(state: State, command: Command, actor: Side, features: Features = full): State {
+export function apply(state: State, command: Command, actor: Side, features: Features = rulesFor(state)): State {
   if (!accepts(state, command, actor, features)) return state
   if (command.kind === 'move') return advance(state, command.move, features)
   if (command.kind === 'offer-draw') return { ...state, drawOffer: actor }
@@ -249,7 +249,8 @@ export function valid(input: unknown): input is State {
   if (!record(input) || input.version !== VERSION || !Array.isArray(input.history) ||
       input.history.length !== input.ply || input.history.length > 20000 ||
       ![null, 'white', 'black'].includes(input.drawOffer as Side)) return false
-  let replay = create()
+  if (input.profile !== 'standard' && input.profile !== 'sponsor') return false
+  let replay = create(undefined, { profile: input.profile })
   for (const item of input.history) {
     if (!record(item) || !cleanMove(item.move)) return false
     const next = apply(replay, {kind: 'move', move: item.move}, replay.position.turn)

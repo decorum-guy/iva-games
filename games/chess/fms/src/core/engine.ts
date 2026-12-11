@@ -2,11 +2,11 @@ import { searchGame } from '@chess-2/engine-sdk'
 import type { GameAdapter, SearchBudget, SearchOptions } from '@chess-2/engine-sdk'
 import { Bishop, Knight, Pawn, Rook, attacked, checked, file, notation, opposite, rank, sign } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
-import { HIRED, MOVED, VERSION, advance, full, moves, positionKey, score, sees, sideways, sites } from './rules'
+import { HIRED, MOVED, VERSION, advance, rulesFor, moves, positionKey, score, sees, sideways, sites } from './rules'
 import type { Command, Features, State } from './rules'
 
 const material = [0, 100, 310, 340, 530, 920, 0]
-const weights = { balanced: 1, director: 2.1, classic: .42 }
+const weights = { balanced: 1.15, director: 2.3, classic: .45 }
 export type Strategy = keyof typeof weights
 
 function employment(s: State, side: Side) {
@@ -15,7 +15,7 @@ function employment(s: State, side: Side) {
   const open = sites[side].filter(at => !s.filled.includes(at))
   let value = contracts * 430
   if (side !== turn) value += s.pending.length * (contracts ? 1120 : 295)
-  if (side === turn && s.queue !== null && sees(board, s.queue, sign(side) * Rook)) {
+  if (side === turn && s.queue !== null && (s.profile === 'sponsor' || sees(board, s.queue, sign(side) * Rook))) {
     const fileAt = file(s.queue)
     for (const step of [-1, 1]) {
       const at = s.queue - sign(side) * 8 + step
@@ -23,14 +23,28 @@ function employment(s: State, side: Side) {
         s.files[at] && !(s.files[at] & HIRED)) value += 170
     }
   }
+  // A file that can be cleared, and a staggered pair of pawns, are useful several moves
+  // before the application. Reward both preparations on each unfilled flank.
   for (const at of open) {
-    if (sees(board, at, sign(side) * Rook)) value += 44
+    const color = sign(side)
+    const window = sees(board, at, color * Rook)
+    if (window) value += 69
+    const front = at - color * 8
+    if (board[front] === color * Pawn) value += 28
+    if (board[at] === color * Pawn && !(s.files[at] & HIRED)) value += 33
+    if (s.profile === 'sponsor') {
+      for (const dx of [-1,1]) {
+        const back = front + dx
+        if (board[back] !== color * Pawn || s.files[back] & HIRED) continue
+        if (s.files[back]) value += 52 + (board[front] === color * Pawn ? 64 : 0)
+      }
+    }
   }
   for (const key of Object.keys(s.files)) {
     const at = Number(key)
     if (board[at] !== sign(side) * Pawn || s.files[at] & HIRED) continue
     const mobile = !(s.files[at] & MOVED)
-    value += 25 + Number(mobile) * 14
+    value += 35 + Number(mobile) * 7
     let best = 0
     for (const site of open) {
       const ahead = (rank(site) - rank(at)) * sign(side)
@@ -45,6 +59,7 @@ function employment(s: State, side: Side) {
 function evaluate(s: State, side: Side, strategy: Strategy) {
   let total = 0
   const { board, turn } = s.position
+  const late = board.filter(Boolean).length < 10
   for (let at = 0; at < 64; at++) {
     const piece = board[at]
     if (!piece) continue
@@ -52,10 +67,11 @@ function evaluate(s: State, side: Side, strategy: Strategy) {
     const forward = piece > 0 ? rank(at) : 7 - rank(at)
     const center = 7 - Math.abs(file(at) - 3.5) - Math.abs(rank(at) - 3.5)
     let value = material[kind]
+    if (late && !value) value += center * 13
     if (kind === Pawn) value += forward * 9 + center * 4 + (forward === 6 ? 92 : 0)
     if (kind === Knight || kind === Bishop) value += center * 6 + (forward ? 12 : 0)
     // Static horizon penalty for hanging material. Both sides use exactly the same evaluation.
-    if (piece * sign(turn) < 0 && value && attacked(board, at, turn) && !attacked(board, at, opposite(turn))) {
+    if (piece * sign(turn) < 0 && material[kind] && attacked(board, at, turn) && !attacked(board, at, opposite(turn))) {
       value *= .53
     }
     total += Math.sign(piece) * value
@@ -64,9 +80,9 @@ function evaluate(s: State, side: Side, strategy: Strategy) {
   return sign(side) * total + weights[strategy] * (employment(s, side) - employment(s, opposite(side)))
 }
 export function search(state: State, budget: SearchBudget, seed: number, strategy: Strategy = 'balanced',
-  options: SearchOptions = {}, features: Features = full) {
+  options: SearchOptions = {}, features: Features = rulesFor(state)) {
   const adapter: GameAdapter<State, Move, Side> = {
-    id: 'fms', version: VERSION + '/1/' + strategy + Number(features.queue) + Number(features.swap),
+    id: 'fms', version: VERSION + '/2/' + strategy + Number(features.queue) + Number(features.swap),
     information: 'perfect', player: s => s.position.turn,
     legalActions: s => moves(s, features), outcomes: () => [{ chance: undefined, weight: 1 }],
     apply: (s, action) => advance(s, action, features), terminal: s => s.end,
