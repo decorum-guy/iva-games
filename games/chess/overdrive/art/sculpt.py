@@ -57,6 +57,22 @@ class Workshop:
     def shape(self,name,rows,key='body'):
         return section(name,[((BASE-v)*K,(x-self.c)*K,y*K,rx*K,ry*K) for v,x,y,rx,ry in rows],self.p[key],40,3)
 
+    def accumulator(self, v, radius, belt, half_width):
+        # Two porcelain shells meet the flush contact. Keep each seam in the
+        # silhouette when the board is viewed from above.
+        upper = math.asin((belt - half_width - v) / radius)
+        lower = math.asin((belt + half_width - v) / radius)
+        for name, start, end in [('Upper porcelain hemisphere', -math.pi / 2, upper),
+                                 ('Lower porcelain hemisphere', lower, math.pi / 2)]:
+            angles = [start + (end - start) * i / 22 for i in range(23)]
+            self.turn(name, [(v + radius * S(a), radius * C(a)) for a in angles])
+        outer = math.sqrt(radius ** 2 - (belt - v) ** 2)
+        self.turn('Rounded copper equator', [
+            (belt + half_width + .35, outer - 1.1), (belt + half_width, outer + .25),
+            (belt + half_width * .55, outer + .75), (belt - half_width * .55, outer + .75),
+            (belt - half_width, outer + .25), (belt - half_width - .35, outer - 1.1),
+        ], 'power')
+
     def foot(self,r):
         self.turn('Ground steel shoe',[(402,r-2),(401.7,r-.7),(400.6,r),(389,r),(387,r-.7),(385.7,r-2),(385.7,r-5)],'steel')
         self.turn('Copper activation collar',[(386.5,r-3),(385.8,r-.1),(384.5,r+.2),(375,r+.2),(373.7,r-.7),(373.4,r-3)],'power')
@@ -66,8 +82,7 @@ def pawn(b):
     b.foot(55)
     b.turn('Bell skirt of the battery',[(374,53.5),(372,55),(369,54),(363,50),(353,43),(338,34),(320,27),(306,23),(303,22),(301,18)])
     b.turn('Seat for the charge bead',[(304,19),(302.5,20.5),(300,20.2),(298.5,18.3)])
-    b.ell('Porcelain accumulator',132,0,265,39.6,39.6,39.6)
-    b.turn('Copper equator on accumulator',[(272,39),(271.1,40.3),(267.4,40.4),(265.6,39.9),(265.3,39.4)],'power')
+    b.accumulator(265, 39.6, 268.6, 2.45)
 
 def horse(b):
     b.foot(66)
@@ -76,8 +91,8 @@ def horse(b):
         (337,325,0,56,48),(312,327,1,44,37),(285,339,1,34,32),(259,345,0,31,29),(234,343,0,32,28),
         (211,336,0,32,27),(195,325,0,27,24),(181,313,0,16,19),(176,310,0,5,7)])
     # Sections along the bridge of the nose run normal to the sloping facial axis.
-    centers=[(237,251,3,7),(242,252,12,13),(251,248,17,15),(261,241,18,17),(275,224,23,19),
-             (287,210,28,22),(300,202,34,26),(313,198,33,26),(326,195,25,25),(336,203,13,17),(338,207,3,7)]
+    centers=[(233,250,4,7),(240,253,13.2,14),(250,250,18.3,16),(261,242,19.5,18),(275,226,24,20),
+             (287,212,29,23),(300,203,34.8,27),(313,198,34,27),(326,195,25,25),(336,203,13,17),(338,207,3,7)]
     rows=[]
     for x,v,rad,depth in smooth_points(centers,4):
         rows.append([b.point(x+.53*rad*C(i*TAU/40),depth*S(i*TAU/40),v+.85*rad*C(i*TAU/40)) for i in range(40)])
@@ -99,13 +114,43 @@ def horse(b):
     reduce=cast.modifiers.new('Continuous porcelain shell','DECIMATE');reduce.ratio=.22
     bpy.ops.object.modifier_apply(modifier=reduce.name)
     for side in (-1,1):
-        b.ell('Satin iris shoulder',287,side*22.6,201,9.0,4.1,7.2,'body',.20)
-        b.ell('Dark glass eye',285.8,side*25.8,201.3,6.5,2.8,4.9,'dark',.22)
-        b.ell('Copper iris glint',284.3,side*27.2,200.3,2.4,.8,2.5,'steel',.12)
-        b.tube('Raised orbital arch',[(277,side*21.6,204,.7),(281,side*25.9,197.7,1.9),(288,side*26.6,195.6,2.4),(294,side*23.9,196.9,1.3),(302,side*21.5,193,.3)])
-        b.tube('Cheek ridge',[(260,side*13.8,237,.4),(271,side*16.5,226,1.1),(284,side*17.2,217,.3)])
-        b.ell('Nares in the moulded muzzle',245,side*13.4,245,3.8,1.95,5.5,'dark',-.30)
-        b.tube('Soft muzzle and mouth seam',[(237.8,side*5,251,.3),(242,side*9.4,256,.8),(251,side*12.7,258,.8),(261,side*13.7,251,.5),(265,side*14.1,246,.2)],'dark')
+        def surface(x,v):
+            hit,point,_,_ = cast.ray_cast(Vector(b.point(x,side*95,v)),Vector((0,-side,0)))
+            if not hit: raise ValueError(f'Facial detail outside casting at {x}, {v}')
+            return point.y / K
+
+        def relief(name, line, material='body'):
+            b.tube(name,[(x,surface(x,v)+side*rise,v,r) for x,v,rise,r in line],material)
+
+        orbit = []
+        for i in range(25):
+            t=i/24
+            x=277+20*t
+            middle=204-5.8*t
+            half=max(.16,4.9*S(math.pi*t)**.8)
+            ring=[]
+            for j in range(24):
+                angle=TAU*j/24
+                v=middle+half*S(angle)
+                ring.append(b.point(x,surface(x,v)+side*(.35+2.55*C(angle)),v))
+            orbit.append(ring)
+        skin('Smoky almond eye opening',orbit,b.p['dark'])
+        iris=surface(286.6,201.2)
+        b.ell('Metallic grey iris',286.6,iris+side*2.7,201.2,4.1,1.5,4.15,'steel')
+        b.ell('Pupil',286.3,iris+side*4.0,201.2,2.25,.62,2.85,'dark')
+        b.ell('Silver catchlight',285.2,iris+side*4.6,199.7,.98,.44,1.1,'steel')
+        relief('Swept supraorbital brow',[(275,206,-.25,1.0),(279,198.8,-.4,2.55),(285,195.8,-.65,3.65),
+                (293,195,-.80,3.3),(299,193.7,-.85,2.55),(307,190.5,-.4,.4)])
+        relief('Lower eyelid',[(278,205,.0,.55),(284,206,.3,1.4),(290,204.2,.3,1.25),(296,199.2,.0,.5)])
+        relief('Cheek crest around masseter',[(326,191,-.5,.8),(331,204,-1.3,2.9),(328,219,-1.3,3.2),
+               (317,230,-.8,1.8),(308,232,-.3,.65)])
+        relief('Plane of the nose',[(245,237,-.4,.8),(255,230,-.9,1.9),(268,216,-.9,2.0),(276,207,-.5,.6)])
+        nose=surface(244.2,245.9)
+        b.ell('Deep nostril',244.2,nose+side*1.1,245.9,3.8,2.15,5.0,'navy',.22)
+        relief('Turned nostril lip',[(241,250,.1,.65),(240.7,246.3,.35,1.3),(242.9,241.5,.38,1.6),
+               (246,240.2,.25,1.4),(248,242,.12,.55)])
+        relief('Soft muzzle and mouth seam',[(240,258,.1,.55),(246,261.3,.25,.95),(252,261.0,.25,1.05),
+               (260,254.5,.25,.8),(265,250,.15,.4)],'navy')
         ox=0 if side==-1 else -24
         b.shape('Folded lance ear',[(179,313+ox,side*13,8.5,6.8),(171,310+ox,side*14.5,10,6),
                 (157,304+ox,side*15.5,7.6,4.8),(145,299+ox,side*16.5,4.4,3.2),(137,295+ox,side*17,.6,.5)])
@@ -125,32 +170,58 @@ def horse(b):
         blade=skin('Swept steel mane fairing '+str(n+1),row,b.p['steel'])
         finish_normals(blade);blade.data.materials.append(b.p['titanium'])
         for face in blade.data.polygons:
-            if face.normal.z < -.12:face.material_index=1
+            if len(face.vertices) == 4 and C(TAU*((face.index-1)%36+.5)/36) > -.04:
+                face.material_index=1
 
 def bishop(b):
     b.foot(64)
     b.turn('Tapered clutch housing',[(374,61),(371,64),(366,63),(361,59),(349,51),(334,43),
           (316,36),(300,32),(282,30),(273,32),(271,36),(269,39),(265,40),(262,38),(260,33)])
-    # Each ceramic jaw ends at the *same* sloping cut plane through a continuous
-    # ellipsoidal shell. Its copper laminated core remains visible from both faces.
-    stations=[(263,28,27,503),(254,36,32,507),(239,49,39,514),(221,55,42,521),
-        (200,56,42,529),(178,49,38,536),(157,36,31,543),(140,22,22,549),(126,10,12,554),(120,3,5,556)]
-    for sign in (-1,1):
-        rows=[]
-        for v,r,d,cut in smooth_points(stations,3):
-            cx=527+(213-v)*.095
-            edge=cut+(11.0 if sign==1 else -11.0)
-            a=math.acos(max(-.999,min(.999,(edge-cx)/max(.2,r))))
-            if sign==-1: angles=[a+(TAU-2*a)*j/46 for j in range(47)]
-            else: angles=[-a+2*a*j/46 for j in range(47)]
-            rows.append([b.point(cx+r*C(t),d*S(t),v) for t in angles])
-        skin('Split ceramic fin '+str(sign),rows,b.p['body'])
-    for j in range(8):
-        shift=(j-3.5)*2.8
-        b.tube('Copper winding visible in split',[(502+shift,-10,247,1.38),(512+shift,-10,226,1.38),
-            (523+shift,-10,198,1.38),(534+shift,-10,171,1.38),(543+shift,-10,151,1.38)],'power')
-        # Back of the winding is a real curved cylinder rather than painted stripes.
-        b.tube('Return side of the winding',[(502+shift,5,246,1.5),(516+shift,9,215,1.8),(533+shift,8,174,1.7),(543+shift,1,151,1.5)],'copper')
+    # Each lobe has its own traced outer edge, contact face and tip. The taller
+    # left tip ends above the winding, the shorter right tip exposes its return.
+    left = [(258,490,491,1),(249,482,495,18),(233,475,501,31),(213,472,509,40),
+            (195,475,516,42),(177,483,522,38),(156,499,530,29),(139,518,536,17),
+            (126,534,541,7),(120,541,542,.8)]
+    right = [(263,505,545,21),(255,508,556,32),(238,515,570,39),(217,523,581,43),
+             (198,530,585,43),(179,537,582,38),(160,544,574,29),(146,550,566,17),
+             (137,556,558,2)]
+    for sign, stations in ((-1,left),(1,right)):
+        rows = []
+        for v, low, high, depth in smooth_points(stations, 3):
+            edge = high if sign < 0 else low
+            span = max(.5, high - low)
+            lip = min(3.0, span * .23)
+            angles = [-math.pi / 2 + math.pi * i / 36 for i in range(37)]
+            contour = [(edge + sign * (lip + (span-lip) * C(a)), depth * S(a)) for a in angles]
+            for i in range(1,18):
+                a = math.pi * i / 18
+                contour.append((edge + sign * lip * (1-S(a)),depth * C(a)))
+            rows.append([b.point(x,y,v) for x,y in contour])
+        skin('Left porcelain jaw' if sign < 0 else 'Right porcelain jaw', rows, b.p['body'])
+
+    def bobbin(along, across, y):
+        return (521.8 + .364 * along + .931 * across, y, 201.5 - .931 * along + .364 * across)
+
+    # The long axis follows the diagonal in the photograph. Keeping real front
+    # and rear bends makes the winding readable from the elevated board cameras.
+    core = []
+    for along, half_width, depth in [(-55,4,8),(-51,8,18),(-43,8.5,24),
+                                    (40,8.5,24),(49,8,21),(55,4,10)]:
+        core.append([b.point(*bobbin(along,half_width*C(TAU*i/32),depth*S(TAU*i/32))) for i in range(32)])
+    skin('Oxidised spindle inside the jaws',core,b.p['umber'])
+    circuit = [(-43,-25),(26,-26),(44,-24),(52,-18),(56,-8),(56,7),(52,18),
+               (44,24),(29,26),(-40,25),(-49,21),(-54,12),(-55,0),(-53,-12),(-49,-21)]
+    turns = 6
+    wire = []
+    for i in range(turns * len(circuit) + 1):
+        along,y = circuit[i % len(circuit)]
+        across = -8.7 + 17.4 * i / (turns * len(circuit))
+        wire.append((*bobbin(along,across,y),1.48))
+    x,y,v,_ = wire[0]
+    wire.insert(0,(x+1.4,-12,v+4,1.5))
+    x,y,v,_ = wire[-1]
+    wire.append((x-1.6,-12,v+4,1.5))
+    b.tube('Continuous six-turn copper winding with both leads',wire,'power')
 
 def rook(b):
     b.foot(75)
@@ -160,12 +231,12 @@ def rook(b):
     b.turn('Turned recess under castle',[(260,60),(258,69),(256,72),(252,72),(250,68)],'navy')
     # Square notches have rounded, polished corners. The battlement is a single
     # continuous bored wall, including the edge of each deep slot and the well.
-    count=192
+    count=240
     def top(a):
         s=(a/TAU*6 + 1.0)%1-.5
-        t=max(0,min(1,(abs(s)-.175)/.068));t=t*t*(3-2*t)
+        t=max(0,min(1,(abs(s)-.16)/.108));t=t*t*(3-2*t)
         return 189+35*(1-t)
-    profiles=[(252,68),(250,74),(247,76),(0,76),(1,75),(2,72),(3,62),(4,59),(5,59),(241,59),(243,48)]
+    profiles=[(252,68),(250,74),(247,76),(0,76),(1,75.3),(2,72.8),(3,62.2),(4,59.4),(5,58.8),(239,58.8),(243,54)]
     rings=[]
     for ix,(v,r) in enumerate(profiles):
         row=[]
@@ -179,6 +250,7 @@ def rook(b):
     for polygon in cap.data.polygons:
         if polygon.index>0 and (polygon.index-1)//count in (4,5,6):polygon.material_index=1
     b.turn('Recessed crown floor',[(245,57),(243,57),(241,55),(241,1)],'navy')
+    b.turn('Inset contact at the bottom of the piston bore',[(241.1,21),(240.4,22),(239.7,21.5),(239.6,18.3),(241,17.8)],'power')
 
 def queen(b):
     b.foot(75)
@@ -186,8 +258,8 @@ def queen(b):
            (297,39),(271,32),(245,28),(221,27),(205,29),(198,33),(197,37),(194,40),(189,41),(186,37)])
     rows=[];count=144;teeth=6
     pt=lambda angle:(.5+.5*C(teeth*(angle)))**.70
-    for v,r,delta_v,delta_r in [(190,32,0,0),(183,34,1,2.5),(169,36,1.5,7),(151,41,3,11),(138,47,10,12),
-                    (136,47,17,17),(135,43,15,16),(143,39,9,10),(159,30,3,5),(169,19,0,0)]:
+    for v,r,delta_v,delta_r in [(190,32,0,0),(183,34,1,2.5),(169,36,2,7),(153,40,4,12),(141,45,11,15),
+                    (139,46,19,18),(137.8,44,17.5,18),(146,38,10,13),(162,28,4,6),(176,16,0,0)]:
         row=[]
         for i in range(count):
             a=TAU*i/count;t=pt(a);rr=r+delta_r*t
@@ -196,10 +268,10 @@ def queen(b):
     skin('Six drawn flutes of the crown cup',rows,b.p['body'])
     for i in range(teeth):
         a=TAU*i/teeth
-        b.ell('Copper ball at crown tip',b.c+64*C(a),64*S(a),116.6,8.4,8.4,8.4,'power')
-    b.turn('Bearing under floating pearl',[(158,14),(153,20),(146,19),(136,12),(132,16)],'copper')
-    b.ell('Central ceramic accumulator',b.c,0,109.5,25,25,25)
-    b.turn('Equator on crown accumulator',[(113.1,24.3),(112.6,25.15),(110.8,25.2),(110.3,24.8)],'copper')
+        b.ell('Copper ball at crown tip',b.c+63*C(a),63*S(a),117.8,8.4,8.4,8.4,'power')
+    b.turn('Porcelain support beneath pearl',[(176,12),(166,14),(153,15),(146,15),(137,11),(132,11)])
+    b.turn('Copper pearl contact',[(134,10),(133,12),(131.5,12),(131,10)],'copper')
+    b.accumulator(109.5,25,111.2,1.1)
 
 def king(b):
     b.foot(74)
@@ -209,19 +281,21 @@ def king(b):
     # at each joint, leaving three distinct curved windows in the front elevation.
     for i in range(4):
         a=i*TAU/4
-        profile=[(167,20,13,4.0),(163,22,10,3.2),(155,25,7,3.2),(143,30,6.2,3.5),
-                 (130,36,7.3,4),(118,44,12,4.4),(111,48,17,4.7),(106,50,22,4)]
+        profile=[(167,20,18,6.8),(163,22,14.4,5.7),(155,25,10,4.8),(143,30,8.6,4.9),
+                 (130,36,10.3,5.6),(118,43,16.3,6.3),(111,47,24,6.3),(106,49,31,5.4)]
         rings=[]
         for v,r,w,d in smooth_points(profile,3):
             rings.append([b.point(b.c+(r+d*C(t))*C(a)-w*S(t)*S(a),(r+d*C(t))*S(a)+w*S(t)*C(a),v) for t in [TAU*j/28 for j in range(28)]])
         skin('Curved rib below cross',rings,b.p['body'])
     b.turn('Reinforced circular truss lip',[(114,46),(112,52),(109,54),(106,55),(104,49),(105,43)],'navy')
-    b.turn('Bright steel cap',[(108,53),(107.5,58),(106,59),(98,59),(95.5,55),(94,50),(94,1)],'steel')
-    b.turn('Cross socket',[(94.2,11),(93.6,14),(91.8,13),(90.8,9)],'umber')
-    coords=[(-7,91),(7,91),(7,62),(31,62),(31,47),(7,47),(7,21),(-8,21),(-8,47),(-37,47),(-37,62),(-8,62)]
-    verts=[b.point(b.c+x,y,v) for y in (-7.6,7.6) for x,v in coords];n=len(coords)
+    b.turn('Bright steel cap',[(108,53),(107.5,58),(106,59),(98,59),(95.5,55),(94.5,49),(94.5,42),(95.7,39),(98,39)],'steel')
+    b.turn('Glazed inset in the steel cap',[(98,42),(97.2,42),(96.4,39),(96,31),(96,1)])
+    b.turn('Cross socket',[(96.5,11),(95,14),(92,13),(90.8,9)],'umber')
+    b.turn('Rounded seat of the copper cross',[(92,10),(91,10.6),(89.5,10.2),(89.2,8)],'copper')
+    coords=[(-7.8,91),(7.8,91),(7.8,62.5),(35,62.5),(35,47.5),(7.8,47.5),(7.8,21),(-7.8,21),(-7.8,47.5),(-35,47.5),(-35,62.5),(-7.8,62.5)]
+    verts=[b.point(b.c+x,y,v) for y in (-9.1,9.1) for x,v in coords];n=len(coords)
     faces=[tuple(range(n-1,-1,-1)),tuple(range(n,n*2))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
-    cross=mesh('Single forged copper cross',verts,faces,b.p['copper'],smooth=False);finish_normals(cross);bevel(cross,1.5)
+    cross=mesh('Single forged copper cross',verts,faces,b.p['power'],smooth=False);finish_normals(cross);bevel(cross,2.2)
 
 def assemble(role,group,side):
     bpy.ops.object.select_all(action='DESELECT')
@@ -241,20 +315,40 @@ def assemble(role,group,side):
     body.parent=root;collar.parent=root
     return root
 
+def keep_casting_patterns(collection, role, solids):
+    tray = bpy.data.collections.new(role.title() + ' casting patterns')
+    collection.children.link(tray)
+    for solid in solids:
+        pattern = solid.copy()
+        pattern.data = solid.data.copy()
+        pattern.name = role.title() + ' / ' + solid.name
+        tray.objects.link(pattern)
+        pattern.location.x += (CENTERS[ROLES.index(role)]-660)*K
+
 def run(blend):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version=0
-    colors={'body':clay('ceramic_ivory','F4E9CD',.21,.055,.5),'blue':clay('ceramic_cobalt','192C74',.21,.07,.5),
-        'steel':clay('brushed_steel','B5BBC3',.22,.84),'copper':clay('brushed_copper','C68150',.23,.73),
-        'power':clay('power','C7804D',.26,.68),'navy':clay('recess','26304B',.28,.37),
-        'titanium':clay('underside_of_steel','4B515D',.26,.78),'umber':clay('gasket','392D2A',.28,.55),'dark':clay('eye_glass','191E2C',.16,.22,.52)}
+    colors={'body':clay('ceramic_ivory','F4E9CD',.155,.035,.5),'blue':clay('ceramic_cobalt','182971',.15,.055,.55),
+        'steel':clay('brushed_steel','B5BBC3',.215,.88),'copper':clay('brushed_copper','C68150',.20,.85),
+        'power':clay('power','C7804D',.19,.84),'navy':clay('recess','26304B',.28,.37),
+        'titanium':clay('underside_of_steel','353B46',.31,.69),'umber':clay('gasket','392D2A',.28,.55),'dark':clay('eye_glass','191E2C',.16,.22,.52)}
+    for finish in ('body','blue'):
+        colors[finish].node_tree.nodes['Principled BSDF'].inputs['Coat Roughness'].default_value=.095
     power=colors['power'].node_tree.nodes['Principled BSDF']
     power.inputs['Emission Color'].default_value=(.85,.17,.025,1);power.inputs['Emission Strength'].default_value=.06
     metadata={}
     MODELS.mkdir(parents=True,exist_ok=True)
+    if blend:
+        patterns = bpy.data.collections.new('Casting patterns · enable to edit individual components')
+        bpy.context.scene.collection.children.link(patterns)
+        patterns.hide_render = True
+        patterns.hide_viewport = True
     for role,model in zip(ROLES,(pawn,horse,bishop,rook,queen,king)):
         initial=set(bpy.context.scene.objects);model(Workshop(role,colors))
-        w=assemble(role,set(bpy.context.scene.objects)-initial,'w')
+        solids = set(bpy.context.scene.objects)-initial
+        if blend:
+            keep_casting_patterns(patterns, role, solids)
+        w=assemble(role,solids,'w')
         b=bpy.data.objects.new('b_'+role,None);bpy.context.collection.objects.link(b)
         for obj in w.children:
             twin=obj.copy();twin.data=obj.data.copy();twin.parent=b;twin.name=obj.name.replace('w_','b_',1)
@@ -285,6 +379,16 @@ def run(blend):
         ref=bpy.data.objects.new('Original ImageGen photograph',None);bpy.context.collection.objects.link(ref)
         ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept.png'));ref.data.pack();ref.empty_display_size=1320*K
         ref.rotation_euler.x=math.pi/2;ref.location=(0,.7,(BASE-220)*K);ref.empty_image_depth='BACK'
+        second = bpy.data.objects.new('Original ImageGen photograph · second angle',None)
+        bpy.context.collection.objects.link(second)
+        second.empty_display_type='IMAGE'
+        second.data=bpy.data.images.load(str(ART/'concept-induction-v2.png'))
+        second.data.pack()
+        second.empty_display_size=1320*K
+        second.rotation_euler=ref.rotation_euler.copy()
+        second.location=(0,2.4,ref.location.z)
+        second.empty_image_depth='BACK'
+        second.hide_set(True)
         bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 
 if __name__=='__main__':
