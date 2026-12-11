@@ -68,7 +68,7 @@ export function confirmationJobs(profiles: readonly Profile[]): CandidateJob[] {
   return Array.from({ length: 16 }, (_, pair) => {
     const prefix = starts[pair % starts.length]
     const players = policies[(pair + 2 * Math.floor(pair / starts.length)) % policies.length]
-    return [0, 1].flatMap(leg => profiles.map(profile => ({
+    return [0, 1].flatMap(leg => profiles.map((profile): CandidateJob => ({
       profile, id: 'fresh-' + pair + '-' + leg, series: pair % starts.length < 4 ? 'deeper' : 'deeperRace',
       pair, leg, prefix, sample: 'fresh', seed: 466369 + pair * 1847, nodes: 1536,
       controls: [players[leg], players[1 - leg]] as const,
