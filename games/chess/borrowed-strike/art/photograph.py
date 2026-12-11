@@ -35,6 +35,17 @@ def visible(obj,enabled):
         p.hide_render=not enabled
 def bounds(obj):
     return [part.matrix_world @ v.co for part in parts(obj) for v in part.data.vertices]
+
+def first_surface(obj,origin,direction):
+    """Return the nearest hit on this imported role, in Blender world coordinates."""
+    origin=Vector(origin);direction=Vector(direction)
+    hits=[]
+    for part in parts(obj):
+        inverse=part.matrix_world.inverted()
+        hit,point,_,_=part.ray_cast(inverse @ origin,(inverse.to_3x3() @ direction).normalized())
+        if hit:hits.append(part.matrix_world @ point)
+    return min(hits,key=lambda point:(point-origin).length) if hits else None
+
 measured={}
 for key,obj in pieces.items():
     vertices=bounds(obj)
@@ -48,13 +59,22 @@ for key,obj in pieces.items():
     obj.rotation_mode='XYZ'
 if not args.portraits:
     (out/'seat.json').write_text(json.dumps(measured,indent=2)+'\n')
+    for side in 'wb':
+        # A vertical ray through the rook's parapet must reach the optic below.
+        center=first_surface(pieces[side+'_rook'],(0,0,1.5),(0,0,-1))
+        assert center is not None and .60 < center.z < .64, 'The turret bore is capped or misses its optic'
+        compass=pieces[side+'_bishop']
+        for x in (-.0924,.0924):
+            solid=[first_surface(compass,(x+delta,-.6,.5355),(0,1,0)) is not None
+                   for delta in (-.023,0,.023)]
+            assert solid==[True,False,True], 'The divider slot must be open between two solid walls'
 
 def aim(o,target):
     o.rotation_euler=(Vector(target)-o.location).to_track_quat('-Z','Y').to_euler()
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.samples=8 if args.quick else 32
 scene.cycles.use_denoising=True
-scene.world=bpy.data.worlds.new('Rose porcelain atelier');scene.world.use_nodes=True
+scene.world=bpy.data.worlds.new('Blue-grey instrument studio');scene.world.use_nodes=True
 scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.22,.26,.32,1)
 scene.world.node_tree.nodes['Background'].inputs[1].default_value=.48
 def softbox(name,location,size,height,energy,colour):
@@ -68,7 +88,7 @@ softbox('Upright reflecting strip',(-2.2,-4,.79),1.25,4.2,128,(.92,.96,1))
 softbox('Rim card',(-.4,2.4,4.1),3.8,1.1,320,(1,.87,.75))
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.0005))
 floor=bpy.context.object;floor.name='Warm photographic sweep'
-mat=bpy.data.materials.new('Dusty rose ground');mat.use_nodes=True
+mat=bpy.data.materials.new('Slate photographic ground');mat.use_nodes=True
 mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.13,.16,.205,1)
 mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.32;floor.data.materials.append(mat)
 # A painted studio cyclorama prevents a black horizon at the four-degree
@@ -90,22 +110,22 @@ if args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)
+    # The span of the orthographic frame is in board squares for both armies.
+    # A single viewing angle keeps the turret bore, compass opening and sight
+    # visible. The pawn and bishop were measured together on the game board.
+    frame_width={'pawn':1.13,'rook':1.23,'knight':1.28,'queen':1.28,'bishop':1.32,'king':1.45}
+    pitch=18
+    a=math.radians(pitch)
     for name,obj in pieces.items():
-        if name.split('_')[1] not in args.roles:continue
+        role=name.split('_')[1]
+        if role not in args.roles:continue
         visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
         vertices = bounds(obj)
         horizontal = [v.x for v in vertices]
         vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        photograph(name.replace('_','-')+'.webp', frame_width[role], pitch, height, True, center_x)
         visible(obj,False)
 elif args.detail:
     scene.render.resolution_x=850 if args.quick else 1400
