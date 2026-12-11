@@ -81,6 +81,18 @@ describe('FMS', () => {
     expect(checked(s.position)).toBe(true)
     expect(play(s, 'g6e5').history.at(-1)?.blocked).toEqual([sq('f5')])
   })
+  it('restores a resignation by either player and a negotiated draw after reconnect', () => {
+    for (const profile of ['standard','sponsor'] as const) {
+      const match = play(create(undefined,{profile}), 'e2e4 e7e5 d2d4 e5d4')
+      for (const side of ['white','black'] as const) {
+        const ended = apply(match, {kind:'resign'}, side)
+        expect(valid(JSON.parse(JSON.stringify(ended)))).toBe(true)
+        expect(valid({...ended, end:{...ended.end, reason:'mate'}})).toBe(false)
+      }
+      const offer = apply(match, {kind:'offer-draw'}, 'black')
+      expect(valid(apply(offer, {kind:'accept-draw'}, 'white'))).toBe(true)
+    }
+  })
   it('checks replay, untrusted moves, turn and repetition identity', () => {
     const s = play(create(), 'd2d3 d7d6 c1f4 c8f5 e2e4')
     expect(valid(JSON.parse(JSON.stringify(s)))).toBe(true)

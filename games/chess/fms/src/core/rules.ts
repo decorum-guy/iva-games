@@ -260,7 +260,7 @@ export function valid(input: unknown): input is State {
   replay.drawOffer = input.drawOffer as Side | null
   if (!replay.end && !replay.drawOffer && record(input.end)) {
     const winner = input.end.winner
-    if (winner === 'white' || winner === 'black') replay.end = { reason: 'resign', winner }
+    if (winner === 'white' || winner === 'black') replay = apply(replay, { kind: 'resign' }, opposite(winner))
     else if (winner === null) replay.end = { reason: 'agreement', winner: null }
   }
   return (Object.keys(replay) as (keyof State)[]).every(k => JSON.stringify(replay[k]) === JSON.stringify(input[k]))
