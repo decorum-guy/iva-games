@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -250,4 +251,34 @@ test('keeps the active game and keyboard moves when WebGL is lost', async ({ pag
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
   await move(page, 'e7', 'e5')
   await ply(page, 2)
+})
+
+test('uses the last touch position when Safari reports a zero-coordinate release', async ({ page }) => {
+  const probe = readFileSync(new URL('../../../../packages/chess-table/camera-probe.mjs', import.meta.url), 'utf8')
+  await page.addInitScript({ content: probe.replace('export function ', 'function ') + '\ninstallCameraProbe(true)' })
+  await page.goto(game)
+  await hotseat(page)
+  await btn(page, 'Развернуть доску').click()
+  await page.waitForFunction(() => {
+    const probe = (window as Window & { chessProbe?: unknown }).chessProbe as { history: { rawYaw: number }[] } | undefined
+    const yaw = probe?.history.at(-1)?.rawYaw
+    return yaw !== undefined && Math.abs(Math.abs(yaw) - 172) < 1
+  })
+
+  for (const [at, height] of [['e2', .24], ['e4', .04]] as const) {
+    await page.evaluate(async ({ at, height }) => {
+      const probe = (window as Window & { chessProbe?: unknown }).chessProbe as {
+        canvas: HTMLCanvasElement
+        project(x: number, y: number, z: number): [number, number]
+      }
+      const [clientX, clientY] = probe.project(at.charCodeAt(0) - 100.5, height, 4.5 - Number(at[1]))
+      const touch = { pointerId: 7, pointerType: 'touch', bubbles: true, isPrimary: true }
+      probe.canvas.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX, clientY }))
+      probe.canvas.dispatchEvent(new PointerEvent('pointerup', { ...touch, clientX: 0, clientY: 0 }))
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    }, { at, height })
+  }
+  await ply(page, 1)
+  await flat(page)
+  await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
 })

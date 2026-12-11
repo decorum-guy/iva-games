@@ -387,7 +387,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const monitor = window.setInterval(() => { if (!document.hidden && display !== devicePixelRatio) draw() }, 600)
     const ray = new T.Raycaster(), cursor = new T.Vector2()
     const modelBounds = new Map<number, T.Box3>(), bounds = new T.Box3()
-    function squareAt(event: PointerEvent, inspect: boolean) {
+    function squareAt(event: Pick<PointerEvent, 'clientX' | 'clientY'>, inspect: boolean) {
       const box = canvas.getBoundingClientRect()
       cursor.set(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height)
       ray.setFromCamera(cursor, camera)
@@ -416,8 +416,19 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       return square
     }
+    const touchPoints = new Map<number, { clientX: number; clientY: number }>()
+    function trackTouch(event: PointerEvent) {
+      if (event.pointerType === 'touch') touchPoints.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY })
+    }
+    function forgetTouch(event: PointerEvent) {
+      touchPoints.delete(event.pointerId)
+    }
     function pick(event: PointerEvent) {
-      const square = squareAt(event, false)
+      const previous = touchPoints.get(event.pointerId)
+      forgetTouch(event)
+      // Safari can send a touch release at (0, 0) even when the finger is on the board.
+      const point = previous && event.clientX === 0 && event.clientY === 0 ? previous : event
+      const square = squareAt(point, false)
       if (square !== undefined) live.current.onPick(square)
     }
     let hoverFrame = 0, latest: PointerEvent | undefined
@@ -437,6 +448,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (event.pointerType === 'touch') live.current.onInspect?.(squareAt(event, true), true)
     }
     const onLost = (event: Event) => { event.preventDefault(); live.current.onFail() }
+    canvas.addEventListener('pointerdown', trackTouch)
+    canvas.addEventListener('pointermove', trackTouch)
+    canvas.addEventListener('pointercancel', forgetTouch)
     canvas.addEventListener('pointerup', pick)
     if (canInspect) {
       canvas.addEventListener('pointermove', hover)
@@ -448,6 +462,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     return () => {
       orbit.dispose()
       disposed = true; cancelAnimationFrame(animation); window.clearInterval(monitor); observer.disconnect()
+      canvas.removeEventListener('pointerdown', trackTouch)
+      canvas.removeEventListener('pointermove', trackTouch)
+      canvas.removeEventListener('pointercancel', forgetTouch)
       canvas.removeEventListener('pointerup', pick); canvas.removeEventListener('webglcontextlost', onLost)
       stopHover()
       canvas.removeEventListener('pointermove', hover)
