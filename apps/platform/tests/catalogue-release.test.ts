@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { gameRegistry } from '@iva-games/game-registry';
+import { gameRegistry, isListedGame } from '@iva-games/game-registry';
 
 interface Profile { rulesVersion: string; contentVersion: string }
 interface Entry extends Profile { gameId: string; status: string; collectionId: string; supportsBots: boolean; minPlayers: number; maxPlayers: number }
@@ -17,12 +17,18 @@ function catalogue(value: Entry[]) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it('checks the complete registry including the hotel and every chess entry', async () => {
+it('checks all public registrations including the hotel and every chess entry', async () => {
   catalogue(games());
   const checked = await release.checkLiveCatalogue('https://release.example');
-  expect(checked.games.map(game => game.gameId)).toEqual(gameRegistry.games.map(game => game.gameId));
+  expect(checked.games.map(game => game.gameId)).toEqual(gameRegistry.games.filter(game => isListedGame(game.gameId)).map(game => game.gameId));
   expect(checked.games.some(game => game.gameId === 'grand-hotel')).toBe(true);
   expect(checked.games.some(game => game.gameId === 'knock-first')).toBe(true);
+  expect(checked.games.some(game => game.gameId === 'platform-lab')).toBe(false);
+});
+
+it('rejects a public catalogue that exposes the hidden practice table', async () => {
+  catalogue([...games(), { ...games()[0], gameId: 'platform-lab' }]);
+  await expect(release.checkLiveCatalogue('https://release.example')).rejects.toThrow('unregistered games');
 });
 
 it.each(['shift', 'grand-hotel', 'remorse'])('rejects a delivered catalogue that omits %s', async gameId => {

@@ -171,9 +171,6 @@ jobs:
       cancel-in-progress: false
     env:
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
-      VPS_HOST: ${{ vars.IVA_SSH_HOST }}
-      VPS_PORT: ${{ vars.IVA_SSH_PORT }}
-      VPS_HOST_KEY: ${{ vars.IVA_SSH_HOST_KEY }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -183,13 +180,16 @@ jobs:
         id: promote
         env:
           DEPLOY_KEY: ${{ secrets.IVA_DEPLOY_SSH_KEY }}
+          VPS_HOST: ${{ secrets.IVA_SSH_HOST }}
+          VPS_PORT: ${{ secrets.IVA_SSH_PORT }}
+          VPS_HOST_KEY: ${{ secrets.IVA_SSH_HOST_KEY }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           umask 077
           config="$(mktemp -d)"
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf -- "$config"' EXIT
-          test -n "$DEPLOY_KEY" && test -n "$VPS_HOST_KEY"
+          test -n "$DEPLOY_KEY" && test -n "$VPS_HOST" && test -n "$VPS_PORT" && test -n "$VPS_HOST_KEY"
           printf '%s\n' "$DEPLOY_KEY" > "$config/key"
           printf '%s\n' "$VPS_HOST_KEY" > "$config/known_hosts"
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"

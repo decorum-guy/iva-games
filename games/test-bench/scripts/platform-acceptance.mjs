@@ -197,7 +197,7 @@ let report;
 let failure;
 try {
   port = await availablePort(); origin = `http://127.0.0.1:${port}`; await start();
-  const catalogue = await checkLiveCatalogue(origin);
+  const catalogue = await checkLiveCatalogue(origin, { includeHidden: true });
   const servedAssets = await assets();
   const alice = new Client(), bob = new Client();
   const a = await alice.register('bench_alice'), b = await bob.register('bench_bob');
@@ -293,7 +293,7 @@ try {
   const replacementSnapshot = await replacement.snapshot(); await resumedA.closed(4001);
   assert.notEqual(replacementSnapshot.epoch, resumed.epoch); assert.equal(replacementSnapshot.lastAcceptedSeq, -1);
   assert.equal(replacementSnapshot.view.you.lane.resets, 1);
-  await checkLiveCatalogue(origin);
+  await checkLiveCatalogue(origin, { includeHidden: true });
   await stop();
   const db = new Database(runtimeDatabase, { readonly: true, fileMustExist: true });
   try {
