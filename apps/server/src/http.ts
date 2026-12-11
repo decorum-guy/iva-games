@@ -25,6 +25,12 @@ import type { VariantId } from './variants/types'
 const MAX_BODY = 16_384
 const COOKIE = 'remorse_guest'
 
+// GLTFLoader decodes the images embedded in a local GLB through browser-created
+// blob URLs. It fetches them for ImageBitmap or hands them to an image element.
+const CHESS_CONTENT_SECURITY_POLICY = GAME_CONTENT_SECURITY_POLICY
+  .replace("img-src 'self' data:", "img-src 'self' data: blob:")
+  .replace("connect-src 'self'", "connect-src 'self' blob:")
+
 export interface OnlineServerOptions extends RoomOptions {
   databasePath: string
   staticDir?: string
@@ -144,7 +150,7 @@ export function createOnlineServer(options: OnlineServerOptions) {
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     response.setHeader('X-Frame-Options', 'DENY')
-    response.setHeader('Content-Security-Policy', GAME_CONTENT_SECURITY_POLICY)
+    response.setHeader('Content-Security-Policy', CHESS_CONTENT_SECURITY_POLICY)
     try {
       if (closing) throw new OnlineError('serverError', 503)
       const { requestUrl, pathname, decoded } = requestPath(request)

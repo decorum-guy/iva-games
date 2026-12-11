@@ -6,7 +6,8 @@ test.use({ viewport: { width: 1280, height: 900 }, launchOptions: {
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 } });
 
-const games = ['remorse', 'overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal'] as const;
+const games = ['remorse', 'overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal',
+  'echo', 'veil', 'borrowed-strike'] as const;
 interface PolicyViolation {
   directive: string;
   blockedURI: string;
@@ -57,7 +58,12 @@ for (const game of games) test(`${game}: production policy permits real 3D modul
   expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'");
   expect(response?.headers()['content-security-policy']?.split(';').map(value => value.trim())).toContain("font-src 'self' data:");
   expect(response?.headers()['cache-control']).toBe('no-cache');
-  if (game === 'remorse') await page.getByTestId('mode-learn').click();
+  if (game === 'echo' || game === 'veil' || game === 'borrowed-strike') {
+    await expect(page.locator('[data-sculptures="12"] canvas')).toBeVisible({ timeout: 30_000 });
+  } else if (game === 'remorse') {
+    await page.getByTestId('mode-learn').click();
+    await page.getByTestId('tutorial-start').click();
+  }
   else if (game === 'colossus') await page.getByTestId('start-game').click();
   else {
     if (game === 'wildcard' || game === 'chorus') await page.getByRole('button', { name: 'New game', exact: true }).click();
