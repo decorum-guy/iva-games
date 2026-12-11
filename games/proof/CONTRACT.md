@@ -1,0 +1,11 @@
+# Пробный оттиск / Proof of Life
+
+An original single-player story RPG for touch, mouse and keyboard in the portal's Other Games collection. Start from /games → Пробный оттиск → Играть. The player takes the role of Ruta, a compositor who printed the premature closure of a flooded harbour. A courier brings his sister's inked thumbprint. The last postal launch is about to leave. Ruta must print a correction that gives its pilot somewhere to land. Lev comes back to the press for the second and third forms.
+
+Three encounters on a five-by-five type bed. Move Ruta's brass rook tool in straight lines or Lev's steel knight tool in an L. Landing on a black censor block lifts it from the form before it can strike. Striped squares forecast the next ink strike. Survive within the remaining impressions and carry evidence to the press handle. The first impression recovers Ada's mark. The second selects a bridge or blotting pad and a landing, with a different mechanical advantage for each. Both operators have to man the handle and treadle. A travelling ink roller joins the last form. The last lets the player use the harbour seal, or set both witnesses' names. The printed edition remembers the route, authority and signatories. Its physical delivery and the boat's reply end the campaign.
+
+One responsible game author. Independent proposals explored a flooded dispatch station, a theatre duet and a printing house. The theatre offered the deepest single movement rule, the station a strong audio hook. The printing house makes every surviving letter part of the closing image and supports a whole world inside one set.
+
+Comparisons: Into the Breach for the order and readability of enemy intentions; Papers, Please for pulling an object through a consequential workplace action; Pentiment for text and image sharing the material of the setting. Georgi's Portraits of Light and Stillness pairs a fixed text column with a generous portrait. Mark Vassilevskiy's grid reveal introduces objects without moving the reading origin. Use these composition principles for the title and page peel. All shipped artwork is made for this game.
+
+Release requires personal and independent final-SHA browser runs, mix review, CI, deployment receipt and public catalogue → real fight → reload verification. The local timebox began 1 December at 20:34 Moscow and ends 2 December at 10:34.
