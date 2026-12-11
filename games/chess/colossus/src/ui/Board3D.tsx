@@ -1,5 +1,6 @@
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
@@ -440,6 +441,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
 
 export function Board3D(p: BoardProps) {
   const [lost, setLost] = useState(false), [focus, setFocus] = useState(4);
+  const [density, setDensity] = useState(1);
   const keyboard = useRef<HTMLDivElement>(null);
   const [htmlPortal, setHtmlPortal] = useState<RefObject<HTMLElement> | null>(null);
   const attachHtmlPortal = useCallback((element: HTMLDivElement | null) => {
@@ -451,8 +453,8 @@ export function Board3D(p: BoardProps) {
   if (lost) return <><div className="board-scene-fallback-note" role="status">{copy[p.lang].fallback3d}</div><Board2D {...p}/></>;
   return <div className="board-scene" data-testid="board-3d">
     <div ref={attachHtmlPortal} className="scene-html-layer" data-testid="board-3d-labels" aria-hidden="true"/>
-    {htmlPortal && <Canvas orthographic shadows resize={{ debounce: 0 }} dpr={[1, 1.5]} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
-      <ContextWatch onLost={onLost}/><Scene {...p} htmlPortal={htmlPortal}/>
+    {htmlPortal && <Canvas orthographic shadows resize={{ debounce: 0 }} dpr={density} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
+      <BoardSampling onDensity={setDensity} supersample={false}/><ContextWatch onLost={onLost}/><Scene {...p} htmlPortal={htmlPortal}/>
     </Canvas>}
     <div ref={keyboard} className="sr-only scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>
       {Array.from({ length: 8 }, (_, row) => <div key={row} role="row">{Array.from({ length: 8 }, (_, file) => {

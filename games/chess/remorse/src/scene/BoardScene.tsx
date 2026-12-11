@@ -1,5 +1,6 @@
 import { cameraPitch, cameraYaw } from '@iva-games/chess-table/camera-geometry'
 import { useChessCameraHeight, useChessCameraSide } from '@iva-games/chess-table/camera'
+import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import {
   Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react'
@@ -373,16 +374,18 @@ interface PointerOrigin {
 
 export default function BoardScene({
   pieces, marks = emptyMarks, events = emptyEvents, flipped = false,
-  quality, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
+  quality, limitDensity, reducedMotion = false, followSystemMotion = true, motionKey, cameraResetKey,
   focus, royal, promotion, onSquare, onDragSquare, onFailure, onReady: onLoaded, loadingLabel,
 }: BoardSceneProps) {
   const reduced = useReducedMotion(reducedMotion, followSystemMotion)
   const pointer = useRef<PointerOrigin>(null)
   const scene = useRef<RootState>(null)
   const [ready, setReady] = useState(false)
+  const [density, setDensity] = useState(1)
   const [compact, setCompact] = useState(() => window.innerWidth < 650)
   const [dragTarget, setDragTarget] = useState<string | null>(null)
   const low = quality ? quality === 'low' : compact
+  const limitedDensity = limitDensity ?? low
   const board = useRef<HTMLDivElement>(null)
   const legal = new Set(marks.filter(mark => ['move', 'capture', 'friendly'].includes(mark.kind)).map(mark => mark.square))
   const picking = useMemo(() => ({
@@ -486,12 +489,13 @@ export default function BoardScene({
         <Canvas
           style={{ position: 'absolute', inset: `${(1 - CAMERA_OVERSCAN) * 50}%`,
             width: `${CAMERA_OVERSCAN * 100}%`, height: `${CAMERA_OVERSCAN * 100}%`, pointerEvents: 'none' }}
-          frameloop="demand" dpr={low ? [1, 1.5] : [1, 1.75]}
+          frameloop="demand" dpr={limitedDensity ? [1, 1.5] : density}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           camera={{ near: .18, far: 60, position: [1, 15, 10], fov: 35 }}
           shadows={low ? false : 'percentage'}
           onCreated={state => { scene.current = state; state.gl.toneMappingExposure = .97 }}
         >
+          {!limitedDensity && <BoardSampling onDensity={setDensity} supersample={false} />}
           <Viewpoint key={cameraResetKey} flipped={flipped} reduced={reduced} focus={activeFocus} royal={royal} promotion={promotion} onOrbit={onOrbit} />
           <ContextLifecycle onFailure={onFailure} />
           <Lighting low={low} royal={royal} />

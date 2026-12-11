@@ -20,6 +20,14 @@ async function readyCanvas(page: Page) {
   return surface(page).locator('canvas')
 }
 
+function expectNativeDensity(canvas: Locator) {
+  return expect.poll(() => canvas.evaluate(element => {
+    const { width, height } = element.getBoundingClientRect()
+    const gl = (element as HTMLCanvasElement).getContext('webgl2')
+    return gl ? Math.min(gl.drawingBufferWidth / width, gl.drawingBufferHeight / height) / devicePixelRatio : 0
+  })).toBeGreaterThan(.98)
+}
+
 async function setHotseatCamera(page: Page) {
   await page.getByTestId('settings').click()
   const settings = page.getByRole('dialog')
@@ -74,6 +82,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   await startHotseat(page)
   await setHotseatCamera(page)
   await expect(canvas).toBeVisible()
+  await expectNativeDensity(canvas)
   const game = page.getByTestId('playfield')
   const id = (await game.getAttribute('data-game-id'))!
   expect(id).not.toBe('preview')
@@ -102,6 +111,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   }
   await expect(game).toHaveAttribute('data-revision', '1')
   await expect(game).toHaveAttribute('data-active-side', 'black')
+  await expectNativeDensity(canvas)
   await expect(game).toHaveAttribute('data-animating', 'false')
   await page.getByTestId('flip').click()
 

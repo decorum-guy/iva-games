@@ -493,7 +493,7 @@ export function App() {
           captures={captures} advantage={farSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <Board t={t} state={boardPosition} marks={marks} events={boardEvents} flipped={reversed}
-          flat={flat} reducedMotion={reduced} low={low}
+          flat={flat} reducedMotion={reduced} low={low} limitDensity={settings.quality === 'low'}
           canMove={canInput}
           focus={tutorialFocus}
           royal={royal ?? undefined}

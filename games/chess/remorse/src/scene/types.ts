@@ -34,6 +34,7 @@ export interface BoardSceneProps {
   events?: readonly GameEvent[]
   flipped?: boolean
   quality?: 'high' | 'low'
+  limitDensity?: boolean
   reducedMotion?: boolean
   followSystemMotion?: boolean
   motionKey?: string
