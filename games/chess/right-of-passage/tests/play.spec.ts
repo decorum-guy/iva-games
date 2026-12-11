@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { Pawn } from '@chess-2/engine-sdk/geometry'
-import { Envoy, create, positionFrom } from '../src/core/rules'
+import { Pawn, Rook } from '@chess-2/engine-sdk/geometry'
+import { Envoy, create, currentMatchRules, positionFrom } from '../src/core/rules'
 
 const game = '/diplomat/'
 const cell = (page: Page, at: string) => page.locator('.ct-cell[data-square="' + at + '"]')
@@ -43,7 +43,7 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   const intro = page.getByRole('dialog')
   await expect(intro.getByRole('heading')).toHaveText('О чем игра')
   await expect(intro.getByText('Это гонка двух послов.', { exact: false })).toBeVisible()
-  await expect(intro.getByText('Ферзей и шаха нет.', { exact: false })).toBeVisible()
+  await expect(intro.getByText('Дипломатический иммунитет защищает посла от взятия.', { exact: false })).toBeVisible()
   await intro.getByRole('button', { name: 'Назад' }).click()
   await expect(btn(page, 'Обучение')).toBeFocused()
   await btn(page, 'Обучение').click()
@@ -94,6 +94,16 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await move(page, 'c7', 'd7')
   await btn(page, 'Показать ответ чёрных').click()
   await expect(page.getByText('Посол удержал запасной выход', { exact: false })).toBeVisible()
+  await btn(page, 'Следующее упражнение').click()
+  await cell(page, 'g7').click()
+  await btn(page, 'Депортация · 5 пропусков').click()
+  await expect(cell(page, 'g8')).toHaveAccessibleName(/Депортация. Расход 5/)
+  await expect(cell(page, 'g8').locator('.ct-capture')).toBeVisible()
+  await cell(page, 'g8').click()
+  await passes(page, 'white', 0)
+  await expect(cell(page, 'g8')).toHaveAccessibleName(/Белые · Посол/)
+  await btn(page, 'Показать ответ чёрных').click()
+  await expect(page.getByText('Депортация сняла охрану за один ход.', { exact: false })).toBeVisible()
   await btn(page, 'Завершить обучение').click()
   await hotseat(page)
   await expect(page.getByRole('heading', { name: 'Заменить текущую партию?' })).toBeVisible()
@@ -105,7 +115,7 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await ply(page, 2)
 })
 
-test('teaches all six exercises in English on a short touch screen with a flipped board', async ({ browser, baseURL }) => {
+test('teaches all seven exercises in English on a short touch screen with a flipped board', async ({ browser, baseURL }) => {
   const { userAgent, deviceScaleFactor } = devices['iPhone SE']
   const context = await browser.newContext({
     userAgent, deviceScaleFactor, hasTouch: true, isMobile: true, baseURL, viewport: { width: 375, height: 590 },
@@ -117,6 +127,7 @@ test('teaches all six exercises in English on a short touch screen with a flippe
     await flat(page)
     await btn(page, 'Tutorial').tap()
     await expect(page.getByRole('dialog').getByText('Two envoys race', { exact: false })).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('Diplomatic immunity protects each envoy', { exact: false })).toBeVisible()
     await btn(page, 'Start the first exercise').tap()
     await btn(page, 'Flip board').tap()
     await expect(btn(page, 'Flip board')).toHaveAttribute('aria-pressed', 'true')
@@ -124,8 +135,11 @@ test('teaches all six exercises in English on a short touch screen with a flippe
     await btn(page, 'Show Black’s reply').tap()
     await expect(page.getByText('The rook on h8 now controls g8.', { exact: false })).toBeVisible()
     await btn(page, 'Next exercise').tap()
-    await move(page, 'a3', 'a1', true)
-    await expect(page.getByText('The rook on a1 attacks b1.', { exact: false })).toBeVisible()
+    await move(page, 'a3', 'a4', true)
+    await expect(page.getByText('Black wins if the rook leaves b1 safe.', { exact: false })).toBeVisible()
+    await cell(page, 'b3').tap()
+    await expect(cell(page, 'b3')).toHaveAccessibleName(/White · Rook/)
+    await expect(page.getByText('The rook now attacks b1.', { exact: false })).toBeVisible()
     await btn(page, 'Next exercise').tap()
     await move(page, 'e4', 'e2', true)
     await expect(page.getByText('both sides gained one.', { exact: false })).toBeVisible()
@@ -146,6 +160,14 @@ test('teaches all six exercises in English on a short touch screen with a flippe
     await move(page, 'c7', 'd7', true)
     await btn(page, 'Show Black’s reply').tap()
     await expect(page.getByText('The envoy held the reserve exit', { exact: false })).toBeVisible()
+    await btn(page, 'Next exercise').tap()
+    await cell(page, 'g7').tap()
+    await btn(page, 'Deportation · 5 passes').tap()
+    await expect(cell(page, 'g8').locator('.ct-capture')).toBeVisible()
+    await cell(page, 'g8').tap()
+    await passes(page, 'white', 0)
+    await btn(page, 'Show Black’s reply').tap()
+    await expect(page.getByText('Your envoy held the exit and won.', { exact: false })).toBeVisible()
     await btn(page, 'Finish tutorial').tap()
     await expect(btn(page, 'Tutorial')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
@@ -225,6 +247,8 @@ test('plays a full hotseat game to an exit, then resets on rematch', async ({ pa
   await page.goto(game)
   await flat(page)
   await hotseat(page)
+  await expect(cell(page, 'd1')).toHaveAccessibleName(/Белые · Ферзь/)
+  await expect(cell(page, 'd8')).toHaveAccessibleName(/Чёрные · Ферзь/)
   const turns = [
     ['e2', 'e4'], ['h7', 'h6'], ['e1', 'e2'], ['h8', 'h7'], ['e2', 'f3'], ['g8', 'f6'],
     ['f3', 'g4'], ['f6', 'e4'], ['g4', 'g5'], ['a7', 'a6'], ['g5', 'g6'], ['a6', 'a5'], ['g6', 'g8'],
@@ -255,6 +279,44 @@ test('starts a normal engine game and makes a reply in the background worker', a
   await btn(page, 'Продолжить').click()
   await ply(page, 2)
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
+})
+
+test('spends five passes only on the confirmed deportation during a saved game', async ({ page }) => {
+  const state = create(positionFrom({ g7: Envoy, g8: -Rook, f7: -Envoy, a7: -Pawn }), {
+    rules: currentMatchRules, ply: 80, passes: { white: 5, black: 5 },
+  })
+  await page.addInitScript(saved => {
+    const key = 'iva-table.right-of-passage.local'
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved))
+  }, { mode: 'hotseat', state, side: 'white', level: 4, seed: 1 })
+  await page.goto(game)
+  await flat(page)
+  await btn(page, 'Продолжить').click()
+  await move(page, 'g7', 'g8')
+  await ply(page, 80)
+  await cell(page, 'g7').click()
+  const deport = btn(page, 'Депортация · 5 пропусков')
+  await deport.click()
+  await expect(cell(page, 'f7')).toHaveAccessibleName(/Посол · дипломатический иммунитет/)
+  await expect(cell(page, 'f7').locator('.ct-capture')).toHaveCount(0)
+  await cell(page, 'f7').click()
+  await expect(page.getByRole('status').filter({ hasText: 'Дипломатический иммунитет защищает чужого посла' })).toBeVisible()
+  await passes(page, 'white', 5)
+  await cell(page, 'g7').click()
+  await deport.click()
+  await deport.click()
+  await expect(cell(page, 'g8').locator('.ct-capture')).toHaveCount(0)
+  await passes(page, 'white', 5)
+  await deport.click()
+  await cell(page, 'g8').click()
+  await ply(page, 81)
+  await passes(page, 'white', 0)
+  await page.reload()
+  await btn(page, 'Продолжить').click()
+  await ply(page, 81)
+  await expect(cell(page, 'g8')).toHaveAccessibleName(/Белые · Посол/)
+  await move(page, 'a7', 'a6')
+  await expect(page.getByRole('heading', { name: 'Белые выиграли' })).toBeVisible()
 })
 
 for (const [profile, label] of [['permit', 'Допуск за два пропуска'], ['reserve', 'Запасной выход']] as const) {
@@ -331,13 +393,19 @@ test('keeps the active game and keyboard moves when WebGL is lost', async ({ pag
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
   await expect.poll(() => page.locator('.ct-cell img').evaluateAll(nodes =>
     nodes.every(node => node instanceof HTMLImageElement && node.naturalWidth === 640 &&
-      node.naturalHeight === 640 && node.currentSrc.includes('/sculpted-v1/')) && nodes.length)).toBe(30)
+      node.naturalHeight === 640 && node.currentSrc.includes('/sculpted-v1/')) && nodes.length)).toBe(32)
+  await expect(cell(page, 'e1').locator('img')).toHaveAttribute('src', /\/w-king-rear\.webp/)
+  await expect(cell(page, 'e8').locator('img')).toHaveAttribute('src', /\/b-king\.webp/)
+  await btn(page, 'Развернуть доску').click()
+  await expect(cell(page, 'e1').locator('img')).toHaveAttribute('src', /\/w-king\.webp/)
+  await expect(cell(page, 'e8').locator('img')).toHaveAttribute('src', /\/b-king-rear\.webp/)
   await move(page, 'e7', 'e5')
   await ply(page, 2)
 })
 
-test('uses the game sculptures for pawn promotion for both armies', async ({ page }) => {
-  const state = create(positionFrom({ e1: Envoy, e8: -Envoy, a7: Pawn, h2: -Pawn }))
+for (const queens of [false, true]) test('uses the pinned pawn promotion sculptures for both armies, queens ' + queens, async ({ page }) => {
+  const state = create(positionFrom({ e1: Envoy, e8: -Envoy, a7: Pawn, h2: -Pawn }),
+    queens ? { rules: currentMatchRules } : {})
   await page.addInitScript(saved => {
     localStorage.setItem('iva-table.right-of-passage.local', JSON.stringify(saved))
   }, { mode: 'hotseat', state, side: 'white', level: 4, seed: 1 })
@@ -352,10 +420,12 @@ test('uses the game sculptures for pawn promotion for both armies', async ({ pag
     await expect.poll(() => options.locator('img').evaluateAll(nodes =>
       nodes.filter(node => node instanceof HTMLImageElement && node.naturalWidth === 640)
         .map(node => new URL((node as HTMLImageElement).currentSrc).pathname.split('/').slice(-2).join('/')).sort(),
-    )).toEqual(['bishop', 'knight', 'rook'].map(kind => 'sculpted-v1/' + side + '-' + kind + '.webp'))
-    await options.getByRole('button', { name: 'Ладья' }).click()
+    )).toEqual((queens ? ['bishop', 'knight', 'queen', 'rook'] : ['bishop', 'knight', 'rook'])
+      .map(kind => 'sculpted-v1/' + side + '-' + kind + '.webp'))
+    const piece = queens ? 'Ферзь' : 'Ладья'
+    await options.getByRole('button', { name: piece }).click()
     await ply(page, moveNumber)
-    await expect(cell(page, to)).toHaveAccessibleName(new RegExp(color + ' · Ладья'))
+    await expect(cell(page, to)).toHaveAccessibleName(new RegExp(color + ' · ' + piece))
   }
 })
 

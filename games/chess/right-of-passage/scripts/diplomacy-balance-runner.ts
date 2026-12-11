@@ -24,10 +24,24 @@ const rulesets = {
   both: { queens: true, deportationAfter: 40 },
 } as const satisfies Record<string, MatchRules>
 
+const confirmation = process.env.DIPLOMAT_STUDY === 'confirm'
+const freshOpenings = [
+  { id: 'flank', prefix: 'b2b4 g7g5' },
+  { id: 'two-fianchettos', prefix: 'g2g3 b7b6 f1g2 c8b7' },
+  { id: 'c-pawns', prefix: 'c2c4 c7c5 g1f3 b8c6' },
+  { id: 'knights-and-pawns', prefix: 'g1f3 b8c6 d2d4 d7d5' },
+  { id: 'opposite-routes', prefix: 'e2e4 d7d5 e1e2 e8d7 e2f3 d7c6' },
+  { id: 'both-envoys-centre', prefix: 'e2e3 e7e6 e1e2 e8e7 e2d3 e7d6' },
+  { id: 'open-c-files', prefix: 'c2c3 c7c6 d2d4 d7d5' },
+  { id: 'advance-and-block', prefix: 'e2e4 e7e5 e1e2 f8c5' },
+]
 export const plan = {
-  series: Object.fromEntries(Object.entries(rulesets).flatMap(([variant, rules]) =>
-    [384, 960].map(nodes => [variant + '-' + nodes, { pairs: 16, nodes, rules }]))),
-  seed: 522027, limit: 400, maxDepth: 5, openings, policies,
+  series: Object.fromEntries(Object.entries(rulesets)
+    .filter(([, rules]) => !confirmation || rules.deportationAfter !== null)
+    .flatMap(([variant, rules]) => (confirmation ? [1536] : [384, 960]).map(nodes =>
+      [variant + '-' + nodes, { pairs: confirmation ? 24 : 16, nodes, rules }]))),
+  seed: confirmation ? 810871 : 522027, limit: 400, maxDepth: 5,
+  openings: confirmation ? freshOpenings : openings, policies,
 }
 
 function step(from: string, to: string): PassageMove { return { from: square(from), to: square(to) } }
@@ -43,8 +57,8 @@ function commit(state: State, move: PassageMove) {
 }
 
 export function describeStart(series: string, pair: number) {
-  const opening = openings[pair % openings.length]
-  const strategies = policies[(pair + Math.floor(pair / openings.length)) % policies.length]
+  const opening = plan.openings[pair % plan.openings.length]
+  const strategies = policies[(pair + Math.floor(pair / plan.openings.length)) % policies.length]
   return { ...opening, series, pair, strategies, ...plan.series[series] }
 }
 

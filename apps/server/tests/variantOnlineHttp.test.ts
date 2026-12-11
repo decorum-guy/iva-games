@@ -13,6 +13,8 @@ import type { GameState as WildcardState, PlayerView } from '@chess-2/wildcard/c
 import type { State as ChorusState } from '@chess-2/chorus/core';
 import type { State as DoublesState } from '@chess-2/doubles/core';
 import type { State as ChimeraState } from '@chess-2/chimera/core';
+import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry';
+import { Envoy, create as createPassage, currentMatchRules, positionFrom } from '@chess-2/right-of-passage/core';
 
 type Snapshot = VariantSnapshot & { token?: string; ack?: { commandId: string; revision: number }; error?: string };
 let app: ReturnType<typeof createOnlineServer>, directory: string, origin: string, now: number;
@@ -127,7 +129,8 @@ describe('variant security and lifecycle', () => {
     const response = await request(game, '/rooms', input, white);
     expect(response.status).toBe(201);
     const created = await response.json() as Snapshot, id = created.roomId;
-    expect(created.state).toMatchObject({ version: 'right-of-passage@2', variant: { profile: 'permit', pending: null } });
+    expect(created.state).toMatchObject({ version: 'right-of-passage@3', rules: currentMatchRules,
+      variant: { profile: 'permit', pending: null } });
     expect(await (await request(game, '/rooms', input, white)).json()).toEqual(created);
     expect((await request(game, '/rooms', { ...input, profile: 'reserve' }, white)).status).toBe(409);
     expect((await request(game, '/rooms/' + id + '/join', { name: 'Bob', profile: 'reserve' })).status).toBe(400);
@@ -146,6 +149,48 @@ describe('variant security and lifecycle', () => {
     const rematch = await send(game, id, black, { kind: 'rematch' });
     expect(rematch.response.status).toBe(200);
     expect(rematch.data.state).toEqual(created.state);
+  });
+
+  it('resumes saved Diplomat v2 rooms and starts their rematch under the same rules', async () => {
+    const game = 'right-of-passage';
+    const room = await pair(game);
+    const store = app.variants.services.get(game)!.store;
+    const saved = store.load(room.id)!;
+    const legacy = createPassage(undefined, { profile: 'reserve' });
+    store.save({ ...saved, state: legacy });
+    await app.close(); await boot();
+    const restored = await snapshot(game, room.id, room.white);
+    expect(restored.state).toEqual(legacy);
+    expect((await send(game, room.id, room.white, restored.legalActions[0])).response.status).toBe(200);
+    expect((await send(game, room.id, room.black, { kind: 'resign' })).response.status).toBe(200);
+    expect((await send(game, room.id, room.white, { kind: 'rematch' })).response.status).toBe(200);
+    expect((await send(game, room.id, room.black, { kind: 'rematch' })).data.state).toEqual(legacy);
+  });
+
+  it('rejects unpaid deportation, then commits the paid move once across a retry and restart', async () => {
+    const game = 'right-of-passage';
+    const room = await pair(game);
+    const store = app.variants.services.get(game)!.store;
+    const saved = store.load(room.id)!;
+    const position = positionFrom({ g7: Envoy, g8: -Rook, a8: -Envoy, a7: -Pawn });
+    const command = { kind: 'move', move: { from: square('g7'), to: square('g8'), deportation: true } };
+    const early = createPassage(position, { rules: currentMatchRules, ply: 78, passes: { white: 4, black: 4 } });
+    store.save({ ...saved, state: early });
+    expect((await send(game, room.id, room.white, command)).response.status).toBe(400);
+    expect(await snapshot(game, room.id, room.white)).toMatchObject({ revision: saved.revision, state: early });
+
+    const ready = createPassage(position, { rules: currentMatchRules, ply: 80, passes: { white: 5, black: 5 } });
+    store.save({ ...saved, state: ready });
+    const first = await send(game, room.id, room.white, command);
+    expect(first.response.status).toBe(200);
+    expect(first.data.state).toMatchObject({ passes: { white: 0, black: 5 }, ply: 81, end: null });
+    expect((await snapshot(game, room.id, room.black)).state).toEqual(first.data.state);
+    await app.close(); await boot();
+    const retry = await (await request(game, '/rooms/' + room.id + '/commands', first.envelope, room.white)).json() as Snapshot;
+    expect(retry.ack).toEqual(first.data.ack);
+    expect(retry.state).toEqual(first.data.state);
+    const reply = { kind: 'move', move: { from: square('a7'), to: square('a6') } };
+    expect((await send(game, room.id, room.black, reply)).data.state).toMatchObject({ end: { winner: 'white', reason: 'gate' } });
   });
 
   it('executes a simultaneous chorus and a fusion/split through the same authoritative HTTP path', async () => {

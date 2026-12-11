@@ -1,12 +1,12 @@
-import { Bishop, Knight, Pawn, Rook } from '@chess-2/engine-sdk/geometry'
+import { Bishop, Knight, Pawn, Queen, Rook } from '@chess-2/engine-sdk/geometry'
 import type { L10n } from '@iva-games/chess-table/controls'
 import { colorName } from '@iva-games/chess-table/controls'
-import { Envoy } from '../core/rules'
-import type { End, Profile } from '../core/rules'
+import { Envoy, FIRST_DEPORTATION_ROUND } from '../core/rules'
+import type { End, MatchRules, Profile } from '../core/rules'
 
 const names = {
   [Pawn]: ['Пешка', 'Pawn'], [Knight]: ['Конь', 'Knight'], [Bishop]: ['Слон', 'Bishop'],
-  [Rook]: ['Ладья', 'Rook'], [Envoy]: ['Посол', 'Envoy'],
+  [Rook]: ['Ладья', 'Rook'], [Queen]: ['Ферзь', 'Queen'], [Envoy]: ['Посол', 'Envoy'],
 } as const
 export function pieceName(piece: number, t: L10n) {
   const [ru, en] = names[Math.abs(piece) as keyof typeof names]
@@ -41,22 +41,35 @@ export function endText(end: End, t: L10n) {
     case 'resign': return colorName(end.winner === 'white' ? 'black' : 'white', t) + t(' сдались.', ' resigned.')
   }
 }
-export function RuleBook({ t }: { t: L10n }) {
+export function RuleBook({ t, rules }: { t: L10n; rules?: MatchRules }) {
+  const deportationAfter = rules?.deportationAfter
   return <div className="rp-rules">
     <h3>{t('Цель', 'Goal')}</h3>
     <p>{t('Проведите посла к выходу b8 или g8 за белых, b1 или g1 за чёрных. Если к началу вашего следующего хода посол остаётся там вне боя, вы выиграли. Соперник получает один ответ, чтобы взять выход под бой.',
       'Guide your envoy to b8 or g8 as White, or b1 or g1 as Black. You win if your envoy is still there outside enemy attack at the start of your next turn. Your opponent has one reply to cover the exit.')}</p>
+    <h3>{t('Дипломатический иммунитет', 'Diplomatic immunity')}</h3>
+    <p>{t('Послы заменяют королей на e1 и e8. Их нельзя взять или поставить им шах. Послы могут стоять рядом, заходить под бой и перекрывать линии обычных фигур. Обычный ход посла — на одну пустую соседнюю клетку. Рокировки и мата нет.',
+      'Envoys replace the kings on e1 and e8. They cannot be captured or put in check. They can stand next to each other, step into danger and block sliding pieces. A normal envoy move goes to any adjacent empty square. There is no castling or checkmate.')}</p>
     <h3>{t('Фигуры и взятия', 'Pieces and captures')}</h3>
-    <p>{t('Белые начинают. Послы стоят на e1 и e8, рядом пустые d1 и d8. Посол идёт на одну пустую клетку в любом направлении, никого не берёт и закрывает линии ладьям и слонам. Взять посла нельзя. Послы могут стоять рядом. Шаха, мата и рокировки нет.',
-      'White moves first. Envoys start on e1 and e8, with d1 and d8 empty. An envoy walks one square in any direction into an empty square, cannot take or be taken, and blocks rook and bishop lines. Envoys can stand next to each other. There is no check, checkmate or castling.')}</p>
-    <p>{t('Ладьи, слоны, кони и пешки ходят и берут как обычно. Пешке доступны первый двойной шаг и взятие на проходе ближайшим ответом. На последней горизонтали выберите ладью, слона или коня. Ферзей нет.',
-      'Rooks, bishops, knights and pawns move and capture as usual. Pawns can double-step from home and take en passant on the immediate reply. On the last rank, promote to rook, bishop or knight. There are no queens.')}</p>
+    <p>{rules?.queens
+      ? t('Белые начинают. Ферзи стоят друг напротив друга на d1 и d8. Обычные фигуры ходят и берут как в шахматах. Пешка может превратиться в ферзя, ладью, слона или коня.',
+        'White moves first. The queens face each other on d1 and d8. Ordinary pieces move and capture as in chess. A pawn can promote to a queen, rook, bishop or knight.')
+      : t('Белые начинают. Клетки d1 и d8 пусты. Ладьи, слоны, кони и пешки ходят и берут как в шахматах. Пешка может превратиться в ладью, слона или коня.',
+        'White moves first. d1 and d8 start empty. Rooks, bishops, knights and pawns move and capture as in chess. A pawn can promote to a rook, bishop or knight.')}</p>
     <h3>{t('Пропуски', 'Passes')}</h3>
-    <p>{t('У каждого один пропуск на старте. За один пропуск посол прыгает ровно на две клетки по прямой через одну чужую пешку, ладью, слона или коня. Перепрыгнутая фигура остаётся, клетка за ней должна быть свободна. Пропуски копятся. Каждую десятую пару ходов оба игрока получают по одному, после хода чёрных.',
-      'Each side starts with one pass. Spend it to jump exactly two squares along a file or rank over one enemy pawn, rook, bishop or knight. That piece stays put and the landing square must be empty. Passes accumulate. Both sides gain one after each tenth completed pair of turns, after Black moves.')}</p>
+    <p>{t('У каждого один пропуск на старте. За один пропуск посол прыгает на две клетки по горизонтали или вертикали через чужую обычную фигуру. Она остаётся на месте, клетка за ней должна быть свободна. Пропуски копятся. В конце каждой десятой пары ходов обе стороны получают по одному.',
+      'Each side starts with one pass. Spend one to jump two squares along a rank or file over an ordinary enemy piece. That piece stays put and the landing square must be empty. Passes accumulate. Both sides gain one at the end of every tenth pair of turns.')}</p>
+    {typeof deportationAfter === 'number' && <>
+      <h3>{t('Депортация', 'Deportation')}</h3>
+      <p>{t('Право открывается после ', 'The action unlocks after ')}{deportationAfter / 2}
+        {t(' полных ходов. Если копить с начала партии, пять пропусков будут после ', ' full turns. If you save every pass, you will have five after ')}
+        {FIRST_DEPORTATION_ROUND}{t(' полных ходов.', ' full turns.')}</p>
+      <p>{t('Выберите посла, включите депортацию и нажмите на соседнюю чужую фигуру. За пять пропусков она снимается с доски, а посол занимает её клетку. Чужого посла защищает иммунитет. Депортация занимает ход, с прыжком или допуском она не совмещается.',
+        'Select your envoy, arm deportation and choose an adjacent enemy piece. For five passes that piece leaves the board and your envoy takes its square. The opposing envoy has immunity. Deportation takes a turn and cannot be combined with a jump or permit.')}</p>
+    </>}
     <h3>{t('Бой за выход', 'Contesting an exit')}</h3>
-    <p>{t('Посол может войти под бой. Если на выходе его атакует обычная чужая фигура, выход закрыт для победы. Пешка угрожает наискось, посол не атакует. Занятая клетка закрывает луч дальше. Два оставшихся посла продолжают гонку.',
-      'An envoy may enter an attacked square. An enemy piece attacking its exit prevents a win. Pawns attack diagonally and envoys do not attack. An occupied square cuts off a sliding line beyond it. Two lone envoys keep racing.')}</p>
+    <p>{t('Выход перекрывают обычные фигуры соперника. Пешка угрожает наискось, а луч останавливается на первой занятой клетке. Посол сам не держит чужой выход под боем. Два оставшихся посла продолжают гонку.',
+      'Ordinary enemy pieces can cover an exit. Pawns attack diagonally, and the first occupied square stops a sliding line. An envoy does not cover the opposing exit. Two lone envoys keep racing.')}</p>
     <h3>{t('Допуск за два пропуска', 'Two-pass permit')}</h3>
     <p>{t('В этом режиме включите допуск перед входом на свой выход. Допуск стоит два пропуска, вместе с прыжком — три. После ответа соперника посол выигрывает, если его клетку атакует максимум одна фигура. Две атаки останавливают проход. Допуск действует на эту проверку.',
       'In this mode, arm a permit before entering your exit. It costs two passes, or three with a jump. Your envoy wins after the reply if at most one enemy piece covers the square. Two attackers stop it. The permit lasts for that check.')}</p>

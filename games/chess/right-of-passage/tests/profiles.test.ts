@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
+import { Pawn, Queen, Rook, square } from '@chess-2/engine-sdk/geometry'
 import {
-  Envoy, accepts, apply, create, enteredReserve, moveCost, moves, openGates, positionFrom, positionKey, profileOf,
+  Envoy, accepts, apply, create, createMatch, currentMatchRules, deportationOpen, enteredReserve, gateControlled,
+  moveCost, moves, openGates, positionFrom, positionKey, profileOf,
   reserveOpen, valid,
 } from '../src/core/rules'
 import type { PassageMove, State } from '../src/core/rules'
@@ -125,5 +126,65 @@ describe('Diplomat rules profiles', () => {
       profile: 'reserve', ply: 40,
     })
     expect(choose(reserve, 10, 456)).toEqual({ kind: 'move', move: step('c7', 'd7') })
+  })
+})
+
+describe('Diplomatic immunity and deportation', () => {
+  it('starts the new game with opposing queens, keeps the old rules pinned, and permits queen promotion', () => {
+    const fresh = createMatch()
+    expect(fresh.version).toBe('right-of-passage@3')
+    expect(fresh.position.board[square('d1')]).toBe(Queen)
+    expect(fresh.position.board[square('d8')]).toBe(-Queen)
+    expect(valid(fresh)).toBe(true)
+    expect(createMatch('permit', create(undefined, { profile: 'permit' })).version).toBe('right-of-passage@2')
+    expect(createMatch('standard', create()).position.board[square('d1')]).toBe(0)
+    const position = positionFrom({ a1: Envoy, h8: -Envoy, a7: Pawn, d8: -Queen })
+    expect(gateControlled(position, square('b8'), 'black')).toBe(true)
+    expect(gateControlled(position, square('g8'), 'black')).toBe(true)
+    const promoted = play(create(position, { rules: currentMatchRules }), { ...step('a7', 'a8'), promotion: Queen })
+    expect(promoted.position.board[square('a8')]).toBe(Queen)
+    expect(valid(promoted)).toBe(true)
+  })
+
+  it.each([20, 40] as const)('opens at ply %d and can first be paid after the fortieth pair', unlock => {
+    const rules = { ...currentMatchRules, deportationAfter: unlock }
+    const position = positionFrom({ g7: Envoy, g8: -Rook, a8: -Envoy, a7: -Pawn }, 'black')
+    const paid = { ...step('g7', 'g8'), deportation: true } as const
+    expect(deportationOpen({ rules, ply: unlock - 1 })).toBe(false)
+    expect(deportationOpen({ rules, ply: unlock })).toBe(true)
+    const justBefore = create(position, { rules, ply: 79, passes: { white: 4, black: 4 } })
+    expect(moves(justBefore).every(move => !move.deportation)).toBe(true)
+    const ready = play(justBefore, step('a7', 'a6'))
+    expect(ready.passes).toEqual({ white: 5, black: 5 })
+    expect(moveCost(ready.position, paid)).toBe(5)
+    expect(play(ready, step('g7', 'g8'))).toBe(ready)
+    const removed = play(ready, paid)
+    expect(removed.end).toBeNull()
+    expect(removed.passes).toEqual({ white: 0, black: 5 })
+    expect(removed.position.board[square('g8')]).toBe(Envoy)
+    expect(removed.position.quiet).toBe(0)
+    expect(removed.history.at(-1)).toMatchObject({ move: paid, captured: -Rook, pass: false })
+    expect(valid(JSON.parse(JSON.stringify(removed)))).toBe(true)
+    expect(play(removed, step('a6', 'a5')).end).toEqual({ winner: 'white', reason: 'gate' })
+    expect(choose(ready, 10, 123)).toEqual({ kind: 'move', move: paid })
+  })
+
+  it('only removes a neighbouring enemy piece and keeps the normal reply and immunity', () => {
+    const position = positionFrom({ g2: -Envoy, g1: Rook, f2: Envoy, h2: -Pawn, e1: Queen }, 'black')
+    const ready = create(position, { profile: 'permit', rules: currentMatchRules, ply: 99, passes: { white: 5, black: 5 } })
+    const paid = { ...step('g2', 'g1'), deportation: true } as const
+    expect(play(ready, { ...paid, priorityEntry: true })).toBe(ready)
+    for (const to of ['f2', 'h2', 'e1', 'h3']) {
+      expect(play(ready, { ...step('g2', to), deportation: true })).toBe(ready)
+    }
+    const next = play(ready, paid)
+    expect(next.passes).toEqual({ white: 6, black: 1 })
+    expect(next.end).toBeNull()
+    expect(next.variant).toEqual({ profile: 'permit', pending: null })
+    expect(moves(next)).not.toContainEqual(step('e1', 'g1'))
+    const reply = play(next, step('e1', 'f1'))
+    expect(reply.end).toBeNull()
+    expect(gateControlled(reply.position, square('g1'), 'white')).toBe(true)
+    expect(play(next, step('e1', 'e2')).end).toEqual({ winner: 'black', reason: 'gate' })
   })
 })
