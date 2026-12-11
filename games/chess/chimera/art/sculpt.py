@@ -132,14 +132,20 @@ def shoe(b,r=84):
     b.turn('Narrow docking spindle',[(365,25),(363,33),(349,32),(347,27)],'gold')
 
 def pawn(b):
+    # The slot climbs across the porcelain and exits at both shoulders. Its
+    # axis lies horizontally through the pearl so the two seats see the same
+    # diagonal while looking down on the piece.
+    centre=(124,0,277)
+    normal=Vector((-.92,.04,1)).normalized()
     for upper in (False,True):
         shell=b.oval('Upper pearl' if upper else 'Lower pearl',123,0,284,64,59,71,tilt=-.08)
-        normal=Vector((-.54,-.27,1)).normalized()
-        split_pear(shell,b.pos(124,0,291)+normal*((6.5 if upper else -6.5)*K),normal,upper,b.p['shade'])
-    b.turn('Recessed rotary stem',[(317,13),(311,20),(266,20),(263,13)],'gold')
-    for side in (-1,1):
-        y=side*57
-        b.pin('Round pivot seated in the diagonal opening',126,y,291-.27*y,8.4)
+        split_pear(shell,b.pos(*centre)+normal*((7.7 if upper else -7.7)*K),normal,upper,b.p['biscuit'])
+    b.turn('Recessed rotary stem',[(319,13),(311,19),(267,19),(257,13)],'gold')
+    x=118
+    def axle_height(y):return centre[2]-.92*(x-centre[0])+.04*y
+    b.line('Through axle of the split shell',[(x,y,axle_height(y),5.5) for y in (-57,57)])
+    for y in (-58,58):
+        b.pin('Round pivot seated in the diagonal opening',x,y,axle_height(y),8.4)
 
 def knight(b):
     for name,rows in [('Lower neck shield',[(348,29),(345,43),(340,55),(335,65),(331,67),(328,60),(302,43),(287,33)]),
@@ -387,11 +393,13 @@ def finish_pair(name,make,p,offset=0,cabinet=None):
     for i,m in enumerate(dark.data.materials):
         if m==p['glaze']:dark.data.materials[i]=p['aubergine']
         if m==p['shade']:dark.data.materials[i]=p['night']
+        if m==p['biscuit']:dark.data.materials[i]=p['stoneware']
     return light,dark
 
 def build(blend):
     bpy.ops.wm.read_factory_settings(use_empty=True);bpy.context.preferences.filepaths.save_version=0
     p={name:clay(name,c,r,m,coat) for name,c,r,m,coat in [('glaze','E7CCAF',.28,.025,.30),('aubergine','443653',.29,.045,.30),
+        ('biscuit','9C7D57',.38,0,.12),('stoneware','A38A74',.43,0,.12),
         ('gold','BD944E',.27,.83,.3),('copper','AC6D54',.24,.74,.3),('shade','8D7458',.30,.035,.23),('night','201727',.32,.08,.23),('eye','231D28',.16,.11,.46)]}
     output=ART.parent/'public/assets/chimera/atelier/pieces.glb';output.parent.mkdir(parents=True,exist_ok=True)
     cabinet=bpy.data.collections.new('Editable slip castings') if blend else None
