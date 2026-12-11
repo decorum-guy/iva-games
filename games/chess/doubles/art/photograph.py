@@ -84,8 +84,8 @@ if args.portraits:
     for obj in pieces.values(): visible(obj,False)
     pitch = 13
     a = math.radians(pitch)
-    # One orthographic scale preserves the height hierarchy of the actual set.
-    # Only the optical centre of each portrait moves within its square.
+    # Keep the court at one scale. Match the pawn separately to its measured
+    # footprint on a square at the middle 3D camera height.
     widths = {}
     heights = {}
     for name,obj in pieces.items():
@@ -99,7 +99,8 @@ if args.portraits:
         horizontal, vertical = widths[name], heights[name]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        portrait_scale = 1.00 if name.endswith('_pawn') else scale
+        photograph(name.replace('_','-')+'.webp', portrait_scale, pitch, height, True, center_x)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)

@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { installCameraProbe } from '../../../../packages/chess-table/camera-probe.mjs'
-import { inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
+import { checkPawnPortraits, inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
 
 const url = process.env.DOUBLES_RENDER_URL ?? 'http://127.0.0.1:5232/doubles/'
 const output = resolve(process.env.DOUBLES_RENDER_OUTPUT ?? '.qa/doubles/render')
@@ -15,30 +15,6 @@ const browser = await chromium.launch({
 })
 
 const angleControl = page => page.getByRole('combobox', { name: /^(Ракурс доски|Board angle)$/ })
-
-async function checkPortraitScale(page) {
-  const heights = await page.locator('.ct-grid').evaluate(grid => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 96
-    const ctx = canvas.getContext('2d', {willReadFrequently:true})
-    return ['a2','c1','a7','c8'].map(square => {
-      ctx.clearRect(0,0,96,96)
-      ctx.drawImage(grid.querySelector('[data-square="' + square + '"] img'),0,0,96,96)
-      const {data} = ctx.getImageData(0,0,96,96)
-      let first = 96, last = -1
-      for (let i=3;i<data.length;i+=4) if (data[i]>90) {
-        const row = Math.floor(i/(4*96))
-        first = Math.min(first,row)
-        last = Math.max(last,row)
-      }
-      return last-first+1
-    })
-  })
-  for (const [pawn,bishop] of [heights.slice(0,2),heights.slice(2)]) {
-    assert.ok(pawn/bishop>.35 && pawn/bishop<.62,
-      'The open-hand pawn must stay visible and distinctly shorter than the mitre in the shipped portraits')
-  }
-}
 
 async function select3d(page, at, reversed, touch) {
   const targetYaw = {front:0,right:8,'far-right':16}[await angleControl(page).inputValue()]
@@ -75,7 +51,8 @@ try {
     await capture('initial-3d')
     await button('2D').click()
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
-    await checkPortraitScale(page)
+    // Projected GLB bounds at the board’s default angle and middle height.
+    await checkPawnPortraits(page.locator('.ct-grid'), { width: .432, height: .484, maxBishopRatio: .74 })
     await capture('initial-2d')
 
     await button('Обучение').click()
