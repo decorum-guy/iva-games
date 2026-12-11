@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-type Entry = { gameId: string; collectionId: string; title: { ru: string; en: string } }
+type Entry = { gameId: string; collectionId: string; title: { ru: string; en: string }; chess?: { route: string } }
 const registry = JSON.parse(
   readFileSync(new URL('../../../../packages/game-registry/games.json', import.meta.url), 'utf8'),
 ) as { games: Entry[] }
@@ -26,7 +26,7 @@ for (const viewport of [
         const page = await context.newPage()
         for (const game of chess) {
           await test.step(game.title.ru, async () => {
-            await page.goto('/' + game.gameId + '/')
+            await page.goto(game.chess?.route ?? '/' + game.gameId + '/')
             // Some established wordmarks use their English spelling in both locales.
             const names = [game.title.ru, game.title.en].map((name) =>
               name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
