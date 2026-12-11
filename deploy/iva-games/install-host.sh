@@ -29,7 +29,7 @@ install -d -m 700 "$runtime" "$config" "$state" /srv/iva-games-backups
 chmod 755 /opt/iva-games "$runtime"
 install -m 755 "$source"/{activation.py,backup.sh,ci-deploy,compose.sh,restore-check.sh,drain-realtime.sh,verify-pair.sh,configure-telegram-auth.py} "$runtime/"
 install -m 644 "$source"/{drain-realtime.mjs,release-pair.mjs} "$runtime/"
-install -m 644 "$source"/{Caddyfile,Caddyfile.realtime,compose.yaml,compose.realtime.yaml} "$runtime/"
+install -m 644 "$source"/{Caddyfile,Caddyfile.realtime,compose.yaml,compose.realtime.yaml,chess-database-layout.mjs} "$runtime/"
 install -m 644 "$source"/iva-games-activate.{service,timer} /etc/systemd/system/
 install -m 600 "$source/platform.env.example" "$config/platform.env"
 sed -e 's@^CHESS_IMAGE=$@CHESS_IMAGE=iva-games-unset:chess@' \

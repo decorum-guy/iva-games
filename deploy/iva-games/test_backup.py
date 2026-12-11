@@ -28,7 +28,9 @@ state_path = root / 'state.json'
 state = json.loads(state_path.read_text())
 fault = os.environ.get('BACKUP_TEST_FAULT', '')
 if args[0] == 'inspect':
-    if '|' in args[2]:
+    if args[2] == '{{json .Config.Env}}':
+        print(os.environ.get('BACKUP_TEST_CHESS_ENV', '["DATABASE_PATH=/data/remorse.sqlite","OVERDRIVE_DATABASE_PATH=/data/overdrive.sqlite"]'))
+    elif '|' in args[2]:
         values = ['sha256:' + 'a' * 64, str(state['running']).lower(), str(state['paused']).lower(),
                   'ghcr.io/example/iva-platform@sha256:' + 'b' * 64, 'c' * 40]
         print('|'.join(values))
@@ -58,9 +60,13 @@ elif args[0] == 'run':
     mount = args[args.index('--mount') + 1]
     assert mount.endswith(',dst=/backup,readonly')
     source = mount.split('src=', 1)[1].split(',dst=', 1)[0]
-    script = sys.stdin.read().replace("'/backup'", json.dumps(source))
+    script = sys.stdin.read().replace("'/backup'", json.dumps(source)).replace("'/app/game-registry.json'", json.dumps(str(root / 'game-registry.json')))
+    env = dict(os.environ)
+    if '--env' in args:
+        key, value = args[args.index('--env') + 1].split('=', 1)
+        env[key] = value
     result = subprocess.run([os.environ['BACKUP_TEST_NODE'], '--input-type=module', '-', args[-1]],
-                            input=script, text=True, cwd=os.environ['BACKUP_TEST_REPO'])
+                            input=script, text=True, cwd=os.environ['BACKUP_TEST_REPO'], env=env)
     sys.exit(result.returncode)
 elif args[0] == 'rm':
     assert args[-1].startswith('iva-backup-check-'), 'must not remove an application'
@@ -90,6 +96,7 @@ class BackupTest(unittest.TestCase):
             db.execute("INSERT INTO durable VALUES ('not committed')")
             self.connections.append(db)
         shutil.copy2(HERE / 'backup.sh', self.root / 'backup.sh')
+        shutil.copy2(HERE / 'chess-database-layout.mjs', self.root / 'chess-database-layout.mjs')
         (self.root / 'compose.sh').write_text('#!/usr/bin/env bash\n[[ "$*" == "ps --all --quiet platform" ]] || exit 1\nprintf "original-platform-container\\n"\n')
         (self.root / 'compose.sh').chmod(0o700)
         (self.bin / 'docker').write_text(FAKE_DOCKER)
@@ -135,13 +142,18 @@ class BackupTest(unittest.TestCase):
             with sqlite3.connect(restored / name) as db:
                 self.assertEqual(db.execute('SELECT value FROM durable').fetchall(), [('committed',)])
 
-    def test_chess_backup_checks_colossus_and_preserves_all_three_wal_databases(self):
+    def test_chess_backup_records_active_legacy_path_and_preserves_all_wal_databases(self):
         for db in self.connections:
             db.close()
         self.connections = []
         shutil.rmtree(self.source)
         self.source.mkdir()
-        for name in ('remorse.sqlite', 'overdrive.sqlite', 'colossus.sqlite'):
+        legacy = 'remorse.sqlite.colossus.sqlite'
+        (self.root / 'game-registry.json').write_text(json.dumps({'games': [
+            {'gameId': game, 'chess': {'database': {'file': game + '.sqlite', 'environment': env}}}
+            for game, env in (('remorse', 'DATABASE_PATH'), ('overdrive', 'OVERDRIVE_DATABASE_PATH'), ('colossus', 'COLOSSUS_DATABASE_PATH'))
+        ]}))
+        for name in ('remorse.sqlite', 'overdrive.sqlite', legacy, 'colossus.sqlite'):
             db = sqlite3.connect(self.source / name)
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('PRAGMA wal_autocheckpoint=0')
@@ -152,10 +164,12 @@ class BackupTest(unittest.TestCase):
         (self.root / 'compose.sh').write_text('#!/usr/bin/env bash\n[[ "$*" == "ps --all --quiet chess" ]] || exit 1\nprintf "original-chess-container\\n"\n')
         result = self.run_backup(service='chess')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('3 SQLite databases passed quick_check.', result.stdout)
+        self.assertIn('4 SQLite databases passed quick_check.', result.stdout)
+        layout = json.loads((self.destination / 'chess-database-paths.json').read_text())
+        self.assertEqual(layout['COLOSSUS_DATABASE_PATH'], '/data/' + legacy)
         restored = self.root / 'restore-three'
         shutil.copytree(self.destination / 'data', restored)
-        for name in ('remorse.sqlite', 'overdrive.sqlite', 'colossus.sqlite'):
+        for name in ('remorse.sqlite', 'overdrive.sqlite', legacy, 'colossus.sqlite'):
             with sqlite3.connect(restored / name) as db:
                 self.assertEqual(db.execute('SELECT value FROM durable').fetchall(), [('committed',)])
 

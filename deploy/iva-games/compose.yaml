@@ -15,24 +15,24 @@ services:
       PORT: "4173"
       PUBLIC_ORIGIN: https://chess.iva-games.pro
       TRUSTED_PROXY_IPS: ${CADDY_PROXY_IP:-172.30.239.2}
-      DATABASE_PATH: /data/remorse.sqlite
-      OVERDRIVE_DATABASE_PATH: /data/overdrive.sqlite
-      COLOSSUS_DATABASE_PATH: /data/colossus.sqlite
-      WILDCARD_DATABASE_PATH: /data/wildcard.sqlite
-      CHORUS_DATABASE_PATH: /data/chorus.sqlite
-      CHIMERA_DATABASE_PATH: /data/chimera.sqlite
-      SIGNAL_DATABASE_PATH: /data/signal.sqlite
-      ECHO_DATABASE_PATH: /data/echo.sqlite
-      VEIL_DATABASE_PATH: /data/veil.sqlite
-      SYNCHRO_DATABASE_PATH: /data/synchro.sqlite
-      MARKET_DATABASE_PATH: /data/market.sqlite
-      SEAM_DATABASE_PATH: /data/seam.sqlite
-      IMPOSTOR_DATABASE_PATH: /data/impostor.sqlite
-      PARADOX_DATABASE_PATH: /data/paradox.sqlite
-      UMBRA_DATABASE_PATH: /data/umbra.sqlite
-      TWO_FACED_DATABASE_PATH: /data/two-faced.sqlite
-      DOUBLES_DATABASE_PATH: /data/doubles.sqlite
-      BORROWED_STRIKE_DATABASE_PATH: /data/borrowed-strike.sqlite
+      DATABASE_PATH: ${DATABASE_PATH:-/data/remorse.sqlite}
+      OVERDRIVE_DATABASE_PATH: ${OVERDRIVE_DATABASE_PATH:-/data/overdrive.sqlite}
+      COLOSSUS_DATABASE_PATH: ${COLOSSUS_DATABASE_PATH:-/data/colossus.sqlite}
+      WILDCARD_DATABASE_PATH: ${WILDCARD_DATABASE_PATH:-/data/wildcard.sqlite}
+      CHORUS_DATABASE_PATH: ${CHORUS_DATABASE_PATH:-/data/chorus.sqlite}
+      CHIMERA_DATABASE_PATH: ${CHIMERA_DATABASE_PATH:-/data/chimera.sqlite}
+      SIGNAL_DATABASE_PATH: ${SIGNAL_DATABASE_PATH:-/data/signal.sqlite}
+      ECHO_DATABASE_PATH: ${ECHO_DATABASE_PATH:-/data/echo.sqlite}
+      VEIL_DATABASE_PATH: ${VEIL_DATABASE_PATH:-/data/veil.sqlite}
+      SYNCHRO_DATABASE_PATH: ${SYNCHRO_DATABASE_PATH:-/data/synchro.sqlite}
+      MARKET_DATABASE_PATH: ${MARKET_DATABASE_PATH:-/data/market.sqlite}
+      SEAM_DATABASE_PATH: ${SEAM_DATABASE_PATH:-/data/seam.sqlite}
+      IMPOSTOR_DATABASE_PATH: ${IMPOSTOR_DATABASE_PATH:-/data/impostor.sqlite}
+      PARADOX_DATABASE_PATH: ${PARADOX_DATABASE_PATH:-/data/paradox.sqlite}
+      UMBRA_DATABASE_PATH: ${UMBRA_DATABASE_PATH:-/data/umbra.sqlite}
+      TWO_FACED_DATABASE_PATH: ${TWO_FACED_DATABASE_PATH:-/data/two-faced.sqlite}
+      DOUBLES_DATABASE_PATH: ${DOUBLES_DATABASE_PATH:-/data/doubles.sqlite}
+      BORROWED_STRIKE_DATABASE_PATH: ${BORROWED_STRIKE_DATABASE_PATH:-/data/borrowed-strike.sqlite}
       STATIC_DIR: /app/dist
     volumes:
       - chess-data:/data
