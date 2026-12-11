@@ -10,17 +10,23 @@ read -r district_rules district_content bench_rules bench_content shift_rules sh
   cd "$script_dir/../.."
   node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench, expectedShiftProfile as shift, expectedKnockProfile as knock } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion, shift?.rulesVersion ?? "-", shift?.contentVersion ?? "-", knock.rulesVersion, knock.contentVersion);'
 )
-fixture="$(mktemp)"
+fixture_dir="$(mktemp -d)"
+fixture="$fixture_dir/verify.mjs"
 cleanup() {
   local result=$?
   if [[ "$result" != 0 ]]; then docker logs --tail 150 "$SMOKE_CONTAINER" >&2 || true; fi
   docker rm -f "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
   docker volume rm "$SMOKE_VOLUME" >/dev/null 2>&1 || true
-  rm -f -- "$fixture"
+  rm -rf -- "$fixture_dir"
 }
 trap cleanup EXIT
 
 docker volume create "$SMOKE_VOLUME" >/dev/null
+if [[ "$IMAGE_KIND" == platform ]]; then
+  docker run --rm --interactive --network none --read-only --user 0:0 \
+    --mount "type=bind,src=$fixture_dir,dst=/keys" --entrypoint node "$IMAGE_TAG" \
+    --input-type=module - /keys ci-platform < "$script_dir/create-realtime-keys.mjs" >/dev/null
+fi
 
 start_runtime() {
   local args=(
@@ -51,6 +57,13 @@ PYENV
       --env MAIL_MODE=disabled
       --env TELEGRAM_AUTH_ENABLED=false
       --env TELEGRAM_ENABLED=false
+      --mount "type=bind,src=$fixture_dir/platform-private.pem,dst=/run/iva-keys/platform-private.pem,readonly"
+      --env REALTIME_INTERNAL_ORIGIN=http://127.0.0.1:4331
+      --env REALTIME_SIGNING_KEY_PATH=/run/iva-keys/platform-private.pem
+      --env REALTIME_SIGNING_KEY_ID=ci-platform
+      --env REALTIME_INTERNAL_URL=http://127.0.0.1:4320
+      --env REALTIME_SIGNING_KEY_FILE=/run/iva-keys/platform-private.pem
+      --env REALTIME_KEY_ID=ci-platform
       # Existing hosts may retain the retired gate; it must not select old rules.
       --env DISTRICT_TERRITORIAL_ENABLED=false
     )
@@ -152,6 +165,10 @@ if (kind === 'platform') {
   assert.equal(process.env.TELEGRAM_AUTH_ENABLED, 'false');
   assert.equal(process.env.TELEGRAM_ENABLED, 'false');
   const catalogue = await (await get('/api/platform/v1/games')).json();
+  for (const id of ['forpost', 'tyaga']) {
+    assert.equal(catalogue.games.find(game => game.gameId === id)?.status, 'available',
+      `${id}: the production bridge must start with the mounted signing key`);
+  }
   assert.ok(!catalogue.games.some(game => game.gameId === 'platform-lab'), 'The Practice Table is internal in production');
   assert.ok(catalogue.games.some(game => game.gameId === 'district' && game.status === 'available' && game.supportsBots && game.maxPlayers === 4));
   for (const registered of chess) assert.ok(catalogue.games.some(game => game.gameId === registered.gameId && game.collectionId === 'chess'), `Missing registered game: ${registered.gameId}`);
