@@ -9,13 +9,18 @@ export function BoardSampling({ onDensity, supersample = true }: { onDensity: (d
     const context = gl.getContext()
     const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array
     const limit = Math.min(context.getParameter(context.MAX_RENDERBUFFER_SIZE), ...viewport)
+    const rendererInfo = context.getExtension('WEBGL_debug_renderer_info')
+    const renderer = rendererInfo ? String(context.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL)) : ''
+    // On a software renderer the full phone buffer can stall camera motion.
+    // Keep a stable sampling limit there while using display density on the GPU.
+    const maxDensity = !supersample && /SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(renderer) ? 1.5 : 4.5
     let query: MediaQueryList
     const update = () => {
       const display = window.devicePixelRatio || 1
       const area = Math.max(1, size.width * size.height)
       const budget = Math.max(8_000_000, Math.min(16_000_000, area * display ** 2))
       const target = supersample ? Math.max(2, display * 1.5) : display
-      onDensity(Math.min(target, 4.5, Math.sqrt(budget / area), limit / size.width, limit / size.height))
+      onDensity(Math.min(target, maxDensity, Math.sqrt(budget / area), limit / size.width, limit / size.height))
       query?.removeEventListener('change', update)
       query = matchMedia(`(resolution: ${display}dppx)`)
       query.addEventListener('change', update)

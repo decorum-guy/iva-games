@@ -3,14 +3,17 @@ import type { Locator } from '@playwright/test'
 
 export { expect }
 
-export function expectNativeDensity(canvas: Locator) {
+export function expectBoardDensity(canvas: Locator) {
   return expect.poll(() => canvas.evaluate(element => {
     const { width, height } = element.getBoundingClientRect()
     const gl = (element as HTMLCanvasElement).getContext('webgl2')
     if (!gl || width <= 0 || height <= 0) return Infinity
-    const display = window.devicePixelRatio
-    return Math.max(Math.abs(gl.drawingBufferWidth / display - width), Math.abs(gl.drawingBufferHeight / display - height))
-  }), { message: 'actual WebGL buffer is within one CSS pixel of display density' }).toBeLessThanOrEqual(1)
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    const limit = /SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(renderer) ? 1.5 : Infinity
+    const density = Math.min(window.devicePixelRatio, limit)
+    return Math.max(Math.abs(gl.drawingBufferWidth / density - width), Math.abs(gl.drawingBufferHeight / density - height))
+  }), { message: 'actual WebGL buffer matches the board density on both axes' }).toBeLessThanOrEqual(1)
 }
 
 export function silenceWebAudio() {

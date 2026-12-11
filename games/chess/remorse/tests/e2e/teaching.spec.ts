@@ -1,4 +1,4 @@
-import { expect, expectNativeDensity, test } from './fixtures'
+import { expect, expectBoardDensity, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import { translator } from '../../src/i18n/catalog'
 import { CAMERA_TRAVEL_MS } from '../../src/scene/cameraFocus'
@@ -105,7 +105,7 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await open(page, locale, '3d')
       await restoreLesson(page, startLesson(1))
       await expect(scene(page)).toBeVisible({ timeout: 15_000 })
-      await expectNativeDensity(scene(page).locator('canvas'))
+      await expectBoardDensity(scene(page).locator('canvas'))
       await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
       // Keyboard operates the same live 3D board; no private app controller is used.
       await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
@@ -241,7 +241,7 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await open(page, 'en', '3d')
     await restoreLesson(page, startLesson(1))
     await expect(scene(page)).toBeVisible({ timeout: 15_000 })
-    await expectNativeDensity(scene(page).locator('canvas'))
+    await expectBoardDensity(scene(page).locator('canvas'))
     await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
 
     await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
