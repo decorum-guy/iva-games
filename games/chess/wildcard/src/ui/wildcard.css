@@ -513,13 +513,6 @@ button.primary:hover:not(:disabled) {
 .wc-board-2d button.chosen:after {
   display: none;
 }
-.wc-board-2d .ice .wc-portrait {
-  filter: drop-shadow(0 0 2px #a7e7ff) sepia(0.1) hue-rotate(120deg)
-    saturate(0.6);
-}
-.wc-board-2d .blood .wc-portrait {
-  filter: drop-shadow(0 0 3px #e76666);
-}
 .coordinate {
   position: absolute;
   bottom: 2px;
@@ -531,17 +524,29 @@ button.primary:hover:not(:disabled) {
 .dark .coordinate {
   color: #dcc9a5;
 }
-.effect-glyph {
+.wc-piece-effects {
   position: absolute;
   top: 1px;
   right: 2px;
-  color: #a8eeff;
-  text-shadow: 0 1px 2px #143d4e;
+  display: flex;
+  gap: 1px;
+  pointer-events: none;
   z-index: 3;
-  font-size: 14px;
+  font-size: clamp(9px, 1.1vw, 13px);
+  line-height: 1.1;
 }
-.blood .effect-glyph {
-  color: #d37177;
+.wc-piece-effects b {
+  min-width: 1.05em;
+  border-radius: 2px;
+  text-align: center;
+}
+.wc-frost-mark {
+  background: #d3eff0;
+  color: #204f5b;
+}
+.wc-debt-mark {
+  background: #812e37;
+  color: #fff3dc;
 }
 .quarantine-mark {
   position: absolute;

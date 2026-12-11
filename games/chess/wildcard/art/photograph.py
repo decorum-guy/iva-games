@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -10,16 +11,18 @@ from mathutils import Vector
 
 ART=Path(__file__).resolve().parent
 ROLES=('pawn','knight','bishop','rook','queen','king')
+FINISH=json.loads((ART/'effect-materials.json').read_text())
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
 parser.add_argument('--portraits',action='store_true')
 parser.add_argument('--catalogue',action='store_true')
+parser.add_argument('--model',type=Path,default=ART.parent/'public/assets/wildcard/atelier/pieces.glb')
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(ART.parent/'public/assets/wildcard/atelier/pieces.glb'))
+bpy.ops.import_scene.gltf(filepath=str(args.model.resolve()))
 pieces={o.name:o for o in bpy.context.scene.objects if o.name in [s+'_'+r for s in 'wb' for r in ROLES]}
 assert len(pieces)==12
 def parts(obj):
@@ -67,8 +70,8 @@ mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.65;flo
 # A painted studio cyclorama prevents a black horizon at the four-degree
 # camera elevation. It still receives the actual contact shadows of the GLB.
 ground=mat.node_tree.nodes.get('Principled BSDF')
-ground.inputs['Emission Color'].default_value=(.027,.047,.041,1)
-ground.inputs['Emission Strength'].default_value=.30
+ground.inputs['Emission Color'].default_value=(.019,.038,.025,1)
+ground.inputs['Emission Strength'].default_value=.20
 bpy.ops.object.camera_add();camera=bpy.context.object;scene.camera=camera;camera.data.type='ORTHO'
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.resolution_percentage=100
@@ -78,6 +81,45 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     aim(camera,(center_x,0,height));camera.data.ortho_scale=scale
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
+
+def linear_rgba(value):
+    channels=[int(value[i:i+2],16)/255 for i in (1,3,5)]
+    return tuple(c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4 for c in channels)+(1,)
+
+@contextmanager
+def card_finish(obj,side,frost,debt):
+    # The glTF importer multiplies the pigment by the carving's vertex colours.
+    # Replace the pigment socket to keep that grain in every photographed state.
+    changed=[]
+    def replace(socket,value):
+        old=socket.default_value
+        changed.append((socket,tuple(old) if hasattr(old,'__len__') else old))
+        socket.default_value=value
+    try:
+        for mat in {m for obj_part in parts(obj) for m in obj_part.data.materials}:
+            name=mat.name.split('.')[0]
+            bsdf=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+            colour=bsdf.inputs['Base Color']
+            while colour.is_linked:
+                mix=colour.links[0].from_node
+                assert mix.type=='MIX' and mix.blend_type=='MULTIPLY'
+                inputs=[s for s in mix.inputs if s.enabled and s.type=='RGBA']
+                fixed=next((s for s in inputs if not s.is_linked),None)
+                if fixed is not None:
+                    colour=fixed
+                    break
+                colour=next(s for s in inputs if s.links[0].from_node.type!='VERTEX_COLOR')
+            if frost and name in ('body','lacquer','edge','mahogany edge'):
+                key=side+('Edge' if name in ('edge','mahogany edge') else '')
+                replace(colour,linear_rgba(FINISH['frost'][key]))
+                replace(bsdf.inputs['Roughness'],FINISH['frost']['roughness'])
+            if debt and name in ('copper','gold'):
+                replace(colour,linear_rgba(FINISH['debt']['metal']))
+                replace(bsdf.inputs['Emission Color'],linear_rgba(FINISH['debt']['emissive']))
+                replace(bsdf.inputs['Emission Strength'],FINISH['debt']['strength'])
+        yield
+    finally:
+        for socket,value in reversed(changed):socket.default_value=value
 
 if args.catalogue:
     for obj in pieces.values(): visible(obj,False)
@@ -101,17 +143,23 @@ elif args.portraits:
         visible(obj,True);obj.rotation_euler.z=0
         # A common photographic elevation plus an individual crop keeps small
         # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
+        pitch = 21
         a = math.radians(pitch)
         vertices = bounds(obj)
         horizontal = [v.x for v in vertices]
         vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
+        coverage = {'pawn': .71, 'rook': .90, 'knight': .92, 'bishop': .92, 'queen': .95, 'king': .96}
         role = name.split('_')[1]
         scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        portrait=name.replace('_','-')
+        photograph(portrait+'.webp', scale, pitch, height, True, center_x)
+        if role!='king':
+            for frost,debt in ((True,False),(False,True),(True,True)):
+                suffix=('-frost' if frost else '')+('-debt' if debt else '')
+                with card_finish(obj,'white' if name.startswith('w_') else 'black',frost,debt):
+                    photograph(portrait+suffix+'.webp',scale,pitch,height,True,center_x)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
@@ -123,7 +171,7 @@ else:
         visible(obj,True);selected.append(obj)
     scene.render.resolution_x=996 if args.quick else 1680
     scene.render.resolution_y=scene.render.resolution_x//3
-    for label,yaw,pitch,height in (('front',0,3,.677),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
+    for label,yaw,pitch,height in (('front',0,6,.626),('second-angle',-8,11,.634),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
         for obj in selected:obj.rotation_euler.z=math.radians(yaw)
         photograph(label+'.webp',1320*.00338,pitch,height)
         if args.quick:break

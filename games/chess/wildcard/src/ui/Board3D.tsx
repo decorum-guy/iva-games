@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import finish from "../../art/effect-materials.json";
 import { file, frozen, marked, pieceAt, rank, squareAt } from "../core";
 import type { Piece } from "../core";
 import type { BoardProps } from "./Board2D";
@@ -43,13 +44,17 @@ function Figure({piece, master, ice, blood, selected, onClick}: {
       material.emissive.set(0)
       material.emissiveIntensity=0
       if(ice && ['body','lacquer'].includes(material.name)){
-        material.color.set(piece.side==='white'?'#c4f1ee':'#467c91')
-        material.roughness=.16
+        material.color.set(finish.frost[piece.side])
+        material.roughness=finish.frost.roughness
+      }
+      if(ice && ['edge','mahogany edge'].includes(material.name)){
+        material.color.set(piece.side==='white'?finish.frost.whiteEdge:finish.frost.blackEdge)
+        material.roughness=finish.frost.roughness
       }
       if(blood && ['copper','gold'].includes(material.name)){
-        material.color.set('#c86c63')
-        material.emissive.set('#752a35')
-        material.emissiveIntensity=.25
+        material.color.set(finish.debt.metal)
+        material.emissive.set(finish.debt.emissive)
+        material.emissiveIntensity=finish.debt.strength
       }
       if(selected && ['body','lacquer'].includes(material.name)){
         material.emissive.set('#a27527')
