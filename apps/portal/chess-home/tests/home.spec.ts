@@ -49,18 +49,16 @@ test('studio portraits fit the full chess card in both catalogues', async ({ pag
   }
 });
 
-test('each game menu links back to the collection', async ({ page }) => {
-  for (const { gameId, title, chess } of chessGames) {
-    await test.step(gameId, async () => {
-      await page.goto(chess.route);
-      const back = page.locator('a.chess-collection-link');
-      await expect(back).toHaveAccessibleName('Все шахматы');
-      await back.click();
-      await expect(page).toHaveURL(/\/$/);
-      await expect(page.getByRole('heading', { name: title.ru, exact: true })).toBeVisible();
-    });
-  }
-});
+for (const { gameId, title, chess } of chessGames) {
+  test(`${gameId} menu links back to the collection`, async ({ page }) => {
+    await page.goto(chess.route);
+    const back = page.locator('a.chess-collection-link');
+    await expect(back).toHaveAccessibleName('Все шахматы');
+    await back.click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { name: title.ru, exact: true })).toBeVisible();
+  });
+}
 
 test('the production portal keeps the chess catalogue in its own account context and launches REMORSE', async ({ page }) => {
   await page.route('**/api/platform/v1/**', async route => {
