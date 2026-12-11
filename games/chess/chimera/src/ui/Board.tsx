@@ -20,6 +20,7 @@ import type { State, Unit } from "../core";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { PieceIcon, roleName } from "./PieceIcon";
+import socket from "../../art/docking.json";
 export interface BoardProps {
   state: State;
   selected: number | null;
@@ -51,7 +52,7 @@ function DockedHead({master, index, animate, reduced}: {
 }) {
   const group = useRef<Group>(null);
   const invalidate = useThree(state => state.invalidate);
-  const target = index === 0 ? -.176 : .176;
+  const target = index === 0 ? -socket.headOffset : socket.headOffset;
   const initial = useRef(animate && !reduced ? target * 2.8 : target);
   useFrame((_, delta) => {
     if (!group.current) return;
@@ -59,7 +60,7 @@ function DockedHead({master, index, animate, reduced}: {
     if (reduced || Math.abs(dx) < .001) group.current.position.x = target;
     else { group.current.position.x += dx * (1 - Math.exp(-delta * 16)); invalidate(); }
   });
-  return <group ref={group} position={[initial.current, .302, 0]} scale={.66}>
+  return <group ref={group} position={[initial.current, socket.socketHeight, 0]} scale={socket.headScale}>
     <Sculpture master={master}/>
   </group>;
 }
