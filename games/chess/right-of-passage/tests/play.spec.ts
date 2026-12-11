@@ -227,3 +227,27 @@ test('starts a normal engine game and makes a reply in the background worker', a
   await ply(page, 2)
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
 })
+
+test('keeps the active game and keyboard moves when WebGL is lost', async ({ page }) => {
+  await page.goto(game)
+  await hotseat(page)
+  const canvas = page.locator('.ct-canvas canvas')
+  await expect(canvas).toBeVisible()
+  const board = page.getByRole('group', { name: 'Шахматная доска' })
+  await board.focus()
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter']) {
+    await page.keyboard.press(key)
+  }
+  await ply(page, 1)
+  await canvas.evaluate(node => {
+    const gl = (node as HTMLCanvasElement).getContext('webgl2')
+    const loss = gl?.getExtension('WEBGL_lose_context')
+    if (!loss) throw Error('Cannot exercise actual WebGL context loss')
+    loss.loseContext()
+  })
+  await expect(btn(page, '2D')).toHaveAttribute('aria-pressed', 'true')
+  await expect(canvas).toHaveCount(0)
+  await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
+  await move(page, 'e7', 'e5')
+  await ply(page, 2)
+})
