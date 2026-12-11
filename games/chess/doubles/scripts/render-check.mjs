@@ -51,8 +51,10 @@ try {
     await capture('initial-3d')
     await button('2D').click()
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
-    // Projected GLB bounds at the board’s default angle and middle height.
-    await checkPawnPortraits(page.locator('.ct-grid'), { width: .432, height: .484, maxBishopRatio: .74 })
+    // The pair is judged against the middle 3D camera, with a smaller flat pawn.
+    await checkPawnPortraits(page.locator('.ct-grid'), {
+      width: .432, height: .484, pawnScale: .94, minBishopHeight: .78, maxBishopRatio: .62,
+    })
     await capture('initial-2d')
 
     await button('Обучение').click()

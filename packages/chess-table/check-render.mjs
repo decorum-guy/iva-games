@@ -53,10 +53,12 @@ export async function checkPawnPortraits(grid, footprint) {
   const bounds = Object.fromEntries(pieces)
   for (const [pawnSquare, bishopSquare] of [['a2', 'c1'], ['a7', 'c8']]) {
     const pawn = bounds[pawnSquare]
+    assert.ok(bounds[bishopSquare].height >= footprint.minBishopHeight,
+      'The bishop must retain its visible height next to a pawn')
     assert.ok(pawn.height < bounds[bishopSquare].height * footprint.maxBishopRatio,
       'The pawn and bishop must retain distinct heights in the same army')
     for (const axis of ['width', 'height']) {
-      assert.ok(Math.abs(pawn[axis] - footprint[axis]) <= .055,
+      assert.ok(Math.abs(pawn[axis] - footprint[axis] * footprint.pawnScale) <= .055,
         `2D pawn ${axis} ${pawn[axis].toFixed(3)}, measured 3D ${footprint[axis]} squares`)
     }
   }
