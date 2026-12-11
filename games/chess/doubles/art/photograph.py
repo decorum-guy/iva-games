@@ -84,8 +84,8 @@ if args.portraits:
     for obj in pieces.values(): visible(obj,False)
     pitch = 13
     a = math.radians(pitch)
-    # One orthographic scale preserves the height hierarchy of the actual set.
-    # Only the optical centre of each portrait moves within its square.
+    # The pawn's starting frame matches its footprint at the middle board
+    # height. The paired review then called for 6% less pawn and 4% more bishop.
     widths = {}
     heights = {}
     for name,obj in pieces.items():
@@ -99,7 +99,9 @@ if args.portraits:
         horizontal, vertical = widths[name], heights[name]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        role = name.split('_')[1]
+        portrait_scale = {'pawn': 1.00 / .94, 'bishop': scale / 1.04}.get(role, scale)
+        photograph(name.replace('_','-')+'.webp', portrait_scale, pitch, height, True, center_x)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
