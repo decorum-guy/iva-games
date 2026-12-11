@@ -1,6 +1,17 @@
-import { test as base } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
-export { expect } from '@playwright/test'
+export { expect }
+
+export function expectNativeDensity(canvas: Locator) {
+  return expect.poll(() => canvas.evaluate(element => {
+    const { width, height } = element.getBoundingClientRect()
+    const gl = (element as HTMLCanvasElement).getContext('webgl2')
+    if (!gl || width <= 0 || height <= 0) return Infinity
+    const display = window.devicePixelRatio
+    return Math.max(Math.abs(gl.drawingBufferWidth / display - width), Math.abs(gl.drawingBufferHeight / display - height))
+  }), { message: 'actual WebGL buffer is within one CSS pixel of display density' }).toBeLessThanOrEqual(1)
+}
 
 export function silenceWebAudio() {
   const nativeDestination = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'destination')?.get

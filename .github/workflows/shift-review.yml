@@ -11,6 +11,7 @@ on:
       - 'packages/game-registry/**'
       - 'package*.json'
       - '*config*'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/shift-review.yml'
   push:
     branches: [main, feat/shift]
@@ -22,6 +23,7 @@ on:
       - 'packages/game-registry/**'
       - 'package*.json'
       - '*config*'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/shift-review.yml'
 
 permissions:

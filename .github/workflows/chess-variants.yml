@@ -9,6 +9,7 @@ on:
       - 'packages/chess-match/**'
       - 'apps/server/**'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/chess-variants.yml'
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - 'packages/chess-match/**'
       - 'apps/server/**'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/chess-variants.yml'
 
 permissions:

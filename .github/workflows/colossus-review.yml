@@ -12,6 +12,7 @@ on:
       - 'scripts/*registry*'
       - 'scripts/compose-client.mjs'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/colossus-review.yml'
   push:
     branches: [main, 'feat/colossus-*']
@@ -24,6 +25,7 @@ on:
       - 'scripts/*registry*'
       - 'scripts/compose-client.mjs'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/colossus-review.yml'
 
 permissions:

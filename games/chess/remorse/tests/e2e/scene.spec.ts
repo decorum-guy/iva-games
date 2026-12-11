@@ -1,5 +1,5 @@
 import { marbleProjection } from './marbleProjection'
-import { expect, test } from './fixtures'
+import { expect, expectNativeDensity, test } from './fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { createPosition } from '../../src/core'
 import { CAMERA_OVERSCAN } from '../../src/scene/cameraFocus'
@@ -18,14 +18,6 @@ async function startHotseat(page: Page) {
 async function readyCanvas(page: Page) {
   await expect(surface(page)).toBeVisible({ timeout: 15000 })
   return surface(page).locator('canvas')
-}
-
-function expectNativeDensity(canvas: Locator) {
-  return expect.poll(() => canvas.evaluate(element => {
-    const { width, height } = element.getBoundingClientRect()
-    const gl = (element as HTMLCanvasElement).getContext('webgl2')
-    return gl ? Math.min(gl.drawingBufferWidth / width, gl.drawingBufferHeight / height) / devicePixelRatio : 0
-  })).toBeGreaterThan(.98)
 }
 
 async function setHotseatCamera(page: Page) {

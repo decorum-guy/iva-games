@@ -8,6 +8,7 @@ on:
   pull_request:
     # Exercise this new workflow before merge without adding it to every PR.
     paths:
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/chess-nightly.yml'
 
 permissions:
