@@ -47,6 +47,8 @@ HOST=127.0.0.1 PORT=5212 DATABASE_PATH=.qa/echo/server.sqlite npm start
 
 ## Мастерская акустических инструментов
 
+[Референс со стороны переднего правого угла](art/references/2026-12-12-resonance/03-oblique.png) дополняет фронтальный и профильный виды для сравнения фигур в игровой камере.
+
 [Оригинал ImageGen](art/references/01-master-front.png) · [Боковой и верхний референсы](art/references/02-side-and-high.png) · [Оригинал и шесть экспортированных фигур](art/comparison.webp) · [Пять ракурсов GLB](art/model-views.webp) · [Валторна и орган до и после](art/acoustic-details.webp) · [Карточка каталога](art/catalogue.webp).
 
 | Роль | Что видно на модели и что сверялось с рисунком | Высота GLB, клеток |
