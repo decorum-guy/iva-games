@@ -102,6 +102,20 @@ test('guests can browse two distinct collections with direct links, reload and h
   expect(requests.some(request => ['/friends', '/rooms', '/invitations'].includes(request.path))).toBe(false);
 });
 
+test('the other games collection links to both realtime clients', async ({ page }) => {
+  const realtime = ['forpost', 'tyaga'].map(gameId => ({
+    ...games[3], gameId, title: gameId, maxPlayers: 6,
+  }));
+  await mockPortal(page, null, [...games, ...realtime]);
+  await page.goto('/games');
+  for (const [gameId, title] of [['forpost', 'Форпост'], ['tyaga', 'Тяга']]) {
+    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(card.getByRole('link', { name: 'Играть', exact: true })).toHaveAttribute('href', '/play/' + gameId + '/');
+  }
+  await page.goto('/chess');
+  await expect(page.getByRole('article')).toHaveCount(chessGames.length);
+});
+
 test('collections remain readable on a narrow screen in Russian and English', async ({ page }) => {
   await mockPortal(page);
   await page.setViewportSize({ width: 320, height: 740 });

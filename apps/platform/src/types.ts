@@ -37,18 +37,23 @@ export interface Participant {
 export interface StartMatchCommand {
   startCommandId: string;
   roomId: string;
+  /** Frozen by the platform from its authenticated host, never a client field. */
+  hostPlayerId?: string;
   rulesVersion: string;
   contentVersion: string;
   participants: Participant[];
   settings: Record<string, unknown>;
 }
 export interface GameRuntime {
-  createMatch(command: StartMatchCommand): Promise<{ matchId: string }>;
+  createMatch(command: StartMatchCommand, context?: { hostPlayerId: string }): Promise<{ matchId: string }>;
   viewForPlayer(matchId: string, playerId: string): Promise<unknown>;
   applyAction(matchId: string, playerId: string, command: {
     actionId: string; expectedRevision: number; payload: unknown;
   }): Promise<unknown>;
   status?(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
+  issueRealtimeTicket?(matchId: string, playerId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown>;
+  acknowledgeResult?(matchId: string, resultId: string): Promise<void>;
+  syncAdmissions?(sessionIds: string[]): Promise<unknown>;
 }
 export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch'> {
   gameId: string;
@@ -81,6 +86,7 @@ export interface Room {
   matchId: string | null;
   outcome: unknown;
   createdAt: number;
+  startWaiting?: import('@iva-games/realtime-kit').StartWaiting;
   /** A definitive pre-create capacity rejection; the room is editable again. */
   startError?: 'GAME_BUSY';
 }

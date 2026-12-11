@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gameRegistry, isListedGame } from '../packages/game-registry/src/index.ts';
+import { gameRegistry, isListedGame, registration } from '../packages/game-registry/src/index.ts';
 
 const developmentCatalogue = Object.freeze(gameRegistry.games.map(game => Object.freeze({
   gameId: game.gameId,
@@ -28,7 +28,7 @@ export const expectedTestBenchProfile = profile('test-bench');
 export const expectedShiftProfile = profile('shift');
 export const expectedKnockProfile = profile('knock-first');
 
-export async function checkLiveCatalogue(origin, { includeHidden = false } = {}) {
+export async function checkLiveCatalogue(origin, { includeHidden = false, expectUnprovisionedRealtime = false } = {}) {
   const base = new URL(origin);
   assert.ok(['http:', 'https:'].includes(base.protocol) && !base.username && !base.password,
     'Use an HTTP(S) origin without credentials');
@@ -47,7 +47,8 @@ export async function checkLiveCatalogue(origin, { includeHidden = false } = {})
     const actual = games.find(game => game.gameId === expected.gameId);
     assert.ok(actual, `${expected.gameId} must be registered`);
     for (const field of ['status', 'collectionId', 'minPlayers', 'maxPlayers', 'supportsBots', 'rulesVersion', 'contentVersion']) {
-      assert.equal(actual[field], expected[field], `${expected.gameId}.${field} must match the delivered registry`);
+      const value = expectUnprovisionedRealtime && field === 'status' && registration(expected.gameId)?.realtime ? 'unavailable' : expected[field];
+      assert.equal(actual[field], value, `${expected.gameId}.${field} must match the delivered registry`);
     }
   }
   assert.equal(games.length, expectedGames.length, 'The delivered catalogue must not contain unregistered games');

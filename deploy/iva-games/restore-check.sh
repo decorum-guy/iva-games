@@ -15,7 +15,7 @@ if docker volume inspect "$volume" >/dev/null 2>&1; then
 fi
 service="$(cat "$backup/service.txt")"
 image="$(cat "$backup/image-reference.txt")"
-[[ "$image" =~ ^ghcr.io/decorum-guy/iva-games-(chess|platform)@sha256:[0-9a-f]{64}$ ]]
+[[ "$image" =~ ^ghcr.io/decorum-guy/iva-games-(chess|platform|realtime)@sha256:[0-9a-f]{64}$ ]]
 [[ "$image" == *"iva-games-$service@sha256:"* ]]
 docker image inspect "$image" >/dev/null
 # Reserve names before either Docker request. A lost reply/timeout must still
@@ -31,6 +31,7 @@ if [[ -n "$existing_names" ]]; then
   exit 1
 fi
 copy_started=false
+keys=''
 runtime_started=false
 cleanup() {
   local result=$? names name
@@ -48,6 +49,7 @@ cleanup() {
       result=1
     fi
   fi
+  if [[ -n "$keys" ]]; then rm -f -- "$keys/public.json"; rmdir -- "$keys"; fi
   exit "$result"
 }
 trap cleanup EXIT
@@ -78,6 +80,19 @@ case "$service" in
     args=(--env PORTAL_ORIGIN=https://iva-games.pro --env MAIL_MODE=smtp
           --env SMTP_HOST=mail.invalid --env SMTP_FROM=restore@example.invalid --env TELEGRAM_ENABLED=false)
     ;;
+  realtime)
+    # Backups contain no platform private key. Use a disposable public key
+    # for the isolated restore and leave the deployed key mounts untouched.
+    keys="$(mktemp -d "/tmp/iva-restore-key.XXXXXX")"
+    docker run --rm --network none --entrypoint node "$image" -e '
+      const { publicKey } = require("node:crypto").generateKeyPairSync("ed25519");
+      console.log(JSON.stringify({ restore:publicKey.export({type:"spki",format:"pem"}).toString() }));
+    ' > "$keys/public.json"
+    chmod 644 "$keys/public.json"
+    args=(--env REALTIME_PUBLIC_ORIGIN=https://iva-games.pro
+          --mount "type=bind,src=$keys/public.json,dst=/restore-key/public.json,readonly"
+          --env REALTIME_TYAGA_TRUSTED_KEYS_FILE=/restore-key/public.json)
+    ;;
 esac
 runtime_started=true
 docker run --name "$container" -d --init --network none --read-only --tmpfs /tmp \
@@ -96,7 +111,7 @@ import Database from 'better-sqlite3';
 const registered = existsSync('/app/game-registry.json')
   ? JSON.parse(readFileSync('/app/game-registry.json', 'utf8')).games.filter(game => game.chess?.database).map(game => game.chess.database.file)
   : ['remorse.sqlite', 'overdrive.sqlite'];
-const required = process.argv[2] === 'chess' ? registered : ['platform.sqlite', 'platform-lab.sqlite'];
+const required = process.argv[2] === 'chess' ? registered : process.argv[2] === 'realtime' ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['platform.sqlite', 'platform-lab.sqlite'];
 // Include every database present in old/new backups, while requiring this image's registered files.
 const files = [...new Set([...required, ...readdirSync('/data').filter(name => name.endsWith('.sqlite'))])].map(name => '/data/' + name);
 for (const path of files) {

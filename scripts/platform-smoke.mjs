@@ -224,7 +224,7 @@ try {
   assert.equal(colossus.maxPlayers, 2);
   assert.ok(publicGames.some(game => game.gameId === 'platform-lab' && game.collectionId === 'other'));
   assert.ok(publicGames.filter(game => game.collectionId === 'chess').every(game => game.status === 'unavailable'));
-  await checkLiveCatalogue(origin, { includeHidden: true });
+  await checkLiveCatalogue(origin, { includeHidden: true, expectUnprovisionedRealtime: true });
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(asset, 'Built portal must have a module entry');
   const assetResponse = await request(origin + asset);

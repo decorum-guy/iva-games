@@ -45,6 +45,7 @@ async function start() {
       PLATFORM_DATABASE_PATH: join(directory, 'platform.sqlite'), PLATFORM_LAB_DATABASE_PATH: runtimeDatabase,
       PORTAL_DIST_DIRECTORY: join(root, 'apps/portal/dist'), MAIL_MODE: 'file', MAIL_FILE_DIRECTORY: mailbox,
       TELEGRAM_ENABLED: 'false', TELEGRAM_AUTH_ENABLED: 'false', DISTRICT_TERRITORIAL_ENABLED: 'false',
+      REALTIME_INTERNAL_ORIGIN: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -197,7 +198,8 @@ let report;
 let failure;
 try {
   port = await availablePort(); origin = `http://127.0.0.1:${port}`; await start();
-  const catalogue = await checkLiveCatalogue(origin, { includeHidden: true });
+  const catalogueOptions = { includeHidden: true, expectUnprovisionedRealtime: true };
+  const catalogue = await checkLiveCatalogue(origin, catalogueOptions);
   const servedAssets = await assets();
   const alice = new Client(), bob = new Client();
   const a = await alice.register('bench_alice'), b = await bob.register('bench_bob');
@@ -293,7 +295,7 @@ try {
   const replacementSnapshot = await replacement.snapshot(); await resumedA.closed(4001);
   assert.notEqual(replacementSnapshot.epoch, resumed.epoch); assert.equal(replacementSnapshot.lastAcceptedSeq, -1);
   assert.equal(replacementSnapshot.view.you.lane.resets, 1);
-  await checkLiveCatalogue(origin, { includeHidden: true });
+  await checkLiveCatalogue(origin, catalogueOptions);
   await stop();
   const db = new Database(runtimeDatabase, { readonly: true, fileMustExist: true });
   try {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { chessGames, isListedGame, launchUrls } from "@iva-games/game-registry";
+import { chessGames, isListedGame, launchUrls, realtimeLaunchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
 import { PortalLink } from "./navigation";
 import type { Game, User } from "./types";
@@ -13,6 +13,8 @@ import "./catalogue.css";
 
 // Guest launch links are independent of availability in platform rooms.
 const chessLaunchUrls: Partial<Record<string, string>> = launchUrls({ development: import.meta.env.DEV, overrides: import.meta.env });
+
+const roomLaunchUrls = realtimeLaunchUrls();
 
 type CataloguePage = "home" | "chess" | "games";
 type GameActions = {
@@ -158,7 +160,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
   const available = game.status === "available";
   const launch = game.gameId === "proof" ? "/proof"
     : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
-    : game.gameId === "shift" && available ? "/shift" : undefined;
+    : game.gameId === "shift" && available ? "/shift" : available ? roomLaunchUrls[game.gameId] : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
     <div className="library-game-cover">
       {game.gameId === "test-bench" ? <img src="/test-bench/cover.svg" alt="" loading="lazy" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
@@ -210,7 +212,7 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const visibleGames = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
+  const visibleGames = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess");
   const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
   return <CatalogueFrame page={page} user={user} loading={loading}>

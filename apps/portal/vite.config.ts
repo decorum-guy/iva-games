@@ -62,6 +62,6 @@ export default defineConfig({
   build: {
     outDir: "dist", emptyOutDir: true,
     // Font subsets must keep same-origin URLs under the portal's font-src policy.
-    assetsInlineLimit: filePath => /\.(woff2?|ttf|otf)$/i.test(filePath) ? false : undefined,
+    assetsInlineLimit: filePath => /\.(woff2?|ttf|otf|eot)$/i.test(filePath) ? false : undefined,
   },
 });

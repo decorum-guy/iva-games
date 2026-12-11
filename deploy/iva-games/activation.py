@@ -16,14 +16,17 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 CONFIG = Path('/etc/iva-games')
 STATE = Path('/var/lib/iva-games/activation')
 RUNTIME = Path('/opt/iva-games/deploy')
+BACKUPS = Path('/srv/iva-games-backups')
 REPOSITORY = 'decorum-guy/iva-games'
 DOMAINS = ('iva-games.pro', 'chess.iva-games.pro')
 RESOLVERS = ('1.1.1.1', '8.8.8.8')
 SERVICES = ('chess', 'platform')
+REALTIME_SERVICES = (*SERVICES, 'realtime')
 HEALTH = (
     ('iva-games.pro', '/health/ready', 'service', 'iva-platform'),
     ('chess.iva-games.pro', '/api/health', 'protocol', 'remorse-online-v1'),
@@ -331,29 +334,79 @@ def verify_smtp(settings):
             server.login(user, password)
 
 
+def release_services(release):
+    names = set(release.get('services', {}))
+    if names == set(SERVICES):
+        return SERVICES
+    if names == set(REALTIME_SERVICES):
+        return REALTIME_SERVICES
+    raise RuntimeError('Invalid release service set')
+
+
 def release_env(release):
     return {**os.environ, **{f'{name.upper()}_IMAGE': info['image']
-                              for name, info in release['services'].items()}}
+                              for name, info in release['services'].items()},
+            **({'COMPOSE_PROFILES': 'realtime'} if 'realtime' in release['services'] else {})}
 
 
 def compose(release, *args, timeout=30):
     return command(str(RUNTIME / 'compose.sh'), *args, timeout=timeout, env=release_env(release))
 
 
-def up(release, *services):
+def up(release, *services, force=False):
     compose(release, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '75',
-            *services, timeout=100)
+            *(('--force-recreate',) if force else ()), *services, timeout=100)
 
 
-def public_health():
+def public_health(release=None):
     try:
         for domain, path, field, expected in HEALTH:
             result = get_json(f'https://{domain}{path}')
             if result.get('ok') is not True or result.get(field) != expected:
                 return False
+        if release and 'realtime' in release_services(release):
+            revision = release['services']['realtime']['sha']
+            for path, protocol, revision_field in (
+                ('/api/realtime/v1/health', 1, 'buildRevision'),
+                ('/api/realtime/v1/health/tyaga', 'iva-realtime@1', 'revision'),
+            ):
+                result = get_json(f'https://iva-games.pro{path}')
+                if (result.get('ok') is not True or result.get('service') != 'iva-realtime'
+                        or result.get('protocolVersion') != protocol or result.get(revision_field) != revision
+                        or result.get('unavailableMatches', 0) != 0):
+                    return False
     except (OSError, RuntimeError, ValueError):
         return False
     return True
+
+
+def enable_realtime_routes(release):
+    # The old public portal must remain readable throughout first-image staging.
+    # Reload only after Compose reports both runtimes ready; Caddy stays alive.
+    current = RUNTIME / 'Caddyfile'
+    staged = (RUNTIME / 'Caddyfile.realtime').read_text()
+    old = current.read_text()
+    if old == staged:
+        return
+    args = (str(RUNTIME / 'compose.sh'), 'exec', '-T', 'caddy', 'caddy')
+    checks = ('--config', '-', '--adapter', 'caddyfile')
+    env = release_env(release)
+    command(*args, 'validate', *checks, data=staged, env=env)
+    with tempfile.NamedTemporaryFile(mode='w', dir=RUNTIME, delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(staged)
+            file.flush()
+            os.fchmod(file.fileno(), 0o644)
+            os.fsync(file.fileno())
+            command(*args, 'reload', *checks, data=staged, env=env)
+            try:
+                os.replace(temporary, current)
+            except OSError:
+                command(*args, 'reload', *checks, data=old, env=env)
+                raise
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def running(release, service):
@@ -384,6 +437,60 @@ def verify_untouched(release, expected):
     return current
 
 
+def realtime_preflight(candidate, actual_release, allow_empty=False):
+    """Check candidate readers/bytes against the actual volume without writes or network.
+
+    An HTTP404 during image preparation never grants allow_empty. Only first
+    provisioning does; the CLI still requires that mounted directory to be empty.
+    """
+    info = candidate['services']['realtime']
+    image = info['image']
+    if not re.fullmatch(r'ghcr\.io/decorum-guy/iva-games-realtime@sha256:[0-9a-f]{64}', image) or not SHA.fullmatch(info['sha']):
+        raise RuntimeError('Realtime preflight requires a pinned repository image')
+    labels = json.loads(command('docker', 'image', 'inspect', image, '--format', '{{json .Config.Labels}}'))
+    if labels.get('org.opencontainers.image.source') != f'https://github.com/{REPOSITORY}' or labels.get('org.opencontainers.image.revision') != info['sha']:
+        raise RuntimeError('Realtime preflight image labels differ')
+    configuration = json.loads(compose(actual_release, 'config', '--format', 'json'))
+    volume = configuration.get('volumes', {}).get('realtime-data', {})
+    name = volume.get('name', '')
+    if volume.get('external') is not True or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', name):
+        raise RuntimeError('Realtime persistent volume is not explicitly configured')
+    # docker run would silently create a missing named volume. Refuse first.
+    if command('docker', 'volume', 'inspect', name, '--format', '{{.Name}}') != name:
+        raise RuntimeError('Realtime persistent volume is missing')
+    containers = compose(actual_release, 'ps', '--all', '--quiet', 'realtime').splitlines()
+    if len(containers) > 1 or not containers and not allow_empty:
+        raise RuntimeError('Cannot identify the existing realtime data mount')
+    if containers:
+        mounts = json.loads(command('docker', 'inspect', '--format', '{{json .Mounts}}', containers[0]))
+        data_mounts = [mount for mount in mounts if mount.get('Destination') == '/data']
+        if len(data_mounts) != 1 or data_mounts[0].get('Type') != 'volume' or data_mounts[0].get('Name') != name:
+            raise RuntimeError('Configured realtime volume differs from the running service')
+    verifier = 'iva-realtime-preflight-' + uuid.uuid4().hex
+    try:
+        runner = ('docker', 'run', '--rm', '--name', verifier, '--network', 'none', '--read-only',
+                  '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                  '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '64', '--memory', '512m',
+                  '--mount', f'type=volume,src={name},dst=/data,readonly,volume-nocopy', '--entrypoint', 'node', image)
+        empty = ('--allow-empty-store',) if allow_empty else ()
+        report = json.loads(command(*runner, '/app/dist-realtime/retention-cli.js', 'check-store', '--database',
+                                    '/data/realtime.sqlite', '--revision', info['sha'], *empty, timeout=180))
+        if report.get('ok') is not True or report.get('operation') != 'check-store' or report.get('buildRevision') != info['sha'] or not DIGEST.fullmatch(report.get('bundleSeal', '')):
+            raise RuntimeError('Forpost save compatibility check was not confirmed')
+        tyaga = json.loads(command(*runner, '/app/dist-tyaga-realtime/check-store.js',
+                                   '/data/tyaga/realtime.sqlite', *empty, timeout=180))
+        if tyaga.get('ok') is not True:
+            raise RuntimeError('Tyaga save compatibility check was not confirmed')
+        return report
+    finally:
+        # A timeout of the Docker client must not leave our verifier behind.
+        # This unique name never addresses a service container or its volume.
+        try:
+            command('docker', 'rm', '--force', verifier)
+        except RuntimeError:
+            pass
+
+
 def activate():
     state = load(STATE / 'state.json', {})
     if state.get('status') == 'ACTIVE':
@@ -411,7 +518,20 @@ def activate():
             write_state('WAITING_CONFIG', 'SMTP TLS connection or authentication failed', dns, release)
             return
         compose(release, 'config', '--quiet')
-        up(release, *SERVICES)
+        already_running = False
+        try:
+            if 'realtime' in release['services']:
+                already_running = running(release, 'realtime')
+                if already_running:
+                    realtime_transition(release, 'drain')
+                realtime_preflight(release, release, allow_empty=not already_running)
+            up(release, *release['services'])
+        except Exception:
+            if already_running:
+                realtime_transition(release, 'resume')
+            raise
+        if already_running:
+            realtime_transition(release, 'resume')
         # DNS can change during SMTP, pull-free startup, or database checks.
         report, sample = dns_sample(cfg['ipv4'])
         if sample is None or sample != load(STATE / 'dns.json')['signature']:
@@ -420,8 +540,10 @@ def activate():
             return
         compose(release, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', 'caddy', timeout=40)
     write_state('WAITING_TLS', 'Caddy started; waiting for trusted HTTPS on both names', dns, release)
-    if public_health():
-        write_state('ACTIVE', 'trusted HTTPS and all three health endpoints verified', dns, release)
+    if 'realtime' in release.get('services', {}):
+        enable_realtime_routes(release)
+    if public_health(release):
+        write_state('ACTIVE', 'trusted HTTPS and all configured health endpoints verified', dns, release)
         command('systemctl', 'disable', '--now', 'iva-games-activate.timer')
 
 
@@ -439,13 +561,14 @@ def verify_main(sha, token):
 
 def pull_release(sha, digests, token, previous):
     images = {}
-    if len(digests) != len(SERVICES):
-        raise RuntimeError('Release must contain both image digests')
+    services = REALTIME_SERVICES if len(digests) == 3 else SERVICES
+    if len(digests) != len(services):
+        raise RuntimeError('Release must contain every configured image digest')
     with tempfile.TemporaryDirectory(prefix='iva-registry-', dir='/run') as directory:
         env = {**os.environ, 'DOCKER_CONFIG': directory}
         command('docker', 'login', 'ghcr.io', '-u', 'decorum-guy', '--password-stdin',
                 env=env, data=token + '\n')
-        for service, digest in zip(SERVICES, digests):
+        for service, digest in zip(services, digests):
             repository = f'ghcr.io/{REPOSITORY}-{service}'
             image = f'{repository}@{digest}'
             tag = f'{repository}:{sha}'
@@ -478,37 +601,98 @@ def pull_release(sha, digests, token, previous):
     return {'sha': sha, 'services': images}
 
 
+def realtime_transition(release, mode):
+    if mode == 'drain':
+        compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'drain', timeout=30)
+        barrier = json.loads(command(str(RUNTIME / 'drain-realtime.sh'), 'drain', timeout=40, env=release_env(release)))
+        if barrier.get('ok') is not True or barrier.get('manifest', {}).get('schema') != 1:
+            raise RuntimeError('A durable Tyaga drain receipt is required')
+        return barrier
+    if mode != 'resume':
+        raise ValueError('Unknown realtime transition')
+    try:
+        command(str(RUNTIME / 'drain-realtime.sh'), 'cancel', timeout=40, env=release_env(release))
+    finally:
+        compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+
+
 def promote(candidate, previous):
     path = CONFIG / 'pins.json'
-    changed = [name for name in SERVICES
-               if candidate['services'][name]['image'] != previous['services'][name]['image']]
-    untouched = container_snapshot(previous, [name for name in SERVICES if name not in changed] + ['caddy'])
-    # Capture both databases for each changed service before replacing anything.
+    services = release_services(candidate)
+    added = [name for name in services if name not in previous['services']]
+    changed = [name for name in services
+               if candidate['services'][name]['image'] != previous['services'].get(name, {}).get('image')]
+    untouched = container_snapshot(previous, [name for name in services if name not in changed] + ['caddy'])
+    drained = 'realtime' in previous['services'] and bool(set(changed) & {'platform', 'realtime'})
     stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
-    for service in changed:
-        command(str(RUNTIME / 'backup.sh'), service,
-                f'/srv/iva-games-backups/{stamp}-{candidate["sha"][:12]}-{service}',
-                timeout=180, cleanup_timeout=25, env=release_env(previous))
     pending = STATE / 'pending.json'
-    save(pending, {'previous': previous, 'candidate': candidate, 'changed': changed, 'untouched': untouched})
+    backup_services = [name for name in changed if name not in added]
+    if drained:
+        # Capture committed worlds before platform receipts and await both freezes.
+        backup_services = ['realtime', 'platform', *[name for name in backup_services if name not in ('realtime', 'platform')]]
+    backups = {name: str(BACKUPS / f'{stamp}-{candidate["sha"][:12]}-{name}') for name in backup_services}
+    barrier_path = BACKUPS / f'{stamp}-{candidate["sha"][:12]}-barrier.json'
+    pair_path = BACKUPS / f'{stamp}-{candidate["sha"][:12]}-pair.json'
+    preparation = {'previous': previous, 'candidate': candidate, 'changed': changed, 'added': added,
+                   'untouched': untouched, 'backups': backups}
+    try:
+        if drained:
+            save(barrier_path, realtime_transition(previous, 'drain'))
+        if 'realtime' in changed:
+            realtime_preflight(candidate, previous if drained else candidate, allow_empty='realtime' in added)
+        for service in backup_services:
+            command(str(RUNTIME / 'backup.sh'), service, backups[service],
+                    timeout=180, cleanup_timeout=25, env=release_env(previous))
+        if drained:
+            pair = json.loads(command(str(RUNTIME / 'verify-pair.sh'), backups['platform'], backups['realtime'],
+                                      str(barrier_path), timeout=60, cleanup_timeout=25))
+            if pair.get('schema') != 1 or pair.get('valid') is not True:
+                raise RuntimeError('The platform/Tyaga backup pair is not verified')
+            save(pair_path, pair)
+            preparation.update(barrier=str(barrier_path), paired_manifest=str(pair_path))
+    except Exception:
+        if drained:
+            try:
+                realtime_transition(previous, 'resume')
+            except RuntimeError as error:
+                save(pending, {**preparation, 'stage': 'preparation-failed-drain-not-resumed'})
+                raise RuntimeError('Release preparation failed; realtime drain requires recovery') from error
+        raise
+    save(pending, preparation)
     try:
         if changed:
             up(candidate, *changed)
+        if drained and 'realtime' not in changed:
+            realtime_transition(candidate, 'resume')
+        if 'realtime' in added:
+            enable_realtime_routes(candidate)
         verified = verify_untouched(candidate, untouched)
-        if not public_health():
+        if not public_health(candidate):
             raise RuntimeError('Updated HTTPS health failed')
         save(path, candidate)
         write_state('ACTIVE', 'updated release passed HTTPS health', release=candidate)
         save(STATE / 'last-deploy.json', {'sha': candidate['sha'], 'changed': changed,
                                         'untouched_before': untouched, 'untouched_after': verified})
-    except RuntimeError:
-        # Incompatible migrations or protocols must be fixed forward. Never
-        # replace a live volume with the pre-update snapshot.
-        if changed and all(candidate['services'][name]['compatibility']
-                           == previous['services'][name]['compatibility'] for name in changed):
+    except (RuntimeError, OSError):
+        # A first release or an incompatible migration is fixed forward. The
+        # recorded plan and both data volumes stay intact for recovery.
+        if changed and not added and all(name == 'realtime' or candidate['services'][name]['compatibility']
+                                         == previous['services'][name]['compatibility'] for name in changed):
+            if 'realtime' in changed:
+                rollback_drain = running(candidate, 'realtime')
+                try:
+                    if rollback_drain:
+                        realtime_transition(candidate, 'drain')
+                    realtime_preflight(previous, candidate)
+                except Exception:
+                    if rollback_drain:
+                        realtime_transition(candidate, 'resume')
+                    raise
             up(previous, *changed)
+            if drained and 'realtime' not in changed:
+                realtime_transition(previous, 'resume')
             verify_untouched(previous, untouched)
-            if public_health():
+            if public_health(previous):
                 pending.unlink()
         raise
     pending.unlink()
@@ -521,12 +705,15 @@ def deploy():
         raise RuntimeError('Invalid deploy request')
     fields = request.decode('ascii').split()
     token = token_line.decode('ascii').strip()
-    if len(fields) != 3 or not SHA.fullmatch(fields[0]) or not all(
+    if len(fields) not in (3, 4) or not SHA.fullmatch(fields[0]) or not all(
         DIGEST.fullmatch(digest) for digest in fields[1:]
     ) or not re.fullmatch(r'[A-Za-z0-9_.-]+', token):
         raise RuntimeError('Invalid deploy request')
     sha, *digests = fields
     cfg = load(CONFIG / 'activation.json')
+    realtime_enabled = cfg.get('realtime_enabled') is True
+    if (len(digests) == 3) != realtime_enabled:
+        raise RuntimeError('Realtime host integration must be provisioned before this release')
     state = load(STATE / 'state.json', {})
     pins = load(CONFIG / 'pins.json', {})
     active = state.get('status') == 'ACTIVE'

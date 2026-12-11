@@ -1,0 +1,21 @@
+# One-time bootstrap installs the reviewed runtime profile and signing files.
+services:
+  platform:
+    environment:
+      REALTIME_INTERNAL_ORIGIN: http://realtime:4331
+      REALTIME_SIGNING_KEY_PATH: /run/iva-keys/platform-private.pem
+      REALTIME_SIGNING_KEY_ID: ${REALTIME_KEY_ID:?Set the reviewed platform signing key ID}
+      REALTIME_INTERNAL_URL: http://realtime:4320
+      REALTIME_SIGNING_KEY_FILE: /run/iva-keys/platform-private.pem
+      REALTIME_KEY_ID: ${REALTIME_KEY_ID:?Set the reviewed platform signing key ID}
+    volumes:
+      - type: bind
+        source: ${REALTIME_PRIVATE_KEY_FILE:?Set the platform private signing key path}
+        target: /run/iva-keys/platform-private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+  realtime:
+    environment:
+      REALTIME_TYAGA_MAX_MATCHES: "${REALTIME_MAX_MATCHES:-1}"
+      REALTIME_TYAGA_TRUSTED_KEYS_FILE: /run/iva-realtime/trusted-keys.json
