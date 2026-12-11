@@ -32,7 +32,15 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await page.goto('/')
   const title = page.getByRole('heading', { name: 'Дипломат', exact: true })
   await expect(title).toBeVisible()
-  await page.getByRole('article').filter({ has: title }).getByRole('link', { name: 'Играть' }).click()
+  const card = page.getByRole('article').filter({ has: title })
+  const photo = card.locator('img')
+  await photo.scrollIntoViewIfNeeded()
+  await expect(photo).toBeVisible()
+  expect(await photo.evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    return [img.naturalWidth, img.naturalHeight, getComputedStyle(img).objectFit]
+  })).toEqual([864, 640, 'contain'])
+  await card.getByRole('link', { name: 'Играть' }).click()
   await expect(page).toHaveURL(new RegExp(game + '$'))
   await flat(page)
   await hotseat(page)

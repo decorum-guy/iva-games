@@ -17,6 +17,7 @@ parser.add_argument("--portraits", action="store_true")
 parser.add_argument("--envoys", action="store_true")
 parser.add_argument("--envoy-pair", action="store_true")
 parser.add_argument("--envoy-details", action="store_true")
+parser.add_argument("--catalogue", action="store_true")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -52,7 +53,7 @@ for color in "wb":
             for field in ("width", "depth", "height"):
                 assert report[f"w_{role}"][field] == report[f"b_{role}"][field]
 
-if not args.portraits:
+if not (args.portraits or args.catalogue):
     (out / "seat.json").write_text(json.dumps(report, indent=2) + "\n")
 
 scene = bpy.context.scene
@@ -127,7 +128,37 @@ def photograph(filename, scale, pitch, height, x=0, transparent=False):
 for root in pieces.values():
     enable(root, False)
 
-if args.envoy_pair:
+if args.catalogue:
+    scene.render.resolution_x, scene.render.resolution_y = 864, 640
+    shelf_height = .76
+    layout = {
+        "b_rook": (-.92, -.52, 0), "w_pawn": (0, -.52, 0), "b_knight": (.94, -.52, 0),
+        "w_bishop": (-.91, .69, shelf_height), "w_king": (0, .69, shelf_height),
+        "b_queen": (.91, .69, shelf_height),
+    }
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 1.24, shelf_height / 2))
+    shelf = bpy.context.object
+    shelf.name = "Charcoal display step"
+    shelf.dimensions = (9, 2.15, shelf_height)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    edge = shelf.modifiers.new("Soft display edge", "BEVEL")
+    edge.width, edge.segments = .024, 4
+    shelf.data.materials.append(floor_mat)
+    for key, location in layout.items():
+        root = pieces[key]
+        root.location = location
+        root.rotation_euler.z = radians(188 if key == "w_king" else 8)
+        enable(root, True)
+    bpy.context.view_layer.update()
+    pitch = 13
+    angle = radians(pitch)
+    points = [obj.matrix_world @ vertex.co for key in layout for obj in
+              (pieces[key], *pieces[key].children_recursive) if obj.type == "MESH" for vertex in obj.data.vertices]
+    xs = [p.x for p in points]
+    ys = [p.y * sin(angle) + p.z * cos(angle) for p in points]
+    scale = max((max(xs) - min(xs)) / .91, (864 / 640) * (max(ys) - min(ys)) / .92)
+    photograph("catalogue.webp", scale, pitch, (max(ys) + min(ys)) / (2 * cos(angle)), (max(xs) + min(xs)) / 2)
+elif args.envoy_pair:
     scene.render.resolution_x = 1220
     scene.render.resolution_y = 1080
     for side, x in (("w", -.37), ("b", .37)):
