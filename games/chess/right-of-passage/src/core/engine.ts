@@ -27,7 +27,9 @@ function routeScore(state: State, side: Side) {
   }))
 }
 
-function evaluate(state: State, side: Side, strategy: Strategy) {
+export function evaluatePassage(
+  state: State, side: Side, strategy: Strategy, scoreRoute = routeScore,
+) {
   const weights = strategies[strategy]
   let score = 0
   for (const [at, piece] of state.position.board.entries()) {
@@ -37,7 +39,16 @@ function evaluate(state: State, side: Side, strategy: Strategy) {
   }
   score += 40 * (Math.min(state.passes.white, 3) - Math.min(state.passes.black, 3))
   return sign(side) * score * weights.material +
-    weights.ownRoute * routeScore(state, side) - weights.opponentRoute * routeScore(state, opposite(side))
+    weights.ownRoute * scoreRoute(state, side) - weights.opponentRoute * scoreRoute(state, opposite(side))
+}
+
+export function passageMovePriority(state: State, action: Move, exits = gates[state.position.turn]) {
+  const { board } = state.position
+  const envoy = Math.abs(board[action.from]) === Envoy
+  const approach = Math.min(...exits.map(gate => distance(action.to, gate)))
+  return envoy && !approach ? 2_000 : 2 * material[Math.abs(board[action.to])]
+    + (action.promotion ? material[action.promotion] : 0)
+    + (envoy ? 18 * (7 - approach) - (usedPass(state.position, action) ? 16 : 0) : 0)
 }
 
 const deterministic = [{ chance: undefined, weight: 1 }] as const
@@ -50,17 +61,9 @@ const adapter: GameAdapter<State, Move, Side> = {
   outcomes: () => deterministic,
   apply: advance,
   terminal: state => state.end,
-  evaluate: (state, side) => evaluate(state, side, 'balanced'),
+  evaluate: (state, side) => evaluatePassage(state, side, 'balanced'),
   actionKey: notation,
-  orderActions: (state, choices) => choices.map(action => {
-    const { board, turn } = state.position
-    const envoy = Math.abs(board[action.from]) === Envoy
-    const approach = Math.min(...gates[turn].map(gate => distance(action.to, gate)))
-    const priority = envoy && !approach ? 2_000 : 2 * material[Math.abs(board[action.to])]
-      + (action.promotion ? material[action.promotion] : 0)
-      + (envoy ? 18 * (7 - approach) - (usedPass(state.position, action) ? 16 : 0) : 0)
-    return { action, priority }
-  }),
+  orderActions: (state, choices) => choices.map(action => ({ action, priority: passageMovePriority(state, action) })),
   turnsElapsed: () => 1,
   canEvaluate: () => true,
   cacheIdentity: state => ({
@@ -75,7 +78,7 @@ export function searchPassage(
   const policy: GameAdapter<State, Move, Side> = strategy === 'balanced' ? adapter : {
     ...adapter,
     version: adapter.version + '/' + strategy,
-    evaluate: (current, side) => evaluate(current, side, strategy),
+    evaluate: (current, side) => evaluatePassage(current, side, strategy),
   }
   return searchGame(policy, state, budget, { ...options, random: () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
