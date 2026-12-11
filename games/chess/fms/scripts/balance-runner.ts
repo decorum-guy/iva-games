@@ -11,11 +11,11 @@ const openings = [
 const pairings: [Strategy, Strategy][] = [
   ['balanced','balanced'], ['director','balanced'], ['classic','director'], ['balanced','classic'],
 ]
-const budget = (mobile: boolean, team: boolean, nodes = 256, pairs = 32) =>
-  ({ swap:true, queue:true, mobile, team, nodes, pairs })
+const budget = (ride: boolean, team: boolean, mobile = false, nodes = 256, pairs = 40) =>
+  ({ swap:true, queue:true, mobile, team, ride, nodes, pairs })
 export const plan = {
-  series: { base: budget(false,false), mobile: budget(true,false), team: budget(false,true),
-    both: budget(true,true), deeper: budget(true,true,850,32) },
+  series: { base: budget(false,false), ride: budget(true,false), team: budget(false,true),
+    express: budget(true,true), all: budget(true,true,true), deeper: budget(true,true,false,920,40) },
   seed: 493011, maxDepth: 4, limit: 420, openings, pairings,
 }
 type Series = keyof typeof plan.series
@@ -59,6 +59,7 @@ export function playGame(series: Series, pair: number, leg: number) {
     if (next === s) throw Error('illegal bot move')
     const e = next.history.at(-1)!
     if (e.transfer) {
+      if (e.transfer === "swap" && Math.abs(e.move.to-e.move.from)>1) add(counts,"ride")
       add(counts,e.transfer)
       if (e.filed.length) add(counts,e.transfer + 'Filing')
       if (checked(next.position)) add(counts,e.transfer + 'Check')
@@ -76,7 +77,7 @@ export function playGame(series: Series, pair: number, leg: number) {
   }
   let replay = start(prefix,rules)
   for (const {move} of tape) replay = apply(replay, {kind:'move',move}, replay.position.turn,rules)
-  if (JSON.stringify(s) !== JSON.stringify(replay) || (!rules.mobile && !rules.team && !valid(s))) throw Error('Replay mismatch')
+  if (JSON.stringify(s) !== JSON.stringify(replay) || (!rules.ride && !rules.mobile && !rules.team && !valid(s))) throw Error('Replay mismatch')
   for (const name of Object.keys(counts)) counts['games.' + name] = 1
   return { series, pair, leg, prefix, whitePolicy:strategies[leg], blackPolicy:strategies[1-leg], plies:s.ply,
     outcome:s.end?.winner ?? (s.end ? 'draw' : 'limit'), reason:s.end?.reason ?? 'limit', tape, nodes, counts, depths, replayed:true }

@@ -40,7 +40,7 @@ export type State = {
   end: End | null
 }
 // Counterfactuals are passed by the offline runner, never by saved or network commands.
-export type Features = { swap: boolean; queue: boolean; mobile?: boolean; team?: boolean }
+export type Features = { swap: boolean; queue: boolean; ride?: boolean; mobile?: boolean; team?: boolean }
 export const full: Features = { swap: true, queue: true }
 
 export function diagram(pieces: Record<string, number>, turn: Side = 'white'): Position {
@@ -90,7 +90,8 @@ export function score(state: Pick<State, 'filled'>, side: Side) {
   return sites[side].filter(at => state.filled.includes(at)).length
 }
 export function sideways(position: Position, move: Move) {
-  return Math.abs(position.board[move.from]) === Pawn && rank(move.from) === rank(move.to)
+  return Math.abs(position.board[move.from]) === Pawn && (rank(move.from) === rank(move.to) ||
+    position.board[move.from] * position.board[move.to] > 0)
 }
 function relocate(position: Position, { from, to }: Move): Position {
   const board = position.board.slice()
@@ -107,6 +108,13 @@ export function moves(state: State, features: Features = full): Move[] {
   for (const key of Object.keys(files)) {
     const from = Number(key)
     if (files[from] & MOVED || board[from] !== color * Pawn) continue
+    if (features.ride) {
+      for (const dx of [-2,-1,1,2]) {
+        const to = from + dx + 8 * color * (3 - Math.abs(dx))
+        if (file(to) !== file(from) + dx || rank(to) < 1 || rank(to) > 6 || board[to] !== color * Knight) continue
+        if (!checked(relocate(position, {from,to}), turn)) result.push({from,to})
+      }
+    }
     for (const to of [from - 1, from + 1]) {
       if (rank(from) !== rank(to)) continue
       const partner = board[to] * color
