@@ -84,3 +84,9 @@
   .fms .ct-brand i { display:none }
   .fms .ct-toolbar button { min-width:31px; padding-inline:5px }
 }
+/* A repeated tap across a menu change must not select the board and swallow Continue in Safari. */
+@media (pointer:coarse) {
+  .fms :is(.ct-table,.ct-header,button,summary) {
+    -webkit-user-select:none; user-select:none;
+  }
+}

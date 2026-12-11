@@ -118,6 +118,30 @@ for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-face
 });
 
 describe('variant security and lifecycle', () => {
+  it('keeps the FMS profile, permit and application across a server restart and clears paperwork on rematch', async () => {
+    const game = 'fms';
+    expect((await request(game, '/rooms', { profile: 'unregistered' })).status).toBe(400);
+    const created = await (await request(game, '/rooms', { name: 'Alice', profile: 'sponsor' })).json() as Snapshot;
+    const id = created.roomId, white = created.token!;
+    expect((await request(game, '/rooms/' + id + '/join', { name: 'Bob', profile: 'standard' })).status).toBe(400);
+    const black = ((await (await request(game, '/rooms/' + id + '/join', { name: 'Bob' })).json()) as Snapshot).token!;
+    // The bishop on d2 stamps b4 through c3. That pawn sponsors c5.
+    for (const [i, move] of ['d2d3','b8c6','c1d2','c6b8','b2b4','b8c6','c2c4','c6b8','c4c5'].entries()) {
+      const at = (index: number) => move.charCodeAt(index) - 97 + 8 * (Number(move[index + 1]) - 1);
+      const command = { kind: 'move', move: { from: at(0), to: at(2) } };
+      expect((await send(game, id, i % 2 ? black : white, command)).response.status).toBe(200);
+    }
+    const before = await snapshot(game, id, black);
+    expect(before.state).toMatchObject({ version: 'fms@1', profile: 'sponsor', pending: [34], files: {25: 1} });
+    await app.close(); await boot();
+    expect(await snapshot(game, id, black)).toEqual(before);
+    const approval = await send(game, id, black, {kind: 'move', move: {from: 57, to: 42}});
+    expect(approval.data.state).toMatchObject({filled: [34], pending: []});
+    expect((await send(game, id, black, {kind: 'resign'})).data.status).toBe('finished');
+    await send(game, id, white, {kind: 'rematch'});
+    expect((await send(game, id, black, {kind: 'rematch'})).data.state).toEqual(created.state);
+  });
+
   it('pins the Diplomat room rules across creation retry, play, restart and rematch', async () => {
     const game = 'right-of-passage';
     const white = randomBytes(32).toString('base64url');
