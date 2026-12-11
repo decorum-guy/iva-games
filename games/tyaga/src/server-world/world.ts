@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
-import { BODY, CONTENT_VERSION, DT, FRICTION, NEUTRAL_INPUT, PHYSICS, RULES_VERSION, normalizeInput } from '../core/config';
+import { BODY, CONTENT_VERSION, DT, FRICTION, NEUTRAL_INPUT, PHYSICS, RESCUE_COOLDOWN, RULES_VERSION, normalizeInput } from '../core/config';
 import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, length, localPoint, mix, mul, norm, Q, quatAxis, quatMul, rotate, sub, V, worldPoint, yaw, yawQuat } from '../core/math';
 import type { ActionResult, ControllerState, EntityView, MapZone, MaterialId, Quat, SocketView, TyagaInput, TyagaMap, TyagaView, Vec3, WorldOptions } from '../core/types';
 import { getMap, validateMap } from '../maps';
@@ -389,7 +389,9 @@ export class TyagaWorld {
     this.physicsStep();
     for(const [id,operation]of Object.entries(this.state.operations)){
       const c=this.state.characters[id];if(!c){this.cancelOperation(id);continue;}
-      if(distance(this.body(c.bodyId).translation(),operation.startPosition)>1.7||!c.grounded&&!c.controlling){this.cancelOperation(id);this.emit('operation-cancelled',operation.targetId,id);continue;}
+      const moved = distance(this.body(c.bodyId).translation(), operation.startPosition) > 1.7;
+      const needsSupport = operation.action.type !== 'rescue' && !c.grounded && !c.controlling;
+      if (moved || needsSupport) { this.cancelOperation(id); this.emit('operation-cancelled', operation.targetId, id); continue; }
       operation.remaining-=DT;
       if(operation.remaining<=0){this.cancelOperation(id);finishOperation(this,id,operation);}
     }
@@ -840,7 +842,7 @@ export class TyagaWorld {
   private completeRescue(id:string):void{
     const c=this.state.characters[id],b=this.body(c.bodyId);let target=c.safePoint;let placed=false;
     for(let i=0;i<24;i++){const r=i*.125,angle=i*2.399963;const p=add(target,V(Math.cos(angle)*r,.05,Math.sin(angle)*r));const collision=this.physics.intersectionWithShape(p,Q(),new RAPIER.Capsule(.575,.3),undefined,undefined,undefined,b);if(!collision){target=p;placed=true;break;}}
-    if(!placed)target=add(this.map.start,V(-5,.95,5));b.setTranslation(target,true);b.setLinvel(V(),true);b.setAngvel(V(),true);c.rescueAt=null;c.rescueCooldown=10;c.submergedFor=0;this.emit('rescued',c.bodyId,id);
+    if(!placed)target=add(this.map.start,V(-5,.95,5));b.setTranslation(target,true);b.setLinvel(V(),true);b.setAngvel(V(),true);c.rescueAt=null;c.rescueCooldown=RESCUE_COOLDOWN;c.submergedFor=0;this.emit('rescued',c.bodyId,id);
   }
   cancelOperation(id:string):void{const operation=this.state.operations[id];if(operation?.guideJoint!==undefined){const joint=this.physics.impulseJoints.get(operation.guideJoint);if(joint)this.physics.removeImpulseJoint(joint,true);}delete this.state.operations[id];}
   releaseCharacter(id:string):void{

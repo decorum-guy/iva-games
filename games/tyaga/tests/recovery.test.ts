@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { V } from '../src/core/math';
+import { distance, V } from '../src/core/math';
 import { TyagaWorld } from '../src/server-world/world';
 import { evidence } from './evidence';
+
+it('completes a stationary rescue when a character is stuck without ground contact', async () => {
+  const world = await TyagaWorld.create({
+    matchId: 'quarry-stuck-rescue', mapId: 'quarry', mode: 'expedition',
+    participants: [
+      { participantId: 'alice', displayName: 'Alice', seatIndex: 0, bot: false },
+      { participantId: 'bob', displayName: 'Bob', seatIndex: 1, bot: false },
+    ],
+  });
+  try {
+    const body = world.body('person:alice'), home = { ...world.state.characters.alice.safePoint };
+    // Keep the fixture motionless between the shelf and the footpath.
+    body.setTranslation(V(135.7, 3.94, 45.25), true);
+    body.setLinvel(V(), true);
+    body.setGravityScale(0, true);
+    world.step();
+    expect(world.state.characters.alice.grounded).toBe(false);
+    expect(world.action('alice', { type: 'rescue' }).result.code).toBe('STARTED');
+    for (let frame = 0; frame < 315; frame++) world.step();
+    expect(world.state.events.some(event => event.type === 'rescued' && event.participantId === 'alice')).toBe(true);
+    expect(distance(body.translation(), home)).toBeLessThan(.2);
+  } finally { world.dispose(); }
+});
 
 async function failedRescueFixture(twoHumans = false) {
   const world = await TyagaWorld.create({
