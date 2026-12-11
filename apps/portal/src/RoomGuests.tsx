@@ -60,11 +60,21 @@ export function GuestJoin({ token, user, busy, perform, refresh }: {
   const { t } = useLanguage();
   const [name, setName] = useState("");
   const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
+  const guestRoomId = user?.guestRoomId;
   return <main className="guest-entrance">
     <Brand />
     <div className="auth-card">
       <h2>{t("Вход в комнату", "Join a room")}</h2>
-      {valid ? <form onSubmit={event => {
+      {guestRoomId ? <>
+        <PortalLink href={`/rooms/${guestRoomId}`} className="button primary wide">
+          {t("Вернуться в комнату", "Return to room")}
+        </PortalLink>
+        <button type="button" className="text-button" disabled={busy}
+          onClick={() => void perform(async () => {
+            await request("/auth/logout", {});
+            await refresh();
+          })}>{t("Выйти из гостевого режима", "Sign out as guest")}</button>
+      </> : valid ? <form onSubmit={event => {
         event.preventDefault();
         void perform(async () => {
           const { roomId } = await request<{ roomId: string }>("/room-guest/join", {
@@ -83,15 +93,7 @@ export function GuestJoin({ token, user, busy, perform, refresh }: {
         <button className="button primary wide" disabled={busy || (!user && !name.trim())}>
           {user ? t("Присоединиться", "Join room") : t("Войти гостем", "Join as guest")}
         </button>
-        {user?.guestRoomId && <button type="button" className="text-button" disabled={busy}
-          onClick={() => void perform(async () => {
-            await request("/auth/logout", {});
-            await refresh();
-          })}>{t("Выйти из гостевого режима", "Sign out as guest")}</button>}
       </form> : <p>{t("Попросите хозяина прислать новую ссылку.", "Ask the host for a new link.")}</p>}
-      {user?.guestRoomId && <PortalLink href={`/rooms/${user.guestRoomId}`} className="button secondary wide">
-        {t("Вернуться в комнату", "Return to room")}
-      </PortalLink>}
       <PortalLink href="/" className="text-button">{t("К играм", "Back to games")}</PortalLink>
     </div>
   </main>;

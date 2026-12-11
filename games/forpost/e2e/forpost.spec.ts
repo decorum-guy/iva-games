@@ -8,6 +8,7 @@ import { FORPOST_WS_PATH, WS_PROTOCOL } from '@iva-games/realtime-kit'
 import type { Admission, Envelope } from '@iva-games/realtime-kit'
 import { DatabaseSync } from 'node:sqlite'
 import type { WorldView } from '../src/core/types'
+import { SETTINGS_KEY } from '../src/client/settings'
 import { getMap } from '../src/core/maps'
 import { insideRect } from '../src/core/geometry'
 import { installDiagnostics } from './diagnostics'
@@ -520,6 +521,11 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
   }
   const ownerWire = await observeConnection(page), guestWire = await observeConnection(guest)
   try {
+    // Both clients use WebGL on the same runner. The networking scenario uses
+    // the supported low quality setting to keep software shadows off that CPU.
+    for (const profile of [context, guestContext]) {
+      await profile.addInitScript(key => localStorage.setItem(key, JSON.stringify({ renderer: '3d', quality: 'low' })), SETTINGS_KEY)
+    }
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
     await account(page, 'link')
     await page.goto('/rooms?game=forpost')
