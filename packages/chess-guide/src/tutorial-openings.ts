@@ -113,8 +113,8 @@ export const tutorialOpenings = {
   'right-of-passage': {
     title: ['О чем игра', 'About the game'],
     change: ['Это гонка двух послов. Проведите своего к одному из двух выходов на противоположном краю и удержите клетку до начала своего следующего хода. Белые идут к b8 или g8, чёрные — к b1 или g1.', 'Two envoys race across a chessboard. Guide yours to one of two exits on the far edge and hold it until your next turn begins. White heads for b8 or g8, Black for b1 or g1.'],
-    rule: ['Послы занимают место королей. Их нельзя взять, но соперник может удерживать выход под боем. Ферзей и шаха нет. Решайте, вести своего посла вперёд или потратить ход, чтобы перекрыть чужой выход.', 'Envoys replace kings. They cannot be taken, but the opponent can keep an exit under attack. There are no queens or checks. Decide whether to advance your envoy or spend a turn covering the other side’s exit.'],
-    exercise: ['В первом упражнении пешка преграждает дорогу к g8. Вы потратите один пропуск на прыжок и увидите, как чёрные ответят.', 'In the first exercise a pawn blocks the road to g8. Spend one pass to jump it, then see how Black responds.'],
+    rule: ['Дипломатический иммунитет защищает посла от взятия. Шаха и мата здесь нет. Обычно для победы нужен выход вне боя. Допуск позволяет выдержать одну атаку. Решайте, вести своего посла или перекрыть выход сопернику.', 'Diplomatic immunity protects each envoy from capture. There is no check or checkmate. A safe exit normally wins. A permit lets you withstand one attack. Decide whether to advance your envoy or cover your opponent’s exit.'],
+    exercise: ['Пешка закрыла дорогу к g8. Попробуйте перепрыгнуть её за один пропуск, затем посмотрите, как соперник может удержать выход.', 'A pawn blocks the road to g8. Spend one pass to jump it, then see how your opponent can keep the exit closed.'],
   },
 } as const satisfies Record<string, Opening>
 

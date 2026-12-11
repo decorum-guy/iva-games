@@ -197,10 +197,10 @@ export const variantAdapters: readonly VariantAdapter[] = [
   openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
   openBoardAdapter('borrowed-strike', () => borrowed.create(), borrowed),
   {
-    ...openBoardAdapter('right-of-passage', () => passage.create(), passage),
+    ...openBoardAdapter('right-of-passage', () => passage.createMatch(), passage),
     profiles: {
       ids: passage.profiles, default: 'standard',
-      create: profile => passage.create(undefined, { profile: profile as passage.Profile }),
+      create: (profile, _seed, previous) => passage.createMatch(profile as passage.Profile, previous as passage.State | undefined),
       current: state => passage.profileOf(state as passage.State),
     },
   },

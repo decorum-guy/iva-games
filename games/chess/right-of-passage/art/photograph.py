@@ -65,7 +65,7 @@ world = next(node for node in scene.world.node_tree.nodes if node.type == "BACKG
 world.inputs[0].default_value = (.31, .40, .42, 1)
 world.inputs[1].default_value = .51
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.look = "AgX - Medium High Contrast"
+scene.view_settings.look = "AgX - Medium Low Contrast"
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.quality = 94
@@ -134,21 +134,21 @@ if args.envoy_pair:
         root = pieces[f"{side}_king"]
         enable(root, True)
         root.location.x = x
-        root.rotation_euler.z = radians(8)
-    photograph("envoys.webp", 1.71, 12, .65)
+        root.rotation_euler.z = radians(188)
+    photograph("envoys.webp", 1.79, 12, .71)
 elif args.envoy_details:
     scene.render.resolution_x = scene.render.resolution_y = 840
     for side in "wb":
         root = pieces[f"{side}_king"]
         enable(root, True)
-        root.rotation_euler.z = radians(0)
-        photograph(side + "-face.webp", .294, 6, 1.205, .026)
-        root.rotation_euler.z = radians(-31)
-        photograph(side + "-face-profile.webp", .294, 5, 1.206)
-        root.rotation_euler.z = radians(165)
-        photograph(side + "-rear.webp", 1.53, 12, .65)
-        root.rotation_euler.z = radians(0)
-        photograph(side + "-grip.webp", .69, 12, .61, -.08)
+        root.rotation_euler.z = radians(180)
+        photograph(side + "-face.webp", .329, 6, 1.348, .029)
+        root.rotation_euler.z = radians(149)
+        photograph(side + "-face-profile.webp", .329, 5, 1.35)
+        root.rotation_euler.z = radians(-15)
+        photograph(side + "-rear.webp", 1.7, 12, .73)
+        root.rotation_euler.z = radians(180)
+        photograph(side + "-grip.webp", .77, 12, .68, -.089)
         enable(root, False)
 elif args.envoys:
     scene.render.resolution_x = 850
@@ -156,8 +156,8 @@ elif args.envoys:
     for side in "wb":
         root = pieces[f"{side}_king"]
         enable(root, True)
-        root.rotation_euler.z = radians(16)
-        photograph(side + "-envoy.webp", 1.53, 12, .65)
+        root.rotation_euler.z = radians(196)
+        photograph(side + "-envoy.webp", 1.7, 12, .73)
         enable(root, False)
 elif args.portraits:
     scene.render.resolution_x = scene.render.resolution_y = 640
@@ -167,14 +167,16 @@ elif args.portraits:
     angle = radians(pitch)
     for key, root in pieces.items():
         enable(root, True)
-        root.rotation_euler.z = radians(8)
-        bpy.context.view_layer.update()
-        points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
-                  if obj.type == "MESH" for vertex in obj.data.vertices]
-        projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
-        center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
-        height = (max(projected) + min(projected)) / (2 * cos(angle))
-        photograph(key.replace("_", "-") + ".webp", 1.43, pitch, height, center_x, True)
+        envoy = key.endswith("_king")
+        for suffix, yaw in (("", 188), ("-rear", 8)) if envoy else (("", 8),):
+            root.rotation_euler.z = radians(yaw)
+            bpy.context.view_layer.update()
+            points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
+                      if obj.type == "MESH" for vertex in obj.data.vertices]
+            projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
+            center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
+            height = (max(projected) + min(projected)) / (2 * cos(angle))
+            photograph(key.replace("_", "-") + suffix + ".webp", 1.48 if envoy else 1.43, pitch, height, center_x, True)
         enable(root, False)
 else:
     scene.render.resolution_x = 1100 if args.quick else 1774
@@ -183,12 +185,12 @@ else:
         for i, role in enumerate(ROLES):
             root = pieces[f"{side}_{role}"]
             root.location.x = (-1.54, -.928, -.332, .258, .860, 1.416)[i]
-            root.rotation_euler.z = radians(-4)
+            root.rotation_euler.z = radians(176 if role == "king" else -4)
             enable(root, True)
         photograph(side + "-line.webp", 3.61, 8, .59)
         if not args.quick:
             for role in ROLES:
-                pieces[f"{side}_{role}"].rotation_euler.z = radians(172)
+                pieces[f"{side}_{role}"].rotation_euler.z = radians(-8 if role == "king" else 172)
             photograph(side + "-reverse.webp", 3.61, 10, .57)
             for role in ROLES:
                 pieces[f"{side}_{role}"].rotation_euler.z = radians(8)
