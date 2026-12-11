@@ -137,7 +137,7 @@ export class VariantRooms {
             black: room.revision - this.revision(room, 'black'),
           };
           const seed = randomBytes(4).readUInt32LE(), profiles = this.adapter.profiles;
-          room.state = profiles ? profiles.create(profiles.current(room.state), seed) : this.adapter.create(seed);
+          room.state = profiles ? profiles.create(profiles.current(room.state), seed, room.state) : this.adapter.create(seed);
           room.rematch = [];
         }
       } else {

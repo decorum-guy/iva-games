@@ -1,29 +1,34 @@
 import sculptures from '../../art/pieces.glb?url'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import type { TableTheme } from '@iva-games/chess-table/theme'
-import { gates, reserveGate } from '../core/rules'
+import { Envoy, gates, reserveGate } from '../core/rules'
 
 export const theme: TableTheme = {
   id: 'right-of-passage',
   palette: {
-    sculptures: { url: sculptures, units: 'squares' },
-    light: '#d9d0b4',
-    dark: '#71857e',
+    sculptures: {
+      url: sculptures, units: 'squares', exposure: .88,
+      outline: { kind: Envoy, white: '#5c5142', black: '#192e3d' },
+    },
+    light: '#b6b4a5',
+    dark: '#889690',
     fog: '#354d53',
     fogLight: '#7f9895',
     frame: '#182b30',
     rim: '#aa9373',
     inlay: '#76867a',
-    white: '#f5e6bf',
-    black: '#374e58',
+    white: '#d6c6ab',
+    black: '#4b6578',
     whiteTrim: '#ad8752',
     blackTrim: '#b2c3b0',
     signal: '#9cf0d1',
     target: '#ffe2a2',
     targetEdge: '#132932',
     danger: '#ffac87',
-    key: '#f4e3c3',
-    fill: '#93bac6',
+    key: '#e8e4da',
+    fill: '#adbfc4',
+    reflectionIntensity: .46,
+    shadowIntensity: .76,
     profile: 'chamfer',
     facets: 32,
     roughness: .55,
@@ -49,7 +54,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: num
       const width = tile * .76
       ctx.fillStyle = '#132933'
       ctx.fillRect(x - width / 2, wall - tile * .075, width, tile * .15)
-      ctx.fillStyle = side === 'white' ? '#9cf0d1' : '#f1bb79'
+      ctx.fillStyle = side === 'white' ? '#a5c9b9' : '#d3b288'
       ctx.fillRect(x - width / 2, wall - tile * .022, width, tile * .044)
       for (const offset of [-.25, 0, .25]) {
         ctx.fillRect(x + tile * (offset - .02), wall + inside * tile * .075, tile * .04, tile * .09 * inside)

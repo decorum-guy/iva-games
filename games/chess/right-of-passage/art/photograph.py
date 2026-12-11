@@ -17,6 +17,7 @@ parser.add_argument("--portraits", action="store_true")
 parser.add_argument("--envoys", action="store_true")
 parser.add_argument("--envoy-pair", action="store_true")
 parser.add_argument("--envoy-details", action="store_true")
+parser.add_argument("--catalogue", action="store_true")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -52,7 +53,7 @@ for color in "wb":
             for field in ("width", "depth", "height"):
                 assert report[f"w_{role}"][field] == report[f"b_{role}"][field]
 
-if not args.portraits:
+if not (args.portraits or args.catalogue):
     (out / "seat.json").write_text(json.dumps(report, indent=2) + "\n")
 
 scene = bpy.context.scene
@@ -65,7 +66,7 @@ world = next(node for node in scene.world.node_tree.nodes if node.type == "BACKG
 world.inputs[0].default_value = (.31, .40, .42, 1)
 world.inputs[1].default_value = .51
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.look = "AgX - Medium High Contrast"
+scene.view_settings.look = "AgX - Medium Low Contrast"
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.quality = 94
@@ -127,28 +128,58 @@ def photograph(filename, scale, pitch, height, x=0, transparent=False):
 for root in pieces.values():
     enable(root, False)
 
-if args.envoy_pair:
+if args.catalogue:
+    scene.render.resolution_x, scene.render.resolution_y = 864, 640
+    shelf_height = .76
+    layout = {
+        "b_rook": (-.92, -.52, 0), "w_pawn": (0, -.52, 0), "b_knight": (.94, -.52, 0),
+        "w_bishop": (-.91, .69, shelf_height), "w_king": (0, .69, shelf_height),
+        "b_queen": (.91, .69, shelf_height),
+    }
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 1.24, shelf_height / 2))
+    shelf = bpy.context.object
+    shelf.name = "Charcoal display step"
+    shelf.dimensions = (9, 2.15, shelf_height)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    edge = shelf.modifiers.new("Soft display edge", "BEVEL")
+    edge.width, edge.segments = .024, 4
+    shelf.data.materials.append(floor_mat)
+    for key, location in layout.items():
+        root = pieces[key]
+        root.location = location
+        root.rotation_euler.z = radians(188 if key == "w_king" else 8)
+        enable(root, True)
+    bpy.context.view_layer.update()
+    pitch = 13
+    angle = radians(pitch)
+    points = [obj.matrix_world @ vertex.co for key in layout for obj in
+              (pieces[key], *pieces[key].children_recursive) if obj.type == "MESH" for vertex in obj.data.vertices]
+    xs = [p.x for p in points]
+    ys = [p.y * sin(angle) + p.z * cos(angle) for p in points]
+    scale = max((max(xs) - min(xs)) / .91, (864 / 640) * (max(ys) - min(ys)) / .92)
+    photograph("catalogue.webp", scale, pitch, (max(ys) + min(ys)) / (2 * cos(angle)), (max(xs) + min(xs)) / 2)
+elif args.envoy_pair:
     scene.render.resolution_x = 1220
     scene.render.resolution_y = 1080
     for side, x in (("w", -.37), ("b", .37)):
         root = pieces[f"{side}_king"]
         enable(root, True)
         root.location.x = x
-        root.rotation_euler.z = radians(8)
-    photograph("envoys.webp", 1.71, 12, .65)
+        root.rotation_euler.z = radians(188)
+    photograph("envoys.webp", 1.79, 12, .71)
 elif args.envoy_details:
     scene.render.resolution_x = scene.render.resolution_y = 840
     for side in "wb":
         root = pieces[f"{side}_king"]
         enable(root, True)
-        root.rotation_euler.z = radians(0)
-        photograph(side + "-face.webp", .294, 6, 1.205, .026)
-        root.rotation_euler.z = radians(-31)
-        photograph(side + "-face-profile.webp", .294, 5, 1.206)
-        root.rotation_euler.z = radians(165)
-        photograph(side + "-rear.webp", 1.53, 12, .65)
-        root.rotation_euler.z = radians(0)
-        photograph(side + "-grip.webp", .69, 12, .61, -.08)
+        root.rotation_euler.z = radians(180)
+        photograph(side + "-face.webp", .329, 6, 1.348, .029)
+        root.rotation_euler.z = radians(149)
+        photograph(side + "-face-profile.webp", .329, 5, 1.35)
+        root.rotation_euler.z = radians(-15)
+        photograph(side + "-rear.webp", 1.7, 12, .73)
+        root.rotation_euler.z = radians(180)
+        photograph(side + "-grip.webp", .77, 12, .68, -.089)
         enable(root, False)
 elif args.envoys:
     scene.render.resolution_x = 850
@@ -156,8 +187,8 @@ elif args.envoys:
     for side in "wb":
         root = pieces[f"{side}_king"]
         enable(root, True)
-        root.rotation_euler.z = radians(16)
-        photograph(side + "-envoy.webp", 1.53, 12, .65)
+        root.rotation_euler.z = radians(196)
+        photograph(side + "-envoy.webp", 1.7, 12, .73)
         enable(root, False)
 elif args.portraits:
     scene.render.resolution_x = scene.render.resolution_y = 640
@@ -167,14 +198,16 @@ elif args.portraits:
     angle = radians(pitch)
     for key, root in pieces.items():
         enable(root, True)
-        root.rotation_euler.z = radians(8)
-        bpy.context.view_layer.update()
-        points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
-                  if obj.type == "MESH" for vertex in obj.data.vertices]
-        projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
-        center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
-        height = (max(projected) + min(projected)) / (2 * cos(angle))
-        photograph(key.replace("_", "-") + ".webp", 1.43, pitch, height, center_x, True)
+        envoy = key.endswith("_king")
+        for suffix, yaw in (("", 188), ("-rear", 8)) if envoy else (("", 8),):
+            root.rotation_euler.z = radians(yaw)
+            bpy.context.view_layer.update()
+            points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
+                      if obj.type == "MESH" for vertex in obj.data.vertices]
+            projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
+            center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
+            height = (max(projected) + min(projected)) / (2 * cos(angle))
+            photograph(key.replace("_", "-") + suffix + ".webp", 1.48 if envoy else 1.43, pitch, height, center_x, True)
         enable(root, False)
 else:
     scene.render.resolution_x = 1100 if args.quick else 1774
@@ -183,12 +216,12 @@ else:
         for i, role in enumerate(ROLES):
             root = pieces[f"{side}_{role}"]
             root.location.x = (-1.54, -.928, -.332, .258, .860, 1.416)[i]
-            root.rotation_euler.z = radians(-4)
+            root.rotation_euler.z = radians(176 if role == "king" else -4)
             enable(root, True)
         photograph(side + "-line.webp", 3.61, 8, .59)
         if not args.quick:
             for role in ROLES:
-                pieces[f"{side}_{role}"].rotation_euler.z = radians(172)
+                pieces[f"{side}_{role}"].rotation_euler.z = radians(-8 if role == "king" else 172)
             photograph(side + "-reverse.webp", 3.61, 10, .57)
             for role in ROLES:
                 pieces[f"{side}_{role}"].rotation_euler.z = radians(8)

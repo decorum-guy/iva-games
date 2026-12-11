@@ -7,14 +7,13 @@ import { useGLTF, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type sculptureIndex from "../../public/assets/chorus/models/manifest.json";
+import terracottaGlaze from "../../art/terracotta.json";
 import { file, inCheck, rank, squareName } from "../core";
 import type { Movement, Piece, State } from "../core";
 import { PieceIcon } from "./PieceIcon";
 import { pieceNames, text } from "./words";
 import type { Language } from "./words";
-const terracotta: Record<string, string> = {
-  porcelain: "#86432f", crease: "#552b28", well: "#411d19",
-};
+const terracotta: Record<string, string> = terracottaGlaze;
 
 const models: typeof sculptureIndex.models = import.meta.env.CHORUS_MODELS;
 function modelUrl(kind: keyof typeof models) {
@@ -61,7 +60,7 @@ interface Props {
 }
 const world = (square: number): [number, number, number] => [
   file(square) - 3.5,
-  0,
+  0.015,
   3.5 - rank(square),
 ];
 function Model({

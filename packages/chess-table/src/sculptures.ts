@@ -1,4 +1,5 @@
-import { Group, Mesh, type Object3D, type Vector3 } from 'three'
+import { Color, Group, InstancedMesh, Mesh, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial,
+  type Material, type Object3D, type Vector2, type Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const kinds = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
@@ -11,6 +12,61 @@ export function placeCustomSculpture(node: Object3D, centre: Vector3, white: boo
   node.position.copy(centre)
   node.rotation.set(0, white ? 0 : Math.PI, 0)
   node.scale.setScalar(ghost ? .82 : 1)
+}
+
+const silhouette = 1
+
+export function sculptureStencilMaterial(original: Material) {
+  const mask = original.clone()
+  mask.stencilWrite = true
+  mask.stencilRef = silhouette
+  mask.stencilZPass = ReplaceStencilOp
+  return mask
+}
+
+export function sculptureOutlineMaterial(color: string, clipWidth: Vector2) {
+  return new ShaderMaterial({
+    // The stroke occludes translucent board markers at the same depth as the piece.
+    depthWrite: true,
+    stencilWrite: true,
+    stencilRef: silhouette,
+    stencilFunc: NotEqualStencilFunc,
+    uniforms: { ink: { value: new Color(color) }, clipWidth: { value: clipWidth } },
+    vertexShader: `
+      uniform vec2 clipWidth;
+      void main() {
+        float angle = float(gl_InstanceID) * .7853981634;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.xy += vec2(cos(angle), sin(angle)) * clipWidth * gl_Position.w;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 ink;
+      void main() {
+        gl_FragColor = vec4(ink, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+}
+
+/** Offset eight copies in screen space, keeping the stroke outside the solid figure's mask. */
+export function addSculptureOutline(figure: Object3D, material: ShaderMaterial, mask: (original: Material) => Material) {
+  for (const part of [...figure.children]) {
+    if (!(part instanceof Mesh)) continue
+    part.material = Array.isArray(part.material) ? part.material.map(mask) : mask(part.material)
+    const edge = new InstancedMesh(part.geometry, material, 8)
+    edge.position.copy(part.position)
+    edge.quaternion.copy(part.quaternion)
+    edge.scale.copy(part.scale)
+    edge.renderOrder = 1
+    edge.raycast = () => {}
+    figure.add(edge)
+  }
+}
+
+export function disposeSculptureOutline(figure: Object3D) {
+  for (const part of figure.children) if (part instanceof InstancedMesh) part.dispose()
 }
 
 async function readSculptures(url: string): Promise<SculptureSet> {

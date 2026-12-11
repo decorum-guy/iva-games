@@ -118,6 +118,8 @@ export function Board2D({ state, selected, targets, targetKinds = {}, lastSquare
     role="grid" aria-label={tr(language, 'Шахматная доска', 'Chessboard')}>
     {cells.map(({ square, x, y }, i) => {
       const piece = state.pieces.find(p => p.square === square), chosen = piece?.id === selected
+      const form = piece && state.forms[piece.side]
+      const active = !!piece && form?.pieceId === piece.id
       const target = targets.includes(square), focus = focusSquares.includes(square)
       const kind = targetKinds[square] ?? (piece ? 'ability' : 'move')
       return <button key={square} type="button" role="gridcell" data-square={square} data-selected={chosen}
@@ -133,8 +135,8 @@ export function Board2D({ state, selected, targets, targetKinds = {}, lastSquare
           }
         }}>
         {i % 8 === 0 && <span className="od-rank">{y + 1}</span>}{i >= 56 && <span className="od-file">{String.fromCharCode(97 + x)}</span>}
-        {piece && <PieceIcon type={piece.type} side={piece.side} size={60} />}
-        {piece && state.forms[piece.side]?.pieceId === piece.id && <span className="od-form-counter">{state.forms[piece.side]?.remainingTurns}</span>}
+        {piece && <PieceIcon type={piece.type} side={piece.side} size={60} active={active} />}
+        {active && <span className="od-form-counter">{form?.remainingTurns}</span>}
         {target && <span className="od-target" />}
         {lessonTarget === square && <span className="od-lesson-destination" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span>}
         {!target && previewTargets.includes(square) && <span className="od-preview-target" />}
@@ -143,7 +145,7 @@ export function Board2D({ state, selected, targets, targetKinds = {}, lastSquare
     {animating && <div className="od-motion-layer" aria-hidden="true">
       {sprites.map(sprite => <span key={sprite.id} className="od-motion-piece" data-piece-id={sprite.id}
         data-presentation-type={sprite.type} style={spriteStyle(sprite)}>
-        <PieceIcon type={sprite.type} side={sprite.side} size={60} />
+        <PieceIcon type={sprite.type} side={sprite.side} size={60} active={visibleForms[sprite.side]?.pieceId === sprite.id} />
         {visibleForms[sprite.side]?.pieceId === sprite.id && <span className="od-motion-form-counter">{visibleForms[sprite.side]?.remainingTurns}</span>}
       </span>)}
       {impact && timing && elapsed >= timing.contact && elapsed < timing.effectEnd && <span className="od-motion-impact"

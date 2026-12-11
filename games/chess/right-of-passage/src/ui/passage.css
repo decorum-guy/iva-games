@@ -39,8 +39,16 @@
 .rp-board { display: grid; min-width: 0; min-height: 0; isolation: isolate; }
 .right-of-passage .ct-flat { box-shadow: 0 14px 36px #060e15a0, inset 0 0 0 2px #151f25; }
 .right-of-passage .ct-cell { --gate-span: 74%; }
-.right-of-passage .ct-cell:is([data-square=b8], [data-square=g8]) { --exit-color: #9cf0d1; }
-.right-of-passage .ct-cell:is([data-square=b1], [data-square=g1]) { --exit-color: #f1bb79; }
+.right-of-passage .ct-cell img[src*="/w-king"] { --envoy-edge: #5c5142; }
+.right-of-passage .ct-cell img[src*="/b-king"] { --envoy-edge: #192e3d; }
+.right-of-passage .ct-cell img:is([src*="/w-king"], [src*="/b-king"]) {
+  width: 100%; height: 100%;
+  filter: drop-shadow(.65px 0 0 var(--envoy-edge)) drop-shadow(-.65px 0 0 var(--envoy-edge))
+    drop-shadow(0 .65px 0 var(--envoy-edge)) drop-shadow(0 -.65px 0 var(--envoy-edge))
+    drop-shadow(0 1.3px 1.1px #192e3d80);
+}
+.right-of-passage .ct-cell:is([data-square=b8], [data-square=g8]) { --exit-color: #a5c9b9; }
+.right-of-passage .ct-cell:is([data-square=b1], [data-square=g1]) { --exit-color: #d3b288; }
 .right-of-passage .ct-cell:is([data-square=b8], [data-square=g8], [data-square=b1], [data-square=g1])::before {
   content: ''; pointer-events: none; position: absolute; z-index: 1;
   width: var(--gate-span); height: 9%;
