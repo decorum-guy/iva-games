@@ -3,7 +3,12 @@ import type { Side } from '@chess-2/engine-sdk/geometry'
 import { search, type Strategy } from '../src/core/engine'
 import { apply, create, diagram, full, moves, office, ready, sideways, valid, type State, type Features } from '../src/core/rules'
 
-const openings = [
+const holdout = process.env.FMS_HOLDOUT === '1'
+const openings = holdout ? [
+  'c2c4 c7c5', 'f2f4 f7f5', 'e2e3 e7e6 f1e2 f8e7', 'd2d3 d7d6 c1d2 c8d7',
+  'b1a3 b8a6 g1h3 g8h6', 'g2g3 g7g6 f1g2 f8g7 g1f3 g8f6',
+  'd2d3 d7d6 c1e3 c8e6 f2f4 f7f5 b1a3 b8a6', 'e2e3 e7e6 f1d3 f8d6 c2c4 c7c5 g1h3 g8h6',
+] : [
   '', 'e2e4 e7e5', 'd2d4 d7d5', 'g1f3 g8f6 b1c3 b8c6',
   'e2e3 e7e6 f1d3 f8d6 c2c4 c7c5', 'd2d3 d7d6 c1e3 c8e6 f2f4 f7f5',
   'b2b3 b7b6 c1b2 c8b7', 'g2g3 g7g6 f1g2 f8g7',
@@ -11,13 +16,13 @@ const openings = [
 const pairings: [Strategy, Strategy][] = [
   ['balanced','balanced'], ['director','balanced'], ['classic','director'], ['balanced','classic'],
 ]
-const budget = (sponsor: boolean, nodes = 360, pairs = 56, swap = true, queue = true) =>
+const budget = (sponsor: boolean, nodes = 360, pairs = holdout ? 48 : 56, swap = true, queue = true) =>
   ({ swap, queue, sponsor, nodes, pairs })
 export const plan = {
-  series: { base: budget(false,360,40,false,false), swap: budget(false,360,40,true,false),
-    queue: budget(false,360,40,false,true), standard: budget(false), sponsor: budget(true),
+  series: { base: budget(false,360,holdout ? 0 : 40,false,false), swap: budget(false,360,holdout ? 0 : 40,true,false),
+    queue: budget(false,360,holdout ? 0 : 40,false,true), standard: budget(false), sponsor: budget(true),
     standardDeep: budget(false,1000), sponsorDeep: budget(true,1000) },
-  seed: 493011, maxDepth: 4, limit: 420, openings, pairings,
+  seed: holdout ? 715813 : 493011, maxDepth: 4, limit: 420, openings, pairings,
 }
 type Series = keyof typeof plan.series
 export function describeStart(series: Series, pair: number) {
@@ -105,7 +110,7 @@ export function variantReport(games: ReturnType<typeof playGame>[]) {
     const group = games.filter(g => g.series === series)
     const sorted = group.map(g => g.plies).sort((a,b) => a-b)
     const baseline = games.filter(g => g.series === (series.endsWith('Deep') ? 'standardDeep' :
-      group.length > 80 ? 'standard' : 'base'))
+      series === 'standard' || series === 'sponsor' ? 'standard' : 'base'))
     const changes = group.filter((g,i) => g.tape.map(e => notation(e.move)).join() !== baseline[i].tape.map(e => notation(e.move)).join())
     return {series, median:sorted[Math.floor(sorted.length/2)], changedGames:changes.length,
       changedResult:changes.filter(g => g.outcome !== baseline[g.pair*2+g.leg].outcome).length}
