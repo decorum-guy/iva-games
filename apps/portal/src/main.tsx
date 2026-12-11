@@ -1,9 +1,10 @@
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/manrope";
-import App from "./App";
+import { PortalRecovery } from "./PortalRecovery";
 import "./styles.css";
 
+const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
@@ -11,8 +12,22 @@ const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const TerritorialPractice = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialPractice })));
 const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ default: module.ShiftHome })));
 
+function Entry() {
+  const path = window.location.pathname;
+  if (path === "/proof" || path === "/proof/") return <Proof />;
+  if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;
+  if (/^\/shift\/?$/.test(path)) return <ShiftHome />;
+  if (["/test-bench", "/games/test-bench"].includes(path)) return <TestBenchLanding />;
+  if (path === "/district-training") return <TerritorialPractice />;
+  return <App />;
+}
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {/^\/proof\/?$/.test(window.location.pathname) ? <Suspense fallback={<span className="spinner" />}><Proof /></Suspense> : window.location.pathname.replace(/\/$/, "") === "/grand-hotel" ? <Suspense fallback={<span className="spinner" />}><GrandHotel /></Suspense> : /^\/shift\/?$/.test(window.location.pathname) ? <Suspense fallback={<span className="spinner" />}><ShiftHome /></Suspense> : ['/test-bench','/games/test-bench'].includes(window.location.pathname) ? <Suspense fallback={<span className="spinner" />}><TestBenchLanding /></Suspense> : window.location.pathname === "/district-training" ? <Suspense fallback={<span className="spinner" />}><TerritorialPractice /></Suspense> : <App />}
+    <PortalRecovery>
+      <Suspense fallback={<span className="spinner" />}>
+        <Entry />
+      </Suspense>
+    </PortalRecovery>
   </React.StrictMode>,
 );

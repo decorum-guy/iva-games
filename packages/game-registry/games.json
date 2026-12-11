@@ -545,7 +545,12 @@
       },
       "minPlayers": 2,
       "maxPlayers": 4,
-      "roomStatus": "planned"
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "district@0.4",
+        "contentVersion": "district-territorial@1",
+        "supportsBots": true
+      }
     },
     {
       "gameId": "shift",
@@ -560,7 +565,12 @@
       },
       "minPlayers": 4,
       "maxPlayers": 6,
-      "roomStatus": "runtime"
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "shift@1",
+        "contentVersion": "shift-content@1",
+        "supportsBots": true
+      }
     },
     {
       "gameId": "harbor",
@@ -612,7 +622,12 @@
       "minPlayers": 2,
       "maxPlayers": 6,
       "roomStatus": "runtime",
-      "inputRecommendation": "mouse"
+      "inputRecommendation": "mouse",
+      "platform": {
+        "rulesVersion": "grand-hotel-v1",
+        "contentVersion": "grand-hotel-2026.1",
+        "supportsBots": true
+      }
     },
     {
       "gameId": "platform-lab",
@@ -626,8 +641,14 @@
         "en": "Pick a number, outsmart your friends and score the most points in three rounds."
       },
       "minPlayers": 2,
-      "maxPlayers": 4,
-      "roomStatus": "runtime"
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "catalogueVisibility": "hidden",
+      "platform": {
+        "rulesVersion": "lab-1",
+        "contentVersion": "lab-1",
+        "supportsBots": true
+      }
     },
     {
       "gameId": "test-bench",
@@ -642,7 +663,12 @@
       },
       "minPlayers": 2,
       "maxPlayers": 6,
-      "roomStatus": "runtime"
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "test-bench@1",
+        "contentVersion": "test-bench-content@1",
+        "supportsBots": true
+      }
     }
   ]
 }

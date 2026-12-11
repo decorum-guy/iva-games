@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { chessGames, launchUrls } from "@iva-games/game-registry";
+import { chessGames, isListedGame, launchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
 import { PortalLink } from "./navigation";
 import type { Game, User } from "./types";
@@ -209,7 +209,7 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const visibleGames = games.filter(game => game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
+  const visibleGames = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
   const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
   return <CatalogueFrame page={page} user={user} loading={loading}>

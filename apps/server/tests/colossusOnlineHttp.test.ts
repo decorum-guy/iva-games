@@ -129,7 +129,7 @@ describe('Colossus real HTTP cooperative rooms', () => {
     for (const path of ['/colossus', '/colossus/', '/colossus/index.html']) expect(await (await fetch(origin + path)).text()).toContain('COLOSSUS');
     expect(await (await fetch(origin + '/')).text()).toContain('REMORSE');
     expect((await fetch(origin + '/colossus/assets/missing')).status).toBe(404);
-    expect(await (await request('/health')).json()).toEqual({ ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: 'colossus-v1' });
+    expect(await (await request('/health')).json()).toEqual({ ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: 'colossus-v1', diagnostics: { errors: 0, lastErrorAt: null } });
   });
 
   it('serves a standalone Colossus build at both its root and collection route', async () => {

@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { randomUUID } from 'node:crypto'
 import { WebSocket, WebSocketServer } from 'ws'
+import { createServerDiagnostics } from '@iva-games/session-kit/http'
+import type { ServerDiagnostics } from '@iva-games/session-kit/http'
 import { RULES_VERSION } from '@chess-2/overdrive/core'
 import { ONLINE_PROTOCOL } from '@chess-2/overdrive/online/protocol'
 import type { OnlineServerMessage } from '@chess-2/overdrive/online/protocol'
@@ -19,6 +21,7 @@ interface GatewayOptions extends RoomOptions {
   validOrigin(request: IncomingMessage): boolean
   clientAddress(request: IncomingMessage): string
   heartbeatMs?: number
+  diagnostics?: ServerDiagnostics
 }
 
 class RateLimit {
@@ -68,6 +71,7 @@ export function createOverdriveGateway(options: GatewayOptions) {
   const store = new RoomStore(options.databasePath)
   const service = new RoomService(store, options)
   const limits = new RateLimit()
+  const diagnostics = options.diagnostics ?? createServerDiagnostics('chess')
   let closing = false
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY, perMessageDeflate: false })
   const identities = new WeakMap<WebSocket, string>()
@@ -85,8 +89,12 @@ export function createOverdriveGateway(options: GatewayOptions) {
       if (closing) throw new OnlineError('serverError', 503)
       if (!limits.allow('http/' + options.clientAddress(request), 180)) throw new OnlineError('rateLimited', 429)
       if (pathname === '/api/overdrive/health' && request.method === 'GET') {
-        store.health()
-        json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION })
+        try { store.health() }
+        catch (error) {
+          diagnostics.report('READINESS_FAILED', error, { route: '/api/overdrive/health', method: 'GET', gameId: 'overdrive' })
+          json(response, 503, { ok: false, error: 'serverError', diagnostics: diagnostics.snapshot() }); return true
+        }
+        json(response, 200, { ok: true, protocol: ONLINE_PROTOCOL, rulesVersion: RULES_VERSION, diagnostics: diagnostics.snapshot() })
         return true
       }
       if (request.method === 'POST' && !options.validOrigin(request)) throw new OnlineError('notYourSeat', 403)
@@ -115,10 +123,11 @@ export function createOverdriveGateway(options: GatewayOptions) {
         json(response, 200, { invite: service.invite(roomId, identity) })
       } else throw new OnlineError('invalidMessage', 405)
     } catch (error) {
+      const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
+      if (failure.status === 500) diagnostics.report('HTTP_FAILED', error, { route: 'api', method: request.method, gameId: 'overdrive' })
       if (!response.headersSent && !response.destroyed) {
-        const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
         json(response, failure.status, { error: failure.code })
-      }
+      } else if (!response.destroyed) response.destroy()
     }
     return true
   }
@@ -134,6 +143,7 @@ export function createOverdriveGateway(options: GatewayOptions) {
       })
     } catch (error) {
       const failure = error instanceof OnlineError ? error : new OnlineError('serverError', 500)
+      if (failure.status === 500) diagnostics.report('WEBSOCKET_UPGRADE_FAILED', error, { route: 'websocket', gameId: 'overdrive' })
       socket.write('HTTP/1.1 ' + failure.status + ' Rejected\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
       socket.destroy()
     }
@@ -175,6 +185,7 @@ export function createOverdriveGateway(options: GatewayOptions) {
         }
       } catch (error) {
         const failure = error instanceof OnlineError ? error : new OnlineError(error instanceof SyntaxError ? 'invalidMessage' : 'serverError', error instanceof SyntaxError ? 400 : 500)
+        if (failure.status === 500) diagnostics.report('WEBSOCKET_MESSAGE_FAILED', error, { route: 'websocket', gameId: 'overdrive', ...(roomId ? { roomId } : {}) })
         send({ type: 'error', code: failure.code, ...(commandId ? { commandId } : {}) })
         if (failure.code === 'protocolMismatch' || failure.code === 'replaced') ws.close(4001, failure.code)
       }
@@ -194,7 +205,10 @@ export function createOverdriveGateway(options: GatewayOptions) {
     }
   }, options.heartbeatMs ?? 15_000)
   heartbeat.unref()
-  const cleanup = setInterval(() => { try { service.cleanup() } catch { /* Retry the next bounded sweep. */ } }, 60_000)
+  const cleanup = setInterval(() => {
+    try { service.cleanup() }
+    catch (error) { diagnostics.report('CLEANUP_FAILED', error, { gameId: 'overdrive' }) }
+  }, 60_000)
   cleanup.unref()
 
   let closeWork: Promise<void> | undefined

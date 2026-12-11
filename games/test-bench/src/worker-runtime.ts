@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { SessionError } from '@iva-games/session-kit';
+import { createServerDiagnostics, forwardServerDiagnostic, type ServerDiagnostics } from '@iva-games/session-kit/http';
 import type { ActionEnvelope,GameRuntime,StartMatchRequest } from '@iva-games/session-kit';
 import { WIRE_VERSION } from './types';
 import type { BenchView } from './types';
@@ -7,7 +8,7 @@ import type { BenchView } from './types';
 const POOL_SIZE=2;
 type Method='createMatch'|'viewForPlayer'|'applyAction'|'status'|'liveConnect'|'liveInput'|'liveSnapshot'|'liveDisconnect'|'close';
 interface Pending {timer:ReturnType<typeof setTimeout>;resolve:(value:unknown)=>void;reject:(error:Error)=>void}
-interface Slot {worker:Worker;alive:boolean;pending:Map<number,Pending>;ready:Promise<void>;resolveReady:()=>void;rejectReady:(error:Error)=>void;restarts:number;restartWindow:number}
+interface Slot {worker:Worker;alive:boolean;pending:Map<number,Pending>;ready:Promise<void>;resolveReady:()=>void;rejectReady:(error:Error)=>void;restarts:number;restartWindow:number;faultReported?:boolean;sendFailureReported?:boolean}
 interface LiveSnapshot {tick:number;serverTime:number;lastAcceptedSeq:number;view:BenchView}
 const unavailable=()=>new SessionError('UNAVAILABLE','Игра восстанавливается. Повторите вход.',503);
 function roomShard(roomId:string):number{let hash=2166136261;for(const char of roomId){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return (hash>>>0)%POOL_SIZE;}
@@ -20,7 +21,9 @@ export class WorkerTestBenchRuntime implements GameRuntime {
   private readonly slots:Slot[]=[];
   private sequence=0;
   private closing=false;
-  constructor(private readonly options:{databasePath:string;workerUrl:URL}){for(let index=0;index<POOL_SIZE;index++)this.slots[index]=this.spawn(index,0,Date.now());this.ready=Promise.all(this.slots.map(slot=>slot.ready)).then(()=>undefined);void this.ready.catch(()=>undefined);}
+  private readonly diagnostics:ServerDiagnostics;
+  constructor(private readonly options:{databasePath:string;workerUrl:URL;diagnostics?:ServerDiagnostics}){this.diagnostics=options.diagnostics??createServerDiagnostics('test-bench');for(let index=0;index<POOL_SIZE;index++)this.slots[index]=this.spawn(index,0,Date.now());this.ready=Promise.all(this.slots.map(slot=>slot.ready)).then(()=>undefined);void this.ready.catch(()=>undefined);}
+  private reportWorkerFailure(slot:Slot,event:string,error:unknown):void{if(slot.faultReported)return;slot.faultReported=true;this.diagnostics.report(event,error,{gameId:'test-bench',route:'simulation.worker'});}
   private spawn(index:number,restarts:number,restartWindow:number):Slot{
     let resolveReady!:()=>void,rejectReady!:(error:Error)=>void;
     const ready=new Promise<void>((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
@@ -28,16 +31,18 @@ export class WorkerTestBenchRuntime implements GameRuntime {
     void ready.catch(()=>undefined);
     const worker=new Worker(this.options.workerUrl,{workerData:{databasePath:this.options.databasePath,shard:{index,count:POOL_SIZE}},name:`iva-test-bench-${index}`});
     const slot:Slot={worker,alive:true,pending:new Map(),ready,resolveReady,rejectReady,restarts,restartWindow};
-    const startupTimer=setTimeout(()=>{slot.rejectReady(unavailable());void worker.terminate();},10000);startupTimer.unref();
-    worker.on('message',(message:{ready?:boolean;id?:number;value?:unknown;error?:{code?:string;message?:string;statusCode?:number}})=>{
+    const startupTimer=setTimeout(()=>{this.reportWorkerFailure(slot,'WORKER_STARTUP_TIMEOUT',new Error());slot.rejectReady(unavailable());void worker.terminate();},10000);startupTimer.unref();
+    worker.on('message',(message:{ready?:boolean;id?:number;value?:unknown;diagnostic?:string;error?:{code?:string;message?:string;statusCode?:number}})=>{
+      if(typeof message.diagnostic==='string'){forwardServerDiagnostic(this.diagnostics,message.diagnostic);return;}
       if(message.ready){clearTimeout(startupTimer);slot.resolveReady();return;}
-      if(message.id===undefined)return;const pending=slot.pending.get(message.id);if(!pending)return;slot.pending.delete(message.id);clearTimeout(pending.timer);
+      if(message.id===undefined)return;const pending=slot.pending.get(message.id);if(!pending)return;slot.pending.delete(message.id);clearTimeout(pending.timer);slot.sendFailureReported=false;
       if(message.error)pending.reject(new SessionError(message.error.code??'UNAVAILABLE',message.error.message??'Игра восстанавливается.',message.error.statusCode??503));else pending.resolve(message.value);
     });
-    worker.on('error',()=>{clearTimeout(startupTimer);slot.alive=false;slot.rejectReady(unavailable());for(const pending of slot.pending.values()){clearTimeout(pending.timer);pending.reject(unavailable());}slot.pending.clear();});
+    worker.on('error',error=>{this.reportWorkerFailure(slot,'WORKER_FAILED',error);clearTimeout(startupTimer);slot.alive=false;slot.rejectReady(unavailable());for(const pending of slot.pending.values()){clearTimeout(pending.timer);pending.reject(unavailable());}slot.pending.clear();});
     worker.on('exit',()=>{
       clearTimeout(startupTimer);slot.alive=false;slot.rejectReady(unavailable());for(const pending of slot.pending.values()){clearTimeout(pending.timer);pending.reject(unavailable());}slot.pending.clear();
       if(this.closing||this.slots[index]!==slot)return;
+      this.reportWorkerFailure(slot,'WORKER_EXITED',new Error());
       const window=Date.now()-slot.restartWindow>60000?Date.now():slot.restartWindow;const attempts=window!==slot.restartWindow?0:slot.restarts;
       if(attempts<3)this.slots[index]=this.spawn(index,attempts+1,window);
     });
@@ -48,7 +53,7 @@ export class WorkerTestBenchRuntime implements GameRuntime {
     const slot=this.slots[index];await slot.ready;
     if(!slot.alive||slot!==this.slots[index]||slot.pending.size>=256)throw unavailable();
     const id=++this.sequence;
-    return new Promise<T>((resolve,reject)=>{const timer=setTimeout(()=>{slot.pending.delete(id);reject(unavailable());void slot.worker.terminate();},10000);timer.unref();slot.pending.set(id,{timer,resolve:value=>resolve(value as T),reject});try{slot.worker.postMessage({id,method,args});}catch{clearTimeout(timer);slot.pending.delete(id);reject(unavailable());}});
+    return new Promise<T>((resolve,reject)=>{const timer=setTimeout(()=>{this.reportWorkerFailure(slot,'WORKER_RESPONSE_TIMEOUT',new Error());slot.pending.delete(id);reject(unavailable());void slot.worker.terminate();},10000);timer.unref();slot.pending.set(id,{timer,resolve:value=>resolve(value as T),reject});try{slot.worker.postMessage({id,method,args});}catch(error){if(!slot.sendFailureReported)this.diagnostics.report('WORKER_MESSAGE_FAILED',error,{gameId:'test-bench',route:'simulation.worker'});slot.sendFailureReported=true;clearTimeout(timer);slot.pending.delete(id);reject(unavailable());}});
   }
   async createMatch(request:StartMatchRequest):Promise<{matchId:string}>{const first=roomShard(request.roomId);try{return await this.call(first,'createMatch',[request]);}catch(error){if(error instanceof SessionError&&error.code==='GAME_BUSY')return this.call((first+1)%POOL_SIZE,'createMatch',[request]);throw error;}}
   viewForPlayer(matchId:string,playerId:string):Promise<BenchView>{return this.call(matchShard(matchId),'viewForPlayer',[matchId,playerId]);}

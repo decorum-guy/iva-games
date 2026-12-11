@@ -7,7 +7,7 @@ const games = [
   { gameId: 'remorse', collectionId: 'chess', title: 'Remorse', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'overdrive', collectionId: 'chess', title: 'Форсаж', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'colossus', collectionId: 'chess', title: 'Колосс', minPlayers: 1, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
-  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: true, rulesVersion: 'district@0.4', contentVersion: 'fixture', status: 'available' },
+  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: true, rulesVersion: 'district@0.4', contentVersion: 'district-territorial@1', status: 'available' },
   { gameId: 'harbor', collectionId: 'other', title: 'Гавань', minPlayers: 3, maxPlayers: 6, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'planned' },
 ];
 
@@ -112,6 +112,7 @@ test('collections remain readable on a narrow screen in Russian and English', as
   await expect(page.getByRole('heading', { name: 'Colossus', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Other games', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'District', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice table', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Iva Games', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'What shall we play?' })).toBeVisible();

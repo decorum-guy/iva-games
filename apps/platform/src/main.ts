@@ -4,6 +4,7 @@ import { createShiftRegistration } from '@iva-games/shift/runtime';
 import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
 import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
+import { createServerDiagnostics } from '@iva-games/session-kit/http';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
 import { loadPlatformConfig } from './config.js';
 import { createPlatformHttpServer } from './http.js';
@@ -13,15 +14,16 @@ import { TelegramService } from './telegram/index.js';
 
 process.umask(0o077);
 const config = loadPlatformConfig();
+const diagnostics = createServerDiagnostics('platform');
 const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabasePath });
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
-const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath });
-const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url) });
-const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite') });
+const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
+const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url), diagnostics });
+const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel] });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -37,6 +39,7 @@ const authTransport = config.telegramAuth?.botToken ? createTelegramTransport({ 
   proxyUrl: config.telegramAuth.proxyUrl, portalOrigin: config.publicOrigin }) : undefined;
 const telegramAuth = config.telegramAuth ? new TelegramAuth(platform, config.telegramAuth, Date.now, authTransport) : undefined;
 const server = createPlatformHttpServer(platform, {
+  diagnostics,
   publicOrigin: config.publicOrigin, allowedOrigins: config.allowedOrigins,
   trustedProxyIps: config.trustedProxyIps,
   allowedHosts: config.allowedHosts, secureCookies: config.publicOrigin.startsWith('https:'), serveDirectory: config.serveDirectory,
@@ -44,11 +47,16 @@ const server = createPlatformHttpServer(platform, {
   telegram, telegramWebhookSecret: config.telegram?.webhookSecret,
 });
 let telegramWork: Promise<void> | undefined;
+let reconciliationFailed = false, telegramFailed = false;
 const runWorkers = (): void => {
-  void platform.reconcile().catch(() => { console.error('Platform reconciliation failed; durable state retained.'); });
+  void platform.reconcile().then(() => { reconciliationFailed = false; }, error => {
+    if (!reconciliationFailed) diagnostics.report('RECONCILIATION_FAILED', error);
+    reconciliationFailed = true;
+  });
   if (telegram && !telegramWork) {
-    telegramWork = telegram.drain({ limit: 1 }).then(() => {}, () => {
-      console.error('Telegram outbox attempt failed; durable state retained.');
+    telegramWork = telegram.drain({ limit: 1 }).then(() => { telegramFailed = false; }, error => {
+      if (!telegramFailed) diagnostics.report('TELEGRAM_OUTBOX_FAILED', error);
+      telegramFailed = true;
     }).finally(() => { telegramWork = undefined; });
   }
 };
@@ -69,7 +77,7 @@ const stop = (): void => {
   // Compose allows 60s. A failed drain exits nonzero before Docker's SIGKILL,
   // so deployment can reject it instead of describing a forced exit as clean.
   const deadline = setTimeout(() => {
-    console.error('Platform shutdown exceeded 30s; durable state retained for recovery.');
+    diagnostics.report('SHUTDOWN_TIMEOUT', new Error());
     process.exit(1);
   }, 30_000);
   void (async () => {
@@ -81,9 +89,9 @@ const stop = (): void => {
     authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); district.close(); shift.close(); hotel.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
-  }, () => {
+  }, error => {
     clearTimeout(deadline);
-    console.error('Platform shutdown failed; durable state retained for recovery.');
+    diagnostics.report('SHUTDOWN_FAILED', error);
     process.exit(1);
   });
 };

@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly Iva Games restore check (Sunday 04:40 Moscow)
+
+[Timer]
+OnCalendar=Sun *-*-* 01:40:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=iva-games-restore-check.service
+
+[Install]
+WantedBy=timers.target

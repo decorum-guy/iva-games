@@ -42,6 +42,7 @@ interface Connection {
   receiptBytes: number;
   heartbeatAt: number;
   pong: boolean;
+  faults: Set<string>;
 }
 function cookie(request: IncomingMessage, name: string): string | undefined {
   const matches = (request.headers.cookie ?? '').split(';').map(v => v.trim()).filter(v => v.startsWith(`${name}=`));
@@ -54,7 +55,7 @@ function issue(caught: unknown): { code: string; message: string; status: number
     return { code: caught.code, message: 'Действие не выполнено. Проверьте состояние игры', status: caught.statusCode };
   }
   const code = caught instanceof Error && ['INVALID_FRAME', 'LIVE_SCOPE_MISMATCH'].includes(caught.message) ? caught.message : 'LIVE_FAILED';
-  return { code, message: 'Соединение прервано. Подключитесь снова', status: 400 };
+  return { code, message: 'Соединение прервано. Подключитесь снова', status: code === 'LIVE_FAILED' ? 500 : 400 };
 }
 function deny(socket: Duplex, error: ReturnType<typeof issue>): void {
   if (socket.destroyed) return;
@@ -115,6 +116,11 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     if (c.ws.bufferedAmount > MAX_BUFFERED_BYTES || c.receipts.length) return;
     c.ws.send(body, error => { if (error) c.ws.terminate(); });
   }
+  function reportFault(c: Connection, event: string, caught: unknown): void {
+    if (issue(caught).status < 500 || c.faults.has(event)) return;
+    c.faults.add(event);
+    service.diagnostics.report(event, caught, { gameId: c.scope.gameId, roomId: c.scope.roomId, matchId: c.scope.matchId });
+  }
   function sendError(c: Connection, caught: unknown, actionId?: string): void {
     const error = issue(caught);
     send(c, { ...c.scope, type: 'error', code: error.code, message: error.message, ...(actionId ? { actionId } : {}) }, true);
@@ -124,8 +130,10 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     if (!active(c)) return;
     authorize(c);
     if (!Number.isSafeInteger(value.tick) || value.tick < 0 || !Number.isFinite(value.serverTime) || !Number.isSafeInteger(value.lastAcceptedSeq) || value.lastAcceptedSeq < -1) {
+      reportFault(c, 'REALTIME_SNAPSHOT_FAILED', new Error('Invalid runtime snapshot'));
       c.ws.close(1011, 'Invalid runtime snapshot'); return;
     }
+    c.faults.delete('REALTIME_SNAPSHOT_FAILED');
     c.lastTick = value.tick;
     send(c, { ...c.scope, type: 'snapshot', ...value });
   }
@@ -135,7 +143,7 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     connections.delete(c);
     if (owners.get(c.key) === c) owners.delete(c.key);
     // The old epoch is deliberately passed even after a successor connected.
-    void gameCall(() => control(c, () => c.access.runtime.liveDisconnect(c.scope.matchId, c.access.playerId, c.scope.epoch))).catch(() => {});
+    void gameCall(() => control(c, () => c.access.runtime.liveDisconnect(c.scope.matchId, c.access.playerId, c.scope.epoch))).catch(error => reportFault(c, 'REALTIME_DISCONNECT_FAILED', error));
   }
   async function pumpInput(c: Connection): Promise<void> {
     if (c.inputPending) return;
@@ -143,10 +151,15 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     try {
       while (active(c) && c.latestInput) {
         const input = c.latestInput; c.latestInput = undefined;
-        authorize(c);
-        await gameCall(() => c.access.runtime.liveInput(c.scope.matchId, c.access.playerId, input));
+        await gameCall(() => {
+          // gameCall schedules a microtask: validate where the hook actually
+          // runs, not before yielding to another pending command or logout.
+          authorize(c);
+          return c.access.runtime.liveInput(c.scope.matchId, c.access.playerId, input);
+        });
+        c.faults.delete('REALTIME_INPUT_FAILED');
       }
-    } catch (error) { sendError(c, error); }
+    } catch (error) { reportFault(c, 'REALTIME_INPUT_FAILED', error); sendError(c, error); }
     finally { c.inputPending = false; }
   }
   function command(c: Connection, frame: Extract<LiveClientFrame, { type: 'command' }>): void {
@@ -154,15 +167,18 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     c.commandCount++;
     c.commands = track(c.commands.then(async () => {
       if (!active(c)) return;
-      authorize(c);
       // applyAction is the exact same durable, idempotent game command entry
       // as HTTP. Do not fabricate receipts or acknowledge before persistence.
-      const result = await gameCall(() => c.access.runtime.applyAction(c.scope.matchId, c.access.playerId, {
-        actionId: frame.actionId, expectedRevision: frame.expectedRevision, payload: frame.payload,
-      }));
+      const result = await gameCall(() => {
+        authorize(c);
+        return c.access.runtime.applyAction(c.scope.matchId, c.access.playerId, {
+          actionId: frame.actionId, expectedRevision: frame.expectedRevision, payload: frame.payload,
+        });
+      });
       if (active(c)) authorize(c);
+      c.faults.delete('REALTIME_COMMAND_FAILED');
       send(c, { ...c.scope, type: 'receipt', actionId: frame.actionId, tick: c.lastTick, result }, true);
-    }).catch(error => { sendError(c, error, frame.actionId); }).finally(() => { c.commandCount--; }));
+    }).catch(error => { reportFault(c, 'REALTIME_COMMAND_FAILED', error); sendError(c, error, frame.actionId); }).finally(() => { c.commandCount--; }));
   }
   function receive(c: Connection, data: Buffer | ArrayBuffer | Buffer[], binary: boolean): void {
     if (!active(c)) return;
@@ -174,7 +190,9 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
       const { protocol, wireVersion, roomId, matchId, epoch } = c.scope;
       const scope: LiveScope = { protocol, wireVersion, roomId, matchId, epoch };
       const frame = parseLiveClientFrame(parsed, scope);
-      authorize(c);
+      c.faults.delete('REALTIME_RECEIVE_FAILED');
+      // Authorization occurs inside the queued runtime hook. Dropped duplicate
+      // or rate-limited input cannot mutate the game or deliver a private view.
       if (frame.type === 'command') { command(c, frame); return; }
       if (frame.seq <= c.lastSeq) return;
       if (!c.inputRate.take(performance.now())) return;
@@ -183,7 +201,7 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
       c.lastSeq = frame.seq;
       c.latestInput = { epoch, seq: frame.seq, payload: frame.payload };
       void pumpInput(c);
-    } catch (error) { sendError(c, error); }
+    } catch (error) { reportFault(c, 'REALTIME_RECEIVE_FAILED', error); sendError(c, error); }
   }
   function connect(ws: WebSocket, access: Access, token: string, roomId: string): void {
     const key = `${access.matchId}:${access.playerId}`;
@@ -196,7 +214,7 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
         gameId: access.gameId, rulesVersion: access.rulesVersion, contentVersion: access.contentVersion, epoch: randomUUID() },
       initialized: false, disconnected: false, snapshotPending: false, inputPending: false,
       lastSeq: -1, lastTick: 0, inputRate: seatRate.window, messageRate: new LiveRateWindow(90), commandRate: new LiveRateWindow(12),
-      commands: Promise.resolve(), commandCount: 0, receipts: [], receiptBytes: 0, heartbeatAt: performance.now(), pong: true,
+      commands: Promise.resolve(), commandCount: 0, receipts: [], receiptBytes: 0, heartbeatAt: performance.now(), pong: true, faults: new Set(),
     };
     owners.set(key, c); connections.add(c);
     if (old) { old.ws.close(4001, 'Control moved to another connection'); disconnect(old); }
@@ -206,11 +224,14 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     ws.on('message', (data, binary) => receive(c, data, binary));
     void track((async () => {
       try {
-        const initial = await gameCall(() => control(c, () => access.runtime.liveConnect(access.matchId, access.playerId, c.scope.epoch)));
+        const initial = await gameCall(() => control(c, () => {
+          authorize(c);
+          return access.runtime.liveConnect(access.matchId, access.playerId, c.scope.epoch);
+        }));
         if (!active(c)) return;
-        authorize(c); c.initialized = true;
+        c.initialized = true;
         snapshot(c, initial);
-      } catch (error) { sendError(c, error); ws.close(1011, 'Unable to join live match'); }
+      } catch (error) { reportFault(c, 'REALTIME_CONNECT_FAILED', error); sendError(c, error); ws.close(1011, 'Unable to join live match'); }
     })());
   }
   const upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
@@ -236,7 +257,11 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
         const access = service.realtimeAccess(token, match[1], true);
         service.rateLimit(`live-connect:${access.playerId}`, 30);
         wss.handleUpgrade(request, socket, head, ws => connect(ws, access, token!, match[1]));
-      } catch (error) { deny(socket, issue(error)); }
+      } catch (error) {
+        const rejected = issue(error);
+        if (rejected.status >= 500) service.diagnostics.report('REALTIME_UPGRADE_FAILED', error, { route: 'realtime-upgrade', method: 'GET' });
+        deny(socket, rejected);
+      }
     })());
   };
   server.on('upgrade', upgrade);
@@ -244,26 +269,33 @@ export function attachPlatformRealtime(server: Server, service: PlatformService,
     for (const [key, rate] of seatInputRates) if (!owners.has(key) && rate.seen < performance.now() - 60_000) seatInputRates.delete(key);
     for (const c of connections) {
       if (!active(c) || !c.initialized) continue;
-      try { authorize(c); } catch (error) { sendError(c, error); continue; }
+      const heartbeatDue = performance.now() - c.heartbeatAt >= 15_000;
+      // Sending queued receipts or waiting on a slow/congested runtime still
+      // requires a fresh access check. Ordinary snapshots check inside their
+      // hook and again after its asynchronous result, without a third read.
+      if (heartbeatDue || c.receipts.length || c.snapshotPending || c.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        try { authorize(c, heartbeatDue && c.pong); } catch (error) { reportFault(c, 'REALTIME_SNAPSHOT_FAILED', error); sendError(c, error); continue; }
+      }
       if (c.ws.bufferedAmount <= MAX_BUFFERED_BYTES) {
         while (c.receipts.length && c.ws.bufferedAmount <= MAX_BUFFERED_BYTES) {
           const receipt = c.receipts.shift()!; c.receiptBytes -= Buffer.byteLength(receipt);
           c.ws.send(receipt, error => { if (error) c.ws.terminate(); });
         }
       }
-      if (performance.now() - c.heartbeatAt >= 15_000) {
+      if (heartbeatDue) {
         if (!c.pong) { c.ws.terminate(); continue; }
         c.pong = false; c.heartbeatAt = performance.now(); c.ws.ping();
-        try { authorize(c, true); } catch (error) { sendError(c, error); continue; }
       }
       if (c.snapshotPending || c.ws.bufferedAmount > MAX_BUFFERED_BYTES || c.receipts.length) continue;
       c.snapshotPending = true;
       void track((async () => {
         try {
-          authorize(c);
-          const view = await gameCall(() => c.access.runtime.liveSnapshot(c.scope.matchId, c.access.playerId, c.scope.epoch));
+          const view = await gameCall(() => {
+            authorize(c);
+            return c.access.runtime.liveSnapshot(c.scope.matchId, c.access.playerId, c.scope.epoch);
+          });
           snapshot(c, view);
-        } catch (error) { sendError(c, error); }
+        } catch (error) { reportFault(c, 'REALTIME_SNAPSHOT_FAILED', error); sendError(c, error); }
         finally { c.snapshotPending = false; }
       })());
     }

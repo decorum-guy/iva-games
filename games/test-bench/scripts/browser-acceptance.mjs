@@ -780,7 +780,7 @@ async function stableLessonMilestone(player, name, expectedStatus = 'complete') 
   assert.deepEqual(state(after), state(before), `${name}: the frozen comparison must preserve its clock, cargo and physics`);
   return after;
 }
-async function localDriveTo(player, target, speed = 2.2, extra = () => false, timeout = 30000, trace) {
+async function localDriveTo(player, target, speed = 2.2, extra = () => false, timeout = 30000, trace, throttleTapMs) {
   await focusLane(player); const deadline = Date.now() + timeout;
   let priorDecisionAt = null;
   const observeDecision = (hud, wanted, done) => {
@@ -796,6 +796,12 @@ async function localDriveTo(player, target, speed = 2.2, extra = () => false, ti
     const desired = Math.min(speed, Math.max(0, (target - hud.z - .25) * 1.0));
     const wanted = hud.speed > desired + .12 || desired < .1 ? ['Space'] : hud.speed < desired ? ['KeyW'] : [];
     observeDecision(hud, wanted, false); await keys(player, wanted);
+    // Let go after the short tap in the slow lesson, even when reading the
+    // next rendered HUD sample takes several hundred milliseconds.
+    if (throttleTapMs && wanted.includes('KeyW')) {
+      await delay(throttleTapMs);
+      await keys(player);
+    }
     await delay(45);
   }
   await keys(player); throw new Error(`Local keyboard driver did not reach ${target} m: ${JSON.stringify(await localHud(player))}`);
@@ -1041,7 +1047,8 @@ async function initialTutorialCrossing(player) {
 }
 
 async function tutorialComparisonAttempt(player, kind, attempt, fastHealth) {
-  const trace = { profile: player.name, name: `${kind === 'fast' ? 'Fast' : 'Slow'} tutorial attempt ${attempt}`, comparison: kind, attempt, status: 'running', controlPolicy: kind === 'fast' ? 'Hold W until the visible comparison stops' : 'Existing visible-HUD speed feedback', requestedTargetSpeed: kind === 'slow' ? .85 : null, targetIsHardCap: false, fastBaselineIntegrity: fastHealth ?? null, timingMethod: 'Runner times of actual keyboard command dispatch/acknowledgement and visible-HUD observations, not DOM event timestamps', observationCount: 0, observations: [], droppedObservations: 0, keyTransitionCount: 0, keyTransitions: [], droppedKeyTransitions: 0 };
+  const throttleTapMs = 100;
+  const trace = { profile: player.name, name: `${kind === 'fast' ? 'Fast' : 'Slow'} tutorial attempt ${attempt}`, comparison: kind, attempt, status: 'running', controlPolicy: kind === 'fast' ? 'Hold W until the visible comparison stops' : `Visible-HUD speed feedback with ${throttleTapMs} ms accelerator taps`, requestedTargetSpeed: kind === 'slow' ? .85 : null, targetIsHardCap: false, fastBaselineIntegrity: fastHealth ?? null, timingMethod: 'Runner times of actual keyboard command dispatch/acknowledgement and visible-HUD observations, not DOM event timestamps', observationCount: 0, observations: [], droppedObservations: 0, keyTransitionCount: 0, keyTransitions: [], droppedKeyTransitions: 0 };
   report.localDriverTraces.push(trace); player.localKeyTrace = trace;
   const retryStatus = 'retry-' + kind;
   const terminal = hud => hud.attemptStatus === 'complete' || hud.attemptStatus === retryStatus;
@@ -1061,7 +1068,7 @@ async function tutorialComparisonAttempt(player, kind, attempt, fastHealth) {
         priorAt = atMs; return terminal(hud) && hud;
       }, 'fast comparison reaches an explicit completed or unsuccessful frozen outcome', 20000, 40);
     } else {
-      await localDriveTo(player, 14, .85, terminal, 45000, trace);
+      await localDriveTo(player, 14, .85, terminal, 90000, trace, throttleTapMs);
       await until(async () => terminal(await localHud(player)), 'slow comparison reaches an explicit completed or unsuccessful frozen outcome', 10000, 40);
     }
     await keys(player);

@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServerDiagnostics } from '@iva-games/session-kit/http';
+import type { ServerDiagnostics } from '@iva-games/session-kit/http';
 import { VariantRooms } from './rooms';
 import type { VariantRoomOptions } from './rooms';
 import { VariantStore } from './store';
@@ -10,6 +12,7 @@ interface GatewayOptions extends VariantRoomOptions {
   databasePaths: Record<VariantId, string>;
   validOrigin(request: IncomingMessage): boolean;
   clientAddress(request: IncomingMessage): string;
+  diagnostics?: ServerDiagnostics;
 }
 function json(response: ServerResponse, status: number, value: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -34,6 +37,7 @@ async function body(request: IncomingMessage): Promise<unknown> {
 }
 
 export function createVariantsGateway(options: GatewayOptions) {
+  const diagnostics = options.diagnostics ?? createServerDiagnostics('chess');
   const services = new Map<VariantId, VariantRooms>();
   try {
     for (const adapter of options.adapters) services.set(adapter.id,
@@ -52,7 +56,7 @@ export function createVariantsGateway(options: GatewayOptions) {
   let closing = false;
   let closeWork: Promise<void> | undefined;
   const cleanup = setInterval(() => { for (const service of services.values()) {
-    try { service.cleanup(); } catch { /* Retain durable state and retry the next bounded sweep. */ }
+    try { service.cleanup(); } catch (error) { diagnostics.report('CLEANUP_FAILED', error, { gameId: service.adapter.id }); }
   } }, 60_000);
   cleanup.unref();
   return {
@@ -66,7 +70,12 @@ export function createVariantsGateway(options: GatewayOptions) {
         const address = options.clientAddress(request), path = route[2];
         if (!allow('ip/' + address, 900)) throw new VariantError('rateLimited', 429);
         if (path === 'health' && request.method === 'GET') {
-          service.store.health(); json(response, 200, { ok: true, protocol: service.adapter.id + '-online-v1', rulesVersion: service.adapter.rulesVersion }); return true;
+          try { service.store.health(); }
+          catch (error) {
+            diagnostics.report('READINESS_FAILED', error, { route: 'health', method: 'GET', gameId: service.adapter.id });
+            json(response, 503, { ok: false, error: 'serverError', diagnostics: diagnostics.snapshot() }); return true;
+          }
+          json(response, 200, { ok: true, protocol: service.adapter.id + '-online-v1', rulesVersion: service.adapter.rulesVersion, diagnostics: diagnostics.snapshot() }); return true;
         }
         if (request.method === 'POST' && !options.validOrigin(request)) throw new VariantError('notYourSeat', 403);
         if (path === 'rooms' && request.method === 'POST') {
@@ -86,10 +95,11 @@ export function createVariantsGateway(options: GatewayOptions) {
         else if (match[2] === 'commands' && request.method === 'POST') json(response, 200, service.execute(match[1], bearer, await body(request)));
         else throw new VariantError('invalidMessage', 405);
       } catch (error) {
+        const failure = error instanceof VariantError ? error : new VariantError('serverError', 500);
+        if (failure.status === 500) diagnostics.report('HTTP_FAILED', error, { route: 'api', method: request.method, gameId: route[1] });
         if (!response.headersSent && !response.destroyed) {
-          const failure = error instanceof VariantError ? error : new VariantError('serverError', 500);
           json(response, failure.status, { error: failure.code });
-        }
+        } else if (!response.destroyed) response.destroy();
       }
       return true;
     },
