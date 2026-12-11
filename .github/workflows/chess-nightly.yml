@@ -52,7 +52,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: List the complete selected suite
         run: >-
           npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts

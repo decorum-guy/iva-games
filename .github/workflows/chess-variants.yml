@@ -44,7 +44,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build --workspace @chess-2/${{ matrix.game }}
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Play tutorials and verify visible targets, entry and recovery
         run: npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts --workers=1
       # Screenshots and traces remain local; no QA artifacts are uploaded.
@@ -69,7 +69,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Verify tutorial and legal-target pixels on desktop and phone layouts
         run: >-
           npx playwright test --config games/chess/${{ matrix.game }}/playwright.config.ts
@@ -87,7 +87,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run chess:expansion:audit
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Verify two independent players, reconnect, results and rematch
         run: npm run chess:online:e2e -- --workers=1
       - name: Verify Veil tutorial, private scouting, guest link and rematch
@@ -126,6 +126,6 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Play all three tutorials, engine games, hotseat and independent guest rooms
         run: npx playwright test --config packages/chess-match/playwright.config.ts --workers=1
