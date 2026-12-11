@@ -1,10 +1,18 @@
 # Bounded production-image profiling
 
-This document describes an executable QA harness, not a completed capacity test.
-At this source checkpoint, the script checks below ran locally; Docker and the
-hour-long workload did not run in this environment. Earlier failed load attempts
-remain failures. A future CI run must be identified by its actual output before
-any new result is reported.
+The first hosted release admits one active match per game. The automatic
+platform workflow measures the Forpost image for a real hour using the same
+conservative admission profile and rotates through all three maps. Increasing
+the hosted room limit requires a separate load run for the proposed profile.
+The manual `profile_four_rooms` workflow input runs the existing four-room
+diagnostic with the same duration, cgroup limits and acceptance thresholds.
+
+In the combined release candidate on 11 December 2026, the first four-room run
+completed four matches before a new admission returned `SERVER_BUSY`.
+Commit p99 reached 121.7 ms. The second run completed 20 matches before a
+1.49-second commit delay and pauses in all four rooms. Its commit p99 was 8 ms.
+Both runs failed. [First run](https://github.com/decorum-guy/iva-games/actions/runs/48748314299/job/149857593955)
+and [second run](https://github.com/decorum-guy/iva-games/actions/runs/48750488896/job/149864856951).
 
 ## Invocation and boundaries
 
@@ -19,7 +27,7 @@ docker build --pull --build-arg VCS_REF="$(git rev-parse HEAD)" \
   --build-context "realtime-retained=$PWD/deploy/iva-games/retained-input/current" \
   --file Dockerfile.realtime --tag "$IMAGE_TAG" .
 FORPOST_QA_OUTPUT_DIRECTORY="$RUNNER_TEMP/forpost-load" \
-  bash apps/realtime-server/scripts/profile-image.sh --seconds=3600 --rooms=4
+  bash apps/realtime-server/scripts/profile-image.sh --seconds=3600 --rooms=1
 ```
 
 `IMAGE_TAG` must be exported. Registry authentication, if needed by the collector,
@@ -69,10 +77,11 @@ The QA store is a separately created, initially empty `store/` directory. Traces
 profiles, logs and reports are outside it. This preserves the startup distinction
 between explicit first provisioning and a missing existing database/WAL.
 
-## Diagnostic admission assumptions
+## Admission profiles
 
-At runtime only, the harness explicitly selects `NODE_ENV=test` and a profile
-with `source: "test-fixture"`. Its values are **synthetic sizing assumptions**:
+For one room the harness uses ordinary conservative admission. For runs
+requesting more rooms it selects a profile with `source: "test-fixture"` under
+`NODE_ENV=test`. The latter profile contains synthetic sizing assumptions:
 four slots, 224 bodies, 24 bots, 48 connections, 8 ms assumed step cost and
 256 MiB assumed memory per room. Those values are not observations, are not an
 accepted capacity profile, and are never exported as a measured production
@@ -86,7 +95,8 @@ profile, retry with fictional hardware values or weaken the guards.
 
 ## Workload and result interpretation
 
-Four real 3v3 training rooms use FP01, FP02, FP03 and FP01. Each starts with an
+The single-room run rotates through FP01, FP02 and FP03. The four-room run uses
+FP01, FP02, FP03 and FP01 in fixed slots. Each room starts with an
 explicit human observer identity and five explicit strong bots; after the
 controlling client closes, the human seat's normal temporary bot is observed.
 A view-only connection supplies legitimate presence and acknowledges filtered
@@ -94,9 +104,9 @@ snapshots. There are no fake account registrations or hidden participant joins.
 Finished matches are abandoned by their own guest owner and replaced in the
 same load slot. The report retains start/result counts and observed tick advances.
 
-The requested 3600-second monotonic load interval begins only after all four
-rooms are admitted and have advanced a tick. It is real elapsed time, not an
-accelerated simulation. An unexpected observer closure, stopped snapshot or
+The requested 3600-second monotonic load interval begins after every requested
+room is admitted and has advanced a tick. The clock measures real elapsed
+time. An unexpected observer closure, stopped snapshot or
 tick stream, pause, admission rejection, unhealthy storage or interruption fails
 the run. A clean WebSocket close cannot silently reduce the workload.
 

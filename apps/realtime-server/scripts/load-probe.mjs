@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { connectClient, isSnapshot, sleep, startRig, writeReport } from './probe-lib.mjs';
 import { assertSlotProgress, cgroupSnapshot, safeFailureCode, summarizeLoad } from './load-summary.mjs';
 const publicNumber = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+const mapOrder = ['FP01', 'FP02', 'FP03'];
 
 async function main() {
   const seconds = Number(process.argv.find(arg => arg.startsWith('--seconds='))?.slice(10) ?? 3600);
@@ -83,13 +84,14 @@ async function main() {
   }
   try {
     healthAtStart = await rig.health();
-    if (diagnostic && healthAtStart.admission?.mode !== 'test-fixture') throw new Error('DIAGNOSTIC_PROFILE_NOT_ACTIVE');
+    const expectedMode = diagnostic ? 'test-fixture' : 'conservative';
+    if (healthAtStart.admission?.mode !== expectedMode || healthAtStart.capacity !== roomCount) throw new Error('LOAD_PROFILE_MISMATCH');
     if (process.env.FORPOST_QA_IMAGE_ID) {
       const actual = await cgroupSnapshot();
       if (!actual.available || actual.cpuCores > 2 || actual.memoryLimitBytes > 2 * 1024 ** 3) throw new Error('CAPPED_CGROUP_REQUIRED');
     }
     for (let number = 0; number < roomCount; number++) {
-      const slot = { number, mapId: ['FP01', 'FP02', 'FP03', 'FP01'][number], starts: 0, snapshots: 0, deltas: 0,
+      const slot = { number, mapId: mapOrder[number % mapOrder.length], starts: 0, snapshots: 0, deltas: 0,
         lastTick: 0, observedTickAdvances: 0, lastSnapshotAt: performance.now(), lastTickAt: performance.now(),
         phase: 'preparation', peakProjectedEntities: 0, temporaryBotObserved: false, seenPauses: new Set() };
       slots.push(slot); await begin(slot); initialAdmissions++;
@@ -105,7 +107,12 @@ async function main() {
       if (failures.length || pauses.length) throw new Error('ROOM_FAILURE_OR_PAUSE');
       for (const slot of slots) {
         assertSlotProgress(slot, performance.now());
-        if (slot.finished) { slot.client.close(); await rig.post(`/api/realtime/v1/practice/${slot.matchId}/abandon`); await begin(slot); }
+        if (slot.finished) {
+          slot.client.close();
+          await rig.post(`/api/realtime/v1/practice/${slot.matchId}/abandon`);
+          if (roomCount === 1) slot.mapId = mapOrder[slot.starts % mapOrder.length];
+          await begin(slot);
+        }
       }
       if (performance.now() - lastSample >= 5000) { lastSample = performance.now(); await sample(); }
       if (performance.now() - lastProgress >= 60_000) {

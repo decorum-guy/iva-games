@@ -4,12 +4,18 @@ on:
   pull_request:
   push:
     branches: [main, feat/iva-platform-foundation]
+  workflow_dispatch:
+    inputs:
+      profile_four_rooms:
+        description: Run the four-room capacity diagnostic before increasing the hosted limit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: iva-platform-${{ github.ref }}
+  group: iva-platform-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && '-manual' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -167,7 +173,7 @@ jobs:
           REALTIME_QA_TRACE: ${{ matrix.scenario == 'FP01' && matrix.renderer == '2d' && '1' || '0' }}
         run: |
           # Each map has its own real server/database/browser process tree. This
-          # tests UI outcomes; the independent four-room load probe tests capacity.
+          # tests UI outcomes; the independent image profile measures capacity.
           # A player's temporary browser profile lives on a separate machine in
           # regular play. Keep Chromium's disposable caches off the SQLite disk.
           # The service and its archives still use the original checkout volume.
@@ -241,7 +247,7 @@ jobs:
       # source or raw files. This diagnosis is not a capacity acceptance.
       # The outer timeout also bounds non-abortable metadata/cleanup awaits.
 
-  forpost-four-room-hour:
+  forpost-capacity-hour:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -294,13 +300,14 @@ jobs:
           docker build --pull --build-arg VCS_REF="$(git rev-parse HEAD)" \
             --build-context "realtime-retained=$GITHUB_WORKSPACE/deploy/iva-games/retained-input/current" \
             --file Dockerfile.realtime --tag "$IMAGE_TAG" .
-      - name: Measure four rooms for a real hour within two CPUs and two GiB
+      - name: Profile the exact image for an hour within two CPUs and two GiB
         if: steps.load-changes.outputs.required == 'true'
         env:
           FORPOST_QA_OUTPUT_DIRECTORY: ${{ runner.temp }}/forpost-load-${{ github.run_id }}-${{ github.run_attempt }}
-        run: bash apps/realtime-server/scripts/profile-image.sh --seconds=3600 --rooms=4
-      # The runtime uses an explicit test-fixture admission profile for this
-      # measurement. No production capacity profile is inferred or emitted.
+          FORPOST_LOAD_ROOMS: ${{ inputs.profile_four_rooms && '4' || '1' }}
+        run: bash apps/realtime-server/scripts/profile-image.sh --seconds=3600 --rooms="$FORPOST_LOAD_ROOMS"
+      # Automatic releases test the conservative one-room limit installed on the
+      # host. The manually selected four-room diagnostic retains its strict gates.
       # The capped container has no external network or extra capabilities.
       # Sanitized measurements stay in logs; raw databases/reports are not uploaded.
 

@@ -28,7 +28,10 @@ try {
     artifactCount: bundle.artifacts.length, clientCount: bundle.clients.length, readerProfileCount: bundle.readers.profiles.length };
   const harness = '/app/qa/harness'; await mkdir(harness, { recursive: true, mode: 0o700 });
   for (const name of ['load-probe.mjs', 'probe-lib.mjs', 'load-summary.mjs', 'source-identity.mjs']) await copyFile(resolve(directory, name), resolve(harness, name));
-  const child = spawn(process.execPath, [resolve(harness, 'load-probe.mjs'), ...process.argv.slice(2), '--admission=test-fixture'], { cwd: '/app', stdio: 'inherit',
+  const loadArgs = process.argv.slice(2);
+  const rooms = Number(loadArgs.find(arg => arg.startsWith('--rooms='))?.slice(8) ?? 4);
+  if (rooms > 1) loadArgs.push('--admission=test-fixture');
+  const child = spawn(process.execPath, [resolve(harness, 'load-probe.mjs'), ...loadArgs], { cwd: '/app', stdio: 'inherit',
     env: { ...process.env, FORPOST_QA_RETENTION_IDENTITY: JSON.stringify(retentionIdentity) } });
   const stop = () => { if (child.exitCode === null) child.kill('SIGTERM'); };
   process.once('SIGTERM', stop); process.once('SIGINT', stop);

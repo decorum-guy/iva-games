@@ -44,7 +44,7 @@ export async function cgroupSnapshot(read = readSystem) {
 }
 
 const failureCodes = new Set(['QA_CHECK_FAILED', 'QA_ASSERTION_FAILED', 'INVALID_LOAD_ARGUMENTS', 'EXPLICIT_QA_FIXTURE_REQUIRED',
-  'DIAGNOSTIC_PROFILE_NOT_ACTIVE', 'CAPPED_CGROUP_REQUIRED', 'INITIAL_ROOM_FAILED', 'ROOM_FAILURE_OR_PAUSE',
+  'LOAD_PROFILE_MISMATCH', 'CAPPED_CGROUP_REQUIRED', 'INITIAL_ROOM_FAILED', 'ROOM_FAILURE_OR_PAUSE',
   'LOAD_INTERRUPTED', 'TEMPORARY_BOT_NOT_OBSERVED', 'SERVER_HEALTH_FAILED', 'DRAIN_FAILED', 'RECOVERY_REQUIRED',
   'INVALID_QA_PREFIX', 'IMAGE_SOURCE_IDENTITY_REQUIRED', 'IMAGE_BUILD_IDENTITY_MISMATCH', 'QA_SERVER_EXITED',
   'QA_STARTUP_TIMEOUT', 'QA_DRAIN_TIMEOUT', 'QA_DRAIN_FAILED', 'SOURCE_TRACE_MISMATCH', 'SOURCE_FILE_HASH_MISMATCH',
@@ -75,7 +75,7 @@ function safeCgroup(value) {
 function safeWriter(value) {
   if (!value) return null;
   return { ...numbers(value, ['batches', 'maxTransactionMs', 'maxWorldBytes', 'maxRecordBytes', 'maxJournalBytes',
-    'transactionP99Ms', 'bodyP99Ms', 'finalizeP99Ms', 'walAutoCheckpoint', 'synchronous', 'queueP99Ms']),
+    'transactionP99Ms', 'beginP99Ms', 'bodyP99Ms', 'finalizeP99Ms', 'walAutoCheckpoint', 'synchronous', 'queueP99Ms']),
     checkpoint: value.checkpoint ? { ...numbers(value.checkpoint, ['pageSize', 'walBytes', 'logFrames', 'checkpointedFrames', 'busy', 'runs', 'maxMs', 'p99Ms', 'failures',
       'reclaimAttempts', 'reclaimBusy', 'reclaimMaxMs', 'reclaimP99Ms']),
       sqliteVersion: typeof value.checkpoint.sqliteVersion === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(value.checkpoint.sqliteVersion) ? value.checkpoint.sqliteVersion : null } : null };
@@ -147,7 +147,8 @@ export function summarizeLoad(report) {
   for (const [code, count] of Object.entries(report.admissions.rejectedCodes ?? {})) {
     const safe = safeFailureCode({ code }); rejectedCodes[safe] = (rejectedCodes[safe] ?? 0) + (numeric(count) ?? 0);
   }
-  return { kind: 'capped CI profiling with diagnostic assumptions; not production capacity acceptance', productionCapacityAccepted: false,
+  return { kind: report.capacityFixture ? 'capped image profiling with diagnostic admission' : 'capped image profiling with conservative admission',
+    productionCapacityAccepted: false,
     complete: report.complete === true, requestedSeconds: numeric(report.targetSeconds), elapsedLoadSeconds: numeric(report.elapsedLoadSeconds),
     elapsedWallSeconds: numeric(report.elapsedWallSeconds), requestedRooms: numeric(report.roomCount), identity,
     admission: { profileSource: report.capacityFixture?.source === 'test-fixture' ? 'test-fixture' : 'conservative', assumptions: safeFixture(report.capacityFixture),
