@@ -242,7 +242,8 @@ try {
   await guest.goto(invite)
   await ready(guest, 'Ход чёрных')
   await expect(square(guest, 'e7').locator('img')).toHaveCount(1)
-  await guest.reload()
+  // Verify the recovered game and its pieces below after the document is ready.
+  await guest.reload({ waitUntil: 'domcontentloaded', timeout: 15000 })
   await ready(guest, 'Ход чёрных')
   await expect(square(guest, 'd4').locator('img')).toHaveCount(1)
   await move(guest, 'd7', 'd5')
@@ -254,7 +255,7 @@ try {
   await button(host, 'Принять ничью').click()
   await ready(host, 'Ничья')
   await ready(guest, 'Ничья')
-  await host.reload()
+  await host.reload({ waitUntil: 'domcontentloaded', timeout: 15000 })
   await ready(host, 'Ничья')
   await button(host, 'Ещё партия').click()
   await button(host, 'Создать комнату').click()
