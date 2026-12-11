@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
+import {
+  Envoy, accepts, apply, create, enteredReserve, moveCost, moves, openGates, positionFrom, positionKey, profileOf,
+  reserveOpen, valid,
+} from '../src/core/rules'
+import type { PassageMove, State } from '../src/core/rules'
+import { choose } from '../src/core/engine'
+
+const step = (from: string, to: string, priorityEntry?: true): PassageMove =>
+  ({ from: square(from), to: square(to), ...(priorityEntry ? { priorityEntry } : {}) })
+const play = (state: State, move: PassageMove) => apply(state, { kind: 'move', move }, state.position.turn)
+const jump = step('g6', 'g8', true)
+const walk = step('g7', 'g8', true)
+const base = { g7: Envoy, h6: -Rook, a8: -Envoy, a7: -Pawn }
+
+describe('Diplomat rules profiles', () => {
+  it('keeps saved original games readable with exactly the original options', () => {
+    const standard = create()
+    expect(valid(JSON.parse(JSON.stringify(standard)))).toBe(true)
+    expect(standard.version).toBe('right-of-passage@1')
+    expect(profileOf(standard)).toBe('standard')
+    expect(standard.variant).toBeUndefined()
+    const old = create(positionFrom(base), { ply: 20, passes: { white: 2, black: 2 } })
+    expect(moves(old)).not.toContainEqual(walk)
+    expect(play(old, walk)).toBe(old)
+    expect(valid({ ...old, variant: { profile: 'permit', pending: null } })).toBe(false)
+  })
+
+  it('charges only a committed permit and wins under one attack after the reply', () => {
+    const state = create(positionFrom(base), { profile: 'permit', ply: 20, passes: { white: 2, black: 2 } })
+    expect(state.version).toBe('right-of-passage@2')
+    expect(moves(state)).toContainEqual(walk)
+    expect(moves(state)).toContainEqual(step('g7', 'g8'))
+    expect(play(state, step('g7', 'f7', true))).toBe(state)
+    const arrived = play(state, walk)
+    expect(arrived.passes.white).toBe(0)
+    expect(arrived.variant).toEqual({ profile: 'permit', pending: 'white' })
+    expect(arrived.end).toBeNull()
+    expect(valid(JSON.parse(JSON.stringify(arrived)))).toBe(true)
+    expect(accepts(arrived, { kind: 'move', move: walk }, 'white')).toBe(false)
+    const checked = play(arrived, step('h6', 'h8'))
+    expect(checked.end).toEqual({ reason: 'permit-exit', winner: 'white' })
+    expect(checked.variant).toEqual({ profile: 'permit', pending: null })
+    expect(valid(checked)).toBe(true)
+    const unused = play(play(state, step('g7', 'g8')), step('h6', 'h8'))
+    expect(unused.end).toBeNull()
+    expect(unused.passes.white).toBe(2)
+  })
+
+  it('lets a second attacker stop the permit, which expires after that response', () => {
+    const state = create(positionFrom({ ...base, d8: -Rook }), {
+      profile: 'permit', ply: 20, passes: { white: 2, black: 2 },
+    })
+    const arrived = play(state, walk)
+    const stopped = play(arrived, step('h6', 'h8'))
+    expect(stopped.end).toBeNull()
+    expect(stopped.variant).toEqual({ profile: 'permit', pending: null })
+    const left = play(stopped, step('g8', 'g7'))
+    const oneRemaining = play(left, step('h8', 'h7'))
+    expect(play(oneRemaining, walk)).toBe(oneRemaining)
+    expect(valid(oneRemaining)).toBe(true)
+  })
+
+  it('adds the jump to the permit cost and never borrows the forthcoming refill', () => {
+    const state = create(positionFrom({ g6: Envoy, g7: -Pawn, e8: -Envoy, h6: -Rook }), {
+      profile: 'permit', ply: 20, passes: { white: 2, black: 1 },
+    })
+    expect(moveCost(state.position, jump)).toBe(3)
+    expect(moves(state)).not.toContainEqual(jump)
+    expect(moves(state)).toContainEqual(step('g6', 'g8'))
+    const position = positionFrom({ g3: -Envoy, g2: Pawn, e1: Envoy, h3: Rook }, 'black')
+    const before = create(position, { profile: 'permit', ply: 59, passes: { white: 0, black: 3 } })
+    const moved = play(before, step('g3', 'g1', true))
+    expect(moved.ply).toBe(60)
+    expect(moved.passes).toEqual({ white: 1, black: 1 })
+    expect(moved.history[0]).toMatchObject({ pass: true, refill: true })
+    expect(moved.end).toBeNull()
+    expect(play(moved, step('h3', 'h1')).end).toEqual({ reason: 'permit-exit', winner: 'black' })
+  })
+
+  it('opens the reserve exits after Black’s twentieth turn and requires a fresh entry', () => {
+    const state = create(positionFrom({ c7: Envoy, e4: -Envoy, h7: -Pawn }), {
+      profile: 'reserve', ply: 38,
+    })
+    expect(openGates(state, 'white').map(at => at)).not.toContain(square('d7'))
+    const early = play(state, step('c7', 'd7'))
+    const opened = play(early, step('h7', 'h6'))
+    expect(reserveOpen(opened)).toBe(true)
+    expect(openGates(opened, 'white')).toContain(square('d7'))
+    expect(openGates(opened, 'black')).toContain(square('d2'))
+    expect(enteredReserve(opened, 'white')).toBe(false)
+    expect(opened.end).toBeNull()
+    expect(opened.passes).toEqual({ white: 2, black: 2 })
+    expect(play(opened, walk)).toBe(opened)
+
+    const withdraw = play(opened, step('d7', 'c7'))
+    const reply = play(withdraw, step('h6', 'h5'))
+    const arrival = play(reply, step('c7', 'd7'))
+    expect(enteredReserve(arrival, 'white')).toBe(true)
+    expect(arrival.end).toBeNull()
+    const end = play(arrival, step('h5', 'h4'))
+    expect(end.end).toEqual({ reason: 'reserve-exit', winner: 'white' })
+    expect(valid(end)).toBe(true)
+    expect(positionKey(arrival)).not.toBe(positionKey({ ...arrival, variant: undefined }))
+  })
+
+  it('counts normal attacks at a reserve exit and uses the same rule for Black', () => {
+    const position = positionFrom({ c2: -Envoy, e5: Envoy, h3: Rook, h2: Pawn }, 'black')
+    let state = create(position, { profile: 'reserve', ply: 41 })
+    state = play(state, step('c2', 'd2'))
+    expect(state.end).toBeNull()
+    const covered = play(state, step('h3', 'd3'))
+    expect(covered.end).toBeNull()
+    const win = play(state, step('e5', 'e6'))
+    expect(win.end).toEqual({ reason: 'reserve-exit', winner: 'black' })
+  })
+
+  it('preserves profile state and a paid action in engine search', () => {
+    const permit = create(positionFrom({ ...base, h6: -Rook }), {
+      profile: 'permit', ply: 20, passes: { white: 2, black: 2 },
+    })
+    expect(choose(permit, 10, 123)).toEqual({ kind: 'move', move: walk })
+    const reserve = create(positionFrom({ c7: Envoy, e4: -Envoy, b6: -Rook, h7: -Pawn }), {
+      profile: 'reserve', ply: 40,
+    })
+    expect(choose(reserve, 10, 456)).toEqual({ kind: 'move', move: step('c7', 'd7') })
+  })
+})

@@ -1,0 +1,105 @@
+.right-of-passage {
+  --ct-ink: #f4eddd;
+  --ct-muted: #bdc9bf;
+  --ct-line: #526e6b;
+  --ct-page: #111f25;
+  --ct-card: #17292d;
+  --ct-highlight: #27413d;
+  --ct-warm: #efc689;
+  --ct-background: radial-gradient(ellipse at 25% 35%, #213b3d 0%, #111f25 64%);
+  --ct-brand-mark:
+    linear-gradient(#9cf0d1 0 0) 0 2px / 6px calc(100% - 4px) no-repeat,
+    linear-gradient(#efc689 0 0) 100% 2px / 6px calc(100% - 4px) no-repeat,
+    linear-gradient(90deg, #627674 45%, transparent 45%) 0 50% / 8px 2px repeat-x;
+  --ct-display: 'Manrope Variable', system-ui, sans-serif;
+}
+.right-of-passage dialog.chess-tutorial-intro h2 { letter-spacing: 0; word-spacing: .075em; }
+.right-of-passage .ct-brand { letter-spacing: -.055em; font-weight: 780; }
+.right-of-passage .ct-panel h1,
+.right-of-passage .ct-panel h2 { letter-spacing: -.055em; font-weight: 780; }
+.right-of-passage .ct-header,
+.right-of-passage .ct-panel { border-color: #70867e68; }
+.right-of-passage .ct-panel {
+  background-image: linear-gradient(135deg, #86af9512, transparent 55%);
+  box-shadow: 0 18px 56px #06151835;
+}
+.right-of-passage .ct-panel .ct-primary { background: #d3efdd; border-color: #d3efdd; color: #172c2a; }
+.right-of-passage .ct-panel .ct-primary:hover { background: #f0dfb8; border-color: #f0dfb8; }
+.right-of-passage .ct-player .rp-ticket {
+  display: inline-flex; gap: .32rem; align-items: center; flex: none; position: relative;
+  min-height: 23px; padding: 1px 6px; border: 1px solid #6b8c81;
+  border-radius: 2px; color: #cff3df; background: #173a35;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.right-of-passage .ct-player .rp-ticket i {
+  width: 10px; height: 7px; background: transparent;
+  border: 1px solid currentColor; border-radius: 1px; box-shadow: none;
+  background-image: linear-gradient(90deg, transparent 58%, currentColor 58%, currentColor 66%, transparent 66%);
+}
+.rp-board { display: grid; min-width: 0; min-height: 0; isolation: isolate; }
+.right-of-passage .ct-flat { box-shadow: 0 14px 36px #060e15a0, inset 0 0 0 2px #151f25; }
+.right-of-passage .ct-cell { --gate-span: 74%; }
+.right-of-passage .ct-cell:is([data-square=b8], [data-square=g8]) { --exit-color: #9cf0d1; }
+.right-of-passage .ct-cell:is([data-square=b1], [data-square=g1]) { --exit-color: #f1bb79; }
+.right-of-passage .ct-cell:is([data-square=b8], [data-square=g8], [data-square=b1], [data-square=g1])::before {
+  content: ''; pointer-events: none; position: absolute; z-index: 1;
+  width: var(--gate-span); height: 9%;
+  border: 1px solid #15262a; background: var(--exit-color);
+  box-shadow: 0 0 0 1px #1423298c;
+}
+.right-of-passage .ct-cell:is([data-square=b8], [data-square=g8])::before { top: 0; }
+.right-of-passage .ct-cell:is([data-square=b1], [data-square=g1])::before { bottom: 0; }
+.rp-board[data-flipped=true] .ct-cell:is([data-square=b8], [data-square=g8])::before { top: auto; bottom: 0; }
+.rp-board[data-flipped=true] .ct-cell:is([data-square=b1], [data-square=g1])::before { bottom: auto; top: 0; }
+.right-of-passage .ct-tag {
+  z-index: 2; display: grid; place-items: center; width: 26%; aspect-ratio: 1;
+  background: #17372f; border: 1px solid #cff9e2; color: #cff9e2;
+  font-weight: 800; border-radius: 2px; line-height: 1; text-shadow: none;
+}
+.right-of-passage .ct-target { background: #ffe2a2; z-index: 1; }
+.rp-lesson-count { color: #a7ebcf !important; font-size: .79rem !important; font-variant-numeric: tabular-nums; }
+.rp-exit { display: block; margin-top: 6px; }
+.rp-supply { margin-block: 12px 9px; padding: 8px 9px; border: 1px solid #59776d; border-radius: 3px; }
+.rp-supply div { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.rp-supply div span { color: #bfddd0; font-size: .78rem; }
+.rp-supply strong { color: #ddf7e8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-supply progress { width: 100%; height: 5px; display: block; margin-top: 6px; accent-color: #9cf0d1; }
+.rp-exit-status[data-covered=true] { color: #ffbf9e; }
+.rp-promotion { margin: 8px 0; }
+.right-of-passage .rp-refill,
+.right-of-passage .rp-jump { color: #bcf0da; }
+.right-of-passage .rp-rules p { max-width: 62ch; }
+.right-of-passage[data-page=help] .ct-panel { align-self: stretch; }
+@media (max-width: 740px) and (orientation: portrait) {
+  .right-of-passage .ct-header { padding-inline: 3px; }
+  .right-of-passage .ct-brand { font-size: clamp(1.09rem, 5.3vw, 1.7rem); gap: 6px; }
+  .right-of-passage .ct-panel { box-shadow: none; background-image: none; }
+  .right-of-passage[data-page=lesson] .ct-shell {
+    grid-template-rows: minmax(0, min(calc(100vw + 58px), calc(100% - 184px))) minmax(0, 1fr);
+  }
+  .right-of-passage[data-page=help] .ct-shell { grid-template-rows: minmax(0, 1fr); }
+  .right-of-passage[data-page=help] .ct-table { display: none; }
+}
+@media (max-width: 360px) {
+  .right-of-passage .ct-brand i { display: none; }
+  .right-of-passage .ct-toolbar button { min-width: 35px; }
+}
+
+.rp-board[data-reserve] .ct-cell:is([data-square=d7], [data-square=d2])::before {
+  content: ''; pointer-events: none; position: absolute; inset: 8%; z-index: 1;
+  border: max(1px, .34cqw) dashed #233c38; border-radius: 2px;
+}
+.rp-board[data-reserve=open] .ct-cell:is([data-square=d7], [data-square=d2])::before {
+  border-style: solid; outline: 1px solid #142c2c;
+}
+.rp-board[data-reserve=open] .ct-cell[data-square=d7]::before { border-color: #9cf0d1; }
+.rp-board[data-reserve=open] .ct-cell[data-square=d2]::before { border-color: #ffd28c; }
+.right-of-passage .ct-panel .rp-permit {
+  margin-bottom: 5px; background: #193e37; border-color: #7bc5a8;
+}
+.right-of-passage .ct-panel .rp-permit[aria-pressed=true] {
+  background: #bdf3db; border-color: #bdf3db; color: #152c25;
+}
+.right-of-passage .rp-match-profile { font-size: .79rem; color: #a7ebcf; }
+.right-of-passage .rp-reserve { font-size: .82rem; color: #bfe0d1; }
+.rp-promotion-piece { display: block; width: 39px; height: 39px; object-fit: contain; }

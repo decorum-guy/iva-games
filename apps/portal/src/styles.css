@@ -3388,3 +3388,34 @@ button {
 .chorus-art { background: #e9e1ec; }
 .chimera-art { background: #e6d6bf; }
 .signal-art { background: #315368; }
+
+.passage-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, #9cbca31a 1px, transparent 1px) center / 28px 28px,
+    linear-gradient(#9cbca31a 1px, transparent 1px) center / 28px 28px,
+    radial-gradient(ellipse at 42% 42%, #2f504a, #111f25 76%);
+}
+.passage-art .passage-track {
+  position: absolute;
+  inset: -18% 0 -18% 33%;
+  width: 34%;
+  border-inline: 5px double #9cf0d1;
+  background: repeating-linear-gradient(0deg, #9cf0d135 0 2px, transparent 2px 14px);
+  transform: skewX(-38deg);
+}
+.passage-art .passage-track:nth-child(2) {
+  left: 36%;
+  border-color: #efc689;
+  background: repeating-linear-gradient(0deg, #efc6892e 0 2px, transparent 2px 14px);
+  transform: skewX(38deg);
+}
+.passage-art .passage-checkpoint {
+  position: absolute;
+  inset: 44% 34%;
+  background: #d7ddc5;
+  border: 2px solid #142b2e;
+  outline: 1px solid #d7ddc5;
+}

@@ -114,18 +114,20 @@ export function useRoom<View>(game: string, valid: (value: unknown) => value is 
     return () => { disposed = true; clearTimeout(timer) }
   }, [request, seat, accept, deliver, pendingFor])
 
-  async function connect(id?: string, label?: string) {
+  async function connect(id?: string, label?: string, profile?: string) {
     if (flight.current) return false
     if (id !== undefined && !roomPattern.test(id)) { setError('roomMissing'); return false }
     flight.current = true
     setBusy(true)
     try {
-      const storageKey = prefix + '.connect.' + (id ?? 'create')
+      const storageKey = prefix + '.connect.' + (id ?? (profile ? 'create.' + profile : 'create'))
       const previous = id ? known(id) : null
       const token = previous?.token ?? read<string>(storageKey, '')
       const bearer = token || credential()
       write(storageKey, bearer)
-      const result = await request(id ? '/' + id + '/join' : '', bearer, { name: label })
+      const result = await request(id ? '/' + id + '/join' : '', bearer, {
+        name: label, ...(!id && profile ? { profile } : {}),
+      })
       const next = { roomId: result.roomId, token: bearer }
       write(prefix + '.seat.' + result.roomId, next)
       write(prefix + '.active', result.roomId)

@@ -22,6 +22,7 @@ export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
+  drawFrame?: (ctx: CanvasRenderingContext2D, tile: number, edge: number) => void
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean
@@ -33,7 +34,7 @@ export function Board(props: BoardProps) {
   const { cells, ru, flipped, three, onPick, targets } = props
   const stage = useRef<HTMLDivElement>(null)
   const [focus, setFocus] = useState<number>()
-  const touch = useRef<{ id: number; time: number; x: number; y: number } | undefined>(undefined)
+  const touch = useRef<{ id: number; time: number; x: number; y: number; lastX: number; lastY: number } | undefined>(undefined)
   const held = useRef(false)
   const order = Array.from({ length: 64 }, (_, i) => flipped ? i ^ 7 : i ^ 56)
   function label(at: number) {
@@ -79,12 +80,25 @@ export function Board(props: BoardProps) {
     }}
     onPointerDownCapture={props.onInspect && (event => {
       held.current = false
-      touch.current = event.pointerType === 'touch' ? { id: event.pointerId, time: event.timeStamp, x: event.clientX, y: event.clientY } : undefined
+      touch.current = event.pointerType === 'touch' ? {
+        id: event.pointerId, time: event.timeStamp, x: event.clientX, y: event.clientY,
+        lastX: event.clientX, lastY: event.clientY,
+      } : undefined
+    })}
+    onPointerMoveCapture={props.onInspect && (event => {
+      const start = touch.current
+      if (start?.id === event.pointerId) {
+        start.lastX = event.clientX
+        start.lastY = event.clientY
+      }
     })}
     onPointerUpCapture={props.onInspect && (event => {
       const start = touch.current
       if (start?.id === event.pointerId) {
-        held.current = event.timeStamp - start.time >= 450 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
+        const missingPoint = event.clientX === 0 && event.clientY === 0
+        const x = missingPoint ? start.lastX : event.clientX
+        const y = missingPoint ? start.lastY : event.clientY
+        held.current = event.timeStamp - start.time >= 450 || Math.hypot(x - start.x, y - start.y) > 12
       }
       touch.current = undefined
     })}

@@ -23,12 +23,25 @@ export type OpenGameSpec<S extends MatchState, C> = {
   valid: (state: unknown) => state is S
   apply: (state: S, action: C | Administrative, side: Side) => S
   worker: () => Worker
+  profiles?: {
+    options: readonly { id: string; label: readonly [string, string]; description: readonly [string, string] }[]
+    create: (profile: string) => S
+    current: (state: S) => string
+  }
 }
 export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) {
   const { theme } = spec,
     { pref, t, change } = usePreference(theme.id)
   const room = useRoom(theme.id, spec.valid)
   const saveKey = 'iva-table.' + theme.id + '.local'
+  const profileKey = 'iva-table.' + theme.id + '.profile'
+  const [selectedProfile, setSelectedProfile] = useState(() => {
+    const saved = read<string | null>(profileKey, null)
+    const options = spec.profiles?.options
+    return options?.find(option => option.id === saved)?.id ?? options?.[0]?.id
+  })
+  const locale = pref.ru ? 0 : 1
+  const labelProfile = (id: string | undefined) => spec.profiles?.options.find(option => option.id === id)?.label[locale]
   const [local, setLocal] = useState<Local<S> | null>(() => {
     const saved = read<Local<S> | null>(saveKey, null)
     return saved && spec.valid(saved.state) ? saved : null
@@ -66,7 +79,8 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
   }
   async function connect(id?: string) {
     unlockSound(pref.sound)
-    if (await room.connect(id, colorName(id ? 'black' : 'white', t))) {
+    const profile = selectedProfile === spec.profiles?.options[0]?.id ? undefined : selectedProfile
+    if (await room.connect(id, colorName(id ? 'black' : 'white', t), id ? undefined : profile)) {
       setLast('online')
       setFlip(false)
       go('online')
@@ -106,14 +120,14 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       worker.terminate()
     }
   }, [page, local, spec])
-  function launch(mode: Local<S>['mode'], replace = false) {
+  function launch(mode: Local<S>['mode'], replace = false, profile = selectedProfile) {
     if (!replace && local && !local.state.end) {
       setOverwrite(mode)
       return
     }
     unlockSound(pref.sound)
     save({
-      state: spec.create(),
+      state: profile && spec.profiles ? spec.profiles.create(profile) : spec.create(),
       mode,
       side: pref.side,
       level: pref.level,
@@ -155,7 +169,38 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       {t('Назад', 'Back')}
     </button>
   )
-  function entry(game: TutorialGame, heading: string, description: string, help: ReactNode, startLesson: () => void): ReactNode {
+  function startTutorial(startLesson: () => void) {
+    unlockSound(pref.sound)
+    startLesson()
+    go('lesson')
+  }
+  function profileOptions() {
+    const choices = spec.profiles?.options
+    if (!choices) return null
+    const option = choices.find(item => item.id === selectedProfile)
+    return <details className="ct-details">
+      <summary>{t('Правила партии', 'Game rules')} · {option?.label[locale]}</summary>
+      <label className="ct-field">
+        {t('Режим', 'Mode')}
+        <select value={selectedProfile} disabled={room.busy} onChange={event => {
+          const value = event.currentTarget.value
+          setSelectedProfile(value)
+          write(profileKey, value)
+        }}>
+          {choices.map(item => <option value={item.id} key={item.id}>{item.label[locale]}</option>)}
+        </select>
+      </label>
+      {option && <p>{option.description[locale]}</p>}
+    </details>
+  }
+  function entry(
+    game: TutorialGame,
+    heading: string,
+    description: string,
+    help: ReactNode,
+    startLesson: () => void,
+    resumeLesson = false,
+  ): ReactNode {
     if (overwrite)
       return (
         <>
@@ -184,13 +229,10 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
               <TableIcon name="start" />
               {t('Новая партия', 'New game')}
             </button>
-            <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={() => {
-              unlockSound(pref.sound)
-              startLesson()
-              go('lesson')
-            }}>
+            <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} resume={resumeLesson}
+              onStart={() => startTutorial(startLesson)}>
               <TableIcon name="lesson" />
-              {t('Обучение', 'Tutorial')}
+              {resumeLesson ? t('Продолжить обучение', 'Resume tutorial') : t('Обучение', 'Tutorial')}
             </TutorialEntry>
             <button onClick={() => go('friend')}>
               <TableIcon name="friend" />
@@ -211,6 +253,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
         <>
           <h2>{t('Новая партия', 'New game')}</h2>
           <BotOptions t={t} pref={pref} change={change} />
+          {profileOptions()}
           <div className="ct-menu">
             <button className="ct-primary" onClick={() => launch('engine')}>
               {t('Начать партию', 'Start game')}
@@ -223,6 +266,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       return (
         <>
           <h2>{t('С другом', 'With a friend')}</h2>
+          {profileOptions()}
           <div className="ct-menu">
             <button className="ct-primary" disabled={room.busy} onClick={() => void connect()}>
               {t('Создать комнату', 'Create room')}
@@ -273,6 +317,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       return (
         <>
           <h2>{session ? t('Ждём соперника', 'Waiting for opponent') : t('Комната', 'Room')}</h2>
+          {session && spec.profiles && <p>{labelProfile(spec.profiles.current(session.state))}</p>}
           {session ? (
             <InvitePanel url={invite(session.roomId)} t={t} />
           ) : (
@@ -313,7 +358,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
               onClick={() =>
                 page === 'online'
                   ? void room.submit({ kind: 'rematch' })
-                  : launch(local?.mode ?? 'engine', true)
+                  : launch(local?.mode ?? 'engine', true, spec.profiles?.current(state))
               }
             >
               {page === 'online' && session?.rematch?.includes(side)
@@ -363,6 +408,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
     menu,
     label,
     entry,
+    startTutorial,
     matchActions,
     submit,
     savingError,

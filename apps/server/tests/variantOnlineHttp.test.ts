@@ -46,7 +46,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1', diagnostics: { errors: 0, lastErrorAt: null } });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
@@ -118,6 +118,36 @@ for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-face
 });
 
 describe('variant security and lifecycle', () => {
+  it('pins the Diplomat room rules across creation retry, play, restart and rematch', async () => {
+    const game = 'right-of-passage';
+    const white = randomBytes(32).toString('base64url');
+    const input = { name: 'Alice', profile: 'permit' };
+    expect((await request(game, '/rooms', { profile: 'unknown' })).status).toBe(400);
+    expect((await request('signal', '/rooms', input)).status).toBe(400);
+    const response = await request(game, '/rooms', input, white);
+    expect(response.status).toBe(201);
+    const created = await response.json() as Snapshot, id = created.roomId;
+    expect(created.state).toMatchObject({ version: 'right-of-passage@2', variant: { profile: 'permit', pending: null } });
+    expect(await (await request(game, '/rooms', input, white)).json()).toEqual(created);
+    expect((await request(game, '/rooms', { ...input, profile: 'reserve' }, white)).status).toBe(409);
+    expect((await request(game, '/rooms/' + id + '/join', { name: 'Bob', profile: 'reserve' })).status).toBe(400);
+    const joined = await (await request(game, '/rooms/' + id + '/join', { name: 'Bob' })).json() as Snapshot;
+    expect(joined.state).toEqual(created.state);
+    const black = joined.token!;
+    for (const token of [white, black]) {
+      const current = await snapshot(game, id, token);
+      expect((await send(game, id, token, current.legalActions[0])).response.status).toBe(200);
+    }
+    const before = await snapshot(game, id, black);
+    await app.close(); await boot();
+    expect(await snapshot(game, id, black)).toEqual(before);
+    expect((await send(game, id, black, { kind: 'resign' })).response.status).toBe(200);
+    expect((await send(game, id, white, { kind: 'rematch' })).response.status).toBe(200);
+    const rematch = await send(game, id, black, { kind: 'rematch' });
+    expect(rematch.response.status).toBe(200);
+    expect(rematch.data.state).toEqual(created.state);
+  });
+
   it('executes a simultaneous chorus and a fusion/split through the same authoritative HTTP path', async () => {
     const chorusRoom = await pair('chorus');
     const order = await send('chorus', chorusRoom.id, chorusRoom.white, { kind: 'order', piece: 'P', order: 'QUIET_1' });
