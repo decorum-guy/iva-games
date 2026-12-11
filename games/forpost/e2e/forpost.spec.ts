@@ -3,6 +3,9 @@ import type { Page, APIRequestContext, Locator } from '@playwright/test'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import WebSocket from 'ws'
+import { FORPOST_WS_PATH, WS_PROTOCOL } from '@iva-games/realtime-kit'
+import type { Admission, Envelope } from '@iva-games/realtime-kit'
 import { DatabaseSync } from 'node:sqlite'
 import type { WorldView } from '../src/core/types'
 import { getMap } from '../src/core/maps'
@@ -445,25 +448,67 @@ test.describe('three complete network matches through visible controls', () => {
 })
 
 
+/** Hold the shared runtime slot with a real practice match while the two
+ * real browser clients recover. No third renderer or tab focus is required. */
+async function playIndependentPractice(api: APIRequestContext, savedMatchId: string): Promise<() => Promise<void>> {
+  const practice = async () => api.post('/api/realtime/v1/practice', { headers: { Origin: origin },
+    data: { mapId: 'FP01', teamSize: 1, displayName: 'Independent QA', botLevel: 'novice' } })
+  let admission: Admission | undefined
+  await expect(async () => {
+    const response = await practice()
+    expect(response.status()).toBe(201)
+    admission = await response.json() as Admission
+  }).toPass({ timeout: 18_000, intervals: [1500, 2500, 4000] })
+  if (!admission) throw new Error('Practice was not admitted')
+  expect(admission.matchId).not.toBe(savedMatchId)
+  expect(admission.websocketPath).toBe(FORPOST_WS_PATH)
+  const socketUrl = new URL(admission.websocketPath, origin)
+  socketUrl.protocol = 'ws:'
+  const ws = new WebSocket(socketUrl, WS_PROTOCOL, { origin })
+  let hello: Envelope | undefined, tick = 0, accepted = false, fault = ''
+  const send = (type: string, fields: Record<string, unknown> = {}) => {
+    if (!hello || ws.readyState !== WebSocket.OPEN) return
+    const { matchId, epoch, controllerGeneration } = hello
+    ws.send(JSON.stringify({ type, protocolVersion: 1, matchId, epoch, controllerGeneration, ...fields }))
+  }
+  const actionId = randomUUID()
+  ws.on('error', error => { fault = error.name })
+  ws.once('open', () => ws.send(JSON.stringify({ type: 'authenticate', ticket: admission!.ticket })))
+  ws.on('message', raw => {
+    const packet = JSON.parse(String(raw))
+    if (packet.type === 'hello') hello = packet
+    if (packet.type === 'full' || packet.type === 'delta') {
+      tick = packet.view?.tick ?? packet.patch?.tick ?? tick
+      send('ackSnapshot', { snapshotSeq: packet.snapshotSeq })
+    }
+    if (packet.type === 'error') fault = packet.code
+    if (packet.type === 'actionAck' && packet.actionId === actionId) accepted = packet.result.ok === true
+  })
+  const beat = setInterval(() => send('heartbeat'), 1000)
+  const close = () => { clearInterval(beat); ws.terminate() }
+  try {
+    await expect.poll(() => tick, { timeout: 15_000 }).toBeGreaterThan(0)
+    send('action', { actionId, payload: { type: 'mode', mode: 'tactics' } })
+    await expect.poll(() => accepted).toBe(true)
+    return async () => {
+      try {
+        const response = await api.post('/api/realtime/v1/practice/' + admission!.matchId + '/abandon',
+          { headers: { Origin: origin }, data: {} })
+        expect(response.status()).toBe(200)
+      } finally { close() }
+    }
+  } catch (error) {
+    close()
+    throw new Error('Independent practice did not play: ' + (fault || 'no progress'), { cause: error })
+  }
+}
+
 for (const seats of [2, 6]) test(`clean guest joins the copied link and both regain control after an empty-room pause (${seats} seats)`, { tag: '@forpost-friend-recovery' }, async ({ browser, page, context }) => {
   test.setTimeout(120_000)
   const guestContext = await browser.newContext({ baseURL: origin })
   const guest = await guestContext.newPage()
   const thirdContext = await browser.newContext({ baseURL: origin })
-  const third = await thirdContext.newPage(), independentView = observeView(third)
-  const practiceWire = { connections: 0, closed: 0, lastPhase: '', lastError: '', lastTick: -1 }
-  third.on('websocket', socket => {
-    if (new URL(socket.url()).pathname !== '/ws/realtime/v1/forpost') return
-    practiceWire.connections++
-    socket.on('close', () => practiceWire.closed++)
-    socket.on('framereceived', ({ payload }) => {
-      const packet = JSON.parse(String(payload))
-      if (typeof packet.phase === 'string') practiceWire.lastPhase = packet.phase
-      if (packet.type === 'error') practiceWire.lastError = packet.code
-      const tick = packet.view?.tick ?? packet.patch?.tick
-      if (typeof tick === 'number') practiceWire.lastTick = tick
-    })
-  })
+  let closePractice: (() => Promise<void>) | undefined
   async function observeConnection(client: Page) {
     const latest = observeView(client)
     let disconnect: (() => void) | undefined
@@ -533,31 +578,9 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
       const stored = () => JSON.parse(query.get(matchId)!.record_json as string)
       await expect.poll(() => stored().pauseReason, { timeout: 25_000 }).toBe('NO_HUMANS')
       const pausedTick = stored().tick, savedHash = stored().worldHash
-      const liveHealth = async () => (await third.request.get('/api/realtime/v1/health')).json()
+      const liveHealth = async () => (await thirdContext.request.get('/api/realtime/v1/health')).json()
       await expect.poll(async () => (await liveHealth()).rooms).toBe(0)
-      await third.goto('/play/forpost/')
-      await third.bringToFront()
-      const practice = third.getByRole('button', { name: 'Начать тренировку', exact: true })
-      await expect(async () => {
-        const reply = third.waitForResponse(response => new URL(response.url()).pathname === '/api/realtime/v1/practice' &&
-          response.request().method() === 'POST')
-        await practice.click()
-        const response = await reply
-        if (response.status() === 503) {
-          const health = await liveHealth()
-          console.log(JSON.stringify({ practiceWaiting: health.admission.reason, rooms: health.rooms }))
-        }
-        expect(response.status()).toBe(201)
-      }).toPass({ timeout: 18_000, intervals: [1500, 2500, 4000] })
-      try {
-        await expect.poll(() => independentView()?.tick ?? 0, { timeout: 22_000 }).toBeGreaterThan(0)
-      } catch (error) {
-        const health = await liveHealth()
-        console.log(JSON.stringify({ practiceWire, practiceHeading: await third.locator('h1').first().textContent({ timeout: 1000 }).catch(() => null),
-          rooms: health.rooms, admissionReason: health.admission.reason, waitingReturns: health.admission.waitingReturns }))
-        throw error
-      }
-      expect(independentView()!.matchId).not.toBe(matchId)
+      closePractice = await playIndependentPractice(thirdContext.request, matchId)
       expect((await liveHealth()).capacity).toBe(1)
       await Promise.all([context.setOffline(false), guestContext.setOffline(false)])
       for (const returning of [guest, page]) {
@@ -568,12 +591,12 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
       const occupied = await liveHealth()
       expect(occupied.rooms).toBe(1); expect(occupied.admission.waitingReturns).toBe(1)
       expect(stored()).toMatchObject({ tick: pausedTick, worldHash: savedHash, phase: 'paused' })
-      await third.locator('.fp-mode-switch').click()
-      await expect.poll(() => independentView()?.participants.find(p => p.id === independentView()?.you)?.mode).toBe('tactics')
-      await thirdContext.close()
+      await closePractice()
+      closePractice = undefined
 
       for (const [client, wire, seat] of [[guest, guestWire, guestSeat], [page, ownerWire, ownerSeat]] as const) {
-        await expect.poll(() => wire.latest()?.tick ?? 0, { timeout: 20_000 }).toBeGreaterThan(pausedTick)
+        await client.bringToFront()
+        await expect.poll(() => wire.latest()?.tick ?? 0, { timeout: 25_000 }).toBeGreaterThan(pausedTick)
         expect(wire.latest()!.matchId).toBe(matchId); expect(wire.latest()!.you).toBe(seat)
         const mode = client.locator('.fp-mode-switch')
         const claim = client.getByRole('button', { name: 'Продолжить здесь', exact: true })
@@ -584,5 +607,8 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
       }
       console.log(JSON.stringify({ buildRevision, artifactId, contentId, seats, bots: seats - 2, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', savedSlotReleased: true, independentMatchPlayed: true, sharedReturningPosition: 1, resumedWithBothCommands: true }))
     } finally { store.close() }
-  } finally { await Promise.all([thirdContext.close(), guestContext.close()]) }
+  } finally {
+    await closePractice?.().catch(() => undefined)
+    await Promise.all([thirdContext.close(), guestContext.close()])
+  }
 })

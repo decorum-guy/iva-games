@@ -52,6 +52,18 @@ async function move(p, from, to) {
   await square(p, from).click()
   await square(p, to).click()
 }
+async function onlineMove(p, from, to) {
+  await p.bringToFront()
+  const destination = square(p, to)
+  const target = destination.locator('.target,.capture')
+  await expect(async () => {
+    if (!await target.isVisible()) await square(p, from).click()
+    await expect(target).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 15000 })
+  const submitted = p.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/commands'))
+  await destination.click()
+  assert.equal((await submitted).status(), 200)
+}
 async function ready(p, name) {
   await expect(p.locator('.panel h2')).toHaveText(name)
 }
@@ -222,9 +234,9 @@ try {
   await ready(host, 'Ход белых')
   const own = await host.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token)
   assert.notEqual(own, await guest.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token))
-  await move(host, 'e2', 'e4')
+  await onlineMove(host, 'e2', 'e4')
   await ready(guest, 'Ход чёрных')
-  await move(guest, 'e7', 'e5')
+  await onlineMove(guest, 'e7', 'e5')
   await ready(host, 'Ход белых')
   const lostPoll = guest.waitForEvent('requestfailed', {
     predicate: (request) => request.method() === 'GET' && request.url().includes('/api/echo/rooms/'),
