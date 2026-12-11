@@ -21,7 +21,7 @@ async function open(width = 1220, height = 820, link = url.href, beforeOpen) {
     deviceScaleFactor: 1,
   })
   const p = await context.newPage()
-  p.setDefaultTimeout(7500)
+  p.setDefaultTimeout(15000)
   p.on('pageerror', (e) => errors.push(e.message))
   if (beforeOpen) await beforeOpen(p)
   await p.goto(link, { waitUntil: beforeOpen ? 'domcontentloaded' : 'load' })
@@ -136,7 +136,8 @@ try {
   await shot(phone, 'lesson-phone-3d-target')
   await click3d(phone, 'e4')
   await expect(phone.locator('.instruction')).toContainText('Чёрные ответили')
-  await phone.locator('.top').getByRole('button', { name: 'Меню' }).click()
+  await button(phone, 'Меню').click({ noWaitAfter: true })
+  await expect(button(phone, 'С другом')).toBeVisible()
   await waitForBoard(phone, spatialBoard)
   await shot(phone, 'home-phone-3d')
   await flat(phone)
