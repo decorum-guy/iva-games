@@ -1,4 +1,4 @@
-import { RealtimeError } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 import type { RealtimeEngine } from './engine.js';
 
 export type EngineMethod = 'health' | 'create' | 'status' | 'participant' | 'connect' | 'input' | 'heartbeat' | 'resync' | 'claim' | 'disconnect' | 'admissions' | 'action' | 'snapshot' | 'acknowledgeResult' | 'drain' | 'cancelDrain';

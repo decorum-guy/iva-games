@@ -46,14 +46,14 @@ SPEC = {
                           'games/test-bench/src/physics.ts', 'games/test-bench/src/rules.ts', 'games/test-bench/src/catalog.ts', 'games/test-bench/src/tracks.ts'],
     },
     'realtime': {
-        'roots': ['apps/realtime-server'],
+        'roots': ['apps/tyaga-realtime-server'],
         'build': ['build:realtime', 'build:realtime-clients'],
-        'files': ['Dockerfile.realtime', 'apps/realtime-server', 'packages/realtime-kit',
+        'files': ['Dockerfile.tyaga-realtime', 'apps/tyaga-realtime-server', 'packages/tyaga-realtime-kit',
                   'packages/session-kit', 'scripts/build-realtime-clients.mjs', 'tsconfig.json'],
         # Old physics code is archived byte-for-byte in /data. Rolling back is
         # safe only when the writer and worker wire contracts still match.
-        'compatibility': ['apps/realtime-server/src/storage.ts', 'apps/realtime-server/src/rpc.ts',
-                          'apps/realtime-server/src/artifacts.ts', 'packages/realtime-kit/src'],
+        'compatibility': ['apps/tyaga-realtime-server/src/storage.ts', 'apps/tyaga-realtime-server/src/rpc.ts',
+                          'apps/tyaga-realtime-server/src/artifacts.ts', 'packages/tyaga-realtime-kit/src'],
     },
 }
 COMMON = ['.dockerignore', '.npmrc', 'tsconfig.base.json', 'packages/game-registry', 'scripts/check-game-registry.mjs',

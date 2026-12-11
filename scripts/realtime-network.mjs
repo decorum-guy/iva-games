@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { applyLoadChanges } from './realtime-load-view.mjs';
-import { inputWindowAvailable } from '../packages/realtime-kit/src/input-window.mjs';
+import { inputWindowAvailable } from '../packages/tyaga-realtime-kit/src/input-window.mjs';
 import { captureUnpackSnapshot, classifyUnpackEvidence, recordUnpackSnapshot, summarizeUnpackEvidence, unexpectedNetworkErrors } from './realtime-network-errors.mjs';
 import { netemProfile } from './realtime-network-profile.mjs';
 

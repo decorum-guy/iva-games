@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, REALTIME_SOCKET_PATH, RealtimeError } from '@iva-games/realtime-kit';
-import type { TicketClaims, TicketResponse } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL, REALTIME_SOCKET_PATH, RealtimeError } from '@iva-games/tyaga-realtime-kit';
+import type { TicketClaims, TicketResponse } from '@iva-games/tyaga-realtime-kit';
 import type { GameRegistration, GameRuntime, StartMatchRequest } from '@iva-games/session-kit';
 import { privateKey, signBridge, signTicket } from './crypto.js';
 

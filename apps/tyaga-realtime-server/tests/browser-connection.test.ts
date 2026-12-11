@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { once } from 'node:events';
 import { WebSocket as NodeSocket } from 'ws';
-import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL } from '@iva-games/realtime-kit';
-import type { ClientMessage, Snapshot } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, REALTIME_SUBPROTOCOL } from '@iva-games/tyaga-realtime-kit';
+import type { ClientMessage, Snapshot } from '@iva-games/tyaga-realtime-kit';
 import { GameConnection } from '../../../games/tyaga/src/client/connection.js';
 import { createRealtimeHttpServer } from '../src/server.js';
 import { LocalRuntimeClient } from '../src/rpc.js';

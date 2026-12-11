@@ -35,7 +35,7 @@ assert.equal(existsSync(output), false, 'Load evidence directory must be new; ne
 const data = join(output, 'data'); mkdirSync(data);
 const memoryBudgetBytes = args.has('--memory-mib') ? Number(args.get('--memory-mib')) * 1024 ** 2 : os.totalmem();
 assert.ok(Number.isFinite(memoryBudgetBytes) && memoryBudgetBytes >= 128 * 1024 ** 2);
-const runtime = resolve(args.get('--runtime') ?? 'dist-realtime/main.js'), clientDirectory = resolve(args.get('--client') ?? 'games/tyaga/dist');
+const runtime = resolve(args.get('--runtime') ?? 'dist-tyaga-realtime/main.js'), clientDirectory = resolve(args.get('--client') ?? 'games/tyaga/dist');
 assert.ok(existsSync(runtime) && existsSync(join(clientDirectory, 'index.html')), 'Build the exact runtime/client before this test');
 const publicFile = join(output, 'trusted-public.json'), keys = generateKeyPairSync('ed25519');
 writeFileSync(publicFile, JSON.stringify({ load: keys.publicKey.export({ type: 'spki', format: 'pem' }) }), { mode: 0o600 });

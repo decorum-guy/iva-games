@@ -1,5 +1,5 @@
-import { REALTIME_PROTOCOL, applyViewChanges, inputWindowAvailable } from '@iva-games/realtime-kit';
-import type { Snapshot, TicketResponse, WireScope } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, applyViewChanges, inputWindowAvailable } from '@iva-games/tyaga-realtime-kit';
+import type { Snapshot, TicketResponse, WireScope } from '@iva-games/tyaga-realtime-kit';
 import type { TyagaAction, TyagaInput, TyagaView } from '../core/types';
 import { NEUTRAL_INPUT } from '../core/config';
 import { api } from './api';

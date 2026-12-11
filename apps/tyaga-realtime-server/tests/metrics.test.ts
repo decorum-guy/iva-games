@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { REALTIME_PROTOCOL } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL } from '@iva-games/tyaga-realtime-kit';
 import { BoundedTiming, TIMING_BOUNDS_MS } from '../src/metrics.js';
 import type { RealtimeStore } from '../src/storage.js';
 import { claims, fixture } from './fixture.js';

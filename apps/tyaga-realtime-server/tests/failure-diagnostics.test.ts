@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RealtimeError } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 import { RealtimeEngine } from '../src/engine.js';
 import type { MatchFailureObservation } from '../src/engine.js';
 import { LocalStorageClient, RealtimeStore } from '../src/storage.js';

@@ -241,7 +241,7 @@ try {
   const runnerCommit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
   const runnerDirty = !!spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).stdout.trim();
   let commit = runnerCommit, dirty = runnerDirty;
-  const artifacts = [...await digestFiles(join(root, 'dist-realtime')), ...await digestFiles(join(root, 'dist-platform')), ...await digestFiles(join(root, 'games/tyaga/dist')), ...await digestFiles(join(root, 'apps/portal/dist'))];
+  const artifacts = [...await digestFiles(join(root, 'dist-tyaga-realtime')), ...await digestFiles(join(root, 'dist-platform')), ...await digestFiles(join(root, 'games/tyaga/dist')), ...await digestFiles(join(root, 'apps/portal/dist'))];
   const artifactHash = createHash('sha256').update(JSON.stringify(artifacts)).digest('hex');
   // A later CI/test-only commit does not rebuild a running acceptance candidate.
   // Reuse its recorded source revision only after hashing every actual file.
@@ -257,7 +257,7 @@ try {
   await writeFile(join(qa, 'build.json'), JSON.stringify({ commit, dirty, buildId, artifactHash, artifacts, runnerCommit, runnerDirty }, null, 2), { mode: 0o600 });
   const common = { NODE_ENV: 'development', TELEGRAM_ENABLED: 'false', TELEGRAM_AUTH_ENABLED: 'false' };
   const allowedOrigins = Object.values(ports).map(port => `http://127.0.0.1:${port}`).join(',');
-  realtimeLaunch = { file: 'dist-realtime/main.js', env: { ...common, REALTIME_HOST: '127.0.0.1', REALTIME_PORT: String(ports.realtime),
+  realtimeLaunch = { file: 'dist-tyaga-realtime/main.js', env: { ...common, REALTIME_HOST: '127.0.0.1', REALTIME_PORT: String(ports.realtime),
     REALTIME_TRUSTED_KEYS_FILE: signing.publicPath, REALTIME_DATABASE_PATH: join(qa, 'realtime.sqlite'), REALTIME_REVISION: buildId,
     REALTIME_ALLOWED_ORIGINS: allowedOrigins, REALTIME_ALLOWED_HOSTS: Object.values(ports).flatMap(port => [`127.0.0.1:${port}`, `localhost:${port}`]).join(','),
     // Local QA retains previous round worlds. This is not production capacity.

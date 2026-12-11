@@ -2,8 +2,8 @@ import Database from 'better-sqlite3';
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { ADMISSION_RESERVATION_MS, RealtimeError } from '@iva-games/realtime-kit';
-import type { PauseReason, RuntimeManifest } from '@iva-games/realtime-kit';
+import { ADMISSION_RESERVATION_MS, RealtimeError } from '@iva-games/tyaga-realtime-kit';
+import type { PauseReason, RuntimeManifest } from '@iva-games/tyaga-realtime-kit';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import { fingerprint, hash } from './crypto.js';
 

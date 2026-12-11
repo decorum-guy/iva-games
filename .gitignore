@@ -13,6 +13,6 @@ __pycache__/
 *.local
 .runtime/
 dist-platform/
-dist-realtime/
+dist-tyaga-realtime/
 dist-portal/
 apps/portal/dist/

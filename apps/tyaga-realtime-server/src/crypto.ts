@@ -1,7 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
-import { REALTIME_PROTOCOL, RealtimeError, checkJson, exactFields, identifier, integer, object } from '@iva-games/realtime-kit';
-import type { TicketClaims } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, RealtimeError, checkJson, exactFields, identifier, integer, object } from '@iva-games/tyaga-realtime-kit';
+import type { TicketClaims } from '@iva-games/tyaga-realtime-kit';
 import { canonicalJson } from '@iva-games/session-kit';
 
 export const hash = (data: string): string => createHash('sha256').update(data).digest('hex');

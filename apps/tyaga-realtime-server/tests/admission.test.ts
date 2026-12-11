@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ADMISSION_RESERVATION_MS, REALTIME_PROTOCOL } from '@iva-games/realtime-kit';
+import { ADMISSION_RESERVATION_MS, REALTIME_PROTOCOL } from '@iva-games/tyaga-realtime-kit';
 import { RealtimeStore } from '../src/storage.js';
 import { fingerprint } from '../src/crypto.js';
 import { adapter, claims, fixture, request } from './fixture.js';

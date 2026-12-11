@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { BOT_TAKEOVER_MS, EMPTY_PAUSE_MS, INPUT_TIMEOUT_MS, REALTIME_PROTOCOL, RETURN_WINDOW_MS, RealtimeError, checkJson, identifier } from '@iva-games/realtime-kit';
-import type { ClientMessage, ControllerState, GameAdapter, RuntimeManifest, Snapshot, StepContext, TicketClaims } from '@iva-games/realtime-kit';
+import { BOT_TAKEOVER_MS, EMPTY_PAUSE_MS, INPUT_TIMEOUT_MS, REALTIME_PROTOCOL, RETURN_WINDOW_MS, RealtimeError, checkJson, identifier } from '@iva-games/tyaga-realtime-kit';
+import type { ClientMessage, ControllerState, GameAdapter, RuntimeManifest, Snapshot, StepContext, TicketClaims } from '@iva-games/tyaga-realtime-kit';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import type { Commit, StorageClient, StoredMatch, StoredMeta, StoredReceipt } from './storage.js';
 import { fingerprint, hash } from './crypto.js';

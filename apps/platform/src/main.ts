@@ -5,7 +5,7 @@ import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
 import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
-import { bridgeOptionsFromEnvironment, createRealtimeRegistration } from '@iva-games/realtime-server/adapter';
+import { bridgeOptionsFromEnvironment, createRealtimeRegistration } from '@iva-games/tyaga-realtime-server/adapter';
 import { BOT_VERSION, CONTENT_VERSION, RULES_VERSION, normalizeTyagaSettings } from '@iva-games/tyaga/shared';
 import { loadPlatformConfig } from './config.js';
 import { createPlatformHttpServer } from './http.js';

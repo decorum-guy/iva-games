@@ -1,5 +1,5 @@
-import { RealtimeError } from '@iva-games/realtime-kit';
-import type { Snapshot } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
+import type { Snapshot } from '@iva-games/tyaga-realtime-kit';
 
 /** Negotiated only between a trusted, archived worker and its host. The public
  * snapshot protocol remains unchanged. Old hosts/workers use ordinary views. */

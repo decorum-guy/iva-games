@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { REALTIME_PROTOCOL, applyViewChanges, parseClientMessage, viewChanges } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, applyViewChanges, parseClientMessage, viewChanges } from '@iva-games/tyaga-realtime-kit';
 import { signBridge, signTicket, verifyBridge, verifyTicket } from '../src/crypto.js';
 import { RealtimeStore } from '../src/storage.js';
 import { claims, keyPair } from './fixture.js';

@@ -1,14 +1,14 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { createTyagaAdapter } from '@iva-games/tyaga/server';
-import { RealtimeError } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 import { RealtimeEngine } from './engine.js';
 import { LocalRuntimeClient, failure } from './rpc.js';
 import type { EngineMethod, Failure } from './rpc.js';
 import type { StorageClient } from './storage.js';
 import { WORKER_PROTOCOL } from './artifacts.js';
 import { SnapshotEncoder, STATIC_VIEW_TRANSFER, snapshotConnection } from './snapshot-transfer.js';
-import type { Snapshot } from '@iva-games/realtime-kit';
+import type { Snapshot } from '@iva-games/tyaga-realtime-kit';
 
 const port = parentPort;
 if (!port) throw new Error('Simulation requires worker_threads');

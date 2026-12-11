@@ -28,7 +28,7 @@ class ImageInputsTest(unittest.TestCase):
                 'build:foundation': 'npm run build:platform && npm run build:portal',
                 'build:platform': 'vite build --config vite.platform.config.ts',
                 'build:portal': 'npm --prefix apps/portal run build',
-                'build:realtime': 'npm run build --workspace @iva-games/realtime-server',
+                'build:realtime': 'npm run build --workspace @iva-games/tyaga-realtime-server',
                 'build:realtime-clients': 'node scripts/build-realtime-clients.mjs',
                 'district:simulate': 'node games/district/scripts/simulate.mjs',
             },
@@ -42,8 +42,8 @@ class ImageInputsTest(unittest.TestCase):
             'apps/portal': {'name': '@iva-games/portal', 'dependencies': {'@iva-games/district': '1.0.0', 'react': '1.0.0'}},
             'games/district': {'name': '@iva-games/district', 'dependencies': {'@iva-games/session-kit': '1.0.0'}},
             'packages/session-kit': {'name': '@iva-games/session-kit', 'dependencies': {'shared-sql': '1.0.0'}},
-            'apps/realtime-server': {'name': '@iva-games/realtime-server', 'dependencies': {'@iva-games/realtime-kit': '1.0.0'}},
-            'packages/realtime-kit': {'name': '@iva-games/realtime-kit', 'dependencies': {'@iva-games/session-kit': '1.0.0'}},
+            'apps/tyaga-realtime-server': {'name': '@iva-games/tyaga-realtime-server', 'dependencies': {'@iva-games/tyaga-realtime-kit': '1.0.0'}},
+            'packages/tyaga-realtime-kit': {'name': '@iva-games/tyaga-realtime-kit', 'dependencies': {'@iva-games/session-kit': '1.0.0'}},
             'games/tyaga': {'name': '@iva-games/tyaga', 'dependencies': {'physics': '1.0.0'}},
         }
         self.lock = {'lockfileVersion': 3, 'packages': {'': {'devDependencies': {'vite': '1.0.0'}}}}

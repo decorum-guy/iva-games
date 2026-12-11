@@ -36,7 +36,7 @@ jobs:
           - service: platform
             dockerfile: Dockerfile.platform
           - service: realtime
-            dockerfile: Dockerfile.realtime
+            dockerfile: Dockerfile.tyaga-realtime
     env:
       IMAGE_KIND: ${{ matrix.service }}
       IMAGE_DOCKERFILE: ${{ matrix.dockerfile }}
@@ -130,7 +130,7 @@ jobs:
           - service: platform
             dockerfile: Dockerfile.platform
           - service: realtime
-            dockerfile: Dockerfile.realtime
+            dockerfile: Dockerfile.tyaga-realtime
     env:
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
       SERVICE: ${{ matrix.service }}

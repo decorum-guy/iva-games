@@ -3,7 +3,7 @@ node_modules
 dist
 dist-server
 dist-platform
-dist-realtime
+dist-tyaga-realtime
 dist-portal
 data
 .env

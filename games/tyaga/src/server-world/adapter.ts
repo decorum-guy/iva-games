@@ -1,5 +1,5 @@
-import type { GameAdapter } from '@iva-games/realtime-kit';
-import { REALTIME_PROTOCOL } from '@iva-games/realtime-kit';
+import type { GameAdapter } from '@iva-games/tyaga-realtime-kit';
+import { REALTIME_PROTOCOL } from '@iva-games/tyaga-realtime-kit';
 import { BOT_VERSION, CONTENT_VERSION, NEUTRAL_INPUT, RULES_VERSION, normalizeInput, normalizeTyagaSettings } from '../core/config';
 import { PHYSICS_BUILD_HASH, TyagaWorld } from './world';
 

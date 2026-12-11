@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import { REALTIME_PROTOCOL, RealtimeError } from '@iva-games/realtime-kit';
-import type { GameAdapter, TicketClaims } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL, RealtimeError } from '@iva-games/tyaga-realtime-kit';
+import type { GameAdapter, TicketClaims } from '@iva-games/tyaga-realtime-kit';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import { RealtimeEngine } from '../src/engine.js';
 import { LocalStorageClient, RealtimeStore } from '../src/storage.js';

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { canonicalJson } from '@iva-games/session-kit';
-import { RealtimeError } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 
 const MANIFEST = '.iva-client-manifest.json';
 export interface ClientMetadata { gameId: string; route: string; rulesVersion: string; contentVersion: string }

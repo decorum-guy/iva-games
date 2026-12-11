@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { RealtimeError } from '@iva-games/realtime-kit';
+import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 
 export const WORKER_PROTOCOL = 'iva-worker@1';
 interface ArtifactManifest { protocol: typeof WORKER_PROTOCOL; sha256: string; createdAt: number; files: { path: string; sha256: string }[] }

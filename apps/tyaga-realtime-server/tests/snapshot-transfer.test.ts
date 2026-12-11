@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { REALTIME_PROTOCOL } from '@iva-games/realtime-kit';
-import type { Snapshot } from '@iva-games/realtime-kit';
+import { REALTIME_PROTOCOL } from '@iva-games/tyaga-realtime-kit';
+import type { Snapshot } from '@iva-games/tyaga-realtime-kit';
 import { SnapshotEncoder, SnapshotDecoder, STATIC_VIEW_TRANSFER, snapshotConnection } from '../src/snapshot-transfer.js';
 
 function snapshot(view: unknown, updates: Partial<Snapshot> = {}): Snapshot {
