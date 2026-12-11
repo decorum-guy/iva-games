@@ -4,7 +4,8 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { authoredCabinet, authoredPiece, authoredSet, discardFailedAuthoredSet } from './authored'
 import { carvedPiece, getCarvedSet } from './carved'
-import { discardFailedSculptures, loadSculptures, placeCustomSculpture } from './sculptures'
+import { addSculptureOutline, discardFailedSculptures, disposeSculptureOutline, loadSculptures, placeCustomSculpture,
+  sculptureOutlineMaterial, sculptureStencilMaterial } from './sculptures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
@@ -102,6 +103,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
   const set = art || customSculpture ? undefined : props.palette.sculptures
   const boardUnits = typeof set === 'object' && set.units === 'squares'
   const exposure = typeof set === 'object' ? set.exposure : undefined
+  const outline = typeof set === 'object' ? set.outline : undefined
   const source = typeof set === 'string' ? set : set?.url
   const authored = art ? use(authoredSet(art.url)) : null
   const originals = source ? use(loadSculptures(source)) : null
@@ -127,7 +129,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const colors = live.current.palette
     const pieceBase = customSculpture || boardUnits || art ? 0 : .012
     let renderer: T.WebGLRenderer
-    try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }) }
+    try { renderer = new T.WebGLRenderer({
+      antialias: true, alpha: true, stencil: Boolean(outline), powerPreference: 'high-performance',
+    }) }
     catch { live.current.onFail(); return }
     const canvas = renderer.domElement
     mount.append(canvas)
@@ -170,11 +174,25 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     if (art) { sun.intensity=1.79; sun.position.set(-5.4,8.5,4.0) }
     sun.shadow.radius = softShadows ? 3.5 : 0
     sun.shadow.blurSamples = 8
-    sun.shadow.intensity = .62
+    sun.shadow.intensity = colors.shadowIntensity ?? .62
     const ownedGeometries = new Set<T.BufferGeometry>()
     const ownedMaterials = new Set<T.Material>()
     function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
     function mat<M extends T.Material>(m: M) { ownedMaterials.add(m); return m }
+    const outlineWidth = new T.Vector2()
+    const outlineFinishes = originals && outline ? {
+      white: mat(sculptureOutlineMaterial(outline.white, outlineWidth)),
+      black: mat(sculptureOutlineMaterial(outline.black, outlineWidth)),
+    } : undefined
+    const stencilFinishes = new Map<T.Material, T.Material>()
+    function stencilFinish(original: T.Material) {
+      let finish = stencilFinishes.get(original)
+      if (!finish) {
+        finish = mat(sculptureStencilMaterial(original))
+        stencilFinishes.set(original, finish)
+      }
+      return finish
+    }
     const rim = new T.Mesh(geo(new RoundedBoxGeometry(size + .08, .235, size + .08, 3, .04)),
       mat(new T.MeshStandardMaterial({ color: colors.frame, roughness: .48, metalness: .22 })))
     rim.position.y = -.138; rim.receiveShadow = true
@@ -255,7 +273,10 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const pool = shadow ? under : ghost ? ghosts : place
       let node = pool.get(at)
       if (node?.userData.piece !== piece || node.userData.half !== half) {
-        if (node) node.removeFromParent()
+        if (node) {
+          node.removeFromParent()
+          if (outlineFinishes) disposeSculptureOutline(node)
+        }
         node = models.get(piece)!.clone(true)
         if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
           if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
@@ -264,6 +285,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
             ? child.material.map(splitFinish)
             : splitFinish(child.material)
           child.castShadow = !ghost
+        }
+        if (outlineFinishes && outline?.kind === Math.abs(piece) && !shadow && !ghost && !half) {
+          addSculptureOutline(node, outlineFinishes[piece > 0 ? 'white' : 'black'], stencilFinish)
         }
         node.userData = { at, piece, half }
         pool.set(at, node)
@@ -294,6 +318,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         densityKey = key
         if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density)
         renderer.setSize(width, height, false)
+        // A 1.35 CSS pixel radius, independent of pixel ratio and the camera angle.
+        outlineWidth.set(2.7 / width, 2.7 / height)
         canvas.dataset.dpr = String(display)
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
@@ -471,13 +497,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       canvas.removeEventListener('pointerdown', touchInspect)
       canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
+      if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()
       environment?.dispose(); renderer.dispose()
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture
       update.current = () => undefined
     }
-  }, [customSculpture, art, authored, boardUnits, exposure, source, originals, carved, canInspect])
+  }, [customSculpture, art, authored, boardUnits, exposure, outline, source, originals, carved, canInspect])
   useEffect(() => update.current(), [props])
   return <div ref={host} className="ct-canvas" data-testid="board-3d" />
 }

@@ -10,7 +10,7 @@ from mathutils import Vector
 
 ART = Path(__file__).resolve().parent
 sys.path.insert(0, str(ART))
-from import_envoy import import_envoy
+from import_envoy import ARMY_ENAMEL, import_envoy
 ROLES = ("pawn", "knight", "bishop", "rook", "queen", "king")
 parser = argparse.ArgumentParser()
 parser.add_argument("--envoy", type=Path, required=True, help="Original GLB supplied by the owner")
@@ -46,18 +46,18 @@ def material(name, color, roughness, metallic=0, coat=0, light=0):
 
 finishes = {
     "w": {
-        "body": material("Ivory vitreous enamel", "ead8b8", .28, .06, .20),
-        "panel": material("Recessed petrol enamel", "193a41", .30, .14, .14),
-        "signal": material("Jade signal glass", "25835a", .28, .18, .18, .09),
-        "metal": material("Warm machined brass", "bc893e", .30, .64, .06),
-        "sole": material("Oxidized base plate", "3e3429", .57, .38),
+        "body": material("Ivory vitreous enamel", ARMY_ENAMEL["w"], .48, .045, .06),
+        "panel": material("Recessed petrol enamel", "5a6c68", .48, .10, .05),
+        "signal": material("Jade signal glass", "5c886f", .46, .12, .07, .035),
+        "metal": material("Warm machined brass", "ad8958", .47, .44, .03),
+        "sole": material("Oxidized base plate", "605950", .62, .23),
     },
     "b": {
-        "body": material("Night blue vitreous enamel", "385965", .35, .07, .19),
-        "panel": material("Midnight recessed enamel", "142a33", .35, .17, .14),
-        "signal": material("Amber signal glass", "d5863d", .28, .15, .16, .08),
-        "metal": material("Smoky machined brass", "a8814b", .34, .61, .06),
-        "sole": material("Blue oxidized base plate", "212828", .57, .36),
+        "body": material("Slate blue vitreous enamel", ARMY_ENAMEL["b"], .48, .045, .06),
+        "panel": material("Midnight recessed enamel", "344b57", .49, .10, .05),
+        "signal": material("Amber signal glass", "ab8152", .46, .12, .06, .035),
+        "metal": material("Smoky machined brass", "967751", .48, .43, .03),
+        "sole": material("Blue oxidized base plate", "364450", .62, .23),
     },
 }
 
