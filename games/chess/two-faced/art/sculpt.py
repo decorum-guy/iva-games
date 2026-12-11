@@ -55,22 +55,24 @@ def mesh(name, verts, faces, mat, smooth=True):
     return obj
 
 
-def skin(name, rings, mat, smooth=True):
+def skin(name, rings, mat, smooth=True, closed=False):
+    """Join successive sections. A closed profile surrounds a genuine hollow."""
     n = len(rings[0])
-    faces = [tuple(reversed(range(n)))]
-    for j in range(len(rings)-1):
+    faces = [] if closed else [tuple(reversed(range(n)))]
+    for j in range(len(rings) if closed else len(rings) - 1):
+        next_ring = (j + 1) % len(rings)
         for i in range(n):
-            a = j*n+i
-            b = j*n+(i+1)%n
-            faces.append((a,b,b+n,a+n))
-    faces.append(tuple(range((len(rings)-1)*n,len(rings)*n)))
+            following = (i + 1) % n
+            faces.append((j*n+i, j*n+following, next_ring*n+following, next_ring*n+i))
+    if not closed:
+        faces.append(tuple(range((len(rings)-1)*n, len(rings)*n)))
     return mesh(name, [v for ring in rings for v in ring], faces, mat, smooth)
 
 
-def lathe(name, profile, mat, n=52, yscale=1, center=(0,0)):
+def lathe(name, profile, mat, n=52, yscale=1, center=(0,0), closed=False):
     rings = [[(center[0]+max(.0003,r)*C(i*TAU/n), center[1]+max(.0003,r)*S(i*TAU/n)*yscale,z)
               for i in range(n)] for z,r in profile]
-    return skin(name,rings,mat)
+    return skin(name,rings,mat,closed=closed)
 
 
 def ball(name, center, radii, mat, n=28, bands=14, tilt=0):
@@ -118,7 +120,9 @@ def foot(r,p):
     lathe('Low wheel-thrown plinth',[(z,r*k) for z,k in lower],body)
     lathe('Lower champagne foot rail',[(.012,r*.986),(.015,r),(.020,r*1.004),(.025,r*.996),(.028,r*.98)],gold)
     lathe('Incised plum slip',[(.033,r*.967),(.034,r*.973),(.040,r*.961),(.045,r*.933)],shade)
-    lathe('Top seat of the plinth',[(.141,r*.80),(.147,r*.846),(.153,r*.839),(.158,r*.76)],gold)
+    lathe('Upper gilded rail around the porcelain seat',
+          [(.141,r*.80),(.147,r*.846),(.153,r*.839),(.158,r*.76),
+           (.157,r*.727),(.149,r*.711),(.143,r*.726)],gold,closed=True)
 
 
 def mantle(p, radius, height, shoulder=0, inlay=False):
@@ -236,7 +240,7 @@ def pawn(p):
         f=(z-.147)/.49
         phase=(-.85+1.49*S(math.pi*f-.61))
         angle=a+phase
-        d=1-.085*math.exp(-((C(a)/.24)**2))+.067*S(2*a+.55)
+        d=1-.142*math.exp(-((C(a)/.27)**2))+.071*S(2*a+.55)
         return x+r*d*C(angle),r*.89*d*S(angle),z
     ob=skin('Two interlocking porcelain cotyledons',[[bud(q,i*TAU/n) for i in range(n)] for q in curve],p['body'])
     ob.data.materials.append(p['accent'])
@@ -246,14 +250,96 @@ def pawn(p):
             if i>=3*n//4 or i<n//4:
                 ob.data.polygons[1+j*n+i].material_index=1
     for a in (-math.pi/2,math.pi/2):
-        pts=[(*bud(q,a), .006+.0045*S(max(0,(q[0]-.147)/.49)*math.pi)**2) for q in curve]
+        pts=[(*bud(q,a), .006+.006*S(max(0,(q[0]-.147)/.49)*math.pi)**2) for q in curve]
         stem('Folded gilt bud edge',pts,p['gold'],samples=1)
     lathe('Bud collar',[(.145,.116),(.152,.128),(.158,.129),(.163,.123)],p['gold'])
 
 
+def folded_mitre_stem(p):
+    """Raised side leaves climb from the plinth to the two porcelain flames."""
+    def surface(t, angle):
+        c, sn=C(angle), S(angle)
+        pull=S(math.pi*t)
+        rx=.260*(1-t)+.218*t-.128*pull
+        ry=.226*(1-t)+.116*t-.074*pull
+        shoulder=abs(c)**2.1
+        z=.152+.180*t+.303*t**1.65*shoulder
+        convex=1+.026*pull*C(4*angle)
+        return (rx*c*convex,ry*sn*convex,z)
+
+    n=72
+    rings=[[surface(j/28,i*TAU/n) for i in range(n)] for j in range(29)]
+    for scale,depth in ((.965,.005),(.91,.017),(.62,.10),(.25,.235),(.015,.31)):
+        ring=[]
+        for i in range(n):
+            angle=i*TAU/n
+            x,y,z=surface(1,angle)
+            ring.append((x*scale,y*scale,z-depth*(.31+.69*abs(C(angle))**2)))
+        rings.append(ring)
+    skin('Continuous rising mandorla stem',rings,p['body'])
+    for side in (-1,1):
+        for face in (-1,1):
+            patch=[]
+            edge=[]
+            for j in range(31):
+                u=j/30
+                angle=math.atan2(face*S(u*math.pi/2),side*C(u*math.pi/2))
+                tip=.05+.94*(1-u)**1.50
+                row=[]
+                for k in range(12):
+                    t=.01+(tip-.01)*k/11
+                    x,y,z=surface(t,angle)
+                    swell=1.008+.035*S(math.pi*k/11)*S(math.pi*u)
+                    row.append((x*swell,y*swell,z+.0015))
+                patch.append(row)
+                x,y,z=row[-1]
+                edge.append((x*1.012,y*1.012,z+.002,.003+.003*S(math.pi*u)))
+            mesh('Sage porcelain folded into the lower mitre',[v for row in patch for v in row],
+                 [(j*12+k,j*12+k+1,(j+1)*12+k+1,(j+1)*12+k)
+                  for j in range(30) for k in range(11)],p['accent'])
+            stem('Gilt seam tracing the whole rising fold',edge,p['gold'],samples=1)
+    lip=[(*surface(1,i*TAU/n),.0045) for i in range(n+1)]
+    stem('Fine rim around the folded collar',lip,p['gold'],samples=1)
+
+
+def fired_mitre_inlay(p, surfaces):
+    """Raise the four glazed leaves directly from the surface of the fired body."""
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    deps=bpy.context.evaluated_depsgraph_get()
+    trees=[BVHTree.FromObject(obj,deps) for obj in surfaces if obj.type=='MESH']
+    outline=smooth_points([(.158,.228,.247),(.184,.180,.222),(.238,.124,.180),
+                           (.304,.080,.141),(.380,.060,.113),(.440,.077,.124),
+                           (.506,.117,.158),(.560,.165,.191),(.607,.200,.216),
+                           (.632,.218,.221)],4)
+    for side in (-1,1):
+        for face in (-1,1):
+            rows=[]
+            for j,(z,inner,outer) in enumerate(outline):
+                t=j/(len(outline)-1)
+                row=[]
+                for k in range(13):
+                    u=k/12
+                    x=side*(inner+(outer-inner)*u)
+                    origin=Vector((x,face,z))
+                    hits=[tree.ray_cast(origin,(0,-face,0),1) for tree in trees]
+                    depths=[face*point.y for point,_,_,_ in hits if point is not None]
+                    y=max(depths,default=.034)+.0025+.007*S(math.pi*u)*S(math.pi*t)
+                    row.append((x,face*y,z))
+                rows.append(row)
+            mesh('Embossed celadon flame in the mitre stem',[v for row in rows for v in row],
+                 [(j*13+k,j*13+k+1,(j+1)*13+k+1,(j+1)*13+k)
+                  for j in range(len(rows)-1) for k in range(12)],p['accent'])
+            for k in (0,-1):
+                line=[(x,face*(abs(y)+.002),z,.0051 if k==0 else .0027)
+                      for x,y,z in (row[k] for row in rows)]
+                stem('Gilt arris fired into the mitre leaf',line,p['gold'],samples=1)
+
+
 def bishop(p):
+    previous=set(bpy.context.collection.objects)
     foot(.301,p)
-    mantle(p,.263,.173,.235,inlay=True)
+    folded_mitre_stem(p)
     # Opposing flame-shaped leaves. Their centre gap is a true through opening.
     shape=[(.167,.140,.107,.116),(.207,.114,.091,.102),(.30,.091,.060,.094),
            (.405,.086,.041,.086),(.49,.103,.038,.086),(.56,.145,.039,.096),
@@ -262,39 +348,24 @@ def bishop(p):
            (1.061,.026,.022,.034),(1.092,.014,.013,.024),(1.106,.006,.003,.008)]
     # Teardrop-shaped aperture: broader cheeks at the equator and a pinched,
     # heavy summit. Keep real thickness in both side elevations.
-    shape=[(z,x+.017*math.sin(math.pi*max(0,(z-.36)/.75)) if z>.36 else x,
-            w*(1.60 if z>.53 else 1.10),d*1.27) for z,x,w,d in shape]
+    # The broad lens leaves two narrow daylight windows on either side.
+    shape=[(z,x+.030*S(math.pi*min(1,max(0,(z-.36)/.75))),
+            w*(1.64 if z>.53 else 1.10),d*1.37) for z,x,w,d in shape]
     # Stem ends at the lower point of the mandorla; trim artistically left and right.
     for side in (-1,1):
         section('Split ivory leaf of the mitre',[(z,side*x,0,w,d) for z,x,w,d in shape],p['body'])
         for face in (-1,1):
-            path=[(side*(x-.77*w),face*d*.64,z,.0054 if z<1.064 else .004) for z,x,w,d in shape[3:]]
+            path=[(side*(x-.77*w),face*d*.64,z,.0090 if z<1.0 else .0057) for z,x,w,d in shape[3:]]
             stem('Burnished inner leaf edge',path,p['gold'])
-    for side in (-1,1):
-        for face in (-1,1):
-            rows=[]
-            for j in range(29):
-                t=j/28
-                z=.157+.427*t; x=.237-.152*S(math.pi*t)**.85-.026*t
-                width=(.174*(1-t)**.55+.012*S(math.pi*t))*max(.001,1-t**4)
-                row=[]
-                for i in range(13):
-                    u=i/12
-                    xx=x-width*u
-                    yy=.023+.100*S(u*math.pi/2)+.032*S(u*math.pi)
-                    yy+=.090*(1-t)**3
-                    zz=z-.088*S(math.pi*t*.6)*u
-                    row.append((side*xx,face*yy,zz))
-                rows.append(row)
-            mesh('Celadon outer half-leaf of the mitre',[v for row in rows for v in row],
-                [(j*13+i,j*13+i+1,(j+1)*13+i+1,(j+1)*13+i) for j in range(28) for i in range(12)],p['accent'])
-            stem('Gilt edge climbing the green leaf',[(*row[-1],.0048) for row in rows],p['gold'],samples=1)
-    ball('Suspended celadon lens',(0,0,.642),(.099,.098,.099),p['gem'],36,20)
+    fired_mitre_inlay(p,set(bpy.context.collection.objects)-previous)
+    ball('Suspended celadon lens',(0,0,.642),(.108,.076,.113),p['gem'],48,28)
+    for face in (-1,1):
+        # The thin bezel follows the equator of the biconvex glaze, leaving the glass exposed.
+        rim=[(.106*C(a*TAU/64),face*.021,.642+.110*S(a*TAU/64)) for a in range(65)]
+        stem('Champagne bezel around the celadon lens',rim,p['gold'],.0035,samples=1)
     for side in (-1,1):
         stem('Concealed lens seating',[(side*.086,0,.642),(side*.132,0,.642),(side*.162,0,.65)],p['gold'],.014)
-    for face in (-1,1):
-        for side in (-1,1):
-            stem('Returning lip of the lower leaf',[(0,face*.107,.397),(.044*side,face*.094,.465),(.108*side,face*.092,.521),(.168*side,face*.082,.562),(.214*side,face*.014,.629)],p['gold'],.005)
+
 
 def knight(p):
     """Janus horses, traced on the original at its measured plinth diameter."""
@@ -707,9 +778,11 @@ def knight(p):
 
 def rook(p):
     foot(.351,p)
+    lathe('Porcelain pavement through the gate',[(.144,.245),(.149,.255),(.156,.235),
+          (.158,.195),(.160,.114),(.160,.005)],p['body'],yscale=.90)
     # A lancet arch bored through both elevations. The reverse has matching
     # piers. The vault is solid at the roof and open all the way through at foot.
-    arch=[(0,.801),(.045,.752),(.090,.701),(.121,.637),(.128,.570),(.128,.159),(.261,.159),
+    arch=[(0,.801),(.041,.752),(.081,.701),(.109,.637),(.115,.570),(.115,.159),(.261,.159),
           (.268,.839),(.289,.889),(0,.889)]
     for sign in (-1,1):
         outline=[(x*sign,z) for x,z in arch];d=.161
@@ -722,7 +795,12 @@ def rook(p):
         for side in (-1,1):
             path=[(side*x,face*.169,z) for x,z in arch[:6]]
             stem('Moulded continuous archivolt',path,p['body'],.022)
-            stem('Hammered gilt inner arris',[(side*(x-.008),face*.180,z) for x,z in arch[:6]],p['gold'],.005)
+            stem('Champagne inner arris on the face of the archivolt',
+                 [(side*x,face*.194,z) for x,z in arch[:6]],p['gold'],.0068)
+            stem('Outer returned moulding above the vault',
+                 [(side*(x+.030),face*.170,z+.012) for x,z in arch[:6]],p['body'],.017)
+            stem('Rose glaze along the outer archivolt',
+                 [(side*(x+.031),face*.186,z+.014) for x,z in arch[:6]],p['soft'],.0045)
             for x in (.189,.244):
                 column=[(.15,.040),(.167,.040),(.173,.046),(.184,.047),(.192,.037),(.224,.028),
                         (.244,.036),(.251,.038),(.259,.033),(.267,.020),(.728,.020),(.741,.031),(.752,.029)]
@@ -741,11 +819,34 @@ def rook(p):
             for x in (.186,.244):
                 stem('Pointed blind tracery',[(side*(x-.022),face*.177,.74),(side*(x-.019),face*.177,.775),
                      (side*x,face*.178,.81),(side*(x+.018),face*.177,.777),(side*(x+.020),face*.177,.74)],p['body'],.0085)
-        section('Champagne keystone',[(.752,0,face*.184,.003,.006),(.797,0,face*.192,.020,.013),
-             (.847,0,face*.196,.030,.020),(.902,0,face*.191,.026,.016),(.928,0,face*.186,.002,.006)],p['gold'])
-    lathe('Ogee roof cornice',[(.869,.260),(.876,.280),(.884,.300),(.893,.302),(.903,.287),(.924,.294)],p['body'],yscale=.82)
-    lathe('Gilded parapet sill',[(.894,.300),(.898,.303),(.904,.300)],p['gold'],yscale=.82)
-    lathe('Roof with a well',[(.901,.282),(.917,.292),(.961,.292),(.961,.246),(.934,.242),(.928,.050)],p['body'],yscale=.82)
+        section('Champagne keystone',[(.745,0,face*.196,.003,.006),(.797,0,face*.201,.025,.014),
+             (.847,0,face*.203,.037,.023),(.902,0,face*.195,.032,.018),(.928,0,face*.186,.002,.006)],p['gold'])
+    lathe('Ogee roof cornice',[(.869,.260),(.876,.280),(.884,.300),(.893,.302),
+          (.903,.287),(.924,.294),(.924,.239),(.869,.238)],p['body'],yscale=.82,closed=True)
+    lathe('Gilded parapet sill',[(.894,.300),(.898,.303),(.904,.300),
+          (.903,.288),(.895,.288)],p['gold'],yscale=.82,closed=True)
+    lathe('Inner wall of the palace parapet',[(.902,.282),(.917,.292),(.961,.292),
+          (.961,.249),(.952,.243),(.904,.233),(.897,.234)],p['body'],yscale=.82,closed=True)
+    # Four curved porcelain webs rise into the corners below the battlements.
+    # Their arrises carry the same glaze as the parapet and catch the raking light.
+    def vault_surface(radius,angle):
+        web=(.5+.5*C(4*(angle-math.pi/4)))**3
+        return (.236*radius*C(angle),.236*.82*radius*S(angle),
+                .892+.019*radius**2+.010*radius*(1-radius*.50)*web)
+    floor=[[vault_surface(level/16,i*TAU/64) for i in range(64)] for level in range(16,0,-1)]
+    floor.append([vault_surface(.002,i*TAU/64) for i in range(64)])
+    # The underside of the relief sits below the groins and joins the supporting wall.
+    floor.insert(0,[(x,y,.886) for x,y,z in floor[0]])
+    skin('Recessed four-part porcelain vault beneath the parapet',floor,p['body'])
+    for corner in range(4):
+        angle=math.pi/4+corner*math.pi/2
+        arris=[]
+        for step in range(13):
+            t=step/12
+            x,y,z=vault_surface(.06+.93*t,angle+.085*S(math.pi*t))
+            arris.append((x,y,z,.002+.005*S(math.pi*t)**.6))
+        stem('Curved arris of the vault',arris,p['body'],samples=1)
+    ball('Boss at the meeting of the vault webs',(0,0,.897),(.019,.017,.008),p['body'])
     # Individually rounded battlements, built on elliptical arcs.
     for q in range(10):
         th=q*TAU/10+math.pi/10;angles=[th+(.5-j/9)*.36 for j in range(10)]
@@ -756,25 +857,73 @@ def rook(p):
         stem('Metal battlement lip',[(.293*C(a),.293*.82*S(a),1.027) for a in angles],p['gold'],.0035,samples=1)
 
 
+def solar_mantle(p):
+    """Two tapering shell panels sweep from the queen's foot into the calyx."""
+    profile=smooth_points([(0,.303),(.06,.274),(.23,.193),(.44,.147),
+                           (.57,.143),(.76,.160),(.90,.205),(1,.236)],5)
+    def surface(t,r,angle):
+        seam=.91-.62*S(math.pi*t)**.86
+        distance=math.asin(min(1.,abs(C(angle))))-seam
+        # The porcelain rolls up to the seam and falls gently into the side panel.
+        fold=.036*math.exp(-(distance/.19)**2)-.009*math.exp(-((distance-.28)/.18)**2)
+        return (r*(1+fold)*C(angle),r*.87*(1+fold)*S(angle),.153+.550*t)
+    n=88
+    skin('Continuous waist of the solar queen',
+         [[surface(t,r,i*TAU/n) for i in range(n)] for t,r in profile],p['body'])
+    for side in (-1,1):
+        for face in (-1,1):
+            seam=[]
+            patch=[]
+            for t,r in profile:
+                border=.91-.62*S(math.pi*t)**.86
+                row=[]
+                for k in range(12):
+                    u=k/11
+                    a=border+(math.pi/2-border)*u
+                    x,y,z=surface(t,r,math.atan2(face*C(a),side*S(a)))
+                    bulge=1.008+.105*S(math.pi*u)*S(t*math.pi)
+                    row.append((x*bulge,y*bulge,z))
+                patch.append(row)
+                x,y,z=row[0]
+                seam.append((x*1.010,y*1.010,z,.004+.002*S(t*math.pi)))
+            # The softer second porcelain becomes visible behind the crossing S-curves.
+            panel=mesh('Rolled porcelain panel on the queen’s side',[v for row in patch for v in row],
+                       [(j*12+k,j*12+k+1,(j+1)*12+k+1,(j+1)*12+k)
+                        for j in range(len(patch)-1) for k in range(11)],p['body'])
+            panel.data.materials.append(p['accent'])
+            for poly in panel.data.polygons:
+                if poly.index%11>=8:
+                    poly.material_index=1
+            stem('Rolled gold edges of the solar mantle',seam,p['gold'],samples=1)
+            rows=[]
+            for j in range(22):
+                u=j/21
+                a=.12+1.23*u
+                crest=.009+.157*S(math.pi*u)**.87
+                row=[]
+                for k in range(9):
+                    t=crest*k/8
+                    r=.303-.44*t
+                    x,y,z=surface(t,r,math.atan2(face*C(a),side*S(a)))
+                    row.append((x*1.035,y*1.035,z+.001))
+                rows.append(row)
+            mesh('Low celadon shell in the queen’s foot',[v for row in rows for v in row],
+                 [(j*9+k,j*9+k+1,(j+1)*9+k+1,(j+1)*9+k) for j in range(21) for k in range(8)],p['accent'])
+            stem('Gilt outline of the foot shell',[(*row[-1],.0045) for row in rows],p['gold'],samples=1)
+    return .703
+
+
 def queen(p):
     foot(.335,p)
-    top=mantle(p,.311,.55)
-    for sign in (-1,1):
-        for face in (-1,1):
-            rows=[]
-            for j in range(18):
-                t=j/17
-                x=.025+.237*t
-                y=.260*math.sqrt(max(0,1-(x/.30)**2))
-                upper=.159+.086*math.sin(math.pi*t)**.65
-                rows.append([(sign*x,face*(y+.017*S(u*math.pi)),.156+(upper-.156)*u) for u in (0,.25,.5,.75,1)])
-            verts=[v for row in rows for v in row]
-            faces=[(j*5+i,j*5+i+1,(j+1)*5+i+1,(j+1)*5+i) for j in range(17) for i in range(4)]
-            mesh('Inlaid celadon palmette at the royal foot',verts,faces,p['accent'])
-            stem('Gold edging of enamel at foot',[(*row[-1],.005) for row in rows],p['gold'],samples=1)
-    lathe('Open porcelain calyx',[(top-.009,.186),(top+.002,.195),(top+.014,.202),
-          (top+.021,.188),(top+.018,.161),(top+.005,.128),(top,.08)],p['body'])
-    lathe('Gold coronet at shoulder',[(top+.001,.194),(top+.007,.204),(top+.013,.201)],p['gold'])
+    top=solar_mantle(p)
+    lathe('Turned outer rim of the porcelain calyx',[(top-.009,.186),
+          (top+.002,.195),(top+.016,.203),(top+.040,.193),(top+.045,.177),
+          (top+.036,.167),(top+.008,.154),(top-.009,.153)],p['body'],closed=True)
+    lathe('Champagne edge around the open diadem',[(top+.010,.199),
+          (top+.018,.205),(top+.025,.203),(top+.025,.195),(top+.011,.193)],p['gold'],closed=True)
+    lathe('Glazed concave cup under the five stones',[(top+.003,.002),
+          (top+.004,.154),(top+.011,.170),(top+.038,.179),(top+.040,.169),
+          (top+.032,.152),(top+.015,.109),(top+.009,.064),(top+.007,.002)],p['body'])
     # Four inflated shield petals, arranged so the two front faces can be
     # read at once. The middle stone sits in an open gold lyre, not on a slab.
     for sign in (-1,1):
@@ -788,10 +937,10 @@ def queen(p):
             for z,x,y,w,d in stations:
                 t=(z-.708)/.333
                 leaf.append((.708+(peak-.708)*t,sign*(x+(.079*t+.066 if outer else 0)),
-                             (-y-.023 if not outer else y+.034), w*(.76 if outer else 1),d))
+                             (-y-.034 if not outer else y+.050), w*(.85 if outer else 1.22),d*(1.14 if outer else 1.17)))
             section('Convex solar shield petal',leaf,p['body'],n=40,interp=4)
             for edge in (-1,1):
-                stem('Fine gilt lip of shield',[(x+edge*w*.97,y-d*.18,z,.0037) for z,x,y,w,d in leaf],p['gold'])
+                stem('Fine gilt lip of shield',[(x+edge*w*.84,y-d*.57,z,.0048) for z,x,y,w,d in leaf],p['gold'])
             z,x,y,_,_=leaf[-1]
             ball('Oval gold bezel',(x,y,z+.014),(.030,.022,.035),p['gold'])
             ball('Celadon shoulder jewel',(x,y-.008,z+.016),(.023,.018,.028),p['gem'])
@@ -844,7 +993,7 @@ def king(p):
     rings=[]
     for t,dr in ((0,-.013),(0,0),(.38,.002),(1,0),(1,-.011),(.05,-.012)):
         rings.append([(x+dr*C(i*TAU/n),y+dr*S(i*TAU/n)*.7,z) for i in range(n) for x,y,z in [crown(i*TAU/n,t)]])
-    skin('Open eight-lobed Janus diadem',rings,p['body'])
+    skin('Open lobed Janus diadem',rings,p['body'],closed=True)
     stem('Hammered diadem rim',[(*crown(i*TAU/n,1),.005) for i in range(n+1)],p['gold'],samples=1)
     # Hair roots form a continuous volume directly under the gold. The
     # band rests on the temple in profile and when seen from above.
@@ -857,7 +1006,16 @@ def king(p):
             curl=.0018*S(8*a+2.6*t)*S(math.pi*t)
             loop.append((x+(dr+curl)*C(a),y+(dr+curl)*S(a),z-.039*(1-t)))
         scalp.append(loop)
-    skin('Continuous hairline supporting the diadem',scalp,p['hair2'])
+    skin('Continuous hairline supporting the diadem',scalp,p['hair'])
+    # Recessed sculpted hair inside the band follows the two approved profiles.
+    # Its raised strands meet the temples without crossing the existing facial mesh.
+    cap=[]
+    for level in range(17):
+        t=level/16
+        cap.append([(.204*(1-.996*t)*C(a*TAU/n),.159*(1-.996*t)*S(a*TAU/n),
+                     1.077+.039*S(math.pi*t*.50)+.0065*C(10*a*TAU/n+1.55*t)*S(math.pi*t))
+                    for a in range(n)])
+    skin('Parted hair inside the Janus diadem',cap,p['hair'])
     circlet=[]
     for i in range(n+1):
         a=i*TAU/n; x,y,z=crown(a,0)
@@ -888,14 +1046,14 @@ def king(p):
 
 def materials(white):
     if white:
-        scheme={'body':('Blush ivory','f6dbc3'), 'soft':('Shell pink','d3aaad'), 'accent':('Sage porcelain','8fa58d'),
+        scheme={'body':('Blush ivory','efd3b9'), 'soft':('Shell pink','c18d99'), 'accent':('Sage porcelain','89a995'),
                 'hair':('Satin ivory','d7b79d'),'hair2':('Cameo rose','b99794'),'face':('Ivory cameo','f0d7c3'),
                 'face2':('Rose cameo','e6c6bd'),'shade':('Warm umber slip','836352'),'eye':('Raw umber','614341')}
     else:
         scheme={'body':('Aubergine porcelain','46243d'),'soft':('Heather porcelain','a67a86'),'accent':('Heather enamel','925b73'),
                 'hair':('Deep plum mane','392039'),'hair2':('Rosewood relief','a57567'),'face':('Warm bisque cameo','cda89a'),
                 'face2':('Cool bisque cameo','c3a09a'),'shade':('Mulberry slip','321b31'),'eye':('Black plum','25182a')}
-    p={key:clay(name,rgb,.19 if key in ('body','accent','soft') else .27,coat=.46) for key,(name,rgb) in scheme.items()}
+    p={key:clay(name,rgb,.25 if key in ('body','accent','soft') else .30,coat=.38) for key,(name,rgb) in scheme.items()}
     for key,name,colour,rough,metal in [('gold','Champagne gilt','d9a25c',.20,.79),('gem','Sage cabochon','91aa9c',.19,.13),('royal','Garnet cabochon','673d69',.18,.21)]:
         p[key]=bpy.data.materials.get(name) or clay(name,colour,rough,metal,.32)
     return p
@@ -913,12 +1071,54 @@ def share_army_geometry(path):
     json_size=struct.unpack_from('<I',glb,12)[0]
     doc=json.loads(glb[20:20+json_size])
     original=memoryview(glb)[json_size+28:]
+    # glTF defines a missing vertex colour as white. Preserve the painted eye and
+    # cheek gradients at 16 bit linear precision, including a fourth component
+    # to keep every vertex 4-byte aligned in WebGL.
+    import numpy as np
+    primitives=[p for model in doc['meshes'] for p in model['primitives']]
+    colours={p['attributes']['COLOR_0'] for p in primitives if 'COLOR_0' in p['attributes']}
+    white=set()
+    converted={}
+    for index in colours:
+        accessor=doc['accessors'][index]
+        view_index=accessor['bufferView']
+        view=doc['bufferViews'][view_index]
+        channels={'VEC3':3,'VEC4':4}.get(accessor['type'])
+        if (accessor['componentType']!=5126 or channels is None or 'byteStride' in view
+                or accessor.get('byteOffset',0) or view['byteLength']!=accessor['count']*channels*4):
+            continue
+        colour=np.frombuffer(original,dtype='<f4',count=accessor['count']*channels,
+                             offset=view.get('byteOffset',0)).reshape(-1,channels)
+        if np.all(colour==1.0):
+            white.add(index)
+            continue
+        if np.min(colour)<0 or np.max(colour)>1:
+            continue
+        rgba=np.full((accessor['count'],4),65535,dtype='<u2')
+        rgba[:,:channels]=np.rint(colour*65535)
+        converted[view_index]=rgba.tobytes()
+        accessor.update(type='VEC4',componentType=5123,normalized=True)
+        for key in ('min','max'):
+            accessor.pop(key,None)
+    used=set()
+    for primitive in primitives:
+        attrs=primitive['attributes']
+        if attrs.get('COLOR_0') in white:
+            del attrs['COLOR_0']
+        used.add(primitive['indices'])
+        used.update(attrs.values())
+    used_views={doc['accessors'][index]['bufferView'] for index in used}
     packed=bytearray()
-    views=[]; views_by_content={}; remap=[]
-    for view in doc['bufferViews']:
+    views=[]; views_by_content={}; remap={}
+    for index,view in enumerate(doc['bufferViews']):
+        if index not in used_views:
+            continue
         start=view.get('byteOffset',0)
-        data=bytes(original[start:start+view['byteLength']])
+        data=converted.get(index)
+        if data is None:
+            data=bytes(original[start:start+view['byteLength']])
         desc={k:v for k,v in view.items() if k!='byteOffset'}
+        desc['byteLength']=len(data)
         key=(json.dumps(desc,sort_keys=True),data)
         if key not in views_by_content:
             packed.extend(bytes(-len(packed)%4))
@@ -926,21 +1126,22 @@ def share_army_geometry(path):
             packed.extend(data)
             views_by_content[key]=len(views)
             views.append(desc)
-        remap.append(views_by_content[key])
+        remap[index]=views_by_content[key]
     doc['bufferViews']=views
-    accessors=[]; accessors_by_content={}; lookup=[]
-    for desc in doc['accessors']:
+    accessors=[]; accessors_by_content={}; lookup={}
+    for index,desc in enumerate(doc['accessors']):
+        if index not in used:
+            continue
         desc['bufferView']=remap[desc['bufferView']]
         key=json.dumps(desc,sort_keys=True)
         if key not in accessors_by_content:
             accessors_by_content[key]=len(accessors)
             accessors.append(desc)
-        lookup.append(accessors_by_content[key])
+        lookup[index]=accessors_by_content[key]
     doc['accessors']=accessors
-    for model in doc['meshes']:
-        for primitive in model['primitives']:
-            primitive['indices']=lookup[primitive['indices']]
-            primitive['attributes']={k:lookup[v] for k,v in primitive['attributes'].items()}
+    for primitive in primitives:
+        primitive['indices']=lookup[primitive['indices']]
+        primitive['attributes']={k:lookup[v] for k,v in primitive['attributes'].items()}
     packed.extend(bytes(-len(packed)%4))
     doc['buffers'][0]['byteLength']=len(packed)
     meta=json.dumps(doc,separators=(',',':'),ensure_ascii=False).encode()
@@ -983,8 +1184,10 @@ def save_workshop(path):
         for side in ('w','b'):
             master=bpy.data.objects[side+'_'+role]
             master.location=(centers[i],0 if side==('w' if i%2==0 else 'b') else 1.65,0)
-    image=bpy.data.images.load(str(ART/'concept.png'));image.pack()
-    reference=bpy.data.objects.new('ImageGen original · front elevation',None)
+    original=bpy.data.images.load(str(ART/'concept.png'),check_existing=True)
+    original.pack(); original.use_fake_user=True
+    image=bpy.data.images.load(str(ART/'concept-cameos-v2.png'));image.pack()
+    reference=bpy.data.objects.new('ImageGen · December cameo reference',None)
     bpy.context.collection.objects.link(reference)
     reference.empty_display_type='IMAGE';reference.data=image
     reference.empty_display_size=4.60

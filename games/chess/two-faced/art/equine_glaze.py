@@ -29,7 +29,7 @@ def slip(bust,material,small,dark,connect=True):
     if dark:
         base=(.240,.099,.113) if small else (.064,.019,.035)
     else:
-        base=(.70,.47,.45) if small else (.82,.69,.54)
+        base=(.55,.29,.32) if small else (.73,.56,.45)
     for vertex in bust.data.vertices:
         x,_,z=vertex.co
         u=316+x/.00148;v=445-(z-.40)/.00148
@@ -40,6 +40,6 @@ def slip(bust,material,small,dark,connect=True):
         luminance=min(1.29,max(.58,(mean/(.104 if small else .023))**.35))
         wash=high*luminance
         strength=min(1.,max(0.,(398-v)/35))
-        if not dark:strength*=.62
+        if not dark:strength*=.78
         wash=1+(wash-1)*strength
         color.data[vertex.index].color=(*[min(1,c*wash) for c in base],1)

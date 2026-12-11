@@ -51,19 +51,19 @@ scene.render.engine='CYCLES';scene.cycles.samples=8 if args.quick else 32
 scene.cycles.use_denoising=True
 scene.world=bpy.data.worlds.new('Rose porcelain atelier');scene.world.use_nodes=True
 scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.48,.39,.39,1)
-scene.world.node_tree.nodes['Background'].inputs[1].default_value=.72
+scene.world.node_tree.nodes['Background'].inputs[1].default_value=.48
 def softbox(name,location,size,height,energy,colour):
     bpy.ops.object.light_add(type='AREA',location=location);o=bpy.context.object;o.name=name
     o.data.shape='RECTANGLE';o.data.size=size;o.data.size_y=height;o.data.energy=energy;o.data.color=colour
     aim(o,(0,0,.62))
-softbox('Tall left silk',(-3,-3.3,4),2.9,4.2,330,(1,.87,.78))
+softbox('Tall left silk',(-3,-3.3,4),2.25,4.2,350,(1,.87,.78))
 softbox('Warm strip at upper right',(2.5,-1.1,3.8),.7,3.3,165,(1,.84,.68))
-softbox('Broad frontal fill',(.3,-3.7,1.7),2.5,2.4,62,(.88,.93,1))
+softbox('Broad frontal fill',(.3,-3.7,1.7),2.1,2.2,48,(.88,.93,1))
 softbox('Rim card',(-.4,2.4,4.1),3.8,1.1,320,(1,.87,.75))
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.0005))
 floor=bpy.context.object;floor.name='Warm photographic sweep'
 mat=bpy.data.materials.new('Dusty rose ground');mat.use_nodes=True
-mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.24,.168,.17,1)
+mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.21,.133,.143,1)
 mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.65;floor.data.materials.append(mat)
 # A painted studio cyclorama prevents a black horizon at the four-degree
 # camera elevation. It still receives the actual contact shadows of the GLB.
@@ -113,21 +113,25 @@ elif args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)
+    pitch = 13
+    a = math.radians(pitch)
+    # Keep the court at one scale. Match the pawn separately to its measured
+    # footprint on a square at the middle 3D camera height.
+    widths = {}
+    heights = {}
+    for name,obj in pieces.items():
+        vertices = bounds(obj)
+        widths[name] = [v.x for v in vertices]
+        heights[name] = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
+    largest = max(max(axis)-min(axis) for axis in (*widths.values(), *heights.values()))
+    scale = largest / .93
     for name,obj in pieces.items():
         visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
+        horizontal, vertical = widths[name], heights[name]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        portrait_scale = 1.06 if name.endswith('_pawn') else scale
+        photograph(name.replace('_','-')+'.webp', portrait_scale, pitch, height, True, center_x)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
