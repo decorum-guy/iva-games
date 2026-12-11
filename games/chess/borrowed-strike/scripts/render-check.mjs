@@ -1,30 +1,31 @@
 import { chromium } from 'playwright'
-import { OrthographicCamera, Vector3 } from 'three'
-import { defaultCameraSide, fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { cameraYaw, defaultCameraSide } from '@iva-games/chess-table/camera-geometry'
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
+import { checkPawnPortraits, inspectCanvas } from '../../../../packages/chess-table/check-render.mjs'
+import { installCameraProbe } from '../../../../packages/chess-table/camera-probe.mjs'
 
 const url = process.env.BORROWED_STRIKE_RENDER_URL ?? 'http://127.0.0.1:5286/borrowed-strike/'
 const output = resolve(process.env.BORROWED_STRIKE_RENDER_OUTPUT ?? '.qa/borrowed-strike/render')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-  args: ['--enable-unsafe-swiftshader'],
+  args: ['--mute-audio', '--enable-unsafe-swiftshader'],
 })
 
 const angleControl = page => page.getByRole('combobox', { name: /^(Ракурс доски|Board angle)$/ })
 
 async function select3d(page, at, reversed, touch) {
-  const box = await page.locator('[data-ready=true] canvas').boundingBox()
-  assert.ok(box)
-  const camera = new OrthographicCamera()
-  fitChessCamera(camera, box.width, box.height, await angleControl(page).inputValue())
-  const sign = reversed ? -1 : 1
-  const point = new Vector3(sign * (at.charCodeAt(0) - 100.5), .04, sign * (4.5 - Number(at[1]))).project(camera)
-  const x = box.x + (point.x + 1) * box.width / 2
-  const y = box.y + (1 - point.y) * box.height / 2
+  const targetYaw = cameraYaw(await angleControl(page).inputValue()) * 180 / Math.PI
+  await page.waitForFunction(([yaw, flipped]) => {
+    const probe = window.chessProbe
+    const frame = probe?.history.at(-1)
+    return probe?.canvas.isConnected && frame && Math.abs(frame.yaw - yaw) < .02
+      && (Math.abs(frame.rawYaw) > 90) === flipped
+  }, [targetYaw, reversed])
+  const [x,y] = await page.evaluate(square =>
+    window.chessProbe.project(square.charCodeAt(0) - 100.5, .04, 4.5 - Number(square[1])), at)
   if (touch) await page.touchscreen.tap(x, y)
   else await page.mouse.click(x, y)
 }
@@ -37,6 +38,7 @@ try {
   ]) {
     const context = await browser.newContext({viewport, deviceScaleFactor:dpr, isMobile:mobile, hasTouch:mobile})
     const page = await context.newPage()
+    await page.addInitScript(installCameraProbe, true)
     page.setDefaultTimeout(75000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -51,6 +53,11 @@ try {
     await capture('initial-3d')
     await button('2D').click()
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
+    // Both armies keep a visible step from plumb bob to drafting compass.
+    // The target footprint comes from the pawn on the middle-height 3D board.
+    await checkPawnPortraits(page.locator('.ct-grid'), {
+      width: .547, height: .694, pawnScale: .94, minBishopHeight: .83, maxBishopRatio: .80,
+    })
     await capture('initial-2d')
 
     await button('Обучение').click()
