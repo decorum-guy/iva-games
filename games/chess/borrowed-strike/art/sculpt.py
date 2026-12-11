@@ -87,23 +87,23 @@ def contact_shading(obj):
 def palette(white):
     def make(name,h,r,m,c=.19):
         return bpy.data.materials.get(name) or clay(name,h,r,m,c)
-    clear=make('Curved protective crown glass','87b4be',.085,.06,.65)
+    clear=make('Curved protective crown glass','93bfca',.105,.10,.46)
     surface=clear.node_tree.nodes.get('Principled BSDF')
-    surface.inputs['Alpha'].default_value=.085
-    clear.diffuse_color=(.24,.45,.51,.085)
+    surface.inputs['Alpha'].default_value=.095
+    clear.diffuse_color=(.30,.53,.60,.095)
     # A physically separate transparent cover leaves the iris and its screws
     # visible on mobile WebGL without a separate transmission render pass.
     mats=dict(body=make('Brushed ivory enamel' if white else 'Polished blue-black enamel',
-                          'dfcfaf' if white else '29313f',.255 if white else .22,.28 if white else .54,.32),
-        shade=make('Brushed ivory in recess' if white else 'Blued steel in shadow','ae9d83' if white else '16202d',.29,.53,.27),
-        facet=make('Milled ivory facet' if white else 'Milled midnight facet','ecddc6' if white else '3b4758',.22,.55,.31),
-        dark=make('Blackened steel','22272a',.26,.68), copper=make('Turned satin copper','bb7951',.255,.73),
+                          'd6c6a8' if white else '293344',.32 if white else .285,.34 if white else .51,.24),
+        shade=make('Brushed ivory in recess' if white else 'Blued steel in shadow','a09279' if white else '182436',.35,.41,.19),
+        facet=make('Milled ivory facet' if white else 'Milled midnight facet','e3d6c0' if white else '3e4d61',.29,.46,.24),
+        dark=make('Blackened steel','222c31',.32,.56), copper=make('Turned satin copper','b77750',.29,.69),
         edge=make('Freshly milled copper','e0aa81',.215,.76), glass=clear,
         deep=make('Deep optical backing','0f2026',.15,.51),
-        iris=make('Blued iris leaf','437581',.19,.57), iris_light=make('Polished edge of iris','a0cfd2',.20,.56),
-        green=make('Antireflection coating','234750',.16,.54), line=make('Steel graduations','4d4743',.29,.57))
+        iris=make('Blued iris leaf','396673',.21,.56), iris_light=make('Polished edge of iris','79a6b0',.18,.54),
+        green=make('Antireflection coating','24424c',.21,.50), line=make('Steel graduations','4d4743',.29,.57))
 
-    finishes=('dfcfaf','ae9d83','ecddc6') if white else ('29313f','16202d','3b4758')
+    finishes=('d6c6a8','a09279','e3d6c0') if white else ('293344','182436','3e4d61')
     for key,hue in zip(('body','shade','facet'),finishes):
         finish_texture(mats[key],hue,white)
     return mats
@@ -204,12 +204,15 @@ def pawn(b):
     b.turn('Bright shoulder below arch heels',[(580,103),(578,104),(567,103),(564,100)],'copper')
     b.turn('Threaded cap',[(339,37),(335,42),(328,42),(326,48),(317,49),(314,45)],'copper')
     b.turn('Domed satin cap',[(315,43),(307,40),(299,34),(291,24),(286,15),(283,3)],'body')
-    b.rod('Upper plumb screw',(181,0,374),(181,0,404),3.7,'copper')
-    b.axle('Horizontal pivot',(141,0,410),(221,0,410),[(0,7),(.07,10),(.13,9),(.16,4.2),(.84,4.2),(.87,8),(.94,9),(1,7)],'copper')
+    b.axle('Suspension bolt under the arch',(181,0,374),(181,0,405),
+           [(0,6),(.18,7.8),(.32,7.8),(.4,4.4),(.7,4.4),(.9,6.6),(1,5.1)],'copper')
+    b.axle('Horizontal pivot',(137,0,410),(225,0,410),[(0,7),(.04,9),(.09,9),(.13,6),(.18,5.2),(.82,5.2),(.87,6),(.91,9),(.96,9),(1,7)],'copper')
     b.oval('Swivel',(181),0,410,9.5,9.5,9.5,'edge')
     b.turn('Suspension hook',[(418,3),(424,3),(426,6),(432,6),(437,3),(445,10),(450,16),(456,24),(461,24)],'copper')
-    b.turn('Solid conical weight',[(459,26),(464,27),(480,22),(501,14),(523,4),(527,1)],'body',n=48)
-    b.turn('Weight balance seam',[(456,25),(458,28),(462,27),(464,25)],'edge')
+    b.turn('Solid conical weight',[(455,24),(458,29),(464,29),(479,24),(501,15),(521,6),(529,1)],'body',n=64)
+    b.turn('Weight balance seam',[(451,21),(454,27),(457,29.8),(460,29.8),(462,28.6)],'edge')
+    b.turn('Recessed seat beneath the swinging plumb',[(558,74),(555,78),(551,77),(549,72)],'shade')
+    b.turn('Finished face of the plumb seat',[(551,72),(549,74),(546,70),(545,64)],'body')
 
 def knight(b):
     b.foot(133)
@@ -302,7 +305,10 @@ def knight(b):
                 row.append(b.point(x+dz/length*depth*around,breadth*across,
                                    z-dx/length*depth*around))
             rings.append(row)
-        skin('Swept shield of the armoured mane',rings,b.p['body'])
+        shield=skin('Swept shield of the armoured mane',rings,b.p['body'])
+        shield.data.materials.append(b.p['shade'])
+        for i,face in enumerate(shield.data.polygons[1:-1]):
+            if 17 <= i%28 <= 23:face.material_index=1
     b.plate('Rear fork',[(442,542),(461,493),(468,477),(482,470),(547,469),(580,443),
            (590,436),(580,489),(580,521),(599,547),(566,547),(552,518),(538,506),
            (507,501),(481,505),(463,516),(453,543)],70,'body',4)
@@ -341,6 +347,35 @@ def knight(b):
     for x,z,r,span in ((524,257,15,120),(560,296,7.3,112),(573,330,15,112),(512,462,15,108),(486,421,8,78),(587,422,8,78)):
         b.pivot(x,z,r,span)
 
+def compass_leg(b,sign):
+    """Mill the adjusting slot through a single solid, bevelled forging."""
+    def mirror(x):return 850+sign*(x-850)
+    stations=[(832,283,10,16),(829,305,19,21),(817,344,18.5,22),
+              (801,391,17,21),(786,437,15.5,19),(769,488,14,18),(761,509,12,16)]
+    leg=b.forging('Milled compass leg',[(mirror(x),0,z,w,d) for x,z,w,d in stations],'body',.82)
+    x0,z0=815,353
+    x1,z1=797,407
+    length=math.hypot(x1-x0,z1-z0)
+    vx,vz=(x1-x0)/length,(z1-z0)/length
+    outline=[]
+    for x,z,start in ((x1,z1,0),(x0,z0,math.pi)):
+        for i in range(13):
+            angle=start+math.pi*i/12
+            outline.append((mirror(x+5.1*(-vz*C(angle)+vx*S(angle))),z+5.1*(vx*C(angle)+vz*S(angle))))
+    bit=b.plate('Slitting cutter',outline,96,'dark',0)
+    for obj in (leg,bit):
+        body=bmesh.new();body.from_mesh(obj.data)
+        bmesh.ops.recalc_face_normals(body,faces=body.faces)
+        body.to_mesh(obj.data);body.free()
+    bore=leg.modifiers.new('Through slot with round ends','BOOLEAN')
+    bore.operation='DIFFERENCE';bore.solver='EXACT';bore.object=bit
+    bpy.context.view_layer.objects.active=leg
+    bpy.ops.object.modifier_apply(modifier=bore.name)
+    bpy.data.objects.remove(bit,do_unlink=True)
+    bevel=leg.modifiers.new('Deburred slot and outside edges','BEVEL')
+    bevel.width=K*.82;bevel.segments=2;bevel.harden_normals=True
+
+
 def bishop(b):
     # Lower ivory casting is pierced by six half-round recesses.
     b.turn('Copper sole of compass',[(635,134),(634,137),(628,137),(626,134)],'copper')
@@ -371,27 +406,21 @@ def bishop(b):
             blade.append((850+35*C(angle),214+37*S(angle)))
         blade += [(842,176)]
         b.plate('Split pen-nib of the mitre',flip(blade),36,'body',3)
-        # Each solid compass leg has an enclosed adjustment slot with a darker
-        # lower floor, and its own tapering copper point at the base.
-        body=[(823,281),(843,294),(827,351),(805,415),(777,505),(769,515),
-              (748,510),(758,466),(771,418),(788,366),(802,322)]
-        b.plate('Tapered compass leg',flip(body),34,'body',3.3)
-        b.forging('Ground diamond shoulders on the compass leg',
-                  [(850+sign*(x-850),0,z,w,d) for x,z,w,d in
-                   ((833,287,8,17),(824,317,15,21),(809,366,15,21),(790,424,13,19),(762,505,11,15))],'body')
+        compass_leg(b,sign)
         b.forging('Curved central ridge of the split nib',
                   [(850+sign*(x-850),0,z,w,d) for x,z,w,d in
                    ((841,119,4,12),(823,152,8,19),(803,202,9,20),(805,216,9,18),(819,239,8,17),(826,267,5,14))],'facet')
-        for f in (-1,1):
-            b.plate('Inset adjustment slot',flip([(812,350),(816,352),(816,358),(798,412),(794,413),
-                (791,410),(808,353)]),3,'dark',1.8,f*25)
         x=lambda q:850+sign*(q-850)
-        b.axle('Point in a brass collet',(x(761),0,510),(x(748),0,554),[(0,8),(.11,8),(.18,5),(.90,1.3),(1,.40)],'copper')
+        b.axle('Point in a brass collet',(x(761),0,507),(x(748),0,554),
+               [(0,9),(.13,9.3),(.18,7.2),(.26,7.1),(.90,1.7),(1,.45)],'copper')
         b.pivot(x(782),430,11,45)
     b.axle('Bronze bevel on the hinge housing',(850,-34,282),(850,34,282),[(0,24),(.06,30),(.17,32),(.83,32),(.94,30),(1,24)],'copper')
     b.pivot(850,282,28,76);b.rod('Axial rod through the mitre',(850,0,105),(850,0,253),5.0,'copper')
     b.oval('Knob over the nib',850,0,96,10.5,10.5,10.5,'copper')
-    b.axle('Thrust screw',(756,0,431),(947,0,431),[(0,9),(.026,14),(.048,14),(.06,6),(.92,6),(.944,14),(.975,14),(1,10)],'copper')
+    for sign in (-1,1):
+        x=850+sign*65
+        b.axle('Thumbwheel on the outer face of the leg',(x,0,430),(850+sign*101,0,430),
+               [(0,7),(.50,7),(.58,12),(.69,14),(.94,14),(1,11)],'copper')
     b.axle('Central knurled barrel',(836,0,411),(860,0,411),[(0,11),(.16,14),(.84,14),(1,11)],'copper')
     b.rod('Spindle through the barrel',(790,0,411),(902,0,411),5.8,'copper')
     for i in range(13):
@@ -426,14 +455,21 @@ def optics(b,x,z,r,depth):
                 angle=a+delta
                 vertices.append(b.point(x+r*rho*C(angle),y-f*r*(.155+lift),z+r*rho*S(angle)))
             center=sum((Vector(v) for v in vertices),Vector())/len(vertices)
-            center.y+=f*.065*r*K
-            metal=('iris_light','green','deep','iris','iris_light','green','iris')[i]
+            center.y+=f*.046*r*K
+            metal=('iris_light','iris','green','deep','iris','iris_light','green')[i]
             mesh('Spun face of the blued diaphragm',vertices+[center],
                  [(j,(j+1)%len(vertices),len(vertices)) for j in range(len(vertices))],b.p[metal],False)
         b.oval('Dark pupil beneath the iris',x,y-f*r*.132,z,r*.125,r*.039,r*.125,'deep')
         # The cover is closed on both sides, carrying environment highlights
         # over the moving facets of the diaphragm across the complete dome.
-        b.oval('Convex clear face of the optical cell',x,y-f*r*.033,z,r*.688,r*.135,r*.688,'glass')
+        b.oval('Convex clear face of the optical cell',x,y-f*r*.015,z,r*.700,r*.169,r*.700,'glass')
+        # A ground meniscus forms the curved cyan edge around the inner iris.
+        # Its sloped, polished annulus reflects a broad edge at oblique angles.
+        b.hoop('Ground optical meniscus',(x,y-f*r*.09,z),r*.621,frame,
+               [(.069*r,-.027*r),(.065*r,.025*r),(.034*r,.062*r),
+                (-.024*r,.081*r),(-.044*r,.041*r),(-.015*r,-.027*r)],'iris')
+        b.hoop('Ground petrol-blue bevel at the edge of the glass',(x,y,z),r*.696,frame,
+               [(.027*r,-.046*r),(.025*r,.046*r),(0,.055*r),(-.035*r,.014*r),(-.036*r,-.015*r),(0,-.055*r)],'green')
         for i in range(4):
             a=i*math.pi/2
             xx=x+r*.891*C(a);zz=z+r*.891*S(a)
@@ -459,9 +495,16 @@ def rook(b):
     b.turn('Threaded optical stand',[(530,33),(520,35),(515,24),(509,17),(477,16),(471,21)],'copper')
     optics(b,1197,410,67,30)
     b.turn('Broad square-column bed',[(555,122),(552,128),(546,127),(539,123),(536,115)],'body')
-    b.turn('Casing over the sight',[(328,101),(323,107),(315,122),(310,123),(304,118),(289,117),(278,114)],'body')
-    # Flat machined merlons follow the circular parapet rather than floating
-    # over it. Four gaps remain readable from the high camera.
+    # The crown is an annular casting. From the board camera the viewer can
+    # see its stepped inner bore and the real sight barrel underneath.
+    horizontal=((1,0,0),(0,1,0))
+    b.hoop('Bored turret crown',(1197,0,303),103,horizontal,
+           [(-2,-25),(4,-22),(19,-12),(20,-7),(16,-1),(15,19),(11,25),
+            (-16,25),(-20,21),(-20,-17),(-15,-25)],'body',n=96)
+    b.hoop('Blackened internal shoulder of the crown',(1197,0,303),82,horizontal,
+           [(3,-20),(3,16),(1,20),(-3,19),(-3,-8),(-7,-12),(-7,-18),(-4,-21)],'dark')
+    b.hoop('Machined inner lip',(1197,0,282),85,horizontal,
+           [(2,-2),(2,.6),(1,2),(-1,2),(-2,.4),(-2,-2)],'shade')
     for i in range(6):
         a=i*TAU/6-math.pi/2
         angles=[a+(.5-j/9)*.52 for j in range(10)]
@@ -543,6 +586,14 @@ def queen(b):
                 rings.append([centre+K*(wide*width*u+face*depth*v) for u,v in section])
             blade=skin('Three-dimensional twisted iris vane',rings,b.p['body'])
             count=len(section)
+            # The bead-blasted inner wall and milled lip follow the turn of
+            # the same solid ribbon around the lens on both sides.
+            blade.data.materials.append(b.p['shade'])
+            blade.data.materials.append(b.p['facet'])
+            for i,polygon in enumerate(blade.data.polygons[1:-1]):
+                u=i%count
+                if 2 <= u <= 5:polygon.material_index=1
+                if u in (8,9):polygon.material_index=2
             for edge in blade.data.edges:
                 ia,ib=edge.vertices
                 if ia%count==ib%count and ia%count in (1,8,10,16):edge.use_edge_sharp=True
@@ -609,8 +660,13 @@ def king(b):
            [(2,-.8),(3,.1),(2.2,1.15),(-.8,1.25),(-1.1,-.7)],'facet')
     b.axle('Horizontal pivot',(1788,0,242),(2107,0,242),[(0,11),(.015,17),(.043,17),(.047,24),(.08,24),
            (.091,12),(.104,10),(.112,3.4),(.887,3.4),(.90,10),(.912,12),(.92,24),(.956,24),(.961,17),(.984,17),(1,10)],'copper')
-    b.rod('Vertical crosshair',(1947,0,128),(1947,0,353),2.6,'edge')
+    b.axle('Tapered central sight wire',(1947,0,124),(1947,0,356),
+           [(0,6),(.07,4.4),(.16,3.3),(.84,3.3),(.93,4.4),(1,6)],'edge')
     b.oval('Intersection of crosshairs',1947,0,241,10.8,10.8,10.8,'copper')
+    for sign in (-1,1):
+        x=1947+sign*142
+        b.axle('Stepped copper trunnion at the outside bearing',(x,0,242),(x+sign*14,0,242),
+               [(0,18),(.12,20),(.29,20),(.40,16),(.60,16),(.72,18),(.90,18),(1,15)],'copper')
     b.turn('Upper sight bead',[(131,6),(124,7),(114,7),(110,15),(104,18),(91,23),(81,21),(74,13),(72,9),(67,8)],'copper')
     for i in range(4):
         a=i*math.pi/2
@@ -653,6 +709,13 @@ def build(output,blend):
         ref=bpy.data.objects.new('Original ImageGen instrument plate',None);bpy.context.collection.objects.link(ref)
         ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept.png'));ref.data.pack()
         ref.empty_display_size=2172*K;ref.rotation_euler.x=math.pi/2;ref.location=(0,.46,(BASE-362)*K);ref.empty_image_depth='BACK'
+        dated=ref.copy()
+        bpy.context.collection.objects.link(dated)
+        dated.name='11 December instrument plate — registered to the same sole'
+        dated.data=bpy.data.images.load(str(ART/'concept-instruments-v2.png'))
+        dated.data.pack()
+        # Switch the coincident photo guides individually in the Outliner.
+        ref.hide_viewport=True
         alternate=bpy.data.objects.new('Supplementary three-quarter reference — knight and queen',None)
         bpy.context.collection.objects.link(alternate)
         alternate.empty_display_type='IMAGE'
