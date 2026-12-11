@@ -35,6 +35,8 @@ node games/chess/right-of-passage/scripts/balance.mjs /path/to/empty/output
 
 ## Графика
 
+[Оригинальный фото-референс фигур](art/concept.png) · [Задание ImageGen](art/REFERENCE.md)
+
 Ночной пограничный пункт. На краю доски горят бирюзовые выходы белых и янтарные выходы чёрных. Счётчики оформлены как пропуска. Доска, маршрут на карточке и оформление сделаны в коде. Перед отдельным этапом скульптуры используются штатные объёмные фигуры и условные шахматные знаки в 2D.
 
 В схеме маршрутов использованы наблюдения из A Network in Motion, а у счётчика пропусков из Ticket-Shaped Button. Референсы использованы для композиции и формы. [A Network in Motion](https://x.com/kuxshl/status/2016496732167647644) · [Ticket-Shaped Button](https://x.com/dakshpixelup/status/2001322233550250055)
