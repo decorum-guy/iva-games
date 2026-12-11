@@ -40,7 +40,7 @@ export type State = {
   end: End | null
 }
 // Counterfactuals are passed by the offline runner, never by saved or network commands.
-export type Features = { swap: boolean; queue: boolean }
+export type Features = { swap: boolean; queue: boolean; mobile?: boolean; team?: boolean }
 export const full: Features = { swap: true, queue: true }
 
 export function diagram(pieces: Record<string, number>, turn: Side = 'white'): Position {
@@ -64,10 +64,27 @@ export function sees(board: number[], at: number, piece: number) {
   }
   return false
 }
-export function ready(state: Pick<State, 'files' | 'filled' | 'position'>, at: number, side: Side) {
+type Bureau = Pick<State, 'files' | 'filled' | 'position'>
+export function office(s: Bureau, at: number, side: Side, rules: Features = full) {
+  const { board } = s.position, color = sign(side)
+  if (sees(board, at, color * Rook)) return 'rook'
+  if (rules.mobile) {
+    for (const [dx,dy] of [...straight, ...diagonal]) {
+      if (board[at + dx + dy * 8] === color * Knight) return 'knight'
+    }
+  }
+  if (rules.team) {
+    for (const dx of [-1,1]) {
+      const back = at - color * 8 + dx
+      if (board[back] === color * Pawn && s.files[back] && !(s.files[back] & HIRED)) return 'team'
+    }
+  }
+  return null
+}
+export function ready(state: Bureau, at: number, side: Side, rules: Features = full) {
   const board = state.position.board
   return board[at] === Pawn * sign(side) && !!(state.files[at] & PERMIT) && !(state.files[at] & HIRED) &&
-    !state.filled.includes(at) && sites[side].includes(at) && sees(board, at, sign(side) * Rook)
+    !state.filled.includes(at) && sites[side].includes(at) && !!office(state, at, side, rules)
 }
 export function score(state: Pick<State, 'filled'>, side: Side) {
   return sites[side].filter(at => state.filled.includes(at)).length
@@ -165,7 +182,7 @@ export function advance(state: State, move: Move, features: Features = full): St
     drawOffer: state.drawOffer === side ? side : null,
     repetition: !position.quiet ? {} : { ...state.repetition },
   }
-  const instant = features.queue && state.queue === to && !!captured && !!state.files[from] && ready(next, to, side)
+  const instant = features.queue && state.queue === to && !!captured && !!state.files[from] && (ready(next, to, side, features) || (!!features.team && !(files[to] & HIRED)))
   const entry: Entry = {
     side, move, captured, issued, instant, signed: [], filed: [], blocked: [],
     transfer: lateral ? before.board[to] ? 'swap' : 'step' : null,
@@ -181,13 +198,13 @@ export function advance(state: State, move: Move, features: Features = full): St
     if (instant) hire(to)
     if (score(next, side) < 2) {
       for (const at of state.pending) {
-        if (ready(next, at, position.turn)) hire(at)
+        if (ready(next, at, position.turn, features)) hire(at)
         else if (at !== takenAt) entry.blocked.push(at)
       }
     }
     next.filled.sort((a,b) => a-b)
     if (score(next, side) < 2 && score(next, position.turn) < 2) {
-      next.pending = sites[side].filter(at => ready(next, at, side))
+      next.pending = sites[side].filter(at => ready(next, at, side, features))
       entry.filed = next.pending
     }
   }

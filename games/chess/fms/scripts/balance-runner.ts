@@ -1,7 +1,7 @@
 import { King, Knight, Pawn, Rook, checked, notation, square } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { search, type Strategy } from '../src/core/engine'
-import { apply, create, diagram, full, moves, ready, sideways, valid, type State, type Features } from '../src/core/rules'
+import { apply, create, diagram, full, moves, office, ready, sideways, valid, type State, type Features } from '../src/core/rules'
 
 const openings = [
   '', 'e2e4 e7e5', 'd2d4 d7d5', 'g1f3 g8f6 b1c3 b8c6',
@@ -11,11 +11,12 @@ const openings = [
 const pairings: [Strategy, Strategy][] = [
   ['balanced','balanced'], ['director','balanced'], ['classic','director'], ['balanced','classic'],
 ]
-const budget = (swap: boolean, queue: boolean, nodes = 256, pairs = 32) => ({ swap, queue, nodes, pairs })
+const budget = (mobile: boolean, team: boolean, nodes = 256, pairs = 32) =>
+  ({ swap:true, queue:true, mobile, team, nodes, pairs })
 export const plan = {
-  series: { base: budget(false,false), swap: budget(true,false), queue: budget(false,true),
-    all: budget(true,true), deeper: budget(true,true,850,24) },
-  seed: 493011, maxDepth: 4, limit: 240, openings, pairings,
+  series: { base: budget(false,false), mobile: budget(true,false), team: budget(false,true),
+    both: budget(true,true), deeper: budget(true,true,850,32) },
+  seed: 493011, maxDepth: 4, limit: 420, openings, pairings,
 }
 type Series = keyof typeof plan.series
 export function describeStart(series: Series, pair: number) {
@@ -62,6 +63,7 @@ export function playGame(series: Series, pair: number, leg: number) {
       if (e.filed.length) add(counts,e.transfer + 'Filing')
       if (checked(next.position)) add(counts,e.transfer + 'Check')
     }
+    for (const at of e.filed) add(counts,'by.' + office(next,at,e.side,rules))
     if (e.issued) add(counts,'permit')
     if (e.instant) add(counts,'inherited')
     add(counts,'filings',e.filed.length)
@@ -74,7 +76,7 @@ export function playGame(series: Series, pair: number, leg: number) {
   }
   let replay = start(prefix,rules)
   for (const {move} of tape) replay = apply(replay, {kind:'move',move}, replay.position.turn,rules)
-  if (JSON.stringify(s) !== JSON.stringify(replay) || (rules.swap && rules.queue && !valid(s))) throw Error('Replay mismatch')
+  if (JSON.stringify(s) !== JSON.stringify(replay) || (!rules.mobile && !rules.team && !valid(s))) throw Error('Replay mismatch')
   for (const name of Object.keys(counts)) counts['games.' + name] = 1
   return { series, pair, leg, prefix, whitePolicy:strategies[leg], blackPolicy:strategies[1-leg], plies:s.ply,
     outcome:s.end?.winner ?? (s.end ? 'draw' : 'limit'), reason:s.end?.reason ?? 'limit', tape, nodes, counts, depths, replayed:true }
