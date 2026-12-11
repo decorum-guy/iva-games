@@ -27,6 +27,7 @@ On the Mac iPhone 13 Pro Max simulator (iOS 26.5), Safari rendered a 400×400 CS
 | Материал | Файл |
 | --- | --- |
 | Исходный лист ImageGen и промпт | [Оригинал](art/concept.png) · [Промпт](art/concept-prompt.txt) |
+| Дополнительный вид тех же фигур для проверки глубины шахты, диагонального среза и короны | [Оригинал ImageGen](art/references/2026-12-12-beacon/02-oblique.png) · [Промпт](art/references/2026-12-12-beacon/02-oblique.txt) |
 | Сопоставление всех шести ролей | [Оригинал и игровой экспорт](art/comparison.webp) |
 | Мастерская Blender с упакованным оригиналом | [signal.blend](art/signal.blend) |
 | Обе армии, 12 прозрачных портретов 640 × 640 | [Ресурсы игры](public/assets/signal/atelier/) |
