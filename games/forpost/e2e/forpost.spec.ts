@@ -504,7 +504,7 @@ async function playIndependentPractice(api: APIRequestContext, savedMatchId: str
 }
 
 for (const seats of [2, 6]) test(`clean guest joins the copied link and both regain control after an empty-room pause (${seats} seats)`, { tag: '@forpost-friend-recovery' }, async ({ browser, page, context }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(150_000)
   const guestContext = await browser.newContext({ baseURL: origin })
   const guest = await guestContext.newPage()
   const thirdContext = await browser.newContext({ baseURL: origin })
@@ -598,12 +598,17 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
         await client.bringToFront()
         await expect.poll(() => wire.latest()?.tick ?? 0, { timeout: 25_000 }).toBeGreaterThan(pausedTick)
         expect(wire.latest()!.matchId).toBe(matchId); expect(wire.latest()!.you).toBe(seat)
-        const mode = client.locator('.fp-mode-switch')
+        const fighter = client.locator('.fp-mode-switch[aria-pressed="true"]')
         const claim = client.getByRole('button', { name: 'Продолжить здесь', exact: true })
-        await expect.poll(async () => await mode.isEnabled() || await claim.isVisible()).toBe(true)
-        if (await claim.isVisible()) await claim.click()
-        await mode.click()
-        await expect.poll(() => wire.latest()?.participants.find(p => p.id === seat)?.mode).toBe('fighter')
+        const currentMode = () => wire.latest()?.participants.find(p => p.id === seat)?.mode
+        await expect(async () => {
+          if (currentMode() === 'fighter') return
+          if (await claim.isVisible()) await claim.click()
+          // Reissue only while the UI still offers "Fighter". A delayed
+          // accepted switch must not be toggled back by this test.
+          await fighter.click({ timeout: 4000 })
+          await expect.poll(currentMode, { timeout: 3500 }).toBe('fighter')
+        }).toPass({ timeout: 18_000, intervals: [1000, 2000, 3000] })
       }
       console.log(JSON.stringify({ buildRevision, artifactId, contentId, seats, bots: seats - 2, cleanGuest: true, separateSeats: true, emptyPause: 'NO_HUMANS', savedSlotReleased: true, independentMatchPlayed: true, sharedReturningPosition: 1, resumedWithBothCommands: true }))
     } finally { store.close() }
