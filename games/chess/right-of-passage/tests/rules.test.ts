@@ -161,6 +161,8 @@ describe('Right of Passage', () => {
     expect(trapped.end).toEqual({ winner: null, reason: 'stalemate' })
     const state = create()
     expect(accepts(state, { kind: 'move', move: walk('e2', 'e4') }, 'black')).toBe(false)
+    expect(accepts(state, { kind: 'move', move: walk('e2', 'e4'), actor: 'black' }, 'white')).toBe(false)
+    expect(accepts(state, { kind: 'move', move: { ...walk('e2', 'e4'), pass: true } }, 'white')).toBe(false)
     expect(accepts(state, { kind: 'move', move: { from: '12', to: square('e4') } }, 'white')).toBe(false)
     expect(valid({ ...state, passes: { white: -1, black: 1 } })).toBe(false)
     expect(valid({ ...state, ply: 1 })).toBe(false)

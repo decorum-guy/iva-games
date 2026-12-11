@@ -47,8 +47,9 @@ const isPiece = (input: unknown): input is number =>
 const isOrdinary = (piece: number) => piece !== 0 && Math.abs(piece) !== Envoy
 const isPromotion = (kind: unknown) => kind === Rook || kind === Bishop || kind === Knight
 function validMove(input: unknown): input is Move {
-  return record(input) && integer(input.from, 0, 63) && integer(input.to, 0, 63) &&
-    input.from !== input.to && (input.promotion === undefined || isPromotion(input.promotion))
+  return record(input) && Object.keys(input).every(key => key === 'from' || key === 'to' || key === 'promotion') &&
+    integer(input.from, 0, 63) && integer(input.to, 0, 63) && input.from !== input.to &&
+    (input.promotion === undefined || isPromotion(input.promotion))
 }
 
 export function startPosition(): Position {
@@ -210,12 +211,15 @@ export function advance(state: State, move: Move): State {
 
 export function accepts(state: State, input: unknown, actor: Side): input is Command {
   if (state.end || !record(input) || !isSide(actor)) return false
-  if (input.kind === 'resign') return true
+  if (input.kind === 'move') {
+    const move = input.move
+    return Object.keys(input).every(key => key === 'kind' || key === 'move') &&
+      actor === state.position.turn && validMove(move) && moves(state).some(candidate => sameMove(candidate, move))
+  }
+  if (Object.keys(input).some(key => key !== 'kind')) return false
   if (input.kind === 'offer-draw') return state.drawOffer === null
   if (input.kind === 'accept-draw') return state.drawOffer === opposite(actor)
-  const move = input.move
-  return input.kind === 'move' && actor === state.position.turn && validMove(move) &&
-    moves(state).some(candidate => sameMove(candidate, move))
+  return input.kind === 'resign'
 }
 
 export function apply(state: State, command: Command, actor: Side): State {
