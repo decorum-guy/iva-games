@@ -115,14 +115,19 @@ cpSync('/backup', directory, { recursive: true });
 const registered = existsSync('/app/game-registry.json')
   ? JSON.parse(readFileSync('/app/game-registry.json', 'utf8')).games.filter(game => game.chess?.database).map(game => game.chess.database.file)
   : ['remorse.sqlite', 'overdrive.sqlite'];
-const required = process.argv[2] === 'chess' ? registered : process.argv[2] === 'realtime' ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['platform.sqlite', 'platform-lab.sqlite'];
+const realtimeFiles = existsSync(directory + '/tyaga') ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['realtime.sqlite'];
+const required = process.argv[2] === 'chess' ? registered : process.argv[2] === 'realtime' ? realtimeFiles : ['platform.sqlite', 'platform-lab.sqlite'];
 const names = [...new Set([...required, ...readdirSync(directory).filter(name => name.endsWith('.sqlite'))])];
 for (const name of names) {
   const database = new Database(`${directory}/${name}`, { fileMustExist: true });
   try {
     const rows = database.pragma('quick_check');
     if (rows.length !== 1 || rows[0].quick_check !== 'ok') throw new Error(`Invalid SQLite backup: ${name}`);
-    if (name === 'tyaga/realtime.sqlite') {
+    const tyagaStore = process.argv[2] === 'realtime' && name.endsWith('realtime.sqlite') &&
+      database.prepare("SELECT 1 FROM pragma_table_info('rt_matches') WHERE name='manifest'").get();
+    if (name === 'tyaga/realtime.sqlite' && !tyagaStore) throw new Error('Invalid Tyaga SQLite backup');
+    if (tyagaStore) {
+      const storage = name.startsWith('tyaga/') ? directory + '/tyaga' : directory;
       const manifests = database.prepare('SELECT manifest FROM rt_matches').all().map(row => JSON.parse(row.manifest));
       const artifacts = new Set(manifests.map(manifest => {
         const id = manifest.runtimeArtifactId.match(/:([a-f0-9]{64})$/)?.[1];
@@ -130,7 +135,7 @@ for (const name of names) {
         return id;
       }));
       for (const id of artifacts) {
-        const root = `${directory}/tyaga/runtime-artifacts/${id}`;
+        const root = `${storage}/runtime-artifacts/${id}`;
         const manifest = JSON.parse(readFileSync(`${root}/manifest.json`, 'utf8'));
         if (manifest.protocol !== 'iva-worker@1' || manifest.sha256 !== id || !Array.isArray(manifest.files)) throw new Error('Invalid runtime archive');
         const digest = createHash('sha256');
@@ -151,7 +156,7 @@ for (const name of names) {
         const id = world.clientContentHash;
         if (!/^[a-f0-9]{64}$/.test(id) || !/^[a-z][a-z0-9-]{0,63}$/.test(world.gameId) ||
           world.clientRoute !== `/play/${world.gameId}/versions/${id}/`) throw new Error('Invalid persisted client identity');
-        const root = `${directory}/tyaga/client-artifacts/${id}`;
+        const root = `${storage}/client-artifacts/${id}`;
         const manifest = JSON.parse(readFileSync(`${root}/.iva-client-manifest.json`, 'utf8'));
         const meta = { gameId: world.gameId, route: `/play/${world.gameId}/`, rulesVersion: world.rulesVersion, contentVersion: world.contentVersion };
         if (manifest.schema !== 1 || manifest.sha256 !== id || !Number.isFinite(manifest.createdAt) || !Array.isArray(manifest.files) ||

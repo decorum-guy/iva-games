@@ -3,7 +3,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY . .
 RUN npm ci
-RUN npm run build:tyaga-realtime && npm run build:realtime-clients && npm prune --omit=dev --ignore-scripts
+RUN npm run build:tyaga-realtime && npm run tyaga:build && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
