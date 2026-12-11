@@ -66,14 +66,22 @@ docker run --name "$copy_container" --rm --network none --user 0:0 \
 args=()
 case "$service" in
   chess)
-    args=(--env PUBLIC_ORIGIN=https://chess.iva-games.pro
-          --env OVERDRIVE_DATABASE_PATH=/data/overdrive.sqlite --env COLOSSUS_DATABASE_PATH=/data/colossus.sqlite
-          --env WILDCARD_DATABASE_PATH=/data/wildcard.sqlite --env CHORUS_DATABASE_PATH=/data/chorus.sqlite
-          --env CHIMERA_DATABASE_PATH=/data/chimera.sqlite --env SIGNAL_DATABASE_PATH=/data/signal.sqlite
-          --env ECHO_DATABASE_PATH=/data/echo.sqlite --env VEIL_DATABASE_PATH=/data/veil.sqlite --env SYNCHRO_DATABASE_PATH=/data/synchro.sqlite
-          --env MARKET_DATABASE_PATH=/data/market.sqlite --env SEAM_DATABASE_PATH=/data/seam.sqlite --env IMPOSTOR_DATABASE_PATH=/data/impostor.sqlite --env PARADOX_DATABASE_PATH=/data/paradox.sqlite --env UMBRA_DATABASE_PATH=/data/umbra.sqlite --env TWO_FACED_DATABASE_PATH=/data/two-faced.sqlite
-          --env DOUBLES_DATABASE_PATH=/data/doubles.sqlite
-          --env BORROWED_STRIKE_DATABASE_PATH=/data/borrowed-strike.sqlite)
+    script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+    saved_layout=''
+    if [[ -f "$backup/chess-database-paths.json" ]]; then saved_layout="$(cat "$backup/chess-database-paths.json")"; fi
+    assignments="$(
+      { cat "$script_dir/chess-database-layout.mjs"
+        cat <<'JS'
+const savedLayout = process.env.IVA_CHESS_RESTORE_LAYOUT ? JSON.parse(process.env.IVA_CHESS_RESTORE_LAYOUT) : undefined;
+for (const [key, value] of Object.entries(chessDatabaseLayout('/backup', { savedLayout }))) console.log(key + '=' + value);
+JS
+      } | docker run --rm --interactive --network none --user 0:0 \
+        --mount "type=bind,src=$backup/data,dst=/backup,readonly" \
+        --env "IVA_CHESS_RESTORE_LAYOUT=$saved_layout" --entrypoint node "$image" --input-type=module -
+    )"
+    args=(--env PUBLIC_ORIGIN=https://chess.iva-games.pro)
+    test -n "$assignments"
+    while IFS= read -r assignment; do args+=(--env "$assignment"); done <<< "$assignments"
     ;;
   platform)
     # An isolated, in-container health probe. No route or mail delivery.
@@ -104,15 +112,17 @@ for attempt in {1..25}; do
   sleep 2
 done
 test "$health" = running/healthy
-docker exec -i "$container" node --input-type=module - "$service" <<'JS'
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+{
+cat "$script_dir/chess-database-layout.mjs"
+cat <<'JS'
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import Database from 'better-sqlite3';
-const registered = existsSync('/app/game-registry.json')
-  ? JSON.parse(readFileSync('/app/game-registry.json', 'utf8')).games.filter(game => game.chess?.database).map(game => game.chess.database.file)
-  : ['remorse.sqlite', 'overdrive.sqlite'];
-const required = process.argv[2] === 'chess' ? registered : process.argv[2] === 'realtime' ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['platform.sqlite', 'platform-lab.sqlite'];
-// Include every database present in old/new backups, while requiring this image's registered files.
+const required = process.argv[2] === 'chess'
+  ? Object.values(chessDatabaseLayout('/data', { liveEnvironment: process.env })).map(path => path.slice('/data/'.length))
+  : process.argv[2] === 'realtime' ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['platform.sqlite', 'platform-lab.sqlite'];
+// Include archived databases as well as the files this runtime has opened.
 const files = [...new Set([...required, ...readdirSync('/data').filter(name => name.endsWith('.sqlite'))])].map(name => '/data/' + name);
 for (const path of files) {
   const db = new Database(path, {readonly: true, fileMustExist: true});
@@ -121,6 +131,7 @@ for (const path of files) {
   db.close();
 }
 JS
+} | docker exec -i "$container" node --input-type=module - "$service"
 docker stop --timeout 60 "$container" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
 printf 'Restore and isolated health passed for %s in %s\n' "$service" "$volume"

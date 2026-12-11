@@ -162,7 +162,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
         if: steps.changes.outputs.required == 'true'
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
         if: steps.changes.outputs.required == 'true'
       - name: Exercise the actual Forpost client, platform and realtime processes
         if: steps.changes.outputs.required == 'true'

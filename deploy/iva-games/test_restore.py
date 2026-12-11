@@ -16,7 +16,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 FAKE_DOCKER = r'''#!/usr/bin/env python3
-import json, os, pathlib, shutil, sqlite3, sys
+import json, os, pathlib, shutil, sqlite3, subprocess, sys
 root = pathlib.Path(os.environ['RESTORE_TEST_ROOT'])
 args = sys.argv[1:]
 containers = root / 'containers'
@@ -31,12 +31,19 @@ elif args[0] == 'ps':
     for path in containers.iterdir():
         if prefix in path.name: print(path.name)
 elif args[0] == 'run':
+    assert args[args.index('--network') + 1] == 'none'
+    if '--name' not in args:
+        assert args[args.index('--entrypoint') + 1] == 'node'
+        key, value = args[args.index('--env') + 1].split('=', 1)
+        script = sys.stdin.read().replace("'/backup'", json.dumps(str(root / 'backup' / 'data')))
+        script = script.replace("'/app/game-registry.json'", json.dumps(str(root / 'registry.json')))
+        result = subprocess.run(['node', '--input-type=module', '-'], input=script, text=True, env={**os.environ, key: value})
+        sys.exit(result.returncode)
     assert '--name' in args
     name = args[args.index('--name') + 1]
     assert name in ('iva-games-restore-test-copy', 'iva-games-restore-test-runtime')
     marker = containers / name
     marker.write_text('running')
-    assert args[args.index('--network') + 1] == 'none'
     if '--entrypoint' in args:
         shutil.copytree(root / 'backup' / 'data', root / 'volume', dirs_exist_ok=True)
         marker.unlink()  # --rm copy container exits after copying the actual files.
@@ -47,14 +54,15 @@ elif args[0] == 'run':
             if arg == '--env':
                 key, value = args[index + 1].split('=', 1)
                 env[key] = value
+        expected = json.loads((root / 'expected-paths.json').read_text())
         for game in json.loads((root / 'registry.json').read_text())['games']:
             database = game.get('chess', {}).get('database')
             if not database:
                 continue
             path = env.get(database['environment'])
-            assert path == '/data/' + database['file'], (game['gameId'], path)
+            assert path == expected[database['environment']], (game['gameId'], path)
             # Read-only URI fails if a configured path would create an empty DB.
-            with sqlite3.connect((root / 'volume' / database['file']).as_uri() + '?mode=ro', uri=True) as db:
+            with sqlite3.connect((root / 'volume' / path.removeprefix('/data/')).as_uri() + '?mode=ro', uri=True) as db:
                 assert db.execute('SELECT value FROM durable').fetchall() == [(game['gameId'],)]
         (root / 'runtime-checked').touch()
         print(name)
@@ -90,12 +98,15 @@ class RestoreTest(unittest.TestCase):
         self.backup.joinpath('image-reference.txt').write_text('ghcr.io/decorum-guy/iva-games-chess@sha256:' + 'a' * 64 + '\n')
         registry = REPO / 'packages' / 'game-registry' / 'games.json'
         shutil.copy2(registry, self.root / 'registry.json')
+        self.expected_paths = {}
         for game in json.loads(registry.read_text())['games']:
             database = game.get('chess', {}).get('database')
             if database:
+                self.expected_paths[database['environment']] = '/data/' + database['file']
                 with sqlite3.connect(self.backup / 'data' / database['file']) as db:
                     db.execute('CREATE TABLE durable(value TEXT)')
                     db.execute('INSERT INTO durable VALUES (?)', (game['gameId'],))
+        (self.root / 'expected-paths.json').write_text(json.dumps(self.expected_paths))
         docker = self.root / 'bin' / 'docker'
         docker.write_text(FAKE_DOCKER)
         docker.chmod(0o700)
@@ -119,14 +130,30 @@ class RestoreTest(unittest.TestCase):
     def test_missing_runtime_mapping_is_caught_by_the_regression_fixture(self):
         script = self.root / 'restore-missing-mapping.sh'
         original = (HERE / 'restore-check.sh').read_text()
-        changed = original.replace('--env WILDCARD_DATABASE_PATH=/data/wildcard.sqlite', '')
+        changed = original.replace('do args+=(--env "$assignment"); done',
+                                   'do [[ "$assignment" == WILDCARD_DATABASE_PATH=* ]] || args+=(--env "$assignment"); done')
         self.assertNotEqual(changed, original)
         script.write_text(changed)
+        shutil.copy2(HERE / 'chess-database-layout.mjs', self.root / 'chess-database-layout.mjs')
         result = self.run_restore(script)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("('wildcard', None)", result.stderr)
         self.assertFalse((self.root / 'runtime-checked').exists())
         self.assertNotIn('Restore and isolated health passed', result.stdout)
+
+    def test_recorded_legacy_mapping_wins_over_a_duplicate_canonical_database(self):
+        data = self.backup / 'data'
+        (data / 'echo.sqlite').rename(data / 'remorse.sqlite.echo.sqlite')
+        with sqlite3.connect(data / 'echo.sqlite') as db:
+            db.execute('CREATE TABLE durable(value TEXT)')
+            db.execute("INSERT INTO durable VALUES ('unused')")
+        self.expected_paths['ECHO_DATABASE_PATH'] = '/data/remorse.sqlite.echo.sqlite'
+        layout = json.dumps(self.expected_paths)
+        (self.root / 'expected-paths.json').write_text(layout)
+        (self.backup / 'chess-database-paths.json').write_text(layout)
+        result = self.run_restore()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / 'runtime-checked').exists())
 
 
 if __name__ == '__main__':

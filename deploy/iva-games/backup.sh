@@ -26,6 +26,16 @@ if [[ "$was_paused" != false ]] || [[ "$was_running" != true && "$was_running" !
   printf 'Refusing to change an already paused or unknown %s container.\n' "$service" >&2
   exit 1
 fi
+chess_options=()
+if [[ "$service" == chess ]]; then
+  # Capture path settings only, including for a stopped container.
+  chess_environment="$(timeout --foreground --kill-after=3s 10s docker inspect --format '{{json .Config.Env}}' "$container_id" | python3 -c '
+import json, re, sys
+values = (entry.split("=", 1) for entry in json.load(sys.stdin))
+print(json.dumps({key: value for key, value in values if re.fullmatch(r"(?:[A-Z][A-Z0-9_]*_)?DATABASE_PATH", key)}))
+')"
+  chess_options=(--env "IVA_CHESS_BACKUP_ENV=$chess_environment")
+fi
 thaw_needed=false
 verification_container=''
 resume_original() {
@@ -86,9 +96,10 @@ if [[ "$thaw_needed" == true ]]; then resume_original; fi
 # Open a private disposable copy, leaving the saved directory read-only.
 # Use the exact original image so the SQLite binding matches the application.
 verification_container="iva-backup-check-${service}-$$-${RANDOM}"
-timeout --foreground --kill-after=3s 60s docker run --name "$verification_container" --rm --interactive --network none --user 0:0 \
-  --mount "type=bind,src=$destination/data,dst=/backup,readonly" \
-  --entrypoint node "$image_id" --input-type=module - "$service" <<'NODE'
+verification="$(
+{
+cat "$script_dir/chess-database-layout.mjs"
+cat <<'NODE'
 import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
@@ -112,11 +123,12 @@ function archivePaths(root, client) {
 }
 const directory = mkdtempSync('/tmp/iva-backup-check-');
 cpSync('/backup', directory, { recursive: true });
-const registered = existsSync('/app/game-registry.json')
-  ? JSON.parse(readFileSync('/app/game-registry.json', 'utf8')).games.filter(game => game.chess?.database).map(game => game.chess.database.file)
-  : ['remorse.sqlite', 'overdrive.sqlite'];
+const chessLayout = process.argv[2] === 'chess'
+  ? chessDatabaseLayout(directory, { liveEnvironment: JSON.parse(process.env.IVA_CHESS_BACKUP_ENV) })
+  : null;
 const realtimeFiles = existsSync(directory + '/tyaga') ? ['realtime.sqlite', 'tyaga/realtime.sqlite'] : ['realtime.sqlite'];
-const required = process.argv[2] === 'chess' ? registered : process.argv[2] === 'realtime' ? realtimeFiles : ['platform.sqlite', 'platform-lab.sqlite'];
+const required = chessLayout ? Object.values(chessLayout).map(path => path.slice('/data/'.length))
+  : process.argv[2] === 'realtime' ? realtimeFiles : ['platform.sqlite', 'platform-lab.sqlite'];
 const names = [...new Set([...required, ...readdirSync(directory).filter(name => name.endsWith('.sqlite'))])];
 for (const name of names) {
   const database = new Database(`${directory}/${name}`, { fileMustExist: true });
@@ -176,9 +188,19 @@ for (const name of names) {
     }
   } finally { database.close(); }
 }
+if (chessLayout) console.log('chess_database_paths=' + JSON.stringify(chessLayout));
 console.log(`${names.length} SQLite databases passed quick_check.`);
 NODE
+} | timeout --foreground --kill-after=3s 60s docker run --name "$verification_container" --rm --interactive --network none --user 0:0 \
+  --mount "type=bind,src=$destination/data,dst=/backup,readonly" "${chess_options[@]}" \
+  --entrypoint node "$image_id" --input-type=module - "$service"
+)"
 verification_container=''
+if [[ "$service" == chess ]]; then
+  sed -n 's/^chess_database_paths=//p' <<< "$verification" > "$destination/chess-database-paths.json"
+  test -s "$destination/chess-database-paths.json"
+fi
+sed '/^chess_database_paths=/d' <<< "$verification"
 
 rm "$destination/INCOMPLETE"
 printf 'Verified %s backup: %s\n' "$service" "$destination"

@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,6 +13,21 @@ function adapter() {
   return createForpostRegistration({ baseUrl: 'http://127.0.0.1:4331', publicOrigin: 'http://localhost', keyId: 'qa-key', signingKeyPath: join(path, 'key.pem') }).registration.runtime!;
 }
 const command: StartMatchRequest = { startCommandId: 'frozen-start', roomId: 'frozen-room', hostPlayerId: 'actual-host', rulesVersion: 'forpost-0.1', contentVersion: 'forpost-content-1', participants: [], settings: {} };
+
+it('uses the provisioned signing key without changing the mount permissions', () => {
+  const path = mkdtempSync(join(tmpdir(), 'forpost-bridge-key-')); paths.push(path);
+  const signingKeyPath = join(path, 'key.pem');
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  writeFileSync(signingKeyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  chmodSync(signingKeyPath, 0o440);
+
+  const bridge = createForpostRegistration({
+    baseUrl: 'http://127.0.0.1:4331', publicOrigin: 'http://localhost', keyId: 'qa-key', signingKeyPath,
+  });
+
+  expect(bridge.publicKey).toBe(publicKey.export({ type: 'spki', format: 'pem' }));
+  expect(statSync(signingKeyPath).mode & 0o777).toBe(0o440);
+});
 
 it('preserves the frozen host/start and exposes only validated queue metadata from the authenticated bridge', async () => {
   const sent: RequestInit[] = [];

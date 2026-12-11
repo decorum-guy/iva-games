@@ -21,6 +21,7 @@ test('copies a guest link in the lobby and opens it without an account on mobile
         const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
         if (path === '/room-guest/join') {
           expect(context).toBe(mobile);
+          expect(joined).toBe(false);
           expect(route.request().postDataJSON()).toEqual({ token, displayName: guest.displayName });
           joined = true;
         }
@@ -65,6 +66,14 @@ test('copies a guest link in the lobby and opens it without an account on mobile
     await expect(guestPage.getByRole('navigation', { name: 'Основное меню' })).toHaveCount(0);
     expect(await guestPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (process.env.IVA_GUEST_SCREENSHOTS) await guestPage.screenshot({ path: testInfo.outputPath('guest-lobby-mobile.png'), fullPage: true });
+
+    await guestPage.goto(copied);
+    const returnToRoom = guestPage.getByRole('link', { name: 'Вернуться в комнату', exact: true });
+    await expect(returnToRoom).toHaveAttribute('href', `/rooms/${roomId}`);
+    await expect(guestPage.getByRole('button', { name: 'Присоединиться', exact: true })).toHaveCount(0);
+    await returnToRoom.tap();
+    await expect(guestPage).toHaveURL(`/rooms/${roomId}`);
+    await expect(guestPage.locator('.seat-row').filter({ hasText: guest.displayName })).toBeVisible();
   } finally {
     await Promise.all([desktop.close(), mobile.close()]);
   }

@@ -229,10 +229,17 @@ try {
     const view=actor.snapshot.view,person=view.entities.find(entity=>entity.participantId===actor.participant.participantId),crate=view.entities.find(entity=>entity.id==='equipment-crate');
     actor.input={...emptyInput,...(person.position.x>crate.position.x+.1?{moveX:-1}:{moveZ:-1})}; await sleep(80);
   }
-  actor.input={...emptyInput}; initialUnpack.neutralRequested = actor.unpackSnapshot('repair-1'); await sleep(100);
+  const walkingSequence = actor.inputSeq;
+  actor.input={...emptyInput}; initialUnpack.neutralRequested = actor.unpackSnapshot('repair-1');
+  await waitUntil(() => {
+    const snapshot = actor.snapshot;
+    const walker = snapshot.view.entities.find(entity => entity.participantId === actor.participant.participantId);
+    return snapshot.lastConsumedInputSeq > walkingSequence && walker && Math.hypot(walker.velocity.x, walker.velocity.z) < .05;
+  }, 3500, 'The fixture controller did not stop beside the crate');
   assert.ok(actor.snapshot.view.interactions.some(option=>option.id==='unpack-repair'&&option.enabled),'Ordinary input must reach the crate');
   const person=actor.snapshot.view.entities.find(entity=>entity.participantId===actor.participant.participantId);
-  const actionId=randomUUID(),payload={type:'unpack',itemId:'repair-1',position:{x:person.position.x,y:person.position.y,z:person.position.z+1.2}};
+  // The tutorial beam occupies the south side. Use the clear ground west of the crate approach.
+  const actionId=randomUUID(),payload={type:'unpack',itemId:'repair-1',position:{x:person.position.x-1.2,y:person.position.y,z:person.position.z}};
   initialUnpack.actionId = actionId; initialUnpack.payload = structuredClone(payload); initialUnpack.before = actor.unpackSnapshot('repair-1', payload.position);
   initialUnpack.baselineEventId = Math.max(0, ...initialUnpack.before.events.map(event => event.id));
   actor.trackedUnpack = initialUnpack; actor.dropAckFor=actionId;
