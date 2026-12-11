@@ -1,10 +1,11 @@
-import { STANDARD_PLAYLIST } from "@iva-games/grand-hotel";
-import { registration } from "@iva-games/game-registry";
+import { KnockLanding, KnockSettingsFields, roomSettings as knockRoomSettings } from '@iva-games/knock-first/lobby';
+import type { KnockSettings } from '@iva-games/knock-first';
+import { isGameAvailableOnDevice, registration } from "@iva-games/game-registry";
+import { platformErrorCopy as errorCopy } from "./platformErrors";
 import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
 import { AvatarPicker } from "./AvatarPicker";
 import { DISTRICT_ISLAND_MAPS, DISTRICT_MAP_CATALOG, DISTRICT_MAPS, DISTRICT_RULES_VERSION } from "@iva-games/district";
-import { DistrictPanel } from "./District";
 import { TERRITORY_RULES, territoryMaps } from "@iva-games/district/territorial";
 import { districtNewsEffects, districtPreset, districtRoomRules, practiceLink, TerritorialLobby, TerritorialMapPicker, TerritorialNewsSettings, TerritorialRoomRules } from "./TerritorialLobby";
 import { districtBotName } from "./districtCopy";
@@ -48,12 +49,19 @@ import type {
   User,
 } from "./types";
 
+function DesktopOnly({ onBack, rooms = false }: { onBack: () => void; rooms?: boolean }) {
+  const { t } = useLanguage();
+  return <section className="desktop-only-notice"><h1>{t("Играйте на компьютере", "Play on a computer")}</h1><p>{t("Для игры нужны мышь и клавиатура.", "Use a mouse and keyboard to play.")}</p><button className="button primary" onClick={onBack}>{rooms ? t("К комнатам", "Back to rooms") : t("К играм", "Back to games")}</button></section>;
+}
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
-const HotelSettingsFields = lazy(() => import("@iva-games/grand-hotel/settings").then(module => ({ default: module.HotelSettingsFields })));
+const HotelSettingsFields = lazy(() => import("./HotelSettings"));
+const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
+
+const KnockFirst = lazy(() => import("@iva-games/knock-first/client"));
 
 const entranceAtLoad = readEntrance();
 const emptySocial: Social = {
@@ -63,228 +71,7 @@ const emptySocial: Social = {
   blocked: [],
 };
 
-const errorCopy: Record<string, [string, string]> = {
-  INVALID_DISCARD_THRESHOLD: ["Порог сброса должен быть от 1 до 29 карт.", "The discard threshold must be between 1 and 29 cards."],
-  GUEST_LINK_INVALID: ["Ссылка больше не действует. Попросите хозяина прислать новую.", "This link has expired. Ask the host for a new one."],
-  GUEST_ROOM_ONLY: ["Сначала выйдите из гостевого режима.", "Sign out as a guest to continue."],
-  HUMANS_REQUIRED: ["Пригласите второго игрока или откройте практику «Сдвига».", "Invite a second player or open Shift practice."],
-  INVALID_TEAMS: ["Проверьте команды: игроков должно быть поровну.", "Check the teams: they need equal numbers of players."],
-  INVALID_ROLES: ["Выберите одного штурмана в каждой команде.", "Choose one navigator for each team."],
-  NETWORK: [
-    "Не получилось. Попробуйте ещё раз.",
-    "Something went wrong. Please try again.",
-  ],
-  INVALID_CREDENTIALS: [
-    "Почта или пароль не подходят.",
-    "The email or password is incorrect.",
-  ],
-  INVALID_AVATAR_PHOTO: ["Не удалось сохранить фото. Выберите другое изображение.", "Could not save the photo. Choose another image."],
-  EMAIL_NOT_VERIFIED: [
-    "Сначала подтвердите почту — ссылка в письме.",
-    "Please confirm your email using the link in your inbox.",
-  ],
-  EMAIL_UNVERIFIED: [
-    "Сначала подтвердите почту — ссылка в письме.",
-    "Please confirm your email using the link in your inbox.",
-  ],
-  EMAIL_TAKEN: [
-    "Для этой почты уже есть аккаунт. Войдите или восстановите пароль.",
-    "An account already uses this email. Sign in or recover your password.",
-  ],
-  HANDLE_TAKEN: [
-    "Это имя пользователя уже занято. Выберите другое.",
-    "This username is taken. Choose another one.",
-  ],
-  RATE_LIMITED: [
-    "Слишком много попыток. Немного подождите и повторите.",
-    "Too many attempts. Wait a little and retry.",
-  ],
-  ROOM_FULL: ["В комнате нет мест.", "The room is full."],
-  STALE_REVISION: [
-    "Игра обновилась. Выберите ещё раз.",
-    "The game changed. Choose again.",
-  ],
-  REVISION_CONFLICT: [
-    "Игра обновилась. Выберите ещё раз.",
-    "The game changed. Choose again.",
-  ],
-  NOT_READY: [
-    "Для старта все участники должны подтвердить готовность.",
-    "Everyone must be ready before the game starts.",
-  ],
-  INVITATION_EXPIRED: [
-    "Приглашение истекло. Попросите отправить новое.",
-    "This invitation expired. Ask for a new one.",
-  ],
-  INVITE_EXPIRED: [
-    "Приглашение истекло. Попросите отправить новое.",
-    "This invitation expired. Ask for a new one.",
-  ],
-  TOKEN_INVALID: [
-    "Ссылка недействительна или уже использована. Запросите новое письмо.",
-    "This link is invalid or has been used. Request a new email.",
-  ],
-  INVALID_TOKEN: [
-    "Ссылка недействительна или уже использована. Запросите новое письмо.",
-    "This link is invalid or has been used. Request a new email.",
-  ],
-  TOKEN_EXPIRED: [
-    "Срок ссылки истёк. Запросите новое письмо.",
-    "This link expired. Request a new email.",
-  ],
-  FORBIDDEN: [
-    "У вашего аккаунта нет доступа к этому действию.",
-    "Your account cannot perform this action.",
-  ],
-  NOT_FOUND: [
-    "Это приглашение или комната больше недоступны.",
-    "This invitation or room is no longer available.",
-  ],
-  NOT_FRIENDS: [
-    "Приглашать можно только принятых друзей.",
-    "You can only invite accepted friends.",
-  ],
-  GAME_UNAVAILABLE: ["Игра скоро появится здесь.", "This game is coming soon."],
-  GAME_TIMEOUT: [
-    "Не получилось. Попробуйте ещё раз.",
-    "Something went wrong. Please try again.",
-  ],
-  GAME_VERSION_UNAVAILABLE: [
-    "Игра обновилась. Создайте новую комнату.",
-    "The game was updated. Create a new room.",
-  ],
-  BLOCKED: [
-    "Действие недоступно из-за блокировки.",
-    "A block prevents this action.",
-  ],
-  SESSION_REQUIRED: [
-    "Обновите страницу и войдите снова.",
-    "Refresh the page and sign in again.",
-  ],
-  UNAUTHENTICATED: [
-    "Войдите снова, чтобы продолжить.",
-    "Sign in again to continue.",
-  ],
-  CSRF_INVALID: [
-    "Обновите страницу и попробуйте ещё раз.",
-    "Reload the page and try again.",
-  ],
-  INVALID_EMAIL: [
-    "Проверьте адрес электронной почты.",
-    "Check the email address.",
-  ],
-  INVALID_PASSWORD: [
-    "Пароль должен содержать от 15 до 128 символов.",
-    "The password must contain 15–128 characters.",
-  ],
-  INVALID_HANDLE: [
-    "Имя пользователя: 3–24 латинские буквы, цифры или _.",
-    "Use 3–24 letters, numbers or _ for your username.",
-  ],
-  SIGNUP_UNAVAILABLE: [
-    "Этот адрес или имя пользователя уже заняты. Выберите другое имя или войдите.",
-    "This email or username is taken. Choose another name or sign in.",
-  ],
-  TELEGRAM_AUTH_PENDING: ["Откройте бота и нажмите «Старт».", "Open the bot and press Start."],
-  TELEGRAM_AUTH_INVALID: ["Проверьте код.", "Check the code."],
-  TELEGRAM_AUTH_EXPIRED: ["Запросите новый код.", "Request another code."],
-  TELEGRAM_RETURN_EXPIRED: ["Ссылка истекла или уже использована. Запросите новую через /start в боте.", "This link expired or was already used. Send /start to the bot for another one."],
-  AUTH_ALREADY_SIGNED_IN: ["Вы уже вошли.", "You are already signed in."],
-  AUTH_BUSY: [
-    "Не получилось войти. Попробуйте ещё раз.",
-    "Could not sign in. Try again.",
-  ],
-  MAIL_UNAVAILABLE: [
-    "Не удалось отправить письмо. Попробуйте ещё раз.",
-    "Could not send the email. Try again.",
-  ],
-  ACTION_UNAVAILABLE: [
-    "Это действие сейчас недоступно.",
-    "This action is currently unavailable.",
-  ],
-  REQUEST_COOLDOWN: [
-    "Повторную заявку можно отправить через сутки.",
-    "You can send another request after 24 hours.",
-  ],
-  REQUEST_CLOSED: [
-    "Эта заявка уже обработана.",
-    "This request has already been handled.",
-  ],
-  ROOM_NOT_OPEN: [
-    "Комнату уже нельзя изменить.",
-    "This room can no longer be changed.",
-  ],
-  ROOM_LIMIT: [
-    "Сначала закройте одну из ваших активных комнат.",
-    "Close one of your active rooms first.",
-  ],
-  MATCH_ALREADY_STARTED: [
-    "Партия уже началась.",
-    "The game has already started.",
-  ],
-  BOTS_UNSUPPORTED: [
-    "В этой игре пока нет ботов.",
-    "This game has no bots yet.",
-  ],
-  FRIENDS_REQUIRED: [
-    "Приглашать можно только принятых друзей.",
-    "You can only invite accepted friends.",
-  ],
-  ALREADY_JOINED: [
-    "Друг уже находится в этой комнате.",
-    "Your friend is already in this room.",
-  ],
-  INVITATION_CLOSED: [
-    "Это приглашение больше не действует. Попросите новое.",
-    "This invitation is no longer valid. Ask for a new one.",
-  ],
-  RESERVATION_REQUIRED: [
-    "Примите новое приглашение.",
-    "Accept a new invitation.",
-  ],
-  PLAYER_COUNT: [
-    "Для старта нужно больше участников.",
-    "More players are needed to start.",
-  ],
-  PLAYERS_NOT_READY: [
-    "Все участники должны подтвердить готовность.",
-    "Everyone must confirm readiness.",
-  ],
-  RESERVATIONS_PENDING: [
-    "Ждём приглашённых друзей.",
-    "Waiting for invited friends.",
-  ],
-  MATCH_NOT_STARTED: [
-    "Партия ещё не началась.",
-    "The game has not started yet.",
-  ],
-  ALREADY_SUBMITTED: [
-    "Вы уже выбрали число.",
-    "You have already picked a number.",
-  ],
-  MATCH_FINISHED: ["Партия уже завершена.", "The game has finished."],
-  STALE_PHASE: ["Этап уже сменился. Выберите действие снова.", "The phase has changed. Choose another action."],
-  INSUFFICIENT_RESOURCES: ["Не хватает свободных ресурсов.", "Not enough available resources."],
-  ASSET_UNAVAILABLE: ["Это имущество уже обещано в другом предложении.", "This property is held for another offer."],
-  EMPTY_LOT_LIMIT: ["Можно владеть только одним пустым участком.", "You can own only one empty lot."],
-  INVALID_BID: ["Проверьте участок и сумму ставки.", "Check the lot and bid amount."],
-  INVALID_TRADE: ["Обе стороны должны что-то отдать. Проверьте условия.", "Both sides must give something. Check the terms."],
-  INVALID_PARK: ["На парк нужно ровно 4 монеты, 1 материал и 1 бригада.", "A park needs exactly 4 coins, 1 material and 1 crew."],
-  OFFER_CHANGED: ["Предложение уже изменилось или закрылось.", "This offer has changed or closed."],
-  OFFER_LIMIT: ["У вас уже три открытых предложения. Закройте одно.", "You already have three open offers. Close one first."],
-  PARK_UNAVAILABLE: ["На этом месте парк уже построен.", "A park has already been built here."],
-  NOT_YOUR_TURN: ["Сейчас ход другого игрока.", "It is another player's turn."],
-  WRONG_PHASE: ["Сейчас это действие недоступно.", "This action is not available in this phase."],
-  INVALID_LOT: ["Выберите подходящий участок.", "Choose a suitable lot."],
-  PLAYER_LEFT: ["Этот игрок вышел из партии.", "This player has left the game."],
-  INVALID_MAP: ["Выберите другую карту.", "Choose another map."],
-  INVALID_SETTINGS: ["Проверьте настройки комнаты.", "Check the room settings."],
-  INVALID_INPUT: ["Проверьте заполненные поля.", "Check the form fields."],
-  INTERNAL_ERROR: [
-    "Не получилось. Попробуйте ещё раз.",
-    "Something went wrong. Please try again.",
-  ],
-};
+
 
 export default function App() {
   const [lang, setLang] = useState<Language>(() =>
@@ -458,8 +245,11 @@ export default function App() {
 
   useEffect(() => {
     let live = true;
-    const update = () => {
-      if (busyRef.current) return;
+    const update = (initial = false) => {
+      // A slow refresh must be allowed to finish. Starting another background
+      // request would invalidate its result every four seconds. A new route or
+      // language still starts immediately and supersedes the previous request.
+      if (busyRef.current || (!initial && refreshPending.current)) return;
       void refresh().catch((error) => {
         if (!live) return;
         setOffline(true);
@@ -477,7 +267,7 @@ export default function App() {
           });
       });
     };
-    update();
+    update(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") update();
     }, 4000);
@@ -539,6 +329,7 @@ export default function App() {
   const territorialMatch = islandMatch && selectedRoom?.rulesVersion === TERRITORY_RULES;
   const title = {
     home: "Iva Games",
+    "knock-first": t("Сначала постучи", "Knock First"),
     chess: t("Шахматы", "Chess"),
     games: t("Другие игры", "Other games"),
     login: t("Войти", "Sign in"),
@@ -642,7 +433,7 @@ export default function App() {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" ? "signed-in" : ""}`}>
+      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
           <div className="language-switch" aria-label={t("Язык", "Language")}>
             <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>
@@ -653,7 +444,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {!user && !entrance && !cataloguePage && route.page !== "join" && (
+        {!user && !entrance && !cataloguePage && route.page !== "join" && route.page !== "knock-first" && (
           <nav
             className="guest-games"
             aria-label={t("Разделы игр", "Game collections")}
@@ -666,7 +457,7 @@ export default function App() {
             </PortalLink>
           </nav>
         )}
-        {user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && (
+        {user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" && (
           <a
             className="mobile-account"
             href="#/profile"
@@ -716,6 +507,15 @@ export default function App() {
               {t("Повторить", "Retry")}
             </button>
           </div>
+        ) : route.page === "knock-first" && !entrance ? (
+          !isGameAvailableOnDevice("knock-first", navigator) ? <DesktopOnly onBack={() => go("games")} /> : <Suspense fallback={<div className="loading-page"><span className="spinner" /></div>}><KnockLanding language={lang} signedIn={!!user} onExit={() => go("games")} onCreate={(settings, capacity) => {
+            if (!user || !verified) { sessionStorage.setItem("iva.knock.return", "1"); go(user ? "profile" : "login"); return; }
+            void perform(async () => {
+              const data = await request<{ room: Room }>("/rooms", { gameId: "knock-first", capacity, title: settings.tutorial ? t("Учебная смена", "Training shift") : t("Архивная смена", "Archive shift"), settings });
+              if (settings.practice) await request(`/rooms/${data.room.roomId}/bots`, { difficulty: "normal", expectedRevision: data.room.revision });
+              await refresh(); go("rooms", data.room.roomId);
+            });
+          }} /></Suspense>
         ) : route.page === "join" ? (
           <GuestJoin key={route.guestToken} token={route.guestToken ?? ""} user={user} busy={busy} perform={perform} refresh={refresh} />
         ) : cataloguePage ? (
@@ -756,7 +556,8 @@ export default function App() {
             perform={perform}
             onAuthenticated={async () => {
               await refresh();
-              if (readRoute().page === "login" && !entrance) go("home", undefined, true);
+              if (sessionStorage.getItem("iva.knock.return")) { sessionStorage.removeItem("iva.knock.return"); history.replaceState(null, "", "/games/knock-first"); window.dispatchEvent(new PopStateEvent("popstate")); }
+              else if (readRoute().page === "login" && !entrance) go("home", undefined, true);
             }}
             auth={session?.auth}
             entrance={user && entrance?.kind === "telegram" ? null : entrance}
@@ -1452,24 +1253,28 @@ function CreateRoom({
   const game = games.find((item) => item.gameId === gameId);
   const [capacity, setCapacity] = useState(Math.min(game?.maxPlayers || 4, 4));
   const [title, setTitle] = useState("");
-  const [hotelSettings, setHotelSettings] = useState<HotelSettings>({mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings>();
   const [districtMap, setDistrictMap] = useState<DistrictMap>(DISTRICT_ISLAND_MAPS[0]);
   const [territorialMap, setTerritorialMap] = useState(territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(undefined));
+  const [knockSettings, setKnockSettings] = useState<KnockSettings>(knockRoomSettings({}));
   const [newsEffects, setNewsEffects] = useState(districtNewsEffects(undefined));
   const [roomRules, setRoomRules] = useState(() => districtRoomRules());
   const [shiftArena, setShiftArena] = useState("foundry");
   const [shiftRotate, setShiftRotate] = useState(true);
   const territorial = game?.rulesVersion === TERRITORY_RULES;
+  const deviceBlocked = !!game && !isGameAvailableOnDevice(game.gameId, navigator);
   return (
     <Modal title={t("Новая комната", "New room")} onClose={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (deviceBlocked) return;
           void create({
             gameId,
             capacity,
             title: title.trim() || t("Играем вместе", "Playing together"),
+            ...(gameId === "knock-first" ? { settings: { ...knockSettings } } : {}),
             ...(gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}),
             ...(gameId === "district" ? {
               settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset, newsEffects, ...roomRules } :
@@ -1525,6 +1330,8 @@ function CreateRoom({
             ))}
           </select>
         </label>
+        {deviceBlocked && <p role="status">{t("Играйте на компьютере. Нужны мышь и клавиатура.", "Play on a computer with a mouse and keyboard.")}</p>}
+        {gameId === "knock-first" && !deviceBlocked && <div className="kf kf-create-settings"><KnockSettingsFields value={knockSettings} onChange={setKnockSettings} language={lang} /></div>}
         {gameId === "grand-hotel" && <Suspense fallback={<span className="spinner" />}><HotelSettingsFields value={hotelSettings} onChange={setHotelSettings} locale={lang}/></Suspense>}
         {gameId === "district" && (territorial
           ? <><TerritorialMapPicker map={territorialMap} setMap={setTerritorialMap} />
@@ -1546,7 +1353,7 @@ function CreateRoom({
         </p>
         <button
           className="button primary wide"
-          disabled={busy || !game || (gameId === "grand-hotel" && !hotelSettings.playlist.length)}
+          disabled={busy || !game || deviceBlocked || (gameId === "grand-hotel" && hotelSettings?.playlist.length === 0)}
           type="submit"
         >
           {t("Создать комнату", "Create room")}
@@ -1604,6 +1411,19 @@ function RoomDetail({
       invite.roomId === room.roomId &&
       ["pending", "accepted"].includes(invite.status) &&
       !joinedInvitation(invite),
+  );
+  if (!isGameAvailableOnDevice(room.gameId, navigator)) return <DesktopOnly rooms onBack={() => go("rooms")} />;
+  if (room.gameId === "knock-first") return (
+    <Suspense fallback={<span className="spinner" />}>
+      <KnockFirst room={room} userId={user.playerId} friends={friends} language={lang} request={request}
+        refresh={refresh} onExit={() => go("rooms")} onChooseMission={() => go("knock-first")}
+        renderGuestLink={language => (
+          <LanguageContext.Provider value={{ lang: language, t: (ru, en) => language === "ru" ? ru : en }}>
+            <GuestRoomLink key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} className="kf-button" />
+          </LanguageContext.Provider>
+        )}
+      />
+    </Suspense>
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
@@ -1906,7 +1726,7 @@ function RoomDetail({
         </aside>
       </div>
       {["playing", "finished"].includes(room.state) && room.matchId && (
-        room.gameId === "district" ? <DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
+        room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
       )}{" "}
       {host && lobby && roomInvites.length > 0 && (
         <section className="list-section room-invite-list">
@@ -2040,7 +1860,7 @@ function RoomSettings({
   const { t, lang } = useLanguage();
   const [title, setTitle] = useState(room.title);
   const [capacity, setCapacity] = useState(room.capacity);
-  const [hotelSettings, setHotelSettings] = useState<HotelSettings>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : {mode:"standard",playlist:structuredClone(STANDARD_PLAYLIST),shuffle:false});
+  const [hotelSettings, setHotelSettings] = useState<HotelSettings | undefined>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : undefined);
   const territorial = room.rulesVersion === TERRITORY_RULES;
   const [territorialMap, setTerritorialMap] = useState(territoryMaps.find(item => item.id === room.settings.mapId && (room.settings.mapVersion === undefined || item.version === room.settings.mapVersion)) ?? territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(room.settings.newsPreset));

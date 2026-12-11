@@ -21,6 +21,7 @@
     "./testing/screenshot-pixels": "./testing/screenshotPixels.ts"
   },
   "dependencies": {
+    "@iva-games/chess-guide": "1.0.0",
     "@chess-2/engine-sdk": "1.0.0",
     "@react-three/fiber": "^9.8.2",
     "react": "^19.3.1",

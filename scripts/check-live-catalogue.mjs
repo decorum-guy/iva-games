@@ -1,40 +1,31 @@
-/** Verify the public game's effective profile against this release's rules. */
+/** Verify every shipped registration against the effective HTTP catalogue. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TERRITORY_CONTENT, TERRITORY_RULES } from '../games/district/src/territorial/types.ts';
+import { gameRegistry } from '../packages/game-registry/src/index.ts';
 
-export const expectedDistrictProfile = Object.freeze({
-  rulesVersion: TERRITORY_RULES,
-  contentVersion: TERRITORY_CONTENT,
-});
+export const expectedCatalogue = Object.freeze(gameRegistry.games.map(game => Object.freeze({
+  gameId: game.gameId,
+  collectionId: game.collectionId,
+  minPlayers: game.minPlayers,
+  maxPlayers: game.maxPlayers,
+  supportsBots: game.platform?.supportsBots ?? false,
+  status: game.roomStatus === 'runtime' ? 'available' : game.roomStatus,
+  rulesVersion: game.platform?.rulesVersion ?? 'pending',
+  contentVersion: game.platform?.contentVersion ?? 'pending',
+})));
 
-// Read the literal release identifiers without importing the game's runtime or
-// its non-erasable TypeScript error classes into this dependency-free CLI.
-const benchTypes = readFileSync(new URL('../games/test-bench/src/types.ts', import.meta.url), 'utf8');
-function benchVersion(name) {
-  const value = benchTypes.match(new RegExp(`export const ${name} = ['"]([^'"]+)['"];`))?.[1];
-  assert.ok(value?.startsWith('test-bench'), `Missing Test Bench release identifier: ${name}`);
-  return value;
+function profile(gameId) {
+  const game = expectedCatalogue.find(game => game.gameId === gameId);
+  assert.ok(game?.status === 'available', `Missing registered release: ${gameId}`);
+  return Object.freeze({ rulesVersion: game.rulesVersion, contentVersion: game.contentVersion });
 }
-export const expectedTestBenchProfile = Object.freeze({
-  rulesVersion: benchVersion('RULES_VERSION'),
-  contentVersion: benchVersion('CONTENT_VERSION'),
-});
 
-const registry = JSON.parse(readFileSync(new URL('../packages/game-registry/games.json', import.meta.url), 'utf8'));
-const shiftRegistration = registry.games.find(game => game.gameId === 'shift' && game.roomStatus === 'runtime');
-function shiftVersion(name) {
-  const source = readFileSync(new URL('../games/shift/src/core/types.ts', import.meta.url), 'utf8');
-  const value = source.match(new RegExp(`export const ${name} = ['"]([^'"]+)['"];`))?.[1];
-  assert.ok(value?.startsWith('shift'), `Missing Shift release identifier: ${name}`);
-  return value;
-}
-export const expectedShiftProfile = shiftRegistration ? Object.freeze({
-  rulesVersion: shiftVersion('RULES_VERSION'),
-  contentVersion: shiftVersion('CONTENT_VERSION'),
-}) : null;
+// Existing smoke/acceptance consumers retain their public named imports.
+export const expectedDistrictProfile = profile('district');
+export const expectedTestBenchProfile = profile('test-bench');
+export const expectedShiftProfile = profile('shift');
+export const expectedKnockProfile = profile('knock-first');
 
 export async function checkLiveCatalogue(origin) {
   const base = new URL(origin);
@@ -48,37 +39,17 @@ export async function checkLiveCatalogue(origin) {
   assert.match(response.headers.get('content-type') ?? '', /application\/json/);
   const { games } = await response.json();
   assert.ok(Array.isArray(games), 'The public catalogue must list games');
-  const district = games.find(game => game.gameId === 'district');
-  assert.ok(district, 'District must be registered');
-  assert.equal(district.status, 'available', 'District must be available');
-  assert.equal(district.supportsBots, true, 'District must support bots');
-  assert.deepEqual({ rulesVersion: district.rulesVersion, contentVersion: district.contentVersion },
-    expectedDistrictProfile, 'The public District profile must match the delivered release');
-  const bench = games.find(game => game.gameId === 'test-bench');
-  assert.ok(bench, 'Test Bench must be registered');
-  assert.equal(bench.status, 'available', 'Test Bench must be available');
-  assert.equal(bench.collectionId, 'other');
-  assert.equal(bench.supportsBots, true, 'Test Bench must support explicit bot seats');
-  assert.equal(bench.minPlayers, 2);
-  assert.equal(bench.maxPlayers, 6);
-  assert.deepEqual({ rulesVersion: bench.rulesVersion, contentVersion: bench.contentVersion },
-    expectedTestBenchProfile, 'The public Test Bench profile must match the delivered release');
-  if (expectedShiftProfile) {
-    const shift = games.find(game => game.gameId === 'shift');
-    assert.ok(shift, 'Shift must be registered');
-    assert.equal(shift.status, 'available', 'Shift must be available');
-    assert.equal(shift.collectionId, shiftRegistration.collectionId);
-    assert.equal(shift.supportsBots, true, 'Shift must support explicit bot seats');
-    assert.equal(shift.minPlayers, shiftRegistration.minPlayers);
-    assert.equal(shift.maxPlayers, shiftRegistration.maxPlayers);
-    assert.deepEqual({ rulesVersion: shift.rulesVersion, contentVersion: shift.contentVersion },
-      expectedShiftProfile, 'The public Shift profile must match the delivered release');
+  assert.ok(games.every(game => game && typeof game === 'object' && typeof game.gameId === 'string'), 'Invalid catalogue entry');
+  assert.equal(new Set(games.map(game => game.gameId)).size, games.length, 'Duplicate catalogue entries');
+  for (const expected of expectedCatalogue) {
+    const actual = games.find(game => game.gameId === expected.gameId);
+    assert.ok(actual, `${expected.gameId} must be registered`);
+    for (const field of ['status', 'collectionId', 'minPlayers', 'maxPlayers', 'supportsBots', 'rulesVersion', 'contentVersion']) {
+      assert.equal(actual[field], expected[field], `${expected.gameId}.${field} must match the delivered registry`);
+    }
   }
-  return { origin: base.origin, games: [
-    { gameId: 'district', ...expectedDistrictProfile },
-    { gameId: 'test-bench', ...expectedTestBenchProfile },
-    ...(expectedShiftProfile ? [{ gameId: 'shift', ...expectedShiftProfile }] : []),
-  ] };
+  assert.equal(games.length, expectedCatalogue.length, 'The delivered catalogue must not contain unregistered games');
+  return { origin: base.origin, games: expectedCatalogue.map(({ gameId, rulesVersion, contentVersion }) => ({ gameId, rulesVersion, contentVersion })) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

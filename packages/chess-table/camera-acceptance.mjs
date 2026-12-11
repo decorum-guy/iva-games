@@ -25,10 +25,20 @@ export async function enterBoard(ui, game) {
   await ui.evaluate(installCameraProbe, true)
   if (game === 'remorse') {
     for (const id of ['mode-friend', 'mode-hotseat', 'setup-start']) await ui.click('[data-testid="' + id + '"]')
+    // The preview already draws on this canvas while the new match opens in IndexedDB.
+    await until(() => ui.evaluate(() => Boolean(document.querySelector('.playfield[data-view="game"]'))
+      && document.documentElement.classList.contains('in-match')
+      && Boolean(document.querySelector('.playfield[data-view="game"] .remorse-scene[data-scene-ready="true"]'))
+      && !document.querySelector('dialog[open]')), 'Remorse match to open')
+    await ui.evaluate(async () => { await document.fonts.ready; return true })
   } else if (game === 'wildcard') {
     for (const label of ['С другом', 'На одном устройстве', 'Показать мою руку']) await ui.button('^' + label + '$')
   } else if (game === 'colossus') await ui.click('[data-testid="start-game"]')
-  else await ui.button(game === 'overdrive' ? '^Начать партию$' : '^Обучение')
+  else if (game === 'overdrive') await ui.button('^Начать партию$')
+  else {
+    await ui.button('^Обучение')
+    await ui.click('[data-testid="tutorial-start"]')
+  }
   await until(
     () =>
       ui.evaluate(
@@ -74,7 +84,7 @@ export async function enterBoard(ui, game) {
 
 const readFrames = (ui) =>
   ui.evaluate(() =>
-    window.chessProbe.history.map(({ yaw, pitch, rawYaw, margin, time, cellScale }) => ({ yaw, pitch, rawYaw, margin, time, cellScale })),
+    window.chessProbe.history.map(({ yaw, pitch, rawYaw, margin, time, cellScale, canvas, buffer, devicePixelRatio }) => ({ yaw, pitch, rawYaw, margin, time, cellScale, canvas, buffer, devicePixelRatio })),
   )
 async function settle(ui, yaw, pitch) {
   try {
@@ -103,7 +113,8 @@ const minimumSteps = (from, to, rows, axis) =>
       .map((r) => r[axis].toFixed(2)),
   ).size
 async function change(ui, before, after, reduced = false) {
-  const initialScale = await ui.evaluate(() => window.chessProbe.history.at(-1).cellScale)
+  const beforeDraw = await ui.evaluate(() => window.chessProbe.history.at(-1))
+  const initialScale = beforeDraw.cellScale
   await ui.evaluate(() => window.chessProbe.reset())
   const horizontal = before.side !== after.side
   await ui.select(horizontal ? sideSelector : heightSelector, horizontal ? after.side : after.height)
@@ -112,7 +123,7 @@ async function change(ui, before, after, reduced = false) {
     // Includes intermediate GPU frames. A subpixel tolerance allows tiny
     // perspective-centre drift while an off-centre target moves on its orbit.
     assert(rows.every(r => Math.abs(r.cellScale - initialScale) < .5),
-      'Changing height zoomed the board: ' + JSON.stringify(rows.map(r => [r.pitch, r.cellScale])))
+      'Changing height zoomed the board: ' + JSON.stringify({before:beforeDraw,samples:rows.slice(0,6),last:rows.at(-1)}))
   }
   const axis = horizontal ? 'yaw' : 'pitch',
     fixed = horizontal ? 'pitch' : 'yaw'
@@ -193,6 +204,20 @@ export async function runCameraMatrix(ui, game) {
   // Wait for the opening GPU frame and the model loader before sending a choice.
   await settle(ui, 8, heights.medium)
   if (ui.keyboard) await ui.keyboard(sideSelector, heightSelector)
+  if (game === 'remorse') {
+    // The preview and match reuse a canvas but size it through separate grids.
+    // Wait for a rendered projection at the live canvas geometry.
+    await until(() => ui.evaluate(() => {
+      const probe = window.chessProbe
+      const frame = probe.history.at(-1), rect = probe.canvas.getBoundingClientRect()
+      if (!frame) return false
+      const drawn = frame.canvas
+      return Math.abs(drawn[2] - drawn[0] - rect.width) < 0.5
+        && Math.abs(drawn[3] - drawn[1] - rect.height) < 0.5
+        && Math.abs(frame.projectionAspect - rect.width / rect.height) < 0.01
+        && Math.abs(frame.buffer[0] / frame.buffer[1] - rect.width / rect.height) < 0.01
+    }), 'Remorse match framebuffer after resize')
+  }
   const sequence = []
   let previous = { side: 'right', height: 'medium' }
   // Each selection changes exactly one axis. Cover the full 3 by 3 grid and

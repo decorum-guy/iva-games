@@ -1,3 +1,4 @@
+import { TutorialEntry, type TutorialGame } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { opposite } from '@chess-2/engine-sdk/geometry'
@@ -154,7 +155,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       {t('Назад', 'Back')}
     </button>
   )
-  function entry(heading: string, description: string, help: ReactNode, startLesson: () => void): ReactNode {
+  function entry(game: TutorialGame, heading: string, description: string, help: ReactNode, startLesson: () => void): ReactNode {
     if (overwrite)
       return (
         <>
@@ -183,16 +184,14 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
               <TableIcon name="start" />
               {t('Новая партия', 'New game')}
             </button>
-            <button
-              onClick={() => {
-                unlockSound(pref.sound)
-                startLesson()
-                go('lesson')
-              }}
-            >
+            <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={() => {
+              unlockSound(pref.sound)
+              startLesson()
+              go('lesson')
+            }}>
               <TableIcon name="lesson" />
               {t('Обучение', 'Tutorial')}
-            </button>
+            </TutorialEntry>
             <button onClick={() => go('friend')}>
               <TableIcon name="friend" />
               {t('С другом', 'With a friend')}

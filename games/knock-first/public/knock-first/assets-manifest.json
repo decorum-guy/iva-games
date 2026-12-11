@@ -1,0 +1,4065 @@
+{
+  "version": "knock-first-assets@1",
+  "units": "metres",
+  "upAxis": "+Y",
+  "forwardAxis": "-Z",
+  "assetCount": 142,
+  "totalBytes": 19224792,
+  "files": [
+    {
+      "id": "audio.ambience-archive",
+      "file": "public/knock-first/audio/ambience-archive.wav",
+      "url": "/knock-first/audio/ambience-archive.wav",
+      "bytes": 587296,
+      "sha256": "59c0fac2064d693f7e7871faf942e64e0bf9a49c591aef1e657c139437a743c2",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Distant ventilation and water in the archive. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 12.234417,
+      "samplePeakDbfs": -14.086,
+      "rmsDbfs": -26.572,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_loop_machine_04.ogg",
+        "assets-src/vendor/audio/industrial/sfx100v2_loop_water_01.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_04.ogg",
+          "sha256": "a704a39b52999a767e88416fd26cb6d43124b965d4fffd3c37272447bc6382c7",
+          "bytes": 66131,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_loop_water_01.ogg",
+          "sha256": "955a367cf87f150f7868e2ecf5745ef13cec2c78a29304eda27e74f1fea06c57",
+          "bytes": 72644,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ambience-pump",
+      "file": "public/knock-first/audio/ambience-pump.wav",
+      "url": "/knock-first/audio/ambience-pump.wav",
+      "bytes": 407258,
+      "sha256": "3a9c5f1071a613d478a278d80e1cdf723b8584bf5a3f8686992bd4d76161f3c7",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Pump machinery and water bed. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 8.483625,
+      "samplePeakDbfs": -14.464,
+      "rmsDbfs": -26.248,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_loop_machine_01.ogg",
+        "assets-src/vendor/audio/industrial/sfx100v2_loop_water_02.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_01.ogg",
+          "sha256": "18aa96bda8feb81ffa4158545749a4fddbd419124025832d0014bb0ddfaecc8a",
+          "bytes": 83979,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_loop_water_02.ogg",
+          "sha256": "32bc3462ebd2376d9b84e8f602969f8c2a475f589adee9804207e19116cda768",
+          "bytes": 104892,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ambience-relay",
+      "file": "public/knock-first/audio/ambience-relay.wav",
+      "url": "/knock-first/audio/ambience-relay.wav",
+      "bytes": 415336,
+      "sha256": "da58231b8103d4c82edd2627f9dd13fb035f3375fe46143558c772e61d08014b",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Relay ventilation and machine hum. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 8.651917,
+      "samplePeakDbfs": -14.08,
+      "rmsDbfs": -26.096,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_loop_machine_04.ogg",
+        "assets-src/vendor/audio/industrial/sfx100v2_air_01.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_loop_machine_04.ogg",
+          "sha256": "a704a39b52999a767e88416fd26cb6d43124b965d4fffd3c37272447bc6382c7",
+          "bytes": 66131,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_air_01.ogg",
+          "sha256": "bb292a9fc082557e65199d01abe124459d910519b39c913ecb6c6f2207576d6f",
+          "bytes": 35391,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.call",
+      "file": "public/knock-first/audio/call.wav",
+      "url": "/knock-first/audio/call.wav",
+      "bytes": 36878,
+      "sha256": "02b88cc6debbdc1d9e7cb716bc6d546337a50e34d75e76a0add8ee00d94b97ff",
+      "author": "mujtaba-io; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Human attention call: Hey; no unrelated English sentence. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.767375,
+      "samplePeakDbfs": -9.934,
+      "rmsDbfs": -25.361,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/voice/hey_aggressive_mujtaba.wav"
+      ],
+      "upstreamSources": [
+        {
+          "file": "voice/hey_aggressive_mujtaba.wav",
+          "sha256": "e4b10551b3658c34cd817ae1840bfd2e5b728388d2706d06b35d3c2a0b3c6e22",
+          "bytes": 74054,
+          "license": "CC0-1.0",
+          "author": "mujtaba-io",
+          "url": "https://opengameart.org/content/aggressive-npc-sounds-hey-i-will-kill-you",
+          "downloadUrl": "https://opengameart.org/sites/default/files/hey_aggressive_mujtaba.wav"
+        }
+      ]
+    },
+    {
+      "id": "audio.carry",
+      "file": "public/knock-first/audio/carry.wav",
+      "url": "/knock-first/audio/carry.wav",
+      "bytes": 24044,
+      "sha256": "e1acdf1eb155ed2b7f7d0b0c4323c8422e40fd5972c89e5685a4bfdb2a20fa7d",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Quiet clothing and grip hardware under load. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.5,
+      "samplePeakDbfs": -8.873,
+      "rmsDbfs": -32.146,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/clothBelt.ogg",
+        "assets-src/vendor/audio/rpg/metalLatch.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/clothBelt.ogg",
+          "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253",
+          "bytes": 21491,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.chase-end",
+      "file": "public/knock-first/audio/chase-end.wav",
+      "url": "/knock-first/audio/chase-end.wav",
+      "bytes": 30512,
+      "sha256": "022feead2b880b0000b943aff22ba38eb987793a9721c658d5f2dc54f1b02f14",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Low fabric movement after the running cue. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.63475,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.201,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/cloth1.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/cloth1.ogg",
+          "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d",
+          "bytes": 16508,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.chase",
+      "file": "public/knock-first/audio/chase.wav",
+      "url": "/knock-first/audio/chase.wav",
+      "bytes": 41400,
+      "sha256": "45595c907bc40d350e1fecd1269cf97d393844ada0ed825ef76330a0e2ba4eea",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Short burst of heavy pursuing steps. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.861583,
+      "samplePeakDbfs": -10.683,
+      "rmsDbfs": -34.998,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_000.ogg",
+        "assets-src/vendor/audio/impact/footstep_concrete_001.ogg",
+        "assets-src/vendor/audio/impact/footstep_concrete_002.ogg",
+        "assets-src/vendor/audio/impact/footstep_concrete_003.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.click",
+      "file": "public/knock-first/audio/click.wav",
+      "url": "/knock-first/audio/click.wav",
+      "bytes": 10604,
+      "sha256": "9981be5f4fea1c6670e0374c27f1679bdea15f5a34b0196d320972214eea85b2",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Small pocket mechanism. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.22,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -35.066,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalClick.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.credits",
+      "file": "public/knock-first/audio/credits.json",
+      "url": "/knock-first/audio/credits.json",
+      "bytes": 1056,
+      "sha256": "f806bbb2bbad73c4571c860838342f8b0efe0e3b11ed72536f1cdf70dba77585",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Iva Games metadata for the selected CC0 sound bank; records actual source works and modifications."
+    },
+    {
+      "id": "audio.door-push",
+      "file": "public/knock-first/audio/door-push.wav",
+      "url": "/knock-first/audio/door-push.wav",
+      "bytes": 62444,
+      "sha256": "65ce78fb03f04663a2567c290804a14147c5898d9a396f6b17a484ef0931737b",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Forced heavy door and rattling plate. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.3,
+      "samplePeakDbfs": -8.875,
+      "rmsDbfs": -23.358,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_misc_22.ogg",
+        "assets-src/vendor/audio/industrial/sfx100v2_metal_hit_02.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "industrial/sfx100v2_metal_hit_02.ogg",
+          "sha256": "5ea1f077585fb655220a19bcd5cfaf44d60151652339cdcecc86b1fc3b4fe94d",
+          "bytes": 7136,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.door",
+      "file": "public/knock-first/audio/door.wav",
+      "url": "/knock-first/audio/door.wav",
+      "bytes": 52844,
+      "sha256": "80f007672aafe7f15f4c8d1f9c1b81f8a57ca36b1775ba0c587fefa70a603719",
+      "author": "Kenney; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Door mechanism and latch. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.1,
+      "samplePeakDbfs": -8.879,
+      "rmsDbfs": -23.036,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_misc_22.ogg",
+        "assets-src/vendor/audio/rpg/metalLatch.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.drag",
+      "file": "public/knock-first/audio/drag.wav",
+      "url": "/knock-first/audio/drag.wav",
+      "bytes": 21064,
+      "sha256": "67ea512cad9ae75d2a48c473f9990e2d6d96d9b99e2906dce86de2fa74ac85c6",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Battery body scraping the floor. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.437917,
+      "samplePeakDbfs": -9.455,
+      "rmsDbfs": -26.236,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_misc_24.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_misc_24.ogg",
+          "sha256": "03c688e64ea8af452773b35c5591c9dbb18deec1cc0d63ec19bd7eb0fb77170b",
+          "bytes": 10758,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.drop",
+      "file": "public/knock-first/audio/drop.wav",
+      "url": "/knock-first/audio/drop.wav",
+      "bytes": 33880,
+      "sha256": "5353672d68703051e0a77be3b3a08765685f11b1fb9e5070f45fbaffa51094bd",
+      "author": "Kenney; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Heavy battery landing and metal rattle. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.704917,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -27.016,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_metal_01.ogg",
+        "assets-src/vendor/audio/impact/footstep_concrete_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_metal_01.ogg",
+          "sha256": "c2e97c7a8e7bca13eb3f711d8a9f58aa7f982c69af43af4ce4a151246a42ebee",
+          "bytes": 12444,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-concrete-1",
+      "file": "public/knock-first/audio/foot-concrete-1.wav",
+      "url": "/knock-first/audio/foot-concrete-1.wav",
+      "bytes": 4990,
+      "sha256": "b26e3c4bf746236f175875a470dd419ece51da2d6f956767cdc9c0540e9be6f2",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Dry boot contact on concrete. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.103042,
+      "samplePeakDbfs": -8.548,
+      "rmsDbfs": -23.717,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_000.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-concrete-2",
+      "file": "public/knock-first/audio/foot-concrete-2.wav",
+      "url": "/knock-first/audio/foot-concrete-2.wav",
+      "bytes": 5072,
+      "sha256": "8f08cb850797a8925aa16b47259ba9e7f5226b8a8ce9f2b4ece4a35c5241197d",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Dry boot contact on concrete. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.10475,
+      "samplePeakDbfs": -8.939,
+      "rmsDbfs": -24.268,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-concrete-3",
+      "file": "public/knock-first/audio/foot-concrete-3.wav",
+      "url": "/knock-first/audio/foot-concrete-3.wav",
+      "bytes": 5318,
+      "sha256": "3ddd637e8f17bd67d6caba5bf2cb77ee853a077e0da6bd9f13bc3889053d82d5",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Dry boot contact on concrete. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.109875,
+      "samplePeakDbfs": -9.386,
+      "rmsDbfs": -25.474,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-concrete-4",
+      "file": "public/knock-first/audio/foot-concrete-4.wav",
+      "url": "/knock-first/audio/foot-concrete-4.wav",
+      "bytes": 5208,
+      "sha256": "09e6089f4fac1560fe48d84fc462eccee22c60963a73f433a92a8f678057848f",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Dry boot contact on concrete. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.107583,
+      "samplePeakDbfs": -9.803,
+      "rmsDbfs": -26.011,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_003.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-metal-1",
+      "file": "public/knock-first/audio/foot-metal-1.wav",
+      "url": "/knock-first/audio/foot-metal-1.wav",
+      "bytes": 26444,
+      "sha256": "23540756dc6c2f6bf3373e88bf6af3d6f303cc3924d175ee710d88ed1838367f",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Boot contact with a light steel floor resonance. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.55,
+      "samplePeakDbfs": -9.938,
+      "rmsDbfs": -31.168,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_000.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_000.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_000.ogg",
+          "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c",
+          "bytes": 10474,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-metal-2",
+      "file": "public/knock-first/audio/foot-metal-2.wav",
+      "url": "/knock-first/audio/foot-metal-2.wav",
+      "bytes": 26444,
+      "sha256": "298abdd71286cb8a3e44a718289505de6a008fd2464a34b2602dcda90938cd86",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Boot contact with a light steel floor resonance. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.55,
+      "samplePeakDbfs": -8.833,
+      "rmsDbfs": -31.847,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_001.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_001.ogg",
+          "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e",
+          "bytes": 11730,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-metal-3",
+      "file": "public/knock-first/audio/foot-metal-3.wav",
+      "url": "/knock-first/audio/foot-metal-3.wav",
+      "bytes": 24228,
+      "sha256": "5da325a791c844744f9dfdf3ba5deef56ad9fd807301ac52e1aa35e5e2e57c2a",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Boot contact with a light steel floor resonance. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.503833,
+      "samplePeakDbfs": -9.029,
+      "rmsDbfs": -31.171,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_002.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_002.ogg",
+          "sha256": "8ac5869ea434cf0d364872774efe70b2d666a4f02ba35ddfc1e051d336721be8",
+          "bytes": 9932,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-metal-4",
+      "file": "public/knock-first/audio/foot-metal-4.wav",
+      "url": "/knock-first/audio/foot-metal-4.wav",
+      "bytes": 26088,
+      "sha256": "abcef3410d45c4e0d28cf2e988c98c3fafcfa453eed0ae7d493cb97b7c9e32ef",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Boot contact with a light steel floor resonance. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.542583,
+      "samplePeakDbfs": -9.838,
+      "rmsDbfs": -31.108,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_003.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_003.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_003.ogg",
+          "sha256": "dbfb7c1d002576696df3e9a43d6639ee3f342068398b5e7b55bc2389d20508a9",
+          "bytes": 10626,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-water-1",
+      "file": "public/knock-first/audio/foot-water-1.wav",
+      "url": "/knock-first/audio/foot-water-1.wav",
+      "bytes": 31244,
+      "sha256": "02fe11af629949fdea1fe0c012bfb977162f7526cfb6d30755cbf9c899feea04",
+      "author": "Peludo; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Wet footfall in shallow water. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -33.876,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_footstep_wet_01.ogg",
+        "assets-src/vendor/audio/water/splash2_0.wav"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_01.ogg",
+          "sha256": "c2663b62fc7239972c044719b95daec4004976fc9bd0a1678c06170d99a3d408",
+          "bytes": 8079,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-water-2",
+      "file": "public/knock-first/audio/foot-water-2.wav",
+      "url": "/knock-first/audio/foot-water-2.wav",
+      "bytes": 31244,
+      "sha256": "997425bda2e4bd23e50b691249ac9e3a5555aa8feb6eb084c8f6ba4d287fb0cc",
+      "author": "Peludo; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Wet footfall in shallow water. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.024,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_footstep_wet_02.ogg",
+        "assets-src/vendor/audio/water/splash2_0.wav"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_02.ogg",
+          "sha256": "b2cfbdd75ee970dcb68cc157fec818eda2f5802989b0da684aa67817cb914b52",
+          "bytes": 9330,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-water-3",
+      "file": "public/knock-first/audio/foot-water-3.wav",
+      "url": "/knock-first/audio/foot-water-3.wav",
+      "bytes": 31244,
+      "sha256": "3b574dfcf11e7c408cedc2f43efeb304460bbf8811665652bb5f74ebe50d5fcc",
+      "author": "Peludo; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Wet footfall in shallow water. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.797,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_footstep_wet_03.ogg",
+        "assets-src/vendor/audio/water/splash2_0.wav"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_03.ogg",
+          "sha256": "4d475dd54d72a862cb72fcff4d1970161e619352f500f8b75755a2f5e987513e",
+          "bytes": 9029,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ]
+    },
+    {
+      "id": "audio.foot-water-4",
+      "file": "public/knock-first/audio/foot-water-4.wav",
+      "url": "/knock-first/audio/foot-water-4.wav",
+      "bytes": 31244,
+      "sha256": "e2f5d7e76f9600e98448281fc683f754dbb9fe5e7aad9cccb6c5cd2274b1bea5",
+      "author": "Peludo; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Wet footfall in shallow water. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.886,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_footstep_wet_01.ogg",
+        "assets-src/vendor/audio/water/splash2_0.wav"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_footstep_wet_01.ogg",
+          "sha256": "c2663b62fc7239972c044719b95daec4004976fc9bd0a1678c06170d99a3d408",
+          "bytes": 8079,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "water/splash2_0.wav",
+          "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+          "bytes": 150572,
+          "license": "CC0-1.0",
+          "author": "Peludo",
+          "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+          "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+        }
+      ]
+    },
+    {
+      "id": "audio.knock-1",
+      "file": "public/knock-first/audio/knock-1.wav",
+      "url": "/knock-first/audio/knock-1.wav",
+      "bytes": 26368,
+      "sha256": "89262ceb8f9bf8d8ccd3287c7877dd1314e779604cd01951ceef6620518e1162",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Short tool contact on a hard surface. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.548417,
+      "samplePeakDbfs": -9.863,
+      "rmsDbfs": -33.589,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactGeneric_light_000.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_000.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactGeneric_light_000.ogg",
+          "sha256": "f0e982611e97512fee5f777986b67e8b435434b601f94992ec044f7e89fb5acb",
+          "bytes": 5827,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_000.ogg",
+          "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c",
+          "bytes": 10474,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.knock-2",
+      "file": "public/knock-first/audio/knock-2.wav",
+      "url": "/knock-first/audio/knock-2.wav",
+      "bytes": 31244,
+      "sha256": "0537f58a3036c5460be2b9f81d34fbb935a023250921b4d7449d36f6ccfc9db6",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Short tool contact on a hard surface. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.65,
+      "samplePeakDbfs": -8.825,
+      "rmsDbfs": -32.092,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactGeneric_light_001.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactGeneric_light_001.ogg",
+          "sha256": "c3cd1c073d186ae8fa35788ba94de581f1826e7427a7bb26490b2695fac18efa",
+          "bytes": 5636,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_001.ogg",
+          "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e",
+          "bytes": 11730,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.knock-3",
+      "file": "public/knock-first/audio/knock-3.wav",
+      "url": "/knock-first/audio/knock-3.wav",
+      "bytes": 23796,
+      "sha256": "57102401723f16811f02508e74b8265dd407b1960c1362a5482f402f3efd789d",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Short tool contact on a hard surface. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.494833,
+      "samplePeakDbfs": -10.207,
+      "rmsDbfs": -32.995,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactGeneric_light_002.ogg",
+        "assets-src/vendor/audio/impact/impactPlate_light_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactGeneric_light_002.ogg",
+          "sha256": "d0bf60905b59ff630ffe01eb0edeeacd2504eaa8fb6523aeef7d2458b78264d3",
+          "bytes": 5795,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactPlate_light_002.ogg",
+          "sha256": "8ac5869ea434cf0d364872774efe70b2d666a4f02ba35ddfc1e051d336721be8",
+          "bytes": 9932,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.listener-step-1",
+      "file": "public/knock-first/audio/listener-step-1.wav",
+      "url": "/knock-first/audio/listener-step-1.wav",
+      "bytes": 6552,
+      "sha256": "454af0be0f12fbafdf8084bdafeab7a5818091b7e0d15569e43f4041ec87145b",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Heavy boot impact, not a musical threat sting. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.135583,
+      "samplePeakDbfs": -11.148,
+      "rmsDbfs": -27.674,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_000.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_000.ogg",
+          "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+          "bytes": 5808,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.listener-step-2",
+      "file": "public/knock-first/audio/listener-step-2.wav",
+      "url": "/knock-first/audio/listener-step-2.wav",
+      "bytes": 6660,
+      "sha256": "a8252776619fd297cf9f826ecfd91010348a168d944657f852f19c29ce88a023",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Heavy boot impact, not a musical threat sting. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.137833,
+      "samplePeakDbfs": -9.372,
+      "rmsDbfs": -25.474,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_001.ogg",
+          "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+          "bytes": 6308,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.listener-step-3",
+      "file": "public/knock-first/audio/listener-step-3.wav",
+      "url": "/knock-first/audio/listener-step-3.wav",
+      "bytes": 6984,
+      "sha256": "0bc89f34b03ed8520cf89b5b82e41350a8ba4b73988013fe72205cc66ed7a381",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Heavy boot impact, not a musical threat sting. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.144583,
+      "samplePeakDbfs": -9.761,
+      "rmsDbfs": -26.975,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_002.ogg",
+          "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+          "bytes": 6255,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.listener-step-4",
+      "file": "public/knock-first/audio/listener-step-4.wav",
+      "url": "/knock-first/audio/listener-step-4.wav",
+      "bytes": 6840,
+      "sha256": "e3702d951e2048b378cbc5f7b0d295b0123f437b3e08684ae8a1365dabc4e02f",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Heavy boot impact, not a musical threat sting. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.141583,
+      "samplePeakDbfs": -11.128,
+      "rmsDbfs": -27.618,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/footstep_concrete_003.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/footstep_concrete_003.ogg",
+          "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+          "bytes": 5805,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.manifest",
+      "file": "public/knock-first/audio/manifest.json",
+      "url": "/knock-first/audio/manifest.json",
+      "bytes": 77171,
+      "sha256": "5d958b835fc2ca1584ef0b0e26fc4db8b953396329108a58d91539e44dfb42c6",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Iva Games metadata for the selected CC0 sound bank; records actual source works and modifications."
+    },
+    {
+      "id": "audio.resonator-1",
+      "file": "public/knock-first/audio/resonator-1.wav",
+      "url": "/knock-first/audio/resonator-1.wav",
+      "bytes": 71814,
+      "sha256": "9b2eb6857d9b2a80ca926c54f7005af8f18afdf3888a50774fe774be5e51b23b",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Metal strike with a ringing pipe tail. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.495208,
+      "samplePeakDbfs": -8.858,
+      "rmsDbfs": -34.031,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactMetal_heavy_000.ogg",
+        "assets-src/vendor/audio/impact/impactBell_heavy_000.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactMetal_heavy_000.ogg",
+          "sha256": "e07045693e4a2b3d165c424e3dab4c781d9ff8880a386880ac89a51315d7f831",
+          "bytes": 6110,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_000.ogg",
+          "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
+          "bytes": 13915,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.resonator-2",
+      "file": "public/knock-first/audio/resonator-2.wav",
+      "url": "/knock-first/audio/resonator-2.wav",
+      "bytes": 84326,
+      "sha256": "e0a9204dd47a777d43f98c225e3e77ed2fc5fb3835226ec4beac6e8c668b70a0",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Metal strike with a ringing pipe tail. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.755875,
+      "samplePeakDbfs": -8.859,
+      "rmsDbfs": -33.311,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactMetal_heavy_001.ogg",
+        "assets-src/vendor/audio/impact/impactBell_heavy_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactMetal_heavy_001.ogg",
+          "sha256": "83554049f81f4db9209379e103c30bfa63f65c42189a03f300b045c2c82e23ae",
+          "bytes": 7279,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_001.ogg",
+          "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+          "bytes": 15577,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.resonator-3",
+      "file": "public/knock-first/audio/resonator-3.wav",
+      "url": "/knock-first/audio/resonator-3.wav",
+      "bytes": 34234,
+      "sha256": "8ddb5039a07c26b335f13b82a1900d0f6cc65649d811dc346d34d8e045fea489",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Metal strike with a ringing pipe tail. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.712292,
+      "samplePeakDbfs": -8.839,
+      "rmsDbfs": -31.256,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactMetal_heavy_002.ogg",
+        "assets-src/vendor/audio/impact/impactBell_heavy_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactMetal_heavy_002.ogg",
+          "sha256": "b914c8f1eb7c0f34bb165d7c77f4be0351f6be0660c13c53e65424e262e2c093",
+          "bytes": 5634,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "impact/impactBell_heavy_002.ogg",
+          "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
+          "bytes": 9252,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "audio.stop",
+      "file": "public/knock-first/audio/stop.wav",
+      "url": "/knock-first/audio/stop.wav",
+      "bytes": 15372,
+      "sha256": "b410af2a065bc2442efb1ff1ea311af19f8a36f35e461043ddd559f5e5b60241",
+      "author": "rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Small shift of the battery body. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.319333,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -28.321,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_metal_02.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_metal_02.ogg",
+          "sha256": "d33548b1b6d977ecd5b8433c305dd99533232a2aad40d2e0bc5bc90e8549cbd2",
+          "bytes": 9891,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        }
+      ]
+    },
+    {
+      "id": "audio.timer-arm",
+      "file": "public/knock-first/audio/timer-arm.wav",
+      "url": "/knock-first/audio/timer-arm.wav",
+      "bytes": 21644,
+      "sha256": "671e30a4fa28946e961b1a235e72c99a3aaa090ab5e1a3128706fa001e7e4703",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Arming the physical noise timer. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.45,
+      "samplePeakDbfs": -9.106,
+      "rmsDbfs": -32.601,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalLatch.ogg",
+        "assets-src/vendor/audio/rpg/metalClick.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.timer",
+      "file": "public/knock-first/audio/timer.wav",
+      "url": "/knock-first/audio/timer.wav",
+      "bytes": 76844,
+      "sha256": "f75a79e87ac3b0a5eb9c02977ad001c659886e6e2526c52e0905a3c416b43503",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Mechanical decoy chatter. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.6,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -32.761,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalClick.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-battery-2",
+      "file": "public/knock-first/audio/ui-battery-2.wav",
+      "url": "/knock-first/audio/ui-battery-2.wav",
+      "bytes": 31676,
+      "sha256": "7d075f886514c4a2b0f582385c8fa44a6392740e108ece1bc5aedd4210997ab4",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Lift power restored. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.659,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.883,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalLatch.ogg",
+        "assets-src/vendor/audio/interface/confirmation_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_002.ogg",
+          "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+          "bytes": 14169,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-battery",
+      "file": "public/knock-first/audio/ui-battery.wav",
+      "url": "/knock-first/audio/ui-battery.wav",
+      "bytes": 19716,
+      "sha256": "b054708ed7d942d4fa79f4525a4bb7d5c794a0b23fdb84a8bd70348af30a91a3",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Battery socket locking. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.409833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -30.442,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalLatch.ogg",
+        "assets-src/vendor/audio/interface/confirmation_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-defeat",
+      "file": "public/knock-first/audio/ui-defeat.wav",
+      "url": "/knock-first/audio/ui-defeat.wav",
+      "bytes": 29388,
+      "sha256": "792e8fa0129f13eda19fe91935679d1c25e47f65ed5fe8984d11eb2e018a470a",
+      "author": "Kenney; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Mission interruption; distinct from the success cue. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.611333,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -35.27,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_metal_06.ogg",
+        "assets-src/vendor/audio/rpg/metalLatch.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_metal_06.ogg",
+          "sha256": "3d989232768f98190fbdcfff80f890f476c4d18d7709c5c907b20439bbf70d5a",
+          "bytes": 8154,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-down",
+      "file": "public/knock-first/audio/ui-down.wav",
+      "url": "/knock-first/audio/ui-down.wav",
+      "bytes": 27362,
+      "sha256": "0bba151776011cdaebb868dfc9f609d3699d8681038d3e064b03e0956a9ee0a2",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Fall with clothing movement. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.569125,
+      "samplePeakDbfs": -8.849,
+      "rmsDbfs": -25.279,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactSoft_heavy_001.ogg",
+        "assets-src/vendor/audio/rpg/cloth3.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactSoft_heavy_001.ogg",
+          "sha256": "4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6",
+          "bytes": 6689,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        },
+        {
+          "file": "rpg/cloth3.ogg",
+          "sha256": "a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b",
+          "bytes": 12432,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-grab",
+      "file": "public/knock-first/audio/ui-grab.wav",
+      "url": "/knock-first/audio/ui-grab.wav",
+      "bytes": 15404,
+      "sha256": "cdb735e8b5dd07d395106cb7930934f444ddf7d29d5bdfc9d0140a5721825762",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Own hands gripping the handle. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.32,
+      "samplePeakDbfs": -8.873,
+      "rmsDbfs": -31.053,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/clothBelt.ogg",
+        "assets-src/vendor/audio/rpg/metalClick.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/clothBelt.ogg",
+          "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253",
+          "bytes": 21491,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "rpg/metalClick.ogg",
+          "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+          "bytes": 13615,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-lift",
+      "file": "public/knock-first/audio/ui-lift.wav",
+      "url": "/knock-first/audio/ui-lift.wav",
+      "bytes": 86444,
+      "sha256": "b0882c383b4a60a6fb2cd31167e2f0dac3269a053c9fde30449a7359657cf17d",
+      "author": "Kenney; rubberduck; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Successful lift departure. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.8,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -23.312,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/industrial/sfx100v2_misc_22.ogg",
+        "assets-src/vendor/audio/interface/confirmation_002.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "industrial/sfx100v2_misc_22.ogg",
+          "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+          "bytes": 39657,
+          "license": "CC0-1.0",
+          "author": "rubberduck",
+          "url": "https://opengameart.org/content/100-cc0-sfx-2",
+          "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+        },
+        {
+          "file": "interface/confirmation_002.ogg",
+          "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+          "bytes": 14169,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-ready",
+      "file": "public/knock-first/audio/ui-ready.wav",
+      "url": "/knock-first/audio/ui-ready.wav",
+      "bytes": 4706,
+      "sha256": "d43013af0e125997319480dcb454da1525d51c18da9afb7dacf1aedbaef3e26e",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Own ready confirmation. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.097125,
+      "samplePeakDbfs": -9.845,
+      "rmsDbfs": -31.34,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/interface/click_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "interface/click_001.ogg",
+          "sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+          "bytes": 4876,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-revive",
+      "file": "public/knock-first/audio/ui-revive.wav",
+      "url": "/knock-first/audio/ui-revive.wav",
+      "bytes": 21156,
+      "sha256": "96ea34ab1aabbec3028477122d6243e219f1915aab3a3d210c013d32dd3885a3",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Partner helped up. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.439833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -27.893,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/cloth2.ogg",
+        "assets-src/vendor/audio/interface/confirmation_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/cloth2.ogg",
+          "sha256": "8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201",
+          "bytes": 11787,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-start",
+      "file": "public/knock-first/audio/ui-start.wav",
+      "url": "/knock-first/audio/ui-start.wav",
+      "bytes": 22116,
+      "sha256": "427fbeb9fbd64a02e1ef9e003c08499a499ab5f1320856ecbcf4b70ecd17488d",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: Descent confirmation. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 0.459833,
+      "samplePeakDbfs": -8.874,
+      "rmsDbfs": -31.673,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/rpg/metalLatch.ogg",
+        "assets-src/vendor/audio/interface/confirmation_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "rpg/metalLatch.ogg",
+          "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+          "bytes": 10208,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/rpg-audio",
+          "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+        },
+        {
+          "file": "interface/confirmation_001.ogg",
+          "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+          "bytes": 8968,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/interface-sounds",
+          "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+        }
+      ]
+    },
+    {
+      "id": "audio.ui-warning",
+      "file": "public/knock-first/audio/ui-warning.wav",
+      "url": "/knock-first/audio/ui-warning.wav",
+      "bytes": 52844,
+      "sha256": "c78a2bb60894eb43b73efe19f9cc0bfb579e158eca8e70c7623afffc4d7ffb84",
+      "author": "Kenney; Iva Games audio edits",
+      "license": "CC0-1.0",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/prepare_foley.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-coordinator-fixes-20261128/games/knock-first/assets-src/prepare_foley.py",
+      "sourceSha256": "85c56dfe586e31b9f9b0e219819ca818d40eea903ab2b95441ac4d43754353cd",
+      "changes": "Selected licensed audio trimmed, resampled, filtered, levelled and layered. Purpose: One restrained reserve warning bell. Exact recipe is in the audio manifest.",
+      "sampleRate": 24000,
+      "channels": 1,
+      "durationSeconds": 1.1,
+      "samplePeakDbfs": -8.866,
+      "rmsDbfs": -26.893,
+      "licenseFile": "assets-src/vendor/audio/LICENSE-CC0.txt",
+      "additionalSources": [
+        "assets-src/vendor/audio/impact/impactBell_heavy_001.ogg"
+      ],
+      "upstreamSources": [
+        {
+          "file": "impact/impactBell_heavy_001.ogg",
+          "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+          "bytes": 15577,
+          "license": "CC0-1.0",
+          "author": "Kenney",
+          "url": "https://kenney.nl/assets/impact-sounds",
+          "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "file": "public/knock-first/cover.webp",
+      "url": "/knock-first/cover.webp",
+      "bytes": 127040,
+      "sha256": "3d95d22664cd2b67efde406fc9dd17d943ce563309d689ebf3d540b71e14e11e",
+      "author": "Iva Games client-render capture; MakeHuman community CC0 hand foundation",
+      "license": "Original-project-asset composition; CC0-1.0 derived hand foundation",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/cover-source.json",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/cover-source.json",
+      "sourceSha256": "66834e701f4651f5ac64e47005800f318e1bd0341a3ec3ec47fb55dbdf7e1bfb",
+      "changes": "Unretouched real client canvas capture of current game assets; encoded as WebP. No downloaded image or generated illustration. Capture provenance and asset hashes are in cover-source.json.",
+      "licenseFile": "assets-src/vendor/makehuman/LICENSE.ASSETS.md"
+    },
+    {
+      "id": "fonts.font-sources",
+      "file": "public/knock-first/fonts/font-sources.json",
+      "url": "/knock-first/fonts/font-sources.json",
+      "bytes": 3145,
+      "sha256": "11f4465ddb4d85b7bac3a894d271b62174cab41789aa5533b814ddf6d74be180",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "fonts.fonts",
+      "file": "public/knock-first/fonts/fonts.css",
+      "url": "/knock-first/fonts/fonts.css",
+      "bytes": 620,
+      "sha256": "a09754107b615704344d39eb20207c3e7ec7cf99bc250951a7dabc1d2fe8b939",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "fonts.ibm-plex-mono-medium",
+      "file": "public/knock-first/fonts/ibm-plex-mono-medium.woff2",
+      "url": "/knock-first/fonts/ibm-plex-mono-medium.woff2",
+      "bytes": 40144,
+      "sha256": "df42866f7e593f5999a489ba3311480b1406a0b3f88958fd04f08d796823e30a",
+      "author": "IBM Corp.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": "assets-src/fonts/IBMPlexMono-Medium.ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Medium.ttf",
+      "sourceSha256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
+      "changes": "Lossless WOFF2 container conversion. All glyphs retained. No outlines or names edited.",
+      "fontVersion": "Version 2.3",
+      "licenseFile": "public/knock-first/fonts/ibmplexmono-OFL.txt"
+    },
+    {
+      "id": "fonts.ibm-plex-mono-regular",
+      "file": "public/knock-first/fonts/ibm-plex-mono-regular.woff2",
+      "url": "/knock-first/fonts/ibm-plex-mono-regular.woff2",
+      "bytes": 39196,
+      "sha256": "eef6724b03dd43e2f7e5df442e20e3e99830af146fc6212f03a902e777cca968",
+      "author": "IBM Corp.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": "assets-src/fonts/IBMPlexMono-Regular.ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+      "sourceSha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+      "changes": "Lossless WOFF2 container conversion. All glyphs retained. No outlines or names edited.",
+      "fontVersion": "Version 2.3",
+      "licenseFile": "public/knock-first/fonts/ibmplexmono-OFL.txt"
+    },
+    {
+      "id": "fonts.ibmplexmono-OFL",
+      "file": "public/knock-first/fonts/ibmplexmono-OFL.txt",
+      "url": "/knock-first/fonts/ibmplexmono-OFL.txt",
+      "bytes": 4456,
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "author": "IBM Corp.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": null,
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/OFL.txt",
+      "sourceSha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "changes": "Unmodified upstream license notice."
+    },
+    {
+      "id": "fonts.pt-sans-bold",
+      "file": "public/knock-first/fonts/pt-sans-bold.woff2",
+      "url": "/knock-first/fonts/pt-sans-bold.woff2",
+      "bytes": 136928,
+      "sha256": "761459208f1425d0ec060b609f7c9459e9215b1dd1cd4f595f0e851503edec56",
+      "author": "ParaType Ltd.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": "assets-src/fonts/PT_Sans-Web-Bold.ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-Bold.ttf",
+      "sourceSha256": "3128bd5ecf01816e59a23d54c57a7a6b14615b07db53ff277c77376010265b05",
+      "changes": "Lossless WOFF2 container conversion. All glyphs retained. No outlines or names edited.",
+      "fontVersion": "Version 2.003W OFL",
+      "licenseFile": "public/knock-first/fonts/ptsans-OFL.txt"
+    },
+    {
+      "id": "fonts.pt-sans-regular",
+      "file": "public/knock-first/fonts/pt-sans-regular.woff2",
+      "url": "/knock-first/fonts/pt-sans-regular.woff2",
+      "bytes": 132432,
+      "sha256": "b729f34000457864e5fa2719239e21f70c56e9d41f68f7881ade70a4cbbb9139",
+      "author": "ParaType Ltd.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": "assets-src/fonts/PT_Sans-Web-Regular.ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-Regular.ttf",
+      "sourceSha256": "9cc831490532009bae2b3ce0d39c62adfc889060beb421593bfd9d2396d0f10a",
+      "changes": "Lossless WOFF2 container conversion. All glyphs retained. No outlines or names edited.",
+      "fontVersion": "Version 2.003W OFL",
+      "licenseFile": "public/knock-first/fonts/ptsans-OFL.txt"
+    },
+    {
+      "id": "fonts.ptsans-OFL",
+      "file": "public/knock-first/fonts/ptsans-OFL.txt",
+      "url": "/knock-first/fonts/ptsans-OFL.txt",
+      "bytes": 4425,
+      "sha256": "2758cf7a872827f39661cf8cc24188113c030447aefb5ca7145993650076ca8c",
+      "author": "ParaType Ltd.",
+      "license": "SIL Open Font License",
+      "licenseVersion": "1.1",
+      "sourceFile": null,
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/OFL.txt",
+      "sourceSha256": "2758cf7a872827f39661cf8cc24188113c030447aefb5ca7145993650076ca8c",
+      "changes": "Unmodified upstream license notice."
+    },
+    {
+      "id": "icons.battery",
+      "file": "public/knock-first/icons/battery.svg",
+      "url": "/knock-first/icons/battery.svg",
+      "bytes": 223,
+      "sha256": "10df3fcb416403978aaa84ab46f4993016d382c79d99cf1499524d5a0d4d0368",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.crew",
+      "file": "public/knock-first/icons/crew.svg",
+      "url": "/knock-first/icons/crew.svg",
+      "bytes": 303,
+      "sha256": "72b56d2ccf169b963dcae52704ca44735d68462146d09c533c9fdf534ff8a82f",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.danger",
+      "file": "public/knock-first/icons/danger.svg",
+      "url": "/knock-first/icons/danger.svg",
+      "bytes": 203,
+      "sha256": "51f0505bd166bbcdec84dee4ba22e774aa4322b3eed4c7505d516b99b23017c9",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.echo",
+      "file": "public/knock-first/icons/echo.svg",
+      "url": "/knock-first/icons/echo.svg",
+      "bytes": 269,
+      "sha256": "e9bc56f36808790c64902ec91824b5d61f8ad48b37ff642ff0e486476b244fef",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.handle",
+      "file": "public/knock-first/icons/handle.svg",
+      "url": "/knock-first/icons/handle.svg",
+      "bytes": 221,
+      "sha256": "952f5ec1e4b6251af1409e8a887dc27a36712f9fae843a3555cd01f4f84d58bf",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.help",
+      "file": "public/knock-first/icons/help.svg",
+      "url": "/knock-first/icons/help.svg",
+      "bytes": 209,
+      "sha256": "b14b87e8bd0feb0d727687318346f69bbba043a291ce2a6fd2633202fad42afc",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.knock",
+      "file": "public/knock-first/icons/knock.svg",
+      "url": "/knock-first/icons/knock.svg",
+      "bytes": 338,
+      "sha256": "0ab151155ecbd4e2d684a0da7a39a1381032a775821e34c331715a7c141b5d35",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.lift",
+      "file": "public/knock-first/icons/lift.svg",
+      "url": "/knock-first/icons/lift.svg",
+      "bytes": 230,
+      "sha256": "174825881790502214f822a14aec639ec0db965e440e60bec1e5b28e8957d2f4",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.map",
+      "file": "public/knock-first/icons/map.svg",
+      "url": "/knock-first/icons/map.svg",
+      "bytes": 224,
+      "sha256": "0b91c9469e3843bebfa3d307bda1f670642efe8723edb661d8e96af62ac9619c",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.quiet",
+      "file": "public/knock-first/icons/quiet.svg",
+      "url": "/knock-first/icons/quiet.svg",
+      "bytes": 225,
+      "sha256": "1c2d4b5e42397c77bd892cec114622ac3c5632f61ec8c45716b811fb904dea06",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.sound",
+      "file": "public/knock-first/icons/sound.svg",
+      "url": "/knock-first/icons/sound.svg",
+      "bytes": 235,
+      "sha256": "44aa0b291b4ae0ee9a611599e8053aac9751ac3c921d5e4f3ef479d3bbf25e46",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "icons.timer",
+      "file": "public/knock-first/icons/timer.svg",
+      "url": "/knock-first/icons/timer.svg",
+      "bytes": 248,
+      "sha256": "46e91400b7a053b26d0981934010f97a8ee3eba6c2bd74e59058a135b400eb6b",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "models.archive-box",
+      "file": "public/knock-first/models/archive-box.glb",
+      "url": "/knock-first/models/archive-box.glb",
+      "bytes": 35468,
+      "sha256": "92a5ff62affea0c0d032626d2ad28cbd1e0b01e5a619ec1c991a0f59591ccfd3",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 492,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.67,
+        0.4625,
+        0.5055
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "box",
+        "size": [
+          0.67,
+          0.463,
+          0.5
+        ],
+        "center": [
+          0,
+          0.2315,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.arms",
+      "file": "public/knock-first/models/arms.glb",
+      "url": "/knock-first/models/arms.glb",
+      "bytes": 1445188,
+      "sha256": "500ea500a3e2d12df803b1de4200ae330554fe28943917171dfb8e7510773895",
+      "author": "MakeHuman community (CC0 anatomical data); Iva Games (derived gloves, sleeves, rig and animation)",
+      "license": "CC0-1.0 anatomical foundation; Original-project-asset additions",
+      "licenseVersion": "1.0",
+      "sourceFile": "assets-src/anatomical_glove.py",
+      "sourceUrl": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+      "sourceSha256": "311e1cf38f9284584a25a6c665f828db86d177383d021dbf150896482a1f5a8d",
+      "changes": "Derived from pinned base.obj and default_weights.mhw CC0 data: extracted continuous hand, mirrored, glove surface and seams, remapped skin weights, original sleeves and animation. See vendor/makehuman/SOURCE.md.",
+      "runtimeCarryCloth": {
+        "sourceFile": "src/client/carryCloth.ts",
+        "sourceSha256": "499d9b4952aa17199392bf52bf668586b002f9eaf96306f295b32920191fb738",
+        "description": "Pose-space continuous cloth driven by exported jacket seam, shoulder, elbow and wrist joints; GLB hand anatomy and original non-carry sleeve remain intact."
+      },
+      "runtimeCarryBody": {
+        "ownBody": {
+          "sourceFile": "src/client/ownBody.ts",
+          "sourceSha256": "e0dc03e74242f70d8456e6f50c9e504f34df3714140a2ac5e7c1bd665fdcd071"
+        },
+        "carryHead": {
+          "sourceFile": "src/client/carryHead.ts",
+          "sourceSha256": "e639e70a2d6eedbf14697ef1171dd1e93de21deffbb368032b71352ff5b6f7c0"
+        },
+        "rig": {
+          "sourceFile": "src/client/rig.ts",
+          "sourceSha256": "3409768b71616d5a0ec0cf907eca7791ac1368c25148366bc25975b6d7e8e5ad"
+        }
+      },
+      "triangles": 36032,
+      "meshPrimitives": 4,
+      "dimensionsXYZ": [
+        0.87251,
+        0.21848,
+        0.83669
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "crouch",
+        "carry",
+        "knock",
+        "revive",
+        "down"
+      ],
+      "skinCount": 1,
+      "anchors": [
+        "Hand_L",
+        "Hand_R",
+        "ToolGrip_R",
+        "PalmGrip_L",
+        "PalmGrip_R"
+      ],
+      "licenseFile": "assets-src/vendor/makehuman/LICENSE.ASSETS.md"
+    },
+    {
+      "id": "models.battery",
+      "file": "public/knock-first/models/battery.glb",
+      "url": "/knock-first/models/battery.glb",
+      "bytes": 331356,
+      "sha256": "d16af05371cc0ad55a5ac68d32593502b517d444d5b7c848d15723b7b5e78567",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 5744,
+      "meshPrimitives": 7,
+      "dimensionsXYZ": [
+        1.278,
+        0.4495,
+        0.60292
+      ],
+      "bodyDimensionsXYZ": [
+        0.95,
+        0.43,
+        0.55
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          0.95,
+          0.43,
+          0.55
+        ],
+        "center": [
+          0,
+          0.215,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Handle_L",
+        "Handle_R",
+        "BodyCenter",
+        "InstallPoint"
+      ]
+    },
+    {
+      "id": "models.beacon",
+      "file": "public/knock-first/models/beacon.glb",
+      "url": "/knock-first/models/beacon.glb",
+      "bytes": 46448,
+      "sha256": "39b8814629123cbd79df1debd4d51de72993604d5ca4eda89f7b81ec08af2868",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 860,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        0.24,
+        0.3125,
+        0.17
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "RescuePoint"
+      ]
+    },
+    {
+      "id": "models.cabinet",
+      "file": "public/knock-first/models/cabinet.glb",
+      "url": "/knock-first/models/cabinet.glb",
+      "bytes": 68348,
+      "sha256": "856dd3f82830ccbbe787f958bd36c09b7a51e0ced5538c342c9d993b6d6e4b95",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1004,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        0.78,
+        1.3,
+        0.405
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "box",
+        "size": [
+          0.78,
+          1.3,
+          0.37
+        ],
+        "center": [
+          0,
+          0.65,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Timer_1",
+        "Timer_2"
+      ]
+    },
+    {
+      "id": "models.cable",
+      "file": "public/knock-first/models/cable.glb",
+      "url": "/knock-first/models/cable.glb",
+      "bytes": 30452,
+      "sha256": "c155ed14ee0bc4780987597ebe56961644a62cef272ede6533569a0f7bceb1ff",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 828,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        2.65,
+        0.29762,
+        0.17
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.ceiling",
+      "file": "public/knock-first/models/ceiling.glb",
+      "url": "/knock-first/models/ceiling.glb",
+      "bytes": 31876,
+      "sha256": "05966065a3fa0b8b1b3e7cbaa7e2b990f068da2191f38429ba42314a782ebb5a",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 432,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        0.265,
+        3.0
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        0.28,
+        3
+      ],
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.control-panel",
+      "file": "public/knock-first/models/control-panel.glb",
+      "url": "/knock-first/models/control-panel.glb",
+      "bytes": 126268,
+      "sha256": "08d8fac7f88ec254890c97a70419ee41d547ddda1489711e444553a570532e60",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 3056,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.85,
+        1.2,
+        0.3474
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.corner",
+      "file": "public/knock-first/models/corner.glb",
+      "url": "/knock-first/models/corner.glb",
+      "bytes": 24356,
+      "sha256": "42b8e08cd681ce5bc12f8d9d4618eeaf675f7e4edb2d5d102eb872c5e74dcfd8",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 324,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.52,
+        3.3,
+        0.525
+      ],
+      "bodyDimensionsXYZ": [
+        0.52,
+        3.3,
+        0.52
+      ],
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.door-frame",
+      "file": "public/knock-first/models/door-frame.glb",
+      "url": "/knock-first/models/door-frame.glb",
+      "bytes": 47112,
+      "sha256": "b2d1bfed97b722190d4e31fd9eedc05f6063814b953d2041e55fccdca68778fb",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 648,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.48,
+        3.3,
+        0.4025
+      ],
+      "bodyDimensionsXYZ": [
+        3.48,
+        3.3,
+        0.4
+      ],
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Opening",
+        "DoorHinge"
+      ]
+    },
+    {
+      "id": "models.door",
+      "file": "public/knock-first/models/door.glb",
+      "url": "/knock-first/models/door.glb",
+      "bytes": 91152,
+      "sha256": "1f7e52abb7b7d5710bcf673ad96fca97955713dcd733b74af60c7b3ba8ea1f80",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1624,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        2.9,
+        0.21992
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        2.9,
+        0.1
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          2.9,
+          0.1
+        ],
+        "center": [
+          0,
+          1.45,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Handle"
+      ]
+    },
+    {
+      "id": "models.extinguisher",
+      "file": "public/knock-first/models/extinguisher.glb",
+      "url": "/knock-first/models/extinguisher.glb",
+      "bytes": 39060,
+      "sha256": "2b4e64ce8d834c64cadfdef98ea5b63b3324badaeeff9af8f5a705b09c608454",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 876,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.32649,
+        0.7175,
+        0.247
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.fan",
+      "file": "public/knock-first/models/fan.glb",
+      "url": "/knock-first/models/fan.glb",
+      "bytes": 135224,
+      "sha256": "0eed773dff252ea30e0850f32aa3bec88ab6ec63348b83cb0fbae6f827e85c7b",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 3488,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        1.25,
+        1.4,
+        0.538
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.floor",
+      "file": "public/knock-first/models/floor.glb",
+      "url": "/knock-first/models/floor.glb",
+      "bytes": 34396,
+      "sha256": "eb0561bfc498c12f0bfe2fc7426905ab182919066019944948af9b1ff45d48ad",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 468,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        0.1375,
+        3.0
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        0.12,
+        3
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          0.12,
+          3
+        ],
+        "center": [
+          0,
+          -0.06,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.ladder",
+      "file": "public/knock-first/models/ladder.glb",
+      "url": "/knock-first/models/ladder.glb",
+      "bytes": 84368,
+      "sha256": "40d7fe73f6b6cebbf15d47d8633b40d6eb2b8724781a7612e5514f7a947fdbd3",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 2100,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.71,
+        2.8,
+        0.235
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.lamp",
+      "file": "public/knock-first/models/lamp.glb",
+      "url": "/knock-first/models/lamp.glb",
+      "bytes": 51684,
+      "sha256": "50d6a3ec3d928dccf9f91a93620f5bcc1aa13bb8b36013c2354d32bcfeb01b5b",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1808,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        0.216,
+        0.5,
+        0.358
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "LightOrigin"
+      ]
+    },
+    {
+      "id": "models.lift",
+      "file": "public/knock-first/models/lift.glb",
+      "url": "/knock-first/models/lift.glb",
+      "bytes": 330676,
+      "sha256": "f53bf8646391117d65128d582ad0775aeb667e5937a635f42950a36f8593d0ef",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 5276,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        9.94,
+        3.445,
+        9.955
+      ],
+      "bodyDimensionsXYZ": [
+        10,
+        3.3,
+        10
+      ],
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Socket_L",
+        "Socket_R",
+        "Cabinet",
+        "Display",
+        "SafeThreshold"
+      ]
+    },
+    {
+      "id": "models.listener",
+      "file": "public/knock-first/models/listener.glb",
+      "url": "/knock-first/models/listener.glb",
+      "bytes": 1692292,
+      "sha256": "41bbe2f70a8faa144838da49a4379617fe3cbdae9c146cee0d85c2c4eaf5d5ef",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_model.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_model.py",
+      "sourceSha256": "c560a14e14d433869248d7b7da6a92067938a446f297d4cb3c73bba9dcd9f67b",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 45178,
+      "meshPrimitives": 4,
+      "dimensionsXYZ": [
+        1.02444,
+        2.45295,
+        0.77226
+      ],
+      "bodyDimensionsXYZ": [
+        1.12,
+        2.4,
+        0.68
+      ],
+      "collision": {
+        "type": "capsule",
+        "radius": 0.35,
+        "height": 2.38
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "listen",
+        "turn",
+        "lunge",
+        "push"
+      ],
+      "skinCount": 1,
+      "anchors": [
+        "HearingOrigin",
+        "ContactOrigin"
+      ],
+      "additionalSources": [
+        "assets-src/generate_models.py",
+        "assets-src/listener_materials.py"
+      ]
+    },
+    {
+      "id": "models.model-contract",
+      "file": "public/knock-first/models/model-contract.json",
+      "url": "/knock-first/models/model-contract.json",
+      "bytes": 18277,
+      "sha256": "6541307327ecb05388bd88ec3e33ba353d1364dca821e40bf7729489c1006f5e",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "models.operative",
+      "file": "public/knock-first/models/operative.glb",
+      "url": "/knock-first/models/operative.glb",
+      "bytes": 1151124,
+      "sha256": "7bb4b49ad1623327e349b3bdf319d384755b979e2b9ebc693e804ecb57eef831",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 15032,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        0.75,
+        1.713,
+        0.442
+      ],
+      "bodyDimensionsXYZ": [
+        0.56,
+        1.72,
+        0.42
+      ],
+      "collision": {
+        "type": "capsule",
+        "radius": 0.28,
+        "height": 1.72
+      },
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "crouch",
+        "carry",
+        "revive",
+        "down",
+        "support"
+      ],
+      "skinCount": 1,
+      "anchors": [
+        "Hand_L",
+        "Hand_R",
+        "HeadLamp"
+      ]
+    },
+    {
+      "id": "models.pallet",
+      "file": "public/knock-first/models/pallet.glb",
+      "url": "/knock-first/models/pallet.glb",
+      "bytes": 77280,
+      "sha256": "7f2a8f2cb129fc7ef9f329288127adae0ee0f71cc9b8b47a622dfa1a8c2193b9",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1080,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        1.38,
+        0.2025,
+        0.82
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "box",
+        "size": [
+          1.38,
+          0.202,
+          0.82
+        ],
+        "center": [
+          0,
+          0.101,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.pipe",
+      "file": "public/knock-first/models/pipe.glb",
+      "url": "/knock-first/models/pipe.glb",
+      "bytes": 55092,
+      "sha256": "c998cc2ad58276596e391e6debef2104610497e2767299380e9c50ca43bdfd24",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1136,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.565,
+        2.8,
+        0.43
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.pump",
+      "file": "public/knock-first/models/pump.glb",
+      "url": "/knock-first/models/pump.glb",
+      "bytes": 162040,
+      "sha256": "efd2a983fc2ce868bc356633af0b29f07fdef50257fde2b191c62bc44ce797e8",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 4108,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        1.85,
+        1.77,
+        0.62
+      ],
+      "bodyDimensionsXYZ": [
+        1.85,
+        1.78,
+        0.62
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          1.85,
+          1.78,
+          0.62
+        ],
+        "center": [
+          0,
+          0.89,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.railing",
+      "file": "public/knock-first/models/railing.glb",
+      "url": "/knock-first/models/railing.glb",
+      "bytes": 30904,
+      "sha256": "2521b472cbe8024657900c930fd7efa4fff5f7153aa0ac7d9bf981c80a7ae268",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 764,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.054,
+        1.033,
+        0.066
+      ],
+      "bodyDimensionsXYZ": [
+        3.07,
+        1.033,
+        0.066
+      ],
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.ramp",
+      "file": "public/knock-first/models/ramp.glb",
+      "url": "/knock-first/models/ramp.glb",
+      "bytes": 215840,
+      "sha256": "24b08c5beb9a90cf48d464bc14cda75a3ce8fa85ff595f764d6fb9397f0c1b6e",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 3916,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        3.75059,
+        8.554
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        3.63,
+        8.5
+      ],
+      "collision": {
+        "type": "ramp",
+        "length": 8.5,
+        "rise": 2.6,
+        "width": 3
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Lower",
+        "Upper"
+      ]
+    },
+    {
+      "id": "models.resonator",
+      "file": "public/knock-first/models/resonator.glb",
+      "url": "/knock-first/models/resonator.glb",
+      "bytes": 762832,
+      "sha256": "831aa1dd329fc45afac1c1ddd8c26ffc1f32e595a5278ee820b8a12058735a87",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/resonator_clamp.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/resonator_clamp.py",
+      "sourceSha256": "4f284e227828ee010ac409d045c19e4da558f1ba8122c1c9b9c0c0a7c8c9ebd8",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 21104,
+      "meshPrimitives": 5,
+      "dimensionsXYZ": [
+        0.478,
+        2.65,
+        0.55
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "capsule",
+        "radius": 0.16,
+        "height": 2.65
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "KnockPoint"
+      ]
+    },
+    {
+      "id": "models.shelf",
+      "file": "public/knock-first/models/shelf.glb",
+      "url": "/knock-first/models/shelf.glb",
+      "bytes": 600048,
+      "sha256": "59c72fe11af19235f903da60d6502e9871f1f876a272b4984a22cd55616d73db",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 8756,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        2.0,
+        2.35,
+        0.659
+      ],
+      "bodyDimensionsXYZ": [
+        2,
+        2.35,
+        0.65
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          2,
+          2.35,
+          0.65
+        ],
+        "center": [
+          0,
+          1.175,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.sign",
+      "file": "public/knock-first/models/sign.glb",
+      "url": "/knock-first/models/sign.glb",
+      "bytes": 38480,
+      "sha256": "a0715bec4115a4dc41fe01e2340307bcd38c8a2a17189ad719b600d8b340a12b",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 764,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.78,
+        0.32,
+        0.0535
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "LocalizedLabel"
+      ]
+    },
+    {
+      "id": "models.socket",
+      "file": "public/knock-first/models/socket.glb",
+      "url": "/knock-first/models/socket.glb",
+      "bytes": 124508,
+      "sha256": "43dcf6a8406e928552131e65d22b564b1e3a7434d3b027b3d8d5837874dd0cb5",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 2348,
+      "meshPrimitives": 2,
+      "dimensionsXYZ": [
+        1.42,
+        0.276,
+        1.43
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "box",
+        "size": [
+          1.42,
+          0.14,
+          1.42
+        ],
+        "center": [
+          0,
+          0.07,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "BatterySeat",
+        "Interaction"
+      ]
+    },
+    {
+      "id": "models.striker",
+      "file": "public/knock-first/models/striker.glb",
+      "url": "/knock-first/models/striker.glb",
+      "bytes": 80304,
+      "sha256": "86409a8eb555ca893c862b6fd81a6c5f98991b6e49988f7e3081e400c3fa7f6d",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 2804,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.064,
+        0.277,
+        0.122
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Grip",
+        "StrikeTip",
+        "StrikeRear"
+      ]
+    },
+    {
+      "id": "models.timer",
+      "file": "public/knock-first/models/timer.glb",
+      "url": "/knock-first/models/timer.glb",
+      "bytes": 59276,
+      "sha256": "c70c88e2a64fb470cfde468e2f889325e52cfb0731426160bcb39e5493be8871",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1304,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.255,
+        0.24174,
+        0.22
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": {
+        "type": "sphere",
+        "radius": 0.13,
+        "center": [
+          0,
+          0.13,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": [
+        "Floor",
+        "SoundSource"
+      ]
+    },
+    {
+      "id": "models.valve",
+      "file": "public/knock-first/models/valve.glb",
+      "url": "/knock-first/models/valve.glb",
+      "bytes": 59720,
+      "sha256": "27dded03a64884b3465ad36b389566ed84139165e810a565379747086572be24",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1648,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        0.6,
+        0.452,
+        0.424
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.vent",
+      "file": "public/knock-first/models/vent.glb",
+      "url": "/knock-first/models/vent.glb",
+      "bytes": 105344,
+      "sha256": "e6ea6122dc8f34dd28de18ef555b62f7dba3d5dc166d294897cdc0d649f1ffde",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1960,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        1.15,
+        1.2,
+        0.21243
+      ],
+      "bodyDimensionsXYZ": null,
+      "collision": null,
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.wall-archive",
+      "file": "public/knock-first/models/wall-archive.glb",
+      "url": "/knock-first/models/wall-archive.glb",
+      "bytes": 54576,
+      "sha256": "b6fcb80999975eb432b9383df18f3b08b3d9dcc9140f61df78669f0b777fa802",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 756,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        3.3,
+        0.2725
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        3.3,
+        0.22
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          3.3,
+          0.22
+        ],
+        "center": [
+          0,
+          1.65,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.wall-pump",
+      "file": "public/knock-first/models/wall-pump.glb",
+      "url": "/knock-first/models/wall-pump.glb",
+      "bytes": 75076,
+      "sha256": "1d21119bd9b8d0954fb367d37e7353af1aaddae83d03e8697487725720a398cd",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 1528,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        3.3,
+        0.2725
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        3.3,
+        0.22
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          3.3,
+          0.22
+        ],
+        "center": [
+          0,
+          1.65,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "models.wall-relay",
+      "file": "public/knock-first/models/wall-relay.glb",
+      "url": "/knock-first/models/wall-relay.glb",
+      "bytes": 62132,
+      "sha256": "9647d437e059d9a4c6ccb00efbe87c06a275f336e202c62a873ef33c82660eae",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_models.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_models.py",
+      "sourceSha256": "052e37d62cdb27215ebcd4c9ce5ab1e3ca8244b2219549b346e5cbddd1522b24",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture.",
+      "triangles": 864,
+      "meshPrimitives": 1,
+      "dimensionsXYZ": [
+        3.0,
+        3.3,
+        0.3075
+      ],
+      "bodyDimensionsXYZ": [
+        3,
+        3.3,
+        0.22
+      ],
+      "collision": {
+        "type": "box",
+        "size": [
+          3,
+          3.3,
+          0.22
+        ],
+        "center": [
+          0,
+          1.65,
+          0
+        ]
+      },
+      "animations": [],
+      "skinCount": 0,
+      "anchors": []
+    },
+    {
+      "id": "textures.archive-atlas-basecolor",
+      "file": "public/knock-first/textures/archive-atlas-basecolor.jpg",
+      "url": "/knock-first/textures/archive-atlas-basecolor.jpg",
+      "bytes": 28578,
+      "sha256": "53a8522db3c83ce8110987c1d8423367db223cb124dde70e332b086cacf26ac8",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-atlas-normal",
+      "file": "public/knock-first/textures/archive-atlas-normal.png",
+      "url": "/knock-first/textures/archive-atlas-normal.png",
+      "bytes": 375523,
+      "sha256": "6d6110bab9ebed81a9e7308d8ce31d393806470064b6f819b4d6339a13a43996",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-atlas-orm",
+      "file": "public/knock-first/textures/archive-atlas-orm.png",
+      "url": "/knock-first/textures/archive-atlas-orm.png",
+      "bytes": 179213,
+      "sha256": "3a88fd858e8a483cc28d537c233e9a108703d0430f5ad81153c4b1825e348f13",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-atlas",
+      "file": "public/knock-first/textures/archive-atlas.json",
+      "url": "/knock-first/textures/archive-atlas.json",
+      "bytes": 2876,
+      "sha256": "50bf0de60d29de64fded6bb37cd2184db11f5d7db7397444332bba559db0e706",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-color",
+      "file": "public/knock-first/textures/archive-color.jpg",
+      "url": "/knock-first/textures/archive-color.jpg",
+      "bytes": 69541,
+      "sha256": "09fbdb58638a7cdc245dea9e27b46a0195956f4da7fd9b4be095d7f185ac1fc8",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-normal",
+      "file": "public/knock-first/textures/archive-normal.png",
+      "url": "/knock-first/textures/archive-normal.png",
+      "bytes": 369774,
+      "sha256": "f39c7fc95c2d40ac3db116e10fa16c54f746ea236313f0aea496beb15159e28f",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.archive-roughness",
+      "file": "public/knock-first/textures/archive-roughness.png",
+      "url": "/knock-first/textures/archive-roughness.png",
+      "bytes": 53542,
+      "sha256": "92d91c8e474b75cf1ab08d7a146d8c34d92d47cddc87ee4c6ea98e445b75167c",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.battery-enamel-color",
+      "file": "public/knock-first/textures/battery-enamel-color.jpg",
+      "url": "/knock-first/textures/battery-enamel-color.jpg",
+      "bytes": 35589,
+      "sha256": "ecf691bf510cacb70f1024caba1315db7048e13c531ecf6f31760b69b5bb76f9",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/battery_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/battery_materials.py",
+      "sourceSha256": "a857bc57a3569c604db779339b5cf3c6894737b98e13ab8ba177b110706421c4",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.battery-enamel-normal",
+      "file": "public/knock-first/textures/battery-enamel-normal.png",
+      "url": "/knock-first/textures/battery-enamel-normal.png",
+      "bytes": 73601,
+      "sha256": "a805eded86ac7322dcdb7fa0264e1bc37af64747a293d536d1ad64277b79a126",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/battery_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/battery_materials.py",
+      "sourceSha256": "a857bc57a3569c604db779339b5cf3c6894737b98e13ab8ba177b110706421c4",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.battery-enamel-roughness",
+      "file": "public/knock-first/textures/battery-enamel-roughness.png",
+      "url": "/knock-first/textures/battery-enamel-roughness.png",
+      "bytes": 189244,
+      "sha256": "692f89a069753330438a8f2465defc5170a5ad615f2379ce59fe6e52f9f6a7f6",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/battery_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/battery_materials.py",
+      "sourceSha256": "a857bc57a3569c604db779339b5cf3c6894737b98e13ab8ba177b110706421c4",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.concrete-color",
+      "file": "public/knock-first/textures/concrete-color.jpg",
+      "url": "/knock-first/textures/concrete-color.jpg",
+      "bytes": 67367,
+      "sha256": "6aa6dbb79556261addc4f26839f316d2110a826337310946000557d297c2de95",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.concrete-normal",
+      "file": "public/knock-first/textures/concrete-normal.png",
+      "url": "/knock-first/textures/concrete-normal.png",
+      "bytes": 368787,
+      "sha256": "d840abbc2e18cf639e896e0a1df7818903e31b321df95c2966c1d933fc157e9c",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.concrete-roughness",
+      "file": "public/knock-first/textures/concrete-roughness.png",
+      "url": "/knock-first/textures/concrete-roughness.png",
+      "bytes": 53753,
+      "sha256": "be26806e56385f434e122986ef099e68db45ed4d291ad1a97d0841f7fd1bb519",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.echo-front-mask",
+      "file": "public/knock-first/textures/echo-front-mask.png",
+      "url": "/knock-first/textures/echo-front-mask.png",
+      "bytes": 4443,
+      "sha256": "4d27c473d7387239c9da514272a4bd414f0fa561f833940084c07fdd12eaa8cd",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.floor-color",
+      "file": "public/knock-first/textures/floor-color.jpg",
+      "url": "/knock-first/textures/floor-color.jpg",
+      "bytes": 39087,
+      "sha256": "2605683a790bff62b9280587342bdb00b597ea4ea22c22bda5ceb2a09ec180bb",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.floor-normal",
+      "file": "public/knock-first/textures/floor-normal.png",
+      "url": "/knock-first/textures/floor-normal.png",
+      "bytes": 310591,
+      "sha256": "55d0fc218655e0cab2a0d5093add80ab0ad2d4478adde1f751d4de730e49b323",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.floor-roughness",
+      "file": "public/knock-first/textures/floor-roughness.png",
+      "url": "/knock-first/textures/floor-roughness.png",
+      "bytes": 56023,
+      "sha256": "79e31abb320e5adfd6f0ca99f14bdbc429dcc43c807d32535e6ff4120d0fac1c",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-fabric-color",
+      "file": "public/knock-first/textures/glove-fabric-color.jpg",
+      "url": "/knock-first/textures/glove-fabric-color.jpg",
+      "bytes": 50140,
+      "sha256": "ddf1c6d51d604f9bfd4eeb7911d3f757ca57f8d4886c470249b4b58bb1691e2f",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-fabric-normal",
+      "file": "public/knock-first/textures/glove-fabric-normal.png",
+      "url": "/knock-first/textures/glove-fabric-normal.png",
+      "bytes": 375115,
+      "sha256": "12f005da7171ffbde6d7c987f56202973162b60479baa36413c3fc04aa590941",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-fabric-orm",
+      "file": "public/knock-first/textures/glove-fabric-orm.png",
+      "url": "/knock-first/textures/glove-fabric-orm.png",
+      "bytes": 251516,
+      "sha256": "6b1fcda34a5055bcc3c2078255b5aac0121264342948ab1fa4ab8cafbc512ed2",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-leather-color",
+      "file": "public/knock-first/textures/glove-leather-color.jpg",
+      "url": "/knock-first/textures/glove-leather-color.jpg",
+      "bytes": 50211,
+      "sha256": "089c87f78d2703f3c30169fa34a3dd01897318435169c5864b7a8743de7b6516",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-leather-normal",
+      "file": "public/knock-first/textures/glove-leather-normal.png",
+      "url": "/knock-first/textures/glove-leather-normal.png",
+      "bytes": 419386,
+      "sha256": "37212433f921323f6e75d8cd087ae66ff88ec720224be10248d265bf09d0d8ed",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.glove-leather-orm",
+      "file": "public/knock-first/textures/glove-leather-orm.png",
+      "url": "/knock-first/textures/glove-leather-orm.png",
+      "bytes": 251433,
+      "sha256": "22e1a4073d35af0540da75849f9c937ef09c765cff738610d994d672a4bf6baa",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_surfaces.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_surfaces.py",
+      "sourceSha256": "6d3bef0b72c660366b436ba8ff459b2de5fbeee51d0b2b9276327cfc3944fc93",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-binding-color",
+      "file": "public/knock-first/textures/listener-binding-color.jpg",
+      "url": "/knock-first/textures/listener-binding-color.jpg",
+      "bytes": 116156,
+      "sha256": "75945236fd44f87f10e288f220d8bd103136f5714ee059f2060344b774111401",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-binding-normal",
+      "file": "public/knock-first/textures/listener-binding-normal.png",
+      "url": "/knock-first/textures/listener-binding-normal.png",
+      "bytes": 89153,
+      "sha256": "a7d1106e34f10a570bceaf7397df8c7b74b1d209844712a0af131451e9295a12",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-binding-roughness",
+      "file": "public/knock-first/textures/listener-binding-roughness.png",
+      "url": "/knock-first/textures/listener-binding-roughness.png",
+      "bytes": 609596,
+      "sha256": "32db7e76f4d5173b0da0f61a8e84936129ee6957998a14f481922abd8dcba975",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-folio-color",
+      "file": "public/knock-first/textures/listener-folio-color.jpg",
+      "url": "/knock-first/textures/listener-folio-color.jpg",
+      "bytes": 207666,
+      "sha256": "a599a493f1ebf84ae9a9bab817644e05847fc4c3151077acb631f8948d5b49c5",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-folio-normal",
+      "file": "public/knock-first/textures/listener-folio-normal.png",
+      "url": "/knock-first/textures/listener-folio-normal.png",
+      "bytes": 100778,
+      "sha256": "a2d3f03edfabb548133b52bfaff0f22a189a9aa24733015d30c6f6b84628f3c9",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.listener-folio-roughness",
+      "file": "public/knock-first/textures/listener-folio-roughness.png",
+      "url": "/knock-first/textures/listener-folio-roughness.png",
+      "bytes": 609596,
+      "sha256": "32db7e76f4d5173b0da0f61a8e84936129ee6957998a14f481922abd8dcba975",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/listener_materials.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/listener_materials.py",
+      "sourceSha256": "062e956064ab4bea0e611f1ae5f033c20ca073a1852be30dddef88097ac48a50",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.metal-color",
+      "file": "public/knock-first/textures/metal-color.jpg",
+      "url": "/knock-first/textures/metal-color.jpg",
+      "bytes": 144637,
+      "sha256": "d9650016852c36a6b9fbfcd06cecddf9bc43d06b2a7cf13abd49ebd0c6bc7a87",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.metal-normal",
+      "file": "public/knock-first/textures/metal-normal.png",
+      "url": "/knock-first/textures/metal-normal.png",
+      "bytes": 689593,
+      "sha256": "394b01689cd216fb28eb3ce962b28acca97d3ae29dfc1173dd3654a43bee4109",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.metal-roughness",
+      "file": "public/knock-first/textures/metal-roughness.png",
+      "url": "/knock-first/textures/metal-roughness.png",
+      "bytes": 305899,
+      "sha256": "228ba1b75125ae4c126431854aac8f3adfeffc6ff5711fa6cf44d858d7c87983",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/painted_metal.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/painted_metal.py",
+      "sourceSha256": "5475bc46aaf34b7b7a78444c182d99d08f2938f8d77886ba6af2e72302f5688e",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.resonator-face-color",
+      "file": "public/knock-first/textures/resonator-face-color.png",
+      "url": "/knock-first/textures/resonator-face-color.png",
+      "bytes": 385210,
+      "sha256": "208c5e6cfb5b1c4597a5540ffc4d5dfa7d7c51415ea4ebcc91ff1f7bd4a8ab90",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/resonator_clamp.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/resonator_clamp.py",
+      "sourceSha256": "4f284e227828ee010ac409d045c19e4da558f1ba8122c1c9b9c0c0a7c8c9ebd8",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.resonator-face-normal",
+      "file": "public/knock-first/textures/resonator-face-normal.png",
+      "url": "/knock-first/textures/resonator-face-normal.png",
+      "bytes": 278168,
+      "sha256": "b4d8c2736bfb3b7c8c76d03c3ecaf257a7d23383f4c0ddfbc2c489c93d85f8c1",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/resonator_clamp.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/resonator_clamp.py",
+      "sourceSha256": "4f284e227828ee010ac409d045c19e4da558f1ba8122c1c9b9c0c0a7c8c9ebd8",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.resonator-face-orm",
+      "file": "public/knock-first/textures/resonator-face-orm.png",
+      "url": "/knock-first/textures/resonator-face-orm.png",
+      "bytes": 329950,
+      "sha256": "7d807432acfce0471e68bc9a01f0aa8a382ffce799ba931521211b7a087a7ccd",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/resonator_clamp.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/resonator_clamp.py",
+      "sourceSha256": "4f284e227828ee010ac409d045c19e4da558f1ba8122c1c9b9c0c0a7c8c9ebd8",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    },
+    {
+      "id": "textures.water-normal",
+      "file": "public/knock-first/textures/water-normal.png",
+      "url": "/knock-first/textures/water-normal.png",
+      "bytes": 39121,
+      "sha256": "fe575725f251708b12679fc75b696f5af014a1889d9a92894fd782dcda2c2f26",
+      "author": "Iva Games, original procedural production with AI assistance",
+      "license": "Original-project-asset",
+      "licenseVersion": "1",
+      "sourceFile": "assets-src/generate_media.py",
+      "sourceUrl": "https://github.com/decorum-guy/iva-games/blob/codex/knock-first-astra-3d-20261128/games/knock-first/assets-src/generate_media.py",
+      "sourceSha256": "b2ead11e7c1672dd8d0e22af9d209a7a4b9069328cfabf25e39c55de2081d156",
+      "changes": "Created for this game; no imported mesh, image, recording or motion capture."
+    }
+  ],
+  "originalAssetLicense": {
+    "identifier": "Original-project-asset",
+    "meaning": "Created within the commissioned Iva Games implementation; no third-party source work is incorporated. This entry records provenance and does not impose a new public license on the owner’s project."
+  },
+  "candidateReview": [
+    {
+      "url": "https://quaternius.com/packs/modularscifimegakit.html",
+      "author": "Quaternius",
+      "license": "CC0 1.0",
+      "imported": false,
+      "decision": "Grid-based sci-fi kit reviewed as a candidate. The archive requires exact metric handles, a10m lift with multiple exits, bespoke material families and original character silhouettes; matching assets were authored for this implementation."
+    },
+    {
+      "url": "https://docs.ambientcg.com/license/",
+      "author": "ambientCG",
+      "license": "CC0 1.0",
+      "imported": false,
+      "decision": "License verified. A compact shared procedural atlas was made to avoid bringing large unrelated scan sets into the first interactive scene."
+    },
+    {
+      "url": "https://polyhaven.com/license",
+      "author": "Poly Haven",
+      "license": "CC0 1.0",
+      "imported": false,
+      "decision": "License verified. The required close-range archive surfaces and game-controlled darkness were authored procedurally."
+    }
+  ],
+  "validation": {
+    "structuralCheck": "assets-src/validate_assets.py",
+    "listening": "Synthesis and PCM measurements do not constitute listening. Device listening must be recorded in the game acceptance log.",
+    "visualReview": "Blender import renders are local asset inspection. Browser integration and target-device frame time are separate acceptance results."
+  }
+}

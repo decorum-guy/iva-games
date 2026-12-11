@@ -48,7 +48,7 @@ afterEach(async () => { await app.close(); await rm(directory, { recursive: true
 
 for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
-    expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1' });
+    expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1', diagnostics: { errors: 0, lastErrorAt: null } });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
     expect((await request(game, '/rooms', {}, undefined, 'https://evil.invalid')).status).toBe(403);
     const pending = randomBytes(32).toString('base64url');

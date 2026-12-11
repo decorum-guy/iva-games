@@ -216,6 +216,7 @@ for (const mode of ["2d", "3d"] as const) {
   }) => {
     await setup(page);
     await button(page, "Обучение").click();
+    await page.getByTestId('tutorial-start').click();
     await page.getByRole("button", { name: /Карантин/ }).click();
     for (const s of ["b4", "c3", "d5"]) await cell(page, s).click();
     await button(page, "Дальше").click();

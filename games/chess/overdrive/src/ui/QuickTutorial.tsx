@@ -15,7 +15,11 @@ type Status = 'ready' | 'showing' | 'opponent' | 'review' | 'complete'
 type Frame =
   | { track: 'quick'; index: number; step: QuickLesson; state: GameState }
   | { track: 'abilities'; index: number; step: ReturnType<typeof abilityExercise>; state: GameState; practiceMode: PracticeMode }
-const firstFrame = (): Frame => ({ track: 'quick', index: 0, step: QUICK_LESSONS[0], state: QUICK_LESSONS[0].state })
+const firstExercise = BASIC_LESSON_COUNT
+const firstFrame = (): Frame => {
+  const step = QUICK_LESSONS[firstExercise]
+  return { track: 'quick', index: firstExercise, step, state: step.state }
+}
 const destination = (action: Action, state: GameState) => action.to ?? state.pieces.find(piece => piece.id === action.targetId)!.square
 const practiceModes: readonly PracticeMode[] = ['impulse', 'activate', 'form']
 
@@ -25,7 +29,7 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
 }) {
   const [frame, setFrame] = useState(firstFrame)
   const [status, setStatus] = useState<Status>('ready')
-  const [selected, setSelected] = useState<string | null>(QUICK_LESSONS[0].expected.pieceId)
+  const [selected, setSelected] = useState<string | null>(frame.step.expected.pieceId)
   const [power, setPower] = useState<'normal' | 'impulse' | 'activate'>('normal')
   const [motion, setMotion] = useState<BoardMotion | null>(null)
   const [notice, setNotice] = useState('')
@@ -136,7 +140,8 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
       : copy[1]
   const sourceSquare = practicePiece.square
   const focusSquares = ready ? [sourceSquare, expectedSquare, ...(step.focusSquares ?? [])] : []
-  const steps = practice ? ABILITY_PRACTICE : QUICK_LESSONS
+  const stepNumber = frame.index + 1 - (practice || basics ? 0 : firstExercise)
+  const stepCount = practice ? ABILITY_PRACTICE.length : basics ? firstExercise : QUICK_LESSONS.length - firstExercise
   const progressTitle = practice ? tr(language, 'Приёмы фигур', 'Piece abilities')
     : basics ? tr(language, 'Ходы фигур', 'Piece moves') : tr(language, 'Заряд и усиления', 'Energy and power')
   const close = () => { stop(); onClose() }
@@ -172,7 +177,7 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
         </div>}
       </div>
       <div className="od-quick-guide">
-        <div className="od-quick-progress"><span>{progressTitle}</span><b>{frame.index + 1}/{steps.length}</b></div>
+        <div className="od-quick-progress"><span>{progressTitle}</span><b>{stepNumber}/{stepCount}</b></div>
         {practice && <div className="od-quick-pieces" role="group" aria-label={tr(language, 'Выберите фигуру', 'Choose a piece')}>
           {ABILITY_PRACTICE.map((fixture, index) => {
             const type = fixture.state.pieces.find(item => item.id === fixture.expected.pieceId)!.type
@@ -206,7 +211,8 @@ export function QuickTutorial({ language, reduced, audio, onClose, onLanguage }:
       </div>
     </div>
     <footer className="od-quick-footer">
-      <button type="button" onClick={() => loadQuick(0)}>{tr(language, 'К началу курса', 'Restart course')}</button>
+      <button type="button" onClick={() => loadQuick(firstExercise)}>{tr(language, 'К началу курса', 'Restart course')}</button>
+      {!basics && <button type="button" onClick={() => loadQuick(0)}>{tr(language, 'Обычные ходы', 'Ordinary chess moves')}</button>}
       {!practice && <button type="button" onClick={() => loadAbility(0, 'impulse')}>{tr(language, 'Приёмы всех фигур', 'All piece abilities')}</button>}
       <button type="button" onClick={onLanguage}>{language === 'ru' ? 'English' : 'Русский'}</button>
     </footer>

@@ -114,6 +114,7 @@ test("returning to the previous game from a completed lesson restores playable t
   );
   await button(page, "Меню").click();
   await button(page, "Обучение").click();
+  await page.getByTestId('tutorial-start').click();
   await card(page, "Карантин").click();
   for (const square of ["b4", "c3", "d5"]) await cell(page, square).click();
   await expect(button(page, "Дальше")).toBeVisible();
@@ -155,6 +156,7 @@ test("all seven lessons keep legal hints, previews and cancellation coherent", a
   );
   await page.goto("/");
   await button(page, "Обучение").click();
+  await page.getByTestId('tutorial-start').click();
   await expect(page.locator("canvas")).toHaveCount(0);
 
   await cell(page, "c3").click();

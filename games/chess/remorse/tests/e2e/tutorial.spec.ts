@@ -418,6 +418,7 @@ for (const locale of ['ru', 'en'] as const) {
       if (locale === 'en') await changeLanguage(page, 'en')
       else await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
       await page.getByTestId('mode-learn').click()
+      await page.getByTestId('tutorial-start').click()
       await page.getByTestId('flat-mode').click()
       await expect(page.locator('[data-renderer="2d"]')).toBeVisible()
       if (mobile) {

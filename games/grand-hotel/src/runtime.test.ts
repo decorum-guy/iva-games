@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
+import { createServerDiagnostics, type ServerDiagnostics } from '@iva-games/session-kit/http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,12 +30,12 @@ const bot: Participant = {
 };
 const runtimes: HotelRuntime[] = [];
 const directories: string[] = [];
-function fixture(persist = false) {
+function fixture(persist = false, diagnostics?: ServerDiagnostics) {
   let now = 100000;
   const directory = persist ? mkdtempSync(join(tmpdir(), 'grand-hotel-test-')) : '';
   if (directory) directories.push(directory);
   const databasePath = persist ? join(directory, 'grand-hotel.sqlite') : ':memory:';
-  const runtime = new HotelRuntime({ databasePath, now: () => now, autoTick: false });
+  const runtime = new HotelRuntime({ databasePath, now: () => now, autoTick: false, diagnostics });
   runtimes.push(runtime);
   const start: StartMatchRequest = {
     startCommandId: 'start-command-001',
@@ -74,6 +76,26 @@ afterEach(() => {
 });
 
 describe('durable Grand Hotel runtime', () => {
+  it('logs a failed checkpoint once, hides its payload and isolates another connected match', async () => {
+    const lines: string[] = [];
+    const diagnostics = createServerDiagnostics('platform', { write: line => lines.push(line) });
+    const f = fixture(true, diagnostics), database = new Database(f.databasePath);
+    try {
+      const failed = await f.runtime.createMatch(f.start);
+      const healthy = await f.runtime.createMatch({ ...f.start, roomId: 'room-healthy', startCommandId: 'start-healthy' });
+      await f.runtime.liveConnect(failed.matchId, 'human-0', 'failed-epoch');
+      await f.runtime.liveConnect(healthy.matchId, 'human-0', 'healthy-epoch');
+      database.exec("CREATE TRIGGER reject_checkpoint BEFORE UPDATE ON hotel_matches WHEN NEW.room_id = 'room-001' BEGIN SELECT RAISE(FAIL, 'private-database-payload'); END");
+      f.tick(2500);
+      await expect(f.runtime.viewForPlayer(failed.matchId, 'human-0')).rejects.toMatchObject({ code: 'GAME_STORAGE_UNAVAILABLE' });
+      await expect(f.runtime.liveSnapshot(healthy.matchId, 'human-0', 'healthy-epoch')).resolves.toHaveProperty('view');
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0])).toMatchObject({ event: 'RUNTIME_MATCH_FAILED', gameId: 'grand-hotel', matchId: failed.matchId,
+        error: { type: 'SqliteError', code: 'SQLITE_CONSTRAINT' } });
+      expect(lines[0]).not.toContain('private-database-payload');
+    } finally { database.exec('DROP TRIGGER IF EXISTS reject_checkpoint'); database.close(); }
+  });
+
   it('creates once, pins settings and rejects conflicting starts and invalid identities', async () => {
     const f = fixture();
     const first = await f.runtime.createMatch(f.start);

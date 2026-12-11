@@ -13,3 +13,6 @@ test-results/
 dist-platform/
 dist-portal/
 apps/portal/dist/
+
+__pycache__/
+*.pyc

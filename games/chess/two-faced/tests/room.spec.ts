@@ -124,7 +124,7 @@ test('two guest seats keep the same board through a lost receipt, delayed poll, 
 test('both players recover from a partial room response and a malformed snapshot still requires a reload', async ({ page: white, browser, baseURL }) => {
   const black = await browser.newPage({ baseURL })
   const incomplete = createServer((_request, response) => {
-    response.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Content-Length': '100' })
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '100', 'X-Test-Stream': 'interrupted-room-poll' })
     response.write('{"state":')
   })
   try {
@@ -140,8 +140,10 @@ test('both players recover from a partial room response and a malformed snapshot
     await myTurn(white)
 
     const poll = '**/api/two-faced/rooms/' + new URL(invite).searchParams.get('room')
-    const headers = black.waitForResponse(partialUrl)
-    await black.route(poll, route => route.fulfill({ status: 307, headers: { Location: partialUrl } }), { times: 1 })
+    // The page still fetches its own room. Route only this request to a real
+    // loopback socket so production's same-origin policy also applies in CI.
+    const headers = black.waitForResponse(response => response.headers()['x-test-stream'] === 'interrupted-room-poll', { timeout: 10000 })
+    await black.route(poll, route => route.continue({ url: partialUrl }), { times: 1 })
     expect((await headers).status()).toBe(200)
     incomplete.closeAllConnections()
     await expect(black.getByRole('alert')).toContainText('Восстанавливаем соединение')

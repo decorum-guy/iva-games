@@ -319,6 +319,7 @@ try {
       )
     }
     await choose(entry)
+    if (chorus) await choose('К первому упражнению')
     await waitFor(() => inPage('return !!document.querySelector(arguments[0])', canvas), id + ' models')
     const angles = await inPage(
       'const s=document.querySelector(arguments[0]);return [s.value,...Array.from(s.options,o=>o.value)]',

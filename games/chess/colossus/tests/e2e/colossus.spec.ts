@@ -304,26 +304,29 @@ test('independent online commanders recover a lost ACK without repeating the act
     for (const page of [a, b]) await expect(commands(page)).toHaveCount(2);
     await expect(a.locator('.coop-bar')).toContainText('Your command');
 
-    // Menu keeps the resumable room. Entering the isolated lesson explicitly
-    // leaves it; a reload must not silently reconnect to the prior match.
+    const roomPosition = await board(b).getByRole('gridcell').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label')));
+    // Keep the seat and the current round while trying the isolated tutorial.
     await menu(a);
     expect(new URL(a.url()).searchParams.get('room')).toBe(room);
     await activate(a.locator('.tutorial-invitation'));
+    await activate(a.getByTestId('tutorial-start'));
     await expect(lesson(a)).toContainText('Read the intention');
     await expect(a.locator('.boss-heading h1')).toHaveText('The Warden');
-    expect(new URL(a.url()).searchParams.has('room')).toBe(false);
-    expect(new URL(a.url()).searchParams.has('invite')).toBe(false);
-    const roomRequestsAfterLesson: string[] = [];
-    a.on('request', request => {
-      if (new URL(request.url()).pathname.startsWith('/api/colossus/rooms/')) roomRequestsAfterLesson.push(request.method());
-    });
-    await a.reload();
-    await expect(a.locator('.setup-screen')).toBeVisible();
-    await a.waitForLoadState('networkidle');
     await expect(a.locator('.coop-bar')).toHaveCount(0);
+    expect(new URL(a.url()).searchParams.get('room')).toBe(room);
+    expect(new URL(a.url()).searchParams.has('invite')).toBe(false);
+
+    await menu(a);
+    await activate(a.getByRole('button', { name: 'Continue', exact: true }));
+    await expect(a.locator('.coop-bar')).toContainText('Your command');
+    await expect(a.locator('.round-counter > b')).toHaveText('2/24');
+    expect(await board(a).getByRole('gridcell').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label')))).toEqual(roomPosition);
+    await a.reload();
+    await expect(a.locator('.coop-bar')).toContainText('Your command');
     await expect(a.locator('.online-banner')).toHaveCount(0);
-    expect(roomRequestsAfterLesson).toEqual([]);
-    expect(new URL(a.url()).searchParams.has('room')).toBe(false);
+    expect(new URL(a.url()).searchParams.get('room')).toBe(room);
     expect(errors).toEqual([]);
   } finally {
     await Promise.all([first.close(), second.close()]);

@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { invalidSignedLink } from '@iva-games/chess-guide/invitation';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -536,9 +537,9 @@ export function App() {
             <button type="button" className={`button ${homeContinue ? '' : 'primary'} mode-button`} data-testid="mode-ai" onClick={() => openSetup()}>
               <Icon name="helmet" /><span>{t('home.new')}</span><Icon name="right" />
             </button>
-            <button type="button" className="button mode-button" data-testid="mode-learn" disabled={!snap.durable} onClick={() => { void cabinet.learn(); setFlip(false); }}>
+            <TutorialEntry game="remorse" language={settings.locale} type="button" className="button mode-button" data-testid="mode-learn" disabled={!snap.durable} resume={!!learning} onStart={() => { void cabinet.learn(); setFlip(false); }}>
               <Icon name="bookOpen" /><span>{t('home.tutorial')}</span><Icon name="right" />
-            </button>
+            </TutorialEntry>
             <button type="button" className="button mode-button" data-testid="home-rules" onClick={() => setModal({ kind: 'rules' })}>
               <Icon name="bookOpen" /><span>{t('home.readRules')}</span><Icon name="right" />
             </button>

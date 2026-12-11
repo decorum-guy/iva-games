@@ -99,6 +99,9 @@ export function installCameraProbe(early = false) {
         cellScale,
         time: performance.now(),
         canvas: [rect.left, rect.top, rect.right, rect.bottom],
+        buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+        projectionAspect: Math.abs(p[5] / p[0]),
+        devicePixelRatio,
         clip: [left, top, right, bottom],
         viewport: [innerWidth, innerHeight],
       })

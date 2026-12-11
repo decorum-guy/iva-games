@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Iva Games local backup (04:15 Moscow)
+
+[Timer]
+OnCalendar=*-*-* 01:15:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=iva-games-backup.service
+
+[Install]
+WantedBy=timers.target

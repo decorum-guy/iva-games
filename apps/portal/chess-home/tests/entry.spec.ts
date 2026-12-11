@@ -93,6 +93,7 @@ for (const lang of ['ru', 'en'] as const) {
     await confirm.getByRole('button', { name: text('Отмена', 'Cancel'), exact: true }).click();
     expect(await page.evaluate(() => localStorage.getItem('colossus.save.v1'))).toBe(save);
     await setup.getByRole('button', { name: text('Обучение', 'Tutorial'), exact: true }).click();
+    await page.getByTestId('tutorial-start').click();
     await expect(page.locator('.tutorial-banner')).toBeVisible();
     await page.locator('.top-rail').getByRole('button', { name: text('Меню', 'Menu'), exact: true }).click();
     await setup.getByRole('button', { name: text('Продолжить', 'Continue'), exact: true }).click();

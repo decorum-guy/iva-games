@@ -50,6 +50,7 @@ test("seven real tutorial actions, promotion and final checkmate preserve ordina
   );
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   await page.getByRole("button", { name: /Обучение/ }).click();
+  await page.getByTestId('tutorial-start').click();
   const steps = [
     ["d1", "d3", "Соединить", ""],
     ["d3", "f4", "", ""],
@@ -94,7 +95,8 @@ test("RU/EN and short screens keep board and actions inside viewport", async ({
   ).toBeVisible();
   const emblem = page.getByRole("img", { name: "Rook and knight on one base" });
   await expect(emblem).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await emblem.evaluate((img: HTMLImageElement) => img.decode());
+  expect(await emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: /More options/ })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
     await page.evaluate(() => innerHeight + 1),

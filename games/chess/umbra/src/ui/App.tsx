@@ -25,6 +25,7 @@ export function App() {
   const [step, setStep] = useState(0),
     [demo, setDemo] = useState(() => exercise(0)),
     [done, setDone] = useState(false)
+  const [retry, setRetry] = useState(false)
   const [filter, setFilter] = useState<'both' | Layer>('both'),
     [choice, setChoice] = useState<number>()
   const [sel, select] = useState<{ at: number; layer: Layer }>(),
@@ -49,6 +50,7 @@ export function App() {
     setStep(n)
     setDemo(exercise(n))
     setDone(false)
+    setRetry(false)
     setFilter('both')
     clear()
   }
@@ -100,6 +102,10 @@ export function App() {
     setChoice(undefined)
     setDecision(undefined)
     select({ at, layer })
+    if (learning) {
+      const expectedSquare = [square('a1'), square('a4'), square('h8'), square('h8')][step]
+      setRetry(at !== expectedSquare || layer !== (step === 1 ? 1 : 0))
+    }
     if (
       learning &&
       step === 3 &&
@@ -123,6 +129,7 @@ export function App() {
     clear()
     if (opts.length === 2) setChoice(at)
     else if (opts.length) choose(at, opts[0])
+    else if (learning) setRetry(true)
   }
   function commit(o: Order) {
     if (!active || !sel || submittedSelection.current === sel) return
@@ -198,6 +205,7 @@ export function App() {
     </>
   )
   let panel = m.entry(
+    'umbra',
     t('Между Явью и Тенью', 'Between waking and shadow'),
     t(
       'Уведите фигуру под линию защиты. Займите выход, чтобы отрезать сопернику путь.',
@@ -279,7 +287,9 @@ export function App() {
       <>
         <h2>{heading}</h2>
         {learning ? (
-          <p className={done ? 'ub-outcome' : ''}>{done ? feedback[step] : instructions[step]}</p>
+          <p role="status" className={done ? 'ub-outcome' : ''}>{done ? feedback[step] : <>
+            {retry && t('Попробуйте ещё раз. ', 'Try again. ')}{instructions[step]}
+          </>}</p>
         ) : s.end ? (
           <p>{reason}</p>
         ) : inCheck(s) ? (

@@ -2,7 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['games/shift/**/*.test.ts', 'games/district/**/*.test.ts', 'apps/platform/**/*.test.ts', 'apps/portal/src/**/*.test.ts', 'packages/session-kit/**/*.test.ts', 'packages/telegram-transport/**/*.test.ts'],
-    testTimeout: 15_000,
+    // Reuse each package's actual test configuration. New non-chess games and
+    // shared packages join this check without another parallel include list.
+    projects: ['packages/*/vitest.config.ts', 'games/*/vitest.config.ts', 'apps/platform/vitest.config.ts', 'apps/portal/vitest.config.ts'],
   },
 });

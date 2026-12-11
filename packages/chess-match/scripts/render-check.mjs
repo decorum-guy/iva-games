@@ -83,6 +83,7 @@ try {
       await p.locator('.ct-grid img').evaluateAll(async images=>{await Promise.all(images.map(i=>i.decode())); if(images.length!==32)throw Error('army')})
       await shot('army2d')
       await button(p,'Обучение').click()
+      await p.getByTestId('tutorial-start').click()
       if(game==='impostor'){
         await p.locator('[data-square=b8]').click();await button(p,'Подтвердить').click();await button(p,'Дальше').click()
       }

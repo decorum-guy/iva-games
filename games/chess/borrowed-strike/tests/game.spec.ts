@@ -21,6 +21,7 @@ test('plays the book including an impossible strike, a jumping reply and a file 
   await aim(page,'f2f3')
   await button(page,'Меню').click()
   await button(page,'Обучение').click()
+  await page.getByTestId('tutorial-start').click()
   await cell(page,'d4').click()
   await button(page,'Показать угрозы королю').click()
   await expect(cell(page,'d8')).toHaveClass(/ct-accent/)

@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { file, King, name, opposite, Pawn, play, rank, sign } from '@chess-2/engine-sdk/geometry'
@@ -164,7 +165,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
       {hasSaved ? <><button className="ct-primary" onClick={() => go('local')}><TableIcon name="start"/>{t('Продолжить','Continue')}</button>
         <button onClick={() => go('new')}>{primaryText}</button></> :
         <button className="ct-primary" onClick={() => go('new')}><TableIcon name="start"/>{primaryText}</button>}
-      <button onClick={tutorial}><TableIcon name="lesson"/>{t('Обучение','Tutorial')}</button>
+      <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial}><TableIcon name="lesson"/>{t('Обучение','Tutorial')}</TutorialEntry>
       <button onClick={() => go('friend')}><TableIcon name="friend"/>{t('С другом','With a friend')}</button>
       <button onClick={() => go('settings')}><TableIcon name="settings"/>{t('Настройки','Settings')}</button>
       {offered && <button onClick={() => go('online')}>{t('Вернуться в комнату','Return to room')}</button>}
@@ -238,7 +239,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
         {!map.result && <button onClick={() => setResigning(true)}>{t('Сдаться','Resign')}</button>}
         {!map.result && (page === 'online' || match?.mode === 'hotseat') && <button disabled={map.offer === viewer} onClick={() =>
           submit({kind: map.offer === opposite(viewer) ? 'accept-draw' : 'offer-draw'})}>{map.offer === opposite(viewer) ? t('Принять ничью','Accept draw') : t('Предложить ничью','Offer draw')}</button>}
-        <button onClick={tutorial}>{t('Обучение','Tutorial')}</button></div></details>}
+        <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial}>{t('Обучение','Tutorial')}</TutorialEntry></div></details>}
       {page === 'online' && guestError}
       {page === 'local' && local.botError && <button onClick={local.retry}>{t('Повторить поиск движка','Retry engine search')}</button>}
       {localError && <p role="alert">{t('Позиция изменилась. Выберите ход ещё раз.','The position changed. Choose your move again.')}</p>}

@@ -87,6 +87,7 @@ try {
   await dimensions(desk)
   await shot(desk, 'home-wide-3d')
   await button(desk, 'Обучение').click()
+  await desk.getByTestId('tutorial-start').click()
   await ready(desk, 'Учимся эху')
   await click3d(desk, 'e2', true)
   await shot(desk, 'lesson-wide-3d-target')
@@ -122,6 +123,7 @@ try {
   try {
     await dimensions(phone)
     await button(phone, 'Обучение').tap()
+    await phone.getByTestId('tutorial-start').tap()
     await expect(phone.locator('.flat-grid img')).toHaveCount(32)
     await square(phone, 'e2').tap()
     await expect(square(phone, 'e2')).toHaveClass(/selected/)
@@ -141,6 +143,9 @@ try {
   await shot(phone, 'home-phone-2d')
   await button(phone, 'С другом').click()
   await button(phone, 'На одном устройстве').click()
+  // The board remains visible while the new hotseat match commits to IndexedDB.
+  // Wait for the playable instructions before sending its first actual move.
+  await expect(phone.locator('.instruction')).toHaveText('Выберите фигуру, затем клетку.')
   const sequence = ['a2a3', 'a7a6', '@b2b3', 'a7a6', 'f2f3', 'e7e5', '@f2f4', 'e7e5', 'g2g4', 'd8h4']
   for (const [i, s] of sequence.entries()) {
     const m = s.replace('@', '')
@@ -220,19 +225,29 @@ try {
   await ready(guest, 'Ход чёрных')
   await move(guest, 'e7', 'e5')
   await ready(host, 'Ход белых')
+  const lostPoll = guest.waitForEvent('requestfailed', {
+    predicate: (request) => request.method() === 'GET' && request.url().includes('/api/echo/rooms/'),
+  })
   await guest.context().setOffline(true)
+  await lostPoll
   await host.getByRole('button', { name: /Сыграть эхо/ }).click()
   await move(host, 'd2', 'd4')
+  const committedEcho = host.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/commands'),
+  )
   await host.getByRole('button', { name: /Подтвердить эхо/ }).click()
+  assert.equal((await committedEcho).status(), 200)
+  await ready(host, 'Ход чёрных')
   await guest.context().setOffline(false)
   await guest.goto(invite)
   await ready(guest, 'Ход чёрных')
   await expect(square(guest, 'e7').locator('img')).toHaveCount(1)
-  await guest.context().setOffline(true)
-  await guest.context().setOffline(false)
   await guest.reload()
   await ready(guest, 'Ход чёрных')
   await expect(square(guest, 'd4').locator('img')).toHaveCount(1)
+  await move(guest, 'd7', 'd5')
+  await ready(host, 'Ход белых')
+  await expect(square(host, 'd5').locator('img')).toHaveCount(1)
   await guest.getByText('Действия партии', { exact: true }).click()
   await button(guest, 'Предложить ничью').click()
   await host.getByText('Действия партии', { exact: true }).click()

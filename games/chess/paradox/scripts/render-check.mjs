@@ -16,6 +16,7 @@ try {
       const button = name => page.getByRole('button', { name, exact:true })
       await page.goto(url)
       await button('Обучение').click()
+      await page.getByTestId('tutorial-start').click()
       await button('2D').click()
       const pick = at => page.locator('[data-square='+at+']').click()
       await pick('e4')

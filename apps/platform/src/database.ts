@@ -12,7 +12,7 @@ export function openPlatformDatabase(path: string): Database.Database {
   db.pragma('journal_mode = WAL');
   db.pragma('synchronous = FULL');
   const version = (db.pragma('user_version', { simple: true }) as number);
-  if (version > 1) throw new Error('Platform database version is newer than this application');
+  if (version > 1) { db.close(); throw new Error('Platform database version is newer than this application'); }
   if (version === 0) db.transaction(() => {
     db.exec(`
       CREATE TABLE players (
@@ -133,5 +133,22 @@ export function openPlatformDatabase(path: string): Database.Database {
       PRIMARY KEY(player_id,room_id)
     );
   `);
+  // Number additive migrations independently from the compatibility floor.
+  // Indexes and a ledger are readable by the previous image, whose startup
+  // rejects user_version > 1. Do not block an otherwise compatible rollback.
+  db.transaction(() => {
+    db.exec('CREATE TABLE IF NOT EXISTS platform_additive_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL)');
+    const applied = db.prepare('SELECT 1 FROM platform_additive_migrations WHERE version=?');
+    if (!applied.get(1)) {
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS room_members_player ON room_members(player_id,room_id);
+        CREATE INDEX IF NOT EXISTS invitations_invitee ON invitations(invitee_id,state,created_at);
+        CREATE INDEX IF NOT EXISTS invitations_inviter ON invitations(inviter_id,state,created_at);
+        CREATE INDEX IF NOT EXISTS rooms_state ON rooms(state,room_id);
+        CREATE INDEX IF NOT EXISTS rooms_host_state ON rooms(host_player_id,state);
+      `);
+      db.prepare('INSERT INTO platform_additive_migrations(version,name) VALUES (?,?)').run(1, 'player_and_room_lookup_indexes');
+    }
+  }).immediate();
   return db;
 }

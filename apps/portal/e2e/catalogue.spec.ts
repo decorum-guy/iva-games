@@ -7,13 +7,13 @@ const games = [
   { gameId: 'remorse', collectionId: 'chess', title: 'Remorse', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'overdrive', collectionId: 'chess', title: 'Форсаж', minPlayers: 2, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
   { gameId: 'colossus', collectionId: 'chess', title: 'Колосс', minPlayers: 1, maxPlayers: 2, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' },
-  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: true, rulesVersion: 'district@0.4', contentVersion: 'fixture', status: 'available' },
+  { gameId: 'district', collectionId: 'other', title: 'Район', minPlayers: 2, maxPlayers: 4, supportsBots: true, rulesVersion: 'district@0.4', contentVersion: 'district-territorial@1', status: 'available' },
   { gameId: 'harbor', collectionId: 'other', title: 'Гавань', minPlayers: 3, maxPlayers: 6, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'planned' },
 ];
 
 // Only the transport is controlled. Exercise real rendering, routing and forms;
 // these fixtures send no email and do not create real user accounts.
-async function mockPortal(page: Page, initialUser: typeof player | null = null) {
+async function mockPortal(page: Page, initialUser: typeof player | null = null, catalogue = games) {
   let user = initialUser;
   const requests: { path: string; body: unknown }[] = [];
   await page.route('**/api/platform/v1/**', async route => {
@@ -23,7 +23,7 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null) 
     if (path === '/auth/login') user = player;
     if (path === '/auth/reset-password') user = null;
     const responses: Record<string, unknown> = {
-      '/session': { user, csrfToken: 'test' }, '/games': { games },
+      '/session': { user, csrfToken: 'test' }, '/games': { games: catalogue },
       '/friends': { friends: [], incoming: [], outgoing: [], blocked: [] },
       '/rooms': { rooms: [] }, '/invitations': { invitations: [] },
       '/telegram': { available: false, linked: false, reason: 'not_configured' },
@@ -38,6 +38,41 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null) 
   });
   return requests;
 }
+
+test('Proof guest launch retains a campaign while the player practises and reloads', async ({ page }) => {
+  const proof = { gameId: 'proof', collectionId: 'other', title: 'Пробный оттиск', minPlayers: 1, maxPlayers: 1, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' };
+  const requests = await mockPortal(page, null, [...games, proof]);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/games');
+  await page.locator('article').filter({ hasText: proof.title }).getByRole('link', { name: 'Играть' }).click();
+  await page.getByRole('button', { name: 'Новая игра' }).click();
+  await page.getByRole('button', { name: 'Посмотреть листок' }).click();
+  await page.getByRole('button', { name: 'Вставить оттиск в раму' }).click();
+  await page.getByRole('button', { name: /^A4 · Отпечаток Ады/ }).click();
+  await expect(page.getByRole('button', { name: /^A4 · Рута/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Обучение' }).click();
+  await expect(page.getByRole('button', { name: /^A1 · Рута/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Меню' }).click();
+  await page.getByRole('button', { name: 'Продолжить' }).click();
+  await expect(page.getByRole('button', { name: /^A4 · Рута/ })).toBeVisible();
+  await page.getByRole('button', { name: /^C4 · Клякса/ }).click();
+  await expect(page.getByRole('button', { name: /^C4 · Рута/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Меню' })).toBeEnabled();
+  await page.getByRole('button', { name: /^E4 · Пресс/ }).click();
+  await expect(page.getByRole('heading', { name: 'Ада здесь' })).toBeVisible();
+  await page.getByRole('button', { name: 'Следующая форма' }).click();
+  await page.getByRole('button', { name: 'Развернуть карту' }).click();
+  await page.getByRole('button', { name: /^Мостик/ }).click();
+  await page.getByRole('button', { name: /^E1 · можно пойти/ }).click();
+  // Select the next operator while the rook is still resolving its move.
+  await page.getByRole('button', { name: 'Лев', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Лев', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^C2 · можно пойти/ }).click();
+  await expect(page.getByRole('button', { name: /^C2 · Лев/ })).toBeVisible();
+  expect(requests.some(r => r.path === '/auth/login' || r.path.startsWith('/rooms/'))).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test('guests can browse two distinct collections with direct links, reload and history', async ({ page }) => {
   const requests = await mockPortal(page);
@@ -77,6 +112,7 @@ test('collections remain readable on a narrow screen in Russian and English', as
   await expect(page.getByRole('heading', { name: 'Colossus', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Other games', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'District', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice table', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Iva Games', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'What shall we play?' })).toBeVisible();

@@ -3,9 +3,9 @@
 set -euo pipefail
 umask 077
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-read -r district_rules district_content bench_rules bench_content shift_rules shift_content < <(
+read -r district_rules district_content bench_rules bench_content shift_rules shift_content knock_rules knock_content < <(
   cd "$script_dir/../.."
-  node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench, expectedShiftProfile as shift } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion, shift?.rulesVersion ?? "-", shift?.contentVersion ?? "-");'
+  node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench, expectedShiftProfile as shift, expectedKnockProfile as knock } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion, shift?.rulesVersion ?? "-", shift?.contentVersion ?? "-", knock.rulesVersion, knock.contentVersion);'
 )
 fixture="$(mktemp)"
 cleanup() {
@@ -88,7 +88,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, constants, readFileSync, writeFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
-const [kind, phase, districtRules, districtContent, benchRules, benchContent, shiftRules, shiftContent] = process.argv.slice(2);
+const [kind, phase, districtRules, districtContent, benchRules, benchContent, shiftRules, shiftContent, knockRules, knockContent] = process.argv.slice(2);
 assert.ok(['chess', 'platform'].includes(kind));
 assert.ok(['initial', 'restored'].includes(phase));
 assert.equal(process.env.NODE_ENV, 'production');
@@ -155,6 +155,18 @@ if (kind === 'platform') {
   const district = catalogue.games.find(game => game.gameId === 'district');
   assert.equal(district.rulesVersion, districtRules, 'The production image must serve the current District rules despite a stale false flag');
   assert.equal(district.contentVersion, districtContent);
+  const knock = catalogue.games.find(game => game.gameId === 'knock-first');
+  assert.ok(knock && knock.status === 'available' && knock.supportsBots && knock.minPlayers === 2 && knock.maxPlayers === 5);
+  assert.equal(knock.rulesVersion, knockRules); assert.equal(knock.contentVersion, knockContent);
+  for (const [path, mime, signature] of [
+    ['/knock-first/models/battery.glb', 'model/gltf-binary', 'glTF'],
+    ['/knock-first/audio/knock-1.wav', 'audio/wav', 'RIFF'],
+    ['/knock-first/fonts/ibm-plex-mono-regular.woff2', 'font/woff2', 'wOF2'],
+  ]) {
+    const asset = await get(path); assert.ok(asset.headers.get('content-type')?.startsWith(mime));
+    assert.equal(Buffer.from(await asset.arrayBuffer()).subarray(0, 4).toString(), signature);
+  }
+
   const bench = catalogue.games.find(game => game.gameId === 'test-bench');
   assert.ok(bench, 'The production image must register Test Bench');
   assert.equal(bench.status, 'available');
@@ -405,7 +417,7 @@ for attempt in {1..30}; do
   sleep 0.1
 done
 test "$client_ready" = true
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" initial "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" < "$fixture"
+docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" initial "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" "$knock_rules" "$knock_content" < "$fixture"
 # The client removes this marker on any response, close, error or exit. Check
 # again after the API/static/SQLite fixture, immediately before sending SIGTERM.
 docker exec "$SMOKE_CONTAINER" test -f /tmp/iva-shutdown-client.ready
@@ -416,6 +428,6 @@ docker rm "$SMOKE_CONTAINER" >/dev/null
 # A new container uses the same named volume; no fixture DB is imported.
 start_runtime
 wait_healthy
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" restored "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" < "$fixture"
+docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" restored "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" "$knock_rules" "$knock_content" < "$fixture"
 docker stop --timeout 60 "$SMOKE_CONTAINER" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$SMOKE_CONTAINER")" = 0

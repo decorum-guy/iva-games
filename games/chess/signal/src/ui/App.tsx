@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { useDirectInvitation, InviteAddress, rememberSeat } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -769,7 +770,7 @@ export function App() {
                   <div className="menu-list">
                     {started && <button onClick={() => setMenu('new')}>{t.newGame}</button>}
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
-                    <button onClick={startLesson}>{t.tutorial}</button>
+                    <TutorialEntry game="signal" language={prefs.lang} onStart={startLesson}>{t.tutorial}</TutorialEntry>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
                   </div>
@@ -821,7 +822,7 @@ export function App() {
                   </details>
                   <div className="menu-list compact">
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
-                    <button onClick={startLesson}>{t.tutorial}</button>
+                    <TutorialEntry game="signal" language={prefs.lang} onStart={startLesson}>{t.tutorial}</TutorialEntry>
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
                     {started && <button onClick={() => setMenu(null)}>{t.continue}</button>}

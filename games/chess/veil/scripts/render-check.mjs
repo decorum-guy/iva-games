@@ -23,6 +23,7 @@ try {
     await page.locator('.ct-grid img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())))
     await page.screenshot({path:output + label + '-army-2d.png'})
     await page.getByRole('button', { name: 'Обучение', exact: true }).click()
+    await page.getByTestId('tutorial-start').click()
     await page.getByRole('button', { name: '2D', exact: true }).click()
     await page.getByRole('button', { name: /^Разведка/ }).click()
     await page.locator('[data-square=e4]').click()

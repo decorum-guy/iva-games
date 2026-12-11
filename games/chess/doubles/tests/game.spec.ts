@@ -24,6 +24,7 @@ test('six linked-piece exercises keep the local game and its actual draw',async 
   await aim(page,'f2f3')
   await button(page,'Меню').click()
   await button(page,'Обучение').click()
+  await page.getByTestId('tutorial-start').click()
   await cell(page,'c6').click()
   await expect(page.locator('.db-loss')).toHaveText([/Пешка a4/,/Ферзь h5/])
   await expect(page.locator('.ct-grid svg path')).toHaveCount(2)

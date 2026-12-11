@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { canonicalJson, SessionError } from '@iva-games/session-kit';
+import { createServerDiagnostics, type ServerDiagnostics } from '@iva-games/session-kit/http';
 import type { ActionEnvelope, GameRegistration, Participant, RealtimeGameRuntime, RealtimeInput, RealtimeSnapshot, StartMatchRequest } from '@iva-games/session-kit';
 import { BOT_VERSION, CONTENT_VERSION, RULES_VERSION, TICK_RATE, WIRE_VERSION, connectSeat, createMatch, disconnectSeat, normalizeSettings, recoverMatch, viewForSeat } from '../core/index';
 import type { InputCommand, QueuedCommand, Receipt, Seat, ShiftCommandPayload, ShiftSettings, ShiftState, ShiftView, TeamId } from '../core/types';
@@ -138,9 +139,11 @@ export class ShiftRuntime implements RealtimeGameRuntime {
   private readonly db: Database.Database;
   private readonly matches = new Map<string, Resident>();
   private readonly timer: ReturnType<typeof setInterval> | undefined;
+  private readonly diagnostics: ServerDiagnostics;
   private closed = false;
 
-  constructor(options: { databasePath: string; autoTick?: boolean }) {
+  constructor(options: { databasePath: string; autoTick?: boolean; diagnostics?: ServerDiagnostics }) {
+    this.diagnostics = options.diagnostics ?? createServerDiagnostics('shift');
     if (options.databasePath !== ':memory:') mkdirSync(dirname(options.databasePath), { recursive: true, mode: 0o700 });
     this.db = new Database(options.databasePath);
     if (options.databasePath !== ':memory:') chmodSync(options.databasePath, 0o600);
@@ -263,6 +266,7 @@ export class ShiftRuntime implements RealtimeGameRuntime {
         }
         this.releaseFinished(matchId, entry);
       } catch (error) {
+        this.diagnostics.report('RUNTIME_MATCH_FAILED', error, { gameId: 'shift', matchId });
         entry.failed = true;
         for (const item of pending) item.reject(error);
         for (const item of entry.queue.splice(0)) item.reject(error);
@@ -375,7 +379,7 @@ export class ShiftRuntime implements RealtimeGameRuntime {
   }
 }
 
-export function createShiftRegistration(options: { databasePath: string; autoTick?: boolean }): GameRegistration & { close(): void; runtime: ShiftRuntime } {
+export function createShiftRegistration(options: { databasePath: string; autoTick?: boolean; diagnostics?: ServerDiagnostics }): GameRegistration & { close(): void; runtime: ShiftRuntime } {
   const runtime = new ShiftRuntime(options);
   return { ...runtime.registration(), runtime, close: () => runtime.close() };
 }

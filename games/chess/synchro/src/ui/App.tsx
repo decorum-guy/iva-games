@@ -1,3 +1,4 @@
+import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useRef, useState } from 'react'
 import { name, opposite, sign } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
@@ -190,7 +191,7 @@ export function App() {
     <div className="ct-menu">
       {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); navigate(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
       <button className={resume ? '' : 'ct-primary'} onClick={() => navigate('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-      <button onClick={() => { unlockSound(pref.sound); setLesson(lessonStart(0)); setExercise(0); setLessonDone(false); setFlip(false); navigate('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</button>
+      <TutorialEntry game="synchro" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(lessonStart(0)); setExercise(0); setLessonDone(false); setFlip(false); navigate('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
       <button onClick={() => navigate('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
       <button onClick={() => navigate('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
     </div>

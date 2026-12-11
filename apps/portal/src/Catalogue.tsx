@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { chessGames, launchUrls } from "@iva-games/game-registry";
+import { chessGames, isListedGame, launchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
 import { PortalLink } from "./navigation";
 import type { Game, User } from "./types";
@@ -156,7 +156,8 @@ function CollectionCovers() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
+  const launch = game.gameId === "proof" ? "/proof"
+    : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
     : game.gameId === "shift" && available ? "/shift" : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
     <div className="library-game-cover">
@@ -176,7 +177,8 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
     <div className="library-game-actions">
       <GameCardStatus gameId={game.gameId} lang={lang} playable={available || !!launch} />
       <GameCardAction gameId={game.gameId} lang={lang}>
-        {game.gameId === "test-bench" && available ? <a className="button small primary" href="/games/test-bench">{t("В мастерскую", "Workshop")}</a>
+        {game.gameId === "knock-first" && available ? <PortalLink className="button small primary" href="/games/knock-first">{t("Спуститься", "Descend")}</PortalLink>
+          : game.gameId === "test-bench" && available ? <a className="button small primary" href="/games/test-bench">{t("В мастерскую", "Workshop")}</a>
           : launch ? <a className="button small primary" href={launch}>{t("Играть", "Play")}</a>
             : <button className={`button small ${available ? "primary" : "secondary"}`} disabled={busy}
               onClick={() => available ? onPlay(game) : onAbout(game)}>
@@ -208,7 +210,7 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const visibleGames = games.filter(game => game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
+  const visibleGames = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess" && !chessLaunchUrls[game.gameId]);
   const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
   return <CatalogueFrame page={page} user={user} loading={loading}>

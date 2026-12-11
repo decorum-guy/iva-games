@@ -1,3 +1,4 @@
+import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
@@ -1169,7 +1170,7 @@ export function App() {
                     </button>
                     <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <div className="menu-pairs">
-                      <button onClick={startTutorial}>{t.tutorial}</button>
+                      <TutorialEntry game="chorus" language={language} onStart={startTutorial}>{t.tutorial}</TutorialEntry>
                       <button onClick={() => setPage("friends")}>
                         {t.friend}
                       </button>

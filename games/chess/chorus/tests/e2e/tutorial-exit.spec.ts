@@ -21,6 +21,7 @@ async function order(page: Page, from: string, to: string) {
 }
 async function completeFirstLesson(page: Page) {
   await button(page, "Обучение").click();
+  await page.getByTestId('tutorial-start').click();
   await order(page, "a2", "a4");
   await expect(
     page.getByRole("heading", { name: "Получилось", exact: true }),

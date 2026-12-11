@@ -69,3 +69,37 @@ test('copies a guest link in the lobby and opens it without an account on mobile
     await Promise.all([desktop.close(), mobile.close()]);
   }
 });
+
+test('Knock First lets an ordinary lobby host share a guest link in the language selected in the game', async ({ page, baseURL }) => {
+  const roomId = 'knock-lobby';
+  const user = { playerId: 'host', handle: 'host', displayName: 'Host', emailVerified: true };
+  const room = {
+    roomId, hostPlayerId: user.playerId, gameId: 'knock-first', title: 'Вместе в лифт',
+    capacity: 2, state: 'lobby', revision: 1, matchId: null, reservedSeats: 0,
+    settings: { route: 'pump', difficulty: 'calm' },
+    members: [{ ...user, participantId: 'host-seat', seatIndex: 0, ready: false, controller: { kind: 'human' } }],
+  };
+  const link = baseURL + '/join#' + 'b'.repeat(43);
+  const responses: Record<string, unknown> = {
+    '/session': { user, csrfToken: 'fixture' }, '/games': { games: [] },
+    '/friends': { friends: [], incoming: [], outgoing: [], blocked: [] }, '/rooms': { rooms: [room] },
+    '/invitations': { invitations: [] }, '/telegram': { available: false },
+    ['/rooms/' + roomId]: { room }, ['/rooms/' + roomId + '/guest-link']: { url: link },
+  };
+  await page.route('**/api/platform/v1/**', route => {
+    const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
+    if (!(path in responses)) throw new Error('Unexpected request ' + path);
+    return route.fulfill({ json: responses[path] });
+  });
+  await page.goto('/rooms/' + roomId);
+  const lobby = page.locator('.kf-lobby');
+  await lobby.getByRole('button', { name: 'EN', exact: true }).click();
+  await lobby.getByRole('button', { name: 'Invite a friend' }).click();
+  const opener = lobby.getByRole('button', { name: 'Guest link' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Guest link' });
+  await expect(dialog.getByRole('textbox')).toHaveValue(link);
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(opener).toBeFocused();
+});
