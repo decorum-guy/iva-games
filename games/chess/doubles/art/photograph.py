@@ -82,20 +82,23 @@ if args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)
+    pitch = 13
+    a = math.radians(pitch)
+    # One orthographic scale preserves the height hierarchy of the actual set.
+    # Only the optical centre of each portrait moves within its square.
+    widths = {}
+    heights = {}
+    for name,obj in pieces.items():
+        vertices = bounds(obj)
+        widths[name] = [v.x for v in vertices]
+        heights[name] = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
+    largest = max(max(axis)-min(axis) for axis in (*widths.values(), *heights.values()))
+    scale = largest / .93
     for name,obj in pieces.items():
         visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
+        horizontal, vertical = widths[name], heights[name]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
         photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
         visible(obj,False)
 else:
