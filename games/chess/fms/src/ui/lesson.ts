@@ -42,7 +42,7 @@ export const exercises: readonly Exercise[] = [
     retry: ['Сначала нажмите e5, затем соседнюю клетку f5 с белой табличкой.', 'Select e5, then the neighboring f5 square with the white plate.'],
     consequence: ['Заявление принято, счет пока 0 из 2. У черных один ход, чтобы взять пешку или отрезать ее от ладьи.',
       'Application filed. Still 0 of 2. Black gets one turn to take the pawn or cut it off from the rook.'],
-    result: ['Линия f1–f5 осталась открыта. Завод закрыт, счет 1 из 2. Даже если пешку возьмут, договор останется.',
+    result: ['Линия f1–f5 осталась открыта. Пешку приняли на завод. Счет 1 из 2. Даже если пешку возьмут, договор останется.',
       'The f1–f5 line stayed open. Factory job filled, 1 of 2. Even if the pawn is captured, the contract stands.'],
   },
   {
