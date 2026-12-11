@@ -25,6 +25,7 @@ function profile(gameId) {
 export const expectedDistrictProfile = profile('district');
 export const expectedTestBenchProfile = profile('test-bench');
 export const expectedShiftProfile = profile('shift');
+export const expectedKnockProfile = profile('knock-first');
 
 export async function checkLiveCatalogue(origin) {
   const base = new URL(origin);
