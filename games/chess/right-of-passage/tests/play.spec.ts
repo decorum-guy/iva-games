@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { Pawn } from '@chess-2/engine-sdk/geometry'
+import { Envoy, create, positionFrom } from '../src/core/rules'
 
 const game = '/diplomat/'
 const cell = (page: Page, at: string) => page.locator('.ct-cell[data-square="' + at + '"]')
@@ -79,6 +81,19 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await expect(page.getByText('Белые выиграли.', { exact: false })).toHaveCount(0)
   await btn(page, 'Показать ответ чёрных').click()
   await expect(page.getByText('Белые выиграли.', { exact: false })).toBeVisible()
+  await btn(page, 'Следующее упражнение').click()
+  await cell(page, 'g7').click()
+  await btn(page, 'Допуск · 2 пропуска').click()
+  await expect(cell(page, 'g8')).toHaveAccessibleName(/Допуск. Расход 2/)
+  await cell(page, 'g8').click()
+  await passes(page, 'white', 0)
+  await btn(page, 'Показать ответ чёрных').click()
+  await expect(page.getByText('Допуск действует, и белые выигрывают.', { exact: false })).toBeVisible()
+  await btn(page, 'Следующее упражнение').click()
+  await expect(cell(page, 'd7')).toHaveAccessibleName(/запасной выход открыт/)
+  await move(page, 'c7', 'd7')
+  await btn(page, 'Показать ответ чёрных').click()
+  await expect(page.getByText('Посол удержал запасной выход', { exact: false })).toBeVisible()
   await btn(page, 'Завершить обучение').click()
   await hotseat(page)
   await expect(page.getByRole('heading', { name: 'Заменить текущую партию?' })).toBeVisible()
@@ -90,7 +105,7 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await ply(page, 2)
 })
 
-test('teaches all four exercises in English on a short touch screen with a flipped board', async ({ browser, baseURL }) => {
+test('teaches all six exercises in English on a short touch screen with a flipped board', async ({ browser, baseURL }) => {
   const { userAgent, deviceScaleFactor } = devices['iPhone SE']
   const context = await browser.newContext({
     userAgent, deviceScaleFactor, hasTouch: true, isMobile: true, baseURL, viewport: { width: 375, height: 590 },
@@ -118,6 +133,19 @@ test('teaches all four exercises in English on a short touch screen with a flipp
     await move(page, 'f7', 'g8', true)
     await btn(page, 'Show Black’s reply').tap()
     await expect(page.getByText('White wins.', { exact: false })).toBeVisible()
+    await btn(page, 'Next exercise').tap()
+    await cell(page, 'g7').tap()
+    await btn(page, 'Permit · 2 passes').tap()
+    await expect(cell(page, 'g8')).toHaveAccessibleName(/Permit. Cost 2/)
+    await cell(page, 'g8').tap()
+    await passes(page, 'white', 0)
+    await btn(page, 'Show Black’s reply').tap()
+    await expect(page.getByText('The permit holds and White wins.', { exact: false })).toBeVisible()
+    await btn(page, 'Next exercise').tap()
+    await expect(cell(page, 'd7')).toHaveAccessibleName(/reserve exit open/)
+    await move(page, 'c7', 'd7', true)
+    await btn(page, 'Show Black’s reply').tap()
+    await expect(page.getByText('The envoy held the reserve exit', { exact: false })).toBeVisible()
     await btn(page, 'Finish tutorial').tap()
     await expect(btn(page, 'Tutorial')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
@@ -229,11 +257,63 @@ test('starts a normal engine game and makes a reply in the background worker', a
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
 })
 
+for (const [profile, label] of [['permit', 'Допуск за два пропуска'], ['reserve', 'Запасной выход']] as const) {
+  test('keeps the ' + profile + ' profile across a copied invitation, reconnect and rematch', async ({ browser, baseURL }) => {
+    const hostContext = await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'] })
+    const guestContext = await browser.newContext({ baseURL })
+    const host = await hostContext.newPage()
+    const guest = await guestContext.newPage()
+    try {
+      await host.goto(game)
+      await flat(host)
+      await btn(host, 'С другом').click()
+      await host.getByText('Правила партии · Два выхода', { exact: true }).click()
+      await host.getByRole('combobox', { name: 'Режим', exact: true }).selectOption(profile, { timeout: 5000 })
+      await btn(host, 'Создать комнату').click()
+      await btn(host, 'Скопировать ссылку').click()
+      const link = await host.evaluate(() => navigator.clipboard.readText())
+      await guest.goto(link)
+      await flat(guest)
+      await ply(host, 0)
+      await ply(guest, 0)
+      for (const page of [host, guest]) {
+        await expect(page.getByTestId('match-status')).toContainText(label)
+        if (profile === 'reserve') await expect(cell(page, 'd7')).toHaveAccessibleName(/запасной выход ещё закрыт/)
+      }
+      await move(host, 'e2', 'e4')
+      await ply(guest, 1)
+      await move(guest, 'e7', 'e5')
+      await ply(host, 2)
+      await guestContext.setOffline(true)
+      await expect(guest.getByRole('alert')).toContainText('Связь прервалась')
+      await move(host, 'd2', 'd4')
+      await ply(host, 3)
+      await guestContext.setOffline(false)
+      await ply(guest, 3)
+      await guest.reload()
+      await ply(guest, 3)
+      await expect(guest.getByTestId('match-status')).toContainText(label)
+      await move(guest, 'e5', 'd4')
+      await ply(host, 4)
+      await guest.getByText('Действия партии', { exact: true }).click()
+      await btn(guest, 'Сдаться').click()
+      await btn(guest, 'Подтвердить сдачу').click()
+      await expect(host.getByRole('heading', { name: 'Белые выиграли' })).toBeVisible()
+      await btn(host, 'Реванш').click()
+      await btn(guest, 'Реванш').click()
+      await ply(host, 0)
+      await ply(guest, 0)
+      await expect(host.getByTestId('match-status')).toContainText(label)
+    } finally { await Promise.all([hostContext.close(), guestContext.close()]) }
+  })
+}
+
 test('keeps the active game and keyboard moves when WebGL is lost', async ({ page }) => {
   await page.goto(game)
   await hotseat(page)
   const canvas = page.locator('.ct-canvas canvas')
   await expect(canvas).toBeVisible()
+  await expect(page.locator('.ct-canvas')).toHaveAttribute('data-sculptures', '12')
   const board = page.getByRole('group', { name: 'Шахматная доска' })
   await board.focus()
   for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter']) {
@@ -249,8 +329,34 @@ test('keeps the active game and keyboard moves when WebGL is lost', async ({ pag
   await expect(btn(page, '2D')).toHaveAttribute('aria-pressed', 'true')
   await expect(canvas).toHaveCount(0)
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Белые · Пешка/)
+  await expect.poll(() => page.locator('.ct-cell img').evaluateAll(nodes =>
+    nodes.every(node => node instanceof HTMLImageElement && node.naturalWidth === 640 &&
+      node.naturalHeight === 640 && node.currentSrc.includes('/sculpted-v1/')) && nodes.length)).toBe(30)
   await move(page, 'e7', 'e5')
   await ply(page, 2)
+})
+
+test('uses the game sculptures for pawn promotion for both armies', async ({ page }) => {
+  const state = create(positionFrom({ e1: Envoy, e8: -Envoy, a7: Pawn, h2: -Pawn }))
+  await page.addInitScript(saved => {
+    localStorage.setItem('iva-table.right-of-passage.local', JSON.stringify(saved))
+  }, { mode: 'hotseat', state, side: 'white', level: 4, seed: 1 })
+  await page.goto(game)
+  await flat(page)
+  await btn(page, 'Продолжить').click()
+  for (const [from, to, side, color, moveNumber] of [
+    ['a7', 'a8', 'w', 'Белые', 1], ['h2', 'h1', 'b', 'Чёрные', 2],
+  ] as const) {
+    await move(page, from, to)
+    const options = page.getByRole('group', { name: 'Превращение пешки' })
+    await expect.poll(() => options.locator('img').evaluateAll(nodes =>
+      nodes.filter(node => node instanceof HTMLImageElement && node.naturalWidth === 640)
+        .map(node => new URL((node as HTMLImageElement).currentSrc).pathname.split('/').slice(-2).join('/')).sort(),
+    )).toEqual(['bishop', 'knight', 'rook'].map(kind => 'sculpted-v1/' + side + '-' + kind + '.webp'))
+    await options.getByRole('button', { name: 'Ладья' }).click()
+    await ply(page, moveNumber)
+    await expect(cell(page, to)).toHaveAccessibleName(new RegExp(color + ' · Ладья'))
+  }
 })
 
 test('uses the last touch position when Safari reports a zero-coordinate release', async ({ page }) => {

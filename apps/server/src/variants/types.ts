@@ -6,6 +6,12 @@ export interface VariantAdapter {
   readonly id: VariantId;
   readonly rulesVersion: string;
   create(seed: number): unknown;
+  profiles?: {
+    ids: readonly string[];
+    default: string;
+    create(profile: string, seed: number): unknown;
+    current(state: unknown): string;
+  };
   valid(state: unknown): boolean;
   turn(state: unknown): Side;
   finished(state: unknown): boolean;

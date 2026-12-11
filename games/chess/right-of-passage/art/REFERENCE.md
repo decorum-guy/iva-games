@@ -18,7 +18,7 @@ Left to right, exactly this order: (1) Pawn, a squat smoothly tapered ivory body
 
 [Оригинал встроенного ImageGen с новым послом](concept-envoy.png) · 1774 × 887 px
 
-Шестая фигура переработана по уточнению владельца. Посол изображён в полный рост, в двубортном костюме, с портфелем и папкой. Для остальных пяти ролей исходным образцом служит первое изображение.
+Шестой образ переработан по уточнению владельца. Посол изображён в полный рост, в двубортном костюме, с портфелем и папкой. Для игры владелец предоставил готовую модель посла. Порядок подготовки игрового экспорта и обе расцветки описаны в [ART.md](../ART.md). Для остальных пяти ролей исходным образцом служит первое изображение.
 
 ```text
 Use case: precise-object-edit. Asset type: a revised sculpting photo reference for the Diplomat chess set. Input image is the approved Art Deco ivory-enamel and brass lineup. Keep the pawn, horse, mitre, gate tower and crown in their exact places, and preserve the camera, crop, tabletop, lighting and their designs. Change the sixth/rightmost piece only.

@@ -51,23 +51,6 @@
 .right-of-passage .ct-cell:is([data-square=b1], [data-square=g1])::before { bottom: 0; }
 .rp-board[data-flipped=true] .ct-cell:is([data-square=b8], [data-square=g8])::before { top: auto; bottom: 0; }
 .rp-board[data-flipped=true] .ct-cell:is([data-square=b1], [data-square=g1])::before { bottom: auto; top: 0; }
-.right-of-passage .ct-cell .rp-piece {
-  color: #223b47;
-  font-family: 'Apple Symbols', 'DejaVu Sans', 'Segoe UI Symbol', serif;
-  font-size: 10.1cqw;
-  line-height: 1;
-  text-shadow: 0 1px 1px #18252b;
-  pointer-events: none;
-}
-.right-of-passage .rp-piece.rp-white {
-  color: #fff3cf;
-  -webkit-text-stroke: max(1.25px, .28cqw) #33443d;
-  paint-order: stroke fill;
-}
-.right-of-passage .rp-piece.rp-black {
-  -webkit-text-stroke: max(1px, .15cqw) #d3d9bd;
-  paint-order: stroke fill;
-}
 .right-of-passage .ct-tag {
   z-index: 2; display: grid; place-items: center; width: 26%; aspect-ratio: 1;
   background: #17372f; border: 1px solid #cff9e2; color: #cff9e2;
@@ -101,3 +84,22 @@
   .right-of-passage .ct-brand i { display: none; }
   .right-of-passage .ct-toolbar button { min-width: 35px; }
 }
+
+.rp-board[data-reserve] .ct-cell:is([data-square=d7], [data-square=d2])::before {
+  content: ''; pointer-events: none; position: absolute; inset: 8%; z-index: 1;
+  border: max(1px, .34cqw) dashed #233c38; border-radius: 2px;
+}
+.rp-board[data-reserve=open] .ct-cell:is([data-square=d7], [data-square=d2])::before {
+  border-style: solid; outline: 1px solid #142c2c;
+}
+.rp-board[data-reserve=open] .ct-cell[data-square=d7]::before { border-color: #9cf0d1; }
+.rp-board[data-reserve=open] .ct-cell[data-square=d2]::before { border-color: #ffd28c; }
+.right-of-passage .ct-panel .rp-permit {
+  margin-bottom: 5px; background: #193e37; border-color: #7bc5a8;
+}
+.right-of-passage .ct-panel .rp-permit[aria-pressed=true] {
+  background: #bdf3db; border-color: #bdf3db; color: #152c25;
+}
+.right-of-passage .rp-match-profile { font-size: .79rem; color: #a7ebcf; }
+.right-of-passage .rp-reserve { font-size: .82rem; color: #bfe0d1; }
+.rp-promotion-piece { display: block; width: 39px; height: 39px; object-fit: contain; }

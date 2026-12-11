@@ -2,8 +2,11 @@ import { searchGame } from '@chess-2/engine-sdk'
 import type { GameAdapter, SearchBudget, SearchOptions } from '@chess-2/engine-sdk'
 import { Pawn, file, notation, opposite, rank, sign } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
-import { Envoy, VERSION, advance, envoySquare, gateControlled, gates, moves, positionKey, usedPass } from './rules'
-import type { Command, State } from './rules'
+import {
+  Envoy, PERMIT_COST, VERSION, advance, enteredReserve, envoySquare, gateThreats, moves, openGates,
+  positionKey, reserveGate, usedPass,
+} from './rules'
+import type { Command, PassageMove, State } from './rules'
 
 const material = [0, 100, 300, 310, 480, 0, 0]
 const strategies = {
@@ -18,12 +21,18 @@ const distance = (from: number, to: number) =>
 function routeScore(state: State, side: Side) {
   const { position } = state
   const from = envoySquare(position, side)
-  return Math.max(...gates[side].map(to => {
-    const controlled = gateControlled(position, to, opposite(side))
-    if (from === to) return controlled ? 480 : 8_000
+  return Math.max(...openGates(state, side).map(to => {
+    const threats = gateThreats(position, to, opposite(side))
+    const canPermit = state.variant?.profile === 'permit' && state.passes[side] >= PERMIT_COST && threats < 2
+    if (from === to) {
+      if (state.variant?.profile === 'reserve' && to === reserveGate[side] && !enteredReserve(state, side)) return 340
+      if (!threats || (threats === 1 && state.variant?.profile === 'permit' && state.variant.pending === side)) return 8_000
+      return canPermit ? 365 : 480
+    }
     const steps = distance(from, to)
     const blocked = position.board[to] !== 0
-    return (7 - steps) * 70 - (blocked ? 85 : 0) - (controlled ? 60 : 0)
+    const permitValue = canPermit && !blocked && threats === 1 && steps === 1 ? 75 : 0
+    return (7 - steps) * 70 - (blocked ? 85 : 0) - (threats ? 60 : 0) + permitValue
   }))
 }
 
@@ -42,7 +51,7 @@ export function evaluatePassage(
     weights.ownRoute * scoreRoute(state, side) - weights.opponentRoute * scoreRoute(state, opposite(side))
 }
 
-export function passageMovePriority(state: State, action: Move, exits = gates[state.position.turn]) {
+export function passageMovePriority(state: State, action: Move, exits = openGates(state, state.position.turn)) {
   const { board } = state.position
   const envoy = Math.abs(board[action.from]) === Envoy
   const approach = Math.min(...exits.map(gate => distance(action.to, gate)))
@@ -52,7 +61,7 @@ export function passageMovePriority(state: State, action: Move, exits = gates[st
 }
 
 const deterministic = [{ chance: undefined, weight: 1 }] as const
-const adapter: GameAdapter<State, Move, Side> = {
+const adapter: GameAdapter<State, PassageMove, Side> = {
   id: 'right-of-passage',
   version: VERSION + '/search-1',
   information: 'perfect',
@@ -62,8 +71,10 @@ const adapter: GameAdapter<State, Move, Side> = {
   apply: advance,
   terminal: state => state.end,
   evaluate: (state, side) => evaluatePassage(state, side, 'balanced'),
-  actionKey: notation,
-  orderActions: (state, choices) => choices.map(action => ({ action, priority: passageMovePriority(state, action) })),
+  actionKey: action => notation(action) + (action.priorityEntry ? '!' : ''),
+  orderActions: (state, choices) => choices.map(action => ({
+    action, priority: passageMovePriority(state, action) + (action.priorityEntry ? 2 : 0),
+  })),
   turnsElapsed: () => 1,
   canEvaluate: () => true,
   cacheIdentity: state => ({
@@ -75,7 +86,7 @@ const adapter: GameAdapter<State, Move, Side> = {
 export function searchPassage(
   state: State, budget: SearchBudget, seed: number, strategy: Strategy = 'balanced', options: SearchOptions = {},
 ) {
-  const policy: GameAdapter<State, Move, Side> = strategy === 'balanced' ? adapter : {
+  const policy: GameAdapter<State, PassageMove, Side> = strategy === 'balanced' ? adapter : {
     ...adapter,
     version: adapter.version + '/' + strategy,
     evaluate: (current, side) => evaluatePassage(current, side, strategy),

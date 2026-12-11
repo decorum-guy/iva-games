@@ -1,7 +1,7 @@
 import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
 import type { Move } from '@chess-2/engine-sdk/geometry'
 import { Envoy, apply, create, positionFrom } from '../core/rules'
-import type { State } from '../core/rules'
+import type { PassageMove, State } from '../core/rules'
 
 type Text = readonly [ru: string, en: string]
 const move = (from: string, to: string): Move => ({ from: square(from), to: square(to) })
@@ -12,7 +12,7 @@ type Exercise = {
   consequence?: Text
   result: Text
   start(): State
-  player: Move
+  player: PassageMove
   reply?: Move
 }
 
@@ -84,6 +84,51 @@ export const exercises: readonly Exercise[] = [
     start: () => create(positionFrom({ f7: Envoy, e4: -Envoy, a7: -Pawn })),
     player: move('f7', 'g8'),
     reply: move('a7', 'a6'),
+  },
+  {
+    title: ['Оформите допуск', 'Claim a permit'],
+    prompt: [
+      'У белых два пропуска. Выберите посла на g7, включите допуск и встаньте на g8. Одна атака не перекроет оплаченный выход.',
+      'White has two passes. Select the envoy on g7, arm a permit and move to g8. One attacker cannot stop a permitted exit.',
+    ],
+    retry: [
+      'Выберите посла на g7, включите допуск за два пропуска и коснитесь g8.',
+      'Choose the envoy on g7, arm the two-pass permit and tap g8.',
+    ],
+    consequence: [
+      'Два пропуска потрачены. Черные ещё могут помешать, если после их ответа выход атакуют две фигуры.',
+      'Two passes were spent. Black can still stop the exit by covering it with two pieces.',
+    ],
+    result: [
+      'Ладья h8 атакует g8 одна. Допуск действует, и белые выигрывают.',
+      'The rook on h8 attacks g8 alone. The permit holds and White wins.',
+    ],
+    start: () => create(positionFrom({ g7: Envoy, a8: -Envoy, a7: -Pawn, h6: -Rook }), {
+      profile: 'permit', ply: 20, passes: { white: 2, black: 2 },
+    }),
+    player: { ...move('g7', 'g8'), priorityEntry: true },
+    reply: move('h6', 'h8'),
+  },
+  {
+    title: ['Найдите запасной выход', 'Find the reserve exit'],
+    prompt: [
+      'Двадцатая пара ходов завершилась. Запасной выход белых на d7 открыт. Введите посла с c7 на d7.',
+      'The twentieth pair of turns has finished. White’s reserve exit on d7 is open. Move your envoy from c7 to d7.',
+    ],
+    retry: ['Выберите посла c7 и новый выход d7 с меткой ◇.', 'Choose the envoy on c7 and the new d7 exit marked ◇.'],
+    consequence: [
+      'Посол вошёл на запасную клетку после открытия. Для победы ему нужно дождаться ответа чёрных.',
+      'The envoy entered after the reserve exit opened. It still has to wait for Black’s reply.',
+    ],
+    result: [
+      'Черные не взяли d7 под бой. Посол удержал запасной выход, и белые выиграли.',
+      'Black did not cover d7. The envoy held the reserve exit and White wins.',
+    ],
+    start: () => create(positionFrom({ c7: Envoy, e4: -Envoy, h7: -Pawn }), {
+      profile: 'reserve', ply: 40, passes: { white: 3, black: 3 },
+    }),
+    player: move('c7', 'd7'),
+    reply: move('h7', 'h6'),
   },
 ]
 

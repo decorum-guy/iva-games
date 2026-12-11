@@ -1,10 +1,12 @@
+import sculptures from '../../art/pieces.glb?url'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import type { TableTheme } from '@iva-games/chess-table/theme'
-import { gates } from '../core/rules'
+import { gates, reserveGate } from '../core/rules'
 
 export const theme: TableTheme = {
   id: 'right-of-passage',
   palette: {
+    sculptures: { url: sculptures, units: 'squares' },
     light: '#d9d0b4',
     dark: '#71857e',
     fog: '#354d53',
@@ -31,7 +33,8 @@ export const theme: TableTheme = {
 }
 
 /** Border lamps and painted lane marks sit at the edge, clear of the pieces. */
-export function drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: number) {
+export function drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: number,
+  reserve?: 'open' | 'closed') {
   const size = 8 * tile
   ctx.save()
   ctx.lineWidth = tile * .012
@@ -52,6 +55,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: num
         ctx.fillRect(x + tile * (offset - .02), wall + inside * tile * .075, tile * .04, tile * .09 * inside)
       }
     }
+  }
+  if (reserve) for (const side of ['white', 'black'] as const) {
+    const at = reserveGate[side], x = edge + file(at) * tile, y = edge + (7 - rank(at)) * tile
+    ctx.strokeStyle = reserve === 'closed' ? '#293f3c' : side === 'white' ? '#bcffe4' : '#ffd28c'
+    ctx.lineWidth = tile * (reserve === 'closed' ? .016 : .029)
+    ctx.setLineDash(reserve === 'closed' ? [tile * .10, tile * .09] : [])
+    ctx.strokeRect(x + tile * .08, y + tile * .08, tile * .84, tile * .84)
   }
   ctx.restore()
 }

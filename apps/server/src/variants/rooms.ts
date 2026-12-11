@@ -58,21 +58,27 @@ export class VariantRooms {
     room.expiresAt = room.updatedAt + (room.status === 'finished' ? this.options.finishedMs ?? 7 * DAY : this.options.inactiveMs ?? DAY);
   }
   create(input: unknown, credential?: string) {
-    const request = fields(input, ['name']);
+    const profiles = this.adapter.profiles;
+    const request = fields(input, profiles ? ['name', 'profile'] : ['name']);
+    const profile = request.profile === undefined ? profiles?.default : request.profile;
+    if (profiles && (typeof profile !== 'string' || !profiles.ids.includes(profile))) throw new VariantError('invalidMessage');
     const chosen = token(credential);
     const hash = digest(chosen);
     return this.store.transaction(() => {
       const previous = this.store.byToken(hash);
       if (previous && previous.expiresAt > this.now()) {
-        if (previous.players.white.tokenHash !== hash) throw new VariantError('commandConflict', 409);
+        if (previous.players.white.tokenHash !== hash || (profiles && profiles.current(previous.state) !== profile)) {
+          throw new VariantError('commandConflict', 409);
+        }
         return { ...this.snapshot(previous, 'white'), token: chosen };
       }
       this.store.prune(this.now());
       if (this.store.activeCount(this.now()) >= (this.options.maxRooms ?? 2000)) throw new VariantError('rateLimited', 429);
-      const now = this.now();
+      const now = this.now(), seed = randomBytes(4).readUInt32LE();
+      const state = profiles && typeof profile === 'string' ? profiles.create(profile, seed) : this.adapter.create(seed);
       const room: VariantRoom = { version: 1, game: this.adapter.id, id: randomBytes(18).toString('base64url'), revision: 0,
         status: 'waiting', players: { white: { name: name(request.name, 'White'), tokenHash: hash }, black: null },
-        state: this.adapter.create(randomBytes(4).readUInt32LE()), createdAt: now, updatedAt: now, expiresAt: now + (this.options.inactiveMs ?? DAY) };
+        state, createdAt: now, updatedAt: now, expiresAt: now + (this.options.inactiveMs ?? DAY) };
       if (!this.adapter.valid(room.state)) throw new VariantError('serverError', 500);
       this.store.save(room);
       return { ...this.snapshot(room, 'white'), token: chosen };
@@ -130,7 +136,8 @@ export class VariantRooms {
             white: room.revision - this.revision(room, 'white'),
             black: room.revision - this.revision(room, 'black'),
           };
-          room.state = this.adapter.create(randomBytes(4).readUInt32LE());
+          const seed = randomBytes(4).readUInt32LE(), profiles = this.adapter.profiles;
+          room.state = profiles ? profiles.create(profiles.current(room.state), seed) : this.adapter.create(seed);
           room.rematch = [];
         }
       } else {

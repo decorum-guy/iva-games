@@ -5,6 +5,12 @@ import {
 import type { Move, Position as ChessPosition, Side } from '@chess-2/engine-sdk/geometry'
 
 export const VERSION = 'right-of-passage@1'
+const VARIANT_VERSION = 'right-of-passage@2'
+export const profiles = ['standard', 'permit', 'reserve'] as const
+export type Profile = typeof profiles[number]
+export const PERMIT_COST = 2
+export const RESERVE_OPENS_AT = 40
+export const reserveGate: Record<Side, number> = { white: square('d7'), black: square('d2') }
 export const Envoy = King
 export const REFILL_ROUNDS = 10
 const refillPlies = 2 * REFILL_ROUNDS
@@ -14,20 +20,23 @@ export const gates: Record<Side, readonly number[]> = {
   black: [square('b1'), square('g1')],
 }
 type Supply = Record<Side, number>
-type Reason = 'gate' | 'stalemate' | 'repetition' | 'quiet' | 'agreement' | 'resign'
+type Reason = 'gate' | 'permit-exit' | 'reserve-exit' | 'stalemate' | 'repetition' | 'quiet' | 'agreement' | 'resign'
 export type End = { winner: Side | null; reason: Reason }
 export type Position = Omit<ChessPosition, 'castle'>
-export type Command = { kind: 'move'; move: Move } | { kind: 'offer-draw' | 'accept-draw' | 'resign' }
+export type PassageMove = Move & { priorityEntry?: true }
+type Variant = { profile: 'permit'; pending: Side | null } | { profile: 'reserve'; entered: Record<Side, boolean> }
+export type Command = { kind: 'move'; move: PassageMove } | { kind: 'offer-draw' | 'accept-draw' | 'resign' }
 export type Entry = {
   side: Side
-  move: Move
+  move: PassageMove
   piece: number
   captured: number
   pass: boolean
   refill: boolean
 }
 export type State = {
-  version: typeof VERSION
+  version: typeof VERSION | typeof VARIANT_VERSION
+  variant?: Variant
   position: Position
   passes: Supply
   ply: number
@@ -46,8 +55,19 @@ const isPiece = (input: unknown): input is number =>
   integer(input, -Envoy, Envoy) && Math.abs(input) !== 5
 const isOrdinary = (piece: number) => piece !== 0 && Math.abs(piece) !== Envoy
 const isPromotion = (kind: unknown) => kind === Rook || kind === Bishop || kind === Knight
-function validMove(input: unknown): input is Move {
-  return record(input) && Object.keys(input).every(key => key === 'from' || key === 'to' || key === 'promotion') &&
+export const isProfile = (input: unknown): input is Profile => profiles.some(profile => profile === input)
+export const profileOf = (state: Pick<State, 'variant'>): Profile => state.variant?.profile ?? 'standard'
+export const reserveOpen = (state: Pick<State, 'variant' | 'ply'>) =>
+  state.variant?.profile === 'reserve' && state.ply >= RESERVE_OPENS_AT
+export const openGates = (state: Pick<State, 'variant' | 'ply'>, side: Side): readonly number[] =>
+  reserveOpen(state) ? [...gates[side], reserveGate[side]] : gates[side]
+export const enteredReserve = (state: Pick<State, 'variant'>, side: Side) =>
+  state.variant?.profile === 'reserve' && state.variant.entered[side]
+export const samePassageMove = (a: PassageMove, b: PassageMove) => sameMove(a, b) && a.priorityEntry === b.priorityEntry
+
+function validMove(input: unknown): input is PassageMove {
+  return record(input) && Object.keys(input).every(key => ['from', 'to', 'promotion', 'priorityEntry'].includes(key)) &&
+    (input.priorityEntry === undefined || input.priorityEntry === true) &&
     integer(input.from, 0, 63) && integer(input.to, 0, 63) && input.from !== input.to &&
     (input.promotion === undefined || isPromotion(input.promotion))
 }
@@ -84,11 +104,17 @@ export function envoySquare(position: Position, side: Side) {
   return position.board.indexOf(sign(side) * Envoy)
 }
 
-export function gateControlled(position: Position, at: number, attacker: Side) {
+export function gateThreats(position: Position, at: number, attacker: Side, limit = 2) {
   const color = sign(attacker)
+  let count = 0
   // The shared geometry stops a ray at the first piece, including either envoy.
-  return position.board.some((piece, from) => piece * color > 0 && isOrdinary(piece) &&
-    reach(position.board, from).includes(at))
+  for (const [from, piece] of position.board.entries()) {
+    if (piece * color > 0 && isOrdinary(piece) && reach(position.board, from).includes(at) && ++count === limit) break
+  }
+  return count
+}
+export function gateControlled(position: Position, at: number, attacker: Side) {
+  return gateThreats(position, at, attacker, 1) !== 0
 }
 
 export function usedPass(position: Position, move: Move) {
@@ -96,12 +122,15 @@ export function usedPass(position: Position, move: Move) {
     (Math.abs(file(move.from) - file(move.to)) === 2 || Math.abs(rank(move.from) - rank(move.to)) === 2)
 }
 
-export function moves(state: Pick<State, 'position' | 'passes' | 'end'>): Move[] {
+export function moveCost(position: Position, move: PassageMove) {
+  return Number(usedPass(position, move)) + (move.priorityEntry ? PERMIT_COST : 0)
+}
+export function moves(state: Pick<State, 'position' | 'passes' | 'end' | 'variant'>): PassageMove[] {
   if (state.end) return []
   const { position, passes } = state
   const { board, turn } = position
   // Use classic movement and obstruction, then remove royal captures and queen promotion.
-  const available = pseudo({ ...position, castle: 0 }, false).filter(({ from, to, promotion }) =>
+  const available: PassageMove[] = pseudo({ ...position, castle: 0 }, false).filter(({ from, to, promotion }) =>
     (promotion === undefined || isPromotion(promotion)) &&
     (Math.abs(board[from]) === Envoy ? !board[to] : Math.abs(board[to]) !== Envoy))
   if (!passes[turn]) return available
@@ -113,6 +142,11 @@ export function moves(state: Pick<State, 'position' | 'passes' | 'end'>): Move[]
     const to = y * 8 + x
     const across = board[(from + to) / 2]
     if (!board[to] && across * sign(turn) < 0 && isOrdinary(across)) available.push({ from, to })
+  }
+  if (state.variant?.profile === 'permit' && passes[turn] >= PERMIT_COST) {
+    const paid = available.filter(move => move.from === from && gates[turn].includes(move.to) &&
+      passes[turn] >= PERMIT_COST + Number(usedPass(position, move)))
+    available.push(...paid.map(move => ({ ...move, priorityEntry: true as const })))
   }
   return available
 }
@@ -126,21 +160,29 @@ function effectiveEp({ board, turn, ep }: Position) {
   return neighbor(-1) || neighbor(1) ? ep : -1
 }
 
-export function positionKey({ position, passes, ply }: Pick<State, 'position' | 'passes' | 'ply'>) {
+export function positionKey({ position, passes, ply, variant }: Pick<State, 'position' | 'passes' | 'ply' | 'variant'>) {
   const pieces = position.board.map(piece => 'kqrbnp.PNBRQK'[piece + 6]).join('')
-  return [pieces, position.turn, effectiveEp(position), passes.white, passes.black, ply % refillPlies].join('/')
+  const key = [pieces, position.turn, effectiveEp(position), passes.white, passes.black, ply % refillPlies].join('/')
+  if (variant?.profile === 'permit') return key + '/permit/' + (variant.pending ?? '-')
+  if (variant?.profile === 'reserve') {
+    return key + '/reserve/' + [Math.max(0, RESERVE_OPENS_AT - ply), +variant.entered.white, +variant.entered.black].join('/')
+  }
+  return key
 }
 
 export function completedRefillRounds(ply: number) {
   return Math.floor((ply % refillPlies) / 2)
 }
 
-function adjudicate(state: State, occurrences: number): End | null {
+function adjudicate(state: State, occurrences: number, previousPermit: Side | null = null): End | null {
   const { position } = state
   const { turn } = position
   const at = envoySquare(position, turn)
-  if (gates[turn].includes(at) && !gateControlled(position, at, opposite(turn))) {
-    return { winner: turn, reason: 'gate' }
+  const reserve = enteredReserve(state, turn) && at === reserveGate[turn]
+  if (gates[turn].includes(at) || reserve) {
+    const threats = gateThreats(position, at, opposite(turn))
+    if (threats === 0) return { winner: turn, reason: reserve ? 'reserve-exit' : 'gate' }
+    if (threats === 1 && previousPermit === turn) return { winner: turn, reason: 'permit-exit' }
   }
   if (occurrences >= 3) return { winner: null, reason: 'repetition' }
   if (position.quiet >= quietLimit) return { winner: null, reason: 'quiet' }
@@ -148,13 +190,16 @@ function adjudicate(state: State, occurrences: number): End | null {
   return null
 }
 
-export function create(position: Position = startPosition(), options: { passes?: Supply; ply?: number } = {}): State {
+export function create(position: Position = startPosition(), options: { passes?: Supply; ply?: number; profile?: Profile } = {}): State {
   if (!validPosition(position)) throw new Error('invalidPosition')
   const ply = options.ply ?? (position.turn === 'white' ? 0 : 1)
   const passes = options.passes ?? { white: 1, black: 1 }
   if (!validTurn(ply, position.turn) || !validSupply(passes, ply)) throw new Error('invalidPassSupply')
+  const variant: Variant | undefined = options.profile === 'permit' ? { profile: 'permit', pending: null }
+    : options.profile === 'reserve' ? { profile: 'reserve', entered: { white: false, black: false } } : undefined
   const state: State = {
-    version: VERSION, position: { ...position, board: position.board.slice() }, ply, passes: { ...passes },
+    ...(variant ? { version: VARIANT_VERSION, variant } : { version: VERSION }),
+    position: { ...position, board: position.board.slice() }, ply, passes: { ...passes },
     history: [], drawOffer: null, end: null, repetition: {},
   }
   state.repetition[positionKey(state)] = 1
@@ -173,7 +218,7 @@ function capturedPiece(position: Position, move: Move) {
 }
 
 /** Advance with a move produced by moves(state). Player commands go through apply. */
-export function advance(state: State, move: Move): State {
+export function advance(state: State, move: PassageMove): State {
   const before = state.position
   const side = before.turn
   const pass = usedPass(before, move)
@@ -192,20 +237,27 @@ export function advance(state: State, move: Move): State {
   const ply = state.ply + 1
   const refill = ply % refillPlies === 0
   const passes = { ...state.passes }
-  if (pass) passes[side]--
+  passes[side] -= moveCost(before, move)
   if (refill) {
     passes.white++
     passes.black++
   }
   const history = [...state.history, { side, move, piece: before.board[move.from], captured, pass, refill }]
-  const next = {
-    ...state, position, ply, history, passes, drawOffer: state.drawOffer === side ? side : null,
+  let variant = state.variant
+  const previousPermit = variant?.profile === 'permit' ? variant.pending : null
+  if (variant?.profile === 'permit') variant = { profile: 'permit', pending: move.priorityEntry ? side : null }
+  if (variant?.profile === 'reserve' && Math.abs(before.board[move.from]) === Envoy) {
+    variant = { profile: 'reserve', entered: { ...variant.entered,
+      [side]: state.ply >= RESERVE_OPENS_AT && move.to === reserveGate[side] } }
+  }
+  const next: State = {
+    ...state, ...(variant ? { variant } : {}), position, ply, history, passes, drawOffer: state.drawOffer === side ? side : null,
     repetition: position.quiet === 0 ? {} : { ...state.repetition },
   }
   const key = positionKey(next)
   const count = (next.repetition[key] ?? 0) + 1
   next.repetition[key] = count
-  next.end = adjudicate(next, count)
+  next.end = adjudicate(next, count, previousPermit)
   return next
 }
 
@@ -214,7 +266,7 @@ export function accepts(state: State, input: unknown, actor: Side): input is Com
   if (input.kind === 'move') {
     const move = input.move
     return Object.keys(input).every(key => key === 'kind' || key === 'move') &&
-      actor === state.position.turn && validMove(move) && moves(state).some(candidate => sameMove(candidate, move))
+      actor === state.position.turn && validMove(move) && moves(state).some(candidate => samePassageMove(candidate, move))
   }
   if (Object.keys(input).some(key => key !== 'kind')) return false
   if (input.kind === 'offer-draw') return state.drawOffer === null
@@ -228,8 +280,8 @@ export function apply(state: State, command: Command, actor: Side): State {
   if (command.kind === 'accept-draw') return { ...state, drawOffer: null, end: { winner: null, reason: 'agreement' } }
   if (command.kind === 'resign') return { ...state, drawOffer: null, end: { winner: opposite(actor), reason: 'resign' } }
   if (command.kind !== 'move') return state
-  const { from, to, promotion } = command.move
-  return advance(state, promotion === undefined ? { from, to } : { from, to, promotion })
+  const { from, to, promotion, priorityEntry } = command.move
+  return advance(state, { from, to, ...(promotion === undefined ? {} : { promotion }), ...(priorityEntry ? { priorityEntry } : {}) })
 }
 
 function validTurn(ply: unknown, turn: Side): ply is number {
@@ -239,10 +291,13 @@ function validSupply(input: unknown, ply: number): input is Supply {
   const max = 1 + Math.floor(ply / refillPlies)
   return record(input) && integer(input.white, 0, max) && integer(input.black, 0, max)
 }
-function validEnd(input: unknown) {
-  return input === null || (record(input) &&
-    ((isSide(input.winner) && (input.reason === 'gate' || input.reason === 'resign')) ||
-    (input.winner === null && ['stalemate', 'repetition', 'quiet', 'agreement'].some(reason => reason === input.reason))))
+function validEnd(input: unknown, variant: Variant | undefined) {
+  if (input === null) return true
+  if (!record(input)) return false
+  if (isSide(input.winner)) return input.reason === 'gate' || input.reason === 'resign' ||
+    (input.reason === 'permit-exit' && variant?.profile === 'permit') ||
+    (input.reason === 'reserve-exit' && variant?.profile === 'reserve')
+  return input.winner === null && ['stalemate', 'repetition', 'quiet', 'agreement'].some(reason => reason === input.reason)
 }
 function validEntry(input: unknown): input is Entry {
   return record(input) && isSide(input.side) && validMove(input.move) && isPiece(input.piece) &&
@@ -250,18 +305,36 @@ function validEntry(input: unknown): input is Entry {
     input.captured * sign(input.side) <= 0 && typeof input.pass === 'boolean' && typeof input.refill === 'boolean'
 }
 
+function validVariant(version: unknown, variant: unknown, position: Position, ply: number) {
+  if (version === VERSION) return variant === undefined
+  if (version !== VARIANT_VERSION || !record(variant)) return false
+  if (variant.profile === 'permit') {
+    const previous = opposite(position.turn)
+    return variant.pending === null || (variant.pending === previous && gates[previous].includes(envoySquare(position, previous)))
+  }
+  if (variant.profile !== 'reserve' || !record(variant.entered)) return false
+  const entered = variant.entered
+  return (['white', 'black'] as const).every(side =>
+    entered[side] === false || (entered[side] === true && ply > RESERVE_OPENS_AT &&
+      envoySquare(position, side) === reserveGate[side]))
+}
+
 export function valid(input: unknown): input is State {
-  if (!record(input) || input.version !== VERSION || !validPosition(input.position) ||
+  if (!record(input) || !validPosition(input.position) ||
     !validTurn(input.ply, input.position.turn) || !validSupply(input.passes, input.ply) ||
+    !validVariant(input.version, input.variant, input.position, input.ply) ||
     !Array.isArray(input.history) || input.history.length > input.ply || ![...input.history].every(validEntry) ||
-    (input.drawOffer !== null && !isSide(input.drawOffer)) || !validEnd(input.end) || !record(input.repetition)) return false
+    (input.drawOffer !== null && !isSide(input.drawOffer)) || !record(input.repetition)) return false
   const ply = input.ply
   const history: Entry[] = input.history
+  const variant = input.variant as Variant | undefined
+  if (!validEnd(input.end, variant)) return false
   if (!history.every((entry, index) => {
     const moveNumber = ply - history.length + index + 1
-    return entry.side === (moveNumber % 2 === 1 ? 'white' : 'black') && entry.refill === (moveNumber % refillPlies === 0)
+    return entry.side === (moveNumber % 2 === 1 ? 'white' : 'black') && entry.refill === (moveNumber % refillPlies === 0) &&
+      (!entry.move.priorityEntry || (variant?.profile === 'permit' && Math.abs(entry.piece) === Envoy))
   })) return false
   const counts = Object.values(input.repetition)
   return counts.length <= input.position.quiet + 1 && counts.every(count => integer(count, 1, 3)) &&
-    Object.hasOwn(input.repetition, positionKey({ position: input.position, passes: input.passes, ply }))
+    Object.hasOwn(input.repetition, positionKey({ position: input.position, passes: input.passes, ply, variant }))
 }
