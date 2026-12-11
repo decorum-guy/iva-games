@@ -1,7 +1,7 @@
 import { Bishop, Knight, Pawn, Queen, Rook } from '@chess-2/engine-sdk/geometry'
 import type { L10n } from '@iva-games/chess-table/controls'
 import { colorName } from '@iva-games/chess-table/controls'
-import { Envoy, FIRST_DEPORTATION_ROUND } from '../core/rules'
+import { BASE_PERMIT_COST, Envoy, FIRST_DEPORTATION_ROUND } from '../core/rules'
 import type { End, MatchRules, Profile } from '../core/rules'
 
 const names = {
@@ -12,10 +12,13 @@ export function pieceName(piece: number, t: L10n) {
   const [ru, en] = names[Math.abs(piece) as keyof typeof names]
   return t(ru, en)
 }
+export function passAmount(amount: 2 | 3 | 4 | 5, t: L10n) {
+  return amount + t(amount === 5 ? ' пропусков' : ' пропуска', ' passes')
+}
 export const matchProfiles = [
   { id: 'standard', label: ['Два выхода', 'Two exits'], description: [
-    'Победу приносит безопасный выход в начале вашего хода.',
-    'A safe exit at the start of your turn wins.',
+    `Допуск за ${BASE_PERMIT_COST} пропуска позволяет удержать выход под одной атакой.`,
+    `A permit for ${BASE_PERMIT_COST} passes lets you hold an exit under one attack.`,
   ] },
   { id: 'permit', label: ['Допуск за два пропуска', 'Two-pass permit'], description: [
     'Можно оформить допуск при входе на выход. Сопернику придётся атаковать клетку двумя фигурами.',
@@ -41,7 +44,7 @@ export function endText(end: End, t: L10n) {
     case 'resign': return colorName(end.winner === 'white' ? 'black' : 'white', t) + t(' сдались.', ' resigned.')
   }
 }
-export function RuleBook({ t, rules }: { t: L10n; rules?: MatchRules }) {
+export function RuleBook({ t, rules, permit }: { t: L10n; rules?: MatchRules; permit?: 2 | 3 | 4 }) {
   const deportationAfter = rules?.deportationAfter
   return <div className="rp-rules">
     <h3>{t('Цель', 'Goal')}</h3>
@@ -70,9 +73,13 @@ export function RuleBook({ t, rules }: { t: L10n; rules?: MatchRules }) {
     <h3>{t('Бой за выход', 'Contesting an exit')}</h3>
     <p>{t('Выход перекрывают обычные фигуры соперника. Пешка угрожает наискось, а луч останавливается на первой занятой клетке. Посол сам не держит чужой выход под боем. Два оставшихся посла продолжают гонку.',
       'Ordinary enemy pieces can cover an exit. Pawns attack diagonally, and the first occupied square stops a sliding line. An envoy does not cover the opposing exit. Two lone envoys keep racing.')}</p>
-    <h3>{t('Допуск за два пропуска', 'Two-pass permit')}</h3>
-    <p>{t('В этом режиме включите допуск перед входом на свой выход. Допуск стоит два пропуска, вместе с прыжком — три. После ответа соперника посол выигрывает, если его клетку атакует максимум одна фигура. Две атаки останавливают проход. Допуск действует на эту проверку.',
-      'In this mode, arm a permit before entering your exit. It costs two passes, or three with a jump. Your envoy wins after the reply if at most one enemy piece covers the square. Two attackers stop it. The permit lasts for that check.')}</p>
+    {permit !== undefined && <>
+      <h3>{t('Допуск', 'Permit')}</h3>
+      <p>{t('Включите допуск перед входом на свой выход. Обычный шаг с допуском стоит ', 'Arm the permit before entering your exit. A normal step with a permit costs ')}
+        {passAmount(permit, t)}{t(', прыжок стоит ', ', and a jump costs ')}{passAmount(permit === 2 ? 3 : permit === 3 ? 4 : 5, t)}.
+        {' '}{t('Соперник отвечает. Если к началу вашего хода выход атакует максимум одна фигура, вы выигрываете. Две атаки удержат выход. Допуск действует на эту проверку.',
+          'Your opponent replies. You win if at most one enemy piece covers the exit at the start of your turn. Two attackers hold the exit. The permit lasts for that check.')}</p>
+    </>}
     <h3>{t('Запасной выход', 'Reserve exit')}</h3>
     <p>{t('В этом режиме после двадцатого хода чёрных открываются d7 для белых и d2 для чёрных. Посол должен войти на новую клетку после открытия и встретить свой следующий ход вне боя. Если он уже стоял там, нужно сойти и войти снова.',
       'After Black’s twentieth turn, d7 opens for White and d2 for Black. An envoy must enter after the square opens and begin its next turn there outside enemy attack. An envoy already on the square must step off and enter again.')}</p>

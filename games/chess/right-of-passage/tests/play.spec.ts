@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { Pawn, Rook } from '@chess-2/engine-sdk/geometry'
-import { Envoy, create, currentMatchRules, positionFrom } from '../src/core/rules'
+import { BASE_PERMIT_COST, Envoy, REFILL_ROUNDS, create, currentMatchRules, positionFrom } from '../src/core/rules'
 
 const game = '/diplomat/'
 const cell = (page: Page, at: string) => page.locator('.ct-cell[data-square="' + at + '"]')
@@ -83,8 +83,8 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await expect(page.getByText('Белые выиграли.', { exact: false })).toBeVisible()
   await btn(page, 'Следующее упражнение').click()
   await cell(page, 'g7').click()
-  await btn(page, 'Допуск · 2 пропуска').click()
-  await expect(cell(page, 'g8')).toHaveAccessibleName(/Допуск. Расход 2/)
+  await btn(page, 'Допуск · ' + BASE_PERMIT_COST + ' пропуска').click()
+  await expect(cell(page, 'g8')).toHaveAccessibleName(new RegExp('Допуск. Расход ' + BASE_PERMIT_COST))
   await cell(page, 'g8').click()
   await passes(page, 'white', 0)
   await btn(page, 'Показать ответ чёрных').click()
@@ -149,8 +149,8 @@ test('teaches all seven exercises in English on a short touch screen with a flip
     await expect(page.getByText('White wins.', { exact: false })).toBeVisible()
     await btn(page, 'Next exercise').tap()
     await cell(page, 'g7').tap()
-    await btn(page, 'Permit · 2 passes').tap()
-    await expect(cell(page, 'g8')).toHaveAccessibleName(/Permit. Cost 2/)
+    await btn(page, 'Permit · ' + BASE_PERMIT_COST + ' passes').tap()
+    await expect(cell(page, 'g8')).toHaveAccessibleName(new RegExp('Permit. Cost ' + BASE_PERMIT_COST))
     await cell(page, 'g8').tap()
     await passes(page, 'white', 0)
     await btn(page, 'Show Black’s reply').tap()
@@ -317,6 +317,36 @@ test('spends five passes only on the confirmed deportation during a saved game',
   await expect(cell(page, 'g8')).toHaveAccessibleName(/Белые · Посол/)
   await move(page, 'a7', 'a6')
   await expect(page.getByRole('heading', { name: 'Белые выиграли' })).toBeVisible()
+})
+
+test('pays for a permit in the base game, saves it through reload and wins under one attack', async ({ page }) => {
+  const firstPossiblePly = (BASE_PERMIT_COST - 1) * REFILL_ROUNDS * 2
+  const state = create(positionFrom({ g7: Envoy, a8: -Envoy, a7: -Pawn, h6: -Rook }), {
+    permitCost: BASE_PERMIT_COST, ply: firstPossiblePly, passes: { white: BASE_PERMIT_COST, black: BASE_PERMIT_COST },
+  })
+  await page.addInitScript(saved => {
+    const key = 'iva-table.right-of-passage.local'
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved))
+  }, { mode: 'hotseat', state, side: 'white', level: 4, seed: 1 })
+  await page.goto(game)
+  await flat(page)
+  await btn(page, 'Продолжить').click()
+  await ply(page, firstPossiblePly)
+  await expect(page.getByTestId('match-status')).not.toContainText('Допуск за два пропуска')
+  await cell(page, 'g7').click()
+  const permit = btn(page, 'Допуск · ' + BASE_PERMIT_COST + ' пропуска')
+  await permit.click()
+  await expect(cell(page, 'g8')).toHaveAccessibleName(new RegExp('Допуск. Расход ' + BASE_PERMIT_COST))
+  await passes(page, 'white', BASE_PERMIT_COST)
+  await cell(page, 'g8').click()
+  await ply(page, firstPossiblePly + 1)
+  await passes(page, 'white', 0)
+  await page.reload()
+  await btn(page, 'Продолжить').click()
+  await expect(page.getByTestId('match-status')).toContainText('допуск действует до ответа')
+  await move(page, 'h6', 'h8')
+  await expect(page.getByRole('heading', { name: 'Белые выиграли' })).toBeVisible()
+  await expect(page.getByTestId('match-status')).toContainText('Допуск действовал.')
 })
 
 for (const [profile, label] of [['permit', 'Допуск за два пропуска'], ['reserve', 'Запасной выход']] as const) {

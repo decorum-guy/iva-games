@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Pawn, Queen, Rook, square } from '@chess-2/engine-sdk/geometry'
 import {
-  Envoy, accepts, apply, create, createMatch, currentMatchRules, deportationOpen, enteredReserve, gateControlled,
-  moveCost, moves, openGates, positionFrom, positionKey, profileOf,
+  Envoy, REFILL_ROUNDS, accepts, apply, create, createMatch, currentMatchRules, deportationOpen, enteredReserve, gateControlled,
+  moveCost, moves, openGates, pendingPermit, permitPrice, positionFrom, positionKey, profileOf,
   reserveOpen, valid,
 } from '../src/core/rules'
 import type { PassageMove, State } from '../src/core/rules'
@@ -126,6 +126,63 @@ describe('Diplomat rules profiles', () => {
       profile: 'reserve', ply: 40,
     })
     expect(choose(reserve, 10, 456)).toEqual({ kind: 'move', move: step('c7', 'd7') })
+  })
+})
+
+describe('The base permit', () => {
+  it.each([3, 4] as const)('pins price %d and pays for one response under the base rules', price => {
+    const firstPossiblePly = (price - 1) * 2 * REFILL_ROUNDS
+    const before = create(positionFrom(base, 'black'), {
+      permitCost: price, ply: firstPossiblePly - 1, passes: { white: price - 1, black: price - 1 },
+    })
+    const ready = play(before, step('a7', 'a6'))
+    expect(ready.passes).toEqual({ white: price, black: price })
+    expect(profileOf(ready)).toBe('standard')
+    expect(permitPrice(ready)).toBe(price)
+    expect(createMatch('standard', ready).variant).toEqual({ profile: 'standard', permitCost: price, pending: null })
+    expect(moves(ready)).toContainEqual(walk)
+    expect(moveCost(ready, walk)).toBe(price)
+
+    const arrived = play(ready, walk)
+    expect(arrived.end).toBeNull()
+    expect(arrived.passes.white).toBe(0)
+    expect(pendingPermit(arrived)).toBe('white')
+    expect(valid(JSON.parse(JSON.stringify(arrived)))).toBe(true)
+    expect(play(arrived, step('h6', 'h8')).end).toEqual({ winner: 'white', reason: 'permit-exit' })
+    expect(play(play(ready, step('g7', 'g8')), step('h6', 'h8')).end).toBeNull()
+
+    const guarded = create(positionFrom({ ...base, d8: -Queen }), {
+      permitCost: price, ply: firstPossiblePly, passes: { white: price, black: price },
+    })
+    const stopped = play(play(guarded, walk), step('h6', 'h8'))
+    expect(stopped.end).toBeNull()
+    expect(pendingPermit(stopped)).toBeNull()
+    expect(valid(stopped)).toBe(true)
+  })
+
+  it.each([3, 4] as const)('requires %d passes plus the jump before the refill', price => {
+    const position = positionFrom({ g3: -Envoy, g2: Pawn, e1: Envoy, h3: Rook }, 'black')
+    const funds = create(position, {
+      permitCost: price, ply: price * 2 * REFILL_ROUNDS - 1, passes: { white: 0, black: price },
+    })
+    const long = step('g3', 'g1', true)
+    expect(moves(funds)).not.toContainEqual(long)
+    expect(play(funds, long)).toBe(funds)
+    const ready = create(position, {
+      permitCost: price, ply: (price + 1) * 2 * REFILL_ROUNDS - 1, passes: { white: 0, black: price + 1 },
+    })
+    const paid = play(ready, long)
+    expect(moveCost(ready, long)).toBe(price + 1)
+    expect(paid.passes).toEqual({ white: 1, black: 1 })
+    expect(valid(paid)).toBe(true)
+    expect(play(paid, step('h3', 'h1')).end).toEqual({ winner: 'black', reason: 'permit-exit' })
+  })
+
+  it('resumes and restarts a v3 standard match under its recorded rules', () => {
+    const previous = create(undefined, { rules: currentMatchRules })
+    expect(valid(previous)).toBe(true)
+    expect(createMatch('standard', previous)).toEqual(previous)
+    expect(permitPrice(previous)).toBeUndefined()
   })
 })
 

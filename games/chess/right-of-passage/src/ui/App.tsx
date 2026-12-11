@@ -16,7 +16,7 @@ import type { PassageMove, State } from '../core/rules'
 import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
 import type { Progress } from './lesson'
 import { drawFrame, theme } from './theme'
-import { RuleBook, endText, matchProfiles, pieceName } from './text'
+import { RuleBook, endText, matchProfiles, passAmount, pieceName } from './text'
 
 const spec = {
   theme, create: createMatch, valid, apply,
@@ -180,7 +180,7 @@ export function App() {
   }
   function diplomaticActions() {
     return <>
-      {canPermit && paymentButton('permit', t('Допуск · ', 'Permit · ') + permit + t(' пропуска', ' passes'))}
+      {canPermit && permit !== undefined && paymentButton('permit', t('Допуск · ', 'Permit · ') + passAmount(permit, t))}
       {canDeport && paymentButton('deportation', t('Депортация · 5 пропусков', 'Deportation · 5 passes'))}
     </>
   }
@@ -239,7 +239,7 @@ export function App() {
     }
   })
 
-  const help = <><div className="ct-menu">{tutorialButton()}</div><RuleBook t={t} rules={state.rules} /></>
+  const help = <><div className="ct-menu">{tutorialButton()}</div><RuleBook t={t} rules={state.rules} permit={permit} /></>
   const entry = match.entry('right-of-passage', t('Гонка двух послов', 'The envoy race'),
     t('Дипломатический иммунитет защищает посла от взятия. Проведите его к выходу на дальнем краю и удержите клетку до своего следующего хода.',
       'Diplomatic immunity protects your envoy from capture. Guide it to an exit on the far edge and hold the square until your next turn.'),

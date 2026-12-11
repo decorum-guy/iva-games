@@ -1,6 +1,6 @@
 import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
 import type { Move } from '@chess-2/engine-sdk/geometry'
-import { Envoy, FIRST_DEPORTATION_ROUND, apply, create, currentMatchRules, positionFrom } from '../core/rules'
+import { BASE_PERMIT_COST, Envoy, FIRST_DEPORTATION_ROUND, REFILL_ROUNDS, apply, create, currentMatchRules, positionFrom } from '../core/rules'
 import type { PassageMove, State } from '../core/rules'
 
 type Text = readonly [ru: string, en: string]
@@ -93,23 +93,24 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Оформите допуск', 'Claim a permit'],
     prompt: [
-      'Ладья может перекрыть g8 одним ходом. Выберите посла на g7 и включите допуск за два пропуска. Он позволит удержать выход под одной атакой.',
-      'The rook can cover g8 in one move. Select the envoy on g7 and arm the two-pass permit so the exit can withstand one attacker.',
+      `Ладья может перекрыть g8 одним ходом. Выберите посла на g7 и включите допуск за ${BASE_PERMIT_COST} пропуска. Он позволит удержать выход под одной атакой.`,
+      `The rook can cover g8 in one move. Select the envoy on g7 and arm the permit for ${BASE_PERMIT_COST} passes so the exit can withstand one attacker.`,
     ],
     retry: [
-      'Выберите посла на g7, включите допуск за два пропуска и коснитесь g8.',
-      'Choose the envoy on g7, arm the two-pass permit and tap g8.',
+      'Выберите посла на g7, включите допуск и коснитесь g8.',
+      'Choose the envoy on g7, arm the permit and tap g8.',
     ],
     consequence: [
-      'Посол на g8. Два пропуска потрачены. Чтобы сорвать проход, чёрным нужно атаковать выход двумя фигурами.',
-      'Two passes were spent. Black can still stop the exit by covering it with two pieces.',
+      `Посол на g8. Потрачено ${BASE_PERMIT_COST} пропуска. Чтобы сорвать проход, чёрным нужно атаковать выход двумя фигурами.`,
+      `You spent ${BASE_PERMIT_COST} passes. Black can still stop the exit by covering it with two pieces.`,
     ],
     result: [
       'Ладья h8 атакует g8 одна. Допуск действует, и белые выигрывают.',
       'The rook on h8 attacks g8 alone. The permit holds and White wins.',
     ],
     start: () => create(positionFrom({ g7: Envoy, a8: -Envoy, a7: -Pawn, h6: -Rook }), {
-      profile: 'permit', ply: 20, passes: { white: 2, black: 2 },
+      permitCost: BASE_PERMIT_COST, ply: (BASE_PERMIT_COST - 1) * REFILL_ROUNDS * 2,
+      passes: { white: BASE_PERMIT_COST, black: BASE_PERMIT_COST },
     }),
     answers: [{ ...move('g7', 'g8'), priorityEntry: true }],
     reply: move('h6', 'h8'),

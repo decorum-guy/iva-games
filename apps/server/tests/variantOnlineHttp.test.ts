@@ -14,7 +14,7 @@ import type { State as ChorusState } from '@chess-2/chorus/core';
 import type { State as DoublesState } from '@chess-2/doubles/core';
 import type { State as ChimeraState } from '@chess-2/chimera/core';
 import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry';
-import { Envoy, create as createPassage, currentMatchRules, positionFrom } from '@chess-2/right-of-passage/core';
+import { BASE_PERMIT_COST, Envoy, REFILL_ROUNDS, create as createPassage, currentMatchRules, positionFrom } from '@chess-2/right-of-passage/core';
 
 type Snapshot = VariantSnapshot & { token?: string; ack?: { commandId: string; revision: number }; error?: string };
 let app: ReturnType<typeof createOnlineServer>, directory: string, origin: string, now: number;
@@ -191,6 +191,35 @@ describe('variant security and lifecycle', () => {
     expect(retry.state).toEqual(first.data.state);
     const reply = { kind: 'move', move: { from: square('a7'), to: square('a6') } };
     expect((await send(game, room.id, room.black, reply)).data.state).toMatchObject({ end: { winner: 'white', reason: 'gate' } });
+  });
+
+  it('creates a priced standard Diplomat room and preserves a paid permit through a restart', async () => {
+    const game = 'right-of-passage';
+    const room = await pair(game);
+    const variant = { profile: 'standard', permitCost: BASE_PERMIT_COST, pending: null };
+    expect(room.joined.state).toMatchObject({ version: 'right-of-passage@4', variant });
+    const store = app.variants.services.get(game)!.store;
+    const saved = store.load(room.id)!;
+    const position = positionFrom({ g7: Envoy, a8: -Envoy, a7: -Pawn, h6: -Rook });
+    const command = { kind: 'move', move: { from: square('g7'), to: square('g8'), priorityEntry: true } };
+    const ply = (BASE_PERMIT_COST - 1) * REFILL_ROUNDS * 2;
+    const stock = { white: BASE_PERMIT_COST, black: BASE_PERMIT_COST };
+    const underfunded = createPassage(position, {
+      permitCost: BASE_PERMIT_COST, ply, passes: { ...stock, white: stock.white - 1 },
+    });
+    store.save({ ...saved, state: underfunded });
+    expect((await send(game, room.id, room.white, command)).response.status).toBe(400);
+
+    const ready = createPassage(position, { permitCost: BASE_PERMIT_COST, ply, passes: stock });
+    store.save({ ...saved, state: ready });
+    const entered = await send(game, room.id, room.white, command);
+    expect(entered.data.state).toMatchObject({ variant: { ...variant, pending: 'white' }, passes: { ...stock, white: 0 }, end: null });
+    await app.close(); await boot();
+    const retry = await (await request(game, '/rooms/' + room.id + '/commands', entered.envelope, room.white)).json() as Snapshot;
+    expect(retry.state).toEqual(entered.data.state);
+    expect(retry.ack).toEqual(entered.data.ack);
+    const reply = { kind: 'move', move: { from: square('h6'), to: square('h8') } };
+    expect((await send(game, room.id, room.black, reply)).data.state).toMatchObject({ end: { winner: 'white', reason: 'permit-exit' } });
   });
 
   it('executes a simultaneous chorus and a fusion/split through the same authoritative HTTP path', async () => {

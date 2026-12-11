@@ -25,7 +25,8 @@ const rulesets = {
 } as const satisfies Record<string, MatchRules>
 
 const confirmation = process.env.DIPLOMAT_STUDY === 'confirm'
-const permitStudy = process.env.DIPLOMAT_STUDY === 'permits'
+const permitConfirmation = process.env.DIPLOMAT_STUDY === 'permit-confirm'
+const permitStudy = process.env.DIPLOMAT_STUDY === 'permits' || permitConfirmation
 const freshOpenings = [
   { id: 'flank', prefix: 'b2b4 g7g5' },
   { id: 'two-fianchettos', prefix: 'g2g3 b7b6 f1g2 c8b7' },
@@ -36,18 +37,28 @@ const freshOpenings = [
   { id: 'open-c-files', prefix: 'c2c3 c7c6 d2d4 d7d5' },
   { id: 'advance-and-block', prefix: 'e2e4 e7e5 e1e2 f8c5' },
 ]
+const symmetricOpenings = [
+  { id: 'initial', prefix: '' },
+  { id: 'open-centre', prefix: 'e2e4 e7e5' },
+  { id: 'queenside-development', prefix: 'd2d4 d7d5 g1f3 g8f6' },
+  { id: 'queenside-flanks', prefix: 'b2b4 b7b5' },
+  { id: 'kingside-fianchettos', prefix: 'g2g3 g7g6 f1g2 f8g7' },
+  { id: 'paired-queenside-envoys', prefix: 'd2d3 d7d6 e1d2 e8d7 d2c3 d7c6' },
+  { id: 'paired-central-envoys', prefix: 'e2e3 e7e6 e1e2 e8e7 e2d3 e7d6' },
+  { id: 'paired-bishops', prefix: 'e2e4 e7e5 f1c4 f8c5 g1f3 g8f6' },
+]
 const permitCosts = [undefined, 3, 4] as const
 type Series = { pairs: number; nodes: number; rules: MatchRules; permitCost?: BasePermitCost }
 const series: Record<string, Series> = Object.fromEntries(permitStudy
-  ? permitCosts.flatMap(permitCost => [576, 1536].map(nodes =>
+  ? permitCosts.flatMap(permitCost => (permitConfirmation ? [2048] : [576, 1536]).map(nodes =>
     [(permitCost ? 'permit-' + permitCost : 'no-permit') + '-' + nodes,
       { pairs: 24, nodes, rules: rulesets.both, permitCost }] as const))
   : Object.entries(rulesets).filter(([, rules]) => !confirmation || rules.deportationAfter !== null)
     .flatMap(([variant, rules]) => (confirmation ? [1536] : [384, 960]).map(nodes =>
       [variant + '-' + nodes, { pairs: confirmation ? 24 : 16, nodes, rules }] as const)))
 export const plan = {
-  series, seed: permitStudy ? 610669 : confirmation ? 810871 : 522027, limit: 400, maxDepth: 5,
-  openings: confirmation ? freshOpenings : openings, policies,
+  series, seed: permitConfirmation ? 874361 : permitStudy ? 610669 : confirmation ? 810871 : 522027,
+  limit: 400, maxDepth: 5, openings: permitConfirmation ? symmetricOpenings : confirmation ? freshOpenings : openings, policies,
 }
 
 function step(from: string, to: string): PassageMove { return { from: square(from), to: square(to) } }
@@ -81,6 +92,9 @@ const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.st
 export function playGame(series: string, pair: number, leg: 0 | 1) {
   const { id, prefix, strategies, nodes, rules, permitCost } = describeStart(series, pair)
   const initial = open(prefix, rules, permitCost)
+  if (permitConfirmation && initial.position.board.some((piece, at, board) => piece !== -board[at ^ 56])) {
+    throw Error('Expected a symmetric opening: ' + id)
+  }
   let state = initial
   let work = 0
   const tape: PassageMove[] = []

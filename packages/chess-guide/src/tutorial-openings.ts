@@ -113,7 +113,7 @@ export const tutorialOpenings = {
   'right-of-passage': {
     title: ['О чем игра', 'About the game'],
     change: ['Это гонка двух послов. Проведите своего к одному из двух выходов на противоположном краю и удержите клетку до начала своего следующего хода. Белые идут к b8 или g8, чёрные — к b1 или g1.', 'Two envoys race across a chessboard. Guide yours to one of two exits on the far edge and hold it until your next turn begins. White heads for b8 or g8, Black for b1 or g1.'],
-    rule: ['Дипломатический иммунитет защищает посла от взятия. Шаха и мата здесь нет. Посол может шагнуть под удар, но выход под боем не засчитывается. Решайте, вести своего посла дальше или перекрыть выход сопернику.', 'Diplomatic immunity protects each envoy from capture. There is no check or checkmate. An envoy can step into danger, but an exit under attack will not count. Decide whether to advance your envoy or cover your opponent’s exit.'],
+    rule: ['Дипломатический иммунитет защищает посла от взятия. Шаха и мата здесь нет. Обычно для победы нужен выход вне боя. Допуск позволяет выдержать одну атаку. Решайте, вести своего посла или перекрыть выход сопернику.', 'Diplomatic immunity protects each envoy from capture. There is no check or checkmate. A safe exit normally wins. A permit lets you withstand one attack. Decide whether to advance your envoy or cover your opponent’s exit.'],
     exercise: ['Пешка закрыла дорогу к g8. Попробуйте перепрыгнуть её за один пропуск, затем посмотрите, как соперник может удержать выход.', 'A pawn blocks the road to g8. Spend one pass to jump it, then see how your opponent can keep the exit closed.'],
   },
 } as const satisfies Record<string, Opening>
