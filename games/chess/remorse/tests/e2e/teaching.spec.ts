@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, expectBoardDensity, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import { translator } from '../../src/i18n/catalog'
 import { CAMERA_TRAVEL_MS } from '../../src/scene/cameraFocus'
@@ -22,16 +22,6 @@ async function ready(page: Page) {
   await expect(playfield(page)).toHaveAttribute('data-busy', 'false')
   await expect(playfield(page)).toHaveAttribute('data-animating', 'false')
   await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
-}
-
-async function fullQualityCanvas(page: Page) {
-  await expect.poll(async () => scene(page).locator('canvas').evaluate(element => {
-    const canvas = element as HTMLCanvasElement
-    const bounds = canvas.getBoundingClientRect()
-    if (bounds.width <= 0 || bounds.height <= 0) return Infinity
-    const ratio = Math.min(1.75, Math.max(1, window.devicePixelRatio))
-    return Math.max(Math.abs(canvas.width - bounds.width * ratio), Math.abs(canvas.height - bounds.height * ratio))
-  }), { message: 'actual 3D canvas retains the high-quality pixel ratio', timeout: 5000 }).toBeLessThanOrEqual(2)
 }
 
 async function savedLearning(page: Page): Promise<ReturnType<typeof saveLearning>> {
@@ -115,7 +105,7 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await open(page, locale, '3d')
       await restoreLesson(page, startLesson(1))
       await expect(scene(page)).toBeVisible({ timeout: 15_000 })
-      await fullQualityCanvas(page)
+      await expectBoardDensity(scene(page).locator('canvas'))
       await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
       // Keyboard operates the same live 3D board; no private app controller is used.
       await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])
@@ -251,7 +241,7 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await open(page, 'en', '3d')
     await restoreLesson(page, startLesson(1))
     await expect(scene(page)).toBeVisible({ timeout: 15_000 })
-    await fullQualityCanvas(page)
+    await expectBoardDensity(scene(page).locator('canvas'))
     await page.clock.pauseAt(new Date('2030-01-01T10:00:00Z'))
 
     await keyboardPath(page, ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'Enter', 'ArrowUp', 'Enter'])

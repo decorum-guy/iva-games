@@ -1,5 +1,5 @@
 import { marbleProjection } from './marbleProjection'
-import { expect, test } from './fixtures'
+import { expect, expectBoardDensity, test } from './fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { createPosition } from '../../src/core'
 import { CAMERA_OVERSCAN } from '../../src/scene/cameraFocus'
@@ -74,6 +74,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   await startHotseat(page)
   await setHotseatCamera(page)
   await expect(canvas).toBeVisible()
+  await expectBoardDensity(canvas)
   const game = page.getByTestId('playfield')
   const id = (await game.getAttribute('data-game-id'))!
   expect(id).not.toBe('preview')
@@ -102,6 +103,7 @@ test('live 3D hotseat accepts pointer input, flips and recovers the same game af
   }
   await expect(game).toHaveAttribute('data-revision', '1')
   await expect(game).toHaveAttribute('data-active-side', 'black')
+  await expectBoardDensity(canvas)
   await expect(game).toHaveAttribute('data-animating', 'false')
   await page.getByTestId('flip').click()
 

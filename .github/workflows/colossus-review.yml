@@ -12,6 +12,7 @@ on:
       - 'scripts/*registry*'
       - 'scripts/compose-client.mjs'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/colossus-review.yml'
   push:
     branches: [main, 'feat/colossus-*']
@@ -24,6 +25,7 @@ on:
       - 'scripts/*registry*'
       - 'scripts/compose-client.mjs'
       - 'package*.json'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/colossus-review.yml'
 
 permissions:
@@ -49,7 +51,7 @@ jobs:
       - run: npm run colossus:test
       - run: npm run server:test
       - run: npm run build:all
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - run: npm run colossus:e2e -- --workers=1
       # Failed screenshots stay inside ignored .qa on the runner. No artifacts,
       # traces, recordings or test databases are uploaded to GitHub.

@@ -11,6 +11,7 @@ on:
       - 'packages/game-registry/**'
       - 'package*.json'
       - '*config*'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/shift-review.yml'
   push:
     branches: [main, feat/shift]
@@ -22,6 +23,7 @@ on:
       - 'packages/game-registry/**'
       - 'package*.json'
       - '*config*'
+      - 'scripts/ci-install-playwright.sh'
       - '.github/workflows/shift-review.yml'
 
 permissions:
@@ -48,7 +50,7 @@ jobs:
       - run: npm run shift:test
       - run: npm run check:platform
       - run: npm run build:foundation
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Check guest catalogue on desktop and mobile
         run: node games/shift/scripts/catalogue-browser-acceptance.mjs
         env:

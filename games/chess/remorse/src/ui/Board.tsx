@@ -29,6 +29,7 @@ export interface BoardProps {
   readonly reducedMotion: boolean;
   readonly followSystemMotion?: boolean;
   readonly low: boolean;
+  readonly limitDensity?: boolean;
   readonly motionKey: string;
   readonly cameraResetKey?: string;
   readonly onSquare: (square: Square) => void;
@@ -182,7 +183,7 @@ export function Board(props: BoardProps) {
         cue={props.royal?.kind === 'mate' ? props.royal : undefined} />}
     </div> : <SceneLoaderBoundary onFailure={props.onFailure}><Suspense fallback={<div className="scene-loading" role="status">{t('settings.loadingScene')}</div>}>
       <BoardScene pieces={scenePieces} marks={activeMarks} events={props.events} flipped={flipped}
-        quality={props.low ? 'low' : 'high'} reducedMotion={props.reducedMotion}
+        quality={props.low ? 'low' : 'high'} limitDensity={props.limitDensity} reducedMotion={props.reducedMotion}
         followSystemMotion={props.followSystemMotion} onReady={props.onReady}
         motionKey={props.motionKey} cameraResetKey={props.cameraResetKey} loadingLabel={t('settings.loadingScene')} onFailure={props.onFailure}
         focus={props.focus} royal={props.royal} promotion={props.promotion}

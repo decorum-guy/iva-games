@@ -34,9 +34,14 @@ export async function projectedSquare(page: Page, view: '2d' | '3d', square: str
   // With the orthographic camera each file and rank forms a straight line in the image.
   // Intersect those two lines through the rendered rim labels, including their screen rotation.
   const projection = await page.waitForFunction(name => {
-    const canvas = document.querySelector('[data-testid="board-3d"] canvas');
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="board-3d"] canvas');
     const scene = canvas?.closest('[data-testid="board-3d"]');
     if (!scene || !canvas) return null;
+    const surface = canvas.getBoundingClientRect(), gl = canvas.getContext('webgl2');
+    // The compact controls can resize the canvas before Fiber updates its
+    // drawing buffer. Ignore the projection while the two aspects disagree.
+    if (!gl?.drawingBufferHeight || !surface.width || !surface.height ||
+        Math.abs(gl.drawingBufferWidth / gl.drawingBufferHeight - surface.width / surface.height) > .01) return null;
     const points = Object.fromEntries([...scene.querySelectorAll('.scene-coordinate')].map(element => {
       const r = element.getBoundingClientRect();
       return [element.textContent!.trim(), { x: r.x + r.width / 2, y: r.y + r.height / 2 }];
@@ -51,7 +56,7 @@ export async function projectedSquare(page: Page, view: '2d' | '3d', square: str
       const shift = (right.x * (rank.y - file.y) - right.y * (rank.x - file.x)) / det;
       return { x: file.x + shift * down.x, y: file.y + shift * down.y };
     };
-    const start = centerOf('a8'), frame = scene.getBoundingClientRect(), surface = canvas.getBoundingClientRect();
+    const start = centerOf('a8'), frame = scene.getBoundingClientRect();
     for (const file of [-.5, 7.5]) for (const rank of [-.5, 7.5]) {
       const x = start.x + file * right.x + rank * down.x, y = start.y + file * right.y + rank * down.y;
       if (x < Math.max(frame.left, surface.left) || x > Math.min(frame.right, surface.right) ||

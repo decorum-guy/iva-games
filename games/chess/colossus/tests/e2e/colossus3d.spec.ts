@@ -77,6 +77,40 @@ async function canvasSquare(page: Page, square: string) {
   await page.mouse.click(center.x, center.y);
 }
 
+test.describe('board density on a short touch screen', () => {
+  test.use({ viewport: { width: 390, height: 720 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+
+  test('the board keeps its drawing buffer density after a move', async ({ page }) => {
+    await openEnglish(page, '3d');
+    await beginHunt(page, '3d');
+    const scene = page.getByTestId('board-3d');
+    await expect(scene.locator('.scene-hp').first()).toBeVisible();
+    const canvas = scene.locator('canvas');
+    const expectDensity = () => expect.poll(() => canvas.evaluate(element => {
+      const { width, height } = element.getBoundingClientRect();
+      const gl = (element as HTMLCanvasElement).getContext('webgl2');
+      if (!gl) return Infinity;
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      const limit = /SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(renderer) ? 1.5 : Infinity;
+      const density = Math.min(devicePixelRatio, limit);
+      return Math.max(Math.abs(gl.drawingBufferWidth / width - density), Math.abs(gl.drawingBufferHeight / height - density));
+    })).toBeLessThan(.02);
+    await expectDensity();
+    const rook = await projectedSquare(page, '3d', 'a1');
+    await page.touchscreen.tap(rook.center.x, rook.center.y);
+    await expect(scene.locator('[data-square="a1"]')).toHaveAttribute('aria-selected', 'true');
+    // Selecting a unit expands the action bar on narrow screens. Read the
+    // projection after the canvas and its WebGL buffer respond to that resize.
+    await expectDensity();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const target = await projectedSquare(page, '3d', 'a4');
+    await page.touchscreen.tap(target.center.x, target.center.y);
+    await expect(scene.locator('[data-square="a4"]')).toHaveAttribute('aria-label', /^a4, Rook 4\/4 HP/);
+    await expectDensity();
+  });
+});
+
 test('real WebGL renders production models, accepts pointer moves and survives context loss', async ({ page }) => {
   const models = modelsLoaded(page);
   await openEnglish(page, '3d');

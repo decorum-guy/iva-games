@@ -44,7 +44,7 @@ jobs:
         run: npm run test-bench:workers
       - run: npm run platform:smoke
       - run: npm run test-bench:platform
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash scripts/ci-install-playwright.sh chromium webkit
       - run: npm run chess-home:e2e -- --workers=1
       - run: npm run portal:e2e -- --workers=1
       - run: node scripts/profile-avatar-browser.mjs
@@ -67,7 +67,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Check the short tutorial and saved/online game isolation
         run: >-
           npx playwright test --config games/chess/overdrive/playwright.config.ts tutorial.spec.ts
@@ -95,7 +95,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build:foundation
       - run: node games/test-bench/scripts/verify-assets.mjs
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-playwright.sh chromium
       - name: Exercise the production Test Bench with isolated profiles and bots
         env:
           IVA_BROWSER_RUN: ${{ matrix.run }}
