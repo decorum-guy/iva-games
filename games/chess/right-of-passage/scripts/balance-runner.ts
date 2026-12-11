@@ -32,6 +32,7 @@ export const plan = {
   seed: 259157,
   maxDepth: 4,
   limit: 220,
+  continuationLimit: 440,
 }
 
 function add(row: Counts, key: string, count = 1) {
@@ -67,21 +68,26 @@ const exit = (state: State, side: Side) => {
   return gates[side].includes(at) ? at : null
 }
 
-export function playGame(series: Series, pair: number, leg: number) {
+function decision(state: State, series: Series, pair: number, leg: number, strategies: readonly Strategy[]) {
+  const identity = state.position.turn === 'white' ? leg : 1 - leg
+  const seed = plan.seed + pair * 53 + identity * 17 + Math.floor(state.ply / 2) * 461
+  const { action, diagnostics } = choose(state, strategies[identity], plan.series[series].nodes, seed)
+  if (!action) throw Error('Search returned no action in a live position')
+  return { move: action, depth: diagnostics.depth, nodes: diagnostics.nodes }
+}
+
+function playPosition(series: Series, pair: number, leg: number, limit: number, prefixTape: ReturnType<typeof decision>[] = []) {
   const { id, prefix, strategies } = describeStart(series, pair)
   const whitePolicy = strategies[leg]
   const blackPolicy = strategies[1 - leg]
-  const seeds = [plan.seed + pair * 53, plan.seed + pair * 53 + 17]
   const initial = start(prefix)
-  const tape: { move: Move; depth: number; nodes: number }[] = []
+  const tape = [...prefixTape]
   let state = initial
-  while (!state.end && state.ply < plan.limit) {
-    const white = state.position.turn === 'white'
-    const result = choose(state, white ? whitePolicy : blackPolicy, plan.series[series].nodes,
-      seeds[white ? leg : 1 - leg] + Math.floor(state.ply / 2) * 461)
-    if (!result.action) throw Error('Search returned no action in a live position')
-    tape.push({ move: result.action, depth: result.diagnostics.depth, nodes: result.diagnostics.nodes })
-    state = turn(state, result.action)
+  for (const event of prefixTape) state = turn(state, event.move)
+  while (!state.end && state.ply < limit) {
+    const event = decision(state, series, pair, leg, strategies)
+    tape.push(event)
+    state = turn(state, event.move)
   }
 
   let replay = structuredClone(initial)
@@ -111,7 +117,23 @@ export function playGame(series: Series, pair: number, leg: number) {
   return {
     series, pair, leg, outcome, reason: state.end?.reason ?? 'limit', whitePolicy, blackPolicy, opening: id,
     prefix, plies: state.ply, nodes, depths, counts, tape, replayed: true,
+    lastPosition: {
+      quiet: state.position.quiet,
+      pieces: state.position.board.filter(Boolean).length,
+      coveredExits: (['white', 'black'] as const).filter(side => {
+        const at = exit(state, side)
+        return at !== null && gateControlled(state.position, at, opposite(side))
+      }),
+    },
   }
+}
+
+export function playGame(series: Series, pair: number, leg: number) {
+  return playPosition(series, pair, leg, plan.limit)
+}
+
+export function extendStop(game: ReturnType<typeof playGame>) {
+  return playPosition(game.series, game.pair, game.leg, plan.continuationLimit, game.tape)
 }
 
 export function pairedControls() {
