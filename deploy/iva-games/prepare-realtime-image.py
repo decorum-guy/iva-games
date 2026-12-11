@@ -19,7 +19,7 @@ import uuid
 INVENTORY_URL = 'https://iva-games.pro/api/realtime/v1/compatibility'
 PORTAL_URL = 'https://iva-games.pro/'
 REALTIME_HEALTH_URL = 'https://iva-games.pro/api/realtime/v1/health'
-PLATFORM_HEALTH_URL = 'https://iva-games.pro/health/live'
+PLATFORM_HEALTH_URL = 'https://iva-games.pro/health/ready'
 CATALOGUE_URL = 'https://iva-games.pro/api/platform/v1/games'
 # Two independently observed legacy builds differ only in these asset tokens.
 # Normalize exactly eight bytes in each complete tag; all other bytes stay pinned.
@@ -47,6 +47,13 @@ MAIN_PORTAL_GAMES = {
     **{game: ('chess', 'unavailable', 'pending', 'pending') for game in (
         'remorse', 'overdrive', 'colossus', 'wildcard', 'chorus', 'chimera', 'signal', 'echo', 'veil',
         'synchro', 'paradox', 'umbra', 'market', 'seam', 'impostor', 'two-faced', 'doubles', 'borrowed-strike')},
+}
+# The portal shell without a React preload returned after Bell, Proof and Knock First.
+PUBLISHED_PORTAL_GAMES = {
+    **MAIN_PORTAL_GAMES,
+    'a-bell-for-two': ('other', 'unavailable', 'pending', 'pending'),
+    'proof': ('other', 'unavailable', 'pending', 'pending'),
+    'knock-first': ('other', 'available', 'knock-first@1', 'knock-first-content@1'),
 }
 REPOSITORY = 'ghcr.io/decorum-guy/iva-games-realtime'
 SOURCE = 'https://github.com/decorum-guy/iva-games'
@@ -105,20 +112,36 @@ def fetch_public(url, opener=None):
 
 
 def require_legacy_catalogue(value, profile):
-    if not isinstance(value, dict) or set(value) != {'games'} or not isinstance(value['games'], list) or len(value['games']) != len(profile):
+    profiles = (profile, PUBLISHED_PORTAL_GAMES) if profile is LEGACY_GAMES else (profile,)
+    if not isinstance(value, dict) or set(value) != {'games'} or not isinstance(value['games'], list):
         raise RuntimeError('Unrecognized legacy catalogue')
-    seen = set()
+    if len(value['games']) not in {len(expected) for expected in profiles}:
+        raise RuntimeError('Unrecognized legacy catalogue')
+    observed = {}
     fields = {'gameId', 'collectionId', 'title', 'minPlayers', 'maxPlayers', 'supportsBots', 'rulesVersion', 'contentVersion', 'status'}
     for game in value['games']:
         if not isinstance(game, dict) or set(game) != fields or not isinstance(game['gameId'], str):
             raise RuntimeError('Unrecognized legacy catalogue')
         game_id = game['gameId']
-        expected = profile.get(game_id)
-        if expected is None or game_id in seen or tuple(game[key] for key in ('collectionId', 'status', 'rulesVersion', 'contentVersion')) != expected:
+        if game_id in observed:
             raise RuntimeError('Legacy catalogue does not prove absence of realtime registration')
         if not isinstance(game['title'], str) or not game['title'] or type(game['supportsBots']) is not bool or any(type(game[key]) is not int for key in ('minPlayers', 'maxPlayers')) or not 1 <= game['minPlayers'] <= game['maxPlayers'] <= 64:
             raise RuntimeError('Unrecognized legacy catalogue')
-        seen.add(game_id)
+        observed[game_id] = tuple(game[key] for key in ('collectionId', 'status', 'rulesVersion', 'contentVersion'))
+    if observed not in profiles:
+        raise RuntimeError('Legacy catalogue does not prove absence of realtime registration')
+
+
+def legacy_platform_ready(value):
+    if not isinstance(value, dict) or value.get('ok') is not True or value.get('service') != 'iva-platform':
+        return False
+    if set(value) == {'ok', 'service'}:
+        return True
+    diagnostics = value.get('diagnostics')
+    if set(value) != {'ok', 'service', 'diagnostics'} or not isinstance(diagnostics, dict) or set(diagnostics) != {'errors', 'lastErrorAt'}:
+        return False
+    errors, last_error_at = diagnostics['errors'], diagnostics['lastErrorAt']
+    return type(errors) is int and errors >= 0 and (last_error_at is None or type(last_error_at) is int and last_error_at >= 0)
 
 
 def require_legacy_portal_template(portal):
@@ -153,7 +176,7 @@ def require_legacy_portal(compatibility_html, opener=None):
     profile = require_legacy_portal_template(portal)
     media, health = fetch_public(PLATFORM_HEALTH_URL, opener)
     value = json.loads(health) if media == 'application/json' else None
-    if not isinstance(value, dict) or set(value) != {'ok', 'service'} or value['ok'] is not True or value['service'] != 'iva-platform':
+    if not legacy_platform_ready(value):
         raise RuntimeError('Legacy platform health is not positively confirmed')
     media, catalogue = fetch_public(CATALOGUE_URL, opener)
     if media != 'application/json':

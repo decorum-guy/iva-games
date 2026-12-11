@@ -227,6 +227,30 @@ class RetentionPreparationTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'legacy portal'):
             prepare.require_legacy_portal_template(shell.replace(b'react-', b'unknown-'))
 
+    def test_published_portal_accepts_the_new_catalogue_and_validated_readiness(self):
+        registrations = {
+            **prepare.MAIN_PORTAL_GAMES,
+            'a-bell-for-two': ('other', 'unavailable', 'pending', 'pending'),
+            'proof': ('other', 'unavailable', 'pending', 'pending'),
+            'knock-first': ('other', 'available', 'knock-first@1', 'knock-first-content@1'),
+        }
+        template = legacy_catalogue()['games'][0]
+        games = [{**template, 'gameId': game, 'collectionId': item[0], 'status': item[1],
+                  'rulesVersion': item[2], 'contentVersion': item[3]} for game, item in registrations.items()]
+        known = {url: (LEGACY_PORTAL, 'text/html') for url in (prepare.PORTAL_URL, prepare.REALTIME_HEALTH_URL, prepare.INVENTORY_URL)}
+        known[prepare.CATALOGUE_URL] = ({'games': games}, 'application/json')
+        ready = {'ok': True, 'service': 'iva-platform', 'diagnostics': {'errors': 0, 'lastErrorAt': None}}
+        self.assertIsNone(prepare.fetch_inventory(legacy_opener({**known, prepare.PLATFORM_HEALTH_URL: (ready, 'application/json')})))
+        for invalid in ({**ready, 'ok': False}, {**ready, 'diagnostics': {'errors': 0, 'lastErrorAt': 'none'}},
+                        {**ready, 'diagnostics': {'errors': 0, 'lastErrorAt': None, 'realtime': True}}):
+            with self.subTest(readiness=invalid), self.assertRaisesRegex(RuntimeError, 'platform health'):
+                prepare.fetch_inventory(legacy_opener({**known, prepare.PLATFORM_HEALTH_URL: (invalid, 'application/json')}))
+        for game_id in ('forpost', 'tyaga'):
+            replacement = {**games[-1], 'gameId': game_id}
+            catalogue = ({'games': [*games[:-1], replacement]}, 'application/json')
+            with self.subTest(game_id=game_id), self.assertRaisesRegex(RuntimeError, 'catalogue'):
+                prepare.fetch_inventory(legacy_opener({**known, prepare.CATALOGUE_URL: catalogue, prepare.PLATFORM_HEALTH_URL: (ready, 'application/json')}))
+
     def test_bare_404_and_failures_of_any_proof_request_never_become_bootstrap(self):
         urls = (prepare.PORTAL_URL, prepare.REALTIME_HEALTH_URL, prepare.PLATFORM_HEALTH_URL, prepare.CATALOGUE_URL)
         for url in urls:
