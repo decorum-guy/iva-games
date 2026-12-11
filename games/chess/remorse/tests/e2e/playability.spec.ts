@@ -559,6 +559,7 @@ test('the compact home opens rules about reactions, the die and bishops in both 
     await expect(page.getByTestId('mode-learn')).toBeVisible()
   }
   await page.getByTestId('mode-learn').click()
+  await page.getByTestId('tutorial-start').click()
   await expect(page.getByTestId('tutorial')).toBeVisible()
 })
 

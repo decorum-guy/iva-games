@@ -796,10 +796,10 @@ async function localDriveTo(player, target, speed = 2.2, extra = () => false, ti
     const desired = Math.min(speed, Math.max(0, (target - hud.z - .25) * 1.0));
     const wanted = hud.speed > desired + .12 || desired < .1 ? ['Space'] : hud.speed < desired ? ['KeyW'] : [];
     observeDecision(hud, wanted, false); await keys(player, wanted);
-    // Let go after the short tap in the slow lesson, even when reading the
-    // next rendered HUD sample takes several hundred milliseconds.
+    // A nearly stopped vehicle needs a longer pulse to climb a rib. Keep
+    // the release independent of how long the next rendered HUD sample takes.
     if (throttleTapMs && wanted.includes('KeyW')) {
-      await delay(throttleTapMs);
+      await delay(hud.speed < .35 ? throttleTapMs * 2 : throttleTapMs);
       await keys(player);
     }
     await delay(45);

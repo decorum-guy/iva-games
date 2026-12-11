@@ -95,7 +95,8 @@ test("RU/EN and short screens keep board and actions inside viewport", async ({
   ).toBeVisible();
   const emblem = page.getByRole("img", { name: "Rook and knight on one base" });
   await expect(emblem).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await emblem.evaluate((img: HTMLImageElement) => img.decode());
+  expect(await emblem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: /More options/ })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
     await page.evaluate(() => innerHeight + 1),
