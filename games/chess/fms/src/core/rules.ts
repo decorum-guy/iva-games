@@ -40,7 +40,7 @@ export type State = {
   end: End | null
 }
 // Counterfactuals are passed by the offline runner, never by saved or network commands.
-export type Features = { swap: boolean; queue: boolean; ride?: boolean; mobile?: boolean; team?: boolean }
+export type Features = { swap: boolean; queue: boolean; sponsor?: boolean; mobile?: boolean; team?: boolean }
 export const full: Features = { swap: true, queue: true }
 
 export function diagram(pieces: Record<string, number>, turn: Side = 'white'): Position {
@@ -67,13 +67,13 @@ export function sees(board: number[], at: number, piece: number) {
 type Bureau = Pick<State, 'files' | 'filled' | 'position'>
 export function office(s: Bureau, at: number, side: Side, rules: Features = full) {
   const { board } = s.position, color = sign(side)
-  if (sees(board, at, color * Rook)) return 'rook'
-  if (rules.mobile) {
+  if (s.files[at] & PERMIT && sees(board, at, color * Rook)) return 'rook'
+  if (rules.mobile && s.files[at] & PERMIT) {
     for (const [dx,dy] of [...straight, ...diagonal]) {
       if (board[at + dx + dy * 8] === color * Knight) return 'knight'
     }
   }
-  if (rules.team) {
+  if ((rules.team && s.files[at] & PERMIT) || rules.sponsor) {
     for (const dx of [-1,1]) {
       const back = at - color * 8 + dx
       if (board[back] === color * Pawn && s.files[back] && !(s.files[back] & HIRED)) return 'team'
@@ -83,7 +83,7 @@ export function office(s: Bureau, at: number, side: Side, rules: Features = full
 }
 export function ready(state: Bureau, at: number, side: Side, rules: Features = full) {
   const board = state.position.board
-  return board[at] === Pawn * sign(side) && !!(state.files[at] & PERMIT) && !(state.files[at] & HIRED) &&
+  return board[at] === Pawn * sign(side) && !(state.files[at] & HIRED) &&
     !state.filled.includes(at) && sites[side].includes(at) && !!office(state, at, side, rules)
 }
 export function score(state: Pick<State, 'filled'>, side: Side) {
@@ -107,14 +107,7 @@ export function moves(state: State, features: Features = full): Move[] {
   const result = legalMoves(position)
   for (const key of Object.keys(files)) {
     const from = Number(key)
-    if (files[from] & MOVED || board[from] !== color * Pawn) continue
-    if (features.ride) {
-      for (const dx of [-2,-1,1,2]) {
-        const to = from + dx + 8 * color * (3 - Math.abs(dx))
-        if (file(to) !== file(from) + dx || rank(to) < 1 || rank(to) > 6 || board[to] !== color * Knight) continue
-        if (!checked(relocate(position, {from,to}), turn)) result.push({from,to})
-      }
-    }
+    if (!(files[from] & PERMIT) || files[from] & MOVED || board[from] !== color * Pawn) continue
     for (const to of [from - 1, from + 1]) {
       if (rank(from) !== rank(to)) continue
       const partner = board[to] * color
@@ -180,9 +173,9 @@ export function advance(state: State, move: Move, features: Features = full): St
   const files = { ...state.files }
   delete files[from]
   delete files[takenAt]
-  const issued = pawn && !move.promotion && !state.files[from] && sees(position.board, to, Bishop * color)
+  const issued = pawn && !move.promotion && !(state.files[from] & PERMIT) && sees(position.board, to, Bishop * color)
   if (pawn && !move.promotion && (issued || state.files[from])) {
-    files[to] = (state.files[from] || PERMIT) | (lateral ? MOVED : 0)
+    files[to] = (state.files[from] | (issued ? PERMIT : 0)) | (lateral ? MOVED : 0)
   }
   const next: State = {
     ...state, position, files, ply: state.ply + 1, filled: state.filled.slice(), pending: [],
@@ -190,7 +183,7 @@ export function advance(state: State, move: Move, features: Features = full): St
     drawOffer: state.drawOffer === side ? side : null,
     repetition: !position.quiet ? {} : { ...state.repetition },
   }
-  const instant = features.queue && state.queue === to && !!captured && !!state.files[from] && (ready(next, to, side, features) || (!!features.team && !(files[to] & HIRED)))
+  const instant = features.queue && state.queue === to && !!captured && !!(state.files[from] & PERMIT) && (ready(next, to, side, features) || ((features.team || features.sponsor) === true && !(files[to] & HIRED)))
   const entry: Entry = {
     side, move, captured, issued, instant, signed: [], filed: [], blocked: [],
     transfer: lateral ? before.board[to] ? 'swap' : 'step' : null,
