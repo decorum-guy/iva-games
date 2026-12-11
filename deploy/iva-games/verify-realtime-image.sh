@@ -3,6 +3,18 @@
 set -euo pipefail
 umask 077
 fixture="$(mktemp)"
+key_dir="$(mktemp -d "${TMPDIR:-/tmp}/iva-realtime-smoke.XXXXXX")"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+node --input-type=module - "$key_dir" <<'KEYS'
+import { generateKeyPairSync } from 'node:crypto';
+import { chmodSync, writeFileSync } from 'node:fs';
+const directory = process.argv[2];
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+writeFileSync(directory + '/private.pem', privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+writeFileSync(directory + '/public.json', JSON.stringify({ ci: publicKey.export({ type: 'spki', format: 'pem' }).toString() }));
+chmodSync(directory + '/public.json', 0o644);
+KEYS
+
 preflight_container="${SMOKE_CONTAINER}-preflight"
 cleanup() {
   local result=$?
@@ -10,7 +22,8 @@ cleanup() {
   docker rm -f "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
   docker rm -f "$preflight_container" >/dev/null 2>&1 || true
   docker volume rm "$SMOKE_VOLUME" >/dev/null 2>&1 || true
-  rm -f -- "$fixture"
+  rm -f -- "$fixture" "$key_dir/private.pem" "$key_dir/public.json"
+  rmdir -- "$key_dir"
 }
 trap cleanup EXIT
 docker volume create "$SMOKE_VOLUME" >/dev/null
@@ -22,10 +35,16 @@ preflight() {
     --mount "type=volume,src=$SMOKE_VOLUME,dst=/data,readonly,volume-nocopy" \
     --entrypoint node "$IMAGE_TAG" /app/dist-realtime/retention-cli.js check-store \
     --database /data/realtime.sqlite "$@"
+  docker run --rm --name "$preflight_container" --network none --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges \
+    --mount "type=volume,src=$SMOKE_VOLUME,dst=/data,readonly,volume-nocopy" \
+    --entrypoint node "$IMAGE_TAG" /app/dist-tyaga-realtime/check-store.js /data/tyaga/realtime.sqlite "$@"
 }
 start() {
   docker run --detach --name "$SMOKE_CONTAINER" --init --network none --read-only --tmpfs /tmp \
     --mount "type=volume,src=$SMOKE_VOLUME,dst=/data" --health-interval 2s --health-start-period 5s \
+    --mount "type=bind,src=$key_dir/public.json,dst=/ci-keys/public.json,readonly" \
+    --env REALTIME_TYAGA_TRUSTED_KEYS_FILE=/ci-keys/public.json \
     --env REALTIME_PUBLIC_ORIGIN=https://iva-games.pro "$IMAGE_TAG" >/dev/null
   for attempt in {1..30}; do
     state="$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$SMOKE_CONTAINER")"
@@ -52,7 +71,8 @@ const response = await fetch(base + (fixture ? `/api/realtime/v1/practice/${fixt
 assert.equal(response.status, fixture ? 200 : 201);
 const admission = await response.json();
 if (!fixture) fixture = { matchId: admission.matchId, cookie: response.headers.get('set-cookie').split(';')[0], epoch: 0 };
-const ws = new WebSocket('ws://127.0.0.1:4331/ws/realtime/v1', 'iva-realtime-v1', { origin });
+assert.equal(admission.websocketPath, '/ws/realtime/v1/forpost');
+const ws = new WebSocket('ws://127.0.0.1:4331' + admission.websocketPath, 'iva-realtime-v1', { origin });
 const queue = []; ws.on('message', raw => queue.push(JSON.parse(raw.toString())));
 await once(ws, 'open'); ws.send(JSON.stringify({ type: 'authenticate', ticket: admission.ticket }));
 async function wait(predicate) {
@@ -86,9 +106,17 @@ assert.deepEqual(inventory.manifests, stored);
 assert.ok(!JSON.stringify(inventory).includes(fixture.matchId));
 console.log(`Realtime ${phase}: authentic admission, private view, real client HTML, SQLite and sanitized actual-store inventory passed.`);
 NODE
+tyaga() {
+  local revision
+  revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE_TAG")"
+  docker exec -i "$SMOKE_CONTAINER" sh -c 'umask 077; cat > /tmp/iva-ci-private.pem' < "$key_dir/private.pem"
+  docker exec -i "$SMOKE_CONTAINER" node --input-type=module - "$1" "$revision" /data/tyaga < "$script_dir/realtime-image-fixture.mjs"
+  docker exec "$SMOKE_CONTAINER" rm /tmp/iva-ci-private.pem
+}
 preflight --allow-empty-store
 start
 docker exec -i "$SMOKE_CONTAINER" node --input-type=module - initial < "$fixture"
+tyaga initial
 docker exec "$SMOKE_CONTAINER" node /app/scripts/realtime-control.mjs drain
 preflight
 docker exec "$SMOKE_CONTAINER" node /app/scripts/realtime-control.mjs resume
@@ -97,6 +125,7 @@ test "$(docker inspect --format '{{.State.ExitCode}}' "$SMOKE_CONTAINER")" = 0
 docker rm "$SMOKE_CONTAINER" >/dev/null
 start
 docker exec -i "$SMOKE_CONTAINER" node --input-type=module - restored < "$fixture"
+tyaga restored
 docker exec "$SMOKE_CONTAINER" node /app/scripts/realtime-control.mjs drain
 preflight
 docker stop --timeout 60 "$SMOKE_CONTAINER" >/dev/null

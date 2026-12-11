@@ -8,6 +8,15 @@ export interface ChessRegistration {
   health?: { path: string; protocol: string; rulesVersion: string };
   database?: { file: string; environment: string };
 }
+export interface RealtimeRegistration {
+  workspace: string;
+  source: string;
+  route: string;
+  developmentUrl: string;
+  protocolVersion: 1 | 'iva-realtime@1';
+  healthPath: string;
+  roomLaunch: 'platform';
+}
 export interface GameRegistration {
   gameId: string;
   collectionId: 'chess' | 'other';
@@ -26,7 +35,7 @@ export interface GameRegistration {
   /** Omit for all devices. Independent of optional input comfort advice. */
   deviceAvailability?: 'desktop-only';
   chess?: ChessRegistration;
-  realtime?: { workspace: string; source: string; route: string; developmentUrl: string; protocolVersion: 1; healthPath: string; roomLaunch: 'platform' };
+  realtime?: RealtimeRegistration;
 }
 export interface Registry { version: 1 | 2; chessOrigin: string; games: GameRegistration[] }
 
@@ -67,10 +76,10 @@ export function validateRegistry(input: unknown): Registry {
       objectFields(realtime, ['workspace', 'source', 'route', 'developmentUrl', 'protocolVersion', 'healthPath', 'roomLaunch'], 'realtime');
       if (game.chess || game.collectionId !== 'other' || !/^@iva-games\/[a-z][a-z0-9-]*$/.test(realtime.workspace) ||
         !/^games\/[a-z][a-z0-9-]*$/.test(realtime.source) || !/^\/play\/[a-z][a-z0-9-]*\/$/.test(realtime.route) ||
-        realtime.protocolVersion !== 1 || realtime.healthPath !== '/api/realtime/v1/health' || realtime.roomLaunch !== 'platform' ||
+        ![1, 'iva-realtime@1'].includes(realtime.protocolVersion) || !/^\/api\/realtime\/v1\/health(?:\/[a-z][a-z0-9-]*)?$/.test(realtime.healthPath) || healthPaths.has(realtime.healthPath) || realtime.roomLaunch !== 'platform' ||
         routes.has(realtime.route) || sources.has(realtime.source) || workspaces.has(realtime.workspace) ||
         !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/play\/[a-z][a-z0-9-]*\/$/.test(realtime.developmentUrl)) throw new Error(`Invalid/duplicate realtime registration: ${game.gameId}`);
-      routes.add(realtime.route); sources.add(realtime.source); workspaces.add(realtime.workspace);
+      routes.add(realtime.route); sources.add(realtime.source); workspaces.add(realtime.workspace); healthPaths.add(realtime.healthPath);
     }
     const chess = game.chess;
     if (chess === undefined) continue;
@@ -98,6 +107,13 @@ export function chessRegistrations(registry: Registry = gameRegistry) {
   return registry.games.filter((game): game is GameRegistration & { chess: ChessRegistration } => !!game.chess);
 }
 export const chessGames = chessRegistrations();
+export function realtimeRegistrations(registry: Registry = gameRegistry) {
+  return registry.games.filter((game): game is GameRegistration & { realtime: RealtimeRegistration } => !!game.realtime);
+}
+/** Account games retain their same-origin room session; these are not guest links. */
+export function realtimeLaunchUrls(registry: Registry = gameRegistry): Record<string, string> {
+  return Object.fromEntries(realtimeRegistrations(registry).map(game => [game.gameId, game.realtime.route]));
+}
 export function registration(gameId: string) { return gameRegistry.games.find(game => game.gameId === gameId); }
 export function isListedGame(gameId: string): boolean { return registration(gameId)?.catalogueVisibility !== 'hidden'; }
 export interface GameDeviceInfo {

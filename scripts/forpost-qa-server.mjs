@@ -42,7 +42,7 @@ const gateway = createServer((request, response) => {
   upstream.on('error', () => { if (!response.headersSent) response.writeHead(502); response.end('QA service unavailable'); }); request.pipe(upstream);
 });
 gateway.on('upgrade', (request, socket, head) => {
-  if (request.url !== '/ws/realtime/v1') { socket.destroy(); return; }
+  if (request.url !== '/ws/realtime/v1' && request.url !== '/ws/realtime/v1/forpost') { socket.destroy(); return; }
   const upstream = createConnection({ host: '127.0.0.1', port: realtimePort }, () => {
     upstream.write(`${request.method} ${request.url} HTTP/${request.httpVersion}\r\n` + Object.entries(request.headers).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}: ${value}`).join('\r\n') + '\r\n\r\n');
     if (head.length) upstream.write(head); socket.pipe(upstream); upstream.pipe(socket);

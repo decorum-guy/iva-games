@@ -21,6 +21,7 @@ import uuid
 CONFIG = Path('/etc/iva-games')
 STATE = Path('/var/lib/iva-games/activation')
 RUNTIME = Path('/opt/iva-games/deploy')
+BACKUPS = Path('/srv/iva-games-backups')
 REPOSITORY = 'decorum-guy/iva-games'
 DOMAINS = ('iva-games.pro', 'chess.iva-games.pro')
 RESOLVERS = ('1.1.1.1', '8.8.8.8')
@@ -333,6 +334,15 @@ def verify_smtp(settings):
             server.login(user, password)
 
 
+def release_services(release):
+    names = set(release.get('services', {}))
+    if names == set(SERVICES):
+        return SERVICES
+    if names == set(REALTIME_SERVICES):
+        return REALTIME_SERVICES
+    raise RuntimeError('Invalid release service set')
+
+
 def release_env(release):
     return {**os.environ, **{f'{name.upper()}_IMAGE': info['image']
                               for name, info in release['services'].items()},
@@ -343,23 +353,60 @@ def compose(release, *args, timeout=30):
     return command(str(RUNTIME / 'compose.sh'), *args, timeout=timeout, env=release_env(release))
 
 
-def up(release, *services):
+def up(release, *services, force=False):
     compose(release, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '75',
-            *services, timeout=100)
+            *(('--force-recreate',) if force else ()), *services, timeout=100)
 
 
-def public_health():
+def public_health(release=None):
     try:
-        checks = HEALTH
-        if load(CONFIG / 'activation.json', {}).get('realtime_enabled') is True:
-            checks = (*checks, ('iva-games.pro', '/api/realtime/v1/health', 'service', 'iva-realtime'))
-        for domain, path, field, expected in checks:
+        for domain, path, field, expected in HEALTH:
             result = get_json(f'https://{domain}{path}')
             if result.get('ok') is not True or result.get(field) != expected:
                 return False
+        if release and 'realtime' in release_services(release):
+            revision = release['services']['realtime']['sha']
+            for path, protocol, revision_field in (
+                ('/api/realtime/v1/health', 1, 'buildRevision'),
+                ('/api/realtime/v1/health/tyaga', 'iva-realtime@1', 'revision'),
+            ):
+                result = get_json(f'https://iva-games.pro{path}')
+                if (result.get('ok') is not True or result.get('service') != 'iva-realtime'
+                        or result.get('protocolVersion') != protocol or result.get(revision_field) != revision
+                        or result.get('unavailableMatches', 0) != 0):
+                    return False
     except (OSError, RuntimeError, ValueError):
         return False
     return True
+
+
+def enable_realtime_routes(release):
+    # The old public portal must remain readable throughout first-image staging.
+    # Reload only after Compose reports both runtimes ready; Caddy stays alive.
+    current = RUNTIME / 'Caddyfile'
+    staged = (RUNTIME / 'Caddyfile.realtime').read_text()
+    old = current.read_text()
+    if old == staged:
+        return
+    args = (str(RUNTIME / 'compose.sh'), 'exec', '-T', 'caddy', 'caddy')
+    checks = ('--config', '-', '--adapter', 'caddyfile')
+    env = release_env(release)
+    command(*args, 'validate', *checks, data=staged, env=env)
+    with tempfile.NamedTemporaryFile(mode='w', dir=RUNTIME, delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(staged)
+            file.flush()
+            os.fchmod(file.fileno(), 0o644)
+            os.fsync(file.fileno())
+            command(*args, 'reload', *checks, data=staged, env=env)
+            try:
+                os.replace(temporary, current)
+            except OSError:
+                command(*args, 'reload', *checks, data=old, env=env)
+                raise
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def running(release, service):
@@ -421,15 +468,19 @@ def realtime_preflight(candidate, actual_release, allow_empty=False):
             raise RuntimeError('Configured realtime volume differs from the running service')
     verifier = 'iva-realtime-preflight-' + uuid.uuid4().hex
     try:
-        result = command('docker', 'run', '--rm', '--name', verifier, '--network', 'none', '--read-only',
-            '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
-            '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '64', '--memory', '512m',
-            '--mount', f'type=volume,src={name},dst=/data,readonly,volume-nocopy', '--entrypoint', 'node', image,
-            '/app/dist-realtime/retention-cli.js', 'check-store', '--database', '/data/realtime.sqlite',
-            '--revision', info['sha'], *(['--allow-empty-store'] if allow_empty else []), timeout=180)
-        report = json.loads(result)
+        runner = ('docker', 'run', '--rm', '--name', verifier, '--network', 'none', '--read-only',
+                  '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                  '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '64', '--memory', '512m',
+                  '--mount', f'type=volume,src={name},dst=/data,readonly,volume-nocopy', '--entrypoint', 'node', image)
+        empty = ('--allow-empty-store',) if allow_empty else ()
+        report = json.loads(command(*runner, '/app/dist-realtime/retention-cli.js', 'check-store', '--database',
+                                    '/data/realtime.sqlite', '--revision', info['sha'], *empty, timeout=180))
         if report.get('ok') is not True or report.get('operation') != 'check-store' or report.get('buildRevision') != info['sha'] or not DIGEST.fullmatch(report.get('bundleSeal', '')):
-            raise RuntimeError('Realtime compatibility check was not confirmed')
+            raise RuntimeError('Forpost save compatibility check was not confirmed')
+        tyaga = json.loads(command(*runner, '/app/dist-tyaga-realtime/check-store.js',
+                                   '/data/tyaga/realtime.sqlite', *empty, timeout=180))
+        if tyaga.get('ok') is not True:
+            raise RuntimeError('Tyaga save compatibility check was not confirmed')
         return report
     finally:
         # A timeout of the Docker client must not leave our verifier behind.
@@ -472,15 +523,15 @@ def activate():
             if 'realtime' in release['services']:
                 already_running = running(release, 'realtime')
                 if already_running:
-                    compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'drain', timeout=30)
+                    realtime_transition(release, 'drain')
                 realtime_preflight(release, release, allow_empty=not already_running)
             up(release, *release['services'])
         except Exception:
             if already_running:
-                compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+                realtime_transition(release, 'resume')
             raise
         if already_running:
-            compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+            realtime_transition(release, 'resume')
         # DNS can change during SMTP, pull-free startup, or database checks.
         report, sample = dns_sample(cfg['ipv4'])
         if sample is None or sample != load(STATE / 'dns.json')['signature']:
@@ -489,7 +540,9 @@ def activate():
             return
         compose(release, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', 'caddy', timeout=40)
     write_state('WAITING_TLS', 'Caddy started; waiting for trusted HTTPS on both names', dns, release)
-    if public_health():
+    if 'realtime' in release.get('services', {}):
+        enable_realtime_routes(release)
+    if public_health(release):
         write_state('ACTIVE', 'trusted HTTPS and all configured health endpoints verified', dns, release)
         command('systemctl', 'disable', '--now', 'iva-games-activate.timer')
 
@@ -548,69 +601,98 @@ def pull_release(sha, digests, token, previous):
     return {'sha': sha, 'services': images}
 
 
+def realtime_transition(release, mode):
+    if mode == 'drain':
+        compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'drain', timeout=30)
+        barrier = json.loads(command(str(RUNTIME / 'drain-realtime.sh'), 'drain', timeout=40, env=release_env(release)))
+        if barrier.get('ok') is not True or barrier.get('manifest', {}).get('schema') != 1:
+            raise RuntimeError('A durable Tyaga drain receipt is required')
+        return barrier
+    if mode != 'resume':
+        raise ValueError('Unknown realtime transition')
+    try:
+        command(str(RUNTIME / 'drain-realtime.sh'), 'cancel', timeout=40, env=release_env(release))
+    finally:
+        compose(release, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+
+
 def promote(candidate, previous):
     path = CONFIG / 'pins.json'
-    services = tuple(candidate['services'])
+    services = release_services(candidate)
+    added = [name for name in services if name not in previous['services']]
     changed = [name for name in services
                if candidate['services'][name]['image'] != previous['services'].get(name, {}).get('image')]
     untouched = container_snapshot(previous, [name for name in services if name not in changed] + ['caddy'])
     drained = 'realtime' in previous['services'] and bool(set(changed) & {'platform', 'realtime'})
-    # Capture both databases for each changed service before replacing anything.
     stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
-    backups = [name for name in changed if name in previous['services']]
+    pending = STATE / 'pending.json'
+    backup_services = [name for name in changed if name not in added]
     if drained:
-        backups = sorted(set(backups) | {'platform', 'realtime'})
+        # Capture committed worlds before platform receipts and await both freezes.
+        backup_services = ['realtime', 'platform', *[name for name in backup_services if name not in ('realtime', 'platform')]]
+    backups = {name: str(BACKUPS / f'{stamp}-{candidate["sha"][:12]}-{name}') for name in backup_services}
+    barrier_path = BACKUPS / f'{stamp}-{candidate["sha"][:12]}-barrier.json'
+    pair_path = BACKUPS / f'{stamp}-{candidate["sha"][:12]}-pair.json'
+    preparation = {'previous': previous, 'candidate': candidate, 'changed': changed, 'added': added,
+                   'untouched': untouched, 'backups': backups}
     try:
         if drained:
-            compose(previous, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'drain', timeout=30)
+            save(barrier_path, realtime_transition(previous, 'drain'))
         if 'realtime' in changed:
-            realtime_preflight(candidate, previous if 'realtime' in previous['services'] else candidate,
-                               allow_empty='realtime' not in previous['services'])
-        for service in backups:
-            command(str(RUNTIME / 'backup.sh'), service,
-                    f'/srv/iva-games-backups/{stamp}-{candidate["sha"][:12]}-{service}',
+            realtime_preflight(candidate, previous if drained else candidate, allow_empty='realtime' in added)
+        for service in backup_services:
+            command(str(RUNTIME / 'backup.sh'), service, backups[service],
                     timeout=180, cleanup_timeout=25, env=release_env(previous))
+        if drained:
+            pair = json.loads(command(str(RUNTIME / 'verify-pair.sh'), backups['platform'], backups['realtime'],
+                                      str(barrier_path), timeout=60, cleanup_timeout=25))
+            if pair.get('schema') != 1 or pair.get('valid') is not True:
+                raise RuntimeError('The platform/Tyaga backup pair is not verified')
+            save(pair_path, pair)
+            preparation.update(barrier=str(barrier_path), paired_manifest=str(pair_path))
     except Exception:
         if drained:
-            compose(previous, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+            try:
+                realtime_transition(previous, 'resume')
+            except RuntimeError as error:
+                save(pending, {**preparation, 'stage': 'preparation-failed-drain-not-resumed'})
+                raise RuntimeError('Release preparation failed; realtime drain requires recovery') from error
         raise
-    pending = STATE / 'pending.json'
-    save(pending, {'previous': previous, 'candidate': candidate, 'changed': changed, 'untouched': untouched})
+    save(pending, preparation)
     try:
         if changed:
             up(candidate, *changed)
         if drained and 'realtime' not in changed:
-            compose(candidate, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+            realtime_transition(candidate, 'resume')
+        if 'realtime' in added:
+            enable_realtime_routes(candidate)
         verified = verify_untouched(candidate, untouched)
-        if not public_health():
+        if not public_health(candidate):
             raise RuntimeError('Updated HTTPS health failed')
         save(path, candidate)
         write_state('ACTIVE', 'updated release passed HTTPS health', release=candidate)
         save(STATE / 'last-deploy.json', {'sha': candidate['sha'], 'changed': changed,
                                         'untouched_before': untouched, 'untouched_after': verified})
-    except RuntimeError:
-        # Incompatible migrations or protocols must be fixed forward. Never
-        # replace a live volume with the pre-update snapshot.
-        if changed and all(name in previous['services'] and (name == 'realtime' or candidate['services'][name]['compatibility']
-                           == previous['services'][name]['compatibility']) for name in changed):
-            rollback_drain = False
+    except (RuntimeError, OSError):
+        # A first release or an incompatible migration is fixed forward. The
+        # recorded plan and both data volumes stay intact for recovery.
+        if changed and not added and all(name == 'realtime' or candidate['services'][name]['compatibility']
+                                         == previous['services'][name]['compatibility'] for name in changed):
             if 'realtime' in changed:
+                rollback_drain = running(candidate, 'realtime')
                 try:
-                    rollback_drain = running(candidate, 'realtime')
                     if rollback_drain:
-                        compose(candidate, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'drain', timeout=30)
-                    # Check the database as it exists now, after candidate writes.
-                    # Do not restore the pre-update backup to make old code fit.
+                        realtime_transition(candidate, 'drain')
                     realtime_preflight(previous, candidate)
                 except Exception:
                     if rollback_drain:
-                        compose(candidate, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+                        realtime_transition(candidate, 'resume')
                     raise
             up(previous, *changed)
             if drained and 'realtime' not in changed:
-                compose(previous, 'exec', '-T', 'realtime', 'node', '/app/scripts/realtime-control.mjs', 'resume', timeout=30)
+                realtime_transition(previous, 'resume')
             verify_untouched(previous, untouched)
-            if public_health():
+            if public_health(previous):
                 pending.unlink()
         raise
     pending.unlink()

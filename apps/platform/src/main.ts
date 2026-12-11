@@ -4,10 +4,13 @@ import { createDistrictRegistration } from '@iva-games/district/runtime';
 import { createShiftRegistration } from '@iva-games/shift/runtime';
 import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
 import { dirname, join } from 'node:path';
+import type { GameRegistration } from '@iva-games/session-kit';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createServerDiagnostics } from '@iva-games/session-kit/http';
 import { createForpostRegistration, forpostUnavailable } from './realtime-adapter.js';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
+import { bridgeOptionsFromEnvironment, createRealtimeRegistration } from '@iva-games/tyaga-realtime-server/adapter';
+import { BOT_VERSION, CONTENT_VERSION, RULES_VERSION, normalizeTyagaSettings } from '@iva-games/tyaga/shared';
 import { loadPlatformConfig } from './config.js';
 import { createPlatformHttpServer } from './http.js';
 import { PlatformService } from './service.js';
@@ -20,6 +23,12 @@ const diagnostics = createServerDiagnostics('platform');
 const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabasePath });
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
+const tyagaBridge = bridgeOptionsFromEnvironment(process.env, config.allowedOrigins);
+const tyagaUnavailable: GameRegistration = { gameId: 'tyaga', collectionId: 'other', title: 'Тяга',
+  minPlayers: 2, maxPlayers: 6, supportsBots: true, rulesVersion: RULES_VERSION, contentVersion: CONTENT_VERSION, status: 'unavailable' };
+const tyaga = tyagaBridge ? createRealtimeRegistration({ ...tyagaBridge, gameId: 'tyaga', title: 'Тяга',
+  rulesVersion: RULES_VERSION, contentVersion: CONTENT_VERSION, botVersion: BOT_VERSION,
+  route: '/play/tyaga/', normalizeSettings: normalizeTyagaSettings }) : tyagaUnavailable;
 const realtime = config.realtime ? createForpostRegistration(config.realtime) : undefined;
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
@@ -27,7 +36,7 @@ const testBench = createTestBenchRegistration({ databasePath: config.runtimeData
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable()], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,

@@ -76,8 +76,13 @@ jobs:
           cat > "$config_dir/release.env" <<ENV
           CHESS_IMAGE=iva-games-config-check:chess
           PLATFORM_IMAGE=iva-games-config-check:platform
+          REALTIME_IMAGE=iva-games-config-check:realtime
           CADDY_IMAGE=$caddy_image
           PLATFORM_ENV_FILE=$config_dir/platform.env
+          REALTIME_PRIVATE_KEY_FILE=$config_dir/private.pem
+          REALTIME_TRUSTED_KEYS_FILE=$config_dir/public.json
+          REALTIME_KEY_ID=ci
+          REALTIME_DATA_VOLUME=iva-config-realtime-data
           IVA_NETWORK_SUBNET=172.30.239.0/24
           IVA_NETWORK_DYNAMIC_RANGE=172.30.239.128/25
           CADDY_PROXY_IP=172.30.239.2
@@ -88,12 +93,15 @@ jobs:
           ENV
           docker compose version --short
           IVA_RELEASE_ENV="$config_dir/release.env" deploy/iva-games/compose.sh config --quiet
+          IVA_REALTIME_ENABLED=true IVA_RELEASE_ENV="$config_dir/release.env" deploy/iva-games/compose.sh config --quiet
           # Validate provisioning only: never start listeners or obtain certificates.
           # The container has no external network, published ports or persistent data.
-          docker run --rm --network none --read-only \
-            --tmpfs /data --tmpfs /config --tmpfs /tmp \
-            --mount "type=bind,src=$GITHUB_WORKSPACE/deploy/iva-games/Caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
-            --entrypoint caddy "$caddy_image" validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          for caddy_config in Caddyfile Caddyfile.realtime; do
+            docker run --rm --network none --read-only \
+              --tmpfs /data --tmpfs /config --tmpfs /tmp \
+              --mount "type=bind,src=$GITHUB_WORKSPACE/deploy/iva-games/$caddy_config,dst=/etc/caddy/Caddyfile,readonly" \
+              --entrypoint caddy "$caddy_image" validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
 
       - name: Collect actual saved realtime versions from the deployed image
         if: matrix.service == 'realtime'
@@ -195,6 +203,7 @@ jobs:
       cancel-in-progress: false
     env:
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+      REALTIME_HOST_READY: ${{ vars.IVA_REALTIME_ENABLED }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -211,6 +220,12 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          # Infrastructure capability, installed once by the administrator.
+          # Never send a three-image request through the older forced command.
+          if [[ "$REALTIME_HOST_READY" != true ]]; then
+            echo 'Realtime host bootstrap is not confirmed. No SSH or public promotion was attempted.' >&2
+            exit 1
+          fi
           config="$(mktemp -d)"
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf -- "$config"' EXIT
           test -n "$DEPLOY_KEY" && test -n "$VPS_HOST" && test -n "$VPS_PORT" && test -n "$VPS_HOST_KEY"

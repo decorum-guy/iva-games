@@ -6,6 +6,7 @@ import { stat } from 'node:fs/promises';
 import { basename, resolve, sep } from 'node:path';
 import { createClientAddressReader, createHttpLifecycle, GAME_CONTENT_SECURITY_POLICY, isStaticAssetPath, staticCacheControl, staticContentType } from '@iva-games/session-kit/http';
 import type { ServerDiagnostics } from '@iva-games/session-kit/http';
+import { realtimeRegistrations } from '@iva-games/game-registry';
 import { PlatformError } from './types.js';
 import { MAX_PROFILE_BODY } from './avatar-photo.js';
 import type { SessionRecord, TelegramIntegration } from './types.js';
@@ -154,6 +155,12 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         if (!staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
         const candidate = resolve(staticRoot, `.${decoded}`);
         if (!candidate.startsWith(`${staticRoot}${sep}`) && candidate !== staticRoot) error('NOT_FOUND', 'Страница не найдена', 404);
+        const realtime = realtimeRegistrations().find(game => decoded === game.realtime.route.slice(0, -1) || decoded.startsWith(game.realtime.route));
+        if (decoded.startsWith('/play/') && !realtime) error('NOT_FOUND', 'Страница не найдена', 404);
+        if (realtime && decoded === realtime.realtime.route.slice(0, -1)) {
+          response.writeHead(308, { Location: realtime.realtime.route + url.search, 'Cache-Control': 'no-store' }); response.end(); return;
+        }
+        const gameRoot = realtime ? resolve(staticRoot, realtime.realtime.route.slice(1)) : null;
         let file = candidate;
         let info = await statIfPresent(file);
         if (info?.isDirectory()) {
@@ -166,8 +173,8 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
           }
         }
         if (!info?.isFile()) {
-          if (isStaticAssetPath(decoded) || decoded.startsWith('/playtests/')) error('NOT_FOUND', 'Файл не найден', 404);
-          file = resolve(staticRoot, 'index.html');
+          if (isStaticAssetPath(decoded) || decoded.startsWith('/playtests/') || (gameRoot !== null && decoded !== realtime?.realtime.route)) error('NOT_FOUND', 'Файл не найден', 404);
+          file = resolve(gameRoot ?? staticRoot, 'index.html');
           info = await statIfPresent(file);
         }
         if (!info?.isFile()) error('NOT_FOUND', 'Сайт пока недоступен', 404);
@@ -282,7 +289,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       const realtimeTicket = route.match(/^\/rooms\/([\w-]+)\/realtime-ticket$/);
       if (method === 'POST' && realtimeTicket) {
         only(body, []); service.rateLimit(`realtime-ticket:${session.sessionHash}`, 30);
-        send(response, 200, await service.realtimeTicket(actor, realtimeTicket[1], session)); return;
+        send(response, 200, await service.realtimeTicket(actor, realtimeTicket[1], { ...session, origin: request.headers.origin })); return;
       }
       const match = (pattern: RegExp): RegExpMatchArray | null => route.match(pattern);
       if (method === 'GET') {

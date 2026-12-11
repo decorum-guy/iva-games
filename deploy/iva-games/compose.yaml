@@ -90,7 +90,12 @@ services:
       REALTIME_MAX_ROOMS: ${REALTIME_MAX_ROOMS:-4}
     volumes:
       - realtime-data:/data
-      - ${REALTIME_TRUSTED_KEYS_FILE:-/etc/iva-games/realtime-trusted-keys.json}:/run/iva-realtime/trusted-keys.json:ro
+      - type: bind
+        source: ${REALTIME_TRUSTED_KEYS_FILE:-/etc/iva-games/keys/trusted-public-keys.json}
+        target: /run/iva-realtime/trusted-keys.json
+        read_only: true
+        bind:
+          create_host_path: false
     logging: *bounded-logs
 
   caddy:

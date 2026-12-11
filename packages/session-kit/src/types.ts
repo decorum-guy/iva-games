@@ -27,17 +27,19 @@ export interface ActionEnvelope {
   expectedRevision: number;
   payload: unknown;
 }
+export interface StartMatchContext { hostPlayerId: string }
 
 /** The platform authenticates accounts; the runtime rechecks the frozen roster. */
 export interface GameRuntime {
-  createMatch(input: StartMatchRequest): Promise<{ matchId: string }>;
+  createMatch(input: StartMatchRequest, context?: StartMatchContext): Promise<{ matchId: string }>;
   viewForPlayer(matchId: string, playerId: string): Promise<unknown>;
   applyAction(matchId: string, playerId: string, command: ActionEnvelope): Promise<unknown>;
   status(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
   /** Authenticated admission to the frozen participant; optional for continuous games. */
-  issueRealtimeTicket?(matchId: string, playerId: string, session: { sessionHash: string; expiresAt: number }): Promise<unknown>;
+  issueRealtimeTicket?(matchId: string, playerId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown>;
   /** Sent only after the platform durably accepts this immutable result. */
   acknowledgeResult?(matchId: string, resultId: string): Promise<void>;
+  syncAdmissions?(sessionIds: string[]): Promise<unknown>;
 }
 
 export interface GameRegistration {

@@ -93,6 +93,7 @@ export class PlatformService {
   private readonly rateBuckets = new Map<string, { hits: number; until: number }>();
   private readonly statements = new Map<string, Database.Statement>();
   private readonly runtimeFailures = new Set<string>();
+  private lastAdmissionSync = 0;
 
   constructor(private readonly options: PlatformOptions) {
     this.publicOrigin = new URL(options.publicOrigin).origin;
@@ -556,7 +557,7 @@ export class PlatformService {
   }
   private roomView(roomId: string): Room {
     const row = this.roomRow(roomId);
-    const start = row.game_id === 'forpost' && row.state === 'starting'
+    const start = ['forpost', 'tyaga'].includes(String(row.game_id)) && row.state === 'starting'
       ? this.row('SELECT last_error,next_attempt_at FROM start_commands WHERE room_id=? AND completed_at IS NULL', roomId) : undefined;
     let startWaiting: Room['startWaiting'];
     if (start) {
@@ -917,7 +918,7 @@ export class PlatformService {
     if (this.occupancy(roomId) !== participants.length) fail('RESERVATIONS_PENDING', 'Дождитесь приглашённых игроков', 409);
     game.validateRoom?.(JSON.parse(String(row.settings_json)) as Record<string, unknown>, Number(row.capacity), participants);
     const command: StartMatchCommand = { startCommandId: randomUUID(), roomId,
-      ...(game.gameId === 'forpost' ? { hostPlayerId: actor } : {}),
+      ...(['forpost', 'tyaga'].includes(game.gameId) ? { hostPlayerId: actor } : {}),
       rulesVersion: String(row.rules_version), contentVersion: String(row.content_version), participants, settings: JSON.parse(String(row.settings_json)) };
     // Only a definitive, terminal pre-create rejection permits a fresh command.
     // Unknown outcomes retain their original command and frozen roster.
@@ -934,14 +935,14 @@ export class PlatformService {
     this.reconciliationFinished = new Promise<void>(resolve => { complete = resolve; });
     try {
       this.db.transaction(() => this.expire()).immediate();
-      await this.runtimeBatch(this.rows("SELECT s.*,r.game_id FROM start_commands s JOIN rooms r ON r.room_id=s.room_id WHERE completed_at IS NULL AND next_attempt_at<=? AND r.state='starting' LIMIT 20", this.now()), async row => {
+      await this.runtimeBatch(this.rows("SELECT s.*,r.game_id,r.host_player_id FROM start_commands s JOIN rooms r ON r.room_id=s.room_id WHERE completed_at IS NULL AND next_attempt_at<=? AND r.state='starting' ORDER BY s.rowid LIMIT 20", this.now()), async row => {
         const runtime = this.games.get(String(row.game_id))?.runtime;
         if (!runtime) return;
         // Record the attempt before invoking the runtime. A process failure or
         // timeout must leave durable evidence of a possibly accepted command.
         this.run("UPDATE start_commands SET attempts=attempts+1,last_error='runtime_unconfirmed' WHERE start_command_id=? AND completed_at IS NULL", String(row.start_command_id));
         try {
-          const result = await this.runtimeCall(runtime.createMatch(JSON.parse(String(row.payload_json)) as StartMatchCommand));
+          const result = await this.runtimeCall(runtime.createMatch(JSON.parse(String(row.payload_json)) as StartMatchCommand, { hostPlayerId: String(row.host_player_id) }));
           if (!result.matchId) throw new Error('Missing match identity');
           this.db.transaction(() => {
             this.run('UPDATE start_commands SET completed_at=?,last_error=NULL WHERE start_command_id=? AND completed_at IS NULL', this.now(), String(row.start_command_id));
@@ -996,6 +997,13 @@ export class PlatformService {
           this.run('UPDATE runtime_result_receipts SET acknowledged_at=? WHERE game_id=? AND match_id=? AND result_id=?', this.now(), String(row.game_id), String(row.match_id), String(row.result_id));
         } catch { /* Retry a lost result acknowledgement without changing the accepted result. */ }
       });
+      // Refresh signed admissions independently of game input; revoked or expired
+      // website sessions disappear from this list within the 60-second window.
+      if (this.now() - this.lastAdmissionSync >= 20_000) {
+        const sessionIds = this.rows('SELECT session_hash FROM web_sessions WHERE player_id IS NOT NULL AND expires_at>? AND last_seen_at>?', this.now(), this.now() - 7 * DAY).map(row => String(row.session_hash));
+        await Promise.allSettled([...this.games.values()].flatMap(game => game.runtime?.syncAdmissions ? [this.runtimeCall(game.runtime.syncAdmissions(sessionIds))] : []));
+        this.lastAdmissionSync = this.now();
+      }
     } finally { this.ticking = false; complete(); this.reconciliationFinished = null; }
   }
   private matchRuntime(actor: string, roomId: string): { runtime: NonNullable<GameRegistration['runtime']>; matchId: string } {
@@ -1009,7 +1017,7 @@ export class PlatformService {
     const { runtime, matchId } = this.matchRuntime(actor, roomId);
     return this.runtimeCall(runtime.viewForPlayer(matchId, actor));
   }
-  async realtimeTicket(actor: string, roomId: string, session: { sessionHash: string; expiresAt: number }): Promise<unknown> {
+  async realtimeTicket(actor: string, roomId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown> {
     const { runtime, matchId } = this.matchRuntime(actor, roomId);
     if (!runtime.issueRealtimeTicket) fail('GAME_UNAVAILABLE', 'Подключение недоступно', 409);
     return this.runtimeCall(runtime.issueRealtimeTicket(matchId, actor, session));

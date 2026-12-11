@@ -160,7 +160,7 @@ iva-games.pro. 60 IN A 198.51.100.10"""
             patch.object(activation, 'compose')
         ) as compose, patch.object(activation, 'realtime_preflight') as preflight, (
             patch.object(activation, 'up', side_effect=RuntimeError('initial startup failed'))
-        ):
+        ), patch.object(activation, 'command', return_value=json.dumps({'ok': True, 'manifest': {'schema': 1}})):
             release = {'sha': 'test', 'services': {'realtime': {'image': 'fixture-image'}}}
             activation.save(activation.CONFIG / 'activation.json', {'ipv4': self.ip, 'initial_sha': 'test'})
             activation.save(activation.CONFIG / 'pins.json', release)
@@ -252,7 +252,7 @@ class PromotionIsolationTest(unittest.TestCase):
         self.work = tempfile.TemporaryDirectory()
         self.addCleanup(self.work.cleanup)
         directory = pathlib.Path(self.work.name)
-        for name in ('STATE', 'CONFIG'):
+        for name in ('STATE', 'CONFIG', 'BACKUPS'):
             patched = patch.object(activation, name, directory)
             patched.start()
             self.addCleanup(patched.stop)
@@ -266,15 +266,30 @@ class PromotionIsolationTest(unittest.TestCase):
         self.mutations = []
         self.backup_fails = False
         self.identity_changed = False
+        self.pair_fails = False
+        self.drain_fails = False
         self.commands = patch.object(activation, 'command', side_effect=self.command)
         self.commands.start()
         self.addCleanup(self.commands.stop)
         self.preflight_patch = patch.object(activation, 'realtime_preflight')
         self.preflight = self.preflight_patch.start()
         self.addCleanup(self.preflight_patch.stop)
+        proxy = patch.object(activation, 'enable_realtime_routes')
+        self.proxy = proxy.start()
+        self.addCleanup(proxy.stop)
 
     def command(self, *args, **options):
         binary = pathlib.Path(args[0]).name
+        if binary == 'drain-realtime.sh':
+            self.mutations.append((args[1], 'realtime'))
+            if self.drain_fails and args[1] == 'drain':
+                raise RuntimeError('drain failed')
+            return json.dumps({'ok': True, 'manifest': {'schema': 1, 'matches': []}})
+        if binary == 'verify-pair.sh':
+            self.mutations.append(('verify-pair', 'platform/realtime'))
+            if self.pair_fails:
+                raise RuntimeError('pair mismatch')
+            return json.dumps({'schema': 1, 'valid': True, 'matches': []})
         if binary == 'backup.sh':
             self.mutations.append(('backup', args[1]))
             self.assertEqual(options['cleanup_timeout'], 25)
@@ -291,6 +306,8 @@ class PromotionIsolationTest(unittest.TestCase):
             self.assertEqual(args[1:10], ('up', '-d', '--no-deps', '--no-build', '--pull', 'never',
                                           '--wait', '--wait-timeout', '75'))
             for service in args[10:]:
+                if service == '--force-recreate':
+                    continue
                 self.mutations.append(('up', service, options['env'][service.upper() + '_IMAGE']))
             return ''
         if args[:2] == ('docker', 'inspect'):
@@ -361,8 +378,8 @@ class PromotionIsolationTest(unittest.TestCase):
         self.add_realtime()
         with patch.object(activation, 'public_health', return_value=True):
             activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations, [('control', 'drain'), ('backup', 'platform'), ('backup', 'realtime'),
-                                         ('up', 'platform', 'platform-new'), ('control', 'resume')])
+        self.assertEqual(self.mutations, [('control', 'drain'), ('drain', 'realtime'), ('backup', 'realtime'), ('backup', 'platform'), ('verify-pair', 'platform/realtime'),
+                                         ('up', 'platform', 'platform-new'), ('cancel', 'realtime'), ('control', 'resume')])
         report = activation.load(activation.STATE / 'last-deploy.json')
         self.assertEqual(set(report['untouched_before']), {'chess', 'realtime', 'caddy'})
         self.assertEqual(report['untouched_before'], report['untouched_after'])
@@ -373,7 +390,7 @@ class PromotionIsolationTest(unittest.TestCase):
         self.candidate['services']['realtime']['image'] = 'realtime-new'
         with patch.object(activation, 'public_health', return_value=True):
             activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations, [('control', 'drain'), ('backup', 'platform'), ('backup', 'realtime'),
+        self.assertEqual(self.mutations, [('control', 'drain'), ('drain', 'realtime'), ('backup', 'realtime'), ('backup', 'platform'), ('verify-pair', 'platform/realtime'),
                                          ('up', 'realtime', 'realtime-new')])
 
     def test_realtime_is_resumed_if_the_backup_fails_before_promotion(self):
@@ -381,7 +398,7 @@ class PromotionIsolationTest(unittest.TestCase):
         self.backup_fails = True
         with self.assertRaisesRegex(RuntimeError, 'backup failed'):
             activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations, [('control', 'drain'), ('backup', 'platform'), ('control', 'resume')])
+        self.assertEqual(self.mutations, [('control', 'drain'), ('drain', 'realtime'), ('backup', 'realtime'), ('cancel', 'realtime'), ('control', 'resume')])
         self.assertEqual(activation.load(activation.CONFIG / 'pins.json'), self.previous)
 
     def test_failed_platform_start_resumes_unchanged_realtime_after_compatible_rollback(self):
@@ -394,7 +411,7 @@ class PromotionIsolationTest(unittest.TestCase):
         with patch.object(activation, 'command', side_effect=command), patch.object(activation, 'public_health', return_value=True):
             with self.assertRaisesRegex(RuntimeError, 'candidate failed'):
                 activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations[-2:], [('up', 'platform', 'platform-old'), ('control', 'resume')])
+        self.assertEqual(self.mutations[-3:], [('up', 'platform', 'platform-old'), ('cancel', 'realtime'), ('control', 'resume')])
         self.assertFalse((activation.STATE / 'pending.json').exists())
 
     def test_first_realtime_release_does_not_back_up_a_nonexistent_service(self):
@@ -403,17 +420,18 @@ class PromotionIsolationTest(unittest.TestCase):
             activation.promote(self.candidate, self.previous)
         self.assertEqual(self.mutations, [('backup', 'platform'), ('up', 'platform', 'platform-new'), ('up', 'realtime', 'realtime-first')])
         self.preflight.assert_called_once_with(self.candidate, self.candidate, allow_empty=True)
+        self.proxy.assert_called_once_with(self.candidate)
 
     def test_candidate_preflight_runs_after_drain_and_failure_resumes_old_without_promotion(self):
         self.add_realtime()
         self.candidate['services']['realtime']['image'] = 'realtime-new'
         def preflight(*_args, **_options):
-            self.assertEqual(self.mutations, [('control', 'drain')])
+            self.assertEqual(self.mutations, [('control', 'drain'), ('drain', 'realtime')])
             raise RuntimeError('required retained version missing')
         self.preflight.side_effect = preflight
         with self.assertRaisesRegex(RuntimeError, 'retained version missing'):
             activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations, [('control', 'drain'), ('control', 'resume')])
+        self.assertEqual(self.mutations, [('control', 'drain'), ('drain', 'realtime'), ('cancel', 'realtime'), ('control', 'resume')])
         self.assertFalse((activation.STATE / 'pending.json').exists())
         self.assertEqual(activation.load(activation.CONFIG / 'pins.json'), self.previous)
 
@@ -425,7 +443,7 @@ class PromotionIsolationTest(unittest.TestCase):
             return result
         with patch.object(activation, 'command', side_effect=command), self.assertRaisesRegex(RuntimeError, 'drain incomplete'):
             activation.promote(self.candidate, self.previous)
-        self.assertEqual(self.mutations, [('control', 'drain'), ('control', 'resume')])
+        self.assertEqual(self.mutations, [('control', 'drain'), ('cancel', 'realtime'), ('control', 'resume')])
         self.preflight.assert_not_called()
 
     def test_rollback_checks_actual_postcandidate_store_and_does_not_restore_old_database(self):
@@ -437,7 +455,7 @@ class PromotionIsolationTest(unittest.TestCase):
             activation.promote(self.candidate, self.previous)
         self.assertEqual(self.preflight.call_args.args, (self.previous, self.candidate))
         self.assertEqual([m for m in self.mutations if m[0] == 'up'], [('up', 'realtime', 'realtime-new')])
-        self.assertEqual(self.mutations[-2:], [('control', 'drain'), ('control', 'resume')])
+        self.assertEqual(self.mutations[-4:], [('control', 'drain'), ('drain', 'realtime'), ('cancel', 'realtime'), ('control', 'resume')])
         self.assertTrue((activation.STATE / 'pending.json').exists())
 
     def test_reader_checked_realtime_rollback_does_not_rely_on_source_fingerprint_equality(self):

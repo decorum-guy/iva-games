@@ -1,0 +1,30 @@
+# Installed as a staged configuration until both game runtimes are ready.
+iva-games.pro {
+	encode zstd gzip
+	@private path /internal /internal/* /maintenance/realtime /maintenance/realtime/*
+	@forpost path /play/forpost /play/forpost/* /ws/realtime/v1 /ws/realtime/v1/forpost /api/realtime/v1/health /api/realtime/v1/compatibility /api/realtime/v1/practice /api/realtime/v1/practice/* /realtime-assets/*
+	@tyaga path /play/tyaga /play/tyaga/* /ws/realtime/v1/tyaga /api/realtime/v1/health/tyaga /health/realtime/ready /health/realtime/live
+	route {
+		respond @private 404
+		handle @forpost {
+			reverse_proxy realtime:4331 {
+				header_up X-Iva-Client-IP {remote_host}
+			}
+		}
+		handle @tyaga {
+			reverse_proxy realtime:4320
+		}
+		handle {
+			reverse_proxy platform:4310 {
+				header_up X-Iva-Client-IP {remote_host}
+			}
+		}
+	}
+}
+
+chess.iva-games.pro {
+	encode zstd gzip
+	reverse_proxy chess:4173 {
+		header_up X-Iva-Client-IP {remote_host}
+	}
+}

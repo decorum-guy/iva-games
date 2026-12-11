@@ -3,7 +3,7 @@ import type { GameRegistration } from '@iva-games/session-kit';
 import { randomInt } from 'node:crypto';
 import { SessionError } from '@iva-games/session-kit';
 import type { Admission, TicketClaims } from '@iva-games/realtime-kit';
-import { parseStartWaiting } from '@iva-games/realtime-kit';
+import { FORPOST_WS_PATH, parseStartWaiting } from '@iva-games/realtime-kit';
 import { bridgeSignature, canonical, hash, loadSigningKey, newTicketId, publicKeyPem, signTicket } from './realtime-crypto.js';
 
 function normalizeForpostSettings(input: unknown): Record<string, unknown> {
@@ -79,7 +79,7 @@ export function createForpostRegistration(options: AdapterOptions) {
         const { claims, route } = await call<{claims: TicketClaims; route: string}>(`/internal/realtime/v1/matches/${encodeURIComponent(matchId)}/admission`, { playerId, admissionId });
         if (claims.allowedOrigin !== options.publicOrigin || claims.keyId !== options.keyId || claims.playerId !== playerId || claims.matchId !== matchId) throw new SessionError('GAME_UNAVAILABLE', 'Не удалось подключиться к игре', 503);
         if (route !== '/play/forpost/' && !/^\/realtime-assets\/[0-9a-f]{64}\/$/.test(route)) throw new SessionError('GAME_UNAVAILABLE', 'Не удалось подключиться к игре', 503);
-        return { matchId, participantId: claims.participantId, ticket: signTicket(claims, key), websocketPath: '/ws/realtime/v1', protocolVersion: 1, route } satisfies Admission;
+        return { matchId, participantId: claims.participantId, ticket: signTicket(claims, key), websocketPath: FORPOST_WS_PATH, protocolVersion: 1, route } satisfies Admission;
       },
     },
   };

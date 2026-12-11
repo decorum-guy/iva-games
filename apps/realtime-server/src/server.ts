@@ -6,7 +6,7 @@ import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } f
 import { dirname, extname, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { WebSocketServer, WebSocket } from 'ws';
-import { LIMITS, parseClientMessage, WS_PATH, WS_PROTOCOL } from '@iva-games/realtime-kit';
+import { FORPOST_WS_PATH, LIMITS, parseClientMessage, WS_PATH, WS_PROTOCOL } from '@iva-games/realtime-kit';
 import type { Admission, TicketClaims } from '@iva-games/realtime-kit';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import { hash, loadSigningKey, newTicketId, signTicket, verifyBridge, verifyTicket } from './crypto.js';
@@ -82,7 +82,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
     const admissionId = 'practice:' + hash(ownerHash + ':' + person.playerId);
     await runtime.store.call('admission', admissionId, person.playerId!, Date.now() + LIMITS.resumeForMs);
     return { matchId: match.matchId, participantId: person.participantId, ticket: signTicket(admission(match, person.playerId!, admissionId, 'practice-v1', 'iva-realtime-practice'), practiceKey),
-      websocketPath: WS_PATH, protocolVersion: 1, route: runtime.route(match) };
+      websocketPath: FORPOST_WS_PATH, protocolVersion: 1, route: runtime.route(match) };
   };
   const server = createServer((request, response) => { void (async () => {
     response.setHeader('Cache-Control', 'no-store'); response.setHeader('X-Content-Type-Options', 'nosniff'); response.setHeader('Referrer-Policy', 'no-referrer');
@@ -222,7 +222,7 @@ export function createRealtimeServer(options: RealtimeOptions) {
     } catch (error) { const code = safeError(error); send(response, statusFor(code), { error: { code }, ...(error instanceof StartWaitingError ? { waiting: error.waiting } : {}) }); }
   })(); });
   server.on('upgrade', (request, socket, head) => {
-    if (closing || request.url !== WS_PATH || request.headers.origin !== origin || !(request.headers['sec-websocket-protocol'] ?? '').split(',').map(p => p.trim()).includes(WS_PROTOCOL) || sockets.clients.size >= (options.maxRooms ?? 4) * 12) {
+    if (closing || (request.url !== WS_PATH && request.url !== FORPOST_WS_PATH) || request.headers.origin !== origin || !(request.headers['sec-websocket-protocol'] ?? '').split(',').map(p => p.trim()).includes(WS_PROTOCOL) || sockets.clients.size >= (options.maxRooms ?? 4) * 12) {
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); socket.destroy(); return;
     }
     sockets.handleUpgrade(request, socket, head, ws => sockets.emit('connection', ws, request));

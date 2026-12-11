@@ -40,7 +40,7 @@ function observeView(page: Page, onView?: (view: WorldView) => void) {
   let serverOverloadObserved = false, inputLimitObserved = false
   let activeSocket = 0
   page.on('websocket', socket => {
-    if (new URL(socket.url()).pathname !== '/ws/realtime/v1') return
+    if (new URL(socket.url()).pathname !== '/ws/realtime/v1/forpost') return
     const stream = ++activeSocket
     let epoch: number | undefined, sequence = 0
     const bases = new Map<number, WorldView>()
@@ -454,7 +454,7 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
   async function observeConnection(client: Page) {
     const latest = observeView(client)
     let disconnect: (() => void) | undefined
-    await client.routeWebSocket('**/ws/realtime/v1', route => {
+    await client.routeWebSocket('**/ws/realtime/v1/forpost', route => {
       const server = route.connectToServer()
       disconnect = () => { route.close({ code: 1001 }); server.close({ code: 1001 }) }
     })

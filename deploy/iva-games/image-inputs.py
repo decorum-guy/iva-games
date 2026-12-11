@@ -7,7 +7,7 @@ records reachable from this service and shared root tooling, including optional
 and peer dependencies. Unknown/missing required records fail the release.
 
 Root tooling is deliberately conservative: all root dependencies are included
-for both services. A shared toolchain upgrade still refreshes both images. New
+for all services. A shared toolchain upgrade still refreshes all images. New
 build steps reading files outside these inputs must update this contract.
 """
 
@@ -35,7 +35,8 @@ SPEC = {
         'roots': ['apps/platform', 'apps/portal'],
         'build': 'build:foundation',
         'files': ['Dockerfile.platform', 'apps/platform', 'apps/portal', 'games/district/src', 'games/district/maps', 'games/test-bench',
-                  'packages/session-kit', 'packages/telegram-transport', 'vite.platform.config.ts', 'tsconfig.platform.json'],
+                  'packages/session-kit', 'packages/telegram-transport', 'vite.platform.config.ts', 'tsconfig.platform.json',
+                  'scripts/build-realtime-clients.mjs'],
         'compatibility': ['apps/platform/src/database.ts', 'apps/platform/src/telegram/schema.ts',
                           'packages/session-kit/src', 'games/district/src/types.ts',
                           'games/district/src/core.ts', 'games/district/src/runtime.ts',
@@ -46,13 +47,16 @@ SPEC = {
                           'games/test-bench/src/physics.ts', 'games/test-bench/src/rules.ts', 'games/test-bench/src/catalog.ts', 'games/test-bench/src/tracks.ts'],
     },
     'realtime': {
-        'roots': ['apps/realtime-server', 'games/forpost'],
-        'build': 'build:realtime',
+        'roots': ['apps/realtime-server', 'games/forpost', 'apps/tyaga-realtime-server', 'games/tyaga'],
+        'build': ['build:realtime', 'build:tyaga-realtime', 'build:realtime-clients'],
         'files': ['Dockerfile.realtime', 'apps/realtime-server', 'games/forpost/src', 'games/forpost/public',
                   'games/forpost/vite.config.ts', 'games/forpost/index.html', 'packages/realtime-kit',
-                  'deploy/iva-games/realtime-control.mjs', 'deploy/iva-games/prepare-realtime-image.py'],
+                  'deploy/iva-games/realtime-control.mjs', 'deploy/iva-games/start-realtime.mjs', 'deploy/iva-games/realtime-health.mjs',
+                  'scripts/build-realtime-clients.mjs', 'deploy/iva-games/prepare-realtime-image.py', 'apps/tyaga-realtime-server', 'packages/tyaga-realtime-kit',
+                  'games/tyaga/src', 'games/tyaga/public', 'games/tyaga/index.html', 'games/tyaga/vite.config.ts'],
         'compatibility': ['apps/realtime-server/src/store.ts', 'packages/realtime-kit/src',
-                          'games/forpost/src/core'],
+                          'games/forpost/src/core', 'apps/tyaga-realtime-server/src/storage.ts', 'apps/tyaga-realtime-server/src/rpc.ts',
+                          'apps/tyaga-realtime-server/src/artifacts.ts', 'packages/tyaga-realtime-kit/src'],
     },
 }
 COMMON = ['.dockerignore', '.npmrc', 'tsconfig.base.json', 'packages/game-registry', 'scripts/check-game-registry.mjs',
@@ -141,19 +145,23 @@ def fingerprints(service):
     spec = SPEC[service]
     root = manifest('package.json')
     roots = list(spec['roots'])
-    if service == 'chess':
+    capability = 'realtime' if service == 'platform' else service
+    if capability in ('chess', 'realtime'):
         registry = manifest('packages/game-registry/games.json')
         if registry.get('version') not in (1, 2) or not isinstance(registry.get('games'), list):
             raise ValueError('Invalid game registry')
         for game in registry['games']:
-            if not game.get('chess'):
+            if not game.get(capability):
                 continue
-            source = game['chess'].get('source', '')
-            if not re.fullmatch(r'games/chess/[a-z][a-z0-9-]*', source):
-                raise ValueError('Invalid registered chess source')
+            source = game[capability].get('source', '')
+            pattern = r'games/chess/[a-z][a-z0-9-]*' if service == 'chess' else r'games/[a-z][a-z0-9-]*'
+            if not re.fullmatch(pattern, source):
+                raise ValueError('Invalid registered game source')
             roots.append(source)
     lock, local = dependency_closure(manifest('package-lock.json'), roots)
-    root['scripts'] = build_scripts(root.get('scripts', {}), spec['build'])
+    entries = spec['build'] if isinstance(spec['build'], list) else [spec['build']]
+    scripts = root.get('scripts', {})
+    root['scripts'] = {name: command for entry in entries for name, command in build_scripts(scripts, entry).items()}
     # Keep declared ranges as well as the resolved graph, so a range/override
     # change cannot be lost. The service's local workspaces include their code.
     source_index = git('ls-files', '--stage', '-z', '--', *COMMON, *spec['files'], *sorted(local))

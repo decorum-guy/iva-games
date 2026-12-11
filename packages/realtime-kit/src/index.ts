@@ -2,6 +2,7 @@
 export const PROTOCOL_VERSION = 1 as const;
 export const WS_PROTOCOL = 'iva-realtime-v1';
 export const WS_PATH = '/ws/realtime/v1';
+export const FORPOST_WS_PATH = '/ws/realtime/v1/forpost';
 export const LIMITS = Object.freeze({ authBytes: 4096, messageBytes: 16_384, inputPerSecond: 30,
   inputBurst: 90, actionPerSecond: 10, actionBurst: 20, neutralAfterMs: 250,
   botAfterMs: 5000, pauseAfterMs: 10_000, resumeForMs: 86_400_000, ticketMs: 30_000,
