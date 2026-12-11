@@ -78,7 +78,12 @@ test('own-child timeout also terminates its traced-style descendant and keeps ra
   while (performance.now() < end && !refused) {
     refused = await new Promise((resolveClosed, reject) => {
       const socket = connect(Number(descendantInfo[1]), '127.0.0.1');
-      socket.once('error', error => { if (error.code === 'ECONNREFUSED') resolveClosed(true); else reject(error); });
+      socket.once('error', error => {
+        if (error.code === 'ECONNREFUSED') resolveClosed(true);
+        // A connection already in the accept queue can reset during teardown.
+        else if (error.code === 'ECONNRESET') resolveClosed(false);
+        else reject(error);
+      });
       socket.once('connect', () => { socket.destroy(); resolveClosed(false); });
       socket.setTimeout(250, () => { socket.destroy(); reject(new Error('DESCENDANT_CHECK_TIMEOUT')); });
     });

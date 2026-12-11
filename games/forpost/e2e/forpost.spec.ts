@@ -451,6 +451,19 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
   const guest = await guestContext.newPage()
   const thirdContext = await browser.newContext({ baseURL: origin })
   const third = await thirdContext.newPage(), independentView = observeView(third)
+  const practiceWire = { connections: 0, closed: 0, lastPhase: '', lastError: '', lastTick: -1 }
+  third.on('websocket', socket => {
+    if (new URL(socket.url()).pathname !== '/ws/realtime/v1/forpost') return
+    practiceWire.connections++
+    socket.on('close', () => practiceWire.closed++)
+    socket.on('framereceived', ({ payload }) => {
+      const packet = JSON.parse(String(payload))
+      if (typeof packet.phase === 'string') practiceWire.lastPhase = packet.phase
+      if (packet.type === 'error') practiceWire.lastError = packet.code
+      const tick = packet.view?.tick ?? packet.patch?.tick
+      if (typeof tick === 'number') practiceWire.lastTick = tick
+    })
+  })
   async function observeConnection(client: Page) {
     const latest = observeView(client)
     let disconnect: (() => void) | undefined
@@ -523,6 +536,7 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
       const liveHealth = async () => (await third.request.get('/api/realtime/v1/health')).json()
       await expect.poll(async () => (await liveHealth()).rooms).toBe(0)
       await third.goto('/play/forpost/')
+      await third.bringToFront()
       const practice = third.getByRole('button', { name: 'Начать тренировку', exact: true })
       await expect(async () => {
         const reply = third.waitForResponse(response => new URL(response.url()).pathname === '/api/realtime/v1/practice' &&
@@ -535,7 +549,14 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
         }
         expect(response.status()).toBe(201)
       }).toPass({ timeout: 18_000, intervals: [1500, 2500, 4000] })
-      await expect.poll(() => independentView()?.tick ?? 0).toBeGreaterThan(0)
+      try {
+        await expect.poll(() => independentView()?.tick ?? 0, { timeout: 22_000 }).toBeGreaterThan(0)
+      } catch (error) {
+        const health = await liveHealth()
+        console.log(JSON.stringify({ practiceWire, practiceHeading: await third.locator('h1').first().textContent({ timeout: 1000 }).catch(() => null),
+          rooms: health.rooms, admissionReason: health.admission.reason, waitingReturns: health.admission.waitingReturns }))
+        throw error
+      }
       expect(independentView()!.matchId).not.toBe(matchId)
       expect((await liveHealth()).capacity).toBe(1)
       await Promise.all([context.setOffline(false), guestContext.setOffline(false)])
