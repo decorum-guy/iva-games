@@ -177,7 +177,8 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
     <div className="library-game-actions">
       <GameCardStatus gameId={game.gameId} lang={lang} playable={available || !!launch} />
       <GameCardAction gameId={game.gameId} lang={lang}>
-        {game.gameId === "test-bench" && available ? <a className="button small primary" href="/games/test-bench">{t("В мастерскую", "Workshop")}</a>
+        {game.gameId === "knock-first" && available ? <PortalLink className="button small primary" href="/games/knock-first">{t("Спуститься", "Descend")}</PortalLink>
+          : game.gameId === "test-bench" && available ? <a className="button small primary" href="/games/test-bench">{t("В мастерскую", "Workshop")}</a>
           : launch ? <a className="button small primary" href={launch}>{t("Играть", "Play")}</a>
             : <button className={`button small ${available ? "primary" : "secondary"}`} disabled={busy}
               onClick={() => available ? onPlay(game) : onAbout(game)}>

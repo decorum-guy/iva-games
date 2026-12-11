@@ -1,0 +1,15 @@
+Selected audio source works are dedicated to the public domain under
+Creative Commons CC0 1.0 Universal by their upstream authors.
+
+License and legal code:
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Authors, original asset pages, original archive hashes, selected filenames and
+unmodified source-file hashes are recorded in sources.json in this directory.
+Kenney's supplied notices are preserved in their pack directories as License.txt.
+The OpenGameArt pages of rubberduck and mujtaba-io explicitly identify CC0.
+No credit or new license condition is imposed by Iva Games on these source works.
+
+Derived audio: selection, trimming, mono resampling, filtering, source layering,
+level adjustment and loop crossfades. Recipes: ../../prepare_foley.py.

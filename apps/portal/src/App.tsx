@@ -1,5 +1,7 @@
+import { KnockLanding, KnockSettingsFields, roomSettings as knockRoomSettings } from '@iva-games/knock-first/lobby';
+import type { KnockSettings } from '@iva-games/knock-first';
+import { isGameAvailableOnDevice, registration } from "@iva-games/game-registry";
 import { platformErrorCopy as errorCopy } from "./platformErrors";
-import { registration } from "@iva-games/game-registry";
 import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
 import { AvatarPicker } from "./AvatarPicker";
@@ -47,6 +49,10 @@ import type {
   User,
 } from "./types";
 
+function DesktopOnly({ onBack, rooms = false }: { onBack: () => void; rooms?: boolean }) {
+  const { t } = useLanguage();
+  return <section className="desktop-only-notice"><h1>{t("Играйте на компьютере", "Play on a computer")}</h1><p>{t("Для игры нужны мышь и клавиатура.", "Use a mouse and keyboard to play.")}</p><button className="button primary" onClick={onBack}>{rooms ? t("К комнатам", "Back to rooms") : t("К играм", "Back to games")}</button></section>;
+}
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const HotelSettingsFields = lazy(() => import("./HotelSettings"));
@@ -54,6 +60,8 @@ const DistrictPanel = lazy(() => import("./District").then(module => ({ default:
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
+
+const KnockFirst = lazy(() => import("@iva-games/knock-first/client"));
 
 const entranceAtLoad = readEntrance();
 const emptySocial: Social = {
@@ -321,6 +329,7 @@ export default function App() {
   const territorialMatch = islandMatch && selectedRoom?.rulesVersion === TERRITORY_RULES;
   const title = {
     home: "Iva Games",
+    "knock-first": t("Сначала постучи", "Knock First"),
     chess: t("Шахматы", "Chess"),
     games: t("Другие игры", "Other games"),
     login: t("Войти", "Sign in"),
@@ -424,7 +433,7 @@ export default function App() {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" ? "signed-in" : ""}`}>
+      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
           <div className="language-switch" aria-label={t("Язык", "Language")}>
             <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>
@@ -435,7 +444,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {!user && !entrance && !cataloguePage && route.page !== "join" && (
+        {!user && !entrance && !cataloguePage && route.page !== "join" && route.page !== "knock-first" && (
           <nav
             className="guest-games"
             aria-label={t("Разделы игр", "Game collections")}
@@ -448,7 +457,7 @@ export default function App() {
             </PortalLink>
           </nav>
         )}
-        {user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && (
+        {user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" && (
           <a
             className="mobile-account"
             href="#/profile"
@@ -498,6 +507,15 @@ export default function App() {
               {t("Повторить", "Retry")}
             </button>
           </div>
+        ) : route.page === "knock-first" && !entrance ? (
+          !isGameAvailableOnDevice("knock-first", navigator) ? <DesktopOnly onBack={() => go("games")} /> : <Suspense fallback={<div className="loading-page"><span className="spinner" /></div>}><KnockLanding language={lang} signedIn={!!user} onExit={() => go("games")} onCreate={(settings, capacity) => {
+            if (!user || !verified) { sessionStorage.setItem("iva.knock.return", "1"); go(user ? "profile" : "login"); return; }
+            void perform(async () => {
+              const data = await request<{ room: Room }>("/rooms", { gameId: "knock-first", capacity, title: settings.tutorial ? t("Учебная смена", "Training shift") : t("Архивная смена", "Archive shift"), settings });
+              if (settings.practice) await request(`/rooms/${data.room.roomId}/bots`, { difficulty: "normal", expectedRevision: data.room.revision });
+              await refresh(); go("rooms", data.room.roomId);
+            });
+          }} /></Suspense>
         ) : route.page === "join" ? (
           <GuestJoin key={route.guestToken} token={route.guestToken ?? ""} user={user} busy={busy} perform={perform} refresh={refresh} />
         ) : cataloguePage ? (
@@ -538,7 +556,8 @@ export default function App() {
             perform={perform}
             onAuthenticated={async () => {
               await refresh();
-              if (readRoute().page === "login" && !entrance) go("home", undefined, true);
+              if (sessionStorage.getItem("iva.knock.return")) { sessionStorage.removeItem("iva.knock.return"); history.replaceState(null, "", "/games/knock-first"); window.dispatchEvent(new PopStateEvent("popstate")); }
+              else if (readRoute().page === "login" && !entrance) go("home", undefined, true);
             }}
             auth={session?.auth}
             entrance={user && entrance?.kind === "telegram" ? null : entrance}
@@ -1238,20 +1257,24 @@ function CreateRoom({
   const [districtMap, setDistrictMap] = useState<DistrictMap>(DISTRICT_ISLAND_MAPS[0]);
   const [territorialMap, setTerritorialMap] = useState(territoryMaps[0]);
   const [preset, setPreset] = useState(districtPreset(undefined));
+  const [knockSettings, setKnockSettings] = useState<KnockSettings>(knockRoomSettings({}));
   const [newsEffects, setNewsEffects] = useState(districtNewsEffects(undefined));
   const [roomRules, setRoomRules] = useState(() => districtRoomRules());
   const [shiftArena, setShiftArena] = useState("foundry");
   const [shiftRotate, setShiftRotate] = useState(true);
   const territorial = game?.rulesVersion === TERRITORY_RULES;
+  const deviceBlocked = !!game && !isGameAvailableOnDevice(game.gameId, navigator);
   return (
     <Modal title={t("Новая комната", "New room")} onClose={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (deviceBlocked) return;
           void create({
             gameId,
             capacity,
             title: title.trim() || t("Играем вместе", "Playing together"),
+            ...(gameId === "knock-first" ? { settings: { ...knockSettings } } : {}),
             ...(gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}),
             ...(gameId === "district" ? {
               settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset, newsEffects, ...roomRules } :
@@ -1307,6 +1330,8 @@ function CreateRoom({
             ))}
           </select>
         </label>
+        {deviceBlocked && <p role="status">{t("Играйте на компьютере. Нужны мышь и клавиатура.", "Play on a computer with a mouse and keyboard.")}</p>}
+        {gameId === "knock-first" && !deviceBlocked && <div className="kf kf-create-settings"><KnockSettingsFields value={knockSettings} onChange={setKnockSettings} language={lang} /></div>}
         {gameId === "grand-hotel" && <Suspense fallback={<span className="spinner" />}><HotelSettingsFields value={hotelSettings} onChange={setHotelSettings} locale={lang}/></Suspense>}
         {gameId === "district" && (territorial
           ? <><TerritorialMapPicker map={territorialMap} setMap={setTerritorialMap} />
@@ -1328,7 +1353,7 @@ function CreateRoom({
         </p>
         <button
           className="button primary wide"
-          disabled={busy || !game || (gameId === "grand-hotel" && hotelSettings?.playlist.length === 0)}
+          disabled={busy || !game || deviceBlocked || (gameId === "grand-hotel" && hotelSettings?.playlist.length === 0)}
           type="submit"
         >
           {t("Создать комнату", "Create room")}
@@ -1386,6 +1411,19 @@ function RoomDetail({
       invite.roomId === room.roomId &&
       ["pending", "accepted"].includes(invite.status) &&
       !joinedInvitation(invite),
+  );
+  if (!isGameAvailableOnDevice(room.gameId, navigator)) return <DesktopOnly rooms onBack={() => go("rooms")} />;
+  if (room.gameId === "knock-first") return (
+    <Suspense fallback={<span className="spinner" />}>
+      <KnockFirst room={room} userId={user.playerId} friends={friends} language={lang} request={request}
+        refresh={refresh} onExit={() => go("rooms")} onChooseMission={() => go("knock-first")}
+        renderGuestLink={language => (
+          <LanguageContext.Provider value={{ lang: language, t: (ru, en) => language === "ru" ? ru : en }}>
+            <GuestRoomLink key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} className="kf-button" />
+          </LanguageContext.Provider>
+        )}
+      />
+    </Suspense>
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;

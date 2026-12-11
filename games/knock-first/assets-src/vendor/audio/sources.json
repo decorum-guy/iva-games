@@ -1,0 +1,392 @@
+{
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "files": {
+    "impact/footstep_concrete_000.ogg": {
+      "file": "impact/footstep_concrete_000.ogg",
+      "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+      "bytes": 5808,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactPlate_light_000.ogg": {
+      "file": "impact/impactPlate_light_000.ogg",
+      "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c",
+      "bytes": 10474,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "industrial/sfx100v2_footstep_wet_01.ogg": {
+      "file": "industrial/sfx100v2_footstep_wet_01.ogg",
+      "sha256": "c2663b62fc7239972c044719b95daec4004976fc9bd0a1678c06170d99a3d408",
+      "bytes": 8079,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "water/splash2_0.wav": {
+      "file": "water/splash2_0.wav",
+      "sha256": "ad9472b711666de2d43c3b102d155a5d1118b1fcd0ecd29cb63177256ab63f31",
+      "bytes": 150572,
+      "license": "CC0-1.0",
+      "author": "Peludo",
+      "url": "https://opengameart.org/content/water-splash-and-sand-footsteps",
+      "downloadUrl": "https://opengameart.org/sites/default/files/splash2_0.wav"
+    },
+    "impact/footstep_concrete_001.ogg": {
+      "file": "impact/footstep_concrete_001.ogg",
+      "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+      "bytes": 6308,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactPlate_light_001.ogg": {
+      "file": "impact/impactPlate_light_001.ogg",
+      "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e",
+      "bytes": 11730,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "industrial/sfx100v2_footstep_wet_02.ogg": {
+      "file": "industrial/sfx100v2_footstep_wet_02.ogg",
+      "sha256": "b2cfbdd75ee970dcb68cc157fec818eda2f5802989b0da684aa67817cb914b52",
+      "bytes": 9330,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "impact/footstep_concrete_002.ogg": {
+      "file": "impact/footstep_concrete_002.ogg",
+      "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+      "bytes": 6255,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactPlate_light_002.ogg": {
+      "file": "impact/impactPlate_light_002.ogg",
+      "sha256": "8ac5869ea434cf0d364872774efe70b2d666a4f02ba35ddfc1e051d336721be8",
+      "bytes": 9932,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "industrial/sfx100v2_footstep_wet_03.ogg": {
+      "file": "industrial/sfx100v2_footstep_wet_03.ogg",
+      "sha256": "4d475dd54d72a862cb72fcff4d1970161e619352f500f8b75755a2f5e987513e",
+      "bytes": 9029,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "impact/footstep_concrete_003.ogg": {
+      "file": "impact/footstep_concrete_003.ogg",
+      "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b",
+      "bytes": 5805,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactPlate_light_003.ogg": {
+      "file": "impact/impactPlate_light_003.ogg",
+      "sha256": "dbfb7c1d002576696df3e9a43d6639ee3f342068398b5e7b55bc2389d20508a9",
+      "bytes": 10626,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactGeneric_light_000.ogg": {
+      "file": "impact/impactGeneric_light_000.ogg",
+      "sha256": "f0e982611e97512fee5f777986b67e8b435434b601f94992ec044f7e89fb5acb",
+      "bytes": 5827,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactMetal_heavy_000.ogg": {
+      "file": "impact/impactMetal_heavy_000.ogg",
+      "sha256": "e07045693e4a2b3d165c424e3dab4c781d9ff8880a386880ac89a51315d7f831",
+      "bytes": 6110,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactBell_heavy_000.ogg": {
+      "file": "impact/impactBell_heavy_000.ogg",
+      "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f",
+      "bytes": 13915,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactGeneric_light_001.ogg": {
+      "file": "impact/impactGeneric_light_001.ogg",
+      "sha256": "c3cd1c073d186ae8fa35788ba94de581f1826e7427a7bb26490b2695fac18efa",
+      "bytes": 5636,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactMetal_heavy_001.ogg": {
+      "file": "impact/impactMetal_heavy_001.ogg",
+      "sha256": "83554049f81f4db9209379e103c30bfa63f65c42189a03f300b045c2c82e23ae",
+      "bytes": 7279,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactBell_heavy_001.ogg": {
+      "file": "impact/impactBell_heavy_001.ogg",
+      "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4",
+      "bytes": 15577,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactGeneric_light_002.ogg": {
+      "file": "impact/impactGeneric_light_002.ogg",
+      "sha256": "d0bf60905b59ff630ffe01eb0edeeacd2504eaa8fb6523aeef7d2458b78264d3",
+      "bytes": 5795,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactMetal_heavy_002.ogg": {
+      "file": "impact/impactMetal_heavy_002.ogg",
+      "sha256": "b914c8f1eb7c0f34bb165d7c77f4be0351f6be0660c13c53e65424e262e2c093",
+      "bytes": 5634,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "impact/impactBell_heavy_002.ogg": {
+      "file": "impact/impactBell_heavy_002.ogg",
+      "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5",
+      "bytes": 9252,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "rpg/metalClick.ogg": {
+      "file": "rpg/metalClick.ogg",
+      "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3",
+      "bytes": 13615,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "industrial/sfx100v2_misc_22.ogg": {
+      "file": "industrial/sfx100v2_misc_22.ogg",
+      "sha256": "b2a2c20119f5e045cdcbe8f0f9fdda4d754bc129a9557f9ff6abc2ed84d63e43",
+      "bytes": 39657,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "rpg/metalLatch.ogg": {
+      "file": "rpg/metalLatch.ogg",
+      "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708",
+      "bytes": 10208,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "industrial/sfx100v2_metal_hit_02.ogg": {
+      "file": "industrial/sfx100v2_metal_hit_02.ogg",
+      "sha256": "5ea1f077585fb655220a19bcd5cfaf44d60151652339cdcecc86b1fc3b4fe94d",
+      "bytes": 7136,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_misc_24.ogg": {
+      "file": "industrial/sfx100v2_misc_24.ogg",
+      "sha256": "03c688e64ea8af452773b35c5591c9dbb18deec1cc0d63ec19bd7eb0fb77170b",
+      "bytes": 10758,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "rpg/clothBelt.ogg": {
+      "file": "rpg/clothBelt.ogg",
+      "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253",
+      "bytes": 21491,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "industrial/sfx100v2_metal_02.ogg": {
+      "file": "industrial/sfx100v2_metal_02.ogg",
+      "sha256": "d33548b1b6d977ecd5b8433c305dd99533232a2aad40d2e0bc5bc90e8549cbd2",
+      "bytes": 9891,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_metal_01.ogg": {
+      "file": "industrial/sfx100v2_metal_01.ogg",
+      "sha256": "c2e97c7a8e7bca13eb3f711d8a9f58aa7f982c69af43af4ce4a151246a42ebee",
+      "bytes": 12444,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "rpg/cloth1.ogg": {
+      "file": "rpg/cloth1.ogg",
+      "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d",
+      "bytes": 16508,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "voice/hey_aggressive_mujtaba.wav": {
+      "file": "voice/hey_aggressive_mujtaba.wav",
+      "sha256": "e4b10551b3658c34cd817ae1840bfd2e5b728388d2706d06b35d3c2a0b3c6e22",
+      "bytes": 74054,
+      "license": "CC0-1.0",
+      "author": "mujtaba-io",
+      "url": "https://opengameart.org/content/aggressive-npc-sounds-hey-i-will-kill-you",
+      "downloadUrl": "https://opengameart.org/sites/default/files/hey_aggressive_mujtaba.wav"
+    },
+    "interface/confirmation_001.ogg": {
+      "file": "interface/confirmation_001.ogg",
+      "sha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+      "bytes": 8968,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/interface-sounds",
+      "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+    },
+    "interface/confirmation_002.ogg": {
+      "file": "interface/confirmation_002.ogg",
+      "sha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+      "bytes": 14169,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/interface-sounds",
+      "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+    },
+    "rpg/cloth2.ogg": {
+      "file": "rpg/cloth2.ogg",
+      "sha256": "8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201",
+      "bytes": 11787,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "impact/impactSoft_heavy_001.ogg": {
+      "file": "impact/impactSoft_heavy_001.ogg",
+      "sha256": "4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6",
+      "bytes": 6689,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "archiveSha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8"
+    },
+    "rpg/cloth3.ogg": {
+      "file": "rpg/cloth3.ogg",
+      "sha256": "a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b",
+      "bytes": 12432,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "archiveSha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b"
+    },
+    "industrial/sfx100v2_metal_06.ogg": {
+      "file": "industrial/sfx100v2_metal_06.ogg",
+      "sha256": "3d989232768f98190fbdcfff80f890f476c4d18d7709c5c907b20439bbf70d5a",
+      "bytes": 8154,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "interface/click_001.ogg": {
+      "file": "interface/click_001.ogg",
+      "sha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+      "bytes": 4876,
+      "license": "CC0-1.0",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/interface-sounds",
+      "archiveSha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+    },
+    "industrial/sfx100v2_loop_machine_04.ogg": {
+      "file": "industrial/sfx100v2_loop_machine_04.ogg",
+      "sha256": "a704a39b52999a767e88416fd26cb6d43124b965d4fffd3c37272447bc6382c7",
+      "bytes": 66131,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_loop_water_01.ogg": {
+      "file": "industrial/sfx100v2_loop_water_01.ogg",
+      "sha256": "955a367cf87f150f7868e2ecf5745ef13cec2c78a29304eda27e74f1fea06c57",
+      "bytes": 72644,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_loop_machine_01.ogg": {
+      "file": "industrial/sfx100v2_loop_machine_01.ogg",
+      "sha256": "18aa96bda8feb81ffa4158545749a4fddbd419124025832d0014bb0ddfaecc8a",
+      "bytes": 83979,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_loop_water_02.ogg": {
+      "file": "industrial/sfx100v2_loop_water_02.ogg",
+      "sha256": "32bc3462ebd2376d9b84e8f602969f8c2a475f589adee9804207e19116cda768",
+      "bytes": 104892,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    },
+    "industrial/sfx100v2_air_01.ogg": {
+      "file": "industrial/sfx100v2_air_01.ogg",
+      "sha256": "bb292a9fc082557e65199d01abe124459d910519b39c913ecb6c6f2207576d6f",
+      "bytes": 35391,
+      "license": "CC0-1.0",
+      "author": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "archiveSha256": "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"
+    }
+  }
+}

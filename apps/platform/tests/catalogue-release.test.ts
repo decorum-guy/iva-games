@@ -22,6 +22,7 @@ it('checks the complete registry including the hotel and every chess entry', asy
   const checked = await release.checkLiveCatalogue('https://release.example');
   expect(checked.games.map(game => game.gameId)).toEqual(gameRegistry.games.map(game => game.gameId));
   expect(checked.games.some(game => game.gameId === 'grand-hotel')).toBe(true);
+  expect(checked.games.some(game => game.gameId === 'knock-first')).toBe(true);
 });
 
 it.each(['shift', 'grand-hotel', 'remorse'])('rejects a delivered catalogue that omits %s', async gameId => {

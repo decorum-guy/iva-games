@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#142125" />
+    <title>Сначала постучи · Все звуки</title>
+    <link rel="stylesheet" href="/knock-first/fonts/fonts.css" />
+  </head>
+  <body>
+    <main>
+      <header class="hero">
+        <div><p class="eyebrow">СНАЧАЛА ПОСТУЧИ / ЗВУКОВАЯ</p><h1>Сначала послушай.</h1><p class="intro">Все звуки игры в одном месте. Выберите любой или включите весь список подряд.</p></div>
+        <div class="bank-stamp"><strong id="file-count">47</strong><span>записей<br />из игры</span></div>
+      </header>
+      <div class="workspace">
+        <aside>
+          <button class="primary" id="play-all" type="button">Слушать всё подряд</button>
+          <p class="queue-length" id="queue-length"></p>
+          <label class="search"><span>Найти звук</span><input id="search" type="search" placeholder="Шаги, дверь, батарея…" autocomplete="off" /></label>
+          <nav id="categories" aria-label="Категории звуков"></nav>
+          <section class="spatial"><h2>Направление и преграда</h2><p>Эти три пробы проходят через игровой микшер. Для направления нужны наушники.</p><button type="button" data-spatial="left">Шаги слева <span>←</span></button><button type="button" data-spatial="door">Дверь за преградой <span>↗</span></button><button type="button" data-spatial="neighbour">Стук в соседней комнате <span>↗</span></button></section>
+          <details class="credits"><summary>Источники звуков</summary><p>Записи Kenney, rubberduck, Peludo и mujtaba-io. Лицензия CC0; обработка Iva Games.</p><a href="/knock-first/audio/credits.json" target="_blank" rel="noreferrer">Авторы и ссылки ↗</a></details>
+        </aside>
+        <section class="library" aria-label="Все звуковые файлы">
+          <div class="library-heading"><h2 id="section-title">Все звуки</h2><span id="played-count">Воспроизведено 0 / 47</span></div>
+          <p class="library-note">Здесь — сами записи без расстояния и преград. Фон можно оставить на повторе.</p>
+          <div id="tracks"></div>
+        </section>
+      </div>
+    </main>
+    <footer class="transport" aria-label="Проигрыватель">
+      <div class="now"><span class="eyebrow" id="now-kind">ГОТОВО К ПРОСЛУШИВАНИЮ</span><strong id="now-title">Выберите звук</strong><span id="status" role="status" aria-live="polite">Игра и вход в аккаунт не нужны.</span></div>
+      <div class="playback"><div class="transport-buttons"><button id="previous" type="button" aria-label="Предыдущий звук" disabled>←</button><button id="pause" type="button" aria-label="Приостановить" disabled>Пауза</button><button id="stop" type="button" disabled>Стоп</button><button id="next" type="button" aria-label="Следующий звук" disabled>→</button><label class="repeat"><input id="repeat" type="checkbox" />Повтор</label></div><div class="timeline"><span id="elapsed">0:00</span><input id="seek" aria-label="Позиция в записи" type="range" min="0" max="1" step="0.001" value="0" disabled /><span id="duration">0:00</span></div></div>
+      <div class="volume"><label for="volume">Громкость <output id="volume-value">70%</output></label><input id="volume" type="range" min="0" max="100" value="70" /><small>Пробел — пауза · Esc — стоп</small></div>
+    </footer>
+    <audio id="audio" preload="none"></audio>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

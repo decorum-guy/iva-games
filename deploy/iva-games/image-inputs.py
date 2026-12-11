@@ -39,6 +39,7 @@ SPEC = {
         'compatibility': ['apps/platform/src/database.ts', 'apps/platform/src/telegram/schema.ts',
                           'packages/session-kit/src', 'games/district/src/types.ts',
                           'games/district/src/core.ts', 'games/district/src/runtime.ts',
+                          'games/knock-first/src/core', 'games/knock-first/src/runtime.ts',
                           ':(glob)games/shift/src/core/**', 'games/shift/src/server/runtime.ts',
                           'games/test-bench/src/types.ts', 'games/test-bench/src/store.ts', 'games/test-bench/src/runtime.ts',
                           'games/test-bench/src/worker-runtime.ts', 'games/test-bench/src/worker-entry.ts',

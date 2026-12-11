@@ -1,0 +1,36 @@
+{
+  "kind": "actual-client-canvas-capture",
+  "description": "Ordinary Archive expedition, leaving the lit lift with visible companion. Original client canvas pixels, no compositing or retouching. HUD hidden for capture only.",
+  "sourceBaseCommit": "658788b41ef901957eb0954c5b9c63117b18a404",
+  "viewport": [
+    1600,
+    900
+  ],
+  "fovVerticalDegrees": 65,
+  "quality": "high",
+  "route": "archive",
+  "position": {
+    "x": 18,
+    "y": 0,
+    "z": 55.5
+  },
+  "yaw": 0,
+  "pitch": -0.0396,
+  "rawCaptureSha256": "9393f451b293a1c0a496d704674575851f31374f100073bd05ac14cdddb235dc",
+  "rawCaptureLocalArtifact": ".qa/art/cover-north.png",
+  "captureScriptLocalArtifact": ".qa/art/listener-actual.mjs",
+  "rendererSources": {
+    "src/client/scene.ts": "0b02f20dbbb944a836976335e740de9a6500f62cb97bd002609e18dca5985659",
+    "src/client/materials.ts": "aebadb3dd37a4552009121c8f42ff27caa301aee9286357631c1b5f28f4cb302",
+    "src/client/practicalLights.ts": "089136bf817e3c9df076949a44cb3fbbf9166c463f6b2138256a46eb0a12799c"
+  },
+  "modelSha256": {
+    "arms": "dcf3216853031486f0c1a1e3486d8358c1710c3ca9fe0d5c65cfa0bcae7ebd6d",
+    "striker": "86409a8eb555ca893c862b6fd81a6c5f98991b6e49988f7e3081e400c3fa7f6d",
+    "operative": "f81ac00c88c602c352404648cdd752b42c74fc0149b7f2bb10a11de2e850a579",
+    "lift": "f53bf8646391117d65128d582ad0775aeb667e5937a635f42950a36f8593d0ef",
+    "door-frame": "b2d1bfed97b722190d4e31fd9eedc05f6063814b953d2041e55fccdca68778fb"
+  },
+  "provenance": "Game geometry and original materials; hands derive from pinned MakeHuman CC0 anatomical data a8bc2d54ff0ac92e78ff71431b1023eda42bf482. No reference image is included.",
+  "encoding": "WebP quality92, no crop or color grading. finalize_manifest.py requires explicit --cover-source; ordinary manifest generation never reuses historical QA renders."
+}

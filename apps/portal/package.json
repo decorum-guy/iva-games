@@ -28,7 +28,8 @@
     "@iva-games/test-bench": "1.0.0",
     "@iva-games/proof": "1.0.0",
     "@iva-games/grand-hotel": "0.1.0",
-    "@chess-2/signal": "1.0.0"
+    "@chess-2/signal": "1.0.0",
+    "@iva-games/knock-first": "0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

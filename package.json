@@ -102,7 +102,6 @@
     "signal:e2e": "playwright test --config games/chess/signal/playwright.config.ts",
     "chess:expansion:audit": "node scripts/chess-expansion-audit.mjs",
     "chess:online:e2e": "playwright test --config apps/server/playwright.variants.config.ts",
-
     "shift:test": "vitest run --project shift",
     "shift:assets": "npm run assets --workspace @iva-games/shift",
     "shift:e2e": "node games/shift/scripts/local-browser-acceptance.mjs",
@@ -111,7 +110,13 @@
     "test-bench:platform": "node --experimental-strip-types games/test-bench/scripts/platform-acceptance.mjs",
     "test-bench:browser": "node games/test-bench/scripts/browser-acceptance.mjs",
     "test-bench:profile": "vitest run --config games/test-bench/vitest.profile.config.ts",
-    "test-bench:workers": "node games/test-bench/tests/worker-smoke.mjs"
+    "test-bench:workers": "node games/test-bench/tests/worker-smoke.mjs",
+    "knock-first:test": "vitest run --project knock-first",
+    "knock-first:load": "vitest run --config games/knock-first/vitest.load.config.ts",
+    "knock-first:assets": "python3 games/knock-first/assets-src/generate_media.py",
+    "knock-first:assets:check": "python3 games/knock-first/assets-src/validate_assets.py",
+    "knock-first:audio:review": "vite --config games/knock-first/vite.audio-review.config.ts",
+    "knock-first:audio:build": "vite build --config games/knock-first/vite.audio-review.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

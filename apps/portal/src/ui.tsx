@@ -259,6 +259,7 @@ export function Modal({
 }
 
 export function GameArt({ kind }: { kind: string }) {
+  if (kind === "knock-first") return <div className="game-art knock-first-art" aria-hidden="true"><img src="/knock-first/cover.webp" alt="" loading="lazy" /><span>№ 017</span><i>⌁</i></div>;
   if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
     <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
   </div>;
