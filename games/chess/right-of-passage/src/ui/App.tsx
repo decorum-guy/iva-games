@@ -10,7 +10,7 @@ import { read, write } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import {
   apply, completedRefillRounds, createMatch, deportationOpen, enteredReserve, Envoy, envoySquare, gateThreats, gates, isProfile, moveCost, moves,
-  openGates, profileOf, REFILL_ROUNDS, reserveGate, reserveOpen, RESERVE_OPENS_AT, samePassageMove, usedPass, valid,
+  openGates, pendingPermit, permitPrice, profileOf, REFILL_ROUNDS, reserveGate, reserveOpen, RESERVE_OPENS_AT, samePassageMove, usedPass, valid,
 } from '../core/rules'
 import type { PassageMove, State } from '../core/rules'
 import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
@@ -58,6 +58,7 @@ export function App() {
   const flipped = match.flipped
   const bottom = flipped ? 'black' : 'white'
   const profile = profileOf(state)
+  const permit = permitPrice(state)
   const deportationAfter = state.rules?.deportationAfter
   const reserve = profile === 'reserve' ? reserveOpen(state) ? 'open' : 'closed' : undefined
   const legal = useMemo(() => moves(state), [state])
@@ -73,7 +74,7 @@ export function App() {
     const at = envoySquare(position, side)
     return openGates(state, side).includes(at) ? [{
       at, side, covered: gateThreats(position, at, opposite(side)),
-      pending: state.variant?.profile === 'permit' && state.variant.pending === side,
+      pending: pendingPermit(state) === side,
       mustEnter: reserve === 'open' && at === reserveGate[side] && !enteredReserve(state, side),
     }] : []
   })
@@ -179,7 +180,7 @@ export function App() {
   }
   function diplomaticActions() {
     return <>
-      {canPermit && paymentButton('permit', t('Допуск · 2 пропуска', 'Permit · 2 passes'))}
+      {canPermit && paymentButton('permit', t('Допуск · ', 'Permit · ') + permit + t(' пропуска', ' passes'))}
       {canDeport && paymentButton('deportation', t('Депортация · 5 пропусков', 'Deportation · 5 passes'))}
     </>
   }
@@ -231,9 +232,9 @@ export function App() {
       : undefined
     return {
       piece, description, portrait,
-      tag: paid ? String(moveCost(position, paid)) : jump ? '↟' : standby ? reserve === 'open' ? '◇' : '·' : undefined,
+      tag: paid ? String(moveCost(state, paid)) : jump ? '↟' : standby ? reserve === 'open' ? '◇' : '·' : undefined,
       tagLabel: [gateLabel, standbyLabel, paid
-        ? (paid.deportation ? t('Депортация. Расход ', 'Deportation. Cost ') : t('Допуск. Расход ', 'Permit. Cost ')) + moveCost(position, paid)
+        ? (paid.deportation ? t('Депортация. Расход ', 'Deportation. Cost ') : t('Допуск. Расход ', 'Permit. Cost ')) + moveCost(state, paid)
         : jump ? t('прыжок за один пропуск', 'jump for one pass') : ''].filter(Boolean).join(' · ') || undefined,
     }
   })

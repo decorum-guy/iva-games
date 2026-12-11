@@ -7,9 +7,12 @@ import type { Move, Position as ChessPosition, Side } from '@chess-2/engine-sdk/
 export const VERSION = 'right-of-passage@1'
 const VARIANT_VERSION = 'right-of-passage@2'
 export const MATCH_VERSION = 'right-of-passage@3'
+export const BASE_PERMIT_VERSION = 'right-of-passage@4'
 export const profiles = ['standard', 'permit', 'reserve'] as const
 export type Profile = typeof profiles[number]
 export const PERMIT_COST = 2
+export type BasePermitCost = 3 | 4
+export const BASE_PERMIT_COST: BasePermitCost = 3
 export const DEPORTATION_COST = 5
 export type MatchRules = { queens: boolean; deportationAfter: 20 | 40 | null }
 export const currentMatchRules: Readonly<MatchRules> = { queens: true, deportationAfter: 40 }
@@ -29,7 +32,10 @@ type Reason = 'gate' | 'permit-exit' | 'reserve-exit' | 'stalemate' | 'repetitio
 export type End = { winner: Side | null; reason: Reason }
 export type Position = Omit<ChessPosition, 'castle'>
 export type PassageMove = Move & { priorityEntry?: true; deportation?: true }
-type Variant = { profile: 'permit'; pending: Side | null } | { profile: 'reserve'; entered: Record<Side, boolean> }
+type Variant =
+  | { profile: 'standard'; permitCost: BasePermitCost; pending: Side | null }
+  | { profile: 'permit'; pending: Side | null }
+  | { profile: 'reserve'; entered: Record<Side, boolean> }
 export type Command = { kind: 'move'; move: PassageMove } | { kind: 'offer-draw' | 'accept-draw' | 'resign' }
 export type Entry = {
   side: Side
@@ -40,7 +46,7 @@ export type Entry = {
   refill: boolean
 }
 export type State = {
-  version: typeof VERSION | typeof VARIANT_VERSION | typeof MATCH_VERSION
+  version: typeof VERSION | typeof VARIANT_VERSION | typeof MATCH_VERSION | typeof BASE_PERMIT_VERSION
   rules?: MatchRules
   variant?: Variant
   position: Position
@@ -64,6 +70,9 @@ const isPromotion = (kind: unknown, queens: boolean) =>
   kind === Rook || kind === Bishop || kind === Knight || (queens && kind === Queen)
 export const isProfile = (input: unknown): input is Profile => profiles.some(profile => profile === input)
 export const profileOf = (state: Pick<State, 'variant'>): Profile => state.variant?.profile ?? 'standard'
+export const permitPrice = ({ variant }: Pick<State, 'variant'>) =>
+  variant?.profile === 'standard' ? variant.permitCost : variant?.profile === 'permit' ? PERMIT_COST : undefined
+export const pendingPermit = ({ variant }: Pick<State, 'variant'>) => variant && 'pending' in variant ? variant.pending : null
 export const reserveOpen = (state: Pick<State, 'variant' | 'ply'>) =>
   state.variant?.profile === 'reserve' && state.ply >= RESERVE_OPENS_AT
 export const openGates = (state: Pick<State, 'variant' | 'ply'>, side: Side): readonly number[] =>
@@ -136,9 +145,9 @@ export function usedPass(position: Position, move: Move) {
     (Math.abs(file(move.from) - file(move.to)) === 2 || Math.abs(rank(move.from) - rank(move.to)) === 2)
 }
 
-export function moveCost(position: Position, move: PassageMove) {
+export function moveCost(state: Pick<State, 'position' | 'variant'>, move: PassageMove) {
   return move.deportation ? DEPORTATION_COST
-    : Number(usedPass(position, move)) + (move.priorityEntry ? PERMIT_COST : 0)
+    : Number(usedPass(state.position, move)) + (move.priorityEntry ? permitPrice(state) ?? 0 : 0)
 }
 export function moves(state: Pick<State, 'position' | 'passes' | 'end' | 'variant' | 'rules' | 'ply'>): PassageMove[] {
   if (state.end) return []
@@ -164,9 +173,10 @@ export function moves(state: Pick<State, 'position' | 'passes' | 'end' | 'varian
     const across = board[(from + to) / 2]
     if (!board[to] && across * sign(turn) < 0 && isOrdinary(across)) available.push({ from, to })
   }
-  if (state.variant?.profile === 'permit' && passes[turn] >= PERMIT_COST) {
+  const price = permitPrice(state)
+  if (price !== undefined && passes[turn] >= price) {
     const paid = available.filter(move => move.from === from && !move.deportation && gates[turn].includes(move.to) &&
-      passes[turn] >= PERMIT_COST + Number(usedPass(position, move)))
+      passes[turn] >= price + Number(usedPass(position, move)))
     available.push(...paid.map(move => ({ ...move, priorityEntry: true as const })))
   }
   return available
@@ -185,6 +195,7 @@ export function positionKey({ position, passes, ply, variant, rules }: Pick<Stat
   const pieces = position.board.map(piece => 'kqrbnp.PNBRQK'[piece + 6]).join('')
   const key = [pieces, position.turn, effectiveEp(position), passes.white, passes.black, ply % refillPlies,
     ...(rules ? [Number(rules.queens), rules.deportationAfter ?? '-'] : [])].join('/')
+  if (variant?.profile === 'standard') return key + '/permit/' + variant.permitCost + '/' + (variant.pending ?? '-')
   if (variant?.profile === 'permit') return key + '/permit/' + (variant.pending ?? '-')
   if (variant?.profile === 'reserve') {
     return key + '/reserve/' + [Math.max(0, RESERVE_OPENS_AT - ply), +variant.entered.white, +variant.entered.black].join('/')
@@ -212,17 +223,21 @@ function adjudicate(state: State, occurrences: number, previousPermit: Side | nu
   return null
 }
 
-export function create(position?: Position, options: { passes?: Supply; ply?: number; profile?: Profile; rules?: MatchRules } = {}): State {
-  const { rules } = options
+export function create(position?: Position, options: {
+  passes?: Supply; ply?: number; profile?: Profile; rules?: MatchRules; permitCost?: BasePermitCost
+} = {}): State {
+  const variant: Variant | undefined = options.profile === 'permit' ? { profile: 'permit', pending: null }
+    : options.profile === 'reserve' ? { profile: 'reserve', entered: { white: false, black: false } }
+    : options.permitCost ? { profile: 'standard', permitCost: options.permitCost, pending: null } : undefined
+  const basePermit = variant?.profile === 'standard'
+  const rules = options.rules ?? (basePermit ? currentMatchRules : undefined)
   position ??= startPosition(rules?.queens)
   if (!validPosition(position, rules?.queens ?? false)) throw new Error('invalidPosition')
   const ply = options.ply ?? (position.turn === 'white' ? 0 : 1)
   const passes = options.passes ?? { white: 1, black: 1 }
   if (!validTurn(ply, position.turn) || !validSupply(passes, ply)) throw new Error('invalidPassSupply')
-  const variant: Variant | undefined = options.profile === 'permit' ? { profile: 'permit', pending: null }
-    : options.profile === 'reserve' ? { profile: 'reserve', entered: { white: false, black: false } } : undefined
   const state: State = {
-    version: rules ? MATCH_VERSION : variant ? VARIANT_VERSION : VERSION,
+    version: basePermit ? BASE_PERMIT_VERSION : rules ? MATCH_VERSION : variant ? VARIANT_VERSION : VERSION,
     ...(variant ? { variant } : {}),
     ...(rules ? { rules: { ...rules } } : {}),
     position: { ...position, board: position.board.slice() }, ply, passes: { ...passes },
@@ -234,7 +249,10 @@ export function create(position?: Position, options: { passes?: Supply; ply?: nu
 }
 
 export function createMatch(profile: Profile = 'standard', previous?: State) {
-  return create(undefined, { profile, rules: previous ? previous.rules : currentMatchRules })
+  const permitCost = previous
+    ? previous.variant?.profile === 'standard' ? previous.variant.permitCost : undefined
+    : profile === 'standard' ? BASE_PERMIT_COST : undefined
+  return create(undefined, { profile, rules: previous ? previous.rules : currentMatchRules, permitCost })
 }
 
 export function actions(state: State): Command[] {
@@ -267,15 +285,15 @@ export function advance(state: State, move: PassageMove): State {
   const ply = state.ply + 1
   const refill = ply % refillPlies === 0
   const passes = { ...state.passes }
-  passes[side] -= moveCost(before, move)
+  passes[side] -= moveCost(state, move)
   if (refill) {
     passes.white++
     passes.black++
   }
   const history = [...state.history, { side, move, piece: before.board[move.from], captured, pass, refill }]
   let variant = state.variant
-  const previousPermit = variant?.profile === 'permit' ? variant.pending : null
-  if (variant?.profile === 'permit') variant = { profile: 'permit', pending: move.priorityEntry ? side : null }
+  const previousPermit = pendingPermit(state)
+  if (variant && 'pending' in variant) variant = { ...variant, pending: move.priorityEntry ? side : null }
   if (variant?.profile === 'reserve' && Math.abs(before.board[move.from]) === Envoy) {
     variant = { profile: 'reserve', entered: { ...variant.entered,
       [side]: state.ply >= RESERVE_OPENS_AT && move.to === reserveGate[side] } }
@@ -329,7 +347,7 @@ function validEnd(input: unknown, variant: Variant | undefined) {
   if (input === null) return true
   if (!record(input)) return false
   if (isSide(input.winner)) return input.reason === 'gate' || input.reason === 'resign' ||
-    (input.reason === 'permit-exit' && variant?.profile === 'permit') ||
+    (input.reason === 'permit-exit' && permitPrice({ variant }) !== undefined) ||
     (input.reason === 'reserve-exit' && variant?.profile === 'reserve')
   return input.winner === null && ['stalemate', 'repetition', 'quiet', 'agreement'].some(reason => reason === input.reason)
 }
@@ -348,8 +366,12 @@ function validRules(input: unknown): input is MatchRules {
 
 function validVariant(version: unknown, variant: unknown, position: Position, ply: number) {
   if (variant === undefined) return version === VERSION || version === MATCH_VERSION
-  if ((version !== VARIANT_VERSION && version !== MATCH_VERSION) || !record(variant)) return false
-  if (variant.profile === 'permit') {
+  if (!record(variant)) return false
+  if (version === BASE_PERMIT_VERSION) {
+    if (variant.profile !== 'standard' || (variant.permitCost !== 3 && variant.permitCost !== 4)) return false
+  } else if (version !== VARIANT_VERSION && version !== MATCH_VERSION) return false
+  else if (variant.profile !== 'permit' && variant.profile !== 'reserve') return false
+  if (variant.profile === 'permit' || variant.profile === 'standard') {
     const previous = opposite(position.turn)
     return variant.pending === null || (variant.pending === previous && gates[previous].includes(envoySquare(position, previous)))
   }
@@ -363,7 +385,8 @@ function validVariant(version: unknown, variant: unknown, position: Position, pl
 export function valid(input: unknown): input is State {
   if (!record(input)) return false
   const rules = validRules(input.rules) ? input.rules : undefined
-  if (input.version === MATCH_VERSION ? !rules : input.rules !== undefined) return false
+  const hasRules = input.version === MATCH_VERSION || input.version === BASE_PERMIT_VERSION
+  if (hasRules ? !rules : input.rules !== undefined) return false
   const queens = rules?.queens ?? false
   if (!validPosition(input.position, queens) ||
     !validTurn(input.ply, input.position.turn) || !validSupply(input.passes, input.ply) ||
@@ -373,11 +396,13 @@ export function valid(input: unknown): input is State {
   const ply = input.ply
   const history: Entry[] = input.history
   const variant = input.variant as Variant | undefined
+  const price = permitPrice({ variant })
   if (!validEnd(input.end, variant)) return false
   if (!history.every((entry, index) => {
     const moveNumber = ply - history.length + index + 1
     return entry.side === (moveNumber % 2 === 1 ? 'white' : 'black') && entry.refill === (moveNumber % refillPlies === 0) &&
-      (!entry.move.priorityEntry || (variant?.profile === 'permit' && Math.abs(entry.piece) === Envoy)) &&
+      (!entry.move.priorityEntry || (price !== undefined && Math.abs(entry.piece) === Envoy &&
+        price + Number(entry.pass) <= 1 + Math.floor((moveNumber - 1) / refillPlies))) &&
       (!entry.move.deportation || (deportationOpen({ rules, ply: moveNumber - 1 }) &&
         moveNumber > 2 * FIRST_DEPORTATION_ROUND))
   })) return false

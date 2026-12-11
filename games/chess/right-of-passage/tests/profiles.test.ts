@@ -67,7 +67,7 @@ describe('Diplomat rules profiles', () => {
     const state = create(positionFrom({ g6: Envoy, g7: -Pawn, e8: -Envoy, h6: -Rook }), {
       profile: 'permit', ply: 20, passes: { white: 2, black: 1 },
     })
-    expect(moveCost(state.position, jump)).toBe(3)
+    expect(moveCost(state, jump)).toBe(3)
     expect(moves(state)).not.toContainEqual(jump)
     expect(moves(state)).toContainEqual(step('g6', 'g8'))
     const position = positionFrom({ g3: -Envoy, g2: Pawn, e1: Envoy, h3: Rook }, 'black')
@@ -132,7 +132,7 @@ describe('Diplomat rules profiles', () => {
 describe('Diplomatic immunity and deportation', () => {
   it('starts the new game with opposing queens, keeps the old rules pinned, and permits queen promotion', () => {
     const fresh = createMatch()
-    expect(fresh.version).toBe('right-of-passage@3')
+    expect(fresh.version).toBe('right-of-passage@4')
     expect(fresh.position.board[square('d1')]).toBe(Queen)
     expect(fresh.position.board[square('d8')]).toBe(-Queen)
     expect(valid(fresh)).toBe(true)
@@ -156,7 +156,7 @@ describe('Diplomatic immunity and deportation', () => {
     expect(moves(justBefore).every(move => !move.deportation)).toBe(true)
     const ready = play(justBefore, step('a7', 'a6'))
     expect(ready.passes).toEqual({ white: 5, black: 5 })
-    expect(moveCost(ready.position, paid)).toBe(5)
+    expect(moveCost(ready, paid)).toBe(5)
     expect(play(ready, step('g7', 'g8'))).toBe(ready)
     const removed = play(ready, paid)
     expect(removed.end).toBeNull()

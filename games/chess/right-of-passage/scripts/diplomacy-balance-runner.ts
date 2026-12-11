@@ -2,7 +2,7 @@ import { Queen, Rook, notation, square } from '@chess-2/engine-sdk/geometry'
 import { searchPassage } from '../src/core/engine'
 import type { Strategy } from '../src/core/engine'
 import { Envoy, REFILL_ROUNDS, apply, create, moveCost, moves, positionFrom, valid } from '../src/core/rules'
-import type { MatchRules, PassageMove, State } from '../src/core/rules'
+import type { BasePermitCost, MatchRules, PassageMove, State } from '../src/core/rules'
 
 const openings = [
   { id: 'initial', prefix: '' },
@@ -25,6 +25,7 @@ const rulesets = {
 } as const satisfies Record<string, MatchRules>
 
 const confirmation = process.env.DIPLOMAT_STUDY === 'confirm'
+const permitStudy = process.env.DIPLOMAT_STUDY === 'permits'
 const freshOpenings = [
   { id: 'flank', prefix: 'b2b4 g7g5' },
   { id: 'two-fianchettos', prefix: 'g2g3 b7b6 f1g2 c8b7' },
@@ -35,12 +36,17 @@ const freshOpenings = [
   { id: 'open-c-files', prefix: 'c2c3 c7c6 d2d4 d7d5' },
   { id: 'advance-and-block', prefix: 'e2e4 e7e5 e1e2 f8c5' },
 ]
-export const plan = {
-  series: Object.fromEntries(Object.entries(rulesets)
-    .filter(([, rules]) => !confirmation || rules.deportationAfter !== null)
+const permitCosts = [undefined, 3, 4] as const
+type Series = { pairs: number; nodes: number; rules: MatchRules; permitCost?: BasePermitCost }
+const series: Record<string, Series> = Object.fromEntries(permitStudy
+  ? permitCosts.flatMap(permitCost => [576, 1536].map(nodes =>
+    [(permitCost ? 'permit-' + permitCost : 'no-permit') + '-' + nodes,
+      { pairs: 24, nodes, rules: rulesets.both, permitCost }] as const))
+  : Object.entries(rulesets).filter(([, rules]) => !confirmation || rules.deportationAfter !== null)
     .flatMap(([variant, rules]) => (confirmation ? [1536] : [384, 960]).map(nodes =>
-      [variant + '-' + nodes, { pairs: confirmation ? 24 : 16, nodes, rules }]))),
-  seed: confirmation ? 810871 : 522027, limit: 400, maxDepth: 5,
+      [variant + '-' + nodes, { pairs: confirmation ? 24 : 16, nodes, rules }] as const)))
+export const plan = {
+  series, seed: permitStudy ? 610669 : confirmation ? 810871 : 522027, limit: 400, maxDepth: 5,
   openings: confirmation ? freshOpenings : openings, policies,
 }
 
@@ -50,20 +56,22 @@ function commit(state: State, move: PassageMove) {
   if (next === state) throw Error('Rejected ' + notation(move) + ' at ply ' + state.ply)
   const refill = Number(next.ply % (2 * REFILL_ROUNDS) === 0)
   for (const side of ['white', 'black'] as const) {
-    const spent = side === state.position.turn ? moveCost(state.position, move) : 0
+    const spent = side === state.position.turn ? moveCost(state, move) : 0
     if (next.passes[side] !== state.passes[side] - spent + refill) throw Error('Supply mismatch')
   }
   return next
 }
 
 export function describeStart(series: string, pair: number) {
-  const opening = plan.openings[pair % plan.openings.length]
-  const strategies = policies[(pair + Math.floor(pair / plan.openings.length)) % policies.length]
-  return { ...opening, series, pair, strategies, ...plan.series[series] }
+  const setup = plan.series[series]
+  const pool = permitStudy && setup.nodes === 1536 ? freshOpenings : plan.openings
+  const opening = pool[pair % pool.length]
+  const strategies = policies[(pair + Math.floor(pair / pool.length)) % policies.length]
+  return { ...opening, series, pair, strategies, ...setup }
 }
 
-function open(prefix: string, rules: MatchRules) {
-  let state = create(undefined, { rules })
+function open(prefix: string, rules: MatchRules, permitCost?: BasePermitCost) {
+  let state = create(undefined, { rules, permitCost })
   for (const text of prefix.split(' ').filter(Boolean)) state = commit(state, step(text.slice(0, 2), text.slice(2)))
   return state
 }
@@ -71,8 +79,8 @@ function open(prefix: string, rules: MatchRules) {
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
 
 export function playGame(series: string, pair: number, leg: 0 | 1) {
-  const { id, prefix, strategies, nodes, rules } = describeStart(series, pair)
-  const initial = open(prefix, rules)
+  const { id, prefix, strategies, nodes, rules, permitCost } = describeStart(series, pair)
+  const initial = open(prefix, rules, permitCost)
   let state = initial
   let work = 0
   const tape: PassageMove[] = []
@@ -91,16 +99,21 @@ export function playGame(series: string, pair: number, leg: 0 | 1) {
   }
 
   let replay = initial
-  let early = rules.deportationAfter === 40 ? open(prefix, { ...rules, deportationAfter: 20 }) : null
+  let early = !permitStudy && rules.deportationAfter === 40 ? open(prefix, { ...rules, deportationAfter: 20 }) : null
   const counts = { gamesWithDeportation: 0, deportations: 0, deportationOpportunities: 0, queenCaptures: 0,
-    earlyFinishes: Number(state.end !== null && state.ply <= 40) }
+    earlyFinishes: Number(state.end !== null && state.ply <= 40), permits: 0, permitJumps: 0, permitOpportunities: 0 }
   for (const move of tape) {
     const legal = moves(replay)
     if (legal.some(action => action.deportation)) counts.deportationOpportunities++
+    if (legal.some(action => action.priorityEntry)) counts.permitOpportunities++
     if (early && !same(legal, moves(early))) throw Error('Unlock timings yielded different legal moves')
     replay = commit(replay, move)
     if (early) early = commit(early, move)
     if (move.deportation) counts.deportations++
+    if (move.priorityEntry) {
+      counts.permits++
+      if (replay.history.at(-1)?.pass) counts.permitJumps++
+    }
     if (Math.abs(replay.history.at(-1)!.captured) === Queen) counts.queenCaptures++
   }
   if (counts.deportations) counts.gamesWithDeportation++
@@ -113,6 +126,22 @@ export function playGame(series: string, pair: number, leg: 0 | 1) {
 }
 
 export function pairedControls() {
+  if (permitStudy) return permitCosts.flatMap(price => {
+    if (!price) return []
+    return [false, true].flatMap(twoGuards => [false, true].map(black => {
+      const position = positionFrom({ g7: Envoy, a8: -Envoy, h6: -Rook, ...(twoGuards ? { d8: -Queen } : {}) })
+      const mirrored = black
+        ? { ...position, board: position.board.map((_, at) => -position.board[at ^ 56]), turn: 'black' as const } : position
+      const ply = (price - 1) * 2 * REFILL_ROUNDS + Number(black)
+      const opening = create(mirrored, { ply, permitCost: price, passes: { white: price, black: price } })
+      const entry = { ...step(black ? 'g2' : 'g7', black ? 'g1' : 'g8'), priorityEntry: true as const }
+      const arrived = commit(opening, entry)
+      if (arrived.end || arrived.passes[opening.position.turn] !== 0 || !valid(arrived)) throw Error('Bad permit entry')
+      const response = commit(arrived, step(black ? 'h3' : 'h6', black ? 'h1' : 'h8'))
+      if ((response.end?.reason === 'permit-exit') !== !twoGuards || !valid(response)) throw Error('Bad permit adjudication')
+      return { price, actor: opening.position.turn, opposingGuards: twoGuards ? 2 : 1, outcome: response.end?.reason ?? 'continues' }
+    }))
+  })
   const white = positionFrom({ g7: Envoy, g8: -Rook, a8: -Envoy })
   const black = { ...white, board: white.board.map((_, at) => -white.board[at ^ 56]), turn: 'black' as const }
   return [white, black].map((position, index) => {
@@ -132,12 +161,15 @@ export function pairedControls() {
 
 export function variantReport(games: ReturnType<typeof playGame>[]) {
   return Object.fromEntries(Object.keys(plan.series).map(series => {
-    const finished = games.filter(game => game.series === series && game.outcome !== 'limit')
+    const selection = games.filter(game => game.series === series)
+    const finished = selection.filter(game => game.outcome !== 'limit')
     const lengths = finished.map(game => game.plies).sort((a, b) => a - b)
     const centre = Math.floor(lengths.length / 2)
     const medianPlies = lengths.length % 2 ? lengths[centre] : (lengths[centre - 1] + lengths[centre]) / 2
-    const gamesWithOpportunity = games.filter(game => game.series === series && game.counts.deportationOpportunities > 0).length
-    const equivalentTimings = games.filter(game => game.series === series && game.comparedUnlocks).length
-    return [series, { medianPlies, gamesWithOpportunity, equivalentTimings }]
+    const gamesWithOpportunity = selection.filter(game => game.counts.deportationOpportunities > 0).length
+    const equivalentTimings = selection.filter(game => game.comparedUnlocks).length
+    const gamesWithPermitOption = selection.filter(game => game.counts.permitOpportunities > 0).length
+    const gamesWithPermit = selection.filter(game => game.counts.permits > 0).length
+    return [series, { medianPlies, gamesWithOpportunity, equivalentTimings, gamesWithPermitOption, gamesWithPermit }]
   }))
 }
