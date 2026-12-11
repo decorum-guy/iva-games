@@ -3,12 +3,12 @@ import type { GameAdapter, SearchBudget, SearchOptions } from '@chess-2/engine-s
 import { Pawn, file, notation, opposite, rank, sign } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import {
-  Envoy, PERMIT_COST, VERSION, advance, enteredReserve, envoySquare, gateThreats, moves, openGates,
+  DEPORTATION_COST, Envoy, PERMIT_COST, VERSION, advance, enteredReserve, envoySquare, gateThreats, moves, openGates,
   positionKey, reserveGate, usedPass,
 } from './rules'
 import type { Command, PassageMove, State } from './rules'
 
-const material = [0, 100, 300, 310, 480, 0, 0]
+const material = [0, 100, 300, 310, 480, 880, 0]
 const strategies = {
   balanced: { ownRoute: 1, opponentRoute: 1, material: 1 },
   race: { ownRoute: 2.2, opponentRoute: .72, material: .62 },
@@ -46,7 +46,8 @@ export function evaluatePassage(
     const advance = piece > 0 ? rank(at) : 7 - rank(at)
     score += Math.sign(piece) * (material[Math.abs(piece)] + (Math.abs(piece) === Pawn ? 7 * advance : 0))
   }
-  score += 40 * (Math.min(state.passes.white, 3) - Math.min(state.passes.black, 3))
+  const capacity = state.rules && state.rules.deportationAfter !== null ? DEPORTATION_COST : 3
+  score += 40 * (Math.min(state.passes.white, capacity) - Math.min(state.passes.black, capacity))
   return sign(side) * score * weights.material +
     weights.ownRoute * scoreRoute(state, side) - weights.opponentRoute * scoreRoute(state, opposite(side))
 }
@@ -71,7 +72,7 @@ const adapter: GameAdapter<State, PassageMove, Side> = {
   apply: advance,
   terminal: state => state.end,
   evaluate: (state, side) => evaluatePassage(state, side, 'balanced'),
-  actionKey: action => notation(action) + (action.priorityEntry ? '!' : ''),
+  actionKey: action => notation(action) + (action.priorityEntry ? '!' : action.deportation ? '~' : ''),
   orderActions: (state, choices) => choices.map(action => ({
     action, priority: passageMovePriority(state, action) + (action.priorityEntry ? 2 : 0),
   })),

@@ -1,0 +1,129 @@
+import { Queen, Rook, notation, square } from '@chess-2/engine-sdk/geometry'
+import { searchPassage } from '../src/core/engine'
+import type { Strategy } from '../src/core/engine'
+import { Envoy, REFILL_ROUNDS, apply, create, moveCost, moves, positionFrom, valid } from '../src/core/rules'
+import type { MatchRules, PassageMove, State } from '../src/core/rules'
+
+const openings = [
+  { id: 'initial', prefix: '' },
+  { id: 'centre', prefix: 'e2e4 e7e5 d2d4 d7d5' },
+  { id: 'development', prefix: 'g1f3 g8f6 b1c3 b8c6' },
+  { id: 'bishop-wing', prefix: 'd2d4 d7d5 c1f4 c8f5' },
+  { id: 'both-envoys-kingside', prefix: 'e2e4 e7e5 e1e2 e8e7 e2f3 e7f6' },
+  { id: 'both-envoys-queenside', prefix: 'd2d4 d7d5 e1d2 e8d7 d2c3 d7c6' },
+  { id: 'white-envoy-first', prefix: 'e2e4 d7d5 e1e2 b8c6 e2f3 g8f6' },
+  { id: 'black-envoy-first', prefix: 'd2d4 e7e5 b1c3 e8e7 g1f3 e7f6' },
+]
+const policies = [
+  ['balanced', 'balanced'], ['race', 'balanced'], ['guard', 'balanced'], ['race', 'guard'],
+] as const satisfies readonly (readonly [Strategy, Strategy])[]
+const rulesets = {
+  original: { queens: false, deportationAfter: null },
+  queens: { queens: true, deportationAfter: null },
+  deportation: { queens: false, deportationAfter: 40 },
+  both: { queens: true, deportationAfter: 40 },
+} as const satisfies Record<string, MatchRules>
+
+export const plan = {
+  series: Object.fromEntries(Object.entries(rulesets).flatMap(([variant, rules]) =>
+    [384, 960].map(nodes => [variant + '-' + nodes, { pairs: 16, nodes, rules }]))),
+  seed: 522027, limit: 400, maxDepth: 5, openings, policies,
+}
+
+function step(from: string, to: string): PassageMove { return { from: square(from), to: square(to) } }
+function commit(state: State, move: PassageMove) {
+  const next = apply(state, { kind: 'move', move }, state.position.turn)
+  if (next === state) throw Error('Rejected ' + notation(move) + ' at ply ' + state.ply)
+  const refill = Number(next.ply % (2 * REFILL_ROUNDS) === 0)
+  for (const side of ['white', 'black'] as const) {
+    const spent = side === state.position.turn ? moveCost(state.position, move) : 0
+    if (next.passes[side] !== state.passes[side] - spent + refill) throw Error('Supply mismatch')
+  }
+  return next
+}
+
+export function describeStart(series: string, pair: number) {
+  const opening = openings[pair % openings.length]
+  const strategies = policies[(pair + Math.floor(pair / openings.length)) % policies.length]
+  return { ...opening, series, pair, strategies, ...plan.series[series] }
+}
+
+function open(prefix: string, rules: MatchRules) {
+  let state = create(undefined, { rules })
+  for (const text of prefix.split(' ').filter(Boolean)) state = commit(state, step(text.slice(0, 2), text.slice(2)))
+  return state
+}
+
+const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
+
+export function playGame(series: string, pair: number, leg: 0 | 1) {
+  const { id, prefix, strategies, nodes, rules } = describeStart(series, pair)
+  const initial = open(prefix, rules)
+  let state = initial
+  let work = 0
+  const tape: PassageMove[] = []
+  const depths: Record<string, number> = {}
+  while (!state.end && state.ply < plan.limit) {
+    const identity = state.position.turn === 'white' ? leg : 1 - leg
+    const seed = plan.seed + pair * 83 + identity * 31 + Math.floor(state.ply / 2) * 461
+    const { action, diagnostics } = searchPassage(state, {
+      maxDepth: plan.maxDepth, maxNodes: nodes, maxTimeMs: 1_000, temperature: 29,
+    }, seed, strategies[identity], { now: () => 0 })
+    if (!action) throw Error('Expected a move at ply ' + state.ply)
+    depths[diagnostics.depth] = (depths[diagnostics.depth] ?? 0) + 1
+    work += diagnostics.nodes
+    tape.push(action)
+    state = commit(state, action)
+  }
+
+  let replay = initial
+  let early = rules.deportationAfter === 40 ? open(prefix, { ...rules, deportationAfter: 20 }) : null
+  const counts = { gamesWithDeportation: 0, deportations: 0, deportationOpportunities: 0, queenCaptures: 0,
+    earlyFinishes: Number(state.end !== null && state.ply <= 40) }
+  for (const move of tape) {
+    const legal = moves(replay)
+    if (legal.some(action => action.deportation)) counts.deportationOpportunities++
+    if (early && !same(legal, moves(early))) throw Error('Unlock timings yielded different legal moves')
+    replay = commit(replay, move)
+    if (early) early = commit(early, move)
+    if (move.deportation) counts.deportations++
+    if (Math.abs(replay.history.at(-1)!.captured) === Queen) counts.queenCaptures++
+  }
+  if (counts.deportations) counts.gamesWithDeportation++
+  if (!same(replay, state) || !valid(replay) || (early && (!valid(early) || !same(early.end, state.end)))) {
+    throw Error('Replay diverged')
+  }
+  return { opening: id, series, pair, leg, whitePolicy: strategies[leg], blackPolicy: strategies[1 - leg],
+    outcome: state.end?.winner ?? (state.end ? 'draw' : 'limit'), reason: state.end?.reason ?? 'limit',
+    plies: state.ply, nodes: work, depths, counts, tape, replayed: true, comparedUnlocks: early !== null }
+}
+
+export function pairedControls() {
+  const white = positionFrom({ g7: Envoy, g8: -Rook, a8: -Envoy })
+  const black = { ...white, board: white.board.map((_, at) => -white.board[at ^ 56]), turn: 'black' as const }
+  return [white, black].map((position, index) => {
+    const actor = position.turn
+    const deport: PassageMove = { ...step(index ? 'g2' : 'g7', index ? 'g1' : 'g8'), deportation: true }
+    const rules = rulesets.both
+    const before = create(position, { rules, ply: 78 + index, passes: { white: 4, black: 4 } })
+    if (moves(before).some(move => move.deportation)) throw Error('Borrowed the next refill')
+    const ready = create(position, { rules, ply: 80 + index, passes: { white: 5, black: 5 } })
+    const after = commit(ready, deport)
+    if (!valid(after) || after.end || after.passes[actor]) throw Error('Invalid paid arrival')
+    const reply = moves(after)[0]
+    if (commit(after, reply).end?.winner !== actor) throw Error('The removed guard still covers the exit')
+    return { actor, availableAt: ready.ply, target: notation(deport), spent: 5, wonAfterReply: true }
+  })
+}
+
+export function variantReport(games: ReturnType<typeof playGame>[]) {
+  return Object.fromEntries(Object.keys(plan.series).map(series => {
+    const finished = games.filter(game => game.series === series && game.outcome !== 'limit')
+    const lengths = finished.map(game => game.plies).sort((a, b) => a - b)
+    const centre = Math.floor(lengths.length / 2)
+    const medianPlies = lengths.length % 2 ? lengths[centre] : (lengths[centre - 1] + lengths[centre]) / 2
+    const gamesWithOpportunity = games.filter(game => game.series === series && game.counts.deportationOpportunities > 0).length
+    const equivalentTimings = games.filter(game => game.series === series && game.comparedUnlocks).length
+    return [series, { medianPlies, gamesWithOpportunity, equivalentTimings }]
+  }))
+}
