@@ -604,9 +604,11 @@ for (const seats of [2, 6]) test(`clean guest joins the copied link and both reg
         await expect(async () => {
           if (currentMode() === 'fighter') return
           if (await claim.isVisible()) await claim.click()
-          // Reissue only while the UI still offers "Fighter". A delayed
-          // accepted switch must not be toggled back by this test.
-          await fighter.click({ timeout: 4000 })
+          // Chromium's mouse dispatch stalled on the six-seat software 3D
+          // scene after actionability had passed. Activate the same button by
+          // keyboard and never toggle back a completed switch.
+          await expect(fighter).toBeEnabled({ timeout: 4000 })
+          await fighter.press('Enter', { timeout: 5000 })
           await expect.poll(currentMode, { timeout: 3500 }).toBe('fighter')
         }).toPass({ timeout: 18_000, intervals: [1000, 2000, 3000] })
       }
