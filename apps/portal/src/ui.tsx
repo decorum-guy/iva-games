@@ -2,7 +2,7 @@ import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
 import proofCover from "@iva-games/proof/cover.webp";
 import districtHarbor from "./assets/district-harbor.svg";
 import grandHotelArt from "./assets/grand-hotel.svg";
-import { registration } from '@iva-games/game-registry';
+import { registration, launchUrls } from '@iva-games/game-registry';
 import { AVATARS } from "./types";
 import { AvatarArt, CHARACTER_AVATARS } from "./AvatarArt";
 import { createContext, useContext, useEffect, useRef } from "react";
@@ -260,6 +260,7 @@ export function Modal({
 
 export function GameArt({ kind }: { kind: string }) {
   if (kind === "knock-first") return <div className="game-art knock-first-art" aria-hidden="true"><img src="/knock-first/cover.webp" alt="" loading="lazy" /><span>№ 017</span><i>⌁</i></div>;
+  if (kind === 'forpost') return <div className="game-art forpost-art" aria-hidden="true" style={{ background: '#101c24' }}><img src={`${launchUrls({ development: import.meta.env.DEV, overrides: import.meta.env }).forpost}assets/forpost/cover.svg`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div>;
   if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
     <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
   </div>;

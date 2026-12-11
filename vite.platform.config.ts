@@ -9,7 +9,7 @@ export default defineConfig({
     rollupOptions: { input: { main: 'apps/platform/src/main.ts', 'test-bench-worker': 'games/test-bench/src/worker-entry.ts' }, output: { entryFileNames: '[name].js' } },
   },
   ssr: {
-    noExternal: ['@iva-games/knock-first', '@iva-games/shift', '@iva-games/test-bench', '@dimforge/rapier3d-compat', '@iva-games/district', '@iva-games/grand-hotel', '@iva-games/session-kit', '@iva-games/telegram-transport', '@iva-games/game-registry'],
+    noExternal: ['@iva-games/knock-first', '@iva-games/shift', '@iva-games/test-bench', '@dimforge/rapier3d-compat', '@iva-games/district', '@iva-games/grand-hotel', '@iva-games/session-kit', '@iva-games/telegram-transport', '@iva-games/game-registry', '@iva-games/realtime-kit'],
     external: ['better-sqlite3', '@node-rs/argon2', 'nodemailer', 'https-proxy-agent', 'socks-proxy-agent'],
   },
 });

@@ -6,6 +6,7 @@ import { createHotelRegistration } from '@iva-games/grand-hotel/runtime';
 import { dirname, join } from 'node:path';
 import { createPlatformLabRegistration } from '@iva-games/session-kit/lab';
 import { createServerDiagnostics } from '@iva-games/session-kit/http';
+import { createForpostRegistration, forpostUnavailable } from './realtime-adapter.js';
 import { createTelegramTransport } from '@iva-games/telegram-transport';
 import { loadPlatformConfig } from './config.js';
 import { createPlatformHttpServer } from './http.js';
@@ -19,13 +20,14 @@ const diagnostics = createServerDiagnostics('platform');
 const lab = createPlatformLabRegistration({ databasePath: config.runtimeDatabasePath });
 // New rooms follow this deployed release; stored rooms retain their own version.
 const district = createDistrictRegistration({ databasePath: config.runtimeDatabasePath, territorialDefault: true });
+const realtime = config.realtime ? createForpostRegistration(config.realtime) : undefined;
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
 const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url), diagnostics });
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, knock], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, district, shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable()], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -55,6 +57,8 @@ const runWorkers = (): void => {
     if (!reconciliationFailed) diagnostics.report('RECONCILIATION_FAILED', error);
     reconciliationFailed = true;
   });
+  if (realtime) void realtime.refreshAdmissions((sessionHash, playerId) => platform.isRealtimeAdmissionValid(sessionHash, playerId))
+    .catch(() => { console.error('Realtime admission refresh unavailable; expired admission will reconnect.'); });
   if (telegram && !telegramWork) {
     telegramWork = telegram.drain({ limit: 1 }).then(() => { telegramFailed = false; }, error => {
       if (!telegramFailed) diagnostics.report('TELEGRAM_OUTBOX_FAILED', error);

@@ -3,6 +3,9 @@
 set -euo pipefail
 umask 077
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "$IMAGE_KIND" == realtime ]]; then
+  exec "$script_dir/verify-realtime-image.sh"
+fi
 read -r district_rules district_content bench_rules bench_content shift_rules shift_content knock_rules knock_content < <(
   cd "$script_dir/../.."
   node --experimental-strip-types --input-type=module -e 'import { expectedDistrictProfile as district, expectedTestBenchProfile as bench, expectedShiftProfile as shift, expectedKnockProfile as knock } from "./scripts/check-live-catalogue.mjs"; console.log(district.rulesVersion, district.contentVersion, bench.rulesVersion, bench.contentVersion, shift?.rulesVersion ?? "-", shift?.contentVersion ?? "-", knock.rulesVersion, knock.contentVersion);'

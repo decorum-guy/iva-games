@@ -9,6 +9,7 @@ import { DISTRICT_ISLAND_MAPS, DISTRICT_MAP_CATALOG, DISTRICT_MAPS, DISTRICT_RUL
 import { TERRITORY_RULES, territoryMaps } from "@iva-games/district/territorial";
 import { districtNewsEffects, districtPreset, districtRoomRules, practiceLink, TerritorialLobby, TerritorialMapPicker, TerritorialNewsSettings, TerritorialRoomRules } from "./TerritorialLobby";
 import { districtBotName } from "./districtCopy";
+import { ForpostMapSelect, ForpostRoomMap, ForpostSetupFields, ForpostStartWaiting, forpostSetupFor, forpostLaunchUrl } from "./ForpostLobby";
 import { DistrictMapSelect, DistrictLobbyMap } from "./DistrictMap";
 import type { AvatarChoice } from "./types";
 import { friendRequestFeedback } from "./socialFeedback";
@@ -17,7 +18,7 @@ import { chessHomeUrl } from "./links";
 import { gameDescription, gameTitle } from "./gameCopy";
 import { go, PortalLink, readRoute } from "./navigation";
 import type { Route } from "./navigation";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { LabView } from "@iva-games/session-kit/lab";
 import { getSession, PlatformError, request } from "./api";
@@ -129,12 +130,14 @@ export default function App() {
     if (!verified || guestRoomId) return;
     const url = new URL(location.href);
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
-    if (district || url.searchParams.get("game") === "shift") {
-      setCreateGame(district ? "district" : "shift");
+    const requested = url.searchParams.get("game");
+    const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
+    if (district || requested === "shift" || forpost) {
+      setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
-  }, [verified, guestRoomId]);
+  }, [verified, guestRoomId, route.page, route.roomId, games]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -1253,6 +1256,7 @@ function CreateRoom({
   const game = games.find((item) => item.gameId === gameId);
   const [capacity, setCapacity] = useState(Math.min(game?.maxPlayers || 4, 4));
   const [title, setTitle] = useState("");
+  const [forpostMap, setForpostMap] = useState('FP01');
   const [hotelSettings, setHotelSettings] = useState<HotelSettings>();
   const [districtMap, setDistrictMap] = useState<DistrictMap>(DISTRICT_ISLAND_MAPS[0]);
   const [territorialMap, setTerritorialMap] = useState(territoryMaps[0]);
@@ -1279,7 +1283,7 @@ function CreateRoom({
             ...(gameId === "district" ? {
               settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset, newsEffects, ...roomRules } :
                 { mapId: districtMap.id, mapVersion: districtMap.version },
-            } : gameId === "shift" ? { settings: { arena: shiftArena, teamSize: capacity / 2, rotateRoles: shiftRotate, difficulty: "normal" } } : {}),
+            } : gameId === 'forpost' ? { settings: { mapId: forpostMap, teamSize: capacity / 2, mapVersion: 'forpost-maps-0.1' } } : gameId === "shift" ? { settings: { arena: shiftArena, teamSize: capacity / 2, rotateRoles: shiftRotate, difficulty: "normal" } } : {}),
           });
         }}
       >
@@ -1323,9 +1327,9 @@ function CreateRoom({
                 ),
               },
               (_, i) => (game?.minPlayers || 2) + i,
-            )).map((count) => (
+            )).filter(count => gameId !== 'forpost' || count % 2 === 0).map((count) => (
               <option key={count} value={count}>
-                {count}
+                {gameId === 'forpost' ? `${count / 2} × ${count / 2}` : count}
               </option>
             ))}
           </select>
@@ -1338,10 +1342,11 @@ function CreateRoom({
             <TerritorialRoomRules rules={roomRules} setRules={setRoomRules} />
             <TerritorialNewsSettings preset={preset} setPreset={setPreset} effects={newsEffects} setEffects={setNewsEffects} /></>
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}
+        {gameId === 'forpost' && <ForpostMapSelect value={forpostMap} onChange={setForpostMap} />}
         {gameId === "shift" && <><label>{t("Арена", "Arena")}<select value={shiftArena} onChange={e => setShiftArena(e.target.value)}><option value="foundry">{t("Крановый цех", "Crane foundry")}</option><option value="calibration">{t("Калибровка", "Calibration")}</option><option value="depot">{t("Склад модулей", "Module depot")}</option></select></label><label><input type="checkbox" checked={shiftRotate} onChange={e => setShiftRotate(e.target.checked)} /> {t("Смена ролей по раундам", "Rotate roles each round")}</label></>}
         <p className="form-note">
           <Icon name="lock" size={17} />
-          {gameId === "district"
+          {gameId === "district" || gameId === 'forpost'
             ? t(
               "Комната закрытая. После создания добавьте ботов или пригласите друзей.",
               "This room is private. Add bots or invite friends after creating it.",
@@ -1397,12 +1402,15 @@ function RoomDetail({
   const host = user.playerId === room.hostPlayerId;
   const self = room.members.find((member) => member.playerId === user.playerId);
   const game = games.find((item) => item.gameId === room.gameId);
+  const teamsEqual = room.gameId !== 'forpost' || room.members.filter(member => forpostSetupFor(room, member).team === 'A').length === room.capacity / 2 && room.members.filter(member => forpostSetupFor(room, member).team === 'B').length === room.capacity / 2;
   const lobby = room.state === "lobby";
   const retiredLobby = lobby && room.gameId === "platform-lab" && !game;
   const openLobby = lobby && !retiredLobby;
   const canStart =
     openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
+    (room.gameId !== 'forpost' || room.members.length === room.capacity) &&
+    teamsEqual &&
     room.members.every((member) => member.ready) &&
     room.reservedSeats === 0;
   const freeSeats = room.capacity - room.members.length - room.reservedSeats;
@@ -1464,6 +1472,7 @@ function RoomDetail({
       {lobby && room.gameId === "district" && (room.rulesVersion === TERRITORY_RULES
         ? <TerritorialLobby room={room} />
         : <DistrictLobbyMap rulesVersion={room.rulesVersion} mapId={room.settings.mapId} mapVersion={room.settings.mapVersion} />)}
+      {room.gameId === 'forpost' && <ForpostRoomMap mapId={room.settings.mapId} />}
       <div className={`room-columns ${room.gameId === "district" && !lobby ? "district-playing-seats" : ""}`}>
         <div className="seats-panel">
           <div className="section-title">
@@ -1479,11 +1488,12 @@ function RoomDetail({
             )}
           </div>
           {room.members.map((member) => (
+            <Fragment key={member.participantId}>
             <div
               className={`seat-row ${member.playerId === user.playerId ? "your-seat" : ""}`}
               key={member.participantId}
             >
-              <span className="seat-number">{member.seatIndex + 1}</span>
+              <span className="seat-number">{room.gameId === 'forpost' ? forpostSetupFor(room, member).team : member.seatIndex + 1}</span>
               <Avatar player={member} bot={member.controller.kind === "bot"} />
               <div className="player-name">
                 <strong>
@@ -1558,6 +1568,8 @@ function RoomDetail({
                 </details>
               )}
             </div>
+            {room.gameId === 'forpost' && <ForpostSetupFields room={room} member={member} userId={user.playerId} host={host} busy={busy} mutate={mutate} />}
+            </Fragment>
           ))}
           {Array.from({ length: Math.max(0, room.reservedSeats) }, (_, i) => (
             <div className="seat-row vacant reserved" key={`reserved-${i}`}>
@@ -1645,7 +1657,9 @@ function RoomDetail({
                   "Press “I’m ready” when you are ready to start.",
                 )
               : room.state === "starting"
-                ? t("Скоро начнём…", "Starting soon…")
+                ? room.gameId === 'forpost' && room.startWaiting
+                  ? <ForpostStartWaiting waiting={room.startWaiting} />
+                  : t("Скоро начнём…", "Starting soon…")
                 : room.state === "playing"
                   ? t("Партия идёт.", "The game is in progress.")
                   : t(
@@ -1690,12 +1704,12 @@ function RoomDetail({
                         "Дождитесь входа приглашённых друзей.",
                         "Wait for invited friends to join.",
                       )
-                    : room.members.length < (game?.minPlayers || 2)
+                    : room.members.length < (room.gameId === 'forpost' ? room.capacity : game?.minPlayers || 2)
                       ? t(
                           "Нужно больше участников. Пригласите друга или добавьте бота.",
                           "More players are needed. Invite a friend or add a bot.",
                         )
-                      : t(
+                      : !teamsEqual ? t('Нужны равные команды A и B. Измените команды до готовности.', 'Teams A and B must be equal. Change teams before readying.') : t(
                           "Ждём готовности всех участников.",
                           "Waiting for everyone to be ready.",
                         )}
@@ -1723,10 +1737,11 @@ function RoomDetail({
                 : t("Покинуть комнату", "Leave room")}
             </button>
           )}
+          {room.gameId === 'forpost' && room.matchId && ['playing', 'finished'].includes(room.state) && <a className="button primary wide" href={`${forpostLaunchUrl}?room=${encodeURIComponent(room.roomId)}`}>{t('Открыть Форпост', 'Open Forpost')}</a>}
         </aside>
       </div>
       {["playing", "finished"].includes(room.state) && room.matchId && (
-        room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
+        room.gameId === "forpost" ? null : room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
       )}{" "}
       {host && lobby && roomInvites.length > 0 && (
         <section className="list-section room-invite-list">
@@ -1860,6 +1875,7 @@ function RoomSettings({
   const { t, lang } = useLanguage();
   const [title, setTitle] = useState(room.title);
   const [capacity, setCapacity] = useState(room.capacity);
+  const [forpostMap, setForpostMap] = useState(String(room.settings.mapId ?? 'FP01'));
   const [hotelSettings, setHotelSettings] = useState<HotelSettings | undefined>(room.gameId === "grand-hotel" ? room.settings as unknown as HotelSettings : undefined);
   const territorial = room.rulesVersion === TERRITORY_RULES;
   const [territorialMap, setTerritorialMap] = useState(territoryMaps.find(item => item.id === room.settings.mapId && (room.settings.mapVersion === undefined || item.version === room.settings.mapVersion)) ?? territoryMaps[0]);
@@ -1875,7 +1891,7 @@ function RoomSettings({
           void save({ title, capacity, expectedRevision: room.revision, ...(room.gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}), ...(room.gameId === "district" ? {
             settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset, newsEffects, ...roomRules } :
               { mapId: districtMap.id, mapVersion: districtMap.version },
-          } : {}) });
+          } : room.gameId === 'forpost' ? { settings: { mapId: forpostMap, teamSize: capacity / 2, mapVersion: 'forpost-maps-0.1' } } : {}) });
         }}
       >
         <label>
@@ -1896,13 +1912,13 @@ function RoomSettings({
             {Array.from(
               { length: game.maxPlayers - game.minPlayers + 1 },
               (_, i) => game.minPlayers + i,
-            ).map((value) => (
+            ).filter(value => room.gameId !== 'forpost' || value % 2 === 0).map((value) => (
               <option
                 value={value}
                 key={value}
                 disabled={value < room.members.length + room.reservedSeats}
               >
-                {value}
+                {room.gameId === 'forpost' ? `${value / 2} × ${value / 2}` : value}
               </option>
             ))}
           </select>
@@ -1913,6 +1929,7 @@ function RoomSettings({
             <TerritorialRoomRules rules={roomRules} setRules={setRoomRules} rollerOnly={room.settings.discardScope === "roller"} />
             <TerritorialNewsSettings preset={preset} setPreset={setPreset} effects={newsEffects} setEffects={setNewsEffects} /></>
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}
+        {room.gameId === 'forpost' && <ForpostMapSelect value={forpostMap} onChange={setForpostMap} />}
         <p className="form-note">
           {t(
             "После сохранения снова нажмите «Я готов».",
