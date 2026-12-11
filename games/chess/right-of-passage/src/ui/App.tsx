@@ -38,7 +38,7 @@ export function App() {
   const canPick = learning ? stage.phase === 'move' : match.playable
   const last = history.at(-1)
   const language = pref.ru ? 0 : 1
-  const title = t('Право прохода', 'Right of Passage')
+  const title = t('Дипломат', 'Diplomat')
   const flipped = match.flipped
   const bottom = flipped ? 'black' : 'white'
   const legal = useMemo(() => moves(state), [state])

@@ -555,8 +555,8 @@
       "gameId": "right-of-passage",
       "collectionId": "chess",
       "title": {
-        "ru": "Право прохода",
-        "en": "Right of Passage"
+        "ru": "Дипломат",
+        "en": "Diplomat"
       },
       "description": {
         "ru": "Проведите посла к одному из двух выходов. Пропуск помогает перепрыгнуть чужую фигуру. Для победы удержите выход до своего следующего хода.",
@@ -568,7 +568,7 @@
       "chess": {
         "workspace": "@chess-2/right-of-passage",
         "source": "games/chess/right-of-passage",
-        "route": "/right-of-passage/",
+        "route": "/diplomat/",
         "developmentUrl": "http://127.0.0.1:5287/",
         "health": {
           "path": "/api/right-of-passage/health",

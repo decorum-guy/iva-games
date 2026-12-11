@@ -15,7 +15,7 @@ const play = (state: State, from: string, to: string, promotion?: number) =>
   apply(state, { kind: 'move', move: walk(from, to, promotion) }, state.position.turn)
 const pieceAt = (state: State, at: string) => state.position.board[square(at)]
 
-describe('Right of Passage', () => {
+describe('Diplomat', () => {
   it('starts on a normal board with two envoys, no queens and both exit pairs', () => {
     const state = create()
     expect(state.position.board.filter(p => p > 0)).toHaveLength(15)

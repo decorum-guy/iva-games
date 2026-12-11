@@ -13,6 +13,7 @@
     linear-gradient(90deg, #627674 45%, transparent 45%) 0 50% / 8px 2px repeat-x;
   --ct-display: 'Manrope Variable', system-ui, sans-serif;
 }
+.right-of-passage dialog.chess-tutorial-intro h2 { letter-spacing: 0; word-spacing: .075em; }
 .right-of-passage .ct-brand { letter-spacing: -.055em; font-weight: 780; }
 .right-of-passage .ct-panel h1,
 .right-of-passage .ct-panel h2 { letter-spacing: -.055em; font-weight: 780; }

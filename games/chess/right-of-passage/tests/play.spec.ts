@@ -1,7 +1,7 @@
 import { devices, expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-const game = '/right-of-passage/'
+const game = '/diplomat/'
 const cell = (page: Page, at: string) => page.locator('.ct-cell[data-square="' + at + '"]')
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const ply = (page: Page, number: number) => expect(page.getByTestId('match-status')).toHaveAttribute('data-ply', String(number))
@@ -27,7 +27,7 @@ async function hotseat(page: Page) {
 
 test('launches from the catalogue, teaches the premise first and preserves a saved game', async ({ page }) => {
   await page.goto('/')
-  const title = page.getByRole('heading', { name: 'Право прохода', exact: true })
+  const title = page.getByRole('heading', { name: 'Дипломат', exact: true })
   await expect(title).toBeVisible()
   await page.getByRole('article').filter({ has: title }).getByRole('link', { name: 'Играть' }).click()
   await expect(page).toHaveURL(new RegExp(game + '$'))
@@ -38,7 +38,7 @@ test('launches from the catalogue, teaches the premise first and preserves a sav
   await btn(page, 'Меню').click()
   await btn(page, 'Обучение').click()
   const intro = page.getByRole('dialog')
-  await expect(intro.getByRole('heading')).toHaveText('О чём «Право прохода»')
+  await expect(intro.getByRole('heading')).toHaveText('О чем игра')
   await expect(intro.getByText('Это гонка двух послов.', { exact: false })).toBeVisible()
   await expect(intro.getByText('Ферзей и шаха нет.', { exact: false })).toBeVisible()
   await intro.getByRole('button', { name: 'Назад' }).click()
