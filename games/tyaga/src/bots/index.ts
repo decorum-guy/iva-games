@@ -1,6 +1,6 @@
 import { footAboveWater, footWaypoint } from './navigation';
 import type { NavigationMemory } from './navigation';
-import { NEUTRAL_INPUT, PHYSICS } from '../core/config';
+import { DT, NEUTRAL_INPUT, PHYSICS, RESCUE_COOLDOWN } from '../core/config';
 import { add, angleDifference, bodyInZone, clamp, conjugate, cross, distance, dot, localPoint, mul, norm, rotate, sub, V, yaw } from '../core/math';
 import type { EntityView, Quat, Surface, TyagaAction, TyagaInput, TyagaView, Vec3 } from '../core/types';
 
@@ -141,6 +141,15 @@ export function chooseBotAction(view:TyagaView,memory:BotMemory,now:number):BotD
     const finalWaypoint=Math.hypot(target.x-goal.x,target.z-goal.z)<.05;
     output.input=walkTo(view,actor,target,finalWaypoint?stop:.4,airborne||jumpGap);
     const displacement=distance(actor.position,memory.lastPosition);memory.stuckFor=displacement<.015&&Math.hypot(output.input.moveX,output.input.moveZ)>.1?memory.stuckFor+.1:0;memory.lastPosition={...actor.position};
+    if (airborne && memory.stuckFor > 4 && now >= memory.nextActionAt && observedGround(view, actor.position) === null) {
+      const recentRescue = view.events.some(event => event.type === 'rescued' &&
+        event.entityId === actor.id && (view.tick - event.tick) * DT < RESCUE_COOLDOWN);
+      if (!recentRescue) {
+        memory.stuckFor = 0;
+        output.input = { ...NEUTRAL_INPUT };
+        return act({ type: 'rescue' });
+      }
+    }
     if(jumpGap&&!airborne){
       const speed=dotHorizontal(direction,actor.velocity),runup=add(actor.position,mul(direction,.3));
       if(horizontal>1.6&&speed<1.7&&observedGround(view,runup)!==null){output.input.run=true;return output;}
