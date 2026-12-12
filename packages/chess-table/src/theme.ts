@@ -4,6 +4,7 @@ export type Palette = {
   signal: string; target: string; targetEdge?: string; danger: string; key: string; fill: string
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
   inlay?: string
+  boardTint?: string
   reflectionIntensity?: number
   shadowIntensity?: number
   shadowMaterials?: Readonly<Record<string, string>>

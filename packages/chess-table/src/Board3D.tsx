@@ -230,7 +230,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const line = new T.Mesh(geo(new RoundedBoxGeometry(size + .1, .024, size + .1, 2, .013)),
       mat(new T.MeshStandardMaterial({ color: colors.rim, roughness: .42, metalness: .4 })))
     line.position.y = -.07
-    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:art ? '#d3cec5' : '#ffffff' }))
+    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:colors.boardTint ?? (art ? '#d3cec5' : '#ffffff') }))
     const face = new T.Mesh(geo(new T.PlaneGeometry(size + .035, size + .035).rotateX(-Math.PI / 2)), faceMaterial)
     face.receiveShadow = true
     group.add(rim, line, face)
