@@ -3,6 +3,106 @@
   "chessOrigin": "https://chess.iva-games.pro",
   "games": [
     {
+      "gameId": "hungry-house",
+      "collectionId": "other",
+      "title": {
+        "ru": "Голодный дом",
+        "en": "Hungry House"
+      },
+      "description": {
+        "ru": "Завтрак включён. Вы тоже. Оставьте себе одного гостя, второго получит Дом. Вместе переживите пять ночей.",
+        "en": "Breakfast included. So are you. Keep a guest, feed the other to the House. Win five nights together."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "hungry-house@1",
+        "contentVersion": "hungry-house-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "carry-on",
+      "collectionId": "other",
+      "title": {
+        "ru": "Ручная кладь",
+        "en": "Carry On"
+      },
+      "description": {
+        "ru": "Обещайте везти налегке, прячьте рояли в чемоданах. При перевесе самый тяжёлый груз выходит в открытый космос.",
+        "en": "Travel light, or sneak a piano on board. When the shuttle is overloaded the heaviest suitcases go into orbit."
+      },
+      "minPlayers": 3,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "carry-on@1",
+        "contentVersion": "carry-on-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "first-line",
+      "collectionId": "other",
+      "title": {
+        "ru": "Первая линия",
+        "en": "Seafront"
+      },
+      "description": {
+        "ru": "Торгуйтесь за туристов на воксельной набережной. Получите комиссию у соседа или уведите всю очередь к его конкуренту.",
+        "en": "Run a voxel resort. Negotiate a commission or send the whole queue next door to a rival."
+      },
+      "minPlayers": 3,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "first-line@1",
+        "contentVersion": "first-line-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "on-air",
+      "collectionId": "other",
+      "title": {
+        "ru": "Мы в эфире!",
+        "en": "On Air!"
+      },
+      "description": {
+        "ru": "Соберите прямой эфир вместе. Всё, что попало в новости, становится правдой. Даже если вы назначили бобра мэром.",
+        "en": "Run a newscast together. Everything you broadcast becomes true, even if a beaver gets elected mayor."
+      },
+      "minPlayers": 3,
+      "maxPlayers": 5,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "on-air@1",
+        "contentVersion": "on-air-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "fine-print",
+      "collectionId": "other",
+      "title": {
+        "ru": "Мелкий шрифт",
+        "en": "Fine Print"
+      },
+      "description": {
+        "ru": "Подбросьте другу условие в договор с дьяволом. Угадайте автора подвоха. Всё подписанное остаётся в силе.",
+        "en": "Slip a clause into a friend’s deal with the devil. Guess the author. All signed clauses stay in effect."
+      },
+      "minPlayers": 4,
+      "maxPlayers": 8,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "fine-print@1",
+        "contentVersion": "fine-print-content@1",
+        "supportsBots": true
+      }
+    },
+    {
       "gameId": "forpost",
       "collectionId": "other",
       "title": { "ru": "Форпост", "en": "Forpost" },

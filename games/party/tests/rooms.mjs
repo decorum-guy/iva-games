@@ -1,0 +1,254 @@
+import { chromium } from 'playwright'
+import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'node:net'
+import { spawn } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+// Run only against our own loopback child. Real accounts and delivery transports stay out of this check.
+const socket = createServer()
+await new Promise((r) => socket.listen(0, '127.0.0.1', r))
+const port = String(socket.address().port)
+await new Promise((r) => socket.close(r))
+const baseURL = 'http://127.0.0.1:' + port,
+  folder = (await mkdtemp(join(tmpdir(), 'iva-party-browser-'))) + '/'
+const capture = process.env.IVA_PARTY_CAPTURE ? '.qa/party-capture/' + Date.now() + '/' : ''
+const video = capture ? { recordVideo: { dir: capture } } : {}
+const games = { 'hungry-house': 2, 'carry-on': 3, 'first-line': 3, 'on-air': 3, 'fine-print': 4 }
+const url = '/api/platform/v1'
+const browser = await chromium.launch({ channel: 'chromium', headless: true })
+const child = spawn(process.execPath, ['dist-platform/main.js'], {
+  env: {
+    ...process.env,
+    NODE_ENV: 'development',
+    PLATFORM_HOST: '127.0.0.1',
+    PLATFORM_PORT: port,
+    PORTAL_ORIGIN: baseURL,
+    PLATFORM_ALLOWED_HOSTS: '127.0.0.1:' + port,
+    PLATFORM_ALLOWED_ORIGINS: baseURL,
+    PLATFORM_DATABASE_PATH: folder + 'portal.sqlite',
+    PLATFORM_LAB_DATABASE_PATH: folder + 'matches.sqlite',
+    MAIL_MODE: 'file',
+    MAIL_FILE_DIRECTORY: folder + 'mail',
+    PORTAL_DIST_DIRECTORY: 'apps/portal/dist',
+    TELEGRAM_ENABLED: 'false',
+    TELEGRAM_AUTH_ENABLED: 'false',
+  },
+  stdio: 'ignore',
+})
+const stop = () => child.kill('SIGTERM')
+process.once('exit', stop)
+const host = await browser.newContext({
+  ...video,
+  baseURL,
+  viewport: { width: 1270, height: 773 },
+  locale: 'ru-RU',
+  permissions: ['clipboard-read', 'clipboard-write'],
+})
+async function signUp(context) {
+  const handle = 'party' + Date.now().toString(36)
+  const email = handle + '@example.test'
+  const request = context.request
+  const session = async () => await (await request.get(url + '/session')).json()
+  const post = async (path, data) => {
+    const csrf = (await session()).csrfToken
+    const r = await request.post(url + path, { data, headers: { 'X-CSRF-Token': csrf, Origin: baseURL } })
+    if (!r.ok()) throw Error(path + ' ' + r.status() + ' ' + (await r.json()).error.code)
+  }
+  await post('/auth/register', { email, displayName: 'Игрок', handle, password: randomUUID() })
+  let token
+  for (const file of await readdir(folder + 'mail')) {
+    const contents = await readFile(folder + 'mail/' + file, 'utf8')
+    if (!contents.startsWith('To: ' + email + '\n')) continue
+    const link = contents.match(/https?:\/\/[^\s]+\/verify\?token=[^\s]+/)?.[0]
+    if (link) token = new URL(link).searchParams.get('token')
+  }
+  assert(token)
+  await post('/auth/verify', { token })
+  assert((await session()).user.emailVerified)
+}
+const failures = []
+const button = (p, name) => p.getByRole('button', { name, exact: true })
+async function visit(context) {
+  const page = await context.newPage()
+  page.setDefaultTimeout(18000)
+  page.on('pageerror', (e) => failures.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().endsWith('favicon.ico'))
+      failures.push(r.status() + ' ' + new URL(r.url()).pathname.split('/').pop())
+  })
+  return page
+}
+const img = async (p, name) => {
+  if (capture) await p.screenshot({ path: capture + name + '.jpg', quality: 92, timeout: 12000 })
+}
+const start = async (a, b) => {
+  await button(a, 'Я готов').click()
+  await button(b, 'Я готов').tap()
+  await button(a, 'Начать игру').click()
+  await Promise.all([a, b].map((p) => p.waitForSelector('.pf[data-step]')))
+}
+async function run(id) {
+  const a = await visit(host)
+  const mobile = await browser.newContext({
+    ...video,
+    baseURL,
+    viewport: { width: 375, height: 720 },
+    locale: 'ru-RU',
+    deviceScaleFactor: 1.75,
+    hasTouch: true,
+    isMobile: true,
+  })
+  const b = await visit(mobile)
+  try {
+    await a.goto('/games', { waitUntil: 'domcontentloaded' })
+    const card = a.locator('.game-' + id)
+    await card.locator('a[href="/games/' + id + '"]').click()
+    await a.waitForSelector('.pf-hero')
+    await a.keyboard.press('Digit2')
+    const modal = a.getByRole('dialog')
+    await modal.locator('select').first().waitFor()
+    assert.equal(await modal.locator('select').first().inputValue(), id)
+    await modal.getByLabel('Название комнаты').fill('Суббота')
+    await button(modal, 'Создать комнату').click()
+    await button(a, 'Ссылка для гостей').waitFor()
+    const path = new URL(a.url()).pathname
+    console.log(id, 'room')
+    for (let i = 2; i < games[id]; i++) {
+      await a.locator('.add-bot button').click()
+      await a
+        .locator('.seat-row:not(.vacant)')
+        .nth(i - 1)
+        .waitFor()
+    }
+    await button(a, 'Ссылка для гостей').click()
+    const link = await a.getByRole('textbox', { name: 'Ссылка для гостей' }).inputValue()
+    await button(a, 'Скопировать ссылку').click()
+    await a.getByText('Ссылка скопирована', { exact: true }).waitFor()
+    const copied = await a.evaluate(() => navigator.clipboard.readText())
+    if (copied !== link || !link.startsWith(baseURL + '/join#')) throw Error('Incorrect invitation')
+    await a.keyboard.press('Escape')
+    assert.equal((await mobile.cookies()).length, 0)
+    await b.goto(copied, { waitUntil: 'domcontentloaded' })
+    await b.getByLabel('Ваше имя').fill('Полина')
+    await button(b, 'Войти гостем').tap()
+    await b.waitForURL(baseURL + path)
+    await a
+      .locator('.seat-row:not(.vacant)')
+      .nth(games[id] - 1)
+      .waitFor()
+    console.log(id, 'invited')
+    await start(a, b)
+    console.log(id, 'playing')
+    const view = async (p) => {
+      const r = await p.request.get(url + path + '/match')
+      assert(r.ok())
+      const { view } = await r.json()
+      for (const key of ['data', 'votes', 'seed', 'playerId']) assert(!(key in view))
+      return view
+    }
+    const move = async (p, v, num) => {
+      if (v.waiting) return
+      const key = 1 + (num % v.options.length)
+      const loc = p.locator(
+        '.pf[data-step="' + v.step + '"] .pf-play button[data-choice="' + key + '"]:enabled',
+      )
+      await loc.waitFor()
+      const posted = p.waitForResponse(
+        (r) => r.url().endsWith(path + '/actions') && r.request().method() === 'POST',
+      )
+      if (p === a) await p.keyboard.press('Digit' + key)
+      else await loc.tap()
+      const response = await posted
+      if (!response.ok()) throw Error('Play failed ' + response.status())
+    }
+    let restored = false,
+      finished = false
+    for (let n = 0; n < 55; n++) {
+      const [av, bv] = await Promise.all([view(a), view(b)])
+      assert.notEqual(av.mine, bv.mine)
+      assert.equal(av.step, bv.step)
+      assert.deepEqual(av.scores, bv.scores)
+      await Promise.all([a, b].map((p) => p.locator('.pf[data-step="' + av.step + '"]').waitFor()))
+      if (n === 0 || n === 1 || n === 3 || av.end) {
+        const f = id + '-' + (av.end ? 'end' : n)
+        await Promise.all([img(a, f + '-a'), img(b, f + '-b')])
+      }
+      if (av.end) {
+        assert.deepEqual(av.end, bv.end)
+        assert(restored)
+        finished = true
+        console.log(id, 'finished', av.step, av.scores)
+        break
+      }
+      if (!restored && !av.waiting && !bv.waiting) {
+        await move(b, bv, n + 1)
+        const locked = await view(b)
+        assert(locked.waiting && locked.selected >= 0)
+        const other = await view(a)
+        assert.deepEqual(other, { ...av, revision: av.revision + 1, locked: locked.locked })
+        // Lose the guest's connection after submitting, then recover the same sealed decision.
+        await mobile.setOffline(true)
+        await b.locator('.pf-play [role="alert"]').waitFor()
+        await mobile.setOffline(false)
+        await b.reload({ waitUntil: 'domcontentloaded' })
+        await b.locator('.pf-wait').waitFor()
+        assert.deepEqual(await view(b), locked)
+        restored = true
+        console.log(id, 'recovered', av.step)
+        await move(a, av, n)
+      } else await Promise.all([move(a, av, n), move(b, bv, n + 1)])
+    }
+    assert(finished)
+    await button(a, 'Реванш').or(a.locator('.pf-play button[data-choice="1"]')).first().waitFor()
+    await a.keyboard.press('Digit1')
+    await Promise.all([a, b].map((p) => button(p, 'Я готов').waitFor()))
+    await start(a, b)
+    assert.equal((await view(b)).history.length, 0)
+    console.log(id, 'rematch ok')
+  } catch (e) {
+    console.log('Failure in', id)
+    for (const [role, p] of [
+      ['host', a],
+      ['guest', b],
+    ]) {
+      await img(p, id + '-error-' + role).catch(() => {})
+    }
+    throw e
+  } finally {
+    await a.close()
+    await mobile.close()
+  }
+}
+try {
+  const deadline = Date.now() + 24000
+  while (
+    !(await host.request
+      .get(url + '/session', { timeout: 1200 })
+      .then((r) => r.ok())
+      .catch(() => false))
+  ) {
+    if (Date.now() > deadline || child.exitCode !== null) throw Error('Built platform did not start')
+    await delay(175)
+  }
+  await signUp(host)
+  for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(games)) await run(id)
+  assert.deepEqual(failures, [])
+} finally {
+  try {
+    await host.close()
+    await browser.close()
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const stopped = once(child, 'exit')
+      stop()
+      await Promise.race([stopped, delay(4000, 0, { ref: false })])
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    }
+    process.off('exit', stop)
+    await rm(folder, { recursive: true, force: true })
+  }
+}

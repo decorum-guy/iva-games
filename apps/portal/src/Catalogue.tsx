@@ -1,3 +1,4 @@
+import {isParty} from '@iva-games/party';
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { chessGames, isListedGame, launchUrls, realtimeLaunchUrls } from "@iva-games/game-registry";
@@ -158,7 +159,7 @@ function CollectionCovers() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = game.gameId === "proof" ? "/proof"
+  const launch = isParty(game.gameId) && available ? "/games/" + game.gameId : game.gameId === "proof" ? "/proof"
     : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
     : game.gameId === "shift" && available ? "/shift" : available ? roomLaunchUrls[game.gameId] : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
@@ -188,6 +189,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
+      {isParty(game.gameId) && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />
       </a>}
