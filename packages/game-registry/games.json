@@ -647,6 +647,18 @@
       }
     },
     {
+      "gameId": "moonwake",
+      "collectionId": "other",
+      "title": { "ru": "Лунный след", "en": "Moonwake" },
+      "description": {
+        "ru": "Ведите лодку лиса по ночной реке. Собирайте золотые фонари, чтобы зажечь трое храмовых ворот.",
+        "en": "Steer a fox’s boat down a moonlit river. Gather golden lanterns to light three shrine gates."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {
