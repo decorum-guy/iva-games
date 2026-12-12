@@ -194,12 +194,12 @@ elif args.portraits:
     scene.render.resolution_x = scene.render.resolution_y = 640
     scene.render.image_settings.color_mode = "RGBA"
     # A common photographic scale shows the same height and footprint relationships as the GLB.
-    pitch = 16
-    angle = radians(pitch)
     for key, root in pieces.items():
         enable(root, True)
         envoy = key.endswith("_king")
-        for suffix, yaw in (("", 188), ("-rear", 8)) if envoy else (("", 8),):
+        pitch = 16 if envoy else 42
+        angle = radians(pitch)
+        for suffix, yaw in (("", 188), ("-rear", 8)) if envoy else (("", 8), ("-rear", 188)):
             root.rotation_euler.z = radians(yaw)
             bpy.context.view_layer.update()
             points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
@@ -207,7 +207,15 @@ elif args.portraits:
             projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
             center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
             height = (max(projected) + min(projected)) / (2 * cos(angle))
-            photograph(key.replace("_", "-") + suffix + ".webp", 1.48 if envoy else 1.43, pitch, height, center_x, True)
+            if not envoy:
+                # One physical scale and a shared bottom margin at both seats.
+                # Keep the sole centred even on the asymmetric horse.
+                foot_z = min(point.z for point in points)
+                sole = [point.x for point in points if point.z < foot_z + .002]
+                center_x = (min(sole) + max(sole)) / 2
+                height = (min(projected) + .467 * 1.19) / cos(angle)
+            photograph(key.replace("_", "-") + suffix + ".webp", 1.48 if envoy else 1.19,
+                       pitch, height, center_x, True)
         enable(root, False)
 else:
     scene.render.resolution_x = 1100 if args.quick else 1774

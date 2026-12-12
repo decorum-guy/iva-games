@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { name, opposite, sign } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { Board, imageUrl } from '@iva-games/chess-table/board'
+import { Board } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table, TableIcon, colorName } from '@iva-games/chess-table/controls'
 import { useOpenMatch } from '@iva-games/chess-table/open-match'
 import { read, write } from '@iva-games/chess-table/room'
@@ -15,7 +14,7 @@ import {
 import type { PassageMove, State } from '../core/rules'
 import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
 import type { Progress } from './lesson'
-import { drawFrame, theme } from './theme'
+import { diplomatPortrait, drawFrame, theme } from './theme'
 import { RuleBook, endText, matchProfiles, passAmount, pieceName } from './text'
 
 const spec = {
@@ -227,9 +226,7 @@ export function App() {
     const gateLabel = gate === 'white' ? t('выход белых', 'White exit') : gate === 'black' ? t('выход чёрных', 'Black exit') : ''
     const standbyLabel = !standby ? '' : reserve === 'open'
       ? t('запасной выход открыт', 'reserve exit open') : t('запасной выход ещё закрыт', 'reserve exit still closed')
-    const portrait = piece === (flipped ? -Envoy : Envoy)
-      ? chessArtUrl('/assets/' + theme.id + '/sculpted-v1/' + (piece > 0 ? 'w' : 'b') + '-king-rear.webp')
-      : undefined
+    const portrait = diplomatPortrait(piece, flipped)
     return {
       piece, description, portrait,
       tag: paid ? String(moveCost(state, paid)) : jump ? '↟' : standby ? reserve === 'open' ? '◇' : '·' : undefined,
@@ -296,7 +293,7 @@ export function App() {
           refocusBoard.current = true
           finishMove(move)
         }}>
-          <img alt="" className="rp-promotion-piece" src={imageUrl(theme, move.promotion! * sign(turn))} />
+          <img alt="" className="rp-promotion-piece" src={diplomatPortrait(move.promotion! * sign(turn), flipped)} />
           {pieceName(move.promotion!, t)}
         </button>)}
         <button onClick={() => { refocusBoard.current = true; setPromotion(undefined) }}>{t('Отмена', 'Cancel')}</button>

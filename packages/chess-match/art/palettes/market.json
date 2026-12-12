@@ -1,0 +1,7 @@
+{
+  "white": {"body": "#f5e2c1", "metal": "#ba8c4c", "accent": "#206957", "inset": "#39352a"},
+  "black": {"body": "#285444", "metal": "#d4ae6a", "accent": "#81ab91", "inset": "#102c28"},
+  "cabinet": {"body": "#cdb893", "metal": "#b69456", "accent": "#335c4c", "inset": "#302f25"},
+  "roughness": {"body": 0.32, "metal": 0.33, "accent": 0.25, "inset": 0.48},
+  "metalness": 0.6
+}

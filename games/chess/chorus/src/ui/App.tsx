@@ -1,5 +1,5 @@
 import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
-import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from "@iva-games/chess-guide";
@@ -653,7 +653,6 @@ export function App() {
           (rank(m.to) === 0 || rank(m.to) === 7),
       )
     : [];
-  useChessCameraOpening(page)
   const gameHeader = (
     <header className="game-header">
       <a className="wordmark" href="/">

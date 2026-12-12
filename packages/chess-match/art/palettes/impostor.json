@@ -1,0 +1,7 @@
+{
+  "white": {"body":"#f2d8b8","metal":"#ce9442","accent":"#a13d47","inset":"#452932","wine":"#702231","amber":"#834820"},
+  "black": {"body":"#39283e","metal":"#d3a454","accent":"#9d687d","inset":"#261b2b","wine":"#752b43","amber":"#78451c"},
+  "cabinet": {"body":"#ffdea7","metal":"#b78a5a","accent":"#753c50","inset":"#332633","wine":"#702231","amber":"#78451c"},
+  "roughness": {"body":0.41,"metal":0.32,"accent":0.52,"inset":0.56,"wine":0.43,"amber":0.4},
+  "metalness": 0.53
+}

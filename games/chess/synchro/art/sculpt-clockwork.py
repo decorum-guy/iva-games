@@ -13,24 +13,27 @@ from mathutils import Vector
 ART = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ART.parents[3] / "tools/chess-sculptures"))
-from workshop import Bench, KINDS, palette
+from workshop import Bench, KINDS, palette, rgb
 
 sys.path.insert(0, str(ART.parents[3] / "packages/chess-table/art"))
 from atelier import share_army_geometry
+
+sys.path.insert(0, str(ART))
+import escapement
 
 S = 0.00332
 CENTRES = [94, 277, 471, 661, 863, 1073]
 BASELINE = 411
 PAINT = {
     "w": [
-        ("#e9d8b8", 0.34, 0.12),
-        ("#bd9557", 0.31, 0.73),
-        ("#8b6953", 0.43, 0.22),
-        ("#f6e5c7", 0.32, 0.12),
-        ("#d6bd93", 0.39, 0.14),
+        ("#dac6a2", 0.33, 0.12),
+        ("#b58c50", 0.30, 0.69),
+        ("#886d54", 0.50, 0.14),
+        ("#efdfbc", 0.32, 0.11),
+        ("#d8c29a", 0.39, 0.09),
     ],
     "b": [
-        ("#582421", 0.38, 0.22),
+        ("#562624", 0.32, 0.18),
         ("#bd9557", 0.31, 0.73),
         ("#351e21", 0.40, 0.26),
         ("#71322c", 0.37, 0.22),
@@ -202,17 +205,13 @@ def pawn(c):
         ((65, 352), (70, 359), (73, 367)),
     )
     for outline in [jaw, [(188 - x, y) for x, y in jaw]]:
-        c.face(outline, 45, "body", bevel=3)
+        c.face(outline, 55, "body", bevel=4.5)
     c.shaft(94, 291, 60, 44, mat="body")
     c.face([(66, 367), (73, 349), (84, 341), (104, 341), (116, 351), (122, 367)], 29, "body", bevel=3.5)
     for sign in (-1, 1):
-        c.washer(94, 291, 58, 50, 5, 25 * sign, "light", 1.8)
-        c.shaft(94, 291, 50, 3, 25 * sign, "dial")
-        c.face([(92, 288), (131, 255), (98, 292)], 3, "metal", 28 * sign, 1)
-        c.cap(94, 291, 9, 31 * sign)
+        escapement.dial_bezel(c, sign)
     c.rod((94, 238, 0), (94, 202, 0), 12)
-    c.rod((94, 203, 0), (94, 192, 0), 21, "metal", 20)
-    c.rod((94, 192, 0), (94, 188.5, 0), 18, "metal", 12)
+    escapement.crown_button(c)
     for x, s in [(58, -1), (129, 1)]:
         c.rod((x, 237, 0), (x + s * 7, 226, 0), 6)
         c.rod((x + s * 6, 229, 0), (x + s * 9, 224, 0), 8)
@@ -222,7 +221,7 @@ def knight(c):
     c.sole(90, 60, 366)
     # The lower scroll is built around the wheel pocket. Its deepest bearing
     # is behind the cheek, with a bore at both sides and six separately cast spokes.
-    c.carve(
+    neck = c.carve(
         [
             (198, 353, 362, 31),
             (200, 354, 349, 32),
@@ -241,46 +240,10 @@ def knight(c):
         ],
         power=2.75,
     )
-    # Muscular cheek taper, oblique forehead and muzzle run through the section in opposing planes.
-    c.carve(
-        [
-            (185, 202, 271, 10),
-            (181, 208, 265, 14),
-            (176, 212, 252, 16),
-            (177, 216, 239, 17),
-            (184, 225, 222, 19),
-            (194, 243, 207, 23),
-            (208, 266, 191, 28),
-            (216, 277, 172, 32),
-            (228, 276, 156, 31),
-            (237, 267, 143, 24),
-            (242, 252, 137, 8),
-        ],
-        power=2.5,
-    )
+    escapement.bore_wheel(c, neck)
+    escapement.clock_head(c)
     for sg in (-1, 1):
-        cheek = path(
-            (225, 176),
-            ((239, 151), (252, 146), (263, 153)),
-            ((275, 163), (281, 182), (275, 201)),
-            ((272, 213), (262, 220), (250, 217)),
-            ((236, 215), (228, 200), (225, 176)),
-        )
-        c.face(cheek, 10, "body", sg * 29, bevel=3.8)
-        eye = path((213, 183), ((226, 176), (236, 172), (246, 171)), ((238, 184), (229, 190), (216, 187)))
-        c.face(eye, 3.8, "inset", sg * 34.8, 1.3)
-        brow = path((214, 183), ((226, 179), (236, 174), (246, 170)), ((240, 176), (229, 183), (214, 184)))
-        c.face(brow, 3, "light", sg * 36.5, 1.2)
-        c.b.orb(c.pt(190, 245, sg * 15), (4.5 * S, 2.4 * S, 7 * S), "inset", 32)
-        mouth = path((187, 263), ((194, 261), (200, 257), (205, 254)), ((200, 262), (193, 267), (188, 266)))
-        c.face(mouth, 2, "inset", sg * 12, 1)
-        ear = path(
-            (236, 115),
-            ((242, 113), (253, 126), (260, 151)),
-            ((252, 155), (248, 155), (243, 151)),
-            ((241, 140), (239, 128), (236, 115)),
-        )
-        c.face(ear, 12, "body", sg * 21, 2.2)
+        escapement.ear(c, sg)
         accent = path(
             (202, 359),
             ((212, 322), (245, 297), (281, 286)),
@@ -292,7 +255,7 @@ def knight(c):
         c.face(accent, 8, "body", sg * 30, 2.5)
         c.washer(312, 345, 44, 35, 8, sg * 33, "inset", 1.4)
         c.washer(312, 345, 39, 32, 7, sg * 38, "metal", 1.3)
-        c.shaft(312, 345, 32, 2, sg * 32, "inset")
+        c.washer(312, 345, 34, 29, 13, sg * 27, "inset", 1.8)
         for i in range(6):
             a = i * math.tau / 6 + math.pi / 6
             c.rod(
@@ -303,26 +266,6 @@ def knight(c):
                 3.3,
             )
         c.cap(312, 345, 11, sg * 42)
-        muzzle = path(
-            (176, 244),
-            ((180, 231), (190, 213), (204, 201)),
-            ((202, 217), (194, 238), (192, 252)),
-            ((190, 262), (188, 265), (184, 267)),
-            ((178, 263), (176, 251), (176, 244)),
-        )
-        c.face(muzzle, 4.5, "body", sg * 14.8, 1.6)
-        jaw = path(
-            (188, 267),
-            ((202, 258), (212, 238), (226, 225)),
-            ((236, 215), (249, 209), (262, 207)),
-            ((248, 221), (234, 233), (223, 250)),
-            ((217, 262), (209, 275), (198, 274)),
-            ((194, 274), (190, 271), (188, 267)),
-        )
-        c.face(jaw, 7, "body", sg * 15.3, 1.9)
-        lip = path((190, 268), ((196, 265), (203, 257), (212, 247)), ((207, 257), (201, 267), (194, 271)))
-        c.face(lip, 2.4, "inset", sg * 20, 1)
-        c.b.orb(c.pt(189.5, 244.5, sg * 19), (4.5 * S, 2.1 * S, 7.2 * S), "inset", 32)
         # Three swept locks follow the back of the cast neck. Their stepped
         # planes remain outside the rounded casting on both faces.
         locks = [
@@ -377,13 +320,13 @@ def bishop(c):
     c.aperture(
         [(385, 358), (459, 105), (487, 105), (557, 358), (550, 365), (392, 365)],
         [(410, 343), (466, 148), (478, 148), (530, 343), (526, 346), (414, 346)],
-        57,
-        12,
+        67,
+        14,
     )
     for sg in (-1, 1):
-        c.face([(470, 102), (478, 102), (478, 134), (468, 134)], 4, "metal", sg * 30, 1.1)
+        c.face([(470, 102), (478, 102), (478, 134), (468, 134)], 4, "metal", sg * 34, 1.1)
     c.shaft(449, 332, 21, 29)
-    c.rod((449, 333, 0), (490, 164, 0), 3.5, "metal")
+    escapement.metronome(c)
     c.rod((472, 243, 0), (481, 217, 0), 10, "metal")
     c.cap(449, 332, 6, -17)
     for pts in [
@@ -418,25 +361,22 @@ def rook(c):
         (588, 183),
         (578, 174),
     ]
-    c.face(crown, 94, "body", bevel=4)
+    c.face(crown, 53, "body", bevel=4)
     for sg in (-1, 1):
         for x1, x2 in [(596, 616), (641, 676), (702, 721)]:
-            c.face([(x1, 131), (x2, 131), (x2, 155), (x1, 155)], 4, "body", d=sg * 46, bevel=1.5)
+            c.face([(x1, 131), (x2, 131), (x2, 155), (x1, 155)], 4, "body", d=sg * 26, bevel=1.5)
         c.face(
             [(578, 154), (594, 161), (722, 161), (738, 154), (738, 174), (728, 182), (590, 182), (578, 175)],
             7,
             "body",
-            d=sg * 47,
+            d=sg * 26.5,
             bevel=2.1,
         )
     c.face([(583, 350), (737, 350), (741, 364), (579, 364)], 94, "body", bevel=2)
-    for y in [222, 309]:
-        c.rod((598, y, 0), (723, y, 0), 12, "inset")
-        c.rod((615, y, 0), (706, y, 0), 28, "metal")
-        for x, w in [(615, 8), (625, 52), (679, 11), (692, 10)]:
-            c.rod((x, y, 0), (x + w, y, 0), 32, "metal")
+    for row in (214, 321):
+        escapement.escapement_drum(c, row)
     c.face([(602, 179), (719, 179), (719, 352), (602, 352)], 5, "inset", bevel=1)
-    c.face([(609, 260), (711, 260), (711, 270), (609, 270)], 82, "body", bevel=1.6)
+    c.face([(609, 260), (711, 260), (711, 270), (609, 270)], 33, "inset", bevel=1.6)
 
 
 def queen(c):
@@ -476,36 +416,11 @@ def queen(c):
         ((844, 222), (850, 217), (846, 200)),
         ((843, 184), (831, 170), (816, 164)),
     )[:-1]
-    from mathutils.geometry import tessellate_polygon
-
-    loop = [Vector(q) for q in outline]
-    n = len(loop)
-    inset = []
-    for i, point in enumerate(loop):
-        tangent = (loop[(i + 1) % n] - loop[i - 1]).normalized()
-        inset.append(point + 4.4 * Vector((-tangent.y, tangent.x)))
-    contours = [inset, loop, loop, inset]
-    verts = [c.pt(x, y, depth) for contour, depth in zip(contours, (-19, -11, 11, 19)) for x, y in contour]
-    faces = [
-        (j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)
-        for j in range(3)
-        for i in range(n)
-    ]
-    caps = tessellate_polygon([[Vector((v.x, v.y, 0)) for v in inset]])
-    faces += list(caps) + [tuple(3 * n + q for q in reversed(tri)) for tri in caps]
-    star = c.b.mesh("Curved Geneva regulator wheel", verts, faces, "body")
-    star.data.materials.append(c.b.materials["light"])
-    for j in range(n):
-        star.data.polygons[j].material_index = 1
-        star.data.polygons[2 * n + j].material_index = 1
-    bm = bmesh.new()
-    bm.from_mesh(star.data)
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.to_mesh(star.data)
-    bm.free()
-    c.shaft(cx, cy, 20, 53)
-    c.cap(cx, cy, 17, -28)
-    c.cap(cx, cy, 17, 28)
+    escapement.geneva_wheel(c, outline, cx, cy)
+    c.shaft(cx, cy, 20.5, 54)
+    for sign in (-1, 1):
+        c.washer(cx, cy, 20.5, 15, 4, sign * 26.2, "metal")
+        c.b.orb(c.pt(cx, cy, sign * 28), (0.055, 0.016, 0.055), "metal", 40)
     for sign in [-1, 1]:
         support = path(
             (795, 365),
@@ -515,28 +430,12 @@ def queen(c):
         )
         if sign > 0:
             support = [(2 * cx - x, y) for x, y in support]
-        c.face(support, 48, "body", bevel=3.5)
+        c.face(support, 58, "body", d=4, bevel=4.0)
     c.face([(834, 365), (839, 350), (844, 338), (881, 338), (886, 352), (891, 365)], 35, "body", bevel=3)
     c.face([(831, 340), (842, 336), (885, 336), (896, 340), (887, 347), (840, 347)], 37, "body", bevel=2)
     c.rod((cx, 152, 0), (cx, 143, 0), 38, "metal")
     c.rod((cx, 148, 0), (cx, 144, 0), 41, "metal")
-    for ang in [-30, -15, 0, 15, 30]:
-        ax = math.radians(ang)
-        off = ang * 0.58
-        lower = (cx + off * 0.62, 146, 0)
-        upper = (cx + off + 41 * math.sin(ax), 87 + abs(ang) * 0.66, 0)
-        c.face(
-            [
-                (lower[0] - 9, 144),
-                (upper[0] - 12, upper[1]),
-                (upper[0] + 12, upper[1] - 3),
-                (lower[0] + 9, 144),
-            ],
-            26,
-            "body",
-            d=-3 + abs(ang) * 0.22,
-            bevel=2.8,
-        )
+    escapement.fan(c)
 
 
 def king(c):
@@ -592,7 +491,7 @@ def king(c):
     for sg in [-1, 1]:
         c.rod((1073, 121, sg * 13), (1073, 292, sg * 13), 7.8, "metal")
         c.shaft(1073, 291, 33, 18, sg * 18, mat="metal")
-        c.cap(1073, 290, 32, sg * 27.5)
+        escapement.pendulum(c, sg)
         c.rod((1073, 317, sg * 13), (1073, 329, sg * 13), 4.5)
     for sg in [-1, 1]:
         bead = [
@@ -640,43 +539,94 @@ def king(c):
         c.washer(x, 33, 22, 12, 16, 0, "metal", 1.6)
 
 
-def build(output, blend):
+def build_workshop(blend):
     global MATERIALS
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATERIALS = {s: palette(s, paint) for s, paint in PAINT.items()}
-    models = []
+    for side, finishes in MATERIALS.items():
+        drum = finishes["metal"].copy()
+        drum.name = side + " brushed barrel brass"
+        ink = rgb("#a57c43" if side == "w" else "#bd9559")
+        drum.diffuse_color = ink
+        shader = drum.node_tree.nodes["Principled BSDF"]
+        shader.inputs["Base Color"].default_value = ink
+        shader.inputs["Roughness"].default_value = 0.36
+        shader.inputs["Metallic"].default_value = 0.64
+        finishes["drum"] = drum
+        cut = finishes["body"].copy()
+        cut.name = side + " cut enamel"
+        cut.diffuse_color = rgb("#bc9b70" if side == "w" else "#79463a")
+        cut.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = cut.diffuse_color
+        finishes["cut"] = cut
+        finishes["body"].node_tree.nodes["Principled BSDF"].inputs["Coat Weight"].default_value = 0.19
     for i, sculpt in enumerate((pawn, knight, bishop, rook, queen, king)):
         for side in ("w", "b"):
             c = Clock(i, side)
             sculpt(c)
-            models.append(c.b.join(side + "_" + KINDS[i]))
-    if blend:
-        for i, kind in enumerate(KINDS):
-            for side in ("w", "b"):
-                obj = bpy.data.objects[side + "_" + kind]
-                obj.location = (
-                    (CENTRES[i] - 590) * S,
-                    0 if side == ("w" if i % 2 == 0 else "b") else 1.65,
-                    0,
-                )
-        ref = bpy.data.objects.new("Original ImageGen — clockwork master", None)
-        bpy.context.collection.objects.link(ref)
+            name = side + "_" + KINDS[i]
+            root = bpy.data.objects.new(name + " workbench", None)
+            bpy.context.collection.objects.link(root)
+            root.empty_display_size = 0.08
+            for index, part in enumerate(c.b.parts):
+                part.parent = root
+                part.name = f"{name} {index:03d} {part.name.split('.')[0]}"
+            root.location = ((CENTRES[i] - 590) * S, 0 if side == ("w" if i % 2 == 0 else "b") else 1.65, 0)
+    photos = bpy.data.collections.new("ImageGen construction photographs")
+    bpy.context.scene.collection.children.link(photos)
+    for i, file in enumerate(sorted((ART / "references").rglob("*.png"))):
+        ref = bpy.data.objects.new(file.parent.name + " " + file.stem, None)
+        photos.objects.link(ref)
         ref.empty_display_type = "IMAGE"
-        ref.data = bpy.data.images.load(str(ART / "references/2026-12-10-revision/01-front.png"))
+        ref.data = bpy.data.images.load(str(file))
         ref.data.pack()
+        ref.data.use_fake_user = True
         ref.empty_display_size = 1180 * S
         ref.rotation_euler.x = math.pi / 2
-        ref.location = (0, 0.46, (BASELINE - 437 / 2) * S)
+        ref.location = (0, 2.7 + 0.05 * i, 1 + 1.8 * i)
         ref.empty_image_depth = "BACK"
         ref.hide_render = True
-        blend.parent.mkdir(exist_ok=True, parents=True)
-        bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
-    for model in models:
-        model.location = (0, 0, 0)
-        bpy.context.view_layer.objects.active = model
-        simplify = model.modifiers.new("Playing scale", "DECIMATE")
-        simplify.ratio = 0.52
-        bpy.ops.object.modifier_apply(modifier=simplify.name)
+    photos.hide_viewport = True
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                view = area.spaces.active.region_3d
+                view.view_rotation = Vector((0, 1, -0.28)).to_track_quat("-Z", "Y")
+                view.view_distance, view.view_location = 6.7, (0, 0.6, 0.54)
+    bpy.ops.object.select_all(action="DESELECT")
+    blend.parent.mkdir(exist_ok=True, parents=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
+
+
+def export(output):
+    models = []
+    budgets = dict(pawn=6800, knight=18000, bishop=5600, rook=8600, queen=12000, king=10200)
+    bpy.context.view_layer.update()
+    for role in KINDS:
+        for side in ("w", "b"):
+            name = side + "_" + role
+            root = bpy.data.objects[name + " workbench"]
+            bench = Bench({})
+            for part in sorted(root.children_recursive, key=lambda p: p.name):
+                if part.type != "MESH":
+                    continue
+                data = part.data.copy()
+                relative = part.matrix_local.copy()
+                ancestor = part.parent
+                while ancestor != root:
+                    relative = ancestor.matrix_local @ relative
+                    ancestor = ancestor.parent
+                data.transform(relative)
+                item = bpy.data.objects.new("Export " + part.name, data)
+                bpy.context.collection.objects.link(item)
+                bench.parts.append(item)
+            model = bench.join(name)
+            triangles = sum(len(p.vertices) - 2 for p in model.data.polygons)
+            if triangles > budgets[role]:
+                simplify = model.modifiers.new("Playing scale", "DECIMATE")
+                simplify.ratio = budgets[role] / triangles
+                bpy.ops.object.modifier_apply(modifier=simplify.name)
+            models.append(model)
     bpy.ops.object.select_all(action="DESELECT")
     for model in models:
         model.select_set(True)
@@ -697,6 +647,14 @@ def build(output, blend):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ART / "pieces.glb")
-    parser.add_argument("--blend", type=Path)
+    parser.add_argument("--blend", type=Path, default=ART / "regulators.blend")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--from-blend", type=Path, help="Export individually edited workshop parts")
+    sources.add_argument("--resculpt", action="store_true", help="Rebuild the editable workshop")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
-    build(args.output.resolve(), args.blend.resolve() if args.blend else None)
+    blend = (args.from_blend or args.blend).resolve()
+    if args.resculpt or (not args.from_blend and not blend.is_file()):
+        build_workshop(blend)
+    else:
+        bpy.ops.wm.open_mainfile(filepath=str(blend))
+    export(args.output.resolve())

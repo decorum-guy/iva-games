@@ -578,8 +578,8 @@ details label {
 .board2d {
   isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
   width: 100%;
   height: 100%;
   position: relative;
@@ -593,7 +593,8 @@ details label {
   border-radius: 0;
   border: 0;
   min-width: 0;
-  aspect-ratio: 1;
+  min-height: 0;
+  box-sizing: border-box;
 }
 .cell.light {
   background: #d7dece;

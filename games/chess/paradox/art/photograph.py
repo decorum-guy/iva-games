@@ -12,7 +12,9 @@ ART=Path(__file__).resolve().parent
 ROLES=('pawn','knight','bishop','rook','queen','king')
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
-parser.add_argument('--portraits',action='store_true')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--portraits',action='store_true')
+mode.add_argument('--catalogue',action='store_true')
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -88,25 +90,43 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
 
-if args.portraits:
-    scene.render.resolution_x=scene.render.resolution_y=704
-    scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
+if args.catalogue:
     for obj in pieces.values(): visible(obj,False)
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(0,.63,.54))
+    tier=bpy.context.object
+    tier.name='Mauve stone display ledge'
+    tier.dimensions=(2.91,.96,1.08)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    tier.data.materials.append(mat)
+    bevel=tier.modifiers.new('Honed edge','BEVEL')
+    bevel.width=.035
+    bevel.segments=4
+    for name,x,y,z in [('w_pawn',-.91,-.50,0),('b_rook',0,-.50,0),('w_bishop',.91,-.50,0),
+                       ('b_knight',-.91,.65,1.08),('w_queen',0,.65,1.08),('b_king',.91,.65,1.08)]:
+        obj=pieces[name]
+        obj.location=(x,y,z)
+        visible(obj,True)
+    scene.render.resolution_x=864
+    scene.render.resolution_y=640
+    photograph('catalogue.webp',3.88,14,1.20)
+elif args.portraits:
+    scene.render.resolution_x=scene.render.resolution_y=704
+    scene.render.image_settings.color_mode='RGBA'
+    # All twelve photographs share a lens and ground line. Slim blades stay
+    # tall and the pawn's width is relative to the bishop on the actual board.
+    pitch=54
+    a=math.radians(pitch)
+    footprints={}
     for name,obj in pieces.items():
-        visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
-        center_x = (max(horizontal) + min(horizontal)) / 2
-        height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        visible(obj,False)
+        vs=bounds(obj)
+        projected=[v.y*math.sin(a)+v.z*math.cos(a) for v in vs]
+        footprints[name]=(min(projected),max(projected),max(abs(v.x) for v in vs))
+    scale=max(max((hi-lo)/.946,2*extent/.95) for lo,hi,extent in footprints.values())
+    for name,obj in pieces.items():
+        visible(obj,True)
+        ground_height=(footprints[name][0]+.469*scale)/math.cos(a)
+        photograph(name.replace('_','-')+'.webp',scale,pitch,ground_height,True)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
@@ -122,3 +142,13 @@ else:
         for obj in selected:obj.rotation_euler.z=math.radians(yaw)
         photograph(label+'.webp',900*unit,pitch,height)
         if args.quick:break
+    if not args.quick:
+        for obj in selected:visible(obj,False)
+        for name,x in [('w_pawn',-.48),('b_knight',.44)]:
+            obj=pieces[name]
+            obj.location.x=x
+            obj.rotation_euler.z=math.pi/2
+            visible(obj,True)
+        scene.render.resolution_x=960
+        scene.render.resolution_y=656
+        photograph('end-pair.webp',2.22,8,.52)

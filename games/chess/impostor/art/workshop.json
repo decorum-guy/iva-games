@@ -1,0 +1,7 @@
+{
+  "reference": "references/2026-12-12-travelling-stage/01-front.png",
+  "previous": "model-studies/before-stage.webp",
+  "floor": "#996f7b",
+  "frontFacing": true,
+  "front": {"centres": [216,563,904,1253,1604,1964], "baseline": 589, "unitsPerPixel": 0.00212, "pitch": 13}
+}

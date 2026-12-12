@@ -218,7 +218,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
       {pending && <div className="match-choice">
         {pending.length > 1 ? <><strong>{t('Выберите превращение','Choose promotion')}</strong><div className="ct-promotion">{pending.map(a => a.kind === 'move' &&
           <button key={a.promotion} aria-label={pieceLabel(sign(turn)*a.promotion!,pref.ru)} onClick={() => submit(a)}>
-            <img src={imageUrl(theme,sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
+            <img src={imageUrl({...theme,flipped},sign(turn)*a.promotion!)} alt=""/></button>)}</div></> :
           draft && draft.kind !== 'move' && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
             : t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)}</p>
             <button className="ct-primary" onClick={() => submit(draft)}>{t('Подтвердить','Confirm')}</button></>}
@@ -257,6 +257,9 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   const privateMark = live && agent >= 0 ? [agent] : []
   const recruitTargets = allowed.flatMap(a => a.kind === 'recruit' ? [a.origin] : [])
   const replaying = replay !== undefined
+  const sewnRow = replaying && map.special.game === 'seam'
+    ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) ?? null : realRow
+  const seamEnds = ends(sewnRow)
   const travel = !replaying && playing && !waiting && last ? [last.move.from, ...(last.path ?? [])] : []
   const cross = travel.findIndex((at, i) => i > 0 && Math.abs(file(at) - file(travel[i - 1])) === 7)
   const motion = playing && !waiting && !replaying && last ? [{ ...last.move, wrap: cross < 0 ? 0 : file(travel[cross]) === 0 ? 1 : -1 }] : undefined
@@ -273,8 +276,14 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     top={player(top)} bottom={player(bottom)}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
     board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
-      <Board id={game} art={art} openRank={replaying && map.special.game === 'seam' ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) : realRow} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
-        tag: capturePrices.has(at) ? '+' + capturePrices.get(at) : !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
+      <Board id={game} art={art} openRank={sewnRow} palette={theme.palette} cells={shown.map((piece,at) => {
+        if (seamEnds.includes(at)) {
+          const left = (file(at) === 0) !== flipped
+          return {piece, tag: pref.three ? undefined : left ? '‹' : '›', tagLabel: t('Открытый край шва','Open seam edge')}
+        }
+        const price = capturePrices.get(at)
+        return price === undefined ? {piece} : {piece, tag: '+' + price, tagStyle: 'price', captureTarget: true}
+      })}
         ru={pref.ru} three={pref.three} lowAngle={pref.lowAngle} flipped={flipped} selected={selected}
         marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...Array.from(possibleSeams.keys()).flatMap(ends), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}
         targets={replaying ? [] : [...recruitTargets,...choices.flatMap(a => a.kind === 'recruit' ? [] : [a.to])]}

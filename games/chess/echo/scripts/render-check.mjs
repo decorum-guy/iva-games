@@ -71,13 +71,32 @@ try {
       shown: node.getBoundingClientRect().width,
       display: devicePixelRatio,
     }))
+    const board = await page.locator('.flat-frame').evaluate((frame) => {
+      const area = (element) => {
+        const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
+        return { left, top, right, bottom, width, height }
+      }
+      const grid = frame.querySelector('.flat-grid')
+      const frameRect = area(frame), gridRect = area(grid)
+      const squares = [...grid.querySelectorAll('[data-square]')].map(area)
+      return {
+        frame: frameRect, grid: gridRect, count: squares.length,
+        squareError: Math.max(...squares.map((r) => Math.abs(r.width - r.height))),
+        overflow: Math.max(...squares.map((r) =>
+          Math.max(gridRect.left - r.left, r.right - gridRect.right, gridRect.top - r.top, r.bottom - gridRect.bottom))),
+      }
+    })
     const knight = await img.boundingBox()
     await page.screenshot({ path: output + id + '-piece-2d.png', clip: knight, scale: 'device' })
-    readings.push({ profile: id, ...data, flat })
+    readings.push({ profile: id, ...data, flat, board })
     if (!baseline) {
       assert.ok(data.antialias && data.samples >= 2, JSON.stringify(data))
       assert.ok(data.density >= Math.min(Math.max(2, dpr * 1.5), 4) - 0.015, JSON.stringify(data))
       assert.ok(flat.source >= flat.shown * dpr, JSON.stringify(flat))
+      assert.equal(board.count, 64)
+      assert.ok(Math.abs(board.frame.width - board.frame.height) < 1, JSON.stringify(board))
+      assert.ok(Math.abs(board.grid.width - board.grid.height) < 1, JSON.stringify(board))
+      assert.ok(board.squareError < 1 && board.overflow < 1, JSON.stringify(board))
     }
     if (!baseline && id === 'ordinary') {
       await page.getByRole('button', { name: '3D', exact: true }).click()

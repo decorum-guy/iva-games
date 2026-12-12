@@ -1,5 +1,5 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { invalidSignedLink } from '@iva-games/chess-guide/invitation'
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { OverdriveRules } from './Rules'
@@ -338,7 +338,6 @@ export function OverdriveApp() {
     return []
   }),[recentEvents])
   const boardProps={inputDisabled:mode==='online'&&!inputAllowed,state,selected,targets,targetKinds,lastSquares,focusSquares:lesson&&!record.lessonAck?lesson.focusSquares:[],onSquare,flipped,motion,reduced}
-  useChessCameraOpening(panel === 'setup')
   function recoverBoard() {
     void import('./Board3D').then(module => module.clearPieceModels(), () => {})
     setSettings(current => ({ ...current, view: '2d' }))
