@@ -25,7 +25,7 @@ export type OpenGameSpec<S extends MatchState, C> = {
   worker: () => Worker
   profiles?: {
     options: readonly { id: string; label: readonly [string, string]; description: readonly [string, string] }[]
-    create: (profile: string) => S
+    create: (profile: string, previous?: S) => S
     current: (state: S) => string
   }
 }
@@ -120,14 +120,14 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
       worker.terminate()
     }
   }, [page, local, spec])
-  function launch(mode: Local<S>['mode'], replace = false, profile = selectedProfile) {
+  function launch(mode: Local<S>['mode'], replace = false, profile = selectedProfile, previous?: S) {
     if (!replace && local && !local.state.end) {
       setOverwrite(mode)
       return
     }
     unlockSound(pref.sound)
     save({
-      state: profile && spec.profiles ? spec.profiles.create(profile) : spec.create(),
+      state: profile && spec.profiles ? spec.profiles.create(profile, previous) : spec.create(),
       mode,
       side: pref.side,
       level: pref.level,
@@ -358,7 +358,7 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
               onClick={() =>
                 page === 'online'
                   ? void room.submit({ kind: 'rematch' })
-                  : launch(local?.mode ?? 'engine', true, spec.profiles?.current(state))
+                  : launch(local?.mode ?? 'engine', true, spec.profiles?.current(state), state)
               }
             >
               {page === 'online' && session?.rematch?.includes(side)

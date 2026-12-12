@@ -1,4 +1,5 @@
 """Fit the owner's envoy to a cell and make two monochrome editions."""
+from math import pi
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -6,9 +7,10 @@ import bpy
 import numpy as np
 
 
-HEIGHT = 1.296
+HEIGHT = 1.45
 BOARD_TRIANGLES = 48_000
 COLOR_SIZE = 2048
+ARMY_ENAMEL = {"w": "d6c6ab", "b": "4b6578"}
 
 
 def points(obj):
@@ -41,10 +43,11 @@ def pack_image(image, directory, name, mode):
     return packed
 
 
-def color_texture(luminance, directory, name, shade, brightness, texture_strength):
-    """Keep texture detail in the lightness of a single color."""
+def color_texture(luminance, directory, name, shade):
+    """Keep the original shading around the army's enamel color."""
+    pigment = np.array([int(shade[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
     pixels = np.ones((COLOR_SIZE * COLOR_SIZE, 4), np.float32)
-    pixels[:, :3] = (brightness + texture_strength * luminance[:, None]) * shade
+    pixels[:, :3] = (1 + .28 * (luminance[:, None] - np.median(luminance))) * pigment
     image = bpy.data.images.new(name, width=COLOR_SIZE, height=COLOR_SIZE, alpha=False)
     image.pixels.foreach_set(pixels.ravel())
     image.update()
@@ -69,6 +72,9 @@ def import_envoy(path):
         lod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=lod.name)
     proportions = fit(obj)
+    obj.rotation_mode = "XYZ"
+    obj.rotation_euler.z = pi
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 
     white = obj.data.materials[0]
     original_images = {node.image for node in white.node_tree.nodes if node.type == "TEX_IMAGE" and node.image}
@@ -96,17 +102,14 @@ def import_envoy(path):
         luminance = source.reshape(-1, 4)[:, :3] @ np.array((.2126, .7152, .0722), np.float32)
         bpy.data.images.remove(base)
 
-        white.name = "Diplomat · warm porcelain"
-        shader.inputs["Metallic"].default_value = .035
-        shader.inputs["Roughness"].default_value = .33
-        color.image = color_texture(luminance, directory, white.name, (1, .973, .919), .785, .185)
+        white.name = "Diplomat · ivory enamel"
+        shader.inputs["Metallic"].default_value = .045
+        shader.inputs["Roughness"].default_value = .48
+        color.image = color_texture(luminance, directory, white.name, ARMY_ENAMEL["w"])
         black = white.copy()
-        black.name = "Diplomat · satin graphite"
-        dark_shader = black.node_tree.nodes[shader.name]
-        dark_shader.inputs["Metallic"].default_value = .10
-        dark_shader.inputs["Roughness"].default_value = .38
+        black.name = "Diplomat · slate blue enamel"
         black.node_tree.nodes[color.name].image = color_texture(
-            luminance, directory, black.name, (.86, .94, 1), .119, .151)
+            luminance, directory, black.name, ARMY_ENAMEL["b"])
     for image in original_images:
         if not image.users:
             bpy.data.images.remove(image)

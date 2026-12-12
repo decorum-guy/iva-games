@@ -1,0 +1,14 @@
+{
+  "frost": {
+    "white": "#A9DCDF",
+    "black": "#426D80",
+    "whiteEdge": "#74A6AB",
+    "blackEdge": "#345565",
+    "roughness": 0.24
+  },
+  "debt": {
+    "metal": "#BE5755",
+    "emissive": "#742837",
+    "strength": 0.25
+  }
+}

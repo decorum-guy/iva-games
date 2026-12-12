@@ -17,12 +17,13 @@ mode=args.add_mutually_exclusive_group()
 mode.add_argument('--portraits',action='store_true')
 mode.add_argument('--catalogue',action='store_true')
 args.add_argument('--quick',action='store_true')
+args.add_argument('--models',type=Path,default=MODELS)
 options=args.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=options.output.resolve();out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 masters={}
 for role in ROLES:
-    bpy.ops.import_scene.gltf(filepath=str(MODELS/(role+'.glb')))
+    bpy.ops.import_scene.gltf(filepath=str(options.models.resolve()/(role+'.glb')))
     masters[role]=next(o for o in bpy.context.selected_objects if o.type=='MESH')
     masters[role].rotation_mode='XYZ'
 
@@ -30,7 +31,19 @@ def glaze(obj,white):
     for mat in obj.data.materials:
         name=mat.name.split('.')[0]
         color=PAINT[name][0] if white else TERRACOTTA.get(name,PAINT[name][0])
-        mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=rgb(color)
+        nodes=mat.node_tree.nodes
+        base=nodes.get('Principled BSDF').inputs['Base Color']
+        if obj.data.color_attributes:
+            mix=nodes.get('Chamber glaze')
+            if not mix:
+                grain=nodes.new('ShaderNodeVertexColor');grain.layer_name=obj.data.color_attributes.active_color.name
+                mix=nodes.new('ShaderNodeMixRGB');mix.name='Chamber glaze';mix.blend_type='MULTIPLY'
+                mix.inputs[0].default_value=1
+                mat.node_tree.links.new(grain.outputs['Color'],mix.inputs[1])
+                mat.node_tree.links.new(mix.outputs['Color'],base)
+            mix.inputs[2].default_value=rgb(color)
+        else:
+            base.default_value=rgb(color)
 
 def aim(obj,p):
     obj.rotation_euler=(Vector(p)-obj.location).to_track_quat('-Z','Y').to_euler()
@@ -88,17 +101,18 @@ elif options.portraits:
         model.hide_render=False;vs=[v.co for v in model.data.vertices]
         # GLTF importer may place the axis conversion on the object.
         vs=[model.matrix_world@v for v in vs]
-        a=math.radians(12);x=[v.x for v in vs];y=[v.z*math.cos(a)+v.y*math.sin(a) for v in vs]
-        span=max(max(x)-min(x),max(y)-min(y))/.86
+        pitch=22;a=math.radians(pitch);x=[v.x for v in vs];y=[v.z*math.cos(a)+v.y*math.sin(a) for v in vs]
+        coverage={'P':.52,'N':.88,'B':.88,'R':.84,'Q':.94,'K':.96}[role]
+        span=max(max(x)-min(x),max(y)-min(y))/coverage
         for color in ('w','b'):
             glaze(model,color=='w')
-            photo(color+'-'+role+'.webp',span,12,((max(x)+min(x))/2,0,(max(y)+min(y))/2/math.cos(a)),True)
+            photo(color+'-'+role+'.webp',span,pitch,((max(x)+min(x))/2,0,(max(y)+min(y))/2/math.cos(a)),True)
         model.hide_render=True
 else:
     sc.render.resolution_x=1770;sc.render.resolution_y=654
     for i,role in enumerate(ROLES):
         o=masters[role];o.location.x=(CENTRES[role]-590)*U
         glaze(o,i%2==0)
-    for name,yaw,pitch in [('front',0,7),('reverse',180,7),('profile',80,8),('board',14,44)]:
+    for name,yaw,pitch in [('front',0,7),('oblique',12,15),('reverse',180,7),('profile',80,8),('board',14,44)]:
         for obj in masters.values(): obj.rotation_euler.z=math.radians(yaw)
         photo(name+'.webp',1180*U,pitch,(0,0,(380-218)*U),False)

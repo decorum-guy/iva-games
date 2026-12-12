@@ -113,7 +113,21 @@ describe('Overdrive 2D committed-motion projection', () => {
     expect(html).toContain('aria-label="d6, White, Rook"')
   })
 
-  it('returns to static SVG rendering after the scene ends, without waiting through the reading pause', () => {
+  it('uses the charged portrait on the piece that entered the form', () => {
+    const motion = fixtureMotion('form')
+    const render = (state: BoardMotion['after']) => renderToStaticMarkup(createElement(Board2D, {
+      state, selected: null, targets: [], focusSquares: [], onSquare() {}, flipped: true, language: 'en',
+    }))
+    const after = render(motion.after)
+    const knight = after.match(/<button[^>]*data-square="e4"[^>]*>[\s\S]*?<\/button>/)?.[0]
+    expect(knight).toContain('w-knight-active.webp')
+    expect(knight).toContain('od-form-counter')
+    const ordinary = render(motion.before)
+    expect(ordinary).toContain('w-knight.webp')
+    expect(ordinary).not.toContain('w-knight-active.webp')
+  })
+
+  it('returns to static portraits after the scene ends, without waiting through the reading pause', () => {
     const base = fixtureMotion('capture')
     const motion = { ...base, startedAt: performance.now() - base.duration - 10 }
     const html = renderToStaticMarkup(createElement(Board2D, { state: motion.after, selected: null,

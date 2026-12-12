@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./core": "./src/core/rules.ts"
+    "./core": "./src/core/rules.ts",
+    "./art/catalogue.webp": "./art/catalogue.webp"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5287 --strictPort",
