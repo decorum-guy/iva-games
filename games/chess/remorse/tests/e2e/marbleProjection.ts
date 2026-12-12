@@ -1,9 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import { cameraPitch, cameraYaw, defaultCameraHeight, type CameraHeight, type CameraSide } from '@iva-games/chess-table/camera-geometry'
+import { cameraPitch, cameraYaw, defaultCameraHeight, defaultCameraSide, type CameraHeight, type CameraSide } from '@iva-games/chess-table/camera-geometry'
 import { frameCamera } from '../../src/scene/cameraFocus'
 
 /** Screen projection of the visible slab inside the oversized cinematic canvas. */
-export function marbleProjection(box: {x:number; y:number; width:number; height:number}, side: CameraSide, flipped = false, height: CameraHeight = defaultCameraHeight) {
+export function marbleProjection(box: {x:number; y:number; width:number; height:number}, side: CameraSide = defaultCameraSide, flipped = false, height: CameraHeight = defaultCameraHeight) {
   const compact = box.width < 515
   const aspect = box.width / box.height
   const rig = {elevation:cameraPitch(height), yaw:cameraYaw(side)+(flipped?Math.PI:0),
