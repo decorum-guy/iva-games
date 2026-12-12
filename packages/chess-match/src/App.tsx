@@ -257,6 +257,9 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   const privateMark = live && agent >= 0 ? [agent] : []
   const recruitTargets = allowed.flatMap(a => a.kind === 'recruit' ? [a.origin] : [])
   const replaying = replay !== undefined
+  const sewnRow = replaying && map.special.game === 'seam'
+    ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) ?? null : realRow
+  const seamEnds = ends(sewnRow)
   const travel = !replaying && playing && !waiting && last ? [last.move.from, ...(last.path ?? [])] : []
   const cross = travel.findIndex((at, i) => i > 0 && Math.abs(file(at) - file(travel[i - 1])) === 7)
   const motion = playing && !waiting && !replaying && last ? [{ ...last.move, wrap: cross < 0 ? 0 : file(travel[cross]) === 0 ? 1 : -1 }] : undefined
@@ -273,9 +276,14 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     top={player(top)} bottom={player(bottom)}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
     board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
-      <Board id={game} art={art} openRank={replaying && map.special.game === 'seam' ? (replay ? map.history[replay-1]?.row : map.history[0]?.previousRow) : realRow} palette={theme.palette} cells={shown.map((piece,at) => ({piece,
-        tagStyle: capturePrices.has(at) ? 'price' : undefined, captureTarget: capturePrices.has(at) || undefined,
-        tag: capturePrices.has(at) ? '+' + capturePrices.get(at) : !replaying && ends(realRow).includes(at) ? (file(at) === 0 ? '‹' : '›') : undefined}))}
+      <Board id={game} art={art} openRank={sewnRow} palette={theme.palette} cells={shown.map((piece,at) => {
+        if (seamEnds.includes(at)) {
+          const left = (file(at) === 0) !== flipped
+          return {piece, tag: pref.three ? undefined : left ? '‹' : '›', tagLabel: t('Открытый край шва','Open seam edge')}
+        }
+        const price = capturePrices.get(at)
+        return price === undefined ? {piece} : {piece, tag: '+' + price, tagStyle: 'price', captureTarget: true}
+      })}
         ru={pref.ru} three={pref.three} lowAngle={pref.lowAngle} flipped={flipped} selected={selected}
         marked={replaying ? [] : ends(realRow)} accent={replaying ? [] : [...Array.from(possibleSeams.keys()).flatMap(ends), ...privateMark, ...(lessonSource === undefined ? [] : [lessonSource])]}
         targets={replaying ? [] : [...recruitTargets,...choices.flatMap(a => a.kind === 'recruit' ? [] : [a.to])]}

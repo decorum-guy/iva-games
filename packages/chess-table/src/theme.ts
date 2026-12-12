@@ -3,11 +3,11 @@ export type Palette = {
   white: string; black: string; whiteTrim: string; blackTrim: string
   signal: string; target: string; targetEdge?: string; danger: string; key: string; fill: string
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
-  sculptedPortraits?: boolean
   inlay?: string
   reflectionIntensity?: number
   shadowIntensity?: number
   shadowMaterials?: Readonly<Record<string, string>>
+  sculptedPortraits?: boolean
   sculptures?: string | {
     url: string
     units: 'squares'

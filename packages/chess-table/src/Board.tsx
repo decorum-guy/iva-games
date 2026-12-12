@@ -166,7 +166,7 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={{
             width: layerMarkerWidth(cell.layerMarker) + '%', aspectRatio: layerMarkerWidth(cell.layerMarker) + ' / 24',
             backgroundImage: 'url("' + layerMarkerUrl(cell.layerMarker) + '")',
-          }} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'}>{cell.tag}</span> : null}
+          }} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'} data-edge={cell.tag === '‹' ? 'left' : cell.tag === '›' ? 'right' : undefined}>{cell.tag}</span> : null}
           {targets?.includes(at) ? <i className={
             (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) ? 'ct-capture'
             : cell.piece || cell.shadowPiece ? 'ct-target ct-layer-pass' : 'ct-target'
