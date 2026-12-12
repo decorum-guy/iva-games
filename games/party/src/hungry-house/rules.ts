@@ -190,7 +190,7 @@ export default setGame<Banquet>({
     )
     d.night = s.round === 1 ? 0 : d.omens[s.round - 2]
     d.heir = (d.heir + 1) % n
-    d.ominous = s.round === 1 ? 0 : Math.min(3, 1 + Math.floor(s.round / 3))
+    d.ominous = s.round === 1 ? 0 : n + 2 + Math.floor(s.round / 6)
     d.team = d.next.length ? [d.next[0], bag[0]] : ['cat', 'wolf']
     d.house = d.next.length ? [d.next[1], bag[1]] : ['wolf', 'wolf']
     // Start with distinct, readable species and a visible pack that can be split.

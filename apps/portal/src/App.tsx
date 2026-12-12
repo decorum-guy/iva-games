@@ -1,3 +1,4 @@
+import {isParty} from '@iva-games/party';
 import { KnockLanding, KnockSettingsFields, roomSettings as knockRoomSettings } from '@iva-games/knock-first/lobby';
 import type { KnockSettings } from '@iva-games/knock-first';
 import { isGameAvailableOnDevice, registration } from "@iva-games/game-registry";
@@ -56,6 +57,7 @@ function DesktopOnly({ onBack, rooms = false }: { onBack: () => void; rooms?: bo
   return <section className="desktop-only-notice"><h1>{t("Играйте на компьютере", "Play on a computer")}</h1><p>{t("Для игры нужны мышь и клавиатура.", "Use a mouse and keyboard to play.")}</p><button className="button primary" onClick={onBack}>{rooms ? t("К комнатам", "Back to rooms") : t("К играм", "Back to games")}</button></section>;
 }
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
+const Party = lazy(() => import('@iva-games/party/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
@@ -138,7 +140,7 @@ export default function App() {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost) {
+    if (district || requested === "shift" || forpost || (requested && isParty(requested) && route.page === "rooms" && !route.roomId && games.some(g => g.gameId === requested && g.status === "available"))) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -1443,6 +1445,15 @@ function RoomDetail({
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (isParty(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
+    const path = "/rooms/" + room.roomId;
+    return <Suspense fallback={<span className="spinner"/>}><Party key={room.matchId} id={room.gameId} lang={lang}
+      connection={{ request, path, match:room.matchId, exit:()=>go("rooms"), rematch:host ? async()=>{
+        const latest=(await request<{room:Room}>(path)).room;
+        if(latest.matchId!==room.matchId || latest.state!=="finished") throw Error("Match changed");
+        await request(path+"/rematch",{expectedRevision:latest.revision}); await refresh();
+      }:undefined }}/></Suspense>;
+  }
   if (room.gameId === "grand-hotel" && room.matchId && ["playing", "finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner" />}><GrandHotel key={room.matchId} roomId={room.roomId} locale={lang} onExit={() => go("rooms")} /></Suspense>;
   }

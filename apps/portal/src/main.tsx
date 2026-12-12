@@ -1,3 +1,5 @@
+import {isParty} from '@iva-games/party';
+import {getSession} from './api';
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/manrope";
@@ -12,7 +14,10 @@ const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const TerritorialPractice = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialPractice })));
 const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ default: module.ShiftHome })));
 
+const Party = lazy(() => import('@iva-games/party/client'));
 function Entry() {
+  const key = window.location.pathname.match(/^\/games\/([a-z-]+)\/?$/)?.[1];
+  if (key && isParty(key)) return <Party id={key} signIn={async()=>{const {user}=await getSession();return Boolean(user?.telegramVerified||user?.emailVerified)}} />;
   const path = window.location.pathname;
   if (path === "/proof" || path === "/proof/") return <Proof />;
   if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;

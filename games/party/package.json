@@ -9,12 +9,14 @@
     "./client": "./src/Client.tsx"
   },
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^5.3.0",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@fontsource/roboto-condensed": "^5.2.0",
     "@iva-games/session-kit": "0.1.0",
-    "three": "^0.187.0",
+    "better-sqlite3": "13.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "better-sqlite3": "13.2.0",
-    "@fontsource-variable/cormorant-garamond": "^5.3.0",
-    "@fontsource/roboto-condensed": "^5.2.0"
+    "three": "^0.187.0"
   }
 }

@@ -114,10 +114,9 @@ export default setGame<Flight>({
     d.loss = []
     d.load = 0
     d.policy = d.order[s.round - 1]
-    d.cap =
-      s.round === 1
-        ? 2 * s.seats.length - 1
-        : Math.max(s.seats.length + 1, 2 * s.seats.length + die(s, 5) - 2)
+    const n=s.seats.length
+    const cargo=[2*n-1, s.round===8?3*n-1:n+1, n+1, 2*n+die(s,2), Math.ceil(n*1.5), 3*n-1, 2*n-1]
+    d.cap = cargo[d.policy]
   },
   options(s, i) {
     const d = s.data,
@@ -151,7 +150,7 @@ export default setGame<Flight>({
         pick(
           w(n + ' т', n + ' t'),
           first
-            ? join([w(fare(d.policy, n)), unit], ' ')
+            ? join([w(String(fare(d.policy, n))), unit], ' ')
             : w(
                 delta(income(d, i, n, true)) + ' за доставку' + tag,
                 delta(income(d, i, n, true)) + ' if delivered' + tag,
@@ -165,7 +164,8 @@ export default setGame<Flight>({
     const d = s.data
     if (l === 'easy') return die(s, 3)
     if (!s.phase) {
-      if (d.policy === 2) return 0
+      if (d.cap<=s.seats.length+1&&die(s,5)) return 0
+      if(d.cap>=s.seats.length*3-1&&die(s,3))return 2
       if (d.policy === 6) return 1
       return die(s, 5) === 0 ? 2 : die(s, 2)
     }
