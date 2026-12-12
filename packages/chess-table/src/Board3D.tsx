@@ -385,17 +385,19 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0 }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0, offsetZ: move.offsetZ }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
       if (transitions.length) {
         const start = performance.now()
+        const crossing = transitions.some(move => move.offsetZ)
         function frame(time: number) {
-          const t = Math.min(1, (time - start) / 230)
-          for (const { object, from, to, wrap } of transitions) {
-            const progress = 1 - (1 - t) ** 3
+          const t = Math.max(0, Math.min(1, (time - start) / (crossing ? 350 : 230)))
+          for (const { object, from, to, wrap, offsetZ } of transitions) {
+            const progress = crossing ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3
             object.position.lerpVectors(from, to, progress)
+            if (offsetZ) object.position.z += offsetZ(progress)
             if (wrap) object.position.x = T.MathUtils.euclideanModulo(object.position.x + 8 * wrap * progress + 4, 8) - 4
             object.position.y += .10 * Math.sin(t * Math.PI)
           }

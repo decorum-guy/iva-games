@@ -17,7 +17,11 @@ export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, pie
   return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
 export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean }
-export type Motion = { from: number; to: number; piece?: number; wrap?: number }
+export type Motion = {
+  from: number; to: number; piece?: number; wrap?: number
+  /** Optional transverse displacement in board units for pieces passing each other on a rank. */
+  offsetZ?: (progress: number) => number
+}
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>

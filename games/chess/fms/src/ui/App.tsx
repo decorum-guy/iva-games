@@ -12,6 +12,7 @@ import { stamp, primeStamp } from './stamp'
 import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
 import type { Progress } from './lesson'
 import { drawFrame, theme } from './theme'
+import { pieceMotion } from './motion'
 import { RuleBook, endText, matchProfiles, pieceName, eventText } from './text'
 
 const spec = {
@@ -277,7 +278,7 @@ export function App() {
         badgeTags drawFrame={drawFrame} links={links} lowAngle={pref.lowAngle}
         selected={selected} targets={[...new Set(choices.map(move => move.to))]} accent={hint}
         marked={last ? [last.move.from, last.move.to] : []} danger={inCheck ? [board.indexOf(sign(turn) * King)] : []}
-        motion={last ? last.transfer === 'swap' ? [last.move,{ from:last.move.to,to:last.move.from }] : [last.move] : []}
+        motion={last ? pieceMotion(last.move, board[last.move.to], last.transfer) : []}
         onPick={pick} onFail={() => match.change('three', false)} />
     </div>}
     panel={<>{page === 'menu' && <p className="fms-eyebrow">{t('Миграционная служба','Migration Office')}</p>}{match.savingError && <p role="alert">{t('Браузер не смог сохранить партию.', 'The browser could not save this game.')}</p>}{panel}</>}
