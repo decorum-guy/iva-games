@@ -211,6 +211,12 @@ function focusMove(button: HTMLButtonElement | null) {
   if (button && !button.disabled) button.focus({ preventScroll: true })
   else active.blur()
 }
+type Cursor = { step: number; tab: number; index: number; bid: boolean }
+function usePanel() {
+  const [cursor, setCursor] = useState<Cursor>()
+  const [more, setMore] = useState(false)
+  return { cursor, setCursor, more, setMore }
+}
 type Props = {
   state: View
   l: Lang
@@ -254,11 +260,22 @@ export default function Board({
         Number(b.kind === 'order') - Number(a.kind === 'order') ||
         (a.kind === 'order' && b.kind === 'order' ? b.net - a.net : 0),
     )
-  const [cursor, setCursor] = useState<{ step: number; tab: number; index: number; bid: boolean }>()
-  const [more, setMore] = useState(false)
+  // Both tables start on step 1. Practising must leave an unfinished
+  // investment (including its bid and the report) exactly as the player left it.
+  const game = usePanel(),
+    lesson = usePanel()
+  const { cursor, setCursor, more, setMore } = tutorial ? lesson : game
+  const { setCursor: clearLessonCursor, setMore: clearLessonReport } = lesson
+  useEffect(() => {
+    if (!tutorial) {
+      clearLessonCursor(undefined)
+      clearLessonReport(false)
+    }
+  }, [tutorial, clearLessonCursor, clearLessonReport])
   const show = (a: Move[], j: number) => a[(j + a.length) % a.length]
   const sealed = all[v.selected]
-  const tab = sealed?.tab ?? (cursor?.step === v.step ? cursor.tab : (base[0]?.tab ?? 0))
+  const selectedTab = cursor?.step === v.step && (!tutorial || base.some((m) => m.tab === cursor.tab))
+  const tab = sealed?.tab ?? (selectedTab ? cursor.tab : (base[0]?.tab ?? 0))
   const options = base.filter((m) => m.tab === tab)
   const current = sealed ?? show(options, cursor?.step === v.step ? cursor.index : 0)
   const bid =
