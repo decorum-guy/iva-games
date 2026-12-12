@@ -19,6 +19,24 @@ export type RaceView = {
   }[];
   events: { id: number; kind: Effect }[];
 };
-export type Connection = { roomId: string; matchId: string; locale: string; rematch?: () => Promise<void> };
+export type Connection = { roomId: string; matchId: string; locale: string };
+export type Garage = {
+  title: string;
+  track: number;
+  capacity: number;
+  host: boolean;
+  me: number;
+  pilots: { name: string; hull: number; ready: boolean; voted: boolean; id: string }[];
+  state: 'lobby' | 'starting' | 'playing' | 'finished' | 'cancelled';
+  invite: string;
+  mode: 'settings' | 'invite' | '';
+  act: (action: 'pilot' | 'vote' | 'invite' | 'revoke' | 'edit' | 'add' | 'settings' | 'kick' | 'leave' | 'cancel', data?: Record<string, unknown>) => void;
+};
+export type Friends = {
+  create: (track: number, hull: number) => void;
+  busy: boolean;
+  failed: boolean;
+  room?: Garage;
+};
 export const order = (a: RaceView['pilots'][number], b: RaceView['pilots'][number]) =>
   (a.finish || Infinity) - (b.finish || Infinity) || b.distance - a.distance || a.seat - b.seat;

@@ -8,7 +8,7 @@ import "./styles.css";
 
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
-const Tidebreak = lazy(() => import('@iva-games/tidebreak/client'));
+const Tidebreak = lazy(() => import('./TidebreakRoom'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 

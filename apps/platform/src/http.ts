@@ -230,7 +230,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         const roomPath = `/rooms/${guestRoom}`;
         const allowed = method === 'GET'
           ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
-          : [`${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+          : [`${roomPath}/tidebreak`, `${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
         if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
       }
       if (method === 'POST' && route.startsWith('/auth/')) {
@@ -370,6 +370,12 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       } else if (route === '/rooms/history/clear') result = mutate([], () => { service.clearRoomHistory(actor); return { ok: true }; });
       else if (route === '/rooms/history/restore') result = mutate([], () => { service.restoreRoomHistory(actor); return { ok: true }; });
       else if (route === '/rooms') result = mutate(['gameId', 'capacity', 'title', 'settings'], () => ({ room: service.createRoom(actor, body) }));
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/tidebreak$/))) {
+        const id = groups[1];
+        const room = mutate(['expectedRevision', 'hull', 'ready', 'matchId'], () => service.tidebreakPilot(actor, id, body));
+        if (room.state === 'starting') await service.reconcile();
+        result = { room: service.getRoom(actor, id) };
+      }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/guest-link(\/revoke)?$/))) {
         const [, id, revoke] = groups;
         result = mutate([], () => {
