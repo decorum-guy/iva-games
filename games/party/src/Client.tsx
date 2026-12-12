@@ -489,7 +489,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
           )}
         </li>
       )}
-      {g.guide.map((a, i) => (
+      {[...g.guide, ...(state?.legacy ? [] : (g.extraGuide ?? []))].map((a, i) => (
         <li key={i}>{state?.legacy && id === 'on-air' && !i ? goal : a[l]}</li>
       ))}
     </ol>

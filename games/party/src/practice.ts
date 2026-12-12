@@ -71,8 +71,8 @@ const lessons: Record<Id, Words[][]> = {
         'You are the client. Pick the least awful clause.',
       ),
       w(
-        'В первый раз придётся рискнуть. Досье появится после сделки.',
-        'Take a chance. Profiles build up as the game goes on.',
+        'Возьмите +2 за тему или попробуйте обмануть всех за +3.',
+        'Take 2 for the theme or try to fool everyone for 3.',
       ),
       w('Угадайте автора. В первый раз досье пустое.', 'Guess the author. There is no history yet.'),
     ],

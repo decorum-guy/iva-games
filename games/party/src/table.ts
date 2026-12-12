@@ -68,6 +68,7 @@ export interface Game<D> {
     bot: (s: Table<D>, i: number, n: number) => boolean
   }
   guide: Words[]
+  extraGuide?: Words[]
   tagline: Words
   action: Words
   unit: Words
