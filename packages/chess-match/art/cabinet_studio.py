@@ -28,7 +28,7 @@ originals = {obj.name: obj for obj in bpy.context.scene.objects}
 assert set(originals) == {*RANKS, 'cabinet'}
 kits = {}
 for side in ('white', 'black'):
-    for surface in ('body', 'metal', 'accent', 'inset'):
+    for surface in palette[side]:
         mat = bpy.data.materials.new(side + ' ' + surface)
         finish_material(mat, surface, palette[side], palette)
         kits[side, surface] = mat
@@ -118,7 +118,7 @@ if args.portraits:
         for side in ('white','black'):
             dye(obj,side)
             for flipped in (False,True):
-                reverse=(side=='black') != flipped
+                reverse=((side=='black') != flipped) and (not config.get('frontFacing') or rank=='knight')
                 obj.rotation_euler.z=math.pi if reverse else 0
                 suffix='-reverse' if flipped else ''
                 shot(side[0]+'-'+rank+suffix+'.webp',704,704,scale,pitch,

@@ -42,6 +42,9 @@ def prepare_source(game, art, recipe, cabinet, workshop):
     spec = json.loads((art / 'workshop.json').read_text())
     palette = json.loads((HERE / 'palettes' / (game + '.json')).read_text())
     start_materials()
+    for surface in palette['white']:
+        if surface not in roles:
+            roles[surface] = bpy.data.materials.new(surface)
     dyed = {}
     for surface, original in roles.items():
         finish_material(original, surface, palette['white'], palette)
@@ -110,8 +113,7 @@ def prepare_source(game, art, recipe, cabinet, workshop):
 
 def export_source(workshop, output):
     bpy.ops.wm.open_mainfile(filepath=str(workshop))
-    for surface in ('body', 'metal', 'accent', 'inset'):
-        roles[surface] = bpy.data.materials[surface]
+    roles['body'] = bpy.data.materials['body']
     result = []
     for rank in (*RANKS, 'cabinet'):
         root = bpy.data.objects['master ' + rank]
@@ -126,7 +128,7 @@ def export_source(workshop, output):
             data = bpy.data.meshes.new_from_object(evaluated, depsgraph=graph)
             for i, material in enumerate(data.materials):
                 # Cabinet paint is an editable object override in the workshop.
-                data.materials[i] = roles[material.name.removeprefix('cabinet ')]
+                data.materials[i] = bpy.data.materials[material.name.removeprefix('cabinet ')]
             data.transform(obj.matrix_world)
             part = bpy.data.objects.new(obj.name + ' casting', data)
             bpy.context.scene.collection.objects.link(part)

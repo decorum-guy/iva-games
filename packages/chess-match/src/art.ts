@@ -1,5 +1,6 @@
 import assayMaterials from '../art/palettes/market.json'
 import loomMaterials from '../art/palettes/seam.json'
+import theatreMaterials from '../art/palettes/impostor.json'
 import type { BoardArt } from '@iva-games/chess-table/theme'
 import type { Game } from './types'
 
@@ -22,9 +23,7 @@ type Stock = Omit<BoardArt,'url'|'drawFrame'>
 const editions: Record<Game,Stock> = {
   market: { name:'assay-house', ...assayMaterials },
   seam: { name:'travelling-loom', ...loomMaterials },
-  impostor: { name:'two-faced-theatre', white:{body:'#f6dbca',metal:'#c99b54',accent:'#9e4b54',inset:'#432e39'},
-    black:{body:'#42334a',metal:'#deba84',accent:'#946379',inset:'#201b2a'},
-    cabinet:{body:'#ffdea7',metal:'#b78a5a',accent:'#753c50',inset:'#332633'},roughness:{body:.32,metal:.35,accent:.78,inset:.46},metalness:.53, frontFacing:true },
+  impostor: { name:'two-faced-theatre', ...theatreMaterials, frontFacing:true },
 }
 
 type Frame = BoardArt['drawFrame']
