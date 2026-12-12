@@ -1,5 +1,6 @@
 import {isParty} from '@iva-games/party';
 import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
+import tidebreakCover from "@iva-games/tidebreak/cover.webp";
 import proofCover from "@iva-games/proof/cover.webp";
 import districtHarbor from "./assets/district-harbor.svg";
 import grandHotelArt from "./assets/grand-hotel.svg";
@@ -272,6 +273,7 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === "a-bell-for-two") return <div className="game-art" aria-hidden="true" style={{ background: "#14232a", padding: 0 }}>
     <img src={bellCover} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
   </div>;
+  if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "proof") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={proofCover} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (isParty(kind)) return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={'/party/'+kind+'-1.webp'} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "grand-hotel") return <div className="game-art" style={{background:"#0b232b",padding:0}} aria-hidden="true"><img src={grandHotelArt} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
