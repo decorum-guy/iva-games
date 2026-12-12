@@ -20,9 +20,11 @@ export function credential() {
     .replaceAll('/', '_')
     .replaceAll('=', '')
 }
-export async function room(path: string, token: string, body?: unknown): Promise<Snapshot> {
+export const roomTimeoutMs = 6500
+export async function room(path: string, token: string, body?: unknown, signal?: AbortSignal): Promise<Snapshot> {
   const response = await fetch('/api/echo/rooms' + path, {
     method: body === undefined ? 'GET' : 'POST',
+    signal: signal ?? AbortSignal.timeout(roomTimeoutMs),
     headers: {
       Authorization: 'Bearer ' + token,
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
