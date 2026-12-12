@@ -97,22 +97,23 @@ elif args.portraits:
     scene.render.resolution_x=scene.render.resolution_y=640
     scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
     for obj in pieces.values(): visible(obj,False)
+    pitch=60
+    a=math.radians(pitch)
+    silhouettes={}
+    for name,obj in pieces.items():
+        vertices=bounds(obj)
+        ys=[v.y*math.sin(a)+v.z*math.cos(a) for v in vertices]
+        silhouettes[name]=(min(ys),max(ys),max(abs(v.x) for v in vertices))
+    # A single lens retains the real widths of the bases. Every foot sits
+    # immediately above the connection mark, including the much shorter buoy.
+    scale=max(max((hi-lo)/.915,2*extent/.95) for lo,hi,extent in silhouettes.values())
     for name,obj in pieces.items():
         visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
-        center_x = (max(horizontal) + min(horizontal)) / 2
-        height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        bottom=silhouettes[name][0]
+        height=(bottom+.435*scale)/math.cos(a)
+        photograph(name.replace('_','-')+'.webp',scale,pitch,height,True)
         visible(obj,False)
+
 else:
     for name,obj in pieces.items():visible(obj,False)
     xy=tuple((x-1086)*.00209 for x in (192,533,896,1251,1611,1965))
@@ -123,7 +124,7 @@ else:
         visible(obj,True);selected.append(obj)
     scene.render.resolution_x=996 if args.quick else 1680
     scene.render.resolution_y=scene.render.resolution_x//3
-    for label,yaw,pitch,height in (('front',0,3,.65),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
+    for label,yaw,pitch,height in (('front',0,3,.65),('oblique',12,25,.59),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
         for obj in selected:obj.rotation_euler.z=math.radians(yaw)
         photograph(label+'.webp',2172*.00209,pitch,height)
         if args.quick:break
