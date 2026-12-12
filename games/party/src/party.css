@@ -122,6 +122,10 @@
 }
 .pf-page {
   position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -507,6 +511,31 @@
 }
 .pf-sync {
   color: #a7e4c4;
+}
+.pf .pf-ribbon b {
+  display: none;
+}
+@media (min-width: 930px) and (min-height: 491px) {
+  .pf .pf-ribbon b {
+    display: block;
+    color: var(--lit);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    font-weight: 850;
+  }
+}
+@media (min-width: 701px) and (min-height: 491px) {
+  .pf[data-mode='playing'] .pf-logotype {
+    visibility: hidden;
+  }
+  .pf .pf-ribbon {
+    position: absolute;
+    top: max(20px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
 }
 .pf .pf-wait {
   color: var(--lit);

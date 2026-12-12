@@ -103,17 +103,20 @@ function useRemote(connection?: Link) {
   useEffect(() => {
     if (!path || !request || state?.end) return
     let gone = false,
-      token = 0
+      token = 0,
+      generation = 0
     async function poll() {
       if (gone || !request) return
+      const current = ++generation
       if (!active.current && !document.hidden)
         try {
           const { view } = await request<{ view: View }>(path + '/match')
-          if (!gone) accept(view)
+          if (!gone && current === generation) accept(view)
         } catch {
-          if (!gone) setIssue(true)
+          if (!gone && current === generation && !active.current) setIssue(true)
         }
-      if (!gone) token = window.setTimeout(poll, document.hidden ? 3000 : state?.waiting ? 880 : 1600)
+      if (!gone && current === generation)
+        token = window.setTimeout(poll, document.hidden ? 3000 : state?.waiting ? 880 : 1600)
     }
     const wake = () => {
       clearTimeout(token)
@@ -121,10 +124,14 @@ function useRemote(connection?: Link) {
     }
     void poll()
     document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    window.addEventListener('pageshow', wake)
     return () => {
       gone = true
       window.clearTimeout(token)
       document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+      window.removeEventListener('pageshow', wake)
     }
   }, [path, request, state?.waiting, state?.end])
   async function send(choice: number) {
@@ -139,10 +146,22 @@ function useRemote(connection?: Link) {
     try {
       const { view } = await request<{ view: View }>(path + '/actions', body)
       accept(view)
-    } catch {
+    } catch (e) {
       setIssue(true)
       try {
-        accept((await request<{ view: View }>(path + '/match')).view)
+        const latest = (await request<{ view: View }>(path + '/match')).view
+        if (
+          latest.step === state.step &&
+          !latest.waiting &&
+          !latest.end &&
+          choice >= 0 &&
+          e instanceof Error &&
+          'code' in e &&
+          (e.code === 'NETWORK' || e.code === 'INVALID_RESPONSE')
+        ) {
+          // Keep the action ID. A lost acknowledgement must never score a second vote.
+          accept((await request<{ view: View }>(path + '/actions', body)).view)
+        } else accept(latest)
       } catch {
         /* polling will retry */
       }
@@ -161,7 +180,11 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   const t = (r: string, e: string) => (l ? e : r)
   const [saved, setSaved] = useState(() => (connection ? undefined : resume(id)))
   const [local, setLocal] = useState<Table>()
-  const state = connection ? network.state : local ? view(local, 0) : undefined
+  const state = connection
+    ? network.state
+    : local
+      ? view({ ...local, seats: local.seats.map((seat, i) => ({ ...seat, name: names[i][l] })) }, 0)
+      : undefined
   const [count, setCount] = useState<number>(Math.min(4, meta.max)),
     [level, setLevel] = useState<Level>('normal')
   const [pop, setPop] = useState<Overlay>(),
@@ -306,6 +329,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
     }
     if (local) {
       const next = structuredClone(local)
+      next.seats = state.seats
       if (choose(next, 0, local.step, n, Date.now())) keep(next)
     }
   }
@@ -410,7 +434,13 @@ export default function Party({ id, lang, signIn, connection }: Props) {
         <b>{name}</b>
         <small>
           {state.labels?.[i]?.[l] ||
-            (bot ? t('Бот', 'Bot') : i === state.mine ? t('Вы', 'You') : t('Игрок', 'Player'))}
+            (bot
+              ? t('Бот', 'Bot')
+              : i === state.mine
+                ? connection
+                  ? t('Вы', 'You')
+                  : t('Игрок', 'Player')
+                : t('Игрок', 'Player'))}
         </small>
       </span>
       <strong>{state.scores[i]}</strong>
@@ -466,6 +496,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
           <div className="pf-cast">
             <ul>{heads}</ul>
             <div className="pf-ribbon">
+              <b>{meta.name[l]}</b>
               <span>
                 {state.round} / {state.total}
               </span>
@@ -557,7 +588,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
                   (sec > 0 ? (
                     <span>
                       {' '}
-                      · {sec} {t('с до автозамены', 's to stand-in')}
+                      · {sec} {t('с до вызова бота', 's until you can call a bot')}
                     </span>
                   ) : (
                     <button className="pf-link" onClick={() => submit(-1)}>

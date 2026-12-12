@@ -222,7 +222,11 @@ const office: Build = (s, master) => {
   point(s, '#ff7538', 0.65, 4.717, -2.14, 16, 6)
   point(s, '#ffbf6a', 1.18, 3.123, 2.37, 4.1, 5)
   shade(desk, 1.891, 0.165, 0.466, 1.89, 1.47)
-  bake(wax); bake(frame)
+  wax.removeFromParent()
+  bake(wax)
+  bake(frame)
+  archive.add(wax)
+  const contact = wax.getWorldPosition(new T.Vector3())
   const dust = motes(s, [11, 6, 9], 206, '#ffb355', 0.069)
   dust.position.y = 3
   const fine = group(s, 0, 0, 0)
@@ -261,12 +265,17 @@ const office: Build = (s, master) => {
     tick(t, a, v) {
       clerk(t, a, !!v?.result?.positive)
       dust.rotation.y = t * 0.025
-      const lift = sealed ? Math.sin(pi * clamp(a * 0.774)) : 0,
-        move = sealed ? clamp(Math.sin(pi * clamp(a * 0.772)) * 1.78) : 0
-      const impact = sealed ? Math.max(0, 1 - Math.abs(a - 0.63) * 7) : 0
-      stamp.position.set(2.24 - move * 1.929, 1.614 + lift * 1.388 - impact * 1.23, 1.84 + move * 1.01)
-      stamp.rotation.z = -Math.sin(move * pi) * 0.318
-      wax.visible = !v || (sealed && a > 0.597)
+      const move = sealed ? smooth((a - 0.1) / 0.39) - smooth((a - 0.83) / 0.43) : 0
+      const lift = sealed
+        ? smooth(a / 0.28) - smooth((a - 0.44) / 0.16) + smooth((a - 0.71) / 0.21) - smooth((a - 1.05) / 0.39)
+        : 0
+      stamp.position.set(
+        2.24 + (contact.x - 2.24) * move,
+        1.614 + (contact.y + 0.071 - 1.614) * move + lift * 0.81,
+        1.84 + (contact.z - 1.84) * move,
+      )
+      stamp.rotation.z = -Math.sin(move * pi) * 0.19
+      wax.visible = !v || (sealed && a >= 0.6)
       if (sealed) wax.scale.setScalar(Math.max(0.01, snap((a - 0.59) * 2.65)))
       else wax.scale.setScalar(1)
 
@@ -274,4 +283,5 @@ const office: Build = (s, master) => {
     },
   }
 }
+const smooth = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v))
 export default office

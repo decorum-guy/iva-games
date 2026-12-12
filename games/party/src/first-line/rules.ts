@@ -32,8 +32,8 @@ function routes(s: Table<Quay>, i: number) {
     pick(
       join([drinks[k], w('→ ' + s.seats[j].name)], ' '),
       w(
-        'Вам +' + d.offer[j] + ' · мест ' + capacity(d, j),
-        'You +' + d.offer[j] + ' · ' + capacity(d, j) + ' seats',
+        (d.offer[j] ? 'До ' + d.offer[j] + ' мон.' : 'Без комиссии') + ' · мест ' + capacity(d, j),
+        (d.offer[j] ? 'Up to +' + d.offer[j] : 'No fee') + ' · ' + capacity(d, j) + ' seats',
       ),
       ['kvass', 'coffee', 'lemon'][k],
     ),
@@ -134,9 +134,9 @@ export default setGame<Quay>({
             'Pay neighbours for each group they send your way. Or expand your café.',
           )
         : w(
-            'За вами ' +
+            'В вашей группе ' +
               d.demand[i] +
-              ' гостей. Они уже платят вам, теперь заплатят соседу. Выберите напиток.',
+              ' чел. Они уже заплатили вам. Выберите напиток для визита к соседу.',
             'Your ' + d.demand[i] + ' guests already pay you. Pick a drink to decide who else gets paid.',
           ),
       stat: w('Мест ' + c, 'Seats ' + c),
@@ -201,7 +201,8 @@ export default setGame<Quay>({
     }
     d.profit = d.demand.map((v, i) => v + d.comm[i] + d.incoming[i] * rate - paid[i])
     s.scores = s.scores.map((n, i) => n + d.profit[i])
-    const j = best(d.profit),
+    const net = d.profit.map((p, i) => p - (d.offer[i] ? 0 : 2))
+    const j = best(net),
       lost = sum(d.demand) - sum(d.served)
     return {
       positive: !lost,
@@ -209,8 +210,8 @@ export default setGame<Quay>({
         ? w('Аншлаг у моря', 'Standing room only')
         : w('Все столики накрыты', 'Tables for everyone'),
       help: w(
-        'Больше всех в кассе за день у ' + s.seats[j].name + '. Без мест — ' + lost + '.',
-        'Highest takings today · ' + s.seats[j].name + '. Guests turned away · ' + lost + '.',
+        'Касса дня — ' + s.seats[j].name + ' (' + delta(net[j]) + '). Без мест — ' + lost + '.',
+        'Top profit · ' + s.seats[j].name + ' (' + delta(net[j]) + '). Guests turned away · ' + lost + '.',
       ),
       notes: owners(s).map((i) => {
         const route = s.seats[i].name + ' → ' + s.seats[d.route[i]].name
@@ -222,14 +223,15 @@ export default setGame<Quay>({
           d.incoming[i] * rate +
           ' − ' +
           paid[i] +
+          (d.offer[i] ? '' : ' − 2') +
           ' = ' +
-          d.profit[i]
+          net[i]
         return w(
-          route + ' · свои, бонус, гости, выплаты · ' + formula,
-          route + ' · base, fee, visitors, paid · ' + formula,
+          route + ' · свои, бонус, гости, выплаты' + (d.offer[i] ? '' : ', стройка') + ' · ' + formula,
+          route + ' · base, fee, visitors, paid' + (d.offer[i] ? '' : ', terrace') + ' · ' + formula,
         )
       }),
-      labels: d.profit.map((p, i) => w(delta(p - (d.offer[i] ? 0 : 2)))),
+      labels: net.map((p) => w(delta(p))),
     }
   },
   end: (s) => rank(s, unit),
@@ -239,7 +241,7 @@ export default setGame<Quay>({
       marks: d.rooms,
       routes: d.route,
       variant: d.weather,
-      props: d.incoming.map(String),
+      props: d.profit.map((p, i) => delta(p - (d.offer[i] ? 0 : 2))),
       cast: d.demand.map(String),
     }
   },

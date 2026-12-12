@@ -33,19 +33,33 @@ const bell = (
   osc.start(t)
   osc.stop(t + duration + 0.01)
 }
-function hit(c: BaseAudioContext, out: AudioNode, duration: number, pitch: number, delay: number) {
+function hit(
+  c: BaseAudioContext,
+  out: AudioNode,
+  duration: number,
+  pitch: number,
+  delay: number,
+  level = 0.11,
+  attack = 0.002,
+  sweep = 1,
+) {
   const buffer = c.createBuffer(1, Math.floor(c.sampleRate * duration), c.sampleRate),
     data = buffer.getChannelData(0)
   let seed = 39483
   for (let i = 0; i < data.length; i++) {
     seed = (seed * 16807) % 2147483647
-    data[i] = (seed / 1073741824 - 1) * Math.pow(1 - i / data.length, 4) * 0.26
+    data[i] =
+      (seed / 1073741824 - 1) *
+      Math.min(1, i / (c.sampleRate * attack)) *
+      Math.pow(1 - i / data.length, 2.4) *
+      level
   }
   const sh = c.createBufferSource(),
     f = c.createBiquadFilter()
   sh.buffer = buffer
   f.type = 'bandpass'
-  f.frequency.value = pitch
+  f.frequency.setValueAtTime(pitch, c.currentTime + delay)
+  f.frequency.exponentialRampToValueAtTime(pitch * sweep, c.currentTime + delay + duration)
   f.Q.value = 1.1
   sh.connect(f)
   f.connect(out)
@@ -54,40 +68,72 @@ function hit(c: BaseAudioContext, out: AudioNode, duration: number, pitch: numbe
 export function playCue(c: BaseAudioContext, out: AudioNode, id: Id, kind: Cue) {
   const root = themes[id][0]
   if (kind === 'click' || kind === 'deal') {
-    hit(c, out, id === 'fine-print' ? 0.26 : 0.09, id === 'on-air' ? 4400 : 1900, 0)
-    bell(c, out, root + 24, 0, 0.065, 0.11, 'sine', 0.87)
-    if (kind === 'deal') bell(c, out, root + 31, 0.055, 0.05, 0.27)
+    if (kind === 'click') {
+      hit(c, out, 0.07, 1950, 0, 0.076)
+      bell(c, out, root + 16, 0, 0.047, 0.13, 'sine', 0.66)
+      return
+    }
+    if (id === 'hungry-house') {
+      hit(c, out, 0.35, 2100, 0, 0.105, 0.034, 0.42)
+      bell(c, out, 81, 0.08, 0.048, 0.8)
+      bell(c, out, 88, 0.081, 0.013, 0.51)
+    } else if (id === 'carry-on') {
+      for (const t of [0, 0.075]) {
+        hit(c, out, 0.09, 1740, t)
+        bell(c, out, 70, t, 0.07, 0.17, 'triangle', 0.38)
+      }
+    } else if (id === 'first-line') {
+      for (const [j, n] of [68, 74, 79].entries()) bell(c, out, n, 0.067 * j, 0.067, 0.25, 'sine', 1.18)
+    } else if (id === 'fine-print') {
+      hit(c, out, 0.4, 3400, 0, 0.129, 0.054, 0.21)
+      hit(c, out, 0.25, 1600, 0.1, 0.115, 0.014, 2.1)
+    } else {
+      bell(c, out, 67, 0, 0.043, 0.185, 'triangle')
+      bell(c, out, 79, 0.116, 0.048, 0.31, 'triangle')
+    }
     return
   }
   const lost = kind === 'lose',
     end = kind === 'finish',
     act = id === 'on-air' || id === 'carry-on'
-  const notes = lost ? [7, 3, 0, -12] : end ? [0, 7, 12, 16, 19, 24] : [0, 7, 12]
+  const notes = lost
+    ? [12, 7, 3, 0]
+    : end
+      ? [0, 7, 12, 16, 19, 24]
+      : {
+          'first-line': [12, 16, 19, 21],
+          'on-air': [12, 12, 19, 24],
+          'fine-print': [12, 11, 7, 0],
+          'hungry-house': [7, 15, 19, 24],
+          'carry-on': [12, 19, 24],
+        }[id]
   notes.forEach((v, i) => {
-    const t = i * (act ? 0.083 : 0.138)
+    const t = i * (act ? 0.111 : 0.153)
     bell(c, out, root + v, t, 0.09, 0.65, act ? 'triangle' : 'sine')
     bell(c, out, root + v + 12, t + 0.009, 0.032, 0.87)
     bell(c, out, root + v + 19, t, 0.016, 0.28)
   })
   if (id === 'hungry-house') {
-    hit(c, out, 0.58, 310, 0.08)
+    hit(c, out, 0.58, 310, 0.08, 0.16)
     bell(c, out, 47, 0.09, 0.11, 0.44, 'triangle', 0.38)
   }
   if (id === 'first-line') {
-    hit(c, out, 0.95, 2500, 0.04)
-    bell(c, out, 90, 0.33, 0.045, 0.53, 'sine', 1.125)
+    hit(c, out, 1.32, 1900, 0.04, 0.09, 0.23, 0.33)
+    for (const t of [0.6, 0.77]) bell(c, out, 90, t, 0.017, 0.39, 'sine', 1.125)
   }
   if (id === 'carry-on') {
-    hit(c, out, 0.62, 1150, 0.1)
-    bell(c, out, lost ? 77 : 71, 0.25, 0.055, 0.56, 'sine', lost ? 0.42 : 1)
+    hit(c, out, 1.37, 420, 0.27, 0.24, 0.23, 5.3)
+    bell(c, out, lost ? 77 : 71, 0.29, 0.055, 1.02, 'sine', lost ? 0.32 : 1.49)
   }
   if (id === 'on-air') {
-    hit(c, out, 0.12, 4800, 0.04)
-    hit(c, out, 0.09, 3300, 0.16)
+    hit(c, out, 0.12, 4800, 0.04, 0.063)
+    hit(c, out, 0.09, 3300, 0.16, 0.077)
+    bell(c, out, 42, 0.333, 0.12, 0.43, 'sine', 0.59)
   }
   if (id === 'fine-print') {
-    hit(c, out, 0.23, 420, 0.14)
-    bell(c, out, 43, 0.13, 0.14, 0.18, 'triangle', 0.42)
+    hit(c, out, 0.31, 880, 0.596, 0.24)
+    bell(c, out, 53, 0.596, 0.21, 0.36, 'triangle', 0.42)
+    bell(c, out, 68, 0.601, 0.09, 0.19, 'triangle', 0.38)
   }
 }
 export class Player {

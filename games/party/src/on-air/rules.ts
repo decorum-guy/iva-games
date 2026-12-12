@@ -201,7 +201,15 @@ export default setGame<Show>({
     const clue =
       d.facts[x] < 0
         ? informs
-          ? join([w('Скажите всем · в кадре', 'Tell everyone · put on camera'), cards[actual(s)][0]], ' ')
+          ? join(
+              [
+                i === tip
+                  ? w('Скажите всем · в кадре', 'Tell everyone · put on camera')
+                  : w('Задание режиссёра · в кадре', 'Director requests'),
+                cards[actual(s)][0],
+              ],
+              ' ',
+            )
           : teaser
         : join([anchors[x], cards[actual(s)][0]], ' — ')
     const extra =

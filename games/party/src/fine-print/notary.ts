@@ -28,6 +28,8 @@ export function barrister(scene: T.Scene) {
   }
   ball(body, gold, 0, 0.449, 1.043, 0.103)
   for (let i = 0; i < 3; i++) ball(body, gold, 0, 0.127 - i * 0.23, 0.854, 0.047)
+  // Keep the head, eyelids and tail out of the torso's static mesh.
+  bake(body)
   const tail = group(body)
   curve(
     tail,
@@ -105,7 +107,6 @@ export function barrister(scene: T.Scene) {
   )
   for (const i of [-1, 1]) cone(face, ivory, i * 0.342, -0.408, 0.868, 0.008, 0.201, 0.068, 8)
   for (let k = 0; k < 4; k++) cone(face, black, (k - 1.5) * 0.064, -0.775, 0.449, 0.008, 0.352, 0.071, 7)
-  bake(body)
   bake(face)
   bake(tail)
   return (t: number, a: number, success: boolean) => {

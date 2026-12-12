@@ -105,7 +105,7 @@ function anchor(p: T.Group, hero: string) {
     ball(eye, white, 0, 0, 0.02, 0.262, 0.33, 0.173)
     ball(eye, black, -0.023 * i, -0.028, 0.138, 0.166, 0.231, 0.119)
     ball(eye, lit('#fffffe'), -0.064, 0.056, 0.244, 0.041)
-    if (!duck && !crab) ring(eye, gold, 0, 0, 0.183, 0.345, 0.034)
+    if (!duck && !crab) ring(head, gold, eye.position.x, eye.position.y, eye.position.z + 0.183, 0.345, 0.034)
     if (!crab)
       ball(head, animal ? '#4b231e' : '#614a49', i * 0.504, 0.869, 0.621, 0.326, 0.071, 0.074).rotation.z =
         -i * 0.157
@@ -129,7 +129,10 @@ function anchor(p: T.Group, hero: string) {
       0.032,
     )
   if (!duck && !crab) rod(head, gold, [-0.12, 0.497, 0.912], [0.12, 0.497, 0.912], 0.031)
+  // Glasses stay rigid while the presenters blink.
+  for (const eye of eyes) eye.removeFromParent()
   bake(head)
+  head.add(...eyes)
   bake(body)
   return { head, eyes }
 }

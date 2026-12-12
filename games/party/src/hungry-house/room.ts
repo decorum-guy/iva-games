@@ -391,7 +391,7 @@ const dining: Build = (s, master) => {
     focus: [0, 3.02, -0.48],
     eye: [0, 5.45, 17],
     span: 7.54,
-    width: 9.66,
+    width: 11.86,
     drift: 0.38,
     update(v) {
       const house = v?.world.cast ?? ['wolf', 'wolf', 'alpha'],

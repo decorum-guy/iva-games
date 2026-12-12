@@ -11,6 +11,7 @@ import {
   clamp,
   ease,
   shade,
+  print,
   type Build,
   type V,
   type SetDesign,
@@ -270,11 +271,12 @@ const beach: Build = (scene) => {
   })
   const booths = group(scene),
     people = group(scene),
-    walkers: { model: T.Mesh; from: V; to: V; delay: number }[] = []
+    walkers: { model: T.Mesh; path: T.Vector3[]; delay: number }[] = [],
+    takings: T.Group[] = []
   let last = '',
     seats = 0
   const spot = (i: number, n: number): V => {
-    if (i === 4 && n === 5) return [4.4, 0.48, 1.96]
+    if (i === 4 && n === 5) return [4.65, 0.48, 1.88]
     return [((i % 3) - 1) * 4.65, 0.48, i < 3 ? -2.6 : 1.88]
   }
   const stage: SetDesign = {
@@ -287,6 +289,11 @@ const beach: Build = (scene) => {
       const n = v?.seats.length ?? 5,
         levels = v?.world.marks ?? [1, 2, 0, 1, 1],
         key = n + '|' + levels.join()
+      // Above the roofs of the second row, everyone must see the rear promenade.
+      const wide = v && n > 3
+      stage.eye = wide ? [0.85, 23.4, 9.1] : [2.1, 13.3, 17]
+      stage.focus = wide ? [0, 1.24, 0.63] : [0, 1.52, -0.65]
+      stage.span = wide ? 15.8 : 12.35
       if (key !== last) {
         clean(booths)
         last = key
@@ -306,15 +313,37 @@ const beach: Build = (scene) => {
       }
       clean(people)
       walkers.length = 0
+      takings.length = 0
       for (let i = 0; i < n; i++) {
         const a = spot(i, n),
           b = spot(v?.world.routes?.[i] ?? i, n)
+        if (v?.result && v.world.props?.[i]) {
+          const sign = group(people, a[0], 2.03, a[2] + 1.97)
+          box(sign, '#453323', 0, 0, 0, 1.8, 0.78, 0.18)
+          box(sign, '#ffb316', -0.55, 0, 0.16, 0.34, 0.4, 0.13)
+          box(sign, '#fff196', -0.59, 0.04, 0.23, 0.13, 0.22, 0.03)
+          print(sign, v.world.props[i], 0.23, 0, 0.12, 1.07, 0.66, '#fff5c5')
+          sign.rotation.x = -0.47
+          takings.push(sign)
+        }
         for (let j = 0; j < Number(v?.world.cast?.[i] ?? 5); j++) {
           const model = tourist(people, i, j),
             offset = ((j % 4) - 1.5) * 0.49
-          const from: V = [a[0] + offset, 0.48, a[2] + 2.26 + Math.floor(j / 4) * 0.43]
-          const to: V = [b[0] + (i - (n - 1) / 2) * 0.49, 0.48, b[2] + 2.09 + j * 0.22]
-          walkers.push({ model, from, to, delay: 0.095 * j + 0.022 * i })
+          // Use the two promenades and the alleys between stalls, in either direction.
+          const sx = a[0] + offset,
+            dx = b[0] + (i - (n - 1) / 2) * 0.46 + ((j % 2) - 0.5) * 0.2
+          const lane = (p: V) => p[2] + 2.53 + 0.06 * (i - (n - 1) / 2)
+          const start = new T.Vector3(sx, 0.5, a[2] + 2.26 + Math.floor(j / 4) * 0.43)
+          const path = [start, new T.Vector3(sx, 0.5, lane(a))]
+          if (a[2] !== b[2]) {
+            const alley = (a[0] + b[0] < 0 || (a[0] + b[0] === 0 && i % 2) ? -1 : 1) * 2.325
+            path.push(new T.Vector3(alley, 0.5, lane(a)), new T.Vector3(alley, 0.5, lane(b)))
+          }
+          path.push(
+            new T.Vector3(dx, 0.5, lane(b)),
+            new T.Vector3(dx, 0.5, b[2] + 2.04 + Math.floor(j / 2) * 0.29),
+          )
+          walkers.push({ model, path, delay: 0.092 * j + 0.022 * i })
         }
       }
       sun.intensity = v?.world.variant === 2 ? 1.1 : 1.97
@@ -338,15 +367,20 @@ const beach: Build = (scene) => {
         glitter.setMatrixAt(i, mat.compose(pos, quat, size))
       })
       glitter.instanceMatrix.needsUpdate = true
-      walkers.forEach(({ model, from, to, delay }, i) => {
-        const f = v?.result ? clamp((a - delay) / 2.3) : 0
-        const x = from[0] + (to[0] - from[0]) * ease(f * 2.7 - 1)
-        const z =
-          f < 0.34
-            ? from[2] + (0.46 - from[2]) * ease(f * 3)
-            : f < 0.69
-              ? 0.46
-              : 0.46 + (to[2] - 0.46) * ease((f - 0.69) / 0.31)
+      takings.forEach((g, i) => g.scale.setScalar(Math.max(0.001, ease((a - 1.6 - i * 0.065) * 2.5))))
+      walkers.forEach(({ model, path, delay }, i) => {
+        const f = v?.result ? clamp((a - delay) / 2.1) : 0
+        const portion =
+          f <= 0.1
+            ? f * 10
+            : f >= 0.88
+              ? path.length - 2 + (f - 0.88) / 0.12
+              : 1 + ((f - 0.1) * (path.length - 3)) / 0.78
+        const edge = Math.min(path.length - 2, Math.floor(portion))
+        const from = path[edge],
+          to = path[edge + 1]
+        pos.lerpVectors(from, to, portion - edge)
+        const { x, z } = pos
         const moving = f > 0 && f < 1
         model.position.set(
           x + Math.sin(i + t) * 0.04,
@@ -354,9 +388,7 @@ const beach: Build = (scene) => {
           z,
         )
         model.rotation.z = Math.sin(t * 11 + i) * (moving ? 0.16 : 0.024)
-        model.rotation.y = moving
-          ? Math.atan2(to[0] - from[0], to[2] - from[2])
-          : Math.sin(i + t * 0.42) * 0.5
+        model.rotation.y = moving ? Math.atan2(to.x - from.x, to.z - from.z) : Math.sin(i + t * 0.42) * 0.5
         if (!v && seats) model.position.x += Math.sin(t + 0.72 * i) * 0.16
       })
     },

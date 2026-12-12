@@ -12,6 +12,7 @@ export function Theatre(props: Key) {
   const el = useRef<HTMLCanvasElement>(null),
     present = useRef(props)
   const [fallback, setFallback] = useState(false),
+    [loading, setLoading] = useState(true),
     [epoch, setEpoch] = useState(0)
   present.current = props
   useEffect(() => {
@@ -64,10 +65,9 @@ export function Theatre(props: Key) {
           map.dispose()
           renderer.dispose()
         }
-        const stage = construct(scene, master),
-          eye = new T.Vector3(...stage.eye),
-          centre = new T.Vector3(...stage.focus)
-        const dir = eye.clone().sub(centre).normalize()
+        const stage = construct(scene, master)
+        const centre = new T.Vector3(),
+          dir = new T.Vector3()
         let frame = -1,
           language = -1,
           last = 0,
@@ -96,16 +96,21 @@ export function Theatre(props: Key) {
             renderer.setSize(w, h, false)
             camera.aspect = w / h
             camera.updateProjectionMatrix()
-            dist =
-              Math.max(stage.span, stage.width / camera.aspect) / (2 * Math.tan((camera.fov * Math.PI) / 360))
-          } else if (!changed && stamp - last < (media.matches ? 230 : 1000 / 45) - 1) return
+          } else if (!changed && stamp - last < (media.matches ? 230 : 1000 / 60) - 1) return
           if (changed) {
             stage.update(v, l)
             frame = v?.step ?? 0
             language = l
             age = 0
             renderer.shadowMap.needsUpdate = true
+            centre.set(...stage.focus)
+            dir
+              .set(...stage.eye)
+              .sub(centre)
+              .normalize()
           }
+          dist =
+            Math.max(stage.span, stage.width / camera.aspect) / (2 * Math.tan((camera.fov * Math.PI) / 360))
           const dt = Math.min(0.09, (stamp - last) / 1000)
           last = stamp
           time += dt
@@ -121,7 +126,10 @@ export function Theatre(props: Key) {
           camera.setViewOffset(w, h, 0, v ? -h * (w > 700 ? 0.085 : 0.047) : 0, w, h)
           camera.lookAt(centre)
           renderer.render(scene, camera)
-          if (!node.dataset.ready) node.dataset.ready = 'true'
+          if (!node.dataset.ready) {
+            node.dataset.ready = 'true'
+            setLoading(false)
+          }
         }
         draw(performance.now())
       })
@@ -142,7 +150,9 @@ export function Theatre(props: Key) {
   return (
     <>
       <canvas aria-hidden="true" ref={el} style={{ opacity: fallback ? 0 : 1 }} />
-      {fallback && <img src={'/party/' + id + '-1.webp'} style={{ position: 'absolute', inset: 0 }} alt="" />}
+      {(loading || fallback) && (
+        <img src={'/party/' + id + '-1.webp'} style={{ position: 'absolute', inset: 0 }} alt="" />
+      )}
     </>
   )
 }
