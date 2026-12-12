@@ -241,8 +241,15 @@ try {
     if (Date.now() > deadline || child.exitCode !== null) throw Error('Built platform did not start')
     await delay(175)
   }
-  await signUp(host)
-  for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(games)) await run(id)
+  // Each test leaves its rematch in play. A host may have five active rooms.
+  const cases = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(games)
+  for (const [index, id] of cases.entries()) {
+    if (index % 5 === 0) {
+      if (index) await host.clearCookies()
+      await signUp(host)
+    }
+    await run(id)
+  }
   assert.deepEqual(failures, [])
 } finally {
   try {

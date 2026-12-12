@@ -852,3 +852,43 @@
     margin: 0;
   }
 }
+
+@media (max-height: 490px) and (orientation: landscape) {
+  .pf-nightline[data-practice] .pf-training {
+    display: flex;
+    width: 94%;
+    align-items: center;
+    margin: 1px auto 0;
+    justify-content: center;
+    line-height: 1.15;
+    gap: 4px;
+    padding-block: 2px;
+  }
+  .pf-nightline[data-practice] .pf-training button {
+    min-height: 22px;
+  }
+  .pf-nightline[data-practice] .pf-play.nl-shell {
+    min-height: 248px;
+  }
+  .pf-nightline[data-practice] .nl-picker {
+    min-height: 50px;
+  }
+}
+.pf .nl-bottom b {
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf .nl-signal,
+.pf .nl-receipt,
+.pf .nl-report {
+  overflow-wrap: anywhere;
+}
+@media (min-height: 501px) and (max-width: 760px) {
+  .pf .nl-signal h2 {
+    flex-shrink: 0;
+    max-width: 43%;
+    overflow-wrap: break-word;
+  }
+}

@@ -147,6 +147,14 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
   const charter = d.choices[0]?.kind === 'charter',
     all = d.choices,
     base = all.filter((m) => !m.premium)
+  // Keep the index sent to the server independent of the order on screen.
+  if (d.stage === 1) base.sort((a, b) => b.net - a.net)
+  if (build)
+    base.sort(
+      (a, b) =>
+        Number(b.kind === 'order') - Number(a.kind === 'order') ||
+        (a.kind === 'order' && b.kind === 'order' ? b.net - a.net : 0),
+    )
   const [cursor, setCursor] = useState<{ step: number; tab: number; index: number; bid: boolean }>()
   const [more, setMore] = useState(false)
   const show = (a: Move[], j: number) => a[(j + a.length) % a.length]
@@ -182,6 +190,17 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
       setMore((a) => !a)
       return
     }
+    if (
+      v.end &&
+      !more &&
+      again &&
+      e.code === 'Enter' &&
+      !e.repeat &&
+      !(e.target instanceof Element && e.target.closest('button'))
+    ) {
+      e.preventDefault()
+      again()
+    }
     if (more || v.end || v.waiting) return
     const num = Number(e.code.match(/^(?:Digit|Numpad)([1-4])$/)?.[1]) - 1
     if (!result && num >= 0 && num < choices.length) pick(num)
@@ -209,6 +228,22 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
   const hot = orders[d.today.order]
   const preview = chosen?.path ?? []
   const pending = v.waiting || blocked
+  const tip =
+    chosen?.kind === 'order'
+      ? t('Сдайте ящики сейчас или копите на больший заказ.', 'Sell the set now or save for a larger order.')
+      : chosen?.kind === 'lay' && bid
+        ? t(
+            'Эта ветка доступна и сопернику. Ставка даёт приоритет.',
+            'A rival can build here too. A bid buys priority.',
+          )
+        : tab === 1
+          ? t('Выберите улучшение или вокзал на карте.', 'Choose an upgrade or a station on the map.')
+          : v.round === 2
+            ? t(
+                'Соберите два разных ящика для первого заказа.',
+                'Collect two different crates to fill an order.',
+              )
+            : t('← → варианты · Enter подтвердить', '← → options · Enter to confirm')
   const help = result
     ? (v.end?.help[l] ?? v.help[l])
     : d.stage === 3
@@ -233,7 +268,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                     'Стрелками выберите путь от флага. Потом отправьте поезд.',
                     'Choose a track with ← →. Then send a train.',
                   )
-                : t('← → варианты · Enter подтвердить', '← → options · Enter to confirm')
+                : tip
   return (
     <main className="pf-play nl-shell" data-stage={d.stage}>
       <section className="nl-chart">
@@ -241,7 +276,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           <strong>
             {seasons[d.season][l]} · {v.round}/24
           </strong>
-          <span>{t('Побеждает самый богатый', 'Goal · highest net worth')}</span>
+          <span>{t('Цель · обойти всех по капиталу', 'Goal · highest net worth')}</span>
           <button onClick={() => setMore(!more)} aria-expanded={more}>
             {more ? t('К карте', 'Map') : t('Сводка', 'Report')} <kbd>I</kbd>
           </button>
@@ -266,7 +301,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                 {t('Кубок сезона', 'Season cup')} · {cup} · 16
               </h3>
               <p>
-                {t('До подсчёта ночей', 'Nights left')} · {left}
+                {t('Ночей до кубка', 'Nights left')} · {left}
               </p>
               {v.seats.map(({ name }, j) => (
                 <p key={j}>
@@ -481,7 +516,8 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
               {t('Кубок', 'Cup')} · {cup}
             </span>
             <b>
-              {measure(d, i, d.season)} / {Math.max(...v.seats.map((_, j) => measure(d, j, d.season)))}
+              {measure(d, i, d.season)} · {t('лидер', 'lead')}{' '}
+              {Math.max(...v.seats.map((_, j) => measure(d, j, d.season)))}
             </b>
           </div>
           <div>

@@ -132,11 +132,13 @@ export function investments(s: State, i: number) {
       path: [],
       key,
     }))
+  const rivals = d.companies.flatMap((_, j) => (i === j ? [] : [reach(d, j)]))
   for (const [key, { a, b, cost }] of edges.entries()) {
     if (d.owner[key] !== -1 || (!group.has(a) && !group.has(b))) continue
     const [u, v] = group.has(a) ? [a, b] : [b, a]
     const price = Math.max(1, cost - (d.today.event === 1 ? 2 : 0) - (c.charter === 0 ? 2 : 0))
-    for (const premium of [false, true]) {
+    const disputed = rivals.some((area) => area.has(u) || area.has(v))
+    for (const premium of disputed ? [false, true] : [false]) {
       const net = -price - (premium ? 3 : 0)
       if (c.cash + net < 0) continue
       const asset = (own(d.owner, i).length % 3 === 2 ? 6 : 2) + Number(c.charter === 0)
@@ -151,7 +153,7 @@ export function investments(s: State, i: number) {
         detail: join([
           goods[d.product[v]],
           w('актив +' + asset, 'assets +' + asset),
-          premium ? w('ставка +3', 'bid +3') : w('обычная ставка', 'base bid'),
+          ...(disputed ? [premium ? w('ставка +3', 'bid +3') : w('возможен спор', 'contested')] : []),
         ]),
       })
     }
@@ -636,9 +638,7 @@ export default setGame<Rail>({
         const dest = m.path[1],
           outside = !reach(d, i).has(dest)
         const needed = c.stock[d.product[dest]] === 0
-        const contested =
-          m.premium &&
-          d.companies.some((_, j) => i !== j && (reach(d, j).has(dest) || reach(d, j).has(m.path[0])))
+        const contested = m.premium
         return (
           net +
           (contested && season === 1 ? 3 : 0) +
