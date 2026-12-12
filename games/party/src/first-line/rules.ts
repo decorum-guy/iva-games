@@ -73,7 +73,7 @@ export default setGame<Quay>({
       'Pick a drink to send the entire group to one listed destination.',
     ),
     w(
-      'У соседа каждый обслуженный турист оставляет монету. Очереди занимают места по очереди. Комиссия за группу ограничена её выручкой.',
+      'У соседа каждый обслуженный турист оставляет монету. За столики сажают по одному человеку из каждой группы. Комиссия за группу ограничена её выручкой.',
       'Served visitors pay another coin. Arriving groups take turns filling seats. The fee cannot exceed that group’s spend.',
     ),
   ],
@@ -134,13 +134,13 @@ export default setGame<Quay>({
             'Pay neighbours for each group they send your way. Or expand your café.',
           )
         : w(
-            'В вашей группе ' +
+            'Гостей в группе — ' +
               d.demand[i] +
-              ' чел. Они уже заплатили вам. Выберите напиток для визита к соседу.',
+              '. Они уже заплатили вам. Напиток определит, к кому пойдут дальше.',
             'Your ' + d.demand[i] + ' guests already pay you. Pick a drink to decide who else gets paid.',
           ),
       stat: w('Мест ' + c, 'Seats ' + c),
-      labels: owners(s).map((j) => w(capacity(d, j) + ' мест', capacity(d, j) + ' seats')),
+      labels: owners(s).map((j) => w('Мест ' + capacity(d, j), capacity(d, j) + ' seats')),
       options: first
         ? [
             pick(

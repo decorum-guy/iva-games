@@ -94,6 +94,19 @@ export const sum = (ns: number[]) => ns.reduce((x, y) => x + y, 0)
 export const count = (ns: number[], n: number) => ns.filter((x) => x === n).length
 export const delta = (i: number) => (i > 0 ? '+' + i : String(i))
 export const best = (values: number[]) => values.indexOf(Math.max(...values))
+export function earnings(value: number, unit: Words): Words {
+  const n = Math.abs(value)
+  const variants = unit[0] === 'монет' ? ['монета', 'монеты'] : ['душа', 'души']
+  const ru =
+    n % 100 >= 11 && n % 100 <= 14
+      ? unit[0]
+      : n % 10 === 1
+        ? variants[0]
+        : n % 10 >= 2 && n % 10 <= 4
+          ? variants[1]
+          : unit[0]
+  return w(value + ' ' + ru, value + ' ' + (n === 1 ? unit[1].slice(0, -1) : unit[1]))
+}
 export const rank = (s: Table, unit: Words): End | undefined => {
   if (s.round < s.total) return
   const v = Math.max(...s.scores)
@@ -105,7 +118,7 @@ export const rank = (s: Table, unit: Words): End | undefined => {
       winners.length === 1 ? 'Победа · ' + team : 'Ничья · ' + team,
       winners.length === 1 ? team + ' wins' : 'Draw · ' + team,
     ),
-    help: w('Лучший результат — ' + v + ' ' + unit[0], 'Top score — ' + v + ' ' + unit[1]),
+    help: join([w('Лучший результат', 'Top score'), earnings(v, unit)], ' — '),
   }
 }
 export const setGame = <D>(game: Game<D>) => game as unknown as Game<unknown>

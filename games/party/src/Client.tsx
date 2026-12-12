@@ -502,7 +502,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
               </span>
               {state.stat && <span>{state.stat[l]}</span>}
               {connection && (
-                <span className="pf-sync">
+                <span className={network.issue ? 'pf-sync offline' : 'pf-sync'}>
                   {network.issue ? t('Связь…', 'Offline…') : t('В сети', 'Online')}
                 </span>
               )}

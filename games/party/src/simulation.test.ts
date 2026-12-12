@@ -1,10 +1,26 @@
 import { it, expect } from 'vitest'
 import { ids, series } from './meta'
 import { rules, create, view, choose } from './engine'
-import { die } from './table'
+import { die, earnings, w } from './table'
 import { clear } from './carry-on/rules'
 import { strength } from './hungry-house/rules'
 import { split } from './first-line/rules'
+it('shows whole-price units in both languages', () => {
+  const amounts = [1, 3, 6, 11, 14, 21, 32, 115]
+  const coins = w('монет', 'coins')
+  expect(amounts.map((n) => earnings(n, coins)[0])).toEqual([
+    '1 монета',
+    '3 монеты',
+    '6 монет',
+    '11 монет',
+    '14 монет',
+    '21 монета',
+    '32 монеты',
+    '115 монет',
+  ])
+  expect(earnings(1, coins)[1]).toBe('1 coin')
+  expect(earnings(22, w('душ', 'souls'))).toEqual(['22 души', '22 souls'])
+})
 it('reconstructs the wagers and scoring in the lessons', () => {
   expect(clear([3, 1, 2, 1], 7)).toEqual([3, 1, 2, 1])
   expect(clear([3, 1, 2, 2], 7)).toEqual([0, 1, 2, 2])

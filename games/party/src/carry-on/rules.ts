@@ -1,4 +1,4 @@
-import { w, pick, sum, join, die, rank, shuffle, delta, best, setGame, type Table } from '../table'
+import { w, pick, sum, join, die, rank, shuffle, delta, best, setGame, earnings, type Table } from '../table'
 type Flight = {
   promise: number[]
   kg: number[]
@@ -158,7 +158,7 @@ export default setGame<Flight>({
         pick(
           w(n + ' т', n + ' t'),
           first
-            ? join([w(String(fare(d.policy, n))), unit], ' ')
+            ? earnings(fare(d.policy, n), unit)
             : w(
                 delta(income(d, i, n, true)) + ' за доставку' + tag,
                 delta(income(d, i, n, true)) + ' if delivered' + tag,
