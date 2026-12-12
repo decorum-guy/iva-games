@@ -804,8 +804,8 @@
         "en": "Blind Fairway"
       },
       "description": {
-        "ru": "Читайте замысел друга в свете маяка. Отправьте призрачное судно в канал или сожгите карту, чтобы повернуть луч. Проведите три судна через туман.",
-        "en": "Read your friend’s plans by the lighthouse. Send a ghost ship down a canal or burn its card to turn the beam. Guide three ships through the fog."
+        "ru": "Карточная дуэль на четырёх линиях. Оставить морского духа защищать маяк или пожертвовать им ради сильной атаки? Выиграйте две схватки.",
+        "en": "A card duel across four lanes. Keep a sea spirit to guard your lighthouse or sacrifice it for a stronger attack? Win two fights to claim victory."
       },
       "minPlayers": 2,
       "maxPlayers": 2,
