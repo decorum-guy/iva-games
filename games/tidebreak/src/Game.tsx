@@ -1,0 +1,454 @@
+import { useEffect, useRef, useState } from 'react';
+import { driver, swatches } from './driver';
+import { LENGTH, clamp } from './race';
+import '@fontsource/roboto-condensed/latin-900-italic.css';
+import '@fontsource/roboto-condensed/cyrillic-900-italic.css';
+import '@fontsource/roboto-condensed/latin-700.css';
+import '@fontsource/roboto-condensed/cyrillic-700.css';
+import './style.css';
+
+const paths = {
+  sound: 'M3 9h4l5-4v14l-5-4H3z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',
+  quiet: 'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5l-5 5',
+  pause: 'M7 5v14h2V5z M15 5v14h2V5z',
+  cam: 'M3 7h4l2-3h6l2 3h4v12H3z M15.5 13a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0',
+  back: 'M20 12H4 M11 5l-7 7 7 7',
+  expand: 'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6',
+  next: 'M5 5l7 7-7 7 M13 5l7 7-7 7',
+  spin: 'M6 17c-3-1-4-3-4-5 0-3 5-5 10-5s10 2 10 5-5 5-10 5H8m3-3-3 3 3 3',
+  flag: 'M5 21V4 M5 5q3-3 7 0t7 0v9q-3 3-7 0t-7 0',
+  bolt: 'M13 2l-9 12h7l-1 8 10-13h-8z',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+};
+function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.93"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+function stamp(seconds: number) {
+  const ms = Math.floor(seconds * 1000),
+    pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    pad(Math.floor(ms / 60000)) + ':' + pad(Math.floor(ms / 1000) % 60) + '.' + String(ms % 1000).padStart(3, '0')
+  );
+}
+function Chevron() {
+  return (
+    <i className="tb-mark" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </i>
+  );
+}
+export default function Game() {
+  const c = useRef<HTMLCanvasElement>(null);
+  const [d] = useState(driver);
+  const [s, set] = useState(d.snapshot);
+  const en = s.lang === 'en',
+    l = (ru: string, eng: string) => (en ? eng : ru);
+  useEffect(() => d.listen(c.current!, () => set(d.snapshot())), [d]);
+  useEffect(() => {
+    const lang = document.documentElement.lang,
+      title = document.title;
+    document.title = 'TIDEBREAK • Iva Games';
+    document.documentElement.lang = s.lang;
+    return () => {
+      document.title = title;
+      document.documentElement.lang = lang;
+    };
+  }, [s.lang]);
+  const active = s.panel === 'race' || s.panel === 'start';
+  const paused = s.panel === 'paused',
+    help = s.panel === 'help',
+    result = s.panel === 'result',
+    menu = s.panel === 'menu';
+  const talk = s.sound ? l('Выключить звук', 'Mute') : l('Включить звук', 'Sound on');
+  const full = l('На весь экран', 'Full screen');
+  const names = [
+    l('Алый', 'Scarlet'),
+    l('Лазурный', 'Azure'),
+    l('Лимонный', 'Lemon'),
+    l('Фиолетовый', 'Violet'),
+    l('Жемчужный', 'Pearl'),
+  ];
+  const msg: Record<string, string> = {
+    go: l('Старт', 'Go'),
+    lift: l('Взлёт', 'Airborne'),
+    buoy: l('Заряд', 'Charged'),
+    debris: s.boost ? l('Прорыв', 'Breakthrough') : l('Барьер', 'Barrier'),
+    wall: l('Удар', 'Impact'),
+    rival: l('Контакт', 'Contact'),
+  };
+  const begin = (
+    <button className="tb-go tb-main" onClick={d.start}>
+      {result
+        ? l('Ещё заезд', 'Race again')
+        : paused || s.hasSave
+          ? l('Заново', 'Restart')
+          : l('Начать заезд', 'Start race')}
+      <Icon name="next" />
+    </button>
+  );
+  const labelCamera = l('Сменить камеру', 'Switch camera');
+  const hold = (dir: 'left' | 'right' | 'boost') => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    d.hold(dir, e.pointerId);
+  };
+  const stage =
+    s.distance < LENGTH / 3
+      ? l('Порт', 'Harbour')
+      : s.distance < (LENGTH * 2) / 3
+        ? l('Подземный канал', 'Underpass')
+        : l('Бухта', 'Bay');
+  const load = s.panel === 'loading';
+  return (
+    <main className={'tb ' + (active ? 'tb-active' : '') + (result ? ' tb-end' : '')} lang={s.lang}>
+      <canvas
+        ref={c}
+        aria-label={l('Гонка на катерах по затопленному городу', 'Powerboat race through the flooded city')}
+      />
+      <div className="tb-shade" />
+      {load && (
+        <div className="tb-loading">
+          <Chevron />
+          <b>TIDEBREAK</b>
+          <div />
+        </div>
+      )}
+      {s.panel === 'error' && (
+        <div className="tb-sheet">
+          <h2>WebGL 2</h2>
+          <p>
+            {l(
+              'Не удалось запустить 3D. Включите аппаратное ускорение и перезагрузите игру.',
+              'The 3D renderer could not start. Enable hardware acceleration and reload the game.',
+            )}
+          </p>
+          <button className="tb-main" onClick={() => location.reload()}>
+            {l('Перезагрузить', 'Reload')}
+          </button>
+        </div>
+      )}
+      {!load && !active && location.protocol !== 'file:' && (
+        <a href="/games" className="tb-home">
+          <Icon name="back" /> Iva Games
+        </a>
+      )}
+      {!load && s.panel !== 'error' && (
+        <div className="tb-tools">
+          {!active && (
+            <button aria-label={l('Switch to English', 'Переключить на русский')} onClick={d.locale}>
+              {en ? 'RU' : 'EN'}
+            </button>
+          )}
+          <button title={talk} aria-label={talk} onClick={d.toggle}>
+            <Icon name={s.sound ? 'sound' : 'quiet'} />
+          </button>
+          {!active && document.fullscreenEnabled && (
+            <button
+              title={full}
+              aria-label={full}
+              onClick={() =>
+                void (
+                  document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen()
+                ).catch(() => {})
+              }
+            >
+              <Icon name="expand" />
+            </button>
+          )}
+          {active && (
+            <>
+              <button title={labelCamera + ' · C'} aria-label={labelCamera} onClick={d.changeView}>
+                <Icon name="cam" />
+              </button>
+              <button title={l('Пауза', 'Pause') + ' · Esc'} aria-label={l('Пауза', 'Pause')} onClick={d.pause}>
+                <Icon name="pause" />
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {menu && (
+        <>
+          <section className="tb-poster">
+            <div className="tb-label">
+              <Chevron />
+              {l('Нео-Токио', 'Neo Tokyo')}
+              <span /> {l('Спринт', 'Sprint')}
+            </div>
+            <h1>
+              TIDE<span>BREAK</span>
+            </h1>
+            <div className="tb-meta">
+              {l('3,27 км', '3.27 km')}
+              <i /> {l('6 пилотов', '6 pilots')}
+              <i /> {l('5 трамплинов', '5 jumps')}
+            </div>
+            <div className="tb-cta">
+              {s.hasSave ? (
+                <button className="tb-main" onClick={d.restore}>
+                  {l('Продолжить', 'Continue')} <Icon name="next" />
+                </button>
+              ) : (
+                begin
+              )}
+              <button className="tb-minor" onClick={d.help}>
+                {l('Как играть', 'How to play')}
+              </button>
+            </div>
+            {s.hasSave && (
+              <button className="tb-link" onClick={d.start}>
+                {l('Начать заново', 'New race')}
+              </button>
+            )}
+            {s.best > 0 && !s.hasSave && (
+              <div className="tb-best">
+                <Icon name="flag" />
+                {l('Рекорд', 'Best')} <b>{stamp(s.best)}</b>
+              </div>
+            )}
+          </section>
+          <div className="tb-shortcuts">
+            <span>
+              <kbd>←</kbd>
+              <kbd>→</kbd> {l('Руль', 'Steer')}
+            </span>
+            <span>
+              <kbd>{l('Пробел', 'Space')}</kbd> {l('Турбо', 'Boost')}
+            </span>
+            <span>
+              <kbd>C</kbd> {l('Камера', 'Camera')}
+            </span>
+          </div>
+          <div className="tb-choose">
+            <div className="tb-model">
+              <Icon name="spin" /> HYDRA <em>07</em>
+            </div>
+            <div className="tb-colors">
+              {swatches.map((color, i) => (
+                <button
+                  key={color}
+                  title={names[i]}
+                  aria-label={names[i]}
+                  aria-pressed={i === s.color}
+                  onClick={() => d.paint(i)}
+                >
+                  <i style={{ backgroundColor: color }} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+      {active && (
+        <>
+          <div className="tb-standing">
+            <div>
+              <strong>{s.rank}</strong>
+              <b> / 6</b>
+            </div>
+            <div className="tb-watch">
+              <small>{stage}</small>
+              <time>{stamp(s.time)}</time>
+            </div>
+          </div>
+          <div className="tb-track">
+            <div>
+              <span style={{ width: clamp((s.distance / LENGTH) * 100, 0, 100) + '%' }} />
+              {s.positions.map((distance, i) => (
+                <i key={i} style={{ left: clamp((distance / LENGTH) * 100, 0, 100) + '%' }} />
+              ))}
+            </div>
+            <Icon name="flag" />
+          </div>
+          {s.panel === 'start' ? (
+            <div className="tb-count" key={s.count}>
+              {s.count}
+            </div>
+          ) : (
+            s.notice && (
+              <div
+                className={
+                  'tb-pop ' +
+                  (s.notice === 'wall' || s.notice === 'rival' || (s.notice === 'debris' && !s.boost)
+                    ? 'tb-danger'
+                    : '')
+                }
+                key={s.notice}
+              >
+                {msg[s.notice]}
+                {s.combo > 1 && (s.notice === 'buoy' || s.notice === 'lift') && ' ×' + s.combo}
+              </div>
+            )
+          )}
+          <div className="tb-steer">
+            <button
+              className={s.force < 0 ? 'tb-pressed' : ''}
+              aria-label={l('Влево', 'Left')}
+              onPointerDown={hold('left')}
+            >
+              <Icon name="left" />
+            </button>
+            <button
+              className={s.force > 0 ? 'tb-pressed' : ''}
+              aria-label={l('Вправо', 'Right')}
+              onPointerDown={hold('right')}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          <div className={'tb-dash ' + (s.boost ? 'tb-fast' : '')}>
+            <div className="tb-speed">
+              <strong>{s.speed}</strong> {l('км/ч', 'km/h')}
+            </div>
+            <div
+              className="tb-fuel"
+              role="meter"
+              aria-label={l('Заряд', 'Charge')}
+              aria-valuenow={Math.round(100 * s.fuel)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i style={{ width: s.fuel * 100 + '%' }} />
+            </div>
+            <div className="tb-dashlabel">
+              <span>{l('Турбо', 'Boost')}</span>
+              <span>{Math.round(s.fuel * 100)}%</span>
+            </div>
+          </div>
+          <button
+            aria-label={l('Турбо', 'Boost')}
+            className={'tb-throttle ' + (s.boost ? 'tb-pressed' : '')}
+            onPointerDown={hold('boost')}
+          >
+            <Icon name="bolt" />
+          </button>
+        </>
+      )}
+      {result && (
+        <section className="tb-results">
+          <div className="tb-label">
+            <Chevron />
+            {l('Финиш', 'Finish')}
+          </div>
+          <h2>{s.rank === 1 ? l('Победа', 'Victory') : en ? 'P' + s.rank : s.rank + ' место'}</h2>
+          <div className="tb-final-time">{stamp(s.time)}</div>
+          <div className="tb-final-record">
+            {s.newBest ? l('Новый рекорд', 'Personal best') : l('Рекорд', 'Best') + ' ' + stamp(s.best)}
+          </div>
+          <div className="tb-stats">
+            <span>
+              {l('Заряды', 'Gates')}
+              <b>{s.gates} / 10</b>
+            </span>
+            <span>
+              {l('Прыжки', 'Jumps')}
+              <b>{s.jumps} / 5</b>
+            </span>
+            <span>
+              {l('Серия', 'Combo')}
+              <b>×{s.highest}</b>
+            </span>
+          </div>
+          <div className="tb-cta">
+            {begin}
+            <button className="tb-minor" onClick={d.menu}>
+              {l('В меню', 'Menu')}
+            </button>
+          </div>
+        </section>
+      )}
+      {(help || paused) && (
+        <section className="tb-sheet">
+          <h2>{help ? l('Как играть', 'How to play') : l('Пауза', 'Paused')}</h2>
+          {help ? (
+            <p>
+              {l(
+                'Обгони пять катеров. Газ и повороты канала — на автомате. Выбери траекторию.',
+                'Beat five rivals. Your boat follows the canal and accelerates automatically. You pick the line.',
+              )}
+            </p>
+          ) : (
+            <div className="tb-pause-time">
+              {s.rank} / 6 · {stamp(s.time)}
+            </div>
+          )}
+          <div className="tb-tips">
+            <div>
+              <b>← →</b>
+              <span>
+                {l('Рули стрелками, A и D или веди пальцем.', 'Steer with arrows, A and D or drag a finger.')}
+              </span>
+            </div>
+            <div>
+              <b>
+                <Icon name="bolt" />
+              </b>
+              <span>
+                {l(
+                  'Держи пробел или молнию. На турбо барьеры разлетаются без потери скорости.',
+                  'Hold space or the bolt to boost and smash barriers without slowing down.',
+                )}
+              </span>
+            </div>
+            <div>
+              <b>
+                <Icon name="next" />
+              </b>
+              <span>
+                {l('Синие стрелки и прыжки пополняют турбо.', 'Blue arrows and jumps recharge your boost.')}
+              </span>
+            </div>
+            <div>
+              <b>
+                <Icon name="cam" />
+              </b>
+              <span>{l('Клавиша C или камера меняет вид.', 'Press C or tap the camera to change view.')}</span>
+            </div>
+          </div>
+          <div className="tb-cta">
+            {paused ? (
+              <button className="tb-main" onClick={d.resume}>
+                {l('Продолжить', 'Resume')}
+                <Icon name="next" />
+              </button>
+            ) : (
+              <button className="tb-main" onClick={d.menu}>
+                {l('Понятно', 'Got it')}
+                <Icon name="next" />
+              </button>
+            )}
+            {paused && (
+              <button className="tb-minor" onClick={d.menu}>
+                {l('В меню', 'Menu')}
+              </button>
+            )}
+          </div>
+          {paused && (
+            <button className="tb-link" onClick={d.start}>
+              {l('Начать заново', 'Restart')}
+            </button>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

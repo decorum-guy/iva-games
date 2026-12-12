@@ -1,0 +1,114 @@
+import { describe, it, expect } from 'vitest';
+import { advance, charges, createRace, initialDrive, jumps, LENGTH, obstacles, rank, stormAt } from './race';
+import type { Effect } from './race';
+import { decode } from './save';
+
+const targets = [...charges, ...jumps].sort((a, b) => a.s - b.s);
+const noop = () => {};
+function run(steer: boolean, boost: boolean, hz = 60) {
+  const r = createRace(),
+    drive = initialDrive();
+  const events: Effect[] = [];
+  let overlap = 0,
+    minFuel = 1,
+    maxFuel = 0,
+    peak = 0;
+  while (!r.racers[0].finished && r.time < 90) {
+    const pos = r.racers[0].s;
+    const target = targets.find((a) => a.s > pos)?.x || 0;
+    const dx = target - r.racers[0].x;
+    if (steer) drive.axis = Math.abs(dx) > 1.65 ? Math.sign(dx) : 0;
+    drive.boost = boost;
+    advance(r, 1 / hz, drive, (i) => events.push(i));
+    peak = Math.max(peak, r.racers[0].height);
+    minFuel = Math.min(minFuel, r.fuel);
+    maxFuel = Math.max(maxFuel, r.fuel);
+    for (let i = 0; i < 6; i++)
+      for (let j = i + 1; j < 6; j++) {
+        const a = r.racers[i],
+          b = r.racers[j];
+        if (
+          Math.abs(a.x - b.x) < 3.8 &&
+          Math.abs(a.s - b.s) < 5.05 &&
+          Math.abs(a.height - b.height) < 1.3 &&
+          !a.finished &&
+          !b.finished
+        )
+          overlap++;
+      }
+  }
+  return { r, events, overlap, minFuel, maxFuel, peak };
+}
+describe('Neo Tokyo sprint', () => {
+  it.each([24, 30, 60, 120])('all 15 targets and the win are reachable at %i Hz', (hz) => {
+    const { r, events, overlap, peak, minFuel, maxFuel } = run(true, true, hz);
+    expect(r.racers[0].s).toBeGreaterThanOrEqual(LENGTH);
+    expect(r.gates).toBe(10);
+    expect(r.launches).toBe(5);
+    expect(r.splits).toHaveLength(3);
+    expect(peak).toBeGreaterThan(7);
+    expect(events.filter((e) => e === 'splash')).toHaveLength(5);
+    expect(events.filter((e) => e === 'finish')).toHaveLength(1);
+    expect(rank(r)).toBe(1);
+    expect(overlap).toBe(0);
+    expect(minFuel).toBeGreaterThanOrEqual(0);
+    expect(maxFuel).toBeLessThanOrEqual(1);
+    const frozen = JSON.stringify(r);
+    advance(r, 1, initialDrive(), noop);
+    expect(JSON.stringify(r)).toBe(frozen);
+  });
+  it('holding boost alone loses to the lead pilot', () => {
+    for (const throttle of [true, false]) {
+      const { r, overlap } = run(false, throttle);
+      expect(r.racers[0].finished).toBeGreaterThan(0);
+      expect(rank(r)).toBeGreaterThan(1);
+      expect(overlap).toBe(0);
+    }
+  });
+  it('breaks a barrier once, with a slowdown only outside boost', () => {
+    for (const fast of [true, false]) {
+      const r = createRace(),
+        drive = initialDrive();
+      const p = r.racers[0];
+      p.x = obstacles[0].x;
+      p.s = obstacles[0].s - 4;
+      p.speed = 60;
+      drive.boost = fast;
+      const events: Effect[] = [];
+      advance(r, 0.09, drive, (e) => events.push(e));
+      expect(events.filter((e) => e === 'debris')).toHaveLength(1);
+      expect(r.broken).toEqual([obstacles[0].s]);
+      expect(p.speed > 55).toBe(fast);
+      expect(r.hit > 0).toBe(!fast);
+    }
+  });
+  it('a save restored in a jump gives an identical run to the next sector', () => {
+    const r = createRace(),
+      drive = initialDrive();
+    r.racers[0].s = jumps[0].s - 1;
+    r.racers[0].x = jumps[0].x;
+    advance(r, 0.62, drive, noop);
+    expect(r.racers[0].height).toBeGreaterThan(3);
+    const restored = decode(JSON.stringify(r))!;
+    advance(r, 13, drive, noop);
+    advance(restored, 13, drive, noop);
+    expect(restored).toEqual(r);
+  });
+  it('ignores malformed and obsolete saves', () => {
+    const r = createRace();
+    for (const invalid of [
+      '',
+      'bad',
+      '{}',
+      'null',
+      JSON.stringify({ ...r, broken: [1] }),
+      JSON.stringify({ ...r, racers: [] }),
+    ])
+      expect(decode(invalid)).toBeNull();
+    r.racers[0].x = Infinity;
+    expect(decode(JSON.stringify(r))).toBeNull();
+  });
+  it('crosses a rain front followed by a clear finish', () => {
+    expect([0, 1510, 1890, LENGTH].map(stormAt)).toEqual([0, 1, 1, 0]);
+  });
+});

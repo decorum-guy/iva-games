@@ -647,6 +647,15 @@
       }
     },
     {
+      "gameId": "tidebreak",
+      "collectionId": "other",
+      "title": { "ru": "TIDEBREAK", "en": "TIDEBREAK" },
+      "description": { "ru": "Гонка на реактивных катерах по затопленному Нео-Токио. Ловите заряд на трамплинах и обгоняйте пятерых соперников.", "en": "Race jet boats through flooded Neo Tokyo. Charge your boost on jumps and pass five rivals." },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {
