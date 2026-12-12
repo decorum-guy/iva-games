@@ -299,7 +299,10 @@ export default setGame<Pact>({
           : []
     return {
       positive: right,
-      headline: join([right ? w('Попался!', 'Caught!') : w('Вас провели', 'Fooled'), w(name)]),
+      headline: join([
+        right ? w('Угадали!', 'Correct guess!') : w('Обман удался!', 'Bluff worked!'),
+        w('Автор — ' + name, 'Author — ' + name),
+      ]),
       help: clauses[clause],
       labels: d.cash.map((v) => w(delta(v))),
       notes: [...more, ...d.links.map((j, m) => join([w(s.seats[j].name), clauses[d.chosen[m]]]))],
