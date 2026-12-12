@@ -214,6 +214,10 @@ export async function runCameraMatrix(ui, game) {
       const probe = window.chessProbe
       const frame = probe.history.at(-1), rect = probe.canvas.getBoundingClientRect()
       if (!frame) return false
+      // The canvas and its buffer can still agree on the menu size while
+      // the match layout has already resized the surrounding Fiber host.
+      const host = probe.canvas.closest('.remorse-scene > div')?.getBoundingClientRect()
+      if (!host || Math.abs(rect.width - host.width) > 1 || Math.abs(rect.height - host.height) > 1) return false
       const drawn = frame.canvas
       return Math.abs(drawn[2] - drawn[0] - rect.width) < 0.5
         && Math.abs(drawn[3] - drawn[1] - rect.height) < 0.5
