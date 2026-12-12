@@ -1028,7 +1028,7 @@ export class PlatformService {
     this.revision(row, input.expectedRevision);
     if (row.state !== 'finished') fail('MATCH_NOT_FINISHED', 'Дождитесь завершения матча', 409);
     const game = this.games.get(String(row.game_id));
-    if (!game?.supportsRoomRematch || !isRealtimeRuntime(game.runtime)) fail('ACTION_UNAVAILABLE', 'Создайте новую комнату', 409);
+    if (!game?.supportsRoomRematch || !game.runtime) fail('ACTION_UNAVAILABLE', 'Создайте новую комнату', 409);
     this.roomGameVersion(game, row);
     // A new match in the same room must not inherit the previous result's hidden-list marker.
     this.run('DELETE FROM room_list_hidden WHERE room_id=?', roomId);
