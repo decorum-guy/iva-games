@@ -34,8 +34,8 @@ const dining: Build = (s, master) => {
   const random = rng(282)
   s.background = new T.Color('#170f1c')
   s.fog = new T.FogExp2('#1b111f', 0.021)
-  lights(s, '#dac3e2', '#f18b60', 0.7, '#ffd3a0', [4, 8, 6], 1.53)
-  s.environmentIntensity = 0.38
+  lights(s, '#8c96ce', '#f18b60', 0.56, '#ffd3a0', [4, 8, 6], 1.12)
+  s.environmentIntensity = 0.29
   const frame = group(s),
     gold = brass(),
     old = brass('#8a4823'),
@@ -67,7 +67,7 @@ const dining: Build = (s, master) => {
   })
   pattern.wrapS = pattern.wrapT = T.RepeatWrapping
   pattern.repeat.set(10, 4)
-  const window = canvas(384, 660, (g) => {
+  const pane = (moon:boolean)=>canvas(384, 660, (g) => {
     const gradient = g.createLinearGradient(0, 0, 0, 660)
     gradient.addColorStop(0, '#1c2748')
     gradient.addColorStop(0.59, '#5a9dc0')
@@ -76,7 +76,7 @@ const dining: Build = (s, master) => {
     g.fillRect(0, 0, 384, 660)
     g.fillStyle = '#fff9ce'
     g.beginPath()
-    g.arc(184, 210, 90, 0, pi * 2)
+    if(moon)g.arc(139, 232, 65, 0, pi * 2)
     g.fill()
     for (let j = 0; j < 60; j++) {
       const x = random() * 420,
@@ -112,7 +112,7 @@ const dining: Build = (s, master) => {
   }
   for (const i of [-1, 0, 1]) {
     const x = i * 6.28
-    const glass = plate(frame, new T.MeshBasicMaterial({ map: window }), x, 4.94, -6.11, 3.8, 5.75)
+    const glass = plate(frame, new T.MeshBasicMaterial({ map: pane(!i) }), x, 4.94, -6.11, 3.8, 5.75)
     glass.scale.x = i === 1 ? -0.99 : 1
     glass.material.side = T.DoubleSide
     for (let j = -2; j <= 2; j++)
@@ -361,7 +361,7 @@ const dining: Build = (s, master) => {
   bake(chandelier)
   bake(cover)
   bake(frame)
-  point(s, '#ffba58', 0, 4.93, -0.33, 9.3, 9)
+  point(s, '#ffba58', 0, 4.93, -0.33, 11.6, 9)
   point(s, '#73bcff', 0, 4.72, -4.68, 27, 9)
   const dust = motes(s, [15, 6, 6], 260, '#ffe182', 0.056)
   dust.position.y = 3
@@ -411,9 +411,20 @@ const dining: Build = (s, master) => {
       if (house.length > 2) seat(house[2], 0, -2.02, 1)
       for (const dir of [-1, 1]) seat(friends[dir < 0 ? 0 : 1], dir * 4.68, -0.08, -1, 1.51, 1.13)
       const allocated = [...house.slice(3), ...friends.slice(2)]
-      allocated.forEach((id, j) =>
-        seat(id, (j % 2 ? 1 : -1) * (3.45 - Math.floor(j / 2) * 0.92), -3.54, 2, 2.54, 0.66),
-      )
+      allocated.forEach((id,j)=>{
+        const x=(j-(allocated.length-1)/2)*.572
+        const z=2.92-Math.abs(x)*.17
+        cone(diners,j<house.length-3?'#8f213a':'#187565',x,2.067,z,.272,.124,.234,24)
+        cone(diners,gold,x,2.148,z,.245,.05,.255,24)
+        seat(id,x,z,2,2.197,.248)
+      })
+      for(let j=0;j<(v?.world.marks?.[0]??0);j++){
+        const key=group(diners,(j-2)*.456,2.041,1.63)
+        key.rotation.x=-pi/2
+        ring(key,gold,0,-.17,0,.117,.037)
+        rod(key,gold,[0,-.051,0],[0,.289,0],.033)
+        box(key,gold,.045,.244,0,.111,.075,.061)
+      }
     },
     tick(t, a, v) {
       chandelier.rotation.z =
@@ -433,11 +444,12 @@ const dining: Build = (s, master) => {
       })
       const applause = v?.result ? ease((a - 0.08) * 2.3) : 1
       chairs[2].position.z = -2.05 - (1 - applause) * 1.64
-      cover.position.y = 2.01 + (v?.result ? ease(a * 2) * (1 - ease(a - 1)) * 0.42 : 0)
+      cover.position.y = 2.01 + (v?.result ? ease(a * 2) * (1 - ease(a - 1)) * 0.21 : 0)
       cover.rotation.z = v?.result ? Math.sin(a * 4) * Math.exp(-a * 2) * 0.19 : 0
       cast.forEach(({ actor, x, y, z, side }, j) => {
         const yaw = Math.sin(t * 0.84 + j * 4.6)
-        const high = side === 1 || side === 2 ? snap(a * 1.32) : 1
+        const high = side === 1 ? snap(a * 1.32) : 1
+        if(side===2)actor.root.scale.setScalar(.248*snap((a-.08*j)*1.8))
         actor.root.position.set(
           x,
           y +
