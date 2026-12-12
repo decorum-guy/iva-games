@@ -1,16 +1,18 @@
 """Build the checkpoint chess set in Blender and export it in board units."""
 import argparse
-from math import cos, pi, sin, sqrt
+from math import ceil, cos, hypot, pi, sin, sqrt
 from pathlib import Path
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 ART = Path(__file__).resolve().parent
 sys.path.insert(0, str(ART))
 from import_envoy import ARMY_ENAMEL, import_envoy
+from export_set import export_workshop
 ROLES = ("pawn", "knight", "bishop", "rook", "queen", "king")
 parser = argparse.ArgumentParser()
 parser.add_argument("--envoy", type=Path, required=True, help="Original GLB supplied by the owner")
@@ -290,57 +292,161 @@ def pawn(piece):
 
 def knight(piece):
     piece.base(.252)
-    outline = [(-.180, .134), (.163, .134), (.163, .169), (.151, .232), (.158, .306),
-               (.184, .389), (.219, .476), (.231, .563), (.224, .639), (.209, .706),
-               (.181, .761), (.146, .807), (.106, .844), (.054, .871), (.005, .880),
-               (-.043, .930), (-.078, .931), (-.083, .911), (-.071, .856),
-               (-.125, .840), (-.170, .816), (-.174, .785), (-.200, .755), (-.222, .718),
-               (-.247, .687), (-.271, .640), (-.291, .599), (-.280, .562), (-.257, .540),
-               (-.222, .529), (-.190, .538), (-.176, .566), (-.152, .580), (-.129, .587),
-               (-.078, .614), (-.044, .607), (-.057, .543), (-.091, .494), (-.130, .449),
-               (-.173, .387), (-.202, .329), (-.204, .276), (-.186, .212)]
-    levels = [(-.140, .79), (-.133, .89), (-.119, .96), (-.093, .99), (-.051, 1),
-              (0, 1), (.051, 1), (.093, .99), (.119, .96), (.133, .89), (.140, .79)]
-    vertices = []
-    for y, ratio in levels:
-        for x, z in outline:
-            upper = max(.27, min(1, (z - .17) / .31))
-            taper = 1 - (1 - ratio) * upper
-            vertices.append((-.065 + (x + .065) * taper, y * (.81 + .19 * upper), .649 + (z - .649) * taper))
-    length = len(outline)
-    faces = [tuple(reversed(range(length)))]
-    for level in range(len(levels) - 1):
-        a, b = level * length, (level + 1) * length
-        for i in range(length):
-            j = (i + 1) % length
-            faces.append((a + i, a + j, b + j, b + i))
-    faces.append(tuple(range(len(vertices) - length, len(vertices))))
-    geometry = piece.mesh("shaped neck and cheek", vertices, faces, "body", True)
-    geometry.data.polygons[0].use_smooth = geometry.data.polygons[-1].use_smooth = False
-    ear = [(-.139, .830), (-.169, .910), (-.168, .939), (-.146, .940), (-.127, .924),
-           (-.097, .891), (-.085, .846)]
-    piece.shape("second raised ear", ear, (.006, .103), "body", .011)
-    mane = [(.027, .873), (.100, .857), (.163, .809), (.202, .750), (.228, .666),
-            (.244, .571), (.228, .480), (.202, .397), (.166, .373), (.177, .446),
-            (.195, .525), (.196, .599), (.183, .690), (.153, .752), (.108, .798), (.050, .828)]
-    piece.shape("petrol cast mane", mane, (-.102, .102), "panel", .007)
-    for side in (-1, 1):
-        face = side * -.129
-        piece.sphere("bronze eye socket", (-.141, face * 1.093, .744), (.022, .011, .022), "metal")
-        piece.sphere("dark eye", (-.143, face * 1.17, .744), (.012, .007, .012), "panel")
-        piece.sphere("brass eye reflection", (-.147, face * 1.195, .749), (.0062, .003, .005), "metal")
-        piece.sphere("nostril", (-.268, face * .87, .605), (.010, .006, .014), "panel")
-        noseband = [(-.266, face * .91, .659), (-.231, face * 1.024, .648), (-.198, face * 1.06, .623),
-                    (-.180, face * 1.12, .606), (-.159, face * 1.12, .616), (-.116, face * 1.16, .652),
-                    (-.066, face * 1.14, .692), (-.031, face * 1.07, .737), (-.013, face * .92, .792)]
-        piece.tube("enamel bridle", noseband, .0105, "panel")
-        piece.sphere("round bridle fastener", (-.181, face * 1.20, .608), (.020, .010, .020), "metal")
-        piece.tube("fine edge of mane", [(x, face * .83, z) for x, z in mane[:9]], .0052, "metal")
-        for center in (-.064, 0, .064):
-            height = .318 if center == 0 else .282
-            piece.badge("octagonal stall badge", center, [(.150, .030), (height - .021, .030),
-                        (height - .006, .023), (height, .008)], lambda _x, _z: -.120, "panel", side)
-    return geometry
+    # Cross sections of the chest, arched neck and poll, traced from the first plate.
+    neck=[(.129,-.163,.159,.138),(.163,-.184,.161,.152),(.221,-.205,.151,.157),
+          (.277,-.207,.150,.153),(.328,-.194,.164,.149),(.385,-.158,.187,.144),
+          (.444,-.110,.208,.137),(.505,-.062,.224,.129),(.568,-.029,.235,.125),
+          (.625,-.028,.234,.126),(.680,-.049,.218,.127),(.729,-.078,.202,.125),
+          (.771,-.093,.179,.116),(.812,-.082,.139,.101),(.840,-.062,.093,.076),
+          (.857,-.039,.054,.053),(.866,-.015,.026,.027)]
+    segments=52
+    def loft(name,rings):
+        vertices=[p for section in rings for p in section]
+        n=len(rings[0]);faces=[tuple(reversed(range(n)))]
+        for row in range(len(rings)-1):
+            for i in range(n):
+                j=(i+1)%n;k=row*n
+                faces.append((k+i,k+j,k+j+n,k+i+n))
+        faces.append(tuple(range(len(vertices)-n,len(vertices))))
+        return piece.mesh(name,vertices,faces,'body',True)
+    angles=[2*pi*i/segments for i in range(segments)]
+    rings=[]
+    for z,left,right,depth in neck:
+        mid=(left+right)*.5;radius=(right-left)*.5
+        row=[]
+        for t in angles:
+            # One broad muscle travels down from the jaw to the centre of the breast.
+            pos=cos(t);swell=.095*(1-min(1,abs((z-.44)/.41)))*max(0,1-abs(pos+.42-(z-.45)*.42)/.73)
+            row.append((mid+radius*pos,depth*sin(t)*(1+swell),z))
+        rings.append(row)
+    body=loft('arched enamel breast and neck',rings)
+    head=[(-.279,.579,.059,.030),(-.275,.595,.078,.050),(-.255,.619,.084,.057),
+          (-.231,.641,.083,.056),(-.198,.664,.080,.053),(-.164,.691,.082,.055),
+          (-.137,.725,.092,.063),(-.105,.759,.104,.067),(-.071,.785,.107,.067),
+          (-.033,.806,.098,.062),(.006,.813,.086,.057),(.048,.797,.063,.050)]
+    rings=[]
+    for i,(x,z,width,depth) in enumerate(head):
+        last=head[max(0,i-1)];nxt=head[min(len(head)-1,i+1)]
+        dx=nxt[0]-last[0];dz=nxt[1]-last[1];span=hypot(dx,dz)
+        rings.append([(x-dz/span*depth*cos(t),width*sin(t),z+dx/span*depth*cos(t)) for t in angles])
+    organic=[body,loft('curved brow, nasal bridge and muzzle',rings)]
+    for side in (-1,1):
+        cheek=piece.sphere('rounded masseter',(-.060,side*.071,.711),(.110,.066,.094),'body')
+        cheek.rotation_euler.y=-.32
+        organic.append(cheek)
+        base_x=-.094 if side<0 else -.022
+        tip_x=base_x-(.070 if side<0 else .052)
+        ear=[]
+        for t,rx,ry in [(0,.039,.028),(.22,.038,.026),(.53,.030,.023),(.82,.018,.014),(.97,.008,.006),(1,.003,.003)]:
+            ear.append([(base_x+(tip_x-base_x)*t+rx*cos(a),side*(.055+.013*t)+ry*sin(a),
+                         .824+t*(.131 if side>0 else .117)) for a in angles])
+        organic.append(loft('pointed horse ear',ear))
+    # Blend the intersecting clay masses into one continuous carving before fitting any hardware.
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in organic: obj.select_set(True)
+    bpy.context.view_layer.objects.active=body
+    bpy.ops.object.join()
+    piece.parts=[part for part in piece.root.children if part.type=='MESH']
+    body.name=piece.root.name+' · continuous carved horse'
+    body.data.remesh_voxel_size=.0046
+    bpy.ops.object.voxel_remesh()
+    polish=body.modifiers.new('Polish the joined sculpture','SMOOTH')
+    polish.factor=.68;polish.iterations=5
+    bpy.ops.object.modifier_apply(modifier=polish.name)
+    reduce=body.modifiers.new('Playing mesh','DECIMATE')
+    body.data.calc_loop_triangles()
+    reduce.ratio=min(1.,9500/max(1,len(body.data.loop_triangles)))
+    bpy.ops.object.modifier_apply(modifier=reduce.name)
+    for polygon in body.data.polygons: polygon.use_smooth=True
+    skin=BVHTree.FromObject(body,bpy.context.evaluated_depsgraph_get())
+    def face(x,z,side):
+        hit=skin.ray_cast(Vector((x,side*.50,z)),Vector((0,-side,0)))[0]
+        if hit is None: raise ValueError(f'Outside horse casting {x:.4f}, {z:.4f}')
+        return hit.y
+    crest=[(.030,.858,.038),(.083,.845,.060),(.129,.816,.075),(.169,.774,.080),
+           (.203,.714,.080),(.227,.642,.077),(.240,.571,.069),(.229,.507,.064),
+           (.214,.445,.059),(.186,.382,.046),(.165,.348,.024)]
+    mane=[]
+    for x,z,w in crest:
+        mane.append([(x-.014+.026*cos(a),w*sin(a),z) for a in angles])
+    ridge=loft('broad curved rail of the mane',mane)
+    ridge.data.materials[0]=piece.finish['panel']
+    crest_skin=BVHTree.FromObject(ridge,bpy.context.evaluated_depsgraph_get())
+    def harness_loop(name,center,direction,width,full):
+        # The two cheek straps meet on the actual nose and poll. Each edge of a
+        # strap follows the solid underneath it, all the way around the casting.
+        dx,dz=direction;angle_limit=2*pi if full else pi
+        section=[(-1,-.002),(-.95,.002),(-.70,.005),(.70,.005),(.95,.002),(1,-.002)]
+        rows=[];count=80 if full else 46
+        for i in range(count if full else count+1):
+            t=angle_limit*i/count
+            ray=Vector((dx*sin(t),cos(t),dz*sin(t))).normalized();row=[]
+            for across,relief in section:
+                core=Vector((center[0]+dz*across*width,0,center[1]-dx*across*width))
+                hit=skin.ray_cast(core,ray,.22)[0]
+                if hit is None: raise ValueError(f'Outside harness {name} station {i}')
+                if not full:
+                    crest_hit=crest_skin.ray_cast(core+ray*.21,-ray,.21)[0]
+                    if crest_hit is not None and (crest_hit-core).dot(ray)>(hit-core).dot(ray):
+                        hit=crest_hit
+                row.append(tuple(hit+ray*relief))
+            rows.append(row)
+        n=len(section);vertices=[point for row in rows for point in row];faces=[]
+        for i in range(len(rows) if full else len(rows)-1):
+            k=(i+1)%len(rows)
+            for j in range(n):
+                b=(j+1)%n;faces.append((i*n+j,k*n+j,k*n+b,i*n+b))
+        if not full:faces.extend([tuple(range(n)),tuple(range(len(vertices)-n,len(vertices)))])
+        return piece.mesh(name,vertices,faces,'panel',True)
+    harness_loop('continuous muzzle band',(-.193,.645),(-.94,.342),.011,True)
+    harness_loop('arched poll strap joining both cheeks over the mane',(.026,.825),(.66,.751),.013,False)
+    for side in (-1,1):
+        piece.tube('brass edging cast into the mane',[(x-.012,side*w*.97,z) for x,z,w in crest],.0058,'metal')
+        def strap(name,path,width):
+            cross=[(-1,-.002),(-.98,.001),(-.79,.004),(.79,.004),(.98,.001),(1,-.002)]
+            stations=[]
+            for (x,z),(nx,nz) in zip(path,path[1:]):
+                steps=max(1,ceil(hypot(nx-x,nz-z)/.0048))
+                for i in range(steps):
+                    t=i/steps;stations.append((x+(nx-x)*t,z+(nz-z)*t))
+            path=[*stations,path[-1]]
+            sections=[]
+            for j,(x,z) in enumerate(path):
+                a=path[max(0,j-1)];b=path[min(len(path)-1,j+1)]
+                dx,dz=b[0]-a[0],b[1]-a[1];dist=hypot(dx,dz)
+                row=[]
+                for u,h in cross:
+                    px=x-dz/dist*u*width;pz=z+dx/dist*u*width
+                    row.append((px,face(px,pz,side)+side*h,pz))
+                sections.append(row)
+            ribbon=loft(name,sections)
+            ribbon.data.materials[0]=piece.finish['panel']
+        strap('inset leather cheek strap',[(-.193,.645),(-.162,.658),(-.133,.676),
+              (-.105,.696),(-.078,.720),(-.052,.747),(-.029,.772),(-.007,.800),(.009,.816),(.026,.825)],.015)
+        for tag,x,z,sx,sz,material in [
+            ('brass orbit',-.137,.752,.021,.022,'metal'),
+            ('inset enamel eye',-.138,.752,.0125,.013,'panel'),('bridle fastener',-.193,.645,.019,.019,'metal')]:
+            above=.008 if tag=='inset enamel eye' else .0015
+            piece.sphere(tag,(x,face(x,z,side)+side*above,z),(sx,.009,sz),material)
+        for center in (-.063,0,.063):
+            height=.316 if center==0 else .280
+            piece.badge('arched stall panel',center,[(.154,.028),(height-.025,.028),(height-.011,.023),
+                        (height-.003,.014),(height,.003)],lambda x,z:face(x,z,-1),'panel',side)
+        # Carve a real oval recess in the muzzle; only its concave wall is enamelled.
+        nostril_x,nostril_z=-.268,.607
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=36,ring_count=20,radius=1,
+            location=(nostril_x,face(nostril_x,nostril_z,side)+side*.005,nostril_z))
+        die=bpy.context.object
+        die.scale=(.014,.024,.021);die.rotation_euler.y=-.43
+        die.data.materials.append(piece.finish['panel'])
+        for polygon in die.data.polygons: polygon.use_smooth=True
+        mod=body.modifiers.new('Scoop the enamelled nostril','BOOLEAN')
+        mod.operation='DIFFERENCE';mod.solver='EXACT';mod.material_mode='TRANSFER';mod.object=die
+        bpy.context.view_layer.objects.active=body
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(die,do_unlink=True)
+    return body
+
 
 
 def bishop(piece):
@@ -348,13 +454,14 @@ def bishop(piece):
     piece.enamel_tower("bishop skirt", .166, .091, .562)
     station_inlays(piece, .166, .091, .562, .438)
     piece.collar("lower brass neck band", .548, .113, .026)
+    piece.lathe("continuous neck under the mitre",[(.557,.080),(.572,.079),(.583,.074),
+               (.600,.076),(.614,.079),(.627,.075)],"metal")
     piece.collar("upper brass neck band", .602, .095, .021)
     mitre = piece.lathe("almond mitre", [(.613, .071), (.631, .088), (.661, .108), (.710, .130), (.759, .139),
                        (.806, .131), (.846, .117), (.884, .097), (.922, .074), (.962, .046),
                        (.998, .017), (1.004, .009)], "body", 80)
     slot = [(-.103, .687), (-.088, .676), (.092, .888), (.078, .899)]
-    cut(mitre, slot, (-.19, -.038), piece.finish["panel"])
-    cut(mitre, [(-x, z) for x, z in slot], (.037, .19), piece.finish["panel"])
+    cut(mitre, slot, (-.19, .19), piece.finish["panel"])
     round_edges(mitre, .0035, 2)
     piece.sphere("finial bead", (0, 0, 1.026), (.028, .028, .028), "metal")
 
@@ -396,6 +503,8 @@ def queen(piece):
     piece.enamel_tower("signet skirt", .185, .091, .753)
     station_inlays(piece, .185, .091, .753, .509)
     piece.collar("rounded crown neck ring", .725, .115, .034)
+    piece.lathe("spindle joining the signet to its skirt",[(.739,.084),(.756,.084),
+               (.762,.079),(.775,.082),(.793,.089),(.798,.087)],"metal")
     piece.collar("brass signet lip", .771, .110, .019)
     sides = 100
     vertices = []
@@ -415,7 +524,8 @@ def queen(piece):
             n = ((row + 1) % len(profiles)) * sides
             faces.append((row * sides + i, row * sides + j, n + j, n + i))
     piece.mesh("flared five-point solid crown", vertices, faces, "metal", True)
-    piece.lathe("recessed ink enamel seal", [(.908, .127), (.930, .139), (.931, .126), (.921, .097)], "panel")
+    piece.lathe("dished ink-enamel seal",[(.868,.101),(.877,.111),(.905,.125),
+               (.913,.124),(.911,.116),(.901,.086),(.896,.052),(.893,.012)],"panel")
     for i in range(5):
         a = 2 * pi * i / 5 + pi / 2
         piece.sphere("ball on crown tip", (.200 * cos(a), .200 * sin(a), 1.036), (.020, .020, .020), "metal")
@@ -465,25 +575,4 @@ bpy.ops.object.select_all(action="DESELECT")
 args.blend.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()), compress=True)
 
-for piece in pieces:
-    piece.root.location = (0, 0, 0)
-    if len(piece.parts) == 1:
-        continue
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in piece.parts:
-        for layer in list(obj.data.uv_layers):
-            obj.data.uv_layers.remove(layer)
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = piece.parts[0]
-    bpy.ops.object.convert(target="MESH")
-    bpy.ops.object.join()
-    bpy.context.object.name = piece.root.name + "_mesh"
-
-bpy.ops.object.select_all(action="DESELECT")
-for piece in pieces:
-    piece.root.select_set(True)
-    for obj in piece.root.children_recursive:
-        obj.select_set(True)
-args.output.parent.mkdir(parents=True, exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=str(args.output.resolve()), export_format="GLB",
-                          use_selection=True, export_animations=False, export_extras=False)
+export_workshop(args.output)
