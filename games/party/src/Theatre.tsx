@@ -3,13 +3,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {T,clean,type Build} from './atelier'
 import type {Id} from './meta'
 import type {View} from './table'
-const scenes:Record<Id,()=>Promise<{default:Build}>>={
- 'hungry-house':()=>import('./hungry-house/room'),
- 'carry-on':()=>import('./carry-on/room'),
- 'first-line':()=>import('./first-line/room'),
- 'on-air':()=>import('./on-air/room'),
- 'fine-print':()=>import('./fine-print/room'),
-}
+const scenes=import.meta.glob<{default:Build}>('./*/room.ts')
 type Key={state?:View;lang:0|1;id:Id}
 export function Theatre(props:Key){
  const {id}=props
@@ -23,7 +17,7 @@ export function Theatre(props:Key){
  function restore(){setFallback(false);setEpoch(e=>e+1)}
  node.addEventListener('webglcontextlost',suspend)
  node.addEventListener('webglcontextrestored',restore)
- void scenes[id]().then(({default:construct})=>{
+ void scenes["./"+id+"/room.ts"]().then(({default:construct})=>{
  if(closed)return
  const scene=new T.Scene()
  const renderer=new T.WebGLRenderer({canvas:node,antialias:true,alpha:false,powerPreference:'high-performance'})
