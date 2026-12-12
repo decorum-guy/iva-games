@@ -52,13 +52,38 @@ function income(d: Flight, i: number, n: number, landed: boolean) {
         : 0) - (!truth && d.policy === 3 ? 2 : 0)
   )
 }
-function predicted(s: Table<Flight>, i: number, n: number) {
-  const d = s.data,
-    other = d.promise.map((v, j) => (i === j ? n : Math.min(3, v + (v === 1 && d.rep[j] === 0 ? 1 : 0))))
-  const left = clear(other, d.cap)
-  return (
-    income(d, i, n, !!left[i]) -
-    sum(other.map((x, j) => (j === i ? 0 : income(d, j, x, !!left[j])))) / (s.seats.length - 1)
+// Estimate each load against the same possible manifests. Only declarations, past
+// honesty and the public tariff are known. A passenger may hedge or take a risk.
+function plan(s: Table<Flight>, i: number, hard: boolean) {
+  const d = s.data
+  const trials = hard ? 9 : 5
+  const trust = 12 + die(s, 38)
+  const risk = die(s, 100) / 100
+  const scores = [0, 0, 0]
+  for (let k = 0; k < trials; k++) {
+    const cargo = d.promise.map((claim, j) => {
+      if (j === i) return 0
+      if (die(s, 100) < trust + 12 * Math.min(2, d.rep[j])) return claim
+      if (die(s, 100) < 38) return 1 + die(s, 3)
+      if (d.policy === 2 || d.cap === d.promise.length + 1) return 1
+      return d.cap > 2 * d.promise.length ? 3 : 2
+    })
+    for (let n = 1; n <= 3; n++) {
+      cargo[i] = n
+      const left = clear(cargo, d.cap)
+      const reward = income(d, i, n, !!left[i])
+      const rival = sum(cargo.map((v, j) => (j === i ? 0 : income(d, j, v, !!left[j])))) / (cargo.length - 1)
+      scores[n - 1] += reward - (hard ? 0.32 : 0.12) * rival - (left[i] ? 0 : 5 * (1 - risk) ** 2)
+    }
+  }
+  return best(
+    scores.map(
+      (total, j) =>
+        total / trials +
+        (j + 1 === d.promise[i] ? 0.5 : 0) +
+        (risk - 0.6) * j * 2.75 +
+        die(s, 100) / (hard ? 100 : 43),
+    ),
   )
 }
 export default setGame<Flight>({
@@ -172,15 +197,14 @@ export default setGame<Flight>({
     const d = s.data
     if (l === 'easy') return die(s, 3)
     if (!s.phase) {
-      if (d.cap <= s.seats.length + 1 && die(s, 5)) return 0
-      if (d.cap >= s.seats.length * 3 - 1 && die(s, 3)) return 2
-      if (d.policy === 6) return 1
+      // Some bluff to discourage a rival from bringing a heavy case.
+      if (die(s, 5) === 0) return die(s, 3)
+      if (d.cap <= s.seats.length + 1) return 0
+      if (d.cap >= s.seats.length * 3 - 1) return die(s, 3) ? 2 : 1
+      if (d.policy === 6 && die(s, 3)) return 1
       return die(s, 5) === 0 ? 2 : die(s, 2)
     }
-    const scores = [1, 2, 3].map(
-      (n) => predicted(s, i, n) + die(s, l === 'hard' ? 2 : 4) * 0.69 + (d.promise[i] === n ? 0.55 : 0),
-    )
-    return best(scores)
+    return plan(s, i, l === 'hard')
   },
   resolve(s) {
     const d = s.data

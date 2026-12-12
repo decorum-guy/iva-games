@@ -31,6 +31,49 @@ it('reconstructs the wagers and scoring in the lessons', () => {
   expect(split([0, 6, 6], 7, 1)).toEqual([0, 4, 3])
   expect(split([0, 6, 6], 7, 2)).toEqual([0, 3, 4])
 })
+it.each(['normal', 'hard'] as const)(
+  'carry-on · %s pilots take different risks without reading sealed loads',
+  (level) => {
+    const flights = rules['carry-on']
+    const matches = Number(process.env.IVA_PARTY_MANIFESTS ?? 160)
+    let ejections = 0,
+      total = 0,
+      allLost = 0,
+      lostOpeners = 0
+    for (let k = 1; k <= matches; k++) {
+      const n = 3 + (k % 4)
+      const s = create(
+        'carry-on',
+        Array.from({ length: n }, (_, i) => ({ name: 'P' + i, bot: i ? level : undefined })),
+        k * 277 + 2,
+        100,
+      )
+      while (!s.end) {
+        if (s.step > 24) throw Error('Flight stalled')
+        if (s.phase && !s.recap && k <= 3) {
+          const concealed = { ...s, votes: s.votes.map(() => -1) }
+          expect(flights.bot({ ...s }, 0, level)).toBe(flights.bot(concealed, 0, level))
+        }
+        const move = s.recap ? 0 : flights.bot(s, 0, level)
+        if (!choose(s, 0, s.step, move, 200)) throw Error('Unplayable load')
+        if (!s.recap) continue
+        const losses = (s.data as { loss: number[] }).loss
+        total++
+        if (losses.some(Boolean)) ejections++
+        if (losses.every(Boolean)) {
+          allLost++
+          if (s.round === 1) lostOpeners++
+        }
+      }
+    }
+    console.log(level, { matches, total, ejections, allLost, lostOpeners })
+    expect(total).toBe(8 * matches)
+    expect(ejections / total).toBeGreaterThan(0.18)
+    expect(allLost / total).toBeLessThan(0.3)
+    expect(lostOpeners / matches).toBeLessThan(0.42)
+  },
+  30000,
+)
 it.each(ids)(
   '%s · sealed choices, progression and replay over small and full tables',
   (id) => {
