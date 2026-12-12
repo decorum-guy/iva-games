@@ -750,10 +750,15 @@
       "gameId": "tidebreak",
       "collectionId": "other",
       "title": { "ru": "TIDEBREAK", "en": "TIDEBREAK" },
-      "description": { "ru": "Гонка на реактивных катерах. Обгоните пятерых соперников на трёх трассах от Нео-Токио до льдов Бореалиса.", "en": "Race five rivals in a jet boat on three courses from Neo Tokyo to the glaciers of Borealis." },
-      "minPlayers": 1,
-      "maxPlayers": 1,
-      "roomStatus": "unavailable"
+      "description": { "ru": "Гонки на реактивных катерах от Нео-Токио до льдов Бореалиса. Играйте в одиночку или соберите до шести пилотов онлайн.", "en": "Race jet boats from Neo Tokyo to the glaciers of Borealis. Play solo or race up to five friends online." },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "tidebreak@1",
+        "contentVersion": "tidebreak-content@1",
+        "supportsBots": false
+      }
     },
     {
       "gameId": "harbor",

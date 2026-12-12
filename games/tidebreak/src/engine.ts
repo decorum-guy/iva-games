@@ -118,7 +118,8 @@ export async function build(canvas: HTMLCanvasElement) {
       h = 1;
     }
     const scale =
-      Math.min(dpr, Math.sqrt(5200000 / (w * h)), renderer.capabilities.maxTextureSize / Math.max(w, h)) * quality;
+      Math.min(dpr, Math.sqrt(5200000 / (w * h)), renderer.capabilities.maxTextureSize / Math.max(w, h)) *
+      quality;
     const px = Math.round(w * scale),
       py = Math.round(h * scale);
     renderer.setSize(px, py, false);
@@ -209,6 +210,10 @@ export async function build(canvas: HTMLCanvasElement) {
     }
     if (track === 0) whale.update(s, t);
     city.animate(s, t);
+    for (let i = r.racers.length; i < craft.length; i++) {
+      craft[i].ship.visible = false;
+      u.craft.value[i].w = 0;
+    }
     for (const pilot of r.racers) {
       const boat = !pilot.id ? hero : pass ? { ...pilot, s: pilot.s + pass * 5.7 } : pilot;
       const { ship, update } = craft[boat.id];
@@ -230,7 +235,9 @@ export async function build(canvas: HTMLCanvasElement) {
         ship.rotation.y,
         ship.visible ? (garage ? 0.19 : 1 - ease(boat.height * 0.53)) : 0,
       );
-      update(t, boat.turbo, r.hull, boat.id ? ease(boat.surge * 5.5) : u.surge.value);
+      const model = boat.id ? (boat.model ?? boat.id % 3) : r.hull;
+      if (boat.paint && boat.id) craft[boat.id].rigs[model].shell.color.set(boat.paint);
+      update(t, boat.turbo, model, boat.id ? ease(boat.surge * 5.5) : u.surge.value);
     }
     fx.update();
     fx.spray.visible = !garage && !result;
@@ -305,7 +312,10 @@ export async function build(canvas: HTMLCanvasElement) {
     camera.lookAt(aim);
     camera.rotateZ(-hero.roll * (bow ? 0.68 : 0.22) - shake * 0.024 * Math.sin(t * 12));
     const off = result ? 1 : 1 - transition;
-    if (off > 0) camera.setViewOffset(w, h, -w * 0.16 * (1 - narrow) * off, -h * 0.06 * narrow * off, w, h);
+    // Leave room under the hull for the online line-up in portrait.
+    const portraitOffset = hero.paint && camera.aspect <= 1 ? 0.233 : -0.06;
+    if (off > 0)
+      camera.setViewOffset(w, h, -w * 0.16 * (1 - narrow) * off, h * portraitOffset * narrow * off, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

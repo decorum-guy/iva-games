@@ -1,3 +1,4 @@
+import { TidebreakRuntime } from '@iva-games/tidebreak/runtime';
 import { partyGames } from '@iva-games/party/runtime';
 import { createKnockRegistration } from '@iva-games/knock-first/runtime';
 import { createTestBenchRegistration } from '@iva-games/test-bench/runtime';
@@ -33,12 +34,13 @@ const tyaga = tyagaBridge ? createRealtimeRegistration({ ...tyagaBridge, gameId:
   route: '/play/tyaga/', normalizeSettings: normalizeTyagaSettings }) : tyagaUnavailable;
 const realtime = config.realtime ? createForpostRegistration(config.realtime) : undefined;
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
+const tidebreak = new TidebreakRuntime(config.runtimeDatabasePath);
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
 const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url), diagnostics });
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : lab;
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, ...party.games, district, shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -103,7 +105,7 @@ const stop = (): void => {
     // is the runtime-work set stable; a response timeout is not cancellation.
     await Promise.all([platform.settle(), telegramWork]);
     await testBench.close();
-    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); party.close(); district.close(); shift.close(); hotel.close(); knock.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); party.close(); district.close(); shift.close(); tidebreak.close(); hotel.close(); knock.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
   }, error => {

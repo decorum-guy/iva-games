@@ -63,6 +63,8 @@ const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
+const Tidebreak = lazy(() => import("@iva-games/tidebreak/client"));
+const tideTracks = { ru: ["Нео-Токио", "Солара", "Бореалис"], en: ["Neo Tokyo", "Solara", "Borealis"] };
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
 
 const KnockFirst = lazy(() => import("@iva-games/knock-first/client"));
@@ -140,7 +142,7 @@ export default function App() {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && isParty(requested) && route.page === "rooms" && !route.roomId && games.some(g => g.gameId === requested && g.status === "available"))) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "tidebreak") && route.page === "rooms" && !route.roomId && games.some(g => g.gameId === requested && g.status === "available"))) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -1274,6 +1276,10 @@ function CreateRoom({
   const [knockSettings, setKnockSettings] = useState<KnockSettings>(knockRoomSettings({}));
   const [newsEffects, setNewsEffects] = useState(districtNewsEffects(undefined));
   const [roomRules, setRoomRules] = useState(() => districtRoomRules());
+  const [tideTrack, setTideTrack] = useState(() => {
+    const track = Number(new URL(location.href).searchParams.get("track"));
+    return track === 1 || track === 2 ? track : 0;
+  });
   const [shiftArena, setShiftArena] = useState("foundry");
   const [shiftRotate, setShiftRotate] = useState(true);
   const territorial = game?.rulesVersion === TERRITORY_RULES;
@@ -1289,6 +1295,7 @@ function CreateRoom({
             capacity,
             title: title.trim() || t("Играем вместе", "Playing together"),
             ...(gameId === "knock-first" ? { settings: { ...knockSettings } } : {}),
+            ...(gameId === "tidebreak" ? { settings: { track: tideTrack } } : {}),
             ...(gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}),
             ...(gameId === "district" ? {
               settings: territorial ? { mapId: territorialMap.id, mapVersion: territorialMap.version, newsPreset: preset, newsEffects, ...roomRules } :
@@ -1353,6 +1360,11 @@ function CreateRoom({
             <TerritorialNewsSettings preset={preset} setPreset={setPreset} effects={newsEffects} setEffects={setNewsEffects} /></>
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}
         {gameId === 'forpost' && <ForpostMapSelect value={forpostMap} onChange={setForpostMap} />}
+        {gameId === "tidebreak" && <label>{t("Трасса", "Track")}
+          <select value={tideTrack} onChange={e => setTideTrack(Number(e.target.value))}>
+            {tideTracks[lang].map((name,i) => <option key={i} value={i}>{name}</option>)}
+          </select>
+        </label>}
         {gameId === "shift" && <><label>{t("Арена", "Arena")}<select value={shiftArena} onChange={e => setShiftArena(e.target.value)}><option value="foundry">{t("Крановый цех", "Crane foundry")}</option><option value="calibration">{t("Калибровка", "Calibration")}</option><option value="depot">{t("Склад модулей", "Module depot")}</option></select></label><label><input type="checkbox" checked={shiftRotate} onChange={e => setShiftRotate(e.target.checked)} /> {t("Смена ролей по раундам", "Rotate roles each round")}</label></>}
         <p className="form-note">
           <Icon name="lock" size={17} />
@@ -1445,6 +1457,16 @@ function RoomDetail({
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "tidebreak" && room.matchId && ["playing","finished"].includes(room.state)) {
+    const path = "/rooms/" + room.roomId;
+    return <Suspense fallback={<span className="spinner"/>}><Tidebreak key={room.matchId}
+      connection={{roomId: room.roomId, matchId: room.matchId, locale: lang, rematch: host ? async () => {
+        const latest = (await request<{room: Room}>(path)).room;
+        if (latest.matchId !== room.matchId || latest.state !== "finished") throw Error("Match changed");
+        await request(path + "/rematch", {expectedRevision: latest.revision});
+        await refresh();
+      } : undefined}} /></Suspense>;
+  }
   if (isParty(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Party key={room.matchId} id={room.gameId} lang={lang}
@@ -1493,6 +1515,7 @@ function RoomDetail({
           </button>
         )}
       </div>
+      {lobby && room.gameId === "tidebreak" && <p><b>{tideTracks[lang][Number(room.settings.track)]}</b> · {t("Старт от двух пилотов. Катер выберете перед заездом.", "Start with two or more pilots. Pick your boat before the race.")}</p>}
       {lobby && room.rulesVersion === TERRITORY_RULES && <div className="room-tutorial-entry">
         <a className="button secondary small" href={practiceLink(room.roomId)}>{t("Обучение", "Tutorial")}</a>
       </div>}

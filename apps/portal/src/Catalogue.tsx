@@ -174,7 +174,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
       <div className="library-game-meta">
         <span className="library-players">
           <Icon name="friends" size={16} /><span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>
-          {game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
+          {game.gameId==="tidebreak" && available ? "1–6" : game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
         </span>
         {game.supportsBots && <span className="library-players"><Icon name="robot" size={16} />{t("Боты", "Bots")}</span>}
       </div>
@@ -191,7 +191,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
-      {isParty(game.gameId) && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
+      {(isParty(game.gameId) || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />
       </a>}

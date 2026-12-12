@@ -1,3 +1,5 @@
+import { link } from './network';
+import { paints, order, type Connection } from './online';
 import type { Shot } from './engine';
 import { build } from './engine';
 import { soundtrack } from './audio';
@@ -7,11 +9,17 @@ import { read, write, decode, slot } from './save';
 
 export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
 export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
-export function driver() {
-  let saved = decode(read(slot));
+export function driver(connection?: Connection) {
+  let net: ReturnType<typeof link> | undefined;
+  let serial = 0,
+    received = false;
+  let saved = connection ? null : decode(read(slot));
   const index = (key: string, total: number) =>
     Math.trunc(clamp(Number(read('iva.tidebreak.' + key)) || 0, 0, total - 1));
-  let race = createRace(saved?.track ?? index('track', courses.length), saved?.hull ?? index('hull', hulls.length));
+  let race = createRace(
+    saved?.track ?? index('track', courses.length),
+    saved?.hull ?? index('hull', hulls.length),
+  );
   const bestKey = () =>
     race.track || race.hull ? 'iva.tidebreak.best.' + race.track + '.' + race.hull : 'iva.tidebreak.best.1';
   const record = () => Number(read(bestKey())) || 0;
@@ -20,7 +28,7 @@ export function driver() {
   const colorKey = () => (race.hull === 0 ? 'iva.tidebreak.color' : 'iva.tidebreak.color.' + race.hull);
   const selectedColor = () =>
     Math.trunc(clamp(Number(read(colorKey()) ?? [0, 1, 2][race.hull]) || 0, 0, swatches.length - 1));
-  let language = read('iva.portal.language') === 'en' ? 'en' : 'ru';
+  let language = (connection?.locale ?? read('iva.portal.language')) === 'en' ? 'en' : 'ru';
   let color = selectedColor();
   let sound = read('iva.tidebreak.sound') !== '0',
     audio: ReturnType<typeof soundtrack> | undefined;
@@ -45,8 +53,13 @@ export function driver() {
   const drive = initialDrive();
   function snapshot() {
     const boat = race.racers[0];
+    const standings = net?.current?.pilots.slice().sort(order);
     return {
       panel,
+      network: net?.status,
+      ready: net?.ready,
+      online: net?.current,
+      standings,
       lang: language,
       sound,
       color,
@@ -65,7 +78,7 @@ export function driver() {
       count: Math.ceil(count),
       notice: until > time ? notice : '',
       time: race.time,
-      rank: rank(race),
+      rank: standings ? standings.findIndex((p) => p.seat === net?.current?.me) + 1 : rank(race),
       speed: Math.round(boat.speed * 3.6),
       distance: boat.s,
       positions: race.racers.map((p) => p.s),
@@ -102,7 +115,7 @@ export function driver() {
     rudder = undefined;
   }
   function save() {
-    if (live !== 'race' || race.racers[0].finished) return;
+    if (connection || live !== 'race' || race.racers[0].finished) return;
     write(slot, JSON.stringify(race));
     lastSave = race.time;
   }
@@ -128,16 +141,25 @@ export function driver() {
     write('iva.tidebreak.hull', String(race.hull));
   }
   function cycle(kind: 'track' | 'hull', delta: number) {
-    if (panel !== 'menu') return;
+    if (panel !== 'menu' || (net && (net.ready || kind === 'track'))) return;
     const { track, hull } = race;
     race =
       kind === 'track'
         ? createRace((track + courses.length + delta) % courses.length, hull)
         : createRace(track, (hull + hulls.length + delta) % hulls.length);
-    selection();
+    if (net) net.select(race.hull);
+    else selection();
     show();
   }
   function start() {
+    if (connection) {
+      if (panel === 'menu' && net?.status === 'live') {
+        unlock();
+        net.confirm();
+        show();
+      }
+      return;
+    }
     cancel();
     if (panel === 'paused') {
       audio?.dispose();
@@ -191,7 +213,7 @@ export function driver() {
     if (kind === 'boost' || kind === 'splash') return;
     notice = kind;
     until = time + (kind === 'go' ? 0.69 : 1.04);
-    if (kind === 'finish') {
+    if (kind === 'finish' && !connection) {
       const end = race.racers[0].finished;
       if (!best || end < best) {
         newBest = true;
@@ -215,7 +237,11 @@ export function driver() {
     drive.axis = Number(!!R) - Number(!!L);
     drive.throttle = Number(keys.has('KeyW')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
     drive.boost =
-      !!turbo.size || keys.has('Space') || keys.has('ShiftRight') || keys.has('ShiftLeft') || keys.has('ArrowUp');
+      !!turbo.size ||
+      keys.has('Space') ||
+      keys.has('ShiftRight') ||
+      keys.has('ShiftLeft') ||
+      keys.has('ArrowUp');
   }
   function down(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -302,6 +328,48 @@ export function driver() {
     turbo.delete(e.pointerId);
     sync();
   }
+  function syncOnline(dt: number) {
+    const v = net?.current;
+    if (!net || !v) return;
+    if (!received) {
+      received = true;
+      serial = v.events.at(-1)?.id ?? 0;
+      engine?.paint(paints[v.me]);
+    }
+    if (v.phase === 'garage') {
+      race = { ...v.race, hull: net.hull };
+      panel = 'menu';
+      return;
+    }
+    if (live === 'result') return;
+    if (live === 'pass') {
+      pass += dt;
+      if (pass >= 1.64) panel = live = 'result';
+      return;
+    }
+    const before = live;
+    race = net.sample(race, dt);
+    if (v.phase === 'start') {
+      if (sound && Math.ceil(count) !== Math.ceil(v.remaining)) audio?.cue('count');
+      count = v.remaining;
+      panel = live = 'start';
+      return;
+    }
+    count = 0;
+    if (before === 'start') event('go');
+    for (const e of v.events)
+      if (e.id > serial) {
+        event(e.kind);
+        serial = e.id;
+      }
+    if (race.racers[0].finished || v.phase === 'result') {
+      cancel();
+      if (before === 'race' && race.racers[0].finished) {
+        panel = live = 'pass';
+        pass = 0.001;
+      } else panel = live = 'result';
+    } else panel = live = 'race';
+  }
   function listen(canvas: HTMLCanvasElement, publish: () => void) {
     let active = true,
       previous = 0,
@@ -315,16 +383,24 @@ export function driver() {
       panel = 'error';
       show();
     };
+    const background = () => (connection ? cancel() : pause());
     const hidden = () => {
-      if (document.hidden) pause();
+      if (document.hidden) background();
     };
     const render = (now: number) => {
       if (!active || !engine || panel === 'error') return;
       const dt = clamp((now - previous) / 1000, 0, 0.1);
       previous = now;
+      if (
+        panel === 'paused' &&
+        net?.current &&
+        (net.current.phase === 'result' || net.current.race.racers[0].finished)
+      )
+        panel = 'race';
       if (panel !== 'paused' && !document.hidden) {
         time += dt;
-        if (panel === 'start') {
+        if (net) syncOnline(dt);
+        else if (panel === 'start') {
           const n = Math.ceil(count);
           count = Math.max(0, count - dt);
           if (!count) {
@@ -339,8 +415,15 @@ export function driver() {
           if (race.time - lastSave > 0.83) save();
         }
         if (sound) audio?.update(race, panel === 'race' || panel === 'start');
-        engine.frame(race, { shot: live, view, angle, countdown: live === 'pass' ? pass : count, t: time, dt });
-        if (live !== 'garage' && now - shownAt >= 40) {
+        engine.frame(race, {
+          shot: live,
+          view,
+          angle,
+          countdown: live === 'pass' ? pass : count,
+          t: time,
+          dt,
+        });
+        if ((net || live !== 'garage') && now - shownAt >= 40) {
           show();
           shownAt = now;
         }
@@ -357,6 +440,7 @@ export function driver() {
         engine = ctx;
         engine.paint(swatches[color]);
         previous = performance.now();
+        if (connection) net = link(connection, drive, race.hull);
         panel = 'menu';
         render(previous);
         show();
@@ -376,14 +460,15 @@ export function driver() {
     window.addEventListener('pointermove', move, opts);
     window.addEventListener('pointerup', release, opts);
     window.addEventListener('pointercancel', release, opts);
-    window.addEventListener('blur', pause, opts);
-    window.addEventListener('pagehide', pause, opts);
+    window.addEventListener('blur', background, opts);
+    window.addEventListener('pagehide', background, opts);
     document.addEventListener('visibilitychange', hidden, opts);
     canvas.addEventListener('webglcontextlost', lost, opts);
     return () => {
       active = false;
       cancelAnimationFrame(frameId);
       listeners.abort();
+      net?.close();
       audio?.dispose();
       engine?.dispose();
       audio = engine = undefined;

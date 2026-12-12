@@ -157,6 +157,8 @@ export const courses = [
   },
 ];
 export type Pilot = {
+  model?: number;
+  paint?: string;
   id: number;
   s: number;
   x: number;
@@ -177,22 +179,20 @@ export function createRace(track = 0, hull = 0) {
   return {
     track,
     hull,
-    racers: grid.map(
-      ({ id, x }): Pilot => ({
-        id,
-        s: id * 10,
-        x,
-        vx: 0,
-        height: 0,
-        vy: 0,
-        speed: 0,
-        turbo: 0,
-        surge: 0,
-        finished: 0,
-        pitch: 0,
-        roll: 0,
-      }),
-    ),
+    racers: grid.map(({ id, x }): Pilot => ({
+      id,
+      s: id * 10,
+      x,
+      vx: 0,
+      height: 0,
+      vy: 0,
+      speed: 0,
+      turbo: 0,
+      surge: 0,
+      finished: 0,
+      pitch: 0,
+      roll: 0,
+    })),
     time: 0,
     combo: 0,
     gates: 0,
@@ -214,46 +214,64 @@ export const rank = (race: Race) =>
   race.racers
     .slice(1)
     .filter((cpu) =>
-      cpu.finished ? !race.racers[0].finished || cpu.finished < race.racers[0].finished : cpu.s > race.racers[0].s,
+      cpu.finished
+        ? !race.racers[0].finished || cpu.finished < race.racers[0].finished
+        : cpu.s > race.racers[0].s,
     ).length;
+type Driver = { state: Race; input: Drive; emit: (kind: Effect) => void; parked?: boolean };
+function damage(driver: Driver, boat: Pilot, kind: Effect, penalty: number) {
+  const r = driver.state;
+  if (r.lock > 0) return;
+  r.hit = 1;
+  r.lock = 0.56;
+  boat.speed *= penalty;
+  r.chain = 0;
+  driver.emit(kind);
+}
 export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => void) {
-  const { jumps, charges, obstacles } = courses[r.track];
-  const spec = hulls[r.hull];
-  while (dt > 0 && !r.racers[0].finished) {
+  simulate(r, dt, [{ state: r, input, emit }]);
+}
+// Only the solo grid has unoccupied seats. Online drivers share one physical
+// field (including debris), each with an independent fuel gauge and timers.
+export function simulate(world: Race, dt: number, drivers: Driver[]) {
+  const { jumps, charges, obstacles } = courses[world.track];
+  while (dt > 0 && (drivers.length > 1 || !world.racers[0].finished)) {
     const step = Math.min(1 / 90, dt);
     dt -= step;
-    r.time += step;
-    r.hit = Math.max(0, r.hit - step * 2.7);
-    r.lock -= step;
-    r.bonus = Math.max(0, r.bonus - step);
-    for (const boat of r.racers) boat.surge = Math.max(0, boat.surge - step);
-    const hero = r.racers[0];
-    const boost =
-      (input.boost && (input.throttle ?? 0) >= 0 && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) || r.bonus > 0;
-    if (boost && !r.boosting) emit('boost');
-    r.boosting = boost;
-    r.fuel = clamp(r.fuel + step * (boost ? (r.bonus > 0 ? 0 : -0.244) : 0.032), 0, 1);
-    function damage(kind: Effect, penalty: number) {
-      if (r.lock > 0) return;
-      r.hit = 1;
-      r.lock = 0.56;
-      hero.speed *= penalty;
-      r.chain = 0;
-      emit(kind);
-    }
-    for (const boat of r.racers) {
+    for (const { state } of drivers) state.time += step;
+    for (const boat of world.racers) {
+      boat.surge = Math.max(0, boat.surge - step);
       const { id, s } = boat,
-        player = !id,
+        driver = drivers[id],
+        player = !!driver,
         profile = grid[id];
       if (boat.finished) {
         boat.s += boat.speed * step;
         continue;
       }
+      if (driver?.parked) {
+        boat.speed = boat.vx = boat.turbo = 0;
+        continue;
+      }
+      const { state: r, input, emit } = driver ?? drivers[0];
+      if (player) {
+        r.hit = Math.max(0, r.hit - step * 2.7);
+        r.lock -= step;
+        r.bonus = Math.max(0, r.bonus - step);
+        const boost =
+          (input.boost && (input.throttle ?? 0) >= 0 && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) ||
+          r.bonus > 0;
+        if (boost && !r.boosting) emit('boost');
+        r.boosting = boost;
+        r.fuel = clamp(r.fuel + step * (boost ? (r.bonus > 0 ? 0 : -0.244) : 0.032), 0, 1);
+      }
       let target = input.target;
-      let boosted = boost;
+      let boosted = r.boosting;
       if (!player) {
         target =
-          profile.x * 0.82 + 4.52 * Math.sin(r.time * 0.69 + id * 13.41) + 2 * Math.sin(s * 0.018 + id * 1.73);
+          profile.x * 0.82 +
+          4.52 * Math.sin(r.time * 0.69 + id * 13.41) +
+          2 * Math.sin(s * 0.018 + id * 1.73);
         for (const m of obstacles)
           if (m.s > s && m.s - s < 63 && Math.abs(m.x - target) < 5) target = m.x - Math.sign(m.x) * 6.7;
         for (const j of jumps)
@@ -276,11 +294,11 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
       const steering = target === null ? input.axis : clamp((target - boat.x) / 2.54, -1, 1);
       const bend = (yaw(s + 4, r.track) - yaw(s - 4, r.track)) / 8;
       boat.turbo = mix(boat.turbo, boosted ? 1 : 0, 1 - Math.exp(-7 * step));
-      const hull = player ? spec : hulls[id % 3];
+      const hull = player ? hulls[r.hull] : hulls[id % 3];
       const extra = boat.surge > 0;
       const gas = player && !boosted ? (input.throttle ?? 0) : 0;
       const wanted =
-        (hull.base + NITRO * boat.turbo + (extra ? SURGE : 0)) * profile.pace -
+        (hull.base + NITRO * boat.turbo + (extra ? SURGE : 0)) * (player ? 1 : profile.pace) -
         Math.abs(steering) * 2.8 +
         (gas > 0 ? 2.5 : gas * 29);
       boat.speed = mix(
@@ -296,7 +314,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
       );
       boat.x += boat.vx * step;
       if (Math.abs(boat.x) > 16.8) {
-        if (player) damage('wall', 0.71);
+        if (player) damage(driver, boat, 'wall', 0.71);
         boat.x = Math.sign(boat.x) * 16.71;
         boat.vx *= -0.51;
       }
@@ -354,37 +372,59 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
             s < marker.s - 2 &&
             boat.s >= marker.s - 2 &&
             Math.abs(boat.x - marker.x) < 4.36 &&
-            boat.height < 1.6
+            boat.height < 1.6 &&
+            !r.broken.includes(marker.s)
           ) {
             r.broken.push(marker.s);
-            if (!r.boosting) damage('debris', 0.62);
+            if (!r.boosting) damage(driver, boat, 'debris', 0.62);
             else emit('debris');
           }
         if (Math.floor(s / 1090) !== Math.floor(boat.s / 1090)) r.splits.push(r.time);
       }
       if (boat.s >= LENGTH) {
-        boat.finished = r.time;
+        boat.finished = drivers.length === 1 ? r.time : r.time - (step * (boat.s - LENGTH)) / (boat.s - s);
         if (player) emit('finish');
       }
     }
     // Project any overlapping pairs apart, including pairs of AI pilots.
     // Two passes also resolve contact with a boat pushed by its neighbour.
     for (let pass = 0; pass < 2; pass++)
-      for (let i = 0; i < r.racers.length; i++) {
-        const a = r.racers[i];
-        for (const b of r.racers.slice(i + 1)) {
+      for (let i = 0; i < world.racers.length; i++) {
+        const a = world.racers[i];
+        for (const b of world.racers.slice(i + 1)) {
           const gap = Math.abs(a.s - b.s);
-          const hullA = a.id ? a.id % 3 : r.hull,
-            hullB = b.id ? b.id % 3 : r.hull;
+          const hullA = drivers[a.id]?.state.hull ?? a.id % 3,
+            hullB = drivers[b.id]?.state.hull ?? b.id % 3;
           const clearance = hullA === 2 || hullB === 2 ? 8.51 : 7.84;
-          if (gap >= clearance || Math.abs(a.height - b.height) > 1.59 || a.finished || b.finished) continue;
+          if (
+            drivers[i]?.parked ||
+            drivers[b.id]?.parked ||
+            gap >= clearance ||
+            Math.abs(a.height - b.height) > 1.59 ||
+            a.finished ||
+            b.finished
+          )
+            continue;
           const width =
             (4.58 + 0.18 * Number(hullA === 1) + 0.18 * Number(hullB === 1)) *
             (1 - ease((gap - 5.24) / (clearance - 5.24)));
           const sep = width - Math.abs(a.x - b.x);
           if (sep <= 0) continue;
           const sign = b.x > a.x ? 1 : -1;
-          a.x = clamp(a.x - sign * sep * (i === 0 && r.boosting ? 0.16 : 0.5), -16.8, 16.8);
+          a.x = clamp(
+            a.x -
+              sign *
+                sep *
+                (drivers[i]?.state.boosting === drivers[b.id]?.state.boosting
+                  ? 0.5
+                  : drivers[i]?.state.boosting
+                    ? 0.16
+                    : drivers[b.id]?.state.boosting
+                      ? 0.84
+                      : 0.5),
+            -16.8,
+            16.8,
+          );
           b.x = clamp(a.x + sign * width, -16.8, 16.8);
           a.x = b.x - sign * width;
           if (sign * (b.vx - a.vx) < 0) {
@@ -392,15 +432,22 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
             a.vx = velocity - 2.67 * sign;
             b.vx = velocity + 2.67 * sign;
           }
-          if (!i && !pass && gap < 6.18) {
-            if (!r.boosting) damage('rival', 0.926);
-            else if (r.lock <= 0) {
-              b.speed *= 0.89;
-              r.lock = 0.19;
+          if (!pass && gap < 6.18) {
+            for (const [self, other] of [
+              [a, b],
+              [b, a],
+            ]) {
+              const seat = drivers[self.id];
+              if (!seat) continue;
+              if (!seat.state.boosting) damage(seat, self, 'rival', 0.926);
+              else if (seat.state.lock <= 0 && !drivers[other.id]?.state.boosting) {
+                other.speed *= 0.89;
+                seat.state.lock = 0.19;
+              }
             }
           }
         }
       }
-    r.combo = Math.max(r.combo, r.chain);
+    for (const { state } of drivers) state.combo = Math.max(state.combo, state.chain);
   }
 }

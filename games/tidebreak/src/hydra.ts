@@ -104,7 +104,9 @@ function stripes(shell: T.MeshStandardMaterial, mark: T.Texture, index: number, 
 }
 export async function fleet() {
   const loader = new GLTFLoader();
-  const originals = await Promise.all([url, manta, titan].map(async (src) => (await loader.loadAsync(src)).scene));
+  const originals = await Promise.all(
+    [url, manta, titan].map(async (src) => (await loader.loadAsync(src)).scene),
+  );
   const mats = new Set<T.Material>();
   const decals = originals.map((_, i) => livery(i));
   for (const original of originals)
@@ -172,7 +174,7 @@ export async function fleet() {
     const cone = new T.CylinderGeometry(0.056, 0.319, 1, 18, 1, true);
     cone.translate(0, 0.5, 0);
     cone.rotateX(Math.PI * 0.5);
-    const rigs = (index ? [index % 3] : [0, 1, 2]).map((model) => {
+    const rigs = [0, 1, 2].map((model) => {
       const body = originals[model].clone(true);
       const shell = new T.MeshPhysicalMaterial();
       body.traverse((o) => {
@@ -191,7 +193,7 @@ export async function fleet() {
         return fire;
       });
       ship.add(body);
-      body.visible = !index ? model === 0 : true;
+      body.visible = model === index % 3;
       return { nozzles, body, shell };
     });
     return {
@@ -203,7 +205,7 @@ export async function fleet() {
         pulse.value = boost;
         surge.value = power;
         for (const [i, rig] of rigs.entries()) {
-          rig.body.visible = i === (index ? 0 : model);
+          rig.body.visible = i === model;
           if (rig.body.visible)
             for (const fire of rig.nozzles)
               fire.scale.z = 0.22 + boost * (3.46 + power * 0.93 + 0.47 * Math.sin(t * 46));
