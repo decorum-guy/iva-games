@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { makeArt } from '../src/art'
 
 type Accessor = { bufferView: number; byteOffset?: number; count: number; min: number[]; max: number[] }
 type Glb = {
@@ -11,7 +12,7 @@ type Glb = {
   materials: {name:string}[]
 }
 const names = ['pawn','knight','bishop','rook','queen','king']
-const games = ['market','seam','impostor']
+const games = ['market','seam','impostor'] as const
 function decoded(game: string) {
   const bytes = readFileSync(new URL('../../../games/chess/'+game+'/art/'+game+'-set.glb',import.meta.url))
   const length = bytes.readUInt32LE(12)
@@ -33,7 +34,13 @@ describe('the collections actually shipped with the games', () => {
     for (const game of games) {
       const {gltf,blob} = decoded(game)
       expect(gltf.nodes.map(n=>n.name).sort()).toEqual([...names,'cabinet'].sort())
-      expect(gltf.materials.map(m=>m.name).sort()).toEqual(['accent','body','inset','metal'])
+      const palette = makeArt(game, '')
+      const surfaces = gltf.materials.map(material => material.name).sort()
+      for (const finish of [palette.white, palette.black, palette.cabinet, palette.roughness])
+        expect(Object.keys(finish).sort()).toEqual(surfaces)
+      expect(surfaces).toEqual(game === 'impostor'
+        ? ['accent','amber','body','inset','metal','wine']
+        : ['accent','body','inset','metal'])
       for (const name of names) {
         const node = gltf.nodes.find(n=>n.name===name)!
         const points = new Set<string>()

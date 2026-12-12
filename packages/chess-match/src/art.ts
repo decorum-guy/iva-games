@@ -1,3 +1,4 @@
+import theatreMaterials from '../art/palettes/impostor.json'
 import type { BoardArt } from '@iva-games/chess-table/theme'
 import type { Game } from './types'
 
@@ -24,9 +25,7 @@ const editions: Record<Game,Stock> = {
   seam: { name:'travelling-loom', white:{body:'#f4d9af',metal:'#b28253',accent:'#5486a1',inset:'#463349'},
     black:{body:'#3e385b',metal:'#6a4846',accent:'#e3ae80',inset:'#211e32'},
     cabinet:{body:'#63434b',metal:'#957157',accent:'#c9ae8b',inset:'#2a2634'},roughness:{body:.52,metal:.44,accent:.81,inset:.6},metalness:.18 },
-  impostor: { name:'two-faced-theatre', white:{body:'#f6dbca',metal:'#c99b54',accent:'#9e4b54',inset:'#432e39'},
-    black:{body:'#42334a',metal:'#deba84',accent:'#946379',inset:'#201b2a'},
-    cabinet:{body:'#ffdea7',metal:'#b78a5a',accent:'#753c50',inset:'#332633'},roughness:{body:.32,metal:.35,accent:.78,inset:.46},metalness:.53, frontFacing:true },
+  impostor: { name:'two-faced-theatre', ...theatreMaterials, frontFacing:true },
 }
 
 type Frame = BoardArt['drawFrame']

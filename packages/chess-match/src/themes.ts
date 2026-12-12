@@ -21,7 +21,7 @@ export const themes: Record<Game, TableTheme> = {
       whiteTrim: '#e8bc77', blackTrim: '#beabdc', signal: '#e8b678', target: '#ffe295',
       danger: '#ffb1b1', key: '#fff4ea', fill: '#bac1e2', facets: 36, profile: 'crystal', roughness: .46 } },
   impostor: { id: 'impostor', notes: [146.83, 293.66, 207.65, 440], timbre: 'sine',
-    palette: { light: '#c6b4aa', dark: '#856d77', frame: '#392732', rim: '#edc7ac',
+    palette: { sculptedPortraits: true, light: '#c6b4aa', dark: '#856d77', frame: '#392732', rim: '#edc7ac',
       fog: '#442f42', fogLight: '#684f5e', white: '#ebd6c6', black: '#412838',
       whiteTrim: '#d49e80', blackTrim: '#cc9bbe', signal: '#e5b29f', target: '#f3d37e',
       danger: '#ffaaa0', key: '#ffeade', fill: '#d4c0db', facets: 42, profile: 'obelisk', roughness: .48 } },

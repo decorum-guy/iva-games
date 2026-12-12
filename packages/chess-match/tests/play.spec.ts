@@ -42,6 +42,8 @@ async function playRematchMechanic(g: Game, w: Page, b: Page) {
     await input(w, recruit('g8'))
     await expect(b.locator('.ct-panel h2')).toHaveText('Выберите агента')
     await input(b, recruit('b1'))
+    await expect(cell(w,'g8').locator('img')).toHaveAttribute('src', /\/sculpted-v1\/b-knight\.webp(?:\?|$)/)
+    await expect(cell(b,'g8').locator('img')).toHaveAttribute('src', /\/sculpted-v1\/b-knight-reverse\.webp(?:\?|$)/)
   }
   const lines = {
     market: [move('e2','e4'), move('d7','d5'), move('e4','d5'), move('d8','d5')],
@@ -64,6 +66,13 @@ async function playRematchMechanic(g: Game, w: Page, b: Page) {
     } else {
       await expect(page.locator('.ct-panel h2')).toHaveText('Шах · Чёрные')
       await expect(cell(page,'f6')).toHaveAttribute('aria-label', /Белые, конь/)
+      const herald = cell(page,'f6').locator('img')
+      const front = /\/sculpted-v1\/w-knight\.webp(?:\?|$)/, reverse = /\/sculpted-v1\/w-knight-reverse\.webp(?:\?|$)/
+      await expect(herald).toHaveAttribute('src', page === w ? front : reverse)
+      await btn(page,'Развернуть доску').click()
+      await expect(herald).toHaveAttribute('src', page === w ? reverse : front)
+      await expect.poll(() => herald.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(704)
+      await btn(page,'Развернуть доску').click()
     }
   }
 }

@@ -11,10 +11,12 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'> & {flipped?: boolean}, piece: number) {
   const id = typeof theme === 'string' ? theme : theme.id
-  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
-  return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
+  const reverse = typeof theme !== 'string' && theme.flipped && theme.palette.sculptedPortraits
+  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + (reverse ? '-reverse' : '')
+  const photographed = typeof theme !== 'string' && (theme.palette.sculptures || theme.palette.sculptedPortraits)
+  return chessArtUrl('/assets/' + id + '/' + (photographed ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
 export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
