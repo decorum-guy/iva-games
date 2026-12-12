@@ -107,6 +107,7 @@ export function driver() {
     unlock();
     race = createRace();
     newBest = false;
+    view = 0;
     count = 2.5;
     lastSave = until = 0;
     panel = live = 'start';
@@ -161,7 +162,7 @@ export function driver() {
     }
   }
   function changeView() {
-    view = (view + 1) % 3;
+    view = (view + 1) % 4;
     show();
   }
   function sync() {

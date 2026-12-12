@@ -5,6 +5,8 @@ import { district } from './city';
 import { river, yaw, clamp, ease, mix, stormAt } from './race';
 import type { Race, Effect, Pilot } from './race';
 import { ocean } from './ocean';
+import { cockpit } from './cabin';
+import { leviathan } from './leviathan';
 import { plumes } from './plume';
 
 export type Shot = 'garage' | 'start' | 'race' | 'result';
@@ -37,7 +39,7 @@ export async function build(canvas: HTMLCanvasElement) {
     boost: { value: 0 },
     hit: { value: 0 },
     velocity: { value: 0 },
-    menu: { value: 1 },
+
     craft: { value: craft.map(() => new T.Vector4(1e4, 0, 0, 0)) },
   };
   const scene = new T.Scene();
@@ -75,6 +77,15 @@ export async function build(canvas: HTMLCanvasElement) {
   environment(0);
   const fx = plumes(u);
   scene.add(fx.spray, fx.drops, fx.fragments);
+  const cabin = cockpit();
+  const cabinPass = new T.Scene();
+  cabinPass.add(cabin.shell);
+  const fill = ambient.clone(),
+    key = sun.clone(),
+    back = kick.clone();
+  cabinPass.add(fill, key, back);
+  const whale = leviathan(u);
+  scene.add(whale.mesh);
   const player = craft[0];
   for (const item of craft) scene.add(item.ship);
   let w = 0,
@@ -85,7 +96,12 @@ export async function build(canvas: HTMLCanvasElement) {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     dpr = devicePixelRatio;
-    const scale = Math.min(dpr, Math.sqrt(2190000 / (w * h))) * quality;
+    if (!w || !h) {
+      w = 1;
+      h = 1;
+    }
+    const scale =
+      Math.min(dpr, Math.sqrt(5200000 / (w * h)), renderer.capabilities.maxTextureSize / Math.max(w, h)) * quality;
     const px = Math.round(w * scale),
       py = Math.round(h * scale);
     renderer.setSize(px, py, false);
@@ -111,10 +127,15 @@ export async function build(canvas: HTMLCanvasElement) {
   }
   function frame(r: Race, { shot, view, countdown, angle, t, dt }: View) {
     if (w !== canvas.clientWidth || h !== canvas.clientHeight || devicePixelRatio !== dpr) resize();
-    const hero = r.racers[0],
-      s = hero.s;
+    cabin.shell.visible = false;
     const garage = shot === 'garage';
     const result = shot === 'result';
+    // The classification is frozen at the stripe. The podium shot has its own
+    // clear stretch of water, so no pier can pass between camera and pilot.
+    const hero = result
+      ? { ...r.racers[0], s: 3350, x: 0, speed: 0, turbo: 0, height: 0, vx: 0, roll: 0, pitch: 0 }
+      : r.racers[0];
+    const s = hero.s;
     const narrow = clamp((1.32 - camera.aspect) * 1.32, 0, 1);
     const transition = shot === 'start' ? ease(1 - countdown / 2.5) : garage ? 0 : 1;
     if (shot === 'race' && dt > 0) {
@@ -130,11 +151,10 @@ export async function build(canvas: HTMLCanvasElement) {
     }
     const storm = stormAt(s);
     u.t.value = t;
-    u.menu.value = garage ? 1 : 0;
     u.distanceRun.value = s;
     u.velocity.value = clamp(hero.speed / 66, 0, 1);
     u.boost.value = hero.turbo;
-    u.hit.value = r.hit;
+    u.hit.value = result ? 0 : r.hit;
     u.storm.value = storm;
     u.after.value = ease((s - 2110) / 625);
     sun.color.setRGB(1, 0.59 - 0.28 * u.after.value, 0.31 + 0.11 * u.after.value);
@@ -146,15 +166,18 @@ export async function build(canvas: HTMLCanvasElement) {
       p.mesh.visible = p.s - s < (garage ? 770 : 720) && p.s - s > (garage || result ? -710 : -213);
     for (const b of city.blocks)
       b.mesh.visible = !garage && b.s - s < 340 && b.s - s > -45 && !r.broken.includes(b.s);
-    if (Math.abs(s - envS) > 351) {
+    if (Math.abs(s - envS) > 351 || (result && envS !== s)) {
       fx.drops.visible = fx.spray.visible = false;
       environment(s);
       envS = s;
     }
-    for (const boat of r.racers) {
+    whale.update(s, t);
+    city.animate(s, t);
+    for (const pilot of r.racers) {
+      const boat = pilot.id ? pilot : hero;
       const { ship, update } = craft[boat.id];
       const a = yaw(boat.s);
-      ship.visible = !boat.id || (!garage && boat.s - s < 280 && boat.s - s > -36);
+      ship.visible = !boat.id || (!garage && !result && boat.s - s < 280 && boat.s - s > -36);
       position(boat, ship.position);
       const ripple =
         Math.sin(boat.s * 0.37 + t * 2.7 + boat.id) * 0.021 + Math.sin(boat.s * 0.087 + t * 2.06) * 0.037;
@@ -174,16 +197,19 @@ export async function build(canvas: HTMLCanvasElement) {
       update(t, boat.turbo);
     }
     fx.update();
-    fx.spray.visible = !garage;
+    fx.spray.visible = !garage && !result;
     fx.drops.visible = fx.drops.visible && (s < 1345 || s > 1640);
     const heading = yaw(s);
     position(hero, spot);
     const close = view === 1,
-      bow = view === 2;
-    const shake = 0.028 * u.velocity.value + 0.076 * hero.turbo + 0.199 * r.hit;
+      bow = view >= 2;
+    const shake = (0.023 * u.velocity.value + 0.049 * hero.turbo + 0.173 * u.hit.value) * (bow ? 0.4 : 1);
     rise = mix(rise, hero.height, 1 - Math.exp(-7.3 * dt));
     const range = (close ? 9.13 : 11.83) + narrow * 4.82 + 0.917 * hero.turbo;
-    const lateral = hero.vx * 0.059;
+    // Give the player a little more profile at the apex, with enough
+    // clearance for bridge supports even on an outside line.
+    const bank = ease((hero.height - 1.42) / 6) * clamp((14.6 - Math.abs(hero.x)) * 0.17, 0, 1);
+    const lateral = hero.vx * 0.059 + bank * 2.85 * Math.tanh(hero.x * 0.163);
     const followAngle = heading + 0.024 * hero.roll - (yaw(s + 24) - heading) * 0.32;
     eye.set(
       spot.x + Math.sin(followAngle) * range - lateral,
@@ -199,8 +225,12 @@ export async function build(canvas: HTMLCanvasElement) {
     eye.x += shake * 0.61 * Math.sin(t * 55);
     const baseFov = (bow ? 79 : close ? 62 : 58) + u.velocity.value * 5.58 + hero.turbo * 11.54 + narrow * 8;
     if (transition < 1 || result) {
-      const a = heading + (result ? 1.67 + Math.sin(t * 0.412) * 0.76 : angle + 0.34 + 0.202 * Math.sin(t * 0.27));
-      const radius = 10.72 + narrow * 5.11;
+      const turn = angle + 0.34 + 0.202 * Math.sin(t * 0.27);
+      const shortArc = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const a = heading + (result ? -2.57 + Math.sin(t * 0.35) * 0.41 : shortArc * (1 - transition));
+      const ratio = camera.aspect;
+      const widthFactor = mix(1.74, 0.52, ease((narrow - 0.18) * 1.37));
+      const radius = (11.25 + narrow * 5.14 + (result ? 1.51 : 0)) * clamp(widthFactor / ratio, 1, 1.3);
       const tilt = 2.38 + narrow * 1.17 + 0.59 * Math.sin(t * 0.411 + 0.2);
       const q = result ? 0 : transition;
       eye.lerp(focus.set(spot.x + Math.sin(a) * radius, tilt, spot.z + Math.cos(a) * radius), 1 - q);
@@ -210,7 +240,7 @@ export async function build(canvas: HTMLCanvasElement) {
     camera.position.copy(eye);
     camera.lookAt(aim);
     camera.rotateZ(-hero.roll * (bow ? 0.68 : 0.22) - shake * 0.024 * Math.sin(t * 12));
-    const off = 1 - transition;
+    const off = result ? 1 : 1 - transition;
     if (off > 0) camera.setViewOffset(w, h, -w * 0.16 * (1 - narrow) * off, -h * 0.06 * narrow * off, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
@@ -219,8 +249,21 @@ export async function build(canvas: HTMLCanvasElement) {
     u.orb.value.set(0.5 + 0.5 * light.x, 0.5 + 0.5 * light.y);
     u.flare.value = light.z < 1 ? (1 - storm) * (1 - ease((Math.abs(light.x) - 0.6) * 1.1)) : 0;
     water.reflect(renderer, scene, camera);
+
     renderer.setRenderTarget(output.sceneMap);
     renderer.render(scene, camera);
+    if (view === 2 && transition === 1 && !result) {
+      fill.intensity = ambient.intensity;
+      key.color.copy(sun.color);
+      key.intensity = sun.intensity;
+      back.intensity = kick.intensity;
+      cabinPass.environment = env.texture;
+      cabin.update(camera, r, t);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(cabinPass, camera);
+      renderer.autoClear = true;
+    }
     output.draw();
   }
   return {
@@ -228,15 +271,18 @@ export async function build(canvas: HTMLCanvasElement) {
     impact,
     paint(color: string) {
       player.shell.color.set(color);
+      cabin.paint(color);
     },
     dispose() {
-      scene.traverse((o) => {
-        if (o instanceof T.Mesh || o instanceof T.Points || o instanceof T.LineSegments) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
+      for (const root of [scene, cabinPass])
+        root.traverse((o) => {
+          if (o instanceof T.Mesh || o instanceof T.Points || o instanceof T.LineSegments) {
+            o.geometry.dispose();
+            o.material.dispose();
+          }
+        });
       mats.forEach((m) => m.dispose());
+      cabin.dispose();
       mark.dispose();
       city.signs.dispose();
       water.target.dispose();

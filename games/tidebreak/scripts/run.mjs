@@ -32,7 +32,13 @@ try {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 320));
+    if (m.type() !== 'error') return;
+    // Chromium probes the root favicon even when a page requests none.
+    if (m.location().url === new URL('/favicon.ico', base).href && m.text().includes('404')) {
+      console.log('Optional portal favicon missing');
+      return;
+    }
+    errors.push(m.text().slice(0, 320));
   });
   p.on('response', (r) => {
     if (r.status() >= 400) console.log(r.status(), new URL(r.url()).pathname);
@@ -123,6 +129,9 @@ try {
   }
   await activate('.tb-tools button:nth-child(2)');
   await wait(440);
+  await see('cockpit');
+  await activate('.tb-tools button:nth-child(2)');
+  await wait(330);
   await see('bow');
   await activate('.tb-tools button:last-child');
   await find('.tb-sheet').waitFor();

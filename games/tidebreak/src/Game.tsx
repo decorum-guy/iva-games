@@ -315,7 +315,7 @@ export default function Game() {
               <Icon name="right" />
             </button>
           </div>
-          <div className={'tb-dash ' + (s.boost ? 'tb-fast' : '')}>
+          <div className={'tb-dash ' + (s.view === 2 ? 'tb-internal ' : '') + (s.boost ? 'tb-fast' : '')}>
             <div className="tb-speed">
               <strong>{s.speed}</strong> {l('км/ч', 'km/h')}
             </div>

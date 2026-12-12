@@ -147,7 +147,7 @@ const composite = /*glsl*/ `
   varying vec2 vUv;
   uniform sampler2D sceneMap,fine,wide,flareMap;
   uniform vec2 screen,orb;
-  uniform float boost,velocity,hit,t,storm,flare,menu;
+  uniform float boost,velocity,hit,t,storm,flare;
   vec3 aces(vec3 x){
     return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
   }

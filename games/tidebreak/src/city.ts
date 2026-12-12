@@ -241,12 +241,21 @@ export function cityPaint(uniforms: Record<string, T.IUniform>) {
         color*=.52+.42*noise(tex*4.);
         color+=vec3(.013,.029,.052);
         color+=.022*noise(tex*66.);
+        float crack=1.-smoothstep(.012,.065,abs(fract(tex.x*.194)-.5));
+        color*=1.-.39*crack;
+        color+=vec3(.008,.11,.14)*exp(-abs(p.y-1.7)*3.);
+        color*=.46+.54*smoothstep(-.03,.96,p.y+.13*noise(p.xz));
       }else if(kind<5.5){
         float cell=mod(floor(tex.x*2.)+floor(tex.y*2.),2.);
         color=mix(vec3(.013),vec3(.88),cell);
       }else{
-        float d=fract(tex.y*.235-abs(tex.x-5.32)*.153+t*.91);
-        color=d<.33?vec3(.021,1.05,1.84):light*albedo;
+        float d=fract(tex.y*.235+abs(tex.x-5.32)*.153-t*1.52);
+        float edge=min(tex.x,10.64-tex.x);
+        float seam=smoothstep(.04,.08,fract(tex.y*.83));
+        color=light*albedo+vec3(.012,.029,.045)*seam;
+        if(edge<.4) color=mix(vec3(.026),vec3(.42,.27,.12),step(.51,fract((tex.y+edge)*.87)));
+        else if(d<.32) color=vec3(.021,1.12,1.84)*(.92+.08*seam);
+        else if(d>.88&&d<.915)color=vec3(.02,.53,.74);
       }
       color*=.41+.59*smoothstep(-.06,.64,p.y);
       gl_FragColor=vec4(fog(color,p),1.);
@@ -377,6 +386,24 @@ function crane(g: Batch, x: number, z: number) {
   g.box(x + dir * 17, 25, z, 0.067, 11, 0.067, black);
   g.box(x + dir * 17, 19, z, 0.6, 0.81, 0.62, brass);
 }
+function commuter(material: T.Material) {
+  const g = new Batch();
+  for (let car = -3; car <= 3; car++) {
+    const x = car * 16.85;
+    g.box(x, 0, 0, 16.57, 3.54, 3.44, 0xf2f1e7);
+    g.box(x, 1.94, 0, 12.4, 0.48, 2.38, gunmetal);
+    g.box(x, -1.23, 0, 16.72, 0.34, 3.54, red);
+    g.box(x, 0.18, 0, 16.61, 1.58, 3.51, black);
+    for (let i = -5; i <= 5; i++) {
+      const d = i * 1.41;
+      g.box(x + d, 0.19, 1.77, 1.16, 1.17, 0.109, i % 2 ? 0xa4dbff : 0xffe6ab, lamp);
+      if (Math.abs(i) === 4) g.box(x + d, -0.59, 1.7, 1.42, 2.24, 0.146, gunmetal);
+    }
+    for (const dir of [-1, 1]) g.box(x + dir * 6, -1.86, 0, 2.11, 0.8, 2.93, black);
+  }
+  return g.mesh(material);
+}
+
 export function district(uniforms: Record<string, T.IUniform>) {
   const { material, signs } = cityPaint(uniforms);
   const chunks: { s: number; mesh: T.Mesh }[] = [];
@@ -401,6 +428,16 @@ export function district(uniforms: Record<string, T.IUniform>) {
         g.bank(d);
         g.box(s * 24.6, 1.16, 0, 8.52, 3.24, 24.5, 0x555961, road);
         g.box(s * 20.17, 2.8, 0, 0.59, 0.22, 22.26, cream);
+        g.box(s * 20.78, 3.84, 0, 0.088, 0.085, 22.94, cream);
+        g.box(s * 20.78, 3.38, 0, 0.079, 0.081, 22.94, gunmetal);
+        for (let k = 0; k < 6; k++) g.box(s * 20.78, 3.27, 3.6 * k - 9, 0.131, 1.13, 0.124, gunmetal);
+        if (j % 2) {
+          const hue = Math.floor(d / 20) % 3 === 0 ? red : gunmetal;
+          g.box(s * 25.01, 4.35, 0, 3.71, 2.97, 11.91, hue);
+          for (let k = 0; k < 11; k++) g.box(s * 23.14, 4.31, k - 5, 0.15, 2.91, 0.176, hue);
+          g.box(s * 22.98, 4.43, 3.88, 0.16, 1.34, 0.86, cream);
+          g.box(s * 23.14, 5.81, 0, 0.29, 0.17, 12, black);
+        }
         g.box(s * 20.12, 1.7, 0, 0.834, 0.137, 22.3, j % 3 === 0 ? 0xff681f : ice, lamp);
         for (let k = 0; k < 4; k++) g.box(s * 19.97, 0.65, k * 5 - 7.5, 0.49, 1.56, 1.21, black);
         if (j % 2 === 0) {
@@ -450,5 +487,25 @@ export function district(uniforms: Record<string, T.IUniform>) {
     }
     return { s, mesh: g.mesh(material) };
   });
-  return { material, signs, chunks, blocks };
+  const express = commuter(material);
+  const trains = [117, 557, 967, 1210, 1715, 2140, 2630, 2964, LENGTH].map((s, i) => {
+    const mesh = i ? express.clone() : express;
+    const high = [117, 967, 2630, LENGTH].includes(s);
+    mesh.rotation.y = yaw(s);
+    mesh.position.y = high ? 28.35 : 17.35;
+    chunks.push({ s, mesh });
+    return { s, mesh };
+  });
+  function animate(position: number, t: number) {
+    for (const [i, { s, mesh }] of trains.entries()) {
+      // The leading carriage crosses before each pass. In the paddock,
+      // ordinary timed service continues on the first viaduct.
+      const offset = position > 0 ? (position - s + 52) * 0.64 : ((t * 25.4) % 420) - 160;
+      const delta = (i % 2 ? -1 : 1) * offset;
+      mesh.visible = Math.abs(delta) < 154 && Math.abs(position - s) < 330;
+      mesh.position.x = river(s) + Math.cos(mesh.rotation.y) * delta;
+      mesh.position.z = -s - Math.sin(mesh.rotation.y) * delta;
+    }
+  }
+  return { material, signs, chunks, blocks, animate };
 }

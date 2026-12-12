@@ -92,7 +92,7 @@ export function soundtrack() {
         break;
       case 'boost':
         note(at, 0.88, 92, 0.214, 'triangle', 466.16);
-        burst(at, 1.17, 2310, 0.31);
+        burst(at, 1.04, 2140, 0.168);
         break;
       case 'buoy':
       case 'lift':
@@ -105,11 +105,11 @@ export function soundtrack() {
       case 'rival':
       case 'wall':
         note(at, 0.38, 165, 0.32, 'triangle', 29);
-        burst(at, 0.56, 740, 0.67);
+        burst(at, 0.56, 740, 0.426);
         burst(at + 0.061, 0.19, 3890, 0.17);
         break;
       case 'splash':
-        burst(at, 1.09, 1855, 0.46);
+        burst(at, 0.98, 1560, 0.279);
         note(at, 0.49, 121, 0.17, 'sine', 33);
     }
   }
@@ -122,12 +122,12 @@ export function soundtrack() {
       x = clamp(hero.speed / 79, 0, 1);
     const load = 0.46 + hero.turbo * 0.7;
     const target = (param: AudioParam, value: number) => param.setTargetAtTime(value, now, 0.057);
-    target(motor.gain, live ? 0.118 + load * 0.066 : 0);
+    target(motor.gain, live ? 0.073 + load * 0.046 : 0);
     target(rotor.frequency, 227 + 451 * x + load * 376);
     const rpm = 36 + x * 49 + hero.turbo * 16 + 1.6 * Math.sin(now * 31) + 0.17 * hero.height;
     for (const { osc, multiple } of harmonics) target(osc.frequency, rpm * multiple);
-    target(wind.frequency, 550 + 2570 * x + 1371 * stormAt(hero.s));
-    target(current.gain, live ? (0.023 + x * 0.16 + stormAt(hero.s) * 0.094) / (1 + hero.height * 0.3) : 0);
+    target(wind.frequency, 510 + 1880 * x + 1180 * stormAt(hero.s));
+    target(current.gain, live ? (0.012 + x * 0.071 + stormAt(hero.s) * 0.046) / (1 + hero.height * 0.3) : 0);
     if (!live || !r.time) {
       beat = 0;
       due = now;
@@ -139,18 +139,26 @@ export function soundtrack() {
       const root = [0, -4, -2, -5][(beat >> 4) % 4],
         base = 73.415 * 2 ** (root / 12);
       if (beat % 2 === 0) {
-        note(due, 0.278, 123, 0.262, 'sine', 35);
-        if (beat % 4 === 2) burst(due, 0.19, 2030, 0.132);
+        note(due, 0.484, 136, 0.393, 'sine', 35);
+        if (beat % 4 === 2) burst(due, 0.236, 2030, 0.208);
       } else {
-        note(due, 0.313, base, 0.137, 'triangle', base);
-        burst(due, 0.123, 8500, 0.064);
+        note(due, 0.531, base, 0.196, 'triangle', base);
+        burst(due, 0.178, 8500, 0.111);
       }
       if (beat % 16 === 0)
         for (const half of [0, 7, 15])
-          note(due, 3.8, base * 2 ** (half / 12 + 1), 0.061, 'triangle', base * 2 ** (half / 12 + 1), true);
+          note(due, 4.6, base * 2 ** (half / 12 + 1), 0.085, 'triangle', base * 2 ** (half / 12 + 1), true);
       if (beat % 4 === 1 || (hero.turbo > 0.65 && beat % 2 === 1)) {
         const f = 293.66 * 2 ** ([0, 3, 7, 10, 12, 7, 10, 7][(beat >> 1) % 8] / 12);
-        note(due, 0.62, f, 0.053, 'sine', f, true);
+        note(due, 0.83, f, 0.101, 'sine', f, true);
+      }
+      // A two-bar refrain, with space for the buoy chime on the downbeat.
+      const phrase = [12, -1, -1, 7, -1, 10, -1, -1, 3, -1, 5, 7, -1, -1, 10, -1];
+      const lead = phrase[beat % 16];
+      if (lead !== -1) {
+        const frequency = 293.66 * 2 ** ((lead + (beat % 64 > 47 ? 5 : 0)) / 12);
+        note(due, 1.42, frequency, 0.082, 'triangle', frequency, true);
+        note(due + 0.018, 1.31, frequency * 1.004, 0.051, 'sine', frequency * 0.998, true);
       }
       due += 30 / 126;
       beat++;

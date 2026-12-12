@@ -48,7 +48,7 @@
 .tb-active .tb-shade {
   background: linear-gradient(0deg, #050a145c, transparent 25%, transparent 78%, #01071675);
 }
-.tb :is(h1, h2, p, section) {
+.tb :where(h1, h2, p, section) {
   margin: 0;
   padding: 0;
   max-width: none;
@@ -917,5 +917,11 @@
   }
   .tb-choose {
     gap: 7px;
+  }
+}
+@media (min-width: 901px) and (pointer: fine) {
+  .tb-active .tb-internal {
+    position: absolute;
+    opacity: 0;
   }
 }
