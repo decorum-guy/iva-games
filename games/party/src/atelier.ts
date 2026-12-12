@@ -11,7 +11,7 @@ export interface SetDesign{
  update:(view:View|undefined,l:0|1)=>void
  tick:(t:number,age:number,view?:View)=>void
 }
-export type Build=(scene:T.Scene)=>SetDesign
+export type Build=(scene:T.Scene,master:T.Group)=>SetDesign
 export const pi=Math.PI
 export const seatColors=['#ffc262','#70e1db','#fa8176','#a3b8ff','#bde361','#eb9dff','#f497c0','#f4e7bb']
 export function rng(seed:number){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}

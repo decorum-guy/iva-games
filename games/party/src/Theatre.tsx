@@ -1,9 +1,11 @@
 import {useEffect,useRef,useState} from 'react'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {T,clean,type Build} from './atelier'
 import type {Id} from './meta'
 import type {View} from './table'
 const scenes=import.meta.glob<{default:Build}>('./*/room.ts')
+const propsByPath=import.meta.glob<string>('./*/*.glb',{eager:true,query:'?url',import:'default'})
 type Key={state?:View;lang:0|1;id:Id}
 export function Theatre(props:Key){
  const {id}=props
@@ -17,7 +19,10 @@ export function Theatre(props:Key){
  function restore(){setFallback(false);setEpoch(e=>e+1)}
  node.addEventListener('webglcontextlost',suspend)
  node.addEventListener('webglcontextrestored',restore)
- void scenes["./"+id+"/room.ts"]().then(({default:construct})=>{
+ const model=Object.entries(propsByPath).find(([path])=>path.startsWith('./'+id+'/'))?.[1]
+ void Promise.all([scenes["./"+id+"/room.ts"](),model?new GLTFLoader().loadAsync(model):null]).then(([{default:construct},asset])=>{
+ const master=asset?.scene??new T.Group()
+ master.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
  if(closed)return
  const scene=new T.Scene()
  const renderer=new T.WebGLRenderer({canvas:node,antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -30,7 +35,7 @@ export function Theatre(props:Key){
  const camera=new T.PerspectiveCamera(31,1,.08,180)
  let token=0
  dispose=()=>{cancelAnimationFrame(token);clean(scene);if(scene.background instanceof T.Texture)scene.background.dispose();map.dispose();renderer.dispose()}
- const stage=construct(scene),eye=new T.Vector3(...stage.eye),centre=new T.Vector3(...stage.focus)
+ const stage=construct(scene,master),eye=new T.Vector3(...stage.eye),centre=new T.Vector3(...stage.focus)
  const dir=eye.clone().sub(centre).normalize()
  let frame=-1,language=-1,last=0,age=0,time=0,w=0,h=0,scale=0,dist=0
  const media=matchMedia('(prefers-reduced-motion: reduce)')
@@ -61,6 +66,7 @@ export function Theatre(props:Key){
  const pull=v?.result?.positive ? .05 : 0
  camera.position.copy(centre).addScaledVector(dir,dist*(1-pull*Math.min(1,a)))
  camera.position.x+=dx;camera.position.y+=Math.sin(tm*.43)*.048
+ camera.setViewOffset(w,h,0,v?-h*(w>700?.085:.047):0,w,h)
  camera.lookAt(centre);renderer.render(scene,camera)
  }
  draw(performance.now())

@@ -176,3 +176,6 @@
 }
 @media(prefers-reduced-motion:reduce){.pf *{transition:none!important}}
 
+.pf-hero:before,.pf-play:before{inset:-22px 0 0}
+.pf-page{overflow-x:hidden}
+.pf-first-line .pf-hero:before,.pf-first-line .pf-play:before{background:linear-gradient(transparent,var(--base) 73%)}
