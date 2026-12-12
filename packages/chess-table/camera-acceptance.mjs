@@ -73,7 +73,7 @@ export async function enterBoard(ui, game) {
   assert.deepEqual(
     actual,
     [
-      { label: 'Ракурс доски', value: 'right', options: Object.keys(sides) },
+      { label: 'Ракурс доски', value: 'front', options: Object.keys(sides) },
       { label: 'Высота камеры', value: 'medium', options: Object.keys(heights) },
     ],
     game + ' initial controls',
@@ -205,7 +205,7 @@ async function flipAndSettle(ui, button, start, target) {
 export async function runCameraMatrix(ui, game) {
   await enterBoard(ui, game)
   // Wait for the opening GPU frame and the model loader before sending a choice.
-  await settle(ui, 8, heights.medium)
+  await settle(ui, sides.front, heights.medium)
   if (ui.keyboard) await ui.keyboard(sideSelector, heightSelector)
   if (game === 'remorse') {
     // The preview and match reuse a canvas but size it through separate grids.
@@ -222,9 +222,8 @@ export async function runCameraMatrix(ui, game) {
     }), 'Remorse match framebuffer after resize')
   }
   const sequence = []
-  let previous = { side: 'right', height: 'medium' }
-  // Each selection changes exactly one axis. Cover the full 3 by 3 grid and
-  // return to the opening view using the same controls available to the player.
+  let previous = { side: 'front', height: 'medium' }
+  // Cover the full 3 by 3 grid, changing one axis per selection.
   for (const height of ['low', 'medium', 'high']) {
     const row = height === 'medium' ? ['far-right', 'right', 'front'] : ['front', 'right', 'far-right']
     const start = { side: previous.side, height }

@@ -50,7 +50,7 @@ try {
         await page.waitForFunction(() => {
           const frame = window.chessProbe?.history.at(-1)
           return window.chessProbe?.canvas?.isConnected && frame &&
-            Math.abs(frame.yaw - 8) < .02 && Math.abs(frame.pitch - 54) < .02
+            Math.abs(frame.yaw) < .02 && Math.abs(frame.pitch - 54) < .02
         })
         if (game === 'signal') {
           await page.locator('.three-loading').waitFor({ state: 'hidden' })
