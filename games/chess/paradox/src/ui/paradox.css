@@ -17,6 +17,18 @@
   align-self: center;
   color: var(--ct-muted);
 }
+.paradox .ct-cell.ct-fragment .ct-tag {
+  right: auto;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  min-width: 1.35em;
+  z-index: 3;
+  text-align: center;
+  line-height: 1.08;
+  color: #fff2e6;
+  background: #38273e;
+}
 .paradox .px-check {
   color: var(--ct-danger);
 }

@@ -11,10 +11,14 @@ from pathlib import Path
 import bmesh
 import bpy
 from mathutils import Vector
-from mathutils.geometry import delaunay_2d_cdt
+from mathutils.bvhtree import BVHTree
 
 ART = Path(__file__).resolve().parent
-REFERENCE = ART / 'references/01-master-front.png'
+sys.dont_write_bytecode = True
+sys.path.insert(0,str(ART))
+import lapidary
+sys.path.insert(0,str(ART.parents[3]/'packages/chess-table/art'))
+from atelier import share_army_geometry
 ROLES = ('pawn','knight','bishop','rook','queen','king')
 CENTRES = (65,201,345,497,655,815)
 RADII = (49,61,55,67,61,69)
@@ -55,21 +59,28 @@ def polish_light():
             # end. A second, offset reflection keeps the cut from looking painted.
             broad=math.exp(-((u-.39)/.36)**2-((v-.52)/.67)**2)
             line=math.exp(-((u-.70)/.25)**2-((v-.18-.27*u)/.16)**2)
-            texels.extend((.23+.61*broad+.13*line,.018+.22*broad+.19*line,
-                           .21+.57*broad+.16*line,1))
+            texels.extend((.27+.67*broad+.06*line,.012+.32*broad+.28*line,
+                           .19+.67*broad+.14*line,1))
     img.pixels.foreach_set(texels);img.update();img.pack()
     return img
 
 def paints(white):
-    values=({'stone':('eedacc',.28), 'edge':('ffecd9',.27),'seam':('d7a2c6',.26),
-             'shade':('beaaa7',.32),'deep':('b879a6',.31)} if white else
-            {'stone':('521344',.28),'edge':('873476',.27),'seam':('df80c7',.30),
-             'shade':('371430',.27),'deep':('2c1029',.27)})
+    values=({'stone':('d8c6b8',.28), 'edge':('f6e1d0',.27),'seam':('d7a2c6',.26),
+             'shade':('ac9599',.32),'deep':('805d79',.31)} if white else
+            {'stone':('63244f',.28),'edge':('894673',.27),'seam':('df80c7',.30),
+             'shade':('451c39',.27),'deep':('2c1029',.27)})
     values.update({'foot':('531943',.27),'footedge':('793468',.26),
                    'band':('ead8cc',.33),'bandedge':('f4e3d3',.29),
-                   'gem':('ce60b1',.27),'gemedge':('f5a1dd',.25),'gemdeep':('813e7d',.29)})
+                   'gem':('b9509b',.26),'gemedge':('ec8fd1',.23),'gemdeep':('672959',.29),
+                   'cutlip':('d991ba' if white else 'b469a0',.29),
+                   'seedglass':('ba5d9c' if white else 'ac448a',.23)})
     result={k:material(('Opal ' if white else 'Amethyst ')+k,*v) for k,v in values.items()}
-    for role,brightness in [('seam',.95),('gem',.48),('gemedge',.84),('gemdeep',.15)]:
+    for k in ('stone','edge','shade','deep'):
+        bsdf=result[k].node_tree.nodes.get('Principled BSDF')
+        bsdf.inputs['Coat Weight'].default_value=.15
+        bsdf.inputs['Metallic'].default_value=.10 if white else .18
+        bsdf.inputs['Roughness'].default_value=.32 if white else .34
+    for role,brightness in [('seam',1.50),('seedglass',2.45),('cutlip',.50),('gem',.58),('gemedge',1.00),('gemdeep',.14)]:
         mat=result[role]
         bsdf=mat.node_tree.nodes.get('Principled BSDF')
         source=mat.node_tree.nodes.new('ShaderNodeTexImage');source.image=polish_light()
@@ -87,29 +98,56 @@ class Cut:
     def coord(self,x,y,d):
         return ((x-self.x)*UNIT,d*UNIT,(GROUND-y)*UNIT)
 
-    def mesh(self,name,points,faces,inks,bevel=.52):
+    def mesh(self,name,points,faces,inks,bevel=.52,sockets=False):
         data=bpy.data.meshes.new(name)
         data.from_pydata([self.coord(*p) for p in points],[],faces);data.update()
         obj=bpy.data.objects.new(name,data);bpy.context.collection.objects.link(obj)
         roles=list(dict.fromkeys(inks))
         for role in roles:data.materials.append(self.paints[role])
         for p,c in zip(data.polygons,inks):p.material_index=roles.index(c)
+        if sockets:
+            # Rows describe the changing section of the muzzle. Only the
+            # long arrises down the face divide two polished facets.
+            for poly in data.polygons:
+                poly.use_smooth=len(poly.vertices)==4
+            for edge in data.edges:
+                a,b=(data.vertices[i].co for i in edge.vertices)
+                edge.use_edge_sharp=abs(a.z-b.z)>UNIT*.1
         bm=bmesh.new();bm.from_mesh(data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(data);bm.free()
+        if sockets:
+            lapidary.carve_sockets(self,obj,UNIT)
         if bevel:
             mod=obj.modifiers.new('Polished facet edges','BEVEL');mod.width=bevel*UNIT
-            mod.segments=2;mod.limit_method='ANGLE';mod.angle_limit=.15;mod.harden_normals=True
+            mod.segments=2;mod.limit_method='ANGLE';mod.angle_limit=.40 if sockets else .15
+            mod.harden_normals=not sockets
             bpy.context.view_layer.objects.active=obj;bpy.ops.object.modifier_apply(modifier=mod.name)
-            norm=obj.modifiers.new('Planar crystal normals','WEIGHTED_NORMAL');norm.keep_sharp=True
-            bpy.ops.object.modifier_apply(modifier=norm.name)
+            if not sockets:
+                norm=obj.modifiers.new('Planar crystal normals','WEIGHTED_NORMAL');norm.keep_sharp=True
+                bpy.ops.object.modifier_apply(modifier=norm.name)
         # Gemstone core and edge tones are broad gradients on large facets.
         # Bake them per corner so the GLB and flat portraits share the finish
         # without an extra texture, transmission pass or screen-space noise.
         mesh=obj.data
-        tones=mesh.color_attributes.new(name='Crystal tone',type='FLOAT_COLOR',domain='CORNER')
+        mesh.uv_layers.new(name='Polished facet')
+        mesh.color_attributes.new(name='Crystal tone',type='FLOAT_COLOR',domain='CORNER')
         verts=[v.co for v in mesh.vertices]
         low=min(v.z for v in verts);high=max(v.z for v in verts)
         left=min(v.x for v in verts);right=max(v.x for v in verts)
-        uv=mesh.uv_layers.new(name='Polished facet')
+        uv=mesh.uv_layers['Polished facet']
+        tones=mesh.color_attributes['Crystal tone']
+        mesh.uv_layers.active=uv
+        # Glow from the actual cleaved planes tints the adjoining stone; it
+        # falls off across the broad facets and stays fixed as the camera moves.
+        cuts=[tuple(poly.vertices) for poly in mesh.polygons
+              if mesh.materials[poly.material_index].name.split()[-1] in ('seam','cutlip','seedglass')
+              and poly.area>.00001]
+        cut_tree=BVHTree.FromPolygons(verts,cuts) if cuts else None
+        spill=[0.0]*len(verts)
+        if cut_tree:
+            for index,co in enumerate(verts):
+                nearby=cut_tree.find_nearest(co)[3]
+                if nearby is not None:
+                    spill[index]=math.exp(-(nearby/(UNIT*10))**2)
         for poly in mesh.polygons:
             if len(poly.vertices)>2:
                 # Project the real plane onto its longest edge and its in-plane
@@ -132,7 +170,12 @@ class Cut:
                 u=(v.x-left)/max(.001,right-left)
                 ramp=.79+.35*h+.12*(1-u) if not dark else .51+.59*h+.34*(1-u)
                 if 'pin' in paint.name:ramp=1
-                tones.data[loop_index].color=(min(1,red*ramp),min(1,green*ramp),min(1,blue*ramp),1)
+                shade=tuple(min(1,c*ramp) for c in (red,green,blue))
+                if cut_tree and paint.name.split()[-1] in ('stone','edge','shade','deep'):
+                    gain=(.23 if dark else .28)*spill[mesh.loops[loop_index].vertex_index]
+                    tint=(.59,.07,.39) if dark else (.95,.45,.72)
+                    shade=tuple(c*(1-gain)+t*gain for c,t in zip(shade,tint))
+                tones.data[loop_index].color=(*shade,1)
         self.parts.append(obj);return obj
 
     def plinth(self,r):
@@ -199,7 +242,7 @@ class Cut:
                 inks.append('seam' if i in lit_edges else (side if dx*winding<0 else 'edge') if j!=1 else face)
         self.mesh(name,pts,faces,inks,.28)
 
-    def faceted(self,name,outline,ridges,faces,tones,depth_factor=1.18,side='shade',bevel=.50,cut_edges=()):
+    def faceted(self,name,outline,ridges,faces,tones,depth_factor=1.18,side='shade',bevel=.50,cut_edges=(),form=None):
         # Front and reverse are joined at the girdle. Each explicitly drawn
         # facet is an actual plane, including the cleavage face inside a gap.
         n=len(outline);v=len(outline)+len(ridges)
@@ -209,7 +252,8 @@ class Cut:
         inks=tones+tones
         for i in range(n):
             j=(i+1)%n;polygons.append((i,j,v+j,v+i));inks.append('seam' if i in cut_edges else side)
-        self.mesh(name,front+rear,polygons,inks,bevel)
+        points=front+rear
+        self.mesh(name,[form(*p) for p in points] if form else points,polygons,inks,bevel)
 
     def pin(self,name,x,y0,y1,radius,depth=0):
         points=[];polys=[];n=24
@@ -230,184 +274,163 @@ class Cut:
 
 
 def pawn(b):
-    b.baguette('Upper half of the split seed',[(23,186),(67,133),(104,177),(39,210)],
-               (62,185),33,['stone','edge','seam','shade'],cut_edges=(2,))
-    b.baguette('Lower half of the split seed',[(31,226),(107,193),(96,221),(66,255),(54,252)],
-               (72,218),32,['seam','edge','stone','stone','shade'],cut_edges=(0,))
-    b.pin('Rear joining pin',77,186,211,2.1,5)
-    b.pin('Front joining pin',59,196,220,2.2,-4)
+    lapidary.split_seed(b)
 
 
 def knight(b):
-    # The crown, cheek, jaw and shoulder end in distinct planes below the eye.
-    # Register the triangulation to the ridgelines, not to horizontal slices.
-    outline=[(132,144),(138,155),(146,160),(157,154),(170,140),(186,134),
-             (179,151),(166,169),(153,199),(211,180),(250,160),(245,131),
-             (240,113),(232,94),(222,79),(206,67),(197,64),(189,55),
-             (182,52),(180,65),(175,69),(170,52),(168,78),(158,92),(147,108),(141,127)]
-    interior=[(153,137,19),(171,111,25),(183,102,32),(198,91,36),(206,112,38),
-              (193,132,34),(224,132,33),(197,168,28),(180,142,24),(148,148,15),
-              (161,117,25),(168,106,28),(174,102,31),(183,112,29),(178,115,31),
-              (145,133,18),(142,141,16),(151,145,21),(159,138,26),(176,127,32),
-              (199,106,38),(202,126,37),(198,145,33),(183,156,20),(218,147,31),(213,157,31)]
-    pts=[Vector((x,y)) for x,y in outline]+[Vector((x,y)) for x,y,_ in interior]
-    n=len(outline)
-    lines=[(i,(i+1)%n) for i in range(n)]+[(n+a,n+d) for a,d in [(0,1),(1,2),(2,3),(3,4),(4,5),(5,8),(4,6),(6,7),(5,7),(13,14),(11,12),(15,16),(17,18),(18,19),(19,5),(21,22),(22,7),(24,25)]]
-    vs,_,polys,*_=delaunay_2d_cdt(pts,lines,[list(range(n))],1,.00001)
-    def depth_at(x,y):
-        for xx,yy,z in interior:
-            if abs(x-xx)+abs(y-yy)<.04:return z
-        return 6+max(0.,min(7.,(x-151)*.11))
-    front=[(v.x,v.y,depth_at(v.x,v.y)) for v in vs]
-    idx=lambda x,y:min(range(len(vs)),key=lambda j:(vs[j].x-x)**2+(vs[j].y-y)**2)
-    boundary=[idx(*pt) for pt in outline]
-    vv=[(x,y,-d) for x,y,d in front]+front;count=len(front)
-    faces=list(polys)+[tuple(count+i for i in reversed(f)) for f in polys]
-    inks=[]
-    for f in polys:
-        cx=sum(front[j][0] for j in f)/len(f);cy=sum(front[j][1] for j in f)/len(f)
-        if cy>164 and cx>175:ink='seam'
-        elif cx>208 and cy<128:ink='shade'
-        elif 142<cy<155 and cx<158:ink='shade'
-        else:ink='stone'
-        inks.append(ink)
-    inks=inks+inks
-    for a,d in zip(boundary,boundary[1:]+boundary[:1]):
-        faces.append((a,d,count+d,count+a));inks.append('seam' if front[a][1]>160 else 'shade')
-    vv=[(x,y,d*1.14) for x,y,d in vv]
-    b.mesh('Carved equine cheek and upper neck',vv,faces,inks,.6)
-    b.baguette('Angular lower neck',[(149,231),(247,189),(239,226),(245,250),(219,255),(158,250)],
-               (195,224),36,['seam','stone','shade','stone','shade','edge'],cut_edges=(0,))
-    b.pin('Pin joining the split neck',218,162,200,5.3,-4)
-    # The crest is one continuous carved mass. Overlapping angular locks
-    # spring from this poll and lean back along the neck.
-    mane=[(186,65,3),(195,55,3),(215,54,4),(235,64,5),(251,85,6),(260,105,6),
-          (267,128,6),(269,147,5),(264,170,6),(259,193,6),(247,216,3),
-          (236,224,4),(242,192,6),(244,162,8),(234,130,7),(216,99,6),(198,78,3)]
-    ridges=[(216,79,18),(247,131,19),(250,172,18)]
-    b.faceted('Backbone of the crystal mane',mane,ridges,
-              [(0,1,2,17),(2,3,4,17),(4,5,6,18,17),(6,7,8,19,18),(8,9,10,19),
-               (10,11,12,19),(12,13,18,19),(13,14,17,18),(14,15,16,17),(16,0,17)],
-              ['stone','edge','shade','stone','shade','stone','stone','shade','stone','edge'],
-              side='deep')
-    for i,(x,y,dx,dy) in enumerate([(195,55,37,11),(206,67,43,14),(215,84,42,15),
-             (226,101,39,19),(232,121,37,18),(235,140,34,21),(234,161,29,25),(233,184,22,22)]):
-        ridges=[(x-1,y+4,8),(x+dx*.44,y,8),(x+dx*.90,y+dy*.56,8),
-                (x+dx,y+dy*1.35,5),(x+dx*.40,y+dy*1.08,13),(x+2,y+dy*.55,11)]
-        b.faceted('Chiselled crest '+str(i),ridges,[(x+dx*.47,y+dy*.40,23)],
-                  [(j,(j+1)%6,6) for j in range(6)],['edge','stone','shade','shade','stone','stone'])
+    lapidary.equine_head(b)
+    lapidary.cut_neck(b)
+    lapidary.stepped_mane(b)
     for ear,sign in [('Near',-1),('Far',1)]:
         dx=0 if sign==-1 else 12
-        shell=[(168,49,22),(176,54,24),(189,77,16),(173,84,12),(169,73,17)]
+        shell=[(168,43,22),(176,54,24),(189,77,16),(173,84,12),(169,73,17)]
         tip=[(x+dx,y,sign*d) for x,y,d in shell]
         rim=[(x+dx,y,sign*(d-5)) for x,y,d in shell]
         points=tip+rim+[(177+dx,69,sign*27)]
         faces=[(j,(j+1)%5,10) for j in range(5)]+[(j,j+5,(j+1)%5+5,(j+1)%5) for j in range(5)]+[(5,6,7,8,9)]
         b.mesh(ear+' crystal ear',points,faces,['edge','stone','deep','stone','shade']+['stone']*6,.5)
-    # A stone eyebrow and an inset eye read at cell size without shiny beads.
-    for sign in (-1,1):
-        brow=[(157,111,22),(179,95,29),(182,97,32),(173,105,32),(163,111,26)]
-        b.mesh('Sloped brow',[(x,y,sign*d*1.14) for x,y,d in brow],[(0,1,2,3),(0,3,4)],['edge','shade'],.1)
-        eye=[(164,110,27.7),(172,106.5,31),(169,111.5,30.5),(164,113,27.5)]
-        b.mesh('Inlaid iris cut under the brow',[(x,y,sign*d*1.14) for x,y,d in eye],[(0,1,2,3)],['deep'],0)
-        nose=[(135.5,141,13.2),(140.5,136,18.3),(143,137,19.5),(140,143,17.4)]
-        b.mesh('Cut nostril',[(x,y,sign*d*1.14) for x,y,d in nose],[(0,1,2,3)],['deep'],0)
 
 
 def bishop(b):
-    b.faceted('Tall opal blade',[(292,148,3),(368,21,.45),(322,253,5),(311,253,5)],
-              [(327,132,27),(316,244,20)],[(0,1,4),(1,2,5,4),(4,5,3,0),(3,5,2)],
+    b.faceted('Tall opal blade',[(292,148,3),(368,21,.45),(320,251,4),(311,253,5)],
+              [(325,135,25),(315,241,18)],[(0,1,4),(1,2,5,4),(4,5,3,0),(3,5,2)],
               ['edge','seam','stone','shade'],depth_factor=1.32,bevel=.53,cut_edges=(1,))
-    b.faceted('Short opal blade',[(326,248,5),(369,108,.5),(394,172,3),(375,251,7),(350,255,9)],
-              [(360,202,25)],[(i,(i+1)%5,5) for i in range(5)],
+    b.faceted('Short opal blade',[(317.5,253.4,4.5),(372,108,.5),(394,172,3),(375,251,7),(350,255,9)],
+              [(363,199,23)],[(i,(i+1)%5,5) for i in range(5)],
               ['seam','edge','stone','shade','stone'],depth_factor=1.32,bevel=.55,cut_edges=(0,))
 
 
 def rook(b):
     top=[(426,180),(426,83),(431,78),(451,78),(451,102),(469,102),(469,80),(490,80),
          (490,102),(509,102),(509,79),(530,79),(530,102),(548,102),(548,78),(568,78),
-         (568,126),(469,130),(469,180)]
-    b.prism('Upper half of the broken gate',top,29,'stone','shade',4.35,True,lit_edges=(16,17,18))
-    bottom=[(426,211),(518,211),(518,162),(561,157),(561,251),(426,251)]
-    b.prism('Lower half of the broken gate',bottom,29,'stone','shade',4.7,True,lit_edges=(0,1,2))
-    b.pin('Left bridge column',448,172,216,6,0)
-    b.pin('Right bridge column',541,120,166,6,0)
+         (568,119),(463,123),(463,176)]
+    b.prism('Upper half of the broken gate',top,19.8,'stone','shade',3.3,True,lit_edges=(16,17,18))
+    bottom=[(426,220),(527,220),(527,165),(563,159),(563,255.7),(426,255.7)]
+    b.prism('Lower half of the broken gate',bottom,21,'stone','shade',3.7,True,lit_edges=(0,1,2))
+    b.pin('Left bridge column',446,169,226,6.5,0)
+    b.pin('Right bridge column',545,114,172,6.5,0)
 
-
-def rose_cut(b,name,x,y,width,height,depth):
-    # A deep girdle and two opposed rose cuts, with a triangular crown around
-    # a small table. Each half remains visible across the open frame.
-    outer=[(x-width,y),(x,y-height),(x+width,y),(x,y+height)]
-    outline=[(a,c,depth*.20) for a,c in outer]
-    ridges=[(x-width*.27,y-1,depth*.92),(x+1,y-height*.24,depth),
-            (x+width*.28,y,depth*.83),(x,y+height*.28,depth)]
-    faces=[];colors=[]
-    for i in range(4):
-        j=(i+1)%4
-        faces.extend([(i,j,4+i),(j,4+j,4+i)])
-        colors.extend([('gem','gemedge','gemdeep','gem')[i],('gemedge','gem','gem','gemdeep')[i]])
-    b.faceted(name,outline,ridges,faces+[(4,5,6,7)],colors+['gemedge'],
-              depth_factor=1,side='gemdeep',bevel=.58)
 
 def queen(b):
     # Two distinct bent crystal blades form the diamond aperture. The cut ends
     # continue through the thickness, leaving air on both faces of the socket.
-    left=[(581,146,4),(664,44,3),(696,101,4),(684,110,5),(661,80,5),
-          (611,146,5),(652,190,5),(637,205,4)]
-    b.faceted('High chevron of the open frame',left,[(661,62,20),(597,146,23),(641,192,15)],
+    left=[(581,146,4),(664,44,3),(696,101,4),(685,108,4),(662,84,3),
+          (603,145,3),(647,195,4),(633,205,4)]
+    b.faceted('High chevron of the open frame',left,[(660,60,17),(592,146,20),(638,193,12)],
               [(0,1,8,9),(1,2,3,8),(3,4,8),(4,5,9,8),(5,6,10,9),(6,7,10),(7,0,9,10)],
-              ['edge','stone','seam','seam','shade','edge','stone'],depth_factor=1.40,cut_edges=(3,4,5))
-    right=[(597,191,4),(609,184,4),(643,215,5),(702,145,5),(660,104,4),(677,95,4),
-           (730,142,5),(666,252,11),(631,252,7)]
-    b.faceted('Returning chevron of the frame',right,[(643,231,20),(716,144,23),(672,104,14)],
+              ['edge','stone','seam','seam','shade','edge','stone'],depth_factor=1.0,cut_edges=(3,4,5))
+    right=[(597,191,4),(609,184,4),(643,216,4),(709,144,3),(671,103,4),(682,94,4),
+           (730,142,5),(666,255.7,11),(631,255.7,7)]
+    b.faceted('Returning chevron of the frame',right,[(645,238,18),(722,144,19),(680,104,11)],
               [(0,1,2,9),(2,3,10,9),(3,4,11,10),(4,5,11),(5,6,10,11),(6,7,9,10),(7,8,9),(8,0,9)],
-              ['stone','seam','seam','edge','stone','edge','shade','stone'],depth_factor=1.40,cut_edges=(1,2,3))
-    rose_cut(b,'Suspended central gem',656,150,31,34,29)
-    b.pin('Upper pivot of the gem',657,82,120,3)
-    b.pin('Lower pivot of the gem',655,181,212,3)
+              ['stone','seam','seam','edge','stone','edge','shade','stone'],depth_factor=1.02,cut_edges=(1,2,3))
+    lapidary.bipyramid(b,'Suspended rose crystal',656,148,30.5,35,19)
+    b.pin('Upper pivot of the gem',656,82,117,3.9)
+    b.pin('Lower pivot of the gem',656,181,211,3.9)
 
 
 def king(b):
-    left=[(738,83,4),(786,56,4),(797,37,1),(807,54,4),(783,109,4),
-          (814,135,5),(798,251,8),(772,251,9)]
-    b.faceted('Lower cleft of the geode crown',left,[(759,93,29),(796,62,15),(802,141,25)],
+    left=[(738,85,4),(782,56,4),(792,37,1),(800,54,4),(781,109,4),
+          (811,140,4),(799,255.7,8),(772,255.7,9)]
+    b.faceted('Lower cleft of the geode crown',left,[(756,94,24),(788,62,13),(792,144,20)],
               [(0,1,9,8),(1,2,3,9),(3,4,8,9),(4,5,10,8),(5,6,10),(6,7,8,10),(7,0,8)],
-              ['edge','seam','deep','seam','gem','stone','shade'],depth_factor=1.35,cut_edges=(3,4,5))
-    right=[(815,31,2),(832,11,.4),(842,38,4),(889,66,4),(858,247,11),(798,252,6),
-           (821,137,5),(855,108,5),(824,77,5)]
-    b.faceted('High cleft of the geode crown',right,[(832,35,18),(868,78,29),(833,143,23)],
+              ['edge','seam','deep','seam','gem','stone','shade'],depth_factor=1.13,cut_edges=(3,4,5))
+    right=[(823,31,2),(839,10,.4),(849,38,4),(892,66,4),(858,250,11),(797.5,255.7,6),
+           (823,143,4),(851,108,3),(830,76,4)]
+    b.faceted('High cleft of the geode crown',right,[(838,35,17),(872,78,25),(842,149,20)],
               [(0,1,9),(1,2,9),(2,3,10,9),(3,4,11,10),(4,5,11),(5,6,11),(6,7,10,11),
-               (7,8,9,10),(8,0,9)],['gem','edge','stone','shade','stone','seam','seam','stone','gem'],depth_factor=1.35,cut_edges=(5,6,7))
-    rose_cut(b,'Diamond in the fissure',815,106,26,29,25)
+               (7,8,9,10),(8,0,9)],['gem','edge','stone','shade','stone','seam','seam','stone','gem'],depth_factor=1.13,cut_edges=(5,6,7))
+    lapidary.bipyramid(b,'Diamond in the royal cleft',816,106,26.5,29.8,17)
 
 
-def build(output,blend):
+def build_workshop(blend):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    master_collection=bpy.context.collection
-    groups={}
-    for side in ['w','b']:
-        colors=paints(side=='w')
-        for role,model,c,r in zip(ROLES,(pawn,knight,bishop,rook,queen,king),CENTRES,RADII):
-            b=Cut(c,colors);b.plinth(r);model(b)
-            bpy.ops.object.select_all(action='DESELECT')
-            for ob in b.parts:ob.select_set(True)
-            bpy.context.view_layer.objects.active=b.parts[0]
-            bpy.ops.object.join();root=bpy.context.object;root.name=side+'_'+role;root.data.name=root.name
-            groups[root.name]=root
+    for side in ('w','b'):
+        colours=paints(side=='w')
+        for i,(role,model,centre,radius) in enumerate(zip(ROLES,(pawn,knight,bishop,rook,queen,king),CENTRES,RADII)):
+            cutter=Cut(centre,colours)
+            cutter.plinth(radius)
+            model(cutter)
+            name=side+'_'+role
+            root=bpy.data.objects.new(name+' workbench',None)
+            bpy.context.collection.objects.link(root)
+            for index,part in enumerate(cutter.parts):
+                part.parent=root
+                part.name=f"{name} {index:02d} {part.name.split('.')[0]}"
+            front=side==('w' if i%2==0 else 'b')
+            root.location=((centre-450)*UNIT,0 if front else 1.65,0)
+
+    photos=bpy.data.collections.new('ImageGen elevations and cleavage study')
+    bpy.context.scene.collection.children.link(photos)
+    for i,photo in enumerate(sorted((ART/'references').rglob('*.png'))):
+        data=bpy.data.images.load(str(photo))
+        data.pack()
+        obj=bpy.data.objects.new(photo.stem,None)
+        photos.objects.link(obj)
+        obj.empty_display_type='IMAGE'
+        obj.data=data
+        obj.empty_display_size=900*UNIT
+        obj.empty_image_depth='BACK'
+        obj.rotation_euler.x=math.pi/2
+        obj.location=(0,2.4+i*.04,.7+1.6*i)
+        obj.hide_render=True
+    photos.hide_viewport=True
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type=='VIEW_3D':
+                view=area.spaces.active.region_3d
+                view.view_rotation=Vector((0,1,-.28)).to_track_quat('-Z','Y')
+                view.view_location=(0,.7,.62)
+                view.view_distance=6.9
     bpy.ops.object.select_all(action='DESELECT')
-    for o in groups.values():o.select_set(True)
+    bpy.context.preferences.filepaths.save_version=0
+    blend.parent.mkdir(parents=True,exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
+
+
+def export_game(output):
+    """Combine temporary copies; keep every cut, mount and gem editable."""
+    models=[]
+    for role in ROLES:
+        for side in ('w','b'):
+            name=side+'_'+role
+            root=bpy.data.objects[name+' workbench']
+            bpy.ops.object.select_all(action='DESELECT')
+            mount_inverse=root.matrix_world.inverted()
+            clones=[]
+            for piece in sorted(root.children_recursive,key=lambda obj:obj.name):
+                if piece.type!='MESH':
+                    continue
+                mesh=piece.data.copy()
+                mesh.transform(mount_inverse @ piece.matrix_world)
+                clone=bpy.data.objects.new('Export '+piece.name,mesh)
+                bpy.context.collection.objects.link(clone)
+                clone.select_set(True)
+                clones.append(clone)
+            bpy.context.view_layer.objects.active=clones[0]
+            bpy.ops.object.join()
+            combined=bpy.context.object
+            combined.data.name=combined.name=name
+            models.append(combined)
+    bpy.ops.object.select_all(action='DESELECT')
+    for model in models:model.select_set(True)
+    output.parent.mkdir(exist_ok=True,parents=True)
     bpy.ops.export_scene.gltf(filepath=str(output),export_format='GLB',use_selection=True,
-                              export_texcoords=True,export_cameras=False,export_lights=False,export_animations=False)
-    if blend:
-        for i,role in enumerate(ROLES):
-            for j,side in enumerate(('w','b')):groups[side+'_'+role].location=((CENTRES[i]-450)*UNIT,j*1.65,0)
-        ref=bpy.data.images.load(str(REFERENCE));ref.pack();plate=bpy.data.objects.new('Original ImageGen front plate',None)
-        master_collection.objects.link(plate);plate.empty_display_type='IMAGE';plate.data=ref;plate.empty_display_size=900*UNIT
-        plate.rotation_euler.x=math.pi/2;plate.location=(0,.7,(GROUND-166)*UNIT);plate.empty_image_depth='BACK'
-        plate.color=(1,1,1,.5);blend.parent.mkdir(parents=True,exist_ok=True)
-        bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
+                              export_texcoords=True,export_animations=False,export_cameras=False,export_lights=False)
+    share_army_geometry(output)
+
 
 if __name__=='__main__':
-    args=argparse.ArgumentParser();args.add_argument('--blend',type=Path);args.add_argument('--output',type=Path,default=ART/'pieces.glb')
+    args=argparse.ArgumentParser()
+    args.add_argument('--blend',type=Path,default=ART/'paradox.blend')
+    args.add_argument('--output',type=Path,default=ART/'pieces.glb')
+    source=args.add_mutually_exclusive_group()
+    source.add_argument('--resculpt',action='store_true',help='Rebuild the editable workshop')
+    source.add_argument('--from-blend',type=Path,help='Export edits from a saved workshop')
     opt=args.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
-    build(opt.output.resolve(),opt.blend.resolve() if opt.blend else None)
+    master=(opt.from_blend or opt.blend).resolve()
+    if opt.resculpt or (not opt.from_blend and not master.exists()):
+        build_workshop(master)
+    bpy.ops.wm.open_mainfile(filepath=str(master))
+    bpy.context.view_layer.update()
+    export_game(opt.output.resolve())

@@ -14,6 +14,24 @@ import type { BoardProps } from './Board'
 const size = 8.84
 const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
 const atNames = 'abcdefgh'
+function fragmentLabel(text: string) {
+  const tile = document.createElement('canvas')
+  tile.width = 160
+  tile.height = 104
+  const ctx = tile.getContext('2d')!
+  ctx.fillStyle = '#38273e'
+  ctx.beginPath()
+  ctx.roundRect(2, 2, 156, 100, 19)
+  ctx.fill()
+  ctx.fillStyle = '#fff2e6'
+  ctx.font = 'bold 85px system-ui'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 80, 55)
+  const map = new T.CanvasTexture(tile)
+  map.colorSpace = T.SRGBColorSpace
+  return new T.SpriteMaterial({map, transparent: true, toneMapped: false, depthTest: false, depthWrite: false})
+}
 function texture(props: BoardProps, tile: number) {
   const edge = tile * 7 / 16
   const canvas = document.createElement('canvas')
@@ -52,7 +70,7 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag) {
+    if (cell.tag && !cell.fragment) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const inset = (circle ? 42 : 30) * factor
@@ -184,6 +202,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       white: mat(sculptureOutlineMaterial(outline.white, outlineWidth)),
       black: mat(sculptureOutlineMaterial(outline.black, outlineWidth)),
     } : undefined
+    const fragmentLabels = new Map<string, T.SpriteMaterial>()
     const stencilFinishes = new Map<T.Material, T.Material>()
     function stencilFinish(original: T.Material) {
       let finish = stencilFinishes.get(original)
@@ -334,6 +353,22 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       marks.clear(); people.clear()
       for (const [at, cell] of p.cells.entries()) {
+        if (cell.fragment && cell.tag) {
+          let material = fragmentLabels.get(cell.tag)
+          if (!material) {
+            material = mat(fragmentLabel(cell.tag))
+            fragmentLabels.set(cell.tag, material)
+          }
+          const label = new T.Sprite(material)
+          const seat = p.flipped ? -1 : 1
+          const target = p.targets?.includes(at) ?? false
+          label.position.copy(world(at, .042))
+          label.position.x += target ? seat * .30 : 0
+          label.position.z += seat * (target ? .14 : .36)
+          label.scale.set(.30, .195, 1)
+          label.renderOrder = 20
+          marks.add(label)
+        }
         if (cell.piece) {
           const waking = figure(at, cell.piece, false, !!cell.fragment)
           if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
@@ -497,6 +532,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       canvas.removeEventListener('pointerdown', touchInspect)
       canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
+      for (const label of fragmentLabels.values()) label.map?.dispose()
       if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()

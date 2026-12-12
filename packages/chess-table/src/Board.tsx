@@ -1,5 +1,5 @@
 import { chessArtUrl } from './art-url'
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
 import type { BoardArt, Palette, SculptureFactory } from './theme'
@@ -116,6 +116,7 @@ export function Board(props: BoardProps) {
 
 function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(at: number): string }) {
   const { cells, order, flipped, focus, selected, marked, accent, danger, targets, label, onPick } = props
+  const linkMask = useId()
   const flatPoint = (at: number) => [flipped ? 7.5 - file(at) : .5 + file(at), flipped ? .5 + rank(at) : 7.5 - rank(at)]
   const linkPath = props.link ? 'M' + flatPoint(props.link.from).join(' ') + 'L' + flatPoint(props.link.to).join(' ') : ''
   return <div className="ct-flat">
@@ -123,14 +124,24 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
     <div className="ct-ranks">{order.filter((_, n) => n % 8 === 0).map(at => <span key={at}>{rank(at) + 1}</span>)}</div>
     <div className="ct-grid">
       {props.links?.length ? <svg className="ct-links" viewBox="0 0 8 8" aria-hidden="true">
-        {props.links.map(([a,b]) => {
+        <defs>
+          <mask id={linkMask} x="0" y="0" width="8" height="8" maskUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="white" />
+            <g style={{filter: 'brightness(0)'}}>
+              {order.map((at, i) => cells[at].piece ? <image key={at}
+                href={cells[at].portrait ?? imageUrl(props, cells[at].piece!)}
+                x={i % 8 + .01} y={Math.floor(i / 8) + .01} width=".98" height=".98" /> : null)}
+            </g>
+          </mask>
+        </defs>
+        <g mask={'url(#' + linkMask + ')'}>{props.links.map(([a,b]) => {
           const i=order.indexOf(a), j=order.indexOf(b)
           const x=i%8+.5, y=Math.floor(i/8)+.5
           const dx=j%8+.5-x, dy=Math.floor(j/8)+.5-y, unit=Math.hypot(dx,dy)
           if(!unit)return null
           const points={x1:x+.30*dx/unit,y1:y+.30*dy/unit,x2:x+dx-.30*dx/unit,y2:y+dy-.30*dy/unit}
           return <g key={a+'-'+b}><line {...points} stroke="#282637" strokeWidth=".095"/><line {...points} stroke="var(--ct-signal)" strokeWidth=".052"/></g>
-        })}
+        })}</g>
       </svg> : null}
       {order.map(at => {
         const cell = cells[at]
