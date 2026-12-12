@@ -12,6 +12,7 @@ from mathutils import Vector
 ART = Path(__file__).resolve().parent
 ROLES = ("pawn", "knight", "bishop", "rook", "queen", "king")
 parser = argparse.ArgumentParser()
+parser.add_argument("--catalogue",action="store_true")
 parser.add_argument("--quick", action="store_true")
 parser.add_argument("--portraits", action="store_true")
 parser.add_argument("--roles", nargs="+", choices=ROLES, default=ROLES)
@@ -57,7 +58,7 @@ for key, obj in pieces.items():
     }
     assert max(map(abs, center)) < 0.001 and -0.001 <= lo[2] <= 0.002
     obj.rotation_mode = "XYZ"
-if not args.portraits:
+if not (args.portraits or args.catalogue):
     (out / "seat.json").write_text(json.dumps(measured, indent=2) + "\n")
 
 
@@ -138,30 +139,51 @@ def photograph(file, scale, pitch, height, transparent=False, center_x=0):
     bpy.ops.render.render(write_still=True)
 
 
-if args.portraits:
+if args.catalogue:
+    for obj in pieces.values():
+        visible(obj, False)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.63, 0.54))
+    tier = bpy.context.object
+    tier.name = "Verdigris workshop shelf"
+    tier.dimensions = (2.65, 0.90, 1.08)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    tier.data.materials.append(mat)
+    bevel = tier.modifiers.new("Soft rim", "BEVEL")
+    bevel.width = 0.025
+    bevel.segments = 4
+    for name, x, y, z in [
+        ("w_pawn", -0.82, -0.52, 0),
+        ("b_rook", 0, -0.52, 0),
+        ("w_bishop", 0.82, -0.52, 0),
+        ("b_knight", -0.82, 0.65, 1.08),
+        ("w_queen", 0, 0.65, 1.08),
+        ("b_king", 0.82, 0.65, 1.08),
+    ]:
+        obj = pieces[name]
+        obj.location = (x, y, z)
+        visible(obj, True)
+    scene.render.resolution_x = 864
+    scene.render.resolution_y = 640
+    photograph("catalogue.webp", 3.65, 14, 1.21)
+elif args.portraits:
     scene.render.resolution_x = scene.render.resolution_y = 704
     scene.render.image_settings.file_format = "WEBP"
     scene.render.image_settings.color_mode = "RGBA"
-    for obj in pieces.values():
+    pitch = 54
+    a = math.radians(pitch)
+    scales = {}
+    for name, obj in pieces.items():
         visible(obj, False)
+        vs = bounds(obj)
+        ys = [v.y * math.sin(a) + v.z * math.cos(a) for v in vs]
+        scales[name] = (min(ys), max(ys), max(abs(v.x) for v in vs))
+    scale = max(max((hi - lo) / 0.932, 2 * extent / 0.95) for lo, hi, extent in scales.values())
     for name, obj in pieces.items():
         if name.split("_")[1] not in args.roles:
             continue
         visible(obj, True)
-        obj.rotation_euler.z = 0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
-        center_x = (max(horizontal) + min(horizontal)) / 2
-        height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {"pawn": 0.76, "rook": 0.85, "knight": 0.88, "bishop": 0.89, "queen": 0.91, "king": 0.93}
-        role = name.split("_")[1]
-        scale = max(max(horizontal) - min(horizontal), max(vertical) - min(vertical)) / coverage[role]
-        photograph(name.replace("_", "-") + ".webp", scale, pitch, height, True, center_x)
+        ground_height = (scales[name][0] + 0.465 * scale) / math.cos(a)
+        photograph(name.replace("_", "-") + ".webp", scale, pitch, ground_height, True)
         visible(obj, False)
 else:
     for name, obj in pieces.items():
