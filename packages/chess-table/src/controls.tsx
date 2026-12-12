@@ -1,4 +1,4 @@
-import { ChessCameraControl, useChessCameraOpening } from './camera'
+import { ChessCameraControl } from './camera'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
 import type { Side } from '@chess-2/engine-sdk/geometry'
@@ -67,7 +67,6 @@ export function Table({ theme, page, header, board, top, bottom, panel, controls
   theme: TableTheme; page?: Page; header: ReactNode; board: ReactNode; top: ReactNode; bottom: ReactNode
   panel: ReactNode; controls: ReactNode
 }) {
-  useChessCameraOpening(page === 'lesson' || page === 'local' || page === 'online' ? page : 'menu')
   const p = theme.palette
   const style = {
     '--ct-light': p.light, '--ct-dark': p.dark, '--ct-fog': p.fog, '--ct-fog-light': p.fogLight,
