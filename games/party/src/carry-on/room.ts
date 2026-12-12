@@ -52,7 +52,7 @@ const flight: Build = (s, master) => {
       for (const x of [-0.23, 0.46])
         for (const dy of [-0.32, 0.32]) ball(arch, night, x, y + dy, 1.23, 0.041, 0.045, 0.02, 8)
     }
-    const pod = group(frame, side * 6.71, 1.6, -1.62)
+    const pod = group(frame, side * 6.16, 1.6, -1.62)
     pod.rotation.y = -side * 0.6
     box(pod, alloy, 0, 0, 0, 3.8, 5.9, 3, 0.32)
     box(pod, '#6a848e', 0, 0.112, 1.41, 3.32, 5.21, 0.65, 0.25)
@@ -120,8 +120,8 @@ const flight: Build = (s, master) => {
   return {
     focus: [0, 2.92, -0.47],
     eye: [0, 5.18, 16],
-    span: 7.32,
-    width: 9.6,
+    span: 7.69,
+    width: 12.35,
     drift: 0.38,
     update(v) {
       const n = v?.seats.length ?? 3,
@@ -129,7 +129,7 @@ const flight: Build = (s, master) => {
       if (last === key) return
       last = key
       // GLB is shared and removed before disposing the per-flight labels and hardware.
-      for (const m of handles) m.removeFromParent()
+      for (const m of handles) {m.removeFromParent();m.traverse(o=>{if(o instanceof T.Mesh&&o.material.name==='hide')o.material.dispose()})}
       handles.length = loss.length = 0
       clean(cargo)
       for (let i = 0; i < n; i++) {
@@ -143,11 +143,16 @@ const flight: Build = (s, master) => {
         const model = master.clone()
         bundle.add(model)
         handles.push(model)
+        model.traverse(m=>{
+        if(m instanceof T.Mesh&&m.material.name==='hide'){
+          const mat=m.material.clone();mat.color.set(['#bd6428','#146769','#a82a24','#3c5a9c','#4f662a','#a03e73'][i])
+          m.material=mat
+        }})
         const label = v?.world.marks?.[i]
-        const badge = group(bundle, 0.846, 0.49, -0.015)
-        box(badge, seatColors[i], 0, 0.035, -0.5, 0.517, 0.682, 0.063, 0.041)
-        box(badge, ink, 0, 0.031, -0.545, 0.449, 0.54, 0.035, 0.038)
-        print(badge, String(i + 1).padStart(2, '0'), 0, 0.029, -0.564, 0.41, 0.374, seatColors[i])
+        const badge = group(bundle, -0.815, 0.49, 0.065)
+        box(badge, seatColors[i], 0, 0.035, 0.5, 0.517, 0.682, 0.063, 0.041)
+        box(badge, ink, 0, 0.031, 0.545, 0.449, 0.54, 0.035, 0.038)
+        print(badge, String(i + 1).padStart(2, '0'), 0, 0.029, 0.564, 0.41, 0.374, seatColors[i])
         if (label) {
           box(bundle, ink, 0, 1.332, 0.589, 1.15, 0.42, 0.074, 0.04)
           print(bundle, label + ' T', 0, 1.328, 0.632, 0.99, 0.365, seatColors[i])

@@ -48,7 +48,7 @@ function texture() {
             (noise(u * n * 2, v * n * 0.96 + 211 + Math.cos(u * 6 * pi + v * 11) * n * 0.03, n * 2) - 0.5) *
             0.662 ** k
         }
-        const cover = Math.min(1, Math.max(0, (cloud - 0.04) * 3.1)),
+        const cover = Math.min(1, Math.max(0, (cloud - 0.145) * 2.45)),
           snow = Math.min(1, Math.max(0, (Math.abs(v - 0.5) - 0.38) * 12 + value))
         const c =
           value < 0.012
@@ -69,10 +69,10 @@ export function skyport(s: T.Scene) {
   s.background = new T.Color('#040b21')
   const stars = group(s, 0, 4, -35)
   for (const j of [1, 2, 3]) motes(stars, [91, 54, 10], 1300 / j, '#d7efff', j * 0.18, 546 * j).position.z = j
-  const rock = group(s, 2.1, -13, -24)
+  const rock = group(s, 4.1, -16.3, -24)
   const surface = mesh(
     rock,
-    new T.MeshPhongMaterial({ map: texture(), shininess: 9, emissive: '#082351', emissiveIntensity: 0.57 }),
+    new T.MeshPhongMaterial({ map: texture(), color: 0x86abd4, shininess: 4, emissive: '#082351', emissiveIntensity: 0.57 }),
     new T.SphereGeometry(20.3, 96, 60),
     0,
     0,
@@ -98,11 +98,11 @@ export function skyport(s: T.Scene) {
     0,
   )
   rim.renderOrder = 2
-  const sun = group(s, -10, 7.8, -19)
+  const sun = group(s, -6.57, 5.29, -19)
   ball(sun, lit('#ffffde'), 0, 0, 0, 0.49)
   halo(sun, 0, 0, 0.1, 8, '#ffb052', 0.53)
   halo(sun, 0, 0, 0.45, 2.9, '#feecaa', 1)
-  const station = group(s, -10, 5.85, -13.7)
+  const station = group(s, -6.7, 4.85, -13.7)
   const alloy = brass('#8f9daa')
   for (const i of [-1, 1]) {
     const hoop = ring(station, alloy, 0, 0, i * 0.7, 2.9, 0.213)
@@ -138,7 +138,7 @@ export function skyport(s: T.Scene) {
     surface.rotation.y = t * 0.013 + 3.1
     stars.rotation.z = t * 0.002
     station.rotation.z = 0.32 + t * 0.065
-    shuttle.position.x = 9 + Math.sin(t * 0.21) * 3.9
+    shuttle.position.x = 5.64 + Math.sin(t * 0.21) * 1.86
     shuttle.position.y = 6.1 + 0.36 * Math.sin(t * 0.84)
     shuttle.rotation.z = 0.17 + 0.05 * Math.sin(t * 0.5)
     shuttle.rotation.y = -0.91
