@@ -10,6 +10,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
+import { layerMarkerCanvas, layerMarkerWidth, type LayerMarker } from './layer-marker'
 
 const size = 8.84
 const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
@@ -70,7 +71,7 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag && !cell.fragment) {
+    if (cell.tag && !cell.fragment && !cell.layerMarker) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const score = cell.tagStyle === 'score'
@@ -259,6 +260,30 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       return finish
     }
+    const shadowFinishes = new Map<T.Material, T.Material>()
+    const layerBadges = new Map<LayerMarker, T.SpriteMaterial>()
+    function layerBadge(marker: LayerMarker) {
+      let material = layerBadges.get(marker)
+      if (!material) {
+        const map = new T.CanvasTexture(layerMarkerCanvas(marker))
+        map.colorSpace = T.SRGBColorSpace
+        material = mat(new T.SpriteMaterial({map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}))
+        layerBadges.set(marker, material)
+      }
+      return material
+    }
+    function shadowFinish(original: T.Material, side: number) {
+      const glaze = colors.shadowMaterials?.[original.name]
+      if (!glaze || !(original instanceof T.MeshStandardMaterial)) return layerMaterials.get(side)!
+      let finish = shadowFinishes.get(original)
+      if (!finish) {
+        const stone = mat(original.clone())
+        stone.color.set(glaze)
+        shadowFinishes.set(original, stone)
+        finish = stone
+      }
+      return finish
+    }
     const splitFinishes = new Map<T.Material, T.Material>()
     function splitFinish(original: T.Material) {
       let finish = splitFinishes.get(original)
@@ -304,6 +329,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       node.position.copy(world(at)); node.position.y = height
       node.rotation.set(-Math.PI / 2, 0, angle)
       marks.add(node)
+      return node
     }
     function brackets(at: number, color: string, height: number, back?: string) {
       for (let n = 0; n < 4; n++) {
@@ -322,7 +348,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         }
         node = models.get(piece)!.clone(true)
         if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
-          if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
+          if (shadow) child.material = Array.isArray(child.material)
+            ? child.material.map(material => shadowFinish(material, Math.sign(piece)))
+            : shadowFinish(child.material, Math.sign(piece))
           else if (ghost) child.material = Array.isArray(child.material)
             ? child.material.map(memoryFinish)
             : memoryFinish(child.material)
@@ -395,15 +423,31 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
           label.renderOrder = 20
           marks.add(label)
         }
+        if (cell.layerMarker) {
+          const icon = new T.Sprite(layerBadge(cell.layerMarker))
+          const width = layerMarkerWidth(cell.layerMarker) / 100
+          const sign = p.flipped ? -1 : 1
+          icon.position.copy(world(at,.045))
+          icon.position.x += sign * (.47 - width / 2)
+          icon.position.z += sign * .35
+          icon.scale.set(width,.24,1)
+          icon.renderOrder = 20
+          marks.add(icon)
+        }
         if (cell.piece) {
           const waking = figure(at, cell.piece, false, !!cell.fragment)
-          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
+          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x += p.flipped ? .22 : -.22 }
           people.add(waking)
         }
         else if (cell.ghost) group.add(figure(at, cell.ghost, true, false))
         if (cell.shadowPiece) {
           const shade = figure(at, cell.shadowPiece, false, false, true)
-          if (cell.piece) { shade.scale.multiplyScalar(.71); shade.position.x += .23; shade.position.z += .10 }
+          if (cell.piece) {
+            const facing = p.flipped ? -1 : 1
+            shade.scale.multiplyScalar(.71)
+            shade.position.x += facing * .23
+            shade.position.z += facing * .10
+          }
           people.add(shade)
         }
         if (cell.locked) brackets(at, colors.danger, .038)
@@ -427,8 +471,20 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
-        else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+        const cell = p.cells[at]
+        if (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) {
+          brackets(at, colors.target, .044, colors.targetEdge)
+        } else {
+          const ring = paint(at, dotOutline, '#08121d', .88, .032)
+          const middle = paint(at, dot, colors.target, .92, .033)
+          if (cell.piece || cell.shadowPiece) {
+            const sign = p.flipped ? -1 : 1
+            for (const mark of [ring,middle]) {
+              mark.position.x -= sign * .32
+              mark.position.z += sign * .32
+            }
+          }
+        }
       }
       for (const [a,b] of p.links ?? []) {
         const start = world(a), end = world(b), dx=end.x-start.x, dz=end.z-start.z
@@ -559,6 +615,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
       for (const label of fragmentLabels.values()) label.map?.dispose()
+      for (const badge of layerBadges.values()) badge.map?.dispose()
       if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of ownedMaterials) material.dispose()

@@ -132,6 +132,9 @@ button:disabled { cursor:default; opacity:.5; }
 .ct-cell.ct-selected { box-shadow:inset 0 0 0 max(2px,.46cqw) var(--ct-target); }
 .ct-cell.ct-selected::after { content:''; position:absolute; inset:1px; border:1px solid #29363b75; pointer-events:none; }
 .ct-target { width:26%; outline:1px solid #fcf4d0; }
+.ct-cell .ct-layer-marker { position:absolute; right:3%; bottom:3%; z-index:3; pointer-events:none; background-size:100% 100%; }
+.ct-layer-pair .ct-layer-marker { top:3%; bottom:auto; }
+.ct-cell .ct-layer-pass { left:5%; bottom:5%; width:20%; }
 @media (max-width:740px) and (orientation:portrait) {
   .ct-app { padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
   .ct-header { min-height:46px; padding:0 6px; }

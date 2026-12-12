@@ -1,12 +1,16 @@
 import sculptures from '../../art/pieces.glb?url'
+import shadowMaterials from '../../art/shadow-glazes.json'
 import type { TableTheme } from '@iva-games/chess-table/theme'
 export const theme: TableTheme = {
   id: 'umbra',
   palette: {
-    sculptures: { url: sculptures, units: 'squares' },
+    sculptures: { url: sculptures, units: 'squares', exposure: .92 },
+    reflectionIntensity: .28,
+    shadowIntensity: .72,
+    shadowMaterials,
     inlay: '#ac8064',
-    light: '#938d82',
-    dark: '#64716b',
+    light: '#888478',
+    dark: '#5e6f67',
     fog: '#27404a',
     fogLight: '#455b61',
     frame: '#2d4039',
