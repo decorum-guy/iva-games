@@ -61,6 +61,13 @@ async function playRematchMechanic(g: Game, w: Page, b: Page) {
       await expect(page.locator('.match-thread')).toContainText('a3 ↔ h3')
       await expect(cell(page,'h3')).toHaveAttribute('aria-label', /Белые, ладья/)
       await expect(cell(page,'b3')).toHaveAttribute('aria-label', /Белые, пешка/)
+      const left = page === w ? 'a3' : 'h3', right = page === w ? 'h3' : 'a3'
+      await expect(cell(page,left).locator('.ct-tag')).toHaveText('‹')
+      await expect(cell(page,right).locator('.ct-tag')).toHaveText('›')
+      await btn(page,'Развернуть доску').click()
+      await expect(cell(page,left).locator('.ct-tag')).toHaveText('›')
+      await expect(cell(page,right).locator('.ct-tag')).toHaveText('‹')
+      await btn(page,'Развернуть доску').click()
     } else {
       await expect(page.locator('.ct-panel h2')).toHaveText('Шах · Чёрные')
       await expect(cell(page,'f6')).toHaveAttribute('aria-label', /Белые, конь/)

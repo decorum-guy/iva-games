@@ -6,6 +6,7 @@ export type Palette = {
   inlay?: string
   reflectionIntensity?: number
   shadowIntensity?: number
+  sculptedPortraits?: boolean
   sculptures?: string | {
     url: string
     units: 'squares'

@@ -16,7 +16,7 @@ export const themes: Record<Game, TableTheme> = {
       whiteTrim: '#e8b05d', blackTrim: '#9ed4ae', signal: '#e8c278', target: '#ffcf68',
       danger: '#ff9e84', key: '#fff2d6', fill: '#abbcb2', facets: 40, profile: 'watchtower', roughness: .34 } },
   seam: { id: 'seam', notes: [164.81, 246.94, 369.99, 493.88], timbre: 'triangle',
-    palette: { light: '#c3c0c9', dark: '#746c8e', frame: '#343047', rim: '#e3d2ee',
+    palette: { sculptedPortraits: true, light: '#c3c0c9', dark: '#746c8e', frame: '#343047', rim: '#e3d2ee',
       fog: '#51485f', fogLight: '#6e627e', white: '#f2e7ce', black: '#332951',
       whiteTrim: '#e8bc77', blackTrim: '#beabdc', signal: '#e8b678', target: '#ffe295',
       danger: '#ffb1b1', key: '#fff4ea', fill: '#bac1e2', facets: 36, profile: 'crystal', roughness: .46 } },
