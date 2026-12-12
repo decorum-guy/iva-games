@@ -102,6 +102,7 @@ cat >> "$fixture" <<'NODE'
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, constants, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 
 const [kind, phase, districtRules, districtContent, benchRules, benchContent, shiftRules, shiftContent, knockRules, knockContent] = process.argv.slice(2);
@@ -291,7 +292,12 @@ if (kind === 'platform') {
 
 // Exercise the actual credential-based transport through both independent seats.
 // The marker is an isolated, mode-0600 test fixture removed with its Docker volume.
-if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(game.gameId))) {
+// All variants share the same 16 creates per address per minute in variants/http.ts.
+// The isolated container has a single loopback address. Only the initial pass creates rooms.
+const createsPerWindow = 16;
+let nextWindow = 0;
+const variants = chess.filter(game => bearerGames.has(game.gameId));
+if (kind === 'chess') for (const [index, entry] of variants.entries()) {
   const prefix = '/api/' + entry.gameId;
   const post = (path, data, token, status = 200) => get(prefix + path, {
     method: 'POST', body: JSON.stringify(data), headers: {
@@ -322,7 +328,13 @@ if (kind === 'chess') for (const entry of chess.filter(game => bearerGames.has(g
     }
   };
   if (phase === 'initial') {
+    const startBatch = index % createsPerWindow === 0;
+    if (startBatch && nextWindow > performance.now()) {
+      console.log('Waiting for the next variant room creation window');
+      await delay(Math.ceil(nextWindow - performance.now()));
+    }
     const created = await (await post('/rooms', { name: 'CI White' }, undefined, 201)).json();
+    if (startBatch) nextWindow = performance.now() + 60_100;
     assert.match(created.token, /^[A-Za-z0-9_-]{43}$/);
     assert.equal(created.side, 'white'); assert.equal(created.status, 'waiting');
     const joined = await (await post('/rooms/' + created.roomId + '/join', { name: 'CI Black' })).json();
@@ -423,8 +435,15 @@ else {
 console.log(`${kind}/${phase}: health, HTML, JS/CSS, API sessions/commands and ${databases.length} SQLite databases passed.`);
 NODE
 
+exercise_runtime() {
+  docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" "$1" "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" "$knock_rules" "$knock_content" < "$fixture"
+}
+
 start_runtime
 wait_healthy
+# Chess may span multiple rate-limit windows. Start its held upload after that wait.
+# Platform needs the client's bootstrap session included in the initial row counts.
+if [[ "$IMAGE_KIND" == chess ]]; then exercise_runtime initial; fi
 # Exercise the real image entrypoint and SIGTERM path with a stalled TCP client,
 # not just an idle process. Its upload must not prolong a release until SIGKILL.
 # The root filesystem stays read-only. Write through the running process into
@@ -437,9 +456,9 @@ for attempt in {1..30}; do
   sleep 0.1
 done
 test "$client_ready" = true
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" initial "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" "$knock_rules" "$knock_content" < "$fixture"
+if [[ "$IMAGE_KIND" == platform ]]; then exercise_runtime initial; fi
 # The client removes this marker on any response, close, error or exit. Check
-# again after the API/static/SQLite fixture, immediately before sending SIGTERM.
+# again immediately before sending SIGTERM.
 docker exec "$SMOKE_CONTAINER" test -f /tmp/iva-shutdown-client.ready
 docker stop --timeout 15 "$SMOKE_CONTAINER" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$SMOKE_CONTAINER")" = 0
@@ -448,6 +467,6 @@ docker rm "$SMOKE_CONTAINER" >/dev/null
 # A new container uses the same named volume; no fixture DB is imported.
 start_runtime
 wait_healthy
-docker exec --interactive "$SMOKE_CONTAINER" node --input-type=module - "$IMAGE_KIND" restored "$district_rules" "$district_content" "$bench_rules" "$bench_content" "$shift_rules" "$shift_content" "$knock_rules" "$knock_content" < "$fixture"
+exercise_runtime restored
 docker stop --timeout 60 "$SMOKE_CONTAINER" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$SMOKE_CONTAINER")" = 0
