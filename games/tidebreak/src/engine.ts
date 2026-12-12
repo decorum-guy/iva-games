@@ -257,7 +257,11 @@ export async function build(canvas: HTMLCanvasElement) {
     // of the gate while keeping the hull in the lower third.
     if (!garage && !result && !bow && !pass) aim.x -= hero.x * narrow * 0.29 * ease((s - 3100) / 117);
     if (bow && !garage && !pass) {
-      eye.set(0, 1.425, -1.69).applyQuaternion(player.ship.quaternion).add(player.ship.position);
+      // TITAN's raised canopy extends through HYDRA's eye point.
+      // Anchor the lens outside each windscreen even at full roll.
+      if (r.hull === 2) eye.set(0, 1.79, -2.015);
+      else eye.set(0, 1.425, -1.69);
+      eye.applyQuaternion(player.ship.quaternion).add(player.ship.position);
       aim.set(0, -0.331, -19).applyQuaternion(player.ship.quaternion).add(eye);
     }
     eye.y += shake * Math.sin(t * 35) + 0.227 * Math.exp(-5.4 * (t - sprayTime)) * Math.sin(23 * t);
