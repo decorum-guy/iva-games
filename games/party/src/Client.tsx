@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Board from './nightline/Board'
-import { practice, coach, lengthOf } from './practice'
+import { practice, coach, practiceRounds } from './practice'
 import { createPortal } from 'react-dom'
 import { series, type Id } from './meta'
 import { create, choose, view, rules, GRACE } from './engine'
@@ -187,7 +187,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   const [training, setTraining] = useState<Table[]>([])
   const [armed, setArmed] = useState<number>()
   const trial = training.at(-1),
-    finishLesson = !!trial?.recap && trial.round >= lengthOf(id)
+    finishLesson = !!trial?.recap && trial.round >= practiceRounds
   const stopLesson = () => {
     setTraining([])
     setPop(undefined)
@@ -621,7 +621,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
         {trial && (
           <aside className="pf-training" role="status">
             <b>
-              {t('Практика', 'Practice')} {trial.round}/{lengthOf(id)}
+              {t('Практика', 'Practice')} {trial.round}/{practiceRounds}
             </b>
             <span>{coach(trial)[l]}</span>
             {training.length > 1 && <button onClick={undo}>{t('↶ Вернуть ход', '↶ Undo')}</button>}
@@ -672,6 +672,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
             again={!connection || connection.rematch ? () => void again() : undefined}
             exit={exit}
             log={() => show('ledger')}
+            tutorial={!!trial}
             finish={finishLesson}
             blocked={!!pop || (!trial && (network.busy || network.issue))}
             waiting={issue || waiting}

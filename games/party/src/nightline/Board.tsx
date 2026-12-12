@@ -14,9 +14,89 @@ import {
 } from './data'
 import { delta, type View } from '../table'
 import { powers, range, measure, type RailView, type Move } from './rules'
+import { guidedMoves } from '../practice'
 import { cartography } from './scene'
 
 type Lang = 0 | 1
+const icons = [
+  new URL('./icons/tea.webp', import.meta.url).href,
+  new URL('./icons/mail.webp', import.meta.url).href,
+  new URL('./icons/steel.webp', import.meta.url).href,
+]
+function CargoIcon({ kind, l, labelled = false }: { kind: number; l: Lang; labelled?: boolean }) {
+  const name = goods[kind][l]
+  return (
+    <img
+      className="nl-cargo"
+      src={icons[kind]}
+      alt={labelled ? '' : name}
+      title={name}
+      width="26"
+      height="26"
+      draggable={false}
+    />
+  )
+}
+function Load({ counts, l, names = false }: { counts: number[]; l: Lang; names?: boolean }) {
+  return (
+    <span className="nl-load" title={cargo(counts)[l]}>
+      {counts.map(
+        (n, j) =>
+          n > 0 && (
+            <span key={j}>
+              <CargoIcon kind={j} l={l} labelled={names} />
+              {names && goods[j][l]}
+              {n > 1 && ' ×' + n}
+            </span>
+          ),
+      )}
+    </span>
+  )
+}
+function MoveTitle({ m, l }: { m: Move; l: Lang }) {
+  if (m.kind !== 'exchange' || m.key < 0) return m.title[l]
+  const give = Math.floor(m.key / 3),
+    take = m.key % 3
+  return (
+    <>
+      <CargoIcon kind={give} l={l} labelled />
+      {goods[give][l]} → <CargoIcon kind={take} l={l} labelled />
+      {goods[take][l]}
+    </>
+  )
+}
+function MoveDetail({ m, l, d }: { m: Move; l: Lang; d: RailView }) {
+  if (m.kind === 'order') return <Load counts={orders[m.key].need} l={l} names />
+  const kind =
+    m.kind === 'lay' || m.kind === 'travel' || m.kind === 'station' ? d.product[m.path.at(-1)!] : undefined
+  return (
+    <>
+      {kind !== undefined && <CargoIcon kind={kind} l={l} labelled={m.kind !== 'station'} />} {m.detail[l]}
+    </>
+  )
+}
+function Standings({ v, l }: { v: View; l: Lang }) {
+  const d = v.world.rail!
+  const ranking = v.seats.map((_, j) => j).sort((a, b) => v.scores[b] - v.scores[a])
+  return (
+    <div className="nl-standing">
+      {ranking.map((j) => (
+        <div
+          key={j}
+          style={{ '--company': lines[j] } as CSSProperties}
+          className={j === v.mine ? 'mine' : ''}
+        >
+          <span>{j === v.mine ? (l ? 'You' : 'Вы') : v.seats[j].name}</span>
+          <span>
+            {d.companies[j].cash} + {v.scores[j] - d.companies[j].cash}
+          </span>
+          <b>{v.scores[j]}</b>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function MapView({
   d,
   l,
@@ -108,16 +188,15 @@ function MapView({
               {
                 left: x(j) + '%',
                 top: y(j) + '%',
-                '--goods': goodsColor[g],
                 '--boss': lines[owner] || '#627889',
               } as CSSProperties
             }
           >
             <span>
-              {goal ? '★ ' : ''}
+              <CargoIcon kind={g} l={l} />
+              {goal && <i className="nl-star">★ </i>}
               {city[l]}
             </span>
-            <small>{goods[g][l]}</small>
           </button>
         )
       })}
@@ -139,11 +218,23 @@ type Props = {
   again?: () => void
   exit: () => void
   log: () => void
+  tutorial: boolean
   finish: boolean
   blocked: boolean
   waiting?: ReactNode
 }
-export default function Board({ state: v, l, submit, again, exit, log, finish, blocked, waiting }: Props) {
+export default function Board({
+  state: v,
+  l,
+  submit,
+  again,
+  exit,
+  log,
+  tutorial,
+  finish,
+  blocked,
+  waiting,
+}: Props) {
   const t = (r: string, e: string) => (l ? e : r),
     d = v.world.rail!,
     i = v.mine,
@@ -154,7 +245,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
     license = goods[d.concession.good][l]
   const charter = d.choices[0]?.kind === 'charter',
     all = d.choices,
-    base = all.filter((m) => !m.premium)
+    base = (tutorial ? guidedMoves(d, v.round) : all).filter((m) => !m.premium)
   // Keep the index sent to the server independent of the order on screen.
   if (d.stage === 1) base.sort((a, b) => b.net - a.net)
   if (build)
@@ -170,10 +261,28 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
   const tab = sealed?.tab ?? (cursor?.step === v.step ? cursor.tab : (base[0]?.tab ?? 0))
   const options = base.filter((m) => m.tab === tab)
   const current = sealed ?? show(options, cursor?.step === v.step ? cursor.index : 0)
-  const bid = current?.kind === 'lay' ? all.find((m) => m.premium && m.key === current.key) : undefined
+  const bid =
+    !tutorial && current?.kind === 'lay' ? all.find((m) => m.premium && m.key === current.key) : undefined
   const chosen = bid && cursor?.step === v.step && cursor.bid ? bid : current
   const index = options.findIndex((m) => m.key === current?.key && m.kind === current?.kind)
   const pick = (tab: number, n = 0, bid = false) => setCursor({ step: v.step, tab, index: n, bid })
+  const groups =
+    build && tab === 1
+      ? [
+          { kind: 'train', label: t('Локомотив', 'Engine') },
+          { kind: 'fast', label: t('Экспресс', 'Express') },
+          { kind: 'station', label: t('Вокзал', 'Station') },
+        ]
+          .map((item) => ({ ...item, index: options.findIndex((m) => m.kind === item.kind) }))
+          .filter((item) => item.index >= 0)
+      : []
+  const selectTab = (next: number) => {
+    if (tutorial && !base.some((m) => m.tab === next)) return
+    if (next === 1 && groups.length > 1) {
+      const currentGroup = groups.findIndex((g) => g.kind === current.kind)
+      pick(1, groups[(currentGroup + 1) % groups.length].index)
+    } else pick(next)
+  }
   const move = (by: number) => options.length && pick(tab, (index + by + options.length) % options.length)
   const choices =
     charter || market
@@ -212,7 +321,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
     }
     if (more || v.end || v.waiting) return
     const num = Number(e.code.match(/^(?:Digit|Numpad)([1-4])$/)?.[1]) - 1
-    if (!result && num >= 0 && num < choices.length) pick(num)
+    if (!result && num >= 0 && num < choices.length) selectTab(num)
     else if (!result && ['ArrowLeft', 'ArrowUp'].includes(e.code)) move(-1)
     else if (!result && ['ArrowRight', 'ArrowDown'].includes(e.code)) move(1)
     else if (!result && bid && e.code === 'KeyB' && !e.repeat) pick(tab, index, !chosen.premium)
@@ -248,7 +357,10 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
             'A rival can build here too. A bid buys priority.',
           )
         : tab === 1
-          ? t('Выберите улучшение или вокзал на карте.', 'Choose an upgrade or a station on the map.')
+          ? t(
+              'Клавиша 2 меняет тип. Вокзал можно выбрать на карте.',
+              'Press 2 to switch types. Select a station on the map.',
+            )
           : v.round === 2
             ? t(
                 'Соберите два разных ящика для первого заказа.',
@@ -256,14 +368,14 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
               )
             : t('← → варианты · Enter подтвердить', '← → options · Enter to confirm')
   const help = v.end
-    ? t('Касса ', 'Cash ') + c.cash + t(' + активы ', ' + assets ') + (v.scores[i] - c.cash)
+    ? t('Касса + активы = капитал', 'Cash + assets = net worth')
     : result
       ? v.help[l]
       : d.stage === 3
         ? license +
           t(
-            ' · за доставку любой компанией +2 вам до конца сезона. Старшая ставка выигрывает.',
-            ' · earn 2 per delivery by anyone this season. Highest bid wins.',
+            ' · +2 за каждый рейс с этим грузом до конца сезона. При равной ставке первой идёт ♛.',
+            ' · earn 2 per delivery by anyone this season. ♛ goes first on tied bids.',
           )
         : d.stage === 4
           ? t(
@@ -275,7 +387,10 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
             : !build
               ? d.work[i][l]
               : charter
-                ? t('Навсегда. Бесплатно.', 'Free. Permanent.')
+                ? t(
+                    'Льгота до конца игры вместо стройки. Затем рейс.',
+                    'A permanent perk instead of building. Then dispatch.',
+                  )
                 : v.round === 1
                   ? t(
                       'Стрелками выберите путь от флага. Потом отправьте поезд.',
@@ -298,7 +413,9 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           {v.seats.map(({ name }, j) => (
             <div key={j} style={{ '--company': lines[j] } as CSSProperties} className={j === i ? 'mine' : ''}>
               <span>
-                {j === d.priority ? '♛ ' : ''}
+                {j === d.priority && !v.end && (
+                  <abbr title={t('При равной ставке ходит первым', 'First on tied bids')}>♛ </abbr>
+                )}
                 {v.locked[j] && !result ? '✓ ' : ''}
                 {name}
               </span>
@@ -321,9 +438,22 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                   <b style={{ color: lines[j] }}>{name}</b> · {t('в зачёт', 'cup')} {measure(d, j, d.season)}{' '}
                   · {t('касса', 'cash')} {d.companies[j].cash} · {t('активы', 'assets')}{' '}
                   {v.scores[j] - d.companies[j].cash} ·{' '}
-                  {cargo(d.companies[j].stock)[l] || t('нет груза', 'empty')}
+                  {d.companies[j].stock.some(Boolean) ? (
+                    <Load counts={d.companies[j].stock} l={l} />
+                  ) : (
+                    t('нет груза', 'empty')
+                  )}
                 </p>
               ))}
+              {!v.end && (
+                <p>
+                  ♛ {v.seats[d.priority].name} ·{' '}
+                  {t(
+                    'При равной ставке начинает эта компания, затем по кругу. Корона переходит каждую ночь.',
+                    'First on tied bids, then clockwise. The crown rotates nightly.',
+                  )}
+                </p>
+              )}
               <h3>
                 {t('Сегодня', 'Tonight')} · {events[d.today.event][l]}
               </h3>
@@ -343,13 +473,14 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
               )}
               {d.concession.owner >= 0 && (
                 <p>
-                  {t('Лицензия', 'License')} · {license} · {v.seats[d.concession.owner].name}
+                  {t('Лицензия', 'License')} · <CargoIcon kind={d.concession.good} l={l} labelled /> {license}{' '}
+                  · {v.seats[d.concession.owner].name}
                 </p>
               )}
               <h3>{t('Биржа заказов', 'Orders')}</h3>
               {orders.map((o, j) => (
                 <p key={j}>
-                  {o.name[l]} · {cargo(o.need)[l]} ·{' '}
+                  {o.name[l]} · <Load counts={o.need} l={l} names /> ·{' '}
                   <b>
                     +
                     {o.value +
@@ -376,9 +507,9 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           <span>
             {t('Ход', 'Range')} {range(d, i)}
           </span>
-          {goods.map((item, k) => (
+          {goods.map((_, k) => (
             <span key={k} style={{ color: goodsColor[k] }}>
-              {item[l]} {c.stock[k]}
+              <CargoIcon kind={k} l={l} /> {c.stock[k]}
             </span>
           ))}
         </div>
@@ -408,15 +539,23 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                       ? t('Вложение', 'Invest in…')
                       : t('Маршрут', 'All aboard!'))}
           </h2>
-          <p>{help}</p>
+          <p>
+            {!result && d.stage === 3 && <CargoIcon kind={d.concession.good} l={l} labelled />} {help}
+          </p>
         </div>
         {result ? (
           <div className="nl-receipt" role="status">
-            <p>{d.work[i][l]}</p>
-            <strong>{v.review?.[l]}</strong>
-            <p>
-              {t('Капитал', 'Worth')} {v.scores[i]} ({delta(v.scores[i] - d.opening[i])})
-            </p>
+            {v.end ? (
+              <Standings v={v} l={l} />
+            ) : (
+              <>
+                <p>{d.work[i][l]}</p>
+                <strong>{v.review?.[l]}</strong>
+                <p>
+                  {t('Капитал', 'Worth')} {v.scores[i]} ({delta(v.scores[i] - d.opening[i])})
+                </p>
+              </>
+            )}
             <button onClick={log}>{t('Все компании', 'All companies')} ↗</button>
           </div>
         ) : (
@@ -424,13 +563,37 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
             {!charter && !market && (
               <nav>
                 {choices.map((name, j) => (
-                  <button key={j} onClick={() => pick(j)} disabled={pending} aria-pressed={tab === j}>
+                  <button
+                    key={j}
+                    onClick={() => selectTab(j)}
+                    disabled={pending || (tutorial && !base.some((m) => m.tab === j))}
+                    aria-pressed={tab === j}
+                  >
                     <kbd>{j + 1}</kbd>
+                    {!build && j < goods.length && <CargoIcon kind={j} l={l} labelled />}
                     {name}
-                    {build && j === 2 && base.some((m) => m.tab === j) ? ' •' : ''}
+                    {build && j === 2 && base.some((m) => m.tab === j) && (
+                      <span className="nl-dot" aria-label={t('Есть заказ', 'Ready to fill')}>
+                        •
+                      </span>
+                    )}
                   </button>
                 ))}
               </nav>
+            )}
+            {groups.length > 1 && (
+              <div className="nl-fleet">
+                {groups.map((g) => (
+                  <button
+                    key={g.kind}
+                    onClick={() => pick(1, g.index)}
+                    disabled={pending}
+                    aria-pressed={current?.kind === g.kind}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
             )}
             {chosen ? (
               <div className="nl-picker" aria-live="polite">
@@ -445,8 +608,12 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                   <small>
                     {index + 1} / {options.length}
                   </small>
-                  <strong>{chosen.title[l]}</strong>
-                  <p>{chosen.detail[l]}</p>
+                  <strong>
+                    <MoveTitle m={chosen} l={l} />
+                  </strong>
+                  <p>
+                    <MoveDetail m={chosen} l={l} d={d} />
+                  </p>
                 </div>
                 <button
                   aria-label={t('Следующий', 'Next')}
@@ -520,7 +687,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           {d.concession.owner >= 0 && (
             <div>
               <span>
-                {t('Лицензия', 'License')} · {license}
+                {t('Лицензия', 'License')} · <CargoIcon kind={d.concession.good} l={l} labelled /> {license}
               </span>
               <b>{v.seats[d.concession.owner].name}</b>
             </div>
@@ -536,7 +703,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           </div>
           <div>
             <span>
-              {t('Спрос', 'Wanted')} · {cargo(hot.need)[l]}
+              {t('Спрос', 'Wanted')} · <Load counts={hot.need} l={l} />
             </span>
             <b>+5</b>
           </div>

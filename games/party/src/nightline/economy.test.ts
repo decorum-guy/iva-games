@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest'
+import { practice, guidedMoves, coach } from '../practice'
 import { create, choose, view, planBot } from '../engine'
 import { type Table, sum } from '../table'
 import { cities, edges, orders } from './data'
@@ -175,3 +176,42 @@ it('benchmarks playable strategies over all seat counts without looking at seale
   expect(totals.trips).toBeGreaterThan(totals.wait * 3)
   expect(totals.orders).toBeGreaterThan(n)
 }, 120000)
+
+it('every guided route reaches a real auction, fills an order and completes the third night', () => {
+  const opening = practice('nightline', ['You', 'Anna', 'Leon', 'Max']) as Table<Rail>
+  const pairs = new Set<number>()
+  let routes = 0
+  function walk(s: Table<Rail>) {
+    const d = view(s, 0).world.rail!
+    expect(coach(s).every(Boolean)).toBe(true)
+    if (s.round === 3 && d.stage === 2) {
+      expect(d.companies[0].deals).toBe(1)
+      routes++
+      return
+    }
+    const offered = guidedMoves(d, s.round)
+    const choices = d.stage === 2 ? [0] : offered.map((m) => d.choices.indexOf(m))
+    if (!choices.length)
+      throw Error(
+        JSON.stringify({ step: s.step, work: d.work[0], stock: d.companies[0].stock, runs: d.runs[0] }),
+      )
+    if (s.round === 3 && d.stage === 0) {
+      expect(offered).toHaveLength(1)
+      expect(offered[0].kind).toBe('order')
+      pairs.add(offered[0].key)
+    }
+    // The last fare can't affect completion of the sale.
+    for (const n of s.round === 3 && d.stage === 1 ? choices.slice(0, 1) : choices) {
+      const next = structuredClone(s)
+      expect(choose(next, 0, s.step, n, 1)).toBe(true)
+      if (s.round === 3 && d.stage === 0) {
+        expect(next.data.companies[0].stock).toEqual([0, 0, 0])
+        expect(next.scores[0] - s.scores[0]).toBe(d.choices[n].net - 2)
+      }
+      walk(next)
+    }
+  }
+  walk(opening)
+  expect(routes).toBeGreaterThan(7)
+  expect(pairs.size).toBeGreaterThan(1)
+})

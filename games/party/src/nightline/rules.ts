@@ -318,7 +318,7 @@ export function market(s: State, i: number): Move[] {
           tab: 0,
           title: join([goods[give], name], ' → '),
           detail: partner.length
-            ? join([w('Есть у', 'Held by'), w(partner.join(', '))], ' ')
+            ? join([w('Владельцы ·', 'Held by'), w(partner.join(', '))], ' ')
             : w('Только у банка · −3', 'Bank only · −3'),
         })
       }
@@ -450,7 +450,9 @@ function run(s: State) {
   const feedback = payouts.map((p, i) =>
     join([p, ...(medals.includes(i) ? [w('кубок +' + prize, 'cup +' + prize)] : [])]),
   )
-  const lead = best(s.scores)
+  const high = Math.max(...s.scores)
+  const leaders = own(s.scores, high)
+  const names = leaders.map((j) => s.seats[j].name).join(', ')
   return {
     positive: true,
     headline: closing
@@ -458,10 +460,10 @@ function run(s: State) {
       : w('Поезда прибыли', 'Trains have arrived'),
     help: medals.length
       ? join([trophies[season], w(medals.map((j) => s.seats[j].name).join(', ') + ' +' + prize)])
-      : w(
-          'Лидер · ' + s.seats[lead].name + ' ' + s.scores[lead],
-          'Leading · ' + s.seats[lead].name + ' ' + s.scores[lead],
-        ),
+      : join([
+          leaders.length > 1 ? w('Делят первое место', 'Tied for first') : w('Лидер', 'Leading'),
+          w(names + ' · ' + high),
+        ]),
     labels: s.scores.map((n, j) => w(delta(n - d.opening[j]))),
     feedback,
     notes: feedback.map((p, j) =>

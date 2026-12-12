@@ -276,8 +276,7 @@ export function cartography(node: HTMLCanvasElement, season: number) {
     const w = node.clientWidth,
       h = node.clientHeight
     if (!w || !h) return
-    gl.setPixelRatio(Math.min(3, devicePixelRatio, Math.sqrt(2950000 / (w * h))))
-    gl.setSize(w, h, false)
+    gl.setDrawingBufferSize(w, h, Math.min(3, devicePixelRatio, Math.sqrt(2950000 / (w * h))))
     const scale = Math.min(w / 24, h / 18)
     camera.left = -w / scale / 2
     camera.right = -camera.left
@@ -290,7 +289,12 @@ export function cartography(node: HTMLCanvasElement, season: number) {
     board = ''
     selected = ''
     gl.shadowMap.needsUpdate = true
-    if (state) update(state, path, step)
+    if (state) {
+      update(state, path, step)
+      // Resizing clears the WebGL buffer. Repaint before this frame is presented,
+      // even when the animation is rate limited or motion is disabled.
+      paint(performance.now(), true)
+    }
   }
   let state: RailView | undefined,
     path: number[] = [],
@@ -359,7 +363,17 @@ export function cartography(node: HTMLCanvasElement, season: number) {
   resize()
   function frame(time: number) {
     handle = requestAnimationFrame(frame)
-    if (!active || !state || document.hidden || gl.getContext().isContextLost() || quiet || time - last < 32)
+    paint(time)
+  }
+  function paint(time: number, resized = false) {
+    if (
+      !active ||
+      !state ||
+      document.hidden ||
+      gl.getContext().isContextLost() ||
+      quiet ||
+      (!resized && time - last < 32)
+    )
       return
     last = time
     const t = still.matches ? 10 : (time - t0) * 0.001

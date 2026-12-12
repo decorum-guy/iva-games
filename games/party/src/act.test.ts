@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import { create, choose, view, planBot, rules } from './engine'
 import { bet, draft } from './act'
 import { ids, series } from './meta'
-import { practice, lengthOf, coach } from './practice'
+import { practice, practiceRounds, coach } from './practice'
 import { type Table } from './table'
 const short = ids.filter((id) => id !== 'nightline')
 const seats = ['You', 'B', 'C', 'D'].map((name) => ({ name }))
@@ -23,7 +23,7 @@ it.each(ids)('%s · practice uses actual moves and deterministically replays a d
     const mine = view(s, 0)
     expect(mine.waiting).toBe(false)
     expect(coach(s).every(Boolean)).toBe(true)
-    if (s.round === lengthOf(id) && s.recap) break
+    if (s.round === practiceRounds && s.recap) break
     if (mine.options.length > 1 && !undid) {
       const other = structuredClone(s)
       expect(choose(other, 0, s.step, 1, 1)).toBe(true)
@@ -31,7 +31,7 @@ it.each(ids)('%s · practice uses actual moves and deterministically replays a d
     }
     expect(choose(s, 0, s.step, 0, 1)).toBe(true)
   }
-  expect(s.round).toBe(lengthOf(id))
+  expect(s.round).toBe(practiceRounds)
   expect(s.recap).toBeDefined()
   expect(undid).toBe(true)
   expect(

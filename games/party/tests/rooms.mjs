@@ -132,8 +132,24 @@ async function run(id) {
       await a.keyboard.press('Enter')
       await a.locator('.pf[data-step="3"]').waitFor()
       assert.equal(await audio.getAttribute('title'), changed)
-      await a.keyboard.press('Escape')
+      await a.keyboard.press('Backspace')
+      await a.locator('.pf[data-step="2"]').waitFor()
+      await a.waitForFunction(() => {
+        const icons = Array.from(document.querySelectorAll('.nl-city .nl-cargo'))
+        return icons.length === 19 && icons.every((img) => img.complete && img.naturalWidth === 192)
+      })
+      for (let step = 3; step <= 10; step++) {
+        await a.keyboard.press('Enter')
+        await a.locator('.pf[data-step="' + step + '"]').waitFor()
+        if (step === 8) {
+          assert.equal(await a.locator('.nl-picker .nl-cargo').count(), 2)
+          assert.match(await a.locator('.nl-go').innerText(), /Сдать заказ/)
+        }
+        if (step === 9) assert.match(await a.locator('.pf-training').innerText(), /Заказ сдан/)
+      }
+      await a.keyboard.press('Enter')
       await a.locator('.pf-hero').waitFor()
+      assert.equal(await a.evaluate(() => localStorage.getItem('party-1-nightline')), null)
     }
     await a.keyboard.press('Digit2')
     const modal = a.getByRole('dialog')
