@@ -1,8 +1,11 @@
 """Photograph the shipping GLBs for the catalogue and in-game illustrated guide."""
 from pathlib import Path
 import math
+import runpy
+import shutil
 import sys
 import json
+import tempfile
 import bpy
 from mathutils import Vector
 
@@ -36,8 +39,22 @@ def box(name,loc,dim,mat):
     o.data.materials.append(mat)
     bevel=o.modifiers.new('cabinetmaker roundover','BEVEL');bevel.width=.033;bevel.segments=3
 def showcase(game, mode):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
     art = root / 'games' / 'chess' / game / 'art'
+    studies = art / 'studies.json'
+    if mode == 'cover' and studies.is_file():
+        studio = json.loads(studies.read_text()).get('catalogueStudio')
+        if studio:
+            with tempfile.TemporaryDirectory() as output:
+                script = art / studio
+                previous = sys.argv
+                try:
+                    sys.argv = [str(script), '--', '--catalogue', '--output', output]
+                    runpy.run_path(str(script), run_name='__main__')
+                finally:
+                    sys.argv = previous
+                shutil.copyfile(Path(output) / 'catalogue.webp', root / 'packages/chess-match/art/portraits' / (game + '.webp'))
+            return
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     cabinet = game in colors
     mesh = art / (f'{game}-set.glb' if cabinet else 'pieces.glb')
     bpy.ops.import_scene.gltf(filepath=str(mesh))

@@ -305,9 +305,13 @@ export function App() {
     bottom={<Player side={bottom} title={who(bottom)} active={active && side === bottom} />}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(!flip)} />}
     board={covered ? <div className="ct-stage sync-curtain" aria-label={t('Приказ закрыт', 'Order concealed')} />
-      : <Board id={theme.id} palette={theme.palette} cells={board.map((piece, at) => ({
-        piece, tag: tick?.clashes.find(hit => hit.at === at)?.pieces.map(p => weight[Math.abs(p)]).join('×'),
-      }))} ru={pref.ru} three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected}
+      : <Board id={theme.id} palette={theme.palette} cells={board.map((piece, at) => {
+        const clash = tick?.clashes.find(hit => hit.at === at)
+        if (!clash) return { piece }
+        const [white, black] = clash.pieces.map(p => weight[Math.abs(p)])
+        return { piece, tag: white + '×' + black, tagStyle: 'score',
+          tagLabel: white + t(' против ', ' against ') + black }
+      })} ru={pref.ru} three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected}
       targets={candidates.map(order => order.move.to)} marked={paths?.black.flat()}
       accent={paths?.white.flat() ?? (indicate ? [indicate.from, indicate.to] : looking && selected === undefined ? [looking.from] : [])}
       danger={marks} motion={tick?.steps} onPick={pick} onFail={() => change('three', false)} />}

@@ -55,10 +55,19 @@ function texture(props: BoardProps, tile: number) {
     if (cell.tag) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
+      const score = cell.tagStyle === 'score'
       const inset = (circle ? 42 : 30) * factor
-      ctx.translate(x + (props.flipped ? inset : tile - inset), y + (props.flipped ? inset : tile - inset))
+      const horizontal = score ? tile / 2 : props.flipped ? inset : tile - inset
+      ctx.translate(x + horizontal, y + (props.flipped ? inset : tile - inset))
       if (props.flipped) ctx.rotate(Math.PI)
-      if (props.badgeTags) {
+      if (score) {
+        ctx.font = 'bold ' + 40 * factor + 'px system-ui'
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        const width = ctx.measureText(cell.tag).width + 20 * factor
+        ctx.fillStyle = '#30252b'
+        ctx.beginPath(); ctx.roundRect(-width / 2, -22 * factor, width, 44 * factor, 8 * factor); ctx.fill()
+        ctx.fillStyle = '#fff4d8'; ctx.fillText(cell.tag, 0, factor)
+      } else if (props.badgeTags) {
         ctx.beginPath(); ctx.arc(0, 0, (circle ? 36 : 33) * factor, 0, Math.PI * 2)
         ctx.fillStyle = circle ? '#897e89' : colors.frame; ctx.fill()
         ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
@@ -324,7 +333,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
+      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '') + (c.tagStyle ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
