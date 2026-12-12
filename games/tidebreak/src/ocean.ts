@@ -71,13 +71,24 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
         float shininess=clamp(dot(sun,refl),0.,1.);
         vec3 gold=vec3(1.,.53-.29*after,.22+.17*after)*(1.-storm);
         vec3 base=mix(vec3(.006,.048,.066),vec3(.004,.024,.044),storm)*(.61+wave);
+        if(course>.5){
+          if(course<1.5){
+            float bed=.5*noise(p*.066)+.24*noise(p*.146)+.144*wave;
+            float caustic=pow(1.-abs(noise(.86*p+3.*wave)*2.-1.),5.);
+            base=mix(vec3(.003,.166,.196),vec3(.025,.811,.642),smoothstep(.242,.721,bed))*(.67+wave*.57+.38*caustic);
+            gold=vec3(1.,.92,.74);
+          }else{
+            base=vec3(.004,.046,.109)*(.34+wave)+vec3(.007,.062,.141)*noise(p*.126+t*.046);
+            gold=vec3(.224,.81,1.09);
+          }
+        }
         vec3 col=mix(base,mirrorColor*vec3(.82,.925,.985),.265+.709*f);
         col+=gold*(pow(shininess,114.)*.39+pow(shininess,924.)*7.);
         col*=1.-min(.96,shadow);
         float bubble=noise(vec2(p.x*7.2,p.y*8.6+t*3.)+wave*3.)+.38*noise(p*22.+t);
         float crest=smoothstep(.55,1.23,bubble+.28*wave);
         col+=vec3(.53,.73,.77)*(.15+crest)*(white*1.6+churn*.52);
-        col+=vec3(.013,.58,1.7)*turbo*1.73;
+        col+=mix(vec3(.013,.58,1.7),vec3(3.2,.69,.01),surge)*turbo*1.73;
         col+=vec3(.45,.65,.77)*.28*smoothstep(.79,.94,wave)*detail;
         gl_FragColor=vec4(mix(col,mistColor(-view),smoothstep(350.,1140.,range)),1.);
       }`,

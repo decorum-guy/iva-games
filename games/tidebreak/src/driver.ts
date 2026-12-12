@@ -1,18 +1,27 @@
 import type { Shot } from './engine';
 import { build } from './engine';
 import { soundtrack } from './audio';
-import { advance, clamp, createRace, initialDrive, rank, stormAt } from './race';
+import { advance, clamp, createRace, initialDrive, rank, stormAt, courses, hulls } from './race';
 import type { Effect } from './race';
 import { read, write, decode, slot } from './save';
 
 export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
-export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'result';
+export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
 export function driver() {
-  let race = createRace(),
-    saved = decode(read(slot));
-  let best = Number(read('iva.tidebreak.best.1')) || 0;
+  let saved = decode(read(slot));
+  const index = (key: string, total: number) =>
+    Math.trunc(clamp(Number(read('iva.tidebreak.' + key)) || 0, 0, total - 1));
+  let race = createRace(saved?.track ?? index('track', courses.length), saved?.hull ?? index('hull', hulls.length));
+  const bestKey = () =>
+    race.track || race.hull ? 'iva.tidebreak.best.' + race.track + '.' + race.hull : 'iva.tidebreak.best.1';
+  const record = () => Number(read(bestKey())) || 0;
+  let best = record(),
+    pass = 0;
+  const colorKey = () => (race.hull === 0 ? 'iva.tidebreak.color' : 'iva.tidebreak.color.' + race.hull);
+  const selectedColor = () =>
+    Math.trunc(clamp(Number(read(colorKey()) ?? [0, 1, 2][race.hull]) || 0, 0, swatches.length - 1));
   let language = read('iva.portal.language') === 'en' ? 'en' : 'ru';
-  let color = Math.trunc(clamp(Number(read('iva.tidebreak.color')) || 0, 0, swatches.length - 1));
+  let color = selectedColor();
   let sound = read('iva.tidebreak.sound') !== '0',
     audio: ReturnType<typeof soundtrack> | undefined;
   let engine: Awaited<ReturnType<typeof build>> | undefined;
@@ -45,6 +54,14 @@ export function driver() {
       view,
       newBest,
       hasSave: !!saved,
+      same: saved?.track === race.track && saved?.hull === race.hull,
+      savedTrack: saved?.track,
+      savedHull: saved?.hull,
+      track: race.track,
+      hull: race.hull,
+      surge: race.surge > 0,
+      gas: drive.throttle ?? 0,
+      manual: drive.boost,
       count: Math.ceil(count),
       notice: until > time ? notice : '',
       time: race.time,
@@ -54,7 +71,7 @@ export function driver() {
       positions: race.racers.map((p) => p.s),
       fuel: race.fuel,
       boost: race.boosting,
-      weather: stormAt(boat.s),
+      weather: stormAt(boat.s, race.track),
       combo: race.chain,
       highest: race.combo,
       jumps: race.launches,
@@ -74,6 +91,7 @@ export function driver() {
   }
   function cancel() {
     drive.axis = 0;
+    drive.throttle = 0;
     drive.boost = false;
     drive.target = null;
     keys.clear();
@@ -102,10 +120,31 @@ export function driver() {
     unlock();
     show();
   }
+  function selection() {
+    best = record();
+    color = selectedColor();
+    engine?.paint(swatches[color]);
+    write('iva.tidebreak.track', String(race.track));
+    write('iva.tidebreak.hull', String(race.hull));
+  }
+  function cycle(kind: 'track' | 'hull', delta: number) {
+    if (panel !== 'menu') return;
+    const { track, hull } = race;
+    race =
+      kind === 'track'
+        ? createRace((track + courses.length + delta) % courses.length, hull)
+        : createRace(track, (hull + hulls.length + delta) % hulls.length);
+    selection();
+    show();
+  }
   function start() {
     cancel();
+    if (panel === 'paused') {
+      audio?.dispose();
+      audio = undefined;
+    }
     unlock();
-    race = createRace();
+    race = createRace(race.track, race.hull);
     newBest = false;
     view = 0;
     count = 2.5;
@@ -119,6 +158,7 @@ export function driver() {
   function restore() {
     if (!saved) return;
     race = saved;
+    selection();
     saved = null;
     lastSave = race.time;
     until = 0;
@@ -135,8 +175,11 @@ export function driver() {
       }
     }
     cancel();
-    audio?.stop();
-    race = createRace();
+    // A restart from the garage must not release a suspended tail
+    // of the other location's echo into the new countdown.
+    audio?.dispose();
+    audio = undefined;
+    race = createRace(race.track, race.hull);
     until = count = 0;
     panel = 'menu';
     live = 'garage';
@@ -153,12 +196,13 @@ export function driver() {
       if (!best || end < best) {
         newBest = true;
         best = end;
-        write('iva.tidebreak.best.1', String(best));
+        write(bestKey(), String(best));
       }
       saved = null;
       write(slot, null);
       cancel();
-      panel = live = 'result';
+      panel = live = 'pass';
+      pass = 0.001;
     }
   }
   function changeView() {
@@ -169,11 +213,21 @@ export function driver() {
     const L = left.size || keys.has('KeyA') || keys.has('ArrowLeft');
     const R = right.size || keys.has('KeyD') || keys.has('ArrowRight');
     drive.axis = Number(!!R) - Number(!!L);
+    drive.throttle = Number(keys.has('KeyW')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
     drive.boost =
       !!turbo.size || keys.has('Space') || keys.has('ShiftRight') || keys.has('ShiftLeft') || keys.has('ArrowUp');
   }
   function down(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (panel === 'menu' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat)
+        cycle(
+          e.code === 'ArrowUp' || e.code === 'ArrowDown' ? 'track' : 'hull',
+          e.code === 'ArrowUp' || e.code === 'ArrowLeft' ? -1 : 1,
+        );
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (e.repeat) return;
       if (panel === 'help') menu();
@@ -201,7 +255,19 @@ export function driver() {
     if (panel !== 'start' && panel !== 'race') return;
     if (e.code === 'KeyC' && !e.repeat) changeView();
     if (
-      ['Space', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(e.code)
+      [
+        'KeyW',
+        'KeyS',
+        'ArrowDown',
+        'Space',
+        'ArrowUp',
+        'ArrowLeft',
+        'ArrowRight',
+        'KeyA',
+        'KeyD',
+        'ShiftLeft',
+        'ShiftRight',
+      ].includes(e.code)
     ) {
       keys.add(e.code);
       sync();
@@ -265,12 +331,15 @@ export function driver() {
             panel = live = 'race';
             event('go');
           } else if (n !== Math.ceil(count) && sound) audio?.cue('count');
+        } else if (panel === 'pass') {
+          pass += dt;
+          if (pass >= 1.64) panel = live = 'result';
         } else if (panel === 'race') {
           advance(race, dt, drive, event);
           if (race.time - lastSave > 0.83) save();
         }
         if (sound) audio?.update(race, panel === 'race' || panel === 'start');
-        engine.frame(race, { shot: live, view, angle, countdown: count, t: time, dt });
+        engine.frame(race, { shot: live, view, angle, countdown: live === 'pass' ? pass : count, t: time, dt });
         if (live !== 'garage' && now - shownAt >= 40) {
           show();
           shownAt = now;
@@ -330,6 +399,7 @@ export function driver() {
     start,
     restore,
     changeView,
+    cycle,
     hold: (dir: 'left' | 'right' | 'boost', id: number) => {
       (dir === 'left' ? left : dir === 'right' ? right : turbo).add(id);
       sync();
@@ -341,7 +411,7 @@ export function driver() {
     paint: (n: number) => {
       color = n;
       engine?.paint(swatches[n]);
-      write('iva.tidebreak.color', String(n));
+      write(colorKey(), String(n));
       show();
     },
     toggle: () => {

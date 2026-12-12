@@ -925,3 +925,228 @@
     opacity: 0;
   }
 }
+
+.tb-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+.tb-picker b {
+  text-align: center;
+  width: 6.14em;
+  font: inherit;
+  letter-spacing: 0.02em;
+}
+.tb-picker .tb-scroll {
+  width: 37px;
+  height: 37px;
+  background: #0913229c;
+  border: 1px solid #d5e0ef68;
+  color: var(--acid);
+  border-radius: 50%;
+}
+.tb-picker .tb-scroll:active,
+.tb-picker .tb-scroll:hover {
+  color: #0a0c11;
+  background: var(--acid);
+}
+.tb-model.tb-picker {
+  gap: 1px;
+}
+.tb-model b {
+  width: 5.22em;
+}
+.tb-choose {
+  padding: 10px 20px 10px 12px;
+  gap: 17px;
+  background: linear-gradient(90deg, #0810228a, #020a16cc);
+  border-radius: 6px;
+  border-bottom: 1px solid #fff3;
+}
+.tb-spec {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  left: 0;
+  white-space: nowrap;
+  font: 700 14px var(--display);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 5px #000b;
+  text-transform: uppercase;
+}
+.tb-spec em {
+  color: var(--acid);
+  font-style: normal;
+}
+.tb-spec span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.tb-spec i {
+  width: 52px;
+  height: 8px;
+  transform: skewX(-18deg);
+  background: linear-gradient(90deg, var(--acid) var(--turn), #ffffff59 var(--turn));
+  mask: repeating-linear-gradient(90deg, black 0 8px, transparent 8px 10px);
+}
+.tb-surge {
+  --cyan: #ffac31;
+}
+.tb-surge .tb-pop,
+.tb-surge .tb-dashlabel {
+  color: #ffb633;
+}
+.tb-reminder {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  right: var(--edge);
+  bottom: var(--bottom);
+  gap: 13px;
+  font: 700 12px var(--display);
+  color: #eaf3ff;
+  letter-spacing: 0.033em;
+  background: #0209199c;
+  border-radius: 6px;
+  padding: 6px 9px;
+  pointer-events: none;
+}
+.tb-reminder span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.tb-reminder kbd {
+  font-size: 11px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 3px;
+  letter-spacing: 0;
+}
+.tb-reminder kbd:last-child {
+  margin-right: 3px;
+}
+.tb-reminder kbd.held {
+  background: var(--acid);
+  color: var(--dark);
+}
+.tb-final-run {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--top) + 52px);
+  background: #091020e3;
+  color: var(--acid);
+  padding: 5px 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: italic 900 clamp(16px, 2.4vh, 30px) var(--display);
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 2px solid currentColor;
+  pointer-events: none;
+}
+.tb-final-run i {
+  width: 1.28em;
+  height: 0.85em;
+  background: repeating-conic-gradient(#fff 0 25%, #101521 0 50%) 0 0/0.43em 0.43em;
+}
+.tb-final-run b {
+  min-width: 2.33em;
+  text-align: right;
+  font: inherit;
+  color: white;
+}
+@media (min-width: 901px) and (pointer: fine) {
+  .tb-dash {
+    bottom: calc(var(--bottom) + 44px);
+  }
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .tb-reminder {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .tb-route {
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .tb-picker b {
+    font-size: 16px;
+  }
+  .tb-choose {
+    gap: 6px;
+    padding: 4px 7px;
+    bottom: calc(var(--bottom) + clamp(47px, 7vh, 62px) + 1.35vh);
+  }
+  .tb-model .tb-scroll {
+    width: 32px;
+    height: 36px;
+  }
+  .tb-model b {
+    width: 4.85em;
+  }
+  .tb-spec {
+    gap: 13px;
+    font-size: 12px;
+    bottom: calc(100% + 5px);
+  }
+  .tb-best,
+  .tb-poster .tb-link {
+    bottom: calc(clamp(47px, 7vh, 62px) + 2.45vh + 63px);
+    margin-top: 0;
+  }
+  .tb-final-run {
+    top: calc(var(--top) + 95px);
+  }
+}
+@media (max-width: 355px) {
+  .tb-colors button {
+    width: 25px;
+  }
+  .tb-spec {
+    gap: 8px;
+  }
+  .tb-route .tb-mark {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .tb-route .tb-scroll,
+  .tb-choose .tb-scroll {
+    width: 32px;
+    height: 32px;
+  }
+  .tb-route {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .tb-choose {
+    gap: 4px;
+    padding: 2px 6px;
+  }
+  .tb-colors button {
+    width: 28px;
+    height: 33px;
+  }
+  .tb-spec {
+    font-size: 12px;
+    bottom: calc(100% + 3px);
+    gap: 9px;
+  }
+  .tb-final-run {
+    top: calc(var(--top) + 36px);
+    font-size: 14px;
+  }
+}

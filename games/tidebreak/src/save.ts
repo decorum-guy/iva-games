@@ -1,4 +1,4 @@
-import { createRace, LENGTH, obstacles } from './race';
+import { createRace, LENGTH, courses, hulls } from './race';
 import type { Race } from './race';
 
 export const slot = 'iva.tidebreak.race.1';
@@ -32,6 +32,20 @@ export function decode(raw: string | null): Race | null {
             : typeof v === typeof x;
       });
     const base = createRace();
+    // Original Neo Tokyo saves had neither a selection nor a pad timer.
+    if (!('track' in (data as object)) && !('hull' in (data as object)) && !('surge' in (data as object)))
+      Object.assign(data, { track: 0, hull: 0, surge: 0 });
+    if (
+      !Number.isInteger(data.track) ||
+      !courses[data.track] ||
+      !Number.isInteger(data.hull) ||
+      !hulls[data.hull] ||
+      data.surge < 0 ||
+      data.surge > 1.52 ||
+      data.surge > Math.max(data.bonus, 0)
+    )
+      return null;
+    const { obstacles } = courses[data.track];
     if (
       !fields(data, base) ||
       data.racers.length !== base.racers.length ||

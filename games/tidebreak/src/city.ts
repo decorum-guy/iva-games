@@ -1,6 +1,7 @@
 import * as T from 'three';
+import { coastline, balloon } from './coast';
 import { hash, shared } from './optics';
-import { river, yaw, LENGTH, charges, jumps, obstacles } from './race';
+import { river, yaw, LENGTH, courses } from './race';
 
 type P = [number, number, number];
 
@@ -26,7 +27,7 @@ const ads = [
   ['N O V A', 'RACING   TECHNOLOGY', '092755', 'f4ffff'],
   ['KIRIN    未来', 'CENTRAL MARINA', '16151e', 'f7bd4d'],
   ['HYDRA', 'MARINE ENGINEERING', 'fafaf1', 'e12b19'],
-  ['>>>   BOOST', 'ENERGY TRANSFER', '08def0', '021324'],
+  ['>>>   BOOST', 'ENERGY TRANSFER', 'ff9c12', '021324'],
   ['SKYLINE', 'THIRD DISTRICT', '283140', 'ffeddb'],
   ['MIRAI  /  9', 'TIDAL GENERATION', '560d35', 'ff91ab'],
   ['IVΛ', 'IVA GAMES   /   RACE DIVISION', '111726', 'eeff52'],
@@ -82,8 +83,8 @@ export class Batch {
     this.sine = Math.sin(angle);
     this.cosine = Math.cos(angle);
   }
-  bank(s: number) {
-    this.align(river(s), 0, -s, yaw(s));
+  bank(s: number, track = 0) {
+    this.align(river(s, track), 0, -s, yaw(s, track));
   }
   quad(a: P, b: P, c: P, d: P, col: number, kind = 0, width = 0, height = 0) {
     const pa = vector(a),
@@ -203,7 +204,39 @@ export function cityPaint(uniforms: Record<string, T.IUniform>) {
       vec3 albedo=pigment.rgb;
       float kind=pigment.w;
       vec3 color=light*albedo;
-      if(kind<.5){
+      if(kind>9.5){
+        vec3 N=normalize(cross(dFdx(p),dFdy(p)));
+        float key=max(0.,dot(N,sun));
+        float sky=.65+.35*N.y;
+        vec2 face=vec2(p.x+p.z*.67,p.y+.074*p.x);
+        float big=noise(face*.122)+.47*noise(face*.41)+.215*noise(face*1.36);
+        float fine=noise(face*3.93)+.45*noise(face*11.41);
+        float rim=1.-abs(dot(N,eye));
+        if(kind<10.5){
+          float layers=sin(p.y*2.7+1.5*big+.34*p.z+.088*p.x);
+          float lines=.372+.39*big+.143*sky+.193*fine-.175*smoothstep(.72,1.,layers);
+          float cleft=abs(noise(vec2(face.x*.36,face.y*.113)+.26*big)-.47);
+          lines*=.66+.34*smoothstep(.023,.181,cleft);
+          color=albedo*(vec3(.35,.422,.53)*sky+vec3(1.38,1.22,.91)*key)*lines;
+          color=mix(color,vec3(.119,.224,.036)*(.51+key)*big,smoothstep(.88,1.17,big+.14*N.y)*smoothstep(8.,24.,p.y));
+          color*=.47+.53*smoothstep(.18,1.45,p.y+.6*fine);
+        }else if(kind<11.5){
+          float spires=noise(face*vec2(.31,.031)+.081*big)+.46*noise(face*vec2(1.17,.091));
+          float fissure=pow(1.-abs(2.*noise(face*.166+big*.22)-1.),23.);
+          vec3 deep=mix(vec3(.006,.048,.161),vec3(.019,.476,.657),smoothstep(.42,1.32,spires));
+          vec3 frost=mix(vec3(.121,.391,.61),vec3(.638,.771,1.16),.36*big+.35*fine);
+          color=mix(deep,frost,smoothstep(.48,.91,N.y+.12*big));
+          color*=.51+.7*key+.13*big;
+          color+=vec3(.029,.491,.691)*(.5+.52*spires)*exp(-.51*abs(p.y-1.6));
+          color+=vec3(.32,.54,.97)*(.27*fissure+.39*rim*rim);
+          color+=pow(max(0.,dot(reflect(-eye,N),sun)),47.)*vec3(.85,1.13,1.4);
+        }else if(kind<12.5)color=albedo*(.46+.33*fine+.47*big)*(.67+key);
+        else{
+          float bands=1.-.23*(1.-smoothstep(.0,.13,fract(p.y*.261+.091*big)))*step(.18,p.y);
+          color=albedo*(vec3(.34,.463,.611)*sky+vec3(1.44,1.16,.85)*key)*(.74+.19*big+.105*fine)*(.43+.57*smoothstep(0.,9.,p.y));
+          color*=mix(bands,1.,smoothstep(.0,.39,abs(N.y)));
+        }
+      }else if(kind<.5){
         float stains=.63+.28*noise(tex*vec2(1.51,.41))+.18*noise(tex*11.37);
         color*=stains;
         color+=.13*pow(max(0.,dot(R,sun)),24.)*occlusion*sunset;
@@ -248,16 +281,19 @@ export function cityPaint(uniforms: Record<string, T.IUniform>) {
       }else if(kind<5.5){
         float cell=mod(floor(tex.x*2.)+floor(tex.y*2.),2.);
         color=mix(vec3(.013),vec3(.88),cell);
+       }else if(kind>7.5){
+        float cell=mod(floor(tex.x)+floor(tex.y),2.);
+        color=kind>8.5 ? albedo*(2.45+.84*sin(t*9.-p.y*.35)) : mix(vec3(.006,.009,.017),vec3(1.47),cell);
       }else{
         float d=fract(tex.y*.235+abs(tex.x-5.32)*.153-t*1.52);
         float edge=min(tex.x,10.64-tex.x);
         float seam=smoothstep(.04,.08,fract(tex.y*.83));
         color=light*albedo+vec3(.012,.029,.045)*seam;
         if(edge<.4) color=mix(vec3(.026),vec3(.42,.27,.12),step(.51,fract((tex.y+edge)*.87)));
-        else if(d<.32) color=vec3(.021,1.12,1.84)*(.92+.08*seam);
-        else if(d>.88&&d<.915)color=vec3(.02,.53,.74);
+        else if(d<.36) color=(kind>6.5?vec3(4.2,1.09,.009):vec3(.021,1.12,1.84))*(.92+.08*seam);
+        else if(d>.86&&d<.934)color=kind>6.5?vec3(2.42,.258,.002):vec3(.02,.53,.74);
       }
-      color*=.41+.59*smoothstep(-.06,.64,p.y);
+      if(kind<5.5)color*=.41+.59*smoothstep(-.06,.64,p.y);
       gl_FragColor=vec4(fog(color,p),1.);
     }`,
   });
@@ -355,7 +391,7 @@ function bridge(g: Batch, s: number, big = false) {
     g.box(0, 43, 0, 42, 1.8, 4, red);
   }
   g.box(0, height + 0.85, 6.21, 28, 5.76, 0.47, black);
-  g.board(0, height + 0.85, 6.5, 27.7, 5.46, s === LENGTH ? 11 : big ? 0 : 10);
+  g.board(0, height + 0.85, 6.5, 27.7, 5.46, big ? 0 : 10);
   for (let x = -15; x <= 16; x += 5) {
     g.box(x, height - 1.09, 2.14, 2, 0.19, 0.38, ice, lamp);
     g.box(x, height - 1.09, -2.14, 2, 0.19, 0.38, ice, lamp);
@@ -404,74 +440,91 @@ function commuter(material: T.Material) {
   return g.mesh(material);
 }
 
-export function district(uniforms: Record<string, T.IUniform>) {
+export function district(uniforms: Record<string, T.IUniform>, track = 0) {
+  const { obstacles, jumps, charges } = courses[track];
   const { material, signs } = cityPaint(uniforms);
   const chunks: { s: number; mesh: T.Mesh }[] = [];
   const rand = hash(230405);
   for (let start = -560; start < LENGTH + 740; start += 160) {
     const g = new Batch();
-    for (const s of sides) {
-      for (let j = 0; j < 3; j++) {
-        const d = start + j * 53;
-        g.align(river(d), 0, -d);
-        const wharf = d < 270 || d > 2650 || (d > 600 && d < 805);
-        const farX = (wharf ? 103 : 61) + rand() * 46;
-        tower(g, s * farX, 0, 22 + rand() * 28, 58 + rand() * 170, 36 + rand() * 24, rand, false);
-        tower(g, s * (farX + 56), -9, 38 + rand() * 41, 130 + rand() * 219, 36 + rand() * 36, rand, false);
-        if (wharf) {
-          tower(g, 61 * s, 0, 25, 11 + rand() * 32, 48, rand, true);
-          if (rand() < 0.42) crane(g, 51 * s, 18);
-        } else tower(g, s * (44 + rand() * 5.4), 0, 26, 38 + rand() * 102, 34 + rand() * 13, rand, true);
+    if (track === 0) {
+      for (const s of sides) {
+        for (let j = 0; j < 3; j++) {
+          const d = start + j * 53;
+          g.align(river(d), 0, -d);
+          const wharf = d < 270 || d > 2650 || (d > 600 && d < 805);
+          const farX = (wharf ? 103 : 61) + rand() * 46;
+          tower(g, s * farX, 0, 22 + rand() * 28, 58 + rand() * 170, 36 + rand() * 24, rand, false);
+          tower(g, s * (farX + 56), -9, 38 + rand() * 41, 130 + rand() * 219, 36 + rand() * 36, rand, false);
+          if (wharf) {
+            tower(g, 61 * s, 0, 25, 11 + rand() * 32, 48, rand, true);
+            if (rand() < 0.42) crane(g, 51 * s, 18);
+          } else tower(g, s * (44 + rand() * 5.4), 0, 26, 38 + rand() * 102, 34 + rand() * 13, rand, true);
+        }
+        for (let j = 0; j < 8; j++) {
+          const d = start + j * 20;
+          g.bank(d);
+          g.box(s * 24.6, 1.16, 0, 8.52, 3.24, 24.5, 0x555961, road);
+          g.box(s * 20.17, 2.8, 0, 0.59, 0.22, 22.26, cream);
+          g.box(s * 20.78, 3.84, 0, 0.088, 0.085, 22.94, cream);
+          g.box(s * 20.78, 3.38, 0, 0.079, 0.081, 22.94, gunmetal);
+          for (let k = 0; k < 6; k++) g.box(s * 20.78, 3.27, 3.6 * k - 9, 0.131, 1.13, 0.124, gunmetal);
+          if (j % 2) {
+            const hue = Math.floor(d / 20) % 3 === 0 ? red : gunmetal;
+            g.box(s * 25.01, 4.35, 0, 3.71, 2.97, 11.91, hue);
+            for (let k = 0; k < 11; k++) g.box(s * 23.14, 4.31, k - 5, 0.15, 2.91, 0.176, hue);
+            g.box(s * 22.98, 4.43, 3.88, 0.16, 1.34, 0.86, cream);
+            g.box(s * 23.14, 5.81, 0, 0.29, 0.17, 12, black);
+          }
+          g.box(s * 20.12, 1.7, 0, 0.834, 0.137, 22.3, j % 3 === 0 ? 0xff681f : ice, lamp);
+          for (let k = 0; k < 4; k++) g.box(s * 19.97, 0.65, k * 5 - 7.5, 0.49, 1.56, 1.21, black);
+          if (j % 2 === 0) {
+            g.box(s * 20.768, 6.378, 0, 0.153, 7.44, 0.15, gunmetal);
+            g.beam([s * 20.768, 10, 0], [s * 18.2, 10.48, 0], 0.176, 0.18, gunmetal);
+            g.box(s * 18.13, 10.44, 0, 1.31, 0.123, 0.87, 0xffb05a, lamp);
+            g.box(s * 20.96, 4.11, 4, 0.34, 2.33, 11.38, black);
+            g.board(s * 20.74, 4.11, 4, 11.26, 2.18, Math.floor(rand() * 11), s);
+          }
+          if (d > 1320 && d < 1650) {
+            g.box(s * 18.91, 7, 0, 0.88, 14, 1.61, gunmetal);
+            g.box(s * 18.34, 6.8, 0, 0.26, 12, 0.46, j % 2 ? ice : 0xff385a, lamp);
+            g.box(s * 10.1, 13.8, 0, 21.5, 1.3, 22.9, 0x222836);
+            g.box(s * 10.1, 12.87, 0, 20.8, 0.29, 1.87, black);
+            g.box(s * 10.1, 12.61, 0.12, 18.3, 0.24, 0.43, j % 2 ? ice : 0xff6642, lamp);
+          }
+        }
       }
-      for (let j = 0; j < 8; j++) {
-        const d = start + j * 20;
-        g.bank(d);
-        g.box(s * 24.6, 1.16, 0, 8.52, 3.24, 24.5, 0x555961, road);
-        g.box(s * 20.17, 2.8, 0, 0.59, 0.22, 22.26, cream);
-        g.box(s * 20.78, 3.84, 0, 0.088, 0.085, 22.94, cream);
-        g.box(s * 20.78, 3.38, 0, 0.079, 0.081, 22.94, gunmetal);
-        for (let k = 0; k < 6; k++) g.box(s * 20.78, 3.27, 3.6 * k - 9, 0.131, 1.13, 0.124, gunmetal);
-        if (j % 2) {
-          const hue = Math.floor(d / 20) % 3 === 0 ? red : gunmetal;
-          g.box(s * 25.01, 4.35, 0, 3.71, 2.97, 11.91, hue);
-          for (let k = 0; k < 11; k++) g.box(s * 23.14, 4.31, k - 5, 0.15, 2.91, 0.176, hue);
-          g.box(s * 22.98, 4.43, 3.88, 0.16, 1.34, 0.86, cream);
-          g.box(s * 23.14, 5.81, 0, 0.29, 0.17, 12, black);
-        }
-        g.box(s * 20.12, 1.7, 0, 0.834, 0.137, 22.3, j % 3 === 0 ? 0xff681f : ice, lamp);
-        for (let k = 0; k < 4; k++) g.box(s * 19.97, 0.65, k * 5 - 7.5, 0.49, 1.56, 1.21, black);
-        if (j % 2 === 0) {
-          g.box(s * 20.768, 6.378, 0, 0.153, 7.44, 0.15, gunmetal);
-          g.beam([s * 20.768, 10, 0], [s * 18.2, 10.48, 0], 0.176, 0.18, gunmetal);
-          g.box(s * 18.13, 10.44, 0, 1.31, 0.123, 0.87, 0xffb05a, lamp);
-          g.box(s * 20.96, 4.11, 4, 0.34, 2.33, 11.38, black);
-          g.board(s * 20.74, 4.11, 4, 11.26, 2.18, Math.floor(rand() * 11), s);
-        }
-        if (d > 1320 && d < 1650) {
-          g.box(s * 18.91, 7, 0, 0.88, 14, 1.61, gunmetal);
-          g.box(s * 18.34, 6.8, 0, 0.26, 12, 0.46, j % 2 ? ice : 0xff385a, lamp);
-          g.box(s * 10.1, 13.8, 0, 21.5, 1.3, 22.9, 0x222836);
-          g.box(s * 10.1, 12.87, 0, 20.8, 0.29, 1.87, black);
-          g.box(s * 10.1, 12.61, 0.12, 18.3, 0.24, 0.43, j % 2 ? ice : 0xff6642, lamp);
-        }
+      for (const s of [117, 557, 967, 1210, 1715, 2140, 2630, 2964]) {
+        if (s >= start && s < start + 160) bridge(g, s, [117, 967, 2630].includes(s));
       }
-    }
-    for (const s of [117, 557, 967, 1210, 1715, 2140, 2630, 2964, LENGTH]) {
-      if (s >= start && s < start + 160) bridge(g, s, [117, 967, 2630, LENGTH].includes(s));
-    }
+    } else coastline(g, start, track, rand);
     for (const pad of [...charges, ...jumps]) {
       if (pad.s < start || pad.s >= start + 160) continue;
-      g.bank(pad.s);
+      g.bank(pad.s, track);
       const x = pad.x;
       const jump = jumps.includes(pad);
-      const h = jump ? 2.77 : 0.15,
-        d = jump ? 19 : 10;
-      g.quad([x - 5.32, 0.08, d], [x + 5.32, 0.08, d], [x + 5.32, h, 0], [x - 5.32, h, 0], black, arrows);
+      const h = jump ? 2.77 : 0.23,
+        d = jump ? 19 : 14;
+      g.quad(
+        [x - 5.32, 0.08, d],
+        [x + 5.32, 0.08, d],
+        [x + 5.32, h, 0],
+        [x - 5.32, h, 0],
+        black,
+        jump ? arrows : 7,
+      );
       for (const sign of sides) {
         const edge = x + sign * 5.32;
-        g.beam([edge, 0.08, d], [edge, h, 0], 0.37, 0.154, jump ? brass : ice, lamp);
+        g.beam([edge, 0.08, d], [edge, h, 0], 0.37, 0.154, jump ? ice : 0xff9211, lamp);
         g.box(edge, h + 1.74, 0, 0.234, 3.87, 0.29, black);
-        g.box(edge, h + 1.86, 0.178, 0.174, 3.34, 0.073, jump ? brass : ice, lamp);
+        g.box(edge, h + 1.86, 0.178, 0.174, 3.34, 0.073, jump ? ice : 0xff9211, lamp);
+        if (!jump) {
+          for (let j = 0; j < 3; j++) {
+            const y = 1.09 + j * 1.35;
+            g.beam([edge - 0.66, y, 0], [edge, y + 0.56, 0], 0.224, 0.246, 0xff9a0a, 9);
+            g.beam([edge + 0.66, y, 0], [edge, y + 0.56, 0], 0.224, 0.246, 0xff9a0a, 9);
+          }
+        }
         if (jump) g.quad([edge, -0.12, d], [edge, -0.12, 0], [edge, h, 0], [edge, 0.08, d], 0x383633);
       }
     }
@@ -479,7 +532,7 @@ export function district(uniforms: Record<string, T.IUniform>) {
   }
   const blocks = obstacles.map(({ s, x }) => {
     const g = new Batch();
-    g.bank(s);
+    g.bank(s, track);
     for (let j = -1; j <= 1; j++) {
       g.box(x + j * 1.7, 0.67, 0, 1.68, 1.41, 1.8, brass);
       g.box(x + j * 1.7, 0.87, 0.94, 1.67, 0.63, 0.143, cream, checker);
@@ -487,10 +540,34 @@ export function district(uniforms: Record<string, T.IUniform>) {
     }
     return { s, mesh: g.mesh(material) };
   });
+  if (track !== 0) {
+    const aerostats =
+      track === 1
+        ? [117, 161, 482, 706, 1128, 1278, 1521, 1990, 2467, 2720, 3025].map((s, i) => {
+            const g = new Batch();
+            balloon(g, [0xf94718, 0x0878ed, 0xffbb27][i % 3]);
+            const mesh = g.mesh(material);
+            chunks.push({ s, mesh });
+            return { s, mesh };
+          })
+        : [];
+    function animate(position: number, t: number) {
+      for (const [i, { mesh, s }] of aerostats.entries()) {
+        mesh.visible = Math.abs(s - position) < 680;
+        mesh.position.set(
+          river(s, track) + (i % 2 ? 13 : -13) + Math.sin(t * 0.154 + i) * 9,
+          25 + 10 * (i % 3) + 3 * Math.sin(t * 0.23 + i),
+          -s,
+        );
+        mesh.rotation.set(0.053 * Math.sin(t * 0.235 + i), t * 0.084 + i, 0.094 * Math.cos(t * 0.393 + i));
+      }
+    }
+    return { material, signs, chunks, blocks, animate };
+  }
   const express = commuter(material);
-  const trains = [117, 557, 967, 1210, 1715, 2140, 2630, 2964, LENGTH].map((s, i) => {
+  const trains = [117, 557, 967, 1210, 1715, 2140, 2630, 2964].map((s, i) => {
     const mesh = i ? express.clone() : express;
-    const high = [117, 967, 2630, LENGTH].includes(s);
+    const high = [117, 967, 2630].includes(s);
     mesh.rotation.y = yaw(s);
     mesh.position.y = high ? 28.35 : 17.35;
     chunks.push({ s, mesh });

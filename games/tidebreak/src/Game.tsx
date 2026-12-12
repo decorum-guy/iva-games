@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { driver, swatches } from './driver';
-import { LENGTH, clamp } from './race';
+import { LENGTH, clamp, hulls, NITRO, SURGE } from './race';
 import '@fontsource/roboto-condensed/latin-900-italic.css';
 import '@fontsource/roboto-condensed/cyrillic-900-italic.css';
 import '@fontsource/roboto-condensed/latin-700.css';
@@ -76,6 +76,26 @@ export default function Game() {
     help = s.panel === 'help',
     result = s.panel === 'result',
     menu = s.panel === 'menu';
+  const trackNames = [l('Нео-Токио', 'Neo Tokyo'), l('Солара', 'Solara'), l('Бореалис', 'Borealis')];
+  const model = hulls[s.hull];
+  const route = trackNames[s.track];
+  const leave = s.panel === 'pass';
+  const arrow = (type: 'track' | 'hull', delta: number) => {
+    const prev = delta < 0;
+    const label =
+      type === 'track'
+        ? prev
+          ? l('Предыдущая трасса', 'Previous track')
+          : l('Следующая трасса', 'Next track')
+        : prev
+          ? l('Предыдущий катер', 'Previous boat')
+          : l('Следующий катер', 'Next boat');
+    return (
+      <button className="tb-scroll" type="button" aria-label={label} onClick={() => d.cycle(type, delta)}>
+        <Icon name={prev ? 'left' : 'right'} />
+      </button>
+    );
+  };
   const talk = s.sound ? l('Выключить звук', 'Mute') : l('Включить звук', 'Sound on');
   const full = l('На весь экран', 'Full screen');
   const names = [
@@ -88,7 +108,7 @@ export default function Game() {
   const msg: Record<string, string> = {
     go: l('Старт', 'Go'),
     lift: l('Взлёт', 'Airborne'),
-    buoy: l('Заряд', 'Charged'),
+    buoy: l('Супернитро', 'Super boost'),
     debris: s.boost ? l('Прорыв', 'Breakthrough') : l('Барьер', 'Barrier'),
     wall: l('Удар', 'Impact'),
     rival: l('Контакт', 'Contact'),
@@ -97,7 +117,7 @@ export default function Game() {
     <button className="tb-go tb-main" onClick={d.start}>
       {result
         ? l('Ещё заезд', 'Race again')
-        : paused || s.hasSave
+        : paused || (s.hasSave && s.same)
           ? l('Заново', 'Restart')
           : l('Начать заезд', 'Start race')}
       <Icon name="next" />
@@ -110,14 +130,28 @@ export default function Game() {
     d.hold(dir, e.pointerId);
   };
   const stage =
-    s.distance < LENGTH / 3
-      ? l('Порт', 'Harbour')
-      : s.distance < (LENGTH * 2) / 3
-        ? l('Подземный канал', 'Underpass')
-        : l('Бухта', 'Bay');
+    s.track !== 0
+      ? [
+          [l('Ривьера', 'Riviera'), l('Акведук', 'Aqueduct'), l('Маяк', 'Lighthouse')],
+          [l('Ледник', 'Glacier'), l('Полярная база', 'Polar base'), l('Сияние', 'Aurora')],
+        ][s.track - 1][Math.min(2, Math.floor(s.distance / (LENGTH / 3)))]
+      : s.distance < LENGTH / 3
+        ? l('Порт', 'Harbour')
+        : s.distance < (LENGTH * 2) / 3
+          ? l('Подземный канал', 'Underpass')
+          : l('Бухта', 'Bay');
   const load = s.panel === 'loading';
   return (
-    <main className={'tb ' + (active ? 'tb-active' : '') + (result ? ' tb-end' : '')} lang={s.lang}>
+    <main
+      className={
+        'tb ' +
+        (active || leave ? 'tb-active' : '') +
+        (s.surge ? ' tb-surge' : '') +
+        (leave ? ' tb-pass' : '') +
+        (result ? ' tb-end' : '')
+      }
+      lang={s.lang}
+    >
       <canvas
         ref={c}
         aria-label={l('Гонка на катерах по затопленному городу', 'Powerboat race through the flooded city')}
@@ -144,12 +178,12 @@ export default function Game() {
           </button>
         </div>
       )}
-      {!load && !active && location.protocol !== 'file:' && (
+      {!load && !active && !leave && location.protocol !== 'file:' && (
         <a href="/games" className="tb-home">
           <Icon name="back" /> Iva Games
         </a>
       )}
-      {!load && s.panel !== 'error' && (
+      {!load && !leave && s.panel !== 'error' && (
         <div className="tb-tools">
           {!active && (
             <button aria-label={l('Switch to English', 'Переключить на русский')} onClick={d.locale}>
@@ -189,10 +223,14 @@ export default function Game() {
       {menu && (
         <>
           <section className="tb-poster">
-            <div className="tb-label">
+            <div className="tb-label tb-route">
               <Chevron />
-              {l('Нео-Токио', 'Neo Tokyo')}
-              <span /> {l('Спринт', 'Sprint')}
+              {l('Трасса', 'Track')} 0{s.track + 1}
+              <div className="tb-picker">
+                {arrow('track', -1)}
+                <b aria-live="polite">{route}</b>
+                {arrow('track', 1)}
+              </div>
             </div>
             <h1>
               TIDE<span>BREAK</span>
@@ -203,7 +241,7 @@ export default function Game() {
               <i /> {l('5 трамплинов', '5 jumps')}
             </div>
             <div className="tb-cta">
-              {s.hasSave ? (
+              {s.hasSave && s.same ? (
                 <button className="tb-main" onClick={d.restore}>
                   {l('Продолжить', 'Continue')} <Icon name="next" />
                 </button>
@@ -215,8 +253,14 @@ export default function Game() {
               </button>
             </div>
             {s.hasSave && (
-              <button className="tb-link" onClick={d.start}>
-                {l('Начать заново', 'New race')}
+              <button className="tb-link" onClick={s.same ? d.start : d.restore}>
+                {s.same
+                  ? l('Начать заново', 'New race')
+                  : l('Продолжить', 'Continue') +
+                    ' · ' +
+                    trackNames[s.savedTrack ?? 0] +
+                    ' / ' +
+                    hulls[s.savedHull ?? 0].name}
               </button>
             )}
             {s.best > 0 && !s.hasSave && (
@@ -232,15 +276,29 @@ export default function Game() {
               <kbd>→</kbd> {l('Руль', 'Steer')}
             </span>
             <span>
-              <kbd>{l('Пробел', 'Space')}</kbd> {l('Турбо', 'Boost')}
+              <kbd>Shift</kbd> {l('Нитро', 'Boost')}
             </span>
             <span>
               <kbd>C</kbd> {l('Камера', 'Camera')}
             </span>
           </div>
           <div className="tb-choose">
-            <div className="tb-model">
-              <Icon name="spin" /> HYDRA <em>07</em>
+            <div className="tb-spec">
+              <em>{[l('Баланс', 'Balanced'), l('Манёвренность', 'Agility'), l('Скорость', 'Speed')][s.hull]}</em>
+              <span>
+                {Math.round(3.6 * (model.base + NITRO + SURGE))} {l('км/ч', 'km/h')}
+              </span>
+              <span>
+                {l('Руль', 'Steer')}{' '}
+                <i style={{ '--turn': (100 * model.rudder) / hulls[1].rudder + '%' } as React.CSSProperties} />
+              </span>
+            </div>
+            <div className="tb-model tb-picker">
+              {arrow('hull', -1)}
+              <b aria-live="polite">
+                {model.name} <em>{['07', '12', '99'][s.hull]}</em>
+              </b>
+              {arrow('hull', 1)}
             </div>
             <div className="tb-colors">
               {swatches.map((color, i) => (
@@ -279,12 +337,22 @@ export default function Game() {
             </div>
             <Icon name="flag" />
           </div>
+          {LENGTH - s.distance <= 400 && (
+            <div className="tb-final-run">
+              <i />
+              {l('Финиш', 'Finish')}{' '}
+              <b>
+                {Math.ceil(LENGTH - s.distance)} {l('м', 'm')}
+              </b>
+            </div>
+          )}
           {s.panel === 'start' ? (
             <div className="tb-count" key={s.count}>
               {s.count}
             </div>
           ) : (
-            s.notice && (
+            s.notice &&
+            s.distance < LENGTH - 240 && (
               <div
                 className={
                   'tb-pop ' +
@@ -330,9 +398,29 @@ export default function Game() {
               <i style={{ width: s.fuel * 100 + '%' }} />
             </div>
             <div className="tb-dashlabel">
-              <span>{l('Турбо', 'Boost')}</span>
+              <span>{s.surge ? l('Супернитро', 'Super boost') : l('Нитро', 'Boost')}</span>
               <span>{Math.round(s.fuel * 100)}%</span>
             </div>
+          </div>
+          <div className="tb-reminder">
+            <span>
+              <kbd className={s.force < 0 ? 'held' : ''}>A</kbd>
+              <kbd className={s.force > 0 ? 'held' : ''}>D</kbd>
+              {l('руль', 'steer')}
+            </span>
+            <span>
+              <kbd className={s.gas > 0 ? 'held' : ''}>W</kbd>
+              <kbd className={s.gas < 0 ? 'held' : ''}>S</kbd>
+              {l('газ / тормоз', 'gas / brake')}
+            </span>
+            <span>
+              <kbd className={s.manual ? 'held' : ''}>Shift</kbd>
+              {l('нитро', 'boost')}
+            </span>
+            <span>
+              <kbd>C</kbd>
+              {l('вид', 'view')}
+            </span>
           </div>
           <button
             aria-label={l('Турбо', 'Boost')}
@@ -347,7 +435,7 @@ export default function Game() {
         <section className="tb-results">
           <div className="tb-label">
             <Chevron />
-            {l('Финиш', 'Finish')}
+            {route} <span /> {model.name}
           </div>
           <h2>{s.rank === 1 ? l('Победа', 'Victory') : en ? 'P' + s.rank : s.rank + ' место'}</h2>
           <div className="tb-final-time">{stamp(s.time)}</div>
@@ -382,8 +470,8 @@ export default function Game() {
           {help ? (
             <p>
               {l(
-                'Обгони пять катеров. Газ и повороты канала — на автомате. Выбери траекторию.',
-                'Beat five rivals. Your boat follows the canal and accelerates automatically. You pick the line.',
+                'Обгони пять катеров. Разгон автоматический. W добавляет газ, S притормаживает.',
+                'Beat five rivals. Auto throttle is on. Press W for more gas or S to brake.',
               )}
             </p>
           ) : (
@@ -404,8 +492,8 @@ export default function Game() {
               </b>
               <span>
                 {l(
-                  'Держи пробел или молнию. На турбо барьеры разлетаются без потери скорости.',
-                  'Hold space or the bolt to boost and smash barriers without slowing down.',
+                  'Зажми Shift, пробел или молнию. Нитро пробивает барьеры без потери скорости.',
+                  'Hold Shift, space or the bolt to boost through barriers.',
                 )}
               </span>
             </div>
@@ -414,7 +502,10 @@ export default function Game() {
                 <Icon name="next" />
               </b>
               <span>
-                {l('Синие стрелки и прыжки пополняют турбо.', 'Blue arrows and jumps recharge your boost.')}
+                {l(
+                  'Оранжевые стрелки сильнее нитро. Голубые трамплины дают прыжок и заряд.',
+                  'Orange pads beat nitro. Blue ramps launch you and recharge your tank.',
+                )}
               </span>
             </div>
             <div>

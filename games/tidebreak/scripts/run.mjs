@@ -80,6 +80,14 @@ try {
   await see('start');
   await activate('.tb-tools button:first-child');
   assert.equal(await find('.tb').getAttribute('lang'), 'en');
+  const track = ['phone', 'laptop', 'short'].includes(profile) ? 1 : ['retina', 'webkit'].includes(profile) ? 2 : 0;
+  const hull = offline ? 2 : track;
+  const choose = async (kind, n) => {
+    for (let i = 0; i < n; i++) await activate('.tb-' + kind + ' button:last-child');
+  };
+  await choose('route', track);
+  await choose('model', hull);
+  assert.ok((await find('.tb-model').innerText()).includes(['HYDRA', 'MANTA', 'TITAN'][hull]));
   await activate('.tb-colors button:nth-child(2)');
   if (!touch) {
     await p.mouse.move(width * 0.77, height * 0.62);
@@ -143,10 +151,30 @@ try {
   await find('.tb-poster').waitFor();
   assert.equal(await find('.tb-poster .tb-main').count(), 1);
   assert.ok((await find('.tb-poster .tb-main').innerText()).toLowerCase().includes('продолжить'));
-  await activate('.tb-poster .tb-main');
+  const slot = await p.evaluate(() => localStorage.getItem('iva.tidebreak.race.1'));
+  const saved = JSON.parse(slot);
+  assert.equal(saved.track, track);
+  assert.equal(saved.hull, hull);
+  assert.ok((await find('.tb-model').innerText()).includes(['HYDRA', 'MANTA', 'TITAN'][hull]));
+  await choose('route', 1);
+  await choose('model', 1);
+  assert.equal(await p.evaluate(() => localStorage.getItem('iva.tidebreak.race.1')), slot);
+  await see('alternate');
+  await activate('.tb-poster .tb-link');
   await find('.tb-standing').waitFor();
   await wait(480);
   await see('resumed');
+  assert.equal(await p.evaluate(() => localStorage.getItem('iva.tidebreak.track')), String(track));
+  if (!touch) {
+    await p.keyboard.down('KeyS');
+    await wait(240);
+    assert.equal(await find('.tb-reminder kbd.held').innerText(), 'S');
+    await p.keyboard.up('KeyS');
+    await p.keyboard.down('KeyW');
+    await wait(180);
+    assert.equal(await find('.tb-reminder kbd.held').innerText(), 'W');
+    await p.keyboard.up('KeyW');
+  }
   if (profile === 'desktop' || profile === 'phone' || offline) {
     if (profile === 'phone') await p.setViewportSize({ width, height });
     if (!touch) await p.keyboard.down('Space');

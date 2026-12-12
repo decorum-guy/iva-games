@@ -158,10 +158,10 @@ export function cockpit() {
     c.fillText(String(km).padStart(3, '0'), 487, 177);
     c.font = '700 36px "Roboto Condensed",sans-serif';
     c.fillText('KM/H', 652, 172);
-    c.fillStyle = '#63efff';
-    c.fillText('BOOST', 184, 105);
+    c.fillStyle = r.surge > 0 ? '#ffac34' : '#63efff';
+    c.fillText(r.surge > 0 ? 'SUPER' : 'BOOST', 184, 105);
     c.fillStyle = '#d9ff4f';
-    c.fillText('HYDRA   07', 843, 105);
+    c.fillText(['HYDRA   07', 'MANTA   12', 'TITAN   99'][r.hull], 843, 105);
     c.fillStyle = 'white';
     c.font = 'italic 900 60px "Roboto Condensed",sans-serif';
     c.fillText(Math.floor(r.fuel * 100) + '%', 184, 169);
@@ -172,7 +172,7 @@ export function cockpit() {
     }
     c.fillStyle = '#133742';
     c.fillRect(58, 207, 908, 16);
-    c.fillStyle = '#62faff';
+    c.fillStyle = r.surge > 0 ? '#ff9b14' : '#62faff';
     c.fillRect(58, 207, 908 * r.fuel, 16);
     map.needsUpdate = true;
   }

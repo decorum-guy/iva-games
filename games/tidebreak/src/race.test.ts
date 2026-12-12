@@ -1,12 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { advance, charges, createRace, initialDrive, jumps, LENGTH, obstacles, rank, stormAt } from './race';
+import {
+  courses,
+  hulls,
+  NITRO,
+  SURGE,
+  advance,
+  createRace,
+  initialDrive,
+  jumps,
+  LENGTH,
+  obstacles,
+  rank,
+  stormAt,
+} from './race';
 import type { Effect } from './race';
 import { decode } from './save';
 
-const targets = [...charges, ...jumps].sort((a, b) => a.s - b.s);
 const noop = () => {};
-function run(steer: boolean, boost: boolean, hz = 60) {
-  const r = createRace(),
+function run(steer: boolean, boost: boolean, hz = 60, track = 0, hull = 0) {
+  const targets = [...courses[track].charges, ...courses[track].jumps].sort((a, b) => a.s - b.s);
+  const r = createRace(track, hull),
     drive = initialDrive();
   const events: Effect[] = [];
   let overlap = 0,
@@ -39,6 +52,46 @@ function run(steer: boolean, boost: boolean, hz = 60) {
   }
   return { r, events, overlap, minFuel, maxFuel, peak };
 }
+describe('World tour', () => {
+  for (const [map, course] of courses.entries())
+    for (const [model, hull] of hulls.entries()) {
+      it(course.name + ' / ' + hull.name + ' can collect all 15 targets and win', () => {
+        const { r, events, overlap } = run(true, true, 60, map, model);
+        expect([r.gates, r.launches, rank(r), overlap]).toEqual([10, 5, 1, 0]);
+        expect(events.filter((e) => e === 'splash')).toHaveLength(5);
+        expect(r.time).toBeLessThan(62);
+      });
+      it(course.name + ' / ' + hull.name + ' pad beats Shift and saves a free boost', () => {
+        const trial = (pad: boolean) => {
+          const r = createRace(map, model),
+            d = initialDrive();
+          const p = r.racers[0];
+          p.s = course.charges[0].s - 0.1;
+          p.x = pad ? course.charges[0].x : 0;
+          p.turbo = 1;
+          p.speed = hull.base + NITRO;
+          d.boost = true;
+          advance(r, 1, d, noop);
+          return r;
+        };
+        const a = trial(false),
+          b = trial(true);
+        expect(b.racers[0].speed - a.racers[0].speed).toBeGreaterThan(SURGE - 0.3);
+        expect(b.fuel).toBeCloseTo(0.96);
+        expect(decode(JSON.stringify(b))).toEqual(b);
+      });
+    }
+  it('keeps the original profile readable and rejects unknown courses and boats', () => {
+    const old: Partial<ReturnType<typeof createRace>> = createRace();
+    delete old.track;
+    delete old.hull;
+    delete old.surge;
+    expect(decode(JSON.stringify(old))).toEqual(createRace());
+    for (const bad of [{ track: 3 }, { hull: -1 }, { hull: 0.2 }, { surge: 5 }]) {
+      expect(decode(JSON.stringify({ ...createRace(), ...bad }))).toBeNull();
+    }
+  });
+});
 describe('Neo Tokyo sprint', () => {
   it.each([24, 30, 60, 120])('all 15 targets and the win are reachable at %i Hz', (hz) => {
     const { r, events, overlap, peak, minFuel, maxFuel } = run(true, true, hz);
@@ -109,6 +162,6 @@ describe('Neo Tokyo sprint', () => {
     expect(decode(JSON.stringify(r))).toBeNull();
   });
   it('crosses a rain front followed by a clear finish', () => {
-    expect([0, 1510, 1890, LENGTH].map(stormAt)).toEqual([0, 1, 1, 0]);
+    expect([0, 1510, 1890, LENGTH].map((s) => stormAt(s))).toEqual([0, 1, 1, 0]);
   });
 });

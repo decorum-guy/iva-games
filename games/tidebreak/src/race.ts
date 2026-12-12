@@ -5,10 +5,31 @@ export const ease = (v: number) => {
   const a = clamp(v, 0, 1);
   return a * a * (3 - 2 * a);
 };
-export const stormAt = (s: number) => ease((s - 840) / 540) * (1 - ease((s - 2010) / 540));
-export const river = (s: number) =>
-  74 * Math.sin((s - 140) * 0.0042) + 27 * Math.sin(s * 0.0094) + 27 * Math.cos((s + 70) * 0.0032);
-export const yaw = (s: number) => -Math.atan((river(s + 1) - river(s - 1)) * 0.5);
+export const hulls = [
+  { name: 'HYDRA', base: 58.8, rudder: 21, response: 8, thrust: 1.27 },
+  { name: 'MANTA', base: 56.2, rudder: 26.8, response: 11.5, thrust: 1.64 },
+  { name: 'TITAN', base: 62.6, rudder: 16.5, response: 6, thrust: 1.02 },
+];
+export const NITRO = 22,
+  SURGE = 7.2;
+export const stormAt = (s: number, track = 0) =>
+  track === 0 ? ease((s - 840) / 540) * (1 - ease((s - 2010) / 540)) : 0;
+function path(s: number, track: number) {
+  if (track === 1)
+    return 65 * Math.sin(s * 0.0064 + 0.52) - 19 * Math.sin(s * 0.0129 + 0.4) + 35 * Math.sin(s * 0.0031);
+  if (track === 2)
+    return -93 * Math.sin(s * 0.0053 - 0.81) + 27 * Math.cos(s * 0.0101 + 0.117) - 17 * Math.cos(s * 0.004);
+  return 74 * Math.sin((s - 140) * 0.0042) + 27 * Math.sin(s * 0.0094) + 27 * Math.cos((s + 70) * 0.0032);
+}
+// Ease off the last bend before the line. The final jump, gate and finish
+// camera all use the same straight tangent, including the run-out.
+export function river(s: number, track = 0) {
+  const start = 2640,
+    end = 2800;
+  if (s <= start) return path(s, track);
+  return path(start + (end - start) * (1 - (1 - clamp((s - start) / (2 * (end - start)), 0, 1)) ** 2), track);
+}
+export const yaw = (s: number, track = 0) => -Math.atan((river(s + 1, track) - river(s - 1, track)) * 0.5);
 export const grid = [
   { id: 0, name: 'HYDRA', x: 0, pace: 1 },
   { id: 1, name: 'KAI', x: 9, pace: 0.944 },
@@ -53,6 +74,88 @@ export const obstacles = [
   { s: 2812, x: -6 },
   { s: 3000, x: 12 },
 ];
+const markers = (values: number[][]) => values.map(([s, x]) => ({ s, x }));
+export const courses = [
+  { name: 'NEO TOKYO', charges, jumps, obstacles },
+  {
+    name: 'SOLARA',
+    charges: markers([
+      [146, -7],
+      [493, 6],
+      [620, -7],
+      [1040, 8],
+      [1280, -6],
+      [1710, -7],
+      [1980, 5],
+      [2340, -8],
+      [2560, 6],
+      [3000, -5],
+    ]),
+    jumps: markers([
+      [316, -1],
+      [808, -4],
+      [1470, 7],
+      [2160, 2],
+      [2760, -1],
+    ]),
+    obstacles: markers([
+      [290, 10],
+      [457, -8],
+      [608, 7],
+      [785, 8],
+      [1005, -5],
+      [1170, 9],
+      [1280, 8],
+      [1455, -7],
+      [1690, 6],
+      [1945, -9],
+      [2140, -10],
+      [2310, 7],
+      [2540, -7],
+      [2740, 11],
+      [2990, 9],
+    ]),
+  },
+  {
+    name: 'BOREALIS',
+    charges: markers([
+      [165, 6],
+      [390, -7],
+      [806, 5],
+      [987, -8],
+      [1390, 7],
+      [1550, -7],
+      [2025, -6],
+      [2225, 6],
+      [2670, 7],
+      [2860, -6],
+    ]),
+    jumps: markers([
+      [588, 4],
+      [1190, -3],
+      [1800, 6],
+      [2420, -6],
+      [3020, 3],
+    ]),
+    obstacles: markers([
+      [367, 8],
+      [562, -7],
+      [780, -9],
+      [970, 6],
+      [1155, 10],
+      [1372, -7],
+      [1540, 8],
+      [1775, -8],
+      [2000, 7],
+      [2195, -7],
+      [2402, 7],
+      [2610, -9],
+      [2682, -7],
+      [2840, 8],
+      [2995, -8],
+    ]),
+  },
+];
 export type Pilot = {
   id: number;
   s: number;
@@ -67,10 +170,13 @@ export type Pilot = {
   roll: number;
 };
 export type Effect = 'boost' | 'debris' | 'buoy' | 'lift' | 'splash' | 'wall' | 'rival' | 'finish';
-export type Drive = { axis: number; target: number | null; boost: boolean };
+export type Drive = { axis: number; target: number | null; boost: boolean; throttle?: number };
 export const initialDrive = (): Drive => ({ axis: 0, target: null, boost: false });
-export function createRace() {
+export function createRace(track = 0, hull = 0) {
   return {
+    track,
+    hull,
+    surge: 0,
     racers: grid.map(
       ({ id, x }): Pilot => ({
         id,
@@ -110,15 +216,19 @@ export const rank = (race: Race) =>
       cpu.finished ? !race.racers[0].finished || cpu.finished < race.racers[0].finished : cpu.s > race.racers[0].s,
     ).length;
 export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => void) {
+  const { jumps, charges, obstacles } = courses[r.track];
+  const spec = hulls[r.hull];
   while (dt > 0 && !r.racers[0].finished) {
     const step = Math.min(1 / 90, dt);
     dt -= step;
     r.time += step;
     r.hit = Math.max(0, r.hit - step * 2.7);
     r.lock -= step;
-    r.bonus -= step;
+    r.bonus = Math.max(0, r.bonus - step);
+    r.surge = Math.max(0, r.surge - step);
     const hero = r.racers[0];
-    const boost = (input.boost && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) || r.bonus > 0;
+    const boost =
+      (input.boost && (input.throttle ?? 0) >= 0 && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) || r.bonus > 0;
     if (boost && !r.boosting) emit('boost');
     r.boosting = boost;
     r.fuel = clamp(r.fuel + step * (boost ? (r.bonus > 0 ? 0 : -0.244) : 0.032), 0, 1);
@@ -159,12 +269,26 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         boosted = Math.sin(r.time * 1.35 + id * 17) > 0.76;
       }
       const steering = target === null ? input.axis : clamp((target - boat.x) / 2.54, -1, 1);
-      const bend = (yaw(s + 4) - yaw(s - 4)) / 8;
+      const bend = (yaw(s + 4, r.track) - yaw(s - 4, r.track)) / 8;
       boat.turbo = mix(boat.turbo, boosted ? 1 : 0, 1 - Math.exp(-7 * step));
-      const wanted = (58.8 + 22 * boat.turbo) * profile.pace - Math.abs(steering) * 2.8;
-      boat.speed = mix(boat.speed, wanted, 1 - Math.exp(-step * (boosted ? 1.99 : 1.27)));
+      const hull = player ? spec : hulls[0];
+      const extra = player && r.surge > 0;
+      const gas = player && !boosted ? (input.throttle ?? 0) : 0;
+      const wanted =
+        (hull.base + NITRO * boat.turbo + (extra ? SURGE : 0)) * profile.pace -
+        Math.abs(steering) * 2.8 +
+        (gas > 0 ? 2.5 : gas * 29);
+      boat.speed = mix(
+        boat.speed,
+        wanted,
+        1 - Math.exp(-step * (extra ? 3.75 : boosted ? 1.99 : gas < 0 ? 3.3 : hull.thrust)),
+      );
       const drift = clamp(bend * boat.speed * boat.speed * 0.145, -3.6, 3.6);
-      boat.vx = mix(boat.vx, steering * 21 + drift, 1 - Math.exp(-step * (boat.height > 0.1 ? 3.2 : 8)));
+      boat.vx = mix(
+        boat.vx,
+        steering * hull.rudder + drift,
+        1 - Math.exp(-step * (boat.height > 0.1 ? hull.response * 0.4 : hull.response)),
+      );
       boat.x += boat.vx * step;
       if (Math.abs(boat.x) > 16.8) {
         if (player) damage('wall', 0.71);
@@ -172,7 +296,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         boat.vx *= -0.51;
       }
       boat.roll = mix(boat.roll, -boat.vx * 0.012 + bend * 14, 1 - Math.exp(-step * 5));
-      boat.s += step * boat.speed * Math.cos(yaw(s));
+      boat.s += step * boat.speed * Math.cos(yaw(s, r.track));
       const before = boat.height;
       let climbing = false;
       boat.vy -= 25.8 * step;
@@ -193,7 +317,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
           boat.vy = 14.1 + boat.speed * 0.046;
           boat.height = 2.74;
           if (player) {
-            r.bonus = 1.48;
+            r.bonus = Math.max(r.bonus, 1.48);
             r.fuel = clamp(r.fuel + 0.23, 0, 1);
             r.chain++;
             r.launches++;
@@ -206,7 +330,8 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         for (const marker of charges)
           if (s < marker.s && boat.s >= marker.s && Math.abs(boat.x - marker.x) < 4.87) {
             r.fuel = clamp(r.fuel + 0.38, 0, 1);
-            r.bonus = 1.36;
+            r.bonus = r.surge = 1.52;
+            boat.speed = Math.min(hull.base + NITRO + SURGE, boat.speed + 5.6);
             r.chain++;
             r.gates++;
             emit('buoy');
@@ -236,8 +361,13 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         const a = r.racers[i];
         for (const b of r.racers.slice(i + 1)) {
           const gap = Math.abs(a.s - b.s);
-          if (gap >= 7.41 || Math.abs(a.height - b.height) > 1.59 || a.finished || b.finished) continue;
-          const width = 4.58 * (1 - ease((gap - 4.8) / 2.61));
+          const hullA = a.id ? a.id % 3 : r.hull,
+            hullB = b.id ? b.id % 3 : r.hull;
+          const clearance = hullA === 2 || hullB === 2 ? 8.51 : 7.84;
+          if (gap >= clearance || Math.abs(a.height - b.height) > 1.59 || a.finished || b.finished) continue;
+          const width =
+            (4.58 + 0.18 * Number(hullA === 1) + 0.18 * Number(hullB === 1)) *
+            (1 - ease((gap - 5.24) / (clearance - 5.24)));
           const sep = width - Math.abs(a.x - b.x);
           if (sep <= 0) continue;
           const sign = b.x > a.x ? 1 : -1;

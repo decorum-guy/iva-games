@@ -650,7 +650,7 @@
       "gameId": "tidebreak",
       "collectionId": "other",
       "title": { "ru": "TIDEBREAK", "en": "TIDEBREAK" },
-      "description": { "ru": "Гонка на реактивных катерах по затопленному Нео-Токио. Ловите заряд на трамплинах и обгоняйте пятерых соперников.", "en": "Race jet boats through flooded Neo Tokyo. Charge your boost on jumps and pass five rivals." },
+      "description": { "ru": "Выберите один из трёх катеров и обгоните пятерых соперников на каналах Нео-Токио, у солнечных скал Солары или среди льдов Бореалиса.", "en": "Choose one of three jet boats and beat five rivals through Neo Tokyo, along the sunlit cliffs of Solara or between the glaciers of Borealis." },
       "minPlayers": 1,
       "maxPlayers": 1,
       "roomStatus": "unavailable"

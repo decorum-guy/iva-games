@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
-import { charges, jumps, LENGTH } from '../src/race.ts';
-const [base, dir = '.qa/tidebreak/victory'] = process.argv.slice(2);
+import { courses, hulls, LENGTH } from '../src/race.ts';
+const [base, dir = '.qa/tidebreak/victory', track = '0', hull = '0'] = process.argv.slice(2);
+const { charges, jumps } = courses[Number(track)];
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -27,6 +28,10 @@ try {
   await p.waitForSelector('.tb-poster');
   await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(600);
+  for (let i = 0; i < Number(track); i++) await p.locator('.tb-route button:last-child').click();
+  for (let i = 0; i < Number(hull); i++) await p.locator('.tb-model button:last-child').click();
+  assert.ok((await p.locator('.tb-model').innerText()).includes(hulls[Number(hull)].name));
+  await p.waitForTimeout(600);
   await frame('poster');
   await p.locator('.tb-go').click();
   await p.locator('.tb-count').waitFor();
@@ -34,7 +39,7 @@ try {
     y = h * 0.48;
   await p.mouse.move(x0, y);
   await p.mouse.down();
-  await p.keyboard.down('Space');
+  await p.keyboard.down('Shift');
   // Only the public course layout and the visible progress bar are read.
   // Drag the pointer to the next line, without changing simulation state.
   const line = [...charges, ...jumps].sort((a, b) => a.s - b.s);
@@ -62,9 +67,23 @@ try {
     requestAnimationFrame(watch);
   });
   let lastTarget = null;
+  let pad = 0,
+    manual = 0,
+    closing = false;
+  await p.locator('.tb-reminder').waitFor();
+  assert.match(await p.locator('.tb-reminder').innerText(), /Shift/i);
   const begin = performance.now();
   while (performance.now() - begin < 115000) {
-    const percent = await p.evaluate(() => parseFloat(document.querySelector('.tb-track span')?.style.width));
+    const [percent, readout, supercharging, boost, final] = await p.evaluate(() => [
+      parseFloat(document.querySelector('.tb-track span')?.style.width),
+      Number(document.querySelector('.tb-speed strong')?.innerText),
+      !!document.querySelector('.tb-surge'),
+      !!document.querySelector('.tb-fast'),
+      !!document.querySelector('.tb-final-run'),
+    ]);
+    if (supercharging) pad = Math.max(pad, readout);
+    else if (boost && percent < 3) manual = Math.max(manual, readout);
+    if (final) closing = true;
     if (!Number.isFinite(percent)) break;
     const s = percent * LENGTH * 0.01;
     const next = line.find((g) => g.s + 1 > s)?.x || 0;
@@ -79,8 +98,13 @@ try {
     }
     await p.waitForTimeout(37);
   }
+  console.log('km/h', { earlyBoost: manual, pad });
+  assert.ok(closing && pad > 0);
   await p.mouse.up();
-  await p.keyboard.up('Space');
+  await p.keyboard.up('Shift');
+  await p.waitForSelector('.tb-pass', { timeout: 1500 });
+  await p.waitForTimeout(510);
+  await frame('flag');
   await p.waitForSelector('.tb-results', { timeout: 5000 });
   await frame('finish');
   console.log('finish', await p.locator('.tb-results').innerText());
