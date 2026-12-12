@@ -218,6 +218,12 @@ export const rank = (race: Race) =>
         ? !race.racers[0].finished || cpu.finished < race.racers[0].finished
         : cpu.s > race.racers[0].s,
     ).length;
+export const rampLength = 19;
+export const rampRise = 2.72;
+export const rampHalfWidth = 5.32;
+export const rampHeight = (distanceFromLip: number) =>
+  rampRise * clamp(1 + distanceFromLip / rampLength, 0, 1);
+
 type Driver = { state: Race; input: Drive; emit: (kind: Effect) => void; parked?: boolean };
 function damage(driver: Driver, boat: Pilot, kind: Effect, penalty: number) {
   const r = driver.state;
@@ -330,10 +336,10 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
       } else if (player) r.air += step;
       for (const jump of jumps) {
         const d = boat.s - jump.s;
-        if (Math.abs(boat.x - jump.x) > 5.32) continue;
-        if (d < 0 && d > -19) {
+        if (Math.abs(boat.x - jump.x) > rampHalfWidth) continue;
+        if (d < 0 && d > -rampLength) {
           climbing = true;
-          boat.height = Math.max(boat.height, (1 + d / 19) * 2.72);
+          boat.height = Math.max(boat.height, rampHeight(d));
           boat.vy = 0;
         }
         if (s < jump.s && d >= 0) {

@@ -1343,3 +1343,68 @@
     min-height: 16px;
   }
 }
+
+.tb-garage .tb-line,
+.tb-alternatives,
+.tb-share {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 0;
+  font: 700 15px var(--display);
+}
+.tb-line b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-line span { flex-shrink: 0; color: var(--cyan); }
+.tb-garage .tb-roster strong { font-size: .82em; }
+.tb-garage input, .tb-garage select {
+  display: block;
+  background: #04111d;
+  color: #fff;
+  border: 1px solid #456274;
+  border-radius: 3px;
+  font-size: 15px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.tb-share button, .tb-alternatives button, .tb-garage details button,
+.tb-garage summary {
+  color: var(--cyan);
+  min-height: 36px;
+  font: 700 15px var(--display);
+  cursor: pointer;
+}
+.tb-share button { flex-shrink: 0; }
+.tb-garage summary { padding-top: 12px; }
+.tb-garage details button { display: block; overflow-wrap: anywhere; text-align: left; }
+.tb-garage form { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.tb-garage form label:first-child { grid-column: span 2; }
+.tb-garage form label { color: #bfced9; font-size: 12px; display: grid; gap: 4px; }
+.tb-garage form button { background: var(--acid); text-align: center; color: #06121d; }
+.tb-wait { margin-top: 16px; padding: 12px; background: #e1ff3617; color: var(--acid); }
+.tb-online-grid { overscroll-behavior: contain; }
+.tb-online-grid button { touch-action: pan-y; }
+.tb-wire[role=alert] { pointer-events: none; top: 8px; }
+@media (max-width: 540px), (max-height: 540px) {
+  .tb-garage .tb-line, .tb-share, .tb-alternatives { margin-top: 6px; gap: 6px; }
+  .tb-garage .tb-roster > div { min-height: 24px; }
+  .tb-garage .tb-boats button { font-size: 16px; padding: 7px 0; }
+  .tb-garage .tb-main { height: 40px; }
+  .tb-garage .tb-label { font-size: 12px; }
+  .tb-garage .tb-line { font-size: 13px; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .tb-online:not(.tb-active) .tb-shade {
+    background: linear-gradient(180deg, #040a14c9, transparent 20%, transparent 52%, #040a14c9);
+  }
+}
+/* Keep countdown handoff and event labels off the WebGL canvas layer. */
+.tb-notices {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}

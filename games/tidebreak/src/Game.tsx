@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
-import { paints, type Connection } from './online';
+import { Paddock, Replay } from './Garage';
+import { paints, type Connection, type Friends } from './online';
 import { useEffect, useRef, useState } from 'react';
 import { driver, swatches } from './driver';
 import { LENGTH, clamp, hulls, NITRO, SURGE } from './race';
@@ -60,10 +61,19 @@ function Chevron() {
     </i>
   );
 }
-export default function Game({ connection }: { connection?: Connection }) {
+export default function Game({ connection, friends }: { connection?: Connection; friends?: Friends }) {
   const c = useRef<HTMLCanvasElement>(null);
   const [d] = useState(() => driver(connection));
-  const [replay, setReplay] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const room = friends?.room;
+  const preview = room && !connection;
+  const creating = !room && !!friends?.busy;
+  const seat = room?.me;
+  const selected = room?.pilots[room.me].hull;
+  useEffect(() => d.connect(connection), [d, connection]);
+  useEffect(() => {
+    if (preview && room && seat !== undefined && selected !== undefined) d.garage(room.track, selected, seat);
+    d.setPending(creating);
+  }, [d, preview, room?.track, selected, seat, creating]);
   const [s, set] = useState(d.snapshot);
   const en = s.lang === 'en',
     l = (ru: string, eng: string) => (en ? eng : ru);
@@ -121,7 +131,7 @@ export default function Game({ connection }: { connection?: Connection }) {
     rival: l('Контакт', 'Contact'),
   };
   const begin = (
-    <button className="tb-go tb-main" onClick={d.start}>
+    <button className="tb-go tb-main" disabled={friends?.busy} onClick={d.start}>
       {result
         ? l('Ещё заезд', 'Race again')
         : paused || (s.hasSave && s.same)
@@ -181,7 +191,7 @@ export default function Game({ connection }: { connection?: Connection }) {
   const content = (
     <main
       className={
-        (connection ? 'tb tb-online ' : 'tb ') +
+        (room || connection ? 'tb tb-online ' : 'tb ') +
         (active || leave ? 'tb-active' : '') +
         (s.surge ? ' tb-surge' : '') +
         (leave ? ' tb-pass' : '') +
@@ -216,8 +226,8 @@ export default function Game({ connection }: { connection?: Connection }) {
         </div>
       )}
       {!load && !active && !leave && location.protocol !== 'file:' && (
-        <a href={connection ? '/rooms' : '/games'} className="tb-home">
-          <Icon name="back" /> {connection ? l('К комнатам', 'Rooms') : 'Iva Games'}
+        <a href={room || connection ? '/rooms' : '/games'} className="tb-home">
+          <Icon name="back" /> {room || connection ? l('К комнатам', 'Rooms') : 'Iva Games'}
         </a>
       )}
       {!load && !leave && s.panel !== 'error' && (
@@ -269,7 +279,10 @@ export default function Game({ connection }: { connection?: Connection }) {
           <button onClick={() => location.reload()}>{l('Вернуться', 'Reconnect')}</button>
         </div>
       )}
-      {connection && v && menu && (
+      {friends?.failed && <div role="alert" className="tb-wire">{l('Не удалось выполнить действие. Повторите попытку.', 'Could not complete the action. Please retry.')}</div>}
+      {preview && room && menu && <Paddock room={room} busy={friends.busy} tracks={trackNames} l={l} unlock={d.unlock} />}
+      {connection && v && menu && v.pilots.every(p => p.ready) && <div className="tb-wire">{l('Выходим на старт…', 'To the grid…')}</div>}
+      {connection && v && menu && !v.pilots.every(p => p.ready) && (
         <section className="tb-online-grid">
           <div className="tb-label">
             <Chevron />
@@ -296,7 +309,7 @@ export default function Game({ connection }: { connection?: Connection }) {
           </button>
         </section>
       )}
-      {menu && !connection && (
+      {menu && !connection && !room && (
         <>
           <section className="tb-poster">
             <div className="tb-label tb-route">
@@ -318,23 +331,23 @@ export default function Game({ connection }: { connection?: Connection }) {
             </div>
             <div className="tb-cta">
               {s.hasSave && s.same ? (
-                <button className="tb-main" onClick={d.restore}>
+                <button className="tb-main" disabled={friends?.busy} onClick={d.restore}>
                   {l('Продолжить', 'Continue')} <Icon name="next" />
                 </button>
               ) : (
                 begin
               )}
-              {location.protocol !== 'file:' && (
-                <a className="tb-minor tb-friends" href={'/rooms?game=tidebreak&track=' + s.track}>
-                  {l('С друзьями', 'With friends')}
-                </a>
+              {friends && (
+                <button className="tb-minor tb-friends" disabled={friends.busy} onClick={() => friends.create(s.track, s.hull)}>
+                  {friends.busy ? '…' : l('С другом', 'With a friend')}
+                </button>
               )}
-              <button className="tb-minor" onClick={d.help}>
+              <button className="tb-minor" disabled={friends?.busy} onClick={d.help}>
                 {l('Как играть', 'How to play')}
               </button>
             </div>
             {s.hasSave && (
-              <button className="tb-link" onClick={s.same ? d.start : d.restore}>
+              <button className="tb-link" disabled={friends?.busy} onClick={s.same ? d.start : d.restore}>
                 {s.same
                   ? l('Начать заново', 'New race')
                   : l('Продолжить', 'Continue') +
@@ -442,9 +455,9 @@ export default function Game({ connection }: { connection?: Connection }) {
             <div className="tb-count" key={s.count}>
               {s.count}
             </div>
-          ) : (
-            s.notice &&
-            s.distance < LENGTH - 240 && (
+          ) : null}
+          <div className="tb-notices">
+            {s.notice && s.panel === 'race' && s.distance < LENGTH - 240 && (
               <div
                 className={
                   'tb-pop ' +
@@ -457,8 +470,8 @@ export default function Game({ connection }: { connection?: Connection }) {
                 {msg[s.notice]}
                 {s.combo > 1 && (s.notice === 'buoy' || s.notice === 'lift') && ' ×' + s.combo}
               </div>
-            )
-          )}
+            )}
+          </div>
           <div className="tb-steer">
             <button
               className={s.force < 0 ? 'tb-pressed' : ''}
@@ -543,25 +556,7 @@ export default function Game({ connection }: { connection?: Connection }) {
             <p>
               {l('Ждём финиша', 'Waiting for finish')} · {Math.ceil(v.remaining)} {l('с', 's')}
             </p>
-          ) : connection?.rematch ? (
-            <button
-              disabled={replay === 'busy'}
-              className="tb-main"
-              onClick={async () => {
-                setReplay('busy');
-                try {
-                  await connection.rematch?.();
-                } catch {
-                  setReplay('failed');
-                }
-              }}
-            >
-              {replay === 'failed' ? l('Повторить запрос', 'Retry') : l('Реванш', 'Rematch')}
-              <Icon name="next" />
-            </button>
-          ) : (
-            <p>{l('Хозяин может начать реванш', 'Host can start a rematch')}</p>
-          )}
+          ) : room && <Replay hull={v.race.hull} room={room} busy={friends.busy} l={l} unlock={d.unlock} />}
         </section>
       )}
       {result && !connection && (
@@ -683,5 +678,5 @@ export default function Game({ connection }: { connection?: Connection }) {
       )}
     </main>
   );
-  return connection ? createPortal(content, document.body) : content;
+  return friends || connection ? createPortal(content, document.body) : content;
 }
