@@ -21,13 +21,13 @@ try {
     hero.s = 2876;
     hero.speed = 54;
     hero.turbo = 0.32;
-    engine.frame(race, { shot: 'garage', view: 0, angle: 0.09, t: 2.08, countdown: 0, dt: 0.01 });
+    engine.frame(race, { shot: 'garage', view: 0, angle: 0.27, t: 2.08, countdown: 0, dt: 0.01 });
     const card = document.createElement('canvas');
     card.width = 720;
     card.height = 480;
     const c = card.getContext('2d');
     c.imageSmoothingQuality = 'high';
-    c.drawImage(canvas, 505, 55, 1380, 920, 0, 0, 720, 480);
+    c.drawImage(canvas, 538, 119, 1260, 840, 0, 0, 720, 480);
     engine.dispose();
     return card.toDataURL('image/webp', 0.94).split(',')[1];
   });

@@ -31,6 +31,7 @@
     "games/knock-first",
     "games/shift",
     "games/test-bench",
-    "games/grand-hotel"
+    "games/grand-hotel",
+    "games/party"
   ]
 }

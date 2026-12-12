@@ -39,6 +39,19 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null, 
   return requests;
 }
 
+test('TIDEBREAK has a game still and a guest link even without a room runtime', async ({ page }) => {
+  const race = { ...games[0], gameId: 'tidebreak', collectionId: 'other', title: 'TIDEBREAK', minPlayers: 1, maxPlayers: 1 };
+  await mockPortal(page, null, [...games, race]);
+  await page.goto('/games');
+  const card = page.locator('.library-game.game-tidebreak');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('link', { name: 'Играть' })).toHaveAttribute('href', '/tidebreak');
+  const photo = card.locator('.library-game-cover img');
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(480);
+});
+
 test('Proof guest launch retains a campaign while the player practises and reloads', async ({ page }) => {
   const proof = { gameId: 'proof', collectionId: 'other', title: 'Пробный оттиск', minPlayers: 1, maxPlayers: 1, supportsBots: false, rulesVersion: 'pending', contentVersion: 'pending', status: 'unavailable' };
   const requests = await mockPortal(page, null, [...games, proof]);

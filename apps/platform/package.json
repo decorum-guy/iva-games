@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@iva-games/party": "1.0.0",
     "@iva-games/tyaga-realtime-kit": "0.1.0",
     "@iva-games/tyaga-realtime-server": "0.1.0",
     "@iva-games/tyaga": "0.1.0",
