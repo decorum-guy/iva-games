@@ -767,6 +767,15 @@
       }
     },
     {
+      "gameId": "tidebreak",
+      "collectionId": "other",
+      "title": { "ru": "TIDEBREAK", "en": "TIDEBREAK" },
+      "description": { "ru": "Гонка на реактивных катерах. Обгоните пятерых соперников на трёх трассах от Нео-Токио до льдов Бореалиса.", "en": "Race five rivals in a jet boat on three courses from Neo Tokyo to the glaciers of Borealis." },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {

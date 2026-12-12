@@ -8,6 +8,7 @@ import "./styles.css";
 
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
+const Tidebreak = lazy(() => import('@iva-games/tidebreak/client'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 
@@ -19,6 +20,7 @@ function Entry() {
   const key = window.location.pathname.match(/^\/games\/([a-z-]+)\/?$/)?.[1];
   if (key && isParty(key)) return <Party id={key} signIn={async()=>{const {user}=await getSession();return Boolean(user?.telegramVerified||user?.emailVerified)}} />;
   const path = window.location.pathname;
+  if (path === "/tidebreak" || path === "/tidebreak/") return <Tidebreak />;
   if (path === "/proof" || path === "/proof/") return <Proof />;
   if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;
   if (/^\/shift\/?$/.test(path)) return <ShiftHome />;
