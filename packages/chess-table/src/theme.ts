@@ -4,8 +4,11 @@ export type Palette = {
   signal: string; target: string; targetEdge?: string; danger: string; key: string; fill: string
   facets: number; profile: 'watchtower' | 'chamfer' | 'crystal' | 'obelisk'
   inlay?: string
+  boardTint?: string
   reflectionIntensity?: number
   shadowIntensity?: number
+  shadowMaterials?: Readonly<Record<string, string>>
+  sculptedPortraits?: boolean
   sculptures?: string | {
     url: string
     units: 'squares'
@@ -20,8 +23,9 @@ export type TableTheme = { id: string; palette: Palette; notes: readonly number[
 export type SculptureFactory = (kind: number, white: boolean, style: Palette) => import('three').Group
 
 export type Surface = 'body' | 'metal' | 'accent' | 'inset'
+export type SurfacePalette<T> = Record<Surface,T> & Record<string,T>
 export type BoardArt = {
-  name: string; url: string; white: Record<Surface,string>; black: Record<Surface,string>
-  cabinet: Record<Surface,string>; roughness: Record<Surface,number>; metalness: number; frontFacing?: boolean
+  name: string; url: string; white: SurfacePalette<string>; black: SurfacePalette<string>
+  cabinet: SurfacePalette<string>; roughness: SurfacePalette<number>; metalness: number; frontFacing?: boolean
   drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: number, row?: number | null): void
 }

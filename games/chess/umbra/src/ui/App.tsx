@@ -5,7 +5,7 @@ import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table } from '@iva-games/chess-table/controls'
 import { useOpenMatch } from '@iva-games/chess-table/open-match'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
-import { apply, board, create, inCheck, orders, orderText, other, slot, valid } from '../core/umbra'
+import { apply, board, capturedBy, create, inCheck, orders, orderText, other, slot, valid } from '../core/umbra'
 import type { Layer, Order, State } from '../core/umbra'
 import { theme } from './theme'
 import { exercise } from './lesson'
@@ -95,6 +95,7 @@ export function App() {
   const moves = actions.filter((o) => o.kind === 'move'),
     shift = actions.find((o) => o.kind === 'shift')
   const destinations = decision ? [] : [...new Set(moves.map((o) => o.to))]
+  const captures = new Set(moves.filter(o => capturedBy(s,o)).map(o => o.to))
   const promotions = decision?.kind === 'promotion' ? moves.filter((o) => o.to === decision.to) : []
   const available = (at: number) =>
     layers.filter((l) => (filter === 'both' || filter === l) && board(s, l)[at])
@@ -304,7 +305,7 @@ export function App() {
           >
             {available(choice).map((l) => (
               <button key={l} onClick={() => choose(choice, l)}>
-                <img alt="" src={imageUrl(theme, board(s, l)[choice])} />
+                <img alt="" src={imageUrl(theme, board(s, l)[choice], l === 1)} />
                 {layerName(l)} · {pieceLabel(board(s, l)[choice], pref.ru)}
               </button>
             ))}
@@ -371,7 +372,7 @@ export function App() {
             {promotions.map((o) =>
               o.promotion && (
                 <button className="ct-primary" key={o.promotion} onClick={() => commit(o)}>
-                  <img className="ub-promote" alt="" src={imageUrl(theme, o.promotion * sign(turn))} />
+                  <img className="ub-promote" alt="" src={imageUrl(theme, o.promotion * sign(turn), o.layer === 1)} />
                   {pieceLabel(o.promotion * sign(turn), pref.ru)}
                 </button>
               ),
@@ -444,7 +445,9 @@ export function App() {
             return {
               piece: a,
               shadowPiece: b,
+              captureTarget: captures.has(at),
               description: desc(at),
+              layerMarker: anchored ? (b ? 'both' : 'anchor') : b ? 'moon' : undefined,
               tag: [b ? '☾' : '', anchored ? '⚓' : ''].join('') || undefined,
             }
           })}

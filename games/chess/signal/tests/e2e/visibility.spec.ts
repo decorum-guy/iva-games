@@ -194,6 +194,29 @@ async function openPosition(page: Page, view: View, state: GameState) {
   await page.goto('/')
   await ready(page, view)
 }
+test('all eight flat ranks, files and connection marks fit in either orientation', async ({ page }) => {
+  await openPosition(page, '2d', createGame())
+  const grid = page.locator('.board-frame.flat .board2d')
+  for (const flip of [false, true]) {
+    if (flip) await page.getByRole('button', { name: 'Развернуть', exact: true }).click()
+    const layout = await grid.evaluate(board => {
+      const bounds = board.getBoundingClientRect()
+      const cells = [...board.querySelectorAll<HTMLButtonElement>('[data-square]')]
+      const outside = cells.filter(cell => {
+        const r = cell.getBoundingClientRect()
+        return Math.abs(r.width - bounds.width / 8) > 1 || Math.abs(r.height - bounds.height / 8) > 1 ||
+          [...cell.querySelectorAll('.file-label, .rank-label, .piece-icon path')].some(mark => {
+            const m = mark.getBoundingClientRect()
+            return m.left < bounds.left - 1 || m.right > bounds.right + 1 ||
+              m.top < bounds.top - 1 || m.bottom > bounds.bottom + 1
+          })
+      }).map(cell => cell.dataset.square)
+      return { cells: cells.length, first: cells[0]?.dataset.square, last: cells.at(-1)?.dataset.square, outside }
+    })
+    expect(layout).toEqual({ cells: 64, first: flip ? 'h1' : 'a8', last: flip ? 'a8' : 'h1', outside: [] })
+  }
+})
+
 for (const view of ['2d', '3d'] as const) {
   test(`${view} tutorial source and destination remain visibly marked through every selection`, async ({
     page,
@@ -417,10 +440,19 @@ async function blackPawnTop(page: Page, cell: string) {
   const top = await point(page, cell, 0, 1.06)
   const bottom = await point(page, cell, 0, .63)
   const frame = screenshotPixels(await page.screenshot({ scale: 'css' }))
-  const x = Math.round(top.x) * frame.channels
+  // The polished crown has a moving highlight across its centre. Sample a
+  // strip inside its measured radius so the navy glaze defines the silhouette.
+  const left = Math.round((await point(page, cell, -.07, 1.06)).x)
+  const right = Math.round((await point(page, cell, .07, 1.06)).x)
   for (let y = Math.floor(top.y); y <= Math.ceil(bottom.y); y++) {
     const row = frame.rows[y]
-    if (row[x] < 35 && row[x + 1] < 95 && row[x + 2] > row[x + 1] + 8) return y
+    let adjacent = 0
+    for (let x = left; x <= right; x++) {
+      const i = x * frame.channels
+      const navy = row[i] < 70 && row[i + 1] < 86 && row[i + 2] > row[i + 1] + 12
+      adjacent = navy ? adjacent + 1 : 0
+      if (adjacent >= 2) return y
+    }
   }
   return null
 }

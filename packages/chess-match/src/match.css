@@ -91,3 +91,18 @@
   .impostor .ct-panel { border-radius:13px 13px 4px 4px; }
 }
 @media (max-height:690px) and (max-width:760px) { .match-frontispiece { display:none; } }
+.seam .ct-cell .ct-tag[data-edge] {
+  bottom: 1%; font-size: clamp(12px, 2.8cqw, 18px); font-weight: 800; line-height: 1;
+}
+.seam .ct-cell .ct-tag[data-edge="left"] { left: 3%; right: auto; }
+.seam .ct-cell .ct-tag[data-edge="right"] { right: 3%; }
+
+.seam .ct-cell:has(.ct-capture) .ct-tag[data-edge] {
+  z-index: 2; top: 13%; bottom: auto; box-sizing: border-box;
+  width: max(.86em, 20%); height: max(.86em, 20%);
+  display: grid; place-content: center;
+  background: #3a2f46; color: #fff1b0; border: 1px solid #e6c997; border-radius: 3px;
+  line-height: .8; text-shadow: none;
+}
+.seam .ct-cell:has(.ct-capture) .ct-tag[data-edge="left"] { left: 14%; }
+.seam .ct-cell:has(.ct-capture) .ct-tag[data-edge="right"] { right: 14%; }

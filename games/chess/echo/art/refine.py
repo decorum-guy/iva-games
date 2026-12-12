@@ -25,21 +25,71 @@ args = args.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv e
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0,str(ROOT/'packages/chess-table/art'))
-from atelier import share_army_geometry
+from atelier import clay,share_army_geometry
+sys.path.insert(0,str(ART))
+from instruments import horse,horse_foot,mount
 
 def export_armies():
-    bpy.ops.object.select_all(action='DESELECT')
-    for s in 'wb':
-        for kind in ROLES:
-            root=bpy.data.objects[s+'_'+kind]
-            if 'board_origin' in root:
-                root.location=root['board_origin']
-            for part in (root,*root.children_recursive):part.select_set(True)
+    # Keep the workshop components individually editable. The board needs one
+    # mesh per role, so lacquer, wood and brass draw once per material.
+    roots={s+'_'+k:bpy.data.objects[s+'_'+k] for s in 'wb' for k in ROLES}
+    meshes=[]
     bpy.context.view_layer.update()
-    bpy.ops.export_scene.gltf(filepath=str(out/'pieces.glb'), export_format='GLB', export_yup=True,
-                              use_selection=True, export_animations=False,export_cameras=False,export_lights=False,
-                              export_tangents=False,export_extras=False,export_image_format='AUTO')
-    share_army_geometry(out/'pieces.glb')
+    try:
+        for name,root in roots.items():
+            transform=root.matrix_world.copy()
+            local=transform.inverted()
+            if 'board_origin' in root:
+                transform.translation=Vector(root['board_origin'])
+            root.name='Workshop '+name
+            bpy.ops.object.select_all(action='DESELECT')
+            copies=[]
+            base=None
+            for part in (root,*sorted(root.children_recursive,key=lambda child:child.name)):
+                if part.type!='MESH':continue
+                data=part.data.copy()
+                if data.uv_layers.active:
+                    data.uv_layers.active.name='Piece UV'
+                    data.uv_layers.active.active_render=True
+                data.transform(local @ part.matrix_world)
+                item=bpy.data.objects.new('Export casting',data)
+                bpy.context.collection.objects.link(item)
+                if part.name.endswith('_walnut_plinth'):
+                    base=item
+                else:
+                    item.select_set(True)
+                    copies.append(item)
+            export=copies[0]
+            bpy.context.view_layer.objects.active=export
+            bpy.ops.object.join()
+            triangles=sum(len(p.vertices)-2 for p in export.data.polygons)
+            budget={'pawn':6800,'knight':32500,'bishop':5300,'rook':14000,'queen':17000,'king':13800}[name[2:]]
+            if triangles>budget:
+                fidelity=export.modifiers.new('Preserve the silhouette at board scale','DECIMATE')
+                fidelity.ratio=budget/triangles
+                bpy.ops.object.modifier_apply(modifier=fidelity.name)
+            # The narrow gold stripe and veneer courses have only eight faces
+            # around the foot. Preserve them on every role as the body is reduced.
+            if base is not None:
+                base.select_set(True)
+                export.select_set(True)
+                bpy.context.view_layer.objects.active=export
+                bpy.ops.object.join()
+            export.name=name
+            export.matrix_world=transform
+            meshes.append(export)
+        bpy.ops.object.select_all(action='DESELECT')
+        for export in meshes:export.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=str(out/'pieces.glb'),export_format='GLB',export_yup=True,
+                                  use_selection=True,export_animations=False,export_cameras=False,
+                                  export_lights=False,export_tangents=False,export_extras=False,
+                                  export_image_format='AUTO')
+        share_army_geometry(out/'pieces.glb')
+    finally:
+        for item in meshes:bpy.data.objects.remove(item,do_unlink=True)
+        for name,root in roots.items():root.name=name
+        for mesh in list(bpy.data.meshes):
+            if mesh.users==0:bpy.data.meshes.remove(mesh)
 
 if args.from_blend:
     bpy.ops.wm.open_mainfile(filepath=str(args.from_blend.resolve()))
@@ -89,13 +139,21 @@ def slice_mesh(obj, coordinate, upper):
     obj.data.update()
 
 def colour(army):
-    return palette('Echo '+army, [
-        ('#182922' if army == 'b' else '#eddaba', .26, .12),
+    paints=palette('Echo '+army, [
+        ('#273e31' if army == 'b' else '#eedab9', .30, .045),
         ('#b49a67', .27, .73),
         ('#553919', .36, .44),
         ('#e1b870', .23, .62),
-        ('#a17b48', .43, .56),
+        ('#ba955b', .32, .67),
     ])
+    for key,c,r,metal in [('cavity','354034' if army=='b' else '967d58',.55,.09),
+                           ('earInset','15291d' if army=='b' else 'a77a57',.44,.035),
+                           ('mane','203628' if army=='b' else 'd8c6a5',.31,.04),
+                           ('panel','354d3e' if army=='b' else 'dfcaa7',.36,.055),
+                           ('beak','997945' if army=='b' else 'cfa36b',.36,.13),
+                           ('eye','191e1a',.19,.06)]:
+        paints[key]=clay('Echo '+army+' '+key,c,r,metal,.18)
+    return paints
 
 def flow(bench,name,P,radius,role):
     """Joined, tangent-continuous lengths of bent tubing through cubic control points."""
@@ -136,86 +194,9 @@ def flare(bench):
             p.material_index=2
     return foot
 
-def equine(bench,horse,side):
-    """Sculpt two ears and the mane along the back of the archived horse."""
-    from mathutils.bvhtree import BVHTree
-    slice_mesh(horse,lambda x:1.138,False)
-    horse.data.materials.append(bench.materials['body'])
-    for face in horse.data.polygons:
-        # The old image projection put the high-angle view of the muzzle on
-        # the back of the neck. Only the rear surface receives fresh lacquer.
-        if ((face.center.x<.045 and face.normal.x<-.12 and abs(face.normal.y)<.91)
-                or (face.center.z>1.11 and face.center.x<.035)):
-            face.material_index=1
-    horse.data.update()
-    shape=BVHTree.FromPolygons([v.co.copy() for v in horse.data.vertices],
-                               [list(f.vertices) for f in horse.data.polygons])
-    bench.orb((-.061,.008,1.126),(.084,.067,.030),'body',40)
-    for n in range(5):
-        y0=(n-2)*.012+.006
-        y1=(n-2)*.028+.005
-        rows=[]
-        for j in range(41):
-            t=j/40
-            y=y0*(1-t)+y1*t+.021*math.sin(2.35*math.pi*t+n*.72)*math.sin(math.pi*t)
-            z=(1.143-abs(n-2)*.013)*(1-t)+(.735+abs(n-2)*.020)*t
-            hit=None
-            for scale in (1,.94,.86,.75):
-                point,_,_,_=shape.ray_cast(Vector((-.8,y*scale,z)),Vector((1,0,0)),1.6)
-                if point is not None:hit=point;break
-            if hit is None:continue
-            fullness=max(.12,math.sin(math.pi*t)**.48)
-            # Locks nest into the lacquer surface and swell toward their ridge.
-            rows.append([(hit.x-.004-.014*fullness*math.cos(math.tau*k/12),
-                          hit.y+.020*fullness*math.sin(math.tau*k/12),hit.z)
-                         for k in range(12)])
-        if len(rows)>2:bench.shell(rows,'body')
-    # A bronze-dark pinna hollows the inner face of each true, separate ear.
-    for sign,offset in ((-1,-.027),(1,.039)):
-        rows=[];ear_x=.002+offset
-        for z,dx,dy,w,th in ((1.108,.019,0,.033,.026),(1.132,.014,.003,.035,.024),
-                              (1.157,.006,.007,.033,.020),(1.181,.001,.012,.025,.014),
-                              (1.200,-.003,.017,.014,.010),(1.2167,-.008,.021,.0015,.0015)):
-            pts=[]
-            for j in range(32):
-                a=math.tau*j/32;front=math.cos(a)
-                recess=.009*(max(0,front)**5)*math.sin(math.pi*(z-1.108)/.1087)**2
-                pts.append((ear_x+dx+th*front-recess,
-                            sign*(.027+dy)+w*math.sin(a),z))
-            rows.append(pts)
-        ear=bench.shell(rows,'body')
-        ear.data.materials.append(bench.materials['inset'])
-        for f in ear.data.polygons:
-            if f.normal.x>.68 and 1.145<f.center.z<1.193:f.material_index=1
-    # Small cast eyelids hold the iris on both sides. Positioning by ray keeps
-    # the relief directly against the accepted horse's cheek on either finish.
-    for sign in (-1,1):
-        ray=Vector((0,-sign,0))
-        point,*_=shape.ray_cast(Vector((.101,sign*.40,1.017)),ray,.9)
-        if point is not None:
-            e=point+Vector((0,sign*.0017,0))
-            bench.orb(e,(.015,.007,.011),'inset',24)
-            bench.orb(e+Vector((.002,sign*.005,.001)),(.0075,.003,.0078),'body',20)
-
-
 def horn(army,root,finishes):
     bench=Bench(finishes)
-    h=1.2167
-    # The underside of the mane rises to the original crest of the horn coil.
-    def under_mane(x):
-        t=max(0,min(1,(x+.3786)/.6699))
-        curve = ((0,.707),(.13,.691),(.18,.584),(.24,.597),(.32,.621),(.43,.64),
-                 (.52,.649),(.60,.645),(.68,.627),(.73,.630),(1,.666))
-        for (u,p),(v,q) in zip(curve,curve[1:]):
-            if t<=v:return h*(p+(q-p)*(t-u)/(v-u))
-        return .666*h
-    horse=root.copy()
-    horse.data=root.data.copy()
-    bpy.context.collection.objects.link(horse)
-    horse.name=army+'_lacquered_horse'
-    slice_mesh(horse,under_mane,True)
-    horse.parent=root
-    equine(bench,horse,army)
+    horse(root,finishes)
     slice_mesh(root,lambda x: .278,False)
     # The bell and horse are seated in a closed hoop with a graduated wall.
     ring=[]
@@ -284,7 +265,7 @@ def replace_pipes(root,bench,side):
     for x,high,r in ((-.126,.833,.046),(-.003,.910,.048),(.122,.998,.049)):
         # Open the pipe mouth in its front wall; the lower lip and windway sit
         # inside the rim and are visible at the glancing angles of play.
-        y=-.041;lo=.581;hi=.638
+        y=-.073;lo=.581;hi=.638
         profile=[(.448,.013),(.462,.023),(.500,.028),(.548,.037),(lo,r),(hi,r),
                  (high-.012,r),(high-.005,r*1.03),(high,r*1.02),(high+.002,r*.95),
                  (high-.001,r*.86),(high-.013,r*.845),(high-.123,r*.845)]
@@ -318,11 +299,18 @@ def organ(army,root,finishes):
         b.box((x+sign*.024,.001,.336),(.006,.325,.201),'body',.004)
         for z in (.229,.446,.462,.987,1.010):
             b.box((x,.001,z),(.060,.394,.012),'body',.003)
-    b.box((0,.176,.703),(.467,.019,.629),'body',.006)
+    b.box((0,.176,.703),(.467,.026,.629),'body',.006)
+    b.box((0,.191,.716),(.384,.015,.447),'panel',.008)
+    for x in (-.208,.208):
+        b.box((x,.198,.718),(.021,.021,.526),'body',.006)
+    for z in (.464,.974):
+        b.box((0,.198,z),(.434,.022,.023),'body',.006)
     # A connected crest with front and rear battlements gives both sides of
     # the organ the reference's square, unbroken profile.
-    b.box((0,0,1.031),(.536,.416,.030),'body',.006)
-    b.box((0,0,1.057),(.568,.433,.042),'body',.006)
+    for z,width,depth,thick in [(1.031,.536,.416,.030),(1.057,.568,.433,.042)]:
+        for sign in (-1,1):
+            b.box((0,sign*(depth/2-.022),z),(width,.044,thick),'body',.006)
+            b.box((sign*(width/2-.025),0,z),(.050,depth-.088,thick),'body',.006)
     for xx in (-.226,0,.226):
         for yy in (-.160,.160):
             b.box((xx,yy,1.114),(.110,.106,.086),'body',.009)
@@ -402,6 +390,9 @@ for side in ('w','b'):
     horn(side,bpy.data.objects[side+'_knight'],finishes)
     organ(side,bpy.data.objects[side+'_rook'],finishes)
     for kind in ROLES: octagonal_foot(bpy.data.objects[side+'_'+kind],kind,finishes,wood)
+    horse_foot(bpy.data.objects[side+'_knight'],finishes)
+    for kind in ('pawn','bishop','queen','king'):
+        mount(bpy.data.objects[side+'_'+kind],kind,finishes,wood)
 
 # Centre using the physical bottom contour, separately for both horizontal axes.
 # The originals were previously centred using a much taller band of the base.
@@ -419,7 +410,8 @@ for side in 'wb':
 # Keep all representations in the same orientation as the original and the
 # runtime. Editable lacquer, hardware and original art are packed into the .blend.
 export_armies()
-for name in ('01-master-front.png','02-side-and-high.png'):
+references_files=('01-master-front.png','02-side-and-high.png','2026-12-12-resonance/03-oblique.png')
+for name in references_files:
     im=bpy.data.images.load(str(ART/'references'/name),check_existing=True);im.pack();im.use_fake_user=True
 # The editable file opens as two complete ranks. The export path above restores
 # each calibrated board origin and excludes the reference planes.
@@ -433,9 +425,9 @@ for row,(side,title) in enumerate((('w','Молочная армия'),('b','З�
             for old in list(part.users_collection):old.objects.unlink(part)
             collection.objects.link(part)
 references=bpy.data.collections.new('Оригиналы ImageGen');bpy.context.scene.collection.children.link(references)
-for i,name in enumerate(('01-master-front.png','02-side-and-high.png')):
+for i,name in enumerate(references_files):
     board=bpy.data.objects.new(name,None);references.objects.link(board);board.empty_display_type='IMAGE'
-    board.data=next(im for im in bpy.data.images if im.name.startswith(name));board.empty_display_size=5.2
+    board.data=next(im for im in bpy.data.images if im.name.startswith(Path(name).name));board.empty_display_size=5.2
     board.location=(0,2.4+i*.1,1.8+i*2.15);board.rotation_euler.x=math.pi/2
 references.hide_viewport=True
 bpy.ops.object.select_all(action='DESELECT')

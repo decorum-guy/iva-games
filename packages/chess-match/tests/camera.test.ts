@@ -56,7 +56,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 function scene() {
   const preference = Object.assign(new EventTarget(), {matches:false})
-  vi.stubGlobal('window', {matchMedia:() => preference})
+  vi.stubGlobal('window', Object.assign(new EventTarget(), {matchMedia:() => preference}))
   vi.stubGlobal('document', Object.assign(new EventTarget(), {hidden:false}))
   let now = 100
   vi.spyOn(performance,'now').mockImplementation(() => now)
@@ -68,6 +68,32 @@ function scene() {
 
 describe('rendered orbit', () => {
   afterEach(() => vi.restoreAllMocks())
+  it('loads the last view before drawing and follows the camera setting from other tabs', () => {
+    const key = 'iva.chess.camera.v1'
+    let saved = JSON.stringify({ side: 'far-right', height: 'low' })
+    vi.stubGlobal('localStorage', { getItem: (name: string) => name === key ? saved : null })
+    const { camera, orbit, invalidate } = scene()
+    orbit.fit(380, 420, { reduced: true })
+    expect(pose(camera).yaw / degrees).toBeCloseTo(16)
+    expect(pose(camera).pitch / degrees).toBeCloseTo(48)
+    saved = JSON.stringify({ side: 'front', height: 'invalid' })
+    const storage = (key: string) => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+    storage('another-key')
+    expect(pose(camera).yaw / degrees).toBeCloseTo(16)
+    storage(key)
+    expect(pose(camera).yaw / degrees).toBeCloseTo(0)
+    expect(pose(camera).pitch / degrees).toBeCloseTo(54)
+    saved = '{'
+    window.dispatchEvent(new Event('pageshow'))
+    expect(pose(camera).yaw / degrees).toBeCloseTo(8)
+    expect(pose(camera).pitch / degrees).toBeCloseTo(54)
+    orbit.dispose()
+    invalidate.mockClear()
+    saved = JSON.stringify({ side: 'front', height: 'high' })
+    storage(key)
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
   it('starts on the correct side, preserves both velocities on reversal and stops drawing', () => {
     const {camera,orbit,invalidate,tick} = scene()
     orbit.fit(600,600,{height:'high',flipped:true})

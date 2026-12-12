@@ -1,24 +1,60 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { OrthographicCamera } from 'three'
 import {
   cameraHeights, cameraPitch, cameraSides, cameraYaw, defaultCameraHeight, defaultCameraSide, fitChessOrbit,
   type CameraFraming, type CameraHeight, type CameraSide,
 } from './camera-geometry'
+import { read, write } from './room'
 import './camera.css'
 
-let currentSide = defaultCameraSide, currentHeight = defaultCameraHeight
+// All chess variants share one origin. Load before the first canvas is fitted,
+// and persist only explicit choices, never the transient turn for Black.
+const cameraKey = 'iva.chess.camera.v1'
+function savedView() {
+  const view = read<{ side?: unknown; height?: unknown }>(cameraKey, {})
+  return {
+    side: cameraSides.find(value => value === view.side) ?? defaultCameraSide,
+    height: cameraHeights.find(value => value === view.height) ?? defaultCameraHeight,
+  }
+}
+let { side: currentSide, height: currentHeight } = savedView()
+let memoryOnly = false
 const listeners = new Set<() => void>()
 
-function choose(side: CameraSide, height: CameraHeight) {
+function applyView(side: CameraSide, height: CameraHeight) {
   if (side === currentSide && height === currentHeight) return
   currentSide = side
   currentHeight = height
   for (const listener of listeners) listener()
 }
+function choose(side: CameraSide, height: CameraHeight) {
+  memoryOnly = !write(cameraKey, { side, height })
+  applyView(side, height)
+}
+function restoreView() {
+  if (memoryOnly) return
+  const { side, height } = savedView()
+  applyView(side, height)
+}
+function syncView(event: StorageEvent) {
+  if (event.key === cameraKey || event.key === null) restoreView()
+}
 function subscribe(update: () => void) {
+  if (!listeners.size) {
+    // Another tab can change the view while this board is in 2D or in the back-forward cache.
+    restoreView()
+    window.addEventListener('storage', syncView)
+    window.addEventListener('pageshow', restoreView)
+  }
   listeners.add(update)
-  return () => { listeners.delete(update) }
+  return () => {
+    listeners.delete(update)
+    if (!listeners.size) {
+      window.removeEventListener('storage', syncView)
+      window.removeEventListener('pageshow', restoreView)
+    }
+  }
 }
 export function useChessCameraSide() {
   return useSyncExternalStore(subscribe, () => currentSide, () => defaultCameraSide)
@@ -124,11 +160,6 @@ export function connectChessCamera(camera: OrthographicCamera, redraw: (turn: nu
     fit: orbit.fit,
     dispose() { cancelAnimationFrame(frame); orbit.dispose() },
   }
-}
-
-/** A fresh home screen, match or lesson opens like the catalogue. Moves keep both choices. */
-export function useChessCameraOpening(screen: string | boolean | undefined) {
-  useLayoutEffect(() => { choose(defaultCameraSide, defaultCameraHeight) }, [screen])
 }
 
 function CameraChoice<T extends string>({axis, label, value, options, names, onChange, children}: {

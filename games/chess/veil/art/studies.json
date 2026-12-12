@@ -1,4 +1,5 @@
 {
+  "catalogueStudio": "photograph.py",
   "workshop": {"builder": "sculpt-observatory.py", "front": "01-master-front.png"},
   "front": "01-master-front.png", "side": "04-side-corrected.png", "high": "03-high.png",
   "master_height": 779, "king_height": 1.42, "elevation": 36,

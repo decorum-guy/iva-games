@@ -1,8 +1,11 @@
 """Photograph the shipping GLBs for the catalogue and in-game illustrated guide."""
 from pathlib import Path
 import math
+import runpy
+import shutil
 import sys
 import json
+import tempfile
 import bpy
 from mathutils import Vector
 
@@ -36,8 +39,22 @@ def box(name,loc,dim,mat):
     o.data.materials.append(mat)
     bevel=o.modifiers.new('cabinetmaker roundover','BEVEL');bevel.width=.033;bevel.segments=3
 def showcase(game, mode):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
     art = root / 'games' / 'chess' / game / 'art'
+    studies = art / 'studies.json'
+    if mode == 'cover' and studies.is_file():
+        studio = json.loads(studies.read_text()).get('catalogueStudio')
+        if studio:
+            with tempfile.TemporaryDirectory() as output:
+                script = art / studio
+                previous = sys.argv
+                try:
+                    sys.argv = [str(script), '--', '--catalogue', '--output', output]
+                    runpy.run_path(str(script), run_name='__main__')
+                finally:
+                    sys.argv = previous
+                shutil.copyfile(Path(output) / 'catalogue.webp', root / 'packages/chess-match/art/portraits' / (game + '.webp'))
+            return
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     cabinet = game in colors
     mesh = art / (f'{game}-set.glb' if cabinet else 'pieces.glb')
     bpy.ops.import_scene.gltf(filepath=str(mesh))
@@ -46,11 +63,26 @@ def showcase(game, mode):
         obj.hide_render = True
 
     if cabinet:
+        surface_names = roles
         palette = colors[game]
         dyes = [[paint(side + role, ink, .78 if role == 'accent' and game != 'market' else .40,
                        (.55 if game != 'seam' else .07) if role == 'metal' else .05)
                  for role, ink in zip(roles, kit)]
                 for side, kit in zip(['ivory', 'night'], palette[:2])]
+        calibrated = Path(__file__).resolve().parent / 'palettes' / (game + '.json')
+        if calibrated.is_file():
+            sys.path.insert(0,str(calibrated.parent.parent))
+            from cabinet_workshop import finish_material
+            finishes=json.loads(calibrated.read_text())
+            surface_names = list(finishes['white'])
+            dyes = []
+            for side in ('white','black'):
+                materials = []
+                for role in surface_names:
+                    material = bpy.data.materials.new(side + ' ' + role)
+                    finish_material(material,role,finishes[side],finishes)
+                    materials.append(material)
+                dyes.append(materials)
         floor, face = palette[2:]
         if game == 'seam' and mode == 'cover':
             # The ivory needle and shuttle need a half-tone behind their silhouette.
@@ -85,7 +117,7 @@ def showcase(game, mode):
             obj = masters[rank]
             for slot in obj.material_slots:
                 role = slot.material.name.split('.')[0]
-                slot.material = dyes[side][roles.index(role)]
+                slot.material = dyes[side][surface_names.index(role)]
         else:
             obj = masters[('b_' if side else 'w_') + rank]
         for part in [obj, *obj.children_recursive]:
@@ -146,7 +178,7 @@ def showcase(game, mode):
         bottom, top = min(p.y for p in points), max(p.y for p in points)
         rotation = cam.matrix_world.to_quaternion()
         cam.location += rotation @ Vector(((left + right) / 2, (bottom + top) / 2, 0))
-        cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * 1.09
+        cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * (1.15 if cabinet and calibrated.is_file() else 1.09)
         output = root / 'packages/chess-match/art/portraits' / (game + '.webp')
     else:
         cam.data.ortho_scale = 5.12

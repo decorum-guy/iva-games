@@ -74,6 +74,20 @@ def profile(name, outline, front, back, mat):
     return mesh(name,verts,faces,mat)
 
 
+def loft(name, sections, mat):
+    """Make a solid with matching drawn outlines at successive depths."""
+    n=len(sections[0][1])
+    vertices=[((x-cx)*UNIT,depth*UNIT,(GROUND-row)*UNIT)
+              for depth,outline in sections for x,row in outline]
+    faces=[list(reversed(range(n))),list(range(len(vertices)-n,len(vertices)))]
+    for k in range(len(sections)-1):
+        for i in range(n):
+            a=k*n+i
+            b=k*n+(i+1)%n
+            faces.append((a,b,b+n,a+n))
+    return mesh(name,vertices,faces,mat)
+
+
 def rect(x0,y0,x1,y1):
     return [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
 
@@ -82,6 +96,7 @@ def cut(obj, tool):
     mod = obj.modifiers.new('Masonry opening','BOOLEAN')
     mod.operation = 'DIFFERENCE'
     mod.solver = 'EXACT'
+    mod.material_mode = 'TRANSFER'
     mod.object = tool
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -133,15 +148,19 @@ def pedestal(p,width,depth,top):
 
 def pawn(p):
     pedestal(p,158,143,514)
-    door = profile('Round gate in a limestone block',rect(45,392,167,516),-39,39,p[0])
-    arch = [(79,524),(79,446)]
-    arch += [(105.5+26.5*math.cos(math.pi+i*math.pi/48),446+26.5*math.sin(math.pi+i*math.pi/48)) for i in range(1,49)]
-    arch += [(132,524)]
-    cut(door,profile('True arch opening',arch,-45,45,p[0]))
-    for front,back in ((-40,-36.7),(36.7,40)):
-        reveal=[(105.5+(x-105.5)*1.075,446+(y-446)*1.075) for x,y in arch]
-        cut(door,profile('Set-back arris around the arched reveal',reveal,front,back,p[0]))
-    bevel(door,1.35)
+    bevel(profile('Vault threshold below the open door',rect(78,512.2,133,515),-40,40,p[2]),.65)
+    door=profile('Round gate in a limestone block',rect(45,392,167,516),-39,39,p[0])
+    def arch(radius):
+        points=[(105.5-radius,525)]
+        for i in range(49):
+            angle=math.pi+i*math.pi/48
+            points.append((105.5+radius*math.cos(angle),446+radius*math.sin(angle)))
+        return points+[(105.5+radius,525)]
+    # One continuous splayed barrel vault, open at both ends.
+    rings=[(d,arch(r)) for d,r in [(-44,30),(-38,30),(-23,25.5),
+                                     (23,25.5),(38,30),(44,30)]]
+    cut(door,loft('Round headed passage and flared jambs',rings,p[2]))
+    bevel(door,1.65)
     courses('Low gate cap',[(392,92,68),(379,92,68)],p[0])
     courses('Gate brass stringcourse',[(379,92,68),(375,92,68)],p[1],.4)
     courses('Flat cap of the gate',[(375,92,68),(367,92,68),(364,82,59)],p[0],.6)
@@ -172,7 +191,8 @@ def knight(p):
         vx,vy=norms[0][0]+norms[1][0],norms[0][1]+norms[1][1]
         div=max(.6,vx*norms[0][0]+vy*norms[0][1])
         inward.append((vx/div,vy/div))
-    rings=[(-36,4.4),(-35.6,3),(-34,1.3),(-31,0),(31,0),(34,1.3),(35.6,3),(36,4.4)]
+    rings=[(-37,5.4),(-36.5,3.8),(-34.8,1.6),(-31,0),
+           (31,0),(34.8,1.6),(36.5,3.8),(37,5.4)]
     n=len(outline);verts=[];faces=[list(range(n)),list(range(n*(len(rings)-1),n*len(rings)))]
     for depth,inset in rings:
         for j,((x,y),(nx,ny)) in enumerate(zip(outline,inward)):
@@ -181,7 +201,7 @@ def knight(p):
             # The bevel dies out before the small rolled tip. Cutting
             # through the convex return would cross its inner surface.
             ramp=max(0,min(1,(j-103)/10))*max(0,min(1,(150-j)/16))
-            cut_width=inset*(1+(volute*ramp+throat*(32<=j<=64))/4.4)
+            cut_width=inset*(1+(volute*ramp+throat*(32<=j<=64))/5.4)
             verts.append(((x+nx*cut_width-cx)*UNIT,depth*UNIT,(GROUND-y-ny*cut_width)*UNIT))
     for j in range(len(rings)-1):
         for i in range(n):
@@ -193,35 +213,52 @@ def knight(p):
 def bishop(p):
     pedestal(p,173,149,513)
     body = profile('Sloping stair tower',[(410,515),(439,232),(514,191),(548,515)],-41,41,p[0])
-    # The opening crosses the tower. The stair is recessed from both faces
-    # and climbs from left to right all the way through the diagonal window.
+    # The recess opens continuously from each facade into a narrower throat.
     opening=[(434,441),(441,361),(512,287),(518,353)]
     throat=[(436,437),(443,368),(510,298),(516,352)]
-    cut(body,profile('Narrow inner throat of the diagonal window',throat,-47,47,p[0]))
-    for front,back in ((-47,-26),(26,47)):
-        cut(body,profile('Deep reveal on each elevation',opening,front,back,p[0]))
-    bevel(body,1.35)
-    stair = [(432,440),(435,425)]
+    cut(body,loft('Recess and diagonal stair window',
+                  [(-48,opening),(-40.4,opening),(-23,throat),
+                   (23,throat),(40.4,opening),(48,opening)],p[2]))
+    bevel(body,1.45)
+    # A thin central wall separates the matching staircase recesses on
+    # either facade. There is warm stone behind the steps from either seat.
+    backing=[(431,446),(438,358),(515,282),(522,354)]
+    profile('Limestone return behind the stairs',backing,-2.5,2.5,p[2])
+    # Each solid tread sits behind the facade, on the diagonal sill. Its
+    # skew across the width of the stair exposes the riser from the front.
+    # The two ends use the same return so the reverse army also sees steps.
     for i in range(5):
-        x=437+i*15.3; y=424-i*16.1
-        stair.extend([(x,y),(x,y-15.5),(x+15.3,y-15.5)])
-    stair.extend([(516,353),(437,441)])
-    bevel(profile('Five stone treads inside the through-window',stair,-21,21,p[0]),.80)
+        x=435+i*15.1
+        top=422.5-i*16.1
+        outline=[(x,top),(x+15.7,top),(x+15.7,top+32),(x,top+39)]
+        sections=[(z,[(a+shift,y) for a,y in outline])
+                  for z,shift in [(-28,6.6),(0,-5.5),(28,6.6)]]
+        bevel(loft(f'Stair {i+1} recessed tread and riser',sections,p[0]),1.05)
     bevel(profile('Oblique brass course',[(439,236),(439,231),(515,190),(516,195)],-41.05,41.05,p[1]),.6)
     bevel(profile('Sloped stone coping',[(439,231),(441,221),(508,186),(515,185),(515,190)],-41,41,p[0]),1.25)
 
 
 def rook(p):
     pedestal(p,215,164,510)
+    bevel(profile('Stone threshold between the barbican piers',rect(656,508.1,725,512),-37,37,p[2]),.8)
     for left,right in ((599,659),(722,783)):
-        bevel(profile('Square bridge pier',rect(left,389,right,512),-43,43,p[0]),1.6)
-    courses('Projecting barbican lintel',[(393,182,89),(356,205,111),(350,207,112)],p[0],1)
-    courses('Brass drip to the gate',[(350,207,112),(346,207,112)],p[1],.4)
+        # A soft splay on the inside jamb catches daylight inside the gate.
+        front=rect(left+(3 if left>700 else 0),389,right-(3 if right<700 else 0),512)
+        body=rect(left,389,right,512)
+        pier=loft('Barbican pier with a splayed inner jamb',
+                  [(-34,front),(-23,body),(23,body),(34,front)],p[0])
+        pier.data.materials.append(p[2])
+        inward=1 if left<700 else -1
+        for face in pier.data.polygons:
+            if inward*face.normal.x>.80:
+                face.material_index=1
+        bevel(pier,1.75)
+    courses('Projecting barbican lintel',[(393,182,69),(356,205,83),(350,207,84)],p[0],1)
+    courses('Brass drip to the gate',[(350,207,84),(346,207,84)],p[1],.4)
     battlement = [(587,346),(587,287),(633,287),(633,315),(665,315),(665,287),
                   (714,287),(714,315),(746,315),(746,287),(794,287),(794,346)]
-    crown=profile('Three merlons and open parapet',battlement,-55,55,p[0])
-    # Axial crenels on the returns remain visible from a playing elevation.
-    cut(crown,profile('Recessed wallwalk behind the merlons',rect(597,302,784,341),15,44,p[0]))
+    crown=profile('Three merlons and open parapet',battlement,-41,41,p[0])
+    # The two notches run through to the far side of the solid parapet.
     bevel(crown,1.3)
 
 
@@ -236,14 +273,23 @@ def queen(p):
     inner=path((895,351),[(896,320,898,289,900,260),(901,238,908,219,916,205),
                            (927,226,934,245,934,267),(936,295,931,329,927,351)])
     blade=profile('Central pointed lancet',central,-5,18,p[0])
-    cut(blade,profile('Light through the central lancet',inner,-14,29,p[0]));bevel(blade,1.45)
+    cut(blade,profile('Light through the central lancet',inner,-14,29,p[2]))
+    def camber(petal, spring, lean):
+        for vertex in petal.data.vertices:
+            row=GROUND-vertex.co.z/UNIT
+            height=max(0,(347-row)/(347-spring))
+            vertex.co.y+=lean*UNIT*height*height
+        petal.data.update()
+        bevel(petal,1.65)
+    camber(blade,168,12)
     for flip in (False,True):
         wing=path((862,346),[(830,212),(855,224,878,247,889,271),(901,295,905,322,908,348)])
         hole=path((873,351),[(855,256),(872,272,885,305,894,349)])
         if flip:
             wing=[(1833-x,y) for x,y in wing];hole=[(1833-x,y) for x,y in hole]
         petal=profile('Flanking lancet',wing,-20,1,p[0])
-        cut(petal,profile('Flanking lancet window',hole,-30,10,p[0]));bevel(petal,1.35)
+        cut(petal,profile('Flanking lancet window',hole,-30,10,p[2]))
+        camber(petal,212,-13)
 
 
 def king(p):
@@ -253,10 +299,13 @@ def king(p):
     courses('Flared shoulder beam',[(240,134,85),(201,181,118),(198,183,120)],p[0],1.2)
     courses('Lintel bronze inlay',[(198,183,120),(194,183,120)],p[1],.45)
     courses('Capped stone cornice',[(194,183,120),(179,153,95),(177,147,90)],p[0],.8)
-    keystone=profile('Square keystone',rect(1081,92,1169,178),-22,22,p[0])
+    keystone=profile('Square keystone',rect(1081,92,1169,178),-17,17,p[0])
     cross=[(1115,102),(1135,102),(1135,124),(1157,124),(1157,146),(1135,146),
            (1135,167),(1115,167),(1115,146),(1093,146),(1093,124),(1115,124)]
-    cut(keystone,profile('Pierced cross',cross,-35,35,p[0]))
+    rim=[(1125+(x-1125)*1.09,135+(row-135)*1.09) for x,row in cross]
+    cut(keystone,loft('Cross-shaped bore with two splayed mouths',
+                      [(-23,rim),(-16.7,rim),(-7,cross),
+                       (7,cross),(16.7,rim),(23,rim)],p[2]))
     bevel(keystone,1.5)
 
 
@@ -302,33 +351,59 @@ def carve_shadows(obj):
         tint.data[loop.index].color=(value,value,value,1)
 
 
-def build(output,blend):
+def build_workshop(blend):
     global cx
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    cream=finish('Warm architectural limestone','e5c8a4',.51)
-    green=finish('Deep forest ceramic','2c3927',.47)
-    brass=finish('Brushed antiqued brass','bc9352',.36,.62)
-    for side,stone in (('w',cream),('b',green)):
+    cream=finish('Warm architectural limestone','e7cdb0',.57)
+    green=finish('Deep forest ceramic','4c5e40',.46)
+    brass=finish('Brushed antiqued brass','c2974e',.38,.55)
+    warm_reveal=finish('Limestone reveal','a18970',.63)
+    green_reveal=finish('Forest ceramic reveal','2c3b29',.57)
+    for side,stone,reveal in (('w',cream,warm_reveal),('b',green,green_reveal)):
         for cx,role,shape in zip(CENTRES,ROLES,(pawn,knight,bishop,rook,queen,king)):
-            before=set(bpy.context.scene.objects);shape((stone,brass))
+            before=set(bpy.context.scene.objects);shape((stone,brass,reveal))
             items=sorted(set(bpy.context.scene.objects)-before,key=lambda ob:ob.name)
             root=bpy.data.objects.new(f'{side}_{role}',None);bpy.context.collection.objects.link(root)
             for item in items:item.parent=root
-    if blend:
-        for i,role in enumerate(ROLES):
-            for side in 'wb':
-                obj=bpy.data.objects[f'{side}_{role}']
-                obj.location.x=(CENTRES[i]-625)*UNIT
-                obj.location.y=0 if side==('w' if i%2==0 else 'b') else 1.65
-        ref=bpy.data.objects.new('Original architectural elevation',None);bpy.context.collection.objects.link(ref)
-        ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(REFERENCE));ref.data.pack()
-        ref.empty_display_size=1250*UNIT;ref.rotation_euler.x=math.pi/2
-        ref.location=(0,.56,(GROUND-312.5)*UNIT);ref.empty_image_depth='BACK'
-        bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
-        bpy.data.objects.remove(ref,do_unlink=True)
+    for i,role in enumerate(ROLES):
+        for side in 'wb':
+            obj=bpy.data.objects[f'{side}_{role}']
+            obj.location.x=(CENTRES[i]-625)*UNIT
+            obj.location.y=0 if side==('w' if i%2==0 else 'b') else 1.65
+            for index,child in enumerate(sorted(obj.children,key=lambda o:o.name)):
+                child.name=f'{side}_{role} {index:02} {child.name.split(".")[0]}'
+    photos=bpy.data.collections.new('Architectural elevation and depth study')
+    bpy.context.scene.collection.children.link(photos)
+    for i,image in enumerate([REFERENCE,ART/'references/2026-12-12-arcades/02-oblique.png']):
+        ref=bpy.data.objects.new(image.stem,None)
+        photos.objects.link(ref)
+        ref.empty_display_type='IMAGE'
+        ref.data=bpy.data.images.load(str(image))
+        ref.data.pack()
+        ref.empty_display_size=1250*UNIT
+        ref.rotation_euler.x=math.pi/2
+        ref.location=(0,.56,(GROUND-312.5)*UNIT+i*1.65)
+        ref.empty_image_depth='BACK'
+        ref.hide_render=True
+    photos.hide_viewport=True
+    from mathutils import Vector
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type=='VIEW_3D':
+                view=area.spaces.active.region_3d
+                view.view_rotation=Vector((0,1,-.28)).to_track_quat('-Z','Y')
+                view.view_location=(0,.55,.65)
+                view.view_distance=6.3
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.preferences.filepaths.save_version=0
+    blend.parent.mkdir(parents=True,exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 
-    # Keep the workshop's editable profiles and booleans. In the runtime
-    # export share one stone and one brass primitive across an entire piece.
+
+def export_game(output):
+    # Apply the bevels and bake occlusion on a temporary open copy of the
+    # workshop. Only the twelve named roots and their stonework ship.
+    models=[]
     for side in 'wb':
         for role in ROLES:
             root=bpy.data.objects[f'{side}_{role}']
@@ -346,7 +421,10 @@ def build(output,blend):
             obj.name=f'{side} {role} ceramic'
             obj.data.name=obj.name
             carve_shadows(obj)
-    bpy.ops.export_scene.gltf(filepath=str(output),export_format='GLB',export_animations=False,
+            models.extend((root,obj))
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in models:obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(output),export_format='GLB',use_selection=True,export_animations=False,
         export_cameras=False,export_lights=False,export_texcoords=False,export_yup=True,export_vertex_color='ACTIVE')
     sys.path.insert(0,str(ART.parents[3]/'packages/chess-table/art'))
     from atelier import share_army_geometry
@@ -356,8 +434,14 @@ def build(output,blend):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',type=Path,default=ART/'pieces.glb')
-    parser.add_argument('--blend',type=Path)
+    parser.add_argument('--blend',type=Path,default=ART/'umbra.blend')
+    source=parser.add_mutually_exclusive_group()
+    source.add_argument('--resculpt',action='store_true',help='Rebuild the editable stonework')
+    source.add_argument('--from-blend',type=Path,help='Export edits from a saved workshop')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     args.output.parent.mkdir(exist_ok=True,parents=True)
-    if args.blend:args.blend.parent.mkdir(exist_ok=True,parents=True)
-    build(args.output.resolve(),args.blend.resolve() if args.blend else None)
+    workshop=(args.from_blend or args.blend).resolve()
+    if args.resculpt or (not args.from_blend and not workshop.exists()):
+        build_workshop(workshop)
+    bpy.ops.wm.open_mainfile(filepath=str(workshop))
+    export_game(args.output.resolve())

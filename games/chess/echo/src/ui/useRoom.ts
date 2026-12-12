@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { credential, readSeat, room, roomPattern } from './network'
+import { credential, readSeat, room, roomPattern, roomTimeoutMs } from './network'
 import type { Seat, Snapshot } from './network'
 export default function useRoom() {
   const [seat, setSeat] = useState<Seat | null>(readSeat),
@@ -16,27 +16,47 @@ export default function useRoom() {
   }, [])
   useEffect(() => {
     if (!seat) return
-    let stopped = false,
-      timer: ReturnType<typeof setTimeout>
+    const { roomId, token } = seat
+    let timer: ReturnType<typeof setTimeout>
+    let active: AbortController | undefined
     async function poll() {
+      clearTimeout(timer)
+      active?.abort()
+      const read = new AbortController()
+      active = read
+      const deadline = setTimeout(() => read.abort(), roomTimeoutMs)
       let finished = false
       try {
-        const v = await room('/' + seat!.roomId, seat!.token)
-        if (!stopped) {
-          accept(v)
-          finished = v.status === 'finished'
+        const view = await room('/' + roomId, token, undefined, read.signal)
+        if (active === read) {
+          accept(view)
+          finished = view.status === 'finished'
           setError('')
         }
-      } catch (e) {
-        if (!stopped) setError(e instanceof Error ? e.message : 'connection')
+      } catch (failure) {
+        if (active === read) setError(failure instanceof Error && !read.signal.aborted ? failure.message : 'connection')
       } finally {
-        if (!stopped && !finished) timer = setTimeout(poll, 1000)
+        clearTimeout(deadline)
+        if (active === read) {
+          active = undefined
+          if (!finished) timer = setTimeout(poll, 1000)
+        }
       }
     }
+    function resume() {
+      if (!document.hidden) void poll()
+    }
     void poll()
+    window.addEventListener('online', resume)
+    window.addEventListener('pageshow', resume)
+    document.addEventListener('visibilitychange', resume)
     return () => {
-      stopped = true
+      window.removeEventListener('online', resume)
+      window.removeEventListener('pageshow', resume)
+      document.removeEventListener('visibilitychange', resume)
       clearTimeout(timer)
+      active?.abort()
+      active = undefined
     }
   }, [seat, accept])
   async function connect(id?: string) {

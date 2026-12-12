@@ -409,6 +409,7 @@ for (const [profile, label] of [['permit', 'Допуск за два пропу�
 }
 
 test('keeps the active game and keyboard moves when WebGL is lost', async ({ page }) => {
+  test.slow()  // A software-rendered WebGL board can take over 45 seconds on CI.
   await page.goto(game)
   await hotseat(page)
   const canvas = page.locator('.ct-canvas canvas')
@@ -432,9 +433,13 @@ test('keeps the active game and keyboard moves when WebGL is lost', async ({ pag
   await expect.poll(() => page.locator('.ct-cell img').evaluateAll(nodes =>
     nodes.every(node => node instanceof HTMLImageElement && node.naturalWidth === 640 &&
       node.naturalHeight === 640 && node.currentSrc.includes('/sculpted-v1/')) && nodes.length)).toBe(32)
+  await expect(cell(page, 'b1').locator('img')).toHaveAttribute('src', /\/w-knight\.webp/)
+  await expect(cell(page, 'b8').locator('img')).toHaveAttribute('src', /\/b-knight-rear\.webp/)
   await expect(cell(page, 'e1').locator('img')).toHaveAttribute('src', /\/w-king-rear\.webp/)
   await expect(cell(page, 'e8').locator('img')).toHaveAttribute('src', /\/b-king\.webp/)
   await btn(page, 'Развернуть доску').click()
+  await expect(cell(page, 'b1').locator('img')).toHaveAttribute('src', /\/w-knight-rear\.webp/)
+  await expect(cell(page, 'b8').locator('img')).toHaveAttribute('src', /\/b-knight\.webp/)
   await expect(cell(page, 'e1').locator('img')).toHaveAttribute('src', /\/w-king\.webp/)
   await expect(cell(page, 'e8').locator('img')).toHaveAttribute('src', /\/b-king-rear\.webp/)
   await move(page, 'e7', 'e5')
@@ -459,7 +464,7 @@ for (const queens of [false, true]) test('uses the pinned pawn promotion sculptu
       nodes.filter(node => node instanceof HTMLImageElement && node.naturalWidth === 640)
         .map(node => new URL((node as HTMLImageElement).currentSrc).pathname.split('/').slice(-2).join('/')).sort(),
     )).toEqual((queens ? ['bishop', 'knight', 'queen', 'rook'] : ['bishop', 'knight', 'rook'])
-      .map(kind => 'sculpted-v1/' + side + '-' + kind + '.webp'))
+      .map(kind => 'sculpted-v1/' + side + '-' + kind + (side === 'b' ? '-rear' : '') + '.webp'))
     const piece = queens ? 'Ферзь' : 'Ладья'
     await options.getByRole('button', { name: piece }).click()
     await ply(page, moveNumber)
@@ -468,6 +473,7 @@ for (const queens of [false, true]) test('uses the pinned pawn promotion sculptu
 })
 
 test('uses the last touch position when Safari reports a zero-coordinate release', async ({ page }) => {
+  test.slow()  // A software-rendered WebGL board can take over 45 seconds on CI.
   const probe = readFileSync(new URL('../../../../packages/chess-table/camera-probe.mjs', import.meta.url), 'utf8')
   await page.addInitScript({ content: probe.replace('export function ', 'function ') + '\ninstallCameraProbe(true)' })
   await page.goto(game)

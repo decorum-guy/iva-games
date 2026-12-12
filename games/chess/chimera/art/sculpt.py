@@ -4,6 +4,7 @@ The coordinates in the modelling functions trace a 1,400-pixel-wide view of
 the preserved concept.png. Blender Z is height and negative Y faces the camera.
 """
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ CENTERS = (124, 347, 573, 796, 1032, 1271)
 K = .00312
 BASE = 444
 MOUNT = (BASE-377)*K
+DOCK = json.loads((ART/"docking.json").read_text())
 
 def normalise(obj):
     m=bmesh.new();m.from_mesh(obj.data)
@@ -37,13 +39,15 @@ def soften(obj,radius):
     bpy.ops.object.modifier_apply(modifier=mod.name)
     return obj
 
-def split_pear(obj,origin,normal,keep_upper):
+def split_pear(obj,origin,normal,keep_upper,inside):
+    obj.data.materials.append(inside)
     m=bmesh.new();m.from_mesh(obj.data)
     result=bmesh.ops.bisect_plane(m,geom=list(m.verts)+list(m.edges)+list(m.faces),dist=.000001,
         plane_co=origin,plane_no=normal,clear_inner=keep_upper,clear_outer=not keep_upper)
     edges=[e for e in result['geom_cut'] if isinstance(e,bmesh.types.BMEdge) and e.is_valid and e.is_boundary]
     result=bmesh.ops.holes_fill(m,edges=edges)
-    for f in result['faces']:f.smooth=False
+    for f in result['faces']:
+        f.smooth=False;f.material_index=1
     bmesh.ops.recalc_face_normals(m,faces=list(m.faces))
     m.to_mesh(obj.data);m.free()
     return soften(obj,.85)
@@ -91,7 +95,11 @@ def shoe(b,r=84):
             ring=[]
             for j in range(45):
                 a=-math.pi/2+math.pi*j/44
-                ring.append(b.pos(b.x+sign*(radius*C(a)+1.08),radius*S(a),v))
+                x=radius*C(a)+1.08
+                # A mortise in each half receives the two halves of the brass key.
+                notch=max(0,min(1,(16-x)/3))*max(0,min(1,(410-v)/4))
+                y=S(a)*(radius-6.5*notch)
+                ring.append(b.pos(b.x+sign*x,y,v))
             rings.append(ring)
         n=45
         vertices=[q for ring in rings for q in ring]
@@ -104,20 +112,40 @@ def shoe(b,r=84):
     b.turn('Heel shadow and fine standing ring',[(444,r-12),(443.9,r-4),(443,r-3),(442,r-4)],'shade')
     b.turn('Bayonet collar',[(390,42),(388.7,51),(386.8,53),(367,52),(364,48),(364,34)],'gold')
     b.turn('Dark gasket below the brass shoe',[(390.8,49),(390,53),(388,53),(387,51)],'shade')
+    b.block('Recess behind the ceramic joint',b.x,0,421,2.4,(r-6)*2,44,1,'night')
     for s in (-1,1):
         rings=[]
-        for v,y,width in [(379,54,12),(386,57,12),(390,77,11),(395,84.8,10),(401,86,10)]:
-            rings.append([b.pos(b.x+dx,s*(y+dy),v) for dx,dy in [(-width,-2),(width,-2),(width,2),(-width,2)]])
-        key=normalise(skin('Square brass tongue following the shoulder',rings,b.p['gold'],False));soften(key,1.)
+        # The wide T engages the brass collar. Its narrow shank follows the
+        # actual radius of the ceramic shoulder down into the front mortise.
+        for v,inside,outside,halfwidth in [(368.2,45,54,18.5),(369.5,45,55.8,20.5),
+                (380,45,56.1,20.5),(386.8,45,56.5,20.5),(388.7,49,r-18,20.3),
+                (390.2,r-28,r-11,19.5),(391.4,r-20,r-8,11.1),
+                (393,r-16,r-4.9,10),(397,r-13,r-2.8,10),(402,r-13,r-2,10),
+                (404,r-12,r-2,9.3)]:
+            edge=1.6
+            rim=[(-halfwidth+edge,inside),(halfwidth-edge,inside),(halfwidth,inside+edge),
+                 (halfwidth,outside-edge),(halfwidth-edge,outside),(-halfwidth+edge,outside),
+                 (-halfwidth,outside-edge),(-halfwidth,inside+edge)]
+            rings.append([b.pos(b.x+x,s*y,v) for x,y in rim])
+        key=normalise(skin('Fitted bayonet key with a broad T head',rings,b.p['gold'],False))
+        soften(key,.8)
     b.turn('Narrow docking spindle',[(365,25),(363,33),(349,32),(347,27)],'gold')
 
 def pawn(b):
+    # The slot climbs across the porcelain and exits at both shoulders. Its
+    # axis lies horizontally through the pearl so the two seats see the same
+    # diagonal while looking down on the piece.
+    centre=(124,0,277)
+    normal=Vector((-.92,.04,1)).normalized()
     for upper in (False,True):
         shell=b.oval('Upper pearl' if upper else 'Lower pearl',123,0,284,64,59,71,tilt=-.08)
-        normal=Vector((-.55,0,1)).normalized()
-        split_pear(shell,b.pos(124,0,291)+normal*((4.8 if upper else -4.8)*K),normal,upper)
-    b.turn('Recessed rotary stem',[(317,16),(311,24),(266,24),(263,13)],'gold')
-    for s in (-1,1):b.pin('Diagonal axle',126,s*60,291,8.4)
+        split_pear(shell,b.pos(*centre)+normal*((7.7 if upper else -7.7)*K),normal,upper,b.p['biscuit'])
+    b.turn('Recessed rotary stem',[(319,13),(311,19),(267,19),(257,13)],'gold')
+    x=118
+    def axle_height(y):return centre[2]-.92*(x-centre[0])+.04*y
+    b.line('Through axle of the split shell',[(x,y,axle_height(y),5.5) for y in (-57,57)])
+    for y in (-58,58):
+        b.pin('Round pivot seated in the diagonal opening',x,y,axle_height(y),8.4)
 
 def knight(b):
     for name,rows in [('Lower neck shield',[(348,29),(345,43),(340,55),(335,65),(331,67),(328,60),(302,43),(287,33)]),
@@ -142,56 +170,159 @@ def knight(b):
     for s in (-1,1):
         b.section('Sculpted ear',[(143,320+s*11,s*12,17,10),(128,318+s*13,s*14,15,8),(110,309+s*14,s*16,11,6),(90,297+s*14,s*19,3,2),(88,294+s*14,s*19,.8,.7)])
         b.cast('Recess of ear',[(301+s*14,s*24,101,1,1),(309+s*14,s*24,114,4,1.4),(318+s*13,s*22,130,3,1)],'shade')
-        b.oval('Eye',312,s*29,164,10.2,5.1,7.8,'eye',tilt=.25)
+        b.oval('Carved almond eye socket',312,s*28.5,164,12,5.3,9,'shade',tilt=.30)
+        b.oval('Polished dark eye',312,s*32,164,8.7,3.8,6.6,'eye',tilt=.25)
         b.cast('Long eyebrow',[(290,s*21,170,1.5,1.7),(301,s*28,157,4,3.8),(315,s*30,152,5,6),(331,s*28,146,3.2,3.3),(340,s*22,141,.8,1)])
         b.line('Lower lid',[(298,s*26,170,1),(310,s*30,171,2),(319,s*29,166,1.5)],'glaze')
         b.oval('Open nostril',248,s*24,222,5.3,3.8,8.2,'shade',tilt=-.29)
         b.line('Lip line',[(238,s*12,246,1),(251,s*18,247,1.2),(264,s*23,239,1.6),(278,s*23,231,.7)],'shade')
         b.pin('Head pivot',362,s*36,181,17)
-    for i,(x,v,end,drop) in enumerate([(330,110,400,123),(351,114,425,151),(361,133,437,186),(371,154,439,221),(380,177,433,252),(383,205,421,277)]):
-        b.cast('Overlapping curved porcelain lock',[(x,5,v+13,5,8),(x+18,5,v-2,13,20),(end-16,4,v+3,14,20),
-            (end-5,3,(v+drop)/2,11,15),(end,3,drop,2,4),(end-3,3,drop+4,.7,1)])
+    # A solid sweep ties the overlapping locks to the gorget. The backs taper
+    # towards the neck; their crests remain broad enough to see on a fused head.
+    b.section('Continuous undercut behind the mane',[(278,389,5,12,16),(266,398,5,22,25),
+              (231,400,5,29,30),(196,397,5,31,34),(157,386,5,31,30),(129,365,5,28,25),
+              (110,343,5,18,18),(105,337,5,8,7)])
+    for x,v,end,drop in [(331,114,400,136),(341,123,421,158),(353,145,434,190),
+                         (364,169,438,225),(374,197,433,256),(382,223,419,278)]:
+        b.cast('Swept porcelain mane shield',[(x,2,v+17,10,12),(x+18,1,v+2,15,20),
+               (end-20,2,v+4,17,25),(end-8,3,(v+drop)/2,15,22),
+               (end-3,4,drop-4,9,13),(end-5,5,drop+4,2,4)])
     b.cast('Forelock',[(341,0,129,2,6),(330,0,139,8,15),(312,0,145,8,17),(295,0,156,6,12),(283,0,171,1,2)])
 
 def bishop(b):
-    b.section('Ascending left blade',[(322,530,0,9,16),(315,534,0,19,27),(297,536,0,20,29),(276,526,0,23,32),(247,523,0,29,39),
-        (220,528,0,37,43),(196,541,0,44,39),(168,548,0,37,32),(141,550,0,23,25),(113,557,0,12,17),(88,565,0,5,8),(81,569,0,1,2)])
-    b.section('Rising right blade',[(324,572,0,56,35),(319,573,0,54,34),(303,574,0,41,35),(276,583,0,40,39),(244,602,0,35,41),
-        (218,617,0,34,37),(192,622,0,29,33),(164,616,0,23,25),(137,606,0,14,20),(115,596,0,6,9),(109,593,0,1.3,2)])
+    # Widths and the break in the inner edge were traced at these heights
+    # on the 1400-pixel front study. The offset in depth keeps the opening
+    # visible from the three-quarter board camera.
+    def blade(name,profile,sweep):
+        rings=[]
+        for v,left,right,depth in smooth_points(profile,3):
+            # Open the interlocking edges through the middle of the slip. The
+            # inward bevel tapers to a thinner wall at both faces of the cast.
+            relief=6.5*max(0,min(1,(v-112)/38,(305-v)/36))
+            if sweep<0:right-=min(relief,(right-left)*.29)
+            else:left+=min(relief,(right-left)*.29)
+            mid=(left+right)/2;half=max(.6,(right-left)/2)
+            y=sweep*(.35+.65*S(math.pi*max(0,min(1,(v-82)/239))))
+            ring=[]
+            for j in range(64):
+                a=j*TAU/64
+                x=math.copysign(abs(C(a))**.81,C(a))
+                z=math.copysign(abs(S(a))**.78,S(a))
+                edge=x if sweep<0 else -x
+                bevel=1-.49*max(0,min(1,(edge-.10)/.82))
+                ring.append(b.pos(mid+half*x,y+max(.65,depth)*z*bevel+3*x,v))
+            rings.append(ring)
+        casting=skin(name,rings,b.p['glaze'])
+        casting.data.materials.append(b.p['shade'])
+        for face in list(casting.data.polygons)[1:-1]:
+            edge=C(TAU*((face.index-1)%64+.5)/64)
+            if (edge if sweep<0 else -edge)>.77:face.material_index=1
+        return casting
+    blade('Front porcelain shell with a raked cutting edge',[
+        (310,522,540,15),(295,522,534,13),(280,519,527,12),(260,514,534,18),
+        (240,502,547,27),(220,491,561,37),(202,491,574,40),(186,494,582,40),
+        (173,500,589,36),(165,503,590,34),(150,509,580,29),(130,521,574,23),
+        (110,535,570,16),(91,554,571,8),(82,566,571,2),(80,569,570,.6)],-11)
+    blade('Rear shell and diagonal inner bevel',[
+        (324,524,618,34),(320,516,625,37),(311,518,623,35),(300,522,620,31),
+        (286,541,621,29),(270,552,628,31),(250,567,641,32),(230,578,648,34),
+        (210,592,652,35),(191,604,650,32),(175,602,646,27),(161,593,639,25),
+        (145,590,631,18),(131,591,620,13),(116,592,606,7),(109,593,596,2),
+        (108,594,595,.7)],10)
     b.block('Square brass plug',573,0,344,40,44,40,2,'gold')
 
 def rook(b):
-    b.turn('Flaring socket body',[(350,30),(347,52),(339,73),(332,81),(327,82),(321,77),(307,71),(279,65),
-        (262,65),(245,69),(229,78),(220,82),(207,85),(196,80)])
-    b.block('Horizontal square gallery',796,0,205,179,128,40,9)
+    def radius_to_edge(angle,width,depth,corner):
+        # A ray through the centre intersects a rounded rectangular footprint.
+        ca,sa=abs(C(angle)),abs(S(angle))
+        low,high=0,math.hypot(width,depth)
+        for _ in range(17):
+            radius=(low+high)*.5
+            qx,qy=ca*radius-width+corner,sa*radius-depth+corner
+            distance=math.hypot(max(qx,0),max(qy,0))+min(max(qx,qy),0)-corner
+            if distance>0:high=radius
+            else:low=radius
+        return (low+high)*.5
+
+    # A single surface runs from the round foot into the square gallery and
+    # returns down the open shaft. No overlapping lip cuts across the facade.
+    levels=[(350,31,31,31),(347,52,52,52),(340,71,68,65),(332,81,73,67),
+            (327,82,73,67),(321,77,69,65),(307,71,63,61),(279,65,58,56),
+            (262,65,57,51),(245,69,57.5,43),(233,74,58,32),(225,78,59,23),
+            (218,82,60,15),(214,86,62,10),(210,88,64,8),(185,88,64,8),
+            (181,85,61,7),(180,62,45,6),(180,42,35,5),(183,39,32,4),
+            (198,38,31,4),(212,36,29,4),(224,34,27,4)]
+    rings=[]
+    for v,w,d,r in levels:
+        row=[]
+        for j in range(96):
+            a=TAU*j/96
+            radius=radius_to_edge(a,w,d,r)
+            row.append(b.pos(796+radius*C(a),radius*S(a),v))
+        rings.append(row)
+    gallery=skin('Socket, parapet and hollow gallery in one casting',rings,b.p['glaze'])
+    gallery.data.materials.append(b.p['shade'])
+    for face in list(gallery.data.polygons)[1+19*96:]:face.material_index=1
+    gallery.data.polygons[-1].use_smooth=False
     for sx in (-1,1):
         for sy in (-1,1):
-            b.block('Rounded square merlon',796+sx*61,sy*44,167 if sy==1 else 185,49,46,87 if sy==1 else 60,8)
-    b.block('Front parapet',796,-43,202,130,38,34,4)
-    for sx in (-1,1):b.block('Rear gallery shoulders',796+sx*47,43,173,35,38,46,3.8)
-    b.block('Lintel over the socket',796,43,152,105,38,11,3.2)
-    b.block('Inset floor in the open rear socket',796,45,190,84,38,15,2.4,'shade')
-    b.block('Recessed cavity behind the slot',796,59,172,78,6,33,2,'night')
+            top=124 if sy>0 else 161
+            # Keep the merlon faces inset from the gallery wall, including
+            # below the parapet where two coplanar faces would shimmer.
+            b.block('Corner merlon',796+sx*61,sy*43,(top+194)/2,46,36,194-top,6.4)
+    b.block('Raised rear wall of the gallery',796,50,174,84,21,35,3.2)
     for sy in (-1,1):
-        b.line('Transverse locking pin',[(749,sy*71,262,5.5),(842,sy*71,262,5.5)],'copper',1)
-        for x in (751,837):b.pin('Copper pin head',x,sy*71,262,7.5,'copper')
+        b.line('Transverse locking pin',[(749,sy*59,262,5.5),(842,sy*59,262,5.5)],'copper',1)
+        for x in (751,837):
+            b.line('Foot of the pin',[(x,sy*39,262,5),(x,sy*59,262,5)],'copper',1)
+            b.pin('Copper pin head',x,sy*61,262,7.5,'copper')
 
 def queen(b):
     b.turn('Gadrooned flower socket',[(350,30),(347,49),(342,61),(336,66),(331,65),(325,58),(321,58),(316,65),
         (312,65),(305,57),(298,53),(280,50),(267,52),(263,57),(256,59),(250,54),(244,45),(237,34)])
-    b.turn('Central brass stem',[(249,14),(240,17),(213,17),(208,12),(176,10),(164,13)],'gold')
+    b.turn('Brass column supporting the flower centre',[(224,14),(218,17),(213,17),
+            (181,17),(178,16.3),(177.2,10),(170,10),(163,13)],'gold')
     b.oval('Polished central bud',1036,0,149,22,22,22,'gold')
-    for angle,tipr,top,w in [(0,111,150,37),(math.pi,102,134,37),(math.pi/2,80,81,37),(-.83,91,179,43),(-2.31,93,172,44)]:
-        rows=[(251,33,18,8),(top+(251-top)*.80,44,w*.82,14),(top+(251-top)*.57,57,w,16),(top+(251-top)*.33,tipr*.79,w*.94,14),(top+11,tipr*.92,w*.52,8),(top,tipr,1.3,1.2)]
+    b.turn('Porcelain cup beneath the five petals',[(251,40),(247,51),(238,53),
+            (228,51.5),(219,49),(215,45),(215,40),(219,32),(221,16)])
+
+    def petal(name,rows,slope,dish):
+        # Every station traces the left and right contour of a particular
+        # petal on the photograph. The midrib bows radially outward in depth
+        # while the rolled margins turn back into the flower.
         rings=[]
-        for v,r,width,depth in smooth_points(rows,4):
-            ring=[]
-            for j in range(32):
-                phi=j*TAU/32;offset=width*C(phi)
-                radial=r+depth*S(phi)-6*(offset/max(1,width))**2
-                ring.append(b.pos(b.x+radial*C(angle)-offset*S(angle),radial*S(angle)+offset*C(angle),v))
-            rings.append(ring)
-        skin('Glazed tulip blade',rings,b.p['glaze'])
+        for v,left,right,y,w in smooth_points(rows,4):
+            mid=(left+right)*.5
+            half=max(.65,(right-left)*.5)
+            row=[]
+            for j in range(48):
+                a=j*TAU/48;u=C(a)
+                rolled=dish*(1-u*u)*min(1,half/24)
+                row.append(b.pos(mid+half*u,y+(half*u)*slope+rolled+max(.65,w)*S(a),v))
+            rings.append(row)
+        return skin(name,rings,b.p['glaze'])
+
+    petal('Tall rear tepal',[(245,1003,1063,23,10),(224,989,1077,27,12),
+          (191,986,1083,39,13),(164,992,1080,49,11),(140,1000,1073,59,9),
+          (116,1009,1065,63,8),(94,1020,1051,65,6),(83,1033,1041,67,3),
+          (81,1036,1038,67,1)],0,16)
+    petal('Overturned left tepal',[(247,989,1041,0,9),(224,975,1032,5,11),
+          (200,954,1012,8,13),(181,941,1001,11,13),(163,932,988,13,11),
+          (149,929,972,16,10),(138,932,951,19,7),(134,935,943,21,3.8)],
+          .64,12)
+    petal('Overturned right tepal',[(247,1029,1078,0,9),(227,1042,1092,5,12),
+          (205,1057,1107,8,13),(185,1069,1122,13,12),(170,1081,1135,16,10),
+          (158,1098,1142,19,8),(152,1115,1137,21,5),(150,1125,1130,22,2.5)],
+          -.64,12)
+    petal('Folded front left tepal',[(248,980,1035,-27,8),(239,979,1034,-31,10),
+          (225,973,1031,-39,12),(209,964,1026,-45,13),(195,956,1019,-49,12),
+          (183,954,1009,-51,10),(175,961,998,-52,8),(171,971,988,-52,5),
+          (170,978,982,-51,2)],-.48,-12)
+    petal('Folded front right tepal',[(248,1031,1080,-27,8),(239,1033,1083,-32,10),
+          (225,1037,1092,-40,12),(211,1044,1101,-46,13),(200,1055,1106,-50,12),
+          (191,1068,1108,-52,10),(186,1081,1105,-53,7),(184,1092,1098,-52,3)],
+          .48,-12)
+
 
 def king(b):
     b.turn('Column shoe',[(350,30),(347,52),(343,64),(334,78),(329,83),(324,82),(318,73),(314,58),(309,43)])
@@ -203,20 +334,33 @@ def king(b):
             (215,26,17,14),(187,31,20,16),(161,40,25,17),(144,49,26,15),(137,49,27,16)],4):
             rings.append([b.pos(b.x+(r+d*S(t))*C(a)-w*C(t)*S(a),(r+d*S(t))*S(a)+w*C(t)*C(a),v) for t in (j*TAU/32 for j in range(32))])
         skin('Flared porcelain quarter',rings,b.p['glaze'])
-    b.turn('Broad upper porcelain lip',[(152,45),(149,63),(145,75),(139,82),(135,83),(130,80),(125,69),(122,48),(121,30)])
+    for side in (-1,1):
+        # The two porcelain cheeks flare around a longitudinal opening. At
+        # playing height that channel gives the brass spindle a visible edge.
+        levels=[(152,54,24),(147,69,20),(141,80,14),(135,82,12),
+                (130,79,12),(125,67,13),(122,48,13),(121,30,12)]
+        rings=[]
+        for height,radius,clearance in levels:
+            arc=[]
+            for j in range(45):
+                a=-math.pi/2+math.pi*j/44
+                arc.append(b.pos(b.x+side*(clearance+(radius-clearance)*C(a)),radius*S(a),height))
+            rings.append(arc)
+        lip=normalise(skin('One split half of the capital',rings,b.p['glaze']))
+        soften(lip,1.3)
     for height,radius in [(237,51),(119,32)]:
         b.turn('Machined lock band',[(height+13,radius-3),(height+11,radius),(height+7,radius+1),(height-8,radius+1),(height-12,radius-1)],'gold')
         for s in (-1,1):
             for x in (-.68,.68):
                 xx=b.x+x*radius
                 b.pin('Removable lock-band fastener',xx,s*radius*.78,height,7)
-    b.plate('Cast cross',[(1249,12),(1284,12),(1283,47),(1322,46),(1324,73),(1281,72),(1281,109),
-        (1252,109),(1252,73),(1210,75),(1210,47),(1250,47)],0,19,3.8)
+    b.plate('Cast cross',[(1249,10),(1284,10),(1283,47),(1322,46),(1324,73),(1281,72),(1281,109),
+        (1252,109),(1252,73),(1210,75),(1210,47),(1250,47)],0,24,4.2)
 
 def bridge(b):
     shoe(b,87)
     for sign in (-1,1):
-        a=b.x+sign*56
+        a=b.x+sign*DOCK['headOffset']/K
         b.cast('Splayed ceramic ankle',[(b.x+sign*15,0,365,13,19),(b.x+sign*29,0,358,16,19),
             (b.x+sign*49,0,343,15,20),(a,0,334,15,17)])
         b.cast('Polished fork strut',[(b.x+sign*14,-11,364,4,5),(b.x+sign*32,-13,353,5,5),(a,-12,337,5,4)],'gold')
@@ -232,31 +376,42 @@ def join_parts(parts,name):
     normalise(obj);mod=obj.modifiers.new('Board topology','DECIMATE');mod.ratio=.38
     bpy.ops.object.modifier_apply(modifier=mod.name);return obj
 
-def finish_pair(name,make,p,offset=0):
+def finish_pair(name,make,p,offset=0,cabinet=None):
     before=set(bpy.context.scene.objects);make()
-    light=join_parts(set(bpy.context.scene.objects)-before,'w_'+name)
+    parts=set(bpy.context.scene.objects)-before
+    if cabinet is not None:
+        tray=bpy.data.collections.new(name+' • editable porcelain and fittings');cabinet.children.link(tray)
+        role=name.split('-')[0]
+        x=(CENTERS[ROLES.index(role)]-700)*K if role in ROLES else -2.6
+        for part in sorted(parts,key=lambda obj:obj.name):
+            blank=part.copy();blank.data=part.data.copy();blank.name=name+' / '+part.name
+            blank.location.x+=x;tray.objects.link(blank)
+    light=join_parts(parts,'w_'+name)
     if offset:
         for v in light.data.vertices:v.co.z-=offset
     dark=light.copy();dark.data=light.data.copy();dark.name='b_'+name;bpy.context.collection.objects.link(dark)
     for i,m in enumerate(dark.data.materials):
         if m==p['glaze']:dark.data.materials[i]=p['aubergine']
         if m==p['shade']:dark.data.materials[i]=p['night']
+        if m==p['biscuit']:dark.data.materials[i]=p['stoneware']
     return light,dark
 
 def build(blend):
     bpy.ops.wm.read_factory_settings(use_empty=True);bpy.context.preferences.filepaths.save_version=0
-    p={name:clay(name,c,r,m,coat) for name,c,r,m,coat in [('glaze','F4DFBF',.21,.025,.46),('aubergine','33263F',.21,.045,.48),
+    p={name:clay(name,c,r,m,coat) for name,c,r,m,coat in [('glaze','E7CCAF',.28,.025,.30),('aubergine','443653',.29,.045,.30),
+        ('biscuit','9C7D57',.38,0,.12),('stoneware','A38A74',.43,0,.12),
         ('gold','BD944E',.27,.83,.3),('copper','AC6D54',.24,.74,.3),('shade','8D7458',.30,.035,.23),('night','201727',.32,.08,.23),('eye','231D28',.16,.11,.46)]}
     output=ART.parent/'public/assets/chimera/atelier/pieces.glb';output.parent.mkdir(parents=True,exist_ok=True)
-    full=[];soles=list(finish_pair('shoe',lambda:shoe(Bench('pawn',p)),p))
+    cabinet=bpy.data.collections.new('Editable slip castings') if blend else None
+    full=[];soles=list(finish_pair('shoe',lambda:shoe(Bench('pawn',p)),p,cabinet=cabinet))
     for role,make in zip(ROLES,(pawn,knight,bishop,rook,queen,king)):
         b=Bench(role,p)
-        pair=finish_pair(role+'-head',lambda:make(b),p,MOUNT)
+        pair=finish_pair(role+'-head',lambda:make(b),p,MOUNT,cabinet)
         for side,head,sole in zip('wb',pair,soles):
             root=bpy.data.objects.new(side+'_'+role,None);bpy.context.collection.objects.link(root)
             base=sole.copy();base.name=side+'_'+role+'-shoe';bpy.context.collection.objects.link(base);base.parent=root
             head.parent=root;head.location.z=MOUNT;full.append(root)
-    links=finish_pair('bridge',lambda:bridge(Bench('pawn',p)),p)
+    links=finish_pair('bridge',lambda:bridge(Bench('pawn',p)),p,cabinet=cabinet)
     for sole in soles:bpy.data.objects.remove(sole,do_unlink=True)
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(use_selection=True,filepath=str(output),export_format='GLB',export_animations=False,
@@ -264,6 +419,7 @@ def build(blend):
     share_army_geometry(output)
     if blend:
         blend.parent.mkdir(parents=True,exist_ok=True)
+        bpy.context.scene.collection.children.link(cabinet);cabinet.hide_viewport=True;cabinet.hide_render=True
         for root in full:
             side,role=root.name.split('_');i=ROLES.index(role)
             root.location=((CENTERS[i]-700)*K,0 if side=='wb'[i%2] else 1.6,0)
@@ -271,6 +427,9 @@ def build(blend):
         ref=bpy.data.objects.new('Original ImageGen plate',None);bpy.context.collection.objects.link(ref)
         ref.empty_display_type='IMAGE';ref.data=bpy.data.images.load(str(ART/'concept.png'));ref.data.pack();ref.empty_display_size=1400*K
         ref.rotation_euler.x=math.pi/2;ref.location=(0,.7,(BASE-233)*K);ref.empty_image_depth='BACK'
+        second=ref.copy();second.name='Oblique study of the same porcelain castings'
+        second.data=bpy.data.images.load(str(ART/'references/2026-12-12-slipcast/02-oblique.png'));second.data.pack()
+        second.location.y=1.1;bpy.context.collection.objects.link(second);second.hide_set(True)
         bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
 
 if __name__=='__main__':

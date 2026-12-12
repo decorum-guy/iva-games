@@ -1,0 +1,6 @@
+{
+  "reference": "references/2026-12-12-travelling-loom/01-front.png",
+  "previous": "model-studies/before-loom.webp",
+  "floor": "#927e73",
+  "front": {"centres": [224, 580, 938, 1295, 1652, 2020], "baseline": 569, "unitsPerPixel": 0.00222, "pitch": 13}
+}

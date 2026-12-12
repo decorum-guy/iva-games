@@ -33,6 +33,14 @@ export type State = Layout & {
   drawOffer: Side | null
 }
 export const board = (s: Layout, layer: Layer) => (layer === 0 ? s.position.board : s.shadow)
+/** Capture from a legal order on its own layer, including en passant. */
+export function capturedBy(s: Layout, order: Order): number {
+  if (order.kind === 'shift') return 0
+  const field = board(s, order.layer)
+  const piece = field[order.from]
+  return field[order.to] ||
+    (Math.abs(piece) === Pawn && file(order.from) !== file(order.to) ? -Math.sign(piece) * Pawn : 0)
+}
 const inLayer = (s: Layout, layer: Layer): Position => ({
   ...s.position,
   board: board(s, layer),
@@ -181,11 +189,7 @@ export function apply(s: State, cmd: Command, side = s.position.turn): State {
   const field = board(s, cmd.layer),
     piece = field[cmd.from],
     peer = board(s, other(cmd.layer))
-  const captured =
-    cmd.kind === 'move'
-      ? field[cmd.to] ||
-        (Math.abs(piece) === Pawn && file(cmd.from) !== file(cmd.to) ? -Math.sign(piece) * Pawn : 0)
-      : 0
+  const captured = capturedBy(s, cmd)
   const entry: Entry = {
     order: cmd,
     piece,

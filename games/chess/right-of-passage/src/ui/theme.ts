@@ -1,3 +1,4 @@
+import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import sculptures from '../../art/pieces.glb?url'
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import type { TableTheme } from '@iva-games/chess-table/theme'
@@ -10,8 +11,9 @@ export const theme: TableTheme = {
       url: sculptures, units: 'squares', exposure: .88,
       outline: { kind: Envoy, white: '#5c5142', black: '#192e3d' },
     },
-    light: '#b6b4a5',
-    dark: '#889690',
+    light: '#adae9c',
+    boardTint: '#b8c2bc',
+    dark: '#84928a',
     fog: '#354d53',
     fogLight: '#7f9895',
     frame: '#182b30',
@@ -35,6 +37,19 @@ export const theme: TableTheme = {
   },
   notes: [146.83, 220, 293.66, 440],
   timbre: 'triangle',
+}
+
+const portraitRoles = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king']
+
+/** Match the direction of the sculpture from the current player's seat. */
+export function diplomatPortrait(piece: number, flipped: boolean) {
+  if (!piece) return undefined
+  const ownRank = (piece > 0) !== flipped
+  // The owner's envoy faces his opponent. Front and back retain their published filenames.
+  const rear = Math.abs(piece) === Envoy ? ownRank : !ownRank
+  const side = piece > 0 ? 'w' : 'b'
+  return chessArtUrl('/assets/' + theme.id + '/sculpted-v1/' + side + '-' +
+    portraitRoles[Math.abs(piece)] + (rear ? '-rear' : '') + '.webp')
 }
 
 /** Border lamps and painted lane marks sit at the edge, clear of the pieces. */
