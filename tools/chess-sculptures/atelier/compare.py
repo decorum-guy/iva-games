@@ -1,13 +1,19 @@
 """Publish an inspection card using the archived master and the re-imported game models."""
+from argparse import ArgumentParser
 from pathlib import Path
-import sys
 import json
 import math
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[3]
-game=sys.argv[1]
-art=ROOT/'games/chess'/game/'art';views=ROOT/'.qa/atelier'/game/'views'
+parser=ArgumentParser(description=__doc__)
+parser.add_argument('game')
+parser.add_argument('--views',type=Path,help='directory of photographs re-imported from the GLB')
+args=parser.parse_args()
+game=args.game
+art=ROOT/'games/chess'/game/'art'
+config=json.loads((art/'studies.json').read_text())
+views=args.views or ROOT/'.qa/atelier'/game/'views'
 names={'veil':'Завеса','synchro':'Синхрон','paradox':'Парадокс','umbra':'Изнанка','echo':'Эхо'}
 try:font=ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial.ttf',25)
 except OSError:font=ImageFont.truetype('DejaVuSans.ttf',25)
@@ -26,7 +32,6 @@ def plate(renders,file):
 def align_reference():
     # Keep one photographic scale for all six ranks, exactly the scale of the
     # imported GLB on the row underneath. Centre the foot, including on knights.
-    config=json.loads((art/'studies.json').read_text())
     if config.get('workshop'):
         return art/'references'/config['workshop']['front']
     source=views.parent/'front'
@@ -54,7 +59,11 @@ def align_reference():
     reference.save(path)
     return path
 
-plate([(names[game]+' · исходный рисунок в масштабе моделей',align_reference()),('Экспортированный игровой GLB · тот же масштаб',views/'front.webp')],'comparison.webp')
+stages=[(names[game]+' · исходный рисунок в масштабе моделей',align_reference())]
+if previous:=config.get('previousStudio'):
+    stages.append(('Предыдущий игровой GLB',art/previous))
+stages.append(('Обновлённый игровой GLB · тот же масштаб',views/'front.webp'))
+plate(stages,'comparison.webp')
 angles=[('Спереди',views/'front.webp'),
         ('Со стороны раструба' if game == 'echo' else 'Справа',views/'side.webp')]
 if game == 'echo':

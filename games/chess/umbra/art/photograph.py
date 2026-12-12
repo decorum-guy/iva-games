@@ -12,7 +12,9 @@ ART=Path(__file__).resolve().parent
 ROLES=('pawn','knight','bishop','rook','queen','king')
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
-parser.add_argument('--portraits',action='store_true')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--portraits',action='store_true')
+mode.add_argument('--catalogue',action='store_true')
 parser.add_argument('--output',type=Path,required=True)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -78,26 +80,58 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
 
-if args.portraits:
-    scene.render.resolution_x=scene.render.resolution_y=640
-    scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
+if args.catalogue:
     for obj in pieces.values(): visible(obj,False)
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(0,.70,.505))
+    stage=bpy.context.object
+    stage.name='Limestone gallery ledge'
+    stage.dimensions=(2.91,1.08,1.01)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    stage.data.materials.append(mat)
+    bevel=stage.modifiers.new('Soft stone arris','BEVEL')
+    bevel.width=.025
+    bevel.segments=3
+    for name,x,y,z in [('w_pawn',-.91,-.52,0),('b_rook',0,-.52,0),('w_bishop',.91,-.52,0),
+                       ('b_knight',-.91,.69,1.01),('w_queen',0,.69,1.01),('b_king',.91,.69,1.01)]:
+        obj=pieces[name]
+        obj.location=(x,y,z)
+        visible(obj,True)
+    scene.render.resolution_x=864
+    scene.render.resolution_y=640
+    photograph('catalogue.webp',3.91,14,1.20)
+elif args.portraits:
+    scene.render.resolution_x=scene.render.resolution_y=704
+    scene.render.image_settings.file_format='WEBP';scene.render.image_settings.color_mode='RGBA'
+    pitch=54
+    a=math.radians(pitch)
+    bounds_2d={}
     for name,obj in pieces.items():
-        visible(obj,True);obj.rotation_euler.z=0
-        # A common photographic elevation plus an individual crop keeps small
-        # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
-        a = math.radians(pitch)
-        vertices = bounds(obj)
-        horizontal = [v.x for v in vertices]
-        vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
-        center_x = (max(horizontal) + min(horizontal)) / 2
-        height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
-        role = name.split('_')[1]
-        scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
-        photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
         visible(obj,False)
+        vertices=bounds(obj)
+        projected=[v.y*math.sin(a)+v.z*math.cos(a) for v in vertices]
+        bounds_2d[name]=(min(projected),max(projected),max(abs(v.x) for v in vertices))
+    # A pawn and a king photographed through the same lens keep their
+    # relative size. Anchor all soles to one line in both printed finishes.
+    scale=max(max((hi-lo)/.946,2*extent/.95) for lo,hi,extent in bounds_2d.values())
+    for shadow in (False,True):
+        if shadow:
+            for name,swatch in json.loads((ART/'shadow-glazes.json').read_text()).items():
+                material=bpy.data.materials[name]
+                srgb=[int(swatch[i:i+2],16)/255 for i in (1,3,5)]
+                rgba=(*[c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4 for c in srgb],1)
+                base=material.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+                if base.is_linked:
+                    # glTF multiplies its linear base factor by baked COLOR_0.
+                    mix=base.links[0].from_node
+                    base=next(s for s in mix.inputs if s.name=='B' and s.enabled and s.type=='RGBA')
+                base.default_value=rgba
+                material.diffuse_color=rgba
+        for name,obj in pieces.items():
+            height=(bounds_2d[name][0]+.469*scale)/math.cos(a)
+            suffix='-shadow.webp' if shadow else '.webp'
+            visible(obj,True)
+            photograph(name.replace('_','-')+suffix,scale,pitch,height,True)
+            visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
     unit=.00304
@@ -109,7 +143,8 @@ else:
         visible(obj,True);selected.append(obj)
     scene.render.resolution_x=1250 if args.quick else 1774
     scene.render.resolution_y=scene.render.resolution_x//2
-    for label,yaw,pitch,height in (('front',7,4,237.5*unit),('back',180,6,.72),('side',-65,8,.72),('high',14,42,.53)):
+    for label,yaw,pitch,height in (('front',7,4,237.5*unit),('back',180,6,.72),('side',-65,8,.72),
+                                  ('oblique',14,32,.61),('high',14,54,.53)):
         for obj in selected:
             # The negative spaces in the manufactured pieces determine the
             # view recorded in the master: the scroll exposes its side, while

@@ -1,4 +1,5 @@
 import { chessArtUrl } from './art-url'
+import { layerMarkerUrl, layerMarkerWidth, type LayerMarker } from './layer-marker'
 import { lazy, Suspense, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
@@ -11,12 +12,13 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number) {
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number, shadow = false) {
   const id = typeof theme === 'string' ? theme : theme.id
-  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)]
+  const layer = shadow && typeof theme !== 'string' && theme.palette.shadowMaterials ? '-shadow' : ''
+  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + layer
   return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
-export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean }
+export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; fragment?: boolean; locked?: boolean; captureTarget?: boolean; layerMarker?: LayerMarker }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
@@ -146,10 +148,16 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           onFocus={props.onInspect && (() => props.onInspect?.(at))}
           onClick={() => onPick(at)}>
           {cell.piece ? <img alt="" draggable="false" src={cell.portrait ?? imageUrl(props, cell.piece)} /> : null}
-          {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece)} /> : null}
+          {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece, true)} /> : null}
           {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
-          {cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
-          {targets?.includes(at) ? <i className={cell.piece ? 'ct-capture' : 'ct-target'} /> : null}
+          {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={{
+            width: layerMarkerWidth(cell.layerMarker) + '%', aspectRatio: layerMarkerWidth(cell.layerMarker) + ' / 24',
+            backgroundImage: 'url("' + layerMarkerUrl(cell.layerMarker) + '")',
+          }} /> : cell.tag ? <span className="ct-tag">{cell.tag}</span> : null}
+          {targets?.includes(at) ? <i className={
+            (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) ? 'ct-capture'
+            : cell.piece || cell.shadowPiece ? 'ct-target ct-layer-pass' : 'ct-target'
+          } /> : null}
         </button>
       })}
       {props.link && <svg aria-hidden="true" viewBox="0 0 8 8" preserveAspectRatio="none"
