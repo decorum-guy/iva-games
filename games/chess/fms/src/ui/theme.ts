@@ -18,6 +18,40 @@ export const theme: TableTheme = {
   timbre: 'triangle',
 }
 
+// Keep the seal outside the base and clear of the 3D destination brackets.
+export function drawBadge(ctx: CanvasRenderingContext2D, tag: string) {
+  ctx.translate(.36, .068)
+  ctx.beginPath()
+  ctx.arc(0, 0, .13, 0, 2 * Math.PI)
+  ctx.fillStyle = '#0a3024'
+  ctx.fill()
+  ctx.strokeStyle = ctx.fillStyle = '#fff3ce'
+  ctx.lineWidth = .013
+  ctx.stroke()
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.lineWidth = .031
+  ctx.beginPath()
+  if (tag === '↔') {
+    ctx.moveTo(-.091, 0); ctx.lineTo(.091, 0)
+    for (const side of [-1, 1]) {
+      ctx.moveTo(side * .044, -.054); ctx.lineTo(side * .091, 0); ctx.lineTo(side * .044, .054)
+    }
+    ctx.stroke()
+  } else if (tag === '…') {
+    for (const x of [-.074, 0, .074]) {
+      ctx.beginPath(); ctx.arc(x, 0, .023, 0, 2 * Math.PI); ctx.fill()
+    }
+  } else if (tag === '✓') {
+    ctx.moveTo(-.075, 0); ctx.lineTo(-.021, .055); ctx.lineTo(.075, -.056); ctx.stroke()
+  } else if (tag === '★') {
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI / 5, r = i % 2 ? .05 : .109
+      ctx.lineTo(Math.sin(angle) * r, -Math.cos(angle) * r)
+    }
+    ctx.fill()
+  }
+}
+
 // Gilt ruling, corner pins and paired ivory/green office plates.
 export function drawFrame(ctx: CanvasRenderingContext2D, tile: number, edge: number) {
   ctx.save()

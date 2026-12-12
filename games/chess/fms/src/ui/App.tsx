@@ -11,7 +11,7 @@ import { HIRED, MOVED, PERMIT, apply, create, moves, office, score, sideways, si
 import { stamp, primeStamp } from './stamp'
 import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
 import type { Progress } from './lesson'
-import { drawFrame, theme } from './theme'
+import { drawBadge, drawFrame, theme } from './theme'
 import { pieceMotion } from './motion'
 import { RuleBook, endText, matchProfiles, pieceName, eventText } from './text'
 
@@ -275,7 +275,7 @@ export function App() {
     controls={<BoardTools t={t} pref={pref} change={match.change} flipped={flipped} onFlip={match.flip} />}
     board={<div className="fms-board" data-flipped={flipped} ref={boardArea}>
       <Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
-        badgeTags drawFrame={drawFrame} links={links} lowAngle={pref.lowAngle}
+        drawBadge={drawBadge} drawFrame={drawFrame} links={links} lowAngle={pref.lowAngle}
         selected={selected} targets={[...new Set(choices.map(move => move.to))]} accent={hint}
         marked={last ? [last.move.from, last.move.to] : []} danger={inCheck ? [board.indexOf(sign(turn) * King)] : []}
         motion={last ? pieceMotion(last.move, board[last.move.to], last.transfer) : []}

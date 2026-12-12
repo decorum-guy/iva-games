@@ -52,7 +52,7 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag) {
+    if (cell.tag && !props.drawBadge) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const inset = (circle ? 42 : 30) * factor
@@ -75,6 +75,15 @@ function texture(props: BoardProps, tile: number) {
   }
   if (props.drawFrame) props.drawFrame(ctx, tile, edge)
   else props.art?.drawFrame(ctx, tile, edge, props.openRank)
+  if (props.drawBadge) for (const [at, cell] of props.cells.entries()) {
+    if (!cell.tag) continue
+    ctx.save()
+    ctx.translate(edge + (file(at) + .5) * tile, edge + (7.5 - rank(at)) * tile)
+    ctx.scale(tile, tile)
+    if (props.flipped) ctx.rotate(Math.PI)
+    props.drawBadge(ctx, cell.tag)
+    ctx.restore()
+  }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
   ctx.font = '500 ' + 58 * factor + 'px system-ui'
   const labelInset = props.art ? edge * .69 : edge / 2
@@ -324,7 +333,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
+      const mapKey = [p.flipped, !!p.badgeTags, !!p.drawBadge, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()

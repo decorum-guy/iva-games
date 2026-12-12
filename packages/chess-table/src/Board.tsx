@@ -27,6 +27,8 @@ export type BoardProps = {
   loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
   drawFrame?: (ctx: CanvasRenderingContext2D, tile: number, edge: number) => void
+  /** Draw on top of the frame in tile units, centered on the square and facing the viewer. */
+  drawBadge?: (ctx: CanvasRenderingContext2D, tag: string) => void
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean
