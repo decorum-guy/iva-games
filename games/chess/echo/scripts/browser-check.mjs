@@ -65,7 +65,8 @@ async function onlineMove(p, from, to) {
   assert.equal((await submitted).status(), 200)
 }
 async function ready(p, name) {
-  await expect(p.locator('.panel h2')).toHaveText(name)
+  await p.bringToFront()
+  await expect(p.locator('.panel h2')).toHaveText(name, { timeout: 15000 })
 }
 async function status(p, name) {
   await expect(p.locator('.table-state')).toHaveText(name)
@@ -234,10 +235,29 @@ try {
   await ready(host, 'Ход белых')
   const own = await host.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token)
   assert.notEqual(own, await guest.evaluate(() => JSON.parse(localStorage.getItem('echo.seat')).token))
-  await onlineMove(host, 'e2', 'e4')
-  await ready(guest, 'Ход чёрных')
+  // Keep the guest's old snapshot in flight while the host acts. On return
+  // from a suspended tab, the guest must fetch the new position immediately.
+  const readRoom = '**/api/echo/rooms/*'
+  let stalled
+  const pauseOneRead = async route => {
+    if (!stalled && route.request().method() === 'GET') stalled = route
+    else await route.continue()
+  }
+  await guest.route(readRoom, pauseOneRead)
+  try {
+    await expect.poll(() => !!stalled, { timeout: 15000 }).toBe(true)
+    await onlineMove(host, 'e2', 'e4')
+    await guest.bringToFront()
+    await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+    await ready(guest, 'Ход чёрных')
+    await expect(square(guest, 'e4').locator('img')).toBeVisible()
+  } finally {
+    await guest.unroute(readRoom, pauseOneRead)
+    await stalled?.continue().catch(() => {}) // The browser may already have cancelled this read.
+  }
   await onlineMove(guest, 'e7', 'e5')
   await ready(host, 'Ход белых')
+  await guest.bringToFront()
   const lostPoll = guest.waitForEvent('requestfailed', {
     predicate: (request) => request.method() === 'GET' && request.url().includes('/api/echo/rooms/'),
   })
