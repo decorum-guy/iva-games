@@ -96,7 +96,7 @@ try {
     await p.mouse.up();
   }
   await see('paint');
-  await activate('.tb-poster .tb-minor');
+  await activate('.tb-poster button.tb-minor');
   await see('help');
   await activate('.tb-sheet .tb-main');
   await activate('.tb-tools button:first-child');

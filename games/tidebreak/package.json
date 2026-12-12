@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./runtime": "./src/runtime.ts",
     "./client": "./src/Game.tsx",
     "./cover.webp": "./src/cover.webp"
   },
   "dependencies": {
     "@fontsource/roboto-condensed": "^5.2.8",
+    "@iva-games/session-kit": "0.1.0",
+    "better-sqlite3": "13.2.0",
     "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "^0.187.0"
   }
 }

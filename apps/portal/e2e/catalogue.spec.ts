@@ -39,13 +39,14 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null, 
   return requests;
 }
 
-test('TIDEBREAK has a game still and a guest link even without a room runtime', async ({ page }) => {
-  const race = { ...games[0], gameId: 'tidebreak', collectionId: 'other', title: 'TIDEBREAK', minPlayers: 1, maxPlayers: 1 };
+test('TIDEBREAK offers solo play and a separate online room', async ({ page }) => {
+  const race = { ...games[0], gameId: 'tidebreak', collectionId: 'other', title: 'TIDEBREAK', minPlayers: 2, maxPlayers: 6, status: 'available' as const };
   await mockPortal(page, null, [...games, race]);
   await page.goto('/games');
   const card = page.locator('.library-game.game-tidebreak');
   await expect(card).toHaveCount(1);
   await expect(card.getByRole('link', { name: 'Играть' })).toHaveAttribute('href', '/tidebreak');
+  await expect(card.getByRole('button', { name: 'Собрать друзей' })).toBeVisible();
   const photo = card.locator('.library-game-cover img');
   await photo.scrollIntoViewIfNeeded();
   await expect(photo).toBeVisible();
