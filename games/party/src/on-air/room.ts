@@ -31,7 +31,6 @@ const navy = '#101c42',
   red = '#ff313f',
   gray = '#182239',
   milk = '#f7e9c8',
-  steel = '#7793ae',
   blue = '#6acffe'
 function anchor(p: T.Group, hero: string) {
   const animal = hero === 'beaver',
@@ -62,7 +61,7 @@ function anchor(p: T.Group, hero: string) {
     lapel.rotation.z = -i * 0.4
     box(body, milk, 0.21 * i, 0.74, 0.577, 0.42, 0.53, 0.127, 0.046).rotation.z = i * 0.521
   }
-  cone(body, white, 0, 0.37, 0.657, 0.047, 1.08, 0.452, 4).scale.z=.3
+  cone(body, white, 0, 0.37, 0.657, 0.047, 1.08, 0.452, 4).scale.z = 0.3
   cone(body, ruby, 0, 0.271, 0.87, 0.16, 0.63, 0.084, 6)
   ball(body, '#e4373b', 0, 0.66, 0.91, 0.14, 0.118, 0.123, 10)
   ball(body, gold, 0.792, 0.527, 0.51, 0.122, 0.113, 0.06)

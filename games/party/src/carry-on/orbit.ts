@@ -72,7 +72,13 @@ export function skyport(s: T.Scene) {
   const rock = group(s, 4.1, -16.3, -24)
   const surface = mesh(
     rock,
-    new T.MeshPhongMaterial({ map: texture(), color: 0x86abd4, shininess: 4, emissive: '#082351', emissiveIntensity: 0.57 }),
+    new T.MeshPhongMaterial({
+      map: texture(),
+      color: 0x86abd4,
+      shininess: 4,
+      emissive: '#082351',
+      emissiveIntensity: 0.57,
+    }),
     new T.SphereGeometry(20.3, 96, 60),
     0,
     0,

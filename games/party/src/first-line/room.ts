@@ -50,7 +50,7 @@ const scripts = [
   '111100111101111',
 ]
 function shop(m: Blocks, index: number, tier: number) {
-  const color = ['#ff8b18','#11b4bc','#f34144','#4380ed','#7cba32','#b258dd'][index]
+  const color = ['#ff8b18', '#11b4bc', '#f34144', '#4380ed', '#7cba32', '#b258dd'][index]
   m.box(-10, 0, -8, 21, 2, 16, wood)
   m.box(-10, 2, -8, 21, 11, 15, cream)
   m.box(-8, 3, 7, 17, 9, 1, ink)
@@ -70,38 +70,56 @@ function shop(m: Blocks, index: number, tier: number) {
   m.box(-11, 13, -9, 23, 2, 15, aqua)
   m.box(-11, 15, -9, 23, 1, 15, white)
   for (let j = 0; j < 4; j++) m.box(-10 + j * 2, 16 + j, -8 + j * 2, 21 - j * 4, 1, 13 - j * 4, color)
-  m.box(-10, 13, 10,7,8,2,dark)
-  m.box(-10, 14,12,7,7,1,color)
+  m.box(-10, 13, 10, 7, 8, 2, dark)
+  m.box(-10, 14, 12, 7, 7, 1, color)
   scripts[index].split('').forEach((q, i) => {
-    if (q === '1') m.block((i % 3) - 8, 19 - Math.floor(i / 3), 13,white)
+    if (q === '1') m.block((i % 3) - 8, 19 - Math.floor(i / 3), 13, white)
   })
   // Each rooftop is its own landmark, visible from the back of the queue.
-  const coral='#ef3928'
-  if(index===0){
-    for(let i=0;i<6;i++)m.disc(1,19+i,-1,1+Math.floor(i*.55),i%2?'#e98b30':'#b5572c')
-    for(let i=0;i<8;i++)m.disc(1,25+i,-1,[4,5,5,4,4,3,2,1][i],i<3?'#fb75a6':white)
-    m.box(0,33,-1,2,2,2,coral)
-  }else if(index===1){
-    for(let i=0;i<7;i++)m.disc(0,19+i,-1,3+Math.floor(i/3),white)
-    m.disc(0,26,-1,5,white);m.disc(0,27,-1,4,'#51221c')
-    m.box(4,21,-1,4,1,2,white);m.box(7,22,-1,1,4,2,white);m.box(5,25,-1,2,1,2,white)
-    for(let j=0;j<2;j++)for(let i=0;i<6;i++)m.block(3*j-1+Math.sin(i),29+i,-1,white)
-  }else if(index===2){
-    m.box(-4,20,-3,10,5,6,coral)
-    for(const dir of [-1,1]){
-      m.box(dir*3,25,0,2,3,2,white);m.box(dir*3,26,2,1,2,1,dark)
-      m.box(dir*7,23,0,4,3,2,coral);m.box(dir*7,26,0,1,2,2,coral);m.box(dir*7+3,26,0,1,2,2,coral)
-      for(let j=0;j<3;j++)m.line([dir*4,21,j-2],[dir*8,18,j*3-4],coral)
+  const coral = '#ef3928'
+  if (index === 0) {
+    for (let i = 0; i < 6; i++) m.disc(1, 19 + i, -1, 1 + Math.floor(i * 0.55), i % 2 ? '#e98b30' : '#b5572c')
+    for (let i = 0; i < 8; i++) m.disc(1, 25 + i, -1, [4, 5, 5, 4, 4, 3, 2, 1][i], i < 3 ? '#fb75a6' : white)
+    m.box(0, 33, -1, 2, 2, 2, coral)
+  } else if (index === 1) {
+    for (let i = 0; i < 7; i++) m.disc(0, 19 + i, -1, 3 + Math.floor(i / 3), white)
+    m.disc(0, 26, -1, 5, white)
+    m.disc(0, 27, -1, 4, '#51221c')
+    m.box(4, 21, -1, 4, 1, 2, white)
+    m.box(7, 22, -1, 1, 4, 2, white)
+    m.box(5, 25, -1, 2, 1, 2, white)
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 6; i++) m.block(3 * j - 1 + Math.sin(i), 29 + i, -1, white)
+  } else if (index === 2) {
+    m.box(-4, 20, -3, 10, 5, 6, coral)
+    for (const dir of [-1, 1]) {
+      m.box(dir * 3, 25, 0, 2, 3, 2, white)
+      m.box(dir * 3, 26, 2, 1, 2, 1, dark)
+      m.box(dir * 7, 23, 0, 4, 3, 2, coral)
+      m.box(dir * 7, 26, 0, 1, 2, 2, coral)
+      m.box(dir * 7 + 3, 26, 0, 1, 2, 2, coral)
+      for (let j = 0; j < 3; j++) m.line([dir * 4, 21, j - 2], [dir * 8, 18, j * 3 - 4], coral)
     }
-  }else if(index===3){
-    for(let j=0;j<6;j++)m.disc(0,19+j,0,[7,7,6,5,3,2][j],j%2?white:color)
-    m.box(-1,25,-1,3,1,3,white);m.block(0,26,0,coral)
-  }else if(index===4){
-    for(let j=0;j<8;j++)m.disc(0,18+j,-1,[3,4,5,5,5,5,4,3][j],j%2?'#f7ac14':'#de7721')
-    for(let i=-1;i<=1;i++)m.line([0,25,-1],[i*4,31-Math.abs(i)*2,0],'#128c51',2)
-  }else{
-    for(let i=0;i<15;i++)m.box(i-7,18+Math.round(Math.sqrt(49-(7-i)**2)),0,1,2+Math.floor(Math.sqrt(49-(7-i)**2)),2,coral)
-    m.box(-1,23,2,3,3,1,white)
+  } else if (index === 3) {
+    for (let j = 0; j < 6; j++) m.disc(0, 19 + j, 0, [7, 7, 6, 5, 3, 2][j], j % 2 ? white : color)
+    m.box(-1, 25, -1, 3, 1, 3, white)
+    m.block(0, 26, 0, coral)
+  } else if (index === 4) {
+    for (let j = 0; j < 8; j++)
+      m.disc(0, 18 + j, -1, [3, 4, 5, 5, 5, 5, 4, 3][j], j % 2 ? '#f7ac14' : '#de7721')
+    for (let i = -1; i <= 1; i++) m.line([0, 25, -1], [i * 4, 31 - Math.abs(i) * 2, 0], '#128c51', 2)
+  } else {
+    for (let i = 0; i < 15; i++)
+      m.box(
+        i - 7,
+        18 + Math.round(Math.sqrt(49 - (7 - i) ** 2)),
+        0,
+        1,
+        2 + Math.floor(Math.sqrt(49 - (7 - i) ** 2)),
+        2,
+        coral,
+      )
+    m.box(-1, 23, 2, 3, 3, 1, white)
   }
   for (let i = 0; i < 5; i++) {
     m.box(-7 + i * 2, 7, 9, 1, 2, 1, [white, '#ff6c48', aqua][i % 3])
@@ -155,7 +173,7 @@ const beach: Build = (scene) => {
   sky(scene, '#71d9f4', '#fff0ad')
   scene.fog = new T.FogExp2('#ffedc4', 0.009)
   const random = rng(384)
-  const sun = lights(scene, '#defaff', '#ffcca6', .99, '#fff1cb', [-10, 19, 7], 2.55, 14)
+  const sun = lights(scene, '#defaff', '#ffcca6', 0.99, '#fff1cb', [-10, 19, 7], 2.55, 14)
   const backdrop = group(scene)
   const water = box(backdrop, '#0eacbf', 0, -0.32, -8, 155, 0.45, 127)
   water.receiveShadow = true

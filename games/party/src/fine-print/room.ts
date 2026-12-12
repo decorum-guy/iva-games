@@ -222,7 +222,7 @@ const office: Build = (s, master) => {
   point(s, '#ff7538', 0.65, 4.717, -2.14, 16, 6)
   point(s, '#ffbf6a', 1.18, 3.123, 2.37, 4.1, 5)
   shade(desk, 1.891, 0.165, 0.466, 1.89, 1.47)
-  bake(frame)
+  bake(wax); bake(frame)
   const dust = motes(s, [11, 6, 9], 206, '#ffb355', 0.069)
   dust.position.y = 3
   const fine = group(s, 0, 0, 0)

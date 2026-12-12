@@ -129,7 +129,12 @@ const flight: Build = (s, master) => {
       if (last === key) return
       last = key
       // GLB is shared and removed before disposing the per-flight labels and hardware.
-      for (const m of handles) {m.removeFromParent();m.traverse(o=>{if(o instanceof T.Mesh&&o.material.name==='hide')o.material.dispose()})}
+      for (const m of handles) {
+        m.removeFromParent()
+        m.traverse((o) => {
+          if (o instanceof T.Mesh && o.material.name === 'hide') o.material.dispose()
+        })
+      }
       handles.length = loss.length = 0
       clean(cargo)
       for (let i = 0; i < n; i++) {
@@ -143,11 +148,13 @@ const flight: Build = (s, master) => {
         const model = master.clone()
         bundle.add(model)
         handles.push(model)
-        model.traverse(m=>{
-        if(m instanceof T.Mesh&&m.material.name==='hide'){
-          const mat=m.material.clone();mat.color.set(['#bd6428','#146769','#a82a24','#3c5a9c','#4f662a','#a03e73'][i])
-          m.material=mat
-        }})
+        model.traverse((m) => {
+          if (m instanceof T.Mesh && m.material.name === 'hide') {
+            const mat = m.material.clone()
+            mat.color.set(['#bd6428', '#146769', '#a82a24', '#3c5a9c', '#4f662a', '#a03e73'][i])
+            m.material = mat
+          }
+        })
         const label = v?.world.marks?.[i]
         const badge = group(bundle, -0.815, 0.49, 0.065)
         box(badge, seatColors[i], 0, 0.035, 0.5, 0.517, 0.682, 0.063, 0.041)

@@ -1,4 +1,4 @@
-import { w, pick, die, shuffle, join, setGame, type Words, type Table } from '../table'
+import { w, pick, die, shuffle, join, setGame, type Table } from '../table'
 type Show = {
   order: number[]
   subject: number

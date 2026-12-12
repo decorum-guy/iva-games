@@ -67,37 +67,38 @@ const dining: Build = (s, master) => {
   })
   pattern.wrapS = pattern.wrapT = T.RepeatWrapping
   pattern.repeat.set(10, 4)
-  const pane = (moon:boolean)=>canvas(384, 660, (g) => {
-    const gradient = g.createLinearGradient(0, 0, 0, 660)
-    gradient.addColorStop(0, '#1c2748')
-    gradient.addColorStop(0.59, '#5a9dc0')
-    gradient.addColorStop(1, '#bbb8af')
-    g.fillStyle = gradient
-    g.fillRect(0, 0, 384, 660)
-    g.fillStyle = '#fff9ce'
-    g.beginPath()
-    if(moon)g.arc(139, 232, 65, 0, pi * 2)
-    g.fill()
-    for (let j = 0; j < 60; j++) {
-      const x = random() * 420,
-        y = 260 + random() * 260
-      g.fillStyle = j < 26 ? '#3e5a80' : '#21324c'
-      g.fillRect(x - 2, y, 4, 490)
-      for (let k = 0; k < 8; k++) {
-        const a = y + k * 31,
-          b = 14 + k * 6
-        g.beginPath()
-        g.moveTo(x, a)
-        g.lineTo(x - b, a + 79)
-        g.lineTo(x + b, a + 79)
-        g.fill()
+  const pane = (moon: boolean) =>
+    canvas(384, 660, (g) => {
+      const gradient = g.createLinearGradient(0, 0, 0, 660)
+      gradient.addColorStop(0, '#1c2748')
+      gradient.addColorStop(0.59, '#5a9dc0')
+      gradient.addColorStop(1, '#bbb8af')
+      g.fillStyle = gradient
+      g.fillRect(0, 0, 384, 660)
+      g.fillStyle = '#fff9ce'
+      g.beginPath()
+      if (moon) g.arc(139, 232, 65, 0, pi * 2)
+      g.fill()
+      for (let j = 0; j < 60; j++) {
+        const x = random() * 420,
+          y = 260 + random() * 260
+        g.fillStyle = j < 26 ? '#3e5a80' : '#21324c'
+        g.fillRect(x - 2, y, 4, 490)
+        for (let k = 0; k < 8; k++) {
+          const a = y + k * 31,
+            b = 14 + k * 6
+          g.beginPath()
+          g.moveTo(x, a)
+          g.lineTo(x - b, a + 79)
+          g.lineTo(x + b, a + 79)
+          g.fill()
+        }
       }
-    }
-    for (let i = 0; i < 200; i++) {
-      g.fillStyle = 'rgba(222,246,255,.32)'
-      g.fillRect(random() * 384, random() * 660, 1 + random() * 2, random() * 28)
-    }
-  })
+      for (let i = 0; i < 200; i++) {
+        g.fillStyle = 'rgba(222,246,255,.32)'
+        g.fillRect(random() * 384, random() * 660, 1 + random() * 2, random() * 28)
+      }
+    })
   box(frame, new T.MeshStandardMaterial({ map: pattern }), 0, 4.2, -6.61, 32, 12, 0.24)
   box(frame, oak, 0, -0.165, 0, 32, 0.3, 25)
   for (let i = -6; i <= 6; i++) {
@@ -411,19 +412,19 @@ const dining: Build = (s, master) => {
       if (house.length > 2) seat(house[2], 0, -2.02, 1)
       for (const dir of [-1, 1]) seat(friends[dir < 0 ? 0 : 1], dir * 4.68, -0.08, -1, 1.51, 1.13)
       const allocated = [...house.slice(3), ...friends.slice(2)]
-      allocated.forEach((id,j)=>{
-        const x=(j-(allocated.length-1)/2)*.572
-        const z=2.92-Math.abs(x)*.17
-        cone(diners,j<house.length-3?'#8f213a':'#187565',x,2.067,z,.272,.124,.234,24)
-        cone(diners,gold,x,2.148,z,.245,.05,.255,24)
-        seat(id,x,z,2,2.197,.248)
+      allocated.forEach((id, j) => {
+        const x = (j - (allocated.length - 1) / 2) * 0.572
+        const z = 2.92 - Math.abs(x) * 0.17
+        cone(diners, j < house.length - 3 ? '#8f213a' : '#187565', x, 2.067, z, 0.272, 0.124, 0.234, 24)
+        cone(diners, gold, x, 2.148, z, 0.245, 0.05, 0.255, 24)
+        seat(id, x, z, 2, 2.197, 0.248)
       })
-      for(let j=0;j<(v?.world.marks?.[0]??0);j++){
-        const key=group(diners,(j-2)*.456,2.041,1.63)
-        key.rotation.x=-pi/2
-        ring(key,gold,0,-.17,0,.117,.037)
-        rod(key,gold,[0,-.051,0],[0,.289,0],.033)
-        box(key,gold,.045,.244,0,.111,.075,.061)
+      for (let j = 0; j < (v?.world.marks?.[0] ?? 0); j++) {
+        const key = group(diners, (j - 2) * 0.456, 2.041, 1.63)
+        key.rotation.x = -pi / 2
+        ring(key, gold, 0, -0.17, 0, 0.117, 0.037)
+        rod(key, gold, [0, -0.051, 0], [0, 0.289, 0], 0.033)
+        box(key, gold, 0.045, 0.244, 0, 0.111, 0.075, 0.061)
       }
     },
     tick(t, a, v) {
@@ -449,7 +450,7 @@ const dining: Build = (s, master) => {
       cast.forEach(({ actor, x, y, z, side }, j) => {
         const yaw = Math.sin(t * 0.84 + j * 4.6)
         const high = side === 1 ? snap(a * 1.32) : 1
-        if(side===2)actor.root.scale.setScalar(.248*snap((a-.08*j)*1.8))
+        if (side === 2) actor.root.scale.setScalar(0.248 * snap((a - 0.08 * j) * 1.8))
         actor.root.position.set(
           x,
           y +
