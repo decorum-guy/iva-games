@@ -15,6 +15,7 @@
     "@iva-games/tyaga-realtime-kit": "0.1.0",
     "@iva-games/tyaga-realtime-server": "0.1.0",
     "@iva-games/tyaga": "0.1.0",
+    "@iva-games/blind-fairway": "1.0.0",
     "@iva-games/grand-hotel": "0.1.0",
     "@iva-games/district": "0.1.0",
     "@iva-games/game-registry": "0.1.0",

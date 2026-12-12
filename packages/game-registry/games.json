@@ -797,6 +797,26 @@
       "roomStatus": "unavailable"
     },
     {
+      "gameId": "blind-fairway",
+      "collectionId": "other",
+      "title": {
+        "ru": "Слепой фарватер",
+        "en": "Blind Fairway"
+      },
+      "description": {
+        "ru": "Читайте замысел друга в свете маяка. Отправьте призрачное судно в канал или сожгите карту, чтобы повернуть луч. Проведите три судна через туман.",
+        "en": "Read your friend’s plans by the lighthouse. Send a ghost ship down a canal or burn its card to turn the beam. Guide three ships through the fog."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "blind-fairway@1",
+        "contentVersion": "fleet@1",
+        "supportsBots": false
+      }
+    },
+    {
       "gameId": "grand-hotel",
       "collectionId": "other",
       "title": {

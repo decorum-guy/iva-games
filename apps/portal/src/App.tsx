@@ -58,6 +58,7 @@ function DesktopOnly({ onBack, rooms = false }: { onBack: () => void; rooms?: bo
 }
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
 const Party = lazy(() => import('@iva-games/party/client'));
+const Fairway = lazy(() => import("@iva-games/blind-fairway/client"));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
@@ -1457,6 +1458,15 @@ function RoomDetail({
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "blind-fairway" && room.matchId && ["playing","finished"].includes(room.state)) {
+    const path = "/rooms/" + room.roomId;
+    return <Suspense fallback={<span className="spinner"/>}><Fairway key={room.matchId} lang={lang}
+      path={path} match={room.matchId} request={request} exit={()=>go("rooms")} rematch={host ? async()=>{
+        const latest=(await request<{room:Room}>(path)).room;
+        if(latest.matchId!==room.matchId || latest.state!=="finished") throw Error("Match changed");
+        await request(path+"/rematch",{expectedRevision:latest.revision}); await refresh();
+      }:undefined}/></Suspense>;
+  }
   if (room.gameId === "tidebreak" && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Tidebreak key={room.matchId}
