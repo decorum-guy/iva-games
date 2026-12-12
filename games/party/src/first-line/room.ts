@@ -1,0 +1,320 @@
+import {
+  T,
+  pi,
+  group,
+  lights,
+  box,
+  seatColors,
+  sky,
+  clean,
+  rng,
+  clamp,
+  ease,
+  shade,
+  type Build,
+  type V,
+  type SetDesign,
+} from '../atelier'
+import { Blocks } from './voxel'
+const white = '#fff7d7',
+  cream = '#ffdfa3',
+  wood = '#aa5840',
+  dark = '#4c3550',
+  aqua = '#217989',
+  ink = '#213254'
+function palm(m: Blocks, x: number, z: number, h: number, bend: number) {
+  for (let i = 0; i < h; i++) {
+    const a = x + bend * Math.round((i * i) / (h * 6))
+    m.box(a, i, z, 2, 1, 2, i % 4 ? '#a95326' : '#e68537')
+  }
+  const a = x + bend * Math.round(h / 6)
+  for (let b = 0; b < 9; b++) {
+    const v = (b * pi * 2) / 9
+    for (let r = 1; r < 11; r++) {
+      const y = h + (b % 3) * 1.3 + Math.sin(r * 0.37) * 2.4 - r * r * 0.035
+      const color = ['#66c538', '#188664', '#29af63', '#9ac83b'][b % 4]
+      m.box(a + Math.sin(v) * r, y, z + Math.cos(v) * r, r < 9 ? 2 : 1, 1, r < 9 ? 2 : 1, color)
+      if (r > 2 && r < 9)
+        m.box(a + Math.sin(v) * r + (r % 2 ? 1 : -1), y - 0.7, z + Math.cos(v) * r + 1, 2, 1, 1, color)
+    }
+  }
+  m.box(a - 1, h - 2, z, 2, 2, 2, '#763935')
+  m.box(a + 1, h - 2, z + 1, 2, 2, 2, '#8e4625')
+}
+const scripts = [
+  '111010010010111',
+  '111001111100111',
+  '111001111001111',
+  '101101111001001',
+  '111100111001111',
+  '111100111101111',
+]
+function shop(m: Blocks, index: number, tier: number) {
+  const color = seatColors[index]
+  m.box(-10, 0, -8, 21, 2, 16, wood)
+  m.box(-10, 2, -8, 21, 11, 15, cream)
+  m.box(-8, 3, 7, 17, 9, 1, ink)
+  for (const x of [-10, 9]) {
+    m.box(x, 1, 7, 2, 13, 2, color)
+    m.box(x, 1, 9, 2, 2, 1, white)
+  }
+  m.box(-9, 6, 9, 19, 1, 2, wood)
+  m.box(-9, 2, 8, 19, 4, 1, color)
+  for (let x = -8; x < 10; x += 3) m.box(x, 2, 9, 1, 4, 1, cream)
+  for (let x = -10; x <= 10; x++)
+    for (let j = 0; j < 7; j++) {
+      const c = Math.floor((x + 10) / 3) % 2 ? white : color
+      m.block(x, 14 - Math.floor(j * 0.5), 5 + j, c)
+      if (j === 6) m.block(x, 10, 5 + j, c)
+    }
+  m.box(-11, 13, -9, 23, 2, 15, aqua)
+  m.box(-11, 15, -9, 23, 1, 15, white)
+  for (let j = 0; j < 4; j++) m.box(-10 + j * 2, 16 + j, -8 + j * 2, 21 - j * 4, 1, 13 - j * 4, color)
+  m.box(-4, 15, 2, 9, 9, 2, dark)
+  m.box(-3, 16, 4, 7, 7, 1, color)
+  scripts[index].split('').forEach((q, i) => {
+    if (q === '1') m.block((i % 3) - 1, 21 - Math.floor(i / 3), 5, ink)
+  })
+  for (let i = 0; i < 5; i++) {
+    m.box(-7 + i * 2, 7, 9, 1, 2, 1, [white, '#ff6c48', aqua][i % 3])
+    m.block(-7 + i * 2, 9, 9, white)
+  }
+  m.box(5, 7, 9, 2, 2, 1, '#ff844e')
+  m.box(5, 9, 9, 1, 1, 1, white)
+  m.box(-2, 7, 7, 4, 2, 1, '#f8ab75')
+  m.box(-3, 9, 7, 6, 1, 1, white)
+  for (let i = 0; i < tier; i++) {
+    const x = i % 2 ? 13 : -13,
+      z = 8 - 5 * Math.floor(i / 2)
+    m.box(x, 0, z, 1, 6, 1, dark)
+    m.box(x - 2, 6, z - 1, 5, 1, 3, white)
+    m.box(x - 1, 7, z, 3, 1, 1, color)
+    m.box(x - 1, 1, z + 2, 3, 1, 1, color)
+  }
+}
+function umbrella(m: Blocks, x: number, z: number, c: string) {
+  m.box(x, 0, z, 1, 9, 1, wood)
+  for (let r = 4; r >= 0; r--) m.disc(x, 9 - Math.floor(r * 0.66), z, r, r % 2 ? white : c)
+  for (const i of [-3, 2]) {
+    m.box(x + i, 0, z + 2, 2, 1, 6, white)
+    m.box(x + i, 1, z + 2, 2, 1, 2, c)
+  }
+}
+function boat(m: Blocks, c: string) {
+  m.box(-5, 0, -2, 11, 2, 5, c)
+  m.box(-6, 2, -3, 13, 1, 7, white)
+  for (let j = 1; j <= 6; j++) m.box(6 + j, 2, -3 + Math.floor(j / 2), 1, 1, 7 - 2 * Math.floor(j / 2), white)
+  m.box(0, 2, 0, 1, 16, 1, wood)
+  for (let i = 0; i < 13; i++) m.box(1, 4 + i, 0, Math.ceil((13 - i) * 0.54), 1, 1, i % 4 === 0 ? c : white)
+  for (let i = 0; i < 10; i++)
+    m.box(-1 - Math.ceil((10 - i) * 0.4), 4 + i, 0, Math.ceil((10 - i) * 0.4), 1, 1, '#fff6b8')
+  m.box(1, 17, 0, 3, 1, 1, c)
+}
+function tourist(parent: T.Object3D, index: number, k: number) {
+  const b = new Blocks(),
+    c = seatColors[index],
+    skin = ['#df985b', '#ffca82', '#a45129'][(k + index) % 3]
+  b.box(-1, 0, 0, 2, 2, 1, '#355979')
+  b.box(-1, 2, -1, 2, 3, 2, c)
+  b.box(-1, 5, -1, 2, 2, 2, skin)
+  b.box(-2, 6, -1, 4, 1, 3, k % 2 ? white : dark)
+  b.box(-1, 7, -1, 2, 1, 2, k % 2 ? c : wood)
+  b.box(-2, 2, 0, 1, 2, 1, skin)
+  b.box(1, 2, 0, 1, 2, 1, skin)
+  return b.build(parent, 0, 0.53, 0, 0.085)
+}
+const beach: Build = (scene) => {
+  sky(scene, '#71d9f4', '#fff0ad')
+  scene.fog = new T.FogExp2('#ffedc4', 0.016)
+  const random = rng(384)
+  const sun = lights(scene, '#defaff', '#ffcca6', 1.72, '#fff2bf', [-10, 19, 7], 2.55, 14)
+  const backdrop = group(scene)
+  const water = box(backdrop, '#0eacbf', 0, -0.32, -8, 155, 0.45, 127)
+  water.receiveShadow = true
+  const glitter = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshBasicMaterial({ color: '#fff8ca', transparent: true, opacity: 0.63 }),
+    380,
+  )
+  backdrop.add(glitter)
+  const stripes = Array.from({ length: 380 }, () => [
+    random() * 48 - 24,
+    random() * 48 - 30,
+    random() * 4,
+    random() * 0.72,
+  ])
+  const mat = new T.Matrix4(),
+    size = new T.Vector3(),
+    quat = new T.Quaternion(),
+    pos = new T.Vector3()
+  const beach = new Blocks()
+  // A low island with a block-by-block foam fringe.
+  for (let x = -64; x <= 64; x++)
+    for (let z = -42; z <= 43; z++) {
+      const d =
+        Math.hypot(x / 61, z / 39) + Math.sin(z * 0.29 + x * 0.18) * 0.025 + 0.018 * Math.sin(0.62 * x)
+      if (d > 1.06) continue
+      if (d > 0.998) {
+        if (random() > 0.14) beach.block(x, 0, z, '#85eade')
+        continue
+      }
+      beach.block(x, 0, z, d > 0.969 ? '#e1ffed' : '#eda656')
+      if (d > 0.95) continue
+      beach.block(x, 1, z, d > 0.91 ? '#ffcd79' : '#ffd489')
+      if (d > 0.89) continue
+      beach.block(
+        x,
+        2,
+        z,
+        Math.abs(z) < 5 || Math.abs(x) < 4
+          ? x % 5
+            ? '#bc7356'
+            : '#864234'
+          : random() < 0.94
+            ? '#ffe094'
+            : '#ffd682',
+      )
+    }
+  for (let z = 20; z <= 58; z++) {
+    beach.box(-5, 2, z, 11, 1, 1, z % 4 ? '#c48159' : '#a9674d')
+    if (!(z % 5)) for (const x of [-5, 5]) beach.box(x, 0, z, 1, 5, 1, wood)
+  }
+  for (const x of [-49, 47]) for (const z of [-8, 8]) umbrella(beach, x, z, x < 0 ? '#fa4e44' : '#0e9ca4')
+  beach.build(scene, 0, 0, 0)
+  const palms = new Blocks()
+  for (const [x, z, h, tilt] of [
+    [-50, -12, 29, 1],
+    [-45, -16, 24, -1],
+    [40, -18, 27, 1],
+    [49, -10, 21, -1],
+    [-21, -28, 25, -1],
+    [17, -27, 21, 1],
+    [-39, 17, 23, 1],
+    [38, 16, 20, -1],
+  ])
+    palm(palms, x, z, h, tilt)
+  palms.build(scene, 0, 0.42, 0)
+  for (let i = 0; i < 9; i++) {
+    const island = new Blocks()
+    island.disc(0, 0, 0, 15, cream)
+    island.disc(0, 1, 0, 12, '#65bb57')
+    palm(island, 1, -1, 20, 1)
+    palm(island, -5, 2, 14, -1)
+    island.build(scene, i * 6 - 23, 0, -15 - random() * 9, 0.21)
+  }
+  const wheel = group(scene, -7, 4, -5.7)
+  const ferris = new Blocks()
+  for (let i = 0; i < 120; i++) {
+    const t = (i * pi) / 60
+    ferris.block(14 * Math.cos(t), 14 * Math.sin(t), 0, white)
+    if (i % 15 === 0) ferris.line([0, 0, 0], [14 * Math.cos(t), 14 * Math.sin(t), 0], white)
+  }
+  ferris.disc(0, 0, 0, 2, '#ffdf3f')
+  ferris.build(wheel)
+  const stools = Array.from({ length: 8 }, (_, i) => box(wheel, seatColors[i], 0, 0, 0, 0.53, 0.42, 0.49))
+  for (const x of [-1, 1]) {
+    const support = new Blocks()
+    support.line([x * 7, 0, 0], [0, 24, 0], dark, 2)
+    support.build(scene, -7, 0, -6)
+  }
+  const sailing = [-1, 1].map((side) => {
+    const m = new Blocks()
+    boat(m, side === 1 ? '#ee5341' : aqua)
+    return m.build(scene, side * 11, 0, side === 1 ? -6 : 1, 0.21)
+  })
+  const booths = group(scene),
+    people = group(scene),
+    walkers: { model: T.Mesh; from: V; to: V; delay: number }[] = []
+  let last = '',
+    seats = 0
+  const spot = (i: number, n: number): V => {
+    if (i === 4 && n === 5) return [4.4, 0.48, 1.96]
+    return [((i % 3) - 1) * 4.65, 0.48, i < 3 ? -2.6 : 1.88]
+  }
+  const stage: SetDesign = {
+    focus: [0, 1.52, -0.65],
+    eye: [2.1, 13.3, 17],
+    span: 11.2,
+    width: 15.4,
+    drift: 0.38,
+    update(v) {
+      const n = v?.seats.length ?? 5,
+        levels = v?.world.marks ?? [1, 2, 0, 1, 1],
+        key = n + '|' + levels.join()
+      if (key !== last) {
+        clean(booths)
+        last = key
+        seats = n
+        for (let i = 0; i < n; i++) {
+          const p = spot(i, n),
+            m = new Blocks()
+          shop(m, i, levels[i])
+          m.build(booths, ...p)
+          shade(booths, p[0], 0.409, p[2], 5, 4, 0.65)
+        }
+        const deco = new Blocks()
+        if (n < 6) umbrella(deco, 0, 12, '#e94f3f')
+        if (n < 5) umbrella(deco, 24, 14, '#FFA25B')
+        if (n < 4) umbrella(deco, -24, 14, '#fa6586')
+        deco.build(booths, 0, 0.475, 0)
+      }
+      clean(people)
+      walkers.length = 0
+      for (let i = 0; i < n; i++) {
+        const a = spot(i, n),
+          b = spot(v?.world.routes?.[i] ?? i, n)
+        for (let j = 0; j < Number(v?.world.cast?.[i] ?? 5); j++) {
+          const model = tourist(people, i, j),
+            offset = ((j % 4) - 1.5) * 0.49
+          const from: V = [a[0] + offset, 0.48, a[2] + 2.26 + Math.floor(j / 4) * 0.43]
+          const to: V = [b[0] + (i - (n - 1) / 2) * 0.49, 0.48, b[2] + 2.09 + j * 0.22]
+          walkers.push({ model, from, to, delay: 0.095 * j + 0.022 * i })
+        }
+      }
+      sun.intensity = v?.world.variant === 2 ? 1.35 : 2.55
+    },
+    tick(t, a, v) {
+      wheel.rotation.z = t * 0.155
+      stools.forEach((s, i) => {
+        const u = (i * pi) / 4
+        s.position.set(Math.cos(u) * 2.24, Math.sin(u) * 2.24, 0)
+        s.rotation.z = -wheel.rotation.z
+      })
+      sailing.forEach((s, i) => {
+        s.position.y = Math.sin(t * 2 + i) * 0.075
+        s.rotation.z = Math.sin(t + i) * 0.06
+        s.position.x = (i ? 1 : -1) * (10.7 + Math.sin(t * 0.38 + i) * 1.72)
+      })
+      stripes.forEach(([x, z, phase, w], i) => {
+        const s = 0.45 + 0.45 * Math.sin(t * 2 + phase * 18)
+        pos.set(x + Math.sin(t + phase) * 0.24, -0.07, z)
+        size.set(w * s + 0.05, 0.028, 0.08)
+        glitter.setMatrixAt(i, mat.compose(pos, quat, size))
+      })
+      glitter.instanceMatrix.needsUpdate = true
+      walkers.forEach(({ model, from, to, delay }, i) => {
+        const f = v?.result ? clamp((a - delay) / 2.3) : 0
+        const x = from[0] + (to[0] - from[0]) * ease(f * 2.7 - 1)
+        const z =
+          f < 0.34
+            ? from[2] + (0.46 - from[2]) * ease(f * 3)
+            : f < 0.69
+              ? 0.46
+              : 0.46 + (to[2] - 0.46) * ease((f - 0.69) / 0.31)
+        const moving = f > 0 && f < 1
+        model.position.set(
+          x + Math.sin(i + t) * 0.04,
+          0.5 + Math.abs(Math.sin(t * (moving ? 12 : 2) + delay * 6)) * (moving ? 0.14 : 0.025),
+          z,
+        )
+        model.rotation.z = Math.sin(t * 11 + i) * (moving ? 0.16 : 0.024)
+        model.rotation.y = moving
+          ? Math.atan2(to[0] - from[0], to[2] - from[2])
+          : Math.sin(i + t * 0.42) * 0.5
+        if (!v && seats) model.position.x += Math.sin(t + 0.72 * i) * 0.16
+      })
+    },
+  }
+  return stage
+}
+export default beach
