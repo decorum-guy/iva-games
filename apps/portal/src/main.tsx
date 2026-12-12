@@ -6,6 +6,7 @@ import "./styles.css";
 
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
+const Moonwake = lazy(() => import('@iva-games/moonwake/client'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 
@@ -14,6 +15,7 @@ const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ def
 
 function Entry() {
   const path = window.location.pathname;
+  if (path === "/moonwake" || path === "/moonwake/") return <Moonwake />;
   if (path === "/proof" || path === "/proof/") return <Proof />;
   if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;
   if (/^\/shift\/?$/.test(path)) return <ShiftHome />;

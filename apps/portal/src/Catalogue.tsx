@@ -158,7 +158,8 @@ function CollectionCovers() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = game.gameId === "proof" ? "/proof"
+  const launch = game.gameId === "moonwake" ? "/moonwake"
+    : game.gameId === "proof" ? "/proof"
     : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
     : game.gameId === "shift" && available ? "/shift" : available ? roomLaunchUrls[game.gameId] : undefined;
   return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
