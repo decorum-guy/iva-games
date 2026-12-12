@@ -62,9 +62,9 @@ function anchor(p: T.Group, hero: string) {
     lapel.rotation.z = -i * 0.4
     box(body, milk, 0.21 * i, 0.74, 0.577, 0.42, 0.53, 0.127, 0.046).rotation.z = i * 0.521
   }
-  cone(body, white, 0, 0.37, 0.617, 0.047, 1.08, 0.452, 4)
-  cone(body, ruby, 0, 0.271, 0.82, 0.16, 0.63, 0.084, 6)
-  ball(body, '#e4373b', 0, 0.66, 0.841, 0.14, 0.118, 0.123, 10)
+  cone(body, white, 0, 0.37, 0.657, 0.047, 1.08, 0.452, 4).scale.z=.3
+  cone(body, ruby, 0, 0.271, 0.87, 0.16, 0.63, 0.084, 6)
+  ball(body, '#e4373b', 0, 0.66, 0.91, 0.14, 0.118, 0.123, 10)
   ball(body, gold, 0.792, 0.527, 0.51, 0.122, 0.113, 0.06)
   ball(head, skin, 0, 0.18, 0, crab ? 1.39 : 1.04, crab ? 0.788 : 1.05, 0.831, 36)
   if (!animal && !duck && !crab) {
@@ -279,7 +279,7 @@ const studio: Build = (s, master) => {
   let current = '',
     title = '',
     host: ReturnType<typeof anchor> | undefined
-  const live = group(s, 0, 5.62, -3.884)
+  const live = group(s, 0, 5.867, -3.884)
   box(live, pink, 0, 0, 0, 3.51, 0.772, 0.21, 0.093)
   print(live, '•  ON  AIR', 0, 0, 0.123, 3.05, 0.644, '#ffffff')
   halo(live, 0, 0, 0.12, 3, red, 0.167)
