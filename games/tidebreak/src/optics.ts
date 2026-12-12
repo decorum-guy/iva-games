@@ -138,7 +138,7 @@ export function atmosphere(renderer: T.WebGLRenderer, uniforms: Record<string, T
         vec3 hue=mix(vec3(.006,1.04,.484),vec3(.167,.095,.87),smoothstep(.061,.34,v));
         c+=hue*strands*power*smoothstep(-.037,.044,v)*exp(-max(0.,v)*7.4);
       }
-      vec3 moon=normalize(vec3(.218,.293,-1.));
+      vec3 moon=normalize(vec3(-.218,.293,-1.));
       vec3 right=normalize(cross(moon,vec3(0.,1.,0.)));
       vec2 coord=vec2(dot(d,right),dot(d,cross(right,moon)));
       // A ringed ice giant beyond the mountains.

@@ -176,7 +176,7 @@ export async function build(canvas: HTMLCanvasElement) {
     u.distanceRun.value = s;
     u.velocity.value = clamp(hero.speed / 66, 0, 1);
     u.boost.value = hero.turbo;
-    u.surge.value = garage || result || pass ? 0 : ease(r.surge * 5.5);
+    u.surge.value = garage || result || pass ? 0 : ease(hero.surge * 5.5);
     u.hit.value = result ? 0 : r.hit;
     u.storm.value = storm;
     u.after.value = ease((s - 2110) / 625);
@@ -230,7 +230,7 @@ export async function build(canvas: HTMLCanvasElement) {
         ship.rotation.y,
         ship.visible ? (garage ? 0.19 : 1 - ease(boat.height * 0.53)) : 0,
       );
-      update(t, boat.turbo, r.hull, boat.id ? 0 : u.surge.value);
+      update(t, boat.turbo, r.hull, boat.id ? ease(boat.surge * 5.5) : u.surge.value);
     }
     fx.update();
     fx.spray.visible = !garage && !result;

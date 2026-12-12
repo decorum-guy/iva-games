@@ -61,6 +61,10 @@ describe('World tour', () => {
         expect(events.filter((e) => e === 'splash')).toHaveLength(5);
         expect(r.time).toBeLessThan(62);
       });
+      it(course.name + ' / ' + hull.name + ' needs steering even with Shift held', () => {
+        const { r } = run(false, true, 60, map, model);
+        expect(rank(r)).toBeGreaterThan(1);
+      });
       it(course.name + ' / ' + hull.name + ' pad beats Shift and saves a free boost', () => {
         const trial = (pad: boolean) => {
           const r = createRace(map, model),
@@ -81,11 +85,25 @@ describe('World tour', () => {
         expect(decode(JSON.stringify(b))).toEqual(b);
       });
     }
+  it('gives rivals a visible timed pad boost without spending the player’s fuel', () => {
+    const r = createRace(1, 2),
+      point = courses[1].charges[0];
+    const rival = r.racers[3];
+    rival.s = point.s - 0.12;
+    rival.x = point.x;
+    rival.speed = 58;
+    advance(r, 0.4, initialDrive(), noop);
+    expect(rival.surge).toBeGreaterThan(1);
+    expect(rival.speed).toBeGreaterThan(70);
+    expect(r.racers[0].surge).toBe(0);
+    expect(r.gates).toBe(0);
+    expect(decode(JSON.stringify(r))).toEqual(r);
+  });
   it('keeps the original profile readable and rejects unknown courses and boats', () => {
     const old: Partial<ReturnType<typeof createRace>> = createRace();
     delete old.track;
     delete old.hull;
-    delete old.surge;
+    for (const boat of old.racers ?? []) Reflect.deleteProperty(boat, 'surge');
     expect(decode(JSON.stringify(old))).toEqual(createRace());
     for (const bad of [{ track: 3 }, { hull: -1 }, { hull: 0.2 }, { surge: 5 }]) {
       expect(decode(JSON.stringify({ ...createRace(), ...bad }))).toBeNull();

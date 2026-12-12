@@ -18,7 +18,7 @@ function path(s: number, track: number) {
   if (track === 1)
     return 65 * Math.sin(s * 0.0064 + 0.52) - 19 * Math.sin(s * 0.0129 + 0.4) + 35 * Math.sin(s * 0.0031);
   if (track === 2)
-    return -93 * Math.sin(s * 0.0053 - 0.81) + 27 * Math.cos(s * 0.0101 + 0.117) - 17 * Math.cos(s * 0.004);
+    return 93 * Math.sin(s * 0.0053 - 0.81) - 27 * Math.cos(s * 0.0101 + 0.117) + 17 * Math.cos(s * 0.004);
   return 74 * Math.sin((s - 140) * 0.0042) + 27 * Math.sin(s * 0.0094) + 27 * Math.cos((s + 70) * 0.0032);
 }
 // Ease off the last bend before the line. The final jump, gate and finish
@@ -33,10 +33,10 @@ export const yaw = (s: number, track = 0) => -Math.atan((river(s + 1, track) - r
 export const grid = [
   { id: 0, name: 'HYDRA', x: 0, pace: 1 },
   { id: 1, name: 'KAI', x: 9, pace: 0.944 },
-  { id: 2, name: 'MORI', x: -10, pace: 0.983 },
-  { id: 3, name: 'LEON', x: 2, pace: 1.021 },
-  { id: 4, name: 'NOVA', x: -5, pace: 1.053 },
-  { id: 5, name: 'AXEL', x: 7, pace: 1.092 },
+  { id: 2, name: 'MORI', x: -10, pace: 0.927 },
+  { id: 3, name: 'LEON', x: 2, pace: 0.977 },
+  { id: 4, name: 'NOVA', x: -5, pace: 1.0 },
+  { id: 5, name: 'AXEL', x: 7, pace: 0.98 },
 ];
 export const jumps = [
   { s: 465, x: -3 },
@@ -165,6 +165,7 @@ export type Pilot = {
   vy: number;
   speed: number;
   turbo: number;
+  surge: number;
   finished: number;
   pitch: number;
   roll: number;
@@ -176,7 +177,6 @@ export function createRace(track = 0, hull = 0) {
   return {
     track,
     hull,
-    surge: 0,
     racers: grid.map(
       ({ id, x }): Pilot => ({
         id,
@@ -187,6 +187,7 @@ export function createRace(track = 0, hull = 0) {
         vy: 0,
         speed: 0,
         turbo: 0,
+        surge: 0,
         finished: 0,
         pitch: 0,
         roll: 0,
@@ -225,7 +226,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
     r.hit = Math.max(0, r.hit - step * 2.7);
     r.lock -= step;
     r.bonus = Math.max(0, r.bonus - step);
-    r.surge = Math.max(0, r.surge - step);
+    for (const boat of r.racers) boat.surge = Math.max(0, boat.surge - step);
     const hero = r.racers[0];
     const boost =
       (input.boost && (input.throttle ?? 0) >= 0 && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) || r.bonus > 0;
@@ -258,6 +259,10 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         for (const j of jumps)
           if (j.s > s && j.s - s < 98 && Math.abs(j.x - target) < 7)
             target = mix(target, j.x, ease((98 - j.s + s) / 58));
+        for (const m of charges)
+          if (m.s > s && m.s - s < 105 && Math.abs(boat.x - m.x) < 2.95 * id) {
+            target = mix(target, m.x, ease((105 - m.s + s) / 48));
+          }
         for (const other of r.racers) {
           if (other === boat || other.finished) continue;
           const gap = other.s - s;
@@ -266,13 +271,13 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
             target = other.x + sign * 5.45;
           }
         }
-        boosted = Math.sin(r.time * 1.35 + id * 17) > 0.76;
+        boosted = boat.surge > 0 || Math.sin(r.time * 1.35 + id * 17) > 0.76;
       }
       const steering = target === null ? input.axis : clamp((target - boat.x) / 2.54, -1, 1);
       const bend = (yaw(s + 4, r.track) - yaw(s - 4, r.track)) / 8;
       boat.turbo = mix(boat.turbo, boosted ? 1 : 0, 1 - Math.exp(-7 * step));
-      const hull = player ? spec : hulls[0];
-      const extra = player && r.surge > 0;
+      const hull = player ? spec : hulls[id % 3];
+      const extra = boat.surge > 0;
       const gas = player && !boosted ? (input.throttle ?? 0) : 0;
       const wanted =
         (hull.base + NITRO * boat.turbo + (extra ? SURGE : 0)) * profile.pace -
@@ -326,16 +331,18 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
         }
       }
       boat.pitch = mix(boat.pitch, climbing ? 0.147 : boat.vy * 0.012, 1 - Math.exp(-step * 9));
+      for (const marker of charges)
+        if (s < marker.s && boat.s >= marker.s && Math.abs(boat.x - marker.x) < 4.87) {
+          boat.surge = 1.52;
+          boat.speed = Math.min(hull.base + NITRO + SURGE, boat.speed + 5.6);
+          if (!player) continue;
+          r.fuel = clamp(r.fuel + 0.38, 0, 1);
+          r.bonus = boat.surge;
+          r.chain++;
+          r.gates++;
+          emit('buoy');
+        }
       if (player) {
-        for (const marker of charges)
-          if (s < marker.s && boat.s >= marker.s && Math.abs(boat.x - marker.x) < 4.87) {
-            r.fuel = clamp(r.fuel + 0.38, 0, 1);
-            r.bonus = r.surge = 1.52;
-            boat.speed = Math.min(hull.base + NITRO + SURGE, boat.speed + 5.6);
-            r.chain++;
-            r.gates++;
-            emit('buoy');
-          }
         for (const marker of obstacles)
           if (
             s < marker.s - 2 &&

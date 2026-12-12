@@ -190,7 +190,7 @@ export function soundtrack() {
       x = clamp(hero.speed / 79, 0, 1);
     const air = clamp(hero.height * 0.32, 0, 1),
       turn = clamp(Math.abs(hero.vx) * 0.053, 0, 1);
-    const over = clamp(r.surge * 5, 0, 1);
+    const over = clamp(hero.surge * 5, 0, 1);
     const accel = clamp(((hero.speed - lastSpeed) * 0.22) / Math.max(1, (now - lastAt) * 60), -1, 1);
     lastSpeed = hero.speed;
     lastAt = now;

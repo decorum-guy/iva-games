@@ -59,7 +59,7 @@ export function driver() {
       savedHull: saved?.hull,
       track: race.track,
       hull: race.hull,
-      surge: race.surge > 0,
+      surge: boat.surge > 0,
       gas: drive.throttle ?? 0,
       manual: drive.boost,
       count: Math.ceil(count),

@@ -32,25 +32,26 @@ export function decode(raw: string | null): Race | null {
             : typeof v === typeof x;
       });
     const base = createRace();
-    // Original Neo Tokyo saves had neither a selection nor a pad timer.
-    if (!('track' in (data as object)) && !('hull' in (data as object)) && !('surge' in (data as object)))
-      Object.assign(data, { track: 0, hull: 0, surge: 0 });
-    if (
-      !Number.isInteger(data.track) ||
-      !courses[data.track] ||
-      !Number.isInteger(data.hull) ||
-      !hulls[data.hull] ||
-      data.surge < 0 ||
-      data.surge > 1.52 ||
-      data.surge > Math.max(data.bonus, 0)
-    )
+    // Import both the original Neo Tokyo snapshot and the first tour draft
+    // where only the player's pad timer existed.
+    if (!('track' in (data as object)) && !('hull' in (data as object))) Object.assign(data, { track: 0, hull: 0 });
+    const old = data as Race & { surge?: number };
+    if (old.surge !== undefined) {
+      if (!Number.isFinite(old.surge) || old.surge < 0 || old.surge > 1.52) return null;
+    }
+    if (!Number.isInteger(data.track) || !courses[data.track] || !Number.isInteger(data.hull) || !hulls[data.hull])
       return null;
+    if (Array.isArray(data.racers))
+      for (const p of data.racers)
+        if (!('surge' in (p as object))) Object.assign(p, { surge: p.id ? 0 : (old.surge ?? 0) });
+    delete old.surge;
     const { obstacles } = courses[data.track];
     if (
       !fields(data, base) ||
       data.racers.length !== base.racers.length ||
       data.time < 0 ||
       data.time > 180 ||
+      data.racers[0].surge > Math.max(data.bonus, 0) ||
       data.racers[0].finished
     )
       return null;
@@ -78,6 +79,8 @@ export function decode(raw: string | null): Race | null {
         Math.abs(p.vy) > 60 ||
         p.speed < 0 ||
         p.speed > 120 ||
+        p.surge < 0 ||
+        p.surge > 1.52 ||
         p.turbo < 0 ||
         p.turbo > 1
       )
