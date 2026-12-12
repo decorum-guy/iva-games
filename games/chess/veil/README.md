@@ -49,4 +49,4 @@ node --experimental-strip-types games/chess/veil/scripts/balance.ts 48
 
 Из «Связи» и «Форсажа» взяты положение игрового действия рядом с доской и читаемые небольшие ряды игроков. Из «Эха» — неподвижный ракурс при переключении состояний. У Anton смотрели компактный силуэт рядом с меткой цели; в кадрах Check Chess App у Arjun — последовательную смену одного центрального акцента при неподвижных органах управления. [Minimal Chess](https://x.com/stallboerger/status/2087275432802488344) · [Check Chess App](https://x.com/arjunmahanti/status/2086444340742676859).
 
-[Все исходные рисунки и запросы](art/references/) · [Рисунок рядом с экспортированными фигурами](art/comparison.webp) · [Четыре ракурса одних моделей](art/model-views.webp).
+[Все исходные рисунки и запросы](art/references/) · [Оригинал и две версии игровых фигур](art/comparison-optics-v2.webp) · [Четыре ракурса принятого комплекта](art/model-views.webp).
