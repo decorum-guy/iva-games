@@ -2,7 +2,8 @@ import * as T from 'three';
 import { shared } from './optics';
 
 export function ocean(uniforms: Record<string, T.IUniform>) {
-  // Separate, half-resolution mirrored view of buildings, race and sky.
+  // Overscan preserves texel density when waves sample beyond the viewport.
+  const guard = 1.16;
   const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
   const geo = new T.PlaneGeometry(2200, 2400, 1, 1);
   geo.rotateX(-Math.PI * 0.5);
@@ -66,7 +67,10 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
         vec4 look=reflectedPV*vec4(pos,1.);
         vec2 uv=look.xy/look.w*.5+.5;
         vec2 distortion=(normal.xz*.42+vec2(.036,-.02)*(wave-.5))*(.44+.56*detail);
-        uv+=distortion*vec2(.64,1.24);
+        // Bound the displacement smoothly inside the overscan on all four edges.
+        vec2 delta=distortion*vec2(.64,1.24)/${guard};
+        vec2 room=max(vec2(.001),mix(uv,1.-uv,step(vec2(0.),delta))-.003);
+        uv+=delta*inversesqrt(1.+(delta/room)*(delta/room));
         vec3 mirrorColor=texture2D(mirror,clamp(uv,.002,.998)).rgb;
         float shininess=clamp(dot(sun,refl),0.,1.);
         vec3 gold=vec3(1.,.53-.29*after,.22+.17*after)*(1.-storm);
@@ -101,6 +105,14 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
     camera.updateMatrixWorld();
     surface.position.set(camera.position.x, 0, camera.position.z);
     mirrorCamera.copy(camera);
+    // Mirroring up and forward reverses camera right. The main camera's
+    // off-axis garage crop must follow it or the left 32% samples one column.
+    const projection = mirrorCamera.projectionMatrix;
+    projection.elements[0] /= guard;
+    projection.elements[5] /= guard;
+    projection.elements[8] /= -guard;
+    projection.elements[9] /= guard;
+    mirrorCamera.projectionMatrixInverse.copy(projection).invert();
     mirrorCamera.position.y *= -1;
     camera.getWorldDirection(dir);
     dir.y *= -1;
@@ -115,5 +127,5 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
     renderer.render(scene, mirrorCamera);
     surface.visible = true;
   }
-  return { surface, target, reflect };
+  return { surface, target, reflect, guard };
 }

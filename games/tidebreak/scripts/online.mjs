@@ -17,9 +17,12 @@ const baseURL = 'http://127.0.0.1:' + port,
   folder = (await mkdtemp(join(tmpdir(), 'iva-tidebreak-'))) + '/';
 const capture = '.qa/tidebreak-online/';
 const url = '/api/platform/v1';
+const probe = process.argv[2] === '--frames' ? await import('./frames.mjs') : null;
+const dist = probe ? await probe.buildProbe(folder) : 'apps/portal/dist';
+const preview = process.argv[2] === '--preview';
 const browser = await chromium.launch({
   channel: 'chrome',
-  headless: true,
+  headless: !preview,
   args: [
     '--enable-gpu',
     '--ignore-gpu-blocklist',
@@ -29,7 +32,10 @@ const browser = await chromium.launch({
 });
 const child = spawn(process.execPath, ['dist-platform/main.js'], {
   env: {
-    ...process.env,
+    PATH: process.env.PATH,
+    SystemRoot: process.env.SystemRoot,
+    TEMP: folder,
+    TMP: folder,
     NODE_ENV: 'development',
     PLATFORM_HOST: '127.0.0.1',
     PLATFORM_PORT: port,
@@ -40,7 +46,7 @@ const child = spawn(process.execPath, ['dist-platform/main.js'], {
     PLATFORM_LAB_DATABASE_PATH: folder + 'matches.sqlite',
     MAIL_MODE: 'file',
     MAIL_FILE_DIRECTORY: folder + 'mail',
-    PORTAL_DIST_DIRECTORY: 'apps/portal/dist',
+    PORTAL_DIST_DIRECTORY: dist,
     TELEGRAM_ENABLED: 'false',
     TELEGRAM_AUTH_ENABLED: 'false',
   },
@@ -89,7 +95,7 @@ async function visit(context) {
   return page;
 }
 const img = async (p, name) => {
-  if (capture) await p.screenshot({ path: capture + name + '.jpg', quality: 92, timeout: 12000 });
+  if (capture) await p.screenshot({ path: capture + name + '.jpg', quality: 92, timeout: 12000, mask: [p.locator('input[readonly]')] });
 };
 async function run(id) {
   const a = await visit(host);
@@ -103,36 +109,42 @@ async function run(id) {
   });
   const b = await visit(mobile);
   try {
-    await a.goto('/games', { waitUntil: 'domcontentloaded' });
-    const card = a.locator('.game-' + id);
-
-    await button(card, 'Собрать друзей').click();
-    const modal = a.getByRole('dialog');
-    await modal.getByLabel('Трасса').selectOption('1');
-    await modal.getByLabel('Название комнаты').fill('Суббота');
-    await button(modal, 'Создать комнату').click();
-    await button(a, 'Ссылка для гостей').waitFor();
+    await a.goto('/tidebreak', { waitUntil: 'domcontentloaded' });
+    await a.locator('.tb-poster').waitFor();
+    await a.keyboard.press('ArrowDown');
+    await a.keyboard.press('ArrowRight');
+    await a.locator('.tb-poster').getByText('Солара', { exact: true }).waitFor();
+    const begin = Date.now();
+    const clicked = a.waitForRequest(r => r.url().endsWith('/session')).then(() => Date.now());
+    await button(a, 'С другом').click();
+    const field = a.getByRole('textbox', { name: 'Ссылка для гостей' });
+    const link = await field.inputValue();
+    const network = await a.evaluate(() => performance.getEntriesByType('resource')
+      .filter(e => e.name.includes('/api/platform/v1/')).map(e => Math.round(e.duration)));
+    console.log('invite incl. automation (ms)', Date.now() - begin, 'from session request (ms)', Date.now() - await clicked,
+      'requests (ms)', network);
     const path = new URL(a.url()).pathname;
-    console.log(id, 'room');
-    await button(a, 'Ссылка для гостей').click();
-    const link = await a.getByRole('textbox', { name: 'Ссылка для гостей' }).inputValue();
+    assert(path.startsWith('/rooms/'));
     await button(a, 'Скопировать ссылку').click();
-    await a.getByText('Ссылка скопирована', { exact: true }).waitFor();
+    await button(a, 'Ссылка скопирована').waitFor();
     const copied = await a.evaluate(() => navigator.clipboard.readText());
     if (copied !== link || !link.startsWith(baseURL + '/join#')) throw Error('Incorrect invitation');
-    await a.keyboard.press('Escape');
     assert.equal((await mobile.cookies()).length, 0);
     await b.goto(copied, { waitUntil: 'domcontentloaded' });
     await b.getByLabel('Ваше имя').fill('Полина');
     await button(b, 'Войти гостем').tap();
     await b.waitForURL(baseURL + path);
-    await a.locator('.seat-row:not(.vacant)').nth(1).waitFor();
-    console.log(id, 'invited');
-
-    await img(a, 'lobby');
-    await button(a, 'Я готов').click();
-    await button(b, 'Я готов').tap();
-
+    await a.locator('.tb-roster > div').nth(1).waitFor();
+    await b.locator('.tb-boats').waitFor();
+    assert.equal(await a.locator('.tb-boats button').nth(1).getAttribute('aria-pressed'), 'true');
+    assert.equal(await a.locator('.tb-garage details').getAttribute('open'), null);
+    await a.locator('.tb-garage summary').click();
+    await a.getByLabel('Название комнаты').fill('Суббота');
+    await a.getByRole('combobox', { name: 'Мест', exact: true }).selectOption('2');
+    await button(a, 'Сохранить').click();
+    await a.locator('.tb-line').getByText('Суббота').waitFor();
+    await b.locator('.tb-line').getByText('Суббота').waitFor();
+    if (await a.locator('details[open]').count()) await a.locator('details[open] summary').click();
     const pages = [a, b];
     const latest = [];
     for (const [i, page] of pages.entries()) {
@@ -144,17 +156,18 @@ async function run(id) {
         }),
       );
     }
-    await button(a, 'Начать игру').click();
-    await Promise.all(pages.map((p) => p.locator('.tb-boats').waitFor({ timeout: 30000 })));
     await a.locator('.tb-boats button').nth(2).click();
     await b.locator('.tb-boats button').nth(1).tap();
-    await delay(700);
+    await a.locator('.tb-roster > div').nth(1).getByText('MANTA').waitFor();
     await img(a, 'grid');
     await img(b, 'mobile-grid');
-    await button(a, 'К старту').click();
-    await button(b, 'К старту').tap();
-    await Promise.all(pages.map((p) => p.waitForSelector('.tb-standing')));
-    console.log('grid');
+    await b.setViewportSize({ width: 812, height: 375 });
+    await img(b, 'short-grid');
+    await button(a, 'Я готов').click();
+    await button(b, 'Я готов').tap();
+    await Promise.all(pages.map((p) => p.waitForSelector('.tb-count')));
+    console.log('countdown');
+    await b.setViewportSize({ width: 375, height: 720 });
     await delay(3500);
     await a.keyboard.down('Shift');
     await a.keyboard.down('KeyD');
@@ -195,9 +208,62 @@ async function run(id) {
     assert.equal(results[0], results[1]);
     console.log(results[0]);
     assert(latest[0].pilots.every((p) => p.finish > 0));
-    await button(a, 'Реванш').click();
-    await Promise.all(pages.map((p) => button(p, 'Я готов').waitFor()));
-    console.log('rematch lobby');
+    await button(a, 'Реванш').dblclick();
+    await a.getByText('Ждём подтверждения от другого игрока').waitFor();
+    await img(a,'waiting');
+    await b.reload();
+    await button(b, 'Подтвердить реванш').tap();
+    await Promise.all(pages.map((p) => p.waitForSelector('.tb-count')));
+    assert.deepEqual(latest.map(v => v.race.hull), [2,1]);
+    assert(latest.every(v => v.pilots.length === 2 && v.race.track === 1));
+    console.log('rematch countdown');
+    await button(a, 'Реванш').waitFor({ timeout: 125000 });
+    await button(b, 'Реванш').waitFor();
+    assert(latest[0].pilots.every(p => p.finish > 0));
+    assert.equal(await a.locator('.tb-roster').innerText(), await b.locator('.tb-roster').innerText());
+    await button(a, 'Добавить игрока').click();
+    await field.waitFor();
+    await a.locator('.tb-line').getByText('Суббота').waitFor();
+    await b.locator('.tb-garage').waitFor();
+    assert.equal(await b.locator('.tb-roster > div').count(), 2);
+    console.log('two finishes and expanded garage');
+    if (process.argv.includes('--three')) {
+      const third = await browser.newContext({ baseURL, locale: 'ru-RU', viewport: { width: 880, height: 520 } });
+      try {
+        const c = await visit(third);
+        await button(a, 'Скопировать ссылку').click();
+        await button(a, 'Ссылка скопирована').waitFor();
+        const fresh = await a.evaluate(() => navigator.clipboard.readText());
+        assert(fresh !== copied && fresh.startsWith(baseURL + '/join#'));
+        await c.goto(fresh);
+        await c.getByLabel('Ваше имя').fill('Стас');
+        await button(c, 'Войти гостем').click();
+        const all = [a, b, c];
+        for (const p of all) await p.locator('.tb-roster > div').nth(2).waitFor();
+        await button(a, 'Я готов').click();
+        await button(b, 'Я готов').tap();
+        await button(c, 'Я готов').click();
+        for (const p of all) await p.waitForSelector('.tb-count');
+        console.log('three pilots started');
+        for (const p of all) await button(p, 'Реванш').waitFor({ timeout: 125000 });
+        const boards = await Promise.all(all.map(p => p.locator('.tb-roster').innerText()));
+        assert.equal(new Set(boards).size, 1);
+        await button(c, 'Реванш').click();
+        await c.getByText('Ждём подтверждения от других игроков', { exact: false }).waitFor();
+        await img(c, 'waiting-two');
+        await button(b, 'Подтвердить реванш').tap();
+        await c.getByText('Ждём подтверждения от другого игрока').waitFor();
+        await button(a, 'Изменить комнату').click();
+        await a.locator('details[open] select[name=track]').selectOption('2');
+        await button(a, 'Сохранить').click();
+        for (const p of all) {
+          await p.locator('.tb-garage h2', { hasText: 'Бореалис' }).waitFor();
+          assert.equal(await p.locator('.tb-roster > div').count(), 3);
+          await button(p, 'Я готов').waitFor();
+        }
+        console.log('plural, singular, room edit and consent reset passed');
+      } finally { await third.close(); }
+    }
   } catch (e) {
     console.log(
       failures,
@@ -235,7 +301,21 @@ try {
     await delay(175);
   }
   await signUp(host);
-  await run('tidebreak');
+  if (preview) {
+    // The local host account and its cookies expire with this browser context.
+    const page = await visit(host);
+    const closed = new Promise(resolve => page.once('close', resolve));
+    await page.goto('/tidebreak');
+    console.log('TIDEBREAK ' + baseURL + '/tidebreak');
+    console.log('Use another local browser profile for the guest. Close the pilot tab to stop.');
+    if (process.argv.includes('--smoke')) {
+      await button(page, 'С другом').click();
+      await page.getByRole('textbox', { name: 'Ссылка для гостей' }).waitFor();
+      await page.close();
+    }
+    await closed;
+  } else if (probe) await probe.measure({ browser, host, visit, button, baseURL }, process.argv[3]);
+  else await run('tidebreak');
   assert.deepEqual(failures, []);
 } finally {
   try {

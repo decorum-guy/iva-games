@@ -62,7 +62,10 @@ type State = {
 type Control = { epoch: string; seq: number; seen: number; input?: Controls };
 type Match = { data: State; controls: Map<number, Control>; failed?: boolean };
 function fresh(input: StartMatchRequest): State {
-  const { track } = settings(input.settings);
+  const { hulls, ...options } = input.settings;
+  const { track } = settings(options);
+  if (hulls !== undefined && (!hulls || typeof hulls !== 'object' || Array.isArray(hulls))) invalid();
+  const choices = hulls as Record<string, unknown> | undefined;
   const roster = input.participants;
   if (
     input.rulesVersion !== rulesVersion ||
@@ -76,12 +79,14 @@ function fresh(input: StartMatchRequest): State {
   racers.length = roster.length;
   const seats = roster.map((p, i) => {
     if (!p.playerId || p.controller.kind !== 'human' || p.controller.playerId !== p.playerId) invalid();
-    Object.assign(racers[i], { s: 0, x: 5.8 * (i - (roster.length - 1) / 2), paint: paints[i], model: 0 });
+    const choice = choices?.[p.participantId];
+    const model = choice === undefined ? 0 : index(choice);
+    Object.assign(racers[i], { s: 0, x: 5.8 * (i - (roster.length - 1) / 2), paint: paints[i], model });
     return {
       id: p.playerId,
       name: p.displayName,
-      ready: false,
-      state: { ...createRace(track), racers, broken },
+      ready: choice !== undefined,
+      state: { ...createRace(track, model), racers, broken },
       events: [],
       serial: 0,
     };
@@ -188,6 +193,12 @@ export class TidebreakRuntime implements RealtimeGameRuntime {
       status: 'available',
       runtime: this,
       normalizeSettings: settings,
+      reconcileRoster(options, participants) {
+        const choices = options.hulls as Record<string, number> | undefined;
+        if (!choices) return options;
+        const seats = new Set(participants.map((p) => p.participantId));
+        return { ...options, hulls: Object.fromEntries(Object.entries(choices).filter(([id]) => seats.has(id))) };
+      },
     };
   }
   async createMatch(input: StartMatchRequest) {

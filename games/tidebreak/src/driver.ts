@@ -10,6 +10,7 @@ import { read, write, decode, slot } from './save';
 export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
 export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
 export function driver(connection?: Connection) {
+  let preview = false, pending = false;
   let net: ReturnType<typeof link> | undefined;
   let serial = 0,
     received = false;
@@ -115,7 +116,7 @@ export function driver(connection?: Connection) {
     rudder = undefined;
   }
   function save() {
-    if (connection || live !== 'race' || race.racers[0].finished) return;
+    if (connection || preview || live !== 'race' || race.racers[0].finished) return;
     write(slot, JSON.stringify(race));
     lastSave = race.time;
   }
@@ -141,7 +142,7 @@ export function driver(connection?: Connection) {
     write('iva.tidebreak.hull', String(race.hull));
   }
   function cycle(kind: 'track' | 'hull', delta: number) {
-    if (panel !== 'menu' || (net && (net.ready || kind === 'track'))) return;
+    if (preview || pending || panel !== 'menu' || (net && (net.ready || kind === 'track'))) return;
     const { track, hull } = race;
     race =
       kind === 'track'
@@ -152,6 +153,7 @@ export function driver(connection?: Connection) {
     show();
   }
   function start() {
+    if (preview) return;
     if (connection) {
       if (panel === 'menu' && net?.status === 'live') {
         unlock();
@@ -244,6 +246,7 @@ export function driver(connection?: Connection) {
       keys.has('ArrowUp');
   }
   function down(e: KeyboardEvent) {
+    if (preview || pending || (e.target instanceof Element && e.target.closest('input,select,textarea'))) return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (panel === 'menu' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
       e.preventDefault();
@@ -305,7 +308,7 @@ export function driver(connection?: Connection) {
     sync();
   }
   function onPointer(e: PointerEvent) {
-    if (e.target instanceof Element && e.target.closest('button,a')) return;
+    if (e.target instanceof Element && e.target.closest('button,a,input,select,summary,.tb-online-grid')) return;
     if (panel === 'menu') {
       drag = { id: e.pointerId, x: e.clientX, angle };
     } else if ((panel === 'race' || panel === 'start') && !rudder) {
@@ -369,6 +372,25 @@ export function driver(connection?: Connection) {
         pass = 0.001;
       } else panel = live = 'result';
     } else panel = live = 'race';
+  }
+  function connect(next?: Connection) {
+    if (connection?.matchId === next?.matchId) return;
+    net?.close();
+    cancel();
+    received = preview = false;
+    count = pass = until = serial = angle = 0;
+    live = 'garage';
+    if (engine) panel = 'menu';
+    connection = next;
+    net = engine && next ? link(next, drive, race.hull) : undefined;
+    show();
+  }
+  function garage(track: number, hull: number, seat: number) {
+    preview = true;
+    race = createRace(track, hull);
+    race.racers[0].paint = paints[seat];
+    engine?.paint(paints[seat]);
+    show();
   }
   function listen(canvas: HTMLCanvasElement, publish: () => void) {
     let active = true,
@@ -438,7 +460,7 @@ export function driver(connection?: Connection) {
           return;
         }
         engine = ctx;
-        engine.paint(swatches[color]);
+        engine.paint(race.racers[0].paint ?? swatches[color]);
         previous = performance.now();
         if (connection) net = link(connection, drive, race.hull);
         panel = 'menu';
@@ -477,6 +499,10 @@ export function driver(connection?: Connection) {
   }
   return {
     listen,
+    connect,
+    setPending(value: boolean) { pending = value; },
+    garage,
+    unlock,
     snapshot,
     pause,
     resume,

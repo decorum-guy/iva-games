@@ -87,12 +87,17 @@ export async function build(canvas: HTMLCanvasElement) {
     craft.forEach((o) => (o.ship.visible = false));
     water.surface.visible = false;
     cube.position.set(river(s, u.course.value), 2, -s);
+    // Transient debris belongs in the live planar reflection, never in the
+    // long-lived lighting probe (or its unlit shader variant).
+    const debris = fx.fragments.visible;
+    fx.fragments.visible = false;
     cube.update(renderer, scene);
+    fx.fragments.visible = debris;
     scene.environment = env.texture;
     water.surface.visible = true;
   }
-  environment(0);
   const fx = plumes(u);
+  environment(0);
   scene.add(fx.spray, fx.drops, fx.fragments);
   const cabin = cockpit();
   const cabinPass = new T.Scene();
@@ -126,9 +131,14 @@ export async function build(canvas: HTMLCanvasElement) {
     camera.aspect = w / h;
     u.screen.value.set(px, py);
     output.resize(px, py);
-    water.target.setSize(Math.round(px * 0.52), Math.round(py * 0.52));
+    water.target.setSize(Math.round(px * 0.52 * water.guard), Math.round(py * 0.52 * water.guard));
   }
   resize();
+  // Compile hidden materials too (first barrier, whale, rain, finish).
+  // Use the same lighting and HDR target as the race.
+  renderer.setRenderTarget(output.sceneMap);
+  await renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
   const light = new T.Vector3(),
     spot = new T.Vector3(),
     focus = new T.Vector3(),
