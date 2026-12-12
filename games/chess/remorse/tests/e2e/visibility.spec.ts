@@ -85,7 +85,7 @@ test('3D disks and capture rings survive real rendering at desktop and 390px', a
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await page.waitForTimeout(350)
     const box = (await scene.boundingBox())!
-    const point = marbleProjection(box, 'right')
+    const point = marbleProjection(box)
     if (width === 1440) { const from = point('d4'); await page.mouse.click(from.x, from.y) }
     await expect(page.getByTestId('inspector')).toHaveAttribute('data-selected', 'd4')
     await page.waitForTimeout(150)

@@ -13,7 +13,7 @@ test('chess remembers both camera controls across new games, reloads and variant
   };
 
   await page.goto('/echo/');
-  await view('right', 'medium');
+  await view('front', 'medium');
   await angle.selectOption('far-right');
   await height.selectOption('low');
   await page.getByRole('button', { name: 'С другом' }).click();
@@ -28,7 +28,7 @@ test('chess remembers both camera controls across new games, reloads and variant
   await page.getByRole('button', { name: 'С другом' }).click();
   await page.getByRole('button', { name: 'На одном устройстве' }).click();
   await view('far-right', 'high');
-  await angle.selectOption('front');
+  await angle.selectOption('right');
   await page.goto('/echo/');
-  await view('front', 'high');
+  await view('right', 'high');
 });

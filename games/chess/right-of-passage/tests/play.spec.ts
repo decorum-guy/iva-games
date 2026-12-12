@@ -482,7 +482,7 @@ test('uses the last touch position when Safari reports a zero-coordinate release
   await page.waitForFunction(() => {
     const probe = (window as Window & { chessProbe?: unknown }).chessProbe as { history: { rawYaw: number }[] } | undefined
     const yaw = probe?.history.at(-1)?.rawYaw
-    return yaw !== undefined && Math.abs(Math.abs(yaw) - 172) < 1
+    return yaw !== undefined && Math.abs(Math.abs(yaw) - 180) < 1
   })
 
   for (const [at, height] of [['e2', .24], ['e4', .04]] as const) {

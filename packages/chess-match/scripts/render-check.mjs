@@ -73,7 +73,7 @@ try {
       console.log(JSON.stringify({game,label,modelHash,...await inspectCanvas(canvas,dpr)}))
       const shot=part=>p.screenshot({path:directory+game+'-'+label+'-'+part+'.png'})
       const angle=p.getByRole('combobox',{name:'Ракурс доски'})
-      assert.equal(await angle.inputValue(),'right')
+      assert.equal(await angle.inputValue(),'front')
       const flip=()=>button(p,'Развернуть доску').click()
       for(const [side,white,black] of [['right','army3d','army-right-opposite'],['front','army-front','army-front-opposite'],['far-right','army-far-right','army-opposite']]) {
         await angle.selectOption(side); await settle(p,side,false); await shot(white)
