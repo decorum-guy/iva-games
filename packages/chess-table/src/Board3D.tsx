@@ -52,7 +52,7 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag) {
+    if (cell.tag && !props.drawBadge) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const inset = (circle ? 42 : 30) * factor
@@ -75,6 +75,15 @@ function texture(props: BoardProps, tile: number) {
   }
   if (props.drawFrame) props.drawFrame(ctx, tile, edge)
   else props.art?.drawFrame(ctx, tile, edge, props.openRank)
+  if (props.drawBadge) for (const [at, cell] of props.cells.entries()) {
+    if (!cell.tag) continue
+    ctx.save()
+    ctx.translate(edge + (file(at) + .5) * tile, edge + (7.5 - rank(at)) * tile)
+    ctx.scale(tile, tile)
+    if (props.flipped) ctx.rotate(Math.PI)
+    props.drawBadge(ctx, cell.tag)
+    ctx.restore()
+  }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = colors.rim
   ctx.font = '500 ' + 58 * factor + 'px system-ui'
   const labelInset = props.art ? edge * .69 : edge / 2
@@ -324,7 +333,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
+      const mapKey = [p.flipped, !!p.badgeTags, !!p.drawBadge, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
@@ -385,17 +394,19 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       const transitions = newPosition !== lastPosition && lastPosition && !reduced.matches
         ? (p.motion ?? []).flatMap(move => {
           const object = place.get(move.to)
-          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0 }] : []
+          return move.from !== move.to && object && object.parent === people ? [{ object, from: world(move.from, pieceBase), to: world(move.to, pieceBase), wrap: move.wrap ?? 0, offsetZ: move.offsetZ }] : []
         }) : []
       lastPosition = newPosition
       cancelAnimationFrame(animation)
       if (transitions.length) {
         const start = performance.now()
+        const crossing = transitions.some(move => move.offsetZ)
         function frame(time: number) {
-          const t = Math.min(1, (time - start) / 230)
-          for (const { object, from, to, wrap } of transitions) {
-            const progress = 1 - (1 - t) ** 3
+          const t = Math.max(0, Math.min(1, (time - start) / (crossing ? 350 : 230)))
+          for (const { object, from, to, wrap, offsetZ } of transitions) {
+            const progress = crossing ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3
             object.position.lerpVectors(from, to, progress)
+            if (offsetZ) object.position.z += offsetZ(progress)
             if (wrap) object.position.x = T.MathUtils.euclideanModulo(object.position.x + 8 * wrap * progress + 4, 8) - 4
             object.position.y += .10 * Math.sin(t * Math.PI)
           }

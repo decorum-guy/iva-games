@@ -582,6 +582,36 @@
       }
     },
     {
+      "gameId": "fms",
+      "collectionId": "chess",
+      "title": {
+        "ru": "ФМС",
+        "en": "Migration Office"
+      },
+      "description": {
+        "ru": "Поставьте мат или устройте двух пешек на работу. Слон выдает разрешение, ладья принимает документы, а конь может уступить место в очереди.",
+        "en": "Checkmate or fill both jobs. Bishops issue work permits, rooks process applications and knights can give up their place in line."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/fms",
+        "source": "games/chess/fms",
+        "route": "/fms/",
+        "developmentUrl": "http://127.0.0.1:5317/",
+        "health": {
+          "path": "/api/fms/health",
+          "protocol": "fms-online-v1",
+          "rulesVersion": "fms-v1"
+        },
+        "database": {
+          "file": "fms.sqlite",
+          "environment": "FMS_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {

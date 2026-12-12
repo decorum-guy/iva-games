@@ -6,6 +6,7 @@ import * as chimera from '@chess-2/chimera/core';
 import * as echo from '@chess-2/echo/core';
 import * as signal from '@chess-2/signal/core';
 import * as borrowed from '@chess-2/borrowed-strike/core';
+import * as fms from '@chess-2/fms/core';
 import * as passage from '@chess-2/right-of-passage/core';
 import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
@@ -193,6 +194,14 @@ export const variantAdapters: readonly VariantAdapter[] = [
     apply: (state, command, side) => umbra.apply(state as umbra.State, command as umbra.Command, side),
     view: state => state,
     resign: (state, side) => umbra.apply(state as umbra.State, {kind:'resign'}, side),
+  },
+  {
+    ...openBoardAdapter('fms', () => fms.create(), fms),
+    profiles: {
+      ids: fms.profiles, default: fms.profiles[0],
+      create: profile => fms.create(undefined, { profile: profile as fms.Profile }),
+      current: state => (state as fms.State).profile,
+    },
   },
   openBoardAdapter('two-faced', () => twoFaced.create(), twoFaced),
   openBoardAdapter('borrowed-strike', () => borrowed.create(), borrowed),

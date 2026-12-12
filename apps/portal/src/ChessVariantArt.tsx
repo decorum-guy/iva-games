@@ -14,9 +14,10 @@ import janusCast from '@iva-games/chess-match/art/two-faced.webp'
 import pairedCast from '@iva-games/chess-match/art/doubles.webp'
 import borrowedCast from '@iva-games/chess-match/art/borrowed-strike.webp'
 import diplomatCast from '@chess-2/right-of-passage/art/catalogue.webp'
+import fmsCast from '@chess-2/fms/art/catalogue.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
-  echo: acousticCast, signal: radioCast,
+  fms: fmsCast, echo: acousticCast, signal: radioCast,
   chimera: chimeraCast, chorus: chorusCast,
   market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,

@@ -19,6 +19,7 @@
     "react-dom": "^19.3.1",
     "@iva-games/district": "0.1.0",
     "@chess-2/echo": "1.0.0",
+    "@chess-2/fms": "1.0.0",
     "@chess-2/chimera": "1.0.0",
     "@iva-games/chess-match": "1.0.0",
     "@chess-2/overdrive": "1.0.0",
