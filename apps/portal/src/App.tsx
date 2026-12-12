@@ -63,7 +63,7 @@ const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
-const Tidebreak = lazy(() => import("@iva-games/tidebreak/client"));
+const Tidebreak = lazy(() => import("./TidebreakRoom"));
 const tideTracks = { ru: ["Нео-Токио", "Солара", "Бореалис"], en: ["Neo Tokyo", "Solara", "Borealis"] };
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
 
@@ -1457,15 +1457,10 @@ function RoomDetail({
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
-  if (room.gameId === "tidebreak" && room.matchId && ["playing","finished"].includes(room.state)) {
-    const path = "/rooms/" + room.roomId;
-    return <Suspense fallback={<span className="spinner"/>}><Tidebreak key={room.matchId}
-      connection={{roomId: room.roomId, matchId: room.matchId, locale: lang, rematch: host ? async () => {
-        const latest = (await request<{room: Room}>(path)).room;
-        if (latest.matchId !== room.matchId || latest.state !== "finished") throw Error("Match changed");
-        await request(path + "/rematch", {expectedRevision: latest.revision});
-        await refresh();
-      } : undefined}} /></Suspense>;
+  if (room.gameId === "tidebreak" && room.state !== "cancelled") {
+    return <Suspense fallback={<span className="spinner"/>}>
+      <Tidebreak key={room.roomId} initial={room} playerId={user.playerId} locale={lang} />
+    </Suspense>;
   }
   if (isParty(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
@@ -1515,7 +1510,6 @@ function RoomDetail({
           </button>
         )}
       </div>
-      {lobby && room.gameId === "tidebreak" && <p><b>{tideTracks[lang][Number(room.settings.track)]}</b> · {t("Старт от двух пилотов. Катер выберете перед заездом.", "Start with two or more pilots. Pick your boat before the race.")}</p>}
       {lobby && room.rulesVersion === TERRITORY_RULES && <div className="room-tutorial-entry">
         <a className="button secondary small" href={practiceLink(room.roomId)}>{t("Обучение", "Tutorial")}</a>
       </div>}

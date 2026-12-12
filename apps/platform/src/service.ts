@@ -626,6 +626,47 @@ export class PlatformService {
     this.run('INSERT INTO room_members (participant_id,room_id,player_id,seat_index,ready,controller_json,display_name) VALUES (?,?,?,?,0,?,?)', randomUUID(), roomId, actor, 0, JSON.stringify({ kind: 'human', playerId: actor }), this.publicPlayer(actor).displayName);
     return this.roomView(roomId);
   }
+  /** Called inside mutation() so the final vote and frozen start command commit together. */
+  tidebreakPilot(actor: string, roomId: string, input: Record<string, unknown>): Room {
+    const row = this.roomRow(roomId);
+    const member = this.member(actor, roomId);
+    if (row.game_id !== 'tidebreak') fail('ACTION_UNAVAILABLE', 'Недоступно в этой игре', 409);
+    this.revision(row, input.expectedRevision);
+    const room = this.roomView(roomId);
+    const settings = room.settings;
+    const host = room.hostPlayerId;
+    const seat = String(member.participant_id);
+    if (input.matchId !== undefined) {
+      if (row.state !== 'finished' || row.match_id !== input.matchId || input.ready !== undefined)
+        fail('MATCH_NOT_FINISHED', 'Проверьте результаты заезда', 409);
+      const votes = new Set((settings.votes as string[] | undefined) ?? []);
+      // Legacy matches chose hulls over the live connection. Only fill the
+      // caller's missing choice, never overwrite a frozen or voted selection.
+      const hulls = (settings.hulls ?? {}) as Record<string, number>;
+      if (hulls[seat] === undefined && input.hull !== undefined) {
+        hulls[seat] = intField(input.hull, 'hull', 0, 2);
+        settings.hulls = hulls;
+        this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify(settings), roomId);
+      }
+      votes.add(seat);
+      if (!room.members.every(p => votes.has(p.participantId))) {
+        this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify({ ...settings, votes: [...votes] }), roomId);
+        return this.roomView(roomId);
+      }
+      const lobby = this.rematch(host, roomId, input);
+      this.run('UPDATE room_members SET ready=1 WHERE room_id=?', roomId);
+      return this.startRoom(host, roomId, { expectedRevision: lobby.revision });
+    }
+    this.lobby(row);
+    const hull = intField(input.hull, 'hull', 0, 2);
+    if (typeof input.ready !== 'boolean') fail('INVALID_INPUT', 'Укажите готовность');
+    const hulls = { ...(settings.hulls as Record<string, number>), [seat]: hull };
+    this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify({ ...settings, hulls }), roomId);
+    const updated = this.setReady(actor, roomId, input);
+    if (updated.members.length >= 2 && !updated.reservedSeats && updated.members.every(p => p.ready))
+      return this.startRoom(host, roomId, input);
+    return updated;
+  }
   setReady(actor: string, roomId: string, input: Record<string, unknown>): Room {
     const row = this.roomRow(roomId); this.lobby(row); this.member(actor, roomId); this.revision(row, input.expectedRevision);
     if (typeof input.ready !== 'boolean') fail('INVALID_INPUT', 'Отметьте, готовы ли вы играть');
@@ -642,9 +683,11 @@ export class PlatformService {
     if (!title) fail('INVALID_INPUT', 'Укажите название комнаты');
     const priorSettings = JSON.parse(String(row.settings_json)) as Record<string, unknown>;
     if (game.gameId === 'forpost' && input.settings && typeof input.settings === 'object' && 'loadouts' in input.settings) fail('INVALID_SETTINGS', 'Настройте участников в комнате');
-    const settingsInput = input.settings === undefined ? priorSettings : game.gameId === 'forpost' && input.settings && typeof input.settings === 'object'
+    const editable = game.gameId === 'tidebreak' ? { track: priorSettings.track } : priorSettings;
+    const settingsInput = input.settings === undefined ? editable : game.gameId === 'forpost' && input.settings && typeof input.settings === 'object'
       ? { ...priorSettings, ...input.settings } : input.settings;
     const settings = this.roomGameVersion(game, row).normalizeSettings(settingsInput, priorSettings);
+    if (game.gameId === 'tidebreak' && priorSettings.hulls) settings.hulls = priorSettings.hulls;
     game.validateRoom?.(settings, capacity);
     this.run('UPDATE rooms SET capacity=?,title=?,settings_json=? WHERE room_id=?', capacity, title, JSON.stringify(settings), roomId); this.bump(roomId, true);
     return this.roomView(roomId);
@@ -1030,6 +1073,11 @@ export class PlatformService {
     const game = this.games.get(String(row.game_id));
     if (!game?.supportsRoomRematch || !game.runtime) fail('ACTION_UNAVAILABLE', 'Создайте новую комнату', 409);
     this.roomGameVersion(game, row);
+    if (row.game_id === 'tidebreak') {
+      const settings = JSON.parse(String(row.settings_json));
+      delete settings.votes;
+      this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify(settings), roomId);
+    }
     // A new match in the same room must not inherit the previous result's hidden-list marker.
     this.run('DELETE FROM room_list_hidden WHERE room_id=?', roomId);
     this.run('DELETE FROM start_commands WHERE room_id=? AND completed_at IS NOT NULL', roomId);
