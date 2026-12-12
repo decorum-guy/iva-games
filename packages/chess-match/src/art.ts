@@ -1,3 +1,4 @@
+import assayMaterials from '../art/palettes/market.json'
 import type { BoardArt } from '@iva-games/chess-table/theme'
 import type { Game } from './types'
 
@@ -18,9 +19,7 @@ export const objects = {
 
 type Stock = Omit<BoardArt,'url'|'drawFrame'>
 const editions: Record<Game,Stock> = {
-  market: { name:'assay-house', white:{body:'#ffdea1',metal:'#ce9852',accent:'#186656',inset:'#313736'},
-    black:{body:'#224b40',metal:'#dfb771',accent:'#80b697',inset:'#162a2b'},
-    cabinet:{body:'#cdb893',metal:'#b69456',accent:'#335c4c',inset:'#302f25'},roughness:{body:.27,metal:.31,accent:.23,inset:.46},metalness:.63 },
+  market: { name:'assay-house', ...assayMaterials },
   seam: { name:'travelling-loom', white:{body:'#f4d9af',metal:'#b28253',accent:'#5486a1',inset:'#463349'},
     black:{body:'#3e385b',metal:'#6a4846',accent:'#e3ae80',inset:'#211e32'},
     cabinet:{body:'#63434b',metal:'#957157',accent:'#c9ae8b',inset:'#2a2634'},roughness:{body:.52,metal:.44,accent:.81,inset:.6},metalness:.18 },

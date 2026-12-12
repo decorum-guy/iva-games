@@ -10,6 +10,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
+import { priceLabel } from './price-label'
 
 const size = 8.84
 const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
@@ -52,7 +53,7 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag) {
+    if (cell.tag && cell.tagStyle !== 'price') {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const inset = (circle ? 42 : 30) * factor
@@ -175,6 +176,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     sun.shadow.radius = softShadows ? 3.5 : 0
     sun.shadow.blurSamples = 8
     sun.shadow.intensity = colors.shadowIntensity ?? .62
+    const quotes = new Map<string,T.SpriteMaterial>()
     const ownedGeometries = new Set<T.BufferGeometry>()
     const ownedMaterials = new Set<T.Material>()
     function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
@@ -334,6 +336,22 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       marks.clear(); people.clear()
       for (const [at, cell] of p.cells.entries()) {
+        if (cell.tag && cell.tagStyle === 'price') {
+          let material = quotes.get(cell.tag)
+          if (!material) {
+            material = mat(priceLabel(cell.tag))
+            quotes.set(cell.tag,material)
+          }
+          const label = new T.Sprite(material)
+          const width = cell.tag.length > 2 ? .48 : .38
+          const sign = p.flipped ? -1 : 1
+          label.scale.set(width,.24,1)
+          label.position.copy(world(at,.053))
+          label.position.x += sign * (.48 - width/2)
+          label.position.z += sign * .34
+          label.renderOrder = 20
+          marks.add(label)
+        }
         if (cell.piece) {
           const waking = figure(at, cell.piece, false, !!cell.fragment)
           if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
@@ -366,7 +384,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
+        if (p.cells[at].captureTarget ?? Boolean(p.cells[at].piece || p.cells[at].shadowPiece)) brackets(at, colors.target, .044, colors.targetEdge)
         else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
       }
       for (const [a,b] of p.links ?? []) {
@@ -499,6 +517,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
       if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
       for (const geometry of ownedGeometries) geometry.dispose()
+      for (const material of quotes.values()) material.map?.dispose()
       for (const material of ownedMaterials) material.dispose()
       environment?.dispose(); renderer.dispose()
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture

@@ -68,6 +68,33 @@ async function playRematchMechanic(g: Game, w: Page, b: Page) {
   }
 }
 
+test('market · printed ranks follow the viewing side through a capture and a manual flip', async ({page}) => {
+  await page.goto('/market/')
+  await btn(page,'2D').click()
+  await btn(page,'С другом').click()
+  await btn(page,'На одном устройстве').click()
+  async function photo(at: string, file: string) {
+    const img = cell(page,at).locator('img')
+    await expect.poll(() => img.evaluate(async (el: HTMLImageElement) => {
+      await el.decode()
+      return [new URL(el.currentSrc).pathname.split('/').pop(), el.naturalWidth]
+    })).toEqual([file + '.webp',704])
+  }
+  await photo('b1','w-knight')
+  await photo('b8','b-knight')
+  await input(page,move('e2','e4'))
+  await photo('b1','w-knight-reverse')
+  await photo('b8','b-knight-reverse')
+  await btn(page,'Развернуть доску').click()
+  await photo('b8','b-knight')
+  await input(page,move('d7','d5'))
+  await cell(page,'e4').click()
+  await expect(cell(page,'d5')).toHaveAccessibleName(/\+1/)
+  await cell(page,'d5').click()
+  await photo('d5','w-pawn')
+  await expect(page.locator('.match-last')).toContainText('e4×d5 (+1)')
+})
+
 test('market · an en passant target shows the pawn price and pays once on the board click', async ({page}) => {
   await page.goto('/market/')
   await btn(page,'2D').click(); await btn(page,'С другом').click(); await btn(page,'На одном устройстве').click()
@@ -75,6 +102,8 @@ test('market · an en passant target shows the pawn price and pays once on the b
   await cell(page,'e5').click()
   await expect(cell(page,'d6')).toHaveAccessibleName(/\+1/)
   await expect(cell(page,'d6').locator('img')).toHaveCount(0)
+  await expect(cell(page,'d6').locator('.ct-capture')).toBeVisible()
+  await expect(cell(page,'d6').locator('.ct-price')).toHaveText('+1')
   await cell(page,'d6').click()
   await expect.poll(async () => (await saved(page,'market')).state.history.length).toBe(5)
   await expect(btn(page,'Подтвердить')).toHaveCount(0)

@@ -85,6 +85,10 @@ button:disabled { cursor:default; opacity:.5; }
 .ct-cell .ct-ghost { opacity:.36; filter:grayscale(.8); }
 .ct-cell.ct-fragment img { opacity:.72; }
 .ct-cell .ct-tag { position:absolute; right:3px; bottom:2px; color:#fff7dd; text-shadow:0 0 2px #0a1622,0 1px #0a1622; font-size:clamp(.52rem,2.5cqw,.74rem); pointer-events:none; }
+.ct-cell .ct-price { z-index:3; right:2%; bottom:2%; padding:.02em .27em; border:1px solid #f6d893;
+  border-radius:.36em; background:#17392f; color:#fff5ce; text-shadow:none; line-height:1.04;
+  font-size:clamp(.6rem,2cqw,1.05rem); font-variant-numeric:tabular-nums; font-weight:750; }
+
 .ct-capture, .ct-target { position:absolute; display:block; pointer-events:none; color:var(--ct-target); }
 .ct-capture { inset:6%; border:3px solid currentColor; border-radius:4px; outline:1px solid #111b26; }
 .ct-target { width:25%; aspect-ratio:1; background:currentColor; border:2px solid #172231; border-radius:50%; }
