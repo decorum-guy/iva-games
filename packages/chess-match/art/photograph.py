@@ -68,6 +68,14 @@ def showcase(game, mode):
                        (.55 if game != 'seam' else .07) if role == 'metal' else .05)
                  for role, ink in zip(roles, kit)]
                 for side, kit in zip(['ivory', 'night'], palette[:2])]
+        calibrated = Path(__file__).resolve().parent / 'palettes' / (game + '.json')
+        if calibrated.is_file():
+            sys.path.insert(0,str(calibrated.parent.parent))
+            from cabinet_workshop import finish_material
+            finishes=json.loads(calibrated.read_text())
+            for side,materials in zip(('white','black'),dyes):
+                for role,material in zip(roles,materials):
+                    finish_material(material,role,finishes[side],finishes)
         floor, face = palette[2:]
         if game == 'seam' and mode == 'cover':
             # The ivory needle and shuttle need a half-tone behind their silhouette.
@@ -163,7 +171,7 @@ def showcase(game, mode):
         bottom, top = min(p.y for p in points), max(p.y for p in points)
         rotation = cam.matrix_world.to_quaternion()
         cam.location += rotation @ Vector(((left + right) / 2, (bottom + top) / 2, 0))
-        cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * 1.09
+        cam.data.ortho_scale = max(right - left, (top - bottom) * 864 / 640) * (1.15 if cabinet and calibrated.is_file() else 1.09)
         output = root / 'packages/chess-match/art/portraits' / (game + '.webp')
     else:
         cam.data.ortho_scale = 5.12

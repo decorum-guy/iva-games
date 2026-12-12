@@ -1,0 +1,6 @@
+{
+  "reference": "references/2026-12-12-assay/01-front.png",
+  "previous": "model-studies/before-assay.webp",
+  "floor": "#667369",
+  "front": {"centres": [223, 565, 910, 1255, 1594, 1940], "baseline": 551, "unitsPerPixel": 0.00239, "pitch": 18}
+}

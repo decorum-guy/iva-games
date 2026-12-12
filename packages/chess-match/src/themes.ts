@@ -11,7 +11,7 @@ export const pitches = {
 } as const
 export const themes: Record<Game, TableTheme> = {
   market: { id: 'market', notes: [196, 392, 659.25, 783.99], timbre: 'sine',
-    palette: { light: '#c4b995', dark: '#5e7568', frame: '#253e33', rim: '#ead89e',
+    palette: { sculptedPortraits: true, light: '#c4b995', dark: '#5e7568', frame: '#253e33', rim: '#ead89e',
       fog: '#314b40', fogLight: '#52665a', white: '#f1daa2', black: '#24483d',
       whiteTrim: '#e8b05d', blackTrim: '#9ed4ae', signal: '#e8c278', target: '#ffcf68',
       danger: '#ff9e84', key: '#fff2d6', fill: '#abbcb2', facets: 40, profile: 'watchtower', roughness: .34 } },

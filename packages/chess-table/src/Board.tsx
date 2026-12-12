@@ -12,13 +12,15 @@ export const pieceLabel = (piece: number, ru: boolean) => piece
   ? (ru ? (piece > 0 ? 'Белые, ' : 'Чёрные, ') + namesRu[Math.abs(piece)]
     : (piece > 0 ? 'White ' : 'Black ') + kinds[Math.abs(piece)])
   : ru ? 'пусто' : 'empty'
-export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'>, piece: number, shadow = false) {
+export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'> & {flipped?: boolean}, piece: number, shadow = false) {
   const id = typeof theme === 'string' ? theme : theme.id
+  const reverse = typeof theme !== 'string' && theme.flipped && theme.palette.sculptedPortraits
   const layer = shadow && typeof theme !== 'string' && theme.palette.shadowMaterials ? '-shadow' : ''
-  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + layer
-  return chessArtUrl('/assets/' + id + '/' + (typeof theme !== 'string' && theme.palette.sculptures ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
+  const basename = (piece > 0 ? 'w-' : 'b-') + kinds[Math.abs(piece)] + layer + (reverse ? '-reverse' : '')
+  const photographed = typeof theme !== 'string' && (theme.palette.sculptures || theme.palette.sculptedPortraits)
+  return chessArtUrl('/assets/' + id + '/' + (photographed ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
-export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; tagStyle?: 'score'; fragment?: boolean; locked?: boolean; captureTarget?: boolean; layerMarker?: LayerMarker }
+export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; tagStyle?: 'score' | 'price'; fragment?: boolean; locked?: boolean; captureTarget?: boolean; layerMarker?: LayerMarker }
 export type Motion = { from: number; to: number; piece?: number; wrap?: number }
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
@@ -164,7 +166,7 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={{
             width: layerMarkerWidth(cell.layerMarker) + '%', aspectRatio: layerMarkerWidth(cell.layerMarker) + ' / 24',
             backgroundImage: 'url("' + layerMarkerUrl(cell.layerMarker) + '")',
-          }} /> : cell.tag ? <span className={cell.tagStyle === 'score' ? 'ct-tag ct-score' : 'ct-tag'}>{cell.tag}</span> : null}
+          }} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'}>{cell.tag}</span> : null}
           {targets?.includes(at) ? <i className={
             (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) ? 'ct-capture'
             : cell.piece || cell.shadowPiece ? 'ct-target ct-layer-pass' : 'ct-target'
