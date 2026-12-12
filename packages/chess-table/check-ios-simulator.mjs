@@ -105,7 +105,7 @@ function settlePreset(canvasSelector, selector, value, target, done) {
   requestAnimationFrame(frame)
 }
 async function setAngle(value, canvas) {
-  const target = { front: 0, 'far-right': 16 }[value]
+  const target = { right: 8, 'far-right': 16 }[value]
   const result = await api('/session/' + session + '/execute/async', {
     script: 'return (' + settlePreset.toString() + ')(...arguments)',
     args: [canvas, angleSelector, value, target],
@@ -176,7 +176,10 @@ try {
   const orientation = process.env.CHESS_QA_ORIENTATION
   if (orientation && !['portrait', 'landscape'].includes(orientation)) throw Error('Unknown screen orientation')
   const failures = []
+  // One WebDriver session shares camera preferences across all variants.
+  await api('/session/' + session + '/url', { url: new URL('/', origin).href })
   for (const id of games) {
+    await inPage("localStorage.removeItem('iva.chess.camera.v1')")
     if (cameraMatrix) {
       const folder = join(out, id)
       await mkdir(folder, { recursive: true })
@@ -281,7 +284,7 @@ try {
               JSON.stringify({ actual: [png.readUInt32BE(16), png.readUInt32BE(20)], css: expected }),
           )
           await writeFile(join(folder, name + '.png'), png)
-          if (name === 'medium-right') simctl('io', udid, 'screenshot', '--type=png', join(folder, 'screen.png'))
+          if (name === 'medium-front') simctl('io', udid, 'screenshot', '--type=png', join(folder, 'screen.png'))
           return png
         },
       }
@@ -325,7 +328,7 @@ try {
       'const s=document.querySelector(arguments[0]);return [s.value,...Array.from(s.options,o=>o.value)]',
       angleSelector,
     )
-    assert.deepEqual(angles, ['right', 'front', 'right', 'far-right'], id + ' camera choices')
+    assert.deepEqual(angles, ['front', 'front', 'right', 'far-right'], id + ' camera choices')
     const metrics = await inPage(
       'const c=document.querySelector(arguments[0]),g=c.getContext("webgl2"),r=c.getBoundingClientRect();return {css:[r.width,r.height],buffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:Array.from(g.getParameter(g.VIEWPORT)).slice(2),samples:g.getParameter(g.SAMPLES),dpr:devicePixelRatio,screen:[innerWidth,innerHeight]}',
       canvas,
@@ -351,9 +354,9 @@ try {
     )
     const flip = () => choose('Развернуть доску', 'Повернуть доску', 'Flip board')
     await capture(id, '3d', canvas)
-    const frontFrames = await setAngle('front', canvas)
-    await capture(id, '3d-front', canvas)
-    const rightFrames = await setAngle('far-right', canvas)
+    const rightFrames = await setAngle('right', canvas)
+    await capture(id, '3d-right', canvas)
+    const farRightFrames = await setAngle('far-right', canvas)
     await capture(id, '3d-far-right', canvas)
     await flip()
     await capture(id, '3d-reverse', canvas)
@@ -377,7 +380,7 @@ try {
     await capture(id, '2d-reverse', flat)
     await flip()
     await capture(id, '2d', flat)
-    report.games.push({ id, ...metrics, frontFrames, rightFrames })
+    report.games.push({ id, ...metrics, rightFrames, farRightFrames })
     await writeFile(join(out, 'measurements.json'), JSON.stringify(report, null, 2))
     process.stdout.write(id + ' ' + metrics.buffer.join('×') + ' / ' + metrics.samples + ' MSAA\n')
   }

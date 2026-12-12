@@ -2,7 +2,7 @@ import type { OrthographicCamera } from 'three'
 
 export const cameraSides = ['front', 'right', 'far-right'] as const
 export type CameraSide = typeof cameraSides[number]
-export const defaultCameraSide: CameraSide = 'right'
+export const defaultCameraSide: CameraSide = 'front'
 
 const radians = Math.PI / 180
 export const cameraYaw = (side: CameraSide) => ({ front: 0, right: 8, 'far-right': 16 })[side] * radians

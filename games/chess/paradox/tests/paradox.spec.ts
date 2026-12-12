@@ -62,7 +62,7 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
   await p.waitForFunction(() => {
     const probe = (window as Window & { chessProbe?: { canvas: HTMLCanvasElement; history: { rawYaw: number }[] } }).chessProbe
     const yaw = probe?.history.at(-1)?.rawYaw
-    return probe?.canvas.isConnected && yaw !== undefined && Math.abs(Math.abs(yaw) - 172) < .1
+    return probe?.canvas.isConnected && yaw !== undefined && Math.abs(Math.abs(yaw) - 180) < .1
   })
   await tap(p, 'e1', true)
   await tap(p, 'e2', true)

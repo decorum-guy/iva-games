@@ -68,6 +68,15 @@ function scene() {
 
 describe('rendered orbit', () => {
   afterEach(() => vi.restoreAllMocks())
+  it('centers a fresh board at medium height before the first frame', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null })
+    const { camera, orbit } = scene()
+    orbit.fit(380, 420)
+    expect(pose(camera).yaw / degrees).toBeCloseTo(0)
+    expect(pose(camera).pitch / degrees).toBeCloseTo(54)
+    orbit.dispose()
+  })
+
   it('loads the last view before drawing and follows the camera setting from other tabs', () => {
     const key = 'iva.chess.camera.v1'
     let saved = JSON.stringify({ side: 'far-right', height: 'low' })
@@ -76,16 +85,16 @@ describe('rendered orbit', () => {
     orbit.fit(380, 420, { reduced: true })
     expect(pose(camera).yaw / degrees).toBeCloseTo(16)
     expect(pose(camera).pitch / degrees).toBeCloseTo(48)
-    saved = JSON.stringify({ side: 'front', height: 'invalid' })
+    saved = JSON.stringify({ side: 'right', height: 'invalid' })
     const storage = (key: string) => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
     storage('another-key')
     expect(pose(camera).yaw / degrees).toBeCloseTo(16)
     storage(key)
-    expect(pose(camera).yaw / degrees).toBeCloseTo(0)
+    expect(pose(camera).yaw / degrees).toBeCloseTo(8)
     expect(pose(camera).pitch / degrees).toBeCloseTo(54)
     saved = '{'
     window.dispatchEvent(new Event('pageshow'))
-    expect(pose(camera).yaw / degrees).toBeCloseTo(8)
+    expect(pose(camera).yaw / degrees).toBeCloseTo(0)
     expect(pose(camera).pitch / degrees).toBeCloseTo(54)
     orbit.dispose()
     invalidate.mockClear()
@@ -126,10 +135,10 @@ describe('rendered orbit', () => {
     preference.matches = true
     preference.dispatchEvent(new Event('change'))
     expect(pose(camera).pitch / degrees).toBeCloseTo(60)
-    expect(pose(camera).yaw / degrees).toBeCloseTo(-172)
+    expect(Math.abs(pose(camera).yaw / degrees)).toBeCloseTo(180)
     orbit.fit(380,420,{height:'low',flipped:false})
     expect(pose(camera).pitch / degrees).toBeCloseTo(cameraPitch('low') / degrees)
-    expect(pose(camera).yaw / degrees).toBeCloseTo(8)
+    expect(pose(camera).yaw / degrees).toBeCloseTo(0)
     orbit.dispose()
   })
 })
