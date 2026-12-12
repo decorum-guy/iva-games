@@ -1,4 +1,4 @@
-import { w, pick, sum, join, die, rank, shuffle, delta, best, setGame, type Table } from '../table'
+import { played, w, pick, sum, join, die, rank, shuffle, delta, best, setGame, type Table } from '../table'
 type Quay = {
   offer: number[]
   rooms: number[]
@@ -56,6 +56,18 @@ export function split(arrivals: number[], limit: number, start: number) {
   return out
 }
 export default setGame<Quay>({
+  goal: w(
+    'Самая богатая касса за 8 дней. Гость платит вам и соседу.',
+    'Top till after 8 days. Visitors pay both cafés.',
+  ),
+  special: {
+    description: w(
+      'Автобус · вдвое больше к соседу, вам +1 за пару с местами',
+      'Bus · double visitors next door, earn 1 per seated pair',
+    ),
+    offered: (s) => s.phase === 1,
+    bot: (s, i, n) => capacity(s.data, s.data.ways[i][n]) >= 9 || s.round >= 7,
+  },
   tagline: w('Закрытый пляж для всех.', 'A private beach for everyone.'),
   action: w('Открыть киоски', 'Open the stalls'),
   unit,
@@ -77,18 +89,6 @@ export default setGame<Quay>({
       'Served visitors pay another coin. Arriving groups take turns filling seats. The fee cannot exceed that group’s spend.',
     ),
   ],
-  example: {
-    ask: w(
-      'У вас 10, у Лёши 15, у Аси 7. Шесть ваших гостей заплатят вам и соседу. Лёша обещает 2, Ася 0. Кому их отдать, чтобы победить?',
-      'You have 10, Leo 15 and Ava 7. Six guests pay you and a neighbour. Leo offers 2, Ava offers 0. Where do they go to win?',
-    ),
-    answers: [pick(w('Лёша', 'Leo'), w('+2')), pick(w('Ася', 'Ava'), w('+0'))],
-    right: 1,
-    why: w(
-      'С Асей у вас 16 против 15. С Лёшей вы бы получили 18, но ему досталось бы 19.',
-      'With Ava you win 16 to 15. With Leo you get 18 and he gets 19.',
-    ),
-  },
   setup(s) {
     return {
       offer: [],
@@ -130,7 +130,7 @@ export default setGame<Quay>({
         : w('Куда отправить гостей?', 'Where will they go?'),
       help: first
         ? w(
-            'Соседи получат комиссию за каждую группу, которую направят к вам. Либо расширьте кафе.',
+            'Приманите группы соседей комиссией. Каждый занятый стул даёт выручку.',
             'Pay neighbours for each group they send your way. Or expand your café.',
           )
         : w(
@@ -187,8 +187,9 @@ export default setGame<Quay>({
     d.comm = d.incoming.slice()
     const rate = d.weather === 4 ? 2 : 1,
       paid = d.incoming.slice()
+    const visitors = d.demand.map((v, i) => (played(s, i) ? 2 * v : v))
     for (const j of owners(s)) {
-      const queues = d.route.map((x, i) => (x === j ? d.demand[i] : 0))
+      const queues = d.route.map((x, i) => (x === j ? visitors[i] : 0))
       const sold = split(queues, capacity(d, j), s.round % s.seats.length)
       d.incoming[j] = sum(sold)
       queues.forEach((v, i) => {
@@ -199,13 +200,45 @@ export default setGame<Quay>({
         }
       })
     }
-    d.profit = d.demand.map((v, i) => v + d.comm[i] + d.incoming[i] * rate - paid[i])
+    const tickets = d.served.map((v, i) => (played(s, i) ? Math.floor(v / 2) : 0))
+    const bonus = d.incoming.map((n, i) =>
+      s.traits?.[i] === 0 && n >= 7 ? 3 : s.traits?.[i] === 1 && d.served[i] === visitors[i] ? 2 : 0,
+    )
+    d.profit = d.demand.map((v, i) => v + bonus[i] + tickets[i] + d.comm[i] + d.incoming[i] * rate - paid[i])
     s.scores = s.scores.map((n, i) => n + d.profit[i])
     const net = d.profit.map((p, i) => p - (d.offer[i] ? 0 : 2))
     const j = best(net),
-      lost = sum(d.demand) - sum(d.served)
+      lost = sum(visitors) - sum(d.served)
     return {
       positive: !lost,
+      feedback: net.map((p, i) =>
+        w(
+          'Свои +' +
+            d.demand[i] +
+            ' · комиссия +' +
+            d.comm[i] +
+            (played(s, i) ? ' · автобус +' + tickets[i] : '') +
+            (bonus[i] ? ' · бонус +' + bonus[i] : '') +
+            ' · гости +' +
+            d.incoming[i] * rate +
+            ' · расходы −' +
+            (paid[i] + (d.offer[i] ? 0 : 2)) +
+            ' = ' +
+            delta(p),
+          'Base +' +
+            d.demand[i] +
+            ' · fee +' +
+            d.comm[i] +
+            (played(s, i) ? ' · bus +' + tickets[i] : '') +
+            (bonus[i] ? ' · perk +' + bonus[i] : '') +
+            ' · guests +' +
+            d.incoming[i] * rate +
+            ' · costs −' +
+            (paid[i] + (d.offer[i] ? 0 : 2)) +
+            ' = ' +
+            delta(p),
+        ),
+      ),
       headline: lost
         ? w('Аншлаг у моря', 'Standing room only')
         : w('Все столики накрыты', 'Tables for everyone'),
@@ -218,7 +251,7 @@ export default setGame<Quay>({
         const formula =
           d.demand[i] +
           ' + ' +
-          d.comm[i] +
+          (d.comm[i] + tickets[i] + bonus[i]) +
           ' + ' +
           d.incoming[i] * rate +
           ' − ' +

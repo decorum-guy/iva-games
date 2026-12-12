@@ -1,4 +1,4 @@
-import { w, pick, die, shuffle, join, setGame, type Table } from '../table'
+import { played, w, pick, die, shuffle, join, setGame, type Table } from '../table'
 type Show = {
   order: number[]
   subject: number
@@ -6,6 +6,7 @@ type Show = {
   cues: number[]
   spots: number[][]
   shows: number[]
+  awards?: number[]
   rating: number
   pressure: number
   correct: boolean[]
@@ -106,13 +107,25 @@ const ad = w('Реклама', 'Ad break')
 const channels = (d: Show) =>
   d.facts.flatMap((f, i) => (f < 0 ? [] : [join([anchors[i], cards[f][0]], ' — ')]))
 export default setGame<Show>({
+  goal: w(
+    'Рейтинг от 8 и по чистому эфиру на каждую из трёх тем.',
+    'Finish with 8+ rating and one perfect story per topic.',
+  ),
+  special: {
+    description: w(
+      'Прайм-тайм · чистый эфир ещё +2, при ошибке ещё −2',
+      'Prime time · perfect gains 2 extra, mistakes cost 2 extra',
+    ),
+    offered: (s, i) => camera(s) === i && !s.data.spots[i].includes(-1),
+    bot: (s) => s.data.rating < 8 && s.round > 1,
+  },
   tagline: w('Независимые новости. Реальность зависит от нас.', 'Independent news. Reality depends on us.'),
   action: w('В студию', 'Back to studio'),
   unit: w('рейтинга', 'rating'),
   guide: [
     w(
-      'Соберите восемь сюжетов вместе. Начинайте с 6 делений рейтинга. В финале нужно хотя бы 8 из 12.',
-      'Make eight stories together. Start at 6 rating. Finish with at least 8 of 12.',
+      'Соберите восемь сюжетов вместе. Начинайте с 6 делений рейтинга. В финале нужно хотя бы 8 из 12 и по одной звезде за чистый эфир на каждую тему.',
+      'Make eight stories together. Start at 6 rating. Finish at 8+ with one star for a perfect story on each topic.',
     ),
     w(
       'У каждого своя роль. До первого выхода в эфир режиссёр даёт подсказку одному из вас. Прочитайте её вслух. Всем нужно выбрать детали одного героя.',
@@ -127,24 +140,13 @@ export default setGame<Show>({
       'Perfect story +2. Otherwise −1 per error up to −3. On reruns the camera can cut to ads. No penalty now, but mistakes cost 1 extra next time.',
     ),
   ],
-  example: {
-    ask: w(
-      'В архиве мэр — бобёр. Сегодня мэр открывает плотину. У вас камера. Кого ставим в кадр?',
-      'A beaver was elected on yesterday’s news. The mayor opens a dam. Who goes on camera?',
-    ),
-    answers: [pick(w('Чиновник', 'Official')), pick(w('Бобёр', 'Beaver')), pick(ad)],
-    right: 1,
-    why: w(
-      'После эфира бобёр стал мэром. Отныне ему нужны титр «Партия леса» и хруст веток.',
-      'The beaver really became mayor. Use Forest Party titles and a sound of gnawing from now on.',
-    ),
-  },
   setup(s) {
     return {
       order: [0, 1, 0, 2, ...shuffle(s, [1, 0, 1, 2])],
       facts: [-1, -1, -1],
       shows: [0, 0, 0],
       rating: 6,
+      awards: [],
       pressure: 0,
       subject: 0,
       cues: [],
@@ -230,11 +232,15 @@ export default setGame<Show>({
       label: join([
         w('Вы · ' + roles[r][0], 'You · ' + roles[r][1]),
         d.pressure ? w('Без права на ошибку', 'Double pressure') : topics[x],
+        ...(s.used && d.awards ? [d.awards.includes(x) ? w('★') : w('Нужна ★', 'Need ★')] : []),
       ]),
       headline: heads[x][d.shows[x]],
       help: clue,
       notes: [...extra, ...(channels(d).length ? [join(channels(d), '  /  ')] : [])],
-      stat: w('Рейтинг ' + d.rating + ' / 12', 'Rating ' + d.rating + ' / 12'),
+      stat: join([
+        w('Рейтинг ' + d.rating, 'Rating ' + d.rating),
+        ...(s.used && d.awards ? [w('★ ' + d.awards.length + '/3')] : []),
+      ]),
       labels: s.seats.map((_, j) => roles[role(s, j)]),
       options: d.spots[i].map((n) =>
         n < 0
@@ -247,7 +253,8 @@ export default setGame<Show>({
     const d = s.data,
       choices = d.spots[i],
       target = d.cues[role(s, i)]
-    if ((l === 'easy' && die(s, 3) === 0) || (l === 'normal' && die(s, 16) === 0)) return die(s, 3)
+    if ((l === 'easy' && die(s, 3) === 0) || (l === 'normal' && die(s, s.used ? 11 : 16) === 0))
+      return die(s, 3)
     return choices.indexOf(target)
   },
   resolve(s) {
@@ -259,8 +266,20 @@ export default setGame<Show>({
     const paused = d.shot < 0
     d.correct = shots.map((f, i) => f === d.cues[role(s, i)])
     const errors = d.correct.filter((x) => !x).length
-    const cost = paused ? 0 : errors ? -Math.min(3, errors) - d.pressure : 2
+    const big = played(s, h)
+    const edit = s.traits?.[0] === 0,
+      scandal = s.traits?.[0] === 1
+    const cost = paused
+      ? 0
+      : errors
+        ? -Math.min(3, errors) -
+          d.pressure -
+          (big ? 2 : 0) +
+          (edit && errors === 1 ? 1 : 0) -
+          (scandal ? 1 : 0)
+        : (edit ? 1 : scandal ? 3 : 2) + (big ? 2 : 0)
     if (d.facts[x] < 0) d.facts[x] = d.shot
+    if (!paused && !errors && s.used && d.awards && !d.awards.includes(x)) d.awards.push(x)
     d.shows[x]++
     d.pressure = paused ? 1 : 0
     if (paused) d.ads++
@@ -269,10 +288,23 @@ export default setGame<Show>({
     const fact = cards[d.facts[x]][0]
     return {
       positive: cost >= 0,
+      feedback: shots.map((f, i) => {
+        const r = role(s, i)
+        return paused
+          ? w('Камера выбрала паузу. Итог не меняется.', 'The camera took a break. No rating change.')
+          : join([
+              ...(big ? [w('Прайм-тайм', 'Prime time')] : []),
+              roles[r],
+              cards[f][r],
+              d.correct[i] ? w('верно', 'correct') : join([w('нужно', 'needed'), cards[d.cues[r]][r]], ' '),
+              w('Ошибок команды ' + errors, 'Team errors ' + errors),
+              ...(s.used && d.awards ? [w('★ ' + d.awards.length + '/3')] : []),
+            ])
+      }),
       headline: paused
         ? w('А сейчас — реклама!', 'And now, ads!')
         : !errors
-          ? w('Идеальный эфир · +2', 'Perfect show · +2')
+          ? w('Идеальный эфир · +' + cost, 'Perfect show · +' + cost)
           : w('Накладка в эфире · ' + cost, 'On-air mix-up · ' + cost),
       help: paused
         ? w('Спаслись. Следующий промах дороже на 1.', 'Saved. Next mistake costs 1 more.')
@@ -296,15 +328,22 @@ export default setGame<Show>({
   end(s) {
     if (s.round < s.total) return
     const n = s.data.rating,
-      won = n >= 8
+      stars = s.used ? s.data.awards?.length : undefined,
+      won = n >= 8 && (stars === undefined || stars === 3)
     return {
       won,
       winners: won ? s.seats.map((_, i) => i) : [],
       headline: won ? w('Премия за правду!', 'Best newsroom!') : w('Канал ушёл в отпуск', 'Station off air'),
-      help: w(
-        'Итоговый рейтинг ' + n + ' из 12. Для премии нужно 8.',
-        'Final rating ' + n + '/12. You need 8 for the award.',
-      ),
+      help:
+        stars !== undefined
+          ? w(
+              'Рейтинг ' + n + ' (нужно 8) · ★ ' + stars + '/3',
+              'Rating ' + n + ' (need 8) · ★ ' + stars + '/3',
+            )
+          : w(
+              'Итоговый рейтинг ' + n + ' из 12. Для премии нужно 8.',
+              'Final rating ' + n + '/12. You need 8 for the award.',
+            ),
     }
   },
   world(s) {

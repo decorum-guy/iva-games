@@ -5,6 +5,7 @@ const themes: Record<Id, number[]> = {
   'carry-on': [52, 59, 64, 71, 68, 66, 59, 56, 49, 56, 64, 68, 71, 73, 71, 68],
   'first-line': [55, 62, 66, 69, 71, 74, 71, 67, 52, 59, 64, 67, 69, 71, 66, 62],
   'on-air': [48, 55, 60, 67, 65, 64, 67, 60, 50, 57, 62, 65, 69, 67, 64, 62],
+  nightline: [50, 57, 62, 64, 65, 69, 67, 62, 48, 55, 60, 64, 65, 64, 57, 55],
   'fine-print': [45, 52, 60, 59, 64, 60, 56, 52, 41, 48, 57, 60, 59, 56, 52, 50],
 }
 const freq = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
@@ -73,7 +74,11 @@ export function playCue(c: BaseAudioContext, out: AudioNode, id: Id, kind: Cue) 
       bell(c, out, root + 16, 0, 0.047, 0.13, 'sine', 0.66)
       return
     }
-    if (id === 'hungry-house') {
+    if (id === 'nightline') {
+      for (const dt of [0, 0.064, 0.28, 0.342]) hit(c, out, 0.108, 1200, dt, 0.054, 0.1, 0.4)
+      bell(c, out, 71, 0.34, 0.038, 0.63, 'sine', 1.06)
+      bell(c, out, 64, 0.35, 0.027, 0.61, 'sine', 1.06)
+    } else if (id === 'hungry-house') {
       hit(c, out, 0.35, 2100, 0, 0.105, 0.034, 0.42)
       bell(c, out, 81, 0.08, 0.048, 0.8)
       bell(c, out, 88, 0.081, 0.013, 0.51)
@@ -103,6 +108,7 @@ export function playCue(c: BaseAudioContext, out: AudioNode, id: Id, kind: Cue) 
       : {
           'first-line': [12, 16, 19, 21],
           'on-air': [12, 12, 19, 24],
+          nightline: [7, 14, 19, 21, 24],
           'fine-print': [12, 11, 7, 0],
           'hungry-house': [7, 15, 19, 24],
           'carry-on': [12, 19, 24],
@@ -116,6 +122,10 @@ export function playCue(c: BaseAudioContext, out: AudioNode, id: Id, kind: Cue) 
   if (id === 'hungry-house') {
     hit(c, out, 0.58, 310, 0.08, 0.16)
     bell(c, out, 47, 0.09, 0.11, 0.44, 'triangle', 0.38)
+  }
+  if (id === 'nightline') {
+    hit(c, out, 1.3, 2100, 0.04, 0.063, 0.17, 0.34)
+    for (const n of [55, 62, 66]) bell(c, out, n, 0.3, 0.035, 0.86, 'triangle', 0.97)
   }
   if (id === 'first-line') {
     hit(c, out, 1.32, 1900, 0.04, 0.09, 0.23, 0.33)

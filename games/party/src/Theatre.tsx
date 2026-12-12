@@ -151,7 +151,11 @@ export function Theatre(props: Key) {
     <>
       <canvas aria-hidden="true" ref={el} style={{ opacity: fallback ? 0 : 1 }} />
       {(loading || fallback) && (
-        <img src={'/party/' + id + '-1.webp'} style={{ position: 'absolute', inset: 0 }} alt="" />
+        <img
+          src={'/party/' + id + '-1.webp' + (id === 'on-air' ? '?studio=2' : '')}
+          style={{ position: 'absolute', inset: 0 }}
+          alt=""
+        />
       )}
     </>
   )
