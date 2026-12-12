@@ -341,6 +341,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
         className={'pf pf-' + id}
         data-mode={state ? 'playing' : 'home'}
         data-step={step}
+        data-training-round={trial?.round}
         data-practice={trial ? 'yes' : undefined}
         onPointerDown={startAudio}
       >
@@ -683,7 +684,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
                 {last ? t('Финал', 'Final') : state.label[l]}
                 <span />
               </div>
-              {!last && <div className="pf-goal">{goal}</div>}
+              {!last && !state.draft && <div className="pf-goal">{goal}</div>}
               <h2>{headline?.[l]}</h2>
               <p className="pf-hint">{last ? last.help[l] + ' · ' + state.headline[l] : state.help[l]}</p>
               {state.trait && !result && <div className="pf-badge">{state.trait[l]}</div>}

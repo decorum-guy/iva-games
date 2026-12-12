@@ -219,6 +219,10 @@ function train(parent: T.Object3D, color: string) {
   box(t, warm, -0.613, 0.404, 0, 0.09, 0.158, 0.185)
   for (const x of [-0.46, 0, 0.46]) rod(t, '#c34c2d', [x, 0.136, -0.265], [x, 0.136, 0.265], 0.14, 0.14, 9)
   bake(t)
+  // Only islands and bridges belong in the static shadow map.
+  t.traverse((part) => {
+    part.castShadow = false
+  })
   return t
 }
 export function cartography(node: HTMLCanvasElement, season: number) {
@@ -362,17 +366,27 @@ export function cartography(node: HTMLCanvasElement, season: number) {
     clock.value = still.matches ? 0 : time / 1000
     trains.forEach((train, j) => {
       const r = state!.runs[j]
-      train.visible = !!r?.length
+      train.visible = r?.length > 1
       if (!train.visible) return
-      const f = Math.min(1, Math.max(0, (t - 0.15 * j) / (0.95 + 0.62 * r.length))),
-        travel = 0.25 + (r.length - 1.5) * (f * f * (3 - 2 * f))
-      const k = Math.floor(travel),
+      const legs = r.length - 1,
+        f = T.MathUtils.clamp((t - 0.15 * j) / (0.95 + 0.62 * r.length), 0, 1),
+        travel = legs * T.MathUtils.smoothstep(f, 0, 1),
+        k = Math.min(legs - 1, Math.floor(travel)),
+        u = travel - k,
         a = loc(r[k]),
         b = loc(r[k + 1])
-      train.position.copy(a).lerp(b, travel - k)
+      // A token leaves at the platform edge, then reappears facing the next
+      // bridge. Keep the nose and tail clear of the town even on short links.
+      const size = Math.min(
+        k ? T.MathUtils.smoothstep(u, 0, 0.21) : 1,
+        k < legs - 1 ? T.MathUtils.smoothstep(1 - u, 0, 0.21) : 1,
+      )
+      const inset = (1.32 + 0.67 * size) / a.distanceTo(b)
+      train.scale.setScalar(size)
+      train.position.copy(a).lerp(b, inset + (1 - 2 * inset) * u)
       train.position.y = 0.18
       train.rotation.y = Math.atan2(b.z - a.z, a.x - b.x)
-      train.translateZ((j - 1.5) * 0.084)
+      train.translateZ((j - 1.5) * 0.068)
     })
     gl.render(s, camera)
     node.dataset.ready = 'true'

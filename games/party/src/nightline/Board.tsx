@@ -244,31 +244,33 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
                 'Collect two different crates to fill an order.',
               )
             : t('← → варианты · Enter подтвердить', '← → options · Enter to confirm')
-  const help = result
-    ? (v.end?.help[l] ?? v.help[l])
-    : d.stage === 3
-      ? license +
-        t(
-          ' · за доставку любой компанией +2 вам до конца сезона. Старшая ставка выигрывает.',
-          ' · earn 2 per delivery by anyone this season. Highest bid wins.',
-        )
-      : d.stage === 4
-        ? t(
-            'Встречный обмен по +2 обоим. Без пары банк обменяет за 3.',
-            'Matching trades earn 2 each. Otherwise the bank charges 3.',
+  const help = v.end
+    ? t('Касса ', 'Cash ') + c.cash + t(' + активы ', ' + assets ') + (v.scores[i] - c.cash)
+    : result
+      ? v.help[l]
+      : d.stage === 3
+        ? license +
+          t(
+            ' · за доставку любой компанией +2 вам до конца сезона. Старшая ставка выигрывает.',
+            ' · earn 2 per delivery by anyone this season. Highest bid wins.',
           )
-        : d.notice[i] && build
-          ? d.notice[i][l]
-          : !build
-            ? d.work[i][l]
-            : charter
-              ? t('Навсегда. Бесплатно.', 'Free. Permanent.')
-              : v.round === 1
-                ? t(
-                    'Стрелками выберите путь от флага. Потом отправьте поезд.',
-                    'Choose a track with ← →. Then send a train.',
-                  )
-                : tip
+        : d.stage === 4
+          ? t(
+              'Встречный обмен по +2 обоим. Без пары банк обменяет за 3.',
+              'Matching trades earn 2 each. Otherwise the bank charges 3.',
+            )
+          : d.notice[i] && build
+            ? d.notice[i][l]
+            : !build
+              ? d.work[i][l]
+              : charter
+                ? t('Навсегда. Бесплатно.', 'Free. Permanent.')
+                : v.round === 1
+                  ? t(
+                      'Стрелками выберите путь от флага. Потом отправьте поезд.',
+                      'Choose a track with ← →. Then send a train.',
+                    )
+                  : tip
   return (
     <main className="pf-play nl-shell" data-stage={d.stage}>
       <section className="nl-chart">

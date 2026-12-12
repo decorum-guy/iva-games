@@ -1339,3 +1339,94 @@
     top: 128px;
   }
 }
+
+@media (max-width: 700px) and (min-height: 491px) and (max-height: 700px) {
+  .pf[data-practice]:not(.pf-nightline) .pf-training {
+    display: flex;
+    align-items: center;
+    margin: 3px 0;
+    padding: 4px 6px;
+    gap: 7px;
+    line-height: 1.16;
+    font-size: 12px;
+  }
+  .pf[data-practice]:not(.pf-nightline) .pf-training b {
+    display: none;
+  }
+  .pf[data-practice] .pf-training button {
+    min-height: 32px;
+    white-space: normal;
+    line-height: 1.14;
+    font-size: 12px;
+    flex-shrink: 0;
+    max-width: 76px;
+    padding: 0;
+  }
+  .pf[data-practice]:not([data-training-round='1']) .pf-goal {
+    display: none;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-choice {
+    gap: 7px;
+    padding: 6px 11px;
+    line-height: 1.15;
+    min-height: 44px;
+  }
+  .pf:not(.pf-nightline) .pf-buttons {
+    gap: 5px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-power {
+    font-size: 12px;
+    min-height: 35px;
+    line-height: 1.16;
+    padding: 4px 6px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-badge {
+    font-size: 12px;
+    line-height: 1.15;
+    padding: 3px 5px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-facts {
+    margin-top: 3px;
+    gap: 3px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-facts p {
+    padding: 2px 6px;
+  }
+  .pf:not(.pf-nightline) .pf-play h2 {
+    margin-block: 3px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-review {
+    padding: 4px 4px 0;
+  }
+  .pf .pf-play .pf-choice small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) and (min-height: 491px) {
+  .pf:not(.pf-nightline) .pf-play .pf-kicker {
+    font-size: 10px;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-kicker span {
+    width: 7px;
+  }
+  .pf:not(.pf-nightline) .pf-play h2 {
+    font-size: calc(27px * var(--scale));
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-hint,
+  .pf .pf-facts p,
+  .pf .pf-goal {
+    font-size: 12px;
+    line-height: 1.16;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-choice {
+    font-size: 14px;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-choice svg {
+    display: none;
+  }
+  .pf:not(.pf-nightline) .pf-play .pf-choice small {
+    font-size: 12px;
+  }
+}
