@@ -80,6 +80,28 @@ def photograph(file,scale,pitch,height,transparent=False,center_x=0):
     scene.render.film_transparent=transparent;floor.hide_render=transparent
     scene.render.filepath=str(out/file);bpy.ops.render.render(write_still=True)
 
+def charged_portrait(obj, filename, scale, pitch, height, center_x):
+    materials = {m for part in parts(obj) for m in part.data.materials}
+    original = []
+    for material in materials:
+        if material.name.split('.')[0] != 'power':
+            continue
+        bsdf = next(node for node in material.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
+        color, strength = bsdf.inputs['Emission Color'], bsdf.inputs['Emission Strength']
+        rgba = tuple(color.default_value)
+        original.append((color,strength,rgba,strength.default_value))
+        peak = max(rgba[:3])
+        assert peak > 0, 'Unlit charge conductor in ' + obj.name
+        # Match the amber of the lit GLB under the playing camera. AgX in the
+        # studio and the WebGL tone mapper compress this bright copper differently.
+        color.default_value = (rgba[0]/peak,1.76*rgba[1]/peak,.36*rgba[2]/peak,1)
+        strength.default_value = 2.2
+    assert original, 'Missing charge conductor on ' + obj.name
+    photograph(filename,scale,pitch,height,True,center_x)
+    for color,strength,rgba,value in original:
+        color.default_value=rgba
+        strength.default_value=value
+
 if args.catalogue:
     for obj in pieces.values(): visible(obj,False)
     # A two-tier plinth keeps all six silhouettes large inside the 4:3 mobile
@@ -102,17 +124,18 @@ elif args.portraits:
         visible(obj,True);obj.rotation_euler.z=0
         # A common photographic elevation plus an individual crop keeps small
         # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
+        pitch = 21
         a = math.radians(pitch)
         vertices = bounds(obj)
         horizontal = [v.x for v in vertices]
         vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
+        coverage = {'pawn': .65, 'rook': .89, 'knight': .90, 'bishop': .87, 'queen': .95, 'king': .96}
         role = name.split('_')[1]
         scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage[role]
         photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
+        charged_portrait(obj,name.replace('_','-')+'-active.webp',scale,pitch,height,center_x)
         visible(obj,False)
 else:
     for name,obj in pieces.items():visible(obj,False)
@@ -124,7 +147,7 @@ else:
         visible(obj,True);selected.append(obj)
     scene.render.resolution_x=996 if args.quick else 1680
     scene.render.resolution_y=scene.render.resolution_x//3
-    for label,yaw,pitch,height in (('front',0,4,.644),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
+    for label,yaw,pitch,height in (('front',0,4,.644),('second-angle',-6,11,.644),('reverse',180,6,.60),('side',-90,8,.60),('board',14,48,.46)):
         for obj in selected:obj.rotation_euler.z=math.radians(yaw)
         photograph(label+'.webp',1320*.00355,pitch,height)
         if args.quick:break

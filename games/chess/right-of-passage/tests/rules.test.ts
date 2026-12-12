@@ -171,13 +171,18 @@ describe('Diplomat', () => {
     expect(apply(offer, { kind: 'accept-draw' }, 'black').end).toEqual({ winner: null, reason: 'agreement' })
   })
 
-  it('runs all four scenarios through the same move rules as normal games', () => {
+  it('runs every taught move and reply through the normal game rules', () => {
     for (const [index, exercise] of exercises.entries()) {
       const initial = lessonState({ index, phase: 'move' })
-      expect(moves(initial)).toContainEqual(exercise.player)
-      if (exercise.reply) expect(moves(lessonState({ index, phase: 'reply' }))).toContainEqual(exercise.reply)
-      expect(valid(lessonState({ index, phase: 'done' }))).toBe(true)
+      for (const [answer, move] of exercise.answers.entries()) {
+        expect(moves(initial)).toContainEqual(move)
+        if (exercise.reply) expect(moves(lessonState({ index, phase: 'reply', answer }))).toContainEqual(exercise.reply)
+        expect(valid(lessonState({ index, phase: 'done', answer }))).toBe(true)
+      }
     }
+    const defence = lessonState({ index: 1, phase: 'done', answer: 1 })
+    expect(defence.position.board[square('b3')]).toBe(Rook)
+    expect(gateControlled(defence.position, square('b1'), 'white')).toBe(true)
     const finish = lessonState({ index: 3, phase: 'done' })
     expect(finish.end).toEqual({ winner: 'white', reason: 'gate' })
   })

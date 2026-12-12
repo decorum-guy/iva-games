@@ -9,7 +9,7 @@ export interface VariantAdapter {
   profiles?: {
     ids: readonly string[];
     default: string;
-    create(profile: string, seed: number): unknown;
+    create(profile: string, seed: number, previous?: unknown): unknown;
     current(state: unknown): string;
   };
   valid(state: unknown): boolean;

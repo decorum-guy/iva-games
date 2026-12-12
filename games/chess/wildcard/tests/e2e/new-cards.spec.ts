@@ -21,6 +21,37 @@ async function open(page: import("@playwright/test").Page, state: GameState) {
 const cell = (page: import("@playwright/test").Page, square: string) => page.locator(`.board-wrap>.wc-board-2d [data-square="${square}"]`);
 const saved = (page: import("@playwright/test").Page) => page.evaluate(() => JSON.parse(localStorage.getItem("iva.wildcard.save.v1")!).state as GameState);
 
+test("frost and debt keep distinct marks on the same pawn and expire on their own turns", async ({page}) => {
+  const start = createInitialState(17);
+  putInHand(start, "white", "debt");
+  putInHand(start, "black", "cryo");
+  await open(page, start);
+  const pawn = cell(page, "e2");
+  const reveal = page.getByRole("button", { name: "Показать мою руку", exact: true });
+  await page.locator(".hand").getByRole("button", { name: /Долг крови/ }).first().click();
+  await pawn.click();
+  await page.getByRole("button", { name: "Подтвердить", exact: true }).click();
+  await reveal.click();
+  await page.locator(".hand").getByRole("button", { name: /Криостаз/ }).first().click();
+  await pawn.click();
+  await reveal.click();
+  await expect(pawn).toHaveAccessibleName(/заморожена, долг крови/);
+  await expect(pawn.locator("img")).toHaveAttribute("src", /w-pawn-frost-debt\.webp/);
+  await expect.poll(() => pawn.locator("img").evaluate(im => (im as HTMLImageElement).naturalWidth)).toBe(640);
+  const ice = await pawn.locator(".wc-frost-mark").boundingBox();
+  const debt = await pawn.locator(".wc-debt-mark").boundingBox();
+  expect(ice!.x + ice!.width).toBeLessThanOrEqual(debt!.x);
+  for (const [from, to] of [["d2", "d4"], ["d7", "d5"], ["g1", "f3"]]) {
+    await cell(page, from).click();
+    await cell(page, to).click();
+    await reveal.click();
+    const thawed = from === "g1";
+    await expect(pawn.locator(".wc-debt-mark")).toHaveCount(0);
+    await expect(pawn.locator(".wc-frost-mark")).toHaveCount(thawed ? 0 : 1);
+    await expect(pawn.locator("img")).toHaveAttribute("src", thawed ? /w-pawn\.webp/ : /w-pawn-frost\.webp/);
+  }
+});
+
 for (const [type, title, path, action] of [
   ["cryo", "Криостаз", ["d3"], { targetId: "bn" }],
   ["reverse", "Задний ход", ["c4", "d3"], { targetId: "wp", move: { pieceId: "wp", to: "d3" } }],

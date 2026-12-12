@@ -12,6 +12,7 @@ import { activationPulseAt, effectStrengthAt, motionTrails, piecePoseAt, progres
 import type { BoardTargetKind } from './boardMarkers'
 
 const ORANGE = new Color('#f56b30'), BLACK = new Color('#000000')
+const HOT_COPPER = new Color(1, .16, .052)
 const FRAME_WIDTH = 9.12
 const xy = (square: string): [number,number,number] => { const point=squarePoint(square); return [point.x,.05,point.z] }
 function TileMarker({ kind }: { kind: BoardTargetKind | 'selected' | 'focus' }) {
@@ -44,14 +45,14 @@ function FigureBody({piece,modelType,selected,active,checked=false,defeated=fals
   const {body,surfaces}=useMemo(()=>{
     const master=loaded.scene.getObjectByName((piece.side==='white'?'w_':'b_')+modelType)!
     const clone=master.clone(true)
-    const surfaces:{mesh:Mesh;material:MeshStandardMaterial;baseScale:Vector3}[]=[]
+    const surfaces:{mesh:Mesh;material:MeshStandardMaterial;baseScale:Vector3;idleEmission:Color}[]=[]
     clone.traverse(node=>{
       if(!(node instanceof Mesh)) return
       node.castShadow=true;node.receiveShadow=true
       const original=node.material as MeshStandardMaterial
       const material=original.clone()
       node.material=material
-      surfaces.push({mesh:node,material,baseScale:node.scale.clone()})
+      surfaces.push({mesh:node,material,baseScale:node.scale.clone(),idleEmission:original.emissive})
     })
     return {body:clone,surfaces}
   },[loaded.scene,piece.side,modelType])
@@ -69,13 +70,16 @@ function FigureBody({piece,modelType,selected,active,checked=false,defeated=fals
     const powered=active||previouslyActive
     const showCheck=checked&&(!timing||elapsed>=timing.result)
     const showDefeat=defeated&&(!timing||elapsed>=timing.result)
-    for(const {mesh,material:m,baseScale} of surfaces){
+    for(const {mesh,material:m,baseScale,idleEmission} of surfaces){
       m.opacity=pose?.opacity??1
       const fading=m.opacity<1
       if(m.transparent!==fading){m.transparent=fading;m.needsUpdate=true}
       m.depthWrite=m.opacity>.98
       if(m.name==='power') {
-        m.emissiveIntensity=(showDefeat?.03:powered?1.15:showCheck?.8:selected?.5:.10)+pulse*2
+        const resting = showDefeat ? .03 : showCheck ? .8 : selected ? .5 : .10
+        const heat = (powered && !showDefeat ? 2.2 : 0) + pulse * 1.35
+        m.emissive.setRGB(idleEmission.r*resting + HOT_COPPER.r*heat,
+          idleEmission.g*resting + HOT_COPPER.g*heat, idleEmission.b*resting + HOT_COPPER.b*heat)
         if(mesh.name.endsWith('power_collar'))mesh.scale.copy(baseScale).multiplyScalar(reduced?1:1+pulse*.35)
       }
       if(m.name.startsWith('ceramic_')){

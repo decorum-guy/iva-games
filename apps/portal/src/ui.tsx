@@ -262,13 +262,10 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === "knock-first") return <div className="game-art knock-first-art" aria-hidden="true"><img src="/knock-first/cover.webp" alt="" loading="lazy" /><span>№ 017</span><i>⌁</i></div>;
   if (kind === 'forpost') return <div className="game-art forpost-art" aria-hidden="true" style={{ background: '#101c24' }}><img src={`${launchUrls({ development: import.meta.env.DEV, overrides: import.meta.env }).forpost}assets/forpost/cover.svg`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div>;
   if (kind === 'tyaga') return <div className="game-art tyaga-art" aria-hidden="true"><img src="/play/tyaga/assets/tyaga/covers/valley.svg" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/></div>;
-  if (kind === 'right-of-passage') return <div className="game-art passage-art" aria-hidden="true">
-    <i className="passage-track" /><i className="passage-track" /><i className="passage-checkpoint" />
-  </div>;
   if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
     <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
   </div>;
-  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike'].includes(kind)) return <ChessVariantArt kind={kind} />;
+  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage'].includes(kind)) return <ChessVariantArt kind={kind} />;
 
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "a-bell-for-two") return <div className="game-art" aria-hidden="true" style={{ background: "#14232a", padding: 0 }}>

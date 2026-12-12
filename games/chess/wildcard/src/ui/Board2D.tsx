@@ -54,7 +54,7 @@ export function Board2D({
             key={square}
             role="gridcell"
             data-square={square}
-            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${checked ? tr(lang, ", шах", ", in check") : ""}${cardEffect ? tr(lang, ", действие карты", ", card effect") : ""}${ice ? tr(lang, " заморожена", " frozen") : ""}${target ? (targetMode === "card" ? tr(lang, ", цель карты", ", card target") : p ? tr(lang, ", доступное взятие", ", available capture") : tr(lang, ", доступный ход", ", available move")) : ""}`}
+            aria-label={`${square}${p ? " " + sideName(lang, p.side) + " " + PIECES[lang][p.type] : ""}${checked ? tr(lang, ", шах", ", in check") : ""}${cardEffect ? tr(lang, ", действие карты", ", card effect") : ""}${ice ? tr(lang, ", заморожена", ", frozen") : ""}${blood ? tr(lang, ", долг крови", ", blood debt") : ""}${target ? (targetMode === "card" ? tr(lang, ", цель карты", ", card target") : p ? tr(lang, ", доступное взятие", ", available capture") : tr(lang, ", доступный ход", ", available move")) : ""}`}
             aria-selected={chosen}
             disabled={disabled}
             className={`${(x + y) % 2 ? "light" : "dark"}${chosen ? " chosen" : ""}${target ? " target" : ""}${targetMode === "card" ? " card-target" : ""}${p ? " occupied" : ""}${lastSquares.includes(square) ? " last" : ""}${checked ? " in-check" : ""}${cardEffect ? " card-effect" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
@@ -77,10 +77,12 @@ export function Board2D({
             }}
           >
             {checked && <b className="check-mark" aria-hidden="true">!</b>}
-            {p && <PieceIcon type={p.type} side={p.side} />}
+            {p && <PieceIcon type={p.type} side={p.side} ice={ice} blood={blood} />}
             <span className="coordinate">{square}</span>
-            {ice && <b className="effect-glyph">❄</b>}
-            {blood && <b className="effect-glyph">♠</b>}
+            {(ice || blood) && <span className="wc-piece-effects" aria-hidden="true">
+              {ice && <b className="wc-frost-mark">❄</b>}
+              {blood && <b className="wc-debt-mark">♠</b>}
+            </span>}
             {effects.length > 0 && (
               <span
                 className="quarantine-mark"
