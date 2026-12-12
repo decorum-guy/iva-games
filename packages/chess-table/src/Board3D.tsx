@@ -215,7 +215,22 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     for(const side of [-1,1]) layerMaterials.set(side,mat(new T.MeshStandardMaterial({
       color:side>0?'#b6dadc':'#385875', emissive:side>0?'#5c8b96':'#274b60', emissiveIntensity:.24, metalness:.26, roughness:.39,
     })))
-    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
+    const memoryTint = new T.Color('#8aafb8')
+    const memoryFinishes = new Map<T.Material, T.Material>()
+    function memoryFinish(original: T.Material) {
+      let finish = memoryFinishes.get(original)
+      if (!finish) {
+        const color = original instanceof T.MeshStandardMaterial
+          ? original.color.clone().lerp(memoryTint, .60)
+          : memoryTint
+        finish = mat(new T.MeshStandardMaterial({
+          color, roughness: .72, metalness: .04, transparent: true, opacity: .58,
+          emissive: '#17252c', emissiveIntensity: .28,
+        }))
+        memoryFinishes.set(original, finish)
+      }
+      return finish
+    }
     const splitFinishes = new Map<T.Material, T.Material>()
     function splitFinish(original: T.Material) {
       let finish = splitFinishes.get(original)
@@ -280,7 +295,9 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         node = models.get(piece)!.clone(true)
         if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
           if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
-          else if (ghost) child.material = ghostMat
+          else if (ghost) child.material = Array.isArray(child.material)
+            ? child.material.map(memoryFinish)
+            : memoryFinish(child.material)
           else child.material = Array.isArray(child.material)
             ? child.material.map(splitFinish)
             : splitFinish(child.material)

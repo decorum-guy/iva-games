@@ -19,6 +19,9 @@ ORIGINAL = "a78c36802cc2f62725512b2c44f0b0915ee80789"
 ORIGINAL_HASH = "fb88c6d290250466e1d938b30421c602d398cbcf79954c615de4eb7c1075039e"
 TAU = math.tau
 V = Vector
+sys.path.insert(0,str(REPO / 'packages/chess-table/art'))
+sys.path.insert(0,str(ART))
+from lanterns import install
 
 
 def material(name, ink, rough, metallic, coat=0, glow=0):
@@ -54,6 +57,20 @@ def finishes(side):
         "lip": material(side + " polished bevel", "d9b677", 0.23, 0.62),
         "bronze": material(side + " oxidised brass", "6e5231", 0.42, 0.6),
         "black": material(side + " blackened optical well", "17292b", 0.36, 0.34),
+        "well": material(side + " light-absorbing well", "514237" if ivory else "172527", 0.83, 0.04, 0.05),
+        "niche": material(side + " sheltered stone", "71614c" if ivory else "2c3735", 0.77, 0.06, 0.06),
+        "riser": material(side + " shaded stair riser", "534333" if ivory else "243330", 0.78, 0.06, 0.04),
+        "glazeEdge": material(
+            side + " honey glass lip", "ad7b3b" if ivory else "a28550", 0.48, 0.055, 0.12
+        ),
+        "wick": material(side + " amber slit in the chimney", "a96725", 0.38, 0.05, 0.22, 0.20),
+        "step": material(
+            side + " sheltered stone stair", "938063" if ivory else "536259", 0.46, 0.11, 0.08
+        ),
+        "amber": material(side + " warm oil flame", "efbd66", 0.27, 0.09, 0.38, 0.28),
+        "alabaster": material(
+            side + " storm lantern shade", "ddc69b" if ivory else "bcac85", 0.34, 0.08, 0.28, 0.035
+        ),
         "glass": material(side + " coated ocular", "426c78", 0.14, 0.39, 0.87),
         "pearl": material(side + " milk glass", "e5d8bb" if ivory else "abcbc4", 0.22, 0.16, 0.64, 0.09),
     }
@@ -357,6 +374,69 @@ def mantle(obj, m):
         i, j = divmod(loop.vertex_index % layer, N + 1)
         uv.data[loop.index].uv = (j / N, i / (len(stations) - 1))
     recalc(hood)
+    # Bore a receiving window in the reverse fold. Its brass lining connects
+    # to the same optical housing; the front and the outside silhouette remain intact.
+    from atelier import skin
+
+    rear_axis = V((-0.14, 1, 0.28)).normalized()
+    horizon = rear_axis.cross(V((0, 0, 1))).normalized()
+    upright = horizon.cross(rear_axis).normalized()
+    # A canted oval follows the diagonal of the fold in the two elevations.
+    centre = V((0.012, 0.133, 0.695))
+    ring = []
+    for i in range(72):
+        t = TAU * i / 72
+        xx = 0.091 * math.cos(t)
+        zz = 0.134 * math.sin(t)
+        ring.append(horizon * (xx + 0.14 * zz) + upright * zz)
+    cutter = skin(
+        "Tool for the rear lens opening",
+        [[centre + rad + rear_axis * d for rad in ring] for d in (-0.105, 0.18)],
+        m["black"],
+    )
+    recalc(cutter)
+    bpy.context.view_layer.objects.active = hood
+    cut = hood.modifiers.new("Bore the return of the opal socket", "BOOLEAN")
+    cut.operation = "DIFFERENCE"
+    cut.solver = "EXACT"
+    cut.object = cutter
+    bpy.ops.object.modifier_apply(modifier=cut.name)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+    recalc(hood)
+    lathe(
+        obj,
+        "rear optical bezel in the folded hood",
+        centre,
+        rear_axis,
+        [
+            (-0.081, 0.084, 0),
+            (-0.035, 0.089, 0),
+            (0.002, 0.089, 1),
+            (0.012, 0.086, 1),
+            (0.012, 0.074, 1),
+            (0.003, 0.071, 0),
+            (-0.021, 0.067, 0),
+        ],
+        [m["bronze"], m["brass"]],
+        (1, 1.44),
+    )
+    lathe(
+        obj,
+        "convex rear face of the sleeve optic",
+        centre,
+        rear_axis,
+        [
+            (-0.026, 0.061, 0),
+            (-0.006, 0.070, 0),
+            (0.009, 0.065, 1),
+            (0.029, 0.053, 1),
+            (0.040, 0.036, 1),
+            (0.046, 0.016, 1),
+            (0.048, 0, 1),
+        ],
+        [m["black"], m["pearl"]],
+        (1, 1.44),
+    )
 
 
 def bishop(obj, m):
@@ -510,13 +590,12 @@ def iris_leaf(obj, m, i, rear=False):
                 if back:
                     depth += 0.012 + 0.035 * (1 - u * u) * math.sin(math.pi * t)
                 if rear:
-                    # Each shell continues around the rim into a converging
-                    # spiral on the back. This closes the silhouette seen from
-                    # the opposing seat without a smooth unworked end cap.
-                    radius = (1 - t) * 0.024 + t * crown
+                    # A second aperture exposes the far surface of the same
+                    # opal from the opposite seat. The leaves curl around it.
+                    radius = (1 - t) * (0.088 + 0.005 * u) + t * crown
                     theta = math.radians(90 + i * 60 + 38 * u - 38 * (1 - t))
                     x, z = radius * math.cos(theta), radius * math.sin(theta)
-                    depth = -0.005 + 0.0296 * u * t + 0.16 * math.cos(t * math.pi / 2) ** 0.80
+                    depth = -0.005 + 0.0296 * u * t + 0.118 * math.cos(t * math.pi / 2) ** 0.80
                     depth += 0.027 * u * math.sin(math.pi * t)
                     if back:
                         depth -= 0.009 + 0.018 * (1 - u * u) * math.sin(math.pi * t)
@@ -566,102 +645,70 @@ def queen(obj, m):
         t = max(0, (vertex.co.z - 0.408) / 0.132)
         vertex.co.x *= 1 - 0.25 * t
         vertex.co.y *= 1 - 0.52 * t
-    lathe(
-        obj,
-        "rear iris pin",
-        (0, 0.14, 0.763),
-        (0, 1, 0),
-        [
-            (0, 0.037, 0),
-            (0.016, 0.038, 0),
-            (0.020, 0.032, 1),
-            (0.020, 0.018, 1),
-            (0.024, 0.014, 0),
-            (0.025, 0, 1),
-        ],
-        [m["brass"], m["lip"]],
-    )
-    globe(obj, "opal ball in iris", (0.002, -0.106, 0.763), (0.110, 0.102, 0.113), m["pearl"])
+    lathe(obj, "brass return around the rear optical aperture", (0,0.103,0.763), (0,1,0),
+          [(0,.089,0),(.007,.094,0),(.012,.092,1),(.012,.079,1),(.003,.077,0)],
+          [m["brass"],m["lip"]])
+    globe(obj, "single opal seen from both sides of the iris", (.002,-.010,.763), (.111,.169,.114), m["pearl"])
     for i in range(6):
         iris_leaf(obj, m, i)
         iris_leaf(obj, m, i, rear=True)
 
 
-def compass(obj, m):
-    fitting = bpy.data.objects[obj.name + "_fitting"]
-    z = max(v.co.z for v in fitting.data.vertices) - 0.081 * 1.42
-    for i in range(8):
-        a = TAU * i / 8
-        dx, dz = math.cos(a), math.sin(a)
-        length = 0.148 if i % 2 == 0 else 0.085
-        width = 0.028 if i % 2 == 0 else 0.015
-        verts = [
-            (-dz * width, 0.002, z + dx * width),
-            (0, -0.027, z),
-            (dz * width, 0.002, z - dx * width),
-            (0, 0.026, z),
-            (length * dx, 0, z + length * dz),
-        ]
-        surface(
-            obj,
-            "faceted compass needle",
-            verts,
-            [(j, (j + 1) % 4, 4) for j in range(4)],
-            [m["lip"], m["brass"], m["bronze"]],
-            [0, 1, 2, 1],
-            False,
-        )
-    # The corrected side elevation also shows two brass points. A second
-    # meridian shares the hub; the crown remains a compass from either file.
-    for sign in (-1, 1):
-        reach, span = 0.109, 0.020
-        pts = [
-            (-span, 0, z),
-            (0, 0.014 * sign, z + 0.022),
-            (span, 0, z),
-            (0, 0.014 * sign, z - 0.022),
-            (0, sign * reach, z),
-        ]
-        surface(
-            obj,
-            "east-west compass point",
-            pts,
-            [(j, (j + 1) % 4, 4) for j in range(4)],
-            [m["lip"], m["brass"], m["bronze"]],
-            [0, 1, 2, 1],
-            False,
-        )
-    rings = []
-    for j in range(64):
-        ang = TAU * j / 64
-        for k in range(10):
-            turn = TAU * k / 10
-            rad = 0.062 + 0.0045 * math.cos(turn)
-            rings.append((0.0045 * math.sin(turn), rad * math.cos(ang), z + rad * math.sin(ang)))
-    quads = [
-        (j * 10 + k, ((j + 1) % 64) * 10 + k, ((j + 1) % 64) * 10 + (k + 1) % 10, j * 10 + (k + 1) % 10)
-        for j in range(64)
-        for k in range(10)
-    ]
-    surface(obj, "cross meridian", rings, quads, [m["brass"]])
-
-
 def export(output):
+    """Export one divided-by-material mesh per role, preserving the editable assembly."""
     bpy.context.view_layer.update()
-    output.parent.mkdir(exist_ok=True, parents=True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(output.resolve()),
-        export_format="GLB",
-        export_animations=False,
-        export_yup=True,
-        export_extras=False,
-        export_lights=False,
-        export_cameras=False,
-    )
-    sys.path.insert(0, str(REPO / "packages/chess-table/art"))
-    from atelier import share_army_geometry
+    roots = {s + "_" + k: bpy.data.objects[s + "_" + k] for s in "wb" for k in CAST}
+    temporary = []
+    try:
+        for name, root in roots.items():
+            origin = root.matrix_world.copy()
+            inverse = origin.inverted()
+            root.name = "Workshop " + name
+            bpy.ops.object.select_all(action="DESELECT")
+            copies = []
+            for part in (root, *sorted(root.children_recursive, key=lambda o: o.name)):
+                if part.type != "MESH":
+                    continue
+                data = part.data.copy()
+                if data.uv_layers.active:
+                    data.uv_layers.active.name = "Sculpture UV"
+                    data.uv_layers.active.active_render = True
+                data.transform(inverse @ part.matrix_world)
+                obj = bpy.data.objects.new("Casting", data)
+                bpy.context.collection.objects.link(obj)
+                obj.select_set(True)
+                copies.append(obj)
+            obj = copies[0]
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.join()
+            obj.name = name
+            obj.matrix_world = origin
+            temporary.append(obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in temporary:
+            obj.select_set(True)
+        output.parent.mkdir(exist_ok=True, parents=True)
+        bpy.ops.export_scene.gltf(
+            filepath=str(output.resolve()),
+            export_format="GLB",
+            use_selection=True,
+            export_animations=False,
+            export_yup=True,
+            export_extras=False,
+            export_lights=False,
+            export_cameras=False,
+        )
+        from atelier import share_army_geometry
 
-    share_army_geometry(output)
+        share_army_geometry(output)
+    finally:
+        for obj in temporary:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        for name, root in roots.items():
+            root.name = name
+        for data in list(bpy.data.meshes):
+            if data.users == 0:
+                bpy.data.meshes.remove(data)
 
 
 def from_workshop(args):
@@ -691,8 +738,10 @@ def make(args):
     for side in "wb":
         m = finishes(side)
         fired_stone(m["case"])
-        for role, work in (("knight", telescope), ("bishop", bishop), ("queen", queen), ("king", compass)):
+        for role, work in (("knight", telescope), ("bishop", bishop), ("queen", queen)):
             work(bpy.data.objects[side + "_" + role], m)
+        for role in ("pawn","rook","king"):
+            install(bpy.data.objects[side + "_" + role],role,m)
         for role in CAST:
             obj = bpy.data.objects[side + "_" + role]
             # The old image-based carving can move a foot by a few millimetres.
@@ -714,6 +763,20 @@ def make(args):
         # fittings and six leaves remain individually selectable and editable.
         for i, obj in enumerate(pieces):
             obj.location = ((i % 6 - 2.5) * 0.78, (i // 6 - 0.5) * 1.3, 0)
+        refs = bpy.data.collections.new("Оригиналы ImageGen")
+        bpy.context.scene.collection.children.link(refs)
+        for i, path in enumerate(sorted((ART / "references").rglob("*.png"))):
+            image = bpy.data.images.load(str(path), check_existing=True)
+            image.pack()
+            image.use_fake_user = True
+            plate = bpy.data.objects.new(path.stem, None)
+            refs.objects.link(plate)
+            plate.empty_display_type = "IMAGE"
+            plate.data = image
+            plate.empty_display_size = 5
+            plate.rotation_euler.x = math.pi / 2
+            plate.location = (0, 2.2 + i * 0.05, 1 + i * 2)
+        refs.hide_viewport = True
         bpy.ops.file.pack_all()
         for screen in bpy.data.screens:
             for area in screen.areas:
