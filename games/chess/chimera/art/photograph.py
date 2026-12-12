@@ -10,6 +10,7 @@ from mathutils import Vector
 
 ART=Path(__file__).resolve().parent
 ROLES=('pawn','knight','bishop','rook','queen','king')
+DOCK=json.loads((ART/'docking.json').read_text())
 parser=argparse.ArgumentParser()
 parser.add_argument('--quick',action='store_true')
 parser.add_argument('--portraits',action='store_true')
@@ -37,7 +38,8 @@ for side in 'wb':
         for index,role in enumerate(pair.split('-')):
             original=bpy.data.objects[side+'_'+role+'-head']
             head=copy_tree(original,assembly)
-            head.scale=(.66,)*3;head.location=((1 if index else -1)*.176,0,.302)
+            head.scale=(DOCK['headScale'],)*3
+            head.location=((1 if index else -1)*DOCK['headOffset'],0,DOCK['socketHeight'])
         pieces[assembly.name]=assembly
     for obj in (bridge,*bridge.children_recursive):obj.hide_render=True
 bpy.context.view_layer.update()
@@ -120,14 +122,14 @@ elif args.portraits:
         visible(obj,True);obj.rotation_euler.z=0
         # A common photographic elevation plus an individual crop keeps small
         # features readable at both 42px phone cells and 90px desktop cells.
-        pitch = 13
+        pitch = 19
         a = math.radians(pitch)
         vertices = bounds(obj)
         horizontal = [v.x for v in vertices]
         vertical = [v.y * math.sin(a) + v.z * math.cos(a) for v in vertices]
         center_x = (max(horizontal) + min(horizontal)) / 2
         height = (max(vertical) + min(vertical)) / (2 * math.cos(a))
-        coverage = {'pawn': .76, 'rook': .85, 'knight': .88, 'bishop': .89, 'queen': .91, 'king': .93}
+        coverage = {'pawn': .72, 'rook': .89, 'knight': .91, 'bishop': .93, 'queen': .94, 'king': .97}
         role = name.split('_')[1]
         scale = max(max(horizontal)-min(horizontal),max(vertical)-min(vertical)) / coverage.get(role,.93)
         photograph(name.replace('_','-')+'.webp', scale, pitch, height, True, center_x)
@@ -147,7 +149,7 @@ else:
         scene.render.resolution_y=scene.render.resolution_x//5
         photograph('hybrids.webp',6.15,6,.50)
     else:
-        for label,yaw,pitch,height in (('front',0,4,.65),('reverse',180,6,.62),('side',-90,8,.62),('board',14,48,.48)):
+        for label,yaw,pitch,height in (('front',0,4,.65),('oblique',12,23,.59),('reverse',180,6,.62),('side',-90,8,.62),('board',14,48,.48)):
             for obj in selected:obj.rotation_euler.z=math.radians(yaw)
             photograph(label+'.webp',1400*.00312,pitch,height)
             if args.quick:break

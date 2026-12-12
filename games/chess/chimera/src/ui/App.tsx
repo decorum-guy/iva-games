@@ -1,6 +1,6 @@
 import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -196,7 +196,6 @@ export function App() {
     setRoom(next);
     return true;
   }, []);
-  useChessCameraOpening(screen)
   const lang = settings.lang,
     t = (ru: string, en: string) => (lang === "ru" ? ru : en);
   const current = training ?? (mode === "online" && room ? room.state : state),

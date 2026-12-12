@@ -39,6 +39,11 @@
 .rp-board { display: grid; min-width: 0; min-height: 0; isolation: isolate; }
 .right-of-passage .ct-flat { box-shadow: 0 14px 36px #060e15a0, inset 0 0 0 2px #151f25; }
 .right-of-passage .ct-cell { --gate-span: 74%; }
+.right-of-passage .ct-cell img[src*="/w-"]:not([src*="/w-king"]) {
+  filter: drop-shadow(.45px 0 0 #655e51) drop-shadow(-.45px 0 0 #655e51)
+    drop-shadow(0 .45px 0 #655e51) drop-shadow(0 -.45px 0 #655e51)
+    drop-shadow(0 1px .75px #253c3848);
+}
 .right-of-passage .ct-cell img[src*="/w-king"] { --envoy-edge: #5c5142; }
 .right-of-passage .ct-cell img[src*="/b-king"] { --envoy-edge: #192e3d; }
 .right-of-passage .ct-cell img:is([src*="/w-king"], [src*="/b-king"]) {

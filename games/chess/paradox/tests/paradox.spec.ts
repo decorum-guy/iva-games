@@ -1,5 +1,6 @@
 import { King, Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
 import { create } from '../src/core/paradox'
+import { readFileSync } from 'node:fs'
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -32,6 +33,8 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
     hasTouch: true,
   })
   const p = await ctx.newPage()
+  const camera = readFileSync(new URL('../../../../packages/chess-table/camera-probe.mjs', import.meta.url), 'utf8')
+  await p.addInitScript({ content: camera.replace('export function ', 'function ') + '\ninstallCameraProbe(true)' })
   await p.goto('/')
   await p.getByRole('article').filter({ hasText: 'Парадокс' }).getByRole('link', { name: 'Играть' }).click()
   await expect(p.locator('.ct-brand')).toHaveText('Парадокс')
@@ -55,6 +58,12 @@ test('catalogue and phone lesson: real splits, two committed coins and rejected 
   await button(p, '3D').click()
   await button(p, 'Развернуть доску').click()
   await p.locator('[data-ready=true] canvas').waitFor()
+  // The destination is on the far rank until the visible rotation has finished.
+  await p.waitForFunction(() => {
+    const probe = (window as Window & { chessProbe?: { canvas: HTMLCanvasElement; history: { rawYaw: number }[] } }).chessProbe
+    const yaw = probe?.history.at(-1)?.rawYaw
+    return probe?.canvas.isConnected && yaw !== undefined && Math.abs(Math.abs(yaw) - 172) < .1
+  })
   await tap(p, 'e1', true)
   await tap(p, 'e2', true)
   await title(p, 'Король защищён')

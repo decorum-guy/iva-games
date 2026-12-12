@@ -2,6 +2,8 @@ import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
+import { Bishop, King, Rook, square } from '@chess-2/engine-sdk/geometry'
+import { create } from '../src/core/umbra'
 const button = (p: Page, n: string) => p.getByRole('button', { name: n, exact: true })
 const cell = (p: Page, at: string) => p.locator('[data-square="' + at + '"]')
 const title = (p: Page, n: string) => expect(p.locator('.ct-panel h2')).toHaveText(n)
@@ -250,6 +252,35 @@ test('keyboard and hotseat distinguish entering, cancelling and leaving Shadow',
   await expect(cell(p, 'a3')).toHaveAccessibleName(/Waking.*rook.*anchored/i)
   await expect(p.getByText('History · 5', { exact: true })).toBeVisible()
   await expect(preview).toHaveCount(0)
+})
+
+test('a rook marks captures on its selected layer and can seal an occupied square on the other', async ({ page }) => {
+  const waking = Array<number>(64).fill(0)
+  const shadow = Array<number>(64).fill(0)
+  waking[square('a1')] = King
+  waking[square('h8')] = -King
+  waking[square('c7')] = -Rook
+  shadow[square('c3')] = Rook
+  shadow[square('c5')] = -Bishop
+  const state = create({ board: waking, turn: 'black', castle: 0, ep: -1, quiet: 0 }, shadow)
+  await page.addInitScript(saved => {
+    localStorage.setItem('iva-table.umbra.local', JSON.stringify({ state: saved, mode: 'hotseat', side: 'black', level: 3, seed: 42 }))
+    localStorage.setItem('iva-table.umbra.settings', JSON.stringify({ ru: true, three: false, sound: false, side: 'black', level: 3 }))
+  }, state)
+  await page.goto('/umbra/')
+  await page.getByRole('button', { name: /^Продолжить/ }).click()
+  await cell(page,'c7').click()
+  await expect(cell(page,'c3').locator('.ct-layer-pass')).toBeVisible()
+  await expect(cell(page,'c3').locator('.ct-capture')).toHaveCount(0)
+  await cell(page,'c3').click()
+  await expect(cell(page,'c3').locator('img')).toHaveCount(2)
+  await cell(page,'c3').click()
+  await button(page,'Тень · Белые, ладья').click()
+  await expect(cell(page,'c5').locator('.ct-capture')).toBeVisible()
+  await expect(cell(page,'c5').locator('.ct-target')).toHaveCount(0)
+  await cell(page,'c5').click()
+  await expect(cell(page,'c5')).toHaveAccessibleName(/Тень.*Белые, ладья/)
+  await expect(cell(page,'c3')).toHaveAccessibleName(/Явь.*Чёрные, ладья/)
 })
 
 test('a capture commits on its target and a promoting capture waits for the chosen piece', async ({ page }) => {

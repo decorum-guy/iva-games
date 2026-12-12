@@ -1,5 +1,5 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
-import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { invalidSignedLink } from '@iva-games/chess-guide/invitation';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -88,7 +88,6 @@ export function App() {
   const t = useMemo(() => translator(settings.locale), [settings.locale]);
   const nt = (key: Parameters<typeof onlineText>[1]) => onlineText(settings.locale, key);
   const { view, learning, game } = snap;
-  useChessCameraOpening(view)
   const online = view === 'online';
   const lesson = view === 'learn' ? learning : null;
   const session = online ? snap.remoteGame : view === 'game' ? game : lesson?.session ?? null;

@@ -1,4 +1,6 @@
 {
+  "catalogueStudio": "photograph.py",
+  "previousStudio": "model-studies/before-arcades.webp",
   "workshop": {
     "builder": "sculpt.py",
     "front": "2026-12-10-revision/01-front.png"

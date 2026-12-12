@@ -391,6 +391,7 @@ export function App() {
             piece,
             fragment: halves.has(at),
             tag: halves.has(at) ? '½' : undefined,
+            tagLabel: halves.has(at) ? t('Половина расщеплённой фигуры', 'Half of a split piece') : undefined,
           }))}
           links={links}
           selected={from}

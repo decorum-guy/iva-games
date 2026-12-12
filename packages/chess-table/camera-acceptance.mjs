@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
+import registry from '../game-registry/games.json' with { type: 'json' }
 import { installCameraProbe } from './camera-probe.mjs'
 
 export const sideSelector = '.chess-camera-side select'
@@ -21,7 +22,9 @@ export async function until(read, description, ms = 20000) {
 // Find real, visible controls. In particular Remorse has another set in its
 // settings dialog and its oversized cinematic canvas is clipped by the board.
 export async function enterBoard(ui, game) {
-  await ui.goto('/' + game + '/')
+  const route = registry.games.find(entry => entry.gameId === game)?.chess?.route
+  assert.ok(route, 'Missing chess route for ' + game)
+  await ui.goto(route)
   await ui.evaluate(installCameraProbe, true)
   if (game === 'remorse') {
     for (const id of ['mode-friend', 'mode-hotseat', 'setup-start']) await ui.click('[data-testid="' + id + '"]')

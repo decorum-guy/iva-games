@@ -10,10 +10,30 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
+import { layerMarkerCanvas, layerMarkerWidth, type LayerMarker } from './layer-marker'
+import { priceLabel } from './price-label'
 
 const size = 8.84
 const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
 const atNames = 'abcdefgh'
+function fragmentLabel(text: string) {
+  const tile = document.createElement('canvas')
+  tile.width = 160
+  tile.height = 104
+  const ctx = tile.getContext('2d')!
+  ctx.fillStyle = '#38273e'
+  ctx.beginPath()
+  ctx.roundRect(2, 2, 156, 100, 19)
+  ctx.fill()
+  ctx.fillStyle = '#fff2e6'
+  ctx.font = 'bold 85px system-ui'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 80, 55)
+  const map = new T.CanvasTexture(tile)
+  map.colorSpace = T.SRGBColorSpace
+  return new T.SpriteMaterial({map, transparent: true, toneMapped: false, depthTest: false, depthWrite: false})
+}
 function texture(props: BoardProps, tile: number) {
   const edge = tile * 7 / 16
   const canvas = document.createElement('canvas')
@@ -52,13 +72,22 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag) {
+    if (cell.tag && !cell.fragment && !cell.layerMarker && cell.tagStyle !== 'price') {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
+      const score = cell.tagStyle === 'score'
       const inset = (circle ? 42 : 30) * factor
-      ctx.translate(x + (props.flipped ? inset : tile - inset), y + (props.flipped ? inset : tile - inset))
+      const horizontal = score ? tile / 2 : props.flipped ? inset : tile - inset
+      ctx.translate(x + horizontal, y + (props.flipped ? inset : tile - inset))
       if (props.flipped) ctx.rotate(Math.PI)
-      if (props.badgeTags) {
+      if (score) {
+        ctx.font = 'bold ' + 40 * factor + 'px system-ui'
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        const width = ctx.measureText(cell.tag).width + 20 * factor
+        ctx.fillStyle = '#30252b'
+        ctx.beginPath(); ctx.roundRect(-width / 2, -22 * factor, width, 44 * factor, 8 * factor); ctx.fill()
+        ctx.fillStyle = '#fff4d8'; ctx.fillText(cell.tag, 0, factor)
+      } else if (props.badgeTags) {
         ctx.beginPath(); ctx.arc(0, 0, (circle ? 36 : 33) * factor, 0, Math.PI * 2)
         ctx.fillStyle = circle ? '#897e89' : colors.frame; ctx.fill()
         ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
@@ -175,6 +204,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     sun.shadow.radius = softShadows ? 3.5 : 0
     sun.shadow.blurSamples = 8
     sun.shadow.intensity = colors.shadowIntensity ?? .62
+    const quotes = new Map<string,T.SpriteMaterial>()
     const ownedGeometries = new Set<T.BufferGeometry>()
     const ownedMaterials = new Set<T.Material>()
     function geo<G extends T.BufferGeometry>(g: G) { ownedGeometries.add(g); return g }
@@ -184,6 +214,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       white: mat(sculptureOutlineMaterial(outline.white, outlineWidth)),
       black: mat(sculptureOutlineMaterial(outline.black, outlineWidth)),
     } : undefined
+    const fragmentLabels = new Map<string, T.SpriteMaterial>()
     const stencilFinishes = new Map<T.Material, T.Material>()
     function stencilFinish(original: T.Material) {
       let finish = stencilFinishes.get(original)
@@ -199,7 +230,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const line = new T.Mesh(geo(new RoundedBoxGeometry(size + .1, .024, size + .1, 2, .013)),
       mat(new T.MeshStandardMaterial({ color: colors.rim, roughness: .42, metalness: .4 })))
     line.position.y = -.07
-    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:art ? '#d3cec5' : '#ffffff' }))
+    const faceMaterial = mat(new T.MeshStandardMaterial({ roughness:.91, color:colors.boardTint ?? (art ? '#d3cec5' : '#ffffff') }))
     const face = new T.Mesh(geo(new T.PlaneGeometry(size + .035, size + .035).rotateX(-Math.PI / 2)), faceMaterial)
     face.receiveShadow = true
     group.add(rim, line, face)
@@ -215,7 +246,46 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     for(const side of [-1,1]) layerMaterials.set(side,mat(new T.MeshStandardMaterial({
       color:side>0?'#b6dadc':'#385875', emissive:side>0?'#5c8b96':'#274b60', emissiveIntensity:.24, metalness:.26, roughness:.39,
     })))
-    const ghostMat = mat(new T.MeshBasicMaterial({ color: '#91b5bd', transparent: true, opacity: .40, depthWrite: true }))
+    const memoryTint = new T.Color('#8aafb8')
+    const memoryFinishes = new Map<T.Material, T.Material>()
+    function memoryFinish(original: T.Material) {
+      let finish = memoryFinishes.get(original)
+      if (!finish) {
+        const color = original instanceof T.MeshStandardMaterial
+          ? original.color.clone().lerp(memoryTint, .60)
+          : memoryTint
+        finish = mat(new T.MeshStandardMaterial({
+          color, roughness: .72, metalness: .04, transparent: true, opacity: .58,
+          emissive: '#17252c', emissiveIntensity: .28,
+        }))
+        memoryFinishes.set(original, finish)
+      }
+      return finish
+    }
+    const shadowFinishes = new Map<T.Material, T.Material>()
+    const layerBadges = new Map<LayerMarker, T.SpriteMaterial>()
+    function layerBadge(marker: LayerMarker) {
+      let material = layerBadges.get(marker)
+      if (!material) {
+        const map = new T.CanvasTexture(layerMarkerCanvas(marker))
+        map.colorSpace = T.SRGBColorSpace
+        material = mat(new T.SpriteMaterial({map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}))
+        layerBadges.set(marker, material)
+      }
+      return material
+    }
+    function shadowFinish(original: T.Material, side: number) {
+      const glaze = colors.shadowMaterials?.[original.name]
+      if (!glaze || !(original instanceof T.MeshStandardMaterial)) return layerMaterials.get(side)!
+      let finish = shadowFinishes.get(original)
+      if (!finish) {
+        const stone = mat(original.clone())
+        stone.color.set(glaze)
+        shadowFinishes.set(original, stone)
+        finish = stone
+      }
+      return finish
+    }
     const splitFinishes = new Map<T.Material, T.Material>()
     function splitFinish(original: T.Material) {
       let finish = splitFinishes.get(original)
@@ -261,6 +331,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       node.position.copy(world(at)); node.position.y = height
       node.rotation.set(-Math.PI / 2, 0, angle)
       marks.add(node)
+      return node
     }
     function brackets(at: number, color: string, height: number, back?: string) {
       for (let n = 0; n < 4; n++) {
@@ -279,8 +350,12 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         }
         node = models.get(piece)!.clone(true)
         if (shadow || ghost || half) for (const child of node.children as T.Mesh[]) {
-          if (shadow) child.material = layerMaterials.get(Math.sign(piece))!
-          else if (ghost) child.material = ghostMat
+          if (shadow) child.material = Array.isArray(child.material)
+            ? child.material.map(material => shadowFinish(material, Math.sign(piece)))
+            : shadowFinish(child.material, Math.sign(piece))
+          else if (ghost) child.material = Array.isArray(child.material)
+            ? child.material.map(memoryFinish)
+            : memoryFinish(child.material)
           else child.material = Array.isArray(child.material)
             ? child.material.map(splitFinish)
             : splitFinish(child.material)
@@ -324,7 +399,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? ''))].join('/')
+      const mapKey = [p.flipped, !!p.badgeTags, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '') + (c.tagStyle ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
@@ -334,15 +409,63 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       }
       marks.clear(); people.clear()
       for (const [at, cell] of p.cells.entries()) {
+        if (cell.fragment && cell.tag) {
+          let material = fragmentLabels.get(cell.tag)
+          if (!material) {
+            material = mat(fragmentLabel(cell.tag))
+            fragmentLabels.set(cell.tag, material)
+          }
+          const label = new T.Sprite(material)
+          const seat = p.flipped ? -1 : 1
+          const target = p.targets?.includes(at) ?? false
+          label.position.copy(world(at, .042))
+          label.position.x += target ? seat * .30 : 0
+          label.position.z += seat * (target ? .14 : .36)
+          label.scale.set(.30, .195, 1)
+          label.renderOrder = 20
+          marks.add(label)
+        }
+        if (cell.layerMarker) {
+          const icon = new T.Sprite(layerBadge(cell.layerMarker))
+          const width = layerMarkerWidth(cell.layerMarker) / 100
+          const sign = p.flipped ? -1 : 1
+          icon.position.copy(world(at,.045))
+          icon.position.x += sign * (.47 - width / 2)
+          icon.position.z += sign * .35
+          icon.scale.set(width,.24,1)
+          icon.renderOrder = 20
+          marks.add(icon)
+        }
+        if (cell.tag && cell.tagStyle === 'price') {
+          let material = quotes.get(cell.tag)
+          if (!material) {
+            material = mat(priceLabel(cell.tag))
+            quotes.set(cell.tag,material)
+          }
+          const label = new T.Sprite(material)
+          const width = cell.tag.length > 2 ? .48 : .38
+          const sign = p.flipped ? -1 : 1
+          label.scale.set(width,.24,1)
+          label.position.copy(world(at,.053))
+          label.position.x += sign * (.48 - width/2)
+          label.position.z += sign * .34
+          label.renderOrder = 20
+          marks.add(label)
+        }
         if (cell.piece) {
           const waking = figure(at, cell.piece, false, !!cell.fragment)
-          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x -= .22 }
+          if (cell.shadowPiece) { waking.scale.multiplyScalar(.72); waking.position.x += p.flipped ? .22 : -.22 }
           people.add(waking)
         }
         else if (cell.ghost) group.add(figure(at, cell.ghost, true, false))
         if (cell.shadowPiece) {
           const shade = figure(at, cell.shadowPiece, false, false, true)
-          if (cell.piece) { shade.scale.multiplyScalar(.71); shade.position.x += .23; shade.position.z += .10 }
+          if (cell.piece) {
+            const facing = p.flipped ? -1 : 1
+            shade.scale.multiplyScalar(.71)
+            shade.position.x += facing * .23
+            shade.position.z += facing * .10
+          }
           people.add(shade)
         }
         if (cell.locked) brackets(at, colors.danger, .038)
@@ -366,8 +489,20 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
       if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
       for (const at of p.targets ?? []) {
-        if (p.cells[at].piece || p.cells[at].shadowPiece) brackets(at, colors.target, .044, colors.targetEdge)
-        else { paint(at, dotOutline, '#08121d', .88, .032); paint(at, dot, colors.target, .92, .033) }
+        const cell = p.cells[at]
+        if (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) {
+          brackets(at, colors.target, .044, colors.targetEdge)
+        } else {
+          const ring = paint(at, dotOutline, '#08121d', .88, .032)
+          const middle = paint(at, dot, colors.target, .92, .033)
+          if (cell.piece || cell.shadowPiece) {
+            const sign = p.flipped ? -1 : 1
+            for (const mark of [ring,middle]) {
+              mark.position.x -= sign * .32
+              mark.position.z += sign * .32
+            }
+          }
+        }
       }
       for (const [a,b] of p.links ?? []) {
         const start = world(a), end = world(b), dx=end.x-start.x, dz=end.z-start.z
@@ -497,8 +632,11 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       canvas.removeEventListener('pointerdown', touchInspect)
       canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
+      for (const label of fragmentLabels.values()) label.map?.dispose()
+      for (const badge of layerBadges.values()) badge.map?.dispose()
       if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
       for (const geometry of ownedGeometries) geometry.dispose()
+      for (const material of quotes.values()) material.map?.dispose()
       for (const material of ownedMaterials) material.dispose()
       environment?.dispose(); renderer.dispose()
       delete mount.dataset.ready; delete mount.dataset.sculptures; delete mount.dataset.sculpture

@@ -1,3 +1,6 @@
+import assayMaterials from '../art/palettes/market.json'
+import loomMaterials from '../art/palettes/seam.json'
+import theatreMaterials from '../art/palettes/impostor.json'
 import type { BoardArt } from '@iva-games/chess-table/theme'
 import type { Game } from './types'
 
@@ -18,15 +21,9 @@ export const objects = {
 
 type Stock = Omit<BoardArt,'url'|'drawFrame'>
 const editions: Record<Game,Stock> = {
-  market: { name:'assay-house', white:{body:'#ffdea1',metal:'#ce9852',accent:'#186656',inset:'#313736'},
-    black:{body:'#224b40',metal:'#dfb771',accent:'#80b697',inset:'#162a2b'},
-    cabinet:{body:'#cdb893',metal:'#b69456',accent:'#335c4c',inset:'#302f25'},roughness:{body:.27,metal:.31,accent:.23,inset:.46},metalness:.63 },
-  seam: { name:'travelling-loom', white:{body:'#f4d9af',metal:'#b28253',accent:'#5486a1',inset:'#463349'},
-    black:{body:'#3e385b',metal:'#6a4846',accent:'#e3ae80',inset:'#211e32'},
-    cabinet:{body:'#63434b',metal:'#957157',accent:'#c9ae8b',inset:'#2a2634'},roughness:{body:.52,metal:.44,accent:.81,inset:.6},metalness:.18 },
-  impostor: { name:'two-faced-theatre', white:{body:'#f6dbca',metal:'#c99b54',accent:'#9e4b54',inset:'#432e39'},
-    black:{body:'#42334a',metal:'#deba84',accent:'#946379',inset:'#201b2a'},
-    cabinet:{body:'#ffdea7',metal:'#b78a5a',accent:'#753c50',inset:'#332633'},roughness:{body:.32,metal:.35,accent:.78,inset:.46},metalness:.53, frontFacing:true },
+  market: { name:'assay-house', ...assayMaterials },
+  seam: { name:'travelling-loom', ...loomMaterials },
+  impostor: { name:'two-faced-theatre', ...theatreMaterials, frontFacing:true },
 }
 
 type Frame = BoardArt['drawFrame']
@@ -74,8 +71,13 @@ const weave: Frame = (ctx,tile,edge,row) => {
     for(const direction of [0,1]){
       ctx.save()
       if(direction){ctx.translate(w,0);ctx.scale(-1,1)}
-      rule(ctx,'#302439',.108,[[.049,y-.197],[.13,y],[margin+.15,y]])
-      rule(ctx,'#faca80',.063,[[.049,y-.197],[.13,y],[margin+.15,y]])
+      const thread = [[.049,y+.14],[.13,y+.27],[margin+.20,y+.27]]
+      const arrow = [[margin+.205,y+.155],[margin+.063,y+.27],[margin+.205,y+.385]]
+      ctx.lineCap='round';ctx.lineJoin='round'
+      for (const path of [thread,arrow]) {
+        rule(ctx,'#302439',.096,path)
+        rule(ctx,'#faca80',.050,path)
+      }
       ctx.restore()
     }
   }

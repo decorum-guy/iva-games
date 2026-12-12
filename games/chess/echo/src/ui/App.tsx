@@ -1,5 +1,5 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { ChessCameraControl, useChessCameraOpening } from '@iva-games/chess-table/camera'
+import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeCaptures, apply, material, options, origin, resign, start, tokens } from '../core/echo.ts'
 import type { Action, State } from '../core/echo.ts'
@@ -563,7 +563,6 @@ export default function App() {
         ? [lessonTo]
         : []
       : Array.from(new Set(choices.filter((a) => a.from === selected).map((a) => a.to)))
-  useChessCameraOpening(screen === 'game' || screen === 'lesson' ? screen : 'home')
   const viewControls = (
     <div className="views">
       <button onClick={() => change('three', true)} aria-pressed={pref.three}>

@@ -38,7 +38,8 @@ shutil.copyfile(studio / "front.webp", ART / "studio.webp")
 plate(
     [
         (ART / "references/2026-12-10-revision/01-front.png", "Синхрон · оригинал ImageGen"),
-        (studio / "front.webp", "Игровой GLB · фасад"),
+        (ART / "model-studies/03-before-escapement.webp", "Предыдущий игровой GLB · фасад"),
+        (studio / "front.webp", "Обновлённый игровой GLB · фасад"),
     ],
     ART / "comparison.webp",
 )
