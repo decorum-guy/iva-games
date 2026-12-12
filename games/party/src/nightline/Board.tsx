@@ -124,6 +124,14 @@ function MapView({
     </div>
   )
 }
+// A shortcut from the toolbar transfers keyboard focus to the match.
+// Tab navigation still gives the toolbar buttons their native Enter action.
+function focusMove(button: HTMLButtonElement | null) {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !active.closest('.pf-bar,.pf-training')) return
+  if (button && !button.disabled) button.focus({ preventScroll: true })
+  else active.blur()
+}
 type Props = {
   state: View
   l: Lang
@@ -183,6 +191,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
   const action = () => {
     if (!v.waiting && !blocked && (result || chosen)) submit(result ? 0 : all.indexOf(chosen))
   }
+  const primary = useRef<HTMLButtonElement>(null)
   const keys = useRef<(e: KeyboardEvent) => void>(() => {})
   keys.current = (e) => {
     if (blocked || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
@@ -217,8 +226,10 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
       action()
     } else return
     e.preventDefault()
+    focusMove(primary.current)
   }
   useEffect(() => {
+    focusMove(primary.current)
     const fn = (e: KeyboardEvent) => keys.current(e)
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
@@ -490,6 +501,7 @@ export default function Board({ state: v, l, submit, again, exit, log, finish, b
           ) : (
             <button
               className="nl-go"
+              ref={primary}
               data-choice="1"
               disabled={pending || (!result && !chosen)}
               onClick={action}
