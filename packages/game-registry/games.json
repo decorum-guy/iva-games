@@ -3,6 +3,26 @@
   "chessOrigin": "https://chess.iva-games.pro",
   "games": [
     {
+      "gameId": "nightline",
+      "collectionId": "other",
+      "title": {
+        "ru": "Ночная линия",
+        "en": "Night Line"
+      },
+      "description": {
+        "ru": "Четыре сезона на ночном архипелаге. Стройте железную дорогу, боритесь за заказы и берите плату с чужих поездов.",
+        "en": "Four seasons on the midnight isles. Lay track, race to fill orders and charge rivals for using your railway."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "nightline@1",
+        "contentVersion": "nightline-content@1",
+        "supportsBots": true
+      }
+    },
+    {
       "gameId": "hungry-house",
       "collectionId": "other",
       "title": {

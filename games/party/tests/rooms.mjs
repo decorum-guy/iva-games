@@ -17,7 +17,14 @@ const baseURL = 'http://127.0.0.1:' + port,
   folder = (await mkdtemp(join(tmpdir(), 'iva-party-browser-'))) + '/'
 const capture = process.env.IVA_PARTY_CAPTURE ? '.qa/party-capture/' + Date.now() + '/' : ''
 const video = capture ? { recordVideo: { dir: capture } } : {}
-const games = { 'hungry-house': 2, 'carry-on': 3, 'first-line': 3, 'on-air': 3, 'fine-print': 4 }
+const games = {
+  nightline: 2,
+  'hungry-house': 2,
+  'carry-on': 3,
+  'first-line': 3,
+  'on-air': 3,
+  'fine-print': 4,
+}
 const url = '/api/platform/v1'
 const browser = await chromium.launch({ channel: 'chromium', headless: true })
 const child = spawn(process.execPath, ['dist-platform/main.js'], {
@@ -152,7 +159,7 @@ async function run(id) {
     }
     const move = async (p, v, num) => {
       if (v.waiting) return
-      const key = 1 + (num % v.options.length)
+      const key = id === 'nightline' ? 1 : 1 + (num % v.options.length)
       const loc = p.locator(
         '.pf[data-step="' + v.step + '"] .pf-play button[data-choice="' + key + '"]:enabled',
       )
@@ -160,14 +167,14 @@ async function run(id) {
       const posted = p.waitForResponse(
         (r) => r.url().endsWith(path + '/actions') && r.request().method() === 'POST',
       )
-      if (p === a) await p.keyboard.press('Digit' + key)
+      if (p === a) await p.keyboard.press(id === 'nightline' ? 'Enter' : 'Digit' + key)
       else await loc.tap()
       const response = await posted
       if (!response.ok()) throw Error('Play failed ' + response.status())
     }
     let restored = false,
       finished = false
-    for (let n = 0; n < 55; n++) {
+    for (let n = 0; n < 82; n++) {
       const [av, bv] = await Promise.all([view(a), view(b)])
       assert.notEqual(av.mine, bv.mine)
       assert.equal(av.step, bv.step)

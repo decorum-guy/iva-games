@@ -16,10 +16,18 @@ export type Panel = {
   stat?: Words
   labels?: Words[]
 }
-export type Recap = { headline: Words; help: Words; notes: Words[]; labels?: Words[]; positive: boolean }
+export type Recap = {
+  feedback?: Words[]
+  headline: Words
+  help: Words
+  notes: Words[]
+  labels?: Words[]
+  positive: boolean
+}
 export type End = { won?: boolean; headline: Words; help: Words; winners: number[] }
 // The scene has no access to the private game data, even in a local match.
 export type World = {
+  rail?: import('./nightline/rules').RailView
   cast?: string[]
   marks?: number[]
   routes?: number[]
@@ -38,6 +46,8 @@ export interface Table<D = unknown> {
   revision: number
   opened: number
   scores: number[]
+  traits?: number[]
+  used?: number[]
   votes: number[]
   recap?: Recap
   end?: End
@@ -51,13 +61,24 @@ export interface Game<D> {
   resolve: (s: Table<D>) => Recap | undefined
   end: (s: Table<D>) => End | undefined
   world: (s: Table<D>, i: number) => World
+  goal: Words
+  special?: {
+    description: Words
+    offered: (s: Table<D>, i: number) => boolean
+    bot: (s: Table<D>, i: number, n: number) => boolean
+  }
   guide: Words[]
-  example: { ask: Words; answers: Option[]; right: number; why: Words }
   tagline: Words
   action: Words
   unit: Words
 }
 export interface View extends Panel {
+  special?: Words
+  active?: boolean
+  review?: Words
+  draft?: Words
+  trait?: Words
+  legacy?: boolean
   id: Id
   round: number
   total: number
@@ -75,6 +96,7 @@ export interface View extends Panel {
   world: World
   opened: number
 }
+export const played = (s: Table, i: number) => s.used?.[i] === s.round
 export function die(s: Table, n: number) {
   s.seed = (s.seed + 0x6d2b79f5) >>> 0
   let t = s.seed

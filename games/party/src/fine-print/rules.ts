@@ -1,4 +1,17 @@
-import { w, pick, shuffle, die, rank, join, best, setGame, delta, type Words, type Table } from '../table'
+import {
+  played,
+  w,
+  pick,
+  shuffle,
+  die,
+  rank,
+  join,
+  best,
+  setGame,
+  delta,
+  type Words,
+  type Table,
+} from '../table'
 const contracts = [
   w('Квартира в подарок', 'Free apartment'),
   w('Бессмертие', 'Immortality'),
@@ -86,6 +99,18 @@ function seal(d: Pact) {
   return d.chosen[d.signed]
 }
 export default setGame<Pact>({
+  goal: w(
+    'Соберите больше всех душ. Подсовывайте условия и угадывайте выбор.',
+    'Most souls wins. Write tempting terms and predict signatures.',
+  ),
+  special: {
+    description: w(
+      'Пари · угадали строчку ещё +2, промах −1',
+      'Wager · right prediction earns 2 extra, wrong costs 1',
+    ),
+    offered: (s, i) => s.phase === 1 && s.data.person !== i,
+    bot: (s, i) => s.round >= 7 || (s.data.writers.includes(i) && die(s, 4) === 0),
+  },
   tagline: w('Бессмертие в пожизненную рассрочку.', 'Immortality. Pay monthly for life.'),
   action: w('Новый договор', 'New contract'),
   unit,
@@ -107,18 +132,6 @@ export default setGame<Pact>({
       'Signed deals persist. Immortality pays all prior wedding authors again. While immortal every new wedding also pays twice.',
     ),
   ],
-  example: {
-    ask: w(
-      'Ася ведёт свадьбы. Макс из Тулы. Лёша живёт с мамой. Чей подвох — «По ночам кухня в Туле»?',
-      'Ava hosts weddings. Max comes from Tula. Leo lives with his mum. Who moved the kitchen to Tula?',
-    ),
-    answers: [pick(w('Ася', 'Ava')), pick(w('Макс', 'Max')), pick(w('Лёша', 'Leo'))],
-    right: 1,
-    why: w(
-      'В примере это Макс. В партии человек сам выбирает условие. Досье помогает, но он может блефовать.',
-      'Max in this example. In the game the author chooses. Profiles help, but people bluff.',
-    ),
-  },
   setup(s) {
     const n = s.seats.length
     s.total = n < 6 ? 2 * n : n
@@ -276,8 +289,14 @@ export default setGame<Pact>({
       c = d.person,
       right = d.writers[s.votes[c]] === a,
       clause = seal(d)
+    const guessed = d.cash.slice()
+    d.cash = d.cash.map((n, i) => (played(s, i) ? (n ? 3 : -1) : n))
     d.cash[c] = right ? 3 : 0
     d.cash[a] += right ? 2 : 3
+    const bonus = d.cash.map((_, i) =>
+      s.traits?.[i] === 0 && a === i ? 2 : s.traits?.[i] === 1 && guessed[i] ? 1 : 0,
+    )
+    d.cash = d.cash.map((n, i) => n + bonus[i])
     const oldImmortal = d.deals.slice(0, s.round - 1).includes(1),
       immortal = d.deals[s.round - 1] === 1
     if (immortal)
@@ -299,6 +318,24 @@ export default setGame<Pact>({
           : []
     return {
       positive: right,
+      feedback: d.cash.map((v, i) =>
+        join([
+          i === c
+            ? right
+              ? w('Автор угадан', 'Found the author')
+              : w('Промах по автору', 'Wrong author')
+            : i === a
+              ? w('Выбрали вас', 'Your clause was signed')
+              : guessed[i]
+                ? w('Строчка угадана', 'Correct prediction')
+                : w('Ставка мимо', 'Missed prediction'),
+          ...(played(s, i)
+            ? [w('пари ' + (guessed[i] ? '+2' : '−1'), 'wager ' + (guessed[i] ? '+2' : '−1'))]
+            : []),
+          ...(bonus[i] ? [w('бонус +' + bonus[i], 'perk +' + bonus[i])] : []),
+          w('Итого ' + delta(v), 'Total ' + delta(v)),
+        ]),
+      ),
       headline: join([
         right ? w('Угадали!', 'Correct guess!') : w('Обман удался!', 'Bluff worked!'),
         w('Автор — ' + name, 'Author — ' + name),

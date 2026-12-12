@@ -1,0 +1,854 @@
+.pf-nightline {
+  --base: #031525;
+  --gold: #ffcf80;
+  --lit: #fff7df;
+  --pane: #102e40;
+  --corn: 6px;
+  --face: 'Cormorant Garamond Variable', Georgia, serif;
+}
+.pf-nightline[data-mode='playing'] {
+  background: radial-gradient(ellipse at 38% 50%, #104463 0%, #031825 64%, #030f19 98%);
+}
+.pf-nightline .pf-page {
+  padding: max(9px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.pf-nightline .pf-bar {
+  max-width: 1750px;
+}
+.pf-nightline[data-mode='playing'] .pf-logotype {
+  visibility: visible;
+  color: var(--gold);
+  font: 700 26px/1 var(--face);
+  letter-spacing: 0.1em;
+}
+.pf .pf-play.nl-shell {
+  max-width: 1750px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 29vw, 420px);
+  gap: clamp(10px, 1.3vw, 26px);
+  align-items: stretch;
+  width: 100%;
+  margin: 10px auto 0;
+  flex: 1;
+  min-height: 475px;
+  text-align: left;
+  isolation: isolate;
+}
+.pf .nl-shell:before {
+  display: none;
+}
+.nl-chart {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  border: 1px solid #d5b97c59;
+  min-width: 0;
+  background: #051a2bc2;
+  box-shadow: 0 10px 38px #0003;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.nl-sea {
+  position: relative;
+  min-height: 185px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.nl-map {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: radial-gradient(#073d50, #041928);
+  container-type: size;
+}
+.nl-map:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 37px #010817c9;
+}
+.nl-map canvas,
+.nl-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pf .nl-city {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  width: max-content;
+  max-width: 19.7%;
+  transform: translate(-50%, 0);
+  color: #fff3dc;
+  line-height: 1.04;
+  font-size: clamp(11px, 1.75cqw, 17px);
+  font-weight: 770;
+  padding: 0;
+  border: 0;
+  z-index: 2;
+  filter: drop-shadow(0 3px 4px #010a1ad9);
+  text-shadow: 0 2px 3px #011321;
+  letter-spacing: -0.02em;
+}
+.pf .nl-city:before {
+  content: '';
+  position: absolute;
+  inset: -30px -4px 0;
+}
+.pf .nl-city:disabled {
+  opacity: 1;
+}
+.pf .nl-city:not(:disabled):active {
+  transform: translate(-50%, 1px);
+}
+.nl-city span {
+  background: #031321ee;
+  border: 1px solid var(--boss);
+  border-radius: 4px;
+  padding: 0.18em 0.42em;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px #0005;
+}
+.nl-city.possible span {
+  background: #0b4156;
+  border-color: #a1e2ea;
+}
+.nl-city.prize span {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.nl-city.chosen span,
+.nl-city.possible:hover span {
+  color: #261807;
+  background: #ffe19c;
+  border-color: #fff9c1;
+  text-shadow: none;
+}
+.nl-city small {
+  color: var(--goods);
+  font-size: 0.76em;
+  text-shadow:
+    0 1px 3px #000,
+    0 1px 2px #000;
+  margin-top: 1px;
+}
+.nl-top,
+.nl-wire,
+.nl-wallet,
+.nl-race {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(13px, 1.15vw, 17px);
+  line-height: 1.25;
+  gap: 6px;
+  padding: 8px 13px;
+  color: #c5dbe0;
+}
+.nl-top {
+  padding-block: 3px;
+}
+.nl-top strong,
+.nl-wire b,
+.nl-wallet b {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.pf .nl-top button,
+.pf .nl-receipt button,
+.pf .nl-report button,
+.pf .nl-acts button + button {
+  min-height: 38px;
+  border: 0;
+  padding: 0 6px;
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 750;
+}
+.nl-shell kbd {
+  font-family: inherit;
+  font-size: 0.81em;
+  line-height: 1;
+  padding: 0.19em 0.25em;
+  border-radius: 3px;
+  border: 1px solid #9fa89988;
+}
+.nl-wire {
+  min-height: 39px;
+  background: linear-gradient(90deg, #103041, #061829);
+  border-top: 1px solid #c8a05c7a;
+}
+.nl-wire span {
+  text-align: right;
+}
+.nl-race {
+  padding: 0 10px 9px;
+}
+.nl-race div {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-left: 3px solid var(--company);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #98c1cb22;
+  background: #0e2939;
+  padding: 7px 10px;
+  font-size: clamp(12px, 1.22vw, 18px);
+}
+.nl-race .mine {
+  background: color-mix(in srgb, var(--company) 10%, #082032);
+  box-shadow: inset 0 0 0 1px var(--company);
+}
+.nl-race span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nl-race b {
+  font-variant-numeric: tabular-nums;
+  color: var(--company);
+  margin-left: auto;
+}
+.nl-ticket {
+  align-self: stretch;
+  border-radius: 7px;
+  position: relative;
+  border: 1px solid #c59450ab;
+  box-shadow:
+    0 11px 42px #0005,
+    inset 0 0 0 4px #061625,
+    inset 0 0 0 5px #a38e5a56;
+  background: radial-gradient(ellipse at 50% 12%, #15455a, #072131 70%);
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 1.3vw, 24px);
+  justify-content: center;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: clamp(6px, 1.42vh, 18px);
+}
+.nl-wallet {
+  padding: 0 0 12px;
+  border-bottom: 1px solid #f1c47b4d;
+  font-size: clamp(13px, 0.99vw, 15px);
+  gap: 2px;
+  white-space: nowrap;
+}
+.nl-signal {
+  text-align: center;
+  margin: auto 0 0;
+}
+.pf .nl-signal h2 {
+  margin: 6px auto 9px;
+  font-size: clamp(30px, 2.85vw, 51px);
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+.nl-signal .pf-kicker {
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.135em;
+  text-wrap: balance;
+}
+.pf .nl-signal p,
+.pf .nl-picker p,
+.nl-blank {
+  line-height: 1.36;
+  font-size: clamp(14px, 1vw, 17px);
+  color: #c3dce2;
+  text-align: center;
+  text-wrap: balance;
+}
+.nl-ticket nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.pf .nl-ticket nav button,
+.pf .nl-picker button {
+  color: #c5e0e8;
+  font-size: clamp(13px, 1vw, 16px);
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid #77adc23b;
+  border-radius: 5px;
+  padding: 3px;
+  position: relative;
+  background: #02142466;
+}
+.pf .nl-ticket nav button[aria-pressed='true'],
+.pf .nl-bid[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #e1b671;
+  background: #654c2f59;
+}
+.nl-picker,
+.nl-blank {
+  min-height: 96px;
+  align-items: center;
+  display: grid;
+  grid-template-columns: 39px 1fr 39px;
+  text-align: center;
+  gap: 3px;
+}
+.nl-blank {
+  grid-template-columns: 1fr;
+}
+.pf .nl-picker button {
+  font: 400 36px/0.95 Georgia;
+  min-height: 52px;
+  color: var(--gold);
+  background: #16485d;
+}
+.nl-picker small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #bbd7e3;
+}
+.nl-picker strong {
+  display: block;
+  color: #ffdc9e;
+  font: 740 clamp(19px, 1.55vw, 26px)/1.07 var(--face);
+  padding: 3px 0;
+}
+.pf .nl-picker p {
+  font-size: 13px;
+}
+.pf .nl-ticket .nl-bid {
+  font-weight: 750;
+  font-size: 14px;
+  color: #ffe0a2;
+  min-height: 38px;
+  border: 1px solid #997a50;
+  border-radius: 5px;
+}
+.pf .nl-ticket .nl-go {
+  border: 1px solid #ffe6ad;
+  border-radius: 5px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  background: linear-gradient(#ffdf9a, #ebac5d);
+  color: #2c200e;
+  font-size: clamp(16px, 1.17vw, 19px);
+  font-weight: 830;
+  min-height: 53px;
+  box-shadow:
+    0 3px 0 #91521f,
+    0 6px 21px #0003;
+}
+.nl-go kbd {
+  border-color: #55320655;
+}
+.nl-ticket button:not(:disabled):hover,
+.nl-top button:hover {
+  filter: brightness(1.3);
+}
+.nl-bottom {
+  margin-top: auto;
+  border-top: 1px solid #efc78061;
+  color: #afcdd4;
+  padding-top: 10px;
+  font-size: clamp(12px, 0.93vw, 14px);
+}
+.nl-bottom > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  line-height: 1.22;
+}
+.nl-bottom b {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+.nl-receipt {
+  text-align: center;
+  padding: 11px 0;
+  border-block: 1px dashed #b6a17078;
+  display: grid;
+  gap: 7px;
+  color: #d6e5ec;
+  line-height: 1.3;
+}
+.nl-receipt strong {
+  color: var(--gold);
+}
+.nl-report {
+  position: absolute;
+  inset: 0;
+  background: #061b29f7;
+  z-index: 5;
+  overflow: auto;
+  padding: 15px 6%;
+  font-size: clamp(14px, 1.19vw, 17px);
+}
+.pf .nl-report h3 {
+  margin: 8px auto 4px;
+  font: 700 24px/1.1 var(--face);
+  color: var(--gold);
+}
+.nl-report p {
+  line-height: 1.5;
+}
+.nl-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.nl-acts .nl-go {
+  flex-grow: 1;
+}
+.nl-ticket [role='alert'] {
+  color: #ffcb98;
+}
+.pf .nl-ticket .pf-wait {
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 4px;
+  text-align: center;
+  display: block;
+}
+.pf-nightline .pf-training {
+  margin: 6px auto 0;
+}
+@media (min-width: 761px) and (max-height: 745px) {
+  .nl-ticket {
+    gap: 7px;
+    padding: 13px;
+  }
+  .pf .nl-ticket nav button {
+    min-height: 40px;
+    flex-direction: row;
+  }
+  .nl-picker,
+  .nl-blank {
+    min-height: 78px;
+  }
+  .nl-bottom {
+    padding-top: 4px;
+  }
+  .nl-bottom > div {
+    margin: 4px 0;
+  }
+  .pf .nl-signal h2 {
+    font-size: 30px;
+  }
+  .nl-wallet {
+    padding-bottom: 8px;
+  }
+}
+@media (max-width: 980px) {
+  .pf-nightline .pf-page {
+    padding: 5px 7px max(8px, env(safe-area-inset-bottom));
+  }
+  .pf .pf-play.nl-shell {
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: 6px;
+    margin-top: 5px;
+  }
+  .nl-top,
+  .nl-wire,
+  .nl-wallet {
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  .nl-wallet {
+    padding: 0;
+  }
+  .nl-top span {
+    text-align: center;
+  }
+  .nl-race {
+    padding: 0 4px 4px;
+    gap: 3px;
+  }
+  .nl-race div {
+    padding: 6px 4px;
+    gap: 2px;
+  }
+  .pf .nl-top button {
+    font-size: 12px;
+    padding: 0;
+  }
+  .nl-city span {
+    padding: 0.17em 0.24em;
+  }
+  .pf .nl-city {
+    font-size: clamp(10px, 2.55cqw, 14px);
+  }
+  .nl-city small {
+    font-size: 10px;
+  }
+  .nl-picker strong {
+    font-size: 19px;
+  }
+  .nl-ticket {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px), (max-aspect-ratio: 1/1) {
+  .pf-nightline[data-mode='playing'] .pf-logotype {
+    display: none;
+  }
+  .pf .pf-play.nl-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(227px, 1fr) auto;
+    min-height: 0;
+    gap: 5px;
+    flex: 1 0 auto;
+    height: 1px;
+  }
+  .nl-ticket {
+    gap: 5px;
+    padding: 9px 10px;
+  }
+  .nl-wallet {
+    font-size: 13px;
+    padding: 0 1px 4px;
+  }
+  .pf .nl-city {
+    font-size: clamp(10px, 2.67cqw, 14px);
+    min-height: 32px;
+  }
+  .nl-map {
+    max-width: min(100%, 760px);
+    margin: 0 auto;
+  }
+  .nl-race div {
+    padding: 4px;
+  }
+  .nl-wire {
+    min-height: 26px;
+  }
+  .nl-top,
+  .nl-wire {
+    font-size: 12px;
+    padding: 1px 6px;
+  }
+  .pf .nl-top button {
+    min-height: 31px;
+  }
+  .nl-signal {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .pf .nl-signal h2 {
+    font-size: 23px;
+    margin: 0;
+    text-align: center;
+  }
+  .pf .nl-signal p {
+    font-size: 12px;
+    text-align: right;
+    max-width: 59%;
+  }
+  .nl-signal .pf-kicker {
+    font-size: 10px;
+    display: none;
+  }
+  .pf .nl-ticket nav button {
+    flex-direction: row;
+    min-height: 38px;
+    gap: 5px;
+  }
+  .nl-picker,
+  .nl-blank {
+    min-height: 60px;
+    grid-template-columns: 42px 1fr 42px;
+  }
+  .nl-blank {
+    grid-template-columns: 1fr;
+  }
+  .nl-picker strong {
+    font-size: 17px;
+    line-height: 1.12;
+    padding: 1px;
+  }
+  .nl-picker small {
+    display: none;
+  }
+  .pf .nl-picker button {
+    min-height: 40px;
+  }
+  .pf .nl-ticket .nl-bid {
+    min-height: 35px;
+    font-size: 13px;
+  }
+  .pf .nl-ticket .nl-go {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .nl-bottom {
+    display: none;
+  }
+  .nl-receipt {
+    padding: 5px 0;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .nl-receipt strong {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .nl-receipt button {
+    grid-row: 3;
+    grid-column: span 2;
+  }
+  .pf .nl-receipt button {
+    min-height: 30px;
+  }
+  .nl-sea {
+    min-height: 0;
+  }
+  .pf-nightline[data-mode='playing'] .pf-bar {
+    min-height: 37px;
+    display: flex;
+    justify-content: space-between;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pf-nightline[data-mode='playing'] .pf-logotype {
+    display: none;
+  }
+  .pf-nightline[data-mode='playing'] .pf-page {
+    padding: 3px max(5px, env(safe-area-inset-right)) 5px max(5px, env(safe-area-inset-left));
+  }
+  .pf-nightline[data-mode='playing'] .pf-bar {
+    min-height: 31px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .pf .pf-play.nl-shell {
+    min-height: 274px;
+    grid-template-columns: minmax(0, 1fr) clamp(244px, 36vw, 300px);
+    margin-top: 3px;
+    gap: 4px;
+    flex: 1;
+  }
+  .nl-ticket {
+    gap: 4px;
+    padding: 7px;
+  }
+  .nl-wire,
+  .nl-top,
+  .nl-wallet,
+  .nl-race {
+    padding: 1px 3px;
+    font-size: 11px;
+    min-height: 23px;
+  }
+  .nl-race div {
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+  .pf .nl-top button {
+    font-size: 11px;
+    min-height: 26px;
+  }
+  .nl-signal .pf-kicker,
+  .nl-bottom,
+  .nl-ticket nav kbd,
+  .nl-picker small,
+  .nl-signal h2 {
+    display: none;
+  }
+  .pf .nl-signal p,
+  .pf .nl-picker p {
+    font-size: 12px;
+  }
+  .pf .nl-ticket nav button,
+  .pf .nl-ticket .nl-bid,
+  .pf .nl-receipt button {
+    min-height: 32px;
+    padding: 2px;
+    font-size: 12px;
+  }
+  .nl-picker,
+  .nl-blank {
+    min-height: 64px;
+    gap: 1px;
+  }
+  .nl-picker strong {
+    font-size: 17px;
+  }
+  .pf .nl-ticket .nl-go {
+    min-height: 38px;
+    font-size: 15px;
+    padding: 3px 6px;
+  }
+  .nl-receipt {
+    padding: 3px 0;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .nl-sea {
+    min-height: 0;
+  }
+  .pf .nl-city {
+    font-size: clamp(10px, 2.4cqw, 12px);
+    min-height: 29px;
+  }
+  .nl-city small {
+    font-size: 9px;
+  }
+}
+
+.pf-nightline[data-mode='playing'] .pf-page {
+  display: flex;
+  padding-inline: max(7px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-right));
+}
+.pf-nightline .nl-shell {
+  padding: 0;
+}
+.pf-nightline .nl-map {
+  overflow: hidden;
+}
+.pf-nightline .nl-ticket h2 {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.pf-nightline .nl-top strong {
+  letter-spacing: 0.025em;
+}
+@media (min-width: 761px) and (min-height: 501px) {
+  .pf-nightline[data-mode='playing'] .pf-logotype {
+    display: block;
+    visibility: visible;
+  }
+  .pf-nightline .pf-page {
+    padding-inline: 1.35vw;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px), (max-aspect-ratio: 1/1) {
+  .pf .pf-play.nl-shell {
+    height: auto;
+    flex: 1;
+    grid-template-rows: minmax(232px, 1fr) max-content;
+  }
+  .pf .nl-ticket h2 {
+    font-size: 22px;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .pf .nl-signal p {
+    max-width: 65%;
+    line-height: 1.18;
+  }
+  .pf .nl-top button {
+    display: inline-flex;
+    align-items: center;
+  }
+  .pf .nl-ticket .nl-bid {
+    min-height: 34px;
+  }
+  .pf .nl-top kbd,
+  .pf .nl-ticket kbd {
+    display: none;
+  }
+  .pf .nl-picker,
+  .pf .nl-blank {
+    min-height: 50px;
+  }
+  .pf .nl-picker p {
+    font-size: 12px;
+  }
+  .pf .nl-picker strong {
+    font-size: 18px;
+  }
+  .pf-nightline[data-mode='playing'] .pf-bar {
+    gap: 4px;
+  }
+  .nl-chart {
+    grid-template-rows: auto auto 1fr auto;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 680px) {
+  .pf-nightline[data-practice] .pf-training {
+    font-size: 12px;
+    padding: 3px 6px;
+    margin: 2px 0;
+    display: flex;
+    gap: 3px;
+  }
+  .pf-nightline[data-practice] .pf-training b {
+    display: none;
+  }
+  .pf-nightline[data-practice] .pf-training button {
+    white-space: normal;
+    padding: 0;
+  }
+  .pf-nightline .nl-ticket {
+    gap: 3px;
+  }
+  .pf .nl-top {
+    font-size: 11px;
+  }
+  .pf-nightline .nl-signal h2 {
+    font-size: 20px;
+  }
+  .pf .nl-blank,
+  .pf .nl-picker {
+    min-height: 44px;
+  }
+  .pf .nl-ticket nav button {
+    min-height: 33px;
+  }
+  .pf .nl-wire {
+    font-size: 11px;
+  }
+  .pf .nl-wallet {
+    font-size: 12px;
+  }
+  .pf .nl-top button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pf .pf-play.nl-shell {
+    padding: 0;
+    align-self: stretch;
+  }
+  .pf .nl-top kbd,
+  .pf .nl-ticket kbd {
+    display: none;
+  }
+  .pf .nl-signal h2 {
+    display: none;
+  }
+  .pf .nl-ticket:has(.nl-receipt) h2 {
+    display: block;
+    font-size: 19px;
+    margin: 1px;
+  }
+  .pf-nightline .pf-training {
+    padding: 1px 5px;
+    font-size: 11px;
+    margin: 0;
+  }
+}

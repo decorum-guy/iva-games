@@ -58,7 +58,7 @@ it.each(ids)(
         db.games.find((g) => g.gameId !== id)!.runtime!.viewForPlayer(m, 'player0'),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' })
       let restored = false
-      for (let cycle = 0; cycle < 60; cycle++) {
+      for (let cycle = 0; cycle < 82; cycle++) {
         const before = await Promise.all(start.participants.map((_, i) => read(runtime, m, i)))
         if (before[0].end) break
         const voters = before.filter((v) => !v.waiting)
@@ -66,7 +66,7 @@ it.each(ids)(
         for (const [j, v] of voters.entries()) {
           const who = 'player' + v.mine,
             cmd = action(m, v, cycle % v.options.length)
-          await expect(runtime.applyAction(m, who, action(m, v, 99))).rejects.toMatchObject({
+          await expect(runtime.applyAction(m, who, action(m, v, 9999))).rejects.toMatchObject({
             code: 'REVISION_CONFLICT',
           })
           const next = (await runtime.applyAction(m, who, cmd)) as View
@@ -77,7 +77,7 @@ it.each(ids)(
             runtime = game()
             expect(await read(runtime, m, v.mine)).toEqual(next)
             await expect(
-              runtime.applyAction(m, who, { ...cmd, payload: { ...cmd.payload, choice: 99 } }),
+              runtime.applyAction(m, who, { ...cmd, payload: { ...cmd.payload, choice: 9999 } }),
             ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' })
           }
           expect(await runtime.applyAction(m, who, cmd)).toEqual(next)

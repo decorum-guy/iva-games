@@ -1117,3 +1117,225 @@
 .pf-first-line .pf-play:before {
   background: linear-gradient(transparent, var(--base) 73%);
 }
+
+.pf-goal,
+.pf-review,
+.pf-training,
+.pf .pf-power {
+  font-size: clamp(13px, 1.15vw, 16px);
+  text-wrap: balance;
+  line-height: 1.28;
+  text-shadow: 0 1px 5px #000;
+  color: var(--gold);
+  font-weight: 750;
+}
+.pf-goal {
+  margin-top: 5px;
+}
+.pf-review {
+  padding: 7px 10px 0;
+}
+.pf .pf-power,
+.pf-training {
+  margin-top: 9px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 46%, transparent);
+  background: color-mix(in srgb, var(--pane) 93%, transparent);
+  border-radius: var(--corn);
+}
+.pf .pf-power[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--gold);
+  text-shadow: none;
+}
+.pf-power kbd {
+  font-family: inherit;
+  border: 1px solid currentColor;
+  padding: 0 5px;
+  border-radius: 4px;
+}
+.pf-training {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 890px;
+  text-align: center;
+  z-index: 1;
+  margin-bottom: 8px;
+}
+.pf .pf-training button {
+  border: 0;
+  color: var(--lit);
+  text-decoration: underline;
+  white-space: nowrap;
+  min-height: 32px;
+}
+.pf-training b {
+  white-space: nowrap;
+}
+.pf[data-practice] .pf-play .pf-buttons,
+.pf .pf-power + .pf-buttons {
+  margin-top: 10px;
+}
+@media (max-width: 700px) {
+  .pf-training {
+    padding: 5px 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-align: left;
+    gap: 2px;
+  }
+  .pf-training span {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .pf .pf-power {
+    padding: 8px;
+    margin-top: 6px;
+    min-height: 39px;
+  }
+}
+@media (max-height: 700px) {
+  .pf .pf-play h2 {
+    margin-top: 5px;
+  }
+  .pf .pf-goal,
+  .pf .pf-review,
+  .pf .pf-power,
+  .pf-training {
+    font-size: 13px;
+  }
+  .pf .pf-power {
+    margin-top: 4px;
+    padding-block: 6px;
+  }
+  .pf .pf-play .pf-buttons {
+    margin-top: 6px;
+  }
+}
+
+.pf-side-goal {
+  display: none;
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .pf:not(.pf-nightline) .pf-training,
+  .pf-side-goal {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: start;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    align-items: center;
+    margin: 0 6px 0 0;
+    gap: 3px;
+    padding: 4px 7px;
+    font-size: 12px;
+    border: 1px solid #ffc68055;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--pane) 95%, transparent);
+    color: var(--gold);
+    line-height: 1.23;
+  }
+  .pf:not(.pf-nightline) .pf-training b {
+    display: none;
+  }
+  .pf .pf-training button {
+    min-height: 26px;
+  }
+  .pf .pf-goal {
+    display: none;
+  }
+  .pf .pf-play .pf-facts {
+    margin-top: 3px;
+    gap: 3px;
+  }
+  .pf .pf-play .pf-facts p {
+    padding: 3px 4px;
+    font-size: 12px;
+  }
+  .pf .pf-play .pf-choice span {
+    gap: 4px;
+  }
+  .pf .pf-play .pf-choice span small {
+    max-width: 60%;
+    font-size: 12px;
+  }
+  .pf .pf-play .pf-choice {
+    gap: 5px;
+    padding: 4px 6px;
+    min-height: 40px;
+  }
+  .pf .pf-play .pf-choice svg {
+    display: none;
+  }
+  .pf .pf-play .pf-hint {
+    margin-block: 2px;
+    line-height: 1.24;
+    font-size: 12px;
+  }
+  .pf .pf-play .pf-power {
+    font-size: 12px;
+    padding: 5px;
+    line-height: 1.14;
+    min-height: 32px;
+  }
+  .pf .pf-play .pf-buttons {
+    gap: 4px;
+  }
+  .pf .pf-play .pf-kicker {
+    font-size: 10px;
+  }
+  .pf:not(.pf-nightline) .pf-play h2 {
+    font-size: calc(25px * var(--scale));
+    margin-block: 3px;
+  }
+  .pf .pf-play .pf-wait {
+    margin: 2px 0;
+    padding: 4px;
+    line-height: 1.22;
+    font-size: 12px;
+  }
+  .pf .pf-play {
+    padding: 1px 5px;
+  }
+  .pf .pf-play .pf-review {
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  .pf:not(.pf-nightline)[data-mode='playing'] .pf-art {
+    inset: 50px 54% calc(82px + env(safe-area-inset-bottom)) 0;
+  }
+  .pf:not(.pf-nightline)[data-practice] .pf-art {
+    top: 86px;
+  }
+}
+
+.pf-badge {
+  color: var(--lit);
+  background: var(--pane);
+  font-weight: 730;
+  font-size: clamp(12px, 1vw, 15px);
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 4px 9px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .pf:not(.pf-nightline) .pf-play .pf-badge {
+    position: fixed;
+    top: 82px;
+    left: 2%;
+    width: 40%;
+    margin: 4px 0 0;
+    z-index: 2;
+    text-align: center;
+    padding: 3px 4px;
+  }
+  .pf[data-practice]:not(.pf-nightline) .pf-play .pf-badge {
+    top: 128px;
+  }
+}

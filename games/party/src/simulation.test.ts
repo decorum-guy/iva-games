@@ -1,3 +1,4 @@
+import { draft } from './act'
 import { it, expect } from 'vitest'
 import { ids, series } from './meta'
 import { rules, create, view, choose } from './engine'
@@ -96,13 +97,13 @@ it.each(ids)(
         )
         let steps = 0
         while (!s.end) {
-          if (++steps > 50) throw Error('Stalled ' + id)
+          if (++steps > (id === 'nightline' ? 80 : 50)) throw Error('Stalled ' + id)
           const step = s.step
           const actions = s.votes.flatMap((v, i) => {
             if (v !== -1) return []
             const panel = s.recap ? null : g.options(s, i)
-            const length = panel?.options.length ?? 1
-            if (length < 1 || length > 3) throw Error('Bad options')
+            const length = panel?.options.length ?? draft(s)?.length ?? 1
+            if (length < 1 || length > (id === 'nightline' ? 160 : 3)) throw Error('Bad options')
             if (k < 4 && policy === 0) {
               const f = view(s, i)
               expect(f).not.toHaveProperty('data')
@@ -110,7 +111,7 @@ it.each(ids)(
               expect(f.options).toHaveLength(length)
             }
             const move = !panel
-              ? 0
+              ? (policy + k + i) % length
               : i !== 0 || policy === 4
                 ? g.bot(s, i, 'hard')
                 : policy === 3
