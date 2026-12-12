@@ -343,6 +343,12 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
           emit('buoy');
         }
       if (player) {
+        // A pickup and a contact can coincide on the same physics step.
+        // Fuel and motion above refer to the approach, contacts to the crossing.
+        if (r.bonus > 0 && !r.boosting) {
+          r.boosting = true;
+          emit('boost');
+        }
         for (const marker of obstacles)
           if (
             s < marker.s - 2 &&
@@ -351,7 +357,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
             boat.height < 1.6
           ) {
             r.broken.push(marker.s);
-            if (!boost) damage('debris', 0.62);
+            if (!r.boosting) damage('debris', 0.62);
             else emit('debris');
           }
         if (Math.floor(s / 1090) !== Math.floor(boat.s / 1090)) r.splits.push(r.time);
@@ -378,7 +384,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
           const sep = width - Math.abs(a.x - b.x);
           if (sep <= 0) continue;
           const sign = b.x > a.x ? 1 : -1;
-          a.x = clamp(a.x - sign * sep * (i === 0 && boost ? 0.16 : 0.5), -16.8, 16.8);
+          a.x = clamp(a.x - sign * sep * (i === 0 && r.boosting ? 0.16 : 0.5), -16.8, 16.8);
           b.x = clamp(a.x + sign * width, -16.8, 16.8);
           a.x = b.x - sign * width;
           if (sign * (b.vx - a.vx) < 0) {
@@ -387,7 +393,7 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
             b.vx = velocity + 2.67 * sign;
           }
           if (!i && !pass && gap < 6.18) {
-            if (!boost) damage('rival', 0.926);
+            if (!r.boosting) damage('rival', 0.926);
             else if (r.lock <= 0) {
               b.speed *= 0.89;
               r.lock = 0.19;

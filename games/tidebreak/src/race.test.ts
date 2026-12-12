@@ -85,6 +85,25 @@ describe('World tour', () => {
         expect(decode(JSON.stringify(b))).toEqual(b);
       });
     }
+  it.each([true, false])('applies pad protection on the contact step (on pad = %s)', (onPad) => {
+    const r = createRace(1, 1);
+    const pad = courses[1].charges[0];
+    const [hero, rival] = r.racers;
+    hero.x = onPad ? pad.x : pad.x + 6;
+    hero.s = pad.s - 0.1;
+    hero.speed = rival.speed = 70;
+    rival.x = hero.x + 4.3;
+    rival.s = hero.s + 1;
+    r.fuel = 0;
+    r.chain = 2;
+    const events: Effect[] = [];
+    advance(r, 1 / 90, { ...initialDrive(), boost: true }, (kind) => events.push(kind));
+    expect(r.gates).toBe(Number(onPad));
+    expect(r.boosting).toBe(onPad);
+    expect(events.includes('rival')).toBe(!onPad);
+    expect(r.chain).toBe(onPad ? 3 : 0);
+    expect(r.hit > 0).toBe(!onPad);
+  });
   it('gives rivals a visible timed pad boost without spending the player’s fuel', () => {
     const r = createRace(1, 2),
       point = courses[1].charges[0];
