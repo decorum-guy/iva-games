@@ -48,8 +48,8 @@ export function soundtrack() {
     const buffer = ac.createBuffer(1, revs * samples, 36864);
     const signal = buffer.getChannelData(0);
     const weights = [
-      0.195, 0.47, 0.184, 0.646, 0.25, 0.147, 0.068, 0.234, 0.156, 0.269, 0.043, 0.075, 0.119, 0.034, 0.054, 0.072,
-      0.062, 0.047, 0.044, 0.048, 0.045, 0.036, 0.027, 0.039,
+      0.195, 0.47, 0.184, 0.646, 0.25, 0.147, 0.068, 0.234, 0.156, 0.269, 0.043, 0.075, 0.119, 0.034, 0.054,
+      0.072, 0.062, 0.047, 0.044, 0.048, 0.045, 0.036, 0.027, 0.039,
     ];
     const cycle = weights.map((w, k) => {
       const phase = random() * 6.2831853;
@@ -100,7 +100,7 @@ export function soundtrack() {
   wash.connect(hiss);
   wash.connect(throat);
   wash.connect(coast);
-  const echoTime = [0.355, 0.246, 0.486];
+  const echoTime = [0.355, 0.246, 0.486, 0.29, 0.41, 0.533];
   const echo = ac.createDelay(0.8),
     feedback = level(0.236, echo);
   echo.delayTime.value = 0.355;
@@ -142,6 +142,26 @@ export function soundtrack() {
   function cue(kind: Effect | 'count' | 'go') {
     const at = ac.currentTime;
     switch (kind) {
+      case 'pickup':
+        [587, 740, 880, 1174].forEach((f, i) => note(at + i * 0.068, 0.24, f, 0.13, 'sine', f * 1.12));
+        break;
+      case 'lap':
+        [440, 660, 880, 1320].forEach((f, i) => note(at + i * 0.11, 0.6, f, 0.14, 'triangle'));
+        break;
+      case 'storm':
+      case 'nova':
+        burst(at, 0.82, 1400, 0.33);
+        note(at, 0.95, 215, 0.36, 'triangle', 31);
+        break;
+      case 'peel':
+        note(at, 0.4, 750, 0.18, 'sine', 180);
+        break;
+      case 'mega':
+      case 'shield':
+      case 'pulse':
+        note(at, 1.1, 112, 0.18, 'triangle', 880);
+        note(at + 0.05, 0.75, 168, 0.14, 'sine', 1320);
+        break;
       case 'count':
       case 'go':
         note(at, kind === 'go' ? 0.91 : 0.38, kind === 'go' ? 987.77 : 493.88, 0.18, 'triangle');
@@ -163,8 +183,9 @@ export function soundtrack() {
         break;
       case 'lift':
       case 'finish':
-        (kind === 'finish' ? [0, 3, 7, 10, 12, 15, 19] : kind === 'lift' ? [0, 7, 12] : [7, 12]).forEach((n, i) =>
-          note(at + 0.083 * i, 1.1, 293.66 * 2 ** (n / 12), 0.11, 'sine', 293.66 * 2 ** (n / 12), true),
+        (kind === 'finish' ? [0, 3, 7, 10, 12, 15, 19] : kind === 'lift' ? [0, 7, 12] : [7, 12]).forEach(
+          (n, i) =>
+            note(at + 0.083 * i, 1.1, 293.66 * 2 ** (n / 12), 0.11, 'sine', 293.66 * 2 ** (n / 12), true),
         );
         break;
       case 'debris':
@@ -199,7 +220,7 @@ export function soundtrack() {
     const drive = hero.turbo * 0.94 + over * 0.33;
     const rpm =
       (25 + Math.min(hero.speed, 62) * 0.798 + drive * 12 + air * 7 + accel * 7 - turn * 1.6) *
-      [1, 1.116, 0.876][r.hull];
+      [1, 1.116, 0.876, 1.076, 1.218, 0.795][r.hull];
     const wave = Math.sin(now * 6.9) + 0.58 * Math.sin(now * 19) + 0.45 * Math.sin(now * 43);
     for (let i = 0; i < 2; i++) {
       const scatter =
@@ -220,8 +241,11 @@ export function soundtrack() {
     target(spray.gain, live ? wet * (0.048 + turn * 0.052 + drive * 0.013) * (0.88 + 0.21 * wave) : 0);
     target(wind.frequency, 360 + 1330 * x + 850 * windward);
     target(current.gain, live ? 0.006 + wet * 0.026 + windward * 0.055 : 0);
-    target(coast.frequency, [850, 1640, 418][r.track] + 47 * wave);
-    target(bed.gain, live ? [0.008, 0.021, 0.028][r.track] * (0.77 + 0.22 * Math.sin(now * 1.73)) : 0);
+    target(coast.frequency, [850, 1640, 418, 317, 1260, 640][r.track] + 47 * wave);
+    target(
+      bed.gain,
+      live ? [0.008, 0.021, 0.028, 0.032, 0.017, 0.024][r.track] * (0.77 + 0.22 * Math.sin(now * 1.73)) : 0,
+    );
     target(echo.delayTime, echoTime[r.track]);
     if (!live || !r.time) {
       beat = 0;
@@ -231,13 +255,13 @@ export function soundtrack() {
     if (r.track) {
       // Off-beat mallets and bass on Solara. Borealis is a slow compound
       // metre with bowed chords, long glass tails and a two-pulse kick.
-      const ice = r.track === 2;
+      const ice = r.track === 2 || r.track === 4;
       const bar = ice ? 12 : 16;
       due = Math.max(now, due);
       while (due < now + 0.123) {
         const i = beat % bar,
           section = Math.floor(beat / bar) % 4;
-        const key = ice ? 55 : 82.407;
+        const key = [0, 82.407, 55, 61.735, 73.416, 92.499][r.track];
         const root = key * 2 ** ((ice ? [0, 5, -2, 3] : [0, -5, 2, -3])[section] / 12);
         if (i === 0) {
           for (const [j, h] of (ice ? [0, 7, 12, 15, 26] : [0, 7, 16]).entries()) {
@@ -293,7 +317,9 @@ export function soundtrack() {
               note(due + delay + 0.018, 0.53, 2680, 0.022, 'sine', 1350);
             }
         }
-        due += ice ? 60 / (82 * 3) : 30 / 112;
+        due += ice
+          ? 60 / ((r.track === 4 ? 94 : 82) * 3)
+          : 30 / (r.track === 3 ? 137 : r.track === 5 ? 128 : 112);
         beat++;
       }
       return;

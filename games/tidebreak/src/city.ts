@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { islands } from './islands';
 import { coastline, balloon } from './coast';
 import { hash, shared } from './optics';
-import { river, yaw, LENGTH, courses } from './race';
+import { river, yaw, LAP, courses } from './race';
 
 type P = [number, number, number];
 
@@ -101,7 +102,11 @@ export class Batch {
       g = ((col >> 8) & 255) / 255,
       bl = (col & 255) / 255;
     for (const p of [pa, pb, pc, pd]) {
-      this.pos.push(this.offset.x + p.x * co + p.z * si, this.offset.y + p.y, this.offset.z - p.x * si + p.z * co);
+      this.pos.push(
+        this.offset.x + p.x * co + p.z * si,
+        this.offset.y + p.y,
+        this.offset.z - p.x * si + p.z * co,
+      );
       this.normals.push(co * n.x + si * n.z, n.y, co * n.z - si * n.x);
       this.paint.push(r * r, g * g, bl * bl, kind);
     }
@@ -300,7 +305,16 @@ export function cityPaint(uniforms: Record<string, T.IUniform>) {
   return { material, signs };
 }
 
-function tower(g: Batch, x: number, z: number, w: number, h: number, d: number, rand: () => number, near: boolean) {
+function tower(
+  g: Batch,
+  x: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  rand: () => number,
+  near: boolean,
+) {
   const tone = [0x566879, 0x69717a, 0x3c5664, 0x3e4a5b, 0x666d77, 0x788594, 0x354956, 0x738794][
     Math.floor(rand() * 8)
   ];
@@ -314,7 +328,15 @@ function tower(g: Batch, x: number, z: number, w: number, h: number, d: number, 
     if (near) {
       for (const s of sides) {
         for (const v of sides)
-          g.box(x + s * w * k * 0.49, ((i + 0.5) * h) / levels, z + v * d * k * 0.49, 1.05, h / levels, 1.05, trim);
+          g.box(
+            x + s * w * k * 0.49,
+            ((i + 0.5) * h) / levels,
+            z + v * d * k * 0.49,
+            1.05,
+            h / levels,
+            1.05,
+            trim,
+          );
       }
     }
   }
@@ -445,7 +467,7 @@ export function district(uniforms: Record<string, T.IUniform>, track = 0) {
   const { material, signs } = cityPaint(uniforms);
   const chunks: { s: number; mesh: T.Mesh }[] = [];
   const rand = hash(230405);
-  for (let start = -560; start < LENGTH + 740; start += 160) {
+  for (let start = -80; start < LAP - 80; start += 160) {
     const g = new Batch();
     if (track === 0) {
       for (const s of sides) {
@@ -497,7 +519,8 @@ export function district(uniforms: Record<string, T.IUniform>, track = 0) {
       for (const s of [117, 557, 967, 1210, 1715, 2140, 2630, 2964]) {
         if (s >= start && s < start + 160) bridge(g, s, [117, 967, 2630].includes(s));
       }
-    } else coastline(g, start, track, rand);
+    } else if (track >= 3) islands(g, start, track, rand);
+    else coastline(g, start, track, rand);
     for (const pad of [...charges, ...jumps]) {
       if (pad.s < start || pad.s >= start + 160) continue;
       g.bank(pad.s, track);
@@ -530,16 +553,18 @@ export function district(uniforms: Record<string, T.IUniform>, track = 0) {
     }
     chunks.push({ s: start + 80, mesh: g.mesh(material) });
   }
-  const blocks = obstacles.map(({ s, x }) => {
-    const g = new Batch();
-    g.bank(s, track);
-    for (let j = -1; j <= 1; j++) {
-      g.box(x + j * 1.7, 0.67, 0, 1.68, 1.41, 1.8, brass);
-      g.box(x + j * 1.7, 0.87, 0.94, 1.67, 0.63, 0.143, cream, checker);
-      g.box(x + j * 1.7, 1.5, 0, 0.41, 0.26, 0.38, brass, lamp);
-    }
-    return { s, mesh: g.mesh(material) };
-  });
+  const blocks = obstacles
+    .filter((p) => p.s < LAP)
+    .map(({ s, x }) => {
+      const g = new Batch();
+      g.bank(s, track);
+      for (let j = -1; j <= 1; j++) {
+        g.box(x + j * 1.7, 0.67, 0, 1.68, 1.41, 1.8, brass);
+        g.box(x + j * 1.7, 0.87, 0.94, 1.67, 0.63, 0.143, cream, checker);
+        g.box(x + j * 1.7, 1.5, 0, 0.41, 0.26, 0.38, brass, lamp);
+      }
+      return { s, mesh: g.mesh(material) };
+    });
   if (track !== 0) {
     const aerostats =
       track === 1
@@ -553,11 +578,12 @@ export function district(uniforms: Record<string, T.IUniform>, track = 0) {
         : [];
     function animate(position: number, t: number) {
       for (const [i, { mesh, s }] of aerostats.entries()) {
-        mesh.visible = Math.abs(s - position) < 680;
+        const offset = Math.round((position - s) / LAP) * LAP;
+        mesh.visible = Math.abs(s + offset - position) < 680;
         mesh.position.set(
           river(s, track) + (i % 2 ? 13 : -13) + Math.sin(t * 0.154 + i) * 9,
           25 + 10 * (i % 3) + 3 * Math.sin(t * 0.23 + i),
-          -s,
+          -s - offset,
         );
         mesh.rotation.set(0.053 * Math.sin(t * 0.235 + i), t * 0.084 + i, 0.094 * Math.cos(t * 0.393 + i));
       }
@@ -577,11 +603,12 @@ export function district(uniforms: Record<string, T.IUniform>, track = 0) {
     for (const [i, { s, mesh }] of trains.entries()) {
       // The leading carriage crosses before each pass. In the paddock,
       // ordinary timed service continues on the first viaduct.
-      const offset = position > 0 ? (position - s + 52) * 0.64 : ((t * 25.4) % 420) - 160;
+      const local = position - Math.round((position - s) / LAP) * LAP;
+      const offset = position > 0 ? (local - s + 52) * 0.64 : ((t * 25.4) % 420) - 160;
       const delta = (i % 2 ? -1 : 1) * offset;
-      mesh.visible = Math.abs(delta) < 154 && Math.abs(position - s) < 330;
+      mesh.visible = Math.abs(delta) < 154 && Math.abs(local - s) < 330;
       mesh.position.x = river(s) + Math.cos(mesh.rotation.y) * delta;
-      mesh.position.z = -s - Math.sin(mesh.rotation.y) * delta;
+      mesh.position.z = -s - (position - local) - Math.sin(mesh.rotation.y) * delta;
     }
   }
   return { material, signs, chunks, blocks, animate };

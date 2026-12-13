@@ -18,7 +18,7 @@ export function Paddock({ room, busy, l, unlock, tracks }: Props & { tracks: str
   return (
     <section className="tb-online-grid tb-garage">
       <div className="tb-label">TIDEBREAK / {l('Заезд с друзьями', 'Friends race')}</div>
-      <h2>{tracks[room.track]}</h2>
+      <h2>{tracks[room.track]} <small>{l('2 круга','2 laps')}</small></h2>
       <div className="tb-line"><b>{room.title}</b><span>{pilots.length} / {capacity}</span></div>
       <div className="tb-roster">
         {pilots.map((p, i) => <div key={p.id} className={i === me ? 'tb-self' : ''}>
@@ -32,7 +32,7 @@ export function Paddock({ room, busy, l, unlock, tracks }: Props & { tracks: str
         {hulls.map((h, hull) => (
           <button key={h.name} disabled={busy || waiting || self.ready} aria-pressed={hull === self.hull}
             onClick={() => act('pilot', { hull, ready: false })}>
-            {h.name}<small>{[l('Баланс', 'Balance'), l('Манёвр', 'Handling'), l('Скорость', 'Speed')][hull]}</small>
+            {h.name}<small>{[l('Баланс', 'Balance'), l('Манёвр', 'Handling'), l('Скорость', 'Speed'),l('Дрифт','Drift'),l('Разгон','Launch'),l('Мощь','Power')][hull]}</small>
           </button>
         ))}
       </div>

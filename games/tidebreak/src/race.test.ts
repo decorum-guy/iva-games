@@ -26,7 +26,7 @@ function run(steer: boolean, boost: boolean, hz = 60, track = 0, hull = 0) {
     minFuel = 1,
     maxFuel = 0,
     peak = 0;
-  while (!r.racers[0].finished && r.time < 90) {
+  while (!r.racers[0].finished && r.time < 230) {
     const pos = r.racers[0].s;
     const target = targets.find((a) => a.s > pos)?.x || 0;
     const dx = target - r.racers[0].x;
@@ -55,11 +55,11 @@ function run(steer: boolean, boost: boolean, hz = 60, track = 0, hull = 0) {
 describe('World tour', () => {
   for (const [map, course] of courses.entries())
     for (const [model, hull] of hulls.entries()) {
-      it(course.name + ' / ' + hull.name + ' can collect all 15 targets and win', () => {
+      it(course.name + ' / ' + hull.name + ' can collect all 42 targets and win', () => {
         const { r, events, overlap } = run(true, true, 60, map, model);
-        expect([r.gates, r.launches, rank(r), overlap]).toEqual([10, 5, 1, 0]);
-        expect(events.filter((e) => e === 'splash')).toHaveLength(5);
-        expect(r.time).toBeLessThan(62);
+        expect([r.gates, r.launches, rank(r), overlap]).toEqual([28, 14, 1, 0]);
+        expect(events.filter((e) => e === 'splash')).toHaveLength(14);
+        expect(r.time).toBeLessThan(170);
       });
       it(course.name + ' / ' + hull.name + ' needs steering even with Shift held', () => {
         const { r } = run(false, true, 60, map, model);
@@ -124,20 +124,20 @@ describe('World tour', () => {
     delete old.hull;
     for (const boat of old.racers ?? []) Reflect.deleteProperty(boat, 'surge');
     expect(decode(JSON.stringify(old))).toEqual(createRace());
-    for (const bad of [{ track: 3 }, { hull: -1 }, { hull: 0.2 }, { surge: 5 }]) {
+    for (const bad of [{ track: 6 }, { hull: -1 }, { hull: 0.2 }, { surge: 5 }]) {
       expect(decode(JSON.stringify({ ...createRace(), ...bad }))).toBeNull();
     }
   });
 });
 describe('Neo Tokyo sprint', () => {
-  it.each([24, 30, 60, 120])('all 15 targets and the win are reachable at %i Hz', (hz) => {
+  it.each([24, 30, 60, 120])('all 42 targets and the win are reachable at %i Hz', (hz) => {
     const { r, events, overlap, peak, minFuel, maxFuel } = run(true, true, hz);
     expect(r.racers[0].s).toBeGreaterThanOrEqual(LENGTH);
-    expect(r.gates).toBe(10);
-    expect(r.launches).toBe(5);
-    expect(r.splits).toHaveLength(3);
+    expect(r.gates).toBe(28);
+    expect(r.launches).toBe(14);
+    expect(r.splits).toHaveLength(2);
     expect(peak).toBeGreaterThan(7);
-    expect(events.filter((e) => e === 'splash')).toHaveLength(5);
+    expect(events.filter((e) => e === 'splash')).toHaveLength(14);
     expect(events.filter((e) => e === 'finish')).toHaveLength(1);
     expect(rank(r)).toBe(1);
     expect(overlap).toBe(0);

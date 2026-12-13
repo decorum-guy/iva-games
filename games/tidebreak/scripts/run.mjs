@@ -178,11 +178,11 @@ try {
   if (profile === 'desktop' || profile === 'phone' || offline) {
     if (profile === 'phone') await p.setViewportSize({ width, height });
     if (!touch) await p.keyboard.down('Space');
-    const beats = [400, 502, 809, 988, 1160, 1460, 1580, 1940, 2290, 2643, 2915, 3090, 3210];
+    const beats = [400, 502, 809, 988, 1160, 1460, 1580, 1940, 2290, 2643, 2915, 3090, 3210, 4090, 4475, 4600, 5300, 6030, 6880, 7560, 8240, 8850];
     for (const at of beats) {
       await p.waitForFunction(
         (d) =>
-          parseFloat(document.querySelector('.tb-track span')?.style.width) * 32.7 >= d ||
+          parseFloat(document.querySelector('.tb-track span')?.style.width) * 89.6 >= d ||
           document.querySelector('.tb-results'),
         at,
         { timeout: 35000 },

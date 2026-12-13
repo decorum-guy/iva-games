@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Race } from './race';
-import { clamp } from './race';
+import { hulls,numbers,clamp } from './race';
 
 export function cockpit() {
   const shell = new T.Group();
@@ -161,7 +161,7 @@ export function cockpit() {
     c.fillStyle = p.surge > 0 ? '#ffac34' : '#63efff';
     c.fillText(p.surge > 0 ? 'SUPER' : 'BOOST', 184, 105);
     c.fillStyle = '#d9ff4f';
-    c.fillText(['HYDRA   07', 'MANTA   12', 'TITAN   99'][r.hull], 843, 105);
+    c.fillText(hulls[r.hull].name+'   '+numbers[r.hull], 843, 105);
     c.fillStyle = 'white';
     c.font = 'italic 900 60px "Roboto Condensed",sans-serif';
     c.fillText(Math.floor(r.fuel * 100) + '%', 184, 169);

@@ -1,3 +1,4 @@
+import { pack } from './powers';
 import Database from 'better-sqlite3';
 import { randomUUID, createHash } from 'node:crypto';
 import {
@@ -8,7 +9,7 @@ import {
   type RealtimeInput,
   type StartMatchRequest,
 } from '@iva-games/session-kit';
-import { createRace, simulate, initialDrive, type Race } from './race';
+import { hulls as fleet, courses, createRace, simulate, initialDrive, type Race } from './race';
 import { paints, type Controls, type Phase, type RaceView } from './online';
 
 const rulesVersion = 'tidebreak@1',
@@ -17,26 +18,27 @@ const hz = 90;
 function invalid(): never {
   throw new SessionError('INVALID_INPUT', 'Проверьте параметры заезда');
 }
-function index(v: unknown): number {
-  if (v !== 0 && v !== 1 && v !== 2) invalid();
+function index(v: unknown, count = fleet.length): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= count) invalid();
   return v;
 }
 function settings(raw: unknown = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).some((k) => k !== 'track'))
     invalid();
-  return { track: 'track' in raw ? index(raw.track) : 0 };
+  return { track: 'track' in raw ? index(raw.track, courses.length) : 0 };
 }
 function parse(raw: unknown): Controls {
   if (
     !raw ||
     typeof raw !== 'object' ||
     Array.isArray(raw) ||
-    Object.keys(raw).some((k) => !['axis', 'target', 'boost', 'throttle', 'hull', 'ready'].includes(k))
+    Object.keys(raw).some((k) => !['axis', 'target', 'boost', 'throttle', 'hull', 'ready', 'use'].includes(k))
   )
     invalid();
-  const { axis, target, boost, throttle, hull, ready } = raw as Controls;
+  const { axis, target, boost, throttle, hull, ready, use } = raw as Controls;
   const valid = (v: unknown, n = 1) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= n;
   if (
+    (use !== undefined && (!Number.isInteger(use) || use < 0 || use > courses[0].boxes.length)) ||
     !valid(axis) ||
     !(target === null || valid(target, 16.8)) ||
     !valid(throttle) ||
@@ -44,7 +46,7 @@ function parse(raw: unknown): Controls {
     typeof ready !== 'boolean'
   )
     invalid();
-  return { axis, target, boost, throttle, hull: index(hull), ready };
+  return { use, axis, target, boost, throttle, hull: index(hull), ready };
 }
 type State = {
   tick: number;
@@ -75,7 +77,8 @@ function fresh(input: StartMatchRequest): State {
     new Set(roster.map((p) => p.playerId)).size !== roster.length
   )
     invalid();
-  const { racers, broken } = createRace(track);
+  const { racers, broken, peels } = createRace(track);
+  const seed = Math.floor(Math.random() * 4294967296);
   racers.length = roster.length;
   const seats = roster.map((p, i) => {
     if (!p.playerId || p.controller.kind !== 'human' || p.controller.playerId !== p.playerId) invalid();
@@ -86,7 +89,7 @@ function fresh(input: StartMatchRequest): State {
       id: p.playerId,
       name: p.displayName,
       ready: choice !== undefined,
-      state: { ...createRace(track, model), racers, broken },
+      state: { ...createRace(track, model, seed), racers, broken, peels },
       events: [],
       serial: 0,
     };
@@ -100,7 +103,7 @@ function step({ data: d, controls }: Match) {
     d.until = d.tick + 3 * hz;
   } else if (d.phase === 'start' && d.tick >= d.until) {
     d.phase = 'race';
-    d.until = d.tick + 120 * hz;
+    d.until = d.tick + 360 * hz;
   } else if (d.phase === 'race') {
     const world = d.seats[0].state;
     const drivers = d.seats.map((s, i) => {
@@ -136,7 +139,13 @@ function view(m: Match, me: number): RaceView {
     phase,
     remaining: Math.max(0, (until - tick) / hz),
     me,
-    race: { ...state, racers, broken: [...state.broken], splits: [...state.splits] },
+    race: {
+      ...state,
+      racers,
+      peels: state.peels.map((p) => ({ ...p })),
+      broken: [...state.broken],
+      splits: [...state.splits],
+    },
     pilots: seats.map((s, i) => ({
       name: s.name,
       hull: s.state.hull,
@@ -197,7 +206,10 @@ export class TidebreakRuntime implements RealtimeGameRuntime {
         const choices = options.hulls as Record<string, number> | undefined;
         if (!choices) return options;
         const seats = new Set(participants.map((p) => p.participantId));
-        return { ...options, hulls: Object.fromEntries(Object.entries(choices).filter(([id]) => seats.has(id))) };
+        return {
+          ...options,
+          hulls: Object.fromEntries(Object.entries(choices).filter(([id]) => seats.has(id))),
+        };
       },
     };
   }
@@ -230,8 +242,9 @@ export class TidebreakRuntime implements RealtimeGameRuntime {
       { body: string } | undefined;
     if (!row) throw new SessionError('MATCH_NOT_FOUND', 'Заезд не найден', 404);
     const data = JSON.parse(row.body) as State;
-    const { racers, broken } = data.seats[0].state;
-    for (const s of data.seats) Object.assign(s.state, { racers, broken });
+    const { racers, broken, peels = [] } = data.seats[0].state;
+    for (const boat of racers) if (boat.item === undefined) Object.assign(boat, pack());
+    for (const s of data.seats) Object.assign(s.state, { racers, broken, peels, seed: s.state.seed ?? 0 });
     const match = { data, controls: new Map() };
     if (data.phase !== 'result') this.active.set(id, match);
     return match;

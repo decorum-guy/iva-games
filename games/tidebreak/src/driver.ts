@@ -10,7 +10,8 @@ import { read, write, decode, slot } from './save';
 export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
 export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
 export function driver(connection?: Connection) {
-  let preview = false, pending = false;
+  let preview = false,
+    pending = false;
   let net: ReturnType<typeof link> | undefined;
   let serial = 0,
     received = false;
@@ -21,14 +22,13 @@ export function driver(connection?: Connection) {
     saved?.track ?? index('track', courses.length),
     saved?.hull ?? index('hull', hulls.length),
   );
-  const bestKey = () =>
-    race.track || race.hull ? 'iva.tidebreak.best.' + race.track + '.' + race.hull : 'iva.tidebreak.best.1';
+  const bestKey = () => 'iva.tidebreak.grandprix.best.' + race.track + '.' + race.hull;
   const record = () => Number(read(bestKey())) || 0;
   let best = record(),
     pass = 0;
   const colorKey = () => (race.hull === 0 ? 'iva.tidebreak.color' : 'iva.tidebreak.color.' + race.hull);
   const selectedColor = () =>
-    Math.trunc(clamp(Number(read(colorKey()) ?? [0, 1, 2][race.hull]) || 0, 0, swatches.length - 1));
+    Math.trunc(clamp(Number(read(colorKey()) ?? [0, 1, 2, 3, 4, 0][race.hull]) || 0, 0, swatches.length - 1));
   let language = (connection?.locale ?? read('iva.portal.language')) === 'en' ? 'en' : 'ru';
   let color = selectedColor();
   let sound = read('iva.tidebreak.sound') !== '0',
@@ -78,10 +78,12 @@ export function driver(connection?: Connection) {
       manual: drive.boost,
       count: Math.ceil(count),
       notice: until > time ? notice : '',
-      time: race.time,
+      time: boat.finished || race.time,
       rank: standings ? standings.findIndex((p) => p.seat === net?.current?.me) + 1 : rank(race),
       speed: Math.round(boat.speed * 3.6),
       distance: boat.s,
+      power: { ...boat },
+      splits: race.splits,
       positions: race.racers.map((p) => p.s),
       fuel: race.fuel,
       boost: race.boosting,
@@ -104,6 +106,7 @@ export function driver(connection?: Connection) {
     }
   }
   function cancel() {
+    drive.use = 0;
     drive.axis = 0;
     drive.throttle = 0;
     drive.boost = false;
@@ -168,7 +171,7 @@ export function driver(connection?: Connection) {
       audio = undefined;
     }
     unlock();
-    race = createRace(race.track, race.hull);
+    race = createRace(race.track, race.hull, Math.floor(Math.random() * 4294967296));
     newBest = false;
     view = 0;
     count = 2.5;
@@ -245,8 +248,13 @@ export function driver(connection?: Connection) {
       keys.has('ShiftLeft') ||
       keys.has('ArrowUp');
   }
+  function useItem() {
+    const p = race.racers[0];
+    if (panel === 'race' && p.item && !p.active) drive.use = p.serial;
+  }
   function down(e: KeyboardEvent) {
-    if (preview || pending || (e.target instanceof Element && e.target.closest('input,select,textarea'))) return;
+    if (preview || pending || (e.target instanceof Element && e.target.closest('input,select,textarea')))
+      return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (panel === 'menu' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
       e.preventDefault();
@@ -282,6 +290,7 @@ export function driver(connection?: Connection) {
       }
     }
     if (panel !== 'start' && panel !== 'race') return;
+    if (e.code === 'KeyE' && !e.repeat) useItem();
     if (e.code === 'KeyC' && !e.repeat) changeView();
     if (
       [
@@ -308,7 +317,8 @@ export function driver(connection?: Connection) {
     sync();
   }
   function onPointer(e: PointerEvent) {
-    if (e.target instanceof Element && e.target.closest('button,a,input,select,summary,.tb-online-grid')) return;
+    if (e.target instanceof Element && e.target.closest('button,a,input,select,summary,.tb-online-grid'))
+      return;
     if (panel === 'menu') {
       drag = { id: e.pointerId, x: e.clientX, angle };
     } else if ((panel === 'race' || panel === 'start') && !rudder) {
@@ -499,8 +509,11 @@ export function driver(connection?: Connection) {
   }
   return {
     listen,
+    useItem,
     connect,
-    setPending(value: boolean) { pending = value; },
+    setPending(value: boolean) {
+      pending = value;
+    },
     garage,
     unlock,
     snapshot,
