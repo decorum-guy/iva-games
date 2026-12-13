@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL_INPUT } from '../src/core/config';
 import { length, V } from '../src/core/math';
+import { carryLesson } from '../src/client/lesson-action';
 import { advanceTutorial } from '../src/tutorial';
 import { TyagaWorld } from '../src/server-world/world';
 import { evidence } from './evidence';
@@ -162,4 +163,46 @@ describe('tutorial conditions match the stated physical work', () => {
       steps(w, 60); expect(w.state.tutorial.step).toBe(7);
     } finally { w.dispose(); }
   });
+});
+
+it('keeps the handle, action card and E key on the training cargo', async () => {
+  const w = await TyagaWorld.create({ matchId: 'carry-hint', mapId: 'tutorial', participants });
+  try {
+    lesson(w, 1);
+    const person = w.body('person:alice');
+    const near = (x: number, z: number) => {
+      person.setTranslation(V(x, person.translation().y, z), true);
+      return w.view('alice');
+    };
+    const byDeck = near(16.8, 22.35);
+    expect(byDeck.interactions.some(i => i.enabled && i.targetId === 'training-heavy')).toBe(true);
+    const far = carryLesson(byDeck);
+    expect(far?.command?.enabled).not.toBe(true);
+    expect(far?.approach).toBeTruthy();
+    const atEnd = carryLesson(near(14.9, 21.95));
+    expect(atEnd?.grip?.local.z).toBeLessThan(0);
+    expect(atEnd?.approach?.arrow).toBe('↗'); // Clear the end, don't push the beam.
+    expect(carryLesson(near(14.9, 22.05))?.approach?.arrow).toBe('↗'); // Deck blocks the nearer side.
+    expect(carryLesson(near(11.1, 22.05))?.approach?.arrow).toBe('↙');
+    expect(carryLesson(near(14.9, 21.25))?.approach?.arrow).toBe('↖');
+    const beside = near(13, 21.3);
+    const action = carryLesson(beside)?.command;
+    expect(action?.enabled).toBe(true);
+    expect(action?.action).toMatchObject({ type: 'grab', itemId: 'training-light' });
+    lesson(w, 2);
+    const changed = w.view('alice');
+    changed.participants[0].holding = 'training-light';
+    changed.interactions.push({ id: 'release', action: { type: 'release' }, enabled: true, label: { ru: 'Отпустить', en: 'Release' } });
+    expect(carryLesson(changed)?.command?.action.type).toBe('release');
+    expect(carryLesson({ ...changed, tutorial: null })).toBeUndefined();
+    changed.participants[0].holding = 'training-heavy';
+    const partner = changed.participants[1];
+    partner.controller = 'bot';
+    expect(carryLesson(changed)?.helperId).toBe(partner.participantId);
+    partner.task = { kind: 'carry', targetId: 'training-heavy', status: 'accepted' };
+    expect(carryLesson(changed)?.helperId).toBeUndefined();
+    expect(carryLesson(changed)?.text.ru).toContain('идёт');
+    partner.holding = 'training-heavy';
+    expect(carryLesson(changed)?.text.ru).toContain('держит второй край');
+  } finally { w.dispose(); }
 });

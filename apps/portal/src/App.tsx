@@ -1,4 +1,6 @@
 import {isParty} from '@iva-games/party';
+import { RoomCountdown, RematchActions, roomTheme } from "./RoomStage";
+import { createPartyRoom } from "./partyRoom";
 import { KnockLanding, KnockSettingsFields, roomSettings as knockRoomSettings } from '@iva-games/knock-first/lobby';
 import type { KnockSettings } from '@iva-games/knock-first';
 import { isGameAvailableOnDevice, registration } from "@iva-games/game-registry";
@@ -176,9 +178,24 @@ export default function App() {
     };
   }, []);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((roomOnly = false) => {
     const version = ++refreshVersion.current;
     const work = (async () => {
+      // The room and the game already have independent live feeds. Avoid polling
+      // the entire account, social graph and catalogue on every room tick.
+      if (roomOnly && route.roomId && sessionPlayerId.current) {
+        try {
+          const { room } = await request<{ room: Room }>(`/rooms/${encodeURIComponent(route.roomId)}`);
+          if (version === refreshVersion.current && room.members.some(m => m.playerId === sessionPlayerId.current)) {
+            setSelectedRoom(room);
+            setOffline(false);
+            setGuestRoomMissing(false);
+            return;
+          }
+        } catch (error) {
+          if (!(error instanceof PlatformError && [401, 403, 404].includes(error.status))) throw error;
+        }
+      }
       const nextSession = await getSession();
       const gameData = await request<{ games: Game[] }>("/games");
       let friendData: Social = emptySocial;
@@ -259,12 +276,13 @@ export default function App() {
 
   useEffect(() => {
     let live = true;
+    let ticks = 0;
     const update = (initial = false) => {
       // A slow refresh must be allowed to finish. Starting another background
       // request would invalidate its result every four seconds. A new route or
       // language still starts immediately and supersedes the previous request.
       if (busyRef.current || (!initial && refreshPending.current)) return;
-      void refresh().catch((error) => {
+      void refresh(!initial && !!route.roomId && ++ticks % 10 !== 0).catch((error) => {
         if (!live) return;
         setOffline(true);
         setLoaded(true);
@@ -284,7 +302,7 @@ export default function App() {
     update(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") update();
-    }, 4000);
+    }, route.roomId ? 1500 : 4000);
     const visible = () => {
       if (document.visibilityState === "visible") update();
     };
@@ -295,7 +313,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", visible);
     };
     // Session is refreshed by this polling function; it is not a dependency that restarts polling.
-  }, [refresh, t]);
+  }, [refresh, t, route.roomId]);
 
   const perform: Perform = async (action, success) => {
     if (busyRef.current) return false;
@@ -538,6 +556,9 @@ export default function App() {
             onPlay={(game) => {
               if (!user || guestRoomId) go("rooms");
               else if (!verified) go("profile");
+              else if (isParty(game.gameId)) void perform(async () => {
+                go("rooms", await createPartyRoom(game.gameId, lang));
+              });
               else setCreateGame(game.gameId);
             }}
             onAbout={setGameInfo}
@@ -644,7 +665,7 @@ export default function App() {
               </div>
             </aside>
             <main className={`workspace ${territorialMatch ? "territorial-workspace" : islandMatch ? "district-match-workspace" : ""}`}>
-              {!islandMatch && <header className="page-heading">
+              {!islandMatch && !route.roomId && <header className="page-heading">
                 <div>
                   <p className="greeting">
                     {t("Рады видеть,", "Welcome,")} {user.displayName}
@@ -1375,8 +1396,8 @@ function CreateRoom({
               "This room is private. Add bots or invite friends after creating it.",
             )
             : t(
-              "В комнату войдут только приглашённые друзья.",
-              "Only invited friends can join your room.",
+              "Вход по приглашению или по гостевой ссылке. Ссылку можно отключить.",
+              "Join by invitation or guest link. You can disable the link.",
             )}
         </p>
         <button
@@ -1429,12 +1450,14 @@ function RoomDetail({
   const lobby = room.state === "lobby";
   const retiredLobby = lobby && room.gameId === "platform-lab" && !game;
   const openLobby = lobby && !retiredLobby;
+  const theme = roomTheme(room.gameId);
+  const quickHost = host && isParty(room.gameId);
   const canStart =
     openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
     (room.gameId !== 'forpost' || room.members.length === room.capacity) &&
     teamsEqual &&
-    room.members.every((member) => member.ready) &&
+    room.members.every((member) => member.ready || (quickHost && member.playerId === user.playerId)) &&
     room.reservedSeats === 0;
   const freeSeats = room.capacity - room.members.length - room.reservedSeats;
   const roomInvites = invitations.filter(
@@ -1444,9 +1467,13 @@ function RoomDetail({
       !joinedInvitation(invite),
   );
   if (!isGameAvailableOnDevice(room.gameId, navigator)) return <DesktopOnly rooms onBack={() => go("rooms")} />;
+  if (room.state === "starting" && room.countdownMs) return <RoomCountdown key={room.roomId} duration={room.countdownMs} gameId={room.gameId} refresh={refresh} />;
+  const vote = () => mutate(`/rooms/${room.roomId}/rematch-vote`, { matchId: room.matchId });
+  const resultActions = (language: Language) => <RematchActions room={room} user={user} lang={language} busy={busy} vote={vote}
+    edit={() => void mutate(`/rooms/${room.roomId}/rematch`, { expectedRevision: room.revision })} />;
   if (room.gameId === "knock-first") return (
     <Suspense fallback={<span className="spinner" />}>
-      <KnockFirst room={room} userId={user.playerId} friends={friends} language={lang} request={request}
+      <KnockFirst key={room.matchId ?? room.roomId} resultActions={resultActions} room={room} userId={user.playerId} friends={friends} language={lang} request={request}
         refresh={refresh} onExit={() => go("rooms")} onChooseMission={() => go("knock-first")}
         renderGuestLink={language => (
           <LanguageContext.Provider value={{ lang: language, t: (ru, en) => language === "ru" ? ru : en }}>
@@ -1456,8 +1483,8 @@ function RoomDetail({
       />
     </Suspense>
   );
-  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
-  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === "blind-fairway" && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Fairway key={room.matchId} lang={lang}
@@ -1475,36 +1502,35 @@ function RoomDetail({
   if (isParty(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Party key={room.matchId} id={room.gameId} lang={lang}
-      connection={{ request, path, match:room.matchId, exit:()=>go("rooms"), rematch:host ? async()=>{
-        const latest=(await request<{room:Room}>(path)).room;
-        if(latest.matchId!==room.matchId || latest.state!=="finished") throw Error("Match changed");
-        await request(path+"/rematch",{expectedRevision:latest.revision}); await refresh();
-      }:undefined }}/></Suspense>;
+      connection={{ request, path, match:room.matchId, exit:()=>go("rooms"), resultActions,
+        rematch: async () => {
+          if (room.state === "finished" && self && !room.rematchSeats?.includes(self.seatIndex)) await vote();
+        } }}/></Suspense>;
   }
   if (room.gameId === "grand-hotel" && room.matchId && ["playing", "finished"].includes(room.state)) {
-    return <Suspense fallback={<span className="spinner" />}><GrandHotel key={room.matchId} roomId={room.roomId} locale={lang} onExit={() => go("rooms")} /></Suspense>;
+    return <Suspense fallback={<span className="spinner" />}><GrandHotel resultActions={resultActions} key={room.matchId} roomId={room.roomId} locale={lang} onExit={() => go("rooms")} /></Suspense>;
   }
   if (room.rulesVersion === TERRITORY_RULES && room.matchId && ["playing", "finished"].includes(room.state)) {
-    return <Suspense fallback={<span className="spinner" />}><TerritorialMatch key={room.matchId} room={room} refresh={refresh} /></Suspense>;
+    return <Suspense fallback={<span className="spinner" />}><TerritorialMatch resultActions={resultActions(lang)} key={room.matchId} room={room} refresh={refresh} /></Suspense>;
   }
-  if (room.gameId === 'tyaga' && room.state !== 'cancelled') return <section className="room-detail">
-    <button className="back-link" onClick={() => go('rooms')}>‹ {t('Мои комнаты', 'My rooms')}</button>
+  if (room.gameId === 'tyaga' && room.state !== 'cancelled') return <section className="room-detail" data-stage="tyaga">
+    <button className="back-link" onClick={() => go('rooms')}>‹ {user.guestRoomId ? t("Назад", "Back") : t("Мои комнаты", "My rooms")}</button>
     <div className="room-heading"><div><h2>{room.title}</h2><p>{game ? gameTitle(game, lang) : room.gameId} · {room.members.length}/{room.capacity} {t('участников', 'players')}</p></div><StateBadge state={room.state}/></div>
     <GameArt kind={room.gameId}/>
-    {host && lobby && <GuestRoomLink roomId={room.roomId} busy={busy} perform={perform} />}
+    {host && lobby && <GuestRoomLink direct key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />}
     <p>{lobby ? t('Маршрут, команда и оборудование собираются в самой игре.', 'Choose the route, crew and equipment inside the game.') : t('Ваша экспедиция сохранена. Откройте игру, чтобы продолжить.', 'Your expedition is saved. Open the game to continue.')}</p>
     <a className="button primary" href={`${realtimeRoutes[room.gameId]}?room=${encodeURIComponent(room.roomId)}`}>{lobby ? t('Открыть команду', 'Open crew') : t('Вернуться в игру', 'Return to game')} <Icon name="arrow"/></a>
   </section>;
   return (
-    <section className="room-detail">
+    <section className="room-detail" data-stage={theme && lobby ? room.gameId : undefined}>
       <button className="back-link" onClick={() => go("rooms")}>
         ‹ {user.guestRoomId ? t("Назад", "Back") : t("Мои комнаты", "My rooms")}
       </button>
       <div className="room-heading">
         <div>
-          <h2>{room.title}</h2>
+          <h2>{theme && game ? gameTitle(game, lang) : room.title}</h2>
           <p>
-            {game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
+            {theme && game ? (Object.values(registration(room.gameId)?.title ?? {}).includes(room.title) ? t("Закрытая комната", "Private room") : room.title) : game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
             <span className="separator">/</span> {room.members.length}/
             {room.capacity} {t("участников", "players")}
           </p>
@@ -1530,14 +1556,14 @@ function RoomDetail({
       <div className={`room-columns ${room.gameId === "district" && !lobby ? "district-playing-seats" : ""}`}>
         <div className="seats-panel">
           <div className="section-title">
-            <h3>{t("За столом", "At the table")}</h3>
+            <h3>{theme ? t(...theme.roster) : t("За столом", "At the table")}</h3>
             {host && openLobby && (
               <div className="room-invite-actions">
                 <button className="button small secondary" disabled={busy || freeSeats <= 0} onClick={() => setInviteOpen(true)}>
                   <Icon name="plus" size={17} />
                   {t("Пригласить", "Invite")}
                 </button>
-                <GuestRoomLink key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />
+                <GuestRoomLink direct={!!theme} key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />
               </div>
             )}
           </div>
@@ -1567,7 +1593,8 @@ function RoomDetail({
               <span
                 className={`ready-status ${member.ready ? "is-ready" : ""}`}
               >
-                {member.ready ? (
+                {isParty(room.gameId) && member.playerId === room.hostPlayerId && lobby
+                  ? t("Даёт старт", "Starts game") : member.ready ? (
                   <>
                     <Icon name="check" size={16} />
                     {t("Готов", "Ready")}
@@ -1641,7 +1668,7 @@ function RoomDetail({
               </div>
             </div>
           ))}
-          {Array.from({ length: Math.max(0, freeSeats) }, (_, i) => (
+          {!theme && Array.from({ length: Math.max(0, freeSeats) }, (_, i) => (
             <div className="seat-row vacant" key={`free-${i}`}>
               <span className="vacant-symbol">
                 <Icon name="plus" size={21} />
@@ -1686,7 +1713,7 @@ function RoomDetail({
           )}
         </div>
         <aside className="table-panel">
-          <div className="table-illustration" aria-hidden="true">
+          {theme ? <GameArt kind={room.gameId}/> : <div className="table-illustration" aria-hidden="true">
             <span className="table-top" />
             <span className="table-piece piece-a" />
             <span className="table-piece piece-b" />
@@ -1694,9 +1721,9 @@ function RoomDetail({
             <span className="table-die">
               <Icon name="games" size={32} />
             </span>
-          </div>
+          </div>}
           <h3>
-            {retiredLobby ? t("Пробный стол отключён", "Practice Table is closed") : lobby
+            {theme && lobby ? t(...theme.heading) : retiredLobby ? t("Пробный стол отключён", "Practice Table is closed") : lobby
               ? t("Собираемся на игру", "Gathering for a game")
               : room.state === "starting"
                 ? t("Подготавливаем партию", "Preparing your game")
@@ -1705,7 +1732,7 @@ function RoomDetail({
                   : t("Этот стол завершён", "This table is finished")}
           </h3>
           <p>
-            {retiredLobby ? t("Выберите другую игру в каталоге.", "Choose another game from the catalogue.") : lobby
+            {quickHost && lobby ? t("Старт подтвердит и вашу готовность.", "Starting also confirms your seat.") : retiredLobby ? t("Выберите другую игру в каталоге.", "Choose another game from the catalogue.") : lobby
               ? t(
                   "Нажмите «Я готов», когда можно начинать.",
                   "Press “I’m ready” when you are ready to start.",
@@ -1716,12 +1743,14 @@ function RoomDetail({
                   : t("Скоро начнём…", "Starting soon…")
                 : room.state === "playing"
                   ? t("Партия идёт.", "The game is in progress.")
-                  : t(
+                  : room.gameId === "district" && room.state === "finished"
+                    ? t("Реванш можно подтвердить в итогах партии.", "Confirm a rematch in the results.")
+                    : t(
                       "Чтобы сыграть ещё раз, создайте новую комнату.",
                       "Create a new room to play again.",
                     )}
           </p>
-          {openLobby && self && (
+          {openLobby && self && !quickHost && (
             <button
               className={`button wide ${self.ready ? "secondary" : "teal"}`}
               disabled={busy}
@@ -1745,11 +1774,12 @@ function RoomDetail({
                 disabled={busy || !canStart}
                 onClick={() =>
                   void mutate(`/rooms/${room.roomId}/start`, {
+                    ...(quickHost ? { confirmHost: true } : {}),
                     expectedRevision: room.revision,
                   })
                 }
               >
-                {t("Начать игру", "Start game")}
+                {theme ? t(...theme.start) : t("Начать игру", "Start game")}
               </button>
               {!canStart && (
                 <small className="start-hint">
@@ -1795,7 +1825,7 @@ function RoomDetail({
         </aside>
       </div>
       {["playing", "finished"].includes(room.state) && room.matchId && (
-        room.gameId === "forpost" ? null : room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
+        room.gameId === "forpost" ? null : room.gameId === "district" ? <Suspense fallback={<span className="spinner" />}><DistrictPanel resultActions={resultActions(lang)} key={room.matchId} room={room} busy={busy} perform={perform} refresh={refresh} /></Suspense> : <MatchPanel room={room} busy={busy} perform={perform} refresh={refresh} />
       )}{" "}
       {host && lobby && roomInvites.length > 0 && (
         <section className="list-section room-invite-list">
@@ -1985,7 +2015,7 @@ function RoomSettings({
           : <DistrictMapSelect value={districtMap.id} version={districtMap.version} onChange={setDistrictMap} />)}
         {room.gameId === 'forpost' && <ForpostMapSelect value={forpostMap} onChange={setForpostMap} />}
         <p className="form-note">
-          {t(
+          {isParty(room.gameId) ? t("Участникам нужно снова подтвердить готовность.", "Players will need to confirm again.") : t(
             "После сохранения снова нажмите «Я готов».",
             "Press “I’m ready” again after saving.",
           )}

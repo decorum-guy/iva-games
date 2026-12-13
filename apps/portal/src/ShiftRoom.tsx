@@ -8,13 +8,13 @@ import { go } from './navigation';
 import { useLanguage } from './ui';
 import type { Room, User, PublicPlayer, Invitation } from './types';
 import type { Perform } from './Auth';
-export function ShiftRoom({ room, user, friends, invitations, busy, perform, refresh }: { room: Room; user: User; friends: PublicPlayer[]; invitations: Invitation[]; busy: boolean; perform: Perform; refresh: () => Promise<void> }) {
+export function ShiftRoom({ resultActions, room, user, friends, invitations, busy, perform, refresh }: { resultActions: (lang: 'ru' | 'en') => React.ReactNode; room: Room; user: User; friends: PublicPlayer[]; invitations: Invitation[]; busy: boolean; perform: Perform; refresh: () => Promise<void> }) {
   const { lang, t } = useLanguage(); const [invite, setInvite] = useState(false);
   const host = room.hostPlayerId === user.playerId;
   const closeInvite = useCallback(() => setInvite(false), []);
   const call = (suffix: string, body: Record<string, unknown> = {}) => { void perform(async () => { const latest = await request<{ room: Room }>(`/rooms/${room.roomId}`); await request(`/rooms/${room.roomId}${suffix}`, { ...body, expectedRevision: latest.room.revision }); await refresh(); }); };
   const remove = (member: LobbyMember) => call(member.controller.kind === 'bot' ? `/bots/${member.participantId}/remove` : '/kick', member.controller.kind === 'bot' ? {} : { participantId: member.participantId });
-  return <div className="shift-portal-stage">{room.matchId && ['playing', 'finished'].includes(room.state) ? <ShiftOnlineMatch key={room.matchId} roomId={room.roomId} matchId={room.matchId} language={lang} exit={() => go('rooms')} rematch={host ? () => call('/rematch') : undefined} rematchReady={room.state === 'finished' && !busy} /> : <ShiftLobby room={room} playerId={user.playerId} language={lang} busy={busy}
+  return <div className="shift-portal-stage">{room.matchId && ['playing', 'finished'].includes(room.state) ? <ShiftOnlineMatch key={room.matchId} roomId={room.roomId} matchId={room.matchId} language={lang} exit={() => go('rooms')} resultActions={resultActions} rematchReady={room.state === 'finished' && !busy} /> : <ShiftLobby room={room} playerId={user.playerId} language={lang} busy={busy}
     guestLink={host && room.state === 'lobby' ? <GuestRoomLink key={room.roomId} roomId={room.roomId} className="shift-button subtle" busy={busy} perform={perform} /> : undefined}
     actions={{
     update: (settings, capacity) => call('/settings', { settings, ...(capacity ? { capacity } : {}) }), ready: () => call('/ready', { ready: !room.members.find(m => m.playerId === user.playerId)?.ready }), start: () => call('/start'),

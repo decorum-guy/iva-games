@@ -92,7 +92,7 @@ export class TerritoryRuntime implements GameRuntime {
     const { mapId, mapVersion, newsPreset, discardFrom, discardScope, newsEffects, pointsToWin, turnSeconds, balancedDice } = territorySettings(input.settings);
     const result = this.db.transaction(() => {
       const prior = this.db.prepare('SELECT match_id,request_hash FROM district_territorial_matches WHERE room_id=? OR start_command_id=?')
-        .get(input.roomId, input.startCommandId) as { match_id: string; request_hash: string } | undefined;
+        .get(input.roundKey ?? input.roomId, input.startCommandId) as { match_id: string; request_hash: string } | undefined;
       if (prior) {
         if (prior.request_hash !== requestHash) throw new SessionError('START_CONFLICT', 'Партия уже началась.', 409);
         return { matchId: prior.match_id };
@@ -103,7 +103,7 @@ export class TerritoryRuntime implements GameRuntime {
         stockPerResource: discardScope === 'roller' ? 19 : 24,
         seed: randomBytes(32).toString('hex'), now: this.now() });
       this.db.prepare('INSERT INTO district_territorial_matches VALUES (?,?,?,?,?,?)')
-        .run(matchId, input.startCommandId, input.roomId, requestHash, JSON.stringify(state), randomBytes(32).toString('hex'));
+        .run(matchId, input.startCommandId, input.roundKey ?? input.roomId, requestHash, JSON.stringify(state), randomBytes(32).toString('hex'));
       return { matchId };
     }).immediate();
     await this.runBots(result.matchId);

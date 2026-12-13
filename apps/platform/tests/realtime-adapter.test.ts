@@ -20,13 +20,16 @@ it('uses the provisioned signing key without changing the mount permissions', ()
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   writeFileSync(signingKeyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
   chmodSync(signingKeyPath, 0o440);
+  const mountedMode = statSync(signingKeyPath).mode & 0o777;
+  // Windows exposes the read-only attribute as 0444. Keep the exact POSIX check.
+  expect(mountedMode).toBe(process.platform === 'win32' ? 0o444 : 0o440);
 
   const bridge = createForpostRegistration({
     baseUrl: 'http://127.0.0.1:4331', publicOrigin: 'http://localhost', keyId: 'qa-key', signingKeyPath,
   });
 
   expect(bridge.publicKey).toBe(publicKey.export({ type: 'spki', format: 'pem' }));
-  expect(statSync(signingKeyPath).mode & 0o777).toBe(0o440);
+  expect(statSync(signingKeyPath).mode & 0o777).toBe(mountedMode);
 });
 
 it('preserves the frozen host/start and exposes only validated queue metadata from the authenticated bridge', async () => {

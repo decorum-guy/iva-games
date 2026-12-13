@@ -3,10 +3,10 @@ import type { TutorialView } from '../core/types';
 import type { TyagaWorld } from '../server-world/world';
 import type { LinkRecord } from '../server-world/state';
 const LESSONS:Omit<TutorialView,'step'|'total'|'completed'>[]=[
-  {title:{ru:'Сначала — своими ногами',en:'Start on your own two feet'},instruction:{ru:'Пройдите несколько шагов и прыгните. На клавиатуре — WASD и пробел.',en:'Walk a few steps and jump. Use WASD and Space on a keyboard.'}},
-  {title:{ru:'Почувствуйте вес',en:'Feel the weight'},instruction:{ru:'Возьмите лёгкую балку за ручку. Поднимите её клавишей X или экранной стрелкой ↑, затем перенесите на метр. Z или ↓ опускают груз.',en:'Grab the light beam by its handle. Raise it with X or the on-screen ↑ button, then carry it one metre. Z or ↓ lowers the load.'},targetId:'training-light'},
-  {title:{ru:'Вдвоём легче',en:'Two pairs of hands'},instruction:{ru:'Возьмите тяжёлый настил и попросите бота «Помоги нести». Дождитесь второго захвата, поднимите настил клавишей X или экранной стрелкой ↑ и пройдите вместе. Z или ↓ опускают груз.',en:'Grab the heavy deck and ask your bot to help carry. Wait for the second grip, raise the deck with X or the on-screen ↑ button, then walk together. Z or ↓ lowers the load.'},targetId:'training-heavy'},
-  {title:{ru:'Два ремня',en:'Two straps'},instruction:{ru:'Снимите и снова закрепите два ремня на малом грузе. Выберите две проушины.',en:'Remove and reattach two straps on a small cargo. Select two attachment rings.'},targetId:'cargo-2'},
+  {title:{ru:'Шаг и прыжок',en:'Walk and jump'},instruction:{ru:'Пройдите несколько шагов и прыгните. На клавиатуре — WASD и пробел.',en:'Walk a few steps and jump. Use WASD and Space on a keyboard.'}},
+  {title:{ru:'Перенесите балку',en:'Carry the beam'},instruction:{ru:'Возьмите лёгкую балку за ручку. Поднимите её клавишей X или экранной стрелкой ↑, затем перенесите на метр. Z или ↓ опускают груз.',en:'Grab the light beam by its handle. Raise it with X or the on-screen ↑ button, then carry it one metre. Z or ↓ lowers the load.'},targetId:'training-light'},
+  {title:{ru:'Поднимите настил вдвоём',en:'Lift the deck together'},instruction:{ru:'Возьмите тяжёлый настил и попросите бота «Помоги нести». Дождитесь второго захвата, поднимите настил клавишей X или экранной стрелкой ↑ и пройдите вместе. Z или ↓ опускают груз.',en:'Grab the heavy deck and ask your bot to help carry. Wait for the second grip, raise the deck with X or the on-screen ↑ button, then walk together. Z or ↓ lowers the load.'},targetId:'training-heavy'},
+  {title:{ru:'Закрепите груз на подъёме',en:'Secure the load'},instruction:{ru:'Снимите и снова закрепите два ремня на малом грузе. Выберите две проушины.',en:'Remove and reattach two straps on a small cargo. Select two attachment rings.'},targetId:'cargo-2'},
   {title:{ru:'В горку',en:'Up the slope'},instruction:{ru:'Сядьте за руль и поднимитесь на учебный склон. Затем остановитесь.',en:'Enter the cab and drive up the training slope, then stop.'},targetId:'truck'},
   {title:{ru:'Тянем с опоры',en:'Pull from a secure anchor'},instruction:{ru:'Установите якорь в грунт и закрепите на нём основание лебёдки ремнём. Разверните барабан к грузу, подсоедините трос и потяните. Отпустите тягу или управление, сохранив крепление.',en:'Install a ground anchor and strap the portable winch base to it. Face the drum toward the load, connect the cable and pull. Release the pull input or controls while the base stays secure.'},targetId:'training-anchor'},
   {title:{ru:'Настил на опорах',en:'A supported deck'},instruction:{ru:'Подведите раскрытый настил к двум опорам и закрепите его проушины.',en:'Bring an unfolded deck onto the two supports and fasten its rings.'},targetId:'training-heavy'},
@@ -15,6 +15,15 @@ const LESSONS:Omit<TutorialView,'step'|'total'|'completed'>[]=[
 function stationInstruction(w: TyagaWorld): Pick<TutorialView,'instruction'|'targetId'> | undefined {
   const { step, flags, checkpointDone } = w.state.tutorial;
   const guide = (targetId: string | undefined, ru: string, en: string) => ({ targetId, instruction: { ru, en } });
+  if (step === 3) {
+    const secured = Object.values(w.state.links).filter(l => !l.broken && !l.detached &&
+      l.kind === 'strap' && l.itemId && flags[`secured:${l.itemId}`] &&
+      [l.fromId, l.toId].includes('cargo-2') && [l.fromId, l.toId].includes('truck')).length;
+    const free = Object.keys(flags).some(key => key.startsWith('removed:') && !flags['secured:' + key.slice(8)]);
+    if (free) return guide('cargo-2', 'Тем же ремнём соедините проушину малого груза с кузовом.', 'Use that strap to connect a ring on the small load to the truck bed.');
+    if (secured) return guide('cargo-2', 'Один край закреплён. Перестегните второй ремень с другой стороны.', 'One side is secure. Refasten the other strap on the opposite side.');
+    return guide('cargo-2', 'На склоне ящик может сдвинуться. В «Креплениях» снимите один ремень малого груза.', 'The crate can slide on the hill. Open Attachments and unfasten one strap on the small load.');
+  }
   if (step === 5 && w.state.entities['training-winch']?.active) {
     const winch = 'training-winch', anchor = 'training-anchor';
     if (!w.state.entities[anchor]?.anchored) return guide(anchor, 'Подойдите к якорю рядом с лебёдкой и установите его в грунт.', 'Walk up to the anchor beside the winch and install it in the soil.');

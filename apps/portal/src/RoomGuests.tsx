@@ -5,28 +5,44 @@ import { go, PortalLink } from "./navigation";
 import { Brand, Modal, useLanguage } from "./ui";
 import type { User } from "./types";
 
-export function GuestRoomLink({ roomId, className = "button small secondary", busy, perform }: {
+export function GuestRoomLink({ direct, roomId, className = "button small secondary", busy, perform }: {
   roomId: string;
+  direct?: boolean;
   className?: string;
   busy: boolean;
   perform: Perform;
 }) {
   const { t } = useLanguage();
   const opener = useRef<HTMLButtonElement>(null);
+  const [details, setDetails] = useState(false);
   const [url, setUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState<"copied" | "select" | null>(null);
   const path = `/rooms/${roomId}/guest-link`;
   const title = t("Ссылка для гостей", "Guest link");
   const close = () => {
-    setUrl("");
+    setDetails(false);
+    if (!direct) setUrl("");
     requestAnimationFrame(() => opener.current?.focus());
   };
   return <>
     <button ref={opener} className={className} disabled={busy} onClick={() => void perform(async () => {
-      setUrl((await request<{ url: string }>(path, {})).url);
+      const link = (await request<{ url: string }>(path, {})).url;
+      setUrl(link);
       setCopyStatus(null);
-    })}>{title}</button>
-    {url && <Modal title={title} onClose={close}>
+      if (direct) {
+        try {
+          await navigator.clipboard.writeText(link);
+          setCopyStatus("copied");
+          return;
+        } catch { setCopyStatus("select"); }
+      }
+      setDetails(true);
+    })}>{direct ? t("Скопировать ссылку", "Copy link") : title}</button>
+    {direct && <div className="room-link-note">
+      <span role="status">{copyStatus === "copied" ? t("Ссылка скопирована", "Link copied") : t("Любой со ссылкой может занять место до старта.", "Anyone with the link can join before the start.")}</span>
+      {url && <button className="text-button" onClick={() => setDetails(true)}>{t("Управление ссылкой", "Manage link")}</button>}
+    </div>}
+    {url && details && <Modal title={title} onClose={close}>
       <div className="guest-link">
         <p>{t("Любой, у кого есть ссылка, может занять свободное место до начала игры.",
           "Anyone with the link can take an open seat before the game starts.")}</p>
@@ -43,6 +59,8 @@ export function GuestRoomLink({ roomId, className = "button small secondary", bu
           : copyStatus === "select" ? t("Выделите и скопируйте адрес выше.", "Select and copy the address above.") : ""}</span>
         <button className="text-button" disabled={busy} onClick={() => void perform(async () => {
           await request(`${path}/revoke`, {});
+          setUrl("");
+          setCopyStatus(null);
           close();
         }, t("Ссылка отключена", "Link disabled"))}>{t("Отключить ссылку", "Disable link")}</button>
       </div>

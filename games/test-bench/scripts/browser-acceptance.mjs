@@ -1198,7 +1198,7 @@ async function tutorial(player) {
   const fast = fastComparison.hud;
   await next().click();
   await until(async () => (await localHud(player)).z < 1, 'tutorial restarts for the slow comparison');
-  await expect(page.locator('.tb-race-lesson p b')).toHaveText(String(fast.health));
+  await expect(page.locator('.tb-compare b').first()).toHaveText(fast.health + '%');
   await approachLoadingDock(player);
   await keys(player); await page.locator('.tb-interact').click(); await expect(page.locator('.tb-cargo-slot')).toHaveClass(/secured/);
   const slowComparison = await tutorialComparison(player, 'slow', fast.health);

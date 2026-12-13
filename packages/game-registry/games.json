@@ -3,6 +3,26 @@
   "chessOrigin": "https://chess.iva-games.pro",
   "games": [
     {
+      "gameId": "nightline",
+      "collectionId": "other",
+      "title": {
+        "ru": "Ночная линия",
+        "en": "Night Line"
+      },
+      "description": {
+        "ru": "Четыре сезона на ночном архипелаге. Стройте железную дорогу, боритесь за заказы и берите плату с чужих поездов.",
+        "en": "Four seasons on the midnight isles. Lay track, race to fill orders and charge rivals for using your railway."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "nightline@1",
+        "contentVersion": "nightline-content@1",
+        "supportsBots": true
+      }
+    },
+    {
       "gameId": "hungry-house",
       "collectionId": "other",
       "title": {
@@ -682,6 +702,36 @@
       }
     },
     {
+      "gameId": "fms",
+      "collectionId": "chess",
+      "title": {
+        "ru": "ФМС",
+        "en": "Migration Office"
+      },
+      "description": {
+        "ru": "Поставьте мат или устройте двух пешек на работу. Слон выдает разрешение, ладья принимает документы, а конь может уступить место в очереди.",
+        "en": "Checkmate or fill both jobs. Bishops issue work permits, rooks process applications and knights can give up their place in line."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/fms",
+        "source": "games/chess/fms",
+        "route": "/fms/",
+        "developmentUrl": "http://127.0.0.1:5317/",
+        "health": {
+          "path": "/api/fms/health",
+          "protocol": "fms-online-v1",
+          "rulesVersion": "fms-v1"
+        },
+        "database": {
+          "file": "fms.sqlite",
+          "environment": "FMS_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "district",
       "collectionId": "other",
       "title": {
@@ -761,6 +811,18 @@
       }
     },
     {
+      "gameId": "moonwake",
+      "collectionId": "other",
+      "title": { "ru": "Лунный след", "en": "Moonwake" },
+      "description": {
+        "ru": "Ведите лодку лиса по ночной реке. Собирайте золотые фонари, чтобы зажечь трое храмовых ворот.",
+        "en": "Steer a fox’s boat down a moonlit river. Gather golden lanterns to light three shrine gates."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {
@@ -768,10 +830,10 @@
         "en": "Harbor"
       },
       "description": {
-        "ru": "Грузы, корабли и торговля. Узнайте, кто лучше договорится.",
-        "en": "Cargo, ships and trading. Find out who makes the best deals."
+        "ru": "Два ящика чая и одно место на палубе. Сколько вы отдадите за второе?",
+        "en": "Two crates of tea, one space on deck. What would you pay for the second spot?"
       },
-      "minPlayers": 2,
+      "minPlayers": 3,
       "maxPlayers": 6,
       "roomStatus": "planned"
     },
@@ -779,7 +841,7 @@
       "gameId": "proof",
       "collectionId": "other",
       "title": { "ru": "Пробный оттиск", "en": "Proof of Life" },
-      "description": { "ru": "Проведите две шахматные фигуры по наборной раме. Отпечатайте весть, которая вернёт катер к затопленному берегу.", "en": "Guide two chess pieces across a letterpress. Print the news that will bring a boat back to a flooded shore." },
+      "description": { "ru": "В газете написали, что берег пуст. Рута и Лев нашли отпечаток пальца. Успейте напечатать опровержение, пока катер не ушёл.", "en": "The paper says the shore is deserted. Ruta and Lev found a thumbprint. Print a correction before the boat leaves." },
       "minPlayers": 1,
       "maxPlayers": 1,
       "roomStatus": "unavailable"

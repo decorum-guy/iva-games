@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import { advanceTutorial, createTutorial, emptyStock, RESOURCES, startTutorialThreat, tutorialFrame } from "@iva-games/district/territorial";
+import { offerTutorialTrade, advanceTutorial, createTutorial, emptyStock, RESOURCES, startTutorialThreat, tutorialFrame } from "@iva-games/district/territorial";
 import type { Resource, Stock, TerritoryAction, TerritoryView } from "@iva-games/district/territorial";
 import { PlatformError, request } from "./api";
 import { retryTradeCommand } from "./territorialTradeRetry";
@@ -52,7 +52,7 @@ function actionFeedback(action: TerritoryAction, view: TerritoryView, t: T) {
   }
 }
 
-export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () => Promise<void> }) {
+export function TerritorialMatch({ room, refresh, resultActions }: { room: Room; resultActions?: React.ReactNode; refresh: () => Promise<void> }) {
   const { t, lang, setLanguage } = useLanguage();
   const offerNotices = {
     'offer-closed': t('Предложение уже закрыто.', 'This offer has closed.'),
@@ -344,7 +344,7 @@ export function TerritorialMatch({ room, refresh }: { room: Room; refresh: () =>
         <div hidden={panel !== 'actions'}>
           {buildTray && <TerritorialBuildTray view={view} lang={lang} active={buildMode} selection={selection} onChoose={selectBuild}
             busy={actionBusy} onAction={act} />}
-          {view.outcome && <TerritorialResult view={view} lang={lang}/>}
+          {view.outcome && <><TerritorialResult view={view} lang={lang}/>{resultActions}</>}
           {left && <p className="territory-notice">{t('Ваше место ведёт бот.', 'A bot is playing your seat.')}</p>}
           {selection?.kind === 'tile' && selection.id === view.blockedTileId && <div className="territory-blockade"><strong>{t('Производство заблокировано', 'Production blocked')}</strong><p>{blockadeText(view.blockade,view,lang)}</p></div>}
           <TerritorialActions view={view} lang={lang} selection={selection} busy={busy || Boolean(pending) || loadError || Boolean(left)} onAction={act}
@@ -438,7 +438,10 @@ export function TerritorialPractice() {
   const [history, setHistory] = useState(() => [createTutorial()]);
   const [selection, setSelection] = useState<BoardSelection | null>(null);
   const [newsId, setNewsId] = useState<string | null>(null);
-  const frame = tutorialFrame(history.at(-1)!);
+  const current = history.at(-1)!;
+  const frame = tutorialFrame(current);
+  const lessonPanel = useRef<HTMLElement>(null);
+  useEffect(() => { if (lessonPanel.current) lessonPanel.current.scrollTop = 0; }, [current]);
   const { view, target } = frame;
   const roomId = new URLSearchParams(window.location.search).get("room");
   const lobby = roomId && /^[a-zA-Z0-9-]{1,64}$/.test(roomId) ? `/rooms/${roomId}` : null;
@@ -484,12 +487,19 @@ export function TerritorialPractice() {
         blockedTileId={view.blockedTileId} selection={selection} onSelect={setSelection} candidates={candidates}
         newsArea={territorialNewsArea(news)} />
     </div>
-    <article className="territory-lesson">
+    <article className="territory-lesson" ref={lessonPanel}>
           <div className="district-lesson-progress">
             <span>{t("Шаг", "Step")} {chapter} / {chapterSteps.length}</span>
             <progress value={chapter} max={chapterSteps.length} aria-label={t("Ход тренировки", "Practice progress")} />
           </div>
           <h3 aria-live="polite">{frame.step === "complete" && threatDrill ? t("Защита отработана", "Protection complete") : frame.title[lang]}</h3><p>{frame.body[lang]}</p>
+          {frame.step === "trade" && current.negotiation !== "agreed" && <div className="district-lesson-offers">
+            {([1, 2] as const).map(grain => <button key={grain} type="button" disabled={grain === 2 && current.negotiation === "declined"}
+              onClick={() => setHistory(previous => [...previous, offerTutorialTrade(previous.at(-1)!, grain)])}>
+              <span>{t("Предложить Мире", "Offer Mira")}</span>
+              <strong>1 {t("руду", "ore")} {t("за", "for")} {grain} {grain === 1 ? t("зерно", "grain") : t("зерна", "grain")}</strong>
+            </button>)}
+          </div>}
           {frame.step === "complete" ? <>
             <a className="button primary" href={lobby ?? "/games?new=district"}>{frame.button[lang]}</a>
             {!threatDrill && <button className="button secondary" onClick={() => begin(true)}>{t("Приготовиться к угрозе", "Prepare for a threat")}</button>}

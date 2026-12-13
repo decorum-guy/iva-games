@@ -1,5 +1,5 @@
 import {isParty} from '@iva-games/party';
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { chessGames, isListedGame, launchUrls, realtimeLaunchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
@@ -156,15 +156,23 @@ function CollectionCovers() {
   </div>;
 }
 
+function shelf(game: Game) {
+  if (game.gameId === "harbor") return "planned";
+  if (game.maxPlayers === 1) return "story";
+  if (["tyaga", "knock-first", "forpost"].includes(game.gameId)) return "team";
+  return "table";
+}
+
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
   const launch = isParty(game.gameId) && available ? "/games/" + game.gameId
     : game.gameId === "tidebreak" ? "/tidebreak"
+    : game.gameId === "moonwake" ? "/moonwake"
     : game.gameId === "proof" ? "/proof"
     : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
     : game.gameId === "shift" && available ? "/shift" : available ? roomLaunchUrls[game.gameId] : undefined;
-  return <article className={`library-game game-${game.gameId}${featured ? " library-feature" : ""}`}>
+  return <article className={`library-game library-${shelf(game)} game-${game.gameId}${featured ? " library-feature" : ""}`}>
     <div className="library-game-cover">
       {game.gameId === "test-bench" ? <img src="/test-bench/cover.svg" alt="" loading="lazy" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
     </div>
@@ -173,8 +181,10 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
       <p>{gameDescription(game.gameId, lang)}</p>
       <div className="library-game-meta">
         <span className="library-players">
-          <Icon name="friends" size={16} /><span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>
-          {game.gameId==="tidebreak" && available ? "1–6" : game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
+          {game.maxPlayers === 1 ? t("Для одного игрока", "Single player") : <>
+            <Icon name="friends" size={16} /><span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>
+            {game.gameId==="tidebreak" && available ? "1–6" : game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
+          </>}
         </span>
         {game.supportsBots && <span className="library-players"><Icon name="robot" size={16} />{t("Боты", "Bots")}</span>}
       </div>
@@ -216,7 +226,18 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const visibleGames = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess");
+  const [selected, select] = useState("all");
+  const collection = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess");
+  const filters = [
+    ["all", t("Все", "All")],
+    ["table", t("Для компании", "Game night")],
+    ["team", t("С командой", "Team play")],
+    ["story", t("Истории для одного", "Solo stories")],
+    ["planned", t("В разработке", "In development")],
+  ].map(([id, title]) => ({ id, title, count: collection.filter(game => id === "all" || shelf(game) === id).length }))
+    .filter(filter => filter.count);
+  const current = filters.find(filter => filter.id === selected)?.id ?? "all";
+  const visibleGames = collection.filter(game => current === "all" || shelf(game) === current);
   const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
   return <CatalogueFrame page={page} user={user} loading={loading}>
@@ -240,6 +261,12 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
           <div aria-hidden="true" />
         </div>
           : visibleGames.length ? <div className="library-games">
+            {filters.length > 2 && <div className="library-shelves" role="group" aria-label={t("Подборки игр", "Game collections")}>
+              {filters.map(filter => <button key={filter.id} type="button" aria-pressed={current === filter.id}
+                onClick={() => select(filter.id)}>
+                {filter.title} <span aria-hidden="true">{filter.count}</span>
+              </button>)}
+            </div>}
             {featured && <LibraryGame game={featured} {...actions} featured />}
             {visibleGames.filter(game => game !== featured).map(game => (
               <LibraryGame game={game} key={game.gameId} {...actions} />

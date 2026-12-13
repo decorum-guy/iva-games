@@ -513,3 +513,33 @@
 @media (prefers-reduced-motion: reduce) {
   .library-account-menu[open] .library-account-panel { animation: none; }
 }
+
+.library-shelves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: clamp(18px, 3vw, 32px);
+}
+.library-shelves button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 1px solid var(--library-line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: .92rem;
+  font-weight: 650;
+  color: var(--library-ink);
+  background: var(--library-surface);
+  cursor: pointer;
+}
+.library-shelves button span { opacity: .76; font-variant-numeric: tabular-nums; font-size: .82em; }
+.library-shelves button:hover, .library-shelves button:focus-visible { border-color: var(--library-accent); }
+.library-shelves button[aria-pressed=true] { background: var(--library-accent); border-color: transparent; color: #141d10; }
+.library-story .library-game-meta .library-players { color: #efcf97; }
+@media (max-width: 640px) {
+  .library-shelves { gap: 6px; }
+  .library-shelves button { gap: 6px; padding: 7px 10px; font-size: .82rem; }
+}

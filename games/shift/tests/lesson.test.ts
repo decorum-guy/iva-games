@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { goalPosition, lineOfSight, stepMatch, viewForSeat, worldPosition } from '../src/core';
 import type { Pose, QueuedCommand, RoomId, ShiftCommandPayload } from '../src/core';
 import { pilotWaypoint } from '../src/bots';
-import { advanceLesson, createLesson, lessonCommands } from '../src/ui/lesson';
+import { advanceLesson, createLesson, lessonCommands, lessonCopy, rescueRoom } from '../src/ui/lesson';
 
 describe('real lesson progression through production rules', () => {
+  it('asks the navigator to find the carrier before revealing the room', () => {
+    const { state, lesson } = createLesson('navigator');
+    const view = viewForSeat(state, 'self');
+    expect(view.battery.carrierId).toBe('teal-1');
+    expect(lessonCopy('ru', lesson, 'E', view).hint).toBeUndefined();
+    expect(lessonCopy('en', lesson, 'E', view, 'F').hint).toEqual('O');
+    for (let i = 0; i < 180; i++) stepMatch(state, []);
+    expect(lessonCopy('ru', lesson, 'E', viewForSeat(state, 'self')).hint).toEqual('O');
+  });
+
   it('navigator credits the actual pilot ride and requires a new route after the pilot exits', () => {
     const { state, lesson } = createLesson('navigator');
     lesson.selected = true;
@@ -24,6 +34,15 @@ describe('real lesson progression through production rules', () => {
     expect(state.stats.self.shifts).toBe(1);
     expect(state.stats.self.allyTransfers).toBe(0);
     expect(lesson.step).toBe(1);
+    const detour = viewForSeat(state, 'self');
+    expect(lessonCopy('ru', lesson, 'E', detour, 'O').body).not.toContain('Сдвинуть');
+    for (let n = 0; n < 180; n++) tick();
+    const ready = viewForSeat(state, 'self');
+    expect(rescueRoom(ready)).toBe('F');
+    expect(lessonCopy('ru', lesson, 'E', ready, 'O').body).toContain('F');
+    const beforeSelection = { ...lesson, step: 0 };
+    advanceLesson(state, beforeSelection);
+    expect(beforeSelection.step).toBe(0);
     shift('A');
     expect(lesson.step).toBe(1);
     shift('O');

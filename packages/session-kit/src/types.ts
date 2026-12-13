@@ -12,6 +12,8 @@ export interface Participant {
 }
 
 export interface StartMatchRequest {
+  /** Stable storage key for a new round in runtimes with a unique room index. */
+  roundKey?: string;
   startCommandId: string;
   roomId: string;
   /** Trusted lobby owner at the frozen start; optional for older adapters/saves. */
@@ -51,6 +53,8 @@ export interface GameRegistration {
   supportsBots: boolean;
   /** Opt in only when the runtime preserves old matches while starting another in the same room. */
   supportsRoomRematch?: boolean;
+  /** Supports unanimous replays via a separate, durable key for each new round. */
+  separateRoundStorage?: boolean;
   rulesVersion: string;
   contentVersion: string;
   status: 'available' | 'unavailable' | 'planned';

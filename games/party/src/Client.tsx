@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { timetable } from './nightline/timetable'
+import Board from './nightline/Board'
+import { practice, coach, practiceRounds } from './practice'
 import { createPortal } from 'react-dom'
 import { series, type Id } from './meta'
 import { create, choose, view, rules, GRACE } from './engine'
@@ -11,17 +14,19 @@ import '@fontsource-variable/unbounded'
 import '@fontsource-variable/literata'
 import '@fontsource/roboto-condensed/700.css'
 import './party.css'
+import './nightline/board.css'
 
 type Link = {
   path: string
   match: string
   request: <T>(path: string, body?: unknown) => Promise<T>
   exit: () => void
+  resultActions?: (language: 'ru' | 'en') => ReactNode
   rematch?(): Promise<void>
 }
-type Props = { id: Id; lang?: 'ru' | 'en'; signIn?: () => Promise<boolean>; connection?: Link }
+type Props = { id: Id; lang?: 'ru' | 'en'; hostRoom?: (language: 'ru' | 'en') => Promise<string | null>; connection?: Link }
 type Overlay = 'lesson' | 'guide' | 'ledger' | 'friends' | 'bots' | 'reset' | 'exit'
-const names = [
+const names: Words[] = [
   ['Вы', 'You'],
   ['Макс', 'Max'],
   ['Ася', 'Ava'],
@@ -47,6 +52,7 @@ const write = (key: string, v?: string) => {
   }
 }
 const minutes: Record<Id, number> = {
+  nightline: 45,
   'hungry-house': 20,
   'carry-on': 12,
   'first-line': 20,
@@ -172,7 +178,7 @@ function useRemote(connection?: Link) {
   }
   return { state, issue, busy, send }
 }
-export default function Party({ id, lang, signIn, connection }: Props) {
+export default function Party({ id, lang, hostRoom, connection }: Props) {
   const g = rules[id],
     meta = series[id],
     network = useRemote(connection)
@@ -180,15 +186,48 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   const t = (r: string, e: string) => (l ? e : r)
   const [saved, setSaved] = useState(() => (connection ? undefined : resume(id)))
   const [local, setLocal] = useState<Table>()
-  const state = connection
-    ? network.state
-    : local
-      ? view({ ...local, seats: local.seats.map((seat, i) => ({ ...seat, name: names[i][l] })) }, 0)
-      : undefined
-  const [count, setCount] = useState<number>(Math.min(4, meta.max)),
-    [level, setLevel] = useState<Level>('normal')
-  const [pop, setPop] = useState<Overlay>(),
-    [answer, setAnswer] = useState<number>()
+  const [training, setTraining] = useState<Table[]>([])
+  const [armed, setArmed] = useState<number>()
+  const trial = training.at(-1),
+    finishLesson = !!trial?.recap && trial.round >= practiceRounds
+  const stopLesson = () => {
+    setTraining([])
+    setPop(undefined)
+    setArmed(undefined)
+  }
+  const undo = () => {
+    setTraining((v) => v.slice(0, -1))
+    setArmed(undefined)
+  }
+  const state = trial
+    ? view(
+        id === 'nightline'
+          ? {
+              ...trial,
+              seats: trial.seats.map((seat, i) => ({ ...seat, name: names[i][l], label: names[i] })),
+            }
+          : trial,
+        0,
+      )
+    : connection
+      ? network.state
+      : local
+        ? view(
+            {
+              ...local,
+              seats: local.seats.map((seat, i) => ({
+                ...seat,
+                name: names[i][l],
+                ...(id === 'nightline' ? { label: names[i] } : {}),
+              })),
+            },
+            0,
+          )
+        : undefined
+  const savedRail = id === 'nightline' ? saved?.seats : undefined
+  const [count, setCount] = useState<number>(savedRail?.length ?? Math.min(4, meta.max)),
+    [level, setLevel] = useState<Level>(savedRail?.[1]?.bot ?? 'normal')
+  const [pop, setPop] = useState<Overlay>()
   const [error, setError] = useState(false),
     [linked, setLinked] = useState(false)
   const [sound, setSound] = useState(() =>
@@ -228,6 +267,17 @@ export default function Party({ id, lang, signIn, connection }: Props) {
       player.current?.cue(done && state?.end?.won !== false ? 'finish' : result.positive ? 'win' : 'lose')
     else player.current?.cue('deal')
   }, [step, done])
+  useEffect(() => {
+    const rail = state?.world.rail
+    if (!rail || !state?.result || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    const platform = timetable(rail.runs)[state.mine]?.at(-1)
+    if (!platform) return
+    const bell = window.setTimeout(() => {
+      if (!document.hidden) player.current?.cue('arrival')
+    }, platform.end * 1000)
+    return () => window.clearTimeout(bell)
+  }, [step, !!trial])
   function startAudio() {
     if (sound && !player.current) {
       player.current = new Player(id)
@@ -273,12 +323,13 @@ export default function Party({ id, lang, signIn, connection }: Props) {
     location.assign('/games')
   }
   async function friends() {
-    if (!signIn) return
+    if (!hostRoom) return
     setError(false)
     setLinked(false)
     setPop('friends')
     try {
-      if (await signIn()) location.assign('/rooms?game=' + id)
+      const roomId = await hostRoom(l ? 'en' : 'ru')
+      if (roomId) location.assign('/rooms/' + encodeURIComponent(roomId))
       else setLinked(true)
     } catch {
       setError(true)
@@ -298,11 +349,21 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   }
   const close = () => {
     setPop(undefined)
-    setAnswer(undefined)
     setError(false)
   }
   function show(mode: Overlay) {
-    setAnswer(undefined)
+    if (mode === 'lesson') {
+      startAudio()
+      setArmed(undefined)
+      setPop(undefined)
+      setTraining([
+        practice(
+          id,
+          names.map((a) => a[l]),
+        ),
+      ])
+      return
+    }
     setPop(mode)
     setError(false)
   }
@@ -313,14 +374,31 @@ export default function Party({ id, lang, signIn, connection }: Props) {
         className={'pf pf-' + id}
         data-mode={state ? 'playing' : 'home'}
         data-step={step}
+        data-training-round={trial?.round}
+        data-practice={trial ? 'yes' : undefined}
         onPointerDown={startAudio}
       >
         {node}
       </div>,
       document.body,
     )
+  const boosted = state?.waiting ? state.active : !!state?.special && armed === state.step
+  const toggle = () => setArmed(boosted ? undefined : step)
   const submit = (n: number) => {
-    if (!state || network.busy || network.issue || done || (pending && n !== -1)) return
+    if (!state || (!trial && (network.busy || network.issue)) || done || (pending && n !== -1)) return
+    if (finishLesson) {
+      stopLesson()
+      return
+    }
+    if (n >= 0 && boosted) n += state.options.length
+    setArmed(undefined)
+    if (trial) {
+      player.current?.cue('click')
+      const next = structuredClone(trial)
+      if (id === 'nightline') next.seats = state.seats
+      if (choose(next, 0, trial.step, n, Date.now())) setTraining([...training, next])
+      return
+    }
     startAudio()
     player.current?.cue('click')
     if (connection) {
@@ -337,6 +415,17 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   keyRef.current = (e) => {
     if (e.repeat || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
+    if (trial && !pop && (e.code === 'Escape' || e.code === 'Backspace')) {
+      e.preventDefault()
+      if (e.code === 'Escape' || training.length < 2) stopLesson()
+      else undo()
+      return
+    }
+    if (!pop && state?.special && !pending && ['Digit4', 'Numpad4'].includes(e.code)) {
+      e.preventDefault()
+      toggle()
+      return
+    }
     const k = e.code.match(/^(?:Digit|Numpad)([1-3])$/)
     const digit = k ? Number(k[1]) - 1 : -1
     if (e.key === 'Escape' && !pop && state) {
@@ -344,11 +433,12 @@ export default function Party({ id, lang, signIn, connection }: Props) {
       show('exit')
       return
     }
+    if (state?.world.rail && !done) return
+    if (digit < 0 && state?.draft) return
     if (digit < 0 && !(e.code === 'Space' && state?.result && !pop)) return
     e.preventDefault()
     startAudio()
     if (pop) {
-      if (pop === 'lesson' && digit >= 0 && digit < g.example.answers.length) setAnswer(digit)
       return
     }
     if (!state) {
@@ -387,13 +477,16 @@ export default function Party({ id, lang, signIn, connection }: Props) {
   const info = (r: string, e: string): Words => [r, e]
   const headline = state?.end?.headline ?? state?.headline
   const last = state?.end
+  const replay = last && connection?.resultActions?.(l ? 'en' : 'ru')
   const guideTitle = t('Правила', 'How to play')
-  const exitLabel = connection
-    ? t('К комнатам', 'Rooms')
-    : state
-      ? t('В меню', 'Menu')
-      : t('Все игры', 'All games')
-  const helpLabel = t('Пример хода', 'Try a turn')
+  const exitLabel = trial
+    ? t('Выйти из обучения', 'Leave tutorial')
+    : connection
+      ? t('К комнатам', 'Rooms')
+      : state
+        ? t('В меню', 'Menu')
+        : t('Все игры', 'All games')
+  const helpLabel = t('Обучение', 'Tutorial')
   const playLabel = t('С ботами', 'With bots')
   const title: Record<Overlay, string> = {
     guide: guideTitle,
@@ -410,11 +503,29 @@ export default function Party({ id, lang, signIn, connection }: Props) {
     t('Музыка и эффекты', 'Music and effects'),
   ][sound]
   const sec = state ? Math.ceil((state.opened + GRACE - now) / 1000) : 90
-  const goHome = () => (state && !last ? show('exit') : exit())
+  const goHome = () => (trial ? stopLesson() : state && !last ? show('exit') : exit())
+  const goal =
+    state?.legacy && id === 'on-air'
+      ? t('Доведите рейтинг до 8 к финалу.', 'Finish with a rating of 8 or more.')
+      : g.goal[l]
   const guide = (
     <ol>
-      {g.guide.map((a, i) => (
-        <li key={i}>{a[l]}</li>
+      {g.special && !state?.legacy && (
+        <li>
+          {t('Один раз за игру до выбора нажмите 4. ', 'Once per game, press 4 before choosing. ')}
+          {g.special.description[l]}
+        </li>
+      )}
+      {g.special && !state?.legacy && (
+        <li>
+          {t(
+            'После второго раунда выберите, как зарабатывать дальше. В студии формат определяет большинство.',
+            'After round two choose a scoring perk. In the studio the majority chooses the format.',
+          )}
+        </li>
+      )}
+      {[...g.guide, ...(state?.legacy ? [] : (g.extraGuide ?? []))].map((a, i) => (
+        <li key={i}>{state?.legacy && id === 'on-air' && !i ? goal : a[l]}</li>
       ))}
     </ol>
   )
@@ -429,7 +540,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
         (last?.winners.includes(i) ? 'winner' : '')
       }
     >
-      <i>{i + 1}</i>
+      <i>{state.world.rail ? 1 + state.scores.filter((n) => n > state.scores[i]).length : i + 1}</i>
       <span>
         <b>{name}</b>
         <small>
@@ -446,12 +557,44 @@ export default function Party({ id, lang, signIn, connection }: Props) {
       <strong>{state.scores[i]}</strong>
     </li>
   ))
+  const waiting = pending ? (
+    <div className="pf-wait" role="status">
+      {t('Ждём', 'Waiting for')}{' '}
+      {state.seats
+        .filter((_, i) => !state.locked[i])
+        .map((a) => a.name)
+        .join(', ')}
+      {connection &&
+        (sec > 0 ? (
+          <span>
+            {' '}
+            · {sec} {t('с до вызова бота', 's until you can call a bot')}
+          </span>
+        ) : (
+          <button className="pf-link" onClick={() => submit(-1)}>
+            {t('Заменить на этот ход', 'Cover this turn')}
+          </button>
+        ))}
+    </div>
+  ) : undefined
+  const issue =
+    !trial && (network.issue || error) ? (
+      <p role="alert">
+        {network.issue
+          ? t('Восстанавливаем связь…', 'Reconnecting…')
+          : t('Комната обновляется. Повторите ещё раз.', 'Room is updating. Try again.')}
+      </p>
+    ) : undefined
   return root(
     <>
-      <div className="pf-art">
-        <Theatre id={id} state={state} lang={l} />
-      </div>
-      <div className="pf-drape" />
+      {!state?.world.rail && (
+        <>
+          <div className="pf-art">
+            <Theatre id={id} state={state} lang={l} />
+          </div>
+          <div className="pf-drape" />
+        </>
+      )}
       <div className="pf-page">
         <header className="pf-bar">
           <button className="pf-back" onClick={goHome} aria-label={exitLabel}>
@@ -492,7 +635,7 @@ export default function Party({ id, lang, signIn, connection }: Props) {
             </button>
           </div>
         </header>
-        {state && (
+        {state && !state.world.rail && (
           <div className="pf-cast">
             <ul>{heads}</ul>
             <div className="pf-ribbon">
@@ -501,13 +644,23 @@ export default function Party({ id, lang, signIn, connection }: Props) {
                 {state.round} / {state.total}
               </span>
               {state.stat && <span>{state.stat[l]}</span>}
-              {connection && (
+              {connection && !trial && (
                 <span className={network.issue ? 'pf-sync offline' : 'pf-sync'}>
                   {network.issue ? t('Связь…', 'Offline…') : t('В сети', 'Online')}
                 </span>
               )}
             </div>
           </div>
+        )}
+        {state && !state.world.rail && !last && !trial && <aside className="pf-side-goal">{goal}</aside>}
+        {trial && (
+          <aside className="pf-training" role="status">
+            <b>
+              {t('Практика', 'Practice')} {trial.round}/{practiceRounds}
+            </b>
+            <span>{coach(trial)[l]}</span>
+            {training.length > 1 && <button onClick={undo}>{t('↶ Вернуть ход', '↶ Undo')}</button>}
+          </aside>
         )}
         {!state && !connection && (
           <main className="pf-hero">
@@ -546,71 +699,71 @@ export default function Party({ id, lang, signIn, connection }: Props) {
               : t('Занимаем места…', 'Taking our seats…')}
           </div>
         )}
-        {state && (
-          <main className="pf-play" key={state.step}>
-            <div className="pf-kicker">
-              <span />
-              {last ? t('Финал', 'Final') : state.label[l]}
-              <span />
-            </div>
-            <h2>{headline?.[l]}</h2>
-            <p className="pf-hint">{last ? last.help[l] + ' · ' + state.headline[l] : state.help[l]}</p>
-            {state.notes && !result && <div className="pf-facts">{state.notes.map(line)}</div>}
-            {last ? (
-              <div className="pf-buttons pf-small">
-                {(!connection || connection.rematch) &&
-                  button({ title: info('Реванш', 'Rematch') }, 0, () => void again())}
-                {button({ title: info(exitLabel, exitLabel) }, 1, exit)}
+        {state?.world.rail ? (
+          <Board
+            state={state}
+            l={l}
+            submit={submit}
+            again={!connection || connection.rematch ? () => void again() : undefined}
+            exit={exit}
+            log={() => show('ledger')}
+            tutorial={!!trial}
+            finish={finishLesson}
+            blocked={!!pop || (!trial && (network.busy || network.issue))}
+            waiting={issue || waiting || (replay ? <div className="nl-acts">{replay}<button onClick={exit} data-choice="2">2 · {t('Выйти', 'Leave')}</button></div> : undefined)}
+          />
+        ) : (
+          state && (
+            <main className="pf-play" key={state.step}>
+              <div className="pf-kicker">
+                <span />
+                {last ? t('Финал', 'Final') : state.label[l]}
+                <span />
               </div>
-            ) : (
-              state.options.length > 0 && (
-                <div className={'pf-buttons' + (result ? ' pf-small' : '')}>
-                  {state.options.map((o, i) =>
-                    button(
-                      o,
-                      i,
-                      () => submit(i),
-                      pending || network.busy || network.issue,
-                      state.selected === i,
-                    ),
-                  )}
-                </div>
-              )
-            )}
-            {pending ? (
-              <div className="pf-wait" role="status">
-                {t('Ждём', 'Waiting for')}{' '}
-                {state.seats
-                  .filter((_, i) => !state.locked[i])
-                  .map((a) => a.name)
-                  .join(', ')}
-                {connection &&
-                  (sec > 0 ? (
-                    <span>
-                      {' '}
-                      · {sec} {t('с до вызова бота', 's until you can call a bot')}
-                    </span>
-                  ) : (
-                    <button className="pf-link" onClick={() => submit(-1)}>
-                      {t('Заменить на этот ход', 'Cover this turn')}
-                    </button>
-                  ))}
-              </div>
-            ) : (
-              result && (
-                <button className="pf-link" onClick={() => show('ledger')}>
-                  {t('Разобрать ход', 'See breakdown')} <Glyph icon="list" />
+              {!last && !state.draft && <div className="pf-goal">{goal}</div>}
+              <h2>{headline?.[l]}</h2>
+              <p className="pf-hint">{last ? last.help[l] + ' · ' + state.headline[l] : state.help[l]}</p>
+              {state.trait && !result && <div className="pf-badge">{state.trait[l]}</div>}
+              {state.draft && <div className="pf-badge">{state.draft[l]}</div>}
+              {state.review && <div className="pf-review">{state.review[l]}</div>}
+              {state.notes && !result && <div className="pf-facts">{state.notes.map(line)}</div>}
+              {state.special && (
+                <button className="pf-power" aria-pressed={!!boosted} onClick={toggle} disabled={pending}>
+                  <kbd>4</kbd> {boosted ? t('Включено', 'Armed') : t('Раз за игру', 'Once')} ·{' '}
+                  {state.special[l]}
                 </button>
-              )
-            )}
-            {(network.issue || error) && (
-              <p role="alert">
-                {network.issue
-                  ? t('Восстанавливаем связь…', 'Reconnecting…')
-                  : t('Комната обновляется. Повторите ещё раз.', 'Room is updating. Try again.')}
-              </p>
-            )}
-          </main>
+              )}
+              {last ? (
+                <div className="pf-buttons pf-small">
+                  {replay || (!connection || connection.rematch) &&
+                    button({ title: info('Реванш', 'Rematch') }, 0, () => void again())}
+                  {button({ title: info(exitLabel, exitLabel) }, 1, exit)}
+                </div>
+              ) : (
+                state.options.length > 0 && (
+                  <div className={'pf-buttons' + (result && !state.draft ? ' pf-small' : '')}>
+                    {state.options.map((o, i) =>
+                      button(
+                        finishLesson ? { title: info('Закончить обучение', 'Finish practice') } : o,
+                        i,
+                        () => submit(i),
+                        pending || (!trial && (network.busy || network.issue)),
+                        state.selected === i,
+                      ),
+                    )}
+                  </div>
+                )
+              )}
+              {pending
+                ? waiting
+                : result && (
+                    <button className="pf-link" onClick={() => show('ledger')}>
+                      {t('Разобрать ход', 'See breakdown')} <Glyph icon="list" />
+                    </button>
+                  )}
+              {issue}
+            </main>
+          )
         )}
       </div>
       {pop && (
@@ -620,30 +773,6 @@ export default function Party({ id, lang, signIn, connection }: Props) {
               {guide}
               <button className="pf-main" onClick={() => show('lesson')}>
                 {helpLabel}
-              </button>
-            </>
-          )}
-          {pop === 'lesson' && (
-            <>
-              <p>{g.example.ask[l]}</p>
-              <div className="pf-lesson">
-                {g.example.answers.map((o, i) => button(o, i, () => setAnswer(i), false, answer === i))}
-              </div>
-              {answer !== undefined && (
-                <p role="status">
-                  <b>
-                    {answer === g.example.right
-                      ? t('Верно! ', 'Right! ')
-                      : t('Смотрите, что выйдет. ', 'See what happens. ')}
-                  </b>
-                  {g.example.why[l]}
-                </p>
-              )}
-              <button className="pf-main" onClick={close}>
-                {t('Понятно', 'Got it')}
-              </button>
-              <button className="pf-link" onClick={() => show('guide')}>
-                {guideTitle}
               </button>
             </>
           )}
@@ -668,9 +797,10 @@ export default function Party({ id, lang, signIn, connection }: Props) {
           {pop === 'friends' && (
             <>
               {error ? (
+                <><a className="pf-link" href="/rooms">{t('Мои комнаты', 'My rooms')}</a>
                 <button className="pf-main" onClick={() => void friends()}>
                   {t('Повторить', 'Retry')}
-                </button>
+                </button></>
               ) : linked ? (
                 <>
                   <p>

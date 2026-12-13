@@ -147,3 +147,25 @@ for (const ally of ['cloth','pole']) {
     assert.equal(s.ending,'relay');
   });
 }
+
+for (const ally of ['cloth', 'pole']) {
+  test('the tower guide only offers a crossing or strike on a legal turn for ' + ally, () => {
+    let battle = createBattle(7, ally);
+    let opportunities = 0;
+    for (const move of finale[ally].relay.split(' ')) {
+      battle = play(battle, move);
+      if (battle.phase !== 2 || battle.signals.at(-1).lit) continue;
+      const legal = legalActions(battle);
+      const canLight = legal.some(a => a.kind === 'pass' && squareName(a.to) === 'b6');
+      const canStrike = legal.some(a => a.kind === 'strike');
+      assert.equal(describe(battle, 'ru').includes('Выберите «Переправа»'), canLight);
+      assert.equal(describe(battle, 'en').includes('Choose Cross'), canLight);
+      assert.equal(describe(battle, 'ru').includes('Ударьте'), canStrike);
+      assert.equal(describe(battle, 'en').includes('Strike the ringer'), canStrike);
+      if (battle.abilityCooldown) assert.match(describe(battle, 'en'), /recharging/);
+      if (move === 'mf5') assert.match(describe(battle), ally === 'cloth' ? /C5/ : /D5/);
+      opportunities += Number(canLight);
+    }
+    assert.equal(opportunities, 1);
+  });
+}

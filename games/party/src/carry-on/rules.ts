@@ -1,4 +1,18 @@
-import { w, pick, sum, join, die, rank, shuffle, delta, best, setGame, earnings, type Table } from '../table'
+import {
+  played,
+  w,
+  pick,
+  sum,
+  join,
+  die,
+  rank,
+  shuffle,
+  delta,
+  best,
+  setGame,
+  earnings,
+  type Table,
+} from '../table'
 type Flight = {
   promise: number[]
   kg: number[]
@@ -42,11 +56,15 @@ export function fare(p: number, n: number) {
   return [0, 1, 3, 6][n] + ((p === 2 && n === 1) || (p === 5 && n === 3) ? 3 : p === 6 && n === 2 ? 2 : 0)
 }
 const unit = w('монет', 'coins')
-function income(d: Flight, i: number, n: number, landed: boolean) {
+function income(s: Table<Flight>, i: number, n: number, landed: boolean) {
+  const d = s.data
   const truth = d.promise[i] === n
   return (
     (landed
-      ? fare(d.policy, n) + (truth && d.policy === 1 ? 2 : 0) + (truth && d.rep[i] >= 2 ? 1 : 0)
+      ? fare(d.policy, n) +
+        (s.traits?.[i] === (truth ? 0 : 1) ? (truth ? 1 : 3) : 0) +
+        (truth && d.policy === 1 ? 2 : 0) +
+        (truth && d.rep[i] >= 2 ? 1 : 0)
       : d.policy === 4
         ? 2
         : 0) - (!truth && d.policy === 3 ? 2 : 0)
@@ -71,8 +89,8 @@ function plan(s: Table<Flight>, i: number, hard: boolean) {
     for (let n = 1; n <= 3; n++) {
       cargo[i] = n
       const left = clear(cargo, d.cap)
-      const reward = income(d, i, n, !!left[i])
-      const rival = sum(cargo.map((v, j) => (j === i ? 0 : income(d, j, v, !!left[j])))) / (cargo.length - 1)
+      const reward = income(s, i, n, !!left[i])
+      const rival = sum(cargo.map((v, j) => (j === i ? 0 : income(s, j, v, !!left[j])))) / (cargo.length - 1)
       scores[n - 1] += reward - (hard ? 0.32 : 0.12) * rival - (left[i] ? 0 : 5 * (1 - risk) ** 2)
     }
   }
@@ -87,6 +105,16 @@ function plan(s: Table<Flight>, i: number, hard: boolean) {
   )
 }
 export default setGame<Flight>({
+  goal: w(
+    'Заработайте больше всех за 8 рейсов. Перевес выбивает тяжёлых.',
+    'Most coins in 8 flights wins. Heavy cases go first.',
+  ),
+  special: {
+    description: w('Баллон · вес −1 т за монету, тариф прежний', 'Balloon · 1 coin for 1 t less, same fare'),
+    offered: (s) => s.phase === 1,
+    bot: (s, i, n) =>
+      n > 0 && (sum(s.data.promise) - s.data.promise[i] + n + 1 >= s.data.cap || s.round === 8),
+  },
   tagline: w('В невесомость — строго по весу.', 'Zero gravity. Strict weight limit.'),
   action: w('На посадку', 'Board next flight'),
   unit,
@@ -108,18 +136,6 @@ export default setGame<Flight>({
       'Two truthful claims in a row earn a gold tag. Each further honest delivery gets an extra coin. A lie resets the streak.',
     ),
   ],
-  example: {
-    ask: w(
-      'Лимит 7 т. Друзья загрузили 3, 1 и 2. Как забрать больше всех монет за свой груз?',
-      'Limit 7 t. Friends loaded 3, 1 and 2. Which load earns you the most?',
-    ),
-    answers: [1, 2, 3].map((n) => pick(w(n + ' т', n + ' t'))),
-    right: 1,
-    why: w(
-      'С двумя тоннами выходит восемь. Трёхтонный ящик улетит. Ваш заработает три монеты.',
-      'Two tonnes makes eight. The three-tonne case flies off and yours earns three coins.',
-    ),
-  },
   setup(s) {
     return {
       promise: [],
@@ -162,8 +178,8 @@ export default setGame<Flight>({
       : w('А теперь — что везёте?', 'Now, what’s really inside?')
     const a = first
       ? w(
-          'Обещания увидят все. Настоящий груз выберете потом.',
-          'Everyone sees the claims. Load the real cargo later.',
+          'Пообещайте больше, чтобы соседи взяли меньше. Честность даёт серию.',
+          'Bluff high to scare others into packing light. Honesty builds a streak.',
         )
       : w(
           'Обещано ' + used + ' т из ' + c + ' т. При перевесе сбросят все самые тяжёлые ящики.',
@@ -185,8 +201,8 @@ export default setGame<Flight>({
           first
             ? earnings(fare(d.policy, n), unit)
             : w(
-                delta(income(d, i, n, true)) + ' за доставку' + tag,
-                delta(income(d, i, n, true)) + ' if delivered' + tag,
+                delta(income(s, i, n, true)) + ' за доставку' + tag,
+                delta(income(s, i, n, true)) + ' if delivered' + tag,
               ),
           ['case', 'crate', 'piano'][n - 1],
         ),
@@ -197,6 +213,7 @@ export default setGame<Flight>({
     const d = s.data
     if (l === 'easy') return die(s, 3)
     if (!s.phase) {
+      if (s.traits?.[i] === 1 && die(s, 2)) return 2
       // Some bluff to discourage a rival from bringing a heavy case.
       if (die(s, 5) === 0) return die(s, 3)
       if (d.cap <= s.seats.length + 1) return 0
@@ -213,15 +230,44 @@ export default setGame<Flight>({
       return
     }
     d.kg = s.votes.map((v) => v + 1)
-    d.load = sum(d.kg)
-    const left = clear(d.kg, d.cap)
+    const weights = d.kg.map((n, i) => n - Number(played(s, i)))
+    d.load = sum(weights)
+    const left = clear(weights, d.cap).map((n, i) => n || Number(weights[i] === 0))
     d.loss = left.map((v) => (v ? 0 : 1))
-    const changes = left.map((v, i) => income(d, i, d.kg[i], !!v))
+    const changes = left.map((v, i) => income(s, i, d.kg[i], !!v) - Number(played(s, i)))
     d.rep = d.rep.map((r, i) => (d.promise[i] === d.kg[i] ? r + 1 : 0))
     s.scores = s.scores.map((n, i) => n + changes[i])
     const out = left.flatMap((v, i) => (v ? [] : [s.seats[i].name])).join(', ')
     return {
       positive: !out,
+      feedback: changes.map((net, i) =>
+        w(
+          d.promise[i] +
+            ' → ' +
+            d.kg[i] +
+            ' т' +
+            (played(s, i) ? ' · баллон −1 т, −1 мон.' : '') +
+            (left[i] ? ' · доставлено ' : ' · сброшено ') +
+            delta(net) +
+            (d.rep[i] >= 2
+              ? ' · ★ следующая честная доставка +1'
+              : d.rep[i]
+                ? ' · ещё раз честно до ★'
+                : ' · серия сброшена'),
+          d.promise[i] +
+            ' → ' +
+            d.kg[i] +
+            ' t' +
+            (played(s, i) ? ' · balloon −1 t, −1 coin' : '') +
+            (left[i] ? ' · delivered ' : ' · ejected ') +
+            delta(net) +
+            (d.rep[i] >= 2
+              ? ' · ★ next honest delivery +1'
+              : d.rep[i]
+                ? ' · one more honest claim for ★'
+                : ' · streak reset'),
+        ),
+      ),
       headline: out ? w('Багаж на орбите', 'Baggage in orbit') : w('Все на борту!', 'All aboard!'),
       help: out
         ? w(
@@ -235,8 +281,20 @@ export default setGame<Flight>({
       labels: changes.map((v, i) => w(d.kg[i] + ' т  ' + delta(v), d.kg[i] + ' t  ' + delta(v))),
       notes: s.seats.map(({ name }, i) =>
         w(
-          name + '  ' + d.promise[i] + ' → ' + d.kg[i] + (left[i] ? ' т  ' : ' т  ×  ') + delta(changes[i]),
-          name + '  ' + d.promise[i] + ' → ' + d.kg[i] + (left[i] ? ' t  ' : ' t  ×  ') + delta(changes[i]),
+          name +
+            (played(s, i) ? ' (−1) ' : '  ') +
+            d.promise[i] +
+            ' → ' +
+            d.kg[i] +
+            (left[i] ? ' т  ' : ' т  ×  ') +
+            delta(changes[i]),
+          name +
+            (played(s, i) ? ' (−1) ' : '  ') +
+            d.promise[i] +
+            ' → ' +
+            d.kg[i] +
+            (left[i] ? ' t  ' : ' t  ×  ') +
+            delta(changes[i]),
         ),
       ),
     }

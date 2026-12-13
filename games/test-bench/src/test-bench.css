@@ -32,3 +32,8 @@
   .tb-app .tb-pause{grid-column:2;justify-self:end;min-width:64px;min-height:44px}
   .tb-race-map{top:190px}
 }
+
+.tb-compare { display:flex; gap:8px; margin:9px 0; font-variant-numeric:tabular-nums; }
+.tb-compare span { flex:1; padding:6px; background:#0b141d; color:#ccd5dc; border-left:3px solid #eead47; font-size:12px; }
+.tb-compare span + span { border-color:#69ddbd; }
+.tb-compare b { display:block; font-size:17px; color:#fff; }

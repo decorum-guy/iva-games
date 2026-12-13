@@ -43,7 +43,7 @@ async function fixture({start=true,bot=false,humans=2}:{start?:boolean;bot?:bool
   const directory=await mkdtemp(join(tmpdir(),'hotel-network-'));let time=Date.now();
   const runtime=new HotelRuntime({databasePath:join(directory,'hotel.sqlite'),now:()=>time,autoTick:false});
   const mailbox=new MemoryMailbox();
-  const platform=new PlatformService({databasePath:join(directory,'platform.sqlite'),publicOrigin:ORIGIN,mail:mailbox,games:[runtime.registration()]});
+  const platform=new PlatformService({databasePath:join(directory,'platform.sqlite'),publicOrigin:ORIGIN,mail:mailbox,now:()=>time,games:[runtime.registration()]});
   await platform.ready;const players=[];
   for(const name of [...Array.from({length:humans},(_,i)=>`hotelguest${i}`),'hoteloutsider']){
     const result=await platform.register({email:`${name}@example.test`,password:'Hotel testing only passphrase 823',handle:name,displayName:name});
@@ -211,6 +211,25 @@ describe('Grand Hotel through the real platform HTTP/WebSocket gateway',()=>{
     f.tick(21_000);await a.snapshot(v=>v.phase==='finished');await b.snapshot(v=>v.phase==='finished');
     await f.platform.reconcile();expect(f.platform.getRoom(f.players[0].playerId,f.roomId).state).toBe('finished');
     const result=await http(f,1,`/api/platform/v1/rooms/${f.roomId}/match`);expect(result.status).toBe(200);expect(result.body.view).toMatchObject({phase:'finished',scores:ar.scores});
+    expect((await f.runtime.status(f.matchId)).finished).toBe(true);
+    const [host, guest, outsider] = f.players;
+    const vote = (playerId: string) => f.platform.voteRematch(playerId, f.roomId, f.matchId);
+    expect(() => vote(outsider.playerId)).toThrow();
+    expect(vote(guest.playerId).rematchSeats).toEqual([1]);
+    expect(vote(guest.playerId).rematchSeats).toEqual([1]);
+    const replay = vote(host.playerId);
+    expect(replay.state).toBe('starting');
+    expect(replay.countdownMs).toBe(3000);
+    expect(() => vote(guest.playerId)).toThrow();
+    await f.platform.reconcile();
+    expect(f.platform.getRoom(host.playerId,f.roomId).matchId).toBeNull();
+    f.tick(3100);
+    await f.platform.reconcile();
+    const next = f.platform.getRoom(guest.playerId,f.roomId);
+    expect(next.state).toBe('playing');
+    expect(next.matchId).not.toBe(f.matchId);
+    expect(next.members).toEqual(replay.members);
+    expect(next.settings).toEqual(replay.settings);
     expect((await f.runtime.status(f.matchId)).finished).toBe(true);
   });
 });

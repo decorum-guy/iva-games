@@ -174,7 +174,7 @@ test('movement, aim, reload and modal neutral input complete the first lesson th
   await page.mouse.down()
   try { await expect(objective).toContainText('перезарядки', { timeout: 5000 }) } finally { await page.mouse.up() }
   await page.keyboard.press('KeyR')
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 6000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 6000 })
   await expect(page.locator('.fp-ammo strong')).toHaveText('24/24')
   const ammo = await page.locator('.fp-ammo strong').innerText()
   await page.waitForTimeout(750)
@@ -212,7 +212,7 @@ test('construction cancel, queued refund, rebuild and disabled reasons finish th
   await expect(refunds).toContainText('120 ¤')
   await expect(refunds).toContainText('Сверх лимита')
   await confirmBuild(page, 'L-01', 'Экстрактор')
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 30_000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 30_000 })
 })
 
 test('power priority, sale cancellation and generator finish the power lesson', async ({ page }) => {
@@ -237,7 +237,7 @@ test('power priority, sale cancellation and generator finish the power lesson', 
   await sell.click(); await confirm.getByRole('button', { name: 'Подтвердить', exact: true }).click()
   await expect(page.locator('.fp-lesson p')).toContainText('Постройте генератор', { timeout: 5000 })
   await confirmBuild(page, 'L-04', 'Генератор')
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 30_000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 30_000 })
 })
 
 test('dock cancel, production, drone escort and its independent delivery finish the squad lesson', async ({ page }) => {
@@ -262,8 +262,8 @@ test('dock cancel, production, drone escort and its independent delivery finish 
   await expect(page.locator('.fp-lesson p')).toContainText('Вернитесь к бойцу', { timeout: 30_000 })
   await page.locator('.fp-mode-switch').click()
   await expect(page.locator('.fp-lesson p')).toContainText('Дождитесь, пока ваш дрон сам разгрузит транспорт')
-  await expect(page.locator('.fp-lesson')).not.toContainText('Задача выполнена')
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 75_000 })
+  await expect(page.locator('.fp-lesson.complete')).not.toBeVisible()
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 75_000 })
   await expect.poll(async () => (await savedLesson(page))?.tutorial?.flags.droneDelivered).toBe(true)
   const delivered = (await savedLesson(page))!
   expect(delivered.teams.A.deliveries).toBeGreaterThan(0)
@@ -286,7 +286,7 @@ test('cover lesson requires a blocked shot, a real wall detour and barrier place
   await expect(page.locator('.fp-lesson p')).toContainText('Примените барьер')
   await aimAtLessonPoint(page, 26, 19.8)
   await page.keyboard.press('Space')
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена')
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible()
   await expect(page.locator('.fp-tool-button')).toBeDisabled()
 })
 
@@ -299,7 +299,7 @@ test('delivery lesson escorts its vehicle and clears the actual unloading circle
   await aimAtLessonPoint(page, 32, 20)
   await page.mouse.down()
   try { await expect(page.locator('.fp-lesson p')).toContainText('Оставайтесь в круге', { timeout: 5000 }) } finally { await page.mouse.up() }
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 6000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 6000 })
   await expect.poll(async () => (await savedLesson(page))?.teams.A.deliveries).toBeGreaterThan(0)
 })
 
@@ -309,7 +309,7 @@ test('final lesson reaches an operation result and starts a separate live practi
   await page.locator('.fp-mode-switch').click()
   await page.locator('.fp-unit-bar button').filter({ hasText: 'Боец' }).click()
   await page.getByRole('button', { name: 'Сопровождать', exact: true }).click()
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 140_000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 140_000 })
   await expect.poll(async () => (await savedLesson(page))?.phase).toBe('finished')
   const completed = (await savedLesson(page))!
   expect(completed.phase).toBe('finished')
@@ -360,7 +360,7 @@ test('final lesson reaches an operation result and starts a separate live practi
     await expect(page.getByRole('button', { name: 'Продолжить партию', exact: true })).toBeVisible()
     await page.getByRole('button', { name: /Научиться играть/ }).click()
     await page.getByRole('button', { name: 'Продолжить сохранённый урок', exact: true }).click()
-    await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена')
+    await expect(page.locator('.fp-lesson.complete')).toBeVisible()
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('iva.forpost.last-match.v1') ?? 'null')?.matchId)).toBe(ordinary.matchId)
   } catch (error) {
     primaryFailed = true
@@ -436,4 +436,27 @@ nativeFocusTest('switching browser tabs while firing releases input and does not
     await expect(ammo).toHaveText(released)
     console.log(JSON.stringify({ automatedFocusRelease: 'passed', browserName, headless, realLossObserved: true, nonemptyAmmoStable: true, build: await page.locator('[data-build]').getAttribute('data-build') }))
   } finally { await page.mouse.up().catch(() => {}); await other?.close().catch(() => {}) }
+})
+
+test.describe('lesson controls after rotation', () => {
+  test.use({ hasTouch: true, viewport: { width: 844, height: 390 } })
+  test('the thumbstick does not take taps meant for Retry', async ({ page }) => {
+    await openMenu(page)
+    await page.getByRole('button', { name: /Научиться играть/ }).click()
+    await page.locator('.fp-lesson-list button').first().click()
+    const retry = page.getByRole('button', { name: 'Повторить', exact: true })
+    await expect(retry).toBeVisible()
+    for (const [width, height] of [[844, 390], [390, 700], [667, 375], [844, 390]]) {
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => retry.evaluate(button => {
+        const r = button.getBoundingClientRect()
+        return [[.5,.5],[.1,.1],[.9,.9],[.1,.9],[.9,.1]].every(([x,y]) =>
+          button.contains(document.elementFromPoint(r.x + r.width*x, r.y + r.height*y)))
+      })).toBe(true)
+      const before = await retry.elementHandle()
+      await retry.tap()
+      await expect.poll(() => before.evaluate(button => button.isConnected)).toBe(false)
+      await expect(retry).toBeVisible()
+    }
+  })
 })

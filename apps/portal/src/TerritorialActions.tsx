@@ -336,7 +336,7 @@ function OfferCard({ offer, view, lang, busy, onAction, onFeedback, onCounter, o
     <div className="ta-response-chip">{identity}
       {mine ? canChoose ? <button type="button" className="ta-primary" disabled={!actionable || !canAccept}
         aria-label={`${word(lang,'Обменяться','Trade with')} ${name}`} title={offer.unavailableReason==='inactive-pair' ? word(lang,'Обмен возможен только с активным игроком','Trade with the active player') : word(lang,'Выбрать игрока','Choose player')}
-        onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/></button>
+        onClick={()=>void respond('accept')}><TradeStatusIcon status="accept"/><span className="ta-confirm-text">{word(lang,'Обменяться','Trade')}</span></button>
         : <TradeAnswer name={name} text={declined ? word(lang,'Отказался','Declined') : word(lang,'Думает','Thinking')} status={declined ? 'decline' : 'waiting'} onFeedback={onFeedback}/>
         : agreed ? <TradeAnswer name={nameOf(view,view.you.participantId)} text={word(lang,'Согласие отправлено','Agreed')} status="accept" onFeedback={onFeedback}/>
         : <button type="button" className="ta-primary" disabled={!actionable || !responseOpen || !canAccept} aria-label={word(lang,'Принять','Accept')} aria-description={shortageText}

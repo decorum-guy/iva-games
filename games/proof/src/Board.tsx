@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { advance, aim, coord, danger, forms, limit, moves, ready, remainingMark, roller } from './rules';
+import { advance, aim, coord, danger, forms, limit, moves, ready, secured, remainingMark, roller } from './rules';
 import type { Role, State } from './rules';
 import { chapterNames, evidence, goal, tr } from './text';
 import type { Lang } from './text';
@@ -19,6 +19,7 @@ interface Props {
 }
 export default function Board({ state, before, resolving, lang, still, locked, sandbox, play }: Props) {
   const s = resolving === 'travel' && before ? before : state;
+  const [coordinates, showCoordinates] = useState(false);
   const [armed, arm] = useState(false),
     [preview, setPreview] = useState<number | null>(null);
   const [role, setRole] = useState<Role>('ruta'),
@@ -93,6 +94,16 @@ export default function Board({ state, before, resolving, lang, still, locked, s
     last?.hit === 2
       ? t('Краска задела Руту и Льва. −2 листа.', 'Ink hit Ruta and Lev. −2 sheets.')
       : t('Удар краски. −1 лист.', 'Ink strike. −1 sheet.');
+  const task = s.chapter !== 0 || coordinates ? tr(lang, goal(s))
+    : !s.found.length ? t('На краю формы отпечаток Ады. Подберите его Рутой.', 'Move Ruta to Ada’s thumbprint at the edge of the form.')
+    : !secured(s) ? t('Клякса заклинила пресс. Поставьте Руту на кляксу.', 'A blot has jammed the press. Land on it with Ruta.')
+    : t('Отнесите отпечаток к золотому прессу.', 'Carry the thumbprint to the gold press.');
+  const coordinateSwitch = s.chapter === 0 && (
+    <button className="pf-coordinate" type="button" aria-pressed={coordinates}
+      onClick={() => showCoordinates(!coordinates)}>
+      {coordinates ? t('Скрыть координаты', 'Hide coordinates') : t('Где искать?', 'Show coordinates')}
+    </button>
+  );
   const feedback =
     notice ||
     (last?.hit
@@ -106,7 +117,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
     <section className="pf-battle">
       <div className="pf-mobile-task">
         <span>{tr(lang, chapterNames[s.chapter])}</span>
-        {tr(lang, goal(s))}
+        {task} {coordinateSwitch}
         {last?.hit && !resolving ? <b className="pf-mobile-hit">{harm}</b> : null}
       </div>
       <div className="pf-table">
@@ -145,6 +156,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
                 who ? 'pf-occupied' : '',
                 who === role ? 'pf-selected' : '',
                 target ? 'pf-target' : '',
+                preview === n && predicted?.last ? (predicted.last.hit ? 'pf-risk' : 'pf-safe') : '',
                 threat ? 'pf-threat' : '',
                 rolling ? 'pf-roller' : '',
                 struck ? 'pf-struck' : '',
@@ -285,7 +297,7 @@ export default function Board({ state, before, resolving, lang, still, locked, s
         <h1>{tr(lang, chapterNames[s.chapter])}</h1>
         <p className="pf-objective">
           <Icon id={ready(s) ? 'press' : s.chapter === 0 ? 'thumb' : s.chapter === 1 ? 'laundry' : 'seal'} />
-          {tr(lang, goal(s))}
+          <span>{task} {coordinateSwitch}</span>
         </p>
         <div className="pf-tools" aria-label={t('Выберите фигуру', 'Select a piece')}>
           {(['ruta', 'lev'] as Role[])
@@ -363,7 +375,9 @@ export default function Board({ state, before, resolving, lang, still, locked, s
         )}
         <div className="pf-feedback" role="status">
           {predicted?.last?.hit
-            ? t('При этом ходе потеряете листов: ', 'This move costs sheets: ') + predicted.last.hit
+            ? t('Краска попадёт на лист. −', 'Ink strike. −') + predicted.last.hit
+            : predicted?.last?.lifted ? t('Клякса исчезнет до удара.', 'The blot will lift before it strikes.')
+            : predicted?.phase === 'proof' ? t('Этот ход запустит пресс.', 'This move starts the press.')
             : feedback}
         </div>
       </aside>

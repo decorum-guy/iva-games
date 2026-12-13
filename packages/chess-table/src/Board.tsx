@@ -21,12 +21,18 @@ export function imageUrl(theme: string | Pick<BoardProps, 'id' | 'palette'> & {f
   return chessArtUrl('/assets/' + id + '/' + (photographed ? 'sculpted-v1/' + basename + '.webp' : basename + '.svg'))
 }
 export type Cell = { piece?: number; portrait?: string; shadowPiece?:number; description?:string; hidden?: boolean; ghost?: number; tag?: string; tagLabel?: string; tagStyle?: 'score' | 'price'; fragment?: boolean; locked?: boolean; captureTarget?: boolean; layerMarker?: LayerMarker }
-export type Motion = { from: number; to: number; piece?: number; wrap?: number }
+export type Motion = {
+  from: number; to: number; piece?: number; wrap?: number
+  /** Optional transverse displacement in board units for pieces passing each other on a rank. */
+  offsetZ?: (progress: number) => number
+}
 export type BoardProps = {
   id: string; palette: Palette; cells: readonly Cell[]; ru: boolean; three: boolean; flipped: boolean; lowAngle?: boolean
   loadSculptures?: () => Promise<SculptureFactory>
   art?: BoardArt; openRank?: number | null
   drawFrame?: (ctx: CanvasRenderingContext2D, tile: number, edge: number) => void
+  /** Draw on top of the frame in tile units, centered on the square and facing the viewer. */
+  drawBadge?: (ctx: CanvasRenderingContext2D, tag: string) => void
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean

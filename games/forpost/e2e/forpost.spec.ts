@@ -278,11 +278,11 @@ test('actual tutorial construction, queue, power state and isolated save', async
     await expect(page.getByRole('button', { name: 'Построить', exact: true })).toBeEnabled()
     await page.getByRole('button', { name: 'Построить', exact: true }).click()
   }
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 40_000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 40_000 })
   await exitMenu(page)
   await page.getByRole('button', { name: /Научиться играть/ }).click()
   await page.getByRole('button', { name: 'Продолжить сохранённый урок', exact: true }).click()
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена')
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('iva.forpost.last-match.v1'))).toBeNull()
 })
 

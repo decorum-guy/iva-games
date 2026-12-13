@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { batteryClearance, canOccupy, createMission, distanceXZ, getLevel, moveCapsule, viewForParticipant } from '../src';
-import { lessonGuidance } from '../src/client/lessonGuidance';
+import { lessonCopy } from '../src/client/copy';
+import { lessonGuidance, recentSnag } from '../src/client/lessonGuidance';
 
 const participants = [{ participantId: 'learner', displayName: 'Learner', kind: 'human' as const },
   { participantId: 'partner', displayName: 'Partner', kind: 'bot' as const }];
 
 describe('lesson orientation without extending ordinary information', () => {
+  it('keeps obstruction advice while stopped but clears it on recovery or installation', () => {
+    const mission = createMission({ participants, settings: { tutorial: true } });
+    mission.tutorial!.step = 10;
+    const view = viewForParticipant(mission, 'learner');
+    const battery = { ...mission.batteries[0], obstruction: 'blocked' as const };
+    view.self.carrying = battery.id;
+    view.batteries = [battery];
+    const hit = recentSnag(view, null);
+    expect(hit).toBeTruthy();
+    view.batteries[0].obstruction = null;
+    view.time += 2;
+    expect(recentSnag(view, hit)).toEqual(hit);
+    expect(lessonCopy(view, true)[0]).toMatch(/Груз зацепился|Освободите проход/);
+    expect(recentSnag({ ...view, time: view.time + 4 }, hit)).toBeNull();
+    expect(recentSnag({ ...view, prompt: { ...view.prompt, type: 'install' } }, hit)).toBeNull();
+    view.batteries[0].position.z += .6;
+    expect(recentSnag(view, hit)).toBeNull();
+  });
+
   it('does not provide a target in an ordinary mission', () => {
     const mission = createMission({ participants });
     expect(lessonGuidance(viewForParticipant(mission, 'learner'), 'ru')).toBeNull();
@@ -86,5 +106,40 @@ describe('lesson orientation without extending ordinary information', () => {
     actor.yaw = -Math.PI / 2; actor.pitch = Math.atan2(pipe.position.y + .25 - 1.58, .85);
     const aimed = viewForParticipant(mission, actor.id); expect(aimed.knockKind).toBe('resonator');
     expect(lessonGuidance(aimed, 'en')?.label).toBe('Press Q');
+  });
+});
+
+describe('the tutorial waits for an actionable prompt', () => {
+  for (const side of [-1, 1]) it('approaches the centre of the door from jamb ' + side, () => {
+    const mission = createMission({ participants, settings: { tutorial: true } });
+    mission.tutorial!.step = 3;
+    const door = getLevel('tutorial').portals.find(p => p.door && p.initiallyClosed)!;
+    const actor = mission.actors[0];
+    const x = Math.sin(door.yaw), z = Math.cos(door.yaw);
+    const near = { ...door.position, x: door.position.x + x * .85, z: door.position.z + z * .85 };
+    const offset = (door.width / 2 + .03) * side;
+    actor.position = { ...near, x: near.x + z * offset, z: near.z - x * offset };
+    const outside = viewForParticipant(mission, actor.id);
+    expect(outside.prompt.type).not.toBe('door');
+    expect(lessonGuidance(outside, 'ru')?.label).not.toMatch(/рядом|открыть дверь/);
+    expect(lessonCopy(outside)[2]).not.toMatch(/ E/);
+    actor.position = near;
+    const inside = viewForParticipant(mission, actor.id);
+    expect(inside.prompt.label).toBe('openDoor');
+    expect(lessonGuidance(inside, 'ru')?.label).toContain('открыть дверь');
+    expect(lessonCopy(inside)[3]).toContain('Press E');
+    expect(lessonGuidance(inside, 'ru')?.label).toContain('E');
+  });
+  it('only asks for Q when a strike is possible and off cooldown', () => {
+    const mission = createMission({ participants, settings: { tutorial: true } });
+    mission.tutorial!.step = 2;
+    const view = viewForParticipant(mission, 'learner');
+    view.knockKind = 'click';
+    expect(lessonCopy(view)[3]).not.toMatch(/press Q/i);
+    view.knockKind = 'resonator';
+    view.self.knockReadyIn = 1;
+    expect(lessonCopy(view)[3]).not.toMatch(/press Q/i);
+    view.self.knockReadyIn = 0;
+    expect(lessonCopy(view)[3]).toContain('Press Q');
   });
 });

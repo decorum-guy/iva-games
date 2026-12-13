@@ -35,6 +35,8 @@ export interface Participant {
   controller: Controller;
 }
 export interface StartMatchCommand {
+  /** Stable storage key for a new round in runtimes with a unique room index. */
+  roundKey?: string;
   startCommandId: string;
   roomId: string;
   /** Frozen by the platform from its authenticated host, never a client field. */
@@ -55,7 +57,7 @@ export interface GameRuntime {
   acknowledgeResult?(matchId: string, resultId: string): Promise<void>;
   syncAdmissions?(sessionIds: string[]): Promise<unknown>;
 }
-export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch'> {
+export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoomVersion' | 'validateRoom' | 'reconcileRoster' | 'supportsRoomRematch' | 'separateRoundStorage'> {
   gameId: string;
   collectionId?: 'chess' | 'other';
   title: string;
@@ -71,6 +73,8 @@ export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoom
   runtime?: GameRuntime;
 }
 export interface Room {
+  rematchSeats?: number[];
+  countdownMs?: number;
   roomId: string;
   gameId: string;
   title: string;

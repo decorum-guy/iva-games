@@ -429,22 +429,29 @@ export function describe(s, lang = "ru") {
         )[lang];
   }
   if (s.index === 7 && s.phase === 2 && remaining.length) {
-    const lamp = coordinate(remaining[0].pos);
-    const tower = coordinate(
-      s.enemies.find((enemy) => enemy.kind === "boss").pos,
-    );
-    return t(
-      "Выберите «Переправа» и приземлитесь на " +
-        lamp +
-        ", затем выйдите к берегу. Чтобы ударить одной, встаньте на соседнюю клетку по прямой от звонаря (" +
-        tower +
-        ").",
-      "Choose Cross and land on " +
-        lamp +
-        ", then reach shore. To strike alone, stand one square beside the ringer (" +
-        tower +
-        ") on a rank or file.",
-    )[lang];
+    const goal = remaining[0].pos;
+    const lamp = coordinate(goal);
+    const tower = coordinate(s.enemies.find((enemy) => enemy.kind === "boss").pos);
+    const actions = legalActions(s);
+    const canLand = actions.some(a => a.kind === "pass" && same(a.to, goal));
+    const canStrike = actions.some(a => a.kind === "strike");
+    // A companion's reach is symmetric. Show staging cells as a goal, never
+    // as a command to jump away from the board or through a cooldown.
+    const from = companionCells({ ...s, hero: goal }).map(coordinate).join(", ");
+    const relay = canLand
+      ? t("Сейчас можно зажечь фонарь. Выберите «Переправа» и прыгните на " + lamp + ".",
+          "Light the lamp now. Choose Cross and land on " + lamp + ".")
+      : s.abilityCooldown
+        ? t("«Переправа» восстанавливается. Для прыжка на " + lamp + " нужна одна из клеток " + from + ".",
+            "Cross is recharging. To reach " + lamp + ", launch from " + from + ".")
+        : t("«Переправа» на " + lamp + " возможна с клеток " + from + ". Доберитесь до одной из них.",
+            "Cross can reach " + lamp + " from " + from + ". Get to one of those squares first.");
+    const solo = canStrike
+      ? t("Можно закончить и одной. Ударьте по звонарю на " + tower + ".",
+          "You can also finish alone. Strike the ringer on " + tower + ".")
+      : t("Для одиночного финала встаньте рядом со звонарём на " + tower + " по прямой.",
+          "For the solo ending, stand beside the ringer on " + tower + " along a rank or file.");
+    return relay[lang] + " " + solo[lang];
   }
   if (!remaining.length) {
     const exit = coordinate(s.exit);

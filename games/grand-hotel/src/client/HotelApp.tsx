@@ -187,7 +187,7 @@ class HotelBoundary extends Component<{ children: ReactNode }, { error: boolean 
     );
   }
 }
-export default function HotelApp(props: { roomId?: string; locale?: Locale; onExit?: () => void }) {
+export default function HotelApp(props: { resultActions?: (locale: Locale) => ReactNode; roomId?: string; locale?: Locale; onExit?: () => void }) {
   return (
     <HotelBoundary>
       <Hotel {...props} />
@@ -196,10 +196,12 @@ export default function HotelApp(props: { roomId?: string; locale?: Locale; onEx
 }
 
 function Hotel({
+  resultActions,
   roomId,
   locale: initialLocale,
   onExit,
 }: {
+  resultActions?: (locale: Locale) => ReactNode;
   roomId?: string;
   locale?: Locale;
   onExit?: () => void;
@@ -272,11 +274,43 @@ function Hotel({
   activeRef.current = screen === 'play' && !paused && !options && !help && !confirmExit && !pendingStart;
   const overlayRef = useRef({ options, help, confirmExit, pendingStart, paused, screen });
   overlayRef.current = { options, help, confirmExit, pendingStart, paused, screen };
+  // The actual evening stays at the door, including its undisclosed puzzle seed.
+  const rehearsal = useRef<HotelState | null>(null);
+  const switchTrial = useCallback((state: HotelState) => {
+    keys.current.clear();
+    pointer.current.held = false;
+    touch.current = { x: 0, z: 0, held: false };
+    setError('');
+    setDish('cup');
+    localRef.current = state;
+    viewRef.current = getHotelView(state, YOU);
+    setView(viewRef.current);
+  }, []);
+  const endRehearsal = useCallback(() => {
+    if (!rehearsal.current) return;
+    switchTrial(rehearsal.current);
+    rehearsal.current = null;
+  }, [switchTrial]);
+  const rehearse = () => {
+    const evening = localRef.current;
+    if (roomId || rehearsal.current || evening?.phase !== 'briefing') return;
+    void audioRef.current?.unlock();
+    const trial = createPractice({
+      mode: 'custom',
+      playlist: [{ gameId: evening.arena.gameId, rounds: 1 }],
+      shuffle: false,
+    }, evening.roster.length - 1);
+    applyHotelAction(trial, YOU, { phaseId: trial.phaseId, action: { kind: 'ready' } });
+    rehearsal.current = evening;
+    switchTrial(trial);
+  };
   const act = useCallback(
     (action: GameAction) => {
       void audioRef.current?.unlock();
       const v = viewRef.current;
       if (screenRef.current !== 'play') return;
+      if (v.phase === 'playing' && v.arena.gameId !== 'prompter' &&
+          v.arena.players.some((player) => player.id === v.you && !player.alive)) return;
       if (connectionRef.current) {
         void connectionRef.current
           .command({ phaseId: v.phaseId, action })
@@ -296,10 +330,11 @@ function Hotel({
           const state = localRef.current;
           const beforePhase = state.phaseId;
           applyHotelAction(state, v.you, { phaseId: v.phaseId, action });
+          if (rehearsal.current && state.phase !== 'playing') return endRehearsal();
           const nextView = getHotelView(state, v.you);
           viewRef.current = nextView;
           setView(nextView);
-          if (state.phaseId !== beforePhase) {
+          if (!rehearsal.current && state.phaseId !== beforePhase) {
             try {
               localStorage.setItem(SAVE, JSON.stringify(state));
             } catch {
@@ -313,7 +348,7 @@ function Hotel({
         }
       }
     },
-    [locale],
+    [locale, endRehearsal],
   );
   actRef.current = act;
   useEffect(() => {
@@ -472,10 +507,11 @@ function Hotel({
       if (localRef.current && localActive && simulationMs > 0) {
         const beforePhase = localRef.current.phaseId;
         advancePractice(localRef.current, simulationMs);
+        if (rehearsal.current && localRef.current.phase !== 'playing') return endRehearsal();
         const v = getHotelView(localRef.current, YOU);
         viewRef.current = v;
         setView(v);
-        if (save > 1 || localRef.current.phaseId !== beforePhase) {
+        if (!rehearsal.current && (save > 1 || localRef.current.phaseId !== beforePhase)) {
           try {
             localStorage.setItem(SAVE, JSON.stringify(localRef.current));
           } catch {
@@ -522,7 +558,7 @@ function Hotel({
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [prefs.quality, prefs.reduced, syncPresentationActivity, sceneReady]);
+  }, [prefs.quality, prefs.reduced, syncPresentationActivity, sceneReady, endRehearsal]);
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const rect = canvasRef.current?.getBoundingClientRect();
@@ -716,6 +752,7 @@ function Hotel({
       onExit?.();
       if (!onExit) location.href = '/rooms';
     } else {
+      endRehearsal();
       if (localRef.current)
         try {
           localStorage.setItem(SAVE, JSON.stringify(localRef.current));
@@ -931,6 +968,19 @@ function Hotel({
                 ))}
               </select>
             </label>
+            <button className="hotel-short" onClick={() => requestStart({
+              mode: 'custom',
+              playlist: [
+                { gameId: 'second-take', rounds: 1 },
+                { gameId: 'prompter', rounds: 1 },
+                { gameId: 'banquet', rounds: 1 },
+              ],
+              shuffle: false,
+            })}>
+              {t('Сыграть короткий вечер · 3 зала', 'Play a short evening · 3 trials')}
+              <small>{t('Найти отличия, спасти напарника и сложить башню из посуды',
+                'Spot the changes, save a teammate and stack the china')}</small>
+            </button>
             <HotelSettingsFields value={settings} onChange={setSettings} locale={locale} />
             <button
               className="hotel-primary"
@@ -952,12 +1002,16 @@ function Hotel({
                   : def.skill[locale].toUpperCase()}
               </p>
               <h1>{def.name[locale]}</h1>
-              <p>
+              {rehearsal.current ? (
+                <button className="hotel-return" onClick={endRehearsal}>
+                  {t('Закончить репетицию', 'End rehearsal')}
+                </button>
+              ) : <p>
                 {t('Испытание', 'Trial')} {view.showIndex + 1}/{view.settings.playlist.length}
                 <span>·</span>
                 {t('Раунд', 'Round')} {view.roundIndex + 1}/
                 {view.settings.playlist[view.showIndex].rounds}
-              </p>
+              </p>}
             </div>
             <button
               className="hotel-help"
@@ -978,7 +1032,7 @@ function Hotel({
           </section>
           {view.phase === 'playing' && (
             <>
-              <div className="hotel-roster">
+              {!rehearsal.current && <div className="hotel-roster">
                 {own && <div className={`hotel-guest you ${!own.alive ? 'out' : ''}`}>
                   <i style={{ background: COLORS[own.seat % 6] }} />
                   <span>{t('ВЫ', 'YOU')}</span>
@@ -1001,7 +1055,8 @@ function Hotel({
                       <strong>{state ? Math.round(state.score) : '—'}</strong>
                     </div>;
                   })}
-              </div>
+              </div>}
+              {(own?.alive || view.arena.gameId === 'prompter') && <>
               <GameControls
                 view={view}
                 locale={locale}
@@ -1010,7 +1065,8 @@ function Hotel({
                 setDish={setDish}
                 touch={touch}
               />
-              <div className="hotel-control-hint">{def.controls[locale]}</div>
+              {view.arena.gameId !== 'prompter' && <div className="hotel-control-hint">{def.controls[locale]}</div>}
+              </>}
               {own && !own.alive && view.arena.gameId !== 'prompter' && (
                 <div className="hotel-ghost-message">
                   {t(
@@ -1023,19 +1079,18 @@ function Hotel({
           )}
           {view.phase === 'briefing' && (
             <section className="hotel-phase-panel hotel-briefing">
-              <p className="hotel-eyebrow">
-                {view.roundIndex === 0
-                  ? t('ПРОЧТИТЕ ПЕРЕД ВХОДОМ', 'READ BEFORE ENTERING')
-                  : t('СЛЕДУЮЩИЙ РАУНД', 'NEXT ROUND')}
-              </p>
-              <h2>{def.subtitle[locale]}</h2>
-              <p>{def.description[locale]}</p>
-              <ol>
-                {def.instructions.map((i, k) => (
-                  <li key={k}>{i[locale]}</li>
-                ))}
-              </ol>
-              <div className="hotel-brief-controls">{def.controls[locale]}</div>
+              <div className="hotel-brief-copy" key={view.phaseId}>
+                <p className="hotel-eyebrow">{def.seconds} {t('СЕКУНД', 'SECONDS')}</p>
+                <h2>{def.subtitle[locale]}</h2>
+                <p>{def.instructions[0][locale]}</p>
+                <div className="hotel-brief-controls">{def.controls[locale]}</div>
+                <details>
+                  <summary>{t('Правила и подсчёт очков', 'Rules and scoring')}</summary>
+                  <p>{def.description[locale]}</p>
+                  <ol>{def.instructions.slice(1).map((i, k) => <li key={k}>{i[locale]}</li>)}</ol>
+                </details>
+              </div>
+              <footer className="hotel-start-row">
               <button
                 className="hotel-primary"
                 disabled={view.ready.includes(view.you)}
@@ -1045,15 +1100,22 @@ function Hotel({
                   ? t('Ждём остальных…', 'Waiting for the others…')
                   : t('Я готов. Открывайте!', 'Ready. Open the doors!')}
               </button>
-              <p className="hotel-ready-count">
-                {view.ready.length}/
-                {view.roster.filter((p) => p.controller.kind === 'human').length}{' '}
-                {t('гостей готовы', 'guests ready')} · {def.seconds} {t('секунд', 'seconds')}
-              </p>
+              {!roomId ? (
+                <button className="hotel-rehearse" onClick={rehearse}>
+                  {t('Репетиция без очков', 'Rehearse without scoring')}
+                </button>
+              ) : (
+                <span className="hotel-ready-count">
+                  {view.ready.length}/{view.roster.filter((p) => p.controller.kind === 'human').length}{' '}
+                  {t('гостей готовы', 'guests ready')}
+                </span>
+              )}
+              </footer>
             </section>
           )}
           {['round-result', 'show-result', 'finished'].includes(view.phase) && (
             <Results
+              replay={resultActions?.(locale)}
               view={view}
               locale={locale}
               onContinue={() => act({ kind: 'ready' })}
@@ -1296,6 +1358,11 @@ function GameControls({
     p = a.players.find((p) => p.id === v.you),
     t = (ru: string, en: string) => word(l, ru, en);
   const [guess, setGuess] = useState('');
+  // A lever becomes a cue only when someone actually relays the card.
+  const relay = a.gameId === 'prompter'
+    ? (a.data.messages as { from: string; to: string; lever: string; ru: string; en: string }[] | undefined)?.[0]
+    : undefined;
+  const myLever = relay?.to === v.you ? relay.lever : undefined;
   const stage = asText(a.data.stage);
   const props = (a.data.ownClip || {}) as CinemaClip;
   const nearAmmo = a.gameId === 'ricochet' && !!p && a.entities.some(
@@ -1497,15 +1564,23 @@ function GameControls({
             <p className="hotel-cue-window">
               {a.elapsed < asNum(a.data.stopUntil)
                 ? t('Стоп. Сценические механизмы остановлены.', 'Stop. Stage machinery is frozen.')
-                : a.elapsed < asNum(a.data.windowOpens)
-                  ? t('Ждите золотую метку…', 'Wait for the gold mark…')
-                  : t('На метке! Рычаг можно нажимать.', 'At the mark! Operate the lever.')}{' '}
-              <b>{Math.max(0, Math.ceil(asNum(a.data.deadline) - a.elapsed))}</b>
+                : a.data.privateCue && !relay
+                  ? t('Передайте карточку сейчас', 'Send the cue now')
+                  : a.elapsed < asNum(a.data.windowOpens)
+                    ? t('Ждите золотую метку…', 'Wait for the gold mark…')
+                    : myLever ? t('Сейчас! Нажмите золотой рычаг.', 'Now! Pull the gold lever.') : t('На метке', 'At the mark')}{' '}
+              <b>{Math.max(0, Math.ceil(asNum(a.data.deadline) - a.elapsed))} {t('с', 's')}</b>
             </p>
-            {a.data.privateCue ? (
+            {relay ? (
+              <div className="hotel-relay-message" role="status">
+                <b>{myLever ? t('Это вам!', 'That is for you!') :
+                  t('Играет ', 'At the lever · ') + guestName(v, relay.to, l)}</b>
+                {relay[l]}
+              </div>
+            ) : a.data.privateCue ? (
               <button className="hotel-cue-card" onClick={() => act({ kind: 'relay' })}>
                 <small>
-                  {t('ВАША ПОДСКАЗКА ДЛЯ', 'YOUR CUE FOR')}{' '}
+                  {t('КОМУ ПОДСКАЗАТЬ', 'YOUR CUE FOR')}{' '}
                   {guestName(v, (a.data.privateCue as { to: string }).to, l)}
                 </small>
                 <strong>{(a.data.privateCue as { ru: string; en: string })[l]}</strong>
@@ -1516,25 +1591,18 @@ function GameControls({
             ) : (
               <p className="hotel-small-note">
                 {t(
-                  'Слушайте суфлёра. Кто-то из друзей знает ваш следующий рычаг.',
-                  'Listen to the prompter. A friend knows your next lever.',
+                  'Ждите подсказку. Ваш рычаг загорится золотым.',
+                  'Wait for a cue. Your lever will light up gold.',
                 )}
               </p>
             )}
-            {(
-              (a.data.messages || []) as { from: string; to: string; ru: string; en: string }[]
-            ).map((m, i) => (
-              <div key={i} className="hotel-relay-message">
-                <strong>{guestName(v, m.from, l)}:</strong>{' '}
-                {m[l]} {m.to === v.you && <b>{t('Это вам!', 'That is for you!')}</b>}
-              </div>
-            ))}
             <div className="hotel-action-row">
               {((a.data.levers || []) as { id: string; owner: string; ru: string; en: string }[])
                 .filter((lever) => lever.owner === v.you)
                 .map((lever) => (
                   <button
                     key={lever.id}
+                    className={myLever === lever.id ? 'hotel-lever-cued' : undefined}
                     disabled={
                       !p?.alive ||
                       a.elapsed < asNum(a.data.windowOpens) ||
@@ -1893,6 +1961,7 @@ function GameControls({
 }
 
 function Results({
+  replay,
   view: v,
   locale: l,
   onContinue,
@@ -1903,6 +1972,7 @@ function Results({
   view: HotelView;
   locale: Locale;
   onContinue: () => void;
+  replay?: ReactNode;
   onReplay: () => void;
   onMenu: () => void;
   online: boolean;
@@ -2009,11 +2079,11 @@ function Results({
       )}
       {final ? (
         <div className="hotel-result-actions">
-          <button className="hotel-primary" onClick={onReplay}>
+          {replay ?? <button className="hotel-primary" onClick={onReplay}>
             {online ? t('К комнатам', 'Back to rooms') : t('Ещё один вечер', 'One more evening')}
-          </button>
+          </button>}
           <button className="hotel-secondary" onClick={onMenu}>
-            {t('В меню', 'Menu')}
+            {online ? t('К комнатам', 'Back to rooms') : t('В меню', 'Menu')}
           </button>
         </div>
       ) : (

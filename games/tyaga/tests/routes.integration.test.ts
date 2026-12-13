@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { TyagaWorld } from '../src/server-world/world';
 import { NEUTRAL_INPUT } from '../src/core/config';
-import { angleDifference, clamp, distance, V, yaw } from '../src/core/math';
+import { angleDifference, clamp, distance, rotate, V, yaw } from '../src/core/math';
 import type { TyagaAction, TyagaInput, Vec3 } from '../src/core/types';
 import { evidence } from './evidence';
 
@@ -59,6 +59,10 @@ it.runIf(process.env.TYAGA_ROUTES==='1')(`${routeId}: fresh room to delivery thr
    const t=clamp((offset+look)/len,0,1),target=V(a.x+dx*t,a.y+(b.y-a.y)*t,a.z+dz*t);
    const heading=-Math.atan2(target.z-p.z,target.x-p.x),error=angleDifference(heading,yaw(truck.rotation));
    const targetDistance=Math.hypot(target.x-p.x,target.z-p.z),steer=clamp(Math.atan2(7.2*Math.sin(error),targetDistance)/(32*Math.PI/180),-1,1);let desiredSpeed=Math.abs(steer)>.3?.7:Math.abs(steer)>.15?1.2:2.3;
+   // Crawling at full steering lock on a bank lets the loaded truck drift
+   // through the bend. Maintain momentum while any axle is climbing.
+   const grade = rotate(truck.rotation, V(1,0,0)).y;
+   if(grade>.035)desiredSpeed=Math.max(desiredSpeed,1.55);
    if(segment===points.length-2)desiredSpeed=Math.min(desiredSpeed,remaining*.7);
    const brake=v.truck.speed>desiredSpeed+.25||remaining<stopDistance&&segment===points.length-2;
    const throttle=brake?0:clamp((desiredSpeed-v.truck.speed)*1.4+.08,0,1);

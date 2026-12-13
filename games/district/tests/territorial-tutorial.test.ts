@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceTutorial, createTutorial, startTutorialThreat, tutorialFrame } from '../src/territorial/tutorial';
+import { offerTutorialTrade, advanceTutorial, createTutorial, startTutorialThreat, tutorialFrame } from '../src/territorial/tutorial';
 
 describe('territorial practice', () => {
   it('plays the opening, production, exchange, building, applied aid and tactic and can replay', () => {
@@ -24,6 +24,23 @@ describe('territorial practice', () => {
     expect(steps).toEqual(['place', 'opening-road', 'production', 'road', 'trade', 'build', 'good-news', 'tactic', 'score']);
     expect(tutorialFrame(session).view.you.points).toBe(3);
     expect(createTutorial()).toEqual(initial);
+  });
+  it('keeps hands unchanged through a rejection and an agreement, then settles once', () => {
+    let lesson = createTutorial();
+    for (let i = 0; i < 4; i++) lesson = advanceTutorial(lesson, tutorialFrame(lesson).target?.id);
+    const hand = (s: typeof lesson) => s.state.players.apprentice.hand;
+    const before = { ...hand(lesson) };
+    const refusal = offerTutorialTrade(lesson, 2);
+    expect(refusal.negotiation).toBe('declined');
+    const agreed = offerTutorialTrade(refusal, 1);
+    expect(agreed.negotiation).toBe('agreed');
+    expect(hand(agreed)).toEqual(before);
+    expect(offerTutorialTrade(agreed, 1)).toBe(agreed);
+    const built = advanceTutorial(agreed);
+    expect(hand(built)).toEqual({ ...before, grain: before.grain + 1, ore: before.ore - 1 });
+    expect(hand(advanceTutorial(lesson)).ore).toBe(before.ore - 4);
+    expect(hand(lesson)).toEqual(before);
+    expect(advanceTutorial(built, tutorialFrame(built).target!.id).step).toBe('good-news');
   });
   it('protects manually through two whole rounds and discloses only the applied outcome', () => {
     let session = startTutorialThreat();

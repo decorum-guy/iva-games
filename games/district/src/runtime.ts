@@ -141,7 +141,7 @@ export class DistrictRuntime implements GameRuntime {
     const version = validateStart(input, true);
     const hash = digest(input);
     const result = this.db.transaction(() => {
-      const previous = this.db.prepare('SELECT * FROM district_matches WHERE start_command_id=? OR room_id=?').get(input.startCommandId, input.roomId) as MatchRow | undefined;
+      const previous = this.db.prepare('SELECT * FROM district_matches WHERE start_command_id=? OR room_id=?').get(input.startCommandId, input.roundKey ?? input.roomId) as MatchRow | undefined;
       if (previous) {
         if (previous.request_hash !== hash) throw new SessionError('START_CONFLICT', 'Партия уже началась.', 409);
         return { matchId: previous.match_id };
@@ -152,7 +152,7 @@ export class DistrictRuntime implements GameRuntime {
       const matchId = randomUUID();
       const state = createDistrictState({ matchId, roomId: input.roomId,
         participants: structuredClone(input.participants), map: structuredClone(map), now: this.now(), seed: randomBytes(32).toString('hex') });
-      this.db.prepare('INSERT INTO district_matches VALUES (?,?,?,?,?,?)').run(matchId, input.startCommandId, input.roomId, hash, JSON.stringify(state), randomBytes(32).toString('hex'));
+      this.db.prepare('INSERT INTO district_matches VALUES (?,?,?,?,?,?)').run(matchId, input.startCommandId, input.roundKey ?? input.roomId, hash, JSON.stringify(state), randomBytes(32).toString('hex'));
       return { matchId };
     }).immediate();
     await this.runBots(result.matchId);
@@ -309,7 +309,7 @@ export function createDistrictRegistration(options: { databasePath: string; now?
     status: matchId => adapter(matchId).status(matchId),
   };
   return {
-    ...game, runtime, resolveRoomVersion, ...(options.territorialDefault ? { rulesVersion: TERRITORY_RULES,
+    ...game, runtime, supportsRoomRematch: true, separateRoundStorage: true, resolveRoomVersion, ...(options.territorialDefault ? { rulesVersion: TERRITORY_RULES,
       contentVersion: TERRITORY_CONTENT, normalizeSettings: (input: unknown) => ({ balancedDice: true, ...territorySettings(input), discardScope: 'roller' }) } : {}),
     close: () => { territory.close(); legacy.close(); },
   };

@@ -49,7 +49,10 @@ function sourceFrames(stack: unknown, message: unknown): string[] {
   if (firstFrame < 0) return frames;
   for (const line of stack.slice(firstFrame, firstFrame + 16_384).split('\n').slice(1, 33)) {
     if (!/^\s+at\s/.test(line)) continue;
-    const location = /(?:\(|\s)((?:file:\/\/\/|\/|node:)[A-Za-z0-9_./:-]+):(\d+):(\d+)\)?$/.exec(line);
+    // A drive path may contain spaces, Unicode or file URL escapes. Only let
+    // the same ASCII project suffix through, never the Windows home prefix.
+    const windows = /(?:\(|\s)(?:file:\/\/\/|\/)?[A-Za-z]:\/[^()?#\r\n]*?\/((?:apps|games|packages|dist-platform|dist-server|node_modules)\/[A-Za-z0-9_./-]+):(\d+):(\d+)\)?$/.exec(line.replaceAll('\\', '/'));
+    const location = windows ?? /(?:\(|\s)((?:file:\/\/\/|\/|node:)[A-Za-z0-9_./:-]+):(\d+):(\d+)\)?$/.exec(line);
     if (!location) continue;
     const [, path, row, column] = location;
     if (!/\.(?:[cm]?js|tsx?)$/.test(path) && !path.startsWith('node:')) continue;

@@ -2368,3 +2368,65 @@
   .hotel-game-controls { max-height: 205px; }
   .controls-silent-cinema { max-height: 240px; }
 }
+
+/* Keep the door controls in reach while long rules scroll independently. */
+.hotel-phase-panel.hotel-briefing {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(18px, 3.4vh, 30px);
+  border-top: 3px double #cda864;
+}
+.hotel-brief-copy { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 6px; }
+.hotel-brief-copy > p:not(.hotel-eyebrow), .hotel-brief-copy details { font-size: 15px; line-height: 1.5; }
+.hotel-brief-copy h2 { margin: 8px 0 14px; }
+.hotel-brief-copy .hotel-brief-controls { margin: 14px 0; font-size: 14px; }
+.hotel-brief-copy summary { color: #ebcf91; cursor: pointer; padding: 6px 0; }
+.hotel-start-row { display: flex; flex: none; align-items: stretch; gap: 8px; border-top: 1px solid #caac705c; padding-top: 14px; margin-top: 12px; }
+.hotel-start-row > * { flex: 1; align-content: center; }
+.hotel-app .hotel-start-row button { min-height: 44px; margin: 0; font-size: 15px; line-height: 1.25; padding: 10px 8px; }
+.hotel-app :is(.hotel-return,.hotel-short,.hotel-rehearse) { border: 1px solid #bca06993; color: #f9dfa6; background: #19363a; padding: 10px 15px; }
+.hotel-app :is(.hotel-return,.hotel-short,.hotel-rehearse):hover { background: #245158; border-color: #e6c178; }
+.hotel-app .hotel-short { width: 100%; margin: 0 0 14px; font-size: 17px; }
+.hotel-short small { display: block; font-size: 13px; margin-top: 6px; color: #e0e6dd; }
+.hotel-app .hotel-return { font-size: 14px; padding: 7px 12px; pointer-events: auto; }
+@media(max-width: 600px) {
+  .hotel-app .hotel-start-row button { font-size: 14px; }
+  .hotel-brief-copy > p:not(.hotel-eyebrow) { font-size: 14px; }
+}
+@media(max-height: 520px) {
+  .hotel-phase-panel.hotel-briefing { top: 50%; max-height: calc(100dvh - 26px); transform: translateY(-50%); right: 12px; left: auto; width: min(65vw,510px); }
+  .hotel-brief-copy h2 { font-size: 21px; line-height: 1.12; }
+  .hotel-brief-copy .hotel-brief-controls, .hotel-brief-copy > p:not(.hotel-eyebrow) { font-size: 13px; margin: 6px 0; }
+  .hotel-start-row { margin-top: 6px; padding-top: 6px; }
+}
+
+.hotel-brief-copy > p:not(.hotel-eyebrow), .hotel-brief-copy details { color: #e3ebe5; }
+
+.controls-prompter .hotel-cue-window { margin: 0 0 8px; color: #f0dfc0; font-size: 14px; }
+.controls-prompter .hotel-cue-window b { white-space: nowrap; color: #ffce7e; }
+.controls-prompter .hotel-action-row .hotel-lever-cued {
+  color: #16272b;
+  background: linear-gradient(110deg, #edb052, #ffe09f);
+  border-color: #ffdf97;
+  box-shadow: 0 0 15px #f7bd4c33;
+  font-weight: 750;
+}
+@media (max-width: 600px) {
+  .hotel-game-controls.controls-prompter {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-height: min(45dvh, 310px);
+    padding: 10px 12px;
+  }
+  .controls-prompter .hotel-control-title { margin-bottom: 4px !important; }
+  .controls-prompter .hotel-relay-message, .controls-prompter .hotel-small-note {
+    font-size: 14px;
+    margin: 6px 0 10px;
+    line-height: 1.3;
+  }
+  .controls-prompter .hotel-relay-message { padding: 6px 9px; }
+  .controls-prompter .hotel-relay-message b { display: inline; margin-right: 5px; }
+  .controls-prompter .hotel-action-row button { min-height: 44px; }
+  .controls-prompter .hotel-cue-card { margin: 6px 0 10px; padding: 8px; }
+  .controls-prompter .hotel-cue-card strong { font-size: 16px; margin: 4px 0; }
+}

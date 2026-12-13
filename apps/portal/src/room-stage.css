@@ -1,0 +1,63 @@
+[data-stage] { --ink:#173441; --paper:#f4efe4; --accent:#f4c578; --face:Georgia,serif }
+[data-stage="hungry-house"] { --ink:#312033; --paper:#f4e7df; --accent:#ffa374 }
+[data-stage="carry-on"] { --ink:#193f62; --paper:#e6eef1; --accent:#ffcb54; --face:monospace }
+[data-stage="first-line"] { --ink:#075452; --paper:#fbefd8; --accent:#f8bf79 }
+[data-stage="on-air"] { --ink:#281e48; --paper:#f0eafa; --accent:#ff91ad; --face:system-ui,sans-serif }
+[data-stage="fine-print"] { --ink:#293931; --paper:#f5efd7; --accent:#edcf82 }
+[data-stage="nightline"] { --ink:#13253c; --paper:#e3e7ed; --accent:#fac575; --face:monospace }
+[data-stage="grand-hotel"] { --ink:#0c353b; --paper:#f4ead9; --accent:#f1ce88 }
+[data-stage="district"] { --ink:#224c48; --paper:#eef3e0; --accent:#ffdc91 }
+[data-stage="tyaga"] { --ink:#233d46; --paper:#edf1df; --accent:#ffc57a }
+.room-detail[data-stage="tyaga"] { background:var(--paper); padding:22px; border-radius:16px }
+.room-detail[data-stage="tyaga"] .tyaga-art { border-radius:12px; height:clamp(150px,30vh,330px); margin-bottom:16px }
+.room-detail[data-stage="tyaga"] p { margin:12px 0 }
+[data-stage="forpost"] { --ink:#192832; --paper:#e0e7e8; --accent:#ffc092; --face:monospace }
+.room-detail[data-stage] .room-heading { border-bottom:2px solid var(--ink); margin:16px 0 20px; padding-bottom:16px }
+.room-detail[data-stage] .room-heading h2 { font: bold clamp(26px,4vw,42px)/1.08 var(--face); color:var(--ink); overflow-wrap:anywhere }
+.room-detail[data-stage] .room-heading p { overflow-wrap:anywhere }
+.room-detail[data-stage] .table-panel { background:var(--ink); color:#fff; overflow:hidden; padding:0 20px 16px; border:0; gap:10px }
+.room-detail[data-stage] .table-panel h3 { font: bold 22px/1.1 var(--face); color:var(--accent); margin:4px 0 }
+.room-detail[data-stage] .table-panel :is(p,.start-hint,.leave-button) { color:#f5f2ee; margin:0 }
+.room-detail[data-stage] .table-panel .leave-button.danger-text { color:#ffd2bd !important; min-height:36px }
+.room-detail[data-stage] .table-panel .button { background:var(--accent); color:var(--ink); box-shadow:none; border:none; min-height:46px }
+.room-detail[data-stage] .table-panel .button:disabled { opacity:.64 }
+.room-detail[data-stage] .table-panel .button:focus-visible { outline:3px solid white; outline-offset:3px }
+.room-detail[data-stage] .table-panel .game-art { margin:0 -20px; width:calc(100% + 40px); height:clamp(125px,22vh,230px); border-radius:0 }
+.room-detail[data-stage] .seats-panel { background:linear-gradient(155deg,var(--paper),#fff 80%); border-color:var(--paper); min-width:0 }
+.room-detail[data-stage] .section-title { flex-wrap:wrap; gap:12px }
+.room-detail[data-stage] .seat-row { border-color:#172c3826; min-height:64px; padding:12px 0 }
+.room-detail[data-stage] .seat-number { color:var(--ink) }
+.room-detail[data-stage] .room-invite-actions { display:flex; flex-wrap:wrap; justify-content:start; width:100%; gap:8px }
+.room-detail[data-stage] .room-invite-actions > button { min-height:42px; flex:auto }
+.room-detail[data-stage] .room-invite-actions > button:nth-child(2) { background:var(--ink); color:white; order:-1 }
+.room-link-note { flex:1 0 100%; font-size:12px; font-weight:550; color:#46515b; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center }
+.room-link-note button { font:inherit; text-decoration:underline }
+.room-detail:is([data-stage="nightline"],[data-stage="carry-on"]) .seat-row { border-top:1px dashed #53678266 }
+.room-detail[data-stage="fine-print"] .seats-panel { border:4px double #c2ac76; border-radius:3px }
+.room-detail[data-stage="grand-hotel"] .table-panel { outline:1px solid var(--accent); outline-offset:-7px }
+.room-detail[data-stage="on-air"] .table-panel h3::before { content:""; display:inline-block; width:.5em; height:.5em; border-radius:50%; background:#ff446b; margin-right:.45em }
+.room-countdown { display:grid; justify-items:center; background:var(--ink); color:white; padding:32px; border-radius:20px; gap:16px }
+.room-countdown strong { color:var(--accent); font: bold 54px/1 var(--face) }
+.room-countdown .game-art { width:min(440px,100%); height:180px }
+.room-replay { display:grid; justify-items:stretch; align-content:center; gap:6px; min-width:0; color:inherit; font-size:15px; text-align:center }
+div.room-replay > button, div.room-replay > span { font:inherit; font-weight:700; color:#19252d; background:#ffcf80; padding:10px 12px; border:0; border-radius:9px; min-height:42px; white-space:normal; line-height:1.2 }
+div.room-replay > button.room-edit { background:transparent; color:inherit; font-size:13px; text-decoration:underline; padding:4px; min-height:32px }
+div.room-replay > button:focus-visible { outline:3px solid currentColor; outline-offset:2px }
+@media(max-width:700px) {
+  .room-detail[data-stage] .room-heading { margin:8px 0 12px; padding-bottom:10px }
+  .room-detail[data-stage] .room-columns { gap:12px; grid-template-columns:minmax(0,1fr) }
+  .room-detail[data-stage] .table-panel { padding-bottom:10px; gap:7px }
+  .room-detail[data-stage] .table-panel .game-art { height:clamp(72px,14vh,106px); min-height:0 }
+  .room-detail[data-stage] .table-panel { grid-template-columns:minmax(0,1fr) }
+  .room-detail[data-stage] .table-panel :is(h3,p) { grid-column:1 }
+  .guest-workspace .room-detail[data-stage] .table-panel > p { display:none }
+  .guest-workspace .room-detail[data-stage] .table-panel .button { font-size:14px }
+  .guest-workspace .room-detail[data-stage] .table-panel h3 { font-size:18px }
+  .guest-workspace .room-detail[data-stage] .room-heading { margin-top:4px }
+  .guest-workspace .room-detail[data-stage] .seat-row { min-height:48px; padding:6px 0 }
+  .room-detail[data-stage] .section-title { margin-bottom:6px }
+  .room-detail[data-stage] .seats-panel { padding:14px }
+  .room-detail[data-stage] .seat-row { min-height:54px; padding:8px 0 }
+  .room-detail[data-stage] .ready-status { font-size:10px }
+  .room-detail[data-stage] .seat-row .player-name strong { font-size:13px }
+}

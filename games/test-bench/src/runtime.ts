@@ -18,7 +18,7 @@ interface LiveSnapshot { tick:number;serverTime:number;lastAcceptedSeq:number;vi
 interface LiveInput { epoch:string;seq:number;payload:unknown }
 const digest=(value:unknown)=>createHash('sha256').update(canonicalJson(value)).digest('hex');
 const identifier=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9:_-]{1,128}$/.test(value);
-const knownErrors:Record<string,string>={INVALID_BLUEPRINT:'Проверьте конструкцию машины.',INVALID_PART:'Выберите подходящую деталь.',DUPLICATE_MODULE:'Эту деталь можно установить только один раз.',OVER_BUDGET:'Не хватает жетонов.',TOO_MANY_EDITS:'Можно изменить только два крепления.',INVALID_ACTION:'Повторите действие.',WRONG_PHASE:'Этот этап уже закончился.',BUILD_LOCKED:'Снимите готовность, чтобы изменить машину.',STALE_BUILD:'Конструкция обновилась. Выберите деталь ещё раз.',UNAVAILABLE_ACTION:'Подъедьте к грузу и остановитесь.'};
+const knownErrors:Record<string,string>={INVALID_BLUEPRINT:'Проверьте конструкцию машины.',INVALID_PART:'Выберите подходящую деталь.',DUPLICATE_MODULE:'Эту деталь можно установить только один раз.',OVER_BUDGET:'Не хватает жетонов.',TOO_MANY_EDITS:'Можно заменить до двух деталей.',INVALID_ACTION:'Повторите действие.',WRONG_PHASE:'Этот этап уже закончился.',BUILD_LOCKED:'Снимите готовность, чтобы изменить машину.',STALE_BUILD:'Конструкция обновилась. Выберите деталь ещё раз.',UNAVAILABLE_ACTION:'Подъедьте к грузу и остановитесь.'};
 const sessionError=(error:unknown):never=>{if(error instanceof BenchError)throw new SessionError(error.code,knownErrors[error.code]??'Повторите действие.',error.code==='WRONG_PHASE'||error.code==='STALE_BUILD'?409:400);throw error;};
 function settings(input:unknown):Record<string,unknown>{
   if(input!==undefined&&(input===null||typeof input!=='object'||Array.isArray(input)))throw new SessionError('INVALID_SETTINGS','Проверьте настройки комнаты.');
@@ -81,7 +81,7 @@ export class TestBenchRuntime implements GameRuntime {
       if(options.autoTick!==false){this.timer=setInterval(()=>{try{this.pump(this.now());}catch(error){this.diagnostics.report('RUNTIME_TICK_FAILED',error,{gameId:'test-bench'});this.failure=error;if(this.timer)clearInterval(this.timer);}},1000/60);this.timer.unref?.();}
     });
   }
-  registration():GameRegistration{return {gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime:this,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};}
+  registration():GameRegistration{return {gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,separateRoundStorage:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime:this,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};}
   private controlKey(matchId:string,playerId:string){return `${matchId}:${playerId}`;}
   private human(state:BenchState,playerId:string):Participant{const p=state.participants.find(p=>p.controller.kind==='human'&&p.playerId===playerId);if(!p)throw new SessionError('FORBIDDEN','Вы не участник этой партии.',403);return p;}
   private entry(matchId:string):LiveMatch{
@@ -185,10 +185,10 @@ export class TestBenchRuntime implements GameRuntime {
   /** Deterministic headless driver used by load/recovery tests; never exposed by HTTP. */
   async advanceSimulation(steps:number):Promise<void>{await this.ready;for(let i=0;i<steps;i++)for(const entry of this.matches.values()){if(entry.quarantined)continue;entry.lastStepAt+=STEP*1000;this.step(entry,entry.lastStepAt);}}
   async createMatch(input:StartMatchRequest):Promise<{matchId:string}>{
-    await this.ready;roster(input);const hash=digest(input);const prior=this.store.byStartOrRoom(input.startCommandId,input.roomId);
+    await this.ready;roster(input);const hash=digest(input);const prior=this.store.byStartOrRoom(input.startCommandId,input.roundKey ?? input.roomId);
     if(prior){if(prior.request_hash!==hash)throw new SessionError('START_CONFLICT','Партия уже началась.',409);return {matchId:prior.match_id};}
     if(this.shard&&[...this.matches.values()].filter(entry=>entry.state.phase!=='finished').length>=3)throw new SessionError('GAME_BUSY','Стенд занят. Попробуйте немного позже.',503);
-    const matchId=this.shard?`tb${this.shard.index}_${randomUUID()}`:randomUUID();const state=createBenchState({matchId,roomId:input.roomId,participants:input.participants,seed:randomBytes(4).readUInt32LE(),now:this.now()});this.store.create(state,input.startCommandId,hash);this.matches.set(matchId,{state,lanes:new Map(),lastStepAt:this.now(),lastSavedTick:0});return {matchId};
+    const matchId=this.shard?`tb${this.shard.index}_${randomUUID()}`:randomUUID();const state=createBenchState({matchId,roomId:input.roomId,participants:input.participants,seed:randomBytes(4).readUInt32LE(),now:this.now()});this.store.create(state,input.startCommandId,hash,input.roundKey);this.matches.set(matchId,{state,lanes:new Map(),lastStepAt:this.now(),lastSavedTick:0});return {matchId};
   }
   private view(entry:LiveMatch,playerId:string):BenchView{
     const s=entry.state;const you=this.human(s,playerId);const build=s.builds[you.participantId];const spectatingId=entry.lanes.get(you.participantId)?.observe().finished?this.controls.get(this.controlKey(s.matchId,playerId))?.watchParticipantId??null:null;const resultPhase=s.phase==='debrief'||s.phase==='finished';const hidden=s.phase==='building'||s.phase==='briefing'||(s.phase==='recovering'&&(s.recovery?.phase==='building'||s.recovery?.phase==='briefing'));
@@ -228,6 +228,6 @@ export class TestBenchRuntime implements GameRuntime {
 }
 export function createTestBenchRegistration(options:{databasePath:string;now?:()=>number;autoTick?:boolean;workerUrl?:URL;diagnostics?:ServerDiagnostics}):GameRegistration&{ready:Promise<void>;close:()=>Promise<void>}{
   const runtime=options.workerUrl?new WorkerTestBenchRuntime({databasePath:options.databasePath,workerUrl:options.workerUrl,diagnostics:options.diagnostics}):new TestBenchRuntime(options);
-  const registration:GameRegistration={gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};
+  const registration:GameRegistration={gameId:'test-bench',collectionId:'other',title:'Испытательный стенд',minPlayers:2,maxPlayers:6,supportsBots:true,separateRoundStorage:true,rulesVersion:RULES_VERSION,contentVersion:CONTENT_VERSION,status:'available',runtime,normalizeSettings:settings,resolveRoomVersion:(rulesVersion,contentVersion)=>rulesVersion===RULES_VERSION&&contentVersion===CONTENT_VERSION?{normalizeSettings:settings,botVersion:BOT_VERSION}:undefined};
   return {...registration,ready:runtime.ready,close:()=>runtime.close()};
 }

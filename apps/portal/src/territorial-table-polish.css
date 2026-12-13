@@ -264,3 +264,10 @@
 
 .territory-map-tools .ta-response-chip .ta-trade-seal,.territory-map-tools .ta-closed-response .ta-trade-seal { border-radius:50%;background:#f7f5e8;border:1px solid currentColor; }
 .territory-map-tools .ta-response-chip .ta-seal-rim,.territory-map-tools .ta-response-chip .ta-seal-inset,.territory-map-tools .ta-closed-response .ta-seal-rim,.territory-map-tools .ta-closed-response .ta-seal-inset { display:none; }
+
+/* The author still has to confirm after a partner accepts. */
+.territory-map-tools .ta-offer.is-outgoing[data-offer-status=agreed]:has(.ta-confirm-text),
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip:has(.ta-confirm-text) { width:auto; flex-basis:auto; gap:4px; }
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip:has(.ta-confirm-text) .ta-player-dot { position:static; }
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip>button:has(.ta-confirm-text) { position:static; width:auto; min-height:40px; display:flex; gap:4px; padding:4px 7px; color:white; background:#23664d; border-radius:8px; }
+.ta-confirm-text { font-size:12px; font-weight:700; }

@@ -158,7 +158,7 @@ export function TerritorialNews(props: NewsProps) {
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
       <div className="tn-issue-label"><div><strong>{mode === 'journal' ? (ru ? 'Журнал новостей' : 'News journal') :
         level === 'urgent' ? (ru ? 'Срочно' : 'Urgent') : level === 'warning' ? (ru ? 'Внимание' : 'Attention') : (ru ? 'Новости района' : 'District news')}</strong>
-        {mode !== 'journal' && ordered[0] && <span>{ru ? 'Круг ' : 'Round '}{ordered[0].round}</span>}</div>
+        {mode !== 'journal' && ordered[0] && ordered[0].round > 0 && <span>{ru ? 'Круг ' : 'Round '}{ordered[0].round}</span>}</div>
         <button type="button" onClick={close} aria-label={ru ? 'Свернуть новости' : 'Dismiss news'} className="tn-close-only">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>
         </button>

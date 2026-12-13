@@ -51,6 +51,15 @@ it('leaves a finished Test Bench cup intact when its same-room rematch endpoint 
     expect(platform.getRoom(playerId, room.roomId)).toEqual(finished);
     expect(platform.listRooms(playerId)).toEqual(hiddenBefore);
     expect((await runtime.viewForPlayer(matchId, playerId)).phase).toBe('finished');
+    // A replay ballot can start a fresh cup with bots without reopening the old cup.
+    expect(platform.voteRematch(playerId, room.roomId, matchId).state).toBe('starting');
+    now += 3100;
+    await platform.reconcile();
+    const again = platform.getRoom(playerId, room.roomId);
+    expect(again.state).toBe('playing');
+    expect(again.matchId).not.toBe(matchId);
+    expect((await runtime.viewForPlayer(again.matchId!, playerId)).roomId).toBe(room.roomId);
+    expect((await runtime.viewForPlayer(matchId, playerId)).phase).toBe('finished');
   } finally {
     await platform.settle();
     await runtime.close();

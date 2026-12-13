@@ -20,6 +20,7 @@ async function harness(page: Page, options: { lobby?: boolean; loseBankResponse?
   const mutations: Array<{ path: string; body: Record<string, unknown> }> = [];
   const receipts = new Map<string, ReturnType<typeof viewDistrict>>();
   let lost = false;
+  const rematchSeats: number[] = [];
   let islandRoom = false;
   let settings: Record<string, unknown> = { mapId: 'crossroads', mapVersion: '1' };
   const now = () => Date.now();
@@ -40,6 +41,7 @@ async function harness(page: Page, options: { lobby?: boolean; loseBankResponse?
     state: options.lobby || options.noRooms ? 'lobby' : state.phase === 'finished' ? 'finished' : 'playing', capacity: 2,
     rulesVersion: islandRoom ? 'district@0.3' : 'district@0.2', contentVersion: islandRoom ? 'district-maps@0.2' : 'district-maps@0.1', revision: 0, settings,
     members: participants.map(p => ({ ...p, ready: true, handle: p.playerId, avatar: 'king' })),
+    ...(state.phase === 'finished' ? { rematchSeats } : {}),
     reservedSeats: 0, matchId: options.lobby || options.noRooms ? null : state.matchId, outcome: state.outcome, createdAt: now(),
   });
   await page.route('**/api/platform/v1/**', async route => {
@@ -50,6 +52,11 @@ async function harness(page: Page, options: { lobby?: boolean; loseBankResponse?
       if (path === '/rooms' || path === '/rooms/district-room/settings') {
         if (path === '/rooms') islandRoom = true;
         if (body.settings) settings = body.settings as Record<string, unknown>;
+        await route.fulfill({ json: { room: room() } }); return;
+      }
+      if (path === '/rooms/district-room/rematch-vote') {
+        expect(body).toEqual({ matchId: state.matchId });
+        rematchSeats.push(0);
         await route.fulfill({ json: { room: room() } }); return;
       }
       if (path === '/rooms/district-room/actions') {
@@ -136,6 +143,11 @@ test('plays all six rounds through real core, exposes bidding and results, survi
   expect(fixture.state().cells.find(cell => cell.id === 'A1')?.building?.kind).toBe('house');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Итоги района' })).toBeVisible();
+  await expect(page.getByText(/создайте (новую )?комнату/i)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Реванш', exact: true }).click();
+  await expect(page.getByText('Ждём подтверждения от другого игрока')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Ждём подтверждения от другого игрока')).toBeVisible();
   await page.getByText('История района', { exact: false }).click();
   await expect(page.locator('.district-history-income')).toHaveCount(6);
   await expect(page.locator('.district-history-bids').first()).toContainText('пропуск');

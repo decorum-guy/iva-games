@@ -91,6 +91,20 @@ function begin(chapter: number, edition: Evidence[], tool: Tool | null = null): 
 export function fresh() {
   return begin(0, []);
 }
+// The tutorial skips the dialogue on screen, but its log must replay from
+// fresh() exactly like a regular first form if the reader keeps the print.
+export function practiceEntry() {
+  let state = fresh();
+  const log: Action[] = [];
+  while (state.phase === 'scene') {
+    const action: Action = { type: 'next' };
+    const next = advance(state, action);
+    if (next === state) throw new Error('Opening scene requires a choice');
+    log.push(action);
+    state = next;
+  }
+  return { state, log };
+}
 export function secured(s: State) {
   return !s.blocks.some((b) => b.at === forms[s.chapter].lock);
 }

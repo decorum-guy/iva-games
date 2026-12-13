@@ -289,3 +289,30 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([aContext.close(),bContext.close(),alice.http.dispose(),boris.http.dispose()]);
   }
 });
+
+test('the trial door stays in reach and a rehearsal cannot overwrite the evening', async ({ page }) => {
+  const saved = () => page.evaluate(() => localStorage.getItem('iva-grand-hotel:practice:v1'));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/grand-hotel');
+  await page.getByRole('button', { name: 'Попробовать испытание' }).click();
+  const ready = page.getByRole('button', { name: 'Я готов. Открывайте!' });
+  await expect(ready).toBeVisible();
+  const before = await saved();
+  expect(before).toBeTruthy();
+  for (const [width, height] of [[1366,768],[390,700],[844,390]]) {
+    await page.setViewportSize({ width, height });
+    await expect(ready).toBeInViewport({ ratio: 1 });
+    await page.locator('.hotel-brief-copy summary').click();
+    await expect(ready).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Репетиция без очков' }).click();
+    await expect(page.locator('.hotel-clock')).toBeVisible();
+    await expect.poll(() => page.locator('.hotel-clock').innerText()).not.toMatch(/^45\s/);
+    expect(await saved()).toBe(before);
+    await page.getByRole('button', { name: 'Закончить репетицию' }).click();
+    await expect(ready).toBeVisible();
+    expect(await saved()).toBe(before);
+  }
+  await ready.click();
+  await expect(page.locator('.hotel-clock')).toBeVisible();
+  expect(JSON.parse((await saved())!).phase).toBe('playing');
+});

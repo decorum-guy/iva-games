@@ -1,4 +1,5 @@
 export const series = {
+  nightline: { name: ['Ночная линия', 'Night Line'], min: 2, max: 4, rounds: 24 },
   'hungry-house': {
     name: ['Голодный дом', 'Hungry House'],
     min: 2,

@@ -165,7 +165,7 @@ export class HotelRuntime implements RealtimeGameRuntime {
       title: 'Гранд-отель: До утра',
       minPlayers: 2,
       maxPlayers: 6,
-      supportsBots: true,
+      supportsBots: true, supportsRoomRematch: true, separateRoundStorage: true,
       rulesVersion: HOTEL_RULES,
       contentVersion: HOTEL_CONTENT,
       status: 'available',
@@ -308,7 +308,7 @@ export class HotelRuntime implements RealtimeGameRuntime {
           .prepare(
             'SELECT match_id, request_hash FROM hotel_matches WHERE start_command_id=? OR room_id=?'
           )
-          .get(input.startCommandId, input.roomId) as
+          .get(input.startCommandId, input.roundKey ?? input.roomId) as
           | { match_id: string; request_hash: string }
           | undefined;
         if (previous) {
@@ -327,7 +327,7 @@ export class HotelRuntime implements RealtimeGameRuntime {
           .run(
             matchId,
             input.startCommandId,
-            input.roomId,
+            input.roundKey ?? input.roomId,
             requestHash,
             JSON.stringify(state),
             this.now()

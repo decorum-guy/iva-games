@@ -95,6 +95,15 @@ export function openPlatformDatabase(path: string): Database.Database {
       outcome_json TEXT NOT NULL, accepted_at INTEGER NOT NULL, acknowledged_at INTEGER,
       PRIMARY KEY(game_id,match_id), UNIQUE(game_id,result_id)
     );
+    CREATE TABLE IF NOT EXISTS room_rounds (
+      room_id TEXT PRIMARY KEY REFERENCES rooms(room_id) ON DELETE CASCADE,
+      round_key TEXT UNIQUE NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS room_rematch_votes (
+      room_id TEXT NOT NULL REFERENCES rooms(room_id) ON DELETE CASCADE,
+      match_id TEXT NOT NULL, seat_index INTEGER NOT NULL,
+      PRIMARY KEY(room_id, match_id, seat_index)
+    );
     CREATE TABLE IF NOT EXISTS room_guest_links (
       room_id TEXT PRIMARY KEY REFERENCES rooms(room_id), token TEXT NOT NULL UNIQUE
     );

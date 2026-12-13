@@ -52,7 +52,7 @@ export function useLocalSession(config: LocalGameConfig): ClientSession {
   const selectLessonRoom = useCallback((roomId: string, allowed: boolean) => {
     const game = ref.current, l = game?.lesson;
     if (!l || !game) return;
-    if (roomId === 'O') l.selected = true;
+    l.selected = roomId === 'O';
     if (!allowed && l.step === 4 && viewForSeat(game.state, 'self').shiftOptions.find(o => o.roomId === roomId)?.reason === 'NOT_ADJACENT') l.rejected = true;
   }, []);
   useEffect(() => {

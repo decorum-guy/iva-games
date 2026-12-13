@@ -304,25 +304,38 @@ const studio: Build = (s, master) => {
       title = newTitle
       clean(screens)
       clean(presenter)
-      const a = v?.world.marks?.[0] ?? 6
-      const report = v?.result
-        ? v.result.positive
-          ? l
-            ? 'EXCLUSIVE'
-            : 'ЭКСКЛЮЗИВ'
+      // The title scene is also the still used while loading and after GPU loss.
+      // Only a live table can supply a rating or a story result.
+      const rating = v?.world.marks?.[0]
+      const report = !v
+        ? 'IVA   NEWS'
+        : v.result
+          ? v.result.positive
+            ? l
+              ? 'EXCLUSIVE'
+              : 'ЭКСКЛЮЗИВ'
+            : l
+              ? 'CORRECTION'
+              : 'ПОПРАВКА'
           : l
-            ? 'CORRECTION'
-            : 'ПОПРАВКА'
-        : l
-          ? 'BREAKING'
-          : 'СРОЧНО'
+            ? 'BREAKING'
+            : 'СРОЧНО'
       for (const side of [-1, 1]) {
         const panel = group(screens, side * 3.67, 3.59, -3.22)
         panel.rotation.y = -side * 0.382
         print(panel, side === 1 ? report : 'IVA   NEWS  24', 0, -0.778, 0.307, 3.27, 0.36, '#ffffff')
         if (side === 1) {
-          print(panel, l ? 'RATING' : 'РЕЙТИНГ', 0, 0.949, 0.314, 2.31, 0.313, blue)
-          print(panel, a + ' / 12', 0, 0.393, 0.321, 3, 0.759, '#fef7df')
+          print(
+            panel,
+            rating === undefined ? 'STUDIO' : l ? 'RATING' : 'РЕЙТИНГ',
+            0,
+            0.949,
+            0.314,
+            2.31,
+            0.313,
+            blue,
+          )
+          print(panel, rating === undefined ? 'LIVE' : rating + ' / 12', 0, 0.393, 0.321, 3, 0.759, '#fef7df')
         } else print(panel, '24', 0.786, 0.49, 0.32, 1.32, 0.831, '#ffffff')
       }
       if (!['live', 'ad', 'beaver', 'mayor', 'duck', 'crab'].includes(k))
