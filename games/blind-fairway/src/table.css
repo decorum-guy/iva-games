@@ -974,3 +974,108 @@ body:has(.bf-table) {
     max-width: 84px;
   }
 }
+
+.bf-modal:has(.bf-practice) {
+  width: min(490px, 96vw);
+  max-height: 97dvh;
+}
+.bf-modal:has(.bf-practice) section {
+  padding: 21px 14px 14px;
+}
+.bf-practice h2 {
+  margin: 0 28px 8px;
+  font-size: clamp(18px, 4vw, 23px);
+}
+.bf-practice p {
+  margin: 4px auto 10px;
+  min-height: 3em;
+  max-width: 402px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.bf-practice small {
+  color: #b6cac6;
+  display: block;
+  margin-top: 6px;
+}
+.bf-drill-board {
+  background: linear-gradient(#00141bcb, #04252ad9), url('./desk.webp') center / cover;
+  border: 1px solid #aa865c80;
+  border-radius: 8px;
+  padding: 6px;
+  font-size: 13px;
+  color: #ffceac;
+}
+.bf-drill-board > b:last-child {
+  color: #abefe5;
+}
+.bf-drill-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-width: min(360px, 51dvh);
+  margin: 6px auto;
+}
+.bf-drill-row > div,
+.bf-drill-row > button {
+  position: relative;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  aspect-ratio: .89;
+  border: 1px dashed #bb9765;
+  border-radius: 6px;
+  padding: 0;
+  color: #b59465;
+  font: 18px Georgia;
+}
+.bf-drill-row > button:enabled {
+  border: 1px solid var(--ice);
+  color: var(--ice);
+}
+.bf-drill-row > button:disabled {
+  opacity: 1;
+}
+.bf-drill-row > button[aria-pressed='true'] {
+  outline: 2px solid var(--gold);
+  background: #74451b;
+}
+.bf-drill-row .through strong {
+  background: #165f56;
+}
+.bf-drill-row strong {
+  background: #923517;
+  color: white;
+  padding: 3px;
+  z-index: 1;
+  font: bold 12px Arial;
+}
+.bf-practice .bf-sample {
+  height: clamp(101px, 16dvh, 135px);
+  margin: 12px 0 6px;
+}
+.bf-practice .bf-held small {
+  display: grid;
+  color: #ffdc96;
+  height: 16%;
+  margin: 0;
+  font-size: clamp(11px, 1.65dvh, 13px);
+  white-space: nowrap;
+}
+.bf-practice .bf-held .bf-card {
+  bottom: 16%;
+}
+.bf-practice .bf-sample button:disabled {
+  opacity: 1;
+}
+.bf-drill-control {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.bf-drill-control button {
+  font-size: 14px;
+  padding: 8px;
+  margin: 3px;
+}
