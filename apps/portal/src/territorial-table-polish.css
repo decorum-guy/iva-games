@@ -268,6 +268,12 @@
 /* The author still has to confirm after a partner accepts. */
 .territory-map-tools .ta-offer.is-outgoing[data-offer-status=agreed]:has(.ta-confirm-text),
 .territory-map-tools .ta-offer.is-outgoing .ta-response-chip:has(.ta-confirm-text) { width:auto; flex-basis:auto; gap:4px; }
-.territory-map-tools .ta-offer.is-outgoing .ta-response-chip:has(.ta-confirm-text) .ta-player-dot { position:static; }
-.territory-map-tools .ta-offer.is-outgoing .ta-response-chip>button:has(.ta-confirm-text) { position:static; width:auto; min-height:40px; display:flex; gap:4px; padding:4px 7px; color:white; background:#23664d; border-radius:8px; }
+/* Keep the player above the seal, with the full label inside the hit area. */
+.territory-map-tools .ta-offer.is-outgoing .ta-response-chip>button:has(.ta-confirm-text) {
+  position:relative; width:auto; height:48px; align-items:center;
+  padding:0 7px 0 32px; color:white; background:#23664d; border-radius:8px;
+}
+.territory-map-tools .ta-response-chip>button:has(.ta-confirm-text) .ta-trade-seal {
+  position:absolute; left:4px; bottom:1px;
+}
 .ta-confirm-text { font-size:12px; font-weight:700; }
