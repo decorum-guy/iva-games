@@ -67,7 +67,7 @@ const DistrictPanel = lazy(() => import("./District").then(module => ({ default:
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 const Tidebreak = lazy(() => import("./TidebreakRoom"));
-const tideTracks = { ru: ["Нео-Токио", "Солара", "Бореалис"], en: ["Neo Tokyo", "Solara", "Borealis"] };
+const tideTracks = { ru: ["Нео-Токио", "Солара", "Бореалис", "Кальдера", "Сакура", "Орбита"], en: ["Neo Tokyo", "Solara", "Borealis", "Caldera", "Sakura", "Orbit"] };
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
 
 const KnockFirst = lazy(() => import("@iva-games/knock-first/client"));
@@ -1301,7 +1301,7 @@ function CreateRoom({
   const [roomRules, setRoomRules] = useState(() => districtRoomRules());
   const [tideTrack, setTideTrack] = useState(() => {
     const track = Number(new URL(location.href).searchParams.get("track"));
-    return track === 1 || track === 2 ? track : 0;
+    return Number.isInteger(track) && track>=0 && track<tideTracks.ru.length ? track : 0;
   });
   const [shiftArena, setShiftArena] = useState("foundry");
   const [shiftRotate, setShiftRotate] = useState(true);

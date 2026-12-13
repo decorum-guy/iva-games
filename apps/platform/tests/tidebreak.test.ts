@@ -35,7 +35,7 @@ it('locks choices to seats and starts exactly one new race after three distinct 
     const expectedRevision = room().revision;
     const ready = { expectedRevision, ready: true, hull: 2 };
     expect(() => pilot('stranger', ready)).toThrow();
-    expect(() => pilot(host, { ...ready, hull: 3 })).toThrow();
+    expect(() => pilot(host, { ...ready, hull: 6 })).toThrow();
     expect(() => pilot(host, { ...ready, expectedRevision: expectedRevision - 1 })).toThrow();
     expect(() => platform.changeSettings(host, roomId, { expectedRevision, settings: { hulls: {} } })).toThrow();
     pilot(host, ready);
@@ -56,7 +56,7 @@ it('locks choices to seats and starts exactly one new race after three distinct 
       expect(snapshot.pilots.map(p => p.hull)).toEqual([2, 0, 1]);
     }
     await grid(first.matchId!);
-    race.advanceTicks(125 * 90);
+    race.advanceTicks(365 * 90);
     await platform.reconcile();
     const finished = room();
     const vote = { expectedRevision: finished.revision, matchId: finished.matchId };
@@ -79,7 +79,7 @@ it('locks choices to seats and starts exactly one new race after three distinct 
     expect(second.capacity).toBe(4);
     await grid(second.matchId!);
     expect((await race.status(first.matchId!)).finished).toBe(true);
-    race.advanceTicks(125 * 90);
+    race.advanceTicks(365 * 90);
     await platform.reconcile();
     const rev = room().revision;
     pilot(host, { expectedRevision: rev, matchId: second.matchId });
