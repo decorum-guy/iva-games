@@ -123,6 +123,7 @@ export default function App({seed}:{seed?:Seed}) {
   },[fresh,route.roomId,selectedRoom,session]);
   const [guestRoomMissing, setGuestRoomMissing] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [socialTick, refreshSocial] = useState(0);
   const [telegram, setTelegram] = useState<TelegramStatus | null>(null);
   const [entrance, setEntrance] = useState(entranceAtLoad);
   const [createGame, setCreateGame] = useState<string | null>(null);
@@ -135,6 +136,24 @@ export default function App({seed}:{seed?:Seed}) {
   const user = session?.user ?? null;
   const guestRoomId = user?.guestRoomId;
   const verified = Boolean(user?.emailVerified || user?.telegramVerified);
+
+  // Keep the friend picker independent of fast room polls. An accepted invite
+  // is consumed on join and revoked on departure, including a host kick.
+  const socialPlayer = verified && !guestRoomId && route.roomId && selectedRoom?.roomId === route.roomId
+    ? user?.playerId : undefined;
+  const roster = socialPlayer && selectedRoom?.members.map(m => m.playerId).filter(Boolean).join(",");
+  useEffect(() => {
+    if (!socialPlayer) return;
+    let live = true;
+    void request<Social>("/friends").then(data => {
+      if (live) setSocial(data);
+    }).catch(() => {});
+    void request<{ invitations: Invitation[] }>("/invitations").then(data => {
+      if (live) setInvitations(data.invitations);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [socialPlayer, route.roomId, roster, socialTick]);
+
   const cataloguePage = !entrance && (route.page === "home" || route.page === "chess" || route.page === "games") ? route.page : null;
 
   useEffect(() => {
@@ -227,15 +246,16 @@ export default function App({seed}:{seed?:Seed}) {
       if (nextRoom && version === refreshVersion.current) {
         setSelectedRoom(nextRoom);
         setGames(gameData.games);
-        sessionPlayerId.current=nextSession.user!.playerId;
+        if (sessionPlayerId.current !== nextSession.user!.playerId) {
+          setSocial(emptySocial);
+          setInvitations([]);
+        }
+        sessionPlayerId.current = nextSession.user!.playerId;
         setSession(nextSession);
         setLoaded(true);
         setOffline(false);
         setGuestRoomMissing(false);
-        if(nextSession.user?.guestRoomId) return;
-        void Promise.all([request<Social>("/friends"),request<{invitations:Invitation[]}>("/invitations")])
-          .then(([friends,data])=>{if(version===refreshVersion.current){setSocial(friends);setInvitations(data.invitations);}})
-          .catch(()=>{});
+        if (!nextSession.user?.guestRoomId) refreshSocial(tick => tick + 1);
         return;
       }
       if (route.page!=="join" && (nextSession.user?.emailVerified || nextSession.user?.telegramVerified)) {
@@ -1563,8 +1583,8 @@ function RoomDetail({
       />
     </Suspense>
   );
-  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
-  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === "valet" && room.matchId && ["playing","finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner"/>}><ValetRoom key={room.matchId} lang={lang}
       connection={{path:"/rooms/" + room.roomId,match:room.matchId,request,exit:()=>location.assign("/games/valet"),vote}}
