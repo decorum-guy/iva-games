@@ -123,10 +123,11 @@ try {
       });
       const navigation = await page.goto(demo.origin + '/games', { waitUntil: 'domcontentloaded' });
       assert.equal(navigation?.status(), 200);
+      await page.locator('.library-shelves [data-shelf="all"]').click();
       const card = page.locator('article.game-shift');
       await expect(card).toBeVisible();
       await expect(card.getByRole('heading', { name: language === 'ru' ? 'Сдвиг' : 'Shift', exact: true })).toBeVisible();
-      await expect(card.locator('.tag.success')).toHaveText(language === 'ru' ? 'Можно играть' : 'Ready to play');
+      await expect(card.locator('.tag')).toHaveCount(0);
       await expect(card.locator('.game-device-notice')).toHaveCount(0);
       await expect(card.locator('.input-recommendation-sticker')).toHaveCount(0);
       const launch = card.getByRole('link', { name: language === 'ru' ? 'Играть' : 'Play', exact: true });

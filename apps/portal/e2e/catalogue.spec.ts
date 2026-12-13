@@ -39,6 +39,34 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null, 
   return requests;
 }
 
+test('Other games opens on six picks while full shelves preserve listings and hidden games stay out', async ({ page }) => {
+  const picks = ['district','tidebreak','valet','nightline','blind-fairway','carry-on'];
+  const hidden = ['grand-hotel','hungry-house','fine-print','on-air'];
+  const extra = ['shift','tyaga','forpost','test-bench'];
+  const entries = [...picks.slice(1), ...extra, ...hidden].map(gameId => ({ ...games[3], gameId, title: gameId }));
+  await mockPortal(page, null, [...games, ...entries]);
+  await page.setViewportSize({ width: 360, height: 686 });
+  await page.goto('/games');
+  const menu = page.locator('.library-shelves');
+  const cards = page.locator('article.library-game');
+  await expect(menu.getByRole('button', { name: 'Выбор Iva' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(picks.length);
+  await expect(cards.locator('.tag')).toHaveCount(0);
+  for (const [i, id] of picks.entries()) await expect(cards.nth(i)).toHaveClass(new RegExp('game-' + id + '( |$)'));
+  await menu.getByRole('button', { name: 'Все', exact: true }).press('Enter');
+  await expect(cards).toHaveCount(picks.length + extra.length + 1);
+  await expect(page.locator('.game-harbor')).toBeVisible();
+  await expect(page.locator('.game-harbor .tag')).toHaveText('Скоро здесь');
+  for (const id of hidden) await expect(page.locator('.game-' + id)).toHaveCount(0);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(menu.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed','true');
+  await menu.getByRole('button', { name: 'Team play' }).click();
+  await expect(page.locator('.game-forpost')).toBeVisible();
+  await menu.getByRole('button', { name: 'Iva picks' }).click();
+  await expect(cards).toHaveCount(picks.length);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
 test('TIDEBREAK offers solo play and a separate online room', async ({ page }) => {
   const race = { ...games[0], gameId: 'tidebreak', collectionId: 'other', title: 'TIDEBREAK', minPlayers: 2, maxPlayers: 6, status: 'available' as const };
   await mockPortal(page, null, [...games, race]);

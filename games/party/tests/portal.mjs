@@ -36,11 +36,14 @@ export async function tour({ browser, baseURL, visit, folder, games }) {
       if (process.env.IVA_ROOM_INSPECT) await page.screenshot({path: '.qa/' + name + '.jpg'})
     }
     await page.goto('/games')
+    await page.locator('.library-shelves [data-shelf="picks"][aria-pressed=true]').waitFor()
+    assert.equal(await page.locator('article.library-game').count(), 6)
+    await page.locator('.library-shelves [data-shelf="all"]').tap()
     await page.locator('.game-moonwake').waitFor()
     for (const id of [...Object.keys(games), 'moonwake', 'blind-fairway', 'tidebreak', 'grand-hotel', 'district', 'forpost', 'tyaga', 'shift', 'knock-first', 'test-bench', 'proof', 'a-bell-for-two'])
       assert.equal(await page.locator('article.game-' + id).count(), unlisted.includes(id) ? 0 : 1, id)
     const verifyShelves = async () => {
-      const shelves = page.locator('.library-shelves button')
+      const shelves = page.locator('.library-shelves button:not([data-shelf="picks"])')
       const all = await page.locator('article.library-game').count()
       const counts = await shelves.locator('span').allTextContents()
       assert.equal(Number(counts[0]), all)

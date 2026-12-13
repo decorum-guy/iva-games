@@ -199,7 +199,6 @@
   font-size: .72rem;
   line-height: 1.5;
 }
-.library-game-actions .tag.success { background: none; color: var(--library-accent); }
 .library-guest-link {
   display: inline-flex;
   align-items: center;
