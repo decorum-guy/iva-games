@@ -89,12 +89,39 @@ export const TUTORIAL_COPY: [string, string, string, string][] = [
 ];
 
 /** New courses replace the redundant pipe repeat with a real battery delivery. */
-export function lessonCopy(view: PlayerView): [string, string, string, string] {
+export function lessonCopy(view: PlayerView, snag = false): [string, string, string, string] {
   const course = view.tutorial, step = course?.step ?? 0;
+  const { prompt, knockKind, self } = view;
+  if (step === 2 || step === 9) {
+    if (self.knockReadyIn > 0) return ['Прислушайтесь', 'Listen', 'Дождитесь следующего удара. Посмотрите, где гаснет эхо.', 'Wait for the next strike. Watch where the echo fades.'];
+    if (knockKind === 'resonator') return ['Ударьте по трубе', 'Strike the pipe', 'Следите за эхом. Удар по трубе проявит коридор.', 'Press Q. Watch the echo reveal the corridor.'];
+    return ['Найдите трубу', 'Find the pipe', 'Подойдите к круглой метке. Наведите прицел, пока не появится «Ударить по трубе».', 'Approach the round mark. Aim until you see “Strike the pipe”.'];
+  }
+  if (step === 3) {
+    if (prompt.label === 'doorMoving') return ['Дверь движется', 'Door moving', 'Дайте ей открыться.', 'Wait for the door to open.'];
+    if (prompt.type === 'door' && prompt.label === 'openDoor')
+      return ['Откройте дверь', 'Open the door', 'Запомните путь обратно. По нему понесёте батарею.', 'Press E. Remember the way back to the lift.'];
+    return ['Подойдите к двери', 'Approach the door', 'Встаньте перед серединой двери. У края проёма до ручки не дотянуться.', 'Stand in front of the centre of the door to reach the handle.'];
+  }
+  if (step === 4 && prompt.label === 'openDoor') return ['Дверь закрыта', 'Door closed', 'Нажмите E и пройдите внутрь.', 'Press E and walk through.'];
+  if ((step === 5 || step === 10) && !self.carrying && prompt.type !== 'takeHandle') {
+    if (!view.batteries.some(b => !b.installed))
+      return ['Найдите батарею', 'Find the battery', 'Нажмите Q для щелчка или стука по стене. Эхо покажет очертания груза.', 'Click or knock on a wall. The echo will reveal the load.'];
+    return ['Подойдите к торцу', 'Approach the end', 'Рукояти на коротких сторонах батареи. Подойдите к свободной.', 'Walk up to a free handle on either short end of the battery.'];
+  }
+  if (step === 7 && prompt.type !== 'revive') return ['Помогите напарнику', 'Reach your partner', 'Обойдите батарею и встаньте рядом с напарником.', 'Walk around the battery and stand next to your partner.'];
+  if (step === 8 && (knockKind !== 'knock' || self.knockReadyIn > 0)) return ['Найдите стену', 'Find a wall', 'Подойдите вплотную. Наведите прицел на стену, пока не появится «Постучать».', 'Move closer. Aim at the wall until “Knock” appears.'];
+  const carried = view.batteries.find(b => b.id === self.carrying);
+  const caught = step === 10 && prompt.type !== 'install' && carried && (snag || carried.obstruction === 'blocked');
+  if (caught && self.zoneId === 'L')
+    return ['Освободите проход', 'Clear the obstruction', 'Оттяните батарею от стены. За трубой можно повернуть к свободному гнезду.', 'Pull the battery clear of the wall. Turn towards a free socket once past the pipe.'];
+  if (caught)
+    return ['Груз зацепился', 'Load caught', 'Вернитесь на два шага. Выровняйте батарею по центру прохода и попробуйте снова.', 'Back up two steps. Line the battery up with the middle of the opening and try again.'];
+  if (step === 10 && self.carrying && prompt.type !== 'install') return ['Вернитесь в лифт', 'Return to the lift', 'Подтащите саму батарею к гнезду. Держите рукоять до появления команды установки.', 'Drag the battery itself up to the socket. Keep holding it until you can install it.'];
   if (step === 5 && course?.soloDistance !== undefined) {
     if (!view.self.carrying) return ['Возьмите рукоять', 'Take a handle', 'E — взять батарею. Её можно волочить одному.', 'E — take the battery. You can drag it alone.'];
     if (course.soloDistance < 1.5) return ['Попробуйте тащить одному', 'Try dragging alone', 'Удерживайте S и протащите батарею пару шагов.', 'Hold S and drag the battery a few steps.'];
-    if (!course.helpRequested) return ['Позовите напарника', 'Call your partner', 'G, затем 4 — «Возьми ручку». Команду увидите вы и вся команда.', 'G, then 4 — Take the handle. You and the whole crew will see it.'];
+    if (!course.helpRequested) return ['Позовите напарника', 'Call your partner', 'G, затем 4 — «Возьми ручку». Напарник подойдёт к свободной рукояти.', 'G, then 4 — Take the handle. Your partner will take the free handle.'];
     return ['Дождитесь второй рукояти', 'Wait for the other grip', 'Напарник подходит. Когда он возьмётся, нести станет быстрее.', 'Your partner is coming. Once they take the other grip, carrying is faster.'];
   }
   if (step === 10 && !view.self.carrying) return ['Возьмите батарею для лифта', 'Take a battery for the lift', 'E — взять рукоять. Можно тянуть одному или позвать напарника через G.', 'E — take a handle. Drag alone or call your partner with G.'];

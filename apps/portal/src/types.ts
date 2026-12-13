@@ -70,6 +70,8 @@ export type RoomState =
   | "finished"
   | "cancelled";
 export interface Room {
+  rematchSeats?: number[];
+  countdownMs?: number;
   roomId: string;
   gameId: string;
   title: string;

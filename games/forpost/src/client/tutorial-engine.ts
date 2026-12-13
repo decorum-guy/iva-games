@@ -39,7 +39,7 @@ export class TutorialEngine {
   }
   /** Called by the Worker's own monotonic timer, independently of UI delivery. */
   pump(now: number): void {
-    if (this.closed) return
+    if (this.closed || this.world.tutorial?.completed) return
     if (this.inputAt !== -Infinity && now - this.inputAt > INPUT_LEASE) {
       this.discardedPressSeq = Math.max(this.discardedPressSeq, this.inputValue.firePressSeq)
       this.inputValue = { ...this.inputValue, moveX: 0, moveZ: 0, fireHeld: false, toolHeld: false,
@@ -52,6 +52,9 @@ export class TutorialEngine {
       // sample or the one explicit expiry-neutralization creates a new input.
       stepWorld(this.world, { learner: this.inputValue })
       this.nextTick += INTERVAL; steps++; this.changed = true
+      // Leave the result on the actual winning frame. Keep consumed/close messages alive
+      // so a delayed renderer still receives the final view and checkpoint.
+      if (this.world.tutorial?.completed) { this.saveDue = true; break }
       if (this.world.tick % 30 === 0) this.saveDue = true
     }
     // A suspended Worker does not fast-forward a lesson on return or increase dt.

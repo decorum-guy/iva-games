@@ -9,6 +9,7 @@ interface NewsProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   autoOpen?: boolean;
+  practice?: boolean;
   onShowCouponRoutes?: (couponId: string) => void;
 }
 
@@ -145,20 +146,23 @@ export function TerritorialNews(props: NewsProps) {
     setArticleId(null);
   }
   function read(id: string) { setArticleId(id); setMode('latest'); }
+  const inlineJournal = props.practice && visible;
+  const journalButton = <button type="button" className="tn-journal-open" onClick={() => open('journal')} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>{ru ? 'Журнал' : 'Journal'} <small>{view.news.length}</small></button>;
   return <section className="territorial-news" aria-label={ru ? 'Новости района' : 'District news'}>
     <header className="tn-header">
       <button ref={opener} type="button" className="tn-open" onClick={() => open(latest ? 'latest' : 'journal')} aria-expanded={visible && (mode !== 'journal' || !latest)} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 4h15v16H5a2 2 0 0 1-2-2V8h2m0-4v14m3-10h9m-9 4h3m3 0h3m-9 4h9"/></svg>
         <strong>{ru ? 'Новости' : 'News'}</strong>{view.threats.length > 0 && <span className="tn-count">{view.threats.length}</span>}
       </button>
-      <button type="button" className="tn-journal-open" onClick={() => open('journal')} disabled={actionRequired} title={actionRequired ? requiredHint : undefined}>{ru ? 'Журнал' : 'Journal'} <small>{view.news.length}</small></button>
+      {!inlineJournal && journalButton}
     </header>
     {visible && <div ref={panel} className={'tn-issue tn-urgency-' + (mode === 'journal' ? 'ordinary' : level)} role="region"
       aria-label={mode === 'journal' ? (ru ? 'Журнал новостей' : 'News journal') : (ru ? 'Выпуск новостей' : 'News issue')}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
       <div className="tn-issue-label"><div><strong>{mode === 'journal' ? (ru ? 'Журнал новостей' : 'News journal') :
         level === 'urgent' ? (ru ? 'Срочно' : 'Urgent') : level === 'warning' ? (ru ? 'Внимание' : 'Attention') : (ru ? 'Новости района' : 'District news')}</strong>
-        {mode !== 'journal' && ordered[0] && <span>{ru ? 'Круг ' : 'Round '}{ordered[0].round}</span>}</div>
+        {mode !== 'journal' && ordered[0] && ordered[0].round > 0 && <span>{ru ? 'Круг ' : 'Round '}{ordered[0].round}</span>}</div>
+        {inlineJournal && mode !== 'journal' && journalButton}
         <button type="button" onClick={close} aria-label={ru ? 'Свернуть новости' : 'Dismiss news'} className="tn-close-only">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>
         </button>

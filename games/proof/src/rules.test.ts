@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, canPrint, danger, fresh, limit, moves, remainingMark, restore, roller } from './rules';
+import { practiceEntry, advance, canPrint, danger, fresh, limit, moves, remainingMark, restore, roller } from './rules';
 import type { Action, Role, State, Tool } from './rules';
 
 const next: Action = { type: 'next' };
@@ -147,4 +147,14 @@ describe('composing a new edition', () => {
     ])
       expect(restore(JSON.stringify(bad))).toBeNull();
   });
+});
+
+it('carries a practice print into the next form with a replayable campaign save', () => {
+  const opening = practiceEntry();
+  expect(opening.state.phase).toBe('board');
+  const log = [...opening.log, step('ruta', 5), step('ruta', 7), step('ruta', 9), next];
+  const saved = restore(JSON.stringify({ v: 2, log }));
+  expect(saved?.state.chapter).toBe(1);
+  expect(saved?.state.edition).toEqual(['thumb']);
+  expect(saved?.state.phase).toBe('scene');
 });

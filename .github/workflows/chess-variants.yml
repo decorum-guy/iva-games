@@ -118,6 +118,8 @@ jobs:
         run: npm run test:e2e --workspace @chess-2/borrowed-strike
       - name: Verify Diplomat lessons, race and guest reconnect
         run: npm run test:e2e --workspace @chess-2/right-of-passage
+      - name: Verify Migration Office filings, tutorials and guest seats
+        run: npm run test:e2e --workspace @chess-2/fms
 
   market-seam-impostor:
     runs-on: ubuntu-24.04

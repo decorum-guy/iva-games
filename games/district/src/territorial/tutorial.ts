@@ -3,7 +3,7 @@ import { applyTerritory, createTerritory, currentId, fallbackTerritory, viewTerr
 import { grant } from './economy';
 import { getTerritoryMap } from './maps';
 import { exposedThreat, tutorialNews } from './news';
-import { TERRITORY_BOT } from './types';
+import { emptyStock, TERRITORY_BOT } from './types';
 import type { TerritoryAction, TerritoryState, TerritoryView } from './types';
 
 const learner = 'apprentice';
@@ -23,23 +23,23 @@ const tr = (ru: string, en: string) => ({ ru, en });
 type Text = ReturnType<typeof tr>;
 export type TutorialStep = 'place' | 'opening-road' | 'production' | 'road' | 'trade' | 'build' | 'good-news'
   | 'tactic' | 'score' | 'protect' | 'advance-round' | 'threat-result' | 'complete';
-export interface TerritoryTutorial { step: TutorialStep; state: TerritoryState }
+export interface TerritoryTutorial { step: TutorialStep; state: TerritoryState; negotiation?: 'agreed' | 'declined' | 'traded' | 'bank' }
 export interface TutorialFrame {
   step: TutorialStep; view: TerritoryView; title: Text; body: Text; button: Text;
   target?: { kind: 'node' | 'edge' | 'sector'; id: string };
 }
 
 const lessons: Record<TutorialStep, [Text, Text, Text]> = {
-  place: [tr('Первый дом', 'Your first home'), tr('Выберите точку у пастбища с числом 6. Первый дом бесплатный. Бросок 6 принесёт шерсть.', 'Choose the junction by pasture 6. Your first home is free. A roll of 6 brings wool.'), tr('Поставить дом', 'Place home')],
+  place: [tr('Первый дом', 'Your first home'), tr('Первым наберите 10 очков. Дом даёт одно. Поставьте его у пастбища с шестёркой, чтобы получать шерсть.', 'Reach 10 points first. A home is worth one. Place it next to pasture 6 for wool.'), tr('Поставить дом', 'Place home')],
   'opening-road': [tr('Выход в город', 'A way into town'), tr('Проведите первую дорогу от своего дома. Она бесплатна. Мира завершит расстановку и поставит ваш второй учебный дом.', 'Lay the first road out of your home for free. Mira will finish setup, including your second practice home.'), tr('Провести дорогу', 'Lay road')],
-  production: [tr('Бросок на производство', 'Roll for production'), tr('В учебном резерве есть материалы для стройки и обмена. Бросьте кубики и посмотрите, какое поле даст доход.', 'Your practice stock includes materials for building and trading. Roll and watch which field produces.'), tr('Бросить кубики', 'Roll dice')],
+  production: [tr('Что принесут кубики?', 'What will the dice bring?'), tr('Число на поле совпало с броском? Каждый дом у этого поля получает ресурс.', 'When a field matches the roll, each home beside it earns a resource.'), tr('Бросить кубики', 'Roll dice')],
   road: [tr('Шерсть с пастбища', 'Wool from the pasture'), tr('На кубиках 6. Дом у пастбища принёс вам шерсть. Продлите дорогу к свободному перекрёстку за 1 древесину и 1 кирпич.', 'The roll was 6. Your pasture paid wool. Extend your road to the open junction for 1 wood and 1 brick.'), tr('Продлить дорогу', 'Extend road')],
-  trade: [tr('Зерно для стройки', 'Grain for your next home'), tr('Дому нужны древесина, кирпич, шерсть и зерно. Обменяйте 4 руды на 1 зерно в банке. С игроком можно договориться о своей цене.', 'A home takes wood, brick, wool and grain. Trade 4 ore for 1 grain at the bank. Players may negotiate their own rate.'), tr('Обменять руду на зерно', 'Trade ore for grain')],
+  trade: [tr('Не хватает зерна', 'One grain short'), tr('Банк просит четыре руды за зерно. У Миры тоже есть зерно. Какую сделку ей предложите?', 'The bank wants four ore for one grain. Mira also has grain. What deal will you offer her?'), tr('Банк · 4 руды за 1 зерно', 'Bank · 4 ore for 1 grain')],
   build: [tr('Застроить перекрёсток', 'Build at the junction'), tr('Выберите конец новой дороги. Дом стоит по 1 единице древесины, кирпича, шерсти и зерна.', 'Select the end of your new road. A home costs 1 wood, 1 brick, 1 wool and 1 grain.'), tr('Построить дом', 'Build home')],
   'good-news': [tr('Помощь приехала', 'The aid trucks arrived'), tr('Откройте на карте Сосновый мыс. Владельцы домов в этом секторе уже получили по 1 древесине и 1 кирпичу.', 'Find Pine Cape on the board. Each local owner has just received 1 wood and 1 brick.'), tr('Показать сектор', 'Show sector')],
   tactic: [tr('Карта снабжения', 'Supply card'), tr('В руке уже есть «Снабжение». Сыграйте карту и возьмите из банка зерно и руду. В партии купленная карта доступна со следующего хода.', 'A Supply card is already in hand. Play it to take grain and ore from the bank. A newly bought card becomes playable on a later turn.'), tr('Взять зерно и руду', 'Take grain and ore')],
   score: [tr('Ваши первые очки', 'Your first points'), tr('Три дома приносят 3 очка. Улучшение приносит ещё 1, награда за маршрут — 2. Цель партии — 10 очков.', 'Three homes give you 3 points. An upgrade adds 1, and the route award adds 2. Reach 10 to win.'), tr('Завершить тренировку', 'Finish practice')],
-  protect: [tr('Приготовиться к угрозе', 'Prepare for the threat'), tr('В этой позиции есть улучшенный дом и резерв. Сектор угрозы указан в новости. Выберите свой дом второго уровня в этом секторе и заплатите 1 кирпич и 1 руду за защиту. Иногда события происходят внезапно.', 'This position has an upgraded home and a reserve. Read the announced sector, then choose your level-two home there. Protection costs 1 brick and 1 ore. Some events strike without warning.'), tr('Защитить свой дом', 'Protect your home')],
+  protect: [tr('Приготовиться к угрозе', 'Prepare for the threat'), tr('Найдите сектор в новости. Выберите там свой двухэтажный дом. Защита стоит кирпич и руду.', 'Find the sector in the news. Select your upgraded home there. Protection costs one brick and one ore.'), tr('Защитить свой дом', 'Protect your home')],
   'advance-round': [tr('Дождаться события', 'Wait for the event'), tr('Защита установлена. Проведите один полный круг обоих игроков. Срок в новости отсчитывается по кругам.', 'Protection is in place. Play through one full round for both seats. The news deadline counts full rounds.'), tr('Провести один круг', 'Play one round')],
   'threat-result': [tr('Удар завершился', 'The strike is over'), tr('Откройте итог в журнале. Защита сохранила уровень дома. Расходы и последствия видны в состоявшихся действиях.', 'Read the report in the journal. Protection kept your home at level two. The report shows the actual result.'), tr('Завершить эпизод', 'Finish episode')],
   complete: [tr('Тренировка пройдена', 'Practice complete'), tr('Теперь можно сыграть обычную партию.', 'You can now play a regular match.'), tr('Играть', 'Play')],
@@ -56,7 +56,20 @@ export function createTutorial(): TerritoryTutorial {
 }
 
 export function tutorialFrame(session: TerritoryTutorial): TutorialFrame {
-  const [title, body, button] = lessons[session.step];
+  let [title, body, button] = lessons[session.step];
+  if (session.negotiation === 'agreed') {
+    title = tr('Мира согласна', 'Mira agrees');
+    body = tr('Она отдаст зерно за одну руду. Карты перейдут из рук в руки, когда вы подтвердите обмен.', 'One grain for one ore. The cards change hands only after you confirm.');
+    button = tr('Обменяться с Мирой', 'Trade with Mira');
+  } else if (session.negotiation === 'declined') {
+    title = tr('Мира отказалась', 'Mira declined');
+    body = tr('«Два зерна не отдам. За одну руду дам одно». Попробуйте ещё раз или идите в банк.', '“Two grain is too much. One for one?” Try again or use the bank.');
+  } else if (session.negotiation === 'traded' || session.negotiation === 'bank') {
+    title = session.negotiation === 'traded' ? tr('Сэкономили три руды', 'Three ore saved') : tr('Зерно у вас', 'Grain secured');
+    body = session.negotiation === 'traded'
+      ? tr('Мира получила руду, вы — зерно. Теперь постройте дом на конце дороги.', 'Mira got the ore, you got the grain. Build at the end of the road.')
+      : tr('Банк забрал четыре руды. Мира ничего не получила. Поставьте дом на конце дороги.', 'The bank took four ore. Mira got nothing. Build a home at the end of the road.');
+  }
   const target = targets[session.step];
   return { step: session.step, title, body, button, ...(target ? { target } : {}),
     view: viewTerritory(session.state, learner, session.state.revision) };
@@ -110,6 +123,16 @@ export function startTutorialThreat(): TerritoryTutorial {
   return { step: 'protect', state: s };
 }
 
+export function offerTutorialTrade(session: TerritoryTutorial, grain: 1 | 2): TerritoryTutorial {
+  if (session.step !== 'trade' || session.negotiation === 'agreed') return session;
+  const offered = act(session.state, {
+    type: 'offer', targetId: guide, give: { ...emptyStock(), ore: 1 }, receive: { ...emptyStock(), grain },
+  });
+  const offer = offered.offers.find(o => o.authorId === learner && o.targetId === guide)!;
+  const state = act(offered, { type: grain === 1 ? 'accept' : 'decline', offerId: offer.id }, guide);
+  return { step: 'trade', state, negotiation: grain === 1 ? 'agreed' : 'declined' };
+}
+
 export function advanceTutorial(session: TerritoryTutorial, targetId?: string): TerritoryTutorial {
   const { step } = session;
   let s = session.state;
@@ -119,8 +142,19 @@ export function advanceTutorial(session: TerritoryTutorial, targetId?: string): 
     case 'place': return { step: 'opening-road', state: act(s, { type: 'place', nodeId: home }) };
     case 'opening-road': return { step: 'production', state: finishOpening(act(s, { type: 'route', edgeId: openingRoad })) };
     case 'production': return { step: 'road', state: act(s, { type: 'roll' }) };
-    case 'road': return { step: 'trade', state: act(s, { type: 'route', edgeId: newRoad }) };
-    case 'trade': return { step: 'build', state: act(s, { type: 'bank', give: 'ore', receive: 'grain' }) };
+    case 'road':
+      s = act(s, { type: 'route', edgeId: newRoad });
+      // The guide needs one grain for this isolated negotiation. No changes to live trades.
+      if (!s.players[guide].hand.grain) grant(s, 'grain', guide, 1);
+      return { step: 'trade', state: s };
+    case 'trade': {
+      if (session.negotiation === 'agreed') {
+        const offer = s.offers.find(o => o.authorId === learner && o.targetId === guide && o.agreedAt !== undefined);
+        if (!offer) return session;
+        return { step: 'build', negotiation: 'traded', state: act(s, { type: 'accept', offerId: offer.id }, learner) };
+      }
+      return { step: 'build', negotiation: 'bank', state: act(s, { type: 'bank', give: 'ore', receive: 'grain' }) };
+    }
     case 'build':
       s = act(s, { type: 'settle', nodeId: extension });
       tutorialNews(s, 'G02', sector, () => 0);

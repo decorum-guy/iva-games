@@ -53,7 +53,8 @@ let screen = "home",
   actionUntil = 0,
   inspected = "",
   practice = false,
-  previousRun = null;
+  previousRun = null,
+  finalArchive = null;
 let speechKey = "";
 let speechState = "off";
 let saveOk = true,
@@ -106,7 +107,7 @@ function recordTime() {
   tick = now;
 }
 function save() {
-  if (run && !practice) saveOk = write(SAVE, run);
+  if (run && !practice && !finalArchive) saveOk = write(SAVE, run);
 }
 function prefs() {
   write(PREF, pref);
@@ -271,6 +272,9 @@ function menu() {
     run = previousRun;
     practice = false;
     previousRun = null;
+  } else if (finalArchive) {
+    run = finalArchive;
+    finalArchive = null;
   } else save();
   modal = "";
   screen = "home";
@@ -620,7 +624,11 @@ function battle() {
       "</div>" +
       button(
         "finish-board",
-        tr("Продолжить", "Continue") + icon("arrow", 18),
+        (practice
+          ? previousRun
+            ? previousRun.finished ? tr("Вернуться в меню", "Back to menu") : tr("Вернуться к истории", "Resume story")
+            : tr("Продолжить историю Лиды", "Continue Lida’s story")
+          : tr("Продолжить", "Continue")) + icon("arrow", 18),
         "primary",
       );
   else if (s.status === "lost")
@@ -794,7 +802,14 @@ function credits() {
       "Чтение вслух · Denis, Alba и Joe (Piper). Корпус Alba — Кассия Валентини-Ботиньяо и Дзюнъити Ямагиси, CC BY 4.0.",
       "Read-aloud voices · Denis, Alba and Joe (Piper). Alba corpus by Cassia Valentini-Botinhao and Junichi Yamagishi, CC BY 4.0.",
     ) +
-    '</small></div><div class="credit-options">' +
+    '</small></div><div class="credit-replay"><strong>' +
+    tr("Ещё одна попытка у башни", "One more attempt at the tower") +
+    "</strong><small>" +
+    tr("Ваш первый финал сохранится.", "Your original ending will be kept.") +
+    "</small><div>" +
+    button("replay-cloth", tr("С Дорой", "With Dora"), "secondary") +
+    button("replay-pole", tr("С Ильёй", "With Ilya"), "secondary") +
+    '</div></div><div class="credit-options">' +
     button(
       "home",
       tr("В главное меню", "Main menu") + icon("arrow", 18),
@@ -878,7 +893,7 @@ function showModal() {
         icon("settings", 17) + tr("Настройки", "Settings"),
         "secondary",
       ) +
-      (!practice
+      (!practice && !finalArchive
         ? button(
             "tutorial",
             icon("chess", 17) + tr("Обучение", "Tutorial"),
@@ -1049,6 +1064,17 @@ function handler(action) {
       closeModal();
       start();
       break;
+    case "replay-cloth":
+    case "replay-pole":
+      if (run?.stage !== "credits" || !run.finished) break;
+      finalArchive ??= run;
+      run = {
+        ...finalArchive, route: action === "replay-pole" ? "pole" : "cloth",
+        chapter: 7, finished: false, ending: null, elapsed: 0,
+      };
+      tick = performance.now();
+      beginBattle();
+      break;
     case "tutorial":
       start(true);
       break;
@@ -1070,10 +1096,19 @@ function handler(action) {
       render();
       break;
     case "finish-board":
-      if (practice) {
-        menu();
+      if (practice && previousRun) {
+        if (previousRun.finished) menu();
+        else {
+          run = previousRun;
+          previousRun = null;
+          practice = false;
+          backToRun();
+        }
         break;
       }
+      // The practice crossing is the real first board. Carry that win into
+      // the story only on the explicit continue action, never on a menu exit.
+      practice = false;
       recordTime();
       if (run.battle.ending) run.ending = run.battle.ending;
       run.stage = "outro";

@@ -268,11 +268,34 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === 'overdrive') return <div className="game-art" aria-hidden="true" style={{background:'#63788f',padding:0}}>
     <img src={overdriveWorkshop} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} />
   </div>;
-  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage'].includes(kind)) return <ChessVariantArt kind={kind} />;
+  if (['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'market', 'seam', 'impostor', 'veil', 'synchro', 'paradox', 'umbra', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage', 'fms'].includes(kind)) return <ChessVariantArt kind={kind} />;
 
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "a-bell-for-two") return <div className="game-art" aria-hidden="true" style={{ background: "#14232a", padding: 0 }}>
     <img src={bellCover} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+  </div>;
+  if (kind === "moonwake") return <div className="game-art" aria-hidden="true">
+    <svg viewBox="0 0 400 220" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="mw-twilight" x2="0" y2="1">
+          <stop stopColor="#16153b"/><stop offset=".56" stopColor="#a07aac"/><stop offset="1" stopColor="#092e50"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#mw-twilight)" d="M0 0H400V220H0Z"/>
+      <circle cx="200" cy="85" r="63" fill="#fad697" opacity=".17"/>
+      <circle cx="200" cy="85" r="48" fill="#ffe2a8"/>
+      <path fill="#493870" d="M0 68L65 43 118 92 141 76 189 112 277 42 310 78 356 44 400 53V120H0Z"/>
+      <path fill="#182044" d="M0 36L107 82 176 122H0ZM400 62L297 91 233 122H400Z"/>
+      <path d="M156 74Q200 84 244 74M160 87H240M171 79L168 121M229 79L232 121" stroke="#872e38" strokeWidth="7" fill="none"/>
+      <path fill="#10203d" d="M0 108L160 123 61 133 121 150 0 144ZM400 113L240 124 359 138 284 144 400 159Z"/>
+      <path d="M184 128h32m-44 6h49m-30 7h40m-64 8h43m-64 41 54 7 55-7" stroke="#ffce91" strokeWidth="2" fill="none"/>
+      <path fill="#0c1932" d="M143 167Q200 181 257 167L227 187H173Z"/>
+      <path fill="#e47742" d="M181 170L190 151 181 131 197 141H204L219 131 211 151 219 170Z"/>
+      <path fill="#fff1d2" d="M193 168L199 153 212 164 215 170Z"/>
+      {[75,113,282,312].map((x,i) => <g key={x} transform={'translate('+x+' '+(i%2 ? 156 : 115)+')'}>
+        <circle r="14" fill="#ffb562" opacity=".25"/><rect x="-4" y="-6" width="8" height="12" rx="3" fill="#ffe593"/>
+      </g>)}
+    </svg>
   </div>;
   if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "proof") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={proofCover} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;

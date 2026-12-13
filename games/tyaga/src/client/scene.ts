@@ -4,6 +4,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { EntityView, ItemKind, TyagaView, Vec3, WheelView } from '../core/types';
+import { carryLesson } from './lesson-action';
 import { BODY } from '../core/config';
 import { TerrainMaterials, terrainUVs } from './terrain-materials';
 import { ContactShadow } from './contact-shadow';
@@ -79,6 +80,8 @@ export class TyagaScene {
   private mapGeneration = 0;
   private mapId = '';
   private selectedId: string | null = null;
+  private gripRing = new THREE.Mesh(new THREE.TorusGeometry(.24, .047, 8, 36),
+    new THREE.MeshBasicMaterial({ color: '#ffc34d', transparent: true, depthTest: false, depthWrite: false }));
   private selectionRing = new THREE.Mesh(new THREE.TorusGeometry(.6, .035, 6, 40), new THREE.MeshBasicMaterial({ color: '#37BCD0', depthTest: false, depthWrite: false }));
   private heightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: '#344955', dashSize: .13, gapSize: .09, depthTest: false, transparent: true, opacity: .65 }));
   private contactShadows = Array.from({ length: 2 }, () => new ContactShadow(resource => this.resources.add(resource)));
@@ -130,6 +133,15 @@ export class TyagaScene {
     this.scene.add(this.ground, this.actors, this.connections, this.markers, this.socketMarkers, this.effects, this.placementRoot);
     this.resources.add(this.placementMaterial);
     this.selectionRing.rotation.x = -Math.PI / 2; this.selectionRing.renderOrder = 5; this.selectionRing.visible = false; this.heightLine.renderOrder = 6; this.heightLine.visible = false;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.24, .085, 8, 36),
+      new THREE.MeshBasicMaterial({ color: '#263535', transparent: true, depthTest: false, depthWrite: false }));
+    rim.renderOrder = 7;
+    this.gripRing.add(rim);
+    this.gripRing.rotation.x = -Math.PI / 2;
+    this.gripRing.renderOrder = 8;
+    this.gripRing.visible = false;
+    this.scene.add(this.gripRing);
+    collectResources(this.gripRing, this.resources);
     this.scene.add(this.selectionRing, this.heightLine); collectResources(this.selectionRing, this.resources); collectResources(this.heightLine, this.resources);
     for (const shadow of this.contactShadows) this.scene.add(shadow.mesh);
     const warning = canvasTexture((c, size) => { c.fillStyle = '#EBC75A'; c.strokeStyle = '#344955'; c.lineWidth = 8; c.beginPath(); c.moveTo(size / 2, 9); c.lineTo(size - 9, size - 13); c.lineTo(9, size - 13); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#344955'; c.textAlign = 'center'; c.font = 'bold 72px sans-serif'; c.fillText('!', size / 2, 99); });
@@ -542,7 +554,14 @@ export class TyagaScene {
       if (!this.options.reducedMotion && this.options.shake > 0 && now < this.shakeUntil) { const amplitude = this.shakeStrength * this.options.shake * (this.shakeUntil - now) / 220; target.x += Math.sin(now * .047) * amplitude; target.z += Math.sin(now * .061) * amplitude; }
       this.camera.position.set(target.x + Math.cos(elevation) * Math.cos(azimuth) * distance, target.y + Math.sin(elevation) * distance, target.z + Math.cos(elevation) * Math.sin(azimuth) * distance); this.camera.lookAt(target); this.camera.updateMatrixWorld();
       const sun = this.scene.getObjectByName('sun') as THREE.DirectionalLight; sun.position.copy(this.focus).add(new THREE.Vector3(-25, 48, 20)); sun.target.position.copy(this.focus); sun.target.updateMatrixWorld();
-      const marked = this.selectedId ?? this.view.tutorial?.targetId;
+      const guidance = carryLesson(this.view);
+      const marked = guidance?.targetId ?? this.selectedId ?? this.view.tutorial?.targetId;
+      this.gripRing.visible = !!guidance?.grip;
+      if (guidance?.grip) {
+        const { world } = guidance.grip;
+        this.gripRing.position.set(world.x, world.y + .14, world.z);
+        this.gripRing.material.color.set(guidance.command?.enabled ? '#79ffd7' : '#ffc34d');
+      }
       this.scene.updateMatrixWorld();
       this.updateHeightIndicator(marked ? this.dynamics.get(marked) : undefined, person?.holding ? this.dynamics.get(person.holding) : undefined);
       this.updateOcclusion(self);

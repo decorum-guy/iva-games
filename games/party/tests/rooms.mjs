@@ -17,12 +17,19 @@ const baseURL = 'http://127.0.0.1:' + port,
   folder = (await mkdtemp(join(tmpdir(), 'iva-party-browser-'))) + '/'
 const capture = process.env.IVA_PARTY_CAPTURE ? '.qa/party-capture/' + Date.now() + '/' : ''
 const video = capture ? { recordVideo: { dir: capture } } : {}
-const games = { 'hungry-house': 2, 'carry-on': 3, 'first-line': 3, 'on-air': 3, 'fine-print': 4 }
+const games = {
+  nightline: 2,
+  'hungry-house': 2,
+  'carry-on': 3,
+  'first-line': 3,
+  'on-air': 3,
+  'fine-print': 4,
+}
 const url = '/api/platform/v1'
-const browser = await chromium.launch({ channel: 'chromium', headless: true })
+const browser = await chromium.launch({ channel: process.env.IVA_BROWSER || 'chromium', headless: true })
 const child = spawn(process.execPath, ['dist-platform/main.js'], {
   env: {
-    ...process.env,
+    PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP,
     NODE_ENV: 'development',
     PLATFORM_HOST: '127.0.0.1',
     PLATFORM_PORT: port,
@@ -86,9 +93,8 @@ const img = async (p, name) => {
   if (capture) await p.screenshot({ path: capture + name + '.jpg', quality: 92, timeout: 12000 })
 }
 const start = async (a, b) => {
-  await button(a, 'Я готов').click()
   await button(b, 'Я готов').tap()
-  await button(a, 'Начать игру').click()
+  await a.locator('.table-panel .primary:enabled').press('Enter')
   await Promise.all([a, b].map((p) => p.waitForSelector('.pf[data-step]')))
 }
 async function run(id) {
@@ -96,7 +102,7 @@ async function run(id) {
   const mobile = await browser.newContext({
     ...video,
     baseURL,
-    viewport: { width: 375, height: 720 },
+    viewport: { width: 360, height: 640 },
     locale: 'ru-RU',
     deviceScaleFactor: 1.75,
     hasTouch: true,
@@ -108,13 +114,59 @@ async function run(id) {
     const card = a.locator('.game-' + id)
     await card.locator('a[href="/games/' + id + '"]').click()
     await a.waitForSelector('.pf-hero')
-    await a.keyboard.press('Digit2')
-    const modal = a.getByRole('dialog')
-    await modal.locator('select').first().waitFor()
-    assert.equal(await modal.locator('select').first().inputValue(), id)
-    await modal.getByLabel('Название комнаты').fill('Суббота')
-    await button(modal, 'Создать комнату').click()
-    await button(a, 'Ссылка для гостей').waitFor()
+    if (id === 'nightline') {
+      // The focused sound control used to consume Enter after a menu shortcut.
+      const audio = a.locator('.pf-tools button:has(+ .pf-language)')
+      await audio.press('Enter')
+      const mode = await audio.getAttribute('title')
+      await a.keyboard.press('Digit3')
+      await a.locator('.pf-training').waitFor()
+      await a.keyboard.press('Enter')
+      await a.locator('.pf[data-step="2"]').waitFor()
+      assert.equal(await audio.getAttribute('title'), mode)
+      await audio.press('Enter')
+      const changed = await audio.getAttribute('title')
+      assert.notEqual(changed, mode)
+      await a.keyboard.press('ArrowRight')
+      await a.keyboard.press('Enter')
+      await a.locator('.pf[data-step="3"]').waitFor()
+      assert.equal(await audio.getAttribute('title'), changed)
+      await a.keyboard.press('Backspace')
+      await a.locator('.pf[data-step="2"]').waitFor()
+      await a.waitForFunction(() => {
+        const icons = Array.from(document.querySelectorAll('.nl-city .nl-cargo'))
+        return icons.length === 19 && icons.every((img) => img.complete && img.naturalWidth === 192)
+      })
+      for (let step = 3; step <= 10; step++) {
+        await a.keyboard.press('Enter')
+        await a.locator('.pf[data-step="' + step + '"]').waitFor()
+        if (step === 8) {
+          assert.equal(await a.locator('.nl-picker .nl-cargo').count(), 2)
+          assert.match(await a.locator('.nl-go').innerText(), /Сдать заказ/)
+        }
+        if (step === 9) assert.match(await a.locator('.pf-training').innerText(), /Заказ сдан/)
+      }
+      await a.keyboard.press('Enter')
+      await a.locator('.pf-hero').waitFor()
+      assert.equal(await a.evaluate(() => localStorage.getItem('party-1-nightline')), null)
+    }
+    if (id === 'hungry-house') {
+      await a.goto('/games', { waitUntil: 'domcontentloaded' })
+      await card.getByRole('button', { name: 'Собрать друзей' }).press('Enter')
+      assert.equal(await a.getByRole('dialog').count(), 0)
+    } else {
+      await a.keyboard.press('Digit2')
+      await a.locator('[data-stage="' + id + '"]').waitFor()
+      if (id === 'carry-on') {
+        await button(a, 'Настройки комнаты').press('Enter')
+        const modal = a.getByRole('dialog')
+        await modal.getByLabel('Название').fill('Суббота')
+        await button(modal, 'Сохранить').click()
+        await a.locator('.room-heading').getByText(/Суббота/).waitFor()
+      }
+    }
+    await button(a, 'Скопировать ссылку').waitFor()
+    if (process.env.IVA_ROOM_INSPECT) await a.screenshot({path: '.qa/room-' + id + '.jpg'})
     const path = new URL(a.url()).pathname
     console.log(id, 'room')
     for (let i = 2; i < games[id]; i++) {
@@ -124,13 +176,30 @@ async function run(id) {
         .nth(i - 1)
         .waitFor()
     }
-    await button(a, 'Ссылка для гостей').click()
-    const link = await a.getByRole('textbox', { name: 'Ссылка для гостей' }).inputValue()
-    await button(a, 'Скопировать ссылку').click()
-    await a.getByText('Ссылка скопирована', { exact: true }).waitFor()
-    const copied = await a.evaluate(() => navigator.clipboard.readText())
-    if (copied !== link || !link.startsWith(baseURL + '/join#')) throw Error('Incorrect invitation')
-    await a.keyboard.press('Escape')
+    const copyLink = async () => {
+      await button(a, 'Скопировать ссылку').click()
+      await a.getByText('Ссылка скопирована', { exact: true }).waitFor()
+      const link = await a.evaluate(() => navigator.clipboard.readText())
+      assert(link.startsWith(baseURL + '/join#'))
+      return link
+    }
+    if (id === 'hungry-house') {
+      const first = await copyLink()
+      await button(a, 'Управление ссылкой').press('Enter')
+      await button(a, 'Отключить ссылку').click()
+      await a.getByRole('dialog').waitFor({state:'hidden'})
+      const stranger = await browser.newContext({baseURL})
+      try {
+        const session = await (await stranger.request.get(url + '/session')).json()
+        const rejected = await stranger.request.post(url + '/room-guest/join', {
+          headers: { Origin: baseURL, 'X-CSRF-Token': session.csrfToken },
+          data: { token: new URL(first).hash.slice(1), displayName: 'Visitor' },
+        })
+        assert.equal(rejected.status(), 404)
+        assert(!(await stranger.request.get(url + path)).ok())
+      } finally { await stranger.close() }
+    }
+    const copied = await copyLink()
     assert.equal((await mobile.cookies()).length, 0)
     await b.goto(copied, { waitUntil: 'domcontentloaded' })
     await b.getByLabel('Ваше имя').fill('Полина')
@@ -140,9 +209,51 @@ async function run(id) {
       .locator('.seat-row:not(.vacant)')
       .nth(games[id] - 1)
       .waitFor()
+    await button(b, 'Я готов').waitFor()
+    if (id === 'hungry-house') {
+      await button(b, 'EN').tap()
+      await button(b, 'I’m ready').waitFor()
+      await button(b, 'RU').tap()
+      await button(b, 'Я готов').waitFor()
+    }
+    if (games[id] <= 4) {
+      const area = await button(b, 'Я готов').boundingBox()
+      assert(area && area.y + area.height <= 640, 'Guest ready button below the fold: ' + JSON.stringify(area))
+    }
+    assert.equal(new URL(b.url()).hash, '')
+    assert.equal(await b.locator('.room-invite-actions').count(), 0)
+    assert(await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await b.waitForFunction(() => {
+      const img = document.querySelector('.table-panel .game-art img')
+      return img?.complete && img.naturalWidth > 0
+    })
+    if (process.env.IVA_ROOM_INSPECT) await b.screenshot({path: '.qa/guest-' + id + '.jpg'})
     console.log(id, 'invited')
     await start(a, b)
     console.log(id, 'playing')
+    if (id === 'nightline') {
+      // The practice table and an unsubmitted main-table move can have the same step number.
+      await a.waitForSelector('.nl-map canvas[data-ready]')
+      await a.keyboard.press('Digit4')
+      const tab = a.locator('.nl-ticket nav [aria-pressed=true]')
+      assert.match(await tab.innerText(), /Банк/)
+      await a.keyboard.press('i')
+      await a.locator('.nl-report').waitFor()
+      await a.locator('.pf-tools button').first().click()
+      await a.locator('dialog .pf-main').click()
+      await a.locator('.pf-training').waitFor()
+      assert.equal(await a.locator('.nl-report').count(), 0)
+      assert.match(await tab.innerText(), /Пути/)
+      await a.keyboard.press('ArrowRight')
+      await a.keyboard.press('Enter')
+      await a.locator('.pf[data-step="2"]').waitFor()
+      await a.keyboard.press('Escape')
+      await a.locator('.pf-training').waitFor({ state: 'detached' })
+      await a.locator('.nl-report').waitFor()
+      assert.match(await tab.innerText(), /Банк/)
+      await a.keyboard.press('i')
+      await a.keyboard.press('Digit1')
+    }
     const view = async (p) => {
       const r = await p.request.get(url + path + '/match')
       assert(r.ok())
@@ -152,7 +263,7 @@ async function run(id) {
     }
     const move = async (p, v, num) => {
       if (v.waiting) return
-      const key = 1 + (num % v.options.length)
+      const key = id === 'nightline' ? 1 : 1 + (num % v.options.length)
       const loc = p.locator(
         '.pf[data-step="' + v.step + '"] .pf-play button[data-choice="' + key + '"]:enabled',
       )
@@ -160,14 +271,14 @@ async function run(id) {
       const posted = p.waitForResponse(
         (r) => r.url().endsWith(path + '/actions') && r.request().method() === 'POST',
       )
-      if (p === a) await p.keyboard.press('Digit' + key)
+      if (p === a) await p.keyboard.press(id === 'nightline' ? 'Enter' : 'Digit' + key)
       else await loc.tap()
       const response = await posted
       if (!response.ok()) throw Error('Play failed ' + response.status())
     }
     let restored = false,
       finished = false
-    for (let n = 0; n < 55; n++) {
+    for (let n = 0; n < 82; n++) {
       const [av, bv] = await Promise.all([view(a), view(b)])
       assert.notEqual(av.mine, bv.mine)
       assert.equal(av.step, bv.step)
@@ -203,10 +314,21 @@ async function run(id) {
       } else await Promise.all([move(a, av, n), move(b, bv, n + 1)])
     }
     assert(finished)
-    await button(a, 'Реванш').or(a.locator('.pf-play button[data-choice="1"]')).first().waitFor()
+    await button(a, 'Реванш').waitFor()
+    const current = async () => (await (await a.request.get(url + path)).json()).room
+    const old = await current()
     await a.keyboard.press('Digit1')
-    await Promise.all([a, b].map((p) => button(p, 'Я готов').waitFor()))
-    await start(a, b)
+    await a.getByText('Ждём подтверждения от другого игрока').waitFor()
+    await a.reload({waitUntil:'domcontentloaded'})
+    await a.getByText('Ждём подтверждения от другого игрока').waitFor()
+    if (process.env.IVA_ROOM_INSPECT) await b.screenshot({path: '.qa/result-' + id + '.jpg'})
+    await button(b, 'Подтвердить реванш').tap()
+    await b.locator('.room-countdown').waitFor()
+    await Promise.all([a,b].map(p => p.locator('.pf[data-step="1"]').waitFor()))
+    const next = await current()
+    assert.notEqual(next.matchId, old.matchId)
+    assert.deepEqual(next.settings, old.settings)
+    assert.deepEqual(next.members, old.members)
     assert.equal((await view(b)).history.length, 0)
     console.log(id, 'rematch ok')
   } catch (e) {
@@ -234,8 +356,21 @@ try {
     if (Date.now() > deadline || child.exitCode !== null) throw Error('Built platform did not start')
     await delay(175)
   }
-  await signUp(host)
-  for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(games)) await run(id)
+  // Each test leaves its rematch in play. A host may have five active rooms.
+  const cases = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(games)
+  for (const [index, id] of cases.entries()) {
+    if (index % 5 === 0) {
+      if (index) await host.clearCookies()
+      await signUp(host)
+    }
+    if (id === 'blind-fairway') {
+      const { fairway } = await import('./fairway.mjs')
+      await fairway({browser, baseURL, host, visit, button})
+    } else if (id === 'portal') {
+      const { tour } = await import('./portal.mjs')
+      await tour({browser, baseURL, visit, folder, games})
+    } else await run(id)
+  }
   assert.deepEqual(failures, [])
 } finally {
   try {

@@ -1,0 +1,188 @@
+"""Check the exact GLB and photograph it at the reference and game angles."""
+import argparse
+import json
+from math import cos, radians, sin
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+ART = Path(__file__).resolve().parent
+ROLES = ("pawn", "knight", "bishop", "rook", "queen", "king")
+parser = argparse.ArgumentParser()
+parser.add_argument("--output", type=Path, required=True)
+parser.add_argument("--quick", action="store_true")
+parser.add_argument("--portraits", action="store_true")
+parser.add_argument("--cases", action="store_true")
+parser.add_argument("--pawns-only", action="store_true")
+parser.add_argument("--catalogue", action="store_true")
+args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+out = args.output.resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=str(ART / "pieces.glb"))
+pieces = {}
+report = {}
+
+
+for color in "wb":
+    for role in ROLES:
+        key = f"{color}_{role}"
+        root = bpy.data.objects[key]
+        root.rotation_euler = root.matrix_basis.to_euler("XYZ")
+        root.rotation_mode = "XYZ"
+        pieces[key] = root
+        points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
+                  if obj.type == "MESH" for vertex in obj.data.vertices]
+        minimum = [min(v[i] for v in points) for i in range(3)]
+        maximum = [max(v[i] for v in points) for i in range(3)]
+        sole = [v for v in points if v.z <= minimum[2] + .014]
+        seat = [(max(v[i] for v in sole) + min(v[i] for v in sole)) / 2 for i in range(2)]
+        if abs(minimum[2]) > .001 or max(map(abs, seat)) > .001:
+            raise RuntimeError(f"Sculpture outside its seat: {key}: {minimum[2]}, {seat}")
+        report[key] = {
+            "width": round(maximum[0] - minimum[0], 5), "depth": round(maximum[1] - minimum[1], 5),
+            "height": round(maximum[2] - minimum[2], 5), "sole_z": round(minimum[2], 6),
+            "sole_center": [round(x, 6) for x in seat],
+        }
+    if color == "b":
+        for role in ROLES:
+            for field in ("width", "depth", "height"):
+                assert report[f"w_{role}"][field] == report[f"b_{role}"][field]
+
+if not args.portraits:
+    (out / "seat.json").write_text(json.dumps(report, indent=2) + "\n")
+
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.samples = 8 if args.quick else 24
+scene.cycles.use_denoising = True
+scene.world = bpy.data.worlds.new("Petrol photographic studio")
+scene.world.use_nodes = True
+world = next(node for node in scene.world.node_tree.nodes if node.type == "BACKGROUND")
+world.inputs[0].default_value = (.31, .40, .42, 1)
+world.inputs[1].default_value = .51
+scene.view_settings.view_transform = "AgX"
+scene.view_settings.look = "AgX - Medium High Contrast"
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = "WEBP"
+scene.render.image_settings.quality = 94
+
+
+def aim(obj, point):
+    obj.rotation_euler = (Vector(point) - obj.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def softbox(name, xyz, width, height, watts, color):
+    obj = bpy.data.objects.new(name, bpy.data.lights.new(name, "AREA"))
+    scene.collection.objects.link(obj)
+    obj.location = xyz
+    light = obj.data
+    light.shape = "RECTANGLE"
+    light.size, light.size_y, light.energy, light.color = width, height, watts, color
+    aim(obj, (0, 0, .61))
+
+
+softbox("Large warm front silk", (-3.0, -3.2, 4.1), 3.8, 3.2, 330, (1, .92, .79))
+softbox("Cool right fill", (2.9, -1.6, 2.8), 3.0, 2.8, 115, (.80, .91, 1))
+softbox("Long rim light", (-.1, 2.2, 3.1), 3.7, .9, 250, (1, .90, .77))
+softbox("Front reflection strip", (-1.4, -4.4, 1.4), .42, 2.7, 42, (.90, .96, 1))
+
+bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -.0006))
+floor = bpy.context.object
+floor.name = "Charcoal textured sweep"
+floor_mat = bpy.data.materials.new("Charcoal with petrol pigment")
+floor_mat.use_nodes = True
+shader = next(node for node in floor_mat.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+shader.inputs["Base Color"].default_value = (.030, .047, .053, 1)
+shader.inputs["Roughness"].default_value = .57
+shader.inputs["Emission Color"].default_value = (.013, .028, .035, 1)
+shader.inputs["Emission Strength"].default_value = .48
+floor.data.materials.append(floor_mat)
+
+camera = bpy.data.objects.new("Inspection camera", bpy.data.cameras.new("Inspection camera"))
+scene.collection.objects.link(camera)
+camera.data.type = "ORTHO"
+scene.camera = camera
+
+
+def enable(root, visible):
+    for obj in (root, *root.children_recursive):
+        obj.hide_render = not visible
+
+
+def photograph(filename, scale, pitch, height, x=0, transparent=False):
+    a = radians(pitch)
+    camera.location = (x, -8 * cos(a), height + 8 * sin(a))
+    aim(camera, (x, 0, height))
+    camera.data.ortho_scale = scale
+    scene.render.film_transparent = transparent
+    floor.hide_render = transparent
+    scene.render.filepath = str(out / filename)
+    bpy.ops.render.render(write_still=True)
+
+
+for root in pieces.values():
+    enable(root, False)
+
+if args.catalogue:
+    scene.render.resolution_x = 864
+    scene.render.resolution_y = 640
+    cast = [("b_bishop",-.93, .73),("w_king",-.19,.76),("b_queen",.58,.73),
+            ("w_knight",-.58,-.65),("b_pawn",.17,-.65),("w_rook",.95,-.65)]
+    for key, x, y in cast:
+        root = pieces[key]
+        enable(root, True)
+        root.location = (x,y,0)
+        root.rotation_euler.z = radians(-24 if "pawn" in key else -10)
+    photograph("catalogue.webp", 2.92, 22, .635)
+elif args.cases:
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 600
+    for side in "wb":
+        root = pieces[side + "_pawn"]
+        enable(root, True)
+        root.location.x = -.35 if side == "w" else .35
+    for turn, pitch in [(0, 6), (-55, 25), (-90, 12), (8,54), (0,86)]:
+        for side in "wb":
+            pieces[side + "_pawn"].rotation_euler.z = radians(turn)
+        photograph("case-%s-%s.webp" % (turn,pitch), 1.99, pitch, .35 if pitch < 50 else (.28 if pitch < 70 else .05))
+elif args.portraits:
+    scene.render.resolution_x = scene.render.resolution_y = 640
+    scene.render.image_settings.color_mode = "RGBA"
+    # A common photographic scale shows the same height and footprint relationships as the GLB.
+    pitch = 16
+    angle = radians(pitch)
+    for key, root in pieces.items():
+        if args.pawns_only and not key.endswith("_pawn"): continue
+        enable(root, True)
+        root.rotation_euler.z = radians(6)
+        bpy.context.view_layer.update()
+        points = [obj.matrix_world @ vertex.co for obj in (root, *root.children_recursive)
+                  if obj.type == "MESH" for vertex in obj.data.vertices]
+        projected = [point.y * sin(angle) + point.z * cos(angle) for point in points]
+        center_x = (max(p.x for p in points) + min(p.x for p in points)) / 2
+        height = (max(projected) + min(projected)) / (2 * cos(angle))
+        photograph(key.replace("_", "-") + ".webp", 1.49, pitch, height, center_x, True)
+        enable(root, False)
+else:
+    scene.render.resolution_x = 1100 if args.quick else 1774
+    scene.render.resolution_y = scene.render.resolution_x // 2
+    for side in "wb":
+        for i, role in enumerate(ROLES):
+            root = pieces[f"{side}_{role}"]
+            root.location.x = (-1.48, -.903, -.34, .229, .798, 1.414)[i]
+            root.rotation_euler.z = radians(0)
+            enable(root, True)
+        photograph(side + "-line.webp", 3.57, 6, .625)
+        if not args.quick:
+            for role in ROLES:
+                pieces[f"{side}_{role}"].rotation_euler.z = radians(180)
+            photograph(side + "-reverse.webp", 3.61, 10, .57)
+            for role in ROLES:
+                pieces[f"{side}_{role}"].rotation_euler.z = radians(6)
+            photograph(side + "-board-angle.webp", 3.61, 54, .38)
+        for role in ROLES:
+            enable(pieces[f"{side}_{role}"], False)

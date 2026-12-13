@@ -140,6 +140,7 @@ async function campaign(lang, ledger, ally, ending, viewport) {
       const title = lang === 'ru' ? /Колокол на двоих|A Bell for Two/ : /A Bell for Two|Колокол на двоих/;
       const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });
       await expect(card).toBeVisible();
+      await card.scrollIntoViewIfNeeded();
       await expect.poll(() => card.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
       await card.getByRole('link', { name: /Играть|Play/ }).click();
       await expect(page).toHaveURL(url);
@@ -188,6 +189,15 @@ async function campaign(lang, ledger, ally, ending, viewport) {
     await advance(); await expect(page.locator('.credit-sheet')).toBeVisible(); await checkLayout('credits');
     await expect(page.locator('.credit-sheet')).toContainText(lang==='en'?'Ilya':'Дора');
     await page.screenshot({path:join(artifacts,`${lang}-credits.png`)});
+    const original = await page.evaluate(() => localStorage.getItem('iva.aBellForTwo.campaign.v1'));
+    const other = ally === 'cloth' ? 'pole' : 'cloth';
+    await click('replay-' + other);
+    await expect(cell('d4')).toBeVisible();
+    await walk(finale[other].strike);
+    await click('finish-board');
+    await expect(button('next')).toBeVisible();
+    assert.equal(await page.evaluate(() => localStorage.getItem('iva.aBellForTwo.campaign.v1')), original);
+    await click('pause');
     await click('home'); await expect(button('archive')).toBeVisible();
     // Read the normal saved result only after the actual epilogue and return to menu.
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('iva.aBellForTwo.campaign.v1')));

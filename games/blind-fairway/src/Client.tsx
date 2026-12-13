@@ -219,6 +219,9 @@ export default function Fairway(props: Props) {
       timer = 0
     async function load() {
       window.clearTimeout(timer)
+      // Room polling owns the transition to the next match. The finished
+      // board is immutable and /match is unavailable once the lobby reopens.
+      if (latest.current?.end) return
       if (!document.hidden && !sending.current) {
         try {
           const r = await request<{ view: View }>(path + '/match')

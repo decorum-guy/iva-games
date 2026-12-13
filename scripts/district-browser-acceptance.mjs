@@ -65,7 +65,7 @@ async function createRoom(origin, players, { title, map, bots = [], changeFrom, 
     const response = await savedResponse;
     assert.equal(response.status(), 200, `Lobby settings: ${JSON.stringify(await response.json())}`);
     await expect(page.locator('.district-lobby-map strong')).toHaveText(mapNames[map]);
-    await expect(button(page, 'Начать игру')).toBeDisabled();
+    await expect(button(page, 'Начать строительство')).toBeDisabled();
     const saved = await roomInfo(host, roomId);
     assert.deepEqual(saved.settings, { mapId: map, mapVersion: '1' });
     assert.ok(saved.members.filter(member => member.controller.kind === 'human').every(member => !member.ready));
@@ -76,7 +76,7 @@ async function createRoom(origin, players, { title, map, bots = [], changeFrom, 
     }
   }
   const startResponse = page.waitForResponse(response => response.url().endsWith(`/rooms/${roomId}/start`) && response.request().method() === 'POST');
-  await button(page, 'Начать игру').click();
+  await button(page, 'Начать строительство').click();
   const started = await startResponse;
   assert.equal(started.status(), 200, `Start match: ${JSON.stringify(await started.json())}`);
   for (const player of players) {

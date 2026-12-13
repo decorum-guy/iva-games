@@ -1,6 +1,7 @@
-import { connectSeat, createMatch, viewForSeat } from '../core/index';
+import { connectSeat, createMatch, shiftReason, viewForSeat } from '../core/index';
 import { pilotWaypoint } from '../bots/index';
-import type { Difficulty, QueuedCommand, Role, Seat, ShiftState } from '../core/types';
+import { TICK_RATE } from '../core/types';
+import type { Difficulty, QueuedCommand, Role, RoomId, Seat, ShiftState, ShiftView } from '../core/types';
 import type { Language } from './copy';
 import { text } from './copy';
 export interface Lesson { role: Role; step: number; startedTick: number; stepTick: number; shifted: boolean; selected: boolean; rejected: boolean; shiftsAtStepStart?: number; }
@@ -20,6 +21,7 @@ export function createLesson(role: Role): { state: ShiftState; lesson: Lesson } 
     Object.assign(state.actors['amber-1'], { spaceId: 'O', x: 0, z: 2.5, shieldUntilTick: 0 });
   } else {
     Object.assign(state.actors['teal-1'], { spaceId: 'O', x: 0, z: 0, shieldUntilTick: 0 });
+    Object.assign(state.battery, { mode: 'carried', carrierId: 'teal-1', spaceId: 'O' });
     Object.assign(state.actors['amber-1'], { spaceId: 'east', x: 0, z: 0 });
   }
   return { state, lesson: { role, step: 0, startedTick: 0, stepTick: 0, shifted: false, selected: false, rejected: false } };
@@ -50,7 +52,8 @@ export function advanceLesson(state: ShiftState, lesson: Lesson): void {
     if (lesson.step === 3 && lesson.shifted && !state.motion && state.board[7] === 'O') next = true;
     if (lesson.step === 4 && state.stats.self.deliveries > 0) next = true;
   } else {
-    if (lesson.step === 0 && lesson.selected) next = true;
+    // A selection can become stale after a detour or be accepted on the same tick as a slide.
+    if (lesson.step === 0 && ((lesson.selected && !shiftReason(state, actor.team, 'O')) || state.stats.self.allyTransfers > 0)) next = true;
     if (lesson.step === 1 && state.stats.self.allyTransfers >= 1 && !state.motion) next = true;
     if (lesson.step === 2 && state.actors['teal-1'].spaceId !== 'O') next = true;
     if (lesson.step === 3 && state.stats.self.shifts > (lesson.shiftsAtStepStart ?? 1) && !state.motion) next = true;
@@ -62,24 +65,58 @@ export function advanceLesson(state: ShiftState, lesson: Lesson): void {
     if (lesson.role === 'pilot' && lesson.step === 2) state.actors['amber-1'].respawnAtTick = 54_000;
   }
 }
-export function lessonCopy(lang: Language, lesson: Lesson, interactKey = 'E'): { title: string; body: string } {
-  const pilot = [
-    ['Пройдите в комнату O', 'Enter room O', 'Идите направо через светлый проём. WASD или стрелки двигают дрон.', 'Move right through the lit doorway. Use WASD or the arrow keys.'],
-    ['Попадите по мишени', 'Hit the target', 'Пройдите ниже укрытия, чтобы увидеть янтарную мишень. Наведите прицел и удерживайте огонь: три попадания выбивают дрон.', 'Move below the cover to see the amber target. Aim and hold fire: three hits disable a drone.'],
-    ['Заберите батарею', 'Pick up the battery', `Подойдите к светлой батарее в центре O и нажмите ${interactKey} или кнопку действия.`, `Approach the ivory battery in the centre of O and press ${interactKey} or the action button.`],
-    ['Поезжайте вместе с комнатой', 'Ride with the room', 'Штурман перевозит комнату O. Двери закрыты, но внутри можно двигаться и стрелять.', 'Your navigator is moving room O. Doors seal, but you can still move and fire inside.'],
-    ['Зарядите свои ворота', 'Charge your gate', 'Через западную дверь O выйдите в F, затем в западный шлюз. Обойдите тумбы и удержитесь на бирюзовой площадке.', 'Leave O through its west door into F, then the west airlock. Go around the covers and hold on the teal pad.'],
-    ['Вы готовы к вылету', 'Ready to fly', 'Вы прошли дверь, стреляли, взяли батарею, проехали с комнатой и выполнили доставку.', 'You crossed a door, fired, picked up the battery, rode a room and made a delivery.'],
-  ];
-  const navigator = [
-    ['Выберите комнату O', 'Select room O', 'Нажмите O на плане. Стрелка покажет переезд, метки дверей — новые стыки.', 'Select O on the plan. The arrow previews its move; door marks preview the new connections.'],
-    ['Перевезите пилота', 'Carry your pilot', 'В комнате O находится ваш пилот. Нажмите «Сдвинуть» или Enter.', 'Your pilot is inside O. Press Shift room or Enter.'],
-    ['Дайте пилоту выйти', 'Let the pilot leave', 'Дождитесь, пока пилот выйдет из O через открывшуюся западную дверь.', 'Wait for the pilot to leave O through the new west door.'],
-    ['Откройте второй маршрут', 'Open a second route', 'Выберите соседнюю с шахтой комнату и сдвиньте её. Следите за готовностью привода.', 'Choose a room beside the shaft and shift it. Watch the drive recharge.'],
-    ['Проверьте недоступный ход', 'Inspect an unavailable move', 'Дождитесь готовности привода и нажмите комнату, которая не касается шахты. Панель объяснит, почему сдвиг невозможен.', 'Wait for the drive to recharge, then select a room that does not border the shaft. The panel explains why it cannot move.'],
-    ['Этаж под вашим управлением', 'The floor is yours', 'Вы перевезли пилота, открыли путь и проверили ограничение хода. Помечайте комнаты для команды.', 'You carried a pilot, opened a route and checked a move restriction. Mark rooms for your team.'],
-  ];
-  const row = (lesson.role === 'pilot' ? pilot : navigator)[Math.min(5, lesson.step)];
-  return { title: text(lang, row[0], row[1]), body: text(lang, row[2], row[3]) };
+// Moving the shaft towards O takes at most four slides, even after several detours.
+// Use only the local player's visible options. The core owns timing and legality.
+export function rescueRoom(view: ShiftView): RoomId | undefined {
+  const pilot = view.board.indexOf('O');
+  const distance = (pos: number) => Math.abs(pos % 3 - pilot % 3) + Math.abs(Math.floor(pos / 3) - Math.floor(pilot / 3));
+  return view.shiftOptions.filter(o => o.allowed)
+    .sort((a, b) => distance(view.board.indexOf(a.roomId)) - distance(view.board.indexOf(b.roomId))
+      || Number(view.previousMotion?.roomId === b.roomId) - Number(view.previousMotion?.roomId === a.roomId))[0]?.roomId;
+}
+
+export function lessonCopy(lang: Language, lesson: Lesson, interactKey = 'E', view?: ShiftView, selected?: RoomId | null, touch = false) {
+  const say = (title: string, enTitle: string, body: string, enBody: string, hint?: RoomId) =>
+    ({ title: text(lang, title, enTitle), body: text(lang, body, enBody), hint });
+  const step = lesson.step;
+  if (lesson.role === 'pilot') {
+    switch (step) {
+      case 0: return say('Доставьте батарею к своим воротам', 'Bring the battery home',
+        touch ? 'Левым стиком ведите дрон вправо через светлый проём.' : 'Летите вправо через светлый проём. Движение — WASD или стрелки.',
+        touch ? 'Push the left stick right to fly through the lit doorway.' : 'Fly right through the lit doorway with WASD or the arrow keys.');
+      case 1: return say('Путь к батарее перекрыт', 'Clear the way',
+        touch ? 'Обойдите тумбу снизу. Правым стиком наведитесь на янтарный дрон и держите ⊕.' : 'Обойдите тумбу снизу. Наведите мышь на янтарный дрон и удерживайте огонь до трёх попаданий.',
+        touch ? 'Go below the block. Aim at the amber drone with the right stick and hold ⊕.' : 'Go below the block. Aim at the amber drone with the mouse and hold fire for three hits.');
+      case 2: return say('Заберите батарею', 'Collect the battery',
+        `Подлетите к батарее в центре O и нажмите ${touch ? 'ϟ' : interactKey}.`,
+        `Fly to the battery in the middle of O and press ${touch ? 'ϟ' : interactKey}.`);
+      case 3: return say('Штурман везёт вас', 'Your room is moving', 'Двери откроются, когда комната встанет на место.', 'The doors will open when the room docks.');
+      case 4: return view?.battery.mode !== 'carried'
+        ? say('Батарея выпала', 'Battery dropped', `Вернитесь за ней и нажмите ${touch ? 'ϟ' : interactKey}.`, `Collect it again with ${touch ? 'ϟ' : interactKey}.`)
+        : say('Ворота слева', 'Head left', 'Летите через F и задержитесь на бирюзовой площадке, пока кольцо не замкнётся.', 'Fly through F and stay on the teal pad until the ring closes.');
+      default: return say('Батарея доставлена', 'Delivery complete', 'Теперь попробуйте перевезти пилота за штурмана.', 'Try moving a room with a pilot inside as the navigator.');
+    }
+  }
+
+  if (step < 5 && view?.motion) return say('Комната едет', 'Room moving', 'Следите за дверями. Сейчас откроются новые проходы.', 'Watch the doors as the new routes open.');
+  if (step < 2 && view) {
+    const hint = rescueRoom(view);
+    if (!hint) return say('Привод заряжается', 'Drive recharging', 'Нужна свободная шахта рядом с O. Рассмотрите план.', 'Find a way to bring the empty shaft next to O.');
+    if (hint !== 'O') return say('Подведите шахту к пилоту', 'Bring the shaft closer',
+      selected === hint ? `Сдвиньте ${hint}. Шахта станет на шаг ближе к O.` : `У O нет свободной стороны. Выберите ${hint}, чтобы приблизить шахту.`,
+      selected === hint ? `Slide ${hint} to move the shaft one step closer to O.` : `O cannot move yet. Select ${hint} to bring the shaft closer.`, hint);
+    if (step === 0 && !selected && view.tick - lesson.stepTick < 6 * TICK_RATE && view.battery.carrierId === 'teal-1')
+      return say('Подвезите пилота к воротам', 'Bring the pilot home',
+        'Напарник забрал батарею. Выберите комнату, в которой он летит.',
+        'Your pilot has the battery. Select the room carrying your pilot.');
+    if (step === 0 || selected !== 'O') return say('Подвезите пилота к воротам', 'Bring the pilot home', 'Ваш пилот в O. Выберите её на плане, чтобы увидеть, куда он поедет.', 'Your pilot is in O. Select it to see where the room will go.', 'O');
+    return say('Перевезите пилота', 'Carry your pilot', touch ? 'Нажмите «Сдвинуть». Пилот поедет вместе с комнатой.' : 'Нажмите «Сдвинуть» или Enter. Пилот поедет вместе с комнатой.', touch ? 'Tap Shift room to take the pilot along.' : 'Press Shift room or Enter to take the pilot along.', 'O');
+  }
+  if (step === 2) return say('Путь открыт', 'The way is clear', 'Пилот летит к выходу. Посмотрите, какая комната теперь рядом с шахтой.', 'Your pilot is leaving. Which rooms now border the shaft?');
+  if (step < 5 && view && view.cooldownUntilTick[view.self.team] > view.tick)
+    return say('Привод заряжается', 'Drive recharging', 'После каждого сдвига есть шесть секунд на выбор следующего хода.', 'You have six seconds between moves to plan the next one.');
+  if (step === 3) return say('Откройте второй путь', 'Open another route', 'Выберите любую комнату у шахты и сдвиньте её.', 'Pick any room beside the shaft and slide it.');
+  if (step === 4) return say('Какая комната останется на месте?', 'Which room is stuck?', 'Выберите комнату, которая не касается шахты стороной.', 'Select a room that shares no edge with the shaft.');
+  return say('Пилот выбрался', 'Pilot safe', 'В матче дождитесь, пока напарник войдёт в комнату, и увезите его вместе с батареей.', 'In a match, wait until your teammate is inside to move them with the battery.');
 }
 export const lessonView = (state: ShiftState) => viewForSeat(state, 'self');

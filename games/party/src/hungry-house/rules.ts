@@ -1,4 +1,4 @@
-import { w, pick, die, shuffle, join, best, sum, setGame, type Words, type Table } from '../table'
+import { played, w, pick, die, shuffle, join, best, sum, setGame, type Words, type Table } from '../table'
 type Guest = {
   id: string
   name: Words
@@ -125,12 +125,29 @@ const names = [
   w('Чай · вам +2', 'Tea · you +2'),
   w('Ничья в вашу пользу', 'Ties go to you'),
 ]
+function gift(s: Night, i: number, id: string) {
+  const key = s.traits?.[i],
+    power = get(id).power
+  return (key === 0 && power <= 2) || (key === 1 && power >= 4) ? 2 : 0
+}
 function odds(s: Night, i: number, n: number) {
   const d = s.data,
     [a, b] = total(d, [d.hands[i][n]], [d.hands[i][1 - n]])
-  return a - b
+  return a - b + gift(s, i, d.hands[i][n])
 }
 export default setGame<Banquet>({
+  goal: w(
+    'Будьте сильнее Дома пять ночей. Каждая победа даёт ключ.',
+    'Beat the House together · Win 5 strength contests',
+  ),
+  special: {
+    description: w(
+      'Эхо · добавьте силу гостя ещё раз без бонусов',
+      'Echo · add your guest’s base power again',
+    ),
+    offered: () => true,
+    bot: (s, i, n) => (odds(s, i, n) <= 0 && get(s.data.hands[i][n]).power >= 3) || s.round >= 8,
+  },
   tagline: w('Завтрак включён. Вы тоже.', 'Breakfast included. So are you.'),
   action: w('Следующая ночь', 'Next night'),
   unit: w('ночей', 'nights'),
@@ -152,18 +169,6 @@ export default setGame<Banquet>({
       'The House wins ties unless the night says otherwise. Tonight’s keeper leaves both guests in place until tomorrow.',
     ),
   ],
-  example: {
-    ask: w(
-      'У вас 6, у Дома 4 и два волка. Вожак даёт 2 и ещё по 2 за каждого другого волка рядом. Кого оставить себе?',
-      'You have 6. The House has 4 and two wolves. An Alpha adds 2 plus 2 per other wolf on its side. Who stays with you?',
-    ),
-    answers: [pick(w('Филин', 'Owl'), w('3')), pick(w('Вожак', 'Alpha'), w('2 + стая', '2 + pack'))],
-    right: 1,
-    why: w(
-      'Заберите Вожака и выиграете 8:7. Отдадите его двум волкам — Дом получит сразу 6.',
-      'Keep the Alpha to win 8–7. Beside two other wolves it would give the House six.',
-    ),
-  },
   setup(s) {
     return {
       team: [],
@@ -190,7 +195,7 @@ export default setGame<Banquet>({
     )
     d.night = s.round === 1 ? 0 : d.omens[s.round - 2]
     d.heir = (d.heir + 1) % n
-    d.ominous = s.round === 1 ? 0 : n + 2 + Math.floor(s.round / 6)
+    d.ominous = s.round === 1 ? 0 : n + 2 + Math.floor(s.round / 6) + (s.traits ? n + 2 : 0)
     d.team = d.next.length ? [d.next[0], bag[0]] : ['cat', 'wolf']
     d.house = d.next.length ? [d.next[1], bag[1]] : ['wolf', 'wolf']
     // Start with distinct, readable species and a visible pack that can be split.
@@ -212,7 +217,7 @@ export default setGame<Banquet>({
       label: join([w('Ночь ' + s.round, 'Night ' + s.round), names[d.night]]),
       headline: w('Кого оставим за столом?', 'Who stays at our table?'),
       help: w(
-        'Второй гость уйдёт Дому. Пара дежурного останется и завтра. Дежурный — ' + keeper + '.',
+        'Второй усилит Дом. Завтра останется пара игрока «' + keeper + '».',
         'The other guest joins the House. Both guests of ' + keeper + ' stay until tomorrow.',
       ),
       notes: [a, b],
@@ -222,7 +227,13 @@ export default setGame<Banquet>({
       ),
       options: h.map((k) => {
         const c = get(k)
-        return pick(join([c.name, w('+' + c.power)]), c.gift, c.id)
+        const [us, b] = total(d, [k], [h[1 - h.indexOf(k)]])
+        const a = us + gift(s, i, k)
+        return pick(
+          join([c.name, w('+' + c.power)]),
+          join([w('Ваша пара ' + a + '∶' + b, 'Preview ' + a + '∶' + b), c.gift]),
+          c.id,
+        )
       }),
     }
   },
@@ -236,7 +247,10 @@ export default setGame<Banquet>({
     d.selves = s.votes.map((v, i) => d.hands[i][v])
     d.given = s.votes.map((v, i) => d.hands[i][1 - v])
     d.next = [d.selves[d.heir], d.given[d.heir]]
-    const [a, b] = total(d, d.selves, d.given)
+    const echo = d.selves.map((k, i) => (played(s, i) ? get(k).power : 0))
+    const boosts = d.selves.map((k, i) => gift(s, i, k))
+    const [base, b] = total(d, d.selves, d.given),
+      a = base + sum(echo) + sum(boosts)
     d.us = a
     d.them = b
     const yes = a > b || (a === b && d.night === 3)
@@ -249,6 +263,44 @@ export default setGame<Banquet>({
     const score = '  ' + a + ' : ' + b
     return {
       positive: yes,
+      feedback: d.selves.map((k, i) => {
+        const alt = d.given[i],
+          [u, v] = total(
+            d,
+            d.selves.map((x, j) => (j === i ? alt : x)),
+            d.given.map((x, j) => (j === i ? k : x)),
+          )
+        const nex =
+          u +
+          sum(boosts) -
+          boosts[i] +
+          gift(s, i, alt) +
+          sum(echo) -
+          echo[i] +
+          (played(s, i) ? get(alt).power : 0)
+        return w(
+          get(k).name[0] +
+            (boosts[i] ? ' · дар +2' : '') +
+            (echo[i] ? ' · эхо +' + echo[i] : '') +
+            '. Если бы взяли «' +
+            get(alt).name[0] +
+            '» — ' +
+            nex +
+            '∶' +
+            v +
+            '.',
+          get(k).name[1] +
+            (boosts[i] ? ' · perk +2' : '') +
+            (echo[i] ? ' · echo +' + echo[i] : '') +
+            '. Taking ' +
+            get(alt).name[1] +
+            ' instead would give ' +
+            nex +
+            '∶' +
+            v +
+            '.',
+        )
+      }),
       headline: yes
         ? w('Ключ у нас' + score, 'A key for us' + score)
         : w('Дом накрыл стол' + score, 'Dinner is served' + score),
@@ -265,6 +317,8 @@ export default setGame<Banquet>({
         join([
           w('Вы', 'Us'),
           ...ours.map((k) => power(k, ours, theirs)),
+          w('Дары +' + sum(boosts), 'Perks +' + sum(boosts)),
+          w('Эхо +' + sum(echo), 'Echo +' + sum(echo)),
           w('Свет +' + (d.night === 2 ? 4 : 2), 'Light +' + (d.night === 2 ? 4 : 2)),
         ]),
         join([

@@ -17,7 +17,8 @@ try {
       return get.call(this, type, type === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options)
     }
   })
-  for (const id of ['hungry-house', 'carry-on', 'first-line', 'on-air', 'fine-print']) {
+  for (const id of ['hungry-house', 'carry-on', 'first-line', 'on-air', 'fine-print', 'nightline']) {
+    if (process.argv[3] && process.argv[3] !== id) continue
     await page.goto(new URL('/games/' + id, url).href, { waitUntil: 'domcontentloaded' })
     await page.addStyleTag({ content: '.pf .pf-art{inset:0!important}' })
     const canvas = page.locator('.pf-art canvas[data-ready]')

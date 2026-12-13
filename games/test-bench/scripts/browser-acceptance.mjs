@@ -1198,7 +1198,7 @@ async function tutorial(player) {
   const fast = fastComparison.hud;
   await next().click();
   await until(async () => (await localHud(player)).z < 1, 'tutorial restarts for the slow comparison');
-  await expect(page.locator('.tb-race-lesson p b')).toHaveText(String(fast.health));
+  await expect(page.locator('.tb-compare b').first()).toHaveText(fast.health + '%');
   await approachLoadingDock(player);
   await keys(player); await page.locator('.tb-interact').click(); await expect(page.locator('.tb-cargo-slot')).toHaveClass(/secured/);
   const slowComparison = await tutorialComparison(player, 'slow', fast.health);
@@ -1314,7 +1314,7 @@ async function buildStage(alice, bob, stage) {
     await selectPart(alice, 'battery', 'large');
     await selectPart(alice, 'aux-right', null);
     assert.equal(view(alice).you.edits, 2);
-    await selectPart(alice, 'motor', 'torque', true, 'только два крепления');
+    await selectPart(alice, 'motor', 'torque', true, 'Можно заменить до двух деталей. Верни одну деталь.');
     await selectPart(alice, 'battery', 'small');
     assert.equal(view(alice).you.edits, 1, 'Restoring an original part must return one edit');
     await selectPart(bob, 'rear-axle', 'terrain'); await selectPart(bob, 'aux-right', 'ballast');
@@ -1796,7 +1796,9 @@ async function returnToOriginalCup(alice, bob, original) {
 }
 
 async function rematch(alice, bob, prior) {
-  const result = await roomAction(alice, alice.page.locator('.tb-results-footer').getByRole('button', { name: /^Реванш/ }), '/rooms');
+  const footer = alice.page.locator('.tb-results-footer');
+  await expect(footer.getByRole('button', { name: 'Реванш', exact: true })).toBeEnabled();
+  const result = await roomAction(alice, footer.getByRole('button', { name: 'Новый кубок', exact: true }), '/rooms');
   await expect(alice.page.locator('.tb-lobby')).toBeVisible();
   const roomId = result.room.roomId; assert.notEqual(roomId, prior.roomId);
   const room = (await alice.account.request('/rooms/' + roomId)).room;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { softwareGL } from './nightline/rendering'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { T, clean, type Build } from './atelier'
@@ -44,6 +45,8 @@ export function Theatre(props: Key) {
           alpha: false,
           powerPreference: 'high-performance',
         })
+        const rail = id === 'nightline'
+        const software = rail && softwareGL(renderer.getContext())
         renderer.outputColorSpace = T.SRGBColorSpace
         renderer.toneMapping = T.ACESFilmicToneMapping
         renderer.toneMappingExposure = 1.12
@@ -87,7 +90,7 @@ export function Theatre(props: Key) {
             height = node.clientHeight
           if (!width || !height) return
           const changed = frame !== (v?.step ?? 0) || language !== l
-          const density = Math.min(window.devicePixelRatio || 1, Math.sqrt(3300000 / (height * width)), 3)
+          const density = Math.min(window.devicePixelRatio || 1, Math.sqrt((software ? 600000 : 3300000) / (height * width)), 3)
           if (width !== w || height !== h || scale !== density) {
             w = width
             h = height
@@ -96,7 +99,10 @@ export function Theatre(props: Key) {
             renderer.setSize(w, h, false)
             camera.aspect = w / h
             camera.updateProjectionMatrix()
-          } else if (!changed && stamp - last < (media.matches ? 230 : 1000 / 60) - 1) return
+          } else if (!changed) {
+            if (rail && (media.matches || software)) return
+            if (stamp - last < (media.matches ? 230 : 1000 / (rail ? 30 : 60)) - 1) return
+          }
           if (changed) {
             stage.update(v, l)
             frame = v?.step ?? 0
@@ -151,7 +157,11 @@ export function Theatre(props: Key) {
     <>
       <canvas aria-hidden="true" ref={el} style={{ opacity: fallback ? 0 : 1 }} />
       {(loading || fallback) && (
-        <img src={'/party/' + id + '-1.webp'} style={{ position: 'absolute', inset: 0 }} alt="" />
+        <img
+          src={'/party/' + id + '-1.webp' + (id === 'on-air' ? '?studio=2' : '')}
+          style={{ position: 'absolute', inset: 0 }}
+          alt=""
+        />
       )}
     </>
   )

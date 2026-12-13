@@ -21,3 +21,8 @@
 .shift-check{min-height:44px}
 
 .shift-phase-overlay>div{max-height:calc(100% - 16px);overflow:auto}
+
+.shift-room-keys button[data-guide=true]{outline:2px solid #ffe6a1;outline-offset:-3px;box-shadow:0 0 12px #f3c87844}
+@media (pointer:coarse),(max-width:900px){
+ .shift-command-panel kbd,.shift-command-panel .shift-shortcuts{display:none}
+}

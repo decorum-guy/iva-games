@@ -111,7 +111,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, props: ShiftRendererP
     if (props.selectedRoomId === room) {
       plateOutline(ctx, project, origin.x, origin.z, 7.57, color, 3);
       if (option?.allowed) {
-        const to = cellOrigin(option.to), start = project(origin.x, origin.z, .12), end = project(to.x, to.z, .12);
+        const to = cellOrigin(option.to);
+        // Trace the destination as well as the arrow so new exits line up with the shaft.
+        ctx.setLineDash([6, 4]);
+        plateOutline(ctx, project, to.x, to.z, 7.5, color, 1.8);
+        ctx.setLineDash([]);
+        const start = project(origin.x, origin.z, .12), end = project(to.x, to.z, .12);
         ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]); line(ctx, start, end); ctx.setLineDash([]);
         const angle = Math.atan2(end.y - start.y, end.x - start.x);
         line(ctx, end, { x: end.x - Math.cos(angle - .5) * 13, y: end.y - Math.sin(angle - .5) * 13 });

@@ -44,7 +44,7 @@ export class BenchStore {
   read(matchId:string):MatchRow|undefined{return this.db.prepare('SELECT * FROM test_bench_matches WHERE match_id=?').get(matchId) as MatchRow|undefined;}
   byStartOrRoom(startId:string,roomId:string):MatchRow|undefined{return this.db.prepare('SELECT * FROM test_bench_matches WHERE start_command_id=? OR room_id=?').get(startId,roomId) as MatchRow|undefined;}
   all():MatchRow[]{return this.db.prepare('SELECT * FROM test_bench_matches').all() as MatchRow[];}
-  create(state:BenchState,startId:string,hash:string):void {this.db.prepare('INSERT INTO test_bench_matches VALUES(?,?,?,?,?)').run(state.matchId,startId,state.roomId,hash,JSON.stringify(state));}
+  create(state:BenchState,startId:string,hash:string,roundKey = state.roomId):void {this.db.prepare('INSERT INTO test_bench_matches VALUES(?,?,?,?,?)').run(state.matchId,startId,roundKey,hash,JSON.stringify(state));}
   save(state:BenchState):void{this.db.prepare('UPDATE test_bench_matches SET state=? WHERE match_id=?').run(JSON.stringify(state),state.matchId);}
   receipt(matchId:string,participantId:string,actionId:string):ReceiptRow|undefined{return this.db.prepare('SELECT request_hash,response FROM test_bench_receipts WHERE match_id=? AND participant_id=? AND action_id=?').get(matchId,participantId,actionId) as ReceiptRow|undefined;}
   saveWithReceipt(state:BenchState,participantId:string,actionId:string,hash:string,response:unknown):void{this.db.transaction(()=>{this.save(state);this.db.prepare('INSERT INTO test_bench_receipts VALUES(?,?,?,?,?)').run(state.matchId,participantId,actionId,hash,JSON.stringify(response));}).immediate();}

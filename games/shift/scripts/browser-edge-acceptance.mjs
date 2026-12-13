@@ -353,8 +353,9 @@ async function runCase(kind){
       assert.equal(first.view.phase,'finished');
       assert.equal((await host.request(`/rooms/${room.roomId}`)).room.state,'playing');
       await first.page.locator('.shift-result.draw').waitFor();
-      const rematchPosts=[],rematchStatuses=[];
+      const rematchPosts=[],rematchStatuses=[],votes=[];
       const observeRematch=peer=>{
+        peer.page.on('request',request=>{if(request.method()==='POST'&&new URL(request.url()).pathname===`/api/platform/v1/rooms/${room.roomId}/rematch-vote`)votes.push(request.postDataJSON().matchId);});
         peer.page.on('request',request=>{if(request.method()==='POST'&&new URL(request.url()).pathname===`/api/platform/v1/rooms/${room.roomId}/rematch`)rematchPosts.push(true);});
         peer.page.on('response',response=>{if(response.request().method()==='POST'&&new URL(response.url()).pathname===`/api/platform/v1/rooms/${room.roomId}/rematch`)rematchStatuses.push(response.status());});
       };
@@ -365,6 +366,7 @@ async function runCase(kind){
       assert.equal(reasonRu,'Подготавливаем комнату к реваншу…');
       const disabledBox=await ruButton.boundingBox();assert.ok(disabledBox);
       await first.page.mouse.click(disabledBox.x+disabledBox.width/2,disabledBox.y+disabledBox.height/2);await delay(80);
+      assert.equal(votes.length,0,'No vote before reconciliation');
       assert.equal(rematchPosts.length,0,'Native disabled button must not issue a premature POST');
       result.captures.push(await capture(first,directory,'rematch-waiting-ru'));
       // Reopen the same local host account with EN preferences; the RU context closes first.
@@ -387,6 +389,12 @@ async function runCase(kind){
       const priorScopes=peers.map(peer=>{assert.equal(peer.view.phase,'finished');assert.equal(peer.liveScope.matchId,room.matchId);return {...peer.liveScope};});
       const requestedAt=performance.now();
       await enButton.click();
+      await hostPeer.page.getByText('Waiting for the other player',{exact:true}).waitFor();
+      await second.page.getByRole('button',{name:'Accept rematch',exact:true}).waitFor();
+      assert.deepEqual(votes,[room.matchId]);
+      assert.equal(rematchPosts.length,0,'Voting alone must keep both players at the result');
+      assert.equal((await host.request(`/rooms/${room.roomId}`)).room.state,'finished');
+      await hostPeer.page.getByRole('button',{name:'Edit room',exact:true}).click();
       await until(()=>rematchStatuses.length===1,'Actual rematch POST response');
       assert.deepEqual(rematchStatuses,[200]);assert.equal(rematchPosts.length,1);
       await hostPeer.page.locator('.shift-lobby').waitFor();await second.page.locator('.shift-lobby').waitFor();

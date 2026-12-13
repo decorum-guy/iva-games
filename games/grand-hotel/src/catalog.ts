@@ -167,7 +167,7 @@ export const GAMES: GameDefinition[] = [
     ),
     instructions: [
       t(
-        'Карточка для другого игрока: нажмите её, чтобы отправить подсказку. Свои рычаги пока не трогайте.',
+        'Если видите карточку, нажмите на неё. Подсказка уйдёт тому, чей сейчас ход.',
         'A card for another player? Click it to send the clue. Leave your own levers alone for now.'
       ),
       t(
@@ -180,8 +180,8 @@ export const GAMES: GameDefinition[] = [
       ),
     ],
     controls: t(
-      'Нажать карточку — передать · нажать свой рычаг по подсказке · стоп — 3 секунды',
-      'Click card to send · click your named lever · emergency stop for 3 seconds'
+      'Ваш ход, когда рычаг горит золотым. «Стоп» даст ещё три секунды.',
+      'A gold lever means it’s your turn. The emergency stop buys three seconds.'
     ),
     skill: t('Коммуникация и кооперация', 'Communication & cooperation'),
     seconds: 45,

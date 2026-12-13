@@ -822,7 +822,8 @@ async function rematch(game) {
   const rematchPath = `/api/platform/v1/rooms/${game.roomId}/rematch`;
   const priorResponses = host.http.filter(item => item.method === 'POST' && item.path === rematchPath).length;
   const requestedAt = performance.now();
-  await host.page.getByRole('button', { name: /Реванш|Rematch/ }).click();
+  await host.page.getByRole('button', { name: /^(Реванш|Rematch)$/ }).waitFor();
+  await host.page.getByRole('button', { name: /^(Изменить комнату|Edit room)$/ }).click();
   const responses = await until(() => {
     const matching = host.http.filter(item => item.method === 'POST' && item.path === rematchPath);
     return matching.length > priorResponses && matching.slice(priorResponses);

@@ -13,6 +13,8 @@
     "apps/*"
   ],
   "scripts": {
+    "local:build": "node --experimental-strip-types scripts/portal-local.mjs --build",
+    "local:portal": "node --experimental-strip-types scripts/portal-local.mjs",
     "dev": "npm run dev --workspace @chess-2/remorse --",
     "build": "npm run typecheck && npm run build:client && npm run build:server",
     "build:remorse": "npm run build --workspace @chess-2/remorse --",

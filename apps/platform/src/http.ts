@@ -230,7 +230,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         const roomPath = `/rooms/${guestRoom}`;
         const allowed = method === 'GET'
           ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
-          : [`${roomPath}/tidebreak`, `${roomPath}/ready`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+          : [`${roomPath}/tidebreak`, `${roomPath}/ready`, `${roomPath}/rematch-vote`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
         if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
       }
       if (method === 'POST' && route.startsWith('/auth/')) {
@@ -384,7 +384,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
           return { ok: true };
         });
       }
-      else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|forpost-setup|transfer-host|leave|cancel|kick|bots|join|start|rematch|invitations|actions)$/))) {
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|forpost-setup|transfer-host|leave|cancel|kick|bots|join|start|rematch|rematch-vote|invitations|actions)$/))) {
         const [, id, action] = groups;
         if (action === 'ready') result = mutate(['ready', 'expectedRevision'], () => ({ room: service.setReady(actor, id, body) }));
         else if (action === 'settings') result = mutate(['capacity', 'title', 'settings', 'expectedRevision'], () => ({ room: service.changeSettings(actor, id, body) }));
@@ -396,9 +396,10 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         else if (action === 'kick') result = mutate(['participantId', 'expectedRevision'], () => ({ room: service.kick(actor, id, body) }));
         else if (action === 'bots') result = mutate(['difficulty', 'expectedRevision'], () => ({ room: service.addBot(actor, id, body) }));
         else if (action === 'invitations') result = mutate(['playerId'], () => ({ invitation: service.invite(actor, id, body.playerId) }));
+        else if (action === 'rematch-vote') result = mutate(['matchId'], () => ({ room: service.voteRematch(actor, id, body.matchId) }));
         else if (action === 'rematch') result = mutate(['expectedRevision'], () => ({ room: service.rematch(actor, id, body) }));
         else if (action === 'start') {
-          mutate(['expectedRevision'], () => service.startRoom(actor, id, body)); await service.reconcile(); result = { room: service.getRoom(actor, id) };
+          mutate(['expectedRevision', 'confirmHost'], () => service.startRoom(actor, id, body)); await service.reconcile(); result = { room: service.getRoom(actor, id) };
         } else {
           only(body, ['actionId', 'expectedRevision', 'payload']); result = { view: await service.matchAction(actor, id, body) };
         }

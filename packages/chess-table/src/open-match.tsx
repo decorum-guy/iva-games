@@ -24,6 +24,7 @@ export type OpenGameSpec<S extends MatchState, C> = {
   apply: (state: S, action: C | Administrative, side: Side) => S
   worker: () => Worker
   profiles?: {
+    inline?: boolean
     options: readonly { id: string; label: readonly [string, string]; description: readonly [string, string] }[]
     create: (profile: string, previous?: S) => S
     current: (state: S) => string
@@ -174,19 +175,33 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
     startLesson()
     go('lesson')
   }
+  function selectProfile(id: string) {
+    setSelectedProfile(id)
+    write(profileKey, id)
+  }
+  function openNewGame(id: string) {
+    if (!spec.profiles?.options.some(option => option.id === id)) return
+    selectProfile(id)
+    go('new')
+  }
   function profileOptions() {
     const choices = spec.profiles?.options
     if (!choices) return null
     const option = choices.find(item => item.id === selectedProfile)
+    if (spec.profiles?.inline) return <div className="ct-profiles" role="group" aria-label={t('Режим', 'Mode')}>
+      <div>
+        {choices.map(item => <button key={item.id} disabled={room.busy}
+          aria-pressed={item.id === selectedProfile} onClick={() => selectProfile(item.id)}>
+          {item.label[locale]}
+        </button>)}
+      </div>
+      {option && <p aria-live="polite">{option.description[locale]}</p>}
+    </div>
     return <details className="ct-details">
       <summary>{t('Правила партии', 'Game rules')} · {option?.label[locale]}</summary>
       <label className="ct-field">
         {t('Режим', 'Mode')}
-        <select value={selectedProfile} disabled={room.busy} onChange={event => {
-          const value = event.currentTarget.value
-          setSelectedProfile(value)
-          write(profileKey, value)
-        }}>
+        <select value={selectedProfile} disabled={room.busy} onChange={event => selectProfile(event.currentTarget.value)}>
           {choices.map(item => <option value={item.id} key={item.id}>{item.label[locale]}</option>)}
         </select>
       </label>
@@ -409,6 +424,8 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
     label,
     entry,
     startTutorial,
+    openNewGame,
+    selectedProfile,
     matchActions,
     submit,
     savingError,

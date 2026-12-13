@@ -29,7 +29,7 @@ test('a late real practice response leaves the newly selected lesson active and 
   await page.locator('.fp-mode-switch').click()
   await page.locator('.fp-unit-bar button').filter({ hasText: 'Боец' }).click()
   await page.getByRole('button', { name: 'Сопровождать', exact: true }).click()
-  await expect(page.locator('.fp-lesson')).toContainText('Задача выполнена', { timeout: 40_000 })
+  await expect(page.locator('.fp-lesson.complete')).toBeVisible({ timeout: 40_000 })
 
   let releaseDelivery = () => {}
   const delivery = new Promise<void>(resolve => { releaseDelivery = resolve })

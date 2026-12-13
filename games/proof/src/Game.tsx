@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { advance, fresh, restore } from './rules';
+import { advance, fresh, practiceEntry, restore } from './rules';
 import type { Action, Role, State, Tool } from './rules';
 import { chapterNames, evidence, line, name, printed, speakers, tr } from './text';
 import type { Lang } from './text';
@@ -192,9 +192,8 @@ export default function Game() {
   function begin(sandbox = false) {
     setBefore(null);
     resolve(null);
-    const next = newRun();
-    if (sandbox) next.state = { ...next.state, phase: 'board' };
-    else persist(next);
+    const next = sandbox ? practiceEntry() : newRun();
+    if (!sandbox) persist(next);
     setRun(next);
     setPractice(sandbox);
     setEditionOpen(false);
@@ -209,6 +208,17 @@ export default function Game() {
     setRun(saved);
     setView('game');
     setEditionOpen(false);
+    sound.cue('page');
+  }
+  function keepProof() {
+    // A replay of the tutorial must never replace a reader's existing run.
+    if (saved) return resume();
+    const action: Action = { type: 'next' };
+    const next = { state: advance(s, action), log: [...run.log, action] };
+    setBefore(null);
+    setPractice(false);
+    setRun(next);
+    persist(next);
     sound.cue('page');
   }
   function act(a: Action) {
@@ -554,14 +564,17 @@ export default function Game() {
         <section className="pf-proof-scene">
           <Paper s={s} lang={lang} />
           <div className="pf-proof-actions">
-            <button className="pf-primary" onClick={() => (practice ? menu() : act({ type: 'next' }))}>
+            <button className="pf-primary" onClick={() => (practice ? keepProof() : act({ type: 'next' }))}>
               {practice
-                ? t('Завершить обучение', 'Finish tutorial')
+                ? saved
+                  ? saved.state.phase === 'ending' ? t('Открыть последний выпуск', 'Open last edition') : t('Вернуться к своей истории', 'Resume your story')
+                  : t('Взять оттиск во вторую форму', 'Carry this print into the second form')
                 : s.chapter === 2
                   ? t('Передать лист на катер', 'Send the sheet aboard')
                   : t('Следующая форма', 'Next form')}
               <Icon id="next" />
             </button>
+            {practice && <button onClick={menu}>{t('В меню', 'Menu')}</button>}
           </div>
         </section>
       )}

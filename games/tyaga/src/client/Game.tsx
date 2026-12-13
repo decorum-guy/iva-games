@@ -4,6 +4,7 @@ import type { Room } from './api';
 import type { Language } from './copy';
 import { errorCopy, MAP_COPY, translated } from './copy';
 import { GameConnection } from './connection';
+import { carryLesson } from './lesson-action';
 import { TyagaScene } from './scene';
 import { TyagaAudio } from './audio';
 import { TouchControls, useGameInput } from './controls';
@@ -61,7 +62,8 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
       if (command.type === 'appearance' && playerId) rememberAppearance(room.roomId, playerId, command);
       const response = await connection.action(command) as { ok?: boolean; code?: string; message?: { ru: string; en: string } };
       if (response?.ok === false) { showNotice(response.message?.[lang] ?? errorCopy(response.code ?? 'INVALID_ACTION', lang), true, command.type); return false; }
-      const visibleChange = ['appearance', 'jump', 'brake', 'release', 'operate'].includes(command.type);
+      const visibleChange = ['appearance', 'jump', 'brake', 'release', 'operate', 'grab'].includes(command.type)
+        || (command.type === 'bot-order' && command.task === 'carry' && latestView.current?.tutorial?.step === 2);
       if (response?.message && !(response.code === 'OK' && visibleChange)) showNotice(response.message[lang]);
       else if (visibleChange) setNotice(current => current?.error && current.actionType === command.type ? null : current);
       if (command.type === 'appearance' && playerId) clearPendingAppearance(room.roomId, playerId);
@@ -74,6 +76,12 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
   }
   function interact() {
     const current = latestView.current; if (!current) return;
+    const guided = carryLesson(current);
+    if (guided) {
+      if (guided.command?.enabled) void action(guided.command.action);
+      else showNotice(guided.text[lang]);
+      return;
+    }
     const options = current.interactions.filter(i => !selectedId || actionApplies(current, i, selectedId));
     const chosen = options.find(i => i.enabled);
     if (chosen) void action(chosen.action); else void action({ type: 'interact', ...(selectedId ? { targetId: selectedId } : {}) });
@@ -142,8 +150,12 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
   }, [connection, playerId, room.roomId, state.status, state.snapshot?.hasControl, state.snapshot?.controllerGeneration, state.snapshot?.phase, view?.phase]);
   const cargo = view?.entities.filter(e => e.required && e.kind !== 'truck') ?? [];
   const interactions = view?.interactions.filter(i => !selectedId || actionApplies(view, i, selectedId)) ?? [];
-  const currentInteraction = interactions.find(i => i.enabled) ?? interactions[0];
-  const showActionCard = !compact || !!selected || !!self?.holding || !!currentInteraction?.enabled;
+  const guided = view && carryLesson(view);
+  const currentInteraction = guided ? guided.command : interactions.find(i => i.enabled) ?? interactions[0];
+  const approach = guided?.approach;
+  const guidedItem = guided && view?.entities.find(e => e.id === guided.targetId)?.name[lang];
+  const helperId = guided?.helperId;
+  const showActionCard = !compact || !!guided || !!selected || !!self?.holding || !!currentInteraction?.enabled;
   const controllingName = rearBrake ? t('Аварийный тормоз', 'Emergency brake') : controlledLink && controlled?.kind === 'truck' ? t('Передняя лебёдка', 'Front winch') : controlled?.name[lang];
   const blockedReason = busy ? t('Ждём подтверждения…', 'Waiting for confirmation…') : !state.snapshot?.hasControl ? t('Сначала верните управление', 'Take back control first') : state.status !== 'connected' ? t('Восстанавливаем связь', 'Reconnecting') : state.snapshot.phase !== 'running' ? t('Сервер готовит мир к продолжению', 'The server is preparing the world to resume') : view?.phase === 'voting' ? t('Сначала закончите голосование', 'Finish the vote first') : view?.phase !== 'running' ? t('Экспедиция остановлена', 'The expedition has stopped') : undefined;
   const lifting = !controlledLink && (controlled?.kind === 'jack' || controlled?.kind === 'lift' || controlled?.id.startsWith('lift-'));
@@ -157,7 +169,12 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
     {view && miniMap && !compact && <button className="ty-minimap" aria-label={t('Открыть большую карту', 'Open large map')} onClick={() => openPanel('map')}><WorldMap lang={lang} view={view} mark={mark}/><span>{t('Карта', 'Map')} <kbd>M</kbd></span></button>}
     {view?.weather.warning && <div className="ty-wind-warning" role="status"><Icon name="wind"/>{t('Приближается порыв', 'Gust approaching')} →</div>}
     {view?.weather.gust && <div className="ty-wind-warning active" role="status"><Icon name="wind"/>{t('Порыв ветра', 'Wind gust')} →</div>}
-    {view?.tutorial && !view.tutorial.completed && state.status === 'connected' && state.snapshot?.phase === 'running' && state.snapshot.hasControl && <section className={'ty-tutorial ' + (!lessonExpanded ? 'compact' : '')}><button className="ty-lesson-toggle" aria-label={lessonExpanded ? t('Свернуть обучение', 'Collapse training') : t('Развернуть обучение', 'Expand training')} aria-expanded={lessonExpanded} aria-controls="ty-lesson-detail" onClick={() => setLessonExpanded(!lessonExpanded)}><Icon name={lessonExpanded ? 'minus' : 'plus'} size={18}/></button><div><span className="ty-eyebrow">{t('Пробуем вместе', 'Let’s try it')} · {view.tutorial.step + 1}/{view.tutorial.total}</span><h2>{view.tutorial.title[lang]}</h2><p id="ty-lesson-detail">{view.tutorial.instruction[lang]}</p></div><div className="ty-tutorial-actions"><button className="ty-text-button" onClick={() => void action({ type: 'tutorial-retry' })}>{t('Повторить шаг', 'Retry step')}</button><button className="ty-text-button" onClick={() => void action({ type: 'tutorial-skip' })}>{t('Пропустить', 'Skip')}</button></div></section>}
+    {view?.tutorial && !view.tutorial.completed && state.status === 'connected' && state.snapshot?.phase === 'running' && state.snapshot.hasControl && <section className={'ty-tutorial ' + (!lessonExpanded ? 'compact' : '')}><button className="ty-lesson-toggle" aria-label={lessonExpanded ? t('Свернуть обучение', 'Collapse training') : t('Развернуть обучение', 'Expand training')} aria-expanded={lessonExpanded} aria-controls="ty-lesson-detail" onClick={() => setLessonExpanded(!lessonExpanded)}><Icon name={lessonExpanded ? 'minus' : 'plus'} size={18}/></button><div><span className="ty-eyebrow">{t('Шаг', 'Step')} {view.tutorial.step + 1}/{view.tutorial.total}</span><h2>{view.tutorial.title[lang]}</h2><p id="ty-lesson-detail">{guided?.text[lang] ?? view.tutorial.instruction[lang]}</p></div>
+      {helperId && guided && <button className="ty-button small primary ty-call-helper" disabled={busy || !!locked}
+        onClick={() => void action({ type: 'bot-order', participantId: helperId, task: 'carry', targetId: guided.targetId })}>
+        <Icon name="crew"/>{t('Помоги нести', 'Help me carry')}
+      </button>}
+      <div className="ty-tutorial-actions"><button className="ty-text-button" onClick={() => void action({ type: 'tutorial-retry' })}>{t('Повторить шаг', 'Retry step')}</button><button className="ty-text-button" onClick={() => void action({ type: 'tutorial-skip' })}>{t('Пропустить', 'Skip')}</button></div></section>}
     {prefs.hints && showHelp && !view?.tutorial && mode === 'walk' && !self?.holding && !placement && <div className="ty-first-hint"><span>{t('Подойдите к кабине и нажмите E. У машины можно выбрать любой инструмент.', 'Walk up to the cab and press E. Choose tools beside the truck.')}</span><button aria-label={t('Скрыть подсказку', 'Dismiss hint')} onClick={() => setShowHelp(false)}><Icon name="close" size={16}/></button></div>}
     {view && !placement && <div className="ty-context-stack">{compact && view.finishReady && <button className="ty-button primary" disabled={busy} onClick={() => void action({ type: 'finish' })}>{t('Завершить доставку', 'Complete delivery')}<Icon name="check"/></button>}
       {mode === 'walk' && self?.holding && !compact && <div className="ty-carry-hint">{t('Z / X — опустить / поднять · R / Shift+R — повернуть · Q — отпустить', 'Z / X — lower / raise · R / Shift+R — rotate · Q — release')}</div>}
@@ -165,7 +182,19 @@ export function Game({ room, lang, prefs, onPrefs, onLanguage, onExit, onRepeat,
       {mode === 'tool' && <section className="ty-driving"><Icon name={lifting ? 'tool' : 'rope'}/><div><strong>{controllingName}</strong><span>{lifting ? t('W — поднять · S — опустить · Space — удержать', 'W — raise · S — lower · Space — hold') : t('W — тянуть · S — выпустить · Space — удержать', 'W — pull · S — pay out · Space — hold')}</span></div><button disabled={!!blockedReason} onClick={() => void action({ type: 'release' })}>{t('Отпустить', 'Release')}<Icon name="exit"/></button>{lifting && controlled?.kind !== 'jack' && view.machinery?.lift && <div className="ty-load-meter"><span>{t('Высота', 'Height')} {view.machinery.lift.height.toFixed(1)} / 6 {t('м', 'm')} · {Math.round(view.machinery.lift.payload)} / {view.machinery.lift.capacity} {t('кг', 'kg')}</span><meter min="0" max={view.machinery.lift.capacity} value={view.machinery.lift.payload}/></div>}{view.connections.filter(c => !c.broken && (c.id === self?.controlling || c.fromId === self?.controlling)).map(c => <div className="ty-load-meter" key={c.id}><span>{c.length.toFixed(1)} {t('м', 'm')} · {Math.round(c.tension)} / {c.limit} {t('Н', 'N')}</span><meter min="0" max={c.limit} value={c.tension}/></div>)}</section>}
       {mode === 'hold' && <section className="ty-driving"><Icon name="brake"/><div><strong>{controllingName}</strong><span>{t('Вы удерживаете тормоз машины. Q — отпустить.', 'You are holding the truck brake. Q — release.')}</span></div><button disabled={!!blockedReason} onClick={() => void action({ type: 'release' })}>{t('Отпустить', 'Release')}<Icon name="exit"/></button></section>}
       {expandedObject && selected && <section className="ty-object-card"><div className="ty-object-heading"><Icon name={itemIcons[selected.kind] ?? 'box'}/><div><strong>{selected.name[lang]}</strong><span>{Math.round(selected.mass)} {t('кг', 'kg')}{selected.integrity !== undefined && ` · ${Math.round(selected.integrity)}%`}</span></div><button className="ty-icon-button" aria-label={t('Закрыть выбор', 'Close selection')} onClick={() => { setExpandedObject(false); setSelectedId(null); }}><Icon name="close" size={17}/></button></div><div className="ty-object-actions"><ObjectActions view={view} selected={selected} lang={lang} blocked={blockedReason} onAction={command => void action(command)}/>{selected.sockets.length > 0 && <button className="ty-button subtle" onClick={() => openPanel('attachments')}>{t('Ручки и крепления', 'Handles and attachments')}<Icon name="link" size={18}/></button>}</div></section>}
-      {!expandedObject && mode === 'walk' && showActionCard && <section className="ty-action-card"><span className="ty-action-key">E</span><div><strong>{currentInteraction?.label[lang] ?? t('Подойдите к предмету', 'Walk up to an object')}</strong><small>{currentInteraction && !currentInteraction.enabled ? currentInteraction.reason?.[lang] : currentInteraction?.targetId ? view.entities.find(e => e.id === currentInteraction.targetId)?.name[lang] : t('Нажмите на предмет, чтобы выбрать его', 'Select an object to inspect it')}</small>{self?.holding && <small>{t('R — повернуть · Q — отпустить', 'R — rotate · Q — release')}</small>}</div><button className="ty-button primary" disabled={busy || locked || !currentInteraction?.enabled} onClick={interact}><Icon name="hand"/>{t('Действовать', 'Interact')}</button>{selected && <button className="ty-icon-button" aria-label={t('Все действия с предметом', 'All object actions')} onClick={() => setExpandedObject(true)}><Icon name="plus"/></button>}</section>}
+      {!expandedObject && mode === 'walk' && showActionCard && <section className="ty-action-card">
+        <span className={'ty-action-key' + (approach ? ' ty-direction' : '')}>{guided && !currentInteraction?.enabled ? approach?.arrow ?? '·' : 'E'}</span>
+        <div>
+          <strong>{guided ? guidedItem : currentInteraction?.label[lang] ?? t('Подойдите к предмету', 'Walk up to an object')}</strong>
+          {approach && <small>{t('До ручки ', 'Handle ')}{approach.metres}{t(' м', ' m')}</small>}
+          {guided && !lessonExpanded && <small>{guided.text[lang]}</small>}
+          {!guided && <small>{currentInteraction && !currentInteraction.enabled ? currentInteraction.reason?.[lang] : currentInteraction?.targetId ? view.entities.find(e => e.id === currentInteraction.targetId)?.name[lang] : t('Нажмите на предмет, чтобы выбрать его', 'Select an object to inspect it')}</small>}
+          {self?.holding && !guided && <small>{t('R — повернуть · Q — отпустить', 'R — rotate · Q — release')}</small>}
+        </div>
+        <button className="ty-button primary" disabled={busy || locked || !currentInteraction?.enabled} onClick={interact}>
+          <Icon name="hand"/>{guided ? currentInteraction?.action.type === 'release' ? t('Отпустить', 'Release') : t('Взять', 'Grab') : t('Действовать', 'Interact')}
+        </button>
+        {selected && <button className="ty-icon-button" aria-label={t('Все действия с предметом', 'All object actions')} onClick={() => setExpandedObject(true)}><Icon name="plus"/></button>}</section>}
       {view.operations.filter(o => o.participantId === view.participantId).map(o => <div className="ty-operation" key={o.type}><span>{t('Выполняется…', 'Working…')}</span><progress max="1" value={o.progress}/><button onClick={() => void action({ type: 'cancel' })}>{t('Отмена', 'Cancel')}</button></div>)}
     </div>}
     {view && !placement && <div className="ty-checkpoint-actions"><button className="ty-round-action" aria-label={t('Сохранить стоянку', 'Save checkpoint')} disabled={!view.checkpoint.ready || busy || !state.snapshot?.hasControl} title={view.checkpoint.reason[lang]} onClick={() => void action({ type: 'checkpoint' })}><Icon name="flag"/><span>{t('Стоянка', 'Checkpoint')}</span></button><button className="ty-round-action" onClick={() => void action({ type: 'rewind' })} disabled={busy || !state.snapshot?.hasControl}><Icon name="retry"/><span>{t('Вернуться', 'Rewind')}</span></button>{view.finishReady && <button className="ty-button primary" disabled={busy} onClick={() => void action({ type: 'finish' })}>{t('Завершить доставку', 'Complete delivery')}<Icon name="check"/></button>}</div>}

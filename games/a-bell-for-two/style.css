@@ -1137,3 +1137,15 @@ input[type="range"] {
     display: none;
   }
 }
+
+.credit-replay {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e6c48266;
+  display: grid;
+  gap: 6px;
+}
+.credit-replay strong { font-family: inherit; color: var(--cream); }
+.credit-replay small { line-height: 1.45; color: #dbcda9; }
+.credit-replay > div { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 5px; }
+.credit-replay button { min-height: 44px; }

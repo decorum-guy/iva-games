@@ -23,7 +23,7 @@ function ChessHome() {
   }, [lang]);
 
   return <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-    <CatalogueFrame page="chess" user={null} portalOrigin="https://iva-games.pro">
+    <CatalogueFrame page="chess" user={null} portalOrigin={import.meta.env.VITE_IVA_LOCAL_PAIR === "yes" ? "http://127.0.0.1:46521" : "https://iva-games.pro"}>
       <div className="library-page">
         <div className="library-heading"><h1>{t('Шахматы', 'Chess')}</h1></div>
         <ChessCollection standalone />

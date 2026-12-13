@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../src/catalog';
 import { createPhysicsLane, NEUTRAL_INPUT } from '../src/physics';
 import type { LanePhysics } from '../src/physics';
-import { createTutorialTrack } from '../src/tutorial';
+import { createTutorialTrack, deliveryHint } from '../src/tutorial';
 import type { DriveInput } from '../src/types';
 import { LEGACY_PHYSICS_VERSION } from '../src/types';
 
@@ -96,4 +96,24 @@ describe('the actual tutorial lane', () => {
       expect(result.cargo[0].health).toBeGreaterThan(fastIntegrity!);
     } finally { slow.dispose(); }
   });
+});
+
+it('guides the driver back to the pad after clearing the gate, including a restart', async () => {
+  const run = await loadedTutorial();
+  try {
+    const track = createTutorialTrack();
+    const lane = run.snapshot();
+    expect(deliveryHint(lane, track, 'ru')).toContain('между стойками');
+    lane.gatesPassed = 1;
+    lane.car.position.z = 27.9;
+    expect(deliveryHint(lane, track, 'ru')).toContain('Вернись');
+    expect(deliveryHint(lane, track, 'en')).toContain('overshot');
+    lane.car.position.z = track.unload.maxZ;
+    lane.car.speed = 0.61;
+    expect(deliveryHint(lane, track, 'ru')).toContain('Тормози');
+    lane.car.speed = 0.6;
+    expect(deliveryHint(lane, track, 'ru')).toContain('выгрузка');
+    lane.cargo[0].status = 'at-dock';
+    expect(deliveryHint(lane, track, 'ru')).toContain('загрузи');
+  } finally { run.dispose(); }
 });

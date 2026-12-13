@@ -86,7 +86,20 @@ it('closes a stalled download after its handler returned without waiting for the
   let reply: ServerResponse | undefined;
   const server = createServer((_request, response) => { void lifecycle.run(async () => {
     reply = response;
-    response.end(Buffer.alloc(32 * 1024 * 1024));
+    if (process.platform !== 'win32') {
+      response.end(Buffer.alloc(32 * 1024 * 1024));
+      return;
+    }
+    // A Windows loopback socket may accept a whole 32 MiB response even
+    // when the peer has paused. Stream until backpressure and keep the
+    // handler independent of the client's willingness to drain the body.
+    const chunk = Buffer.alloc(64 * 1024);
+    const send = () => {
+      if (response.destroyed) return;
+      if (response.write(chunk)) setImmediate(send);
+      else response.once('drain', send);
+    };
+    send();
   }); });
   const lifecycle = createHttpLifecycle(server, 25);
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));

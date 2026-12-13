@@ -22,6 +22,18 @@ describe('server diagnostics', () => {
     expect(lines[0]).not.toMatch(/secret|credentialFunction|private-user|password|authorization|token/);
   });
 
+  it('strips Windows profile directories and URL escapes before emitting project locations', () => {
+    const lines: string[] = [];
+    const diagnostics = createServerDiagnostics('platform', { write: line => lines.push(line) });
+    const error = new Error('test');
+    error.stack = 'Error: test\n    at save (X:\\Тест папка\\games\\test-bench\\src\\store.ts:50:7)\n' +
+      '    at file:///X:/%D0%93%20folder/packages/session-kit/src/http.ts:9:4\n' +
+      '    at X:\\Тест папка\\private.ts:1:2';
+    diagnostics.report('SERVER_ERROR', error);
+    expect(JSON.parse(lines[0]).error.frames).toEqual(['games/test-bench/src/store.ts:50:7', 'packages/session-kit/src/http.ts:9:4']);
+    expect(lines[0]).not.toMatch(/Тест|folder|private|%D0/);
+  });
+
   it('rejects unsafe fields, never serializes thrown objects or strings, and counts every report', () => {
     const lines: string[] = [];
     const diagnostics = createServerDiagnostics('platform', { now: () => 2000, write: line => lines.push(line) });

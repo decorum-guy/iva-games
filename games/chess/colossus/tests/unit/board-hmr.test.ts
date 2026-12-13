@@ -26,7 +26,7 @@ it.each([
     // configuration are never touched by the regression.
     await cp(join(gameRoot, 'src'), join(root, 'src'), { recursive: true });
     await cp(join(gameRoot, 'index.html'), join(root, 'index.html'));
-    await symlink(join(repoRoot, 'node_modules'), join(root, 'node_modules'), 'dir');
+    await symlink(join(repoRoot, 'node_modules'), join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     server = await createServer({
       configFile: join(gameRoot, 'vite.config.ts'), root, cacheDir: join(root, '.vite-cache'),
       server: { host: '127.0.0.1', port: 0, strictPort: false, fs: { allow: [root, repoRoot] } },
@@ -43,7 +43,7 @@ it.each([
     const filename = join(root, moduleUrl.slice(1));
     const original = await readFile(filename, 'utf8');
     await server.transformRequest(moduleUrl);
-    await expect.poll(() => server!.watcher.getWatched()[dirname(filename)]?.includes(file), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => Object.entries(server!.watcher.getWatched()).some(([dir, names]) => resolve(dir) === dirname(filename) && names.includes(file)), { timeout: 5000 }).toBe(true);
     const environment = server.environments.ssr;
     if (!isRunnableDevEnvironment(environment)) throw new Error('Vite SSR module runner is unavailable');
     const before = await environment.runner.import<Record<string, unknown>>(`${moduleUrl}?fixture=before`);

@@ -11,7 +11,7 @@ import type { KnockControlInput, SceneAction, SceneContextStatus, SceneHandle, S
 import { CARRY_FEEDBACK, copy, crewName, formatMissionTime, KNOCK_ACTION_COPY, label, lessonCopy, noticeText, PROMPTS } from './copy';
 import { KnockLobby, RoutePlan } from './Lobby';
 import { HudIcon } from './HudIcon';
-import { lessonGuidance } from './lessonGuidance';
+import { lessonGuidance, recentSnag, type Snag } from './lessonGuidance';
 import { helpSignals } from './helpSignals';
 import { createMenuKeyboard } from './menuKeyboard';
 import type { KnockFriend, KnockRoom, PortalRequest } from './Lobby';
@@ -103,14 +103,16 @@ const TouchControls = forwardRef<HTMLDivElement, { scene: RefObject<SceneHandle 
   </div>;
 });
 
-export function KnockFirst({ room, userId, friends = [], language, request, refresh, onExit, onChooseMission, renderGuestLink }: {
+export function KnockFirst({ room, userId, friends = [], language, request, refresh, onExit, onChooseMission, resultActions, renderGuestLink }: {
   room: KnockRoom; userId: string; friends?: KnockFriend[]; language: Locale; request: PortalRequest; refresh: () => Promise<void>; onExit: () => void; onChooseMission: () => void;
+  resultActions?: (language: Locale) => ReactNode;
   renderGuestLink?: (language: Locale) => ReactNode;
 }) {
   const [settings, setSettings] = useState(() => readPreferences(language)), settingsRef = useRef(settings); settingsRef.current = settings;
   const uiRoot = useRef<HTMLDivElement>(null);
   const keyboardContext = useRef<Parameters<typeof createMenuKeyboard>[0]>(() => null);
   const lang = settings.language, t = (ru: string, en: string) => copy(lang, ru, en);
+  const [snag, setSnag] = useState<Snag | null>(null);
   const [view, setView] = useState<PlayerView | null>(null), viewRef = useRef<PlayerView | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const [menu, setMenu] = useState<'none' | 'settings' | 'hearing' | 'map' | 'marks'>('none');
@@ -145,9 +147,13 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
   }, []);
   useEffect(() => { audio.current?.updateSettings(); }, [settings]);
   useEffect(() => {
-    setNotice(''); setCaptions([]); viewRef.current = null; setView(null); setControlled(false);
+    setNotice(''); setCaptions([]); viewRef.current = null; setView(null); setSnag(null); setControlled(false);
     if (!activeMatch || !room.matchId) return;
-    const channel = new KnockConnection(room.roomId, room.matchId, next => { viewRef.current = next; setView(next); }, setConnection, code => {
+    const channel = new KnockConnection(room.roomId, room.matchId, next => {
+      viewRef.current = next;
+      setView(next);
+      setSnag(previous => recentSnag(next, previous));
+    }, setConnection, code => {
       // A successful rematch replaces the finished room while its old socket
       // is still unwinding. That old scope cannot report a new-game failure.
       if (code === 'MATCH_NOT_STARTED' && (rematchPending.current || viewRef.current?.phase === 'finished')) return;
@@ -234,8 +240,8 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
     ['Постучите по стене и посмотрите на эхо.', 'Knock on a wall and watch the echo.'],
     ['Подойдите к трубе и ударьте ещё раз.', 'Approach the pipe and strike again.'],
   ];
-  const guide = view ? lessonGuidance(view, lang) : null;
-  const lesson = view ? lessonCopy(view) : null;
+  const guide = view && !snag ? lessonGuidance(view, lang) : null;
+  const lesson = view ? lessonCopy(view, !!snag) : null;
   const guidedTutorial = view?.tutorial?.soloDistance !== undefined;
   const objectiveSockets = guidedTutorial ? [view?.sockets.find(Boolean) ?? null] : view?.sockets ?? [];
   const activeMarks = view?.marks.filter(mark => mark.expiresAt > view.time).slice(-3) ?? [];
@@ -297,7 +303,10 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
           </div>
         </section>}
         <div className="kf-crosshair" aria-hidden="true">+</div>
-        {(view.prompt.type !== 'none' || carryFeedback || view.self.hold) && <div className={`kf-action-prompt${view.self.carrying ? ' carrying' : ''}`}>{!settings.touch && view.prompt.type !== 'none' && <span className="kf-key">E</span>}<div>{view.prompt.type !== 'none' && <strong>{label(PROMPTS[view.prompt.type], lang)}</strong>}{view.prompt.duration && <small>{t('Удерживайте', 'Hold')} {view.prompt.duration} {t('с', 's')}</small>}{carryFeedback && <small className={`kf-carry-feedback ${heldBattery?.obstruction ? 'obstructed' : ''}`} role="status">{carryFeedback}</small>}</div>{view.self.hold && <div className="kf-hold-progress"><i style={{ width: `${view.self.hold.progress / view.self.hold.duration * 100}%` }} /></div>}</div>}
+        {(view.prompt.type !== 'none' || carryFeedback || view.self.hold) && <div className={`kf-action-prompt${view.self.carrying ? ' carrying' : ''}`}>{!settings.touch && view.prompt.type !== 'none' && view.prompt.label !== 'doorMoving' && <span className="kf-key">E</span>}<div>{view.prompt.type !== 'none' && <strong>{view.prompt.type === 'door'
+          ? view.prompt.label === 'doorMoving' ? t('Дверь движется', 'Door moving')
+            : view.prompt.label === 'openDoor' ? t('Открыть дверь', 'Open door') : t('Закрыть дверь', 'Close door')
+          : label(PROMPTS[view.prompt.type], lang)}</strong>}{view.prompt.duration && <small>{t('Удерживайте', 'Hold')} {view.prompt.duration} {t('с', 's')}</small>}{carryFeedback && <small className={`kf-carry-feedback ${heldBattery?.obstruction ? 'obstructed' : ''}`} role="status">{carryFeedback}</small>}</div>{view.self.hold && <div className="kf-hold-progress"><i style={{ width: `${view.self.hold.progress / view.self.hold.duration * 100}%` }} /></div>}</div>}
         {view.self.notice && noticeText(view.self.notice, lang) !== notice && <div className="kf-world-notice" role="status">{noticeText(view.self.notice, lang)}</div>}
         <div className="kf-hud-bottom"><div className="kf-body-status"><span>{view.self.carrying ? t('Рукоять занята', 'Holding a handle') : t('Руки свободны', 'Hands free')}</span><div className="kf-stamina"><i style={{ width: `${view.self.stamina / 5.5 * 100}%` }} /></div><small>{t('Бег', 'Sprint')} · {t('Возвраты в лифт: ', 'Lift returns: ')}{view.charges}</small></div>
           {!settings.touch && <div className="kf-keyboard-hints"><span><kbd>Q</kbd>{label(KNOCK_ACTION_COPY[view.knockKind], lang)}{view.self.knockReadyIn > 0 && ` · ${view.self.knockReadyIn.toFixed(1)}`}</span><span><kbd>F</kbd>{t('Таймер', 'Timer')} {view.self.timer ? '1' : '0'}</span><button onClick={() => openMenu('marks')}><kbd>G</kbd>{t('Метка', 'Mark')}</button><button onClick={() => { setControlled(false); scene.current?.releaseControl(); }}><kbd>Esc</kbd>{t('Меню', 'Menu')}</button></div>}
@@ -328,7 +337,7 @@ export function KnockFirst({ room, userId, friends = [], language, request, refr
             <ul className="kf-evacuated">{view.team.map(m => <li key={m.id}><span>{result.evacuated.includes(m.id) ? '✓' : '—'}</span>{crewName(m, lang)}{(m.kind === 'bot' || m.assistant) && <small>{t('бот', 'bot')}</small>}<b>{result.evacuated.includes(m.id) ? t('Вернулся', 'Returned') : t('Остался внизу', 'Left below')}</b></li>)}</ul>
             <div className="kf-key-echoes"><h3>{t('Эхо этой смены', 'Echoes of this shift')}</h3>{result.echoes.map(e => <p key={e.id}><time>{timeLabel(e.at)}</time><span>{e.type.toLowerCase().includes('reson') ? t('Сильный удар', 'Resonant strike') : e.type.toLowerCase().includes('reviv') ? t('Напарник поднят', 'Partner rescued') : e.type.toLowerCase().includes('install') ? t('Батарея установлена', 'Battery installed') : t('Сигнал команды', 'Crew signal')}</span>{e.zoneId && <b>{e.zoneId}</b>}</p>)}</div>
           </>}
-          <div className="kf-result-actions"><button className={`kf-button ${lessonResult ? 'primary' : ''}`} disabled={rematchBusy} onClick={onChooseMission}>{t('Выбрать вылазку', 'Choose a mission')}</button>{room.hostPlayerId === userId && <button className={`kf-button ${lessonResult ? '' : 'primary'}`} disabled={rematchBusy} onClick={() => void onRematch()}>{rematchBusy ? t('Готовим комнату…', 'Preparing room…') : lessonResult ? t('Повторить урок', 'Repeat lesson') : t('Ещё одна смена', 'Another shift')} ↻</button>}</div>
+          <div className="kf-result-actions"><button className={`kf-button ${lessonResult ? 'primary' : ''}`} disabled={rematchBusy} onClick={onChooseMission}>{t('Выбрать вылазку', 'Choose a mission')}</button>{!lessonResult && resultActions ? resultActions(lang) : room.hostPlayerId === userId && <button className={`kf-button ${lessonResult ? '' : 'primary'}`} disabled={rematchBusy} onClick={() => void onRematch()}>{rematchBusy ? t('Готовим комнату…', 'Preparing room…') : lessonResult ? t('Повторить урок', 'Repeat lesson') : t('Ещё одна смена', 'Another shift')} ↻</button>}</div>
         </div></div>}
       </>}
     </>}
