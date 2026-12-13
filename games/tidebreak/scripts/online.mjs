@@ -1,3 +1,4 @@
+import { decode } from '../src/wire.ts';
 import { chromium } from 'playwright';
 import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -140,8 +141,8 @@ async function run(id) {
     await a.locator('.tb-roster > div').nth(1).waitFor();
     await b.locator('.tb-boats').waitFor();
     assert.equal(await a.locator('.tb-boats button').nth(1).getAttribute('aria-pressed'), 'true');
-    assert.equal(await a.locator('.tb-garage details').getAttribute('open'), null);
-    await a.locator('.tb-garage summary').click();
+    assert.equal(await a.locator('.tb-garage > details').getAttribute('open'), null);
+    await a.locator('.tb-garage > details > summary').click();
     await a.getByLabel('Название комнаты').fill('Суббота');
     await a.getByRole('combobox', { name: 'Мест', exact: true }).selectOption('2');
     await button(a, 'Сохранить').click();
@@ -154,7 +155,7 @@ async function run(id) {
       page.on('websocket', (ws) =>
         ws.on('framereceived', ({ payload }) => {
           const f = JSON.parse(payload.toString());
-          if (f.type === 'snapshot') latest[i] = f.view;
+          if (f.type === 'snapshot') latest[i] = decode(f.view);
           else console.log('socket', f.type, f.code);
         }),
       );
@@ -333,7 +334,10 @@ try {
     }
     await closed;
   } else if (probe) await probe.measure({ browser, host, visit, button, baseURL }, process.argv[3]);
-  else await run('tidebreak');
+  else if(process.argv.includes('--reliability')){
+    const {reliability}=await import('./reliability.mjs');
+    await reliability({browser,host,baseURL,button,visit})
+  }else await run('tidebreak');
   assert.deepEqual(failures, []);
 } finally {
   try {
