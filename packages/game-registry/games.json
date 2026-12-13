@@ -3,6 +3,31 @@
   "chessOrigin": "https://chess.iva-games.pro",
   "games": [
     {
+      "gameId": "valet",
+      "collectionId": "other",
+      "title": { "ru": "Я на минуточку!", "en": "Just a Minute!" },
+      "description": {
+        "ru": "Бесплатная парковка. За деньги. Вышиби друга и припаркуйся. Получи очки сразу за обе свои машины в кругах.",
+        "en": "Free parking. For a fee. Bump your friends off the best spots. Each of your parked cars scores at the end of your turn."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": { "rulesVersion": "valet@2", "contentVersion": "valet@2", "supportsBots": true }
+    },
+    {
+      "gameId": "hands-off",
+      "collectionId": "other",
+      "title": { "ru": "Руки прочь!", "en": "Hands Off!" },
+      "description": {
+        "ru": "Отбери вишню и удержи её до вспышки. Три удачных фото — победа. Вдвоём на одном экране или против бота.",
+        "en": "Steal the cherry and keep it until the flash. Three photos win. Share one screen or play against a bot."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "nightline",
       "collectionId": "other",
       "title": {

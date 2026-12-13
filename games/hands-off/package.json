@@ -1,0 +1,13 @@
+{
+  "name": "@iva-games/hands-off",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./client": "./src/HandsOff.tsx",
+    "./cover.webp": "./cover.webp"
+  },
+  "dependencies": {
+    "react": "^19.3.1"
+  }
+}

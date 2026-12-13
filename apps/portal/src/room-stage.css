@@ -61,3 +61,15 @@ div.room-replay > button:focus-visible { outline:3px solid currentColor; outline
   .room-detail[data-stage] .ready-status { font-size:10px }
   .room-detail[data-stage] .seat-row .player-name strong { font-size:13px }
 }
+
+/* Leave the bottom practice control clear on compact portrait screens. */
+@media(max-width: 820px) and (orientation:portrait) {
+  body:has([data-valet][data-page="menu"]) .room-tools-toggle {
+    top: max(47px, calc(env(safe-area-inset-top) + 43px));
+    bottom: auto;
+    font-size: 12px;
+    padding: 7px 10px;
+    background: #19304aee;
+  }
+}
+[data-stage="valet"] { --ink:#492339; --paper:#fff1cf; --accent:#d63930 }

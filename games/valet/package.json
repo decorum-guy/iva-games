@@ -1,0 +1,14 @@
+{
+  "name": "@iva-games/valet",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./client": "./src/ValetRoom.tsx",
+    "./cover.webp": "./cover.webp",
+    "./runtime": "./portal.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1"
+  }
+}

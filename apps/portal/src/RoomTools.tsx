@@ -8,7 +8,7 @@ import type { Language, Room } from "./types";
 
 
 export function gameHome(game: string) {
-  if (isParty(game)) return "/games/" + game;
+  if (isParty(game) || game === "valet") return "/games/" + game;
   if (game === "knock-first") return "/games/knock-first";
   if (["shift","test-bench","tidebreak","grand-hotel"].includes(game)) return "/" + game;
   return registration(game)?.realtime?.route ?? "/games";
