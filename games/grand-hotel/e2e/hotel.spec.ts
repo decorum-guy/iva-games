@@ -199,8 +199,8 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await a.getByRole('button',{name:'Я готов',exact:true}).click();
     await expect(a.getByRole('button',{name:'Пока не готов',exact:true})).toBeVisible();
     await b.getByRole('button',{name:'Я готов',exact:true}).click();
-    await expect(a.getByRole('button',{name:'Начать игру',exact:true})).toBeEnabled();
-    await a.getByRole('button',{name:'Начать игру',exact:true}).click();
+    await expect(a.getByRole('button',{name:'Открыть отель',exact:true})).toBeEnabled();
+    await a.getByRole('button',{name:'Открыть отель',exact:true}).click();
     await Promise.all([a,b].map(async page=>{
       await expect(page.locator('.hotel-room-status')).toHaveText('Вместе в отеле');
       await expect(page.locator('.hotel-match-heading h1')).toHaveText('Лифт без страховки');

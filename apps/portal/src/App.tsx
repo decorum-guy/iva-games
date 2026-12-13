@@ -977,6 +977,7 @@ export default function App() {
                   selectedRoom ? (
                     <RoomDetail
                       room={selectedRoom}
+                      createNext={() => setCreateGame(selectedRoom.gameId)}
                       user={user}
                       games={games}
                       friends={social.friends}
@@ -1419,6 +1420,7 @@ type Mutation = (
 ) => Promise<boolean>;
 
 function RoomDetail({
+  createNext,
   room,
   user,
   games,
@@ -1429,6 +1431,7 @@ function RoomDetail({
   perform,
   refresh,
 }: {
+  createNext?: () => void;
   room: Room;
   user: User;
   games: Game[];
@@ -1451,6 +1454,7 @@ function RoomDetail({
   const retiredLobby = lobby && room.gameId === "platform-lab" && !game;
   const openLobby = lobby && !retiredLobby;
   const theme = roomTheme(room.gameId);
+  const defaultTitle = theme && game && Object.values(registration(room.gameId)?.title ?? {}).includes(room.title);
   const quickHost = host && isParty(room.gameId);
   const canStart =
     openLobby &&
@@ -1528,9 +1532,9 @@ function RoomDetail({
       </button>
       <div className="room-heading">
         <div>
-          <h2>{theme && game ? gameTitle(game, lang) : room.title}</h2>
+          <h2>{defaultTitle && game ? gameTitle(game, lang) : room.title}</h2>
           <p>
-            {theme && game ? (Object.values(registration(room.gameId)?.title ?? {}).includes(room.title) ? t("Закрытая комната", "Private room") : room.title) : game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
+            {defaultTitle ? t("Закрытая комната", "Private room") : game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
             <span className="separator">/</span> {room.members.length}/
             {room.capacity} {t("участников", "players")}
           </p>
@@ -1820,6 +1824,9 @@ function RoomDetail({
                 ? t("Закрыть комнату", "Close room")
                 : t("Покинуть комнату", "Leave room")}
             </button>
+          )}
+          {room.gameId === 'forpost' && room.state === 'finished' && createNext && (
+            <button className="button primary wide" disabled={busy} onClick={createNext}>{t("Создать комнату", "Create room")}</button>
           )}
           {room.gameId === 'forpost' && room.matchId && ['playing', 'finished'].includes(room.state) && <a className="button primary wide" href={`${forpostLaunchUrl}?room=${encodeURIComponent(room.roomId)}`}>{t('Открыть Форпост', 'Open Forpost')}</a>}
         </aside>
