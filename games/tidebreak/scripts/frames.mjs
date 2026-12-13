@@ -99,9 +99,7 @@ export async function measure({ browser, host, visit, button, baseURL }, mode) {
     const b = await visit(guest);
     await b.addInitScript(observe, { index: 1, stall: false });
     await button(a, 'С другом').click();
-    await button(a, 'Скопировать ссылку').click();
-    await button(a, 'Ссылка скопирована').waitFor();
-    const link = await a.evaluate(() => navigator.clipboard.readText());
+    const link = await a.getByRole('textbox', { name: 'Ссылка для гостей' }).inputValue();
     assert(link.startsWith(baseURL + '/join#'));
     await b.goto(link);
     await b.getByLabel('Ваше имя').fill('Пилот');

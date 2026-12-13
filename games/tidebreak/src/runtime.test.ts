@@ -39,7 +39,7 @@ describe('TIDEBREAK online', () => {
       const ids = start.participants.map((p) => p.playerId!);
       for (const [i, p] of ids.entries()) {
         await game.liveConnect(id, p, 'original');
-        game.liveInput(id, p, input(0, i % 3));
+        game.liveInput(id, p, input(0, i));
       }
       game.advanceTicks(271);
       const first = await game.viewForPlayer(id, ids[2]);
@@ -49,12 +49,12 @@ describe('TIDEBREAK online', () => {
       expect(first.race.hull).toBe(2);
       expect(new Set(first.race.racers.map((p) => p.paint)).size).toBe(6);
       expect(JSON.stringify(first)).not.toContain('player0');
-      for (let seq = 1; seq <= 750; seq++) {
+      for (let seq = 1; seq <= 1900; seq++) {
         for (const p of ids) game.liveInput(id, p, input(seq));
         game.advanceTicks(12);
         if (seq === 72) {
           const snapshot = await game.viewForPlayer(id, ids[4]);
-          expect(snapshot.race.hull).toBe(1);
+          expect(snapshot.race.hull).toBe(4);
           game.close();
           game = new TidebreakRuntime(path, false);
           expect((await game.viewForPlayer(id, ids[4])).race).toEqual(snapshot.race);
@@ -64,7 +64,7 @@ describe('TIDEBREAK online', () => {
       }
       const result = await game.viewForPlayer(id, ids[4]);
       expect(result.phase).toBe('result');
-      expect(result.pilots.every((p) => p.finish > 30 && p.finish < 90)).toBe(true);
+      expect(result.pilots.every((p) => p.finish > 95 && p.finish < 245)).toBe(true);
       game.close();
       game = new TidebreakRuntime(path, false);
       expect((await game.viewForPlayer(id, ids[0])).pilots.map((p) => p.finish)).toEqual(
@@ -85,7 +85,17 @@ describe('TIDEBREAK online', () => {
       await expect(game.liveConnect(id, 'outsider', 'original')).rejects.toThrow();
       const p = 'player1';
       await game.liveConnect(id, p, 'original');
-      for (const extra of [{ axis: Infinity }, { s: 3270 }, { target: 99 }, { hull: -1 }, { boost: 'yes' }]) {
+      for (const extra of [
+        { axis: Infinity },
+        { s: 3270 },
+        { target: 99 },
+        { hull: -1 },
+        { hull: 6 },
+        { use: 19 },
+        { use: 1.9 },
+        { item: 'mega' },
+        { boost: 'yes' },
+      ]) {
         expect(() =>
           game.liveInput(id, p, { ...input(1), payload: { ...input(1).payload, ...extra } }),
         ).toThrow();
@@ -102,7 +112,7 @@ describe('TIDEBREAK online', () => {
       game.advanceTicks(35);
       expect((await game.viewForPlayer(id, p)).race.boosting).toBe(false);
       game.liveDisconnect(id, p, 'successor');
-      game.advanceTicks(120 * 90);
+      game.advanceTicks(360 * 90);
       expect(await game.status(id)).toEqual({ finished: true, outcome: { times: [null, null] } });
     } finally {
       game.close();

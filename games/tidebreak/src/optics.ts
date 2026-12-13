@@ -38,6 +38,9 @@ export const shared = /*glsl*/ `
     return fract((a.x+a.y)*a.z);
   }
   vec3 mistColor(vec3 ray){
+    if(course>4.5)return vec3(.105,.058,.29)+vec3(.29,.061,.398)*pow(max(0.,dot(ray,sun)),3.);
+    if(course>3.5)return vec3(1.,.51,.59)+vec3(.45,.32,.22)*pow(max(0.,dot(ray,sun)),4.);
+    if(course>2.5)return vec3(.54,.107,.079)+vec3(.99,.33,.079)*pow(max(0.,dot(ray,sun)),3.);
     if(course>1.5)return mix(vec3(.096,.183,.354),vec3(.445,.18,.412),pow(max(0.,dot(ray,sun)),3.4)) +vec3(.019,.183,.137)*max(0.,ray.y);
     if(course>.5)return vec3(.38,.724,.894)+vec3(.75,.55,.31)*pow(max(0.,dot(ray,sun)),6.);
     return mix(mix(vec3(.341,.443,.59)+vec3(.79,.367,.129)*pow(max(0.,dot(ray,sun)),5.),vec3(.331,.159,.441)+vec3(1.,.254,.13)*pow(max(0.,dot(ray,sun)),5.),after),
@@ -180,7 +183,12 @@ export function atmosphere(renderer: T.WebGLRenderer, uniforms: Record<string, T
       sky+=gold*.53*smoothstep(.56,.78,field.w);
       sky+=gold*(20.*pow(mu,2954.)+71.*smoothstep(.99985,.99991,mu))*(1.-opacity*.88);
       sky=mix(sky,vec3(.046,.089,.164)*(1.36-y)*(1.48-opacity)*(.7+field.w),storm);
-      if(course>1.5)sky=polar(d,field,mu);
+      if(course>4.5)sky=polar(d,field,mu)*vec3(1.42,.65,1.58)+vec3(.084,.012,.193)*field.w;
+      else if(course>3.5)sky=mix(vec3(1.59,.66,.54),vec3(.14,.28,.66),1.-exp(-y*3.6))
+        +vec3(1.26,.74,.7)*opacity*light+vec3(3.,1.62,.65)*smoothstep(.995,.996,mu);
+      else if(course>2.5)sky=mix(vec3(1.35,.24,.062),vec3(.062,.025,.113),1.-exp(-y*4.6))
+        *(.46+field.w+light*.4)+vec3(4.,.88,.16)*pow(mu,240.);
+      else if(course>1.5)sky=polar(d,field,mu);
       else if(course>.5){
         vec3 azure=mix(vec3(.652,.878,1.15),vec3(.018,.193,.571),1.-exp(-y*4.2));
         azure+=vec3(1.,.844,.621)*(.35*pow(mu,14.)+pow(mu,78.)+27.*pow(mu,3012.));

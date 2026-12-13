@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
-import { courses, hulls, LENGTH } from '../src/race.ts';
+import { runnerImport } from 'vite';
+import { fileURLToPath } from 'node:url';
+const {module:{courses,hulls,LENGTH}}=await runnerImport(fileURLToPath(new URL('../src/race.ts',import.meta.url)));
 const [base, dir = '.qa/tidebreak/victory', track = '0', hull = '0'] = process.argv.slice(2);
 const { charges, jumps } = courses[Number(track)];
 const browser = await chromium.launch({
@@ -45,7 +47,7 @@ try {
   const line = [...charges, ...jumps].sort((a, b) => a.s - b.s);
   const shots = [
     67, 124, 187, 312, 434, 502, 686, 835, 1118, 1168, 1319, 1462, 1512, 1610, 1718, 1739, 1760, 1794, 1850, 1883,
-    1905, 1928, 1945, 2186, 2457, 2730, 2781, 2858, 3040, 3083, 3155, 3232,
+    1905, 1928, 1945, 2186, 2457, 2730, 2781, 2858, 3040, 3083, 3155, 3232, 4100, 4420, 4560, 7200, 8750, 8910,
   ];
   await p.evaluate(() => {
     let n = 0,
@@ -73,7 +75,7 @@ try {
   await p.locator('.tb-reminder').waitFor();
   assert.match(await p.locator('.tb-reminder').innerText(), /Shift/i);
   const begin = performance.now();
-  while (performance.now() - begin < 115000) {
+  while (performance.now() - begin < 225000) {
     const [percent, readout, supercharging, boost, final] = await p.evaluate(() => [
       parseFloat(document.querySelector('.tb-track span')?.style.width),
       Number(document.querySelector('.tb-speed strong')?.innerText),
@@ -111,7 +113,7 @@ try {
   console.log('timing', await p.evaluate(() => window.timing));
   assert.deepEqual(errors, []);
   assert.match(await p.locator('.tb-results').innerText(), /ПОБЕДА|VICTORY/iu);
-  assert.deepEqual(await p.locator('.tb-stats b').allTextContents(), ['10 / 10', '5 / 5', '×15']);
+  assert.deepEqual(await p.locator('.tb-stats b').allTextContents(), ['28 / 28', '14 / 14', '×42']);
 } finally {
   await browser.close();
 }

@@ -96,6 +96,21 @@ try {
     await p.mouse.up();
   }
   await see('paint');
+  await activate('.tb-collection-open');
+  assert.equal(await find('.tb-samples button').count(), 6);
+  for (let i = 0; i < 6; i++) {
+    const selector = '.tb-samples button:nth-child(' + (i + 1) + ')';
+    await activate(selector);
+    assert.equal(await find(selector).getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      (await find('.tb-exhibit h2').textContent()).trim(),
+      await find(selector).getAttribute('aria-label'),
+    );
+  }
+  await wait(400);
+  await see('collection');
+  await activate('.tb-return');
+  assert.ok((await find('.tb-model').innerText()).includes(['HYDRA', 'MANTA', 'TITAN'][hull]));
   await activate('.tb-poster button.tb-minor:not(.tb-friends)');
   await see('help');
   await activate('.tb-sheet .tb-main');
@@ -178,11 +193,11 @@ try {
   if (profile === 'desktop' || profile === 'phone' || offline) {
     if (profile === 'phone') await p.setViewportSize({ width, height });
     if (!touch) await p.keyboard.down('Space');
-    const beats = [400, 502, 809, 988, 1160, 1460, 1580, 1940, 2290, 2643, 2915, 3090, 3210];
+    const beats = [400, 502, 809, 988, 1160, 1460, 1580, 1940, 2290, 2643, 2915, 3090, 3210, 4090, 4475, 4600, 5300, 6030, 6880, 7560, 8240, 8850];
     for (const at of beats) {
       await p.waitForFunction(
         (d) =>
-          parseFloat(document.querySelector('.tb-track span')?.style.width) * 32.7 >= d ||
+          parseFloat(document.querySelector('.tb-track span')?.style.width) * 89.6 >= d ||
           document.querySelector('.tb-results'),
         at,
         { timeout: 35000 },

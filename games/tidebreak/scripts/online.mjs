@@ -111,9 +111,9 @@ async function run(id) {
   try {
     await a.goto('/tidebreak', { waitUntil: 'domcontentloaded' });
     await a.locator('.tb-poster').waitFor();
-    await a.keyboard.press('ArrowDown');
+    await a.keyboard.press('ArrowUp');
     await a.keyboard.press('ArrowRight');
-    await a.locator('.tb-poster').getByText('Солара', { exact: true }).waitFor();
+    await a.locator('.tb-poster').getByText('Орбита', { exact: true }).waitFor();
     const begin = Date.now();
     const clicked = a.waitForRequest(r => r.url().endsWith('/session')).then(() => Date.now());
     await button(a, 'С другом').click();
@@ -125,9 +125,12 @@ async function run(id) {
       'requests (ms)', network);
     const path = new URL(a.url()).pathname;
     assert(path.startsWith('/rooms/'));
-    await button(a, 'Скопировать ссылку').click();
-    await button(a, 'Ссылка скопирована').waitFor();
-    const copied = await a.evaluate(() => navigator.clipboard.readText());
+    let copied=link;
+    if(!process.argv.includes('--grand-prix')){
+      await button(a, 'Скопировать ссылку').click();
+      await button(a, 'Ссылка скопирована').waitFor();
+      copied=await a.evaluate(() => navigator.clipboard.readText());
+    }
     if (copied !== link || !link.startsWith(baseURL + '/join#')) throw Error('Incorrect invitation');
     assert.equal((await mobile.cookies()).length, 0);
     await b.goto(copied, { waitUntil: 'domcontentloaded' });
@@ -156,9 +159,9 @@ async function run(id) {
         }),
       );
     }
-    await a.locator('.tb-boats button').nth(2).click();
-    await b.locator('.tb-boats button').nth(1).tap();
-    await a.locator('.tb-roster > div').nth(1).getByText('MANTA').waitFor();
+    await a.locator('.tb-boats button').nth(5).click();
+    await b.locator('.tb-boats button').nth(4).tap();
+    await a.locator('.tb-roster > div').nth(1).getByText('KITE').waitFor();
     await img(a, 'grid');
     await img(b, 'mobile-grid');
     await b.setViewportSize({ width: 812, height: 375 });
@@ -188,19 +191,29 @@ async function run(id) {
         v.race.racers.map((p) => [p.x, p.s, p.turbo]),
       ]),
     );
-    assert.equal(latest[0].race.track, 1);
-    assert.equal(latest[0].race.hull, 2);
-    assert.equal(latest[1].race.hull, 1);
-    assert.equal(latest[1].race.racers[1].model, 2);
+    assert.equal(latest[0].race.track, 5);
+    assert.equal(latest[0].race.hull, 5);
+    assert.equal(latest[1].race.hull, 4);
+    assert.equal(latest[1].race.racers[1].model, 5);
     assert(latest[1].race.racers[1].turbo > 0.35);
     const t = latest[1].race.time;
     await b.reload({ waitUntil: 'domcontentloaded' });
     await b.waitForSelector('.tb-standing');
     assert(latest[1].race.time > t);
-    assert.equal(latest[1].race.hull, 1);
+    assert.equal(latest[1].race.hull, 4);
     await img(b, 'reconnected');
+    const pickup=b.locator('.tb-charged:enabled:not(.tb-rolling)');
+    await pickup.waitFor({timeout:40000});
+    const item=latest[1].race.racers[0].item;
+    assert(item);
+    await pickup.tap();
+    await delay(350);
+    assert.equal(latest[1].race.racers[0].item, '');
+    assert.equal(latest[1].race.racers[0].active,item);
+    assert.equal(latest[0].race.racers[1].active,item);
+    console.log('bonus synchronized',item);
     console.log('resumed', latest[1].race.time);
-    await button(a, 'Реванш').waitFor({ timeout: 125000 });
+    await button(a, 'Реванш').waitFor({ timeout: 395000 });
     await delay(2000);
     await img(a, 'result');
     await img(b, 'mobile-result');
@@ -214,10 +227,15 @@ async function run(id) {
     await b.reload();
     await button(b, 'Подтвердить реванш').tap();
     await Promise.all(pages.map((p) => p.waitForSelector('.tb-count')));
-    assert.deepEqual(latest.map(v => v.race.hull), [2,1]);
-    assert(latest.every(v => v.pilots.length === 2 && v.race.track === 1));
+    assert.deepEqual(latest.map(v => v.race.hull), [5,4]);
+    assert(latest.every(v => v.pilots.length === 2 && v.race.track === 5));
     console.log('rematch countdown');
-    await button(a, 'Реванш').waitFor({ timeout: 125000 });
+    if(process.argv.includes('--grand-prix')){
+      await a.waitForSelector('.tb-standing .tb-watch');
+      assert(latest.every(v=>v.race.splits.length===0));
+      return;
+    }
+    await button(a, 'Реванш').waitFor({ timeout: 395000 });
     await button(b, 'Реванш').waitFor();
     assert(latest[0].pilots.every(p => p.finish > 0));
     assert.equal(await a.locator('.tb-roster').innerText(), await b.locator('.tb-roster').innerText());
@@ -245,7 +263,7 @@ async function run(id) {
         await button(c, 'Я готов').click();
         for (const p of all) await p.waitForSelector('.tb-count');
         console.log('three pilots started');
-        for (const p of all) await button(p, 'Реванш').waitFor({ timeout: 125000 });
+        for (const p of all) await button(p, 'Реванш').waitFor({ timeout: 395000 });
         const boards = await Promise.all(all.map(p => p.locator('.tb-roster').innerText()));
         assert.equal(new Set(boards).size, 1);
         await button(c, 'Реванш').click();

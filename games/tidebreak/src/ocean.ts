@@ -86,6 +86,9 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
             gold=vec3(.224,.81,1.09);
           }
         }
+        if(course>4.5){base=vec3(.043,.012,.186)*(.53+wave);gold=vec3(.33,.86,1.42);}
+        else if(course>3.5){base=vec3(.027,.255,.261)*(.53+wave);gold=vec3(1.,.72,.51);}
+        else if(course>2.5){base=vec3(.077,.021,.036)*(.51+wave);gold=vec3(1.3,.24,.04);}
         vec3 col=mix(base,mirrorColor*vec3(.82,.925,.985),.265+.709*f);
         col+=gold*(pow(shininess,114.)*.39+pow(shininess,924.)*7.);
         col*=1.-min(.96,shadow);

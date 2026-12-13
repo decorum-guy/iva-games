@@ -1,4 +1,9 @@
-export const LENGTH = 3270;
+import { pack, stations, tickPower, protectedBy, barge, cross, size, type Power, type Peel } from './powers';
+export const LAP = 4480,
+  LAPS = 2,
+  LENGTH = LAP * LAPS;
+export const lapAt = (s: number) => Math.min(LAPS, 1 + Math.floor(s / LAP));
+export const numbers = ['07', '12', '99', '36', '58', '04'];
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 export const mix = (a: number, b: number, q: number) => a + (b - a) * q;
 export const ease = (v: number) => {
@@ -9,34 +14,40 @@ export const hulls = [
   { name: 'HYDRA', base: 58.8, rudder: 21, response: 8, thrust: 1.27 },
   { name: 'MANTA', base: 56.2, rudder: 26.8, response: 11.5, thrust: 1.64 },
   { name: 'TITAN', base: 62.6, rudder: 16.5, response: 6, thrust: 1.02 },
+  { name: 'VIPER', base: 60.7, rudder: 23, response: 7.3, thrust: 1.14 },
+  { name: 'KITE', base: 56.9, rudder: 29, response: 13, thrust: 2.12 },
+  { name: 'ORCA', base: 63.4, rudder: 17.6, response: 5.3, thrust: 0.94 },
 ];
 export const NITRO = 22,
   SURGE = 7.2;
 export const stormAt = (s: number, track = 0) =>
-  track === 0 ? ease((s - 840) / 540) * (1 - ease((s - 2010) / 540)) : 0;
+  track === 0 ? ease(((s % LAP) - 840) / 540) * (1 - ease(((s % LAP) - 2010) / 540)) : 0;
 function path(s: number, track: number) {
+  if (track === 3) return 77 * Math.sin(s * 0.0068) + 18 * Math.cos(s * 0.0142);
+  if (track === 4) return 55 * Math.cos(s * 0.0071) + 48 * Math.sin(s * 0.0042) + 11 * Math.cos(s * 0.015);
+  if (track === 5) return 104 * Math.sin(s * 0.0055) - 16 * Math.sin(s * 0.0134) + 19 * Math.sin(s * 0.008);
   if (track === 1)
     return 65 * Math.sin(s * 0.0064 + 0.52) - 19 * Math.sin(s * 0.0129 + 0.4) + 35 * Math.sin(s * 0.0031);
   if (track === 2)
     return 93 * Math.sin(s * 0.0053 - 0.81) - 27 * Math.cos(s * 0.0101 + 0.117) + 17 * Math.cos(s * 0.004);
   return 74 * Math.sin((s - 140) * 0.0042) + 27 * Math.sin(s * 0.0094) + 27 * Math.cos((s + 70) * 0.0032);
 }
-// Ease off the last bend before the line. The final jump, gate and finish
-// camera all use the same straight tangent, including the run-out.
+// Ease the last bend into a straight finish. Match the tangent on the next lap.
 export function river(s: number, track = 0) {
-  const start = 2640,
-    end = 2800;
-  if (s <= start) return path(s, track);
-  return path(start + (end - start) * (1 - (1 - clamp((s - start) / (2 * (end - start)), 0, 1)) ** 2), track);
+  const d = ((s % LAP) + LAP) % LAP;
+  if (d < 200) return path((d * d) / 400, track);
+  if (d < 3680) return path(d - 100, track);
+  const x = Math.min(1, (d - 3680) / 620);
+  return mix(path(3580 + 620 * x * (1 - x / 2), track), path(0, track), ease(x));
 }
 export const yaw = (s: number, track = 0) => -Math.atan((river(s + 1, track) - river(s - 1, track)) * 0.5);
 export const grid = [
   { id: 0, name: 'HYDRA', x: 0, pace: 1 },
   { id: 1, name: 'KAI', x: 9, pace: 0.944 },
   { id: 2, name: 'MORI', x: -10, pace: 0.927 },
-  { id: 3, name: 'LEON', x: 2, pace: 0.977 },
+  { id: 3, name: 'LEON', x: 2, pace: 0.957 },
   { id: 4, name: 'NOVA', x: -5, pace: 1.0 },
-  { id: 5, name: 'AXEL', x: 7, pace: 0.98 },
+  { id: 5, name: 'AXEL', x: 7, pace: 0.918 },
 ];
 export const jumps = [
   { s: 465, x: -3 },
@@ -75,7 +86,7 @@ export const obstacles = [
   { s: 3000, x: 12 },
 ];
 const markers = (values: number[][]) => values.map(([s, x]) => ({ s, x }));
-export const courses = [
+const routes = [
   { name: 'NEO TOKYO', charges, jumps, obstacles },
   {
     name: 'SOLARA',
@@ -156,7 +167,52 @@ export const courses = [
     ]),
   },
 ];
-export type Pilot = {
+// A single lap is drawn once. Simulation and scoring always use absolute metres.
+const mirrored = routes.map((route, i) => ({
+  name: ['CALDERA', 'SAKURA', 'ORBIT'][i],
+  charges: route.charges.map(({ s, x }) => ({
+    s: s + 36 + Math.round(54 * Math.sin(s * 0.003 + i)),
+    x: s < 250 ? 6 : s === 390 ? -7 : -x,
+  })),
+  jumps: route.jumps.map(({ s, x }) => ({ s: s + 36 + Math.round(54 * Math.sin(s * 0.003 + i)), x: -x })),
+  obstacles: route.obstacles.map(({ s, x }) => ({
+    s: s + 36 + Math.round(54 * Math.sin(s * 0.003 + i)),
+    x: -x,
+  })),
+}));
+export const courses = [...routes, ...mirrored].map((route, i) => {
+  const side = i % 2 ? 1 : -1;
+  function repeat(points: typeof jumps, tail: number[][]) {
+    const lap = points.concat(markers(tail).map(({ s, x }) => ({ s: s + (i % 3) * 13, x: x * side })));
+    return Array.from({ length: LAPS }, (_, k) => lap.map(({ s, x }) => ({ s: s + k * LAP, x }))).flat();
+  }
+  return {
+    name: route.name,
+    boxes: repeat(
+      stations.map((s) => ({ s, x: 0 })),
+      [],
+    ).map((b) => b.s),
+    charges: repeat(route.charges, [
+      [3270, -6],
+      [3640, 6],
+      [3890, -7],
+      [4250, 7],
+    ]),
+    jumps: repeat(route.jumps, [
+      [3460, 4],
+      [4070, -2],
+    ]),
+    obstacles: repeat(route.obstacles, [
+      [3250, 8],
+      [3430, -9],
+      [3610, -7],
+      [3840, 7],
+      [4050, 11],
+      [4220, -8],
+    ]),
+  };
+});
+export type Pilot = ReturnType<typeof pack> & {
   model?: number;
   paint?: string;
   id: number;
@@ -172,15 +228,19 @@ export type Pilot = {
   pitch: number;
   roll: number;
 };
-export type Effect = 'boost' | 'debris' | 'buoy' | 'lift' | 'splash' | 'wall' | 'rival' | 'finish';
-export type Drive = { axis: number; target: number | null; boost: boolean; throttle?: number };
+export type Effect =
+  Power | 'pickup' | 'lap' | 'boost' | 'debris' | 'buoy' | 'lift' | 'splash' | 'wall' | 'rival' | 'finish';
+export type Drive = { use?: number; axis: number; target: number | null; boost: boolean; throttle?: number };
 export const initialDrive = (): Drive => ({ axis: 0, target: null, boost: false });
-export function createRace(track = 0, hull = 0) {
+export function createRace(track = 0, hull = 0, seed = 0) {
   return {
     track,
     hull,
+    seed,
+    peels: [] as Peel[],
     racers: grid.map(({ id, x }): Pilot => ({
       id,
+      ...pack(),
       s: id * 10,
       x,
       vx: 0,
@@ -227,7 +287,7 @@ export const rampHeight = (distanceFromLip: number) =>
 type Driver = { state: Race; input: Drive; emit: (kind: Effect) => void; parked?: boolean };
 function damage(driver: Driver, boat: Pilot, kind: Effect, penalty: number) {
   const r = driver.state;
-  if (r.lock > 0) return;
+  if (r.lock > 0 || protectedBy(boat)) return;
   r.hit = 1;
   r.lock = 0.56;
   boat.speed *= penalty;
@@ -240,11 +300,13 @@ export function advance(r: Race, dt: number, input: Drive, emit: (s: Effect) => 
 // Only the solo grid has unoccupied seats. Online drivers share one physical
 // field (including debris), each with an independent fuel gauge and timers.
 export function simulate(world: Race, dt: number, drivers: Driver[]) {
-  const { jumps, charges, obstacles } = courses[world.track];
+  const { jumps, charges, obstacles, boxes } = courses[world.track];
   while (dt > 0 && (drivers.length > 1 || !world.racers[0].finished)) {
     const step = Math.min(1 / 90, dt);
     dt -= step;
     for (const { state } of drivers) state.time += step;
+    for (let i = world.peels.length - 1; i >= 0; i--)
+      if ((world.peels[i].life -= step) <= 0) world.peels.splice(i, 1);
     for (const boat of world.racers) {
       boat.surge = Math.max(0, boat.surge - step);
       const { id, s } = boat,
@@ -252,7 +314,7 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
         player = !!driver,
         profile = grid[id];
       if (boat.finished) {
-        boat.s += boat.speed * step;
+        if (boat.s < LENGTH + 150) boat.s += boat.speed * step;
         continue;
       }
       if (driver?.parked) {
@@ -260,16 +322,22 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
         continue;
       }
       const { state: r, input, emit } = driver ?? drivers[0];
+      tickPower(world, boat, step, input.use, !player, emit);
       if (player) {
         r.hit = Math.max(0, r.hit - step * 2.7);
         r.lock -= step;
         r.bonus = Math.max(0, r.bonus - step);
         const boost =
           (input.boost && (input.throttle ?? 0) >= 0 && r.fuel > 0 && (r.boosting || r.fuel > 0.087)) ||
-          r.bonus > 0;
+          r.bonus > 0 ||
+          boat.active === 'pulse';
         if (boost && !r.boosting) emit('boost');
         r.boosting = boost;
-        r.fuel = clamp(r.fuel + step * (boost ? (r.bonus > 0 ? 0 : -0.244) : 0.032), 0, 1);
+        r.fuel = clamp(
+          r.fuel + step * (boost ? (r.bonus > 0 || boat.active === 'pulse' ? 0 : -0.244) : 0.032),
+          0,
+          1,
+        );
       }
       let target = input.target;
       let boosted = r.boosting;
@@ -284,7 +352,7 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
           if (j.s > s && j.s - s < 98 && Math.abs(j.x - target) < 7)
             target = mix(target, j.x, ease((98 - j.s + s) / 58));
         for (const m of charges)
-          if (m.s > s && m.s - s < 105 && Math.abs(boat.x - m.x) < 2.95 * id) {
+          if (m.s > 250 && m.s > s && m.s - s < 105 && Math.abs(boat.x - m.x) < 2.95 * id) {
             target = mix(target, m.x, ease((105 - m.s + s) / 48));
           }
         for (const other of r.racers) {
@@ -297,19 +365,25 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
         }
         boosted = boat.surge > 0 || Math.sin(r.time * 1.35 + id * 17) > 0.76;
       }
-      const steering = target === null ? input.axis : clamp((target - boat.x) / 2.54, -1, 1);
+      if (boat.active === 'pulse') boosted = true;
+      const steering =
+        boat.stun > 0 ? 0 : target === null ? input.axis : clamp((target - boat.x) / 2.54, -1, 1);
       const bend = (yaw(s + 4, r.track) - yaw(s - 4, r.track)) / 8;
       boat.turbo = mix(boat.turbo, boosted ? 1 : 0, 1 - Math.exp(-7 * step));
-      const hull = player ? hulls[r.hull] : hulls[id % 3];
+      const hull = player ? hulls[r.hull] : hulls[id % hulls.length];
       const extra = boat.surge > 0;
       const gas = player && !boosted ? (input.throttle ?? 0) : 0;
       const wanted =
-        (hull.base + NITRO * boat.turbo + (extra ? SURGE : 0)) * (player ? 1 : profile.pace) -
+        (hull.base +
+          (boat.active === 'pulse' ? 17 : boat.active === 'mega' ? 9 : 0) +
+          NITRO * boat.turbo +
+          (extra ? SURGE : 0)) *
+          (player ? 1 : profile.pace) -
         Math.abs(steering) * 2.8 +
         (gas > 0 ? 2.5 : gas * 29);
       boat.speed = mix(
         boat.speed,
-        wanted,
+        boat.stun > 0 ? wanted * 0.54 : wanted,
         1 - Math.exp(-step * (extra ? 3.75 : boosted ? 1.99 : gas < 0 ? 3.3 : hull.thrust)),
       );
       const drift = clamp(bend * boat.speed * boat.speed * 0.145, -3.6, 3.6);
@@ -326,6 +400,7 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
       }
       boat.roll = mix(boat.roll, -boat.vx * 0.012 + bend * 14, 1 - Math.exp(-step * 5));
       boat.s += step * boat.speed * Math.cos(yaw(s, r.track));
+      cross(world, boat, s, boxes, !player, emit);
       const before = boat.height;
       let climbing = false;
       boat.vy -= 25.8 * step;
@@ -358,7 +433,7 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
       for (const marker of charges)
         if (s < marker.s && boat.s >= marker.s && Math.abs(boat.x - marker.x) < 4.87) {
           boat.surge = 1.52;
-          boat.speed = Math.min(hull.base + NITRO + SURGE, boat.speed + 5.6);
+          boat.speed = Math.min(Math.max(boat.speed, hull.base + NITRO + SURGE), boat.speed + 5.6);
           if (!player) continue;
           r.fuel = clamp(r.fuel + 0.38, 0, 1);
           r.bonus = boat.surge;
@@ -385,10 +460,13 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
             if (!r.boosting) damage(driver, boat, 'debris', 0.62);
             else emit('debris');
           }
-        if (Math.floor(s / 1090) !== Math.floor(boat.s / 1090)) r.splits.push(r.time);
+        if (Math.floor(s / LAP) !== Math.floor(boat.s / LAP)) {
+          r.splits.push(r.time - (step * (boat.s % LAP)) / (boat.s - s));
+          if (boat.s < LENGTH) emit('lap');
+        }
       }
       if (boat.s >= LENGTH) {
-        boat.finished = drivers.length === 1 ? r.time : r.time - (step * (boat.s - LENGTH)) / (boat.s - s);
+        boat.finished = r.time - (step * (boat.s - LENGTH)) / (boat.s - s);
         if (player) emit('finish');
       }
     }
@@ -399,9 +477,10 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
         const a = world.racers[i];
         for (const b of world.racers.slice(i + 1)) {
           const gap = Math.abs(a.s - b.s);
-          const hullA = drivers[a.id]?.state.hull ?? a.id % 3,
-            hullB = drivers[b.id]?.state.hull ?? b.id % 3;
-          const clearance = hullA === 2 || hullB === 2 ? 8.51 : 7.84;
+          const hullA = drivers[a.id]?.state.hull ?? a.id % hulls.length,
+            hullB = drivers[b.id]?.state.hull ?? b.id % hulls.length;
+          const scale = (size(a) + size(b)) * 0.5;
+          const clearance = (hullA % 3 === 2 || hullB % 3 === 2 ? 8.51 : 7.84) * scale;
           if (
             drivers[i]?.parked ||
             drivers[b.id]?.parked ||
@@ -412,7 +491,8 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
           )
             continue;
           const width =
-            (4.58 + 0.18 * Number(hullA === 1) + 0.18 * Number(hullB === 1)) *
+            scale *
+            (4.58 + 0.18 * Number(hullA % 3 === 1) + 0.18 * Number(hullB % 3 === 1)) *
             (1 - ease((gap - 5.24) / (clearance - 5.24)));
           const sep = width - Math.abs(a.x - b.x);
           if (sep <= 0) continue;
@@ -438,13 +518,14 @@ export function simulate(world: Race, dt: number, drivers: Driver[]) {
             a.vx = velocity - 2.67 * sign;
             b.vx = velocity + 2.67 * sign;
           }
-          if (!pass && gap < 6.18) {
+          if (!pass && gap < 6.18 * scale) {
+            barge(a, b);
             for (const [self, other] of [
               [a, b],
               [b, a],
             ]) {
               const seat = drivers[self.id];
-              if (!seat) continue;
+              if (!seat || protectedBy(self)) continue;
               if (!seat.state.boosting) damage(seat, self, 'rival', 0.926);
               else if (seat.state.lock <= 0 && !drivers[other.id]?.state.boosting) {
                 other.speed *= 0.89;

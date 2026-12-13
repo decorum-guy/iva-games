@@ -651,7 +651,7 @@ export class PlatformService {
       // caller's missing choice, never overwrite a frozen or voted selection.
       const hulls = (settings.hulls ?? {}) as Record<string, number>;
       if (hulls[seat] === undefined && input.hull !== undefined) {
-        hulls[seat] = intField(input.hull, 'hull', 0, 2);
+        hulls[seat] = intField(input.hull, 'hull', 0, 5);
         settings.hulls = hulls;
         this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify(settings), roomId);
       }
@@ -665,7 +665,7 @@ export class PlatformService {
       return this.startRoom(host, roomId, { expectedRevision: lobby.revision });
     }
     this.lobby(row);
-    const hull = intField(input.hull, 'hull', 0, 2);
+    const hull = intField(input.hull, 'hull', 0, 5);
     if (typeof input.ready !== 'boolean') fail('INVALID_INPUT', 'Укажите готовность');
     const hulls = { ...(settings.hulls as Record<string, number>), [seat]: hull };
     this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify({ ...settings, hulls }), roomId);

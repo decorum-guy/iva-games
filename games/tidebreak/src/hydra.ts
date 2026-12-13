@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import url from './hydra.glb?url';
 import manta from './manta.glb?url';
 import titan from './titan.glb?url';
-import { hulls } from './race';
+import { prototypeHull } from './prototypes';
+import { numbers, hulls } from './race';
 
 // The decals are projected in hull space, below the clearcoat. One atlas
 // covers the race numbers, sponsor markings and diagonal trim on all boats.
@@ -18,7 +19,7 @@ function livery(model: number) {
   for (let i = 0; i < 6; i++) {
     c.font = 'italic 1000 178px Arial, sans-serif';
     c.fillStyle = '#fcfcf5';
-    c.fillText([['07', '12', '99'][model], '23', '18', '31', '95', '46'][i], i * 256 + 128, 184, 227);
+    c.fillText([numbers[model], '23', '18', '31', '95', '46'][i], i * 256 + 128, 184, 227);
     c.fillStyle = '#efe548';
     c.fillRect(i * 256 + 32, 207, 192, 11);
   }
@@ -107,8 +108,9 @@ export async function fleet() {
   const originals = await Promise.all(
     [url, manta, titan].map(async (src) => (await loader.loadAsync(src)).scene),
   );
+  originals.push(...[3, 4, 5].map(prototypeHull));
   const mats = new Set<T.Material>();
-  const decals = originals.map((_, i) => livery(i));
+  const decals = hulls.map((_, i) => livery(i));
   for (const original of originals)
     original.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
@@ -174,18 +176,18 @@ export async function fleet() {
     const cone = new T.CylinderGeometry(0.056, 0.319, 1, 18, 1, true);
     cone.translate(0, 0.5, 0);
     cone.rotateX(Math.PI * 0.5);
-    const rigs = [0, 1, 2].map((model) => {
+    const rigs = hulls.map((_, model) => {
       const body = originals[model].clone(true);
       const shell = new T.MeshPhysicalMaterial();
       body.traverse((o) => {
         if (o instanceof T.Mesh && o.material.name === 'rosso') {
           shell.copy(o.material);
           shell.color.set(color);
-          stripes(shell, decals[model], index, model);
+          stripes(shell, decals[model], index, model % 3);
           o.material = shell;
         }
       });
-      const nozzles = drives[model].map(([x, y, z, scale]) => {
+      const nozzles = drives[model % 3].map(([x, y, z, scale]) => {
         const fire = new T.Mesh(cone, flame);
         fire.position.set(x, y, z);
         fire.scale.setScalar(scale);

@@ -3,7 +3,8 @@ import { Paddock, Replay } from './Garage';
 import { paints, type Connection, type Friends } from './online';
 import { useEffect, useRef, useState } from 'react';
 import { driver, swatches } from './driver';
-import { LENGTH, clamp, hulls, NITRO, SURGE } from './race';
+import { Bonus, labels, Thumbnail, Gallery } from './Bonus';
+import { LAP, LAPS, lapAt, numbers, courses, LENGTH, clamp, hulls, NITRO, SURGE } from './race';
 import '@fontsource/roboto-condensed/latin-900-italic.css';
 import '@fontsource/roboto-condensed/cyrillic-900-italic.css';
 import '@fontsource/roboto-condensed/latin-700.css';
@@ -42,8 +43,10 @@ function Icon({ name }: { name: keyof typeof paths }) {
   );
 }
 function stamp(seconds: number) {
-  const ms = Math.floor(seconds * 1000),
-    pad = (n: number) => String(n).padStart(2, '0');
+  return stampMs(Math.floor(seconds * 1000));
+}
+function stampMs(ms: number) {
+  const pad = (n: number) => String(n).padStart(2, '0');
   return (
     pad(Math.floor(ms / 60000)) +
     ':' +
@@ -92,8 +95,27 @@ export default function Game({ connection, friends }: { connection?: Connection;
   const paused = s.panel === 'paused',
     help = s.panel === 'help',
     result = s.panel === 'result',
-    menu = s.panel === 'menu';
-  const trackNames = [l('Нео-Токио', 'Neo Tokyo'), l('Солара', 'Solara'), l('Бореалис', 'Borealis')];
+    menu = s.panel === 'menu',
+    collection = s.panel === 'collection';
+  const descriptions = [
+    l('Оставь три скользкие ловушки за кормой.', 'Leave three slippery traps behind you.'),
+    l('Полный разгон без расхода нитро.', 'Overdrive without draining your tank.'),
+    l('Вырасти и растолкай соперников.', 'Grow and bowl rivals out of your way.'),
+    l(
+      'Ударь молнией катер впереди. Лидер бьёт ближайшего преследователя.',
+      'Zap the boat ahead, or the nearest pursuer when leading.',
+    ),
+    l('Отрази атаку и пробей барьеры.', 'Block a hit and break through barriers.'),
+    l('Закрути всех в радиусе 78 м.', 'Spin out rivals within 78 m.'),
+  ];
+  const trackNames = [
+    l('Нео-Токио', 'Neo Tokyo'),
+    l('Солара', 'Solara'),
+    l('Бореалис', 'Borealis'),
+    l('Кальдера', 'Caldera'),
+    l('Сакура', 'Sakura'),
+    l('Орбита', 'Orbit'),
+  ];
   const model = hulls[s.hull];
   const route = trackNames[s.track];
   const leave = s.panel === 'pass';
@@ -123,6 +145,9 @@ export default function Game({ connection, friends }: { connection?: Connection;
     l('Жемчужный', 'Pearl'),
   ];
   const msg: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(labels).map(([id, n]) => [id, n[+en]])),
+    lap: l('Последний круг', 'Final lap'),
+    pickup: l('Бонус', 'Bonus'),
     go: l('Старт', 'Go'),
     lift: l('Взлёт', 'Airborne'),
     buoy: l('Супернитро', 'Super boost'),
@@ -151,10 +176,13 @@ export default function Game({ connection, friends }: { connection?: Connection;
       ? [
           [l('Ривьера', 'Riviera'), l('Акведук', 'Aqueduct'), l('Маяк', 'Lighthouse')],
           [l('Ледник', 'Glacier'), l('Полярная база', 'Polar base'), l('Сияние', 'Aurora')],
-        ][s.track - 1][Math.min(2, Math.floor(s.distance / (LENGTH / 3)))]
-      : s.distance < LENGTH / 3
+          [l('Базальт', 'Basalt'), l('Разлом', 'Rift'), l('Кратер', 'Crater')],
+          [l('Ворота', 'Gates'), l('Сады', 'Gardens'), l('Храм', 'Temple')],
+          [l('Станция', 'Station'), l('Кольца', 'Rings'), l('Зенит', 'Zenith')],
+        ][s.track - 1][Math.min(2, Math.floor((s.distance % LAP) / (LAP / 3)))]
+      : s.distance % LAP < LAP / 3
         ? l('Порт', 'Harbour')
-        : s.distance < (LENGTH * 2) / 3
+        : s.distance % LAP < (LAP * 2) / 3
           ? l('Подземный канал', 'Underpass')
           : l('Бухта', 'Bay');
   const load = s.panel === 'loading';
@@ -203,7 +231,16 @@ export default function Game({ connection, friends }: { connection?: Connection;
         ref={c}
         aria-label={l('Гонка на катерах по затопленному городу', 'Powerboat race through the flooded city')}
       />
-      <div className="tb-shade" />
+      {!collection && <div className="tb-shade" />}
+      {collection && (
+        <Gallery
+          en={en}
+          index={s.showcase}
+          inspect={d.inspect}
+          close={d.closeCollection}
+          descriptions={descriptions}
+        />
+      )}
       {load && (
         <div className="tb-loading">
           <Chevron />
@@ -225,7 +262,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
           </button>
         </div>
       )}
-      {!load && !active && !leave && location.protocol !== 'file:' && (
+      {!load && !active && !leave && !collection && location.protocol !== 'file:' && (
         <a href={room || connection ? '/rooms' : '/games'} className="tb-home">
           <Icon name="back" /> {room || connection ? l('К комнатам', 'Rooms') : 'Iva Games'}
         </a>
@@ -279,10 +316,21 @@ export default function Game({ connection, friends }: { connection?: Connection;
           <button onClick={() => location.reload()}>{l('Вернуться', 'Reconnect')}</button>
         </div>
       )}
-      {friends?.failed && <div role="alert" className="tb-wire">{l('Не удалось выполнить действие. Повторите попытку.', 'Could not complete the action. Please retry.')}</div>}
-      {preview && room && menu && <Paddock room={room} busy={friends.busy} tracks={trackNames} l={l} unlock={d.unlock} />}
-      {connection && v && menu && v.pilots.every(p => p.ready) && <div className="tb-wire">{l('Выходим на старт…', 'To the grid…')}</div>}
-      {connection && v && menu && !v.pilots.every(p => p.ready) && (
+      {friends?.failed && (
+        <div role="alert" className="tb-wire">
+          {l(
+            'Не удалось выполнить действие. Повторите попытку.',
+            'Could not complete the action. Please retry.',
+          )}
+        </div>
+      )}
+      {preview && room && menu && (
+        <Paddock room={room} busy={friends.busy} tracks={trackNames} l={l} unlock={d.unlock} />
+      )}
+      {connection && v && menu && v.pilots.every((p) => p.ready) && (
+        <div className="tb-wire">{l('Выходим на старт…', 'To the grid…')}</div>
+      )}
+      {connection && v && menu && !v.pilots.every((p) => p.ready) && (
         <section className="tb-online-grid">
           <div className="tb-label">
             <Chevron />
@@ -325,9 +373,12 @@ export default function Game({ connection, friends }: { connection?: Connection;
               TIDE<span>BREAK</span>
             </h1>
             <div className="tb-meta">
-              {l('3,27 км', '3.27 km')}
+              {l('2 круга × 4,48 км', '2 laps × 4.48 km')}
               <i /> {l('6 пилотов', '6 pilots')}
-              <i /> {l('5 трамплинов', '5 jumps')}
+              <i />{' '}
+              <button className="tb-collection-open" disabled={friends?.busy} onClick={() => d.inspect(0)}>
+                {l('6 бонусов', '6 powers')} <Icon name="next" />
+              </button>
             </div>
             <div className="tb-cta">
               {s.hasSave && s.same ? (
@@ -338,7 +389,11 @@ export default function Game({ connection, friends }: { connection?: Connection;
                 begin
               )}
               {friends && (
-                <button className="tb-minor tb-friends" disabled={friends.busy} onClick={() => friends.create(s.track, s.hull)}>
+                <button
+                  className="tb-minor tb-friends"
+                  disabled={friends.busy}
+                  onClick={() => friends.create(s.track, s.hull)}
+                >
                   {friends.busy ? '…' : l('С другом', 'With a friend')}
                 </button>
               )}
@@ -373,13 +428,26 @@ export default function Game({ connection, friends }: { connection?: Connection;
               <kbd>Shift</kbd> {l('Нитро', 'Boost')}
             </span>
             <span>
+              <kbd>E</kbd>
+              {l('бонус', 'power')}
+            </span>
+            <span>
               <kbd>C</kbd> {l('Камера', 'Camera')}
             </span>
           </div>
           <div className="tb-choose">
             <div className="tb-spec">
               <em>
-                {[l('Баланс', 'Balanced'), l('Манёвренность', 'Agility'), l('Скорость', 'Speed')][s.hull]}
+                {
+                  [
+                    l('Баланс', 'Balanced'),
+                    l('Манёвренность', 'Agility'),
+                    l('Скорость', 'Speed'),
+                    l('Дрифт', 'Drift'),
+                    l('Разгон', 'Launch'),
+                    l('Мощь', 'Power'),
+                  ][s.hull]
+                }
               </em>
               <span>
                 {Math.round(3.6 * (model.base + NITRO + SURGE))} {l('км/ч', 'km/h')}
@@ -387,14 +455,14 @@ export default function Game({ connection, friends }: { connection?: Connection;
               <span>
                 {l('Руль', 'Steer')}{' '}
                 <i
-                  style={{ '--turn': (100 * model.rudder) / hulls[1].rudder + '%' } as React.CSSProperties}
+                  style={{ '--turn': (100 * model.rudder) / hulls[4].rudder + '%' } as React.CSSProperties}
                 />
               </span>
             </div>
             <div className="tb-model tb-picker">
               {arrow('hull', -1)}
               <b aria-live="polite">
-                {model.name} <em>{['07', '12', '99'][s.hull]}</em>
+                {model.name} <em>{numbers[s.hull]}</em>
               </b>
               {arrow('hull', 1)}
             </div>
@@ -422,11 +490,14 @@ export default function Game({ connection, friends }: { connection?: Connection;
               <b> / {s.positions.length}</b>
             </div>
             <div className="tb-watch">
-              <small>{stage}</small>
+              <small>
+                {l('Круг', 'Lap')} {lapAt(s.distance)}/{LAPS} <span className="tb-stage">· {stage}</span>
+              </small>
               <time>{stamp(s.time)}</time>
             </div>
           </div>
           {v && <div className="tb-ranking">{board(false)}</div>}
+          {s.panel === 'race' && <Bonus p={s.power} en={en} use={d.useItem} />}
           <div className="tb-track">
             <div>
               <span style={{ width: clamp((s.distance / LENGTH) * 100, 0, 100) + '%' }} />
@@ -457,20 +528,26 @@ export default function Game({ connection, friends }: { connection?: Connection;
             </div>
           ) : null}
           <div className="tb-notices">
-            {s.notice && s.panel === 'race' && s.distance < LENGTH - 240 && (
-              <div
-                className={
-                  'tb-pop ' +
-                  (s.notice === 'wall' || s.notice === 'rival' || (s.notice === 'debris' && !s.boost)
-                    ? 'tb-danger'
-                    : '')
-                }
-                key={s.notice}
-              >
-                {msg[s.notice]}
-                {s.combo > 1 && (s.notice === 'buoy' || s.notice === 'lift') && ' ×' + s.combo}
-              </div>
-            )}
+            {(s.notice || s.power.shock > 0 || s.power.spin > 0) &&
+              s.panel === 'race' &&
+              s.distance < LENGTH - 240 && (
+                <div
+                  className={
+                    'tb-pop ' +
+                    (s.notice === 'wall' || s.notice === 'rival' || (s.notice === 'debris' && !s.boost)
+                      ? 'tb-danger'
+                      : '')
+                  }
+                  key={s.notice}
+                >
+                  {s.power.shock > 0
+                    ? l('Удар молнии', 'Lightning')
+                    : s.power.spin > 0
+                      ? l('Занос', 'Spin')
+                      : msg[s.notice]}
+                  {s.combo > 1 && (s.notice === 'buoy' || s.notice === 'lift') && ' ×' + s.combo}
+                </div>
+              )}
           </div>
           <div className="tb-steer">
             <button
@@ -556,7 +633,9 @@ export default function Game({ connection, friends }: { connection?: Connection;
             <p>
               {l('Ждём финиша', 'Waiting for finish')} · {Math.ceil(v.remaining)} {l('с', 's')}
             </p>
-          ) : room && <Replay hull={v.race.hull} room={room} busy={friends.busy} l={l} unlock={d.unlock} />}
+          ) : (
+            room && <Replay hull={v.race.hull} room={room} busy={friends.busy} l={l} unlock={d.unlock} />
+          )}
         </section>
       )}
       {result && !connection && (
@@ -570,14 +649,26 @@ export default function Game({ connection, friends }: { connection?: Connection;
           <div className="tb-final-record">
             {s.newBest ? l('Новый рекорд', 'Personal best') : l('Рекорд', 'Best') + ' ' + stamp(s.best)}
           </div>
+          <div className="tb-splits">
+            {s.splits.map((v, i) => (
+              <span key={i}>
+                {l('Круг', 'Lap')} {i + 1} ·{' '}
+                {stampMs(Math.floor(v * 1000) - Math.floor((s.splits[i - 1] ?? 0) * 1000))}
+              </span>
+            ))}
+          </div>
           <div className="tb-stats">
             <span>
               {l('Заряды', 'Gates')}
-              <b>{s.gates} / 10</b>
+              <b>
+                {s.gates} / {courses[s.track].charges.length}
+              </b>
             </span>
             <span>
               {l('Прыжки', 'Jumps')}
-              <b>{s.jumps} / 5</b>
+              <b>
+                {s.jumps} / {courses[s.track].jumps.length}
+              </b>
             </span>
             <span>
               {l('Серия', 'Combo')}
@@ -615,6 +706,15 @@ export default function Game({ connection, friends }: { connection?: Connection;
           )}
           <div className="tb-tips">
             <div>
+              <b>E</b>
+              <span>
+                {l(
+                  'Бери «?» на воде. Нажми E или значок бонуса, чтобы его применить.',
+                  'Catch a ? on the water. Use E or tap the power icon to activate.',
+                )}
+              </span>
+            </div>
+            <div>
               <b>← →</b>
               <span>
                 {l('Рули стрелками, A и D или веди пальцем.', 'Steer with arrows, A and D or drag a finger.')}
@@ -651,6 +751,17 @@ export default function Game({ connection, friends }: { connection?: Connection;
               </span>
             </div>
           </div>
+          <details className="tb-guide">
+            <summary>{l('Все бонусы', 'All powers')}</summary>
+            {Object.values(labels).map((text, i) => (
+              <div key={text[1]}>
+                <Thumbnail index={i} />
+                <p>
+                  <strong>{text[+en]}</strong> · {descriptions[i]}
+                </p>
+              </div>
+            ))}
+          </details>
           <div className="tb-cta">
             {paused ? (
               <button className="tb-main" onClick={d.resume}>
