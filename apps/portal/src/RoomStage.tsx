@@ -54,7 +54,7 @@ export function RematchActions({ room, user, lang, busy, vote, edit }: {
       ? t("Ждём подтверждения от другого игрока", "Waiting for the other player")
       : t("Ждём подтверждения от других игроков", "Waiting for the other players") + " · " + remaining.length}</span>
       : <button disabled={pending || busy} data-choice="1" onClick={() => void vote()}>
-        {pending ? t("Сверяем результат…", "Checking result…") : votes.length
+        {pending && room.gameId !== "shift" ? t("Сверяем результат…", "Checking result…") : votes.length
           ? t("Подтвердить реванш", "Accept rematch") : t("Реванш", "Rematch")}
       </button>}
     {room.hostPlayerId === user.playerId && <button className="room-edit" disabled={pending || busy} onClick={edit}>

@@ -199,7 +199,7 @@ function Result({ view, lang, resultActions, rematch, rematchReady, exit }: { vi
       <p>{t('Последние ключевые действия каждого раунда.', 'The latest key actions from each round.')}</p>
       {view.rounds.map(round => <section key={round.round}><h3>{t('Раунд', 'Round')} {round.round}</h3><ol>{recap.filter(e => e.round === round.round).slice(-8).map(e => <li key={e.id}>{eventCopy(lang, e, names, view.self.seatId)}</li>)}{!recap.some(e => e.round === round.round) && <li>{round.reason === 'timeout' ? t('Время вышло без доставки', 'Time expired without a delivery') : t('Доставлено', 'Delivered')}</li>}</ol></section>)}
     </details>
-    {rematch && !rematchReady && <p className="shift-muted" role="status">{t('Подготавливаем комнату к реваншу…', 'Preparing the room for a rematch…')}</p>}
+    {(resultActions || rematch) && !rematchReady && <p className="shift-muted" role="status">{t('Подготавливаем комнату к реваншу…', 'Preparing the room for a rematch…')}</p>}
     <div className="shift-result-actions">{resultActions ? resultActions(lang) : rematch ? <button className="shift-button primary" disabled={!rematchReady} onClick={rematch}>{t('Реванш', 'Rematch')} ↗</button> : <p>{t('Реванш может начать хозяин комнаты', 'The host can start a rematch')}</p>}<button className="shift-button subtle" onClick={exit}>{t('В лобби', 'Back to lobby')}</button></div>
   </section></div>;
 }
