@@ -1,7 +1,35 @@
 import {R,Z,owners,seat,forecast,dist,Hz} from './rules.mjs'
 export const paint=['#fc5147','#47caff','#ffd055','#cc91ff'],sign=['♥','◆','★','♣']
 const ink='#361747',milk='#fff8dc',tau=2*Math.PI
-const slope=.82, top=396-251*slope
+const slope=.655, top=396-251*slope
+const lift=Math.sqrt(1-slope*slope)
+const smooth=t=>(t=Math.max(0,Math.min(1,t)),t*t*(3-2*t))
+// Keep the lens locked while aiming. Frame both cars on the actual tick of
+// impact, then open out before handing back control. No guessed collision.
+export function shotCamera(motion,move,reduce){
+ const impact=motion.hits.find(h=>h.j>=0&&h.impulse>115)
+ const elapsed=Math.max(28,motion.frames.length)
+ if(reduce||move.pass||elapsed<45)return time=>({tick:Math.floor(time),zoom:1})
+ const at=impact?.tick??elapsed*.48
+ const dwell=impact?Math.min(42,impact.impulse*.055):0
+ const approach=Math.max(0,at-13),reach=Math.min(elapsed,at+20)-approach
+ return time=>{
+  const slow=Math.max(0,Math.min(1,(time-approach)/(reach+dwell)))
+  const t=time-slow*dwell
+  const tick=Math.floor(t)
+  const cars=motion.frames[tick]??motion.cars
+  const c=cars[move.id]
+  const rate=smooth(time/Math.min(49,(elapsed+dwell)*.45))*smooth((elapsed+dwell-time)/Math.min(60,(elapsed+dwell)*.48))
+  // Focus the fixed point of impact, letting the rebound leave the frame
+  // only as the camera pulls out. Following the faster car makes pans jerk.
+  const x=impact?(impact.at.x+impact.other.x)/2:c.x
+  const y=impact?(impact.at.y+impact.other.y)/2:c.y
+  const strength=impact?smooth((impact.impulse-115)/650):0
+  const exit=smooth((t-at-8)/Math.max(24,(elapsed-at)*.62))
+  const zoom=1+rate*(.42+1.48*strength*(1-exit))
+  return {tick,zoom,x,y}
+ }
+}
 // One projection for the baked terrace, collision plane, cues and pointer.
 function projection(width){
  const span=width<=530?1040:1200
@@ -119,11 +147,12 @@ const [floor,atlas]=assets
    if(age>.72||age<0)continue
    const impulse=Math.min(1,h.impulse/670)
    const damp=impulse*Math.exp(-age*7)
-   const side=(h.i===c.id?1:-1)*Math.sign((h.other?.x??450)-c.x||1)
+   const aim=h.other??rail(h.at)
+   const side=(h.i===c.id?1:-1)*Math.sign(aim.x-h.at.x||aim.y-h.at.y||1)
    squash+=damp*Math.cos(age*35)
-   jump+=damp*16*Math.sin(age*27)
-   twist+=side*damp*.35*Math.sin(age*22)
-   wobble+=side*impulse*.65*Math.sin(age*27)*Math.exp(-age*4)
+   jump+=damp*10*Math.sin(age*27)
+   twist+=side*damp*.23*Math.sin(age*22)
+   wobble+=side*impulse*.78*Math.sin(age*24)*Math.exp(-age*5)
    // Free arc, followed by a smaller rebound on the rack.
    const T=.17+.19*impulse
    const u=age/T,v=(age-T)/(.48*T)
@@ -139,37 +168,40 @@ const [floor,atlas]=assets
   const col=k%16,row=k>>4,delta=a-frame*tau/32
   g.save();g.translate(c.x,c.y)
   const base={x:0,y:0}
-  disk({x:4,y:6},R,'#5620555a')
-  disk(base,R,selected?'#fff097ad':'#72245735',ink,3.4)
-  disk(base,R-2,null,selected?milk:color,3.5)
+  const shade=g.createRadialGradient(6,5,16,6,5,55)
+  shade.addColorStop(0,'#370e3dac');shade.addColorStop(.64,'#54133673');shade.addColorStop(1,'#75204600')
+  disk({x:6,y:5},56,shade)
+  disk(base,R,null,selected?milk:color,3.2)
   if(selected){
    g.setLineDash([9,9]);disk(base,52,null,ink,6);disk(base,52,null,'#fffda5',3);g.setLineDash([])
   }
   g.scale(1,1/slope)
-  g.save();g.rotate(delta)
-  sprite(col,16+row,0,0)
+  // Both layers use z=36 in the Blender orthographic atlas. Tyres stay
+  // planted at z=0 while the body rolls and the cases arc over the rack.
+  g.save();g.translate(0,-lift*36);g.rotate(delta)
+  sprite(col,16+row,0,0,144)
   g.restore()
   g.save()
-  g.translate(0,-jump)
-  g.rotate(a+twist);g.scale(1-.17*squash,1+.13*squash);g.rotate(-frame*tau/32)
-  sprite(col,i*2+row,0,0)
+  g.translate(0,-lift*36-jump+4*squash)
+  g.rotate(delta+twist);g.scale(1+.07*squash,1-.13*squash)
+  sprite(col,i*2+row,0,0,144)
   if(!atlas.naturalWidth){g.fillStyle=color;g.fillRect(-32,-22,64,44)}
   g.restore()
-  const x=-25*Math.cos(a),y=-25*slope*Math.sin(a)-5
-  g.save();g.translate(x,y-jump-hop)
+  const x=-30*Math.cos(a),y=-30*slope*Math.sin(a)-lift*51
+  g.save();g.translate(x+Math.sin(wobble)*16,y-jump-hop)
   g.rotate(delta+wobble)
   g.shadowColor='#330f48a3';g.shadowBlur=3;g.shadowOffsetY=3
-  sprite(col,8+i*2+row,0,0,121)
+  sprite(col,8+i*2+row,0,0,144)
   g.restore()
   g.restore()
  }
  function marker(c,mobile){
   // Roof badge always projects to the physical centre even when the rack jumps.
-  const i=seat(c.id),size=mobile?22:17
+  const i=seat(c.id),size=mobile?18:13
   g.save();g.translate(c.x,c.y);g.scale(1,1/slope)
   const p={x:0,y:0}
   disk(p,size,ink,milk,3.2)
-  label(p,sign[i],mobile?36:28,paint[i],1)
+  label(p,sign[i],mobile?28:21,paint[i],1)
   g.restore()
  }
  function smoke(x,y,r,alpha){
@@ -227,7 +259,7 @@ const [floor,atlas]=assets
   if(time-lastTime>=50){render(...idle);lastTime=time}
   frameId=requestAnimationFrame(idleFrame)
  }
- function render(s,m,cars=s.cars,angles=[],hits=[],tick=0){
+ function render(s,m,cars=s.cars,angles=[],hits=[],tick=0,lens={zoom:1}){
   const width=Math.min(2600,Math.round(board.clientWidth*window.devicePixelRatio))
   if(!width)return
   const view=projection(board.clientWidth),mobile=view.span<1200
@@ -235,6 +267,12 @@ const [floor,atlas]=assets
   const time=quiet.matches?0:performance.now()/1000
   g.setTransform(width/view.span,0,0,board.height/(view.span*.66),0,0)
   g.translate(-view.left,-view.up)
+  if(lens.zoom>1){
+   const r=lens.zoom-1
+   const shift=(pos,left,span)=>Math.max(left*r,Math.min((left+span)*r,pos*r+(pos-left-span/2)*smooth(r/1.15)))
+   g.translate(-shift(150+lens.x,view.left,view.span),-shift(top+lens.y*slope-25,view.up,view.span*.66))
+   g.scale(lens.zoom,lens.zoom)
+  }
   g.fillStyle='#ffe1a0';g.fillRect(0,0,1200,792)
   if(floor.naturalWidth)g.drawImage(floor,0,0,1200,792)
   resort(time,mobile)
@@ -262,7 +300,8 @@ const [floor,atlas]=assets
   g.save();g.beginPath();g.rect(0,0,900,600);g.clip()
   for(const c of cars)trail(c,tick)
   g.restore()
-  cars.forEach(c=>{
+  const ordered=[...cars].sort((a,b)=>a.y-b.y)
+  ordered.forEach(c=>{
    const selected=contact&&m.id===c.id
    const launched=cars!==s.cars&&tick>0&&Math.hypot(c.u||0,c.v||0)>0&&!hits.some(h=>h.i===c.id||h.j===c.id)
    cab(c,angles[c.id]??(selected?m.a:c.a),selected,suspension(c,hits,tick,launched))
@@ -276,7 +315,7 @@ const [floor,atlas]=assets
   }
   for(const h of hits)flash(h,tick)
   // Reprint covered prices next to the spot, away from roof marks.
-  s.spots.forEach((p,i)=>{
+  if(lens.zoom<1.32)s.spots.forEach((p,i)=>{
    if(!cars.some(c=>dist(c,p)<R+14))return
    const options=Array.from({length:16},(_,j)=>({x:p.x+65*Math.sin(j*tau/16),y:p.y-65*Math.cos(j*tau/16)}))
    const clearance=v=>Math.min(...cars.map(c=>dist(c,v)),v.y+8,608-v.y,v.x+8,908-v.x)
@@ -287,7 +326,9 @@ const [floor,atlas]=assets
    disk(q,mobile?27:23,'#ffd53b',ink,4)
    label(q,p.value,mobile?44:37,ink,2)
   })
-  for(const c of cars)marker(c,mobile)
+  g.globalAlpha=1-smooth((lens.zoom-1.21)/.4)
+  if(g.globalAlpha)for(const c of cars)marker(c,mobile)
+  g.globalAlpha=1
  }
  return (...args)=>{
   idle=args.length<=2?args:null

@@ -5,7 +5,32 @@ import { rules, create, view, choose } from './engine'
 import { die, earnings, w } from './table'
 import { clear } from './carry-on/rules'
 import { strength } from './hungry-house/rules'
-import { split } from './first-line/rules'
+import { split, type Quay } from './first-line/rules'
+it('reveals only the visitors actually served, and only after all routes are locked', () => {
+  const s = create(
+    'first-line',
+    ['A', 'B', 'C', 'D'].map((name) => ({ name })),
+    73,
+    1,
+  )
+  const data = s.data as Quay
+  for (const phase of [0, 1]) {
+    for (let i = 0; i < 4; i++) {
+      expect(view(s, i).world.served).toBeUndefined()
+      // Three groups compete for the last café. Its own group goes elsewhere.
+      const way = phase ? data.ways[i].indexOf(3) : 1
+      expect(choose(s, i, s.step, Math.max(way, 0), 2)).toBe(true)
+    }
+  }
+  const { served, cast, routes } = view(s, 0).world
+  expect(served).toEqual(data.served)
+  expect(served!.reduce((n, x) => n + x, 0)).toBeLessThan(cast!.reduce((n, x) => n + Number(x), 0))
+  for (let i = 0; i < 4; i++) {
+    const count = served!.reduce((n, x, j) => n + (routes![j] === i ? x : 0), 0)
+    expect(count).toBe(data.incoming[i])
+    expect(view(s, i).world.served).toEqual(served)
+  }
+})
 it('shows whole-price units in both languages', () => {
   const amounts = [1, 3, 6, 11, 14, 21, 32, 115]
   const coins = w('монет', 'coins')

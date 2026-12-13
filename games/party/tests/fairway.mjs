@@ -49,12 +49,10 @@ export async function fairway({browser, baseURL, host, visit, button}) {
     await button(a,'RU').click()
     await button(card,'Собрать стол').click()
     await button(a.getByRole('dialog'),'Создать комнату').press('Enter')
-    await button(a,'Ссылка для гостей').click()
     await button(a,'Скопировать ссылку').click()
     await a.getByText('Ссылка скопирована',{exact:true}).waitFor()
     const link = await a.evaluate(()=>navigator.clipboard.readText())
     assert(link.startsWith(baseURL+'/join#'))
-    await a.keyboard.press('Escape')
     const room = new URL(a.url()).pathname
     assert.match(room,/^\/rooms\//)
     const snapshot = async () => (await (await a.request.get('/api/platform/v1'+room)).json()).room
@@ -65,8 +63,12 @@ export async function fairway({browser, baseURL, host, visit, button}) {
     await button(b,'Войти гостем').tap()
     await b.waitForURL(baseURL+room)
     assert.equal(await button(b,'Ссылка для гостей').count(),0)
+    assert.equal(await button(b,'Скопировать ссылку').count(),0)
     const start = async () => {
       await button(b,'Я готов').tap()
+      // The host's command includes the room revision shown on their screen.
+      // Wait until the guest's ready event has actually reached that screen.
+      await a.locator('.seat-row').filter({hasText:'Луна'}).locator('.ready-status.is-ready').waitFor()
       await button(a,'Я готов').click()
       await button(a,'Начать игру').click()
       for(const page of [a,b]) await page.locator('[data-rev][data-phase]').waitFor()

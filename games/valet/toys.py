@@ -1,6 +1,6 @@
 # Four caricature convertible bodies on a shared elastic tyre bogie.
 from mathutils import Matrix
-C=.80;D=.60
+C=.655;D=sqrt(1-C*C)
 candy=[mat('Cherry drop','ff2436',.18,.19,.64),mat('Blue dolphin','0088ff',.17,.23,.7),
        mat('Lemon cab','ffbc08',.2,.19,.62),mat('Violet parfait','af30ff',.21,.2,.6)]
 trim=[red,lagoon,apricot,berry]
@@ -13,7 +13,45 @@ def wheels():
             oval((x,y+s*5.4,11.5),(6,2.6,6),gold)
             ball((x,y+s*7,11.5),2,coral)
     box((0,0,8),(60,44,9),indigo,4)
+skin=mat('Holiday tan','ffae70',.45)
+nose=mat('Sunburn','ff7253',.31)
+uniform=mat('Concierge teal','08636d')
+# Each chauffeur gets a turned-up moustache, hotel cap and silk scarf.
+def chauffeur(i):
+    colour=[uniform,red,berry,lagoon][i]
+    hat=[honey,ice,cream,pink][i]
+    oval((-7,0,36),(12,14,13),colour)
+    ring((7,0,36),9,1.3,night,(0,1.16,0))
+    for sign in (-1,1):
+        beam((-6,12*sign,37),(6,9*sign,36),4,colour)
+        ball((6,9*sign,37),4,white)
+        ball((-6,13*sign,51),4.5,skin)
+        ball((-5,15*sign,51),2.6,nose)
+    oval((-5,0,52),(13.7,14,14.2),skin)
+    oval((-11,0,55),(11,14.4,11.4),night)
+    oval((7.3,0,47),(2.4,5.9,5.1),indigo)
+    oval((9.5,0,45),(1.2,3.8,1.9),coral)
+    for sign in (-1,1):
+        y=5*sign
+        oval((7,y,55),(3.8,4.35,5.7),white,(0,.15,0))
+        oval((10.2,y,55),(2,2.2,3.4),night)
+        ball((12,y-.6,56.5),.94,white)
+        oval((6.2,y,60),(2.5,5.2,1.55),night,(sign*.24,0,0))
+        oval((10,7*sign,49),(3,7.4,3.6),night,(sign*-.09,0,0))
+        path([(10,10*sign,48),(10,14*sign,48),(9,17*sign,50),(8,18*sign,53)],1.9,night)
+        ball((4,sign*10,50),3.7,nose)
+    oval((13,0,52),(6.1,5,4.9),nose)
+    # Piped fez above the bushy eyebrows.
+    rod((-7,0,66),12.2,10,colour)
+    oval((2,0,62),(12,15,2.2),night)
+    for h in (62,70.5):ring((-7,0,h),12,.94,gold)
+    oval((5.5,0,66),(2,3.1,3.1),hat)
+    ball((-7,0,72),2.2,gold)
+    ring((-6,0,41),11.5,2.3,hat)
+    for sign in [-1,1]:
+        oval((-16,sign*14,40),(12.8,3.8,2.3),hat,(0,-.2,sign*-.29))
 def shell(i):
+    chauffeur(i)
     p=candy[i];q=trim[i]
     # Tub, belt line, exaggerated fenders, bench and tinted screen.
     oval((0,0,15),(37,27,11),q)
@@ -94,6 +132,13 @@ def baggage(i):
         trunk(0,0,-1,22,39,12,ice)
         trunk(0,0,11,17,29,11,honey)
         oval((0,0,17),(4,5,1.1),coral)
+        # A pink flamingo swimming ring riding the stack of travel cases.
+        ring((0,0,22),10,3.8,pink)
+        path([(0,9,23),(1,12,30),(1,11,34),(3,8,36)],2.8,pink)
+        oval((3,7,36),(4.5,5,4.2),pink)
+        oval((6,4,35),(3.2,4,2.1),apricot)
+        ball((8,2,34),2,night)
+        ball((6.4,8,37),1.25,night)
     if i==1:
         trunk(0,0,-1,22,38,12,coral)
         # Orange swim ring.
@@ -123,13 +168,13 @@ def instance(coll,k,row,angle,z):
     a=b.data.objects.new(coll.name,None);S.collection.objects.link(a)
     a.instance_type='COLLECTION';a.instance_collection=coll
     a.rotation_euler.z=angle
-    a.location=((k-7.5)*116,(9-row)*116/C-D*z/C,0)
+    a.location=((k-7.5)*144,(9-row)*144/C-D*z/C,0)
 def sheet(coll,row,z):
     for k in range(32):instance(coll,k%16,row+k//16,-tau*k/32,z)
 for i in range(4):
-    sheet(group('Coach '+str(i),lambda:shell(i)),i*2,18)
-    sheet(group('Cargo '+str(i),lambda:baggage(i)),8+i*2,0)
-sheet(group('Springs',wheels),16,18)
+    sheet(group('Coach '+str(i),lambda:shell(i)),i*2,36)
+    sheet(group('Cargo '+str(i),lambda:baggage(i)),8+i*2,12)
+sheet(group('Springs',wheels),16,36)
 def airborne(i):
     trunk(0,0,0,41,57,32,[coral,ice,honey,berry][i])
     # Traveler decals.
@@ -143,4 +188,4 @@ def wing():
         oval((j*5,12-j*6,j*3),(20-j*2,5,4),white,(0,.38,.72-j*.21))
     oval((3,0,0),(11,12,6),cream)
 instance(group('Angel wing',wing),4,18,0,0)
-camera(19*116,2560,3040)
+camera(19*144,3584,4256)

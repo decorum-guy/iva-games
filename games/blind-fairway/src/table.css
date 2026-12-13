@@ -1079,3 +1079,127 @@ body:has(.bf-table) {
   padding: 8px;
   margin: 3px;
 }
+
+/* The carved pieces share the plank with the playable cards. */
+.bf-modal:has(.bf-practice) {width:min(854px,96vw)}
+.bf-field,.bf-drill-board {position:relative; isolation:isolate}
+.bf-drill-board {
+  background:linear-gradient(180deg,#0715254d 0%,#08253478 70%,#01202d80),url('./chart.webp') center/cover;
+  box-shadow:inset 0 0 0 3px #241510,inset 0 0 0 5px #ba854c77,inset 0 4px 31px #040e15;
+}
+.bf-drill-board > b {
+  display:inline-block;
+  background:#061624dd;
+  padding:1px 9px;
+  border-radius:15px;
+}
+.bf-harbour {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:-1;
+}
+.bf-piece {
+  display:block;
+  position:absolute;
+  aspect-ratio:1;
+  background:url('./shoal.webp') no-repeat 0 0 / 300% 100%;
+  filter:drop-shadow(0 11px 8px #000b);
+}
+.bf-tower,.bf-captain {
+  width:clamp(0px,calc((100% - min(360px,51dvh))*.5),230px);
+  top:50%;
+  translate:0 -50%;
+}
+.bf-field .bf-piece:not(.bf-sloop) {
+  width:clamp(0px,calc((100vw - 100%) * .49),min(255px,46cqh));
+}
+.bf-field .bf-tower { right:100% }
+.bf-field .bf-captain { left:100% }
+.bf-drill-board .bf-tower {left:0}
+.bf-drill-board .bf-captain {right:0}
+.bf-captain {background-position:50% 0}
+.bf-tower::after {
+  content:"";
+  position:absolute;
+  inset:7% 29% 56%;
+  border-radius:50%;
+  background:radial-gradient(#fffcc8,#ffbf43aa 22%,#ffa72c00 69%);
+  mix-blend-mode:screen;
+}
+.bf-tower.struck::after {opacity:0}
+.bf-drill-row>div,.bf-drill-row>button {
+  background:linear-gradient(145deg,#003245a6,#031826e8);
+  box-shadow:0 4px 0 #161c23,inset 0 1px 12px #142733;
+}
+.bf-drill-row button:has(.bf-crossing),.bf-slot:has(.bf-crossing) {
+  overflow:visible;
+  z-index:6;
+}
+.bf-drill-row button[aria-pressed=true]:has(.bf-card) {
+  box-shadow:0 5px #82562a,0 8px 18px #ffb1497a;
+}
+.bf-crossing {
+  position:absolute;
+  inset:-109% 0 0;
+  z-index:8;
+  pointer-events:none;
+  display:block;
+}
+.bf-slot .bf-crossing {top:calc(-100% - 30px)}
+.theirs .bf-crossing {transform:scaleY(-1);inset:0 0 calc(-100% - 30px)}
+.theirs .bf-sloop {scale:1 -1}
+.theirs .bf-sloop::after {transform:rotate(180deg);inset:-25% 12% 69%}
+.bf-crossing.reef {--destination:36%}
+.bf-crossing.open {--destination:4%}
+.bf-sloop {width:93%;left:3.5%;background-position:100% 0;opacity:0}
+.bf-sloop::after {
+  content:"";
+  position:absolute;
+  inset:69% 12% -25%;
+  clip-path:polygon(48% 0,100% 100%,50% 62%,0 100%);
+  background:linear-gradient(#fff2c0,#47f4d8c0,#aefffc00);
+}
+.bf-bank {
+  position:absolute;
+  left:0;
+  width:100%;
+  top:var(--destination);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:repeating-conic-gradient(#fffceb 0deg 5deg,transparent 6deg 18deg);
+  mask-image:radial-gradient(closest-side,transparent 17%,#000 29%, transparent);
+  opacity:0;
+}
+@keyframes bf-sail {
+  0% { top:64%; transform:scale(.38) rotate(-23deg); opacity:0 }
+  21% { opacity:1; transform:scale(1.11) rotate(12deg) }
+  72% { opacity:1; transform:scale(.88) rotate(-12deg); top:var(--destination) }
+  100% { opacity:0; top:var(--destination); transform:scale(.6) rotate(8deg) }
+}
+@keyframes bf-spindrift {
+  0%,54% {opacity:0;transform:scale(.25)}
+  70% {opacity:1}
+  100% {opacity:0;transform:scale(1.93)}
+}
+@keyframes bf-pitch {
+  0%,55%,100% {transform:rotate(0deg)}
+  70% {transform:rotate(10deg)}
+  86% {transform:rotate(-4deg)}
+}
+@keyframes bf-swell {
+  0%,100% {translate:0 -48.7%}
+  50% {translate:0 -51.3%}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .bf-sloop {animation:bf-sail .52s cubic-bezier(.22,.55,.41,1) both}
+  .bf-bank {animation:bf-spindrift .57s both}
+  .bf-harbour .struck {animation:bf-pitch .65s both;transform-origin:50% 85%}
+  .bf-captain:not(.struck) {animation:bf-swell 3.2s ease-in-out infinite}
+}
+.bf-table.still .bf-piece,.bf-table.still .bf-bank {animation:none}
+@media(max-width:620px) {
+  .bf-drill-board .bf-piece:not(.bf-sloop){width:44px;top:3%;z-index:10}
+  .bf-drill-board .bf-harbour{z-index:2}
+  .bf-drill-board .bf-captain{top:97%}
+}

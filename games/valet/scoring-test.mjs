@@ -1,5 +1,19 @@
 import assert from 'node:assert/strict'
+import {point,shotCamera} from './draw.mjs'
 import {start, play, seat, actor, bot, over, winners, aim, owners, lesson} from './rules.mjs'
+
+// Project a painted parking spot in CSS pixels, then aim on that mark.
+for (const [width,span,left,up] of [[375,1040,80,30],[940,1200,0,0]]) {
+ const rect={left:35,top:21,width,height:width*.66}
+ const board={clientWidth:width,getBoundingClientRect:()=>rect}
+ for (const {x,y} of start().spots) {
+  const clicked=point(board,{
+   clientX:rect.left+(x+150-left)*width/span,
+   clientY:rect.top+(396+(y-251)*.655-up)*width/span,
+  })
+  assert(Math.hypot(clicked.x-x,clicked.y-y)<1e-6)
+ }
+}
 
 // Reproduce a paid centre followed by a direct knock-out. The displaced
 // car's owner keeps all previously earned points, even after a bank shot.
@@ -7,6 +21,23 @@ const clash=lesson()
 clash.cash[1]=5
 const shot={...aim(clash.cars[0],clash.cars[2]),d:1290}
 const hit=play(clash,shot)
+const {motion}=play(clash,shot,clash.turn,true)
+assert.deepEqual(motion.cars,hit.motion.cars)
+const camera=shotCamera(motion,shot,false)
+assert.equal(camera(0).zoom,1)
+let peak=1, previous=-1
+for(let time=0;time<motion.frames.length+43;time++){
+ const {tick,zoom,x,y}=camera(time)
+ assert(tick>=previous&&tick<=time)
+ assert(Number.isFinite(x+y))
+ if(tick>=motion.frames.length)assert.equal(zoom,1)
+ previous=tick
+ peak=Math.max(peak,zoom)
+}
+assert(previous>=motion.frames.length)
+assert(peak>1.5)
+assert.deepEqual(shotCamera(motion,shot,true)(47),{zoom:1,tick:47})
+assert.deepEqual(shotCamera(motion,{pass:true},false)(15),{zoom:1,tick:15})
 assert.deepEqual(hit.paid,[5,0])
 assert.deepEqual(hit.next.cash,[5,5])
 assert.equal(owners(hit.next)[0],0)

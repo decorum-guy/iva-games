@@ -4,6 +4,7 @@ import type { RailView } from './rules'
 import { releaseOnExit, softwareGL } from './rendering'
 import { landmarks, locomotive, rollingStock, type Kit } from './models'
 import { timetable } from './timetable'
+import { arrival } from './arrival'
 const angle = 0.8
 const warm = '#ffe1a0',
   roof = ['#237285', '#9c3840', '#24538a', '#613965', '#38806e']
@@ -252,6 +253,7 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
   lights(s, '#bde6ff', '#9291ad', 1.76, '#ffe2b7', [-9, 15, 6], 2.65, 19)
   put(new T.DirectionalLight('#aeeeff', 1.45), s, 3, 6, -6)
   const water = ocean(s)
+  const approach = arrival(s, camera)
   let season = -1
   const body = group(s),
     rails = group(s),
@@ -478,7 +480,7 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
       document.hidden ||
       gl.getContext().isContextLost() ||
       quiet ||
-      (!resized && time - last < (software ? 90 : time - t0 > 1000 * finish + 500 ? 82 : 32))
+      (!resized && time - last < (software ? 72 : time - t0 > 1000 * finish + 1320 ? 82 : 22))
     )
       return
     last = time
@@ -505,13 +507,24 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
       root.scale.setScalar(size)
       animate(distance, t - leg.start, !still.matches && t < leg.end)
     })
+    const lastLeg = crossings[mine]?.at(-1)
+    const tracking = approach(
+      lastLeg,
+      t,
+      (trains[mine] ?? trains[0]).root,
+      loc(lastLeg?.to ?? 0),
+      state.product[lastLeg?.to ?? 0],
+      !still.matches,
+    )
+    node.toggleAttribute('data-platform',tracking)
+    // Hide projected annotations, never the rails themselves in a flyby.
+    preview.visible = !tracking
     gl.render(s, camera)
     if (!node.dataset.ready) node.dataset.ready = 'true'
     if (node.dataset.drawn !== String(step)) node.dataset.drawn = String(step)
     node.toggleAttribute('data-moving', t < finish)
-    const lastLeg = crossings[mine]?.at(-1)
     node.toggleAttribute('data-landed', !!lastLeg && t >= lastLeg.end)
-    quiet = still.matches || (software && t >= finish)
+    quiet = still.matches || (software && t >= finish + (lastLeg ? 1.24 : 0))
   }
   const refresh = () => {
     if (handle) cancelAnimationFrame(handle)
@@ -537,6 +550,7 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
       window.removeEventListener('pageshow', refresh)
       node.removeAttribute('data-moving')
       node.removeAttribute('data-landed')
+      node.removeAttribute('data-platform')
       delete node.dataset.drawn
       clean(s)
       gl.dispose()

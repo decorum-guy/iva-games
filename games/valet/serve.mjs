@@ -3,7 +3,7 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {lobby} from './local.mjs'
 import {client,output} from './build.mjs'
-const port=46139,host='127.0.0.1:'+port,dir=new URL('../../.qa/valet/',import.meta.url)
+const port=Number(process.env.VALET_PORT||46139),host='127.0.0.1:'+port,dir=new URL('../../.qa/valet/',import.meta.url)
 await mkdir(dir,{recursive:true})
 const api=lobby(fileURLToPath(new URL('preview.sqlite',dir)))
 const types={html:'text/html',mjs:'text/javascript',css:'text/css',png:'image/png'}

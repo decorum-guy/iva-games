@@ -25,6 +25,16 @@ export function lantern(m: Sculpture, x: number, y: number, z: number, size: num
   m.rod([x,y-size*.68,z],[x,y-size*.93,z],size*.035,red,size*.09,.36);
 }
 
+// Local origin is the eye of the crook. Rope, paper ribs and the light source
+// must swing around the very same point, including in the reflection pass.
+export function pendant() {
+  const m = new Sculpture();
+  m.rod([0,0,0],[0,-.31,0],.011,gold);
+  m.oval([0,-.221,0],[.045,.04,.045],red,.4);
+  lantern(m,0,-.54,0,.51);
+  return m.geo();
+}
+
 export function skiff() {
   const m = new Sculpture(), rand = random(724);
   // Raised, gold-edged gunwales with a recessed deck and a tapered keel.
@@ -74,8 +84,7 @@ export function skiff() {
   m.sweep([[.54,.29,-.48,.036],[.62,1.35,-.49,.032],[.68,1.58,-.49,.029],
     [.88,1.69,-.49,.023],[1.04,1.64,-.49,.022],[1.08,1.58,-.49,.013]],0x693331,9);
   for(let i=0;i<5;i++) m.rod([.548,.39+i*.046,-.48],[.55,.418+i*.046,-.48],.049,honey,.049,.46);
-  m.rod([1.07,1.6,-.49],[1.07,1.27,-.49],.01,gold);
-  lantern(m,1.07,1.04,-.49,.48);
+  m.oval([1.08,1.58,-.49],[.036,.04,.036],gold,.7);
   // Seated fox and the brush of its tail.
   for(const s of sides) {
     m.oval([s*.246,.425,.08],[.166,.2,.208],fur,.18);
