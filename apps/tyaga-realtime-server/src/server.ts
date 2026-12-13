@@ -110,6 +110,12 @@ export function createRealtimeHttpServer(options: RealtimeHttpOptions): Server &
             if (!identifier(body.gameId)) throw new RealtimeError('INVALID_GAME');
             if (body.hostPlayerId !== undefined && !identifier(body.hostPlayerId)) throw new RealtimeError('INVALID_HOST');
             result = await options.runtime.call('create', body.gameId, body.input as StartMatchRequest, { hostPlayerId: body.hostPlayerId as string | undefined });
+          } else if (method === 'POST' && path === '/internal/realtime/v1/stop') {
+            exactFields(body,['roomId','startId']);
+            if (!identifier(body.startId) || !identifier(body.roomId)) throw new RealtimeError('INVALID_START');
+            const id = await options.runtime.call('stopRoom',body.roomId,body.startId);
+            if (id) for (const peer of peers.values()) if (peer.claims?.matchId===id) peer.ws.close(4003,'MATCH_CLOSED');
+            result = {ok:true};
           } else if (match && method === 'GET' && match[2] === 'status') {
             exactFields(body, []); result = await options.runtime.call('status', match[1]);
           } else if (match && method === 'POST' && match[2] === 'participant') {

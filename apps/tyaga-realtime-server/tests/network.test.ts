@@ -57,6 +57,26 @@ async function network(gameAdapter = adapter, snapshotIntervalMs = 20) {
 }
 
 describe('actual HTTP/WebSocket boundary', () => {
+  it('accepts a signed stop twice, closes the peer and fences the start',async()=>{
+    const f=await network(), client=await f.connect();
+    await client.frame(frame=>frame.type==='full');
+    const address=f.server.address();
+    if(!address || typeof address==='string') throw Error('Missing listener');
+    const closed=once(client.socket,'close');
+    const path='/internal/realtime/v1/stop';
+    for(let i=0;i<2;i++){
+      const body=JSON.stringify(signBridge('POST',path,{roomId:'room1',startId:'start-request-1'},'test-key',f.keys.privateKey,f.clock.wall));
+      const status=await new Promise((resolve,reject)=>{
+        const request=httpRequest({hostname:'127.0.0.1',port:address.port,path,method:'POST',
+          headers:{Host:'test.local','Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},
+        response=>{response.resume();resolve(response.statusCode);});
+        request.on('error',reject);request.end(body);
+      });
+      expect(status).toBe(200);
+    }
+    expect((await closed)[0]).toBe(4003);
+    expect(()=>f.store.byStart('start-request-1')).toThrow();
+  });
   it('retains the confirmed base through slow or evicted acknowledgements without a full-map storm', async () => {
     const f = await network(), client = await f.connect();
     const initial = await client.frame(frame => frame.type === 'full') as unknown as Snapshot;

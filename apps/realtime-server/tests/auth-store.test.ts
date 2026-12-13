@@ -51,6 +51,25 @@ describe('Ed25519 admission', () => {
   });
 });
 describe('durable acceptance and fenced ownership', () => {
+  it('keeps practice isolated and excludes stopped account games from recovery and late starts',()=>{
+    const {path}=database(), original=new RealtimeStore(path);
+    const account={...fixture(),kind:'account' as const,ownerHash:null};
+    try {
+      original.create(account,'one');
+      expect(()=>original.stopStart(account.startId,'other')).toThrow();
+      expect(original.stopStart(account.startId,account.roomId)?.matchId).toBe(account.matchId);
+    } finally {original.close();}
+    const store=new RealtimeStore(path);
+    try {
+      expect(store.available(account.matchId)).toBeNull();
+      expect(store.restorableIds()).toEqual([]);
+      expect(()=>store.create(account,'one')).toThrow();
+      const practice={...fixture(),matchId:'practice',startId:'practice'};
+      store.create(practice,'two');
+      expect(()=>store.stopStart(practice.startId,practice.roomId)).toThrow();
+      expect(store.available(practice.matchId)).toMatchObject({kind:'practice'});
+    } finally {store.close();}
+  });
   it('attributes a competing SQLite write lock to BEGIN IMMEDIATE', async () => {
     const { path } = database(), store = new RealtimeStore(path), match = fixture();
     store.create(match, 'owner'); match.journalSeq++;

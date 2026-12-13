@@ -1,0 +1,24 @@
+.room-tools-toggle, .room-tools-inline, .room-tools button, .room-tools a {
+  font: 650 14px/1.3 Manrope, system-ui, sans-serif;
+  color: #fff;
+  background: #28354b;
+  border: 1px solid #53627a;
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.room-tools-toggle { position: fixed; bottom: max(8px,env(safe-area-inset-bottom)); left: 8px; z-index: 4500; padding: 8px 11px; }
+.pf .pf-tools .room-tools-inline { align-self:center; font-size:12px; height:38px; margin:0; border:1px solid #fff4; border-radius:24px; padding:0 10px; }
+.room-tools-inline { background: transparent; color: inherit; margin: 4px; }
+.room-tools { width:min(440px,94vw); max-height:88dvh; margin:auto; overflow:auto; background:#141e30; color:white; padding:20px; border:1px solid #53627a; border-radius:20px; font: 16px/1.4 system-ui; text-align:left; overflow-wrap:anywhere; }
+.room-tools::backdrop { background:#09101ccc; }
+.room-tools header,.room-tools article div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.room-tools header { justify-content:space-between; font-size:19px; }
+.room-tools article { padding:16px 0; border-top:1px solid #384961; }
+.room-tools p { margin:8px 0 14px; color:#c7d2e3; font-size:14px; }
+.room-tools article div > :first-child { color:#102533; background:#8be4d0; }
+.room-tools .end-room { color:#ffc0be; }
+.room-tools :is(a,button):hover { border-color:white; }
+.room-tools button:disabled { opacity:.6; }

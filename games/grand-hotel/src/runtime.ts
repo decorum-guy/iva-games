@@ -410,6 +410,15 @@ export class HotelRuntime implements RealtimeGameRuntime {
     return outcome;
   }
 
+  async stopRoom(_roomId: string, startId: string): Promise<void> {
+    const row = this.db.prepare('SELECT match_id FROM hotel_matches WHERE start_command_id=?').get(startId) as {match_id:string} | undefined;
+    if (!row) return;
+    const id = row.match_id;
+    const entry = this.matches.get(id);
+    if (entry) this.write(id, entry);
+    this.matches.delete(id);
+  }
+
   async status(matchId: string): Promise<{ finished: boolean; outcome?: unknown }> {
     const entry = this.load(matchId);
     this.advance(matchId, entry);
@@ -475,7 +484,7 @@ export class HotelRuntime implements RealtimeGameRuntime {
   }
 
   liveDisconnect(matchId: string, playerId: string, epoch: string): void {
-    if (this.closed) return;
+    if (this.closed || !this.matches.has(matchId)) return;
     const entry = this.load(matchId),
       person = this.human(entry, playerId);
     if (entry.connections.get(person.participantId)?.epoch !== epoch) return;

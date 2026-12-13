@@ -5,7 +5,8 @@ import { go, PortalLink } from "./navigation";
 import { Brand, Modal, useLanguage } from "./ui";
 import type { User } from "./types";
 
-export function GuestRoomLink({ direct, roomId, className = "button small secondary", busy, perform }: {
+export function GuestRoomLink({ firstLink, direct, roomId, className = "button small secondary", busy, perform }: {
+  firstLink?: string;
   roomId: string;
   direct?: boolean;
   className?: string;
@@ -15,6 +16,7 @@ export function GuestRoomLink({ direct, roomId, className = "button small second
   const { t } = useLanguage();
   const opener = useRef<HTMLButtonElement>(null);
   const [details, setDetails] = useState(false);
+  const initial = useRef(firstLink);
   const [url, setUrl] = useState("");
   const [copyStatus, setCopyStatus] = useState<"copied" | "select" | null>(null);
   const path = `/rooms/${roomId}/guest-link`;
@@ -26,7 +28,8 @@ export function GuestRoomLink({ direct, roomId, className = "button small second
   };
   return <>
     <button ref={opener} className={className} disabled={busy} onClick={() => void perform(async () => {
-      const link = (await request<{ url: string }>(path, {})).url;
+      const link = initial.current ?? (await request<{ url: string }>(path, {})).url;
+      initial.current = undefined;
       setUrl(link);
       setCopyStatus(null);
       if (direct) {
@@ -99,7 +102,6 @@ export function GuestJoin({ token, user, busy, perform, refresh }: {
             token,
             ...(!user ? { displayName: name.trim() } : {}),
           });
-          await refresh();
           go("rooms", roomId, true);
         });
       }}>

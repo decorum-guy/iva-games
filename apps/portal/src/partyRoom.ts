@@ -6,10 +6,10 @@ import type { Language, Room } from "./types";
 export async function createPartyRoom(gameId: string, language: Language) {
   const game = registration(gameId);
   if (!game) throw new Error("Missing game registration");
-  const { room } = await request<{ room: Room }>("/rooms", {
-    gameId,
+  const result = await request<{ room: Room; url?: string }>("/rooms", {
+    gameId, guestLink:true,
     capacity: Math.min(game.maxPlayers, Math.max(4, game.minPlayers)),
     title: game.title[language],
   });
-  return room.roomId;
+  return result;
 }

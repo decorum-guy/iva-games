@@ -1,5 +1,7 @@
 import {isParty} from '@iva-games/party';
 import { createPartyRoom } from "./partyRoom";
+import {RoomTools} from "./RoomTools";
+import type {Room, Session, Language} from "./types";
 import {getSession} from './api';
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,19 +21,49 @@ const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ def
 
 const Party = lazy(() => import('@iva-games/party/client'));
 function Entry() {
-  const key = window.location.pathname.match(/^\/games\/([a-z-]+)\/?$/)?.[1];
-  if (key && isParty(key)) return <Party id={key} hostRoom={async language => {
-    const { user } = await getSession();
-    if (!user?.telegramVerified && !user?.emailVerified) return null;
-    return await createPartyRoom(key, language);
-  }} />;
+  const [seed, setSeed] = React.useState<{room:Room;session:Session;lang:Language;url?:string}>();
+  const [limit, setLimit] = React.useState(false);
+  const pending = React.useRef(false);
+  React.useEffect(()=>{
+    // Warm the lobby component while the game menu is open, without fetching account data.
+    if (/^\/games\/[a-z-]+\/?$/.test(location.pathname)) void import("./App").catch(()=>{});
+    const back = ()=>{ if (isParty(location.pathname.split("/")[2] ?? "") && location.pathname.startsWith("/games/")) setSeed(undefined); };
+    window.addEventListener("popstate",back);
+    return ()=>window.removeEventListener("popstate",back);
+  },[]);
+  React.useEffect(()=>{
+    const show = ()=>setLimit(true);
+    window.addEventListener("iva-room-limit",show);
+    return ()=>window.removeEventListener("iva-room-limit",show);
+  },[]);
   const path = window.location.pathname;
+  const key = path.match(/^\/games\/([a-z-]+)\/?$/)?.[1];
+  const lang = localStorage.getItem("iva.portal.language")==="en"?"en":"ru";
+  return <>
+    {limit && <RoomTools lang={lang} limit dismiss={()=>setLimit(false)}/>}
+    {seed ? <App seed={seed}/> : key && isParty(key) ?
+      <Party id={key} rooms={language=><RoomTools inline lang={language} game={key}/>} hostRoom={async language=>{
+        if(pending.current) return true;
+        pending.current=true;
+        try {
+          const session = await getSession();
+          if (!session.user?.telegramVerified && !session.user?.emailVerified) return false;
+          const result = await createPartyRoom(key,language);
+          history.pushState(null,"","/rooms/"+result.room.roomId);
+          setSeed({...result,session,lang:language});
+          return true;
+        } finally {pending.current=false;}
+      }}/> : <Landing path={path} lang={lang}/>}
+  </>;
+}
+
+function Landing({path, lang}:{path:string;lang:Language}) {
   if (path === "/tidebreak" || path === "/tidebreak/") return <Tidebreak />;
   if (path === "/moonwake" || path === "/moonwake/") return <Moonwake />;
   if (path === "/proof" || path === "/proof/") return <Proof />;
-  if (path.replace(/\/$/, "") === "/grand-hotel") return <GrandHotel />;
-  if (/^\/shift\/?$/.test(path)) return <ShiftHome />;
-  if (["/test-bench", "/games/test-bench"].includes(path)) return <TestBenchLanding />;
+  if (path.replace(/\/$/, "") === "/grand-hotel") return <><GrandHotel /><RoomTools game="grand-hotel" lang={lang}/></>;
+  if (/^\/shift\/?$/.test(path)) return <><ShiftHome /><RoomTools game="shift" lang={lang}/></>;
+  if (["/test-bench", "/games/test-bench"].includes(path)) return <><TestBenchLanding /><RoomTools game="test-bench" lang={lang}/></>;
   if (path === "/district-training") return <TerritorialPractice />;
   return <App />;
 }

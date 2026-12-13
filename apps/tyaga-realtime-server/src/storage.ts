@@ -46,6 +46,7 @@ export class RealtimeStore {
     this.db.pragma('foreign_keys = ON');
     this.db.pragma('busy_timeout = 5000');
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS rt_stopped_starts(start_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS rt_matches(
         id TEXT PRIMARY KEY, start_id TEXT UNIQUE NOT NULL, start_hash TEXT NOT NULL, roster_hash TEXT NOT NULL,
         manifest TEXT NOT NULL, start TEXT NOT NULL, meta TEXT NOT NULL,
@@ -101,12 +102,27 @@ export class RealtimeStore {
     if (!row) throw new RealtimeError('MATCH_UNAVAILABLE', 404);
     return this.decode(row);
   }
+  stopped(startId: string): boolean {
+    return !!this.db.prepare('SELECT 1 FROM rt_stopped_starts WHERE start_id=?').get(startId);
+  }
+  stopStart(startId: string, roomId: string): string|null {
+    return this.db.transaction(() => {
+      const saved = this.db.prepare('SELECT * FROM rt_matches WHERE start_id=?').get(startId) as Row|undefined;
+      if (saved && this.decode(saved).start.roomId !== roomId) throw new RealtimeError('MATCH_UNAVAILABLE',404);
+      if (saved && !this.stopped(startId)) this.db.prepare("UPDATE rt_matches SET fence=fence+1,lease_until=0,meta=CASE WHEN json_extract(meta,'$.phase')='finished' THEN meta ELSE json_set(meta,'$.phase','abandoned') END WHERE start_id=?").run(startId);
+      this.db.prepare('INSERT OR IGNORE INTO rt_stopped_starts VALUES (?)').run(startId);
+      this.db.prepare('DELETE FROM rt_admissions WHERE start_id=?').run(startId);
+      return saved ? String(saved.id) : null;
+    }).immediate();
+  }
   byStart(startId: string): StoredMatch | null {
+    if (this.stopped(startId)) throw new RealtimeError('MATCH_UNAVAILABLE',404);
     const row = this.db.prepare('SELECT * FROM rt_matches WHERE start_id=?').get(startId) as Row | undefined;
     return row ? this.decode(row) : null;
   }
   queueAdmission(gameId: string, input: StartMatchRequest, hostPlayerId: string, maxMatches: number, now: number): Admission {
     return this.db.transaction(() => {
+      if (this.stopped(input.startCommandId)) throw new RealtimeError('MATCH_UNAVAILABLE',404);
       // Only callers still attempting their durable start retain a place. A
       // missing platform cannot reserve slots indefinitely after its TTL.
       this.db.prepare('DELETE FROM rt_admissions WHERE last_seen<? AND (reserved_until IS NULL OR reserved_until<?)').run(now - 60_000, now);
@@ -125,7 +141,7 @@ export class RealtimeStore {
       // expiry returns the same token and never extends its 15-second deadline.
       const expired = this.db.prepare('SELECT start_id FROM rt_admissions WHERE reserved_until<=? ORDER BY sequence').all(now) as Row[];
       for (const value of expired) this.db.prepare('UPDATE rt_admissions SET sequence=(SELECT COALESCE(MAX(sequence),0)+1 FROM rt_admissions),reservation_id=NULL,reserved_until=NULL WHERE start_id=?').run(value.start_id);
-      const active = Number((this.db.prepare("SELECT COUNT(*) AS n FROM rt_matches m WHERE json_extract(meta,'$.phase') NOT IN ('finished','abandoned') AND NOT EXISTS(SELECT 1 FROM rt_recovery_failures f WHERE f.match_id=m.id)").get() as Row).n);
+      const active = Number((this.db.prepare("SELECT COUNT(*) AS n FROM rt_matches m WHERE start_id NOT IN (SELECT start_id FROM rt_stopped_starts) AND json_extract(meta,'$.phase') NOT IN ('finished','abandoned') AND NOT EXISTS(SELECT 1 FROM rt_recovery_failures f WHERE f.match_id=m.id)").get() as Row).n);
       const reserved = Number((this.db.prepare('SELECT COUNT(*) AS n FROM rt_admissions WHERE reserved_until>?').get(now) as Row).n);
       const slots = Math.max(0, maxMatches - active - reserved);
       const waiting = this.db.prepare('SELECT start_id FROM rt_admissions WHERE reservation_id IS NULL ORDER BY sequence LIMIT ?').all(slots) as Row[];
@@ -225,7 +241,7 @@ export class RealtimeStore {
   }
 }
 
-export type StorageMethod = 'all' | 'releaseManifest' | 'get' | 'byStart' | 'queueAdmission' | 'admissionCount' | 'markRecoveryFailure' | 'clearRecoveryFailure' | 'create' | 'acquire' | 'renew' | 'release' | 'commit' | 'recovery' | 'checkpoint' | 'receipt' | 'consume' | 'acknowledgeResult' | 'backup' | 'close';
+export type StorageMethod = 'stopStart' | 'stopped' | 'all' | 'releaseManifest' | 'get' | 'byStart' | 'queueAdmission' | 'admissionCount' | 'markRecoveryFailure' | 'clearRecoveryFailure' | 'create' | 'acquire' | 'renew' | 'release' | 'commit' | 'recovery' | 'checkpoint' | 'receipt' | 'consume' | 'acknowledgeResult' | 'backup' | 'close';
 export interface StorageClient {
   call<M extends StorageMethod>(method: M, ...args: Parameters<RealtimeStore[M]>): Promise<Awaited<ReturnType<RealtimeStore[M]>>>;
 }

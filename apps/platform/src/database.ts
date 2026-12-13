@@ -141,6 +141,23 @@ export function openPlatformDatabase(path: string): Database.Database {
       token_hash TEXT PRIMARY KEY, bot_id TEXT NOT NULL, telegram_user_id TEXT NOT NULL, expires_at INTEGER NOT NULL
     );
     -- A player's room-list cleanup never deletes rooms or other participants' history.
+    CREATE TABLE IF NOT EXISTS room_archives (
+      room_id TEXT PRIMARY KEY REFERENCES rooms(room_id), closed_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS room_deadlines (
+      room_id TEXT PRIMARY KEY REFERENCES rooms(room_id), expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS room_expiry ON room_deadlines(expires_at);
+    CREATE TABLE IF NOT EXISTS room_connections (
+      room_id TEXT NOT NULL, player_id TEXT NOT NULL, connection TEXT NOT NULL,
+      sequence INTEGER NOT NULL, departed INTEGER NOT NULL, seen_at INTEGER NOT NULL,
+      PRIMARY KEY(room_id,player_id,connection),
+      FOREIGN KEY(room_id,player_id) REFERENCES room_members(room_id,player_id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS room_stops (
+      room_id TEXT PRIMARY KEY REFERENCES rooms(room_id), start_id TEXT NOT NULL,
+      retry_at INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS room_list_hidden (
       player_id TEXT NOT NULL REFERENCES players(player_id),
       room_id TEXT NOT NULL REFERENCES rooms(room_id),

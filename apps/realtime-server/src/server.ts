@@ -140,11 +140,17 @@ export function createRealtimeServer(options: RealtimeOptions) {
                 botLevel: settings.loadouts[p.participantId]?.botLevel ?? (p.controller.kind === 'bot' ? ({ easy: 'novice', normal: 'normal', hard: 'strong' } as const)[p.controller.difficulty] : 'normal') })) } });
           send(response, 200, { matchId: match.matchId }); return;
         }
+        if (path === '/internal/realtime/v1/stop' && method === 'POST') {
+          if (typeof input.startId !== 'string' || typeof input.roomId !== 'string') throw new Error('INVALID_MESSAGE');
+          await runtime.stopRoom(input.roomId, input.startId);
+          send(response, 200, { ok:true }); return;
+        }
         const matchPath = path.match(/^\/internal\/realtime\/v1\/matches\/([\w-]+)\/(status|view|admission|result-ack)$/);
         if (matchPath) {
           const match = await runtime.saved(matchPath[1]);
           if (!match || match.kind !== 'account') throw new Error('MATCH_UNAVAILABLE');
-          if (matchPath[2] === 'status') { send(response, 200, { finished: ['finished', 'abandoned'].includes(match.phase), outcome: match.outcome }); return; }
+          if (matchPath[2] === 'status') { send(response, 200, { finished: ['finished', 'abandoned'].includes(match.phase), outcome: match.outcome, ...(runtime.humanConnected(match.matchId)?{humanConnected:true}:{}) }); return; }
+          if (match.phase === 'abandoned' && matchPath[2] !== 'result-ack') throw new Error('MATCH_UNAVAILABLE');
           if (matchPath[2] === 'result-ack') {
             if (!['finished', 'abandoned'].includes(match.phase) || !object(match.outcome) || typeof input.resultId !== 'string' || match.outcome.resultId !== input.resultId) throw new Error('INVALID_MESSAGE');
             await runtime.store.call('delivered', input.resultId, match.matchId); send(response, 200, { ok: true }); return;

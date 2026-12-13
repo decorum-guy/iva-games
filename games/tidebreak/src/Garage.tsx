@@ -76,7 +76,7 @@ export function Paddock({ room, busy, l, unlock, tracks }: Props & { tracks: str
         {invite && <button disabled={busy} onClick={() => act('revoke')}>{l('Отключить ссылку', 'Disable link')}</button>}
         <button disabled={busy} onClick={() => act('cancel')}>{l('Закрыть комнату', 'Close room')}</button>
       </details>}
-      {!host && !waiting && <button className="tb-link" disabled={busy} onClick={() => act('leave')}>{l('Выйти из комнаты', 'Leave room')}</button>}
+      {!host && !waiting && <button className="tb-link" disabled={busy} onClick={() => act('leave')}>{l('Уйти и освободить место', 'Leave and give up seat')}</button>}
     </section>
   );
 }

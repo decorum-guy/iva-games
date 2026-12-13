@@ -1,6 +1,7 @@
 /** Player-facing messages; unknown errors keep the generic safe fallback. */
 export const platformErrorCopy: Record<string, [string, string]> = {
   INVALID_DISCARD_THRESHOLD: ["Порог сброса должен быть от 1 до 29 карт.", "The discard threshold must be between 1 and 29 cards."],
+  ROOM_CLOSED: ["Комната закрыта.", "Room closed."],
   GUEST_LINK_INVALID: ["Ссылка больше не действует. Попросите хозяина прислать новую.", "This link has expired. Ask the host for a new one."],
   GUEST_ROOM_ONLY: ["Сначала выйдите из гостевого режима.", "Sign out as a guest to continue."],
   TELEGRAM_RETURN_EXPIRED: ["Ссылка истекла или уже использована. Запросите новую через /start в боте.", "This link expired or was already used. Send /start to the bot for another one."],

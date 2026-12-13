@@ -49,6 +49,7 @@ export class RealtimeStore {
     this.db.pragma('journal_mode = WAL'); this.db.pragma('synchronous = FULL'); this.db.pragma('foreign_keys = ON'); this.db.pragma('busy_timeout = 3000');
     if (options.separateCheckpoint) { this.db.pragma('wal_autocheckpoint = 0'); this.db.pragma('journal_size_limit = 16777216'); }
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS rt_stopped_starts(start_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS rt_matches (
         match_id TEXT PRIMARY KEY, start_id TEXT UNIQUE NOT NULL, fingerprint TEXT NOT NULL,
         record_json TEXT NOT NULL, world_hash TEXT NOT NULL, owner_epoch INTEGER NOT NULL,
@@ -135,16 +136,17 @@ export class RealtimeStore {
   status() { return { journalMode: this.db.pragma('journal_mode', { simple: true }), synchronous: this.db.pragma('synchronous', { simple: true }), integrity: this.db.pragma('quick_check', { simple: true }) }; }
   list(): StoredMatch[] { return this.restorableIds().map(id => this.get(id)!); }
   restorableIds(): string[] {
-    return (this.statement("SELECT match_id FROM rt_matches WHERE expires_at>? OR phase NOT IN ('finished','abandoned')").all(Date.now()) as {match_id: string}[]).map(row => row.match_id);
+    return (this.statement("SELECT match_id FROM rt_matches WHERE start_id NOT IN (SELECT start_id FROM rt_stopped_starts) AND (expires_at>? OR phase NOT IN ('finished','abandoned'))").all(Date.now()) as {match_id: string}[]).map(row => row.match_id);
   }
   finishSaved(matchId: string, leaseOwner: string, ownerHash: string | null, now = Date.now()): void {
     this.db.transaction(() => {
       const saved = this.get(matchId);
       if (!saved || ownerHash !== null && (saved.kind !== 'practice' || saved.ownerHash !== ownerHash)) throw new Error('MATCH_UNAVAILABLE');
       if (['finished', 'abandoned'].includes(saved.phase)) return;
-      if (saved.phase !== 'paused' || ownerHash === null && saved.expiresAt > now) throw new Error('MATCH_UNAVAILABLE');
+      const closed = saved.kind === 'account' && this.statement('SELECT 1 FROM rt_stopped_starts WHERE start_id=?').get(saved.startId);
+      if (!closed && (saved.phase !== 'paused' || ownerHash === null && saved.expiresAt > now)) throw new Error('MATCH_UNAVAILABLE');
       const match = this.acquire(matchId, leaseOwner, now);
-      const outcome = ownerHash === null ? { resultId: 'abandoned:' + matchId, kind: 'abandoned', winner: null } : null;
+      const outcome = !closed && ownerHash === null ? { resultId: 'abandoned:' + matchId, kind: 'abandoned', winner: null } : null;
       match.phase = 'abandoned'; match.pendingOutcome = null; match.outcome = outcome; match.expiresAt = now; match.journalSeq++;
       this.writeCommit({ match, leaseOwner, journal: { type: ownerHash === null ? 'abandoned' : 'practiceAbandoned' }, receipts: [],
         ...(outcome ? { result: { resultId: outcome.resultId, outcome } } : {}) });
@@ -189,7 +191,22 @@ export class RealtimeStore {
     if (match.worldHash !== row.world_hash) throw new Error('RECOVERY_CHECKSUM');
     return match;
   }
+  stopStart(startId: string, roomId: string): StoredMatch | null {
+    return this.db.transaction(() => {
+      const row = this.statement('SELECT match_id FROM rt_matches WHERE start_id=?').get(startId) as {match_id:string}|undefined;
+      const saved = row ? this.get(row.match_id) : null;
+      if (saved && (saved.kind !== 'account' || saved.roomId !== roomId)) throw new Error('MATCH_UNAVAILABLE');
+      this.statement('INSERT OR IGNORE INTO rt_stopped_starts VALUES (?)').run(startId);
+      this.statement('DELETE FROM rt_start_queue WHERE start_id=?').run(startId);
+      return saved;
+    }).immediate();
+  }
+  available(matchId: string): StoredMatch | null {
+    const match = this.get(matchId);
+    return match && this.statement('SELECT 1 FROM rt_stopped_starts WHERE start_id=?').get(match.startId) ? null : match;
+  }
   byStart(startId: string): StoredMatch | null {
+    if (this.statement('SELECT 1 FROM rt_stopped_starts WHERE start_id=?').get(startId)) throw new Error('MATCH_UNAVAILABLE');
     const row = this.statement('SELECT match_id FROM rt_matches WHERE start_id=?').get(startId) as {match_id: string} | undefined;
     return row ? this.get(row.match_id) : null;
   }

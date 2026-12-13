@@ -71,6 +71,7 @@ export function createForpostRegistration(options: AdapterOptions) {
       createMatch: request => call('/internal/realtime/v1/matches', request),
       viewForPlayer: (matchId, playerId) => call(`/internal/realtime/v1/matches/${encodeURIComponent(matchId)}/view`, { playerId }),
       applyAction: async () => { throw new SessionError('REALTIME_REQUIRED', 'Откройте игру, чтобы продолжить', 409); },
+      async stopRoom(roomId, startId) { await call('/internal/realtime/v1/stop', { roomId, startId }); },
       status: matchId => call(`/internal/realtime/v1/matches/${encodeURIComponent(matchId)}/status`),
       acknowledgeResult: async (matchId, resultId) => { await call(`/internal/realtime/v1/matches/${encodeURIComponent(matchId)}/result-ack`, { resultId }); },
       async issueRealtimeTicket(matchId, playerId, session) {

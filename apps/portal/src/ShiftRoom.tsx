@@ -1,3 +1,4 @@
+import {confirmEnd} from './RoomTools';
 import { useCallback, useState } from 'react';
 import { ShiftLobby, ShiftModal } from '@iva-games/shift/lobby';
 import type { LobbyMember } from '@iva-games/shift/lobby';
@@ -19,7 +20,7 @@ export function ShiftRoom({ resultActions, room, user, friends, invitations, bus
     actions={{
     update: (settings, capacity) => call('/settings', { settings, ...(capacity ? { capacity } : {}) }), ready: () => call('/ready', { ready: !room.members.find(m => m.playerId === user.playerId)?.ready }), start: () => call('/start'),
     fillBots: difficulty => { void perform(async () => { for (let i = 0; i < 6; i++) { const latest = (await request<{ room: Room }>(`/rooms/${room.roomId}`)).room; if (latest.members.length + latest.reservedSeats >= latest.capacity) break; await request(`/rooms/${room.roomId}/bots`, { difficulty, expectedRevision: latest.revision }); } await refresh(); }); },
-    remove, invite: () => setInvite(true), leave: () => { void perform(async () => { await request(`/rooms/${room.roomId}/${host ? 'cancel' : 'leave'}`, {}); go('rooms'); await refresh(); }); }, back: () => go('rooms'),
+    remove, invite: () => setInvite(true), leave: () => { if(host && !confirmEnd(lang,room.title)) return; void perform(async () => { await request(`/rooms/${room.roomId}/${host ? 'cancel' : 'leave'}`, {}); go('rooms'); await refresh(); }); }, back: () => go('rooms'),
   }} />}{invite && <div className="shift-root"><Invite room={room} friends={friends} invitations={invitations} close={closeInvite} busy={busy} send={playerId => { void perform(async () => { await request(`/rooms/${room.roomId}/invitations`, { playerId }); await refresh(); }); }} text={t} /></div>}</div>;
 }
 // The shared invitation API retains its established in-site and opt-in delivery rules.

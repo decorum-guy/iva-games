@@ -24,7 +24,7 @@ type Link = {
   resultActions?: (language: 'ru' | 'en') => ReactNode
   rematch?(): Promise<void>
 }
-type Props = { id: Id; lang?: 'ru' | 'en'; hostRoom?: (language: 'ru' | 'en') => Promise<string | null>; connection?: Link }
+type Props = { id: Id; lang?: 'ru' | 'en'; rooms?: (language:'ru'|'en')=>ReactNode; hostRoom?: (language: 'ru' | 'en') => Promise<boolean>; connection?: Link }
 type Overlay = 'lesson' | 'guide' | 'ledger' | 'friends' | 'bots' | 'reset' | 'exit'
 const names: Words[] = [
   ['Вы', 'You'],
@@ -178,7 +178,7 @@ function useRemote(connection?: Link) {
   }
   return { state, issue, busy, send }
 }
-export default function Party({ id, lang, hostRoom, connection }: Props) {
+export default function Party({ id, lang, rooms, hostRoom, connection }: Props) {
   const g = rules[id],
     meta = series[id],
     network = useRemote(connection)
@@ -328,9 +328,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
     setLinked(false)
     setPop('friends')
     try {
-      const roomId = await hostRoom(l ? 'en' : 'ru')
-      if (roomId) location.assign('/rooms/' + encodeURIComponent(roomId))
-      else setLinked(true)
+      if (!await hostRoom(l ? 'en' : 'ru')) setLinked(true)
     } catch {
       setError(true)
     }
@@ -621,6 +619,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
                 <Glyph icon="list" />
               </button>
             )}
+            {connection && rooms?.(l ? 'en' : 'ru')}
             <button className="pf-ico" onClick={audio} title={audioLabel} aria-label={audioLabel}>
               <Glyph icon={['mute', 'sound', 'music'][sound]} />
             </button>
@@ -690,6 +689,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
                   ]}{' '}
               <Glyph icon="settings" />
             </button>
+            {rooms?.(l ? 'en' : 'ru')}
           </main>
         )}
         {connection && !state && (
@@ -781,8 +781,8 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
               <p>
                 {connection
                   ? t(
-                      'Партия останется в комнатах. Друзья смогут передать пропущенный ход боту через 90 секунд.',
-                      'The game stays in Rooms. Friends can let a bot cover a missed move after 90 seconds.',
+                      'Если все выйдут, у вас будет 10 минут на возврат. Через 90 секунд друзья смогут передать пропущенный ход боту.',
+                      'Once everyone leaves, you have 10 minutes to return. Friends can let a bot cover a missed move after 90 seconds.',
                     )
                   : t('Партия сохранится в этом браузере.', 'Your game stays in this browser.')}
               </p>

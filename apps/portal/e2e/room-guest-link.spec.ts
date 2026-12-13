@@ -1,4 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
+
+function acknowledgePresence(route: Route) {
+  const request = route.request();
+  expect(request.method()).toBe('POST');
+  expect(request.headers()['x-csrf-token']).toBe('fixture');
+  expect(request.postDataJSON()).toEqual({
+    connection: expect.stringMatching(/^[a-f0-9-]{36}$/i),
+    sequence: expect.any(Number),
+    departed: expect.any(Boolean),
+  });
+  return route.fulfill({ json: { ok: true } });
+}
 
 test('copies a guest link in the lobby and opens it without an account on mobile', async ({ browser, baseURL }, testInfo) => {
   const roomId = 'lobby-test-id';
@@ -19,6 +31,7 @@ test('copies a guest link in the lobby and opens it without an account on mobile
     for (const context of [desktop, mobile]) {
       await context.route('**/api/platform/v1/**', async route => {
         const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
+        if (path === '/rooms/' + roomId + '/presence') return acknowledgePresence(route);
         if (path === '/room-guest/join') {
           expect(context).toBe(mobile);
           expect(joined).toBe(false);
@@ -97,6 +110,7 @@ test('Knock First lets an ordinary lobby host share a guest link in the language
   };
   await page.route('**/api/platform/v1/**', route => {
     const path = new URL(route.request().url()).pathname.split('/api/platform/v1')[1];
+    if (path === '/rooms/' + roomId + '/presence') return acknowledgePresence(route);
     if (!(path in responses)) throw new Error('Unexpected request ' + path);
     return route.fulfill({ json: responses[path] });
   });

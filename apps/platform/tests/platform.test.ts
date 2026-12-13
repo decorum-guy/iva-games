@@ -776,11 +776,119 @@ describe('Iva Games platform: independent HTTP clients and persistent authority'
     const uncertain = await host.client.room(room.roomId);
     expect(uncertain.state).toBe('starting'); expect(uncertain.startError).toBeUndefined(); expect(createCalls).toBe(2);
     expect(f.platform.db.prepare('SELECT completed_at,attempts FROM start_commands').get()).toEqual({ completed_at: null, attempts: 2 });
-    expect((await host.client.request(`/rooms/${room.roomId}/cancel`, {})).status).toBe(409);
+    // Without an explicit closure, retry the same uncertain start.
     f.now.value += 4000; await f.platform.reconcile();
     expect(await host.client.room(room.roomId)).toMatchObject({ state: 'playing', matchId: committedMatchId }); expect(createCalls).toBe(3);
     expect(f.platform.db.prepare('SELECT COUNT(*) AS count FROM start_commands').get()).toEqual({ count: 1 });
     expect((f.platform.db.prepare('SELECT start_command_id FROM start_commands').get() as { start_command_id: string }).start_command_id).toBe(commandId);
+  });
+
+  it('expires only the empty room, including without a worker, with two tabs and retry receipts', async () => {
+    const f=await fixture(), {client,account}=await signup(f,'timeout');
+    const key={'Idempotency-Key':randomUUID()};
+    const body={gameId:'platform-lab',capacity:2,guestLink:true};
+    const created=await client.request<{room:Room;url:string}>('/rooms',body,key);
+    const room=created.body.room;
+    const token=new URL(created.body.url).hash.slice(1);
+    expect((await client.request('/rooms',body,key)).body).toEqual(created.body);
+    expect(JSON.stringify(f.platform.db.prepare('SELECT * FROM idempotency').all())).not.toContain(token);
+    expect(JSON.stringify((await client.request('/rooms')).body)).not.toContain(token);
+    f.platform.revokeGuestLink(room.hostPlayerId,room.roomId);
+    expect((await client.request('/rooms',body,key)).body).not.toHaveProperty('url');
+    const activeToken=new URL(f.platform.createGuestLink(account.playerId,room.roomId).url).hash.slice(1);
+    expect(activeToken).not.toBe(token);
+    const a=randomUUID(), b=randomUUID();
+    const pulse=(connection:string,sequence:number,departed=false)=>client.request('/rooms/'+room.roomId+'/presence',{connection,sequence,departed});
+    expect((await pulse(a,1)).status).toBe(200);
+    await pulse(b,1);
+    for(let i=0;i<4;i++)await newRoom(client);
+    expect((await client.request('/rooms',body)).status).toBe(409);
+    f.now.value+=599000;
+    await client.session();
+    await client.request('/rooms');
+    await pulse(b,2);
+    f.now.value+=1000;
+    expect((await client.request<{rooms:Room[]}>('/rooms/active')).body.rooms).toHaveLength(1);
+    await pulse(b,4,true);
+    f.now.value+=599999;
+    await pulse(b,3);
+    expect((await client.room(room.roomId)).state).toBe('lobby');
+    f.now.value++;
+    const stranger=f.client(); await stranger.session();
+    expect((await stranger.request('/room-guest/join',{token:activeToken,displayName:'Guest'})).status).toBe(404);
+    expect((await pulse(a,2)).status).toBe(409);
+    expect((await client.room(room.roomId)).state).toBe('cancelled');
+    expect((await client.request('/rooms',body,key)).body).not.toHaveProperty('url');
+    expect(f.platform.activeRooms(account.playerId,null)).toHaveLength(0);
+    await newRoom(client);
+  });
+
+  it.each(['timeout','explicit','vote'])('keeps the result through %s across restart and respects the rematch deadline',async mode=>{
+    const outcome={scores:[7,3],winners:[0]};
+    const games=(lab:ReturnType<typeof createPlatformLabRegistration>)=>[{...lab,supportsRoomRematch:true,
+      runtime:{createMatch:async()=>({matchId:'round-one'}),viewForPlayer:async()=>outcome,applyAction:async()=>({}),status:async()=>({finished:true,outcome})}}];
+    let f=await fixture({games});
+    const {client,account}=await signup(f,'finals');
+    const id=account.playerId;
+    let room=await newRoom(client);
+    const rid=room.roomId;
+    room=f.platform.addBot(id,rid,{difficulty:'easy',expectedRevision:room.revision});
+    f.platform.startRoom(id,rid,{expectedRevision:room.revision,confirmHost:true});
+    await f.platform.reconcile();
+    const final=f.platform.getRoom(id,rid);
+    expect(final).toMatchObject({state:'finished',outcome,rematchSeats:[]});
+    const a=randomUUID(),b=randomUUID();
+    const signal=(connection:string,sequence:number,departed=false)=>f.platform.presence(id,rid,{connection,sequence,departed});
+    signal(a,1); signal(b,1); signal(a,2,true);
+    f.now.value+=599000; signal(b,2);
+    f.now.value+=1000; signal(b,3,true);
+    await f.stop(); f=await fixture({games,now:f.now,directory:f.directory});
+    f.now.value+=599000;
+    expect(f.platform.getRoom(id,rid)).toEqual(final);
+    if(mode==='vote'){
+      signal(b,4);
+      expect(f.platform.voteRematch(id,rid,final.matchId).state).toBe('starting');
+      return;
+    }
+    if(mode==='explicit')f.platform.cancelRoom(id,rid);
+    else f.now.value+=1000;
+    const archived=f.platform.getRoom(id,rid);
+    expect(archived).toMatchObject({state:'finished',archived:true,outcome});
+    expect(archived.rematchSeats).toBeUndefined();
+    expect(()=>signal(a,3)).toThrow();
+    expect(()=>f.platform.voteRematch(id,rid,final.matchId)).toThrow();
+    expect(()=>f.platform.rematch(id,rid,{expectedRevision:archived.revision})).toThrow();
+    expect(()=>f.platform.mutation(id,'/rooms/'+rid+'/rematch-vote','old-screen',{},()=>final)).toThrow();
+    expect(()=>f.platform.joinRoom(id,rid)).toThrow();
+    await expect(f.platform.matchView(id,rid)).rejects.toThrow();
+    expect(f.platform.cancelRoom(id,rid)).toEqual(archived);
+    await f.stop(); f=await fixture({games,now:f.now,directory:f.directory});
+    expect(f.platform.listRooms(id)).toEqual([archived]);
+    expect(f.platform.activeRooms(id,'platform-lab')).toEqual([]);
+  });
+
+  it('migrates a legacy room once and ignores an in-flight start after close',async()=>{
+    let f=await fixture();
+    const host=await signup(f,'migrate');
+    let room=await newRoom(host.client);
+    const id=host.account.playerId, rid=room.roomId;
+    f.platform.db.exec('DROP TABLE room_deadlines');
+    await f.stop(); f.now.value+=86400000;
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    const games=(lab:ReturnType<typeof createPlatformLabRegistration>)=>[{...lab,runtime:{
+      createMatch:async()=>{await gate;return {matchId:'late'};},viewForPlayer:async()=>({}),applyAction:async()=>({}),status:async()=>({finished:false})}}];
+    f=await fixture({games,now:f.now,directory:f.directory});
+    f.now.value+=599000;
+    room=f.platform.addBot(id,rid,{difficulty:'easy',expectedRevision:room.revision});
+    f.platform.startRoom(id,rid,{expectedRevision:room.revision,confirmHost:true});
+    const work=f.platform.reconcile();
+    await new Promise(resolve=>setImmediate(resolve));
+    f.platform.cancelRoom(id,rid);
+    release(); await work;
+    expect(f.platform.getRoom(id,rid).state).toBe('cancelled');
+    await expect(f.platform.matchAction(id,rid,{})).rejects.toThrow();
+    await expect(f.platform.realtimeTicket(id,rid,{sessionHash:'x',expiresAt:f.now.value+5000})).rejects.toThrow();
   });
 
   it('makes room creation retry-safe, refuses a changed payload and exposes disconnected games honestly', async () => {

@@ -82,6 +82,7 @@ export class WorkerHost implements RuntimeClient {
     this.currentArtifact = current.sha256;
     const required = new Map<string, RuntimeArtifact>([[current.sha256, current]]);
     for (const stored of await this.storage.call('all')) {
+      if (await this.storage.call('stopped', stored.start.startCommandId)) continue;
       if (stored.manifest.clientContentHash && this.options.availableClientHashes && !this.options.availableClientHashes.includes(stored.manifest.clientContentHash)) {
         this.unavailable.set(stored.matchId, stored); await this.storage.call('markRecoveryFailure', stored.matchId, 'CLIENT_CONTENT_UNAVAILABLE', Date.now()); continue;
       }
@@ -121,7 +122,7 @@ export class WorkerHost implements RuntimeClient {
       if (message.type === 'fatal') { fail(new RealtimeError(message.error?.code ?? 'WORKER_FAILED', 503)); return; }
       if (message.type === 'storage') {
         void this.storeCall(message.method, message.args).then(value => worker.postMessage({ type: 'storageResult', id: message.id,
-          value: message.method === 'all' ? (value as StoredMatch[]).filter(match => !this.unavailable.has(match.matchId)) : value }),
+          value: message.method === 'all' ? (value as StoredMatch[]).filter(match => this.matchArtifacts.has(match.matchId) && !this.unavailable.has(match.matchId)) : value }),
           error => worker.postMessage({ type: 'storageResult', id: message.id, error: { code: error instanceof RealtimeError ? error.code : 'STORAGE_FAILED', statusCode: 503 } }));
         return;
       }
@@ -257,6 +258,22 @@ export class WorkerHost implements RuntimeClient {
     else if (method === 'create') {
       const creating = this.createQueue.then(() => this.create(...args as [string, StartMatchRequest, { hostPlayerId?: string }?]));
       this.createQueue = creating.catch(() => {}); result = await creating;
+    } else if (method === 'stopRoom') {
+      // Serialize against admission and pin cancellation to the owning artifact.
+      const [roomId,startId] = args as [string,string];
+      const stopping = this.createQueue.then(async () => {
+        const id = await this.storage.call('stopStart',startId,roomId);
+        if (!id) return null;
+        const artifact = this.matchArtifacts.get(id);
+        if (artifact === this.currentArtifact) await this.invoke(artifact,'stopRoom',[roomId,startId]);
+        // Older pinned artifacts have no stop RPC. The durable fence prevents
+        // further commits, and filtering all() prevents recovery of that world.
+        this.matchArtifacts.delete(id);
+        this.unavailable.delete(id);
+        return id;
+      });
+      this.createQueue = stopping.catch(()=>{});
+      result = await stopping;
     } else if (method === 'cancelDrain') {
       await this.cancelDrain();
     } else if (method === 'drain') {
@@ -295,6 +312,7 @@ export class WorkerHost implements RuntimeClient {
       }
       const artifact = (byMatch ? this.matchArtifacts : this.connectionArtifacts).get(id);
       if (!artifact) {
+        if (method === 'acknowledgeResult') return await this.storage.call('acknowledgeResult',id,args[1] as string) as Awaited<ReturnType<RealtimeEngine[M]>>;
         if (method === 'disconnect') { this.snapshots.delete(id); return undefined as Awaited<ReturnType<RealtimeEngine[M]>>; }
         throw new RealtimeError(byMatch ? 'MATCH_UNAVAILABLE' : 'AUTH_FAILED', byMatch ? 404 : 401);
       }

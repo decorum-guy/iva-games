@@ -34,8 +34,10 @@ it('boots two real stores simultaneously on fresh WAL databases without losing s
       } finally { await Promise.all(owners.map(owner => owner.worker.terminate())); }
       const probe = new Database(databasePath);
       expect(probe.prepare('SELECT version FROM test_bench_schema').get()).toEqual({ version: 1 });
-      expect(probe.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'test_bench_%'").all()).toHaveLength(3);
-      probe.close();
+      try {
+        expect(probe.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'test_bench_%' ORDER BY name").all())
+          .toEqual(['test_bench_matches','test_bench_receipts','test_bench_schema','test_bench_stops'].map(name=>({name})));
+      } finally { probe.close(); }
     }
     expect(failures).toEqual([]);
   } finally { rmSync(directory, { recursive: true, force: true }); }

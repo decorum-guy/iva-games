@@ -142,6 +142,18 @@ describe('shared authenticated live gateway with Shift', () => {
     expect(one.motion).toEqual(two.motion);
   });
 
+  it('disconnects both live pilots and frees the world when the host closes the room', async () => {
+    const f = await fixture(), a = await f.signup('close_a'), b = await f.signup('close_b');
+    const room = await f.room(a, b);
+    const peers = [f.connect(a,room), f.connect(b,room)];
+    await Promise.all(peers.map(peer=>peer.wait(frame=>frame.type==='snapshot')));
+    const closed = peers.map(peer=>new Promise<number>(resolve=>peer.socket.once('close',resolve)));
+    expect((await f.post(b,room.roomId,'cancel',{})).status).toBe(403);
+    expect((await f.post(a,room.roomId,'cancel',{})).status).toBe(200);
+    expect(await Promise.all(closed)).toEqual([4003,4003]);
+    await expect(f.shift.runtime.status(room.matchId!)).rejects.toThrow();
+  });
+
   it('stops shared snapshot scheduling and drains hooks before the platform databases close', async () => {
     // Real sockets and databases; only interval dispatch is controlled so a
     // queued snapshot cannot hide behind a lucky close-event ordering.

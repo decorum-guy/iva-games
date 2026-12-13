@@ -6,7 +6,7 @@ import { WIRE_VERSION } from './types';
 import type { BenchView } from './types';
 
 const POOL_SIZE=2;
-type Method='createMatch'|'viewForPlayer'|'applyAction'|'status'|'liveConnect'|'liveInput'|'liveSnapshot'|'liveDisconnect'|'close';
+type Method='createMatch'|'viewForPlayer'|'applyAction'|'status'|'stopRoom'|'liveConnect'|'liveInput'|'liveSnapshot'|'liveDisconnect'|'close';
 interface Pending {timer:ReturnType<typeof setTimeout>;resolve:(value:unknown)=>void;reject:(error:Error)=>void}
 interface Slot {worker:Worker;alive:boolean;pending:Map<number,Pending>;ready:Promise<void>;resolveReady:()=>void;rejectReady:(error:Error)=>void;restarts:number;restartWindow:number;faultReported?:boolean;sendFailureReported?:boolean}
 interface LiveSnapshot {tick:number;serverTime:number;lastAcceptedSeq:number;view:BenchView}
@@ -58,6 +58,9 @@ export class WorkerTestBenchRuntime implements GameRuntime {
   async createMatch(request:StartMatchRequest):Promise<{matchId:string}>{const first=roomShard(request.roomId);try{return await this.call(first,'createMatch',[request]);}catch(error){if(error instanceof SessionError&&error.code==='GAME_BUSY')return this.call((first+1)%POOL_SIZE,'createMatch',[request]);throw error;}}
   viewForPlayer(matchId:string,playerId:string):Promise<BenchView>{return this.call(matchShard(matchId),'viewForPlayer',[matchId,playerId]);}
   applyAction(matchId:string,playerId:string,command:ActionEnvelope):Promise<BenchView>{return this.call(matchShard(matchId),'applyAction',[matchId,playerId,command]);}
+  async stopRoom(roomId:string,startId:string):Promise<void>{
+    await Promise.all(this.slots.map((_,i)=>this.call(i,'stopRoom',[roomId,startId])));
+  }
   status(matchId:string):Promise<{finished:boolean;outcome?:unknown}>{return this.call(matchShard(matchId),'status',[matchId]);}
   liveConnect(matchId:string,playerId:string,epoch:string):Promise<LiveSnapshot>{return this.call(matchShard(matchId),'liveConnect',[matchId,playerId,epoch]);}
   liveInput(matchId:string,playerId:string,input:{epoch:string;seq:number;payload:unknown}):Promise<void>{return this.call(matchShard(matchId),'liveInput',[matchId,playerId,input]);}

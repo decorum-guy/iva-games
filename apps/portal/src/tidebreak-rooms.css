@@ -1,0 +1,6 @@
+/* Keep the left steering pad clear on touch screens and short windows. */
+@media (pointer: coarse), (max-width: 900px) {
+  body:has(.tb-online.tb-active) .room-tools-toggle {
+    bottom: calc(max(5.2vh, 28px, env(safe-area-inset-bottom)) + clamp(64px, 10vw, 94px) + 10px);
+  }
+}

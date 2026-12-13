@@ -229,8 +229,8 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       if (guestRoom) {
         const roomPath = `/rooms/${guestRoom}`;
         const allowed = method === 'GET'
-          ? [roomPath, `${roomPath}/match`].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
-          : [`${roomPath}/tidebreak`, `${roomPath}/ready`, `${roomPath}/rematch-vote`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
+          ? [roomPath, `${roomPath}/match`, '/rooms/active'].includes(route) || /^\/avatars\/[a-f0-9-]{36}$/.test(route)
+          : [`${roomPath}/presence`, `${roomPath}/tidebreak`, `${roomPath}/ready`, `${roomPath}/rematch-vote`, `${roomPath}/actions`, `${roomPath}/realtime-ticket`, `${roomPath}/leave`, '/auth/logout'].includes(route);
         if (!allowed) error('GUEST_ROOM_ONLY', 'Доступна только гостевая комната', 403);
       }
       if (method === 'POST' && route.startsWith('/auth/')) {
@@ -296,6 +296,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         service.rateLimit(`read:${session.sessionHash}`, 300);
         if (route === '/friends') { send(response, 200, service.social(actor)); return; }
         if (route === '/players') { send(response, 200, { players: service.searchPlayers(actor, url.searchParams.get('handle')) }); return; }
+        if (route === '/rooms/active') { send(response, 200, { rooms: service.activeRooms(actor, url.searchParams.get('game')) }); return; }
         if (route === '/rooms') { send(response, 200, { rooms: service.listRooms(actor), hiddenRoomCount: service.hiddenRoomCount(actor) }); return; }
         if (route === '/invitations') { send(response, 200, { invitations: service.listInvitations(actor) }); return; }
         if (route === '/telegram') { send(response, 200, options.telegram?.getStatus(actor) ?? { available: false, linked: false, reason: 'not_configured' }); return; }
@@ -369,7 +370,26 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         const id = groups[1]; result = mutate([], () => { service.unblockPlayer(actor, id); return { ok: true }; });
       } else if (route === '/rooms/history/clear') result = mutate([], () => { service.clearRoomHistory(actor); return { ok: true }; });
       else if (route === '/rooms/history/restore') result = mutate([], () => { service.restoreRoomHistory(actor); return { ok: true }; });
-      else if (route === '/rooms') result = mutate(['gameId', 'capacity', 'title', 'settings'], () => ({ room: service.createRoom(actor, body) }));
+      else if (route === '/rooms') {
+        // Never serialize a guest capability into a replay receipt. Re-check
+        // membership and ownership even on retry after a lost response.
+        const created = mutate(['gameId', 'capacity', 'title', 'settings', 'guestLink', 'hull'], () => {
+          let room = service.createRoom(actor, body);
+          if (body.hull !== undefined) room = service.tidebreakPilot(actor, room.roomId, {
+            hull: body.hull, ready: false, expectedRevision: room.revision,
+          });
+          if (body.guestLink === true) service.createGuestLink(actor, room.roomId);
+          return { room };
+        });
+        const room = service.getRoom(actor, created.room.roomId);
+        result = { room, ...(body.guestLink === true && room.state === 'lobby' && room.hostPlayerId === actor
+          ? service.currentGuestLink(actor, room.roomId) : {}) };
+      }
+      else if ((groups = match(/^\/rooms\/([\w-]+)\/presence$/))) {
+        only(body, ['connection','sequence','departed']);
+        service.presence(actor, groups[1], body);
+        result = { ok: true };
+      }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/tidebreak$/))) {
         const id = groups[1];
         const room = mutate(['expectedRevision', 'hull', 'ready', 'matchId'], () => service.tidebreakPilot(actor, id, body));
@@ -378,11 +398,11 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/guest-link(\/revoke)?$/))) {
         const [, id, revoke] = groups;
-        result = mutate([], () => {
-          if (!revoke) return service.createGuestLink(actor, id);
-          service.revokeGuestLink(actor, id);
-          return { ok: true };
-        });
+        if (revoke) result = mutate([], () => { service.revokeGuestLink(actor, id); return { ok: true }; });
+        else {
+          only(body, []);
+          result = service.createGuestLink(actor, id);
+        }
       }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/(ready|settings|forpost-setup|transfer-host|leave|cancel|kick|bots|join|start|rematch|rematch-vote|invitations|actions)$/))) {
         const [, id, action] = groups;
@@ -391,7 +411,10 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
         else if (action === 'forpost-setup') result = mutate(['expectedRevision', 'participantId', 'team', 'weapon', 'tool', 'botLevel'], () => ({ room: service.forpostSetup(actor, id, body) }));
         else if (action === 'transfer-host') result = mutate(['playerId', 'expectedRevision'], () => ({ room: service.transferHost(actor, id, body) }));
         else if (action === 'leave') result = mutate([], () => ({ room: service.leaveRoom(actor, id) }));
-        else if (action === 'cancel') result = mutate([], () => ({ room: service.cancelRoom(actor, id) }));
+        else if (action === 'cancel') {
+          result = mutate([], () => ({ room: service.cancelRoom(actor, id) }));
+          await service.flushStops();
+        }
         else if (action === 'join') result = mutate([], () => ({ room: service.joinRoom(actor, id) }));
         else if (action === 'kick') result = mutate(['participantId', 'expectedRevision'], () => ({ room: service.kick(actor, id, body) }));
         else if (action === 'bots') result = mutate(['difficulty', 'expectedRevision'], () => ({ room: service.addBot(actor, id, body) }));
