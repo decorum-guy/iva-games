@@ -268,3 +268,32 @@ test('a signed-in player can reach account actions on the chess tab at 320px', a
   await profile.click();
   await expect(page).toHaveURL(/\/profile$/);
 });
+
+test('unlisted games stay out of both shelves and room creation even with an older catalogue response', async ({ page }) => {
+  const hidden = ['hungry-house', 'fine-print', 'on-air', 'grand-hotel'];
+  const stale = hidden.map(gameId => ({ ...games[3], gameId }));
+  await mockPortal(page, player, [...games, ...stale]);
+  await page.goto('/games');
+  await expect(page.locator('.game-district')).toBeVisible();
+  for (const id of hidden) await expect(page.locator('.game-' + id)).toHaveCount(0);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(page.locator('article.library-game')).toHaveCount(2);
+  await page.goto('/rooms');
+  await page.getByRole('button', { name: 'Create room', exact: true }).first().click();
+  const options = page.getByRole('dialog').locator('select').first().locator('option');
+  await expect(options).toHaveCount(1);
+  await expect(options).toHaveAttribute('value', 'district');
+});
+
+test('an explicit old party link can configure that room without publishing the other games or creating one on visit', async ({ page }) => {
+  const requests = await mockPortal(page, player);
+  await page.goto('/rooms?game=fine-print');
+  const dialog = page.getByRole('dialog', { name: 'Новая комната', exact: true });
+  await expect(dialog.getByRole('combobox', { name: 'Игра', exact: true })).toHaveValue('fine-print');
+  await expect(dialog.getByLabel(/^Мест за столом/).locator('option')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Создать комнату', exact: true }).first().click();
+  await expect(dialog.getByRole('combobox', { name: 'Игра', exact: true }).locator('option')).toHaveCount(1);
+  await expect(dialog.getByRole('combobox', { name: 'Игра', exact: true })).toHaveValue('district');
+  expect(requests.some(r => r.path === '/rooms' && r.body)).toBe(false);
+});

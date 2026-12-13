@@ -22,6 +22,8 @@ async function previousEngine(folder, ids) {
   return createRequire(import.meta.url)(join(root, 'engine.js'))
 }
 
+export const unlisted = ['grand-hotel', 'hungry-house', 'on-air', 'fine-print']
+
 export async function tour({ browser, baseURL, visit, folder, games }) {
   const ids = Object.keys(games).filter(id => id !== 'nightline')
   const old = await previousEngine(folder, ids)
@@ -36,9 +38,24 @@ export async function tour({ browser, baseURL, visit, folder, games }) {
     await page.goto('/games')
     await page.locator('.game-moonwake').waitFor()
     for (const id of [...Object.keys(games), 'moonwake', 'blind-fairway', 'tidebreak', 'grand-hotel', 'district', 'forpost', 'tyaga', 'shift', 'knock-first', 'test-bench', 'proof', 'a-bell-for-two'])
-      assert.equal(await page.locator('article.game-' + id).count(), 1, id)
+      assert.equal(await page.locator('article.game-' + id).count(), unlisted.includes(id) ? 0 : 1, id)
+    const verifyShelves = async () => {
+      const shelves = page.locator('.library-shelves button')
+      const all = await page.locator('article.library-game').count()
+      const counts = await shelves.locator('span').allTextContents()
+      assert.equal(Number(counts[0]), all)
+      assert.equal(counts.slice(1).reduce((sum, n) => sum + Number(n), 0), all)
+      for (let i = 0; i < counts.length; i++) {
+        await shelves.nth(i).tap()
+        assert.equal(await page.locator('article.library-game').count(), Number(counts[i]))
+        for (const id of unlisted) assert.equal(await page.locator('article.game-' + id).count(), 0)
+      }
+      await shelves.first().tap()
+    }
+    await verifyShelves()
     await fit()
     await button('EN').tap()
+    await verifyShelves()
     await page.getByRole('button', { name: /Solo stories/ }).tap()
     assert.equal(await page.locator('.game-nightline').count(), 0)
     await fit()

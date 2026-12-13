@@ -169,11 +169,18 @@ test('online: two independent accounts, invitation, bot, readiness, reconnect an
     await Promise.all([login(a,alice),login(b,boris)]);
     await a.getByRole('button',{name:'Создать комнату',exact:true}).first().click();
     const create=a.getByRole('dialog',{name:'Новая комната',exact:true});
-    await create.getByLabel(/^Игра/).selectOption('grand-hotel');
-    await create.getByLabel('Название комнаты',{exact:true}).fill('Grand Hotel isolated browser evening');
-    await create.getByLabel(/^Мест за столом/).selectOption('3');
-    await selectOnlyGame(create,'lift');
-    await create.getByRole('button',{name:'Создать комнату',exact:true}).click();
+    await expect(create.getByLabel(/^Игра/).locator('option[value="grand-hotel"]')).toHaveCount(0);
+    await a.keyboard.press('Escape');
+    // Simulate an existing unlisted room, then use its normal settings and invitation UI.
+    const {room}=await post(alice.http,origin,'/rooms',{gameId:'grand-hotel',capacity:4});
+    await a.goto('/rooms/'+(room as {roomId:string}).roomId);
+    await a.getByRole('button',{name:'Настройки комнаты',exact:true}).click();
+    const settings=a.getByRole('dialog',{name:'Настройки комнаты',exact:true});
+    await settings.getByLabel('Название',{exact:true}).fill('Grand Hotel isolated browser evening');
+    await settings.getByLabel(/^Мест за столом/).selectOption('3');
+    await selectOnlyGame(settings,'lift');
+    await settings.getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expect(settings).toBeHidden();
     await expect(a).toHaveURL(/\/rooms\/[^/]+$/);
     const roomURL=a.url();
     await a.getByRole('button',{name:'Пригласить',exact:true}).click();

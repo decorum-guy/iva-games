@@ -1,3 +1,4 @@
+import { tour, unlisted } from './portal.mjs'
 import { chromium } from 'playwright'
 import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -112,7 +113,11 @@ async function run(id) {
   try {
     await a.goto('/games', { waitUntil: 'domcontentloaded' })
     const card = a.locator('.game-' + id)
-    await card.locator('a[href="/games/' + id + '"]').click()
+    if (unlisted.includes(id)) {
+      await a.locator('.game-nightline').waitFor()
+      assert.equal(await card.count(), 0)
+      await a.goto('/games/' + id, { waitUntil: 'domcontentloaded' })
+    } else await card.locator('a[href="/games/' + id + '"]').click()
     await a.waitForSelector('.pf-hero')
     if (id === 'nightline') {
       // The focused sound control used to consume Enter after a menu shortcut.
@@ -150,7 +155,7 @@ async function run(id) {
       await a.locator('.pf-hero').waitFor()
       assert.equal(await a.evaluate(() => localStorage.getItem('party-1-nightline')), null)
     }
-    if (id === 'hungry-house') {
+    if (id === 'first-line') {
       await a.goto('/games', { waitUntil: 'domcontentloaded' })
       await card.getByRole('button', { name: 'Собрать друзей' }).press('Enter')
       assert.equal(await a.getByRole('dialog').count(), 0)
@@ -367,7 +372,6 @@ try {
       const { fairway } = await import('./fairway.mjs')
       await fairway({browser, baseURL, host, visit, button})
     } else if (id === 'portal') {
-      const { tour } = await import('./portal.mjs')
       await tour({browser, baseURL, visit, folder, games})
     } else await run(id)
   }

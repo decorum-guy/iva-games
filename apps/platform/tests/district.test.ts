@@ -24,7 +24,7 @@ async function fixture() {
   const lab = createPlatformLabRegistration({ databasePath: join(directory, 'runtime.sqlite'), now: () => now.value });
   let district = createDistrictRegistration({ databasePath: join(directory, 'runtime.sqlite'), now: () => now.value });
   const mail = new MemoryMailbox();
-  const openPlatform = () => new PlatformService({ databasePath: join(directory, 'platform.sqlite'), publicOrigin: 'http://district.test', mail, games: [lab, district], now: () => now.value });
+  const openPlatform = () => new PlatformService({ databasePath: join(directory, 'platform.sqlite'), publicOrigin: 'http://district.test', mail, games: [{ ...lab, listed: true }, district], now: () => now.value });
   let platform = openPlatform();
   await platform.ready;
   async function listen() {
