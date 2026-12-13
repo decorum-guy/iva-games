@@ -71,12 +71,14 @@ export default function Game({ connection, friends }: { connection?: Connection;
   const preview = room && !connection;
   const creating = !room && !!friends?.busy;
   const seat = room?.me;
-  const selected = room?.pilots[room.me].hull;
+  const selected = room?.pilots[room.me]?.hull;
+  const finish = room?.pilots[room.me]?.color;
   useEffect(() => d.connect(connection), [d, connection]);
   useEffect(() => {
-    if (preview && room && seat !== undefined && selected !== undefined) d.garage(room.track, selected, seat);
+    if (preview && room && seat !== undefined && selected !== undefined && finish !== undefined)
+      d.garage(room.track, selected, finish);
     d.setPending(creating);
-  }, [d, preview, room?.track, selected, seat, creating]);
+  }, [d, preview, room?.track, selected, seat, finish, creating]);
   const [s, set] = useState(d.snapshot);
   const en = s.lang === 'en',
     l = (ru: string, eng: string) => (en ? eng : ru);
@@ -171,6 +173,20 @@ export default function Game({ connection, friends }: { connection?: Connection;
     e.currentTarget.setPointerCapture(e.pointerId);
     d.hold(dir, e.pointerId);
   };
+  const keyButton = (key: string, code: string, pressed: boolean) => (
+    <button
+      type="button"
+      aria-label={key}
+      aria-pressed={pressed}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        d.press(code, e.pointerId);
+      }}
+    >
+      <kbd className={pressed ? 'held' : ''}>{key}</kbd>
+    </button>
+  );
   const stage =
     s.track !== 0
       ? [
@@ -191,7 +207,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
     <div className="tb-roster">
       {(garage ? v?.pilots : s.standings)?.map((p, i) => (
         <div key={p.seat} className={p.seat === v?.me ? 'tb-self' : ''}>
-          <i style={{ background: paints[p.seat] }} />
+          <i style={{ background: p.paint ?? paints[p.seat] }} />
           <b>
             {garage ? '' : i + 1 + ' · '}
             {p.name}
@@ -308,7 +324,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
           )}
         </div>
       )}
-      {connection && !load && s.network !== 'live' && (
+      {connection && !load && (s.network !== 'live' || (s.panel === 'start' && !s.count)) && (
         <div className="tb-wire" role="status">
           {s.network === 'moved'
             ? l('Управление в другой вкладке', 'Control moved to another tab')
@@ -392,7 +408,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
                 <button
                   className="tb-minor tb-friends"
                   disabled={friends.busy}
-                  onClick={() => friends.create(s.track, s.hull)}
+                  onClick={() => friends.create(s.track, s.hull, s.color)}
                 >
                   {friends.busy ? '…' : l('С другом', 'With a friend')}
                 </button>
@@ -522,7 +538,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
               </b>
             </div>
           )}
-          {s.panel === 'start' ? (
+          {s.panel === 'start' && (!connection || (s.network === 'live' && s.count > 0)) ? (
             <div className="tb-count" key={s.count}>
               {s.count}
             </div>
@@ -586,23 +602,27 @@ export default function Game({ connection, friends }: { connection?: Connection;
           </div>
           <div className="tb-reminder">
             <span>
-              <kbd className={s.force < 0 ? 'held' : ''}>A</kbd>
-              <kbd className={s.force > 0 ? 'held' : ''}>D</kbd>
+              {keyButton('A', 'KeyA', s.force < 0)}
+              {keyButton('D', 'KeyD', s.force > 0)}
               {l('руль', 'steer')}
             </span>
             <span>
-              <kbd className={s.gas > 0 ? 'held' : ''}>W</kbd>
-              <kbd className={s.gas < 0 ? 'held' : ''}>S</kbd>
+              {keyButton('W', 'KeyW', s.gas > 0)}
+              {keyButton('S', 'KeyS', s.gas < 0)}
               {l('газ / тормоз', 'gas / brake')}
             </span>
             <span>
-              <kbd className={s.manual ? 'held' : ''}>Shift</kbd>
+              {keyButton('Shift', 'ShiftLeft', s.manual)}
               {l('нитро', 'boost')}
             </span>
-            <span>
+            <button type="button" onClick={d.useItem}>
+              <kbd>E</kbd>
+              {l('бонус', 'bonus')}
+            </button>
+            <button type="button" onClick={d.changeView}>
               <kbd>C</kbd>
               {l('вид', 'view')}
-            </span>
+            </button>
           </div>
           <button
             aria-label={l('Турбо', 'Boost')}

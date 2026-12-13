@@ -1,0 +1,185 @@
+import type { RaceView } from './online';
+import type { Pilot } from './race';
+
+// Opt in per connection after a full snapshot advertises support. Every frame
+// is independently usable, even if a mobile client skipped the previous one.
+// Only presentation data is quantized. Distance, times and standings stay exact.
+const round = (n: number) => Math.round(n * 10000) / 10000;
+function boat(p: Pilot) {
+  return [
+    p.model,
+    p.paint,
+    p.s,
+    round(p.x),
+    round(p.vx),
+    p.height,
+    round(p.vy),
+    round(p.speed),
+    round(p.turbo),
+    round(p.surge),
+    p.finished,
+    round(p.pitch),
+    round(p.roll),
+    p.item,
+    p.serial,
+    round(p.rollTime),
+    p.active,
+    round(p.left),
+    round(p.stun),
+    round(p.spin),
+    round(p.shock),
+    round(p.immunity),
+    round(p.ripple),
+    p.collected,
+  ] as const;
+}
+function restore(
+  [
+    model,
+    paint,
+    s,
+    x,
+    vx,
+    height,
+    vy,
+    speed,
+    turbo,
+    surge,
+    finished,
+    pitch,
+    roll,
+    item,
+    serial,
+    rollTime,
+    active,
+    left,
+    stun,
+    spin,
+    shock,
+    immunity,
+    ripple,
+    collected,
+  ]: ReturnType<typeof boat>,
+  id: number,
+): Pilot {
+  return {
+    id,
+    model,
+    paint,
+    s,
+    x,
+    vx,
+    height,
+    vy,
+    speed,
+    turbo,
+    surge,
+    finished,
+    pitch,
+    roll,
+    item,
+    serial,
+    rollTime,
+    active,
+    left,
+    stun,
+    spin,
+    shock,
+    immunity,
+    ripple,
+    collected,
+  };
+}
+export function encode({ phase, remaining, me, race: r, pilots, events }: RaceView) {
+  return {
+    v: 1,
+    phase,
+    remaining,
+    me,
+    r: [
+      r.track,
+      r.hull,
+      r.seed,
+      r.time,
+      r.combo,
+      r.gates,
+      r.launches,
+      round(r.fuel),
+      round(r.hit),
+      round(r.bonus),
+      r.chain,
+      round(r.air),
+      round(r.lock),
+      r.boosting,
+      r.broken,
+      r.splits,
+    ] as const,
+    b: r.racers.map(boat),
+    p: pilots.map((p) => [p.name, p.ready, p.online] as const),
+    t: r.peels.map((p) => [p.x, p.s, round(p.life)] as const),
+    e: events.map((e) => [e.id, e.kind] as const),
+  };
+}
+export function decode(v: RaceView | ReturnType<typeof encode>): RaceView {
+  if (!('v' in v)) return v;
+  const { phase, remaining, me } = v;
+  const [
+    track,
+    hull,
+    seed,
+    time,
+    combo,
+    gates,
+    launches,
+    fuel,
+    hit,
+    bonus,
+    chain,
+    air,
+    lock,
+    boosting,
+    broken,
+    splits,
+  ] = v.r;
+  const racers = v.b.map(restore);
+  return {
+    compact: 1,
+    phase,
+    remaining,
+    me,
+    race: {
+      track,
+      hull,
+      seed,
+      time,
+      combo,
+      gates,
+      launches,
+      fuel,
+      hit,
+      bonus,
+      chain,
+      air,
+      lock,
+      boosting,
+      broken,
+      splits,
+      racers,
+      peels: v.t.map(([x, s, life]) => ({ x, s, life })),
+    },
+    pilots: v.p.map(([name, ready, online], seat) => {
+      const b = racers[seat === me ? 0 : seat < me ? seat + 1 : seat];
+      return {
+        seat,
+        name,
+        ready,
+        online,
+        hull: b.model ?? 0,
+        paint: b.paint,
+        finish: b.finished,
+        distance: b.s,
+      };
+    }),
+    events: v.e.map(([id, kind]) => ({ id, kind })),
+  };
+}

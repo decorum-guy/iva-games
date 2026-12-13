@@ -339,13 +339,16 @@ export async function build(canvas: HTMLCanvasElement) {
       narrow * 8 +
       u.surge.value * 3.1 +
       (!bow ? 6 * narrow * ease((s - LENGTH + 170) / 117) : 0);
+    const compactPreview = garage && !!hero.paint && camera.aspect <= 1 && h <= 680;
     if (transition < 1 || result) {
       const turn = angle + 0.34 + 0.202 * Math.sin(t * 0.27);
       const shortArc = Math.atan2(Math.sin(turn), Math.cos(turn));
       const a = heading + (result ? -2.57 + Math.sin(t * 0.35) * 0.41 : shortArc * (1 - transition));
       const ratio = camera.aspect;
       const widthFactor = mix(1.74, 0.52, ease((narrow - 0.18) * 1.37));
-      const radius = (11.25 + narrow * 5.14 + (result ? 1.51 : 0)) * clamp(widthFactor / ratio, 1, 1.3);
+      const radius =
+        (11.25 + narrow * 5.14 + (result ? 1.51 : 0) + (compactPreview ? 4.5 : 0)) *
+        clamp(widthFactor / ratio, 1, 1.3);
       const tilt = 2.38 + narrow * 1.17 + 0.59 * Math.sin(t * 0.411 + 0.2);
       const q = result ? 0 : transition;
       eye.lerp(focus.set(spot.x + Math.sin(a) * radius, tilt, spot.z + Math.cos(a) * radius), 1 - q);
@@ -372,7 +375,7 @@ export async function build(canvas: HTMLCanvasElement) {
     camera.rotateZ(-hero.roll * (bow ? 0.68 : 0.22) - shake * 0.024 * Math.sin(t * 12));
     const off = result ? 1 : 1 - transition;
     // Leave room under the hull for the online line-up in portrait.
-    const portraitOffset = hero.paint && camera.aspect <= 1 ? 0.233 : -0.06;
+    const portraitOffset = compactPreview ? 0.31 : hero.paint && camera.aspect <= 1 ? 0.233 : -0.06;
     if (off > 0)
       camera.setViewOffset(w, h, -w * 0.16 * (1 - narrow) * off, h * portraitOffset * narrow * off, w, h);
     else camera.clearViewOffset();

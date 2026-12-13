@@ -1883,3 +1883,360 @@
     font-size: 11px;
   }
 }
+
+/* Desktop controls only. Keep the two thumb zones unchanged. */
+@media (min-width: 901px) and (pointer: fine) {
+  .tb .tb-reminder {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    white-space: nowrap;
+    pointer-events: auto;
+    font-size: 15px;
+    gap: 14px;
+    padding: 3px 12px;
+    background: #03101ee3;
+    border: 1px solid #ffffff25;
+    border-radius: 10px;
+  }
+  .tb .tb-reminder button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    height: 44px;
+    font: inherit;
+    color: inherit;
+    gap: 5px;
+  }
+  .tb .tb-reminder button:hover kbd,
+  .tb .tb-reminder button:active kbd {
+    border-color: var(--acid);
+  }
+  .tb .tb-reminder kbd {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 32px;
+    padding: 0 6px;
+    font-size: 16px;
+    margin: 0;
+    border-radius: 5px;
+  }
+  .tb .tb-dash {
+    bottom: 76px;
+  }
+}
+.tb .tb-garage {
+  width: min(418px, 43vw);
+  max-height: calc(100dvh - 112px);
+  padding: 16px 21px;
+  scrollbar-width: thin;
+  scrollbar-color: #456274 transparent;
+}
+.tb .tb-garage h2 {
+  margin: 5px 0;
+  font-size: clamp(23px, 3.8vh, 38px);
+}
+.tb .tb-garage .tb-line {
+  margin-top: 5px;
+}
+.tb .tb-garage .tb-roster > div {
+  min-height: 27px;
+}
+.tb-garage strong[data-ready='true'] {
+  color: #86ffc1;
+}
+.tb .tb-garage .tb-boats {
+  margin-top: 8px;
+}
+.tb .tb-garage .tb-boats button {
+  padding: 7px 0;
+  font-size: 18px;
+}
+.tb-finishes {
+  display: flex;
+  gap: 4px;
+  padding-top: 4px;
+}
+.tb .tb-finishes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 38px;
+  border-radius: 5px;
+}
+.tb .tb-finishes button i {
+  display: block;
+  width: 72%;
+  height: 17px;
+  border-radius: 3px;
+  box-shadow: inset 0 2px #ffffff42;
+  transform: skewX(-11deg);
+}
+.tb-finishes button[aria-pressed='true'] i {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.tb .tb-finishes button:not(:disabled):hover {
+  background: #ffffff1a;
+}
+.tb .tb-garage .tb-share {
+  margin-top: 4px;
+  justify-content: center;
+}
+.tb .tb-garage .tb-share input {
+  padding: 6px;
+}
+.tb-tips {
+  margin-top: 6px;
+  font: 650 14px/1.3 var(--display);
+}
+.tb-vpn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ffe1a0;
+  background: #ffb12918;
+  border: 1px solid #ffbc453d;
+  border-radius: 5px;
+  padding: 6px;
+}
+.tb-vpn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.tb .tb-garage summary,
+.tb .tb-garage > .tb-link {
+  display: block;
+  width: 100%;
+  text-align: center;
+  min-height: 32px;
+  padding: 7px 0;
+  margin: 0;
+  font: 700 14px var(--display);
+}
+.tb-garage summary::after {
+  content: ' +';
+  margin-left: 5px;
+}
+.tb-garage details[open] summary::after {
+  content: ' −';
+}
+.tb .tb-instructions p {
+  margin: 2px 0 8px;
+  line-height: 1.35;
+  color: #e3effb;
+}
+.tb-start-area {
+  text-align: center;
+  background: #081729;
+  padding: 3px 0 5px;
+}
+.tb-start-area p {
+  color: #d5e4ef;
+  font: 650 14px/1.3 var(--display);
+  margin-bottom: 5px;
+}
+.tb-start-area [role='alert'] {
+  color: #ffbc83;
+}
+.tb .tb-garage .tb-main {
+  height: 48px;
+  margin: 0 auto;
+  justify-content: center;
+  font-size: 19px;
+}
+.tb .tb-garage > .tb-link {
+  text-decoration: underline;
+  border: none;
+  color: #b8c5d5;
+}
+@media (max-aspect-ratio: 1/1), (max-height: 680px) {
+  .tb .tb-garage {
+    padding: 9px 13px;
+    max-height: calc(100dvh - var(--top) - 53px - max(10px, env(safe-area-inset-bottom)));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    transform: none;
+    top: auto;
+  }
+  .tb .tb-garage .tb-label {
+    display: none;
+  }
+  .tb .tb-garage h2 {
+    font-size: 23px;
+    margin: 0;
+  }
+  .tb .tb-garage .tb-line {
+    font-size: 13px;
+    margin: 2px 0;
+  }
+  .tb .tb-garage .tb-roster > div {
+    min-height: 22px;
+    font-size: 14px;
+  }
+  .tb .tb-garage .tb-boats button {
+    font-size: 16px;
+    padding: 5px 0;
+  }
+  .tb .tb-garage .tb-main {
+    height: 42px;
+  }
+  .tb .tb-garage .tb-tips {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .tb .tb-garage .tb-vpn {
+    padding: 5px 3px;
+    text-wrap: balance;
+  }
+  .tb .tb-garage summary,
+  .tb .tb-garage > .tb-link {
+    font-size: 13px;
+    padding: 6px 0;
+    min-height: 28px;
+  }
+  .tb-start-area p {
+    font-size: 13px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .tb .tb-garage {
+    width: auto;
+    max-height: min(67dvh, 560px);
+  }
+}
+@media (max-width: 540px), (max-height: 680px) {
+  .tb .tb-garage .tb-boats button {
+    min-height: 34px;
+  }
+  .tb .tb-garage .tb-boats small {
+    display: none;
+  }
+  .tb .tb-garage[data-large='true'] .tb-roster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 9px;
+  }
+  .tb .tb-garage[data-large='true'] .tb-roster > div {
+    gap: 4px;
+  }
+  .tb .tb-garage[data-large='true'] .tb-roster span {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .tb .tb-garage {
+    width: min(410px, 49vw);
+    padding: 6px 10px;
+  }
+  .tb .tb-garage .tb-boats {
+    grid-template-columns: repeat(6, 1fr);
+    margin-top: 4px;
+    gap: 2px;
+  }
+  .tb .tb-garage .tb-boats button {
+    font-size: clamp(10px, 1.8vw, 15px);
+    min-height: 31px;
+  }
+  .tb .tb-garage .tb-finishes button {
+    height: 29px;
+  }
+  .tb .tb-finishes button i {
+    height: 12px;
+  }
+  .tb .tb-garage .tb-line {
+    display: none;
+  }
+  .tb .tb-garage .tb-roster > div {
+    min-height: 20px;
+  }
+  .tb .tb-garage .tb-main {
+    height: 37px;
+  }
+  .tb .tb-garage .tb-tips {
+    font-size: 12px;
+  }
+  .tb .tb-garage .tb-vpn {
+    padding: 3px;
+  }
+  .tb .tb-garage h2 {
+    font-size: 20px;
+  }
+}
+
+.tb .tb-garage .tb-instructions {
+  margin: 0;
+  padding: 0;
+}
+.tb .tb-garage .tb-vpn {
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+  text-align: center;
+}
+.tb .tb-garage .tb-start-area p {
+  margin: 0 0 4px;
+  line-height: 1.18;
+}
+.tb .tb-garage .tb-start-area {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.tb .tb-garage:has(.tb-instructions[open]) {
+  max-height: calc(100dvh - var(--top) - 62px);
+}
+.tb .tb-garage:has(details[open]) .tb-start-area {
+  position: static;
+}
+.tb .tb-active .tb-wire,
+.tb-active .tb-wire[role='status'] {
+  top: 32%;
+  text-align: center;
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .tb .tb-garage .tb-share {
+    margin-top: 0;
+  }
+  .tb .tb-garage .tb-share input {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .tb .tb-garage .tb-share button {
+    font-size: 13px;
+    min-height: 28px;
+  }
+  .tb .tb-garage .tb-start-area p {
+    font-size: 12px;
+  }
+  .tb .tb-garage .tb-tips summary {
+    padding: 4px 0;
+    min-height: 22px;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 680px) {
+  .tb .tb-garage {
+    max-height: min(78dvh, calc(100dvh - var(--top) - 62px));
+  }
+  .tb .tb-garage .tb-line {
+    display: none;
+  }
+  .tb .tb-garage .tb-boats {
+    margin-top: 4px;
+  }
+  .tb .tb-garage .tb-tips summary {
+    padding: 5px 0;
+  }
+  .tb .tb-garage .tb-finishes button {
+    height: 34px;
+  }
+}
+.tb .tb-garage .tb-instructions summary {
+  margin: 0;
+}

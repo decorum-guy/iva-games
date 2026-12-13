@@ -121,6 +121,11 @@ export default function App({seed}:{seed?:Seed}) {
   useEffect(()=>{
     if (fresh && (fresh.room.roomId!==route.roomId || selectedRoom?.state!=="lobby" || selectedRoom.hostPlayerId!==session?.user?.playerId)) setFresh(undefined);
   },[fresh,route.roomId,selectedRoom,session]);
+  const ownRoomFeed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    ownRoomFeed.current = selectedRoom?.gameId === 'tidebreak' && selectedRoom.state !== 'cancelled'
+      ? selectedRoom.roomId : undefined;
+  }, [selectedRoom]);
   const [guestRoomMissing, setGuestRoomMissing] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [socialTick, refreshSocial] = useState(0);
@@ -322,7 +327,10 @@ export default function App({seed}:{seed?:Seed}) {
     let ticks = 0;
     const update = (initial = false) => {
       // A slow refresh must be allowed to finish. Starting another background
-      // request would invalidate its result every four seconds.
+      // request would invalidate its result every four seconds. A new route or
+      // language still starts immediately and supersedes the previous request.
+      // Tidebreak owns its live room and visibility refresh while mounted.
+      if (!initial && route.roomId && ownRoomFeed.current === route.roomId) return;
       if (busyRef.current || (!initial && refreshPending.current)) return;
       void refresh(!initial && !!route.roomId && ++ticks % 10 !== 0).catch((error) => {
         if (!live) return;
