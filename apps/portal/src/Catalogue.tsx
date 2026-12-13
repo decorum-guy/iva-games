@@ -1,5 +1,5 @@
 import {isParty} from '@iva-games/party';
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { chessGames, isListedGame, launchUrls, realtimeLaunchUrls } from "@iva-games/game-registry";
 import { Avatar, Brand, Empty, Icon, useLanguage } from "./ui";
@@ -163,6 +163,19 @@ function shelf(game: Game) {
   return "table";
 }
 
+const FairwayPractice = lazy(() => import("@iva-games/blind-fairway/client").then(m => ({ default: m.FairwayPractice })));
+
+function FairwayTutorial() {
+  const { t, lang } = useLanguage();
+  const [open, setOpen] = useState(false);
+  return <>
+    <button className="library-guest-link" style={{ background: "none", padding: 0 }} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {t("Пробный ход", "Practice")} <Icon name="arrow" size={15} />
+    </button>
+    {open && <Suspense fallback={<span className="spinner" />}><FairwayPractice lang={lang} close={() => setOpen(false)} /></Suspense>}
+  </>;
+}
+
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
@@ -202,6 +215,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
             </button>}
       </GameCardAction>
       {(isParty(game.gameId) || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
+      {game.gameId === "blind-fairway" && available && <FairwayTutorial />}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />
       </a>}

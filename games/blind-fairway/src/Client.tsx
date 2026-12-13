@@ -17,6 +17,8 @@ import {
   type Action,
 } from './rules'
 import { describe, guide, sound, type T } from './voice'
+import { attempt, puzzle } from './lesson'
+import { pendingBeats } from './playback'
 import './table.css'
 
 type Props = {
@@ -76,68 +78,211 @@ function Overlay({ children, close, t }: { children: ReactNode; close: () => voi
     </dialog>
   )
 }
-function Lesson({ t, close }: { t: T; close: () => void }) {
-  const [step, set] = useState(0),
-    [miss, error] = useState(false)
-  const click = (n: number) => {
-    error(n !== step)
-    if (n === step) set(n + 1)
+export function FairwayPractice({ lang, close }: Pick<Props, 'lang'> & { close: () => void }) {
+  const t: T = (r, e) => (lang === 'ru' ? r : e)
+  return createPortal(
+    <Overlay close={close} t={t}>
+      <Lesson t={t} close={close} standalone />
+    </Overlay>,
+    document.body,
+  )
+}
+function Lesson({ t, close, standalone = false }: { t: T; close: () => void; standalone?: boolean }) {
+  const [stage, setStage] = useState(0)
+  const [state, setState] = useState(() => puzzle(0))
+  const [index, select] = useState(-1)
+  const [victim, offer] = useState(-1)
+  const [lane, place] = useState(-1)
+  const [ours, theirs] = state.players
+  const card = ours.hand[index]
+  const move = { kind: 'play' as const, index, victim, lane }
+  const available = legal(ours.hand, ours.row, ours.salt, move)
+  const played = state.log.find((b) => b.type === 'play')
+  const drawn = state.log.some((b) => b.type === 'draw')
+  const won = state.score[0] > 0
+  const finished = won || drawn || state.active !== 0
+  const directHit = state.log.find((b) => b.type === 'face')
+  const clash = state.log.find((b) => b.type === 'hit')
+  const reset = (n: number) => {
+    setStage(n)
+    setState(puzzle(n))
+    select(-1)
+    offer(-1)
+    place(-1)
+  }
+  const act = (a: Action) => setState(attempt(state, a))
+  const explanation = () => {
+    if (won)
+      return stage === 2
+        ? t(
+            'Спрут добавил 2 силы. Раздор нанёс все 4 урона маяку.',
+            'Kraken added 2 power. Discord dealt all 4 damage to the light.',
+          )
+        : t(
+            'Путь свободен. Рывок сразу снял 2 ♥ с маяка.',
+            'The lane was open. Rush hit the light for 2 ♥ right away.',
+          )
+    if (drawn)
+      return t(
+        'Карты пришли, но на них нет соли. Попробуйте другое снабжение.',
+        'More cards, but no salt to spend. Try the other supply.',
+      )
+    if (clash)
+      return (
+        t('Дух перехватил удар на линии ', 'A spirit blocked lane ') +
+        lanes[clash.lane] +
+        t('. Маяк цел. Ищите пустое место напротив.', '. The light is safe. Look for an empty opposing slot.')
+      )
+    if (finished)
+      return t(
+        'Без рывка новичок не бьёт по маяку в первый ход.',
+        'A new spirit needs Rush to hit the light on its first turn.',
+      )
+    if (played)
+      return t(
+        'Карта на поле. Завершите ход, чтобы увидеть результат.',
+        'Card placed. End your turn to resolve the attack.',
+      )
+    if (state.phase === 'choice')
+      return t(
+        'Сбейте последние 2 ♥ маяка. Раздор стоит 2 соли ◈. Как оплатить карту?',
+        'Take the last 2 ♥ off the light. Discord costs 2 salt ◈. How can you pay for it?',
+      )
+    if (index < 0)
+      return [
+        t(
+          'Выберите Раздор. Рывок позволяет сразу ударить по маяку через пустую линию.',
+          'Pick Discord. Rush can hit the light through an open lane right away.',
+        ),
+        t(
+          'Погасите маяк за один ход. Кто может ударить сразу? Найдите новый проход.',
+          'Extinguish the light this turn. Who can hit it now? Find the new opening.',
+        ),
+        t(
+          'Соли нет. Выберите Раздор, затем принесите в жертву Спрута на поле.',
+          'No salt. Pick Discord, then offer Kraken on your side of the board.',
+        ),
+      ][stage]
+    if (stage === 2 && victim < 0)
+      return t(
+        'Нажмите на Спрута. Жертва снизит цену на 2 ◈ и даст 2 силы.',
+        'Tap Kraken. The offering saves 2 ◈ and adds 2 power.',
+      )
+    if (stage === 2)
+      return t(
+        'Можно занять место Спрута или сменить линию. Где открыт путь к маяку?',
+        'Keep Kraken’s spot or change lanes. Where is the way to the light open?',
+      )
+    if (stage === 1) return t(...cards[card].text) + ' ' + t('Куда поставите?', 'Pick a lane.')
+    return t(
+      'Выберите свою клетку под пустым местом противника.',
+      'Choose your slot under an empty opposing slot.',
+    )
   }
   return (
-    <>
-      <h2>{t('Урок жертвы', 'An offering')}</h2>
-      <p>
-        {t(
-          'У друга осталось 4 жизни. На пустой линии нужен рывок. У вас нет соли, но Спрут пережил прошлый ход.',
-          'Your friend has 4 life. Rush can strike an open lane. You have no salt, but Kraken survived a turn.',
-        )}
-      </p>
-      <div className="bf-sample">
-        {[2, 5].map((id, i) => (
-          <button key={id} disabled={step === 2} aria-pressed={step > i} onClick={() => click(i)}>
-            {face(id, t)}
-          </button>
-        ))}
-      </div>
-      <p aria-live="polite">
-        {miss ? t('Пока рано. Повторите шаг. ', 'Too soon. Try this step again. ') : ''}
+    <div className="bf-practice" data-stage={stage}>
+      <h2>
+        {stage + 1}/3 ·{' '}
         {
-          [
-            t('Выберите Раздор. Его рывок наносит 2 сразу.', 'Pick Discord. Rush deals 2 immediately.'),
-            t(
-              'Теперь пожертвуйте Спрутом. Его сила 3 даст ещё 2 силы.',
-              'Offer Kraken. Its power of 3 grants 2 more power.',
-            ),
-            t(
-              'Цена 2 − 2 = 0. Сила 2 + 2 = 4. Завершите ход для удара.',
-              'Cost 2 − 2 = 0. Power 2 + 2 = 4. End turn to strike.',
-            ),
-            t(
-              'Маяк погас. На столе сначала отметьте жертву, затем линию и подтвердите розыгрыш.',
-              'Light out. At the table mark the offering, pick a lane and confirm.',
-            ),
-          ][step]
+          [t('Открытая линия', 'Open lane'), t('Успеть за ход', 'One turn left'), t('Жертва', 'Offering')][
+            stage
+          ]
         }
-      </p>
-      {step === 2 && (
-        <button className="bf-gold" onClick={() => click(2)}>
-          {t('Завершить ход', 'End turn')}
-        </button>
+      </h2>
+      <p role="status">{explanation()}</p>
+      <div className="bf-drill-board">
+        <b>
+          {t('Маяк соперника', 'Opposing light')} · {theirs.hp} ♥
+        </b>
+        <div className="bf-drill-row theirs">
+          {theirs.row.map((u, k) => (
+            <div key={k} className={finished && lane === k ? (won ? 'through' : 'blocked') : undefined}>
+              {u ? face(u.id, t, u) : lanes[k]}
+              {finished && lane === k && <strong>{directHit ? '−' + directHit.n + ' ♥' : '0 ♥'}</strong>}
+            </div>
+          ))}
+        </div>
+        <div className="bf-drill-row ours">
+          {ours.row.map((u, k) => (
+            <button
+              key={k}
+              disabled={finished || !!played || index < 0}
+              aria-pressed={lane === k}
+              data-lane={k}
+              aria-label={lanes[k] + ' ' + (u ? t(...cards[u.id].name) : t('Пусто', 'Empty'))}
+              onClick={() => {
+                if (u) {
+                  offer(victim === k ? -1 : k)
+                  place(victim === k ? -1 : k)
+                } else place(k)
+              }}
+            >
+              {u ? face(u.id, t, u) : lanes[k]}
+              {victim === k && !played && <strong>{t('Жертва', 'Offer')}</strong>}
+            </button>
+          ))}
+        </div>
+        <b>
+          {t('Ваша сторона', 'Your side')} · {ours.salt} ◈
+        </b>
+      </div>
+      {!played && !drawn && (
+        <div className="bf-sample">
+          {ours.hand.map((id, k) => (
+            <button
+              key={k}
+              className="bf-held"
+              disabled={state.phase === 'choice'}
+              aria-pressed={index === k}
+              aria-label={t(...cards[id].name) + ' · ' + t(...cards[id].skill)}
+              onClick={() => {
+                select(k)
+                offer(-1)
+                place(-1)
+              }}
+            >
+              {face(id, t)}
+              <small>{t(...cards[id].skill)}</small>
+            </button>
+          ))}
+        </div>
       )}
-      {step === 3 && (
-        <button className="bf-gold" onClick={close}>
-          {t('К столу', 'To the table')}
-        </button>
-      )}
-      <button
-        onClick={() => {
-          set(0)
-          error(false)
-        }}
-      >
-        {t('Повторить', 'Repeat')}
-      </button>
-    </>
+      <div className="bf-drill-control">
+        {finished ? (
+          won && (
+            <button className="bf-gold" onClick={() => (stage < 2 ? reset(stage + 1) : close())}>
+              {stage < 2
+                ? t('Дальше', 'Next')
+                : standalone
+                  ? t('К играм', 'Back to games')
+                  : t('К столу', 'To the table')}
+            </button>
+          )
+        ) : state.phase === 'choice' ? (
+          <>
+            <button onClick={() => act({ kind: 'salt' })}>{t('+2 соли', '+2 salt')}</button>
+            <button onClick={() => act({ kind: 'draw' })}>{t('Добор +2', 'Draw +2')}</button>
+          </>
+        ) : played ? (
+          <button className="bf-gold" onClick={() => act({ kind: 'end' })}>
+            {t('Завершить ход', 'End turn')}
+          </button>
+        ) : (
+          index >= 0 && (
+            <button className="bf-gold" disabled={!available} onClick={() => act(move)}>
+              {t('Играть', 'Play')}
+              {lane >= 0 ? ' → ' + lanes[lane] : ''} · {price(card, victim)} ◈
+            </button>
+          )
+        )}
+        <button onClick={() => reset(stage)}>{t('Повторить', 'Repeat')}</button>
+      </div>
+      <small>
+        {standalone
+          ? t('В матче побеждает первый, кто выиграет две схватки.', 'Win two fights to win the match.')
+          : t('Учебный стол. Партия с другом продолжается.', 'Practice board. Your live match continues.')}
+      </small>
+    </div>
   )
 }
 function pref(key: string, initial: boolean) {
@@ -200,14 +345,8 @@ export default function Fairway(props: Props) {
       return
     }
     if (prev) {
-      const beats = next.log.slice(prev.log.length).filter((b) => b.fight === next.fight)
-      if (prev.fight !== next.fight) {
-        queue.current = []
-        show(undefined)
-      }
-      queue.current.push(...beats)
-      // Do not play a previous turn over the next player's decisions.
-      if (queue.current.length > 5) queue.current = queue.current.slice(-5)
+      if (prev.fight !== next.fight) show(undefined)
+      queue.current = pendingBeats(queue.current, prev, next)
       if (prev.phase !== 'draft' || next.fight !== prev.fight) clear()
     }
     latest.current = next
