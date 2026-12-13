@@ -5,6 +5,7 @@ import type { Resource, Stock, TerritoryAction, TerritoryView } from "@iva-games
 import { PlatformError, request } from "./api";
 import { retryTradeCommand } from "./territorialTradeRetry";
 import { go } from "./navigation";
+import { RoomTools } from "./RoomTools";
 import { districtBotName } from "./districtCopy";
 import { Icon, Modal, useLanguage } from "./ui";
 import type { Language, Room } from "./types";
@@ -293,7 +294,10 @@ export function TerritorialMatch({ room, refresh, resultActions }: { room: Room;
     onClickCapture={event => { actionAnchor.current = (event.target instanceof Element ? event.target.closest('button,[role="button"]') : null)?.getBoundingClientRect() ?? null; }}
     aria-label={t("Территориальная партия Района", "District territorial match")}>
     <header className="territory-top">
-      <div className="district-rail-heading"><h3>{t("За столом", "At the table")}</h3><div className="territory-tools">
+      <div className="district-rail-heading">
+        <h3 className="territory-sr-only">{t("За столом", "At the table")}</h3>
+        <RoomTools inline current={room} lang={lang} game={room.gameId}/>
+        <div className="territory-tools">
         <button type="button" className="territory-tool" onClick={() => setHelp(true)}>{t("Правила", "Rules")}</button>
         <button type="button" className="territory-tool" aria-label={t("Настройки", "Settings")} title={t("Настройки", "Settings")} onClick={() => setSettings(true)}><Icon name="settings" size={19}/><span>{t("Настройки", "Settings")}</span></button>
         {!view.outcome && !left && <button type="button" className="territory-concede" onClick={() => setLeave(true)}>{t("Сдаться", "Concede")}</button>}

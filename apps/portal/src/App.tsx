@@ -526,7 +526,7 @@ export default function App({seed}:{seed?:Seed}) {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      {selectedRoom && !(isParty(selectedRoom.gameId) && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
+      {selectedRoom && !territorialMatch && !(isParty(selectedRoom.gameId) && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
         <RoomTools lang={lang} game={selectedRoom.gameId} current={selectedRoom}/>}
       <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
