@@ -13,9 +13,11 @@ if(import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  // A single portable file for the shared keyboard, with no requests on file://.
  const read=name=>readFile(new URL(name,output),'utf8')
  const data=(type,bytes)=>'data:'+type+';base64,'+Buffer.from(bytes).toString('base64')
- const png=async name=>data('image/png',await readFile(new URL(name+'.png',output)))
- const poster=await png('poster')
- const images={court:await png('court'),fleet:await png('fleet')}
+ // Embed exactly the same compressed bakes as the portal. The lossless
+ // PNG sources remain available to the standalone development server.
+ const webp=async name=>data('image/webp',await readFile(new URL(name+'.webp',import.meta.url)))
+ const poster=await webp('poster')
+ const images={court:await webp('court'),fleet:await webp('fleet')}
  const imports={}
  for(const name of ['rules','audio','draw','game']){
   const code=(await read(name+'.mjs')).replace(/from '\.\/(\w+)\.mjs'/g,"from 'valet-$1'")

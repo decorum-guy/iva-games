@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 const {chromium}=await import(process.env.VALET_PLAYWRIGHT?pathToFileURL(resolve(process.env.VALET_PLAYWRIGHT)):'playwright-core')
 const browser=await chromium.launch()
-const dir='.qa/valet/',url='http://127.0.0.1:46139/'
+const dir='.qa/valet/',url='http://127.0.0.1:'+Number(process.env.VALET_PORT||46139)+'/'
 await mkdir(dir,{recursive:true})
 const errors=[],shots=[],log=[]
 async function page(mobile=false){
@@ -26,7 +26,7 @@ async function tap(p,x,y){
  const c=await p.locator('canvas').boundingBox()
  const small=c.width<=530,w=small?1040:1200
  await p.touchscreen.tap(c.x+c.width*((small?70:150)+x)/w,
-  c.y+c.height*((small?160.18:190.18)+y*.82)/(w*.66))
+  c.y+c.height*((small?201.595:231.595)+y*.655)/(w*.66))
 }
 async function offline(){
  const p=await page()

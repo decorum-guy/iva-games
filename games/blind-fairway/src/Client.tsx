@@ -39,6 +39,24 @@ function art(id: number) {
     />
   )
 }
+// The lane owns its own crossing. Even if the table reflows mid-beat,
+// the wake and the impact stay attached to the two opposing slots.
+function Landmarks({ hit, clash }: { hit?: boolean; clash?: boolean }) {
+  return (
+    <div aria-hidden="true" className="bf-harbour">
+      <i className={'bf-piece bf-tower' + (hit ? ' struck' : '')} />
+      <i className={'bf-piece bf-captain' + (clash ? ' struck' : '')} />
+    </div>
+  )
+}
+function Crossing({ clear }: { clear: boolean }) {
+  return (
+    <span aria-hidden="true" className={'bf-crossing ' + (clear ? 'open' : 'reef')}>
+      <i className="bf-piece bf-sloop" />
+      <i className="bf-bank" />
+    </span>
+  )
+}
 function face(id: number, t: T, u?: Unit, power?: number) {
   const c = cards[id]
   return (
@@ -191,6 +209,7 @@ function Lesson({ t, close, standalone = false }: { t: T; close: () => void; sta
       </h2>
       <p role="status">{explanation()}</p>
       <div className="bf-drill-board">
+        <Landmarks hit={!!directHit} clash={!!clash} />
         <b>
           {t('Маяк соперника', 'Opposing light')} · {theirs.hp} ♥
         </b>
@@ -219,6 +238,7 @@ function Lesson({ t, close, standalone = false }: { t: T; close: () => void; sta
             >
               {u ? face(u.id, t, u) : lanes[k]}
               {victim === k && !played && <strong>{t('Жертва', 'Offer')}</strong>}
+              {lane === k && finished && (directHit || clash) && <Crossing clear={!!directHit} />}
             </button>
           ))}
         </div>
@@ -590,6 +610,7 @@ export default function Fairway(props: Props) {
             >
               {u ? face(u.id, t, u, power) : <span className="bf-mark">{lanes[k]}</span>}
               {j === i && victim === k && <strong>{t('Жертва', 'Offer')}</strong>}
+              {striker && <Crossing clear={effect.type === 'face'} />}
               {effect && (striker || cost || struck || enter) && (
                 <span
                   key={v!.log.indexOf(effect)}
@@ -644,6 +665,7 @@ export default function Fairway(props: Props) {
         <div className="bf-mist" />
         {header(r)}
         <div className="bf-field">
+          <Landmarks hit={cue?.type === 'face'} clash={cue?.type === 'hit'} />
           {row(r)}
           <div className="bf-line">
             <span>{pending && (done || draft) ? t('Исход схватки', 'Resolving') : title}</span>

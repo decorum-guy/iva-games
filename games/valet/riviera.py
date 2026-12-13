@@ -23,7 +23,7 @@ S.view_settings.view_transform='Khronos PBR Neutral'
 S.render.image_settings.file_format='PNG'
 S.world=b.data.worlds.new('Blueberry skylight')
 S.world.color=(.41,.4,.82)
-C=.82
+C=.655
 D=sqrt(1-C*C)
 cache={}
 def make(name,verts,faces):

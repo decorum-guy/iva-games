@@ -12,6 +12,7 @@ import { ocean } from './ocean';
 import { cockpit } from './cabin';
 import { leviathan } from './leviathan';
 import { plumes } from './plume';
+import { waterContact } from './landing';
 
 export type Shot = 'garage' | 'start' | 'race' | 'pass' | 'result';
 type View = { shot: Shot; view: number; countdown: number; angle: number; t: number; dt: number };
@@ -23,6 +24,7 @@ export function position(boat: Pilot, out: T.Vector3, track = 0) {
 
 export async function build(canvas: HTMLCanvasElement) {
   const { craft, mats, decals } = await fleet();
+  const landings = craft.map(() => waterContact());
   const renderer = new T.WebGLRenderer({
     canvas,
     powerPreference: 'high-performance',
@@ -47,6 +49,8 @@ export async function build(canvas: HTMLCanvasElement) {
     velocity: { value: 0 },
 
     craft: { value: craft.map(() => new T.Vector4(1e4, 0, 0, 0)) },
+    touch: { value: craft.map(() => new T.Vector4(0, 0, 10, 0)) },
+    slip: { value: craft.map(() => new T.Vector3()) },
   };
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(45, 1, 0.09, 2300);
@@ -263,12 +267,21 @@ export async function build(canvas: HTMLCanvasElement) {
       const a = yaw(boat.s, track);
       ship.visible = !boat.id || (!garage && !result && boat.s - s < 280 && boat.s - s > -36);
       position(boat, ship.position, track);
+      const landing = landings[boat.id](t, boat.height, boat.vy, shot === 'race' && ship.visible);
+      const touch = u.touch.value[boat.id];
+      if (landing.landed) {
+        touch.x = ship.position.x;
+        touch.y = ship.position.z;
+      }
+      touch.z = landing.age;
+      touch.w = landing.impulse;
+      u.slip.value[boat.id].set(clamp(boat.speed / 66, 0, 1), clamp(boat.vx / 15, -1, 1), boat.turbo);
       const ripple =
         Math.sin(boat.s * 0.37 + t * 2.7 + boat.id) * 0.021 + Math.sin(boat.s * 0.087 + t * 2.06) * 0.037;
-      ship.position.y += -0.062 + ripple + boat.turbo * 0.047;
+      ship.position.y += -0.062 + ripple + boat.turbo * 0.047 - landing.heave * 0.27;
       ship.scale.setScalar(result || garage ? 1 : size(boat));
       ship.rotation.set(
-        boat.pitch + 0.017 * Math.sin(t * 2.16 + boat.s * 0.21),
+        boat.pitch + 0.017 * Math.sin(t * 2.16 + boat.s * 0.21) - landing.heave * 0.089,
         a -
           boat.vx * 0.0084 +
           (boat.spin > 0 && !result && (view < 2 || boat.id) ? Math.PI * 2 * ease(boat.spin / 0.64) : 0),
@@ -317,7 +330,7 @@ export async function build(canvas: HTMLCanvasElement) {
       eye.multiplyScalar(size(hero)).applyQuaternion(player.ship.quaternion).add(player.ship.position);
       aim.set(0, -0.331, -19).applyQuaternion(player.ship.quaternion).add(eye);
     }
-    eye.y += shake * Math.sin(t * 35) + 0.227 * Math.exp(-5.4 * (t - sprayTime)) * Math.sin(23 * t);
+    eye.y += shake * Math.sin(t * 35) + 0.227 * Math.exp(-5.4 * (t - sprayTime)) * Math.sin(23 * (t - sprayTime));
     eye.x += shake * 0.61 * Math.sin(t * 55);
     const baseFov =
       (bow ? 79 : close ? 62 : 58) +

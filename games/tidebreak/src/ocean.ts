@@ -24,6 +24,8 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
       uniform sampler2D mirror;
       uniform mat4 reflectedPV;
       uniform vec4 craft[6];
+      uniform vec4 touch[6];
+      uniform vec3 slip[6];
       uniform float boost,velocity;
       varying vec3 pos;
       float sea(vec2 p){
@@ -53,7 +55,15 @@ export function ocean(uniforms: Record<string, T.IUniform>) {
           float d=length(vec2(x*.85,z*.45));
           shadow+=exp(-.42*d*d)*min(1.,c.w*5.1);
           float width=1.69+max(z-.31,0.)*.263;
-          float trail=(.09+.91*velocity)*smoothstep(-2.,1.4,z)*(1.-smoothstep(1.,36.,z))*c.w;
+          float trail=(.09+.91*slip[i].x)*smoothstep(-2.,1.4,z)*(1.-smoothstep(1.,36.,z))*c.w;
+          // A ring stays at the landing point while the hull accelerates away.
+          vec4 splash=touch[i];
+          if(splash.w>0. && splash.z<1.1 && c.w>0.){
+            float front=length(p-splash.xy)-2.08-splash.z*10.+(wave-.5)*1.6;
+            float mass=splash.w*(1.-smoothstep(.0,1.1,splash.z));
+            white+=mass*(1.9*exp(-abs(front)*2.5)+.78*exp(-abs(front+1.4)*2.));
+            wake+=mass*sin(front*2.7)*exp(-abs(front)*.42);
+          }
           float dx=x-width+(wave-.5)*(.92+abs(z)*.13);
           float stripe=exp(-abs(dx)*1.95)+.36*exp(-abs(dx+1.23)*1.42);
           white+=trail*stripe;

@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { course, GOAL, limit, REACH } from './core/river';
 import type { Run, Signal } from './core/river';
-import { foxHead, lantern, rippleScarf, scarf, skiff } from './ferry';
+import { foxHead, lantern, pendant, rippleScarf, scarf, skiff } from './ferry';
 import { random, Sculpture, TAU } from './geometry';
+import { buoyPool } from './buoys';
 import { beacon, crystals, shore, shrine } from './valley';
 import * as shaders from './shaders';
 
@@ -73,7 +74,7 @@ export function createScene(canvas:HTMLCanvasElement) {
     grain:{value:table},mirror:{value:reflection.texture},resolution:{value:new T.Vector2()},
     season:{value:0},t:{value:0},travel:{value:0},moon:{value:new T.Vector2(.08,.2)},
     lamp:{value:new T.Vector3()},next:{value:new T.Vector3()},flash:{value:0},
-    boat:{value:new T.Vector2()},path:{value:new Float32Array(16)},
+    boat:{value:new T.Vector2()},path:{value:new Float32Array(16)},ring:{value:new T.Vector3(0,0,10)},
   };
   const shader=(fragmentShader:string, vertexShader=shaders.vertex) =>
     new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:u,side:T.DoubleSide});
@@ -90,6 +91,8 @@ export function createScene(canvas:HTMLCanvasElement) {
   water.rotation.x=-Math.PI/2;
   water.position.z=-175;
   const ferry=mesh(skiff());
+  const chime=mesh(pendant(),ferry);
+  chime.position.set(1.08,1.58,-.49);
   const head=mesh(foxHead(),ferry);
   head.position.set(0,1.116,-.085);
   const silk=mesh(scarf(),ferry);
@@ -97,7 +100,7 @@ export function createScene(canvas:HTMLCanvasElement) {
   const islands=Array.from({length:16},(_,i)=>mesh(shore(i)));
   const gates = [mesh(shrine(false)),mesh(shrine(true))];
   const lampGeo=beacon(), rockGeo=crystals();
-  const marks = Array.from({length:14},()=>({fire:mesh(lampGeo),rock:mesh(rockGeo)}));
+  const marks = buoyPool(kind => mesh(kind==='fire'?lampGeo:rockGeo));
   const glow = radiance();
   scene.add(glow.mesh);
   const sparks = Array.from({length:345},()=>[rand()*28-14,rand()*8,rand()*62,rand(),rand()*TAU]);
@@ -111,7 +114,8 @@ export function createScene(canvas:HTMLCanvasElement) {
   let event:Signal | null=null, born=-10, start=0, center=0;
   let w=0,h=0,ratio=0, quality=1, elapsed=0, frameCount=0, previousTime=0;
   let menu=1, time=0, travel=0, lastTravel=-10, tail=0;
-  const lamp = new T.Vector3(1.07,1.04,-.49);
+  const lamp = new T.Vector3(0,-.54,0);
+  let swing=0, angular=0, lastTurn=0;
   const attach = new T.Vector3();
   const isSmall=()=>camera.aspect<1.04;
   const viewScale=()=>T.MathUtils.clamp((1.1-camera.aspect)*1.6,0,1);
@@ -134,6 +138,14 @@ export function createScene(canvas:HTMLCanvasElement) {
     born=time;
     start=r.stage*REACH+r.distance;
     center=r.x;
+    if (s==='fire') {
+      // Draw the light from the actual buoy, even on a grazing collection.
+      const collected=course[r.stage].filter(b=>b.kind==='fire' && b.at<=r.distance).at(-1);
+      if (collected) {
+        start=r.stage*REACH+collected.at;
+        center=collected.x;
+      }
+    }
   }
   function frame(dt:number,r:Run,home:boolean,playing:boolean,ending:boolean){
     if(w!==canvas.clientWidth||h!==canvas.clientHeight||ratio!==devicePixelRatio) resize();
@@ -164,6 +176,8 @@ export function createScene(canvas:HTMLCanvasElement) {
     u.season.value=T.MathUtils.smoothstep(travel,128,172)+T.MathUtils.smoothstep(travel,278,322);
     if(Math.abs(travel-lastTravel)>3) {
       u.path.value.fill(x); tail=0;
+      swing=angular=0; lastTurn=turn;
+      event=null;
     }
     tail+=Math.max(0,travel-lastTravel);
     if(tail>=1/3){
@@ -185,9 +199,32 @@ export function createScene(canvas:HTMLCanvasElement) {
     head.rotation.set(.061*Math.cos(time*1.54),-.55*turn+blend*(-1.42+.5*Math.sin(time*.78))-.21*Math.sin(time*1.29),.04*Math.sin(time*3.1));
     rippleScarf(silk.geometry.attributes.position.array as Float32Array,time,turn);
     silk.geometry.attributes.position.needsUpdate=true;
-    ferry.localToWorld(attach.copy(lamp));
+    // Impulse from *changes* in velocity. Moving at a constant speed does
+    // not keep the lamp pinned to one side. Substeps keep it stable on resume.
+    angular -= (turn-lastTurn)*2.65;
+    lastTurn=turn;
+    for(let remaining=Math.min(.12,dt);remaining>0;){
+      const step=Math.min(remaining,1/120);
+      remaining-=step;
+      angular += (-58*Math.sin(swing+ferry.rotation.z)-4.5*angular)*step;
+      swing=T.MathUtils.clamp(swing+angular*step,-.365,.52);
+    }
+    chime.rotation.set(.049*Math.cos(2.4*time)-.11*(1-blend),0,swing);
+    chime.localToWorld(attach.copy(lamp));
     u.lamp.value.copy(attach);
-    glow.add(attach.x,attach.y,attach.z,1.32,0xff8423,1.36);
+    const caught=event==='fire'&&!home;
+    u.ring.value.set(center,travel-start,caught?age:10);
+    const pulse=caught?Math.exp(-Math.abs(age-.58)*8):0;
+    glow.add(attach.x,attach.y,attach.z,1.32+pulse,0xff8423,1.36+pulse*1.6);
+    if(caught && age<.87) for(let i=0;i<32;i++){
+      const f=(age-i*.008)/.61;
+      if(f<0||f>1) continue;
+      const k=smooth(f), arc=Math.sin(f*Math.PI);
+      const px=center+(attach.x-center)*k+arc*1.25;
+      const py=1+(attach.y-1)*k+arc*1.32;
+      const pz=(travel-start)*(1-k)+attach.z*k+arc*.67;
+      glow.add(px,py,pz,i===0?.73:.29-i*.007,i%4?0xffbe38:0xfff8be,2.4-i*.058,i===0?.5:0);
+    }
     // Stagger the two banks so their torches never form a second collecting lane.
     for(const [i,island] of islands.entries()){
       const z=8-((i*5.8+11.5-travel+464)%92.8);
@@ -208,14 +245,12 @@ export function createScene(canvas:HTMLCanvasElement) {
       }
       glow.add(0,5.4,gateZ+.51,2.8,0xffb53b,active?1.4:.24,1);
     }
-    let count=0;
     u.next.value.set(-90,1,-90);
-    for(const m of marks) m.fire.visible=m.rock.visible=false;
-    if(!home) for(const [stage,part] of course.entries()) for(const mark of part) {
-      const z=travel-stage*REACH-mark.at;
-      if(z>0 || z< -64 || stage!==r.stage) continue;
+    for(const item of marks.all) item.visible=false;
+    if(!home) for(const {mark,item} of marks.stages[r.stage]) {
+      const z=travel-r.stage*REACH-mark.at;
+      if(z>0 || z< -64) continue;
       const {x,kind}=mark;
-      const item=marks[count++][kind];
       item.visible=true;
       item.position.set(x,kind==='fire'?.021+.047*Math.sin(3*time+z*.13):0,z);
       item.rotation.y=kind==='fire'?time*.54:0;

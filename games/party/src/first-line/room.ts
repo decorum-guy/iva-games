@@ -159,16 +159,91 @@ function boat(m: Blocks, c: string) {
 }
 function tourist(parent: T.Object3D, index: number, k: number) {
   const b = new Blocks(),
-    c = seatColors[index],
-    skin = ['#df985b', '#ffca82', '#a45129'][(k + index) % 3]
-  b.box(-1, 0, 0, 2, 2, 1, '#355979')
-  b.box(-1, 2, -1, 2, 3, 2, c)
-  b.box(-1, 5, -1, 2, 2, 2, skin)
-  b.box(-2, 6, -1, 4, 1, 3, k % 2 ? white : dark)
-  b.box(-1, 7, -1, 2, 1, 2, k % 2 ? c : wood)
-  b.box(-2, 2, 0, 1, 2, 1, skin)
-  b.box(1, 2, 0, 1, 2, 1, skin)
-  return b.build(parent, 0, 0.53, 0, 0.085)
+    c = seatColors[index]
+  const skin = ['#df985b', '#ffca82', '#a45129'][(k + index) % 3]
+  const root = group(parent),
+    hip = group(root)
+  const size = 0.064
+  b.box(-2, 3, -1, 4, 4, 3, c)
+  b.box(-2, 4, 1, 4, 1, 1, white)
+  b.box(-2, 7, -2, 4, 4, 4, skin)
+  b.box(-2, 9, 2, 4, 1, 1, dark)
+  b.block(-2, 9, 2, '#2cbad3')
+  b.block(0, 9, 2, '#2cbad3')
+  b.block(-1, 8, 2, '#fd7b4c')
+  b.box(-2, 10, -2, 4, 2, 4, k % 2 ? wood : '#59224a')
+  if (k % 3 === 0) {
+    b.box(-3, 11, -3, 6, 1, 7, white)
+    b.box(-2, 12, -2, 4, 2, 4, c)
+  } else if (k % 3 === 1) {
+    b.box(-3, 11, -3, 6, 1, 6, '#ffb927')
+    b.box(-2, 12, -2, 4, 2, 4, wood)
+  } else {
+    b.box(-1, 12, -1, 2, 2, 2, '#763135')
+    b.box(-2, 11, -1, 4, 1, 4, '#ff6173')
+  }
+  b.box(-2, 3, -2, 4, 4, 1, '#a24b2c')
+  b.box(-1, 5, -3, 2, 2, 1, '#ffbb36')
+  b.build(hip, size * 0.5, 0, 0, size)
+  const limbs = [-1, 1].map((side) => {
+    const foot = new Blocks(),
+      arm = new Blocks()
+    foot.box(0, 0, -1, 1, 3, 2, dark)
+    foot.box(0, 0, -1, 1, 1, 3, white)
+    arm.box(0, -2, -1, 1, 4, 2, skin)
+    arm.box(0, 0, -1, 1, 2, 2, c)
+    return {
+      foot: foot.build(root, side * 0.074, size * 0.5, 0, size),
+      arm: arm.build(hip, side * 0.161, 0.343, 0, size),
+    }
+  })
+  // Only a seated guest receives a towering scoop from the kiosk.
+  const treat = new Blocks()
+  treat.box(0, 0, 0, 1, 3, 1, '#e68c39')
+  treat.box(-1, 3, -1, 3, 2, 3, k % 2 ? '#f8639e' : '#9ee86a')
+  treat.box(-1, 5, -1, 3, 1, 3, cream)
+  treat.block(0, 6, 0, '#ff334d')
+  const cone = treat.build(hip, 0.21, 0.38, 0.2, size)
+  // Feet counter-travel at ground speed in stance. Only the free foot lifts.
+  function walk(metres: number, moving: boolean, turnedAway: boolean, time: number, served: number) {
+    cone.visible = served > 0
+    cone.scale.setScalar(size * served)
+    const cycle = metres / 0.59 + k * 0.44
+    let rise = 0
+    limbs.forEach(({ foot, arm }, j) => {
+      const u = (cycle + j * 0.5) % 1
+      const lift = moving && u > 0.5 ? Math.sin((u - 0.5) * 2 * pi) : 0
+      foot.position.y = size * 0.5 + 0.105 * lift
+      foot.position.z = moving ? 0.1475 - 0.59 * (u <= 0.5 ? u : 1 - u) : 0
+      arm.rotation.x = turnedAway
+        ? -2.37 + 0.31 * Math.sin(time * 6 + j)
+        : served && j === 1
+          ? -1.68 * served
+          : foot.position.z * 4.4
+      rise += lift
+    })
+    hip.position.y = 0.034 * rise
+    hip.rotation.z = turnedAway ? 0.09 * Math.sin(time * 4) : 0
+  }
+  return { root, walk }
+}
+// Arc length, rather than the number of corners, drives the walking cycle.
+function promenade(path: T.Vector3[]) {
+  const points = path.filter((p, j) => j === 0 || p.distanceToSquared(path[j - 1]) > 0.0001)
+  const route = points.slice(1).map((p, j) => ({ from: points[j], to: p, length: p.distanceTo(points[j]) }))
+  const length = route.reduce((s, x) => s + x.length, 0)
+  return (position: T.Vector3, f: number) => {
+    let remaining = length * f
+    for (const leg of route) {
+      if (remaining <= leg.length || leg === route.at(-1)) {
+        position.lerpVectors(leg.from, leg.to, Math.min(1, remaining / leg.length))
+        return { distance: length * f, heading: Math.atan2(leg.to.x - leg.from.x, leg.to.z - leg.from.z) }
+      }
+      remaining -= leg.length
+    }
+    position.copy(points[0])
+    return { distance: 0, heading: 0 }
+  }
 }
 const beach: Build = (scene) => {
   sky(scene, '#71d9f4', '#fff0ad')
@@ -270,11 +345,18 @@ const beach: Build = (scene) => {
     return m.build(scene, side * 11, 0, side === 1 ? -6 : 1, 0.21)
   })
   const booths = group(scene),
+    foreground = group(scene),
     people = group(scene),
-    walkers: { model: T.Mesh; path: T.Vector3[]; delay: number }[] = [],
+    walkers: {
+      model: ReturnType<typeof tourist>
+      follow: ReturnType<typeof promenade>
+      delay: number
+      refused: boolean
+      owner: number
+    }[] = [],
     takings: T.Group[] = []
   let last = '',
-    seats = 0
+    previousAge = 0
   const spot = (i: number, n: number): V => {
     if (i === 4 && n === 5) return [4.65, 0.48, 1.88]
     return [((i % 3) - 1) * 4.65, 0.48, i < 3 ? -2.6 : 1.88]
@@ -291,27 +373,30 @@ const beach: Build = (scene) => {
         key = n + '|' + levels.join()
       // Above the roofs of the second row, everyone must see the rear promenade.
       const wide = v && n > 3
-      stage.eye = wide ? [0.85, 23.4, 9.1] : [2.1, 13.3, 17]
+      stage.eye = wide ? [2.4, 20.7, 12.35] : [2.1, 13.3, 17]
       stage.focus = wide ? [0, 1.24, 0.63] : [0, 1.52, -0.65]
-      stage.span = wide ? 15.8 : 12.35
+      stage.span = wide ? 14.3 : 12.35
       if (key !== last) {
         clean(booths)
+        clean(foreground)
         last = key
-        seats = n
         for (let i = 0; i < n; i++) {
           const p = spot(i, n),
             m = new Blocks()
           shop(m, i, levels[i])
-          m.build(booths, ...p)
-          shade(booths, p[0], 0.409, p[2], 5, 4, 0.65)
+          const row = i >= 3 ? foreground : booths
+          m.build(row, ...p)
+          shade(row, p[0], 0.409, p[2], 5, 4, 0.65)
         }
         const deco = new Blocks()
         if (n < 6) umbrella(deco, 0, 12, '#e94f3f')
         if (n < 5) umbrella(deco, 24, 14, '#FFA25B')
         if (n < 4) umbrella(deco, -24, 14, '#fa6586')
-        deco.build(booths, 0, 0.475, 0)
+        deco.build(foreground, 0, 0.475, 0)
       }
       clean(people)
+      foreground.position.y = 0
+      previousAge = 0
       walkers.length = 0
       takings.length = 0
       for (let i = 0; i < n; i++) {
@@ -326,6 +411,7 @@ const beach: Build = (scene) => {
           sign.rotation.x = -0.47
           takings.push(sign)
         }
+        const arrived = v?.world.served?.[i] ?? Infinity
         for (let j = 0; j < Number(v?.world.cast?.[i] ?? 5); j++) {
           const model = tourist(people, i, j),
             offset = ((j % 4) - 1.5) * 0.49
@@ -343,12 +429,23 @@ const beach: Build = (scene) => {
             new T.Vector3(dx, 0.5, lane(b)),
             new T.Vector3(dx, 0.5, b[2] + 2.04 + Math.floor(j / 2) * 0.29),
           )
-          walkers.push({ model, path, delay: 0.092 * j + 0.022 * i })
+          // A full café leaves the excess group outside, facing the quay.
+          if (j >= arrived) path.push(new T.Vector3(dx, 0.5, lane(b) + 0.54 + (j - arrived) * 0.08))
+          walkers.push({
+            model,
+            follow: promenade(path),
+            refused: j >= arrived,
+            owner: i,
+            delay: 0.065 * j + 0.019 * i,
+          })
         }
       }
       sun.intensity = v?.world.variant === 2 ? 1.1 : 1.97
     },
     tick(t, a, v) {
+      foreground.position.y = 0
+      const turn = 1 - Math.exp(-22 * Math.max(0, a - previousAge))
+      previousAge = a
       wheel.rotation.z = t * 0.155
       stools.forEach((s, i) => {
         const u = (i * pi) / 4
@@ -367,30 +464,39 @@ const beach: Build = (scene) => {
         glitter.setMatrixAt(i, mat.compose(pos, quat, size))
       })
       glitter.instanceMatrix.needsUpdate = true
-      takings.forEach((g, i) => g.scale.setScalar(Math.max(0.001, ease((a - 1.6 - i * 0.065) * 2.5))))
-      walkers.forEach(({ model, path, delay }, i) => {
-        const f = v?.result ? clamp((a - delay) / 2.1) : 0
-        const portion =
-          f <= 0.1
-            ? f * 10
-            : f >= 0.88
-              ? path.length - 2 + (f - 0.88) / 0.12
-              : 1 + ((f - 0.1) * (path.length - 3)) / 0.78
-        const edge = Math.min(path.length - 2, Math.floor(portion))
-        const from = path[edge],
-          to = path[edge + 1]
-        pos.lerpVectors(from, to, portion - edge)
-        const { x, z } = pos
-        const moving = f > 0 && f < 1
-        model.position.set(
-          x + Math.sin(i + t) * 0.04,
-          0.5 + Math.abs(Math.sin(t * (moving ? 12 : 2) + delay * 6)) * (moving ? 0.14 : 0.025),
-          z,
-        )
-        model.rotation.z = Math.sin(t * 11 + i) * (moving ? 0.16 : 0.024)
-        model.rotation.y = moving ? Math.atan2(to.x - from.x, to.z - from.z) : Math.sin(i + t * 0.42) * 0.5
-        if (!v && seats) model.position.x += Math.sin(t + 0.72 * i) * 0.16
+      takings.forEach((g, i) => g.scale.setScalar(Math.max(0.001, ease((a - 2.85 - i * 0.04) * 2.5))))
+      walkers.forEach(({ model, follow, delay, refused }, i) => {
+        const f = v?.result ? clamp((a - delay) / 2.18) : 0
+        const { distance, heading } = follow(model.root.position, f)
+        const walking = f > 0 && f < 1
+        model.root.position.y = 0.401
+        const served = v?.result && !refused ? ease((a - delay - 2.18) / 0.28) : 0
+        const rest = f && !refused ? Math.PI * (1 - served) : Math.sin(i + t * 0.42) * 0.28
+        const angle = walking ? heading : rest
+        const previous = model.root.rotation.y
+        model.root.rotation.y =
+          previous + Math.atan2(Math.sin(angle - previous), Math.cos(angle - previous)) * turn
+        model.walk(distance, walking, refused && f === 1, t, served)
       })
+    },
+    shot(a, v) {
+      if (!v.result || !walkers.length) return
+      const guide =
+        walkers.find((w) => w.owner === v.mine && w.refused) ?? walkers.find((w) => w.owner === v.mine)
+      if (!guide) return
+      const q = guide.model.root.position
+      const mix = ease(a / 0.73) * ease((3.84 - a) / 0.72)
+      // Lower the downstage scenery out of shot like a theatre set while
+      // looking into the rear counter. Never hide a player or change a path.
+      const rear = ease((3.36 - q.z) / 1.84)
+      foreground.position.y = -6.7 * ease(mix * 1.6) * rear
+      return {
+        focus: [q.x * 0.94, 1.08, q.z - 0.22],
+        direction: [0.48 - 0.58 * ease(a / 3.2), 0.34, 1],
+        width: 6.2,
+        span: 4.32,
+        mix,
+      }
     },
   }
   return stage

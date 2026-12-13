@@ -1,5 +1,5 @@
 import { played, w, pick, sum, join, die, rank, shuffle, delta, best, setGame, type Table } from '../table'
-type Quay = {
+export type Quay = {
   offer: number[]
   rooms: number[]
   demand: number[]
@@ -275,7 +275,8 @@ export default setGame<Quay>({
       routes: d.route,
       variant: d.weather,
       props: d.profit.map((p, i) => delta(p - (d.offer[i] ? 0 : 2))),
-      cast: d.demand.map(String),
+      cast: d.demand.map((count, i) => String(s.recap && played(s, i) ? count * 2 : count)),
+      ...(s.recap ? { served: [...d.served] } : {}),
     }
   },
 })

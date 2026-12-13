@@ -1724,3 +1724,29 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+/* Only the non-interactive trip has a moving view. Restoring the overview
+   also restores the original projected labels and hit areas. */
+.nl-route-plate { display: none; }
+.nl-map[data-arrivals] canvas[data-platform] ~ .nl-city {
+  opacity: 0;
+  pointer-events: none;
+}
+.nl-map canvas[data-platform] ~ .nl-route-plate {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .3em .85em;
+  background: #051427eb;
+  border: 1px solid #ffc36085;
+  border-radius: .4em;
+  color: #ffdfa1;
+  white-space: nowrap;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: 2;
+}

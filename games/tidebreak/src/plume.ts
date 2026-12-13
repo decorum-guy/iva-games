@@ -21,6 +21,8 @@ export function plumes(uniforms: Record<string, T.IUniform>) {
     uniforms: { ...uniforms, impact: { value: -10 } },
     vertexShader: `
     uniform vec4 craft[6];
+    uniform vec4 touch[6];
+    uniform vec3 slip[6];
     uniform vec2 screen;
     uniform float t,velocity,boost,impact,storm;
     attribute vec3 seed;
@@ -31,18 +33,31 @@ export function plumes(uniforms: Record<string, T.IUniform>) {
       float side=position.y;
       float burst=exp(-max(0.,t-impact)*3.1)*(id==0?1.:0.);
       float age=fract(position.z+t*(1.9+seed.x*.91));
-      float speed=velocity;
+      float speed=slip[id].x;
+      float outside=max(0.,-side*slip[id].y);
       float reach=age*(3.4+seed.y*14.)*speed;
-      float y=.02+age*(1.-age)*(.35+seed.y*2.7+burst*11.+boost*1.)*speed;
-      float x=(1.74+age*(1.25+seed.x*4.4)+burst*age*2.2)*side;
+      float y=.02+age*(1.-age)*(.35+seed.y*2.7+burst*5.+slip[id].z+outside*6.*seed.x)*speed;
+      float x=(1.74+age*(1.25+seed.x*4.4+outside*2.4)+burst*age*2.2)*side;
       float z=1.27+reach+seed.z*1.35;
       vec2 p=c.xy+vec2(cos(c.z)*x+sin(c.z)*z,cos(c.z)*z-sin(c.z)*x);
+      // Reuse the same point budget for two ballistic fans at touchdown.
+      vec4 hit=touch[id];
+      float life=hit.z-.075*seed.y;
+      if(hit.w>0. && seed.z<.68 && life>=0. && life<.68){
+        float fade=1.-smoothstep(.31,.68,life);
+        float width=side*(1.65+life*(5.+11.*seed.x));
+        float behind=seed.y*4.-1.-life*(4.+12.*position.z);
+        vec2 spray=hit.xy+vec2(cos(c.z)*width+sin(c.z)*behind,cos(c.z)*behind-sin(c.z)*width);
+        y=mix(y,max(0.,life*(5.+12.*seed.y-23.*life))*hit.w,fade);
+        p=mix(p,spray,fade);
+        age*=1.-fade;
+      }
       vec4 v=viewMatrix*vec4(p.x,y,p.y,1.);
       gl_Position=projectionMatrix*v;
       float diameter=seed.z>.92?.42:.038+seed.x*.056;
       gl_PointSize=clamp(screen.y*diameter*(.41+age)/max(1.,-v.z),1.,screen.y*.087);
       color=seed.x;
-      alpha=(1.-age)*speed*c.w*min(1.,max(0.,-v.z*.28))*(seed.z>.92?.26:.59);
+      alpha=(1.-age)*speed*c.w*min(1.,max(0.,-v.z*.28))*(seed.z>.92?.26:.59)*(1.+outside*.4);
     }
    `,
     fragmentShader: `

@@ -29,6 +29,7 @@ export type End = { won?: boolean; headline: Words; help: Words; winners: number
 export type World = {
   rail?: import('./nightline/rules').RailView
   cast?: string[]
+  served?: number[]
   marks?: number[]
   routes?: number[]
   variant?: number

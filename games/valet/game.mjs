@@ -1,5 +1,5 @@
 import {actor,seat,dist,aim,play,over,winners,lesson,start,bot,owners,MAX,Hz} from './rules.mjs'
-import {artist,paint,sign,point} from './draw.mjs'
+import {artist,paint,sign,point,shotCamera} from './draw.mjs'
 import {unlock,sound} from './audio.mjs'
 // The same rules, animation and controls serve a standalone page and a mounted portal game.
 export function mountValet(root,options={}){
@@ -332,17 +332,25 @@ function animate(move){
  busy=true;m=null;refresh()
  const {motion,next,paid,before,after}=play(s,move,s.turn,true)
  const {hits,frames}=motion
+ const camera=shotCamera(motion,move,matchMedia('(prefers-reduced-motion: reduce)').matches)
  let time=performance.now(),played=0
  if(!move.pass)sound('start')
  function frame(now){
   if(epoch!==gen)return
-  const tick=Math.max(0,Math.floor((now-time)*Hz/1000))
+  const lens=camera(Math.max(0,(now-time)*Hz/1000))
+  const {tick}=lens
   while(played<hits.length&&hits[played].tick<=tick){
    const h=hits[played++]
    if(h.impulse>60)sound(h.j<0?'rail':'car',Math.min(1,h.impulse/670))
   }
   if(tick<Math.max(28,frames.length)){
-   draw(s,null,frames[tick]??next.cars,[],hits.slice(0,played),tick)
+   const angles=[]
+   if(!move.pass){
+    const theta=s.cars[move.id].a-move.a
+    const home=Math.max(0,1-(frames.length-tick)/24)
+    angles[move.id]=move.a+Math.atan2(Math.sin(theta),Math.cos(theta))*home*home*(3-2*home)
+   }
+   draw(s,null,frames[tick]??next.cars,angles,hits.slice(0,played),tick,lens)
    requestAnimationFrame(frame);return
   }
   const bank=before.some((id,i)=>id>=0&&seat(id)!==actor(s)&&after.indexOf(id)>=0&&after.indexOf(id)!==i&&hits.some(h=>h.i===id&&h.j<0))

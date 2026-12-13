@@ -12,6 +12,8 @@ export interface SetDesign {
   span: number
   width: number
   drift?: number
+  // Optional close-up on a resolved move. The UI never waits for it.
+  shot?: (age: number, view: View) => { focus: V; direction: V; width: number; span: number; mix: number } | undefined
   update: (view: View | undefined, l: 0 | 1) => void
   tick: (t: number, age: number, view?: View) => void
 }

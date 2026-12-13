@@ -146,6 +146,7 @@ export const water = noise + /* glsl */ `
   uniform vec3 lamp;
   uniform vec3 next;
   uniform vec2 boat;
+  uniform vec3 ring;
   uniform float path[16];
   varying vec3 world;
   void main() {
@@ -167,7 +168,10 @@ export const water = noise + /* glsl */ `
     float wake = left - (.25+max(0.,p.y)*.46+chop*.24);
     float trail = smoothstep(-1.35,.8,p.y)*(1.-smoothstep(.5,4.7,p.y));
     float foam = trail*(exp(-abs(wake)*14.)+.30*exp(-abs(wake+.2)*7.));
-    vec2 offset = vec2(.021*(lateral-.5)+.008*chop,.069*chop+.032*foam);
+    float crestD = length(p-ring.xy)-(.48+ring.z*3.4+chop*.16);
+    float pulse = (1.-smoothstep(.0,1.02,ring.z))*
+      (exp(-abs(crestD)*18.)+.45*exp(-abs(crestD+.34)*14.));
+    vec2 offset = vec2(.021*(lateral-.5)+.008*chop,.069*chop+.032*foam+.025*pulse);
     vec2 reflected = vec2(uv.x,1.-uv.y)+offset*(1.-.86*horizon);
     vec3 color = texture2D(mirror,clamp(reflected,.001,.999)).rgb;
     float f = pow(1.-normalize(cameraPosition-world).y,3.);
@@ -183,6 +187,7 @@ export const water = noise + /* glsl */ `
     float crest = exp(-abs(hull-.85+chop*.24)*15.);
     vec3 blue = vec3(.22,.96,1.);
     color += blue*(foam+crest*.64)*(detail+.35)*(1.+flash);
+    color += vec3(1.,.61,.12)*pulse*(.87+detail);
     color += vec3(.03,.41,.58)*(trail*exp(-left*1.44)+exp(-hull*1.5))*(.5+detail+flash);
     float lampLight = length((p-lamp.xz)*vec2(1.,.59));
     float target = length(p-next.xz);

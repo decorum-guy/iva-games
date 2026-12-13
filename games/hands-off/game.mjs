@@ -1,4 +1,4 @@
-export function mount(root,english){
+export function mount(root,english,cake){
 const T=(ru,en)=>english?en:ru
 const life=new AbortController()
 const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:life.signal})
@@ -6,6 +6,45 @@ const surface=root.querySelector('.surface')
 const el=id=>root.getElementById(id),cv=root.querySelector('canvas'),g=cv.getContext('2d')
 const pi=Math.PI,tau=2*pi,sin=Math.sin,cos=Math.cos,dist=Math.hypot,clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),pts=[T('Клубника','Strawberry'),T('Фисташка','Pistachio')]
 const r=31,R=256,mid=340
+// Surface centre at (340,308); 3D orthographic camera in pastry.py.
+const tilt=.70, tabletop=y=>y*tilt-32
+const quiet=matchMedia('(prefers-reduced-motion: reduce)')
+const dessert=new Image()
+dessert.src=cake
+const trails=[],dents=[]
+let transfer
+function dent(p,speed){
+ if(quiet.matches||speed<52)return
+ dents.push({x:p.x,y:p.y,gain:clamp(speed/550,.15,1),t:clock})
+}
+function folds(){
+ g.save()
+ g.translate(0,-32);g.scale(1,tilt)
+ g.beginPath();g.arc(0,0,R,0,tau);g.clip()
+ for(const p of trails){
+  const age=clock-p.t
+  g.globalAlpha=clamp(1-age/1.05,0,1)*p.opacity
+  ellipse(p.x+1,p.y-2,12,8,'#ad4d2ec0',p.a)
+  ellipse(p.x,p.y+2,12,8,'#fff5cd',p.a)
+  ellipse(p.x,p.y,11,6,'#ed974b',p.a)
+ }
+ for(const p of dents){
+  const u=(clock-p.t)/.75
+  if(u>1)continue
+  const spread=9+Math.sqrt(u)*64*p.gain
+  g.globalAlpha=(1-u)**2*p.gain
+  ring(p.x+2,p.y-2,spread,null,'#aa4639',8)
+  ring(p.x,p.y+3,spread,null,'#fffbcf',9)
+  for(let i=0;i<14;i++){
+   const a=tau*i/14,v=spread*(1+.18*sin(8*a))
+   const x=p.x+cos(a)*v,y=p.y+sin(a)*v
+   ellipse(x+4,y+2,9,6,'#a64a3275',a)
+   ellipse(x,y,10,8,'#fff4cf',a)
+  }
+ }
+ g.restore()
+}
+
 function at(x,y,f,a=0,s=1){g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);f();g.restore()}
 function ring(x,y,r,fill,edge,w=1){g.beginPath();g.arc(x,y,r,0,tau);ink(fill,edge,w)}
 function ink(fill,edge,w=1){if(fill){g.fillStyle=fill;g.fill()}if(edge){g.lineWidth=w;g.strokeStyle=edge;g.stroke()}}
@@ -42,15 +81,53 @@ function icing(){
 }
 const plate=document.createElement('canvas');plate.width=plate.height=1360
 g.scale(2,2);g.translate(mid,mid);icing();plate.getContext('2d').drawImage(cv,0,0)
-function cherry(x,y,s=1){at(x,y,()=>{
+function cherry(x,y,s=1,angle=0){at(x,y,()=>{
  g.beginPath();g.moveTo(-2,-6);g.quadraticCurveTo(-3,-25,10,-31);ink(null,'#513b18',3);ellipse(13,-23,10,5,'#388251',.6);stroke('#8ac05d',1.8,5,-29,17,-22)
  ring(0,0,14,haze(0,0,14,['#ff9286','#fb2038','#a10834','#600830']),'#8f1725',1);ellipse(-6,-6,4.7,2.4,'#fff8ed',-.55)
-},0,s)}
+},angle,s)}
+// Ownership changes immediately in the simulation. The cherry travels from the
+// last visible position, lags behind the hand, then settles into the topping.
+function fruitPose(){
+ const b=balls[owner],held=!!b
+ const p=b||fruit
+ const x=p.x-(held?clamp(b.vx/42,-13,13):0),y=tabletop(p.y)-(held?57:10)
+ const a=held?clamp(-b.vx/500,-.68,.68):0
+ if(!transfer||quiet.matches)return {x,y,a,lift:0}
+ const t=clock-transfer.t, u=clamp(t/transfer.duration,0,1),v=clamp((t-transfer.duration)/.128,0,1)
+ const lift=4*u*(1-u)*transfer.height+4*v*(1-v)*9
+ return {x:x*u+transfer.x*(1-u),y:y*u+transfer.y*(1-u)-lift,
+  a:transfer.a*(1-u)+a*u+.64*sin(u*pi)+.25*sin(v*tau)*(1-v),lift}
+}
+function serveCherry(){
+ const p=fruitPose()
+ const holder=balls[owner]
+ if(!holder){
+  const base=tabletop(fruit.y)
+  ellipse(fruit.x,base,24+sin(clock*6)*3,15,'#fff7dd')
+  ellipse(fruit.x+4,base+2,18,8,'#7c223b62')
+ }else{
+  ellipse(holder.x,tabletop(holder.y)-41,13,4,'#521a2880')
+ }
+ cherry(p.x,p.y,1.26+p.lift*.002,p.a)
+}
 function ball(b,t){
- const x=b.x,y=b.y,i=b.i,c=i?'#0c8b7f':'#e13955',d=i?'#096756':'#91283d',h=i?'#a0ffe8':'#ffb3af',s=b.fall>0?Math.max(.22,Math.abs(b.fall/.37-1)):1
- at(x,y,()=>{
-  ellipse(3,10,33,27,'#63301650');ellipse(3,14,26,23,'#44291740')
-  g.rotate(clamp(b.vx/1200,-.52,.52)+(!active()?.04*sin(t*4+i):0))
+ const x=b.x,y=tabletop(b.y),i=b.i,c=i?'#0c8b7f':'#e13955',d=i?'#096756':'#91283d',h=i?'#a0ffe8':'#ffb3af',s=b.fall>0?Math.max(.22,Math.abs(b.fall/.37-1)):1
+ const age=t-b.hit
+ const weight=quiet.matches?0:b.force*Math.exp(-age*9)
+ const squash=weight*cos(age*33)
+ const lost=b.fall>0?sin(pi*b.fall/.74):0
+ const up=quiet.matches?0:Math.max(0,weight*24*sin(age*23))
+ ellipse(x+6,y+5,35*s,20*s,'#7d293737')
+ ellipse(x+1,y+1,28*s,12*s,'#6f202b69')
+ at(x,y-17-up+lost*43+4*squash,()=>{
+  g.rotate(clamp(b.vx/1400,-.42,.42)+(!active()?.04*sin(t*4+i):0))
+  g.scale(1+.22*squash,1-.23*squash)
+  for(const a of [-1,1]){
+   const step=sin(b.roll+a*pi*.5)
+   ellipse(15*a+step*4,24-3*step,9,6,d,-a*.32)
+   ellipse(15*a+step*4,23-3*step,7,4,h,-a*.32)
+   ellipse(a*28,3-step*4,8,11,'#fff7df',a*.54)
+  }
   ring(0,0,r,haze(0,0,r,[h,h,c,d]),'#732629',1.7)
   const bob=Math.sin(t*5+i)*1.3
   at(0,bob,()=>{
@@ -69,10 +146,10 @@ function ball(b,t){
   })
   ring(0,-1,r-2,null,'#fffada95',1.6);ellipse(-14,-19,10,4,'#fffcebce',-.64)
   g.beginPath();g.arc(0,0,25,.15,1);ink(null,'#fffbdd99',2.5)
-  if(b.owner)cherry(0,-35,.92)
+
  },0,s)
- if(b.cool<.12&&b.fall<=0){g.beginPath();g.arc(x,y,r+4,0,tau);ink(null,i?'#00a789':'#fa4954',2)}
- if(b.cool>=.12){g.beginPath();g.arc(x,y,r+4,-pi/2,-pi/2+tau*(1-b.cool/.98));ink(null,'#852c4590',3)}
+ if(b.cool<.12&&b.fall<=0){g.beginPath();g.ellipse(x,y,r+4,(r+4)*tilt,0,.2,pi-.2);ink(null,i?'#00a789':'#fa4954',2)}
+ if(b.cool>=.12){g.beginPath();g.ellipse(x,y,r+4,(r+4)*tilt,0,-pi/2,-pi/2+tau*(1-b.cool/.98));ink(null,'#852c4590',3)}
 }
 function glove(x,y,a){at(x,y,()=>{
  ellipse(-5,7,23,17,'#693b3455');const c='#7e3529'
@@ -80,7 +157,7 @@ function glove(x,y,a){at(x,y,()=>{
  stroke('#d4a080',2,14,4,7,4);stroke('#d4a080',2,16,-6,6,-5)
  g.fillStyle='#b02146';g.fillRect(-25,-14,10,30);stroke('#ffd579',2,-16,-13,-16,14)
 },a,.95)}
-function biscuit(p){at(p.x,p.y,()=>{
+function biscuit(p){at(p.x,tabletop(p.y)-7,()=>{
  ellipse(2,7,24,21,'#61272a66')
  ring(0,4,22,'#95462b');ring(0,2,22,'#fff7d1');ring(0,-2,22,haze(0,-2,22,['#fff0c1','#e9a155','#bf6836']),'#924529',1)
  for(let j=0;j<8;j++)ring(16*cos(j*pi/4),16*sin(j*pi/4)-2,1.3,'#a5482c')
@@ -97,13 +174,16 @@ function shower(p,n,color){for(let i=0;i<n;i++){const a=rnd()*tau,v=50+rnd()*175
 function say(s,n=.8){el('cue').textContent=s;tip=n}
 function scored(){score.forEach((v,i)=>el('s'+i).innerHTML=[0,1,2].map(j=>'<i class="dot '+(v>j?'on':'')+'"></i>').join(''))}
 function setup(){
- balls=[0,1].map(i=>({x:(i?1:-1)*153,y:0,vx:0,vy:0,dx:i?-1:1,dy:0,i,owner:false,fall:0,cool:0}))
+ balls=[0,1].map(i=>({x:(i?1:-1)*153,y:0,vx:0,vy:0,dx:i?-1:1,dy:0,i,owner:false,fall:0,cool:0,hit:-10,force:0,roll:0,trail:0}))
  owner=-1;lock=0;fruit=U();time=8;botTick=0;beep=0;tip=0;hands.armed=true;hands.run=0;drag.on=false
  biscuits=round%3===0?[]:[{x:0,y:-131},{x:0,y:131}]
- particles=[];scored()
+ transfer=null;trails.length=dents.length=0;particles=[];scored()
 }
 function hold(k){
- if(owner===k)return;owner=k;lock=.51
+ if(owner===k)return
+ const prev=fruitPose(),pass=owner!==-1
+ transfer={...prev,t:clock,duration:pass?.28:.19,height:pass?67:33}
+ owner=k;lock=.51
  balls.forEach(b=>b.owner=b.i===k)
  if(k>=0){sound(890+k*150,.18);shower(balls[k],13,'#f64050');say(T('Вишня у ','Cherry held by ')+(k?T('Фисташки','Pistachio'):T('Клубники','Strawberry')))}
 }
@@ -111,7 +191,7 @@ function launch(b,dx,dy){
  const l=dist(dx,dy)
  if(b.cool>0||b.fall>0||l<.01||!active())return
  b.vx=clamp(b.vx*.2+dx/l*730,-760,760);b.vy=clamp(b.vy*.2+dy/l*730,-760,760);b.cool=.98
- shower(b,13,'#fff5b9');sound(215,.2,'triangle',.13)
+ recoil(b,510);dent(b,510);shower(b,13,'#fff5b9');sound(215,.2,'triangle',.13)
 }
 function cross(x,y){
  if(!active())return
@@ -143,6 +223,10 @@ function wish(b){
  if(!b.i&&drag.on)return[drag.x-b.x,drag.y-b.y]
  return b.i?[axis('KeyD','KeyA'),axis('KeyS','KeyW')]:[axis('ArrowRight','ArrowLeft'),axis('ArrowDown','ArrowUp')]
 }
+function recoil(b,speed){
+ if(speed<52)return
+ b.hit=clock;b.force=Math.min(1,speed/530)
+}
 function drive(b,dt){
  b.cool=Math.max(0,b.cool-dt)
  if(b.fall>0){
@@ -165,7 +249,7 @@ function drive(b,dt){
   const x=b.x-p.x,y=b.y-p.y,d=dist(x,y)||1
   if(d<r+22){
    const nx=x/d,ny=y/d,v=b.vx*nx+b.vy*ny
-   if(v<0){b.vx-=1.86*v*nx;b.vy-=1.86*v*ny;sound(265,.085)}
+   if(v<0){recoil(b,-v);dent({x:p.x+nx*22,y:p.y+ny*22},-v);b.vx-=1.86*v*nx;b.vy-=1.86*v*ny;sound(265,.085)}
    b.x=p.x+nx*(r+22);b.y=p.y+ny*(r+22)
   }
  }
@@ -181,7 +265,7 @@ function capture(k){
  tile.setAttribute('aria-label',T('В кадре ','In the photo · ')+pts[k])
  const c=tile.getContext('2d')
  draw()
- c.drawImage(cv,(z.x+mid-68)*2,(z.y+mid-75)*2,272,272,0,0,184,184)
+ c.drawImage(cv,(z.x+mid-68)*2,(tabletop(z.y)+mid-99)*2,272,272,0,0,184,184)
  el('album').append(tile)
  if(el('album').childElementCount>3)el('album').firstElementChild.remove()
 }
@@ -192,12 +276,25 @@ function frame(dt){
  particles=particles.filter(p=>p.life>0)
  if(mode==='next'){if((wait-=dt)<=0){round++;setup();mode='run';ui();say(T('Хватай вишню!','Grab the cherry!'))};return}
  if(!active())return
- for(const b of balls)drive(b,dt)
+ while(trails.length&&clock-trails[0].t>1.05)trails.shift()
+ while(dents.length&&clock-dents[0].t>.75)dents.shift()
+ for(const b of balls){
+  drive(b,dt)
+  if(quiet.matches||b.fall>0)continue
+  const speed=dist(b.vx,b.vy)
+  b.roll+=speed*dt/11
+  b.trail+=speed*dt
+  if(b.trail>=8){
+   b.trail%=8
+   trails.push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),opacity:clamp(speed/430,.24,.8),t:clock})
+  }
+ }
  const [a,b]=balls,dx=b.x-a.x,dy=b.y-a.y,d=dist(dx,dy)||1
  if(a.fall<=0&&b.fall<=0&&d<2*r){
   const nx=dx/d,ny=dy/d,q=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny
   const gap=r-d/2+.1;a.x-=gap*nx;a.y-=gap*ny;b.x+=gap*nx;b.y+=gap*ny
   if(q>0){
+   recoil(a,q);recoil(b,q);dent({x:a.x+r*nx,y:a.y+r*ny},q)
    const j=.95*q+42;a.vx-=nx*j;a.vy-=ny*j;b.vx+=nx*j;b.vy+=ny*j
    if(q>60){sound(138+q*.17,.08);shower({x:a.x+r*nx,y:a.y+r*ny},6,'#ffe7ac')}
    if(lock<=0&&owner>=0)hold(1-owner)
@@ -222,21 +319,23 @@ function frame(dt){
 }
 function draw(){
  g.clearRect(-340,-340,680,680)
- g.save();g.shadowColor='#080c11a1';g.shadowBlur=34;g.shadowOffsetY=20;g.drawImage(plate,-340,-340,680,680);g.restore()
+ g.save()
+ g.shadowColor='#040d11ad';g.shadowBlur=34;g.shadowOffsetY=20
+ if(dessert.naturalWidth)g.drawImage(dessert,-340,-340,680,680)
+ else{g.translate(0,-32);g.scale(1,tilt);g.drawImage(plate,-340,-340,680,680)}
+ g.restore()
+ folds()
  for(const p of biscuits)biscuit(p)
- if(owner<0){
-  ring(fruit.x,fruit.y,22+sin(clock*6)*4,'#fffdf5bb','#c24a52ac',1.8)
-  cherry(fruit.x,fruit.y+3+sin(clock*3)*2,1.08)
- }
- for(const p of particles){g.globalAlpha=clamp(p.life*4,0,1);ellipse(p.x,p.y,p.size,p.size*.63,p.color,p.life*5)}
+ for(const p of particles){g.globalAlpha=clamp(p.life*4,0,1);ellipse(p.x,tabletop(p.y)-12,p.size,p.size*.73,p.color,p.life*5)}
  g.globalAlpha=1
- for(const b of balls){
+ for(const b of balls[0].y<=balls[1].y?balls:[balls[1],balls[0]]){
   ball(b,clock)
-  if(mode==='menu'){at(b.x,b.y+57,()=>{g.fillStyle=b.i?'#116f67':'#b72741';g.beginPath();g.roundRect(-58,-17,116,32,14);g.fill();text(pts[b.i],0,-1,18,'#fff7dd')})}
+  if(mode==='menu'){at(b.x,tabletop(b.y)+53,()=>{g.fillStyle=b.i?'#116f67':'#b72741';g.beginPath();g.roundRect(-58,-17,116,32,14);g.fill();text(pts[b.i],0,-1,18,'#fff7dd')})}
  }
- if(active()&&hands.stamp>0&&performance.now()-hands.stamp<1650)glove(hands.x,hands.y,hands.angle)
- if(active()&&drag.on)ring(drag.x,drag.y,18,null,'#8e384b77',3)
- if(paused){ring(0,0,R,'#442e3c88');text(T('Пауза','Paused'),0,0,40,'#fff2b1')}
+ serveCherry()
+ if(active()&&hands.stamp>0&&performance.now()-hands.stamp<1650)glove(hands.x,tabletop(hands.y),hands.angle)
+ if(active()&&drag.on)ring(drag.x,tabletop(drag.y),18,null,'#8e384b77',3)
+ if(paused){ellipse(0,-32,R,R*tilt,'#442e3c88');text(T('Пауза','Paused'),0,0,40,'#fff2b1')}
  const t=mode==='menu'?T('Фото через 8 с','Photo in 8s'):mode==='won'?T('Финал','Final'):mode==='next'?T('Щёлк!','Snap!'):(T('Фото через ','Photo in ')+Math.ceil(time)+T(' с','s'))
  if(el('clock').textContent!==t)el('clock').textContent=t
 }
@@ -271,7 +370,7 @@ listen(document,'keyup',e=>keys.delete(e.code))
 function stop(){if(!paused&&['run','next'].includes(mode))pause()}
 listen(window,'blur',stop);listen(document,'visibilitychange',()=>{if(document.hidden)stop()})
 listen(document,'pointerdown',prime)
-function xy(e){const box=cv.getBoundingClientRect();return [(e.clientX-box.left)*680/box.width-mid,(e.clientY-box.top)*680/box.height-mid]}
+function xy(e){const box=cv.getBoundingClientRect();return [(e.clientX-box.left)*680/box.width-mid,((e.clientY-box.top)*680/box.height-mid+32)/tilt]}
 cv.onpointermove=e=>{if(e.pointerType==='touch'){if(drag.on)[drag.x,drag.y]=xy(e)}else cross(...xy(e))}
 cv.onpointerdown=e=>{
  if(!active()||!e.isPrimary)return

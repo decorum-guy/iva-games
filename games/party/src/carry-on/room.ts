@@ -20,6 +20,7 @@ import {
   print,
   seatColors,
   clamp,
+  ease,
   snap,
   type Build,
 } from '../atelier'
@@ -52,7 +53,7 @@ const flight: Build = (s, master) => {
       for (const x of [-0.23, 0.46])
         for (const dy of [-0.32, 0.32]) ball(arch, night, x, y + dy, 1.23, 0.041, 0.045, 0.02, 8)
     }
-    const pod = group(frame, side * 6.16, 1.6, -1.62)
+    const pod = group(frame, side * 7.38, 1.6, -2.05)
     pod.rotation.y = -side * 0.6
     box(pod, alloy, 0, 0, 0, 3.8, 5.9, 3, 0.32)
     box(pod, '#6a848e', 0, 0.112, 1.41, 3.32, 5.21, 0.65, 0.25)
@@ -117,6 +118,16 @@ const flight: Build = (s, master) => {
   point(s, '#ffb458', -4.1, 3.41, 2.43, 4.2, 6)
   for (const i of [-1, 1]) halo(frame, 6.6 * i, 5.12, -4.28, 1.36, '#ffb459', 0.74)
   bake(frame)
+  // Two articulated weighing claws live at each conveyor station.
+  const scales: { deck: T.Group; left: T.Group; right: T.Group; led: T.MeshBasicMaterial; shadow: T.Mesh }[] =
+    []
+  const tags: T.Group[] = []
+  const scan = group(s)
+  box(scan, blue, 0, 0, 0, 0.038, 2.1, 0.035)
+  for (const z of [-0.04, 0.04]) box(scan, pearl, 0, 1.08, z, 0.19, 0.16, 0.12, 0.02)
+  const line = halo(scan, 0, 0.04, 0, 1.55, '#1cfaff', 0.67)
+  const keyLight = point(scan, '#5feafd', 0, 0.23, 0.15, 1.45, 3)
+
   return {
     focus: [0, 2.92, -0.47],
     eye: [0, 5.18, 16],
@@ -137,14 +148,30 @@ const flight: Build = (s, master) => {
       }
       handles.length = loss.length = 0
       clean(cargo)
+      tags.length = scales.length = 0
       for (let i = 0; i < n; i++) {
         const stand = group(cargo),
           bundle = group(stand)
         stand.position.x = (i - (n - 1) / 2) * (v ? Math.min(3, 11.44 / n) : 3.5)
         const size = v ? Math.min(1.16, 4.68 / n) : i === 1 ? 1.54 : 1.04
         stand.scale.setScalar(size)
-        shade(stand, 0, 1.436 / size, 0, 2.93, 1.59)
-        bundle.position.y = 1.42 / size
+        const deck = group(stand, 0, 1.405 / size, 0)
+        box(deck, alloy, 0, 0.095, 0, 2.46, 0.195, 1.47, 0.07)
+        const led = lit('#60dce7')
+        box(deck, led, 0, 0.103, 0.75, 1.31, 0.048, 0.03)
+        const claws = [-1, 1].map((side) => {
+          const pivot = group(deck, side * 1.206, 0.13, 0)
+          for (const z of [-0.49, 0.49]) {
+            box(pivot, orange, 0, 0.29, z, 0.097, 0.61, 0.115, 0.04)
+            box(pivot, silver, -side * 0.068, 0.58, z, 0.21, 0.131, 0.17, 0.054)
+            cone(pivot, iron, 0, 0.048, z, 0.095, 0.173, 0.095, 10).rotation.x = pi / 2
+          }
+          box(pivot, orange, 0, 0.342, 0, 0.11, 0.08, 1.04)
+          return pivot
+        })
+        const shadow = shade(deck, 0, 0.2, 0, 2.9, 1.59)
+        scales.push({ deck, left: claws[0], right: claws[1], led, shadow })
+        bundle.position.y = 1.405 / size + 0.2
         const model = master.clone()
         bundle.add(model)
         handles.push(model)
@@ -155,6 +182,14 @@ const flight: Build = (s, master) => {
             m.material = mat
           }
         })
+        const tag = group(bundle, 0.74, 1.48, 0.57)
+        const ribbon = seatColors[i]
+        box(tag, ribbon, 0, -0.29, 0, 0.31, 0.59, 0.041, 0.018)
+        box(tag, pearl, 0, -0.315, 0.026, 0.26, 0.38, 0.012)
+        for (let k = 0; k < 6; k++)
+          box(tag, ink, 0, -0.23 - 0.038 * k, 0.038, 0.197, k % 2 ? 0.014 : 0.023, 0.012)
+        ring(tag, brass(), 0, 0, 0, 0.089, 0.025)
+        tags.push(tag)
         const label = v?.world.marks?.[i]
         const badge = group(bundle, -0.815, 0.49, 0.065)
         box(badge, seatColors[i], 0, 0.035, 0.5, 0.517, 0.682, 0.063, 0.041)
@@ -182,18 +217,55 @@ const flight: Build = (s, master) => {
         ? 1.38 - (value ? (over ? 2.53 : 1.4) * snap(a * 0.845) : 0.26)
         : 0.22 * Math.cos(t * 2.7)
       ready.color.set(over ? '#ff3e1c' : '#5ee3ff')
+      const scanTime = ease(a / 1.26)
+      scan.visible = !!v && a < 1.26 && (v.result !== undefined || value > 0)
+      scan.position.set(-6.3 + 12.6 * scanTime, 2.85, 0.94)
+      line.material.opacity = scan.visible ? 0.47 : 0
+      keyLight.intensity = scan.visible ? 1.75 : 0
       loss.forEach((g, i) => {
-        const e = clamp((a - 0.34 - i * 0.034) * 0.78)
-        const start = 1.42 / g.parent!.scale.x
-        const gone = v?.world.routes?.[i]
-        g.position.y =
-          start +
-          (!v?.result ? 0 : gone ? e * e * 4.2 : Math.abs(Math.sin(hit * pi * 2)) * Math.exp(-5 * hit) * 0.5)
-        g.position.z = gone ? -6 * e : 0
-        g.rotation.z = gone ? e * (i % 2 ? -1 : 1) * 2.1 : 0
-        g.rotation.x = gone ? e * 1.48 : 0
+        const flight = Math.max(0, (a - 0.36 - i * 0.034) * 0.63)
+        const e = clamp(flight)
+        const coast = Math.max(0, flight - 1)
+        const size = g.parent!.scale.x
+        const scale = scales[i],
+          mass = v?.world.marks?.[i] ?? 0
+        const gone = !!v?.result && !!v.world.routes?.[i]
+        const release = gone ? ease((a - 0.16 - i * 0.034) / 0.25) : 0
+        const clampDown = ease((a - 0.04) / 0.28) * (1 - release)
+        const compression = mass * 0.042 * clampDown * (1 + Math.sin(hit * pi * 3) * Math.exp(-hit * 4))
+        scale.deck.position.y = 1.405 / size + 0.125 - compression
+        scale.left.rotation.z = 0.51 * (1 - clampDown)
+        scale.right.rotation.z = -scale.left.rotation.z
+        scale.led.color.set(!v?.result ? '#62d7ff' : gone ? '#ff3e1c' : '#76ffd0')
+        scale.shadow.visible = !gone || e < 0.13
+        // Spring clear of the jaws before drifting aft into the open hatch.
+        // Work in world units so seats five and six travel just as far.
+        const lift = gone ? 3.2 * (1 - (1 - e) ** 2) + 0.32 * Math.sin(pi * e) : 0
+        g.position.y = scale.deck.position.y + 0.2 + lift / size
+        g.position.x = gone ? (-g.parent!.position.x * ease(e) * 0.38) / size : 0
+        g.position.z = gone ? (-6.5 * e * e - 13 * coast) / size : 0
+        g.rotation.z = gone ? (ease(e) * 2.1 + coast * 0.84) * (i % 2 ? -1 : 1) : 0
+        g.rotation.x = gone ? flight * 1.32 : 0
+        g.visible = !gone || coast < 5
+        tags[i].rotation.z = 0.085 + 0.14 * Math.sin(t * 2.7 + i) + release * 0.86 * Math.sin(5.1 * e)
+        tags[i].rotation.x = -0.1 - release * 0.82
         if (!v) g.rotation.y = (i - 1) * -0.25 + 0.26 * Math.sin(t * 0.51 + i)
       })
+    },
+    shot(a, v) {
+      if (!v.result) return
+      const ejected = v.world.routes?.findIndex(Boolean) ?? -1
+      const i = v.world.routes?.[v.mine] || ejected < 0 ? v.mine : ejected
+      if (!loss[i]) return
+      const x = loss[i].parent!.position.x
+      const lift = ejected < 0 ? 0 : clamp((a - 0.36 - i * 0.034) * 0.63)
+      return {
+        focus: [x * (0.96 - 0.38 * ease(lift)), 2.55 + 3.46 * (1 - (1 - lift) ** 2), -lift * lift * 5.2],
+        direction: [x > 0 ? -0.17 : 0.17, 0.24 - lift * 0.33, 1],
+        width: 6.95,
+        span: 5.2,
+        mix: ease(a / 0.51) * ease((2.31 - a) / 0.74),
+      }
     },
   }
 }

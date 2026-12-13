@@ -255,6 +255,12 @@ function MapView({
       data-market={d.stage === 3 || d.stage === 4 || undefined}
     >
       <canvas ref={ref} aria-hidden="true" />
+      {arrivals && d.runs[mine]?.length > 1 && (
+        <div className="nl-route-plate" aria-hidden="true">
+          {cities[d.runs[mine][0]][l]} → {cities[d.runs[mine].at(-1)!][l]}
+          <CargoIcon kind={d.product[d.runs[mine].at(-1)!]} l={l} labelled />
+        </div>
+      )}
       {plain && (
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {edges.map(({ a, b }, j) => (

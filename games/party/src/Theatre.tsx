@@ -91,7 +91,11 @@ export function Theatre(props: Key) {
             height = node.clientHeight
           if (!width || !height) return
           const changed = frame !== (v?.step ?? 0) || language !== l
-          const density = Math.min(window.devicePixelRatio || 1, Math.sqrt((software ? 600000 : 3300000) / (height * width)), 3)
+          const density = Math.min(
+            window.devicePixelRatio || 1,
+            Math.sqrt((software ? 600000 : 3300000) / (height * width)),
+            3,
+          )
           if (width !== w || height !== h || scale !== density) {
             w = width
             h = height
@@ -127,11 +131,22 @@ export function Theatre(props: Key) {
           stage.tick(tm, a, v)
           const dx = (stage.drift ?? 0.23) * Math.sin(tm * 0.31)
           const pull = v?.result?.positive ? 0.05 : 0
-          camera.position.copy(centre).addScaledVector(dir, dist * (1 - pull * Math.min(1, a)))
+          const shot = v && !media.matches ? stage.shot?.(a, v) : undefined
+          const target = centre.clone()
+          const orbit = dir.clone()
+          if (shot) {
+            const fit =
+              Math.max(shot.span, shot.width / camera.aspect) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+            target.lerp(new T.Vector3(...shot.focus), shot.mix)
+            orbit.lerp(new T.Vector3(...shot.direction).normalize(), shot.mix).normalize()
+            dist += (fit - dist) * shot.mix
+          }
+          camera.position.copy(target).addScaledVector(orbit, dist * (1 - pull * Math.min(1, a)))
           camera.position.x += dx
           camera.position.y += Math.sin(tm * 0.43) * 0.048
-          camera.setViewOffset(w, h, 0, v ? -h * (w > 700 ? 0.085 : 0.047) : 0, w, h)
-          camera.lookAt(centre)
+          const shift = (shot?.mix ?? 0) * (w > 700 ? 0.19 : 0.14)
+          camera.setViewOffset(w, h, 0, v ? h * (shift - (w > 700 ? 0.085 : 0.047)) : 0, w, h)
+          camera.lookAt(target)
           renderer.render(scene, camera)
           if (!node.dataset.ready) {
             node.dataset.ready = 'true'
