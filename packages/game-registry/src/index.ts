@@ -26,7 +26,7 @@ export interface GameRegistration {
   maxPlayers: number;
   /** Guest launch and platform-account rooms are independent capabilities. */
   roomStatus: 'planned' | 'unavailable' | 'runtime';
-  /** Hide technical fixtures from discovery without deleting their rooms. */
+  /** Hide a game from discovery without deleting its runtime, links or rooms. */
   catalogueVisibility?: 'hidden';
   /** Release contract checked against the actual platform HTTP catalogue. */
   platform?: { rulesVersion: string; contentVersion: string; supportsBots: boolean };

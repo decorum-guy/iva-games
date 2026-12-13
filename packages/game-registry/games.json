@@ -24,6 +24,7 @@
     },
     {
       "gameId": "hungry-house",
+      "catalogueVisibility": "hidden",
       "collectionId": "other",
       "title": {
         "ru": "Голодный дом",
@@ -84,6 +85,7 @@
     },
     {
       "gameId": "on-air",
+      "catalogueVisibility": "hidden",
       "collectionId": "other",
       "title": {
         "ru": "Мы в эфире!",
@@ -104,6 +106,7 @@
     },
     {
       "gameId": "fine-print",
+      "catalogueVisibility": "hidden",
       "collectionId": "other",
       "title": {
         "ru": "Мелкий шрифт",
@@ -880,6 +883,7 @@
     },
     {
       "gameId": "grand-hotel",
+      "catalogueVisibility": "hidden",
       "collectionId": "other",
       "title": {
         "ru": "Гранд-отель: До утра",

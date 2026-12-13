@@ -3,7 +3,7 @@ import { RoomCountdown, RematchActions, roomTheme } from "./RoomStage";
 import { createPartyRoom } from "./partyRoom";
 import { KnockLanding, KnockSettingsFields, roomSettings as knockRoomSettings } from '@iva-games/knock-first/lobby';
 import type { KnockSettings } from '@iva-games/knock-first';
-import { isGameAvailableOnDevice, registration } from "@iva-games/game-registry";
+import { isGameAvailableOnDevice, isListedGame, registration } from "@iva-games/game-registry";
 import { platformErrorCopy as errorCopy } from "./platformErrors";
 import type { HotelSettings } from "@iva-games/grand-hotel";
 import type { DistrictMap } from "@iva-games/district";
@@ -19,7 +19,7 @@ import type { AvatarChoice } from "./types";
 import { friendRequestFeedback } from "./socialFeedback";
 import { Catalogue } from "./Catalogue";
 import { chessHomeUrl } from "./links";
-import { gameDescription, gameTitle } from "./gameCopy";
+import { gameDescription, gameForLink, gameTitle } from "./gameCopy";
 import { go, PortalLink, readRoute } from "./navigation";
 import type { Route } from "./navigation";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -145,7 +145,7 @@ export default function App() {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "tidebreak") && route.page === "rooms" && !route.roomId && games.some(g => g.gameId === requested && g.status === "available"))) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -374,7 +374,8 @@ export default function App() {
   useEffect(() => {
     document.title = title === "Iva Games" ? title : `${title} — Iva Games`;
   }, [title]);
-  const availableGames = games.filter((g) => g.status === "available");
+  const availableGames = games.filter(g => g.status === "available" && (isListedGame(g.gameId) || g.gameId === "platform-lab"));
+  const linkedGame = createGame && isParty(createGame) && !isListedGame(createGame) ? gameForLink(games, createGame) : undefined;
   const existingFriend = (playerId: string) =>
     social.friends.some((p) => p.playerId === playerId);
   const outgoingRequest = (playerId: string) =>
@@ -1122,7 +1123,7 @@ export default function App() {
         )}
         {createGame !== null && (
           <CreateRoom
-            games={availableGames}
+            games={linkedGame ? [linkedGame] : availableGames}
             initialGame={createGame}
             busy={busy}
             close={() => setCreateGame(null)}
@@ -1448,7 +1449,7 @@ function RoomDetail({
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
   const host = user.playerId === room.hostPlayerId;
   const self = room.members.find((member) => member.playerId === user.playerId);
-  const game = games.find((item) => item.gameId === room.gameId);
+  const game = gameForLink(games, room.gameId);
   const teamsEqual = room.gameId !== 'forpost' || room.members.filter(member => forpostSetupFor(room, member).team === 'A').length === room.capacity / 2 && room.members.filter(member => forpostSetupFor(room, member).team === 'B').length === room.capacity / 2;
   const lobby = room.state === "lobby";
   const retiredLobby = lobby && room.gameId === "platform-lab" && !game;

@@ -1,4 +1,4 @@
-import { catalogueDefaults } from '@iva-games/game-registry';
+import { catalogueDefaults, isListedGame } from '@iva-games/game-registry';
 import { parseStartWaiting } from '@iva-games/realtime-kit';
 import { isRealtimeRuntime, SessionError } from '@iva-games/session-kit';
 import type { RealtimeGameRuntime } from '@iva-games/session-kit';
@@ -400,7 +400,7 @@ export class PlatformService {
   }
   revokeAllSessions(playerId: string): void { this.run('DELETE FROM web_sessions WHERE player_id=?', playerId); }
   catalogue(): Omit<GameRegistration, 'runtime' | 'normalizeSettings'>[] {
-    return [...this.games.values()].filter(game => game.listed !== false).map(game => ({
+    return [...this.games.values()].filter(game => game.listed ?? isListedGame(game.gameId)).map(game => ({
       gameId: game.gameId, collectionId: game.collectionId, title: game.title,
       minPlayers: game.minPlayers, maxPlayers: game.maxPlayers, supportsBots: game.supportsBots,
       rulesVersion: game.rulesVersion, contentVersion: game.contentVersion,

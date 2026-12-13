@@ -4,7 +4,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gameRegistry, isListedGame, registration } from '../packages/game-registry/src/index.ts';
 
-const developmentCatalogue = Object.freeze(gameRegistry.games.map(game => Object.freeze({
+// The local practice fixture is the only explicit development-only listing.
+const developmentCatalogue = Object.freeze(gameRegistry.games.filter(game =>
+  isListedGame(game.gameId) || game.gameId === 'platform-lab'
+).map(game => Object.freeze({
   gameId: game.gameId,
   collectionId: game.collectionId,
   minPlayers: game.minPlayers,
@@ -28,7 +31,7 @@ export const expectedTestBenchProfile = profile('test-bench');
 export const expectedShiftProfile = profile('shift');
 export const expectedKnockProfile = profile('knock-first');
 
-export async function checkLiveCatalogue(origin, { includeHidden = false, expectUnprovisionedRealtime = false } = {}) {
+export async function checkLiveCatalogue(origin, { includePracticeTable = false, expectUnprovisionedRealtime = false } = {}) {
   const base = new URL(origin);
   assert.ok(['http:', 'https:'].includes(base.protocol) && !base.username && !base.password,
     'Use an HTTP(S) origin without credentials');
@@ -42,7 +45,7 @@ export async function checkLiveCatalogue(origin, { includeHidden = false, expect
   assert.ok(Array.isArray(games), 'The public catalogue must list games');
   assert.ok(games.every(game => game && typeof game === 'object' && typeof game.gameId === 'string'), 'Invalid catalogue entry');
   assert.equal(new Set(games.map(game => game.gameId)).size, games.length, 'Duplicate catalogue entries');
-  const expectedGames = includeHidden ? developmentCatalogue : expectedCatalogue;
+  const expectedGames = includePracticeTable ? developmentCatalogue : expectedCatalogue;
   for (const expected of expectedGames) {
     const actual = games.find(game => game.gameId === expected.gameId);
     assert.ok(actual, `${expected.gameId} must be registered`);

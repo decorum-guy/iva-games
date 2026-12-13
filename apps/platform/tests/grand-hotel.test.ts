@@ -44,7 +44,9 @@ async function fixture({start=true,bot=false,humans=2}:{start?:boolean;bot?:bool
   const runtime=new HotelRuntime({databasePath:join(directory,'hotel.sqlite'),now:()=>time,autoTick:false});
   const mailbox=new MemoryMailbox();
   const platform=new PlatformService({databasePath:join(directory,'platform.sqlite'),publicOrigin:ORIGIN,mail:mailbox,now:()=>time,games:[runtime.registration()]});
-  await platform.ready;const players=[];
+  await platform.ready;
+  expect(platform.catalogue().some(game=>game.gameId==='grand-hotel')).toBe(false);
+  const players=[];
   for(const name of [...Array.from({length:humans},(_,i)=>`hotelguest${i}`),'hoteloutsider']){
     const result=await platform.register({email:`${name}@example.test`,password:'Hotel testing only passphrase 823',handle:name,displayName:name});
     const verification=mailbox.messages.find(m=>m.to===`${name}@example.test`&&m.kind==='verification')!;

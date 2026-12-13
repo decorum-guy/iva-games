@@ -198,7 +198,7 @@ let report;
 let failure;
 try {
   port = await availablePort(); origin = `http://127.0.0.1:${port}`; await start();
-  const catalogueOptions = { includeHidden: true, expectUnprovisionedRealtime: true };
+  const catalogueOptions = { includePracticeTable: true, expectUnprovisionedRealtime: true };
   const catalogue = await checkLiveCatalogue(origin, catalogueOptions);
   const servedAssets = await assets();
   const alice = new Client(), bob = new Client();
