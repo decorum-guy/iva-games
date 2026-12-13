@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { LAP, courses, river, yaw, type Race } from './race';
-import { size, slots } from './powers';
+import type { CollectibleFactory } from './collectibles';
+import { powers, duration, size, slots } from './powers';
 
 function label(text: string, width: number, height: number) {
   const c = document.createElement('canvas');
@@ -27,38 +28,18 @@ function at(node: T.Object3D, s: number, x: number, h: number, track: number) {
   node.position.set(river(s, track) + x * Math.cos(a), h, -s - x * Math.sin(a));
   node.rotation.y = a;
 }
-export function arcade() {
+export function arcade(model: CollectibleFactory) {
   const root = new T.Group();
   root.visible = false;
   const cyan = light(0.1, 2.4, 4),
     pink = light(3, 0.08, 1.66),
     gold = light(3, 1.62, 0.02),
     white = light(3, 3, 4);
-  const mark = label('?', 128, 128),
-    lap = label('LAP   2 / 2', 1024, 176);
+  const lap = label('LAP   2 / 2', 1024, 176);
   const tile = new T.Group();
-  const gem = new T.Mesh(
-    new T.OctahedronGeometry(1.7),
-    new T.MeshPhysicalMaterial({
-      color: 0x742bfd,
-      emissive: 0x320983,
-      roughness: 0.2,
-      metalness: 0.43,
-      flatShading: true,
-      clearcoat: 1,
-    }),
-  );
-  tile.add(gem);
-  const rim = loop(1.65, 0.067, cyan);
-  tile.add(rim);
-  const halo = loop(1.85, 0.04, pink);
-  tile.add(halo);
-  const badge = new T.Mesh(
-    new T.PlaneGeometry(2.84, 2.84),
-    new T.MeshBasicMaterial({ map: mark, transparent: true, depthWrite: false, color: new T.Color(2, 2, 2) }),
-  );
-  badge.position.z = 1.75;
-  tile.add(badge);
+  const badge = model('mystery');
+  badge.scale.setScalar(1.71);
+  tile.add(badge, loop(1.83, 0.036, pink));
   const pool = loop(1.42, 0.095, cyan);
   pool.rotation.x = -Math.PI / 2;
   tile.add(pool);
@@ -87,21 +68,10 @@ export function arcade() {
   }
   root.add(stripe);
   const fruit = new T.Group();
-  for (let i = 0; i < 4; i++) {
-    const path = new T.CatmullRomCurve3([
-      new T.Vector3(0, 1.81, 0),
-      new T.Vector3(0.13, 0.74, 0),
-      new T.Vector3(0.8, 0.21, 0),
-      new T.Vector3(1.43, 0.49, 0),
-    ]);
-    const leaf = new T.Mesh(new T.TubeGeometry(path, 10, 0.23, 7), gold);
-    leaf.scale.z = 1.52;
-    leaf.rotation.y = i * Math.PI * 0.5;
-    fruit.add(leaf);
-  }
-  const tip = new T.Mesh(new T.CylinderGeometry(0.15, 0.26, 0.4), light(0.17, 0.05, 0.01));
-  tip.position.y = 1.96;
-  fruit.add(tip);
+  const skin = model('peel');
+  skin.position.y = 1.04;
+  skin.scale.setScalar(1.49);
+  fruit.add(skin);
   const buoy = loop(1.67, 0.069, gold);
   buoy.rotation.x = Math.PI / 2;
   buoy.position.y = 0.12;
@@ -194,10 +164,11 @@ export function arcade() {
       blast = loop(1, 0.018, pink),
       waves = [loop(1, 0.023, cyan), loop(1, 0.034, gold)],
       group = new T.Group();
-    group.add(orb, bolt, blast, ...waves);
+    const loot = powers.map((k) => model(k));
+    group.add(orb, bolt, blast, ...waves, ...loot);
     root.add(group);
     blast.rotation.x = Math.PI / 2;
-    return { group, orb, bolt, blast, waves };
+    return { group, orb, bolt, blast, waves, loot };
   });
   function update(r: Race, t: number, firstPerson: boolean) {
     root.visible = true;
@@ -215,10 +186,13 @@ export function arcade() {
       if (box === undefined) return;
       const h = 2.1 + 0.26 * Math.sin(t * 3 + i);
       at(obj, box, slots[i], h, r.track);
-      obj.children[0].rotation.set(0.27, t * 2, 0.1);
-      obj.children[1].rotation.set(0.74 * Math.sin(t * 2), 0, t * 2 + i);
-      obj.children[2].rotation.set(0.76, 0, -t * 1.6 + i);
-      obj.children[4].position.y = 0.17 - h;
+      obj.children[0].rotation.set(
+        0.095 * Math.cos(t * 2),
+        0.39 * Math.sin(t * 2 + i),
+        0.13 * Math.sin(t * 3 + i),
+      );
+      obj.children[1].rotation.set(0.79 * Math.sin(t * 2), 0.25, t * 2 + i);
+      obj.children[2].position.y = 0.17 - h;
     });
     stripe.visible = Math.abs(s - LAP) < 480;
     if (stripe.visible) at(stripe, LAP, 0, 0, r.track);
@@ -231,13 +205,33 @@ export function arcade() {
       node.rotation.y += t * 2;
     }
     while (n < fruitPool.length) fruitPool[n++].visible = false;
-    fx.forEach(({ group, orb, bolt, blast, waves }, i) => {
+    fx.forEach(({ group, orb, bolt, blast, waves, loot }, i) => {
       const p = r.racers[i];
       group.visible =
-        !!p && p.s > s - 36 && p.s < s + 260 && !!(p.active || p.shock || p.ripple || p.rollTime);
+        !!p &&
+        p.s > s - 36 &&
+        p.s < s + 260 &&
+        !!(p.active || p.shock || p.ripple || p.rollTime || (i === 0 && p.item));
       if (!group.visible) return;
       at(group, p.s, p.x, p.height + 0.54, r.track);
       const big = size(p);
+      // Only reveal the local reserve. Opponents show the selected power at activation.
+      const elapsed = p.active ? duration[p.active] - p.left : 0;
+      const reveal = p.active ? elapsed < 0.63 && p.active : i === 0 && p.rollTime <= 0 && p.item;
+      loot.forEach((item, j) => {
+        item.visible = reveal === powers[j] && !(firstPerson && i === 0);
+        if (!item.visible) return;
+        const q = Math.min(1, elapsed / 0.63);
+        const scale = p.active ? (1 + 0.47 * Math.sin(q * Math.PI)) * (1 - q ** 3) : 1;
+        item.scale.setScalar((i === 0 ? 0.73 : 0.97) * scale);
+        const side = Math.min(3.14, 18.3 - p.x);
+        item.position.set(
+          i === 0 ? side : 0,
+          (i === 0 ? 1.42 : 2.9) + q * 2.35 + 0.134 * Math.sin(t * 4.3),
+          0.41,
+        );
+        item.rotation.set(0.08, 0.51 * Math.sin(2.5 * t) + q * 4, 0.1 * Math.sin(t * 3));
+      });
       orb.visible = p.active === 'shield' || p.ripple > 0;
       orb.scale.set(3.21, 2.47, 5.25).multiplyScalar(big * (1 + 0.024 * Math.sin(t * 8)));
       bolt.visible = p.shock > 0 || (p.active === 'storm' && p.left > 0.84);
@@ -266,7 +260,6 @@ export function arcade() {
     root,
     update,
     dispose() {
-      mark.dispose();
       lap.dispose();
     },
   };

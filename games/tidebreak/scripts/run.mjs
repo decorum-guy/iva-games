@@ -96,6 +96,21 @@ try {
     await p.mouse.up();
   }
   await see('paint');
+  await activate('.tb-collection-open');
+  assert.equal(await find('.tb-samples button').count(), 6);
+  for (let i = 0; i < 6; i++) {
+    const selector = '.tb-samples button:nth-child(' + (i + 1) + ')';
+    await activate(selector);
+    assert.equal(await find(selector).getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      (await find('.tb-exhibit h2').textContent()).trim(),
+      await find(selector).getAttribute('aria-label'),
+    );
+  }
+  await wait(400);
+  await see('collection');
+  await activate('.tb-return');
+  assert.ok((await find('.tb-model').innerText()).includes(['HYDRA', 'MANTA', 'TITAN'][hull]));
   await activate('.tb-poster button.tb-minor:not(.tb-friends)');
   await see('help');
   await activate('.tb-sheet .tb-main');

@@ -3,6 +3,7 @@ import { noiseMap, atmosphere, finish } from './optics';
 import { fleet } from './hydra';
 import { district } from './city';
 import { marshal } from './marshal';
+import { collectibles, showroom } from './collectibles';
 import { arcade } from './arcade';
 import { size } from './powers';
 import { LENGTH, LAP, river, yaw, clamp, ease, mix, stormAt } from './race';
@@ -105,7 +106,9 @@ export async function build(canvas: HTMLCanvasElement) {
     scene.environment = env.texture;
     water.surface.visible = true;
   }
-  const goodies = arcade();
+  const model = await collectibles();
+  const goodies = arcade(model);
+  const display = showroom(model, env.texture);
   scene.add(goodies.root);
   const fx = plumes(u);
   environment(0);
@@ -149,6 +152,7 @@ export async function build(canvas: HTMLCanvasElement) {
   // Use the same lighting and HDR target as the race.
   renderer.setRenderTarget(output.sceneMap);
   await renderer.compileAsync(scene, camera);
+  await renderer.compileAsync(display.scene, display.camera);
   renderer.setRenderTarget(null);
   const light = new T.Vector3(),
     spot = new T.Vector3(),
@@ -384,6 +388,15 @@ export async function build(canvas: HTMLCanvasElement) {
   }
   return {
     frame,
+    inspect(index: number, angle: number, tilt: number, t: number) {
+      if (w !== canvas.clientWidth || h !== canvas.clientHeight || devicePixelRatio !== dpr) resize();
+      u.boost.value = u.storm.value = u.velocity.value = u.flare.value = u.hit.value = 0;
+      u.t.value = t;
+      display.show(index, angle, tilt, t, w, h);
+      renderer.setRenderTarget(output.sceneMap);
+      renderer.render(display.scene, display.camera);
+      output.draw();
+    },
     impact,
     paint(color: string) {
       for (const rig of player.rigs) rig.shell.color.set(color);
@@ -400,6 +413,7 @@ export async function build(canvas: HTMLCanvasElement) {
       mats.forEach((m) => m.dispose());
       cabin.dispose();
       decals.forEach((m) => m.dispose());
+      display.dispose();
       goodies.dispose();
       gate.dispose();
       for (const map of maps)

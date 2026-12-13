@@ -1,3 +1,4 @@
+import { powers } from './powers';
 import { link } from './network';
 import { paints, order, type Connection } from './online';
 import type { Shot } from './engine';
@@ -8,7 +9,8 @@ import type { Effect } from './race';
 import { read, write, decode, slot } from './save';
 
 export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
-export type Panel = 'menu' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
+export type Panel =
+  'menu' | 'collection' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
 export function driver(connection?: Connection) {
   let preview = false,
     pending = false;
@@ -49,7 +51,10 @@ export function driver(connection?: Connection) {
     left = new Set<number>(),
     right = new Set<number>(),
     turbo = new Set<number>();
-  let drag: { id: number; x: number; angle: number } | undefined;
+  let showcase = 0,
+    spin = 0,
+    tilt = 0;
+  let drag: { id: number; x: number; angle: number; y: number; tilt: number } | undefined;
   let rudder: { id: number; x: number; start: number } | undefined;
   const drive = initialDrive();
   function snapshot() {
@@ -57,6 +62,7 @@ export function driver(connection?: Connection) {
     const standings = net?.current?.pilots.slice().sort(order);
     return {
       panel,
+      showcase,
       network: net?.status,
       ready: net?.ready,
       online: net?.current,
@@ -252,10 +258,30 @@ export function driver(connection?: Connection) {
     const p = race.racers[0];
     if (panel === 'race' && p.item && !p.active) drive.use = p.serial;
   }
+  function inspect(index: number) {
+    if (connection || preview || pending || (panel !== 'menu' && panel !== 'collection')) return;
+    panel = 'collection';
+    showcase = (index + powers.length) % powers.length;
+    tilt = spin = 0;
+    drag = undefined;
+    show();
+  }
   function down(e: KeyboardEvent) {
     if (preview || pending || (e.target instanceof Element && e.target.closest('input,select,textarea')))
       return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (panel === 'collection') {
+      if (e.code === 'Escape') {
+        panel = 'menu';
+        drag = undefined;
+        show();
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        if (!e.repeat) inspect(showcase + (e.code === 'ArrowLeft' ? -1 : 1));
+      }
+      return;
+    }
     if (panel === 'menu' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
       e.preventDefault();
       if (!e.repeat)
@@ -319,14 +345,25 @@ export function driver(connection?: Connection) {
   function onPointer(e: PointerEvent) {
     if (e.target instanceof Element && e.target.closest('button,a,input,select,summary,.tb-online-grid'))
       return;
-    if (panel === 'menu') {
-      drag = { id: e.pointerId, x: e.clientX, angle };
+    if (panel === 'menu' || panel === 'collection') {
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        angle: panel === 'collection' ? spin : angle,
+        y: e.clientY,
+        tilt,
+      };
     } else if ((panel === 'race' || panel === 'start') && !rudder) {
       rudder = { id: e.pointerId, x: e.clientX, start: race.racers[0].x };
     }
   }
   function move(e: PointerEvent) {
-    if (drag?.id === e.pointerId) angle = drag.angle + ((e.clientX - drag.x) * 6.29) / innerWidth;
+    if (drag?.id === e.pointerId) {
+      if (panel === 'collection') {
+        spin = drag.angle + ((e.clientX - drag.x) * 6.29) / Math.min(innerWidth, innerHeight);
+        tilt = clamp(drag.tilt + ((e.clientY - drag.y) * 3) / innerHeight, -1.34, 1.34);
+      } else angle = drag.angle + ((e.clientX - drag.x) * 6.29) / innerWidth;
+    }
     if (rudder?.id === e.pointerId)
       drive.target = clamp(rudder.start + ((e.clientX - rudder.x) * 49) / innerWidth, -16.77, 16.77);
   }
@@ -447,14 +484,16 @@ export function driver(connection?: Connection) {
           if (race.time - lastSave > 0.83) save();
         }
         if (sound) audio?.update(race, panel === 'race' || panel === 'start');
-        engine.frame(race, {
-          shot: live,
-          view,
-          angle,
-          countdown: live === 'pass' ? pass : count,
-          t: time,
-          dt,
-        });
+        if (panel === 'collection') engine.inspect(showcase, spin, tilt, time);
+        else
+          engine.frame(race, {
+            shot: live,
+            view,
+            angle,
+            countdown: live === 'pass' ? pass : count,
+            t: time,
+            dt,
+          });
         if ((net || live !== 'garage') && now - shownAt >= 40) {
           show();
           shownAt = now;
@@ -509,6 +548,14 @@ export function driver(connection?: Connection) {
   }
   return {
     listen,
+    inspect,
+    closeCollection() {
+      if (panel === 'collection') {
+        panel = 'menu';
+        drag = undefined;
+        show();
+      }
+    },
     useItem,
     connect,
     setPending(value: boolean) {

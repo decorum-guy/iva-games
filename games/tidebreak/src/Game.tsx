@@ -3,7 +3,7 @@ import { Paddock, Replay } from './Garage';
 import { paints, type Connection, type Friends } from './online';
 import { useEffect, useRef, useState } from 'react';
 import { driver, swatches } from './driver';
-import { Bonus, labels } from './Bonus';
+import { Bonus, labels, Thumbnail, Gallery } from './Bonus';
 import { LAP, LAPS, lapAt, numbers, courses, LENGTH, clamp, hulls, NITRO, SURGE } from './race';
 import '@fontsource/roboto-condensed/latin-900-italic.css';
 import '@fontsource/roboto-condensed/cyrillic-900-italic.css';
@@ -43,9 +43,9 @@ function Icon({ name }: { name: keyof typeof paths }) {
   );
 }
 function stamp(seconds: number) {
-  return stampMs(Math.floor(seconds*1000));
+  return stampMs(Math.floor(seconds * 1000));
 }
-function stampMs(ms:number) {
+function stampMs(ms: number) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
     pad(Math.floor(ms / 60000)) +
@@ -95,7 +95,19 @@ export default function Game({ connection, friends }: { connection?: Connection;
   const paused = s.panel === 'paused',
     help = s.panel === 'help',
     result = s.panel === 'result',
-    menu = s.panel === 'menu';
+    menu = s.panel === 'menu',
+    collection = s.panel === 'collection';
+  const descriptions = [
+    l('Оставь три скользкие ловушки за кормой.', 'Leave three slippery traps behind you.'),
+    l('Полный разгон без расхода нитро.', 'Overdrive without draining your tank.'),
+    l('Вырасти и растолкай соперников.', 'Grow and bowl rivals out of your way.'),
+    l(
+      'Ударь молнией катер впереди. Лидер бьёт ближайшего преследователя.',
+      'Zap the boat ahead, or the nearest pursuer when leading.',
+    ),
+    l('Отрази атаку и пробей барьеры.', 'Block a hit and break through barriers.'),
+    l('Закрути всех в радиусе 78 м.', 'Spin out rivals within 78 m.'),
+  ];
   const trackNames = [
     l('Нео-Токио', 'Neo Tokyo'),
     l('Солара', 'Solara'),
@@ -219,7 +231,16 @@ export default function Game({ connection, friends }: { connection?: Connection;
         ref={c}
         aria-label={l('Гонка на катерах по затопленному городу', 'Powerboat race through the flooded city')}
       />
-      <div className="tb-shade" />
+      {!collection && <div className="tb-shade" />}
+      {collection && (
+        <Gallery
+          en={en}
+          index={s.showcase}
+          inspect={d.inspect}
+          close={d.closeCollection}
+          descriptions={descriptions}
+        />
+      )}
       {load && (
         <div className="tb-loading">
           <Chevron />
@@ -241,7 +262,7 @@ export default function Game({ connection, friends }: { connection?: Connection;
           </button>
         </div>
       )}
-      {!load && !active && !leave && location.protocol !== 'file:' && (
+      {!load && !active && !leave && !collection && location.protocol !== 'file:' && (
         <a href={room || connection ? '/rooms' : '/games'} className="tb-home">
           <Icon name="back" /> {room || connection ? l('К комнатам', 'Rooms') : 'Iva Games'}
         </a>
@@ -354,7 +375,10 @@ export default function Game({ connection, friends }: { connection?: Connection;
             <div className="tb-meta">
               {l('2 круга × 4,48 км', '2 laps × 4.48 km')}
               <i /> {l('6 пилотов', '6 pilots')}
-              <i /> {l('6 бонусов', '6 powers')}
+              <i />{' '}
+              <button className="tb-collection-open" disabled={friends?.busy} onClick={() => d.inspect(0)}>
+                {l('6 бонусов', '6 powers')} <Icon name="next" />
+              </button>
             </div>
             <div className="tb-cta">
               {s.hasSave && s.same ? (
@@ -730,22 +754,12 @@ export default function Game({ connection, friends }: { connection?: Connection;
           <details className="tb-guide">
             <summary>{l('Все бонусы', 'All powers')}</summary>
             {Object.values(labels).map((text, i) => (
-              <p key={text[1]}>
-                <strong>{text[+en]}</strong> ·{' '}
-                {
-                  [
-                    l('Оставь три скользкие ловушки за кормой.', 'Leave three slippery traps behind you.'),
-                    l('Полный разгон без расхода нитро.', 'Overdrive without draining your tank.'),
-                    l('Вырасти и растолкай соперников.', 'Grow and bowl rivals out of your way.'),
-                    l(
-                      'Ударь молнией катер впереди. Лидер бьёт ближайшего преследователя.',
-                      'Zap the boat ahead, or the nearest pursuer when leading.',
-                    ),
-                    l('Отрази атаку и пробей барьеры.', 'Block a hit and break through barriers.'),
-                    l('Закрути всех в радиусе 78 м.', 'Spin out rivals within 78 m.'),
-                  ][i]
-                }
-              </p>
+              <div key={text[1]}>
+                <Thumbnail index={i} />
+                <p>
+                  <strong>{text[+en]}</strong> · {descriptions[i]}
+                </p>
+              </div>
             ))}
           </details>
           <div className="tb-cta">
