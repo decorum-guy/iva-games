@@ -737,6 +737,10 @@ export class PlatformService {
     this.lobby(row);
     const hull = intField(input.hull, 'hull', 0, 5);
     if (typeof input.ready !== 'boolean') fail('INVALID_INPUT', 'Укажите готовность');
+    // Paint is cosmetic. Two friends can choose the same colour without a race for a slot.
+    if (input.color !== undefined) {
+      settings.colors = { ...(settings.colors as Record<string, number>), [seat]: intField(input.color, 'color', 0, 5) };
+    }
     const hulls = { ...(settings.hulls as Record<string, number>), [seat]: hull };
     this.run('UPDATE rooms SET settings_json=? WHERE room_id=?', JSON.stringify({ ...settings, hulls }), roomId);
     const updated = this.setReady(actor, roomId, input);
@@ -764,6 +768,7 @@ export class PlatformService {
     const settingsInput = input.settings === undefined ? editable : game.gameId === 'forpost' && input.settings && typeof input.settings === 'object'
       ? { ...priorSettings, ...input.settings } : input.settings;
     const settings = this.roomGameVersion(game, row).normalizeSettings(settingsInput, priorSettings);
+    if (game.gameId === 'tidebreak' && priorSettings.colors) settings.colors = priorSettings.colors;
     if (game.gameId === 'tidebreak' && priorSettings.hulls) settings.hulls = priorSettings.hulls;
     game.validateRoom?.(settings, capacity);
     this.run('UPDATE rooms SET capacity=?,title=?,settings_json=? WHERE room_id=?', capacity, title, JSON.stringify(settings), roomId); this.bump(roomId, true);

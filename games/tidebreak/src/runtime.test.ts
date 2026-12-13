@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StartMatchRequest } from '@iva-games/session-kit';
 import { TidebreakRuntime } from './runtime';
+import { decode, encode } from './wire';
 import { initialDrive } from './race';
 
 function roster(n = 2): StartMatchRequest {
@@ -29,6 +30,46 @@ function input(seq: number, hull = 0, epoch = 'original') {
   return { seq, epoch, payload: { ...initialDrive(), throttle: 1, ready: true, hull, boost: true } };
 }
 describe('TIDEBREAK online', () => {
+  it('bounds the wait for a late third renderer and negotiates compact views per connection', async () => {
+    const game = new TidebreakRuntime(':memory:', false);
+    try {
+      const setup = roster(3);
+      setup.settings = {
+        track: 5,
+        hulls: { seat0: 1, seat1: 3, seat2: 5 },
+        colors: { seat0: 2, seat1: 2, seat2: 4 },
+      };
+      const { matchId: id } = await game.createMatch(setup);
+      for (const player of ['player0', 'player1']) await game.liveConnect(id, player, 'first');
+      game.advanceTicks(450);
+      expect((await game.viewForPlayer(id, 'player0')).phase).toBe('start');
+      game.advanceTicks(360);
+      const late = await game.liveConnect(id, 'player2', 'original');
+      expect(decode(late.view).phase).toBe('race');
+      expect(decode(late.view).pilots.map((p) => p.paint)).toEqual(['#ffe810', '#ffe810', '#edf7fc']);
+      const frame = input(2);
+      game.liveInput(id, 'player2', { ...frame, payload: { ...frame.payload, compact: 1 } });
+      game.advanceTicks(8);
+      const snap = await game.liveSnapshot(id, 'player2', 'original');
+      const full = await game.viewForPlayer(id, 'player2');
+      expect('v' in snap.view).toBe(true);
+      const restored = decode(JSON.parse(JSON.stringify(snap.view)));
+      expect(restored.pilots).toEqual(full.pilots);
+      expect(restored.race.racers[0].model).toBe(5);
+      expect(restored.race.hull).toBe(5);
+      expect(restored.race.racers[0].x).toBeCloseTo(full.race.racers[0].x, 3);
+      expect(JSON.stringify(encode(full)).length).toBeLessThan(JSON.stringify(full).length * 0.65);
+      expect((await game.liveSnapshot(id, 'player0', 'first')).view).toHaveProperty('race');
+      const next = await game.liveConnect(id, 'player2', 'again');
+      expect(next.view).toHaveProperty('race');
+      expect(decode(next.view).pilots).toEqual(full.pilots);
+      expect(() =>
+        game.liveInput(id, 'player2', { ...input(3, 0, 'again'), payload: { ...frame.payload, compact: 3 } }),
+      ).toThrow();
+    } finally {
+      game.close();
+    }
+  });
   it('starts six abreast, simulates all drivers, persists exact results and permits a fresh rematch', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'tidebreak-'));
     const path = join(directory, 'race.sqlite');

@@ -38,9 +38,12 @@ it('locks choices to seats and starts exactly one new race after three distinct 
     expect(() => pilot(host, { ...ready, hull: 6 })).toThrow();
     expect(() => pilot(host, { ...ready, expectedRevision: expectedRevision - 1 })).toThrow();
     expect(() => platform.changeSettings(host, roomId, { expectedRevision, settings: { hulls: {} } })).toThrow();
-    pilot(host, ready);
-    pilot(ids[1], { ...ready, hull: 0 });
-    const last = { ...ready, hull: 1 };
+    expect(() => pilot(host, { ...ready, color: 6 })).toThrow();
+    expect(() => pilot(host, { ...ready, color: -1 })).toThrow();
+    pilot(host, { ...ready, ready:false, hull:1, color:4 });
+    pilot(host, { ...ready, color:5 });
+    pilot(ids[1], { ...ready, hull: 0, color:5 });
+    const last = { ...ready, hull: 1, color:3 };
     const startKey = randomUUID();
     pilot(ids[2], last, startKey);
     pilot(ids[2], last, startKey);
@@ -53,6 +56,7 @@ it('locks choices to seats and starts exactly one new race after three distinct 
       const snapshot = await race.viewForPlayer(id, host);
       expect(snapshot.phase).toBe('start');
       expect(snapshot.race.track).toBe(2);
+      expect(snapshot.pilots.map(p=>p.paint)).toEqual(['#00e8ac','#00e8ac','#8c31eb']);
       expect(snapshot.pilots.map(p => p.hull)).toEqual([2, 0, 1]);
     }
     await grid(first.matchId!);
@@ -88,6 +92,7 @@ it('locks choices to seats and starts exactly one new race after three distinct 
     expect(reopened.members.every(p => !p.ready)).toBe(true);
     const removed = reopened.members[2].participantId;
     const smaller = platform.kick(host, roomId, { expectedRevision: reopened.revision, participantId: removed });
+    expect(smaller.settings.colors).not.toHaveProperty(removed);
     expect(smaller.settings.hulls).not.toHaveProperty(removed);
   } finally {
     platform.close();

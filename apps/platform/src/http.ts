@@ -392,7 +392,7 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       }
       else if ((groups = match(/^\/rooms\/([\w-]+)\/tidebreak$/))) {
         const id = groups[1];
-        const room = mutate(['expectedRevision', 'hull', 'ready', 'matchId'], () => service.tidebreakPilot(actor, id, body));
+        const room = mutate(['expectedRevision', 'hull', 'color', 'ready', 'matchId'], () => service.tidebreakPilot(actor, id, body));
         if (room.state === 'starting') await service.reconcile();
         result = { room: service.getRoom(actor, id) };
       }
