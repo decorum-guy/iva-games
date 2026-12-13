@@ -23,6 +23,15 @@ describe('TIDEBREAK display between 15 Hz snapshots', () => {
       }
     });
   }
+  it('does not rewind or stall when the packet after a dropped one arrives early', () => {
+    const a = { ...createRace().racers[0], s: 92, speed: 83 };
+    const advanced = { ...a, s: 107 };
+    expect(samplePilot(a, advanced, 0, 0.19, 0.008, 0.19).s).toBeGreaterThanOrEqual(advanced.s);
+    const fresh = { ...a, s: 101 };
+    const next = samplePilot(fresh, advanced, 0, 0.005, 0.008, 0.19);
+    expect(next.s).toBeGreaterThan(advanced.s);
+    expect(next.s).toBeLessThanOrEqual(fresh.s + 83 * 0.19);
+  });
   it('does not launch alongside a ramp and recovers after a one-second stall', () => {
     const p = { ...createRace().racers[0], s: 464, speed: 80, x: 8 };
     expect(samplePilot(p, p, 0, 0.06, 0.06).height).toBe(0);

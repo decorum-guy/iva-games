@@ -1,6 +1,6 @@
 import { powers } from './powers';
 import { link } from './network';
-import { paints, order, type Connection } from './online';
+import { finishes, paints, order, type Connection } from './online';
 import type { Shot } from './engine';
 import { build } from './engine';
 import { soundtrack } from './audio';
@@ -8,7 +8,7 @@ import { advance, clamp, createRace, initialDrive, rank, stormAt, courses, hulls
 import type { Effect } from './race';
 import { read, write, decode, slot } from './save';
 
-export const swatches = ['#ff3013', '#009dff', '#ffe810', '#8c31eb', '#edf7fc'];
+export const swatches = finishes.slice(0, 5);
 export type Panel =
   'menu' | 'collection' | 'help' | 'loading' | 'paused' | 'error' | 'start' | 'race' | 'pass' | 'result';
 export function driver(connection?: Connection) {
@@ -47,6 +47,7 @@ export function driver(connection?: Connection) {
     notice: Effect | 'go' | '' = '',
     until = 0,
     newBest = false;
+  const mouse = new Map<number, string>();
   const keys = new Set<string>(),
     left = new Set<number>(),
     right = new Set<number>(),
@@ -118,11 +119,13 @@ export function driver(connection?: Connection) {
     drive.boost = false;
     drive.target = null;
     keys.clear();
+    mouse.clear();
     left.clear();
     right.clear();
     turbo.clear();
     drag = undefined;
     rudder = undefined;
+    net?.flush();
   }
   function save() {
     if (connection || preview || live !== 'race' || race.racers[0].finished) return;
@@ -243,20 +246,21 @@ export function driver(connection?: Connection) {
     show();
   }
   function sync() {
-    const L = left.size || keys.has('KeyA') || keys.has('ArrowLeft');
-    const R = right.size || keys.has('KeyD') || keys.has('ArrowRight');
+    const held = (code: string) => keys.has(code) || Array.from(mouse.values()).includes(code);
+    const L = left.size || held('KeyA') || keys.has('ArrowLeft');
+    const R = right.size || held('KeyD') || keys.has('ArrowRight');
     drive.axis = Number(!!R) - Number(!!L);
-    drive.throttle = Number(keys.has('KeyW')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
+    drive.throttle = Number(held('KeyW')) - Number(held('KeyS') || keys.has('ArrowDown'));
     drive.boost =
-      !!turbo.size ||
-      keys.has('Space') ||
-      keys.has('ShiftRight') ||
-      keys.has('ShiftLeft') ||
-      keys.has('ArrowUp');
+      !!turbo.size || keys.has('Space') || keys.has('ShiftRight') || held('ShiftLeft') || keys.has('ArrowUp');
+    net?.flush();
   }
   function useItem() {
     const p = race.racers[0];
-    if (panel === 'race' && p.item && !p.active) drive.use = p.serial;
+    if (panel === 'race' && p.item && !p.active) {
+      drive.use = p.serial;
+      net?.flush();
+    }
   }
   function inspect(index: number) {
     if (connection || preview || pending || (panel !== 'menu' && panel !== 'collection')) return;
@@ -364,8 +368,10 @@ export function driver(connection?: Connection) {
         tilt = clamp(drag.tilt + ((e.clientY - drag.y) * 3) / innerHeight, -1.34, 1.34);
       } else angle = drag.angle + ((e.clientX - drag.x) * 6.29) / innerWidth;
     }
-    if (rudder?.id === e.pointerId)
+    if (rudder?.id === e.pointerId) {
       drive.target = clamp(rudder.start + ((e.clientX - rudder.x) * 49) / innerWidth, -16.77, 16.77);
+      net?.flush();
+    }
   }
   function release(e: PointerEvent) {
     if (drag?.id === e.pointerId) drag = undefined;
@@ -373,6 +379,7 @@ export function driver(connection?: Connection) {
       rudder = undefined;
       drive.target = null;
     }
+    mouse.delete(e.pointerId);
     left.delete(e.pointerId);
     right.delete(e.pointerId);
     turbo.delete(e.pointerId);
@@ -384,7 +391,7 @@ export function driver(connection?: Connection) {
     if (!received) {
       received = true;
       serial = v.events.at(-1)?.id ?? 0;
-      engine?.paint(paints[v.me]);
+      engine?.paint(v.race.racers[0].paint ?? paints[v.me]);
     }
     if (v.phase === 'garage') {
       race = { ...v.race, hull: net.hull };
@@ -400,8 +407,9 @@ export function driver(connection?: Connection) {
     const before = live;
     race = net.sample(race, dt);
     if (v.phase === 'start') {
-      if (sound && Math.ceil(count) !== Math.ceil(v.remaining)) audio?.cue('count');
-      count = v.remaining;
+      const remaining = net.countdown;
+      if (sound && remaining > 0 && Math.ceil(count) !== Math.ceil(remaining)) audio?.cue('count');
+      count = remaining;
       panel = live = 'start';
       return;
     }
@@ -432,11 +440,11 @@ export function driver(connection?: Connection) {
     net = engine && next ? link(next, drive, race.hull) : undefined;
     show();
   }
-  function garage(track: number, hull: number, seat: number) {
+  function garage(track: number, hull: number, color: number) {
     preview = true;
     race = createRace(track, hull);
-    race.racers[0].paint = paints[seat];
-    engine?.paint(paints[seat]);
+    race.racers[0].paint = finishes[color];
+    engine?.paint(finishes[color]);
     show();
   }
   function listen(canvas: HTMLCanvasElement, publish: () => void) {
@@ -453,6 +461,13 @@ export function driver(connection?: Connection) {
       show();
     };
     const background = () => (connection ? cancel() : pause());
+    const restored = () => {
+      if (active && engine && connection && panel === 'error') {
+        panel = 'menu';
+        previous = performance.now();
+        frameId = requestAnimationFrame(render);
+      }
+    };
     const hidden = () => {
       if (document.hidden) background();
     };
@@ -485,7 +500,7 @@ export function driver(connection?: Connection) {
         }
         if (sound) audio?.update(race, panel === 'race' || panel === 'start');
         if (panel === 'collection') engine.inspect(showcase, spin, tilt, time);
-        else
+        else {
           engine.frame(race, {
             shot: live,
             view,
@@ -494,6 +509,7 @@ export function driver(connection?: Connection) {
             t: time,
             dt,
           });
+        }
         if ((net || live !== 'garage') && now - shownAt >= 40) {
           show();
           shownAt = now;
@@ -535,6 +551,7 @@ export function driver(connection?: Connection) {
     window.addEventListener('pagehide', background, opts);
     document.addEventListener('visibilitychange', hidden, opts);
     canvas.addEventListener('webglcontextlost', lost, opts);
+    canvas.addEventListener('webglcontextrestored', restored, opts);
     return () => {
       active = false;
       cancelAnimationFrame(frameId);
@@ -571,6 +588,11 @@ export function driver(connection?: Connection) {
     restore,
     changeView,
     cycle,
+    press(code: string, id: number) {
+      if (panel !== 'race' && panel !== 'start') return;
+      mouse.set(id, code);
+      sync();
+    },
     hold: (dir: 'left' | 'right' | 'boost', id: number) => {
       (dir === 'left' ? left : dir === 'right' ? right : turbo).add(id);
       sync();

@@ -23,7 +23,7 @@ export function signalRoom(id: string, connection: string, sequence: number, dep
   }).catch(()=>{});
 }
 
-export async function request<T>(path: string, body?: unknown): Promise<T> {
+export async function request<T>(path: string, body?: unknown, timeoutMs = 20_000, commandId?: string): Promise<T> {
   const method = body === undefined ? "GET" : "POST";
   const signature = `${path}:${JSON.stringify(body)}`;
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -35,9 +35,9 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
       );
     headers["Content-Type"] = "application/json";
     headers["X-CSRF-Token"] = csrfToken;
-    if (!retryKeys.has(signature))
+    if (!commandId && !retryKeys.has(signature))
       retryKeys.set(signature, crypto.randomUUID());
-    headers["Idempotency-Key"] = retryKeys.get(signature)!;
+    headers["Idempotency-Key"] = commandId ?? retryKeys.get(signature)!;
   }
   let response: Response;
   try {
@@ -47,7 +47,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
       cache: "no-store",
       headers,
       ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new PlatformError(
@@ -60,7 +60,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
     | null;
   // A server failure or unreadable success can follow a committed mutation.
   // Keep the same key when the user retries that uncertain outcome.
-  if (result !== null && response.status < 500) retryKeys.delete(signature);
+  if (!commandId && result !== null && response.status < 500) retryKeys.delete(signature);
   if (result?.error?.code === "ROOM_LIMIT") window.dispatchEvent(new Event("iva-room-limit"));
   if (!response.ok)
     throw new PlatformError(

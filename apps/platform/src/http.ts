@@ -373,10 +373,10 @@ export function createPlatformHttpServer(service: PlatformService, options: Http
       else if (route === '/rooms') {
         // Never serialize a guest capability into a replay receipt. Re-check
         // membership and ownership even on retry after a lost response.
-        const created = mutate(['gameId', 'capacity', 'title', 'settings', 'guestLink', 'hull'], () => {
+        const created = mutate(['gameId', 'capacity', 'title', 'settings', 'guestLink', 'hull', 'color'], () => {
           let room = service.createRoom(actor, body);
-          if (body.hull !== undefined) room = service.tidebreakPilot(actor, room.roomId, {
-            hull: body.hull, ready: false, expectedRevision: room.revision,
+          if (body.hull !== undefined || body.color !== undefined) room = service.tidebreakPilot(actor, room.roomId, {
+            hull: body.hull, color: body.color, ready: false, expectedRevision: room.revision,
           });
           if (body.guestLink === true) service.createGuestLink(actor, room.roomId);
           return { room };
