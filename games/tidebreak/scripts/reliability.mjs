@@ -18,11 +18,18 @@ export async function reliability({ browser, host, baseURL, button, visit }) {
     const all = [a, b, c];
     await a.goto('/tidebreak');
     await a.locator('.tb-colors button').nth(2).click();
+    const mutations = [];
+    a.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (req.method() === 'POST' && /\/rooms(?:$|\/[\w-]+\/(?:guest-link|tidebreak)$)/.test(path))
+        mutations.push(path.split('/').pop());
+    });
     await button(a, 'С другом').click();
     const invite = await a.locator('.tb-share input').inputValue();
     await button(a, 'Скопировать ссылку').click();
     await button(a, 'Ссылка скопирована').waitFor();
     const copy = await a.evaluate(() => navigator.clipboard.readText());
+    assert.deepEqual(mutations, ['rooms'], 'Paint and guest invitation must travel with room creation');
     assert(copy === invite && copy.startsWith(baseURL + '/join#'));
     for (const [i, page] of [b, c].entries()) {
       await page.goto(copy);
