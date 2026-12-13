@@ -55,3 +55,41 @@ it.each(['nightline', 'fine-print'] as const)(
   },
   180000,
 )
+
+// Product audit, 13 Dec 2026. Compare the information on the two buttons
+// without consulting the cards, other hands, votes or the built-in bots.
+it('hungry-house · compare visible margins with blind choices at all four seats', () => {
+  const count = Number(process.env.IVA_HOUSE_TRIALS ?? 8)
+  const seats = Array.from({ length: 4 }, (_, i) => ({ name: 'P' + i }))
+  expect(count).toBeGreaterThan(0)
+  for (const policy of ['random', 'margin']) {
+    let wins = 0
+    for (let j = 0; j < count; j++) {
+      const s = create('hungry-house', seats, 5552 + 8407 * j, 0)
+      let random = 73327 + j
+      while (!s.end) {
+        const step = s.step
+        const actions = seats.map((_, i) => {
+          if (s.recap) return 0
+          if (policy === 'random') {
+            random = (random * 16807) % 2147483647
+            return random % 2
+          }
+          const margins = rules['hungry-house'].options(s, i).options.map((o) => {
+            const pair = o.detail?.[0].match(/(\d+)∶(\d+)/)
+            if (!pair) throw Error('Review the audit policy against the updated preview')
+            return Number(pair[1]) - Number(pair[2])
+          })
+          return Number(margins[1] > margins[0])
+        })
+        for (const [i, move] of actions.entries()) {
+          if (step > 20 || !choose(s, i, step, move, 1)) throw Error('House stalled')
+        }
+      }
+      if (s.end.winners.length !== 0 && s.end.winners.length !== seats.length)
+        throw Error('A cooperative game should resolve for the whole table')
+      wins += Number(s.end.winners.includes(0))
+    }
+    console.log('hungry-house · all seats', policy, count, 'games', wins, 'wins')
+  }
+}, 60000)
