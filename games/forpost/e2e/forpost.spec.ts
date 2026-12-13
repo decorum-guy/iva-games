@@ -247,6 +247,7 @@ async function exitMenu(page: Page) {
 test('catalogue, exact build, all map choices and persisted RU/EN/settings', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message))
   await page.goto('/games')
+  await page.locator('.library-shelves [data-shelf="all"]').click()
   await expect(page.locator('.game-forpost')).toBeVisible()
   await page.locator('.game-forpost').getByRole('link', { name: 'Играть', exact: true }).click()
   const identity = await (await page.request.get('/api/realtime/v1/health')).json()

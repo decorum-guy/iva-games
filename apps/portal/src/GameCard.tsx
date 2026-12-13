@@ -21,12 +21,9 @@ export function GameCardArt({ gameId, lang }: { gameId: string; lang: Language }
 }
 
 export function GameCardStatus({ gameId, lang, playable }: { gameId: string; lang: Language; playable: boolean }) {
-  const availableHere = availableOnThisDevice(gameId);
-  return <span className={`tag ${playable && availableHere ? 'success' : ''}`}>
-    {!playable ? lang === 'ru' ? 'Скоро здесь' : 'Coming soon'
-      : !availableHere ? lang === 'ru' ? 'Для компьютера' : 'Computer only'
-        : lang === 'ru' ? 'Можно играть' : 'Ready to play'}
-  </span>;
+  if (!playable) return <span className="tag">{lang === 'ru' ? 'Скоро здесь' : 'Coming soon'}</span>;
+  if (!availableOnThisDevice(gameId)) return <span className="tag">{lang === 'ru' ? 'Для компьютера' : 'Computer only'}</span>;
+  return null;
 }
 
 /** Only explicit device availability can replace a launch action. Mouse advice never gates it. */

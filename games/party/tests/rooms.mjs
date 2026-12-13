@@ -112,6 +112,7 @@ async function run(id) {
   const b = await visit(mobile)
   try {
     await a.goto('/games', { waitUntil: 'domcontentloaded' })
+    await a.locator('.library-shelves [data-shelf="all"]').click()
     const card = a.locator('.game-' + id)
     if (unlisted.includes(id)) {
       await a.locator('.game-nightline').waitFor()
@@ -186,6 +187,7 @@ async function run(id) {
     }
     if (id === 'first-line') {
       await a.goto('/games', { waitUntil: 'domcontentloaded' })
+      await a.locator('.library-shelves [data-shelf="all"]').click()
       await card.getByRole('button', { name: 'Собрать друзей' }).press('Enter')
       assert.equal(await a.getByRole('dialog').count(), 0)
     } else {

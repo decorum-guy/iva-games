@@ -156,6 +156,10 @@ function CollectionCovers() {
   </div>;
 }
 
+// An editorial selection only. The full catalogue, invitations, saved games
+// and the decision to unlist a title remain independent of this order.
+const staffPicks = ["district", "tidebreak", "valet", "nightline", "blind-fairway", "carry-on"];
+
 function shelf(game: Game) {
   if (game.gameId === "harbor") return "planned";
   if (game.maxPlayers === 1) return "story";
@@ -240,8 +244,9 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, [page]);
-  const [selected, select] = useState("all");
+  const [selected, select] = useState("picks");
   const collection = games.filter(game => isListedGame(game.gameId) && game.collectionId !== "chess");
+  const picks = staffPicks.flatMap(id => collection.filter(game => game.gameId === id && game.status === "available"));
   const filters = [
     ["all", t("Все", "All")],
     ["table", t("Для компании", "Game night")],
@@ -250,8 +255,11 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
     ["planned", t("В разработке", "In development")],
   ].map(([id, title]) => ({ id, title, count: collection.filter(game => id === "all" || shelf(game) === id).length }))
     .filter(filter => filter.count);
+  if (collection.length > staffPicks.length && picks.length > 0) {
+    filters.unshift({ id: "picks", title: t("Выбор Iva", "Iva picks"), count: picks.length });
+  }
   const current = filters.find(filter => filter.id === selected)?.id ?? "all";
-  const visibleGames = collection.filter(game => current === "all" || shelf(game) === current);
+  const visibleGames = current === "picks" ? picks : collection.filter(game => current === "all" || shelf(game) === current);
   const featured = visibleGames.find(game => game.gameId === "district" && game.status === "available");
   const actions = { user, busy, onPlay, onAbout };
   return <CatalogueFrame page={page} user={user} loading={loading}>
@@ -276,7 +284,7 @@ export function Catalogue({ page, games, user, busy, loading, offline, retry, on
         </div>
           : visibleGames.length ? <div className="library-games">
             {filters.length > 2 && <div className="library-shelves" role="group" aria-label={t("Подборки игр", "Game collections")}>
-              {filters.map(filter => <button key={filter.id} type="button" aria-pressed={current === filter.id}
+              {filters.map(filter => <button key={filter.id} type="button" data-shelf={filter.id} aria-pressed={current === filter.id}
                 onClick={() => select(filter.id)}>
                 {filter.title} <span aria-hidden="true">{filter.count}</span>
               </button>)}
