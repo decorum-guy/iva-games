@@ -36,7 +36,9 @@ export interface GameRuntime {
   createMatch(input: StartMatchRequest, context?: StartMatchContext): Promise<{ matchId: string }>;
   viewForPlayer(matchId: string, playerId: string): Promise<unknown>;
   applyAction(matchId: string, playerId: string, command: ActionEnvelope): Promise<unknown>;
-  status(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
+  status(matchId: string): Promise<{ finished: boolean; outcome?: unknown; humanConnected?: boolean }>;
+  /** Durable cancellation of a platform start, even if its acknowledgement was lost. */
+  stopRoom?(roomId: string, startId: string, matchId: string | null): Promise<void>;
   /** Authenticated admission to the frozen participant; optional for continuous games. */
   issueRealtimeTicket?(matchId: string, playerId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown>;
   /** Sent only after the platform durably accepts this immutable result. */

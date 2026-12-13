@@ -14,6 +14,15 @@ export class PlatformError extends Error {
 let csrfToken = "";
 let sessionRequest: Promise<Session> | null = null;
 const retryKeys = new Map<string, string>();
+export function signalRoom(id: string, connection: string, sequence: number, departed: boolean) {
+  if (!csrfToken) return;
+  void fetch("/api/platform/v1/rooms/"+encodeURIComponent(id)+"/presence", {
+    method:"POST", credentials:"same-origin", cache:"no-store", keepalive:departed,
+    headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},
+    body:JSON.stringify({connection,sequence,departed}),
+  }).catch(()=>{});
+}
+
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   const method = body === undefined ? "GET" : "POST";
   const signature = `${path}:${JSON.stringify(body)}`;
@@ -52,6 +61,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
   // A server failure or unreadable success can follow a committed mutation.
   // Keep the same key when the user retries that uncertain outcome.
   if (result !== null && response.status < 500) retryKeys.delete(signature);
+  if (result?.error?.code === "ROOM_LIMIT") window.dispatchEvent(new Event("iva-room-limit"));
   if (!response.ok)
     throw new PlatformError(
       result?.error?.code || "HTTP_ERROR",

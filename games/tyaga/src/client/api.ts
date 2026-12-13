@@ -5,6 +5,7 @@ export interface RoomMember {
   controller: { kind: 'human'; playerId: string } | { kind: 'bot'; difficulty: 'easy' | 'normal' | 'hard'; botProfileId: string };
 }
 export interface Room {
+  archived?:boolean;
   roomId: string; gameId: string; hostPlayerId: string; title: string; revision: number;
   state: 'lobby' | 'starting' | 'playing' | 'finished' | 'cancelled';
   startWaiting?: { reason: 'capacity' | 'updating' | 'another_start' | 'service'; queuePosition?: number; retryAt: number };

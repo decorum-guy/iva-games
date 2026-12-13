@@ -11,6 +11,7 @@ const themes: Record<string, { roster: Pair; heading: Pair; start: Pair }> = {
   "first-line": { roster: ["Соседи", "Neighbours"], heading: ["На побережье", "At the seafront"], start: ["Открыть сезон", "Open the season"] },
   "on-air": { roster: ["Ведущие", "Hosts"], heading: ["В студии", "In the studio"], start: ["Выйти в эфир", "Go live"] },
   "fine-print": { roster: ["Партнёры", "Partners"], heading: ["За столом переговоров", "At the negotiating table"], start: ["Начать переговоры", "Begin talks"] },
+  valet: { roster: ["Парковщики", "Valets"], heading: ["У отеля «Ривьера»", "At Hôtel Riviera"], start: ["На парковку", "To the car park"] },
   "grand-hotel": { roster: ["Постояльцы", "Guests"], heading: ["У стойки регистрации", "At reception"], start: ["Открыть отель", "Open the hotel"] },
   "district": { roster: ["Строители", "Builders"], heading: ["План острова", "Island plan"], start: ["Начать строительство", "Start building"] },
   "forpost": { roster: ["Отряды", "Squads"], heading: ["Сбор отрядов", "Squad briefing"], start: ["Начать операцию", "Start operation"] },

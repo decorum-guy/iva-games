@@ -61,6 +61,7 @@ function DesktopOnly({ onBack, rooms = false }: { onBack: () => void; rooms?: bo
 const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchRoom })));
 const Party = lazy(() => import('@iva-games/party/client'));
 const Fairway = lazy(() => import("@iva-games/blind-fairway/client"));
+const ValetRoom = lazy(() => import("@iva-games/valet/client"));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
@@ -87,21 +88,24 @@ const emptySocial: Social = {
 
 
 
-export default function App() {
+import { RoomTools, useRoomPresence, gameHome, confirmEnd } from "./RoomTools";
+type Seed = {session:Session;room:Room;lang:Language;url?:string};
+export default function App({seed}:{seed?:Seed}) {
   const [lang, setLang] = useState<Language>(() =>
-    localStorage.getItem("iva.portal.language") === "en" ? "en" : "ru",
+    seed?.lang ?? (localStorage.getItem("iva.portal.language") === "en" ? "en" : "ru"),
   );
   const t = useCallback(
     (ru: string, en: string) => (lang === "ru" ? ru : en),
     [lang],
   );
-  const [session, setSession] = useState<Session | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [session, setSession] = useState<Session | null>(seed?.session??null);
+  const [loaded, setLoaded] = useState(!!seed);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const refreshPending = useRef<Promise<void> | null>(null);
   const refreshVersion = useRef(0);
-  const sessionPlayerId = useRef<string | null | undefined>(undefined);
+  const refreshOnIdle = useRef<(() => void) | null>(null);
+  const sessionPlayerId = useRef<string | null | undefined>(seed?.session.user?.playerId);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
     null,
   );
@@ -111,9 +115,15 @@ export default function App() {
   const [social, setSocial] = useState<Social>(emptySocial);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [hiddenRoomCount, setHiddenRoomCount] = useState(0);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
+  const [selectedRoom, setSelectedRoom] = useState<Room | null>(seed?.room??null);
+  const [fresh, setFresh] = useState<{room:Room;url?:string}|undefined>(seed);
+  useRoomPresence(selectedRoom);
+  useEffect(()=>{
+    if (fresh && (fresh.room.roomId!==route.roomId || selectedRoom?.state!=="lobby" || selectedRoom.hostPlayerId!==session?.user?.playerId)) setFresh(undefined);
+  },[fresh,route.roomId,selectedRoom,session]);
   const [guestRoomMissing, setGuestRoomMissing] = useState(false);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [socialTick, refreshSocial] = useState(0);
   const [telegram, setTelegram] = useState<TelegramStatus | null>(null);
   const [entrance, setEntrance] = useState(entranceAtLoad);
   const [createGame, setCreateGame] = useState<string | null>(null);
@@ -126,6 +136,24 @@ export default function App() {
   const user = session?.user ?? null;
   const guestRoomId = user?.guestRoomId;
   const verified = Boolean(user?.emailVerified || user?.telegramVerified);
+
+  // Keep the friend picker independent of fast room polls. An accepted invite
+  // is consumed on join and revoked on departure, including a host kick.
+  const socialPlayer = verified && !guestRoomId && route.roomId && selectedRoom?.roomId === route.roomId
+    ? user?.playerId : undefined;
+  const roster = socialPlayer && selectedRoom?.members.map(m => m.playerId).filter(Boolean).join(",");
+  useEffect(() => {
+    if (!socialPlayer) return;
+    let live = true;
+    void request<Social>("/friends").then(data => {
+      if (live) setSocial(data);
+    }).catch(() => {});
+    void request<{ invitations: Invitation[] }>("/invitations").then(data => {
+      if (live) setInvitations(data.invitations);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [socialPlayer, route.roomId, roster, socialTick]);
+
   const cataloguePage = !entrance && (route.page === "home" || route.page === "chess" || route.page === "games") ? route.page : null;
 
   useEffect(() => {
@@ -145,7 +173,7 @@ export default function App() {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "valet" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -196,15 +224,41 @@ export default function App() {
           if (!(error instanceof PlatformError && [401, 403, 404].includes(error.status))) throw error;
         }
       }
-      const nextSession = await getSession();
-      const gameData = await request<{ games: Game[] }>("/games");
+      const [nextSession,gameData] = await Promise.all([getSession(),route.page==="join" ? {games:[]} : request<{games:Game[]}>("/games")]);
       let friendData: Social = emptySocial;
       let roomData: { rooms: Room[]; hiddenRoomCount?: number } = { rooms: [] };
       let invitationData: { invitations: Invitation[] } = { invitations: [] };
       let telegramData: TelegramStatus | null = null;
       let nextRoom: Room | null = null;
       let nextGuestRoomMissing = false;
-      if (nextSession.user?.emailVerified || nextSession.user?.telegramVerified) {
+      // Show the seat as soon as its own request finishes. Social data is
+      // optional for opening a room and must not hold up the live poll.
+      if (route.roomId && (nextSession.user?.emailVerified || nextSession.user?.telegramVerified ||
+        nextSession.user?.guestRoomId === route.roomId)) {
+        try {
+          nextRoom = (await request<{room:Room}>("/rooms/"+encodeURIComponent(route.roomId))).room;
+        } catch (error) {
+          if (!(error instanceof PlatformError && [403,404].includes(error.status))) throw error;
+          if (nextSession.user?.guestRoomId) nextGuestRoomMissing = true;
+          else if (version === refreshVersion.current) go("rooms");
+        }
+      }
+      if (nextRoom && version === refreshVersion.current) {
+        setSelectedRoom(nextRoom);
+        setGames(gameData.games);
+        if (sessionPlayerId.current !== nextSession.user!.playerId) {
+          setSocial(emptySocial);
+          setInvitations([]);
+        }
+        sessionPlayerId.current = nextSession.user!.playerId;
+        setSession(nextSession);
+        setLoaded(true);
+        setOffline(false);
+        setGuestRoomMissing(false);
+        if (!nextSession.user?.guestRoomId) refreshSocial(tick => tick + 1);
+        return;
+      }
+      if (route.page!=="join" && (nextSession.user?.emailVerified || nextSession.user?.telegramVerified)) {
         [friendData, roomData, invitationData, telegramData] =
           await Promise.all([
             request<Social>("/friends"),
@@ -231,17 +285,6 @@ export default function App() {
               if (version === refreshVersion.current) go("invitations");
             } else throw error;
           }
-        }
-      }
-      if (route.roomId && (nextSession.user?.emailVerified || nextSession.user?.telegramVerified ||
-        nextSession.user?.guestRoomId === route.roomId)) {
-        try {
-          nextRoom = (await request<{ room: Room }>(`/rooms/${encodeURIComponent(route.roomId)}`)).room;
-        } catch (error) {
-          if (error instanceof PlatformError && [403, 404].includes(error.status)) {
-            if (nextSession.user?.guestRoomId) nextGuestRoomMissing = true;
-            else if (version === refreshVersion.current) go("rooms");
-          } else throw error;
         }
       }
       if (version !== refreshVersion.current) return;
@@ -272,15 +315,14 @@ export default function App() {
       })
       .catch(() => {});
     return work;
-  }, [route.roomId, route.invitationId]);
+  }, [route.roomId, route.invitationId,route.page]);
 
   useEffect(() => {
     let live = true;
     let ticks = 0;
     const update = (initial = false) => {
       // A slow refresh must be allowed to finish. Starting another background
-      // request would invalidate its result every four seconds. A new route or
-      // language still starts immediately and supersedes the previous request.
+      // request would invalidate its result every four seconds.
       if (busyRef.current || (!initial && refreshPending.current)) return;
       void refresh(!initial && !!route.roomId && ++ticks % 10 !== 0).catch((error) => {
         if (!live) return;
@@ -299,7 +341,13 @@ export default function App() {
           });
       });
     };
-    update(true);
+    // A guest can navigate inside perform() before its finally block runs.
+    // Keep that route's initial session load, even if polling is suspended.
+    const first = () => update(true);
+    if (!seed || !sessionPlayerId.current || route.roomId!==seed.room.roomId) {
+      if (busyRef.current) refreshOnIdle.current = first;
+      else first();
+    } else void request<{games:Game[]}>("/games").then(data=>{if(live)setGames(data.games);}).catch(()=>{});
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") update();
     }, route.roomId ? 1500 : 4000);
@@ -309,6 +357,7 @@ export default function App() {
     document.addEventListener("visibilitychange", visible);
     return () => {
       live = false;
+      if (refreshOnIdle.current === first) refreshOnIdle.current = null;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
@@ -321,15 +370,22 @@ export default function App() {
     setBusy(true);
     setNotice(null);
     try {
-      await refreshPending.current?.catch(() => {});
+      if (route.roomId || cataloguePage) {
+        ++refreshVersion.current;
+        refreshPending.current=null;
+      }
+      else await refreshPending.current?.catch(() => {});
       await action();
       if (success) setNotice({ text: success, error: false });
       return true;
     } catch (error) {
-      const copy =
-        error instanceof PlatformError ? errorCopy[error.code] : undefined;
+      const copy = error instanceof PlatformError ? errorCopy[error.code] : undefined;
+      const changed = route.roomId && error instanceof PlatformError && error.code === "STALE_REVISION";
       setNotice({
-        text: copy
+        text: changed ? t(
+          "Состав или настройки комнаты изменились. Проверьте их и повторите действие.",
+          "The players or settings changed. Check the room and try again.",
+        ) : copy
           ? t(...copy)
           : t(
               "Не получилось. Попробуйте ещё раз.",
@@ -342,12 +398,16 @@ export default function App() {
     } finally {
       busyRef.current = false;
       setBusy(false);
+      const pending = refreshOnIdle.current;
+      refreshOnIdle.current = null;
+      pending?.();
     }
   };
   const mutate = (path: string, body: unknown = {}, success?: string) =>
     perform(async () => {
-      await request(path, body);
-      await refresh();
+      const data = await request<{ room?:Room }>(path, body);
+      if (data.room && data.room.roomId === route.roomId) setSelectedRoom(data.room);
+      else await refresh();
     }, success);
   const pendingCount = invitations.filter(
     (i) =>
@@ -466,6 +526,8 @@ export default function App() {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
+      {selectedRoom && !territorialMatch && !(isParty(selectedRoom.gameId) && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
+        <RoomTools lang={lang} game={selectedRoom.gameId} current={selectedRoom}/>}
       <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
           <div className="language-switch" aria-label={t("Язык", "Language")}>
@@ -557,8 +619,11 @@ export default function App() {
             onPlay={(game) => {
               if (!user || guestRoomId) go("rooms");
               else if (!verified) go("profile");
-              else if (isParty(game.gameId)) void perform(async () => {
-                go("rooms", await createPartyRoom(game.gameId, lang));
+              else if (isParty(game.gameId) || game.gameId === "valet") void perform(async () => {
+                const data = await createPartyRoom(game.gameId,lang);
+                go("rooms",data.room.roomId);
+                setSelectedRoom(data.room);
+                setFresh(data);
               });
               else setCreateGame(game.gameId);
             }}
@@ -978,6 +1043,7 @@ export default function App() {
                   selectedRoom ? (
                     <RoomDetail
                       room={selectedRoom}
+                      firstLink={fresh?.room.roomId===selectedRoom.roomId?fresh.url:undefined}
                       createNext={() => setCreateGame(selectedRoom.gameId)}
                       user={user}
                       games={games}
@@ -1129,10 +1195,11 @@ export default function App() {
             close={() => setCreateGame(null)}
             create={(body) =>
               perform(async () => {
-                const data = await request<{ room: Room }>("/rooms", body);
+                const data = await request<{ room: Room;url?:string }>("/rooms", {...body,guestLink:true});
                 setCreateGame(null);
-                await refresh();
                 go("rooms", data.room.roomId);
+                setSelectedRoom(data.room);
+                setFresh(data);
               })
             }
           />
@@ -1310,6 +1377,7 @@ function CreateRoom({
   const deviceBlocked = !!game && !isGameAvailableOnDevice(game.gameId, navigator);
   return (
     <Modal title={t("Новая комната", "New room")} onClose={close}>
+      <RoomTools inline game={gameId} lang={lang}/>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -1421,6 +1489,7 @@ type Mutation = (
 ) => Promise<boolean>;
 
 function RoomDetail({
+  firstLink,
   createNext,
   room,
   user,
@@ -1432,6 +1501,7 @@ function RoomDetail({
   perform,
   refresh,
 }: {
+  firstLink?: string;
   createNext?: () => void;
   room: Room;
   user: User;
@@ -1456,7 +1526,7 @@ function RoomDetail({
   const openLobby = lobby && !retiredLobby;
   const theme = roomTheme(room.gameId);
   const defaultTitle = theme && game && Object.values(registration(room.gameId)?.title ?? {}).includes(room.title);
-  const quickHost = host && isParty(room.gameId);
+  const quickHost = host && (isParty(room.gameId) || room.gameId === "valet");
   const canStart =
     openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
@@ -1471,6 +1541,31 @@ function RoomDetail({
       ["pending", "accepted"].includes(invite.status) &&
       !joinedInvitation(invite),
   );
+  if (room.archived) {
+    const scores = room.outcome?.scores ?? room.outcome?.times;
+    const winners = room.outcome?.winners ?? room.outcome?.winnerParticipantIds;
+    return <section className="room-detail" style={{paddingTop:user.guestRoomId ? 48 : 0,overflowWrap:"anywhere"}}>
+      <h2>{t("Результаты","Results")} · {room.title}</h2>
+      <p>{t("Комната закрыта. Реванш недоступен.","Room closed. Rematch unavailable.")}</p>
+      {typeof room.outcome?.won === "boolean" && <h3>{room.outcome.won ? t("Победа","Victory") : t("Поражение","Defeat")}</h3>}
+      <div style={{marginBlock:20}}>
+      {room.members.map(m=><p key={m.participantId} style={{paddingBlock:6}}>
+        {m.displayName}
+        {Array.isArray(scores) && scores[m.seatIndex]!=null && " · "+String(scores[m.seatIndex])+(room.outcome?.times ? t(" с"," s") : "")}
+        {scores && typeof scores==="object" && !Array.isArray(scores) && typeof (scores as Record<string,unknown>)[m.participantId]==="number"
+          ? " · "+String((scores as Record<string,number>)[m.participantId]) : null}
+        {Array.isArray(winners) && (winners.includes(m.seatIndex)||winners.includes(m.participantId)) && t(" · Победа"," · Winner")}
+      </p>)}
+      </div>
+      {typeof room.outcome?.winner === "string" && <p>{t("Победа","Winner")} · {room.members.find(m=>m.participantId===room.outcome?.winner)?.displayName ?? room.outcome.winner}</p>}
+      <a className="button primary" href={gameHome(room.gameId)}>{t("К игре","Back to game")}</a>
+    </section>;
+  }
+  if (room.state==="cancelled") return <section className="room-detail" style={{paddingTop:user.guestRoomId ? 48 : 0}}>
+    <h2>{t("Комната закрыта","Room closed")}</h2>
+    <p>{t("Вернуться в эту партию уже нельзя.","This game can no longer be resumed.")}</p>
+    <a className="button primary" href={gameHome(room.gameId)}>{t("К игре","Back to game")}</a>
+  </section>;
   if (!isGameAvailableOnDevice(room.gameId, navigator)) return <DesktopOnly rooms onBack={() => go("rooms")} />;
   if (room.state === "starting" && room.countdownMs) return <RoomCountdown key={room.roomId} duration={room.countdownMs} gameId={room.gameId} refresh={refresh} />;
   const vote = () => mutate(`/rooms/${room.roomId}/rematch-vote`, { matchId: room.matchId });
@@ -1488,8 +1583,13 @@ function RoomDetail({
       />
     </Suspense>
   );
-  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={invitations} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
-  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={invitations} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "valet" && room.matchId && ["playing","finished"].includes(room.state)) {
+    return <Suspense fallback={<span className="spinner"/>}><ValetRoom key={room.matchId} lang={lang}
+      connection={{path:"/rooms/" + room.roomId,match:room.matchId,request,exit:()=>location.assign("/games/valet"),vote}}
+      voted={!!self && !!room.rematchSeats?.includes(self.seatIndex)} canVote={room.state === "finished"}/></Suspense>;
+  }
   if (room.gameId === "blind-fairway" && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Fairway key={room.matchId} lang={lang}
@@ -1499,7 +1599,7 @@ function RoomDetail({
         await request(path+"/rematch",{expectedRevision:latest.revision}); await refresh();
       }:undefined}/></Suspense>;
   }
-  if (room.gameId === "tidebreak" && room.state !== "cancelled") {
+  if (room.gameId === "tidebreak") {
     return <Suspense fallback={<span className="spinner"/>}>
       <Tidebreak key={room.roomId} initial={room} playerId={user.playerId} locale={lang} />
     </Suspense>;
@@ -1507,6 +1607,7 @@ function RoomDetail({
   if (isParty(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     return <Suspense fallback={<span className="spinner"/>}><Party key={room.matchId} id={room.gameId} lang={lang}
+      rooms={language=><RoomTools lang={language} game={room.gameId} current={room} inline/>}
       connection={{ request, path, match:room.matchId, exit:()=>go("rooms"), resultActions,
         rematch: async () => {
           if (room.state === "finished" && self && !room.rematchSeats?.includes(self.seatIndex)) await vote();
@@ -1518,7 +1619,7 @@ function RoomDetail({
   if (room.rulesVersion === TERRITORY_RULES && room.matchId && ["playing", "finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner" />}><TerritorialMatch resultActions={resultActions(lang)} key={room.matchId} room={room} refresh={refresh} /></Suspense>;
   }
-  if (room.gameId === 'tyaga' && room.state !== 'cancelled') return <section className="room-detail" data-stage="tyaga">
+  if (room.gameId === 'tyaga') return <section className="room-detail" data-stage="tyaga">
     <button className="back-link" onClick={() => go('rooms')}>‹ {user.guestRoomId ? t("Назад", "Back") : t("Мои комнаты", "My rooms")}</button>
     <div className="room-heading"><div><h2>{room.title}</h2><p>{game ? gameTitle(game, lang) : room.gameId} · {room.members.length}/{room.capacity} {t('участников', 'players')}</p></div><StateBadge state={room.state}/></div>
     <GameArt kind={room.gameId}/>
@@ -1535,7 +1636,7 @@ function RoomDetail({
         <div>
           <h2>{defaultTitle && game ? gameTitle(game, lang) : room.title}</h2>
           <p>
-            {defaultTitle ? t("Закрытая комната", "Private room") : game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
+            {defaultTitle ? t("По приглашению", "Invite only") : game ? gameTitle(game, lang) : registration(room.gameId)?.title[lang] ?? room.gameId}{" "}
             <span className="separator">/</span> {room.members.length}/
             {room.capacity} {t("участников", "players")}
           </p>
@@ -1568,7 +1669,7 @@ function RoomDetail({
                   <Icon name="plus" size={17} />
                   {t("Пригласить", "Invite")}
                 </button>
-                <GuestRoomLink direct={!!theme} key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />
+                <GuestRoomLink firstLink={firstLink} direct={!!theme || !!firstLink} key={room.roomId} roomId={room.roomId} busy={busy} perform={perform} />
               </div>
             )}
           </div>
@@ -1598,7 +1699,7 @@ function RoomDetail({
               <span
                 className={`ready-status ${member.ready ? "is-ready" : ""}`}
               >
-                {isParty(room.gameId) && member.playerId === room.hostPlayerId && lobby
+                {(isParty(room.gameId) || room.gameId === "valet") && member.playerId === room.hostPlayerId && lobby
                   ? t("Даёт старт", "Starts game") : member.ready ? (
                   <>
                     <Icon name="check" size={16} />
@@ -1811,7 +1912,7 @@ function RoomDetail({
               className="text-button danger-text leave-button"
               disabled={busy}
               onClick={() =>
-                void perform(async () => {
+                (!host || confirmEnd(lang,room.title)) && void perform(async () => {
                   await request(
                     `/rooms/${room.roomId}/${host ? "cancel" : "leave"}`,
                     {},
@@ -1822,8 +1923,8 @@ function RoomDetail({
               }
             >
               {host
-                ? t("Закрыть комнату", "Close room")
-                : t("Покинуть комнату", "Leave room")}
+                ? t("Закрыть для всех", "Close for everyone")
+                : t("Уйти и освободить место", "Leave and give up seat")}
             </button>
           )}
           {room.gameId === 'forpost' && room.state === 'finished' && createNext && (

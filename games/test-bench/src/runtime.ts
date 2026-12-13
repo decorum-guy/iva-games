@@ -217,6 +217,17 @@ export class TestBenchRuntime implements GameRuntime {
       this.advancePhase(entry,this.now());return response.phaseId===entry.state.phaseId?response:this.view(entry,playerId);
     }catch(error){return sessionError(error);}
   }
+  async stopRoom(roomId:string,startId:string):Promise<void>{
+    await this.ready;
+    const row=this.store.byStartOrRoom(startId,roomId);
+    if(!row || row.start_command_id!==startId)return;
+    const entry=this.matches.get(row.match_id);
+    if(entry && !entry.quarantined)this.persist(entry);
+    this.store.stop(startId);
+    if(entry)for(const lane of entry.lanes.values())lane.dispose();
+    this.matches.delete(row.match_id);
+    for(const key of this.controls.keys())if(key.startsWith(row.match_id+':'))this.controls.delete(key);
+  }
   async status(matchId:string):Promise<{finished:boolean;outcome?:unknown}>{await this.ready;const state=this.entry(matchId).state;return {finished:state.phase==='finished',...(state.phase==='finished'?{outcome:{standings:structuredClone(state.standings),winners:state.standings.filter(s=>s.place===1).map(s=>s.participantId)}}:{})};}
   async liveConnect(matchId:string,playerId:string,epoch:string):Promise<LiveSnapshot>{await this.ready;const entry=this.entry(matchId);this.human(entry.state,playerId);this.controls.set(this.controlKey(matchId,playerId),{epoch,seq:-1,lastInputAt:0,input:{...NEUTRAL_INPUT},watchParticipantId:null});return this.liveSnapshot(matchId,playerId,epoch);}
   async liveInput(matchId:string,playerId:string,input:LiveInput):Promise<void>{await this.ready;const entry=this.entry(matchId);this.human(entry.state,playerId);const control=this.controls.get(this.controlKey(matchId,playerId));if(!control||control.epoch!==input.epoch)throw new SessionError('STALE_CONTROL','Подключение заменено.',409);if(!Number.isSafeInteger(input.seq)||input.seq<=control.seq)return;

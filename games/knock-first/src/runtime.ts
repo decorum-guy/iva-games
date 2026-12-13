@@ -188,7 +188,7 @@ export class KnockRuntime implements RealtimeGameRuntime {
       if (!this.owns(matchId)) { this.matches.delete(matchId); fail('MATCH_OWNED', 'Восстанавливаем вылазку. Подождите', 503); }
       return existing;
     }
-    const row = this.db.prepare('SELECT * FROM knock_matches WHERE match_id=?').get(matchId) as StoredMatch | undefined;
+    const row = this.db.prepare('SELECT * FROM knock_matches WHERE match_id=? AND (finished=0 OR json_extract(state_json,\'$.phase\')=\'finished\')').get(matchId) as StoredMatch | undefined;
     if (!row) fail('MATCH_NOT_FOUND', 'Вылазка не найдена', 404);
     const state = JSON.parse(row.state_json) as MissionState;
     if (state.version !== KNOCK_RULES || state.contentVersion !== KNOCK_CONTENT || state.wireVersion !== KNOCK_WIRE) fail('INCOMPATIBLE_VERSION', 'Эта вылазка требует другой версии игры', 409);
@@ -236,6 +236,20 @@ export class KnockRuntime implements RealtimeGameRuntime {
   async viewForPlayer(matchId: string, playerId: string): Promise<PlayerView> {
     const { state } = this.load(matchId); return viewForParticipant(state, this.participant(state, playerId).id);
   }
+  async stopRoom(_roomId: string, startId: string): Promise<void> {
+    const row = this.db.prepare('SELECT match_id FROM knock_matches WHERE start_id=?').get(startId) as {match_id:string} | undefined;
+    if (!row) return;
+    const id = row.match_id;
+    for (const [key, controller] of this.liveControllers) if (key.startsWith(id + ':')) {
+      controller.session.close(); this.liveControllers.delete(key);
+    }
+    const entry = this.matches.get(id);
+    if (entry) this.persist(id, entry);
+    this.db.prepare('DELETE FROM knock_owners WHERE match_id=? AND owner=?').run(id, this.owner);
+    this.db.prepare('UPDATE knock_matches SET finished=1 WHERE match_id=?').run(id);
+    this.matches.delete(id);
+  }
+
   async status(matchId: string): Promise<{ finished: boolean; outcome?: unknown }> {
     const { state } = this.load(matchId); return { finished: state.phase === 'finished', ...(state.outcome ? { outcome: state.outcome } : {}) };
   }

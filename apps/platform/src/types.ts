@@ -52,7 +52,8 @@ export interface GameRuntime {
   applyAction(matchId: string, playerId: string, command: {
     actionId: string; expectedRevision: number; payload: unknown;
   }): Promise<unknown>;
-  status?(matchId: string): Promise<{ finished: boolean; outcome?: unknown }>;
+  status?(matchId: string): Promise<{ finished: boolean; outcome?: unknown; humanConnected?: boolean }>;
+  stopRoom?(roomId: string, startId: string, matchId: string|null): Promise<void>;
   issueRealtimeTicket?(matchId: string, playerId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown>;
   acknowledgeResult?(matchId: string, resultId: string): Promise<void>;
   syncAdmissions?(sessionIds: string[]): Promise<unknown>;
@@ -73,6 +74,7 @@ export interface GameRegistration extends Pick<SessionRegistration, 'resolveRoom
   runtime?: GameRuntime;
 }
 export interface Room {
+  archived?: true;
   rematchSeats?: number[];
   countdownMs?: number;
   roomId: string;

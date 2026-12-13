@@ -668,17 +668,27 @@ export class RealtimeRuntime {
       connections: [...room.peers.values()].map(peer => ({ connectionId: peer.id, queuedBytes: peer.queuedBytes() })) })),
     startQueue: this.queuedStarts.map((start, index) => ({ startId: start.startId, position: index + 1, reservedUntil: start.reservedUntil })) };
   }
-  async abandon(matchId: string, ownerHash: string): Promise<void> {
+  humanConnected(id: string): boolean { return !!this.rooms.get(id)?.peers.size; }
+  async stopRoom(roomId: string, startId: string): Promise<void> {
     await this.inPool(async () => {
+      const match = await this.store.call<StoredMatch|null>('stopStart', startId, roomId);
+      this.queuedStarts = this.queuedStarts.filter(item => item.startId !== startId);
+      if (match) await this.removeWorld(match.matchId, null);
+    });
+  }
+  async abandon(matchId: string, ownerHash: string): Promise<void> {
+    await this.inPool(() => this.removeWorld(matchId, ownerHash));
+  }
+  private async removeWorld(matchId: string, ownerHash: string|null): Promise<void> {
       const room = this.rooms.get(matchId);
       if (room) {
         const abandoned = await this.locked(room, async () => {
           if (this.rooms.get(matchId) !== room) return false;
-          if (room.stored.kind !== 'practice' || room.stored.ownerHash !== ownerHash) throw new Error('MATCH_UNAVAILABLE');
+          if (room.stored.kind !== (ownerHash===null?'account':'practice') || room.stored.ownerHash !== ownerHash) throw new Error('MATCH_UNAVAILABLE');
           if (room.failed) throw new Error('SERVER_UNAVAILABLE');
           if (room.stored.phase !== 'finished') { room.stored.phase = 'abandoned'; room.stored.outcome = null; room.stored.pendingOutcome = null; }
           room.stored.expiresAt = Date.now();
-          await this.persist(room, { type: 'practiceAbandoned' });
+          await this.persist(room, { type: ownerHash===null?'roomClosed':'practiceAbandoned' });
           for (const peer of room.peers.values()) { this.full(room, peer); peer.close(1000, 'MATCH_CLOSED'); }
           await this.dropWorld(room.worker, matchId); this.rooms.delete(matchId);
           return true;
@@ -687,7 +697,6 @@ export class RealtimeRuntime {
       }
       await this.store.call('finishSaved', matchId, this.leaseOwner, ownerHash);
       this.returnQueue.delete(matchId);
-    });
   }
   async drain(): Promise<void> {
     this.draining = true;

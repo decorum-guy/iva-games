@@ -1,7 +1,7 @@
 import { T, ball, bake, box, clean, cone, group, lights, lit, mesh, put, ring, rng, rod } from '../atelier'
 import { positions, edges, lines } from './data'
 import type { RailView } from './rules'
-import { softwareGL } from './rendering'
+import { releaseOnExit, softwareGL } from './rendering'
 import { landmarks, locomotive, rollingStock, type Kit } from './models'
 import { timetable } from './timetable'
 const angle = 0.8
@@ -234,7 +234,7 @@ function train(parent: T.Object3D, color: string) {
   })
   return t
 }
-export function cartography(node: HTMLCanvasElement) {
+export function cartography(node: HTMLCanvasElement, mine: number) {
   const gl = new T.WebGLRenderer({
     canvas: node,
     antialias: true,
@@ -384,11 +384,12 @@ export function cartography(node: HTMLCanvasElement) {
       board = layout
       gl.shadowMap.needsUpdate = true
     }
-    const id = way.join(',') + '-' + d.today.city
+    const arrival = d.runs.some((run) => run.length > 1)
+    const id = way.join(',') + '-' + d.today.city + '-' + arrival
     const changed = selected !== id
     if (changed) {
       clean(preview)
-      const glow = lit('#ffffa9'),
+      const glow = lit(arrival ? '#ffde81' : '#fffbe6'),
         target = loc(d.today.city)
       ring(preview, lit('#ffbd4a'), target.x, 0.01, target.z, 1.58, 0.038).rotation.x = Math.PI * 0.5
       for (let j = 0; j < way.length; j++) {
@@ -396,7 +397,26 @@ export function cartography(node: HTMLCanvasElement) {
         ring(preview, glow, q.x, 0.16, q.z, 1.54, 0.065).rotation.x = Math.PI * 0.5
         if (j) {
           const { bar, length } = segment(preview, way[j - 1], way[j])
-          box(bar, glow, 0, 0.23, 0, length - 2.94, 0.088, 0.145)
+          // Light the sleepers down the centre. Both coloured rails still show who earned the toll.
+          if (arrival) {
+            const n = Math.max(2, Math.floor((length - 2.85) / 0.34))
+            for (let k = 0; k < n; k++)
+              box(bar, glow, ((k + 0.5) / n - 0.5) * (length - 2.85), 0.17, 0, 0.17, 0.028, 0.115)
+          } else {
+            // The local x axis always points from the departure to the destination.
+            // Keep the livery visible either side, with a white arrow across the sleepers.
+            const shadow = lit('#102231')
+            // In portrait, the departure label hangs over the upper half of a diagonal.
+            const px =
+              node.clientWidth < 540
+                ? Math.sign(positions[way[j]].y - positions[way[j - 1]].y) * 0.105 * length
+                : 0
+            box(bar, glow, 0, 0.218, 0, length - 2.94, 0.048, 0.093)
+            for (const sign of [-1, 1]) {
+              box(bar, shadow, px - 0.035, 0.251, sign * 0.146, 0.616, 0.036, 0.233).rotation.y = sign * 0.72
+              box(bar, glow, px - 0.035, 0.281, sign * 0.146, 0.505, 0.036, 0.142).rotation.y = sign * 0.72
+            }
+          }
         }
       }
       selected = id
@@ -405,12 +425,15 @@ export function cartography(node: HTMLCanvasElement) {
     if (!dirty && !changed && movement === tag) return
     if (movement !== tag) {
       tag = movement
+      node.removeAttribute('data-landed')
       crossings = timetable(d.runs)
       finish = Math.max(0, ...crossings.flatMap((row) => row.map((leg) => leg.end)))
       t0 = performance.now()
     }
     quiet = false
     active = true
+    if (still.matches) paint(performance.now(), true)
+    schedule()
   }
   // Paint immediately on a cold cache. On asset failure keep the procedural set.
   void rollingStock()
@@ -427,12 +450,26 @@ export function cartography(node: HTMLCanvasElement) {
     .catch(() => {
       if (!closed) node.dataset.stock = 'basic'
     })
-  const observer = new ResizeObserver(resize)
+  // The draw also changes markers used by the train and station labels.
+  // Wait until layout settles before touching the back buffer on WebKit.
+  let resizeFrame = 0
+  const observer = new ResizeObserver(() => {
+    if (closed || resizeFrame) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0
+      if (!closed) resize()
+    })
+  })
   observer.observe(node)
   resize()
+  function schedule() {
+    if (!closed && active && !quiet && !handle && !document.hidden && !gl.getContext().isContextLost())
+      handle = requestAnimationFrame(frame)
+  }
   function frame(time: number) {
-    handle = requestAnimationFrame(frame)
+    handle = 0
     paint(time)
+    schedule()
   }
   function paint(time: number, resized = false) {
     if (
@@ -441,7 +478,7 @@ export function cartography(node: HTMLCanvasElement) {
       document.hidden ||
       gl.getContext().isContextLost() ||
       quiet ||
-      (!resized && time - last < (software ? 90 : 32))
+      (!resized && time - last < (software ? 90 : time - t0 > 1000 * finish + 500 ? 82 : 32))
     )
       return
     last = time
@@ -454,8 +491,8 @@ export function cartography(node: HTMLCanvasElement) {
       if (!leg) return
       const u = T.MathUtils.smoothstep(t, leg.start, leg.end)
       const size = Math.min(
-        leg === row[0] && leg.start < 0.4 ? 1 : T.MathUtils.smoothstep(u, 0, 0.12),
-        leg.clear ? T.MathUtils.smoothstep(1 - u, 0, 0.12) : 1,
+        leg === row[0] && leg.start < 0.4 ? 1 : T.MathUtils.smoothstep(t - leg.start, 0, 0.14),
+        leg.clear ? T.MathUtils.smoothstep(leg.end - t, 0, 0.14) : 1,
       )
       const a = loc(leg.from),
         b = loc(leg.to)
@@ -469,25 +506,41 @@ export function cartography(node: HTMLCanvasElement) {
       animate(distance, t - leg.start, !still.matches && t < leg.end)
     })
     gl.render(s, camera)
-    node.dataset.ready = 'true'
+    if (!node.dataset.ready) node.dataset.ready = 'true'
+    if (node.dataset.drawn !== String(step)) node.dataset.drawn = String(step)
+    node.toggleAttribute('data-moving', t < finish)
+    const lastLeg = crossings[mine]?.at(-1)
+    node.toggleAttribute('data-landed', !!lastLeg && t >= lastLeg.end)
     quiet = still.matches || (software && t >= finish)
   }
   const refresh = () => {
+    if (handle) cancelAnimationFrame(handle)
+    handle = 0
     quiet = false
+    // Restore the latest board even when a hidden tab skipped every frame.
+    if (!document.hidden) paint(performance.now(), true)
+    schedule()
   }
   still.addEventListener('change', refresh)
-  frame(performance.now())
+  document.addEventListener('visibilitychange', refresh)
+  window.addEventListener('pageshow', refresh)
   return {
     update,
-    close() {
+    close: releaseOnExit(node, gl.getContext(), () => {
       closed = true
       delete node.dataset.stock
       cancelAnimationFrame(handle)
+      cancelAnimationFrame(resizeFrame)
       observer.disconnect()
       still.removeEventListener('change', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('pageshow', refresh)
+      node.removeAttribute('data-moving')
+      node.removeAttribute('data-landed')
+      delete node.dataset.drawn
       clean(s)
       gl.dispose()
       delete node.dataset.ready
-    },
+    }),
   }
 }

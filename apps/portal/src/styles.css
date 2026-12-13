@@ -3388,3 +3388,19 @@ button {
 .chorus-art { background: #e9e1ec; }
 .chimera-art { background: #e6d6bf; }
 .signal-art { background: #315368; }
+
+/* Outside a network room the picker belongs to the home screen. Never put
+   it over a driving pad, the Shift stick or a local game's controls. */
+.shift-match ~ .room-tools-toggle,
+.tb-app:not(:has(.tb-home)) ~ .room-tools-toggle,
+[data-valet][data-page="game"] ~ .room-tools-toggle {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  /* Players in a live match still need the room menu above the left stick. */
+  .room-tools-toggle:has(~ .portal .shift-match) {
+    bottom: max(126px, calc(env(safe-area-inset-bottom) + 115px));
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+}

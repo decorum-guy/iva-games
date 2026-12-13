@@ -49,6 +49,7 @@ export interface Table<D = unknown> {
   traits?: number[]
   used?: number[]
   votes: number[]
+  railCover?: { step: number; night: number; seats: number[] }
   recap?: Recap
   end?: End
   history: Recap[]

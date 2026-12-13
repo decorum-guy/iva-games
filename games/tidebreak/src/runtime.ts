@@ -238,7 +238,7 @@ export class TidebreakRuntime implements RealtimeGameRuntime {
     const found = this.active.get(id);
     if (found?.failed) throw new SessionError('LIVE_UNAVAILABLE', 'Заезд недоступен', 503);
     if (found) return found;
-    const row = this.db.prepare('SELECT body FROM tidebreak_matches WHERE id=?').get(id) as
+    const row = this.db.prepare("SELECT body FROM tidebreak_matches WHERE id=? AND (finished=0 OR json_extract(body,'$.phase')='result')").get(id) as
       { body: string } | undefined;
     if (!row) throw new SessionError('MATCH_NOT_FOUND', 'Заезд не найден', 404);
     const data = JSON.parse(row.body) as State;
@@ -271,6 +271,14 @@ export class TidebreakRuntime implements RealtimeGameRuntime {
         console.error('TIDEBREAK checkpoint failed', error);
       }
     }
+  }
+  async stopRoom(_roomId: string, startId: string) {
+    const row = this.db.prepare('SELECT id FROM tidebreak_matches WHERE command=?').get(startId) as {id:string} | undefined;
+    if (!row) return;
+    const match = this.active.get(row.id);
+    if (match && !match.failed) this.persist(row.id, match.data);
+    this.db.prepare('UPDATE tidebreak_matches SET finished=1 WHERE id=?').run(row.id);
+    this.active.delete(row.id);
   }
   async status(id: string) {
     const d = this.get(id).data;

@@ -1,3 +1,5 @@
+import {confirmEnd, RoomTools,useRoomPresence} from './RoomTools';
+import './tidebreak-rooms.css';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import Game from '@iva-games/tidebreak/client';
 import { getSession, PlatformError, request } from './api';
@@ -13,6 +15,8 @@ export default function TidebreakRoom({ initial, playerId, locale }: {
   locale?: string;
 }) {
   const [room, setRoom] = useState(initial);
+  useRoomPresence(initial ? undefined : room);
+  const lang = (locale ?? localStorage.getItem('iva.portal.language')) === 'en' ? 'en' : 'ru';
   const [actor, identify] = useState(playerId);
   const [invite, setInvite] = useState('');
   const [mode, setMode] = useState<Garage['mode']>('');
@@ -35,7 +39,7 @@ export default function TidebreakRoom({ initial, playerId, locale }: {
         try {
           const { room: next } = await request<Update>(path);
           if (active && current === generation.current) {
-            if (next.state === 'cancelled') location.assign('/rooms');
+            if (next.state === 'cancelled' || next.archived) location.assign(path);
             else setRoom(next);
           }
         } catch (e) {
@@ -68,17 +72,14 @@ export default function TidebreakRoom({ initial, playerId, locale }: {
       location.assign('/rooms?game=tidebreak&track=' + track);
       return;
     }
-    const { room: created } = await request<Update>('/rooms', {
-      gameId: 'tidebreak', title: 'TIDEBREAK', capacity: 6, settings: { track },
+    const { room: created, url } = await request<Update & {url:string}>('/rooms', {
+      gameId: 'tidebreak', title: 'TIDEBREAK', capacity: 6, settings: { track }, guestLink:true, hull,
     });
     const base = '/rooms/' + created.roomId;
     identify(user.playerId);
     setRoom(created);
     history.replaceState(null, '', base);
-    if (hull) setRoom((await request<Update>(base + '/tidebreak', {
-      expectedRevision: created.revision, hull, ready: false,
-    })).room);
-    await link(base);
+    setInvite(url);
   });
 
   const act: Garage['act'] = (action, data) => void perform(async () => {
@@ -91,6 +92,7 @@ export default function TidebreakRoom({ initial, playerId, locale }: {
       return;
     }
     if (action === 'leave' || action === 'cancel') {
+      if(action==='cancel' && !confirmEnd(lang,room.title)) return;
       await request(path + '/' + action, {});
       location.assign('/rooms');
       return;
@@ -143,6 +145,6 @@ export default function TidebreakRoom({ initial, playerId, locale }: {
       hull: hulls[p.participantId] ?? 0, id: p.participantId,
     })),
   };
-  return <Game friends={{ create, busy, failed, room: garage }}
-    connection={room?.matchId ? { roomId: room.roomId, matchId: room.matchId, locale: locale ?? document.documentElement.lang } : undefined} />;
+  return <>{!initial && <RoomTools lang={lang} game="tidebreak" current={room}/>}<Game friends={{ create, busy, failed, room: garage }}
+    connection={room?.matchId ? { roomId: room.roomId, matchId: room.matchId, locale: locale ?? document.documentElement.lang } : undefined} /></>;
 }

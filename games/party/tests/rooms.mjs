@@ -126,6 +126,8 @@ async function run(id) {
       const mode = await audio.getAttribute('title')
       await a.keyboard.press('Digit3')
       await a.locator('.pf-training').waitFor()
+      assert.match(await a.locator('.nl-top').innerText(), /Капитал 16 \/ 40/)
+
       await a.keyboard.press('Enter')
       await a.locator('.pf[data-step="2"]').waitFor()
       assert.equal(await audio.getAttribute('title'), mode)
@@ -143,13 +145,40 @@ async function run(id) {
         return icons.length === 19 && icons.every((img) => img.complete && img.naturalWidth === 192)
       })
       for (let step = 3; step <= 10; step++) {
+        if (step === 6 || step === 9) {
+          const fork = a.locator('.nl-plans button')
+          assert.equal(await fork.count(), 2)
+          assert.equal(await a.locator('.nl-plans [aria-pressed=true]').count(), 0)
+          const before = await fork.allTextContents()
+          await a.keyboard.press('Enter')
+          assert.notDeepEqual(await fork.allTextContents(), before)
+          assert.equal(await a.locator('.pf').getAttribute('data-step'), String(step - 1))
+          if (step === 6) {
+            // Enter alone must not silently decide the route. Switching from
+            // pointer to keyboard must dispatch exactly the selected train.
+            for (let n = 0; n < 4; n++) await a.keyboard.press('Enter')
+            assert.equal(await a.locator('.pf').getAttribute('data-step'), '5')
+            await fork.nth(1).click()
+            assert.match(await a.locator('.nl-go').innerText(), /Отправить.*[+]5/)
+            await a.keyboard.press('Enter')
+            await a.locator('.pf[data-step="6"]').waitFor()
+            await a.keyboard.press('Backspace')
+            await a.locator('.pf[data-step="5"]').waitFor()
+          }
+          await a.keyboard.press(step === 6 ? 'ArrowRight' : 'Digit3')
+          if (step === 9) {
+            assert.equal(await a.locator('.nl-picker .nl-cargo').count(), 2)
+            assert.match(await a.locator('.nl-go').innerText(), /Сдать заказ/)
+          }
+        }
         await a.keyboard.press('Enter')
         await a.locator('.pf[data-step="' + step + '"]').waitFor()
-        if (step === 8) {
-          assert.equal(await a.locator('.nl-picker .nl-cargo').count(), 2)
-          assert.match(await a.locator('.nl-go').innerText(), /Сдать заказ/)
+        if (step === 3) assert.match(await a.locator('.nl-arithmetic').innerText(), /16 − 1 \+ 6 = 21/)
+        if (step === 9) assert.match(await a.locator('.nl-past').innerText(), /\+11 − 2 .*= \+9/)
+        if (step === 10) {
+          assert.match(await a.locator('.nl-arithmetic').innerText(), /39 \+ 5 = 44/)
+          assert.match(await a.locator('.pf-training').innerText(), /Цель достигнута/)
         }
-        if (step === 9) assert.match(await a.locator('.pf-training').innerText(), /Заказ сдан/)
       }
       await a.keyboard.press('Enter')
       await a.locator('.pf-hero').waitFor()
@@ -248,7 +277,8 @@ async function run(id) {
       await a.locator('dialog .pf-main').click()
       await a.locator('.pf-training').waitFor()
       assert.equal(await a.locator('.nl-report').count(), 0)
-      assert.match(await tab.innerText(), /Пути/)
+      assert.equal(await tab.count(), 0)
+      assert.match(await a.locator('.nl-go').innerText(), /Строить/)
       await a.keyboard.press('ArrowRight')
       await a.keyboard.press('Enter')
       await a.locator('.pf[data-step="2"]').waitFor()

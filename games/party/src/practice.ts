@@ -1,11 +1,14 @@
 import { create } from './engine'
 import type { RailView, Rail } from './nightline/rules'
-import { delta } from './table'
+import { delta, sum } from './table'
 import type { Id } from './meta'
 import { w, type Words, type Table } from './table'
 // A practice run has its own RNG, table and undo stack. Never send these commands to a live room.
 export function practice(id: Id, names: string[]) {
   const seats = names.slice(0, 4).map((name, i) => ({ name, bot: i ? ('hard' as const) : undefined }))
+  // A normal four-player deal with a reachable rival connection on night two.
+  // The actual prices, deliveries, bids and orders still come from the game.
+  if (id === 'nightline') return create(id, seats, 3701, 0)
   for (let seed = 1; seed < 100; seed++) {
     const s = create(id, seats, seed, 0)
     if (id !== 'fine-print' || s.phase === 1) return s
@@ -13,16 +16,18 @@ export function practice(id: Id, names: string[]) {
   throw Error('Practice opening')
 }
 export const practiceRounds = 3
+export const railGoal = 40
 
 // Keep engine indices intact. All displayed choices must still go through choose().
-// In the first two nights open a line to a new kind of freight, then take it home.
+// Start with two steel lines. The second night connects to a rival who
+// can supply a missing good. The third night uses the entire normal table.
 export function guidedMoves(d: RailView, night: number) {
-  const stock = d.companies[0].stock
+  if (night >= 3) return d.choices
+  const { visited } = d.companies[0]
   return d.choices.filter((m) => {
-    if (night === 3) return d.stage !== 0 || m.kind === 'order'
     if (d.stage === 0)
-      return m.kind === 'lay' && !m.premium && d.stations[m.path[1]] !== 0 && !stock[d.product[m.path[1]]]
-    return m.kind === 'travel' && !stock[m.tab]
+      return m.kind === 'lay' && !m.premium && d.stations[m.path[1]] !== 0 && d.product[m.path[1]] === 2
+    return m.kind === 'travel' && !visited.includes(m.key)
   })
 }
 const lessons: Record<Id, Words[][]> = {
@@ -113,56 +118,93 @@ const lessons: Record<Id, Words[][]> = {
   nightline: [
     [
       w(
-        'Капитал — касса и активы. Выберите остров касанием или стрелками. Подтвердите стройку.',
-        'Worth is cash plus assets. Tap an island or use arrows, then confirm.',
+        'Наберите ' + railGoal + ' за три ночи. Постройте путь, затем отправьте поезд.',
+        'Reach ' + railGoal + ' in three nights. Build a track, then send a train.',
       ),
-      w('Отправьте поезд. Касса растёт, а город даёт товар.', 'Dispatch the train to earn cash and a crate.'),
-    ],
-    [
-      w('Проведите путь к другому товару для заказа.', 'Extend to another commodity for an order.'),
       w(
-        'Отправьте поезд за вторым грузом. Завтра сдадим пару.',
-        'Bring in the second crate. Sell the pair tomorrow.',
+        'Город выдаёт ящик. У двух разных ящиков уже есть покупатель.',
+        'A city gives a crate. Two different crates are enough to fill an order.',
       ),
     ],
     [
       w(
-        'На торгах можно пасовать. При равных ставках первой идёт ♛.',
-        'Pass or bid. The ♛ goes first on tied bids.',
+        'Стройте от флага или своего пути. В уроке видны пути к стали.',
+        'Build from your flag or tracks. Practice shows lines to steel.',
       ),
       w(
-        'Сдайте оба ящика вместо стройки. В эту ночь поезд всё равно поедет.',
-        'Sell both crates instead of building. You still get a trip.',
+        'Что важнее — выручка сейчас или пара для заказа завтра?',
+        'More cash tonight or a pair for an order tomorrow?',
       ),
+    ],
+    [
+      w(
+        'Ставки тайные. При равенстве — от ♛ по кругу. Пас бесплатный.',
+        'Bid in secret. Ties go clockwise from ♛. Pass for free.',
+      ),
+      w(
+        'Ваш план на ночь. Выберите сами, затем отправьте поезд.',
+        'Plan your night. Choose an investment, then send a train.',
+      ),
+      w('Рейс остаётся при любом вложении. Куда теперь?', 'Every investment leaves you a trip. Where to?'),
     ],
   ],
 }
 export function coach(s: Table) {
   if (s.id === 'nightline') {
     const d = s.data as Rail
+    const c = d.companies[0]
+    if (s.recap && s.round === 1)
+      return w(
+        'Путь остаётся в активах. Каждый ящик стоит ещё 1.',
+        'The track stays in your assets. Each crate adds 1.',
+      )
+    if (s.recap && s.round === 2)
+      return c.stock.filter(Boolean).length >= 2
+        ? w(
+            'Есть пара. Завтра её можно продать вместо стройки.',
+            'Pair ready. Tomorrow you can sell it instead of building.',
+          )
+        : w(
+            'Два одинаковых. Добавьте третий или привезите другой для пары.',
+            'Two alike. Get a third or bring a different crate for a pair.',
+          )
     if (s.recap) {
-      if (s.round === 1)
-        return w(
-          'Первый ящик даёт +1 к капиталу. Соберите два разных для заказа.',
-          'One crate adds 1 to your worth. Collect two different ones for an order.',
-        )
-      if (s.round === 2)
-        return w(
-          'Есть пара! Дальше аукцион, затем сдача заказа.',
-          'A full pair! Next, bid for a license and fill an order.',
-        )
+      const missing = railGoal - s.scores[0]
+      return missing <= 0
+        ? w(
+            'Цель достигнута! В полной игре обгоните всех за 24 ночи.',
+            'Goal reached! In a full game, finish ahead after 24 nights.',
+          )
+        : w(
+            'До цели ещё ' + missing + '. Верните ход и сравните доход от рейсов.',
+            'Short by ' + missing + '. Undo your move and compare the fares.',
+          )
+    }
+    if (d.receipts?.[0]?.kind === 'order')
       return w(
-        'За ночь ' + delta(s.scores[0] - d.opening[0]) + '. Победит лидер по капиталу за 24 ночи.',
-        'Worth tonight ' + delta(s.scores[0] - d.opening[0]) + '. Highest worth after 24 nights wins.',
+        'Заказ заменил стройку. Рейс по-прежнему ваш.',
+        'You sold instead of building. You still have your trip.',
+      )
+    if (s.round === 3 && s.phase === 1 && d.notice[0]) {
+      const status = d.notice[0]
+      const pair = c.stock.filter(Boolean).length > 1
+      return w(
+        status[0] + (pair ? ' · Что выгоднее?' : ' · Как обойтись без пары?'),
+        status[1] + (pair ? ' · Which plan pays?' : ' · What if you lack a pair?'),
       )
     }
-    if (s.round === 3 && s.phase === 2) {
-      const gain = s.scores[0] - d.opening[0] // include the bid if we paid for the license
+    if (s.round === 3 && s.phase === 2 && d.work[0] && d.receipts?.[0]) {
+      const worth = delta(d.receipts[0].worth)
       return w(
-        'Заказ сдан. Торги и продажа двух ящиков дали ' + delta(gain) + '. Выберите рейс.',
-        'Order filled. After the auction and two spent crates, worth ' + delta(gain) + '. Choose a trip.',
+        d.work[0][0] + ' · капитал ' + worth + '. Куда отправим поезд?',
+        d.work[0][1] + ' · worth ' + worth + '. Where next?',
       )
     }
+    if (s.round === 3 && s.phase === 1 && sum(c.stock) > 0 && c.stock.filter(Boolean).length === 1)
+      return w(
+        'Готового заказа пока нет. Как получить больше капитала?',
+        'No order ready yet. How can you grow your worth?',
+      )
   }
   if (s.recap && s.round === 2)
     return w('Сейчас решите, как зарабатывать дальше.', 'Choose how to score from here.')

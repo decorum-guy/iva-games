@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRoomClock, coverSeconds } from './nightline/clock'
 import { timetable } from './nightline/timetable'
 import Board from './nightline/Board'
 import { practice, coach, practiceRounds } from './practice'
@@ -15,6 +16,7 @@ import '@fontsource-variable/literata'
 import '@fontsource/roboto-condensed/700.css'
 import './party.css'
 import './nightline/board.css'
+import './nightline/desk.css'
 
 type Link = {
   path: string
@@ -24,7 +26,7 @@ type Link = {
   resultActions?: (language: 'ru' | 'en') => ReactNode
   rematch?(): Promise<void>
 }
-type Props = { id: Id; lang?: 'ru' | 'en'; hostRoom?: (language: 'ru' | 'en') => Promise<string | null>; connection?: Link }
+type Props = { id: Id; lang?: 'ru' | 'en'; rooms?: (language:'ru'|'en')=>ReactNode; hostRoom?: (language: 'ru' | 'en') => Promise<boolean>; connection?: Link }
 type Overlay = 'lesson' | 'guide' | 'ledger' | 'friends' | 'bots' | 'reset' | 'exit'
 const names: Words[] = [
   ['Вы', 'You'],
@@ -178,7 +180,7 @@ function useRemote(connection?: Link) {
   }
   return { state, issue, busy, send }
 }
-export default function Party({ id, lang, hostRoom, connection }: Props) {
+export default function Party({ id, lang, rooms, hostRoom, connection }: Props) {
   const g = rules[id],
     meta = series[id],
     network = useRemote(connection)
@@ -328,9 +330,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
     setLinked(false)
     setPop('friends')
     try {
-      const roomId = await hostRoom(l ? 'en' : 'ru')
-      if (roomId) location.assign('/rooms/' + encodeURIComponent(roomId))
-      else setLinked(true)
+      if (!await hostRoom(l ? 'en' : 'ru')) setLinked(true)
     } catch {
       setError(true)
     }
@@ -426,6 +426,11 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
       toggle()
       return
     }
+    if (id === 'nightline' && !state && !pop && !connection && e.code === 'KeyS') {
+      e.preventDefault()
+      show(saved ? 'reset' : 'bots')
+      return
+    }
     const k = e.code.match(/^(?:Digit|Numpad)([1-3])$/)
     const digit = k ? Number(k[1]) - 1 : -1
     if (e.key === 'Escape' && !pop && state) {
@@ -502,7 +507,12 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
     t('Эффекты', 'Effects'),
     t('Музыка и эффекты', 'Music and effects'),
   ][sound]
-  const sec = state ? Math.ceil((state.opened + GRACE - now) / 1000) : 90
+  const offset = useRoomClock(id === 'nightline' && !!connection)
+  const sec = state?.world.rail
+    ? coverSeconds(state.opened, now, offset)
+    : state
+      ? Math.ceil((state.opened + GRACE - now) / 1000)
+      : 90
   const goHome = () => (trial ? stopLesson() : state && !last ? show('exit') : exit())
   const goal =
     state?.legacy && id === 'on-air'
@@ -557,19 +567,32 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
       <strong>{state.scores[i]}</strong>
     </li>
   ))
+  const remaining = pending ? state.seats.filter((_, i) => !state.locked[i]).map((a) => a.name) : []
   const waiting = pending ? (
     <div className="pf-wait" role="status">
-      {t('Ждём', 'Waiting for')}{' '}
-      {state.seats
-        .filter((_, i) => !state.locked[i])
-        .map((a) => a.name)
-        .join(', ')}
+      {state.world.rail ? (
+        <b>
+          {remaining.length === 1 ? t('Ещё выбирает ', 'Waiting for ') : t('Ещё выбирают ', 'Waiting for ')}
+        </b>
+      ) : (
+        t('Ждём ', 'Waiting for ')
+      )}
+      {remaining.join(', ')}
       {connection &&
         (sec > 0 ? (
-          <span>
-            {' '}
-            · {sec} {t('с до вызова бота', 's until you can call a bot')}
-          </span>
+          state.world.rail ? (
+            <span aria-live="off">
+              {' '}
+              · {t('бот доступен через ', 'bot available in ')}
+              {sec}
+              {t(' с', 's')}
+            </span>
+          ) : (
+            <span>
+              {' '}
+              · {sec} {t('с до вызова бота', 's until you can call a bot')}
+            </span>
+          )
         ) : (
           <button className="pf-link" onClick={() => submit(-1)}>
             {t('Заменить на этот ход', 'Cover this turn')}
@@ -621,6 +644,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
                 <Glyph icon="list" />
               </button>
             )}
+            {connection && rooms?.(l ? 'en' : 'ru')}
             <button className="pf-ico" onClick={audio} title={audioLabel} aria-label={audioLabel}>
               <Glyph icon={['mute', 'sound', 'music'][sound]} />
             </button>
@@ -655,11 +679,18 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
         {state && !state.world.rail && !last && !trial && <aside className="pf-side-goal">{goal}</aside>}
         {trial && (
           <aside className="pf-training" role="status">
-            <b>
-              {t('Практика', 'Practice')} {trial.round}/{practiceRounds}
-            </b>
+            {id !== 'nightline' && (
+              <b>
+                {t('Практика', 'Practice')} {trial.round}/{practiceRounds}
+              </b>
+            )}
             <span>{coach(trial)[l]}</span>
-            {training.length > 1 && <button onClick={undo}>{t('↶ Вернуть ход', '↶ Undo')}</button>}
+            {training.length > 1 && (
+              <button onClick={undo}>
+                {t('↶ Вернуть ход', '↶ Undo')}
+                {id === 'nightline' && <kbd>⌫</kbd>}
+              </button>
+            )}
           </aside>
         )}
         {!state && !connection && (
@@ -671,6 +702,14 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
             </div>
             <h1>{meta.name[l]}</h1>
             <p>{g.tagline[l]}</p>
+            {id === 'nightline' && (
+              <span className="nl-premise">
+                {t(
+                  'Стройте пути и возите грузы. Через 24 ночи победит лидер по капиталу.',
+                  'Lay tracks and haul cargo. Highest net worth after 24 nights wins.',
+                )}
+              </span>
+            )}
             <div className="pf-buttons">
               {[
                 saved ? info('Продолжить', 'Resume') : info('С ботами', 'With bots'),
@@ -679,6 +718,8 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
               ].map((v, i) => button({ title: v }, i, homeActions[i]))}
             </div>
             <button className="pf-link" onClick={() => show(saved ? 'reset' : 'bots')}>
+              {id === 'nightline' && <kbd>S</kbd>}
+              {id === 'nightline' && !saved && <b>{t('Настроить', 'Setup')} ·</b>}
               {saved
                 ? t('Новая партия', 'New game')
                 : count +
@@ -690,6 +731,7 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
                   ]}{' '}
               <Glyph icon="settings" />
             </button>
+            {rooms?.(l ? 'en' : 'ru')}
           </main>
         )}
         {connection && !state && (
@@ -709,6 +751,16 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
             log={() => show('ledger')}
             tutorial={!!trial}
             finish={finishLesson}
+            repeat={finishLesson ? () => show('lesson') : undefined}
+            returning={!!(local || connection)}
+            start={
+              finishLesson && !local && !connection && !saved
+                ? () => {
+                    stopLesson()
+                    fresh()
+                  }
+                : undefined
+            }
             blocked={!!pop || (!trial && (network.busy || network.issue))}
             waiting={issue || waiting || (replay ? <div className="nl-acts">{replay}<button onClick={exit} data-choice="2">2 · {t('Выйти', 'Leave')}</button></div> : undefined)}
           />
@@ -781,8 +833,8 @@ export default function Party({ id, lang, hostRoom, connection }: Props) {
               <p>
                 {connection
                   ? t(
-                      'Партия останется в комнатах. Друзья смогут передать пропущенный ход боту через 90 секунд.',
-                      'The game stays in Rooms. Friends can let a bot cover a missed move after 90 seconds.',
+                      'Если все выйдут, у вас будет 10 минут на возврат. Через 90 секунд друзья смогут передать пропущенный ход боту.',
+                      'Once everyone leaves, you have 10 minutes to return. Friends can let a bot cover a missed move after 90 seconds.',
                     )
                   : t('Партия сохранится в этом браузере.', 'Your game stays in this browser.')}
               </p>

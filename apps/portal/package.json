@@ -11,6 +11,8 @@
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
+    "@iva-games/valet": "1.0.0",
+    "@iva-games/hands-off": "1.0.0",
     "@iva-games/party": "1.0.0",
     "@iva-games/a-bell-for-two": "0.1.0",
     "@iva-games/chess-table": "1.0.0",

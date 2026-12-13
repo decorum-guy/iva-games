@@ -112,6 +112,7 @@ export class RealtimeEngine {
   }
   async initialize(): Promise<void> {
     for (const stored of await this.storage.call('all')) {
+      if (await this.storage.call('stopped', stored.start.startCommandId)) continue;
       if (this.ownedArtifactIds && !this.ownedArtifactIds.has(stored.manifest.runtimeArtifactId)) continue;
       let adapter: GameAdapter | undefined, world: unknown, acquired = false;
       try {
@@ -222,13 +223,23 @@ export class RealtimeEngine {
     if (!match) { const missing = this.unavailable.get(matchId); throw new RealtimeError(missing?.code ?? 'MATCH_UNAVAILABLE', missing ? 409 : 404); }
     return match;
   }
-  status(matchId: string): { finished: boolean; outcome?: unknown; phase: string; recoverableError?: string; manifest: RuntimeManifest; rosterHash: string; roomId: string } {
+  async stopRoom(roomId:string,startId:string):Promise<string|null>{
+    const id = await this.storage.call('stopStart',startId,roomId);
+    if (!id) return null;
+    for (const [key, connection] of this.connections) if (connection.matchId===id) this.connections.delete(key);
+    const match = this.matches.get(id);
+    if (match) match.adapter.release?.(match.world);
+    this.matches.delete(id);
+    this.unavailable.delete(id);
+    return id;
+  }
+  status(matchId: string): { humanConnected?:boolean; finished: boolean; outcome?: unknown; phase: string; recoverableError?: string; manifest: RuntimeManifest; rosterHash: string; roomId: string } {
     const missing = this.unavailable.get(matchId);
     if (missing) return { finished: ['finished', 'abandoned'].includes(missing.stored.meta.phase),
       ...(missing.stored.meta.outcome ? { outcome: missing.stored.meta.outcome } : {}), phase: 'failed-recoverable', recoverableError: missing.code,
       manifest: missing.stored.manifest, rosterHash: missing.stored.rosterHash, roomId: missing.stored.start.roomId };
     const match = this.match(matchId), meta = match.stored.meta;
-    return { finished: meta.phase === 'finished' || meta.phase === 'abandoned', ...(meta.outcome ? { outcome: meta.outcome } : {}),
+    return { ...([...match.controls.values()].some(c=>c.connected && c.kind==='human') ? {humanConnected:true}:{}), finished: meta.phase === 'finished' || meta.phase === 'abandoned', ...(meta.outcome ? { outcome: meta.outcome } : {}),
       phase: meta.phase, manifest: match.stored.manifest, rosterHash: match.stored.rosterHash, roomId: match.stored.start.roomId };
   }
   participant(matchId: string, playerId: string): { participantId: string; status: ReturnType<RealtimeEngine['status']> } {

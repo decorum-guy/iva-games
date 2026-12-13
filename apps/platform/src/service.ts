@@ -102,6 +102,9 @@ export class PlatformService {
     this.runtimeTimeoutMs = options.runtimeTimeoutMs ?? 3000;
     if (!Number.isFinite(this.runtimeTimeoutMs) || this.runtimeTimeoutMs < 1 || this.runtimeTimeoutMs > 30_000) throw new Error('Invalid runtime deadline');
     this.db = openPlatformDatabase(options.databasePath);
+    // Legacy rooms get one full window. Never reset a persisted deadline on restart.
+    this.run("DELETE FROM idempotency WHERE operation LIKE '/rooms/%/guest-link'");
+    this.run("INSERT OR IGNORE INTO room_deadlines SELECT room_id,? FROM rooms WHERE state IN ('lobby','starting','playing','finished') AND room_id NOT IN (SELECT room_id FROM room_archives)", this.now() + 600_000);
     this.games = new Map((options.games ?? []).map(game => [game.gameId, game]));
     for (const game of catalogueDefaults()) {
       if (!this.games.has(game.gameId)) this.games.set(game.gameId, game);
@@ -488,8 +491,13 @@ export class PlatformService {
   /** Keeps operation + its replay receipt inside the same SQLite transaction. */
   mutation<T>(actor: string, operation: string, key: string | undefined, payload: unknown, work: () => T): T {
     if (key !== undefined && !/^[A-Za-z0-9_.:-]{8,100}$/.test(key)) fail('INVALID_IDEMPOTENCY_KEY', 'Обновите страницу и попробуйте снова');
+    // Commit expiration independently, even when the requested mutation fails.
+    this.expireRooms();
     return this.db.transaction(() => {
       this.expire();
+      const scope = /^\/rooms\/([\w-]+)\/(?!cancel$)/.exec(operation);
+      if (scope && this.closedRoom(scope[1]) && this.hasSeat(actor, scope[1]))
+        fail('ROOM_CLOSED', 'Комната закрыта', 409);
       const payloadHash = digest(JSON.stringify(payload));
       if (key) {
         const previous = this.row('SELECT * FROM idempotency WHERE actor=? AND operation=? AND key=? AND expires_at>?', actor, operation, key, this.now());
@@ -513,7 +521,58 @@ export class PlatformService {
     this.run('DELETE FROM idempotency WHERE expires_at<=?', now);
     this.run('DELETE FROM web_sessions WHERE expires_at<=? OR (player_id IS NULL AND last_seen_at<=?)', now, now - 60 * 60_000);
   }
-  private roomRow(roomId: string): Row { return this.row('SELECT * FROM rooms WHERE room_id=?', roomId) ?? fail('NOT_FOUND', 'Комната не найдена', 404); }
+  private closedRoom(roomId: string): boolean {
+    return !!this.row("SELECT 1 FROM rooms WHERE room_id=? AND (state='cancelled' OR EXISTS (SELECT 1 FROM room_archives a WHERE a.room_id=rooms.room_id))", roomId);
+  }
+  private renew(roomId: string): void {
+    this.run('INSERT OR REPLACE INTO room_deadlines VALUES (?,?)', roomId, this.now() + 600_000);
+  }
+
+  // Each document has a random identifier. A delayed ping must not undo a later
+  // pagehide. A different tab (or a restored page with a newer sequence) can stay.
+  presence(actor: string, roomId: string, input: Record<string, unknown>): void {
+    const connection = textField(input.connection, 'connection', 8, 80);
+    const sequence = intField(input.sequence, 'sequence', 1, Number.MAX_SAFE_INTEGER);
+    if (typeof input.departed !== 'boolean') fail('INVALID_INPUT', 'Проверьте запрос');
+    this.expireRooms();
+    this.db.transaction(() => {
+      this.member(actor, roomId);
+      const room = this.roomRow(roomId);
+      if (room.state === 'cancelled' || room.archived) {
+        if (input.departed) return;
+        fail('ROOM_CLOSED', 'Комната закрыта', 409);
+      }
+      const previous = this.row('SELECT * FROM room_connections WHERE room_id=? AND player_id=? AND connection=?', roomId, actor, connection);
+      if (previous && Number(previous.sequence) >= sequence) return;
+      this.run('INSERT OR REPLACE INTO room_connections VALUES (?,?,?,?,?,?)', roomId, actor, connection, sequence, input.departed ? 1 : 0, this.now());
+      if (!input.departed || (previous && !previous.departed && Number(previous.seen_at) > this.now() - 90_000)) this.renew(roomId);
+    }).immediate();
+  }
+
+  private closeActive(roomId: string): void {
+    this.run("INSERT OR IGNORE INTO room_archives SELECT room_id,? FROM rooms WHERE room_id=? AND state='finished'", this.now(), roomId);
+    this.run("UPDATE rooms SET state=CASE WHEN state='finished' THEN state ELSE 'cancelled' END,revision=revision+1 WHERE room_id=?", roomId);
+    this.run("DELETE FROM room_rematch_votes WHERE room_id=?", roomId);
+    this.run('INSERT OR IGNORE INTO room_stops(room_id,start_id) SELECT room_id,start_command_id FROM start_commands WHERE room_id=? AND attempts>0', roomId);
+    this.run("UPDATE start_commands SET completed_at=?, last_error='room_closed' WHERE room_id=? AND completed_at IS NULL", this.now(), roomId);
+    this.run('DELETE FROM room_deadlines WHERE room_id=?', roomId);
+    this.run('DELETE FROM room_connections WHERE room_id=?', roomId);
+    this.revokeRoomInvites(roomId);
+    this.run("UPDATE invitations SET state='revoked',reason='room_closed' WHERE room_id=? AND state='accepted'", roomId);
+  }
+
+  private expireRooms(): void {
+    const now = this.now();
+    if (!this.row('SELECT 1 FROM room_deadlines WHERE expires_at<=? LIMIT 1', now)) return;
+    this.db.transaction(() => {
+      for (const row of this.rows("SELECT room_id FROM room_deadlines WHERE expires_at<=?", now)) this.closeActive(String(row.room_id));
+    }).immediate();
+  }
+
+  private roomRow(roomId: string): Row {
+    this.expireRooms();
+    return this.row('SELECT r.*, a.closed_at IS NOT NULL AS archived FROM rooms r LEFT JOIN room_archives a USING(room_id) WHERE room_id=?', roomId) ?? fail('NOT_FOUND', 'Комната не найдена', 404);
+  }
   private member(actor: string, roomId: string): Row { return this.row('SELECT * FROM room_members WHERE room_id=? AND player_id=?', roomId, actor) ?? fail('FORBIDDEN', 'Нет доступа к комнате', 403); }
   private hasSeat(actor: string, roomId: string): boolean {
     return !!this.row('SELECT 1 FROM room_members WHERE room_id=? AND player_id=?', roomId, actor);
@@ -575,7 +634,8 @@ export class PlatformService {
       revision: Number(row.revision), settings: JSON.parse(String(row.settings_json)), members: this.participants(roomId),
       reservedSeats: Number(this.row('SELECT COUNT(*) AS count FROM seat_reservations WHERE room_id=? AND expires_at>?', roomId, this.now())?.count ?? 0),
       matchId: row.match_id ? String(row.match_id) : null, outcome: row.outcome_json ? JSON.parse(String(row.outcome_json)) : null, createdAt: Number(row.created_at),
-      ...(row.state === 'finished' && row.game_id !== 'tidebreak' && row.game_id !== 'blind-fairway' && (game?.supportsRoomRematch || game?.separateRoundStorage) ? {
+      ...(row.archived ? {archived:true as const} : {}),
+      ...(!row.archived && row.state === 'finished' && row.game_id !== 'tidebreak' && row.game_id !== 'blind-fairway' && (game?.supportsRoomRematch || game?.separateRoundStorage) ? {
         rematchSeats: this.rows('SELECT seat_index FROM room_rematch_votes WHERE room_id=? AND match_id=? ORDER BY seat_index', roomId, String(row.match_id)).map(vote => Number(vote.seat_index)),
       } : {}),
       ...(countdown && Number(countdown.next_attempt_at) > this.now() ? { countdownMs: Number(countdown.next_attempt_at) - this.now() } : {}),
@@ -584,7 +644,15 @@ export class PlatformService {
     };
   }
   getRoom(actor: string, roomId: string): Room { this.member(actor, roomId); return this.roomView(roomId); }
+  activeRooms(actor: string, gameId: string | null): Room[] {
+    this.expireRooms();
+    return this.rows(`SELECT r.room_id FROM rooms r JOIN room_members m USING(room_id)
+      WHERE m.player_id=? AND (r.state IN ('lobby','starting','playing') OR (? IS NOT NULL AND r.state='finished' AND r.room_id NOT IN (SELECT room_id FROM room_archives)))
+      AND (r.game_id=? OR (? IS NULL AND r.host_player_id=?)) ORDER BY r.created_at DESC`, actor, gameId, gameId, gameId, actor)
+      .map(row => this.roomView(String(row.room_id)));
+  }
   listRooms(actor: string): Room[] {
+    this.expireRooms();
     // A history cap must never hide a room the player can still return to.
     const active = this.rows("SELECT r.room_id FROM rooms r JOIN room_members m ON m.room_id=r.room_id WHERE m.player_id=? AND r.state IN ('lobby','starting','playing') ORDER BY r.created_at DESC,r.room_id DESC", actor);
     const history = this.rows("SELECT r.room_id FROM rooms r JOIN room_members m ON m.room_id=r.room_id WHERE m.player_id=? AND r.state IN ('finished','cancelled') AND NOT EXISTS (SELECT 1 FROM room_list_hidden h WHERE h.player_id=m.player_id AND h.room_id=r.room_id) ORDER BY r.created_at DESC,r.room_id DESC LIMIT 50", actor);
@@ -621,8 +689,8 @@ export class PlatformService {
     const game = this.games.get(gameId);
     if (!game || game.status !== 'available' || !game.runtime) fail('GAME_UNAVAILABLE', 'Эта игра пока недоступна', 409);
     const capacity = intField(input.capacity, 'capacity', game.minPlayers, game.maxPlayers);
-    const count = Number(this.row("SELECT COUNT(*) AS count FROM rooms WHERE host_player_id=? AND state IN ('lobby','starting','playing')", actor)?.count ?? 0);
-    if (count >= 5) fail('ROOM_LIMIT', 'Сначала закройте одну из ваших активных комнат', 409);
+    this.expireRooms();
+    this.checkRoomLimit(actor);
     const title = input.title === undefined ? `Комната ${this.publicPlayer(actor).displayName}` : textField(input.title, 'title', 1, 60).trim();
     if (!title) fail('INVALID_INPUT', 'Укажите название комнаты');
     if (gameId === 'forpost' && input.settings && typeof input.settings === 'object' && 'loadouts' in input.settings) fail('INVALID_SETTINGS', 'Настройте участников в комнате');
@@ -631,12 +699,14 @@ export class PlatformService {
     const roomId = randomUUID();
     this.run("INSERT INTO rooms (room_id,game_id,title,host_player_id,state,capacity,rules_version,content_version,revision,settings_json,created_at,match_id,outcome_json) VALUES (?,?,?,?,'lobby',?,?,?,1,?,?,NULL,NULL)", roomId, gameId, title, actor, capacity, game.rulesVersion, game.contentVersion, JSON.stringify(settings), this.now());
     this.run('INSERT INTO room_members (participant_id,room_id,player_id,seat_index,ready,controller_json,display_name) VALUES (?,?,?,?,0,?,?)', randomUUID(), roomId, actor, 0, JSON.stringify({ kind: 'human', playerId: actor }), this.publicPlayer(actor).displayName);
+    this.renew(roomId);
     return this.roomView(roomId);
   }
   /** Called inside mutation() so the final vote and frozen start command commit together. */
   tidebreakPilot(actor: string, roomId: string, input: Record<string, unknown>): Room {
     const row = this.roomRow(roomId);
     const member = this.member(actor, roomId);
+    if (row.archived) fail('ROOM_CLOSED', 'Комната закрыта', 409);
     if (row.game_id !== 'tidebreak') fail('ACTION_UNAVAILABLE', 'Недоступно в этой игре', 409);
     this.revision(row, input.expectedRevision);
     const room = this.roomView(roomId);
@@ -699,10 +769,15 @@ export class PlatformService {
     this.run('UPDATE rooms SET capacity=?,title=?,settings_json=? WHERE room_id=?', capacity, title, JSON.stringify(settings), roomId); this.bump(roomId, true);
     return this.roomView(roomId);
   }
+  private checkRoomLimit(actor: string): void {
+    const count = Number(this.row("SELECT COUNT(*) AS count FROM rooms WHERE host_player_id=? AND state IN ('lobby','starting','playing')", actor)?.count ?? 0);
+    if (count >= 5) fail('ROOM_LIMIT', 'Сначала закройте одну из ваших активных комнат', 409);
+  }
   transferHost(actor: string, roomId: string, input: Record<string, unknown>): Room {
     const row = this.host(actor, roomId); this.lobby(row); this.revision(row, input.expectedRevision);
     const target = textField(input.playerId, 'playerId', 1, 64); this.member(target, roomId);
     if (this.guestRoom(target)) fail('GUEST_ROOM_ONLY', 'Хозяином может стать только игрок с аккаунтом', 403);
+    if (target !== actor) this.checkRoomLimit(target);
     this.run('UPDATE rooms SET host_player_id=? WHERE room_id=?', target, roomId); this.bump(roomId, true);
     this.run('DELETE FROM room_guest_links WHERE room_id=?', roomId);
     // Invitations authored by the former host no longer grant new lobby access.
@@ -746,16 +821,17 @@ export class PlatformService {
   }
   cancelRoom(actor: string, roomId: string): Room {
     const row = this.host(actor, roomId);
-    if (row.state === 'cancelled') return this.roomView(roomId);
-    this.lobby(row); this.run("UPDATE rooms SET state='cancelled',revision=revision+1 WHERE room_id=?", roomId); this.revokeRoomInvites(roomId);
+    if (row.state === 'cancelled' || row.archived) return this.roomView(roomId);
+    this.db.transaction(() => this.closeActive(roomId)).immediate();
     return this.roomView(roomId);
   }
   leaveRoom(actor: string, roomId: string): Room {
     const row = this.roomRow(roomId);
     const member = this.row('SELECT * FROM room_members WHERE room_id=? AND player_id=?', roomId, actor);
     if (!member) fail('NOT_FOUND', 'Вы не состоите в комнате', 404);
-    if (row.state !== 'lobby') return fail('MATCH_ALREADY_STARTED', 'Сейчас выйти из комнаты нельзя', 409);
-    if (row.host_player_id === actor) return this.cancelRoom(actor, roomId);
+    // The permanent lobby departure remains available to non-hosts. Active
+    // seats and the host are never deleted or implicitly cancelled on exit.
+    if (row.state !== 'lobby' || row.host_player_id === actor) return this.roomView(roomId);
     this.run('DELETE FROM room_members WHERE participant_id=?', String(member.participant_id));
     this.run("UPDATE invitations SET state='revoked',reason='left_room' WHERE room_id=? AND invitee_id=? AND state IN ('pending','accepted')", roomId, actor);
     this.bump(roomId, true); return this.roomView(roomId);
@@ -830,6 +906,7 @@ export class PlatformService {
     return this.invitationView(id);
   }
   listInvitations(actor: string): Invitation[] {
+    this.expireRooms();
     // Joined, expired and closed invitations are history. Keep every pending offer or
     // unexpired reservation visible even when the account has a long invitation history.
     const now = this.now();
@@ -883,7 +960,11 @@ export class PlatformService {
   }
   joinRoom(actor: string, roomId: string): Room {
     this.requireVerified(actor);
-    if (this.row('SELECT 1 AS found FROM room_members WHERE room_id=? AND player_id=?', roomId, actor)) return this.roomView(roomId);
+    if (this.hasSeat(actor, roomId)) {
+      const room = this.roomView(roomId);
+      if (room.state === 'cancelled' || room.archived) fail('ROOM_CLOSED', 'Комната закрыта', 409);
+      return room;
+    }
     this.canJoin(actor, roomId);
     const reservation = this.row('SELECT * FROM seat_reservations WHERE room_id=? AND player_id=? AND expires_at>?', roomId, actor, this.now());
     if (!reservation) fail('RESERVATION_REQUIRED', 'Сначала примите приглашение в эту комнату', 403);
@@ -893,7 +974,7 @@ export class PlatformService {
     const room = this.roomRow(roomId);
     this.run('INSERT INTO room_members (participant_id,room_id,player_id,seat_index,ready,controller_json,display_name) VALUES (?,?,?,?,0,?,?)', randomUUID(), roomId, actor, this.vacantSeat(roomId, Number(room.capacity)), JSON.stringify({ kind: 'human', playerId: actor }), displayName);
     this.run('DELETE FROM seat_reservations WHERE room_id=? AND player_id=?', roomId, actor);
-    this.bump(roomId, true); return this.roomView(roomId);
+    this.bump(roomId, true); this.renew(roomId); return this.roomView(roomId);
   }
   createGuestLink(actor: string, roomId: string): { url: string } {
     this.requireVerified(actor);
@@ -901,8 +982,13 @@ export class PlatformService {
     this.lobby(room);
     this.checkGuestGame(room);
     this.run('INSERT OR IGNORE INTO room_guest_links VALUES (?,?)', roomId, secret());
-    const token = this.row('SELECT token FROM room_guest_links WHERE room_id=?', roomId)!.token;
-    return { url: new URL(`/join#${token}`, this.publicOrigin).href };
+    return this.currentGuestLink(actor, roomId)!;
+  }
+  currentGuestLink(actor: string, roomId: string): { url: string } | undefined {
+    this.requireVerified(actor);
+    this.lobby(this.host(actor, roomId));
+    const token = this.row('SELECT token FROM room_guest_links WHERE room_id=?', roomId)?.token;
+    return token ? { url: new URL(`/join#${token}`, this.publicOrigin).href } : undefined;
   }
   revokeGuestLink(actor: string, roomId: string): void {
     this.host(actor, roomId);
@@ -920,6 +1006,7 @@ export class PlatformService {
   joinByGuestLink(session: SessionRecord, token: unknown, displayName: unknown): { roomId: string; expiresAt: number } {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
       fail('GUEST_LINK_INVALID', 'Ссылка больше не действует', 404);
+    this.expireRooms();
     return this.db.transaction(() => {
       const link = this.row('SELECT room_id FROM room_guest_links WHERE token=?', token);
       if (!link) fail('GUEST_LINK_INVALID', 'Ссылка больше не действует', 404);
@@ -984,21 +1071,51 @@ export class PlatformService {
     this.revokeRoomInvites(roomId);
     return this.roomView(roomId);
   }
+  // Cancellation commits before any network call. Keep retrying unavailable
+  // workers after a restart without holding up other rooms or restoring access.
+  async flushStops(): Promise<void> {
+    await this.runtimeBatch(this.rows(`SELECT s.*,r.game_id,r.match_id FROM room_stops s
+      JOIN rooms r USING(room_id) WHERE s.retry_at<=? ORDER BY s.retry_at LIMIT 32`, this.now()), async row => {
+      const roomId = String(row.room_id);
+      const game = this.games.get(String(row.game_id));
+      this.run('UPDATE room_stops SET retry_at=? WHERE room_id=?', this.now()+5000, roomId);
+      if (!game?.runtime) return;
+      try {
+        if (game.runtime.stopRoom)
+          await this.runtimeCall(game.runtime.stopRoom(roomId, String(row.start_id), row.match_id ? String(row.match_id) : null));
+        this.run('DELETE FROM room_stops WHERE room_id=? AND start_id=? AND retry_at>0', roomId, String(row.start_id));
+      } catch (error) { this.reportRuntimeFailure('RUNTIME_STOP_FAILED', error, row); }
+    });
+  }
+
   async reconcile(): Promise<void> {
     if (this.ticking || this.reconciliationStopping || !this.db.open) return;
     this.ticking = true;
     let complete!: () => void;
     this.reconciliationFinished = new Promise<void>(resolve => { complete = resolve; });
     try {
-      this.db.transaction(() => this.expire()).immediate();
+      this.expireRooms();
+      this.db.transaction(() => {
+        this.expire();
+        this.run('DELETE FROM room_connections WHERE seen_at<=?', this.now() - 600_000);
+      }).immediate();
+      await this.flushStops();
       await this.runtimeBatch(this.rows("SELECT s.*,r.game_id,r.host_player_id FROM start_commands s JOIN rooms r ON r.room_id=s.room_id WHERE completed_at IS NULL AND next_attempt_at<=? AND r.state='starting' ORDER BY s.rowid LIMIT 20", this.now()), async row => {
         const runtime = this.games.get(String(row.game_id))?.runtime;
         if (!runtime) return;
+        if (this.roomRow(String(row.room_id)).state !== 'starting') return;
         // Record the attempt before invoking the runtime. A process failure or
         // timeout must leave durable evidence of a possibly accepted command.
         this.run("UPDATE start_commands SET attempts=attempts+1,last_error='runtime_unconfirmed' WHERE start_command_id=? AND completed_at IS NULL", String(row.start_command_id));
         try {
-          const result = await this.runtimeCall(runtime.createMatch(JSON.parse(String(row.payload_json)) as StartMatchCommand, { hostPlayerId: String(row.host_player_id) }));
+          const creation = runtime.createMatch(JSON.parse(String(row.payload_json)) as StartMatchCommand, { hostPlayerId: String(row.host_player_id) });
+          // Also observe late success after the caller times out.
+          void creation.then(({ matchId }) => {
+            if (!this.db.open || this.roomRow(String(row.room_id)).state !== 'cancelled') return;
+            this.run("UPDATE rooms SET match_id=? WHERE room_id=? AND match_id IS NULL", matchId, String(row.room_id));
+            this.run('INSERT OR REPLACE INTO room_stops VALUES (?,?,0)', String(row.room_id), String(row.start_command_id));
+          }).catch(() => {});
+          const result = await this.runtimeCall(creation);
           if (!result.matchId) throw new Error('Missing match identity');
           this.db.transaction(() => {
             this.run('UPDATE start_commands SET completed_at=?,last_error=NULL WHERE start_command_id=? AND completed_at IS NULL', this.now(), String(row.start_command_id));
@@ -1028,7 +1145,12 @@ export class PlatformService {
         if (!runtime?.status) return;
         try {
           const status = await this.runtimeCall(runtime.status(String(row.match_id)));
+          const id = String(row.room_id);
+          const current = this.roomRow(id);
+          if (current.state !== 'playing' || current.match_id !== row.match_id) return;
+          if (status.humanConnected && !status.finished) this.renew(id);
           if (status.finished) this.db.transaction(() => {
+            // A result does not restart the absence clock or release the roster.
             const outcomeJson = JSON.stringify(status.outcome ?? null);
             if (runtime.acknowledgeResult) {
               const resultId = status.outcome && typeof status.outcome === 'object' && 'resultId' in status.outcome ? status.outcome.resultId : null;
@@ -1064,26 +1186,33 @@ export class PlatformService {
   }
   private matchRuntime(actor: string, roomId: string): { runtime: NonNullable<GameRegistration['runtime']>; matchId: string } {
     this.member(actor, roomId); const room = this.roomRow(roomId);
-    if (!['playing', 'finished'].includes(String(room.state)) || !room.match_id) fail('MATCH_NOT_STARTED', 'Партия ещё не началась', 409);
+    if (room.archived || !['playing', 'finished'].includes(String(room.state)) || !room.match_id) fail('MATCH_NOT_STARTED', 'Партия ещё не началась', 409);
     const runtime = this.games.get(String(room.game_id))?.runtime;
     if (!runtime) fail('GAME_UNAVAILABLE', 'Игра временно недоступна. Попробуйте позже', 503);
     return { runtime, matchId: String(room.match_id) };
   }
+  private checkMatch(actor: string, roomId: string, matchId: string): void {
+    if (this.matchRuntime(actor, roomId).matchId !== matchId) fail('LIVE_SCOPE_MISMATCH', 'Матч изменился', 409);
+  }
   async matchView(actor: string, roomId: string): Promise<unknown> {
     const { runtime, matchId } = this.matchRuntime(actor, roomId);
-    return this.runtimeCall(runtime.viewForPlayer(matchId, actor));
+    const view = await this.runtimeCall(runtime.viewForPlayer(matchId, actor));
+    this.checkMatch(actor, roomId, matchId);
+    return view;
   }
   async realtimeTicket(actor: string, roomId: string, session: { sessionHash: string; expiresAt: number; origin?: string }): Promise<unknown> {
     const { runtime, matchId } = this.matchRuntime(actor, roomId);
     if (!runtime.issueRealtimeTicket) fail('GAME_UNAVAILABLE', 'Подключение недоступно', 409);
-    return this.runtimeCall(runtime.issueRealtimeTicket(matchId, actor, session));
+    const ticket = await this.runtimeCall(runtime.issueRealtimeTicket(matchId, actor, session));
+    this.checkMatch(actor, roomId, matchId);
+    return ticket;
   }
   /** One ballot per occupied human seat. Never accept a stale vote for a later match. */
   voteRematch(actor: string, roomId: string, matchId: unknown): Room {
     return this.db.transaction(() => {
       this.member(actor, roomId);
       const room = this.roomView(roomId);
-      if (room.state !== 'finished' || !room.matchId || room.matchId !== matchId)
+      if (room.archived || room.state !== 'finished' || !room.matchId || room.matchId !== matchId)
         fail('MATCH_NOT_FINISHED', 'Матч изменился. Обновите комнату', 409);
       if (!room.rematchSeats) fail('ACTION_UNAVAILABLE', 'Создайте новую комнату', 409);
       const humans = room.members.filter(m => m.controller.kind === 'human');
@@ -1107,7 +1236,9 @@ export class PlatformService {
   private reopen(actor: string, roomId: string, revision: unknown, unanimous: boolean): Room {
     const row = this.host(actor, roomId);
     this.revision(row, revision);
+    if (row.archived) fail('ROOM_CLOSED', 'Комната закрыта', 409);
     if (row.state !== 'finished') fail('MATCH_NOT_FINISHED', 'Дождитесь завершения матча', 409);
+    this.checkRoomLimit(actor);
     const game = this.games.get(String(row.game_id));
     if (!game?.runtime || !(game.supportsRoomRematch || (unanimous && game.separateRoundStorage))) fail('ACTION_UNAVAILABLE', 'Создайте новую комнату', 409);
     this.roomGameVersion(game, row);
@@ -1123,6 +1254,7 @@ export class PlatformService {
     // A new match in the same room must not inherit the previous result's hidden-list marker.
     this.run('DELETE FROM room_list_hidden WHERE room_id=?', roomId);
     this.run('DELETE FROM start_commands WHERE room_id=? AND completed_at IS NOT NULL', roomId);
+    this.renew(roomId);
     this.run("UPDATE rooms SET state='lobby',match_id=NULL,outcome_json=NULL,revision=revision+1 WHERE room_id=?", roomId);
     this.run('UPDATE room_members SET ready=CASE WHEN player_id IS NULL THEN 1 ELSE 0 END WHERE room_id=?', roomId);
     return this.roomView(roomId);
@@ -1134,13 +1266,16 @@ export class PlatformService {
     gameId: string; rulesVersion: string; contentVersion: string;
   } {
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) fail('UNAUTHENTICATED', 'Войдите в аккаунт', 401);
+    if (touch) this.expireRooms();
     const sessionHash = digest(token), now = this.now();
     const row = this.row(`
       SELECT s.player_id,s.expires_at,s.last_seen_at,m.participant_id,
-        r.room_id,r.state,r.match_id,r.game_id,r.rules_version,r.content_version
+        r.room_id,r.state,r.match_id,r.game_id,r.rules_version,r.content_version,a.closed_at,d.expires_at AS room_expiry
       FROM web_sessions s
       LEFT JOIN room_members m ON m.room_id=? AND m.player_id=s.player_id
       LEFT JOIN rooms r ON r.room_id=m.room_id
+      LEFT JOIN room_archives a ON a.room_id=m.room_id
+      LEFT JOIN room_deadlines d ON d.room_id=m.room_id
       WHERE s.session_hash=?
     `, roomId, sessionHash);
     if (!row?.player_id || Number(row.expires_at) <= now || Number(row.last_seen_at) + 7 * DAY <= now) fail('UNAUTHENTICATED', 'Войдите в аккаунт', 401);
@@ -1148,9 +1283,10 @@ export class PlatformService {
     if (!row.participant_id) fail('FORBIDDEN', 'Нет доступа к комнате', 403);
     if (!row.room_id) fail('NOT_FOUND', 'Комната не найдена', 404);
     // Rematch ends the previous live scope even though its roster is retained.
-    if (!['playing', 'finished'].includes(String(row.state)) || !row.match_id) fail('LIVE_SCOPE_MISMATCH', 'Откройте текущую партию', 409);
+    if (row.closed_at !== null || (row.room_expiry !== null && Number(row.room_expiry)<=now) || !['playing', 'finished'].includes(String(row.state)) || !row.match_id) fail('LIVE_SCOPE_MISMATCH', 'Откройте текущую партию', 409);
     const runtime = this.games.get(String(row.game_id))?.runtime;
     if (!runtime) fail('GAME_UNAVAILABLE', 'Игра временно недоступна. Попробуйте позже', 503);
+    if (touch) this.renew(roomId);
     if (!isRealtimeRuntime(runtime)) fail('LIVE_UNAVAILABLE', 'Соединение игры пока недоступно', 409);
     return { runtime, playerId: String(row.player_id), matchId: String(row.match_id), gameId: String(row.game_id),
       rulesVersion: String(row.rules_version), contentVersion: String(row.content_version) };
@@ -1160,6 +1296,8 @@ export class PlatformService {
     const actionId = textField(input.actionId, 'actionId', 8, 100);
     const expectedRevision = intField(input.expectedRevision, 'expectedRevision', 0, Number.MAX_SAFE_INTEGER);
     const result = await this.runtimeCall(runtime.applyAction(matchId, actor, { actionId, expectedRevision, payload: input.payload }));
-    await this.reconcile(); return result;
+    await this.reconcile();
+    this.checkMatch(actor, roomId, matchId);
+    return result;
   }
 }

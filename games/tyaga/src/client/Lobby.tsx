@@ -8,10 +8,10 @@ import { Icon, MapSketch, Dialog } from './ui';
 import { defaultAppearance, pendingAppearance, rememberAppearance } from './appearance';
 import type { AppearanceChoice } from './appearance';
 
-export function Lobby({ room, user, lang, onUpdate, onExit }: { room: Room; user: Player; lang: Language; onUpdate: (room: Room) => void; onExit: () => void }) {
+export function Lobby({ firstLink, room, user, lang, onUpdate, onExit }: { firstLink?:string; room: Room; user: Player; lang: Language; onUpdate: (room: Room) => void; onExit: () => void }) {
   const t = (ru: string, en: string) => lang === 'ru' ? ru : en;
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [friendDialog, setFriendDialog] = useState(false);
-  const [guestLink, setGuestLink] = useState('');
+  const [guestLink, setGuestLink] = useState(firstLink??'');
   const [friends, setFriends] = useState<Player[]>([]), [inviteState, setInviteState] = useState('');
   const host = room.hostPlayerId === user.playerId, self = room.members.find(m => m.playerId === user.playerId);
   const map = (room.settings.mapId as MapId) ?? 'valley', info = MAP_COPY[map] ?? MAP_COPY.valley;

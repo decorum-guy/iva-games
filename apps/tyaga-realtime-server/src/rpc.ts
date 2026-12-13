@@ -1,7 +1,7 @@
 import { RealtimeError } from '@iva-games/tyaga-realtime-kit';
 import type { RealtimeEngine } from './engine.js';
 
-export type EngineMethod = 'health' | 'create' | 'status' | 'participant' | 'connect' | 'input' | 'heartbeat' | 'resync' | 'claim' | 'disconnect' | 'admissions' | 'action' | 'snapshot' | 'acknowledgeResult' | 'drain' | 'cancelDrain';
+export type EngineMethod = 'health' | 'stopRoom' | 'create' | 'status' | 'participant' | 'connect' | 'input' | 'heartbeat' | 'resync' | 'claim' | 'disconnect' | 'admissions' | 'action' | 'snapshot' | 'acknowledgeResult' | 'drain' | 'cancelDrain';
 export interface RuntimeClient {
   call<M extends EngineMethod>(method: M, ...args: Parameters<RealtimeEngine[M]>): Promise<Awaited<ReturnType<RealtimeEngine[M]>>>;
 }

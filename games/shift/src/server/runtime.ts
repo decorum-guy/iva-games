@@ -219,7 +219,7 @@ export class ShiftRuntime implements RealtimeGameRuntime {
     if (this.closed) fail('SERVER_RESTARTING', 'Игра обновляется', 503);
     const entry = this.matches.get(matchId);
     if (entry) { if (entry.failed) fail('LIVE_UNAVAILABLE', 'Переподключитесь к игре', 503); return entry; }
-    const row = this.db.prepare('SELECT * FROM shift_matches WHERE match_id=?').get(matchId) as MatchRow | undefined;
+    const row = this.db.prepare('SELECT * FROM shift_matches WHERE match_id=? AND (finished=0 OR json_extract(state,\'$.phase\')=\'finished\')').get(matchId) as MatchRow | undefined;
     if (!row) fail('MATCH_NOT_FOUND', 'Матч не найден', 404);
     return this.restore(row);
   }
@@ -279,6 +279,17 @@ export class ShiftRuntime implements RealtimeGameRuntime {
   async viewForPlayer(matchId: string, playerId: string): Promise<unknown> {
     const entry = this.resident(matchId); return viewForSeat(entry.state, this.human(entry, playerId));
   }
+  async stopRoom(_roomId: string, startId: string): Promise<void> {
+    const row = this.db.prepare('SELECT match_id FROM shift_matches WHERE start_command_id=?').get(startId) as {match_id:string} | undefined;
+    if (!row) return;
+    const id = row.match_id;
+    const entry = this.matches.get(id);
+    if (entry && !entry.failed) this.persist(id, entry);
+    for (const command of entry?.pending.values() ?? []) command.reject(new SessionError('ROOM_CLOSED', 'Комната закрыта', 409));
+    this.db.prepare('UPDATE shift_matches SET finished=1 WHERE match_id=?').run(id);
+    this.matches.delete(id);
+  }
+
   async status(matchId: string): Promise<{ finished: boolean; outcome?: unknown }> {
     const state = this.resident(matchId).state;
     return { finished: state.phase === 'finished', ...(state.phase === 'finished' ? { outcome: { winner: state.winner, score: state.score, rounds: state.rounds } } : {}) };

@@ -661,6 +661,23 @@ try {
 
   entry = await open('patrol');
   cardPage = pages[entry.hostIndex];
+  // The old fixed room button covered Location on the compact trade board.
+  for (const [index, player] of pages.entries()) {
+    const roomMenu = player.locator('.district-rail-heading').getByRole('button', { name: 'Room', exact: true });
+    await expect(roomMenu).toBeInViewport({ratio: 1});
+    if (index) await roomMenu.tap();
+    else await roomMenu.click();
+    const chooser = player.getByRole('dialog', { name: 'My rooms' });
+    await chooser.getByRole('button', {name:'Continue', exact:true}).click();
+    await expect(chooser).toBeHidden();
+  }
+  passed('room controls stay in the table header and return both players to the game');
+  const landscape = pages[1];
+  await landscape.setViewportSize({width:844, height:390});
+  await landscape.getByRole('button', {name:'Location', exact:true}).tap();
+  await landscape.getByRole('button', {name:'Collapse panel', exact:true}).tap();
+  await landscape.setViewportSize({width:390, height:844});
+  passed('short landscape hand and dice leave the Location tab and its drawer accessible');
   const buildTray = cardPage.getByRole('region', { name: 'Build and buy' });
   if (!await buildTray.isVisible()) await cardPage.getByRole('button',{name:'Location',exact:true}).click();
   await buildTray.getByRole('button', { name: 'Dev card', exact: true }).click();

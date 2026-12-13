@@ -9,7 +9,7 @@ if(!parentPort)throw new Error('Test Bench simulation worker requires a parent p
 const diagnostics=createServerDiagnostics('test-bench',{write:line=>parentPort!.postMessage({diagnostic:line})});
 const failures=createWorkerFailureReporter(diagnostics);
 const runtime=new TestBenchRuntime({...workerData as {databasePath:string;shard:{index:number;count:number}},diagnostics});
-const methods=['createMatch','viewForPlayer','applyAction','status','liveConnect','liveInput','liveSnapshot','liveDisconnect','ownerMetrics','close'] as const;
+const methods=['createMatch','viewForPlayer','applyAction','status','stopRoom','liveConnect','liveInput','liveSnapshot','liveDisconnect','ownerMetrics','close'] as const;
 type Method=typeof methods[number];
 parentPort.on('message',async(message:{id:number;method:Method;args:unknown[]})=>{
   if(!Number.isSafeInteger(message.id)||!methods.includes(message.method)||!Array.isArray(message.args))return;

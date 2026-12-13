@@ -1,0 +1,35 @@
+*{box-sizing:border-box}.surface{margin:0;color:#fff4d8;background:#143d3b;min-height:100dvh;font:500 clamp(15px,1.3vw,19px)/1.44 'Trebuchet MS',Arial,sans-serif;display:grid;place-items:center;overflow-x:hidden;background-image:radial-gradient(ellipse at 50% 35%,#28756560,transparent 58%),repeating-linear-gradient(45deg,transparent 0 30px,#ffc99904 31px 33px),repeating-linear-gradient(-45deg,transparent 0 30px,#fddf9d04 31px 33px),radial-gradient(ellipse at 50% 60%,#195a51,#0b282c 98%)}
+.surface:before{content:'';position:fixed;inset:10px;border:1px solid #eabb6c61;border-radius:26px;box-shadow:0 0 0 3px #00151233,inset 0 0 0 4px #0e343a88,inset 0 0 0 5px #ffe6a228;pointer-events:none}
+main{width:min(95vw,1480px);display:grid;grid-template-columns:1fr min(52vw,90dvh,820px) 1fr;gap:0;align-items:center;margin:auto}
+header{margin-right:-.8vw}aside{margin-left:-.8vw;position:relative}
+h1,h2,p{margin:0}h1{font:bold italic clamp(42px,5.25vw,90px)/.91 Georgia,serif;letter-spacing:-.05em;text-shadow:0 4px #a4323e,0 6px #541f2e,0 8px 18px #041e2a99;transform:rotate(-5deg);margin: .2em 0 .58em}
+h2{font:bold italic clamp(24px,2.1vw,42px)/1.05 Georgia,serif;margin:0 0 12px;color:#693232}
+.kicker{color:#f3cd81;text-transform:uppercase;font-size:.63em;font-weight:800;letter-spacing:.23em}
+.description{font-family:Georgia,serif;font-size:1.04em;text-wrap:pretty;max-width:18em}header b{color:#ffd886}
+.card{background:linear-gradient(112deg,#fff3cb,#fff8e6 55%,#f3d9aa);color:#4d2a27;padding:clamp(14px,1.6vw,31px);border:4px solid #fff5d5;border-radius:23px;box-shadow:inset 0 0 0 2px #ca9358,0 4px #ba824b,0 10px 24px #04242666}
+button{color:inherit;border:0;cursor:pointer;font:inherit;font-weight:700;touch-action:manipulation;border-radius:13px;transition:filter .15s,translate .15s}
+button:hover{filter:brightness(1.09);translate:0 -1px}button:active{translate:0 2px}button:focus-visible{outline:3px solid #ed974e;outline-offset:3px}
+.card button{display:block;width:100%;margin-top:.75em;padding:.6em .4em;border:1px solid #ad794c94;background:#fff2cf;box-shadow:0 2px #e0b683;font-size:.93em}
+.card button.primary{background:linear-gradient(#e95749,#c82836);box-shadow:0 3px #861831;color:#fff8df;border-color:#911f30}
+.card p,.small{font-size:.865em}kbd{display:inline-block;font:700 .88em/1.28 'Trebuchet MS',sans-serif;border:1px solid #ac784b87;padding:0 4px;border-radius:4px;background:#fff4df;color:#622f1e;box-shadow:0 1px #976643}
+.foot{display:flex;gap:8px;margin:18px 2px 0;align-items:center}.foot button{background:#042c3199;border:1px solid #e8c38854;font-size:.77em;padding:8px 11px}
+.score{display:grid;grid-template-columns:auto 1fr;gap:10px 9px;margin:1.4em 0 .8em;align-items:center;text-shadow:0 2px 4px #132931;font-size:.88em;font-weight:bold}
+.score>span:nth-child(odd):before{content:'';display:inline-block;width:.8em;height:.8em;box-shadow:0 2px #522a32,inset 0 1px 3px #fff;border-radius:50%;margin-right:.5em;background:#fa5970}.score>span:nth-child(3):before{background:#40e0ca}
+.dot{display:inline-block;width:16px;height:16px;border:1px solid #e0af66;border-radius:50%;background:#102e2f;box-shadow:inset 0 1px 6px #0005;margin-right:4px;vertical-align:middle}.dot.on{background:radial-gradient(circle at 30% 30%,white,#ffda62 30%,#bb7323);box-shadow:0 0 7px #edba4755}
+.stage{position:relative;touch-action:none;aspect-ratio:1;width:100%;user-select:none;isolation:isolate}canvas{display:block;width:100%;height:100%;touch-action:none}
+#timer{position:absolute;inset:0 auto auto 50%;transform:translate(-50%,5%);background:linear-gradient(#57372b,#302022);box-shadow:0 3px 4px #46131088,inset 0 0 0 2px #7f4e3b;border:2px solid #edc67d;border-radius:40px;padding:.18em 1em;color:#ffe5ac;display:flex;align-items:center;gap:.45em;font:700 clamp(16px,1.7vw,32px) Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#timer svg{width:1.15em;height:1.15em}
+#cue{position:absolute;bottom:1.2%;left:50%;transform:translateX(-50%);border-radius:8px;background:#682032;box-shadow:0 3px #391c24;border:1px solid #fcbe78;font:bold .94em Georgia,serif;padding:7px 16px;color:#fff2cd;white-space:nowrap;pointer-events:none}
+.keys{display:flex;flex-direction:column;gap:10px;margin-top:1em;font-size:.82em;border-top:1px dashed #ba8f69;padding-top:1em}.keys div{line-height:1.55}.keys b{display:block;margin-bottom:3px}.keys div+div{padding-top:8px;border-top:1px dashed #c99972}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff6e3;opacity:0}
+[hidden]{display:none!important}.play canvas{cursor:none}
+@media(min-aspect-ratio:2/1){main{grid-template-columns:minmax(0,1fr) min(47vw,94dvh) minmax(0,1fr);max-width:1200px;font-size:clamp(14px,2.45vh,18px)}h1{font-size:10vh}.card{padding:14px}}
+@media(max-aspect-ratio:6/5),(max-width:845px) and (orientation:portrait){
+main{display:flex;flex-direction:column;width:min(94vw,640px);padding:24px 12px;gap:5px;font-size:15px}header{width:100%;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px}h1{font-size:clamp(31px,6.6vw,56px);grid-column:1;grid-row:1;margin:0;line-height:1}h1 br{display:none}.kicker,.description{display:none}.score{margin:0;font-size:13px;gap:5px}.dot{width:12px;height:12px}.stage{width:min(94vw,55dvh,555px);align-self:center}aside{width:100%;margin:0}.card{padding:12px 14px;border-radius:18px}h2{font-size:21px;margin-bottom:5px}.card button{display:inline-block;width:auto;margin:.5em .35em 0 0;padding:7px 10px}.keys{gap:4px;margin-top:6px;padding-top:5px}.foot{margin-top:10px;justify-content:center}#cue{font-size:12px}#timer{font-size:15px}
+}
+@media(max-height:500px) and (orientation:landscape){main{font-size:12px;grid-template-columns:1fr min(46vw,93dvh) 1fr}h1{font-size:34px}.card{padding:9px}.card h2{font-size:19px}.foot{margin-top:8px}.kicker{display:none}.dot{height:10px;width:10px}.keys{margin-top:6px;padding-top:4px}.foot button{padding:6px}.score{font-size:11px;gap:4px}.card button{margin-top:6px}}
+
+#album{display:flex;padding-left:4px}#album canvas{width:26%;height:auto;max-width:85px;margin:17px -2% 0 0;border:4px solid #fff3d2;border-bottom-width:13px;transform:rotate(-8deg);box-shadow:0 3px 6px #0516156f;background:#ffeace}
+#album canvas:nth-child(2){transform:rotate(7deg)}#album canvas:nth-child(3){transform:rotate(-4deg)}
+@media(max-aspect-ratio:6/5),(max-height:580px){#album{display:none}}
+@media(max-aspect-ratio:6/5){main{padding:18px 12px}.stage{width:min(92vw,51dvh,555px)}.card{padding:10px 12px}.foot{margin-top:7px}.foot button{padding:6px 10px}}

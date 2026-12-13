@@ -76,6 +76,7 @@ export function createRealtimeRegistration(options: RealtimeRegistrationOptions)
       return { realtime: true, launchUrl: `${info.status.manifest.clientRoute ?? options.route}?room=${encodeURIComponent(info.status.roomId)}`, ...info.status };
     },
     async applyAction() { throw new RealtimeError('REALTIME_REQUIRED', 409); },
+    async stopRoom(roomId, startId) { await bridge.request('POST','/internal/realtime/v1/stop',{ roomId,startId }); },
     status: matchId => bridge.request('GET', `/internal/realtime/v1/matches/${encodeURIComponent(matchId)}/status`, {}),
     issueRealtimeTicket: (matchId, playerId, session) => bridge.ticket(matchId, playerId, session.sessionHash, session.origin ?? options.allowedOrigins[0]),
     syncAdmissions: sessionIds => bridge.request('POST', '/internal/realtime/v1/admissions', { sessionIds }),
