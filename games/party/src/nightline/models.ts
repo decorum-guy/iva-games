@@ -3,9 +3,15 @@ import { T, group, put, canvas } from '../atelier'
 import { lines } from './data'
 
 export const landmarks = new Map([
+  [2, 'Gramophone'],
   [8, 'Porcelain'],
   [9, 'Midnight'],
+  [11, 'Compass'],
+  [12, 'GrandHotel'],
   [14, 'Mirage'],
+  [15, 'Geode'],
+  [16, 'HarbourLight'],
+  [17, 'Planetarium'],
   [18, 'Frost'],
 ])
 const url = new URL('./models/nightline.glb', import.meta.url).href
@@ -15,10 +21,18 @@ const url = new URL('./models/nightline.glb', import.meta.url).href
 export async function rollingStock() {
   const { scene } = await new GLTFLoader().loadAsync(url)
   const masters = new Map<string, T.BufferGeometry>()
-  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.12 })
+  const material = new T.MeshStandardMaterial({
+    vertexColors: true,
+    flatShading: true,
+    roughness: 0.5,
+    metalness: 0.12,
+  })
   for (const name of ['Swift', 'Rod', 'Axle', 'Platform', 'Viaduct', ...landmarks.values()]) {
     const o = scene.getObjectByName(name)
     if (!(o instanceof T.Mesh) || !o.geometry.getAttribute('color')) throw Error('Missing model: ' + name)
+    // Keep an inexpensive shared normal for vertex operations (shadow bias).
+    // Lighting on the enamel uses the triangle normal, as in the Blender source.
+    if (!o.geometry.getAttribute('normal')) o.geometry.computeVertexNormals()
     masters.set(name, o.geometry)
   }
   return (parent: T.Object3D, name: string, owner = -1) => {

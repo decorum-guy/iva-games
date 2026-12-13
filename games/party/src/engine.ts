@@ -118,6 +118,12 @@ export function passMissing(s: Table, i: number, step: number, now: number) {
   if (s.end || step !== s.step || s.votes[i] === -1 || now - s.opened < GRACE || !s.votes.includes(-1))
     return false
   const before = s.votes
+  if (s.id === 'nightline')
+    s.railCover = {
+      step: s.step + 1,
+      night: s.round,
+      seats: before.flatMap((vote, j) => (vote === -1 ? [j] : [])),
+    }
   s.votes = before.map((v, j) =>
     v !== -1 ? v : s.recap ? bet(s) : planBot({ ...s, votes: s.votes.map(() => -1) }, j, 'normal'),
   )

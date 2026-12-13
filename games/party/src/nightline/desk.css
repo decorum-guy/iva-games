@@ -1,0 +1,992 @@
+.pf-nightline .pf-hero .pf-link {
+  border-radius: 20px;
+  padding-inline: 14px;
+  border: 1px solid #67949794;
+  background: #112e3ec9;
+  opacity: 1;
+}
+.pf-nightline .pf-hero .pf-link:hover {
+  border-color: var(--gold);
+}
+.pf-nightline .pf-hero .pf-link b,
+.nl-cycle {
+  color: var(--gold);
+}
+.pf-nightline .pf-hero .pf-link kbd {
+  font: inherit;
+  font-size: 0.82em;
+  border: 1px solid #98b3ba99;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.nl-cycle {
+  font-size: 0.94em;
+  line-height: 1;
+}
+.nl-skip {
+  font-size: 0.9em;
+  color: #b5cfd7;
+}
+.nl-cargo-name {
+  display: none;
+}
+@media (min-width: 1000px) and (min-height: 520px) and (min-aspect-ratio: 6/5) {
+  .nl-next .nl-load .nl-cargo-name {
+    display: inline;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 500px) {
+  .pf-nightline .pf-hero .pf-link kbd,
+  .nl-skip,
+  .nl-cycle {
+    display: none;
+  }
+  .pf-nightline .pf-hero .pf-link {
+    padding: 3px 11px;
+    font-size: 13px;
+    min-height: 28px;
+  }
+  .pf .nl-race abbr {
+    top: -6px;
+    left: -2px;
+    z-index: 1;
+    font-size: 11px;
+    line-height: 1;
+    background: #0b2232;
+    border-radius: 4px;
+  }
+  .pf .nl-shell .nl-top {
+    padding-bottom: 4px;
+  }
+  .pf .nl-shell .nl-ticket .nl-again button:first-child {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    flex-shrink: 0;
+  }
+}
+.nl-ready {
+  font-style: normal;
+}
+@media (max-width: 355px) {
+  .pf .nl-shell .nl-race div {
+    gap: 1px;
+    padding-inline: 2px;
+  }
+  .pf .nl-race .nl-ready {
+    font-size: 0.83em;
+  }
+  .pf .nl-shell .nl-top .nl-tools {
+    gap: 4px;
+  }
+  .pf .nl-shell .nl-top .nl-tools button {
+    padding: 0 2px;
+  }
+}
+.pf .nl-ticket .nl-trade-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #b6dadd;
+  border-color: transparent;
+  font-weight: 550;
+}
+/* Switching from keeping crates to offering a swap must not move the
+   bank switch under a finger that is cycling through cargo. */
+.pf .nl-shell[data-stage='4'] .nl-picker {
+  min-height: 84px;
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 500px) {
+  .pf .nl-shell[data-stage='4'] .nl-picker {
+    min-height: 60px;
+  }
+  .pf .nl-shell[data-stage='4'] .nl-signal {
+    min-height: 42px;
+  }
+}
+@media (max-height: 720px), (max-width: 980px) {
+  .nl-wide,
+  .nl-bottom .nl-gap {
+    display: none;
+  }
+}
+@media (max-height: 385px) and (orientation: landscape) {
+  /* Make room for license, tolls and a long exchange offer. */
+  .pf .nl-shell .nl-ticket:has(.nl-post) .nl-signal h2 {
+    display: none;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-post),
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) {
+    gap: 2px;
+    padding-block: 4px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-past {
+    padding-block: 2px;
+    margin-bottom: 0;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-post) .nl-signal p {
+    max-width: 100%;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-royalty) .nl-picker p {
+    line-height: 1.16;
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .pf-nightline[data-mode='home'] .pf-hero p {
+    display: none;
+  }
+  .pf .nl-wallet .nl-cargo {
+    width: 1.55em;
+    height: 1.55em;
+  }
+  .pf .nl-wallet span {
+    font-size: 11px;
+  }
+  .pf .nl-ticket:has(.nl-acts) {
+    gap: 2px;
+  }
+  .pf .nl-ticket:has(.nl-post):has(.nl-hint) .nl-wallet {
+    display: none;
+  }
+  .pf .nl-ticket:has(.nl-acts) .nl-receipt {
+    padding: 1px 0;
+  }
+}
+@media (max-width: 760px) and (max-height: 680px), (max-height: 500px) {
+  .pf[data-training-round='3'] .nl-shell:not([data-focus]) .nl-ticket:has(nav) .nl-signal {
+    min-height: 0;
+    justify-content: center;
+  }
+  .pf[data-training-round='3'] .nl-shell .nl-ticket:has(nav) .nl-signal h2 {
+    display: none;
+  }
+  .pf[data-training-round='3'] .nl-shell .nl-ticket:has(nav) .nl-signal p {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.13;
+  }
+  .pf[data-training-round='3'] .nl-shell .nl-ticket:has(nav):has(.nl-quote) .nl-signal:not(:has(.nl-hint)) {
+    display: none;
+  }
+  .pf[data-training-round='3'] .nl-shell .nl-ticket:has(nav):has(.nl-hint) .nl-other {
+    display: none;
+  }
+  .pf[data-training-round='3'] .nl-shell .nl-ticket:has(.nl-quote) .nl-quote {
+    gap: 0 6px;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-post) .nl-signal:has(.nl-hint) h2 {
+    display: none;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-post) .nl-signal .nl-hint {
+    max-width: 100%;
+    text-align: center;
+  }
+}
+@media (max-width: 355px) and (max-height: 610px) {
+  .pf .nl-shell .nl-ticket:has(.nl-standing) {
+    padding-block: 4px;
+    gap: 2px;
+  }
+  .pf .nl-shell .nl-receipt:has(.nl-standing) {
+    padding-block: 1px;
+    gap: 1px;
+  }
+  .pf .nl-shell .nl-receipt:has(.nl-standing) strong {
+    font-size: 12px;
+    line-height: 1.13;
+  }
+  .pf-nightline[data-practice] .nl-shell.pf-play {
+    grid-template-rows: minmax(198px, 1fr) max-content;
+    margin-top: 3px;
+  }
+  .pf .nl-ticket:has(.nl-post) .nl-signal {
+    margin: 0;
+  }
+  .pf .nl-ticket:has(.nl-post) .nl-signal p {
+    max-width: 100%;
+    text-align: center;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-post) {
+    padding-block: 5px;
+  }
+  .pf .nl-ticket:has(.nl-post) .nl-signal h2,
+  .pf .nl-ticket:has(.nl-post):has(.nl-hint) .nl-wallet {
+    display: none;
+  }
+}
+@media (max-width: 520px) and (min-height: 491px) {
+  .pf-nightline .pf-hero .pf-kicker {
+    background: #061a2acc;
+    border-radius: 4px;
+    padding: 0.2em 0.5em;
+  }
+}
+.nl-premise {
+  color: #ffdd9c;
+  text-wrap: balance;
+  font-size: clamp(14px, 1.3vw, 19px);
+  line-height: 1.28;
+  margin-top: 0.4em;
+  font-weight: 650;
+  text-shadow: 0 2px 6px #000;
+}
+@media (max-height: 500px) {
+  .nl-premise {
+    font-size: 12px;
+    margin-top: 0.18em;
+  }
+}
+.nl-shell[data-focus] .nl-city:disabled:not(.chosen, .prize) span {
+  opacity: 0.68;
+}
+.nl-shell[data-focus] .nl-map[data-arrivals] .nl-city[data-stop] span {
+  opacity: 1;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  /* Keep the same fingers over the four tabs as the player changes categories. */
+  .pf .nl-shell:not([data-focus]) .nl-ticket:has(nav) {
+    min-height: clamp(282px, 45dvh, 316px);
+    justify-content: flex-start;
+  }
+  .pf .nl-shell:not([data-focus]) .nl-ticket:has(nav) .nl-signal {
+    margin: 0;
+    min-height: 41px;
+  }
+  .pf .nl-shell:not([data-focus]) .nl-ticket:has(nav) .nl-go {
+    margin-top: auto;
+  }
+  .pf .nl-shell .nl-ticket:has(nav) .nl-signal p {
+    max-width: 60%;
+    text-wrap: pretty;
+  }
+  .pf .nl-shell .nl-ticket:has(nav) .nl-signal h2 {
+    max-width: 38%;
+  }
+  .pf .nl-shell .nl-ticket:has(nav) .nl-past {
+    margin-bottom: 0;
+  }
+}
+@media (max-height: 680px) and (max-width: 760px), (max-height: 500px) {
+  .pf .nl-ticket:has(.nl-receipt):not(:has(.nl-post)) .nl-wallet {
+    display: none;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt > button {
+    grid-column: 1;
+    align-self: stretch;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-again {
+    grid-column: 2;
+    justify-content: space-around;
+    gap: 0;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt button {
+    font-size: 11.5px;
+    line-height: 1.15;
+    padding-inline: 3px;
+  }
+  .pf .nl-ticket .nl-license-result {
+    padding: 3px 4px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pf .nl-ticket:has(.nl-again) .nl-again {
+    flex-wrap: nowrap;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt > button {
+    max-width: 80px;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt button {
+    white-space: normal;
+  }
+  .pf .nl-shell:not([data-focus]) .nl-ticket .nl-quote span:last-child {
+    flex-basis: auto;
+  }
+  .pf .nl-ticket .nl-signal p {
+    line-height: 1.15;
+  }
+  .pf .nl-ticket .nl-quote {
+    line-height: 1.15;
+    justify-content: center;
+    gap: 3px 6px;
+  }
+  .pf .nl-ticket .nl-picker,
+  .pf .nl-ticket .nl-blank {
+    min-height: 48px;
+  }
+  .pf .nl-ticket:has(nav) {
+    justify-content: flex-start;
+  }
+  .pf .nl-ticket:has(nav) .nl-go {
+    margin-top: auto;
+  }
+  .pf .nl-ticket:has(nav) .nl-signal {
+    margin: 0;
+    min-height: 28px;
+  }
+}
+@media (max-height: 610px) and (max-width: 355px) {
+  .pf .nl-shell:not([data-focus]) .nl-ticket:has(nav) {
+    min-height: 248px;
+  }
+  .pf .nl-shell:not([data-focus]) .nl-ticket:has(nav) .nl-signal {
+    min-height: 38px;
+  }
+  .pf .nl-ticket:has(.nl-again) .nl-receipt button {
+    min-height: 24px;
+  }
+}
+.nl-change {
+  display: flex;
+  grid-column: 1/-1;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: #c7e9f2;
+  font-variant-numeric: tabular-nums;
+}
+.nl-change b {
+  color: #ffdf97;
+}
+.pf .nl-ticket .nl-receipt:has(.nl-change) > strong {
+  grid-row: auto;
+  grid-column: 1/-1;
+}
+.nl-course-actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+.pf .nl-ticket .nl-course-actions .nl-start {
+  flex: 1 1 auto;
+  justify-content: center;
+  margin: 0;
+}
+.pf .nl-ticket .nl-course-actions .nl-to-menu {
+  border: 1px solid #a9cdde6e;
+  background: #0b3145;
+  color: #f9e3b1;
+  border-radius: 5px;
+  padding: 5px 10px;
+  min-width: 25%;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pf .nl-ticket .nl-course-actions .nl-to-menu kbd {
+  white-space: nowrap;
+}
+@media (max-width: 760px), (max-height: 620px) {
+  .pf .nl-ticket .nl-course-actions .nl-to-menu {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+}
+.nl-license-result {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  background: #082034;
+  color: #c0dce5;
+  font-size: clamp(12px, 1vw, 15px);
+}
+.nl-license-result b {
+  font-variant-numeric: tabular-nums;
+  color: #ffdd9e;
+}
+.nl-tools,
+.nl-again,
+.nl-other,
+.nl-arithmetic > span,
+.nl-quote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.nl-tools {
+  flex: none;
+}
+.pf .nl-tools button[aria-pressed='true'],
+.pf .nl-signal .nl-hint {
+  color: #ffe8b9;
+}
+.pf .nl-tools button[aria-pressed='true'] {
+  background: #ffbf5621;
+  border-radius: 4px;
+}
+.nl-shell[data-early] .nl-wallet span:first-of-type {
+  color: #e8e2c8;
+}
+.pf-nightline .pf-training kbd {
+  font-family: inherit;
+  font-size: 0.95em;
+  margin-left: 0.45em;
+}
+.nl-past {
+  font-size: clamp(13px, 1vw, 16px);
+  color: #b6edda;
+  line-height: 1.26;
+  text-align: center;
+  padding: 6px;
+  background: #25b79a13;
+  border-bottom: 1px solid #65d9c652;
+  overflow-wrap: anywhere;
+}
+.nl-past span {
+  color: #6af7cd;
+}
+.pf .nl-shell[data-choosing] .nl-go {
+  background: #0b2838;
+  color: #e7f2f4;
+  border-color: #5891a0;
+  box-shadow: 0 2px 0 #092133;
+}
+.pf .nl-shell[data-choosing] .nl-plans button {
+  background: linear-gradient(110deg, #215363, #0b3346);
+  border-color: #d6b77a;
+  box-shadow: 0 2px 0 #051c27;
+}
+.pf .nl-shell[data-choosing] .nl-plans button:hover,
+.pf .nl-shell[data-choosing] .nl-plans button:focus-visible {
+  border-color: #ffe386;
+  background: #275669;
+}
+@media (max-width: 760px) and (max-height: 680px), (max-height: 500px) {
+  .pf .nl-shell .nl-ticket:has(.nl-plans) .nl-signal {
+    margin: 0;
+    min-height: 0;
+    justify-content: center;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-plans) .nl-signal h2 {
+    display: none;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-plans) .nl-signal p {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.12;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-plans) .nl-past {
+    padding: 2px 0;
+  }
+  .pf .nl-shell .nl-ticket:has(.nl-plans):has(.nl-hint) .nl-past {
+    display: none;
+  }
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-hint) .nl-signal h2 {
+    display: none;
+  }
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-hint) .nl-signal p {
+    max-width: 100%;
+    text-align: center;
+  }
+}
+@media (max-width: 355px) and (max-height: 610px) {
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-plans) .nl-past {
+    display: none;
+  }
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-plans) {
+    min-height: 0;
+    padding-block: 7px;
+  }
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-hint) .nl-signal {
+    min-height: 0;
+  }
+  .pf[data-practice] .nl-shell .nl-ticket:has(.nl-hint) .nl-quote {
+    gap: 0 6px;
+  }
+}
+.nl-plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.pf .nl-plans button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) max-content;
+  gap: 9px;
+  align-items: center;
+  border: 1px solid #5699ac85;
+  background: linear-gradient(108deg, #16465a, #0c3040);
+  border-radius: 6px;
+  padding: 10px 11px 10px 9px;
+  min-height: 74px;
+  line-height: 1.24;
+  font-size: clamp(15px, 1.14vw, 19px);
+  color: #fff8e9;
+  text-align: left;
+}
+.pf .nl-plans button:hover,
+.pf .nl-ticket .nl-other:hover {
+  border-color: #e7c283;
+}
+.pf .nl-plans button[aria-pressed='true'] {
+  background: linear-gradient(108deg, #5b4b34, #283938);
+  border-color: #ffcf80;
+  box-shadow: inset 4px 0 #ffcd7b;
+}
+.nl-plans i {
+  font-style: normal;
+  color: var(--gold);
+  font-size: 21px;
+}
+.nl-plans strong {
+  font-size: 0.77em;
+  color: #b1d5df;
+  text-align: right;
+  font-weight: 600;
+}
+.nl-plans strong b {
+  display: block;
+  color: var(--gold);
+  font-size: 1.61em;
+}
+.nl-plans small {
+  display: block;
+  color: #bce3ec;
+  font-weight: 550;
+  margin-top: 0.18em;
+  font-size: 0.86em;
+}
+.nl-plans span b,
+.nl-plans strong b {
+  font-variant-numeric: tabular-nums;
+}
+.pf .nl-ticket .nl-other {
+  text-align: left;
+  min-height: 42px;
+  border: 1px solid #7194a28a;
+  border-radius: 5px;
+  padding: 6px 10px;
+  background: #071e2c94;
+  font-size: clamp(13px, 0.99vw, 15px);
+  color: #bfdae4;
+}
+.nl-other b {
+  white-space: nowrap;
+  color: #f6d69d;
+}
+.nl-quote {
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  font-size: clamp(13px, 1vw, 16px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.28;
+  background: #0419258f;
+  border-radius: 5px;
+  border-left: 3px solid #2fd1be;
+  color: #cfebee;
+}
+.nl-quote b {
+  color: #ffe4ae;
+}
+.nl-quote span:last-child {
+  flex-basis: 100%;
+}
+.nl-arithmetic {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.25em;
+  padding: 0.6em 0;
+  border-block: 1px dashed #91bec858;
+  font-size: clamp(14px, 1.05vw, 17px);
+  line-height: 1.24;
+  color: #bad5e3;
+  font-variant-numeric: tabular-nums;
+}
+.nl-arithmetic b {
+  color: #eaf8ff;
+  text-align: right;
+}
+.nl-arithmetic small {
+  font-size: 0.95em;
+  color: #b2f6d5;
+  text-align: center;
+  margin-bottom: 3px;
+}
+.nl-arithmetic span:last-child,
+.nl-arithmetic span:last-child b {
+  color: var(--gold);
+  font-weight: 750;
+}
+.nl-again {
+  grid-column: 1/-1;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.pf .nl-again button {
+  color: #e5f3f5;
+  font-size: 14px;
+}
+.pf .nl-bottom .nl-objective b {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.nl-bottom .nl-objective {
+  display: grid;
+  justify-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px;
+}
+.pf .nl-ticket:not(:has(.nl-standing)) .nl-bottom b {
+  max-width: 60%;
+  white-space: normal;
+}
+.pf .nl-ticket .nl-bottom .nl-objective b {
+  max-width: 100%;
+}
+.nl-ticket:has(.nl-standing) .nl-bottom {
+  display: none;
+}
+@media (min-width: 761px) and (max-height: 620px) {
+  .pf-nightline[data-mode='playing'] .pf-page {
+    padding-block: 3px;
+  }
+  .pf-nightline .pf-bar {
+    min-height: 36px;
+  }
+  .pf-nightline .pf-training {
+    padding-block: 3px;
+    margin: 2px auto;
+  }
+  .pf-nightline[data-practice] .pf-training button {
+    min-height: 27px;
+  }
+  .pf .pf-play.nl-shell {
+    min-height: 385px;
+    margin-top: 3px;
+  }
+  .pf .nl-ticket .nl-receipt button {
+    min-height: 29px;
+    font-size: 13px;
+  }
+  .nl-receipt {
+    gap: 4px;
+    padding-block: 4px;
+    font-size: 14px;
+  }
+  .nl-shell[data-early] .nl-bottom,
+  .nl-shell:has(.nl-pot) .nl-bottom .nl-cup-detail {
+    display: none;
+  }
+  .nl-shell[data-early] .nl-go {
+    margin-bottom: auto;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .pf .nl-ticket:has(.nl-again) .nl-receipt {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 3px;
+  }
+  .pf .nl-ticket .nl-receipt:has(.nl-again) > button {
+    grid-column: 1;
+    align-self: stretch;
+  }
+  .pf .nl-ticket .nl-receipt .nl-again {
+    grid-column: 2;
+    justify-content: space-around;
+    gap: 0;
+  }
+  .pf .nl-ticket .nl-receipt .nl-again button,
+  .pf .nl-ticket .nl-receipt:has(.nl-again) > button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .pf-nightline .pf-training {
+    font-size: 13px;
+  }
+  .nl-wire:not(:has(.nl-next)) > span:not(.nl-next) {
+    flex: 1;
+  }
+}
+.nl-ticket:has(.nl-standing) .nl-acts {
+  margin-bottom: auto;
+}
+@media (min-height: 501px) and (min-width: 761px) and (max-height: 690px),
+  (min-height: 501px) and (min-width: 761px) and (max-width: 980px) {
+  .nl-ticket {
+    gap: 5px;
+    padding: 11px;
+  }
+  .nl-wallet .nl-cargo {
+    width: 1.75em;
+    height: 1.75em;
+  }
+  .nl-ticket:has(.nl-post) .nl-signal:has(.nl-hint) h2 {
+    display: none;
+  }
+  .pf .nl-ticket .nl-go {
+    min-height: 45px;
+    padding-block: 6px;
+    font-size: 17px;
+  }
+  .pf .nl-signal h2 {
+    font-size: 25px;
+    margin: 4px 0;
+  }
+  .pf .nl-signal p {
+    font-size: 13px;
+    line-height: 1.26;
+  }
+  .nl-picker,
+  .nl-blank {
+    min-height: 58px;
+  }
+  .pf .nl-plans button {
+    min-height: 64px;
+    gap: 5px;
+    padding: 8px;
+  }
+  .nl-arithmetic {
+    font-size: 13px;
+    padding-block: 5px;
+  }
+  .nl-past,
+  .nl-quote {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+  .pf .nl-ticket .nl-other {
+    min-height: 34px;
+  }
+  .nl-bottom .nl-objective {
+    display: flex;
+    font-size: 12px;
+  }
+  .nl-shell[data-early] .nl-bottom .nl-objective b {
+    display: none;
+  }
+  .nl-ticket:has(.nl-again) .nl-bottom {
+    display: none;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 500px) {
+  .nl-tools {
+    gap: 2px;
+  }
+  .pf .nl-tools button {
+    padding-inline: 3px;
+  }
+  .nl-top {
+    gap: 3px;
+  }
+  .nl-top > span {
+    font-size: 11px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .pf-nightline .pf-training kbd {
+    display: none;
+  }
+  .nl-plans {
+    gap: 4px;
+  }
+  .pf .nl-plans button {
+    min-height: 46px;
+    font-size: 14px;
+    padding: 5px;
+    line-height: 1.13;
+    gap: 5px;
+    grid-template-columns: 18px minmax(0, 1fr) max-content;
+  }
+  .nl-plans strong b {
+    font-size: 1.5em;
+  }
+  .nl-plans small {
+    font-size: 12px;
+  }
+  .nl-arithmetic {
+    font-size: 12px;
+    gap: 2px;
+    padding: 3px 4px;
+  }
+  .nl-arithmetic small {
+    margin-bottom: 1px;
+  }
+  .nl-quote,
+  .nl-past,
+  .pf .nl-ticket .nl-other {
+    font-size: 12px;
+    padding: 4px 6px;
+    gap: 2px;
+  }
+  .pf .nl-ticket .nl-other {
+    min-height: 33px;
+  }
+  .nl-quote {
+    column-gap: 5px;
+    justify-content: space-between;
+  }
+  .pf .nl-ticket .nl-receipt button {
+    min-height: 31px;
+    padding-block: 0;
+    font-size: 13px;
+  }
+  .nl-receipt > p,
+  .nl-receipt > strong {
+    grid-column: 1/-1;
+    text-align: center;
+  }
+  .nl-receipt .nl-again {
+    gap: 4px;
+  }
+  .nl-receipt .nl-again button {
+    font-size: 12px;
+  }
+  .pf .nl-ticket .nl-receipt:has(.nl-standing) strong {
+    grid-row: auto;
+  }
+}
+@media (max-width: 355px), (orientation: landscape) and (max-height: 500px) {
+  .pf .nl-plans button {
+    min-height: 42px;
+    font-size: 13px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .nl-plans small {
+    font-size: 11px;
+  }
+  .nl-plans i {
+    font-size: 15px;
+  }
+  .nl-top > span {
+    font-size: 10px;
+  }
+  .nl-past,
+  .nl-quote,
+  .pf .nl-ticket .nl-other {
+    font-size: 11px;
+  }
+  .nl-quote {
+    padding: 3px 5px;
+  }
+  .pf .nl-ticket .nl-other {
+    min-height: 30px;
+  }
+  .nl-arithmetic {
+    line-height: 1.08;
+    gap: 1px;
+    font-size: 12px;
+  }
+  .pf .nl-ticket .nl-receipt:has(.nl-again) > button,
+  .pf .nl-ticket .nl-receipt .nl-again button {
+    font-size: 11px;
+    min-height: 27px;
+  }
+}
+
+/* The ticket stays still when a bid, a quote or a second choice appears.
+   The tab strip and the arrows share the same touch positions for a step. */
+.nl-extras {
+  display: contents;
+}
+.nl-acts > span {
+  color: #b6dadd;
+  font-size: 13px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.pf .nl-acts button {
+  white-space: nowrap;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) {
+    min-height: clamp(288px, calc(100dvh - 322px), 323px);
+    padding-block: 8px;
+    gap: 3px;
+  }
+  .pf:not([data-practice]) .nl-shell[data-early][data-stage='0'] .nl-ticket:has(nav) {
+    min-height: clamp(288px, calc(100dvh - 306px), 362px);
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-signal {
+    min-height: 49px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-picker {
+    min-height: 57px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-picker button {
+    align-self: start;
+    margin-top: 8px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-picker strong {
+    font-size: 16px;
+  }
+  .pf:not([data-practice]) .nl-shell[data-stage='0'] .nl-extras:has(.nl-bid):has(.nl-other) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .pf:not([data-practice]) .nl-extras:has(.nl-bid) .nl-quote {
+    grid-column: 1/-1;
+  }
+  .pf:not([data-practice]) .nl-extras:has(.nl-bid) .nl-other {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  .pf:not([data-practice]) .nl-extras .nl-bid {
+    font-size: 12px;
+    padding: 2px;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 680px) {
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) {
+    padding-block: 7px;
+    gap: 2px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-signal {
+    min-height: 29px;
+    justify-content: center;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-signal p {
+    max-width: 100%;
+    text-align: center;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-signal h2 {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 610px),
+  (max-height: 410px) and (orientation: landscape) {
+  /* On very short screens trim the duplicate comparison only when fleet
+     filters or a contested bid need the row. The order and bank tabs stay. */
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav):is(:has(.nl-fleet), :has(.nl-bid)) .nl-other {
+    display: none;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-extras:has(.nl-quote) .nl-other {
+    flex-direction: column;
+    justify-content: center;
+    line-height: 1.1;
+    text-align: center;
+    padding: 2px;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-quote > span:first-child {
+    display: none;
+  }
+  .pf:not([data-practice])
+    .nl-shell[data-stage='0']
+    .nl-ticket:has(nav)
+    .nl-extras:is(:has(.nl-bid), :has(.nl-other)):has(.nl-quote) {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: 3px;
+    align-items: stretch;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-extras:has(.nl-bid) .nl-quote {
+    grid-column: auto;
+  }
+  .pf:not([data-practice]) .nl-shell .nl-ticket:has(nav) .nl-extras .nl-quote > span:last-child {
+    flex-basis: auto;
+  }
+}

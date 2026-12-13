@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { softwareGL } from './nightline/rendering'
+import { releaseOnExit, softwareGL } from './nightline/rendering'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { T, clean, type Build } from './atelier'
@@ -68,6 +68,7 @@ export function Theatre(props: Key) {
           map.dispose()
           renderer.dispose()
         }
+        if (rail) dispose = releaseOnExit(node, renderer.getContext(), dispose)
         const stage = construct(scene, master)
         const centre = new T.Vector3(),
           dir = new T.Vector3()

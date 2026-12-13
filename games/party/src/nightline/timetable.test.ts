@@ -30,6 +30,22 @@ it('reserves the entire bridge for one train in both directions until its tail c
   expect(blocks.get('17/18')).toHaveLength(4)
 })
 
+it('keeps the train visible while an opposing train clears the second bridge of the practice route', () => {
+  const [gold, , , opposing] = timetable([[16, 17, 18], [], [], [18, 17]])
+  expect(gold[0].end).toBe(gold[1].start)
+  expect(gold[1].start).toBeGreaterThan(opposing[0].end)
+  expect(opposing[0].clear).toBe(true)
+})
+it('never delays another reservation on the approach while waiting for a second bridge', () => {
+  const [gold, second, third] = timetable([
+    [16, 17, 18],
+    [17, 16],
+    [18, 17],
+  ])
+  expect(gold[0].end).toBeLessThan(second[0].start)
+  expect(gold[1].start).toBeGreaterThan(third[0].end)
+})
+
 it('allows simultaneous independent crossings and keeps the shuttle off the map', () => {
   const [a, b, idle] = timetable([[0, 1], [9, 10], []])
   expect(b[0].start).toBeLessThan(a[0].end)
