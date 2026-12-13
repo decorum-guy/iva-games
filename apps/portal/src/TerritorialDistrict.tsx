@@ -518,7 +518,7 @@ export function TerritorialPractice() {
         </section>
       </div>
       <aside className="territory-practice-news">
-        <TerritorialNews view={view} lang={lang} selectedId={newsId} onSelect={setNewsId} />
+        <TerritorialNews practice view={view} lang={lang} selectedId={newsId} onSelect={setNewsId} />
       </aside>
   </main>;
 }

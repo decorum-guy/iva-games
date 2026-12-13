@@ -282,10 +282,11 @@
 
 
 /* Keep the sector, deadline and map action in the first fold of an open issue.
-   The same journal is available in the header after closing it. */
+   Practice moves the journal action into the issue label while it is open. */
 .district-chart-practice .territorial-news:has(.tn-issue) :is(.tn-header,.tn-footer) { display:none; }
 .district-chart-practice .tn-issue-label>div { display:flex; align-items:center; gap:9px; }
 .district-chart-practice .tn-issue-label button { min-height:36px; }
+.district-chart-practice .tn-issue-label .tn-journal-open { margin-inline-start:auto; }
 .district-chart-practice .tn-issue-cards { padding:7px 10px; }
 .district-chart-practice .tn-card { padding:0; display:flex; flex-direction:column; align-items:start; }
 .district-chart-practice .tn-card h4 { font-size:16px; margin:1px 0; line-height:1.15; }
