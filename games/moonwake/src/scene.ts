@@ -3,6 +3,7 @@ import { course, GOAL, limit, REACH } from './core/river';
 import type { Run, Signal } from './core/river';
 import { foxHead, lantern, pendant, rippleScarf, scarf, skiff } from './ferry';
 import { random, Sculpture, TAU } from './geometry';
+import { buoyPool } from './buoys';
 import { beacon, crystals, shore, shrine } from './valley';
 import * as shaders from './shaders';
 
@@ -99,7 +100,7 @@ export function createScene(canvas:HTMLCanvasElement) {
   const islands=Array.from({length:16},(_,i)=>mesh(shore(i)));
   const gates = [mesh(shrine(false)),mesh(shrine(true))];
   const lampGeo=beacon(), rockGeo=crystals();
-  const marks = Array.from({length:14},()=>({fire:mesh(lampGeo),rock:mesh(rockGeo)}));
+  const marks = buoyPool(kind => mesh(kind==='fire'?lampGeo:rockGeo));
   const glow = radiance();
   scene.add(glow.mesh);
   const sparks = Array.from({length:345},()=>[rand()*28-14,rand()*8,rand()*62,rand(),rand()*TAU]);
@@ -244,14 +245,12 @@ export function createScene(canvas:HTMLCanvasElement) {
       }
       glow.add(0,5.4,gateZ+.51,2.8,0xffb53b,active?1.4:.24,1);
     }
-    let count=0;
     u.next.value.set(-90,1,-90);
-    for(const m of marks) m.fire.visible=m.rock.visible=false;
-    if(!home) for(const [stage,part] of course.entries()) for(const mark of part) {
-      const z=travel-stage*REACH-mark.at;
-      if(z>0 || z< -64 || stage!==r.stage) continue;
+    for(const item of marks.all) item.visible=false;
+    if(!home) for(const {mark,item} of marks.stages[r.stage]) {
+      const z=travel-r.stage*REACH-mark.at;
+      if(z>0 || z< -64) continue;
       const {x,kind}=mark;
-      const item=marks[count++][kind];
       item.visible=true;
       item.position.set(x,kind==='fire'?.021+.047*Math.sin(3*time+z*.13):0,z);
       item.rotation.y=kind==='fire'?time*.54:0;
