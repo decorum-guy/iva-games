@@ -450,7 +450,16 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
     .catch(() => {
       if (!closed) node.dataset.stock = 'basic'
     })
-  const observer = new ResizeObserver(resize)
+  // The draw also changes markers used by the train and station labels.
+  // Wait until layout settles before touching the back buffer on WebKit.
+  let resizeFrame = 0
+  const observer = new ResizeObserver(() => {
+    if (closed || resizeFrame) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0
+      if (!closed) resize()
+    })
+  })
   observer.observe(node)
   resize()
   function schedule() {
@@ -521,6 +530,7 @@ export function cartography(node: HTMLCanvasElement, mine: number) {
       closed = true
       delete node.dataset.stock
       cancelAnimationFrame(handle)
+      cancelAnimationFrame(resizeFrame)
       observer.disconnect()
       still.removeEventListener('change', refresh)
       document.removeEventListener('visibilitychange', refresh)
