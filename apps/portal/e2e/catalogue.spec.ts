@@ -40,9 +40,9 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null, 
 }
 
 test('Other games opens on six picks while full shelves preserve listings and hidden games stay out', async ({ page }) => {
-  const picks = ['district','tidebreak','valet','nightline','blind-fairway','carry-on'];
+  const picks = ['district','tidebreak','monster-view','valet','nightline','blind-fairway'];
   const hidden = ['grand-hotel','hungry-house','fine-print','on-air'];
-  const extra = ['shift','tyaga','forpost','test-bench'];
+  const extra = ['carry-on','shift','tyaga','forpost','test-bench'];
   const entries = [...picks.slice(1), ...extra, ...hidden].map(gameId => ({ ...games[3], gameId, title: gameId }));
   await mockPortal(page, null, [...games, ...entries]);
   await page.setViewportSize({ width: 360, height: 686 });

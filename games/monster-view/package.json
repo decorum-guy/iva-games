@@ -1,0 +1,28 @@
+{
+  "name": "@iva-games/monster-view",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./client": "./src/client.tsx",
+    "./runtime": "./src/server/runtime.ts",
+    "./cover.webp": "./cover.webp"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --config vitest.config.ts --maxWorkers=1"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@iva-games/session-kit": "0.1.0",
+    "better-sqlite3": "13.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0"
+  }
+}

@@ -1,6 +1,7 @@
 import {isParty} from '@iva-games/party';
 import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
 import valetCover from "@iva-games/valet/cover.webp";
+import monsterCover from "@iva-games/monster-view/cover.webp";
 import handsOffCover from "@iva-games/hands-off/cover.webp";
 import tidebreakCover from "@iva-games/tidebreak/cover.webp";
 import proofCover from "@iva-games/proof/cover.webp";
@@ -299,8 +300,8 @@ export function GameArt({ kind }: { kind: string }) {
       </g>)}
     </svg>
   </div>;
-  if (kind === "valet" || kind === "hands-off") return <div className="game-art" style={{padding:0}} aria-hidden="true">
-    <img src={kind === "valet" ? valetCover : handsOffCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
+  if (kind === "monster-view" || kind === "valet" || kind === "hands-off") return <div className="game-art" style={{padding:0}} aria-hidden="true">
+    <img src={kind === "monster-view" ? monsterCover : kind === "valet" ? valetCover : handsOffCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
   </div>;
   if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "proof") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={proofCover} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;

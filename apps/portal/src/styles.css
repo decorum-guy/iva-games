@@ -3393,6 +3393,7 @@ button {
    it over a driving pad, the Shift stick or a local game's controls. */
 .shift-match ~ .room-tools-toggle,
 .tb-app:not(:has(.tb-home)) ~ .room-tools-toggle,
+.mv-play ~ .room-tools-toggle,
 [data-valet][data-page="game"] ~ .room-tools-toggle {
   display: none;
 }

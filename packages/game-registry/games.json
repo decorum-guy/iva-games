@@ -990,6 +990,19 @@
         "contentVersion": "knock-first-content@1",
         "supportsBots": true
       }
+    },
+    {
+      "gameId": "monster-view",
+      "collectionId": "other",
+      "title": { "ru": "Вид на монстра", "en": "Monster View" },
+      "description": {
+        "ru": "Постояльцы платят за вид на Плюша. Заманите его к отелю, пока друг держит поводок. Только берегите крышу!",
+        "en": "Guests pay for a view of Plush. Lure him past your hotel while a friend holds the leash. Mind the roof!"
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": { "rulesVersion": "monster-view@1", "contentVersion": "monster-view-content@1", "supportsBots": true }
     }
   ]
 }

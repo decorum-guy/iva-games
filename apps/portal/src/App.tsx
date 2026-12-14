@@ -62,6 +62,7 @@ const TestBenchRoom = lazy(() => import('./TestBench').then(module => ({ default
 const Party = lazy(() => import('@iva-games/party/client'));
 const Fairway = lazy(() => import("@iva-games/blind-fairway/client"));
 const ValetRoom = lazy(() => import("@iva-games/valet/client"));
+const MonsterRoom = lazy(() => import("@iva-games/monster-view/client"));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
 const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
@@ -178,7 +179,7 @@ export default function App({seed}:{seed?:Seed}) {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "valet" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "valet" || requested === "monster-view" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -627,7 +628,7 @@ export default function App({seed}:{seed?:Seed}) {
             onPlay={(game) => {
               if (!user || guestRoomId) go("rooms");
               else if (!verified) go("profile");
-              else if (isParty(game.gameId) || game.gameId === "valet") void perform(async () => {
+              else if (isParty(game.gameId) || game.gameId === "valet" || game.gameId === "monster-view") void perform(async () => {
                 const data = await createPartyRoom(game.gameId,lang);
                 go("rooms",data.room.roomId);
                 setSelectedRoom(data.room);
@@ -1534,7 +1535,7 @@ function RoomDetail({
   const openLobby = lobby && !retiredLobby;
   const theme = roomTheme(room.gameId);
   const defaultTitle = theme && game && Object.values(registration(room.gameId)?.title ?? {}).includes(room.title);
-  const quickHost = host && (isParty(room.gameId) || room.gameId === "valet");
+  const quickHost = host && (isParty(room.gameId) || room.gameId === "valet" || room.gameId === "monster-view");
   const canStart =
     openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
@@ -1593,6 +1594,11 @@ function RoomDetail({
   );
   if (room.gameId === "shift") return <Suspense fallback={<span className="spinner" />}><ShiftRoom resultActions={resultActions} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} perform={perform} refresh={refresh} /></Suspense>;
   if (room.gameId === 'test-bench') return <Suspense fallback={<span className="spinner" />}><TestBenchRoom vote={vote} room={room} user={user} friends={friends} invitations={roomInvites} busy={busy} mutate={mutate} perform={perform} refresh={refresh} /></Suspense>;
+  if (room.gameId === "monster-view" && room.matchId && ["playing","finished"].includes(room.state)) {
+    return <Suspense fallback={<span className="spinner"/>}><MonsterRoom key={room.matchId} lang={lang}
+      connection={{path:"/rooms/" + room.roomId,match:room.matchId,request,exit:()=>location.assign("/games/monster-view"),vote}}
+      voted={!!self && !!room.rematchSeats?.includes(self.seatIndex)} canVote={room.state === "finished"}/></Suspense>;
+  }
   if (room.gameId === "valet" && room.matchId && ["playing","finished"].includes(room.state)) {
     return <Suspense fallback={<span className="spinner"/>}><ValetRoom key={room.matchId} lang={lang}
       connection={{path:"/rooms/" + room.roomId,match:room.matchId,request,exit:()=>location.assign("/games/valet"),vote}}
@@ -1707,7 +1713,7 @@ function RoomDetail({
               <span
                 className={`ready-status ${member.ready ? "is-ready" : ""}`}
               >
-                {(isParty(room.gameId) || room.gameId === "valet") && member.playerId === room.hostPlayerId && lobby
+                {(isParty(room.gameId) || room.gameId === "valet" || room.gameId === "monster-view") && member.playerId === room.hostPlayerId && lobby
                   ? t("Даёт старт", "Starts game") : member.ready ? (
                   <>
                     <Icon name="check" size={16} />
