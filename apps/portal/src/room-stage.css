@@ -73,3 +73,4 @@ div.room-replay > button:focus-visible { outline:3px solid currentColor; outline
   }
 }
 [data-stage="valet"] { --ink:#492339; --paper:#fff1cf; --accent:#d63930 }
+[data-stage="monster-view"] { --ink:#123653; --paper:#fff7dc; --accent:#be392f }

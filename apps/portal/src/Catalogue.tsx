@@ -158,7 +158,7 @@ function CollectionCovers() {
 
 // An editorial selection only. The full catalogue, invitations, saved games
 // and the decision to unlist a title remain independent of this order.
-const staffPicks = ["district", "tidebreak", "valet", "nightline", "blind-fairway", "carry-on"];
+const staffPicks = ["district", "tidebreak", "monster-view", "valet", "nightline", "blind-fairway"];
 
 function shelf(game: Game) {
   if (game.gameId === "harbor") return "planned";
@@ -183,7 +183,7 @@ function FairwayTutorial() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = (isParty(game.gameId) && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
+  const launch = ((isParty(game.gameId) || game.gameId === "monster-view") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
     : game.gameId === "tidebreak" ? "/tidebreak"
     : game.gameId === "moonwake" ? "/moonwake"
     : game.gameId === "proof" ? "/proof"
@@ -218,7 +218,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
-      {(isParty(game.gameId) || game.gameId==="valet" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
+      {(isParty(game.gameId) || game.gameId==="valet" || game.gameId==="monster-view" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
       {game.gameId === "blind-fairway" && available && <FairwayTutorial />}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />

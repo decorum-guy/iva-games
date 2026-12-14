@@ -33,6 +33,7 @@
     "games/test-bench",
     "games/blind-fairway",
     "games/grand-hotel",
-    "games/party"
+    "games/party",
+    "games/monster-view"
   ]
 }
