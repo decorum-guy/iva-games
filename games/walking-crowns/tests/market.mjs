@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { HZ } from '../src/model.ts';
+import { step, valid } from '../src/rules.ts';
+import { field, east, line } from './scenes.ts';
+import { queue, market } from '../src/market.ts';
+import { nearest, network, walkable, plaza } from '../src/valley.ts';
+import { dist } from '../src/geometry.ts';
+for(const n of [2,3,4])for(const layout of [0,1,2])for(const family of [0,1,2]){
+  const w=field(n);w.layout=layout;w.training=false;market(w);
+  w.free=w.free.filter(h=>h.family!==family);
+  w.bag=[(family+1)%3,(family+2)%3];
+  queue(w);
+  assert.equal(w.next.length,1);
+  const target=w.next[0];
+  assert.equal(target.family,family);
+  assert.equal(w.bag.length,4);
+  assert.equal(target.due,w.tick+4*HZ);
+  queue(w);assert.deepEqual(w.next[0],target);
+  const p=w.priority;
+  for(let i=0;i<4*HZ-1;i++)step(w,[]);
+  assert.equal(p,w.priority);
+  assert(!w.free.some(h=>h.family===family));
+  line(w,0,target.x,target.z,east,[1]);
+  step(w,[]);
+  assert.equal(w.priority,(p+1)%n);
+  const visible=w.free.find(h=>h.id===target.id);
+  assert.equal(visible.family,family);
+  assert(dist(visible,target)>2.7);
+  assert(walkable(network(w).boxes,visible));
+  assert(Number.isFinite(nearest(w,visible).distance));
+  assert(!plaza(visible));
+  assert(valid(w));
+}
+console.log('27 last-family, immutable preview, watch relocation and public priority cases passed.');

@@ -12,6 +12,7 @@ import "./styles.css";
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
 const Tidebreak = lazy(() => import('./TidebreakRoom'));
+const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
 const Moonwake = lazy(() => import('@iva-games/moonwake/client'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
@@ -20,6 +21,7 @@ const TerritorialPractice = lazy(() => import("./TerritorialDistrict").then(modu
 const ShiftHome = lazy(() => import("@iva-games/shift/ui").then(module => ({ default: module.ShiftHome })));
 
 const Valet = lazy(() => import("@iva-games/valet/client"));
+const Crowns = lazy(() => import("@iva-games/walking-crowns/client"));
 const MonsterView = lazy(() => import("@iva-games/monster-view/client"));
 const HandsOff = lazy(() => import("@iva-games/hands-off/client"));
 const Party = lazy(() => import('@iva-games/party/client'));
@@ -56,7 +58,11 @@ function Entry() {
   }
   return <>
     {limit && <RoomTools lang={lang} limit dismiss={()=>setLimit(false)}/>}
-    {seed ? <App seed={seed}/> : key === "valet" ?
+    {seed ? <App seed={seed}/> : key === "walking-crowns" ?
+      <Crowns lang={lang} invite={hostRoom} rooms={language=><RoomTools lang={language} game={key} inline/>}/> :
+      key === "bubble-loot" ?
+      <BubbleLoot locale={lang} friend={hostRoom} rooms={language=><RoomTools inline lang={language} game={key}/>}/> :
+      key === "valet" ?
       <><Valet lang={lang} invite={hostRoom}/><RoomTools lang={lang} game="valet"/></> :
       key === "monster-view" ? <><MonsterView lang={lang} invite={hostRoom}/><RoomTools lang={lang} game="monster-view"/></> :
       key === "hands-off" ? <HandsOff lang={lang}/> :

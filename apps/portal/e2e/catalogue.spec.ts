@@ -40,7 +40,7 @@ async function mockPortal(page: Page, initialUser: typeof player | null = null, 
 }
 
 test('Other games opens on six picks while full shelves preserve listings and hidden games stay out', async ({ page }) => {
-  const picks = ['district','tidebreak','monster-view','valet','nightline','blind-fairway'];
+  const picks = ['district','tidebreak','walking-crowns','monster-view','bubble-loot','valet'];
   const hidden = ['grand-hotel','hungry-house','fine-print','on-air'];
   const extra = ['carry-on','shift','tyaga','forpost','test-bench'];
   const entries = [...picks.slice(1), ...extra, ...hidden].map(gameId => ({ ...games[3], gameId, title: gameId }));
@@ -79,6 +79,23 @@ test('TIDEBREAK offers solo play and a separate online room', async ({ page }) =
   await photo.scrollIntoViewIfNeeded();
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(480);
+});
+
+test('Bubble Salvage has a team card and separate practice and invitation paths', async ({page}) => {
+  const game = { ...games[3], gameId: 'bubble-loot', title: 'Всплывёт — продадим!',
+    rulesVersion: 'bubble-loot@1', contentVersion: 'bubble-loot-content@1' };
+  const requests = await mockPortal(page, null, [...games, game]);
+  await page.goto('/games');
+  await page.getByRole('button', {name:'Все',exact:true}).click();
+  const card = page.locator('article.game-bubble-loot');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('link', {name:'Играть'})).toHaveAttribute('href','/games/bubble-loot');
+  await expect(card.getByRole('button', {name:'Собрать друзей'})).toBeVisible();
+  await expect(card.getByText('Боты')).toBeVisible();
+  const cover = card.locator('img');
+  await cover.scrollIntoViewIfNeeded();
+  await expect.poll(() => cover.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1200);
+  expect(requests.some(r => r.path === '/rooms' && r.body)).toBe(false);
 });
 
 test('Proof guest launch retains a campaign while the player practises and reloads', async ({ page }) => {

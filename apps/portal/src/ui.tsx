@@ -1,11 +1,13 @@
 import {isParty} from '@iva-games/party';
 import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
 import valetCover from "@iva-games/valet/cover.webp";
+import crownsCover from "@iva-games/walking-crowns/cover.webp";
 import monsterCover from "@iva-games/monster-view/cover.webp";
 import handsOffCover from "@iva-games/hands-off/cover.webp";
 import tidebreakCover from "@iva-games/tidebreak/cover.webp";
 import proofCover from "@iva-games/proof/cover.webp";
 import districtHarbor from "./assets/district-harbor.svg";
+import bubbleCover from "@iva-games/bubble-loot/cover.webp";
 import fairwayChart from "@iva-games/blind-fairway/chart.webp";
 import grandHotelArt from "./assets/grand-hotel.svg";
 import { registration, launchUrls } from '@iva-games/game-registry';
@@ -300,9 +302,13 @@ export function GameArt({ kind }: { kind: string }) {
       </g>)}
     </svg>
   </div>;
+  if (kind === "walking-crowns") return <div className="game-art" style={{padding:0}} aria-hidden="true">
+    <img src={crownsCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
+  </div>;
   if (kind === "monster-view" || kind === "valet" || kind === "hands-off") return <div className="game-art" style={{padding:0}} aria-hidden="true">
     <img src={kind === "monster-view" ? monsterCover : kind === "valet" ? valetCover : handsOffCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
   </div>;
+  if (kind === "bubble-loot") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={bubbleCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "proof") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={proofCover} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (isParty(kind)) return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={'/party/'+kind+'-1.webp'} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;

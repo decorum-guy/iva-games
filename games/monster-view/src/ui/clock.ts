@@ -8,6 +8,8 @@ type Projection = {
   elapsed: () => number
   rate?: number
   live?: boolean
+  paused?: boolean
+  offset?: number
 }
 
 /** Film time only drives presentation. A room cannot display a paid
@@ -23,7 +25,7 @@ export function useFilm(band: Band, projection?: Projection) {
     const { city, path, offers } = first.trip
     const notes = soundtrack(city,path,offers)
     const limit = windows.show - (first.live ? 1 : 0)
-    band.prepare(notes)
+    if (!first.paused) band.prepare(notes)
     let request = 0, last = -1
     const draw = () => {
       const current = latest.current
@@ -31,10 +33,10 @@ export function useFilm(band: Band, projection?: Projection) {
       const value = Math.max(last, Math.min(limit, Math.max(0, current.elapsed())))
       if (value !== last) {
         set({ token:current.token, ms:value })
-        band.sync(current.token,value,notes,current.rate)
+        if (!current.paused) band.sync(current.token,value,notes,current.rate,current.offset)
         last = value
       }
-      if (value < limit) request = requestAnimationFrame(draw)
+      if (!current.paused && value < limit) request = requestAnimationFrame(draw)
     }
     draw()
     return () => {
@@ -48,9 +50,10 @@ export function useFilm(band: Band, projection?: Projection) {
 }
 
 let sequence = 0
-export function playback(trip: Trip, rate = 1): Projection {
+export function playback(trip: Trip, rate = 1, offset = 0, paused = false): Projection {
   const stamp = performance.now()
-  return { trip, rate, token:'screen-' + (++sequence), elapsed:() => (performance.now() - stamp)*rate }
+  return { trip, rate, offset, paused, token:'screen-' + (++sequence),
+    elapsed:() => offset + (paused ? 0 : (performance.now() - stamp)*rate) }
 }
 
 export function useCountdown(now: () => number, until: number) {

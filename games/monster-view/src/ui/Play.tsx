@@ -7,9 +7,11 @@ import { Badge, Bill, Header, tone, type Translate } from './Hud'
 import { ActionBar, Blueprint, Task } from './Actions'
 import { Calendar, Compare, FullBill, Journal, Rules } from './Journal'
 import { Map } from './Map'
+import { Seek } from './Seek'
 import { Result } from './Result'
 import { asKey, context, edit, type Desk, type Gesture } from './choices'
 import { playback, useCountdown, useFilm } from './clock'
+import { usePhaseInput } from './usePhaseInput'
 import { gameKey } from './input'
 import { Popup, Settings, Sound, type Options } from './preferences'
 import { caption, receipt } from './receipt'
@@ -63,7 +65,7 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
   const epoch = String(original.turn) + (phase === 'night' ? 'n' : 'd')
   const state = useRef<{ key: string; desk: Desk }>({ key:'', desk:{} })
   const [, render] = useState(0)
-  const [lookout, look] = useState(false)
+  const [override, setLook] = useState<{ epoch: string; visible: boolean }>()
   const [study, examine] = useState<{ stage:number; study:Study }>()
   const [dialog, changePanel] = useState<{ panel: Panel; fromMenu: boolean }>()
   const panel = dialog?.panel
@@ -78,13 +80,26 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
   const showing = phase === 'show'
   const end = phase === 'end'
   const night = phase === 'night'
-  const replay = (i: number, rate = 1) => { open(undefined); project(playback(v.film[i],rate)) }
+  const lookout = override?.epoch === epoch ? override.visible : night
+  const look = (visible: boolean) => setLook({ epoch,visible })
+  const results = useRef<HTMLDivElement>(null)
+  const scroll = useRef(0)
+  const replay = (i: number, rate = 1) => {
+    if (!archived) scroll.current = results.current?.querySelector('.mv-result')?.scrollTop ?? 0
+    open(undefined)
+    project(playback(v.film[i],rate))
+  }
+  useLayoutEffect(() => {
+    const sheet = results.current?.querySelector('.mv-result')
+    if (sheet && !archived) sheet.scrollTop = scroll.current
+  }, [archived])
   const clock = showing && v.last ? {
     trip:v.last, token:'walk-' + v.startTime + '-' + v.stage, elapsed:() => session.now() - v.since, live:true,
   } : archived
   const time = useFilm(band,clock)
   const remaining = useCountdown(session.now,v.until)
   const running = time >= 0 && time < windows.show
+  const guard = usePhaseInput(v.stage + '/' + (archived?.token ?? '') + '/' + running)
   const desk = state.current.key === epoch ? state.current.desk : {}
   const ordinary = context(v,desk)
   const { city, path, offers } = clock?.trip ?? { ...ordinary,city:original }
@@ -112,8 +127,6 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
     if (pinned.spare !== undefined) tags.push({ tile:pinned.spare, owner:me, text:'2 · ' + coordinate(pinned.spare) })
     if (pinned.fallback !== undefined) tags.push({ tile:city.hotels.find((h) => h.id === pinned.fallback)!.tile,owner:me,text:'+1' })
   }
-  // A sleeping client may jump directly from night to route, skipping bid.
-  useLayoutEffect(() => { look(night) },[night,original.turn])
   useLayoutEffect(() => {
     examine(undefined)
     if (showing || end) open(undefined)
@@ -159,11 +172,13 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (archived && e.key === 'Escape' && !panel && !document.querySelector('dialog[open]')) {
+        e.preventDefault(); project(undefined); return
+      }
       if (!gameKey(e) || study || panel || document.querySelector('dialog[open]')) return
       if (running) { if (asKey(e)) e.preventDefault(); return }
       if (e.key === 'Escape') {
-        if (archived) project(undefined)
-        else if (privateRoute) choose({kind:'study'})
+        if (privateRoute) choose({kind:'study'})
         else open('menu')
         e.preventDefault()
         return
@@ -184,14 +199,14 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
     return () => window.removeEventListener('keydown',key)
   })
   const liveHeader = <>
-    <Sound options={options}/>
-    {!end && !running && <button aria-pressed={lookout} data-do="look" aria-label={t('Показать участки под Плюшем','Reveal plots behind Plush')}
+    {(!end || archived) && <button disabled={running || end} aria-pressed={lookout} data-do="look" aria-label={t('Показать участки под Плюшем','Reveal plots behind Plush')}
       title={t('Просвет · V','Look through · V')} onClick={() => look(!lookout)}>
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round" aria-hidden>
         <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
         {lookout && <path d="M4 20L20 4"/>}
       </svg></button>}
-    {!running && <button aria-label={t('Меню','Menu')} data-do="menu" onClick={() => open('menu')}>☰</button>}
+    <Sound options={options}/>
+    <button disabled={running} aria-label={t('Меню','Menu')} data-do="menu" onClick={() => open('menu')}>☰</button>
   </>
   const { title:currentLabel,why,other } = caption(bill,path,names,t)
   const previousPayment = previous && !running && !end && <button className="mv-paid" data-do="last" onClick={() => open('last')}>
@@ -215,8 +230,8 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
     <TryTomorrow study={study.study} options={options} timer={timer} names={names} back={() => examine(undefined)}/>
     {signal && <button className="mv-alert" role="status" onClick={session.retry}>{alertText(t,signal)}</button>}
   </>
-  return <main className="mv mv-play" data-stage={archived ? 'replay' : phase} data-turn={original.turn}
-    data-time={Math.round(time)} data-guide={guide(city)} data-me={me} data-live={!!live} lang={options.lang}>
+  return <main {...guard} className="mv mv-play" data-stage={archived ? 'replay' : phase} data-turn={original.turn}
+    data-time={Math.floor(time)} data-guide={guide(city)} data-me={me} data-live={!!live} lang={options.lang}>
     <Map city={city} time={time} path={path} offers={offers} night={night}
       lens="island" reduced={reduced} targets={busy || end ? [] : targets} focus={focus} tags={tags}
       names={names} lookout={lookout && !running && !end} ru={ru}
@@ -224,26 +239,29 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
     {(!end || archived) && <>
       <Header {...w} controls={liveHeader} bots={bots} me={me} night={night}
         schedule={!running && !archived ? () => open('schedule') : undefined}/>
-      {clock ? <article className="mv-task mv-walk">
+      {clock ? <article className="mv-task mv-walk" key={archived ? 'archive' : clock.token}>
         {archived && <small>{t('Повтор','Replay')} №{city.turn+1} · ×{archived.rate}</small>}
+        <div className="mv-progress" aria-hidden>{path.map((tile,i) =>
+          <span key={tile} data-reached={i<count} data-here={i===count-1}>{coordinate(tile)}</span>)}</div>
         <h2>{currentLabel}</h2><p>{why}</p>{other && <p className="mv-tally">{other}</p>}
-      </article> : <article className="mv-task">
+      </article> : <article className="mv-task" key={v.stage}>
         {timer}
         <Task {...status} imagine={canTry ? imagine : undefined} calendar={() => open('schedule')}/>
         {previousPayment}
       </article>}
       {night ? <Blueprint {...status}/> :
-        <Bill {...w} more={running || archived ? undefined : ledger}/>}
+        <Bill key={'bill-' + (archived ? 'archive' : clock?.token ?? v.stage)} {...w} more={running || archived ? undefined : ledger}/>}
       {night ? <button className="mv-pocket" data-do="plans" onClick={() => open('plans')}>{t('Заказ и резерв','Order & backup')}</button> :
         <button className="mv-pocket" disabled={running || !!archived} onClick={ledger}>
           <span>{time >= windows.show ? t('Выплачено','Paid') : count === 3 && running ? t('К выплате','To pay') : t('Прогноз','Forecast')}</span>
           {net.map((a,i) => <b style={tone(i)} key={i}><Badge i={i}/>+{a}</b>)}
         </button>}
-      <div className="mv-dock">
+      <div className="mv-dock" inert={busy && !clock} aria-busy={busy && !clock}>
+        {archived && <Seek film={archived} play={project} time={time} t={t}/>}
         {clock ? running ? <>
           <span className="mv-foot">{count}/3</span>
           <strong>{currentLabel}</strong>
-          <span className="mv-meter" style={{width:(time/windows.show*100)+'%'}}/>
+          {!archived && <span className="mv-meter" style={{width:(time/windows.show*100)+'%'}}/>}
         </> : <>
           <button className="mv-light" onClick={() => replay(city.turn,archived?.rate)}>{t('Повторить','Replay')}</button>
           <button className="mv-primary" data-do="result" onClick={() => project(undefined)}>{t('К итогу','Result')}</button>
@@ -251,8 +269,8 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
       </div>
     </>}
     {end && !archived && <>
-      <Result names={names} v={v} t={t} replay={replay} journal={() => open('history')} again={again}
-        voted={voted || v.approved[me] && !retryVote} busy={busy} home={home}/>
+      <div ref={results} style={{display:'contents'}}><Result names={names} v={v} t={t} replay={replay} journal={() => open('history')} again={again}
+        voted={voted || v.approved[me] && !retryVote} busy={busy} home={home}/></div>
       <div className="mv-tools mv-endtools">{liveHeader}</div>
     </>}
     {signal && <button role="status" className="mv-alert" onClick={session.retry}>{alertText(t,signal)}</button>}

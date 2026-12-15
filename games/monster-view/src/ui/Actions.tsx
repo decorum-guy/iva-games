@@ -41,7 +41,6 @@ export function ActionBar({ t,v,names,desk,choose,busy,details }: Props & { deta
   const primary = (label: string,disabled = false) => <button className="mv-primary" data-do="confirm" disabled={disabled || busy} onClick={c('commit')}>{label}<kbd>↵</kbd></button>
   const study = <button className="mv-light" data-do="study" onClick={c('study')}>{t('Примерить путь','Try a path')}</button>
   const building = !!v.order
-  if (busy) return <h3 role="status">{t('Отправляем…','Sending…')}</h3>
   if (drawing) return <>
     {privateRoute && phase === 'bid' && active && v.offer &&
       <Split t={t} tip={tip} set={(tip) => choose({kind:'tip',tip})}/>}

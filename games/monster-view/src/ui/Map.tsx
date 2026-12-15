@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { contacts } from '../art/motion'
 import { createStage, type Snapshot } from '../art/stage'
 import type { Layout, ScreenPoint } from '../art/camera'
@@ -75,6 +76,7 @@ export function Map({ onTile, onStroke, targets, focus, names, ru, tags, ...snap
   const [generation, restart] = useState(0)
   const { city, path, offers, time } = snapshot
   const acting = time >= 0
+  useLayoutEffect(() => { track.current = null; over(undefined) },[acting,city.turn,snapshot.night])
   const paintKey = JSON.stringify([city.turn,city.hotels,city.trail,site(city),offers,time,snapshot.lens,snapshot.lookout,snapshot.reduced,snapshot.night,acting && path])
   useLayoutEffect(() => { surface.canvas.hidden = flat; surface.effects.hidden = !acting || flat },[flat,acting,surface])
   useLayoutEffect(() => {
@@ -90,10 +92,13 @@ export function Map({ onTile, onStroke, targets, focus, names, ru, tags, ...snap
     display.current!.replaceChildren(node,surface.effects)
     surface.mounted = true
     let world: typeof stage.current = null
-    let token = 0, lost = false
+    let sizeKey = '', lost = false
     const size = () => {
       const r = rect.getBoundingClientRect()
       if (r.width === 0 || !node.clientWidth) return
+      const key = [r.left,r.top,r.width,r.height,node.clientWidth,node.clientHeight,devicePixelRatio,lost].join()
+      if (sizeKey === key) return
+      sizeKey = key
       if (world && !lost) {
         world.resize({ w: node.clientWidth, h: node.clientHeight, box: r })
         setMap(world.draw(latest.current))
@@ -112,10 +117,9 @@ export function Map({ onTile, onStroke, targets, focus, names, ru, tags, ...snap
       console.warn('Monster View: WebGL unavailable', e)
     }
     size()
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(token)
-      token = requestAnimationFrame(size)
-    })
+    // ResizeObserver already runs before paint. Deferring it to the next
+    // animation frame shows a stale projection behind the new hit layer.
+    const observer = new ResizeObserver(() => flushSync(size))
     observer.observe(node)
     observer.observe(rect)
     node.addEventListener('webglcontextlost', onLoss)
@@ -124,7 +128,6 @@ export function Map({ onTile, onStroke, targets, focus, names, ru, tags, ...snap
       node.removeEventListener('webglcontextlost', onLoss)
       node.removeEventListener('webglcontextrestored', restored)
       observer.disconnect()
-      cancelAnimationFrame(token)
       surface.release(lost)
       stage.current = null
     }
@@ -204,10 +207,10 @@ export function Map({ onTile, onStroke, targets, focus, names, ru, tags, ...snap
               if (e.button !== 0 || !e.isPrimary || acting) return
               track.current = { id:e.pointerId, tile, x:e.clientX, y:e.clientY, moved:false }
             }}
-            onClick={() => {
-              const moved = track.current?.moved
+            onClick={(e) => {
+              const press = track.current
               track.current = null
-              if (!acting && !moved) onTile(tile)
+              if (!acting && (!e.detail || (press && !press.moved && press.tile === tile))) onTile(tile)
             }}><title>{desc}</title></polygon>
         </g>
       })}

@@ -9,6 +9,7 @@ import { useOptions, type Language } from './ui/preferences'
 import './ui/stage.css'
 import './ui/table.css'
 import './ui/small.css'
+import './ui/stability.css'
 
 export type Entry = {
   lang: Language

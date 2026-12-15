@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { coordinate } from '../core/board'
-import { day, guide, type City, type Offer } from '../core/city'
+import { forecast, day, guide, type City, type Offer } from '../core/city'
 import { feeLine, receipt, rows } from './receipt'
 import { ink, paint } from '../art/kit'
 
@@ -32,7 +32,7 @@ export function Header({ city, t, names, path, offers, time, controls, me, night
   return <header className="mv-head">
     <div className="mv-day"><span>{night ? t('Ночь', 'Night') : t('День', 'Day')} {day(city) + (night ? 0 : 1)}/{night ? 5 : 6}</span>
       <small>{end ? t('Итог','Final') : night ? t('Стройка', 'Build') : t('Прогулка ', 'Walk ') + (city.turn % 4 + 1) + '/4'}</small>
-      {schedule && <button className="mv-soon" type="button" onClick={schedule} data-do="guides" title={queueTitle}
+      {(schedule || me >= 0) && <button disabled={!schedule} className="mv-soon" type="button" onClick={schedule} data-do="guides" title={queueTitle}
         aria-label={t('Расписание','Calendar') + ' · ' + queueTitle}>
         <b>{night ? t('Утром','Next') : (city.turn%4+1)+'/4'}</b>
         {upcoming.map((i,k) => <span key={k}>{tomorrow(k) ? '☾' : '›'}<Badge i={i}/></span>)}
@@ -63,7 +63,11 @@ export function Bill({ city, path, offers, names, time, t, more, children }: Wal
   const title = paid ? t('Выплачено', 'Paid out') : film && count === 3 ? t('К выплате', 'To pay') : t('Прогноз', 'Forecast')
   const many = names.length > 2
   const sections = net.map((_,i) => rows(items,i))
-  const dense = many && sections.reduce((n,list) => n + list.length,0) >= 9
+  // Reserve line space using only the already public itinerary. A view
+  // replaced by a zero on a later step still occupies the same line.
+  const finalItems = film ? forecast(city,path,offers).items : items
+  const lines = sections.map((a,i) => film ? rows(finalItems,i).length : a.length)
+  const dense = many && lines.reduce((sum,n) => sum + n,0) >= 9
   const bundle = many && offers.length > 0 && <div className="mv-offers mv-combo">
     <small>{t('Будки · гиду / хозяину','Booths · guide / owner')}</small>
     {offers.map((a) => <div key={a.owner} style={tone(a.owner)}
@@ -75,11 +79,10 @@ export function Bill({ city, path, offers, names, time, t, more, children }: Wal
   </div>
   return <aside className="mv-bill" data-paid={paid} data-steps={count} data-many={many} data-dense={dense} data-film={film}>
     <h3>{title}{more && <button className="mv-note" onClick={more} data-do="ledger" aria-label={t('Вся ведомость','Full receipt')}>⋯</button>}</h3>
-    {film && !paid && <small>{count === 0 ? t('Ждём первый шаг', 'Waiting for first step') : t('Пройдено ', 'Steps taken ') + count + '/3'}</small>}
-    {!film && bundle}
+    {film && <small>{count === 0 ? t('Ждём первый шаг', 'Waiting for first step') : t('Пройдено ', 'Steps taken ') + count + '/3'}</small>}
     {net.map((v, i) => {
       const shown = sections[i]
-      return <section key={i} style={tone(i)}>
+      return <section key={i} style={{...tone(i),'--lines':lines[i]} as CSSProperties}>
         <div><Badge i={i}/><b>{names[i]}</b><strong>+{v}</strong></div>
         {shown.map((row,j) => {
           const { item:a,owners,amount } = row
@@ -97,7 +100,7 @@ export function Bill({ city, path, offers, names, time, t, more, children }: Wal
       </section>
     })}
     {children}
-    {film && bundle}
+    {bundle}
     {!many && !!offers.length && <div className="mv-offers">
       {offers.map((a) => <div key={a.owner} style={tone(a.owner)}>
         <b>{names[a.owner] === t('Вы','You') ? t('Вы зовёте на ','You chose ') :

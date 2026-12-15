@@ -851,6 +851,23 @@
       "roomStatus": "unavailable"
     },
     {
+      "gameId": "bubble-loot",
+      "collectionId": "other",
+      "title": { "ru": "Всплывёт — продадим!", "en": "Bubble Salvage" },
+      "description": {
+        "ru": "Надуйте рыбу с одного края, чтобы протиснуть рояль в дверь. Вдвоём поднимите его в сетку. Шесть затопленных районов, один ломбард на всех.",
+        "en": "Puff up a fish at one end to tip a piano through a doorway. Lift it together into the net. Six sunken districts and one floating pawnshop to save."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "bubble-loot@1",
+        "contentVersion": "bubble-loot-content@1",
+        "supportsBots": true
+      }
+    },
+    {
       "gameId": "harbor",
       "collectionId": "other",
       "title": {
@@ -988,6 +1005,23 @@
       "platform": {
         "rulesVersion": "knock-first@1",
         "contentVersion": "knock-first-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "walking-crowns",
+      "collectionId": "other",
+      "title": { "ru": "Королевство на вынос", "en": "Crowns on the Run" },
+      "description": {
+        "ru": "Соберите улицу из ходячих домов. Защитите хвост броском короны или перехватите чужую пекарню. Три разные крыши откроют общий мост.",
+        "en": "Lead a parade of walking houses. Toss the crown to save your tail or steal a rival’s bakery. Three different roofs open a bridge for everyone."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "walking-crowns@1",
+        "contentVersion": "walking-crowns-valley@1",
         "supportsBots": true
       }
     },
