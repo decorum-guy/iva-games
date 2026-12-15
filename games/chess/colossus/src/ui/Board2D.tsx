@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
@@ -26,7 +26,8 @@ export function Board2D(p: BoardProps) {
     previous.current = p.state;
     p.state.units.forEach(u => { if (u.square !== null) lastPositions.current.set(u.id, u.square); });
   }, [p.state]);
-  useEffect(() => {
+  // Size the grid before the first lesson frame, alongside its controls.
+  useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
     const measure = () => {
