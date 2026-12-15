@@ -1,5 +1,5 @@
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -16,6 +16,7 @@ import { useShadowMisses } from './useShadowMisses';
 import { copy } from './i18n';
 
 const names = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+const modelUrl = (name: string) => chessArtUrl(`/assets/colossus/models/${name}.glb`);
 const materials = {
   ivory: { base: '#273d44', trim: '#aa8d56', light: '#90a094', dark: '#35515b', roughness: .79 },
   jade: { base: '#1d4039', trim: '#93b69b', light: '#93b59d', dark: '#28534c', roughness: .45 },
@@ -24,6 +25,19 @@ const materials = {
 const at = (square: number): [number, number, number] => [square % 8 - 3.5, .11, 3.5 - Math.floor(square / 8)];
 const noRaycast = () => undefined;
 type ModelSquareHandler = (square: number, event: ThreeEvent<MouseEvent>) => void;
+
+// A cursor on the whole page makes touch browsers flash over the entire
+// lesson when the user switches from a trackpad to a touch command.
+function useBoardHover(disabled?: boolean) {
+  const canvas = useThree(state => state.gl.domElement);
+  return {
+    onPointerOver(event: ThreeEvent<PointerEvent>) {
+      event.stopPropagation();
+      if (!disabled && event.pointerType !== 'touch') canvas.style.cursor = 'pointer';
+    },
+    onPointerOut() { canvas.style.cursor = ''; },
+  };
+}
 
 function ContextWatch({ onLost }: { onLost: () => void }) {
   const { gl } = useThree();
@@ -64,7 +78,8 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   unit: Unit; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
   onSquare: ModelSquareHandler; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${names[unit.type]}.glb`));
+  const { scene } = useGLTF(modelUrl(names[unit.type]));
+  const hover = useBoardHover(disabled);
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), burst = useRef<T.Group>(null);
   const age = useRef(10), floating = useRef<HTMLSpanElement>(null);
@@ -146,7 +161,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   });
   return <group ref={group} position={initial.current} scale={.84}
     onClick={event => { if (unit.square === null || unit.hp <= 0) return; event.stopPropagation(); if (!disabled) onSquare(unit.square, event); }}
-    onPointerOver={event => { if (unit.square === null || unit.hp <= 0) return; event.stopPropagation(); if (!disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
+    {...(unit.square !== null && unit.hp > 0 ? hover : {})}>
     <group ref={motion}><primitive object={model}/></group>
     <group ref={burst} visible={false} position={[0, .13, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><ringGeometry args={[.35, .39, 40]}/><meshBasicMaterial color="#ffe1a0" transparent opacity={.75} depthWrite={false}/></mesh>
@@ -157,7 +172,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
       {/* Keep the badge at the center of its own base and scale it with the
           orthographic board. Fixed-size, offset labels cover target frames
           when the card panel makes the board smaller. */}
-      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
+      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span data-health-for={unit.id} className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
       {(selected || unit.shield > 0 || unit.invulnerable > 0) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .015, 0]} raycast={noRaycast}><ringGeometry args={[.38, .42, 32]}/><meshBasicMaterial color={unit.invulnerable ? '#a4e6e4' : unit.shield ? '#b4d7b2' : '#f1d393'} transparent opacity={.9}/></mesh>}
     </>}
   </group>;
@@ -167,7 +182,8 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
   boss: Boss; reduced: boolean; rest: boolean; feedback: BattleFeedback | null;
   onSquare: ModelSquareHandler; targets: number[]; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
-  const { scene } = useGLTF(chessArtUrl(`/assets/colossus/models/${boss.id}.glb`));
+  const { scene } = useGLTF(modelUrl(boss.id));
+  const hover = useBoardHover(disabled);
   const model = useOwnedModel(scene);
   const group = useRef<T.Group>(null), motion = useRef<T.Group>(null), floating = useRef<HTMLSpanElement>(null), age = useRef(10);
   const definition = BOSSES[boss.id], position = at(boss.anchor);
@@ -235,7 +251,7 @@ function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htm
     })[0];
     onSquare(targets.includes(nearest) ? nearest : targets.find(square => body.includes(square)) ?? nearest, event);
   };
-  return <group ref={group} position={initial.current} onClick={click} onPointerOver={event => { event.stopPropagation(); if (!disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
+  return <group ref={group} position={initial.current} onClick={click} {...hover}>
     <group ref={motion}><primitive object={model}/></group>
     {feedback && (feedback.bossArmor > 0 || feedback.bossDamage > 0) && <Html portal={htmlPortal} position={[0, 2.75, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}><span className="scene-impact boss-impact" ref={floating}>{feedback.bossArmor > 0 ? `⬡ −${feedback.bossArmor}` : ''}{feedback.bossDamage > 0 ? ` ♥ −${feedback.bossDamage}` : ''}</span></Html>}
   </group>;
@@ -252,7 +268,7 @@ function FireCell({ square, reduced }: { square: number; reduced: boolean }) {
     <mesh position={[.14, .08, -.11]} raycast={noRaycast}><coneGeometry args={[.095, .22, 4]}/><meshBasicMaterial color="#e99259" transparent opacity={.6} depthWrite={false}/></mesh>
   </group>;
 }
-function ActionMarker({ kind }: { kind: BoardMarker }) {
+function ActionMarker({ kind, study }: { kind: BoardMarker; study: boolean }) {
   // Draw last and without depth testing: a valid occupied target must not vanish
   // below its piece or the boss. Dark backing provides contrast on every tile.
   const color = kind === 'selected' || kind === 'guide' || kind === 'attack' ? '#f6cf7a' : '#fff0c4';
@@ -269,7 +285,7 @@ function ActionMarker({ kind }: { kind: BoardMarker }) {
   </group>;
   return <group position={[0, .14, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
     <mesh renderOrder={120} raycast={noRaycast}><ringGeometry args={[.40, .70, 4]}/>{ink('#112a30')}</mesh>
-    <mesh renderOrder={121} raycast={noRaycast}><ringGeometry args={[.52, .63, 4]}/>{ink(color)}</mesh>
+    <mesh renderOrder={121} raycast={noRaycast}><ringGeometry args={study && kind === 'target' ? [.50, .645, 4] : [.52, .63, 4]}/>{ink(color)}</mesh>
     {kind === 'attack' && <mesh renderOrder={122} rotation={[0, 0, -Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.20, .25, 4]}/>{ink(color)}</mesh>}
   </group>;
 }
@@ -396,7 +412,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
   const wave = useShadowMisses(feedback, !!p.reducedMotion);
   useEffect(() => { previous.current = p.state; }, [p.state]);
-  useEffect(() => () => { document.body.style.cursor = ''; }, []);
+  const hover = useBoardHover(p.disabled);
   const selectedSquare = p.state.units.find(unit => unit.id === p.selected)?.square;
   const modelSquare: ModelSquareHandler = (fallback, event) => {
     // A tall neighboring model may cover the screen position of a marked cell
@@ -410,6 +426,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   };
   return <>
     <ChessCameraRig reduced={p.reducedMotion} crown={2.2} rim={9.2}/>
+    <KeyboardSquare host=".board-scene" />
     <ambientLight intensity={.75}/><hemisphereLight args={['#d5e5df', '#263b40', 1.5]}/>
     <directionalLight position={[-4, 9, 6]} intensity={2.8} color="#fff0cf" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-bias={-.0008}/>
     <directionalLight position={[3, 5, -5]} intensity={1.7} color="#9fc8d0"/>
@@ -418,13 +435,13 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     {Array.from({ length: 64 }, (_, square) => {
       const position = at(square), threat = bossThreatAt(p, square), selected = selectedSquare === square, fire = p.state.fire.includes(square), marker = boardMarker(p, square);
       return <group key={square} position={[position[0], 0, position[2]]}>
-        <mesh receiveShadow onClick={event => { event.stopPropagation(); if (!p.disabled) modelSquare(square, event); }} onPointerOver={event => { event.stopPropagation(); if (!p.disabled) document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
+        <mesh receiveShadow onClick={event => { event.stopPropagation(); if (!p.disabled) modelSquare(square, event); }} {...hover}>
           <boxGeometry args={[.976, .18, .976]}/><meshStandardMaterial color={selected ? '#c0a269' : (Math.floor(square / 8) + square % 8) % 2 ? palette.light : palette.dark} roughness={palette.roughness}/>
         </mesh>
         {(threat || fire) && <mesh position={[0, .094, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><planeGeometry args={[.91, .91]}/><meshBasicMaterial color={fire ? '#d89652' : '#b96d59'} transparent opacity={fire ? .43 : .27} depthWrite={false}/></mesh>}
         {threat && [-.25, 0, .25].map((x, i) => <mesh key={i} position={[x, .098, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><planeGeometry args={[.032, .7]}/><meshBasicMaterial color={fire ? '#f2c88c' : '#dfad8f'} transparent opacity={.65} depthWrite={false}/></mesh>)}
         {body.includes(square) && <mesh position={[0, .096, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.61, .64, 4]}/><meshBasicMaterial color="#e0ba78" transparent opacity={.55} depthWrite={false}/></mesh>}
-        {marker && <ActionMarker kind={marker}/>}
+        {marker && <ActionMarker kind={marker} study={p.state.mode === 'tutorial'}/>}
       </group>;
     })}
     {Array.from({ length: 8 }, (_, i) => <group key={`coords${i}`}><Html portal={htmlPortal} position={[i - 3.5, .13, 4.18]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{String.fromCharCode(97 + i)}</span></Html><Html portal={htmlPortal} position={[-4.19, .13, 3.5 - i]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><span className="scene-coordinate">{i + 1}</span></Html></group>)}
@@ -437,6 +454,25 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
       {p.state.units.map(unit => <Figure htmlPortal={htmlPortal} key={unit.id} unit={unit} selected={unit.id === p.selected} reduced={!!p.reducedMotion} theme={p.theme ?? 'ivory'} reaction={feedback?.units[unit.id]} onSquare={modelSquare} disabled={p.disabled}/>)}
     </Suspense>
   </>;
+}
+
+// The canvas has its own React root. Waiting only inside that root would
+// leave an empty arena under an already actionable lesson when a boss changes.
+function LessonModel({ name }: { name: string }) {
+  useGLTF(modelUrl(name));
+  return null;
+}
+
+export function LessonBoard3D(p: BoardProps) {
+  useEffect(() => {
+    // Warm subsequent fights without making the Warden depend on their files.
+    for (const name of [...Object.values(names), 'sentinel', 'regent', 'spire']) useGLTF.preload(modelUrl(name));
+  }, []);
+  const required = new Set([p.state.boss.id, ...p.state.units.map(unit => names[unit.type])]);
+  return <Suspense fallback={<Board2D {...p}/>}>
+    {[...required].map(name => <LessonModel key={name} name={name}/>)}
+    <Board3D {...p}/>
+  </Suspense>;
 }
 
 export function Board3D(p: BoardProps) {
@@ -456,13 +492,13 @@ export function Board3D(p: BoardProps) {
     {htmlPortal && <Canvas orthographic shadows resize={{ debounce: 0 }} dpr={density} camera={{ position: [0, 11.8, 10.4], zoom: 45, near: .1, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; }}>
       <BoardSampling onDensity={setDensity} supersample={false}/><ContextWatch onLost={onLost}/><Scene {...p} htmlPortal={htmlPortal}/>
     </Canvas>}
-    <div ref={keyboard} className="sr-only scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>
+    <div ref={keyboard} className="scene-keyboard-grid" role="grid" aria-label={p.lang === 'ru' ? 'Доступная доска' : 'Accessible board'} aria-disabled={!!p.disabled}>
       {Array.from({ length: 8 }, (_, row) => <div key={row} role="row">{Array.from({ length: 8 }, (_, file) => {
         const square = (7 - row) * 8 + file, unit = p.state.units.find(item => item.square === square);
         return <button type="button" role="gridcell" key={square} onClick={() => !p.disabled && p.onSquare(square)} aria-selected={unit?.id === p.selected} tabIndex={square === focus ? 0 : -1} onFocus={() => setFocus(square)} aria-label={squareLabel(p, square)} data-square={squareName(square)}
           data-shadow-pawn={p.state.shadowPawns?.includes(square) || undefined} data-shadow-threat={shadowSources(p.state, square).length > 0 || undefined} onKeyDown={event => {
           const next = nextBoardSquare(square, event.key, event.ctrlKey || event.metaKey);
-          if (next !== null) { event.preventDefault(); setFocus(next); keyboard.current?.querySelector<HTMLButtonElement>(`[data-square="${squareName(next)}"]`)?.focus(); }
+          if (next !== null) { event.preventDefault(); setFocus(next); keyboard.current?.querySelector<HTMLButtonElement>(`[data-square="${squareName(next)}"]`)?.focus({ preventScroll: true }); }
         }}>{squareName(square)}</button>;
       })}</div>)}
     </div>

@@ -1,7 +1,7 @@
 import { chessArtUrl } from './art-url'
 import { layerMarkerUrl, layerMarkerWidth, type LayerMarker } from './layer-marker'
 import { lazy, Suspense, useId, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { file, name, rank } from '@chess-2/engine-sdk/geometry'
 import type { BoardArt, Palette, SculptureFactory } from './theme'
 
@@ -33,13 +33,29 @@ export type BoardProps = {
   drawFrame?: (ctx: CanvasRenderingContext2D, tile: number, edge: number) => void
   /** Draw on top of the frame in tile units, centered on the square and facing the viewer. */
   drawBadge?: (ctx: CanvasRenderingContext2D, tag: string) => void
+  /** Face the viewer instead of painting a small instruction into the tilted board. */
+  badgeIcon?: (tag: string) => HTMLCanvasElement
+  lesson?: boolean
+  /** Use outlines when a square’s original colour determines the piece’s moves. */
+  frameHighlights?: boolean
   selected?: number; targets?: readonly number[]; marked?: readonly number[]; accent?: readonly number[]
   links?: readonly (readonly [number, number])[]
   link?: { from: number; to: number }; badgeTags?: boolean
   danger?: readonly number[]; motion?: readonly Motion[]; pickTile?: boolean
   onInspect?(at: number | undefined, pin?: boolean): void
+  /** A stationary long press inspects a square without playing the pending move. */
+  onInspectHold?(): void
   onPick(at: number): void; onFail(): void
 }
+function markerStyle(marker: LayerMarker, lesson?: boolean) {
+  const size = layerMarkerWidth(marker)
+  return {
+    width: lesson ? `clamp(${size}%, ${size / 2}px, ${size * 1.6}%)` : size + '%',
+    aspectRatio: size + ' / 24',
+    backgroundImage: 'url("' + layerMarkerUrl(marker) + '")',
+  }
+}
+
 export function Board(props: BoardProps) {
   const { cells, ru, flipped, three, onPick, targets } = props
   const stage = useRef<HTMLDivElement>(null)
@@ -88,13 +104,15 @@ export function Board(props: BoardProps) {
         props.onInspect?.(order[56])
       }
     }}
-    onPointerDownCapture={props.onInspect && (event => {
+    onPointerDownCapture={event => {
+      if (props.lesson) setFocus(undefined)
+      if (!props.onInspect) return
       held.current = false
       touch.current = event.pointerType === 'touch' ? {
         id: event.pointerId, time: event.timeStamp, x: event.clientX, y: event.clientY,
         lastX: event.clientX, lastY: event.clientY,
       } : undefined
-    })}
+    }}
     onPointerMoveCapture={props.onInspect && (event => {
       const start = touch.current
       if (start?.id === event.pointerId) {
@@ -108,7 +126,9 @@ export function Board(props: BoardProps) {
         const missingPoint = event.clientX === 0 && event.clientY === 0
         const x = missingPoint ? start.lastX : event.clientX
         const y = missingPoint ? start.lastY : event.clientY
-        held.current = event.timeStamp - start.time >= 450 || Math.hypot(x - start.x, y - start.y) > 12
+        const moved = Math.hypot(x - start.x, y - start.y) > 12
+        held.current = event.timeStamp - start.time >= 450 || moved
+        if (held.current && !moved) props.onInspectHold?.()
       }
       touch.current = undefined
     })}
@@ -132,7 +152,8 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
   return <div className="ct-flat">
     <div className="ct-files">{order.slice(0, 8).map(at => <span key={at}>{name(at)[0]}</span>)}</div>
     <div className="ct-ranks">{order.filter((_, n) => n % 8 === 0).map(at => <span key={at}>{rank(at) + 1}</span>)}</div>
-    <div className="ct-grid">
+    <div className={props.frameHighlights ? 'ct-grid ct-frame-highlights' : 'ct-grid'}
+      data-study-tags={props.lesson ? props.badgeTags && !props.frameHighlights ? 'badges' : 'marks' : undefined}>
       {props.links?.length ? <svg className="ct-links" viewBox="0 0 8 8" aria-hidden="true">
         <defs>
           <mask id={linkMask} x="0" y="0" width="8" height="8" maskUnits="userSpaceOnUse">
@@ -155,6 +176,12 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
       </svg> : null}
       {order.map(at => {
         const cell = cells[at]
+        // Closing the goal dialog can send pointerenter to a piece under a
+        // stationary cursor. Only deliberate movement should open its card.
+        const inspect = props.onInspect && ((event: PointerEvent<HTMLButtonElement>) => {
+          if (event.pointerType === 'touch' || event.buttons) return
+          if (!props.lesson || event.movementX || event.movementY) props.onInspect?.(at)
+        })
         return <button type="button" className={[
           'ct-cell', (file(at) + rank(at)) % 2 ? 'ct-light' : 'ct-dark', cell.hidden ? 'ct-fog' : '',
           selected === at ? 'ct-selected' : '', focus === at ? 'ct-focus' : '',
@@ -162,17 +189,15 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           danger?.includes(at) ? 'ct-danger' : '', cell.fragment ? 'ct-fragment' : '',
           cell.locked ? 'ct-locked' : '', cell.shadowPiece && cell.piece ? 'ct-layer-pair' : '',
         ].join(' ')} data-square={name(at)} key={at} tabIndex={-1} aria-label={label(at)}
-          onPointerEnter={props.onInspect && (event => { if (event.pointerType !== 'touch' && !event.buttons) props.onInspect?.(at) })}
+          onPointerEnter={props.lesson ? undefined : inspect}
+          onPointerMove={props.lesson ? inspect : undefined}
           onPointerDown={props.onInspect && (event => { if (event.pointerType === 'touch') props.onInspect?.(at, true) })}
           onFocus={props.onInspect && (() => props.onInspect?.(at))}
           onClick={() => onPick(at)}>
           {cell.piece ? <img alt="" draggable="false" src={cell.portrait ?? imageUrl(props, cell.piece)} /> : null}
           {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece, true)} /> : null}
           {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
-          {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={{
-            width: layerMarkerWidth(cell.layerMarker) + '%', aspectRatio: layerMarkerWidth(cell.layerMarker) + ' / 24',
-            backgroundImage: 'url("' + layerMarkerUrl(cell.layerMarker) + '")',
-          }} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'} data-edge={cell.tag === '‹' ? 'left' : cell.tag === '›' ? 'right' : undefined}>{cell.tag}</span> : null}
+          {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={markerStyle(cell.layerMarker, props.lesson)} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'} data-edge={cell.tag === '‹' ? 'left' : cell.tag === '›' ? 'right' : undefined}>{cell.tag}</span> : null}
           {targets?.includes(at) ? <i className={
             (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) ? 'ct-capture'
             : cell.piece || cell.shadowPiece ? 'ct-target ct-layer-pass' : 'ct-target'

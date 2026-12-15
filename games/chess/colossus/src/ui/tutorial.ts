@@ -8,39 +8,39 @@ const text = (ru: string, en: string): Localized => ({ ru, en });
 /** Short, isolated exercises. Every move, attack, shield and promotion uses the real rules. */
 export const LESSONS: Lesson[] = [
   {
-    title: text('Прочитай замысел', 'Read the intention'),
-    text: text('Королю на e1 угрожают луч Смотрителя и теневая пешка с f2. Уведи короля на подсвеченную клетку.', 'The Warden’s ray and the shadow pawn on f2 both threaten your king on e1. Move the king to a highlighted square.'),
-    done: text('Луч прошёл мимо. Тень на f2 промахнулась и исчезла.', 'The ray missed. The shadow on f2 missed its capture and vanished.'),
+    title: text('Две угрозы королю', 'Read the intention'),
+    text: text('Луч идёт по линии e. Тень на f2 бьёт как чёрная пешка. Уведите короля из-под обоих ударов. Точки показывают безопасные поля.', 'The ray runs down the e-file. The shadow on f2 attacks like a black pawn. Move your king clear of both. Dots mark safe squares.'),
+    done: text('Все 20 очков здоровья на месте. Луч прошёл мимо, а тень исчезла после одной попытки взятия.', 'All 20 health points intact. The ray missed and the shadow vanished after its one chance to capture.'),
   },
   {
     title: text('Сначала броня', 'Break the armor'),
-    text: text('Новая позиция. Ударь ладьёй с a5: она снимает 1 броню перед уроном.', 'New position. Strike with the rook on a5: it removes 1 armor before dealing damage.'),
-    done: text('Ферзь бьёт на 3 клетки по свободной линии. На сближение и удар понадобились два раунда.', 'The queen strikes up to 3 squares along a clear line. Closing the distance and striking took two rounds.'),
+    text: text('Новый бой. Броня примет первые 4 очка урона. Ладья сбивает 1 броню и бьёт на 3. Выберите ладью, затем цель на теле босса.', 'New fight. Armor blocks the first 4 damage. The rook strips 1 armor before dealing 3. Select the rook and strike a square on the boss.'),
+    done: text('Здоровье упало с 12 до 9. Ладья сняла всю броню, поэтому удар ферзя пришёлся прямо по Смотрителю.', 'Health fell from 12 to 9. The rook stripped all the armor, so the queen’s strike hit the Warden directly.'),
   },
   {
     title: text('Удар и отход', 'Strike and retreat'),
-    text: text('Выбери коня на f5, цель на Смотрителе и подсвеченную клетку отхода.', 'Choose the knight on f5, a Warden square, then a highlighted retreat square.'),
-    done: text('Удар и отход — одна команда. Конь будет снова готов в следующем раунде.', 'Strike and retreat used one command. The knight will be ready next round.'),
+    text: text('Новый бой. Конь прыгает буквой Г на босса, бьёт на 2 и сразу отскакивает таким же прыжком. Выберите цель и место отхода.', 'New fight. The knight jumps onto the boss for 2 damage and springs away in another L-shaped jump. Pick a target, then a landing square.'),
+    done: text('Удар и отход стоили одну из трёх команд. Конь снова сможет действовать после ответа.', 'The knight is clear. The strike and retreat used one of three commands. The knight can act again after the response.'),
   },
   {
     title: text('Луч или огонь', 'Ray or fire'),
-    text: text('Пешка на e2 прикрывает короля от луча на 2 урона. Нажми «Ответ босса».', 'The pawn on e2 covers the king from a 2-damage ray. Press Boss response.'),
-    done: text('Пешка остановила луч. Огонь задел обе фигуры. Уходи с горящих клеток или готовь защиту.', 'The pawn stopped the ray. Fire hit both pieces. Move off burning squares or prepare protection.'),
+    text: text('Новая позиция. Между лучом и королём стоит пешка. У неё 2 очка здоровья, ровно на один такой удар. Проверьте, пройдёт ли луч дальше.', 'New position. The pawn between the ray and the king has 2 health, just enough to take the full hit. Let the boss respond. Does the ray pass through?'),
+    done: text('Луч остановила первая фигура. Огонь задел всю линию. Пешка и король потеряли по одному очку. Выводите армию из огня.', 'The first piece stopped the ray. Fire swept the whole file, costing both pieces 1 health. Get your army off burning squares.'),
   },
   {
-    title: text('Щит расходуется', 'A shield is consumed'),
-    text: text('Два удара по 1. Выбери пешку на e2 и нажми «Оборона».', 'Two hits of 1. Choose the pawn on e2 and press Guard.'),
-    done: text('Щит поглотил 1 урон и закончился. Второй удар снял 1 HP. Пешка выжила.', 'The shield absorbed 1 damage and ran out. The second hit cost 1 HP. The pawn survived.'),
+    title: text('На сколько хватит щита', 'A shield is consumed'),
+    text: text('Снова целая пешка. На этот раз в неё летят два луча по 1. Дайте ей команду «Оборона». Щит примет первое попадание.', 'A fresh pawn faces two rays for 1 damage each. Select the pawn and use Guard. Its shield will absorb the first hit.'),
+    done: text('Первый луч разбил щит. Второй снял одно очко здоровья. Пешка выжила и снова может действовать.', 'The first ray broke the shield. The second took 1 health. The pawn survived and can act again.'),
   },
   {
     title: text('Карта защиты', 'A protective card'),
-    text: text('«Мраморный обет»: 5 фокуса, неуязвимость на два ответа босса. Примени карту к королю.', 'Marble Vow: 5 focus, invulnerable for two boss responses. Play it on the king.'),
-    done: text('Король сохранил HP. Защиты хватит ещё на один ответ. Карта стоила 0 команд.', 'The king kept all its HP. Protection lasts one more response. The card cost 0 commands.'),
+    text: text('Новый бой. Луч бьёт только по e1. Пешка не прикроет короля. Выберите «Мраморный обет» за все 5 очков фокуса.', 'New fight. The ray hits only e1, so the pawn cannot protect your king. Choose Marble Vow for all 5 focus.'),
+    done: text('У короля по-прежнему 20 очков здоровья. Защиты ◇1 хватит ещё на один ответ. В начале раунда вы вернули 1 очко фокуса из 5.', 'The king still has 20 health. The ◇1 means one more response is covered. You regained 1 focus at the start of the round. The limit is 5.'),
   },
   {
-    title: text('Превращение и победа', 'Promotion and victory'),
-    text: text('Последняя позиция. Проведи пешку c7 → c8 и выбери ферзя.', 'Final position. Move the pawn c7 → c8 and choose the queen.'),
-    done: text('Победа! Ферзь нанёс 4 урона: 3 за удар и 1 за восстановление босса.', 'Victory! The queen dealt 4 damage: 3 for the strike and +1 during boss recovery.'),
+    title: text('Последний удар', 'Promotion and victory'),
+    text: text('Новый бой. У Смотрителя 4 очка здоровья и нет брони. После третьего ответа он отдыхает и получает на 1 урон больше. Какой фигурой вы его добьёте?', 'New fight. The Warden has 4 health and no armor. After his third response he rests and takes 1 extra damage. Which piece can finish him?'),
+    done: text('Победа! Удар по диагонали снял 3 очка здоровья и ещё 1 за передышку. Здесь выигрывают и слон, и ферзь.', 'Victory! The diagonal strike dealt 3 damage plus 1 during recovery. Both bishop and queen win here.'),
   },
 ];
 
@@ -99,34 +99,40 @@ export function lessonGuidance(index: number, state: GameState, fireComparison =
   if (state.phase !== 'finished' && state.mode === 'tutorial') {
     if (index === 0) {
       if (!unit(state, 'king').activated) keep = action => action.type === 'move' && action.unitId === 'king' && !previewResponse(applyAction(state, action)).damage.king;
-      else { message = text('Король в безопасности. Нажми «Ответ босса».', 'Your king is safe. Press Boss response.'); keep = action => action.type === 'end'; }
+      else { message = text('Здесь безопасно. Король уже действовал. Вызовите ответ босса. Остаток команд сгорит, и начнётся новый раунд.', 'Safe here. Your king has acted. Use Boss response to end the round. Unused commands expire.'); keep = action => action.type === 'end'; }
     } else if (index === 1) {
       const queen = unit(state, 'queen');
       if (state.boss.armor > 0) keep = a => a.type === 'attack' && a.unitId === 'rook';
       else if (queen.square === 3) {
-        message = text('Броня снята. От d1 до d5 четыре клетки, а ферзь бьёт только на три. Точки показывают ход. Подведи ферзя с d1 на d3.', 'Armor broken. From d1 to d5 is four squares. The queen strikes up to three. Dots show moves. Move her from d1 to d3.');
-        keep = a => a.type === 'move' && a.unitId === 'queen' && a.to === 19;
+        message = text('Броня 0, здоровье 12. Ферзь бьёт на три клетки по прямой или диагонали. Подведите его на расстояние удара.', 'Armor 0, health 12. The queen strikes up to three squares along a clear rank, file or diagonal. Move into range.');
+        keep = a => a.type === 'move' && a.unitId === 'queen'
+          && legalActions(applyAction(applyAction(state, a), { type: 'end' }), 'queen').some(hit => hit.type === 'attack');
       } else if (queen.activated) {
-        message = text('Теперь цель в двух клетках. Ферзь уже двигался в этом раунде. Нажми «Ответ босса», чтобы он снова мог действовать.', 'Now the target is two squares away. The queen has used her action this round. Press Boss response to ready her again.');
+        message = text('Цель в пределах досягаемости. Ферзь уже ходил. Вызовите ответ босса, чтобы вернуть ферзю право на удар.', 'In range. The queen has moved this round. Let the boss respond so the queen can strike next round.');
         keep = a => a.type === 'end';
       } else {
-        message = text('Выбери ферзя на d3, нажми «Удар» и коснись d5. Между ферзём и целью должна быть свободная линия.', 'Select the queen on d3, press Strike and tap d5. The line between the queen and the target must be clear.');
-        keep = a => a.type === 'attack' && a.unitId === 'queen' && a.target === 35;
+        message = text('Новый раунд. Выберите ферзя и коснитесь доступной части Смотрителя. На линии удара нет преград.', 'New round. Select the queen and strike any part of the Warden she can reach. The line is clear.');
+        keep = a => a.type === 'attack' && a.unitId === 'queen';
       }
     } else if (index === 2) keep = action => action.type === 'attack' && action.unitId === 'knight' && action.retreat !== 37;
     else if (index === 3) {
-      if (fireComparison) message = text('Та же позиция с огнём на вертикали e. Нажми «Ответ босса».', 'The same position with fire on the e-file. Press Boss response.');
+      if (fireComparison) message = text('Та же позиция. Вернули пешку и заменили луч огнём на 1. Проверьте, сможет ли пешка снова прикрыть короля.', 'Same position. The pawn is back and the ray is now fire for 1 damage. Let the boss respond. Can the pawn still shelter the king?');
       keep = action => action.type === 'end';
     } else if (index === 4) {
       if (!unit(state, 'pawn-e').activated) keep = action => action.type === 'guard' && action.unitId === 'pawn-e';
-      else { message = text('Щит пешки поглотит 1 урон. Нажми «Ответ босса».', 'The pawn’s shield will absorb 1 damage. Press Boss response.'); keep = action => action.type === 'end'; }
+      else { message = text('У пешки два очка здоровья и щит на одно попадание. Вызовите оба удара кнопкой «Ответ босса».', 'The pawn has 2 health and a shield for one hit. Use Boss response to resolve both rays.'); keep = action => action.type === 'end'; }
     } else if (index === 5) {
       if (!state.cardPlayed) keep = action => action.type === 'card' && action.cardId === 'marble-vow' && action.targets?.[0] === 'king';
-      else { message = text('Король неуязвим на два ответа. Нажми «Ответ босса».', 'The king is invulnerable for two responses. Press Boss response.'); keep = action => action.type === 'end'; }
+      else { message = text('Остались все три команды. У короля 20 очков здоровья. Ромб ◇2 означает защиту на два ответа. Нажмите «Ответ босса».', 'You still have all three commands. The king has 20 health and ◇2 covers two responses. Let the boss respond. Does the ray get through?'); keep = action => action.type === 'end'; }
     } else if (index === 6) {
-      if (unit(state, 'pawn-c').type === 'P') keep = action => action.type === 'move' && action.unitId === 'pawn-c' && action.to === 58 && action.promotion === 'Q';
-      else if (!state.intent.rest) { message = text('Ферзь сохранил 2 HP пешки. Нажми «Ответ босса»: после третьего боевого ответа начнётся восстановление.', 'The queen kept the pawn’s 2 HP. Press Boss response: the Warden recovers after this third combat response.'); keep = action => action.type === 'end'; }
-      else { message = text('Смотритель восстанавливается. Ударь ферзём с c8: 3 + 1 урона.', 'The Warden is recovering. Strike with the queen on c8 for 3 + 1 damage.'); keep = action => action.type === 'attack' && action.unitId === 'pawn-c'; }
+      if (unit(state, 'pawn-c').type === 'P') keep = action => action.type === 'move' && action.unitId === 'pawn-c' && action.to === 58;
+      else if (!state.intent.rest) {
+        message = text('У новой фигуры 2 очка здоровья, как у пешки. Смотритель закончит третий раунд без атаки. Передайте ему ход.', 'The new piece kept the pawn’s 2 health. The Warden will finish round three without attacking. Let him respond.');
+        keep = action => action.type === 'end';
+      } else {
+        message = text('Передышка длится один раунд. Найдите удар, который снимет все 4 очка здоровья.', 'Recovery lasts one round. Find a strike that takes all 4 health.');
+        keep = action => action.type === 'attack' && action.unitId === 'pawn-c';
+      }
     }
   }
   const actions = legal.filter(keep);

@@ -1274,10 +1274,6 @@ details summary {
   opacity: 0;
   pointer-events: none;
 }
-.chorus-webgl:has(canvas[data-army="ready"]) + .chorus-flat-board:has(:focus-visible) {
-  opacity: 1;
-  pointer-events: auto;
-}
 
 .capture-item {
   display: inline-flex;
@@ -1436,4 +1432,57 @@ details summary {
   .play-layout .stage :is(.board-frame, .player-row) { width: min(100%, calc(100dvh - 116px)); }
   .player-row { min-height: 24px; }
   .score-panel { height: 100%; }
+}
+
+.play-layout[data-teaching] .score-panel { gap:8px; }
+.play-layout[data-teaching] .lesson {
+  display:grid; grid-template-columns: minmax(0,1fr) auto; align-items:center;
+  gap:5px 8px; margin:0;
+}
+.play-layout[data-teaching] .lesson-progress { grid-column:1/-1; grid-row:1; margin:0; }
+.play-layout[data-teaching] .lesson h2 { grid-column:1; grid-row:2; margin:0; font-size:22px; }
+.play-layout[data-teaching] .lesson > button { grid-column:2; grid-row:2; min-height:36px; margin:0; padding:4px; }
+.play-layout[data-teaching] .lesson p { grid-column:1/-1; grid-row:3; margin:0; }
+.chorus-lesson-actions { grid-column:1/-1; display:flex; gap:5px; }
+.play-layout[data-teaching] .chorus-lesson-actions button { min-height:38px; padding:6px; flex:1; line-height:1.16; margin:0; }
+.play-layout[data-teaching] .order-panel h3 { font-size:16px; }
+@media (max-width:650px), (max-height:550px) {
+  .play-layout[data-teaching] .lesson { gap:2px 6px; padding-left:6px; }
+  .play-layout[data-teaching] .lesson h2 { font-size:17px; }
+  .play-layout[data-teaching] .lesson p { font-size:13px; line-height:1.28; }
+  .play-layout[data-teaching] .lesson > button { min-height:30px; }
+  .play-layout[data-teaching] .score-panel { padding:2px 0; gap:4px; }
+  .play-layout[data-teaching] .order-panel { padding:4px 5px; margin:3px 0 0; }
+  .play-layout[data-teaching] .order-panel > h3, .play-layout[data-teaching] .order-panel > p,
+  .play-layout[data-teaching] .order-lines, .play-layout[data-teaching] .order-counts,
+  .play-layout[data-teaching] .promotion-picker legend { display:none; }
+  .play-layout[data-teaching] .group-selector { margin:0; }
+  .play-layout[data-teaching] .order-actions, .play-layout[data-teaching] .legal-order-list { margin:2px 0 0; }
+  .play-layout[data-teaching] .lesson-progress { display:none; }
+  .play-layout[data-teaching] .promotion-picker label { display:flex; align-items:center; gap:4px; }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  .play-layout[data-teaching]:has(.lesson) :is(.board-frame,.player-row) { width:min(100%,calc(100dvh - 356px)); }
+}
+
+/* Selecting a choir adds its list of orders. Keep the lesson controls
+   independent of that list, even on a short screen with the 3D camera. */
+.game-header > .chess-lesson-nav {
+  margin:0; border-top:0; padding:0; max-width:320px; color:#203b49;
+}
+.game-header > .chess-lesson-nav.chess-lesson-nav > button { border-color:#a6baaf; }
+@media (max-width:780px) {
+  .game-header:has(.chess-lesson-nav) {
+    padding:4px 5px; min-height:46px; gap:4px;
+  }
+  .game-header:has(.chess-lesson-nav) .wordmark { display:none; }
+  .game-header > .chess-lesson-nav { gap:2px; }
+  .game-header > .chess-lesson-nav.chess-lesson-nav > button { font-size:12px; }
+  .game-header .chess-lesson-nav + .header-actions { gap:3px; align-items:center; }
+  .game-header .chess-lesson-nav + .header-actions button,
+  .game-header .chess-lesson-nav + .header-actions select {
+    min-width:35px; width:35px; height:36px; min-height:36px; padding:0; font-size:14px;
+  }
+  .game-header .chess-lesson-nav + .header-actions .chess-camera-choice > svg { left:3px; }
+  .game-header .chess-lesson-nav + .header-actions svg.chess-camera-chevron { left:auto; right:3px; }
 }

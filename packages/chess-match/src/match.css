@@ -106,3 +106,11 @@
 }
 .seam .ct-cell:has(.ct-capture) .ct-tag[data-edge="left"] { left: 14%; }
 .seam .ct-cell:has(.ct-capture) .ct-tag[data-edge="right"] { right: 14%; }
+
+@media (max-width:740px) and (orientation:portrait), (max-height:490px) {
+  .market[data-page=lesson] .match-quotes { margin:3px 0; padding-block:2px; font-size:.84rem; }
+  .market[data-page=lesson] .match-quotes img { width:18px; }
+  .market[data-page=lesson] .match-call { display:none; }
+  .seam[data-page=lesson] .match-thread { margin:4px 0; padding-block:3px; font-size:.8rem; }
+  .ct-app[data-page=lesson] .match-choice { padding:3px 0; }
+}

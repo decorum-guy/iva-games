@@ -179,9 +179,11 @@ export function useOpenMatch<S extends MatchState, C>(spec: OpenGameSpec<S, C>) 
     setSelectedProfile(id)
     write(profileKey, id)
   }
-  function openNewGame(id: string) {
-    if (!spec.profiles?.options.some(option => option.id === id)) return
-    selectProfile(id)
+  function openNewGame(id?: string) {
+    if (id !== undefined) {
+      if (!spec.profiles?.options.some(option => option.id === id)) return
+      selectProfile(id)
+    }
     go('new')
   }
   function profileOptions() {

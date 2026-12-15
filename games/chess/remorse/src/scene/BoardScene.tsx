@@ -58,9 +58,11 @@ function visibleFlipAperture(canvas: HTMLCanvasElement): OrbitAperture | undefin
   let right = Math.min(rect.right, (screen?.offsetLeft ?? 0) + (screen?.width ?? window.innerWidth))
   let top = Math.max(rect.top, screen?.offsetTop ?? 0)
   let bottom = Math.min(rect.bottom, (screen?.offsetTop ?? 0) + (screen?.height ?? window.innerHeight))
-  // During a flip the stage deliberately opens into its surroundings, but an
-  // ancestor or the physical screen can still clip the outer part of the canvas.
-  for (let parent = canvas.closest('.board-stage')?.parentElement; parent; parent = parent.parentElement) {
+  // Lesson controls sit right against the stage. Fit the full orbit inside
+  // its edges here, keeping the spare canvas around an ordinary game.
+  const stage = canvas.closest('.board-stage')
+  const boundary = stage?.closest('.view-learn') ? stage : stage?.parentElement
+  for (let parent = boundary; parent; parent = parent.parentElement) {
     const style = getComputedStyle(parent)
     if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
     const box = parent.getBoundingClientRect()

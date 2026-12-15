@@ -36,12 +36,29 @@ test('phone tutorial confirms both orders, observes an ambush and finishes a two
   await button(page, 'Подтвердить приказ').click()
   await title(page, 'Приказы вскрыты')
   await expect(page.locator('.sync-tracks')).toContainText('a8 → a1')
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(button(page, 'К концу раунда')).toBeInViewport({ ratio: 1 })
   for (let i = 0; i < 4; i++) await button(page, 'Следующий такт').click()
   await title(page, 'Такт 4/4')
   await expect(page.getByText('a4 · 1 против 5')).toBeVisible()
+  await expect(button(page, 'А если вес равен?')).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 390, height: 844 })
   await button(page, '2D').click()
   await expect(square(page, 'a4')).toHaveAttribute('aria-label', /Чёрные, ладья/)
   await expect(square(page, 'a1')).toHaveAttribute('aria-label', /Белые, король/)
+  const score = square(page, 'a4').locator('.ct-score')
+  for (const [width, height] of [[320, 568], [568, 320], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(score).toHaveText('1×5')
+    await expect.poll(() => score.evaluate(node => {
+      const area = node.closest('[data-square]')!.getBoundingClientRect()
+      const label = node.getBoundingClientRect()
+      return parseFloat(getComputedStyle(node).fontSize) > 10 &&
+        node.scrollWidth <= node.clientWidth &&
+        label.left >= area.left && label.right <= area.right && label.bottom <= area.bottom &&
+        label.top >= area.top + area.height * .44
+    }), { message: 'Keep both weights in a4 and leave the top of the rook visible at ' + width }).toBe(true)
+  }
   await page.screenshot({path: info.outputPath('phone-ambush.png'), scale:'css'})
   await button(page, 'Позиция с двумя королями').click()
   await draft(page, 'h7', 'h8')
@@ -53,7 +70,7 @@ test('phone tutorial confirms both orders, observes an ambush and finishes a two
   await expect(square(page, 'a1')).toHaveAttribute('aria-label', /Чёрные, ладья/)
   await button(page, 'Показать результат').click()
   await title(page, 'Урок завершён')
-  await expect(page.getByText('Оба короля погибли за один раунд.')).toBeVisible()
+  await expect(page.getByText(/Ничья. Оба короля пали за один раунд/)).toBeVisible()
   await button(page, 'В меню').click()
   await page.getByRole('button', { name: 'English' }).click()
   await expect(page.locator('.ct-brand')).toHaveText('Synchro')
@@ -65,7 +82,7 @@ test('phone tutorial confirms both orders, observes an ambush and finishes a two
   await button(page, 'Menu').click()
   await button(page, 'Tutorial').click()
   await page.getByTestId('tutorial-start').click()
-  await button(page, 'Menu').click()
+  await button(page, 'Leave tutorial').click()
   await button(page, 'Continue').click()
   await expect(page.locator('.sync-round')).toHaveText('Round 2')
   await page.reload(); await button(page, 'Continue').click()

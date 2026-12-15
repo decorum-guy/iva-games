@@ -1,7 +1,7 @@
 import { Pawn, Rook, square } from '@chess-2/engine-sdk/geometry'
 import type { Move } from '@chess-2/engine-sdk/geometry'
 import { BASE_PERMIT_COST, Envoy, FIRST_DEPORTATION_ROUND, REFILL_ROUNDS, apply, create, currentMatchRules, positionFrom } from '../core/rules'
-import type { PassageMove, State } from '../core/rules'
+import type { PassageMove, Profile, State } from '../core/rules'
 
 type Text = readonly [ru: string, en: string]
 const move = (from: string, to: string): Move => ({ from: square(from), to: square(to) })
@@ -21,17 +21,17 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Перепрыгните заставу', 'Jump the blockade'],
     prompt: [
-      'Пешка g7 закрыла дорогу к выходу. За один пропуск посол может её перепрыгнуть. Выберите посла на g6 и выход g8 с меткой ↟.',
-      'The g7 pawn blocks the road to the exit. A pass lets your envoy jump it. Select the envoy on g6 and the g8 exit marked ↟.',
+      'Посол обычно шагает на соседнее пустое поле. Здесь мешает чужая пешка g7. Перепрыгните её по прямой к выходу. Метка ↟ означает прыжок за один пропуск.',
+      'An envoy usually steps to an empty adjacent square. The black pawn on g7 blocks the exit. Jump straight over it. The ↟ marks a jump that costs one pass.',
     ],
-    retry: ['Выберите посла на g6 и отмеченную цель g8.', 'Choose the envoy on g6 and the marked g8 exit.'],
+    retry: ['Прыжок идёт через чужую фигуру по прямой на пустое поле. Выберите посла на g6 и отмеченную цель g8.', 'Jump straight over an enemy piece to an empty square. Choose the g6 envoy and the g8 exit.'],
     consequence: [
-      'Пропуск потрачен. Пешка осталась на g7, посол на g8. Теперь ход чёрных.',
-      'You spent a pass. The pawn stays on g7 and the envoy is on g8. Black moves now.',
+      'Пропуск потрачен. Пешка осталась на g7, посол на g8. Теперь ход чёрных. Если они не атакуют выход, белые выиграют.',
+      'You spent a pass. The pawn stays on g7 and the envoy is on g8. Black must attack the exit now or lose.',
     ],
     result: [
-      'Ладья h8 взяла g8 под бой. Иммунитет защищает посла. Чтобы выиграть, белым нужно снять угрозу или сменить маршрут.',
-      'The rook on h8 now controls g8. Immunity protects the envoy. To win, White must remove the threat or change routes.',
+      'Ладья h8 взяла g8 под бой. Красная рамка предупреждает об атаке. Иммунитет спас посла, но для победы нужно отогнать ладью или уйти к другому выходу.',
+      'The rook on h8 now controls g8. Red marks a contested exit. Your envoy is immune to capture. Drive the rook away or try the other exit.',
     ],
     start: () => create(positionFrom({ g6: Envoy, e8: -Envoy, g7: -Pawn, h6: -Rook })),
     answers: [move('g6', 'g8')],
@@ -40,8 +40,8 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Перекройте выход', 'Cover the exit'],
     prompt: [
-      'Чёрные выиграют, если к их ходу выход b1 останется вне боя. Найдите ход ладьи с a3, после которого она атакует b1.',
-      'Black will win if the b1 exit stays safe until their turn. Find a move for the a3 rook that puts b1 under attack.',
+      'Чёрный посол уже на b1. У белых один ход, чтобы помешать ему выиграть. С каких двух полей ладья сможет атаковать выход?',
+      'Save the game as White. Black’s envoy has reached b1. How can your rook cover the exit in a single move? Two moves work.',
     ],
     retry: [
       'Если ладья не атакует b1, чёрные сразу выиграют. Попробуйте a1 по горизонтали или b3 по вертикали.',
@@ -58,13 +58,13 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Получите новый пропуск', 'Earn a new pass'],
     prompt: [
-      'У чёрных последний пропуск. Прыжок с e4 на e2 сокращает путь к их выходам. В конце этого хода обе стороны получат по новому пропуску.',
-      'Black has one pass left. Jump from e4 to e2 to get closer to Black’s exits. Both sides gain a pass when this turn ends.',
+      'Играйте за чёрных. После каждого десятого хода чёрных обе стороны получают по пропуску. Потратьте последний на прыжок к первой горизонтали до пополнения.',
+      'Play Black. Every tenth Black move gives both sides one new pass. Spend your last pass to jump towards rank one just before the refill.',
     ],
     retry: ['Выберите чёрного посла на e4 и клетку e2.', 'Choose the black envoy on e4 and the e2 square.'],
     result: [
-      'После прыжка у чёрных осталось ноль пропусков. Десятая пара завершилась, и обе стороны получили по одному.',
-      'Black spent its last pass on the jump. The tenth pair of turns then ended, and both sides gained one.',
+      'На прыжок ушёл последний пропуск. Это был десятый ход чёрных, поэтому обе стороны тут же получили по одному.',
+      'Black used the last pass to jump. It was Black’s tenth move, so both sides immediately received a pass.',
     ],
     start: () => create(positionFrom({ b3: Envoy, e4: -Envoy, e3: Pawn, h7: -Pawn }, 'black'), {
       ply: 19, passes: { white: 0, black: 1 },
@@ -74,17 +74,17 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Удержите выход', 'Hold the exit'],
     prompt: [
-      'На этот раз оборона далеко от g8. Проведите посла с f7 на выход обычным шагом и проверьте, сможет ли соперник его перекрыть.',
-      'This time the defenders are far from g8. Walk the envoy from f7 to the exit and check whether Black can close it.',
+      'Белый посол в шаге от выхода. Его никто не охраняет. Войдите без пропуска. Успеют ли чёрные взять выход под бой?',
+      'White’s envoy is one step from an unguarded exit. Enter without spending a pass and see if Black can contest it.',
     ],
     retry: ['Выберите белого посла на f7 и выход g8.', 'Choose the white envoy on f7 and the g8 exit.'],
     consequence: [
-      'Посол на g8 вне боя. Посмотрим, изменится ли это после ответа чёрных.',
+      'Посол на g8. Чёрные пока не атакуют выход. У них остался один ход, чтобы помешать вам победить.',
       'The envoy on g8 is safe. See whether Black’s reply changes that.',
     ],
     result: [
-      'В начале хода белых выход g8 вне боя. Белые выиграли.',
-      'The g8 exit is safe at the start of White’s turn. White wins.',
+      'Чёрная пешка пошла с a7 на a6, далеко от выхода. Ход вернулся к белым, а g8 по-прежнему не под боем. Белые выиграли.',
+      'Black played a7–a6, far from the exit. It’s White’s turn again and g8 is still safe. White wins.',
     ],
     start: () => create(positionFrom({ f7: Envoy, e4: -Envoy, a7: -Pawn })),
     answers: [move('f7', 'g8')],
@@ -93,16 +93,16 @@ export const exercises: readonly Exercise[] = [
   {
     title: ['Оформите допуск', 'Claim a permit'],
     prompt: [
-      `Ладья может перекрыть g8 одним ходом. Выберите посла на g7 и включите допуск за ${BASE_PERMIT_COST} пропуска. Он позволит удержать выход под одной атакой.`,
-      `The rook can cover g8 in one move. Select the envoy on g7 and arm the permit for ${BASE_PERMIT_COST} passes so the exit can withstand one attacker.`,
+      `Чёрная ладья снова успеет атаковать выход. С допуском посол выдержит одну атаку. Шаг с допуском стоит ${BASE_PERMIT_COST} пропуска, прыжок — 4. Сравните с обычным входом.`,
+      `The rook can reach the exit again. A permit lets you withstand one attack. Pay ${BASE_PERMIT_COST} passes for a step or 4 for a jump. Compare this with walking in for free.`,
     ],
     retry: [
       'Выберите посла на g7, включите допуск и коснитесь g8.',
-      'Choose the envoy on g7, arm the permit and tap g8.',
+      'Choose the envoy on g7, select Permit and tap g8.',
     ],
     consequence: [
       `Посол на g8. Потрачено ${BASE_PERMIT_COST} пропуска. Чтобы сорвать проход, чёрным нужно атаковать выход двумя фигурами.`,
-      `You spent ${BASE_PERMIT_COST} passes. Black can still stop the exit by covering it with two pieces.`,
+      `Your envoy reached g8 for ${BASE_PERMIT_COST} passes. Black needs two pieces attacking the exit to stop you.`,
     ],
     result: [
       'Ладья h8 атакует g8 одна. Допуск действует, и белые выигрывают.',
@@ -112,14 +112,14 @@ export const exercises: readonly Exercise[] = [
       permitCost: BASE_PERMIT_COST, ply: (BASE_PERMIT_COST - 1) * REFILL_ROUNDS * 2,
       passes: { white: BASE_PERMIT_COST, black: BASE_PERMIT_COST },
     }),
-    answers: [{ ...move('g7', 'g8'), priorityEntry: true }],
+    answers: [{ ...move('g7', 'g8'), priorityEntry: true }, move('g7','g8')],
     reply: move('h6', 'h8'),
   },
   {
     title: ['Найдите запасной выход', 'Find the reserve exit'],
     prompt: [
-      'Ладья на h8 держит оба выхода на восьмой горизонтали. После двадцатой пары открылся запасной выход на d7. Сверните на него с c7.',
-      'The rook on h8 covers both eighth-rank exits. After twenty pairs of turns, d7 opened as a reserve exit. Step across from c7.',
+      'В режиме «Запасной выход» допуска нет. После 20-го хода чёрных открываются d7 для белых и d2 для чёрных (◇). Обойдите ладью, которая держит оба обычных выхода.',
+      'Reserve exit removes permits. After Black’s 20th move, ◇ opens on d7 for White and d2 for Black. Bypass the rook that guards both regular exits.',
     ],
     retry: ['Выберите посла c7 и новый выход d7 с меткой ◇.', 'Choose the envoy on c7 and the new d7 exit marked ◇.'],
     consequence: [
@@ -137,14 +137,14 @@ export const exercises: readonly Exercise[] = [
     reply: move('h7', 'h6'),
   },
   {
-    title: ['Депортируйте охрану', 'Expel a guard'],
+    title: ['Освободите выход', 'Clear the exit'],
     prompt: [
-      'Ладья заняла выход g8. Выберите посла на g7 и оформите депортацию за пять пропусков. Займите клетку ладьи, чтобы открыть себе проход.',
-      'A rook sits on the g8 exit. Select the g7 envoy and arm deportation for five passes. Take the rook’s square to open your route.',
+      'Снова «Два выхода». После 20-го хода чёрных доступна депортация. За 5 пропусков посол занимает место соседней чужой фигуры, кроме посла. Как убрать охрану и выйти?',
+      'Back to Two exits. After Black’s 20th move, deportation lets the envoy take the place of an adjacent enemy piece for five passes. Envoys are immune. How can you clear the exit and enter?',
     ],
     retry: [
       'Для победы нужна клетка g8. Включите депортацию и выберите ладью на выходе.',
-      'To win you need g8. Arm deportation and choose the rook on the exit.',
+      'To win you need g8. Choose Deportation and select the rook on the exit.',
     ],
     consequence: [
       'Ладья снята с доски, посол занял g8. Потрачено пять пропусков. Проверьте, смогут ли чёрные перекрыть выход своим ответом.',
@@ -163,27 +163,58 @@ export const exercises: readonly Exercise[] = [
   },
 ]
 
-export type Progress = { index: number; phase: 'move' | 'reply' | 'done'; answer?: number }
+export type Progress = {
+  index: number
+  phase: 'move' | 'reply' | 'done' | 'quiet'
+  answer?: number
+  cheap?: boolean
+  selected?: number
+  payment?: 'permit' | 'deportation'
+  retry?: boolean
+  hint?: boolean
+  flipped?: boolean
+  destination?: Profile
+}
 export const first: Progress = { index: 0, phase: 'move' }
 export const progressKey = 'iva-table.right-of-passage.lesson.v1'
 
 export function restoreProgress(value: unknown): Progress | null {
   if (!value || typeof value !== 'object') return null
-  const { index, phase, answer } = value as Partial<Progress>
-  if (typeof index !== 'number' || !Number.isInteger(index) || !exercises[index]) return null
-  if (answer !== undefined && (!Number.isInteger(answer) || !exercises[index].answers[answer])) return null
-  if (phase === 'move' || phase === 'done' || (phase === 'reply' && exercises[index].reply)) return { index, phase, answer }
-  return null
+  const {index,phase,answer,cheap,selected,payment,retry,hint,flipped,destination} = value as Progress
+  const exercise = exercises[index]
+  if (!Number.isInteger(index) || !exercise) return null
+  if (answer !== undefined && (!Number.isInteger(answer) || !exercise.answers[answer])) return null
+  if (!(phase === 'move' || phase === 'done' || phase === 'reply' && exercise.reply || phase === 'quiet' && index === 0)) return null
+  if (selected !== undefined && (phase !== 'move' || selected !== exercise.answers[0].from)) return null
+  if (payment !== undefined && (selected === undefined ||
+    !(index === 4 && payment === 'permit' || index === 6 && payment === 'deportation'))) return null
+  if ([retry,hint,flipped,cheap].some(v=>v !== undefined && typeof v !== 'boolean') || cheap && index !== 4) return null
+  if (destination !== undefined && !['standard','permit','reserve'].includes(destination)) return null
+  return {index,phase,answer,cheap,selected,payment,retry,hint,flipped,destination}
+}
+
+export function legacyFrames(raw: unknown) {
+  const saved = restoreProgress(raw)
+  if (!saved) return []
+  const frames: Progress[] = []
+  for (let index=0; index<=saved.index; index++) {
+    if (index === saved.index && saved.phase === 'move') break
+    frames.push({index,phase:'move'})
+    if (exercises[index].reply && (index < saved.index || saved.phase === 'done')) frames.push({index,phase:'reply'})
+    if (index < saved.index) frames.push({index,phase:'done'})
+  }
+  return [...frames,saved]
 }
 
 export function lessonState(progress: Progress) {
   const exercise = exercises[progress.index]
-  let state = exercise.start()
+  const start = exercise.start()
+  const profile = progress.cheap ? 'permit' : progress.index === 5 ? 'reserve' : 'standard'
+  let state = create(start.position, { profile, rules:currentMatchRules, ply:start.ply, passes:start.passes,
+    permitCost:profile === 'standard' ? BASE_PERMIT_COST : undefined })
   if (progress.phase !== 'move') {
-    state = apply(state, { kind: 'move', move: exercise.answers[progress.answer ?? 0] }, state.position.turn)
+    state = apply(state, { kind:'move',move:exercise.answers[progress.answer ?? 0] }, state.position.turn)
   }
-  if (progress.phase === 'done' && exercise.reply) {
-    state = apply(state, { kind: 'move', move: exercise.reply }, state.position.turn)
-  }
-  return state
+  const reply = progress.phase === 'quiet' ? move('e8','e7') : progress.phase === 'done' ? exercise.reply : undefined
+  return reply ? apply(state, { kind:'move', move:reply }, state.position.turn) : state
 }

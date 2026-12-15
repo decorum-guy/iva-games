@@ -27,8 +27,12 @@ async function normalGame(page: Page, lang: Language) {
   return localSave(page)
 }
 async function openTutorial(page: Page, lang: Language) {
-  await page.getByRole('button', { name: lang === 'ru' ? 'Обучение' : 'Tutorial', exact: true }).click()
-  await page.getByTestId('tutorial-start').click()
+  const resume = page.getByRole('button', { name: lang === 'ru' ? 'Продолжить обучение' : 'Resume tutorial', exact: true })
+  if (await resume.isVisible()) await resume.click()
+  else {
+    await page.getByRole('button', { name: lang === 'ru' ? 'Обучение' : 'Tutorial', exact: true }).click()
+    await page.getByTestId('tutorial-start').click()
+  }
   await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
   await page.getByRole('button', { name: lang === 'ru' ? 'Обычные ходы' : 'Ordinary chess moves' }).click()
   await expect(tutorial(page)).toHaveAttribute('data-step', 'pawn')
@@ -78,7 +82,17 @@ for (const lang of ['ru', 'en'] as const) {
       if (step.id === 'battery-check') await expect(square(page, 'e1')).toHaveAttribute('data-check', 'true')
       await play(page, step.state, step.expected, lang, step.blockedAttempt)
       const final = index === QUICK_LESSONS.length - 1
-      await expect(tutorial(page)).toHaveAttribute('data-status', final ? 'complete' : 'review')
+      if (step.reply) {
+        await expect(tutorial(page)).toHaveAttribute('data-status', 'opponent')
+        const beforeReply = await page.locator('.od-quick-timer').getAttribute('data-remaining')
+        const reply = page.getByRole('button', { name: lang === 'ru' ? 'Показать ответ синих' : 'Show Blue’s reply' })
+        await reply.click()
+        await expect(page.locator('.od-quick-timer')).toHaveAttribute('data-remaining', beforeReply!)
+        await page.locator('.chess-lesson-nav button').first().click()
+        await expect(tutorial(page)).toHaveAttribute('data-status', 'opponent')
+        await reply.click()
+      }
+      await expect(tutorial(page)).toHaveAttribute('data-status', 'review')
       if (step.id === 'rook') await expect(page.locator('.od-capacitors')).toHaveAccessibleName(/: 2 /)
       if (step.id === 'impulse' || step.id === 'activate') await expect(page.locator('.od-capacitors')).toHaveAccessibleName(/: 0 /)
       if (step.id === 'battery-check') {
@@ -99,8 +113,24 @@ for (const lang of ['ru', 'en'] as const) {
       expect(await localSave(page)).toBe(before)
       if (!final) await advance(page, lang)
     }
+    await page.getByRole('button', { name: lang === 'ru' ? 'Решить задачу' : 'Try the puzzle' }).click()
+    await expect(tutorial(page)).toHaveAttribute('data-step', 'challenge')
+    await expect(page.locator('[data-lesson-target=true]')).toHaveCount(0)
+    await clickSquare(page, 'c3')
+    await clickSquare(page, 'c4')
+    await page.getByRole('button', { name: lang === 'ru' ? 'Показать ответ синих' : 'Show Blue’s reply' }).click()
+    await expect(square(page, 'b2')).toHaveAccessibleName(/Конь|Knight/)
+    await page.locator('.chess-lesson-nav button').first().click()
+    await page.locator('.chess-lesson-nav button').first().click()
+    await clickSquare(page, 'a1')
+    await clickSquare(page, 'a4')
     await expect(tutorial(page)).toHaveAttribute('data-status', 'complete')
+    await expect(page.locator('.od-capacitors')).toHaveAccessibleName(/: 5 /)
     await expect(page.getByRole('button', { name: lang === 'ru' ? 'Приёмы всех фигур' : 'All piece abilities', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: lang === 'ru' ? 'Приёмы всех фигур' : 'All piece abilities', exact: true }).click()
+    await page.getByRole('button', { name: lang === 'ru' ? 'К уроку' : 'Back to lesson', exact: true }).click()
+    await expect(tutorial(page)).toHaveAttribute('data-status', 'complete')
+    await expect(page.locator('.od-capacitors')).toHaveAccessibleName(/: 5 /)
     await info.attach(`tutorial-${lang}-complete`, { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('button', { name: lang === 'ru' ? 'Вернуться к игре' : 'Return to game', exact: true }).click()
     await expect(app(page)).toHaveAttribute('data-mode', 'local')
@@ -133,10 +163,44 @@ test('skip chess basics, six abilities in all three power modes and replay prese
       expect(await localSave(page)).toBe(before)
     }
   }
-  await page.getByRole('button', { name: 'Restart course', exact: true }).click()
+  await page.getByRole('button', { name: 'Restart tutorial', exact: true }).click()
   await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
   await page.keyboard.press('Escape')
   await expect(app(page)).toHaveAttribute('data-turn', '1')
+  expect(await localSave(page)).toBe(before)
+})
+
+test('3D on a short landscape screen leaves all six ability choices reachable', async ({ context, page }, info) => {
+  const pointer = info.project.name.includes('desktop')
+  const lang = pointer ? 'en' : 'ru'
+  await preferences(context, lang)
+  const before = await normalGame(page, lang)
+  await page.setViewportSize({ width: 568, height: 320 })
+  await openTutorial(page, lang)
+  const root = tutorial(page)
+  await root.getByRole('button', { name: '3D', exact:true }).click()
+  await expect(root.locator('.od-board-host[data-army=ready] canvas')).toBeVisible({timeout:60_000})
+  await root.getByRole('button', { name: lang === 'ru' ? 'Приёмы всех фигур' : 'All piece abilities' }).click()
+  const pieces = root.locator('.od-quick-pieces button')
+  await expect(pieces).toHaveCount(6)
+  const clear = () => root.evaluate(el => {
+    const guide = el.querySelector('.od-quick-guide')!.getBoundingClientRect()
+    const arena = el.querySelector('.od-board-host')!.getBoundingClientRect()
+    const tools = el.querySelector('.od-quick-views')!.getBoundingClientRect()
+    if (Math.max(arena.right, tools.right) > guide.left || tools.bottom > arena.top) return false
+    return Array.from(el.querySelectorAll('.od-quick-pieces button')).every(button => {
+      const r = button.getBoundingClientRect()
+      return [.15, .5, .85].every(f => button.contains(document.elementFromPoint(r.left + r.width*f, r.top + r.height/2)))
+    })
+  })
+  for (const index of [1, 0, 2, 3, 4, 5]) {
+    await expect.poll(clear).toBe(true)
+    if (pointer) await pieces.nth(index).click()
+    else await pieces.nth(index).tap()
+    await expect(pieces.nth(index)).toHaveAttribute('aria-pressed', 'true')
+  }
+  await root.locator('.chess-lesson-nav button').first().click()
+  await expect(pieces.nth(4)).toHaveAttribute('aria-pressed', 'true')
   expect(await localSave(page)).toBe(before)
 })
 
@@ -162,6 +226,13 @@ test('move-book entry and reloading an unfinished lesson preserve the normal sav
   await expect(app(page)).toHaveAttribute('data-mode', 'local')
   await expect(app(page)).toHaveAttribute('data-turn', '1')
   expect(await localSave(page)).toBe(before)
+  await page.getByRole('button', { name: 'Resume tutorial', exact: true }).click()
+  await expect(tutorial(page)).toHaveAttribute('data-status', 'review')
+  await expect(square(page, 'c7')).toHaveAccessibleName(/Knight/)
+  await page.locator('.chess-lesson-nav button').first().click()
+  await expect(square(page, 'c6')).toHaveAttribute('data-target', 'true')
+  await page.getByRole('button', { name: 'Restart tutorial', exact: true }).click()
+  await expect(square(page, 'c6')).toHaveAttribute('data-target', 'false')
 })
 
 test('opening the trainer cancels the hidden local bot until returning', async ({ page, context }) => {
@@ -177,7 +248,7 @@ test('opening the trainer cancels the hidden local bot until returning', async (
   await advance(page, 'en')
   await expect(tutorial(page)).toHaveAttribute('data-step', 'pawn-capture')
   expect(await localSave(page)).toBe(before)
-  await page.getByRole('button', { name: /Back to game/ }).click()
+  await page.getByRole('button', { name: 'Leave tutorial' }).click()
   await expect(app(page)).toHaveAttribute('data-turn', '2', { timeout: 15_000 })
 })
 
@@ -227,7 +298,7 @@ test('online tutorial consumes a queued reply and returns the latest room withou
     await page.getByRole('button', { name: 'Tutorial', exact: true }).click({ force: true })
     await page.getByTestId('tutorial-start').click({ force: true })
     await expect(tutorial(page)).toHaveAttribute('data-step', 'impulse')
-    await page.getByRole('button', { name: /Back to game/ }).click({ force: true })
+    await page.getByRole('button', { name: 'Leave tutorial' }).click({ force: true })
     await expect(app(page)).toHaveAttribute('data-turn', '2')
     await expect(app(page)).toHaveAttribute('data-locked', 'false')
     await page.clock.resume()
@@ -245,7 +316,7 @@ test('online tutorial consumes a queued reply and returns the latest room withou
     expect(sent).toBe(commandsBeforeLesson)
     expect(await localSave(page)).toBe(before)
     expect(page.url()).toBe(roomUrl)
-    await page.getByRole('button', { name: /Back to game/ }).click()
+    await page.getByRole('button', { name: 'Leave tutorial' }).click()
     await expect(app(page)).toHaveAttribute('data-mode', 'online')
     await expect(app(page)).toHaveAttribute('data-turn', '4')
     await expect(square(page, 'f6')).toHaveAccessibleName(/Knight/)

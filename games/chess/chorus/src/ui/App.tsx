@@ -1,3 +1,4 @@
+import { LessonNav, useLessonJournal } from "@iva-games/chess-guide/lesson";
 import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
@@ -39,7 +40,7 @@ import type { Session, Snapshot } from "../online/protocol";
 import { adoptSnapshot, sameSession } from "../online/snapshots";
 import { Board } from "./Board";
 import { PieceIcon } from "./PieceIcon";
-import { lessons } from "./tutorial";
+import { firstOrder, instruction, lessonAt, lessons, passing, readOrderFrame, rehearsal } from "./tutorial";
 import { orderLabel, pieceNames, resultLabel, text } from "./words";
 import type { Language } from "./words";
 import { playSound, setSound } from "./audio";
@@ -188,12 +189,18 @@ export function App() {
   const [view, setView] = useState<"2d" | "3d">(() =>
     read<{ view?: string }>(PREFS)?.view === "2d" || !canWebGL() ? "2d" : "3d",
   );
-  const [flip, setFlip] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [gameFlip, setFlip] = useState(false);
+  const [gameSelected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<PlayAction | null>(null);
-  const [pending, setPending] = useState<PlayAction | null>(null);
-  const [tutorial, setTutorial] = useState<number | null>(null);
-  const [lessonDone, setLessonDone] = useState(false);
+  const [gamePending, setPending] = useState<PlayAction | null>(null);
+  const [learning,setLearning] = useState(false);
+  const journal = useLessonJournal("chorus",firstOrder,readOrderFrame)
+  const frame = journal.frame
+  const scene = useMemo(()=>learning ? rehearsal(frame) : null,[learning,frame])
+  const tutorial = learning ? frame.index : null
+  const selected = learning ? frame.selected ?? null : gameSelected
+  const pending = learning ? frame.pending ?? null : gamePending
+  const flip = learning ? !!frame.flip : gameFlip
   const [thinking, setThinking] = useState(false);
   const [confirm, setConfirm] = useState<"new" | "resign" | null>(null);
   const [notice, setNotice] = useState("");
@@ -237,9 +244,9 @@ export function App() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const t = text[language];
-  const visible = online && tutorial === null ? online.state : state;
-  const lesson = tutorial === null ? null : lessons[tutorial];
-  const lessonComplete = tutorial !== null && lessonDone;
+  const visible = scene?.state ?? online?.state ?? state;
+  const lesson = tutorial === null ? null : lessonAt(tutorial);
+  const lessonComplete = learning && !!frame.action;
   const isOnline = !!online && tutorial === null;
   const recoveringOnline = !!session && !online && tutorial === null;
   const humanTurn =
@@ -250,9 +257,8 @@ export function App() {
       ? online.status === "playing" && online.side === visible.turn
       : tutorial !== null || mode === "hotseat" || visible.turn === human);
   const legal = useMemo(
-    () =>
-      representativeActions(visible).filter((a) => !lesson || lesson.accept(a)),
-    [visible, lesson],
+    () => representativeActions(visible),
+    [visible],
   );
   const selectedPiece = visible.pieces.find((p) => p.id === selected);
   const orderForSquare = (square: number): PlayAction | undefined =>
@@ -275,7 +281,7 @@ export function App() {
     }
     return { targets: [...values], captureTargets: [...captures] };
   }, [legal, selected, visible]);
-  const activePreview = pending ?? hover;
+  const activePreview = pending ?? (learning ? null : hover);
   const movements = activePreview
     ? (previewAction(visible, activePreview) ?? [])
     : [];
@@ -284,16 +290,16 @@ export function App() {
         (p) => p.side === selectedPiece.side && p.type === selectedPiece.type,
       )
     : [];
-  const hint = lesson && !lessonDone ? lesson.hint.map(parseSquare) : [];
+  const hint = lesson && !lessonComplete && !pending && frame.hint ? lesson.hint.map(parseSquare) : [];
   useEffect(() => {
     document.documentElement.lang = language;
     setSound(sound);
     save(PREFS, { language, sound, view });
   }, [language, sound, view]);
   useEffect(() => {
-    if (!hasSave || tutorial !== null) return;
+    if (!hasSave) return;
     save(SAVE, { state, mode, human, level, undo });
-  }, [state, mode, human, level, undo, hasSave, tutorial]);
+  }, [state, mode, human, level, undo, hasSave]);
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => setNotice(""), 5000);
@@ -448,6 +454,11 @@ export function App() {
   }
   function chooseAction(action: PlayAction) {
     if (!humanTurn || networkBusy) return;
+    if (learning) {
+      journal.advance({...frame,pending:action,retry:false})
+      setHover(null)
+      return
+    }
     if (action.kind === "king") {
       void commit(action);
       return;
@@ -465,10 +476,12 @@ export function App() {
     }
     const piece = visible.pieces.find((p) => p.square === square);
     if (piece?.side === visible.turn) {
-      setSelected(piece.id === selected ? null : piece.id);
+      if (learning) journal.edit({selected:piece.id === selected ? null : piece.id,retry:false})
+      else setSelected(piece.id === selected ? null : piece.id);
       setHover(null);
       playSound("select");
-    } else clearSelection();
+    } else if (learning) journal.edit({retry:true})
+    else clearSelection();
   }
   async function commit(action: Action) {
     if (networkBusy || recoveringOnline) return;
@@ -477,7 +490,12 @@ export function App() {
     );
     if (visible.result || (!administrative && !isLegalAction(visible, action)))
       return;
-    if (lesson && !lesson.accept(action)) return;
+    if (lesson) {
+      if (action.kind!=="order" && action.kind!=="king" && action.kind!=="castle") return
+      feedback(applyAction(visible,action))
+      journal.advance({index:frame.index,flip:frame.flip,action})
+      return
+    }
     clearSelection();
     if (isOnline && session) {
       setNetworkBusy(true);
@@ -521,7 +539,6 @@ export function App() {
       setUndo((stack) => [...stack, state].slice(-20));
     setState(next);
     feedback(next);
-    if (lesson) setLessonDone(true);
     if (action.kind === "offer-draw") setNotice(t.offered);
   }
   function startGame() {
@@ -532,8 +549,7 @@ export function App() {
     changeSession(null);
     setNetworkBusy(false);
     localStorage.removeItem(ONLINE);
-    setTutorial(null);
-    setLessonDone(false);
+    setLearning(false);
     setUndo([]);
     setState(createInitialState());
     setLevel(draftLevel);
@@ -551,42 +567,54 @@ export function App() {
   }
   function startTutorial() {
     generation.current++;
-    setTutorial(0);
-    setLessonDone(false);
-    setState(lessons[0].state());
-    setPage("game");
-    setFlip(false);
-    clearSelection();
+    journal.begin()
+    setLearning(true)
+    setPage("game")
+    setNotice("")
+    setHover(null)
   }
   function leaveTutorial() {
-    const previous = loadGame();
-    setTutorial(null);
-    setLessonDone(false);
-    if (previous) {
-      setState(previous.state);
-      setMode(previous.mode);
-      setHuman(previous.human);
-      setLevel(previous.level);
-      setUndo(previous.undo);
-      setHasSave(true);
-    } else {
-      setState(createInitialState());
-      setHasSave(false);
-    }
-    clearSelection();
-    setPage("home");
+    setLearning(false)
+    setPage("home")
+    setHover(null)
   }
-  function nextLesson() {
-    if (tutorial === null) return;
-    if (tutorial === lessons.length - 1) {
-      leaveTutorial();
-      return;
-    }
-    const n = tutorial + 1;
-    setTutorial(n);
-    setLessonDone(false);
-    setState(lessons[n].state());
-    clearSelection();
+  function showExercise(index:number) {
+    journal.advance({index,flip:frame.flip})
+  }
+  const ru=language==="ru"
+  const say = (a:string,b:string)=>ru?a:b
+  function tutorialPanel() {
+    if (!lesson || !scene) return null
+    const extra = lesson===passing
+    const last = frame.index===lessons.length-1
+    return <section className="lesson" data-exercise={frame.index+1} data-solved={scene.solved}>
+      <div className="lesson-progress" aria-label={extra ? say("Дополнительно","Optional") :
+        (frame.index+1)+" / "+lessons.length}>
+        {lessons.map((_,i)=><i key={i} className={i<=(extra?0:frame.index)?"complete":""}/>)}
+      </div>
+      <h2>{lesson.title[language]}</h2>
+      {!lessonComplete && !pending && <button className="text-button" onClick={()=>journal.edit({hint:!frame.hint,retry:false})}>
+        {frame.hint ? say("К задаче","Task") : say("Подсказка","Hint")}</button>}
+      <p role="status">{instruction(frame,scene,language)}</p>
+      {lessonComplete && <div className="chorus-lesson-actions">
+        {scene.solved && !last && <button className="primary" onClick={()=>showExercise(extra?1:frame.index+1)}>
+          {extra ? say("К партии и ответу чёрных","Back to Black’s reply") : frame.index===0 ? say("Показать ответ чёрных","Show Black’s reply") : say("Новая позиция","New position")}
+        </button>}
+        {scene.solved && frame.index===0 && <button onClick={()=>showExercise(lessons.length)}>
+          {say("А на проходе?","What about en passant?")}</button>}
+        {scene.solved && last && <>
+          <button className="primary" onClick={()=>{setLearning(false);setDraftMode("bot");setPage("new")}}>{t.newGame}</button>
+          <button onClick={()=>{journal.finish();leaveTutorial()}}>{t.learned}</button>
+        </>}
+        {!scene.solved && scene.reply!==undefined && !frame.escape && <button
+          onClick={()=>journal.advance({...frame,escape:true})}>{say("Ответ короля","King’s reply")}</button>}
+        {!scene.solved && <button onClick={journal.back}>{frame.escape?say("К результату","Review"):say("К приказу","Review order")}</button>}
+      </div>}
+    </section>
+  }
+  function choosePending(next:PlayAction) {
+    if (learning) journal.edit({pending:next})
+    else setPending(next)
   }
   function open(next: Page) {
     setReturnPage(page);
@@ -623,8 +651,7 @@ export function App() {
       changeSession(s);
       adopt(result, s);
       setFlip(s.side === "black");
-      setTutorial(null);
-      setLessonDone(false);
+      setLearning(false);
       clearSelection();
       setPage("game");
     } catch (error) {
@@ -659,6 +686,9 @@ export function App() {
         {t.title}
         <span className="wordmark-waves">≋</span>
       </a>
+      {lesson && <LessonNav game="chorus" ru={ru} restart={journal.restart} back={journal.canBack?journal.back:
+        selected || frame.hint || frame.retry ? ()=>journal.edit({selected:null,hint:false,retry:false}):undefined}
+        failed={journal.failed} leave={leaveTutorial}/>}
       <div className="header-actions">
         {view === "3d" && <ChessCameraControl ru={language === "ru"} />}
         <button
@@ -674,13 +704,7 @@ export function App() {
         >
           {sound ? "♪" : "♩"}
         </button>
-        <button
-          onClick={() =>
-            tutorial !== null ? leaveTutorial() : setPage("home")
-          }
-        >
-          {t.menu}
-        </button>
+        {!lesson && <button onClick={() => setPage("home")}>{t.menu}</button>}
       </div>
     </header>
   );
@@ -695,7 +719,7 @@ export function App() {
               <p>{networkError ? t.connection : t.restoringRoom}</p>
             </main>
           ) : (
-            <main className="play-layout">
+            <main className="play-layout" data-teaching={learning || undefined}>
               <section className="stage">
                 <div className="player-row opponent">
                   <span
@@ -708,7 +732,7 @@ export function App() {
                             ? online.players.white?.name
                             : online.players.black?.name) || t.waitingFriend
                         : tutorial !== null
-                          ? t.about
+                          ? t[flip ? "white" : "black"]
                           : mode === "bot"
                             ? (flip ? "white" : "black") === human
                               ? t.you
@@ -740,7 +764,7 @@ export function App() {
                   disabled={!humanTurn || !!pending}
                   onSquare={onSquare}
                   onHover={(square) => {
-                    if (!pending && selected && humanTurn)
+                    if (!learning && !pending && selected && humanTurn)
                       setHover(
                         square === null
                           ? null
@@ -763,7 +787,7 @@ export function App() {
                             ? online.players.black?.name
                             : online.players.white?.name) || t.you
                         : tutorial !== null
-                          ? t.you
+                          ? t[flip ? "black" : "white"]
                           : mode === "bot"
                             ? (flip ? "black" : "white") === human
                               ? t.you
@@ -783,7 +807,7 @@ export function App() {
                   />
                   <button
                     className="flip-button"
-                    onClick={() => setFlip(!flip)}
+                    onClick={() => learning ? journal.edit({flip:!flip}) : setFlip(!flip)}
                     aria-label={t.flip}
                   >
                     ↻
@@ -792,37 +816,7 @@ export function App() {
               </section>
               <aside className="score-panel">
                 {notice && !confirm && <div className="turn-notice" role="status">{notice}</div>}
-                {lesson ? (
-                  <section className="lesson">
-                    <div
-                      className="lesson-progress"
-                      aria-label={`${tutorial! + 1} / ${lessons.length}`}
-                    >
-                      {lessons.map((_, i) => (
-                        <i
-                          key={i}
-                          className={i <= tutorial! ? "complete" : ""}
-                        />
-                      ))}
-                    </div>
-                    <h2>
-                      {lessonDone ? t.lessonDone : lesson.title[language]}
-                    </h2>
-                    <p>
-                      {lessonDone
-                        ? lesson.after[language]
-                        : lesson.body[language]}
-                    </p>
-                    {lessonDone && (
-                      <button className="primary" onClick={nextLesson}>
-                        {tutorial === lessons.length - 1 ? t.learned : t.next}
-                      </button>
-                    )}
-                    <button className="text-button" onClick={leaveTutorial}>
-                      {t.skip}
-                    </button>
-                  </section>
-                ) : visible.result ? (
+                {lesson ? tutorialPanel() : visible.result ? (
                   <section className="result" role="status">
                     <span className="result-symbol">✦</span>
                     <h2>{resultLabel(visible, language)}</h2>
@@ -885,7 +879,7 @@ export function App() {
                                       pending.kind === "order" &&
                                       pending.piece === "P"
                                     )
-                                      setPending({
+                                      choosePending({
                                         ...pending,
                                         promotions: {
                                           ...pending.promotions,
@@ -922,7 +916,7 @@ export function App() {
                           </button>
                           <button
                             className="text-button"
-                            onClick={() => setPending(null)}
+                            onClick={() => learning ? journal.back() : setPending(null)}
                           >
                             {t.cancel}
                           </button>
@@ -980,7 +974,8 @@ export function App() {
                                             ).some((m) => m.id === p.id),
                                         ),
                                       ) ?? members[0];
-                                    setSelected(member.id);
+                                    if (learning) journal.edit({selected:member.id,retry:false})
+                                    else setSelected(member.id);
                                     setHover(null);
                                   }}
                                 >
@@ -1069,7 +1064,7 @@ export function App() {
                     {!visible.history.length && <p>{t.emptyHistory}</p>}
                   </details>
                 )}
-                <div className="play-footer">
+                {!lesson && <div className="play-footer">
                   <button ref={rulesButton} onClick={() => open("rules")}>{t.rules}</button>
                   {tutorial === null && !isOnline && undo.length > 0 && (
                     <button disabled={thinking} onClick={undoTurn}>
@@ -1120,7 +1115,7 @@ export function App() {
                         )}
                       </details>
                     )}
-                </div>
+                </div>}
               </aside>
             </main>
           )}
@@ -1169,7 +1164,9 @@ export function App() {
                     </button>
                     <button ref={rulesButton} className="menu-option" onClick={() => open("rules")}>{t.rules}</button>
                     <div className="menu-pairs">
-                      <TutorialEntry game="chorus" language={language} onStart={startTutorial}>{t.tutorial}</TutorialEntry>
+                      <TutorialEntry game="chorus" language={language} onStart={startTutorial} resume={journal.resume}>
+                        {journal.resume ? say("Продолжить обучение","Resume tutorial") : t.tutorial}
+                      </TutorialEntry>
                       <button onClick={() => setPage("friends")}>
                         {t.friend}
                       </button>

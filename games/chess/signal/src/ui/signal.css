@@ -700,14 +700,6 @@ details label {
   white-space: nowrap;
   border: 0;
 }
-.board-access:focus-within {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  clip: auto;
-  z-index: 3;
-}
 .signal-modal {
   padding: 26px;
   max-height: 80dvh;
@@ -1259,8 +1251,7 @@ details label {
   z-index: 2;
 }
 .board-frame.three > .board2d,
-.three-loading .board2d,
-.board-access:focus-within .board2d {
+.three-loading .board2d {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1368,4 +1359,22 @@ details label {
 @media (max-width: 650px) and (max-height: 550px) and (orientation: landscape) {
   .play-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 8px; padding-inline: 8px; }
   .command-panel { min-width: 0; }
+}
+
+.signal-lesson-actions { display:grid; grid-template-columns: 1fr 1fr; gap:5px; }
+.play-layout[data-teaching] .lesson-card > button,
+.signal-lesson-actions > button { min-height:38px; padding:6px; line-height:1.16; }
+@media (max-width:650px), (max-height:550px) {
+  .play-layout[data-teaching]:not([data-menu]) .command-panel { gap:2px; padding:3px 2px 0; }
+  .play-layout[data-teaching] .lesson-card nav { padding-top:0; margin-top:1px; }
+  .play-layout[data-teaching] .lesson-card { gap:4px; }
+  .play-layout[data-teaching] .lesson-card p { margin:0; font-size:13px; line-height:1.32; }
+  .play-layout[data-teaching] .lesson-card h2 { font-size:17px; }
+  .play-layout[data-teaching] .lesson-card > button, .signal-lesson-actions > button { font-size:13px; min-height:34px; }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  .play-layout[data-teaching]:not([data-menu]) .board-frame {
+    height:min(calc(100vw - 22px), calc(100dvh - 346px));
+    max-width:min(100%, calc(100dvh - 346px));
+  }
 }

@@ -21,6 +21,7 @@
     "build:overdrive": "npm run build --workspace @chess-2/overdrive --",
     "build:client": "node --experimental-strip-types scripts/check-game-registry.mjs && node --experimental-strip-types scripts/build-chess.mjs && npm run build:chess-home && node --experimental-strip-types scripts/compose-client.mjs",
     "build:chess-home": "vite build --config apps/portal/chess-home/vite.config.ts",
+    "chess-lessons:e2e": "playwright test --config packages/chess-guide/playwright.config.ts",
     "chess-home:e2e": "playwright test --config apps/portal/chess-home/playwright.config.ts",
     "build:server": "npm run build --workspace @chess-2/server --",
     "preview": "vite preview --outDir dist",

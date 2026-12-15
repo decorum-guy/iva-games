@@ -178,7 +178,7 @@ test('Warden has its own 3D model and a promoted piece stays playable across vie
   await expect(accessible.locator('[data-square="d1"]')).toHaveAttribute('aria-label', /^d1, King 20\/20 HP/);
   await response(page);
   await expect(lesson(page)).toContainText('The ray missed');
-  await menu(page);
+  await activate(lesson(page).getByRole('button', { name: 'Leave tutorial', exact: true }));
 
   await chooseMode(page, 'Practice');
   await beginHunt(page, '3d');

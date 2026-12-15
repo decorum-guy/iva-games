@@ -16,6 +16,7 @@ export interface ScenePiece {
 
 export interface SceneMark {
   square: Square
+  keyboard?: boolean
   kind: 'selected' | 'move' | 'capture' | 'friendly' | 'last' | 'check' | 'lesson' | 'focus' | 'influence'
 }
 

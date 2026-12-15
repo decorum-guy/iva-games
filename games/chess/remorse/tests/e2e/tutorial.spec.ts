@@ -152,6 +152,10 @@ for (const locale of ['ru', 'en'] as const) {
     await page.goto('/remorse/')
     await expect(page.getByTestId('mode-learn')).toBeVisible()
     await restoreTutorialCheckpoint(page, startLesson(7, 1))
+    const previousViewport = page.viewportSize()!
+    await page.setViewportSize({ width: 568, height: 320 })
+    await expect(tutorial(page).locator('.lesson-more')).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize(previousViewport)
     await play(page, move('g7', 'h8', 'bishop'), false)
     await expect(page.getByTestId('teaching-cause')).toBeVisible()
     await expectPromotionReaction(page, locale)
@@ -174,7 +178,7 @@ for (const locale of ['ru', 'en'] as const) {
     await page.getByTestId('lesson-next').click()
     await expect(playfield(page)).toHaveAttribute('data-promotion-stage', 'formation')
     await expect(page.getByTestId('teaching-cause')).toHaveCount(0)
-    await expect(page.getByTestId('teaching-cause')).toContainText(locale === 'ru' ? 'число взятий обнулилось' : 'capture count returns to zero')
+    await expect(page.getByTestId('teaching-cause')).toContainText(locale === 'ru' ? 'число взятий снова равно нулю' : 'capture count back to zero')
     await expect(page.getByTestId('teaching-rule')).toContainText(locale === 'ru' ? 'бонус отменён' : 'the bonus is canceled')
     const t = translator(locale)
     await expect(square(page, 'h8')).toHaveAccessibleName(t('game.cell', {
@@ -183,6 +187,17 @@ for (const locale of ['ru', 'en'] as const) {
     const formed = await recorded<ReturnType<typeof saveLearning>>(page, 'learning', 'progress')
     expect(formed.match).toEqual(held.match)
     expect(formed.pendingTeaching?.beforeFormation).toBeUndefined()
+    await page.setViewportSize({ width: 320, height: 568 })
+    const restartCourse = page.locator('.chess-lesson-nav').getByRole('button', {
+      name: locale === 'ru' ? 'Начать обучение заново' : 'Restart tutorial', exact: true,
+    })
+    await expect(restartCourse).toHaveText(locale === 'ru' ? 'Курс заново' : 'Restart tutorial')
+    await expect(restartCourse).toBeInViewport({ ratio: 1 })
+    expect(await restartCourse.evaluate(el =>
+      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    await expect(page.getByTestId('teaching-cause')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('teaching-rule')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('lesson-next')).toBeInViewport({ ratio: 1 })
     expect(await readRecords(page, 'ratingLedger')).toEqual([])
     expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth])).toEqual([0, 0])
     await page.getByTestId('lesson-restart').click()
@@ -190,8 +205,239 @@ for (const locale of ['ru', 'en'] as const) {
     await expect(tutorial(page)).toHaveAttribute('data-step', 'promote-inherit')
     await expect(playfield(page)).toHaveAttribute('data-revision', '0')
     await expect(page.getByTestId('die-throw')).toHaveCount(0)
+    // The local replay kept the promotion exercise. The header starts lesson one.
+    await restartCourse.click()
+    await expect(tutorial(page)).toHaveAttribute('data-step', 'open-with-e4')
+    expect(await recorded(page, 'learning', 'progress')).toMatchObject({ lesson: 0, position: 0, index: 0 })
+    expect(await readRecords(page, 'ratingLedger')).toEqual([])
   })
 }
+
+test('keeps the lesson board inside its stage during a landscape phone flip', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: '3d', locale: 'ru', sound: false, reduce: false }))
+  })
+  await page.goto('/remorse/')
+  await page.getByTestId('mode-learn').click()
+  await page.getByTestId('tutorial-start').click()
+  const scene = page.locator('.view-learn [data-renderer="3d"][data-scene-ready="true"]')
+  await expect(scene).toBeVisible()
+  const trip = await scene.evaluateHandle(el => {
+    const stage = el.closest('.board-stage')!
+    const controls = Array.from(document.querySelectorAll('[data-testid="flat-mode"], [data-testid="flip"]'))
+    const report = { frames: 0, blocked: 0, finished: false }
+    function sample() {
+      if (stage.querySelector('[data-camera-flip]')) {
+        report.frames++
+        const style = getComputedStyle(stage)
+        if (style.overflowX !== 'hidden' || style.overflowY !== 'hidden') report.blocked++
+        for (const button of controls) {
+          const box = button.getBoundingClientRect()
+          for (const fraction of [.15, .5, .85]) {
+            if (!button.contains(document.elementFromPoint(box.x + fraction * box.width, box.y + box.height / 2))) report.blocked++
+          }
+        }
+      } else if (report.frames > 0) {
+        report.finished = true
+        return
+      }
+      requestAnimationFrame(sample)
+    }
+    sample()
+    return report
+  })
+  await page.getByTestId('flip').click()
+  await page.waitForFunction(report => report.finished, trip)
+  const { frames, blocked } = await trip.jsonValue()
+  expect(frames).toBeGreaterThan(1)
+  expect(blocked).toBe(0)
+  await page.getByTestId('flat-mode').click()
+  await expect(page.locator('.view-learn [data-renderer="2d"]')).toBeVisible()
+})
+
+async function expectCaptureSpace(page: Page, count: number) {
+  const panel = page.locator('.view-learn .table-column')
+  const controls = panel.locator('.board-toolbar button, .board-toolbar select')
+  await expect(controls).toHaveCount(count)
+  await expect(panel.locator('.player-heading strong')).toHaveCount(2)
+  const collisions = await panel.evaluate(table => {
+    const namesAndScores = '.player-heading strong, .material, .capture-line, .trophies'
+    const targets = table.querySelectorAll('.board-stage, ' + namesAndScores)
+    const buttons = table.querySelectorAll('.board-toolbar button, .board-toolbar select')
+    const issues: string[] = []
+    const overlaps = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) > Math.max(a.left, b.left) + 0.5 &&
+      Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 0.5
+    for (const text of table.querySelectorAll(namesAndScores)) {
+      if (text.scrollWidth > text.clientWidth + 1) issues.push('cut off ' + text.textContent)
+    }
+    for (const trophies of table.querySelectorAll('.trophies')) {
+      const row = trophies.closest('.player-row')!
+      const box = trophies.getBoundingClientRect()
+      for (const item of row.querySelectorAll('.player-heading strong, .material, .capture-change')) {
+        const rect = item.getBoundingClientRect()
+        if (overlaps(box, rect)) issues.push('trophies over ' + item.textContent)
+      }
+    }
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect()
+      if (box.height < 30 || box.width < 24) issues.push('small ' + button.outerHTML)
+      for (const target of targets) {
+        const rect = target.getBoundingClientRect()
+        if (overlaps(box, rect)) {
+          issues.push(button.outerHTML + ' over ' + target.className)
+        }
+      }
+      for (const q of [.15, .5, .85]) {
+        if (!button.contains(document.elementFromPoint(box.x + q * box.width, box.y + box.height / 2))) {
+          issues.push('covered ' + button.outerHTML)
+        }
+      }
+    }
+    return issues
+  })
+  expect(collisions).toEqual([])
+}
+
+test('keeps the player names and material change clear of the view controls during a lesson close-up', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.addInitScript(() => {
+    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: '3d', locale: 'ru', sound: false }))
+  })
+  await page.goto('/remorse/')
+  await expect(page.getByTestId('mode-learn')).toBeVisible()
+  const opening = learnerAction(startLesson(), move('e2', 'e4')).progress
+  const capture = learnerAction(scriptAction(opening), move('e4', 'd5')).progress
+  await restoreTutorialCheckpoint(page, capture)
+  await expect(tutorial(page)).toHaveAttribute('data-beat', 'first-reaction-four')
+  await expect(page.locator('.view-learn [data-renderer="3d"][data-scene-ready="true"]')).toBeVisible()
+  const player = page.locator('.view-learn .player-row[data-side="white"]')
+  await expect(player.locator('.material')).toHaveText('+1')
+  await expect(player.locator('.capture-change')).toContainText('0')
+  for (const [width, height] of [[1280, 720], [390, 844], [360, 640], [320, 568], [568, 320]] as const) {
+    await page.setViewportSize({ width, height })
+    await expectCaptureSpace(page, 5)
+  }
+  await page.getByTestId('flip').click()
+  await expect(page.locator('.player-row').first()).toHaveAttribute('data-side', 'white')
+  await expectCaptureSpace(page, 5)
+  await page.getByTestId('flat-mode').click()
+  await expect(page.locator('.view-learn [data-renderer="2d"]')).toBeVisible()
+  await expectCaptureSpace(page, 3)
+  await page.getByTestId('flip').click()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expectCaptureSpace(page, 3)
+  await page.getByTestId('marble-mode').click()
+  await expect(page.getByTestId('marble-mode')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tutorial(page)).toHaveAttribute('data-beat', 'first-reaction-four')
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  const first = learnerAction(startLesson(6), move('b1', 'd2')).progress
+  const reply = scriptAction(advanceLesson(first))
+  const second = learnerAction(reply, move('d2', 'f3')).progress
+  const third = learnerAction(advanceLesson(second), move('f3', 'h4')).progress
+  await restoreTutorialCheckpoint(page, third)
+  await expect(tutorial(page)).toHaveAttribute('data-beat', 'third-capture-bloodlust')
+  await expect(page.locator('.view-learn [data-renderer="3d"][data-scene-ready="true"]')).toBeVisible()
+  await expect(player.locator('.trophy-group')).toHaveCount(2)
+  await expect(player.locator('.trophy-group small')).toHaveText('2')
+  await expect(player.locator('.capture-change')).toBeVisible()
+  await expectCaptureSpace(page, 5)
+})
+
+test('returns to the instruction after scrolling the inspector and navigating the lesson', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.addInitScript(() => {
+    localStorage.setItem('remorse-settings-v1', JSON.stringify({ board: '2d', locale: 'ru', sound: false }))
+  })
+  await page.goto('/remorse/')
+  await page.getByTestId('mode-learn').click()
+  await page.getByTestId('tutorial-start').click()
+  await interactable(page)
+  await play(page, move('e2', 'e4'), false)
+  await expect(tutorial(page)).toHaveAttribute('data-kind', 'script')
+  await interactable(page)
+  await page.getByTestId('lesson-next').click()
+  await expect(tutorial(page)).toHaveAttribute('data-step', 'capture-and-roll')
+  await interactable(page)
+  await play(page, move('e4', 'd5'), false)
+  await expect(tutorial(page)).toHaveAttribute('data-beat', 'first-reaction-four')
+  await interactable(page)
+  await setSecondaryDetails(page, true)
+
+  const pane = page.getByTestId('game-aside')
+  const controls = page.locator('.chess-lesson-nav')
+  const readDetails = async () => {
+    await expect(pane.locator('.secondary-panel')).toBeVisible()
+    await pane.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  }
+  const expectStep = async (id: string) => {
+    await expect(tutorial(page)).toHaveAttribute('data-step', id)
+    await interactable(page)
+    await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(0)
+    await expect(tutorial(page)).toBeInViewport({ ratio: 1 })
+  }
+  await readDetails()
+  await controls.getByRole('button', { name: 'Назад' }).click()
+  await expectStep('capture-and-roll')
+  await readDetails()
+  await controls.getByRole('button', { name: 'Выйти из обучения' }).click()
+  await page.getByTestId('mode-learn').click()
+  await expectStep('capture-and-roll')
+  await readDetails()
+  await controls.getByRole('button', { name: 'Начать обучение заново' }).click()
+  await expectStep('open-with-e4')
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await setSecondaryDetails(page, true)
+  await readDetails()
+  await controls.getByRole('button', { name: 'Выйти из обучения' }).click()
+  await expect(page.locator('html')).not.toHaveClass(/in-match/)
+  await page.getByTestId('mode-learn').click()
+  await expect(page.locator('html')).toHaveClass(/in-match/)
+  await expectStep('open-with-e4')
+
+  await readDetails()
+  const restart = controls.getByRole('button', { name: 'Начать обучение заново' })
+  await restart.evaluate(button => {
+    document.body.dataset.lessonActivations = '0'
+    button.addEventListener('click', () => {
+      document.body.dataset.lessonActivations = String(Number(document.body.dataset.lessonActivations) + 1)
+    })
+  })
+  const body = page.locator('body')
+  if (testInfo.project.name === 'mobile-chromium') {
+    const input = await page.context().newCDPSession(page)
+    const area = (await pane.boundingBox())!
+    const box = (await restart.boundingBox())!
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) =>
+      input.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y, id: 1 }] })
+    await finger('touchStart', box.x + box.width / 2, box.y + box.height / 2)
+    await finger('touchMove', box.x, box.y + box.height * 2)
+    await finger('touchEnd')
+    await finger('touchStart', box.x + box.width / 2, box.y + box.height / 2)
+    await finger('touchCancel')
+    await expect(body).toHaveAttribute('data-lesson-activations', '0')
+    // Swipe quickly beyond the end of the history and tap once on the header.
+    const x = area.x + area.width * .64
+    await finger('touchStart', x, area.y + area.height * .82)
+    for (let i = 1; i <= 8; i++) {
+      await finger('touchMove', x, area.y + area.height * (.82 - .085 * i))
+      await page.waitForTimeout(20)
+    }
+    await finger('touchEnd')
+    await input.detach()
+    await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  }
+  if (testInfo.project.use.hasTouch) await restart.tap()
+  else await restart.press('Enter')
+  await expect(body).toHaveAttribute('data-lesson-activations', '1')
+  await expectStep('open-with-e4')
+  await expect(body).toHaveAttribute('data-lesson-activations', '1')
+})
 
 async function play(page: Page, command: Command, mobile: boolean) {
   if (command.type === 'endTurn') {
@@ -391,6 +637,8 @@ for (const locale of ['ru', 'en'] as const) {
       expect((await reach.evaluateAll(tiles => tiles.map(tile => tile.getAttribute('data-square')))).sort()).toEqual(
         ['d2', 'd3', 'd4', 'e2', 'e4', 'f2', 'f3', 'f4'])
       await acknowledgeResults(page, LESSONS[3].positions[0].steps.find(step => step.id === 'start-two-cures')!, locale, mobile)
+      await expect(tutorial(page)).toHaveAttribute('data-step', 'cure-opposing-turn')
+      await activate(page.getByTestId('lesson-next'), mobile)
       await expect(tutorial(page)).toHaveAttribute('data-step', 'cure-two-pieces')
       await interactable(page)
       await activate(square(page, 'h1'), mobile)
@@ -398,6 +646,8 @@ for (const locale of ['ru', 'en'] as const) {
       await expect(square(page, 'g2')).not.toHaveClass(/mark-move/)
       await activate(square(page, 'g1'), mobile)
       await acknowledgeResults(page, LESSONS[3].positions[0].steps.find(step => step.id === 'cure-two-pieces')!, locale, mobile)
+      await expect(tutorial(page)).toHaveAttribute('data-step', 'cure-complete')
+      await activate(page.getByTestId('lesson-next'), mobile)
       await expect(tutorial(page)).toHaveAttribute('data-step', 'bishop-pacifism')
       const healed = await recorded<ReturnType<typeof saveLearning>>(page, 'learning', 'progress')
       const state = restoreMatch(healed.match).state
@@ -443,6 +693,21 @@ for (const locale of ['ru', 'en'] as const) {
           await expect(tutorial(page)).toHaveAttribute('data-position', String(positionIndex))
           for (const [stepIndex, step] of position.steps.entries()) {
             if (step.kind === 'script') {
+              await expect(tutorial(page)).toHaveAttribute('data-step', step.id)
+              await interactable(page)
+              await expect(tutorial(page).getByText(step.text[locale], { exact: true })).toBeVisible()
+              const show = page.getByTestId('lesson-next')
+              await expect(show).toBeEnabled()
+              await expect(show).toBeInViewport({ ratio: 1 })
+              const pending = await recorded<ReturnType<typeof saveLearning>>(page, 'learning', 'progress')
+              await activate(show, mobile)
+              if (step.id === 'black-pawn-d5') {
+                await interactable(page)
+                await activate(page.locator('.chess-lesson-nav button').first(), mobile)
+                await expect(tutorial(page)).toHaveAttribute('data-step', step.id)
+                expect(await recorded(page, 'learning', 'progress')).toEqual(pending)
+                await activate(show, mobile)
+              }
               const commandId = `${lessonIndex}/${positionIndex}/${stepIndex}/${step.id}`
               await expect.poll(async () => {
                 const saved = await recorded<ReturnType<typeof saveLearning>>(page, 'learning', 'progress')
@@ -521,7 +786,9 @@ for (const locale of ['ru', 'en'] as const) {
                 const before = await boardIdentity(page)
                 await activate(square(page, command.from), mobile)
                 await activate(square(page, command.to), mobile)
-                const promotion = page.locator('.promotion-dialog[open]')
+                const promotion = tutorial(page).locator('.promotion-options')
+                await expect(promotion).toBeInViewport({ ratio: 0.97 })
+                await expect(page.locator('.board-stage')).toBeInViewport({ ratio: 0.97 })
                 for (const kind of ['queen', 'rook', 'knight']) {
                   await expect(promotion.getByTestId(`promotion-${kind}`)).toBeVisible()
                   await expect(promotion.getByTestId(`promotion-${kind}`)).toBeEnabled()
@@ -530,9 +797,9 @@ for (const locale of ['ru', 'en'] as const) {
                 // the next position, so it must not look actionable here.
                 const bishop = promotion.getByTestId('promotion-bishop')
                 if (await bishop.count()) await expect(bishop).toBeDisabled()
-                await changeLanguage(page, locale === 'en' ? 'ru' : 'en', promotion)
+                await changeLanguage(page, locale === 'en' ? 'ru' : 'en')
                 expect(await boardIdentity(page)).toEqual(before)
-                await changeLanguage(page, locale, promotion)
+                await changeLanguage(page, locale)
                 await activate(promotion.getByTestId(`promotion-${command.promotion}`), mobile)
               } else {
                 await play(page, command, mobile)

@@ -6,16 +6,19 @@ import { useLayoutEffect } from 'react'
 export function BoardSampling({ onDensity, supersample = true }: { onDensity: (density: number) => void; supersample?: boolean }) {
   const { gl, size } = useThree()
   useLayoutEffect(() => {
-    const context = gl.getContext()
-    const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array
-    const limit = Math.min(context.getParameter(context.MAX_RENDERBUFFER_SIZE), ...viewport)
-    const rendererInfo = context.getExtension('WEBGL_debug_renderer_info')
-    const renderer = rendererInfo ? String(context.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL)) : ''
-    // On a software renderer the full phone buffer can stall camera motion.
-    // Keep a stable sampling limit there while using display density on the GPU.
-    const maxDensity = !supersample && /SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(renderer) ? 1.5 : 4.5
-    let query: MediaQueryList
+    let query: MediaQueryList | undefined
     const update = () => {
+      const context = gl.getContext()
+      const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array | null
+      // A move may resize the board between context loss and the fallback commit.
+      if (!viewport || context.isContextLost()) return
+      const limit = Math.min(context.getParameter(context.MAX_RENDERBUFFER_SIZE), ...viewport)
+      if (!(limit > 0)) return
+      const rendererInfo = context.getExtension('WEBGL_debug_renderer_info')
+      const renderer = rendererInfo ? String(context.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL)) : ''
+      // On a software renderer the full phone buffer can stall camera motion.
+      // Keep a stable sampling limit there while using display density on the GPU.
+      const maxDensity = !supersample && /SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(renderer) ? 1.5 : 4.5
       const display = window.devicePixelRatio || 1
       const area = Math.max(1, size.width * size.height)
       const budget = Math.max(8_000_000, Math.min(16_000_000, area * display ** 2))
@@ -26,7 +29,11 @@ export function BoardSampling({ onDensity, supersample = true }: { onDensity: (d
       query.addEventListener('change', update)
     }
     update()
-    return () => query.removeEventListener('change', update)
+    gl.domElement.addEventListener('webglcontextrestored', update)
+    return () => {
+      query?.removeEventListener('change', update)
+      gl.domElement.removeEventListener('webglcontextrestored', update)
+    }
   }, [gl, size.width, size.height, onDensity, supersample])
   return null
 }

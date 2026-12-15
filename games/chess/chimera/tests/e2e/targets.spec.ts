@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { screenshotPixels } from "@iva-games/chess-table/testing/screenshot-pixels";
 import { OrthographicCamera, Vector3 } from "three";
 import {
   createGame,
@@ -9,7 +10,7 @@ import {
   type State,
 } from "../../src/core";
 import { frameBoardCamera } from "../../src/ui/boardCamera";
-import { lessons } from "../../src/ui/tutorial";
+import { lessons, lessonState } from "../../src/ui/tutorial";
 
 type View = "2d" | "3d";
 type Point = { x: number; y: number };
@@ -319,71 +320,21 @@ for (const view of ["2d", "3d"] as const) {
     test.setTimeout(120_000);
     await enter(page, view);
     for (const [index, lesson] of lessons.entries()) {
+      const panel = page.locator(".fusion-tutor");
+      await expect(panel).toHaveAttribute("data-solved","false");
+      await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
+      await page.getByRole("button", {name:"Hint",exact:true}).click();
       const before = await frame(page, view);
       await visibleGuide(page, view, lesson.from, "source", before);
       await visibleGuide(page, view, lesson.to, "destination", before);
-      await clickSquare(page, view, lesson.to);
-      await expect(page.locator(".match-main .square.target")).toHaveCount(0);
-      await expect(
-        page.getByText("Done. Look at how the board changed."),
-      ).toHaveCount(0);
-      const wrongPiece = lesson.pieces.find(
-        ([at, color]) => color === "white" && at !== lesson.from,
-      )![0];
-      await clickSquare(page, view, wrongPiece);
-      await expect(page.locator(".match-main .square.target")).toHaveCount(0);
+      await clickSquare(page, view, "a4");
+      await expect(panel).toHaveAttribute("data-solved","false");
       await clickSquare(page, view, lesson.from);
       await clickSquare(page, view, lesson.from);
       await expect(page.locator(".match-main .square.target")).toHaveCount(0);
       const deselected = await frame(page, view);
       await visibleGuide(page, view, lesson.from, "source", deselected);
       await visibleGuide(page, view, lesson.to, "destination", deselected);
-      await clickSquare(page, view, lesson.from);
-      for (const [kind, label] of [
-        ["move", "Move"],
-        ["fuse", "Fuse"],
-        ["split", "Split"],
-      ])
-        if (kind !== lesson.kind)
-          await expect(
-            page.getByRole("button", { name: label, exact: true }),
-          ).toBeDisabled();
-      if (lesson.kind !== "move")
-        await page
-          .getByRole("button", {
-            name: lesson.kind === "fuse" ? "Fuse" : "Split",
-            exact: true,
-          })
-          .click();
-      if (lesson.component) {
-        for (const kind of lesson.pieces.find(([at]) => at === lesson.from)![2])
-          if (kind !== lesson.component)
-            await expect(
-              page.getByRole("button", {
-                name: partNames[kind as keyof typeof partNames],
-                exact: true,
-              }),
-            ).toBeDisabled();
-        await page
-          .getByRole("button", {
-            name: partNames[lesson.component as keyof typeof partNames],
-            exact: true,
-          })
-          .click();
-      }
-      await expect(page.locator(".match-main .square.target")).toHaveCount(1);
-      await expect(page.locator(".match-main .square.target")).toHaveAttribute(
-        "data-square",
-        lesson.to,
-      );
-      await clickSquare(
-        page,
-        view,
-        ["d2", "d2", "f5", "d2", "c3", "b6", "g5"][index],
-      );
-      await expect(
-        page.getByText("Done. Look at how the board changed."),
-      ).toHaveCount(0);
       // In the crowded second lesson, click the visible numbered cue itself,
       // which overlaps the projected area of neighboring pawns.
       if (view === "3d" && index === 1)
@@ -403,7 +354,8 @@ for (const view of ["2d", "3d"] as const) {
             exact: true,
           })
           .click();
-      const occupied = lesson.pieces.some(([at]) => at === lesson.to);
+      const occupied = !!lessonState(index).board[square(lesson.to)];
+      await expect(page.locator(`.match-main [data-square="${lesson.to}"].target`)).toHaveCount(1);
       const after = await frame(page, view);
       await info.attach(`lesson-${index + 1}-${view}`, {
         body: Buffer.from(after, "base64"),
@@ -414,17 +366,14 @@ for (const view of ["2d", "3d"] as const) {
         await clickGuideNumber(page, lesson.to);
       else await clickSquare(page, view, lesson.to);
       if (lesson.promotion) {
-        await expect(
-          page.getByRole("dialog", { name: "Promotion" }),
-        ).toBeVisible();
-        for (const name of ["Queen", "Rook", "Bishop"])
-          await expect(
-            page.getByRole("button", { name, exact: true }),
-          ).toBeDisabled();
-        await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await expect(
-          page.getByRole("dialog", { name: "Promotion" }),
-        ).toHaveCount(0);
+        const back = page.locator(".chess-lesson-nav").getByRole("button",{name:"Back"});
+        for (const name of ["Queen", "Rook", "Bishop"]) {
+          await page.getByRole("button",{name,exact:true}).click();
+          await expect(panel).toHaveAttribute("data-solved","false");
+          await expect(panel.getByRole("status")).toContainText(name === "Queen" ? "queen" : "knight");
+          await back.click();
+        }
+        await back.click();
         const cancelled = await frame(page, view);
         await visibleGuide(page, view, lesson.from, "source", cancelled);
         await visibleGuide(page, view, lesson.to, "destination", cancelled);
@@ -432,12 +381,12 @@ for (const view of ["2d", "3d"] as const) {
         await page.getByRole("button", { name: "Knight", exact: true }).click();
       }
       await expect(
-        page.getByText("Done. Look at how the board changed."),
-      ).toBeVisible();
+        panel.getByRole("status"),
+      ).toHaveText(lesson.result[1]);
       await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
       await page
         .getByRole("button", {
-          name: index === 6 ? "Finish tutorial" : "Next",
+          name: index === 6 ? "Finish tutorial" : index < 2 ? "Show Black’s reply" : "New position",
           exact: true,
         })
         .click();
@@ -491,6 +440,53 @@ for (const view of ["2d", "3d"] as const) {
   });
 }
 
+test("3d: a readable plus selects the fusion partner after a flip", async ({ page }, info) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await enter(page, "3d");
+  await frame(page, "3d");
+  await clickSquare(page, "3d", "d1");
+  await page.getByRole("button", { name: "Fuse", exact: true }).click();
+  const panel = page.locator(".fusion-tutor");
+  await expect(panel).toContainText("knight marked +");
+  const flip = page.getByRole("button", { name: "Flip board", exact: true });
+  for (const turned of [false, true]) {
+    if (turned) await flip.click();
+    // Read the two strokes of the symbol at CSS size, independently of the
+    // scene graph. A dark square, rim or knight alone cannot pass this check.
+    let point: Point = { x: 0, y: 0 };
+    await expect(async () => {
+      const area = (await board(page, "3d").boundingBox())!;
+      const camera = new OrthographicCamera(-area.width / 2, area.width / 2, area.height / 2, -area.height / 2, 0.1, 80);
+      frameBoardCamera(camera, area.width, area.height, turned);
+      const sign = turned ? -1 : 1;
+      const p = new Vector3(-0.5 - sign * 0.32, 0.12, 1.5 + sign * 0.28).project(camera);
+      point = { x: (p.x + 1) * area.width / 2, y: (1 - p.y) * area.height / 2 };
+      const { rows, channels } = screenshotPixels(Buffer.from(await frame(page, "3d"), "base64"));
+      const x = Math.round(point.x), y = Math.round(point.y);
+      const count = (horizontal: boolean) => {
+        let span = 0;
+        for (let d = -5; d <= 5; d++) {
+          const lit = [-1, 0, 1].some(offset => {
+            const row = rows[y + (horizontal ? offset : d)];
+            const i = channels * (x + (horizontal ? d : offset));
+            return row[i] > 193 && row[i + 1] > 165 && row[i + 2] < 185;
+          });
+          if (lit) span++;
+        }
+        return span;
+      };
+      expect(Math.min(count(true), count(false))).toBeGreaterThanOrEqual(6);
+    }).toPass({ timeout: 15000 });
+    if (turned) {
+      if (info.project.use.hasTouch) await board(page, "3d").tap({ position: point });
+      else await board(page, "3d").click({ position: point });
+    }
+  }
+  await expect(panel).toHaveAttribute("data-solved", "true");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(panel).toContainText("knight marked +");
+});
+
 test("leaving a completed lesson through Menu does not block the saved ordinary game", async ({
   page,
 }) => {
@@ -502,7 +498,7 @@ test("leaving a completed lesson through Menu does not block the saved ordinary 
   await page.getByRole("button", { name: "Fuse", exact: true }).click();
   await clickSquare(page, "2d", "d3");
   await expect(
-    page.getByText("Done. Look at how the board changed."),
+    page.getByText(lessons[0].result[1]),
   ).toBeVisible();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
@@ -510,7 +506,7 @@ test("leaving a completed lesson through Menu does not block the saved ordinary 
   await clickSquare(page, "2d", "e4");
   await expect(page.locator('.match-main [data-square="e4"]')).toHaveAttribute(
     "aria-label",
-    /white P/,
+    /White, pawn/,
   );
   await expect(page.locator(".match-main .lesson-guide")).toHaveCount(0);
 });
@@ -569,7 +565,7 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await tap(board(page, "2d").locator('[data-square="d1"]'));
   await tap(page.getByRole("button", { name: "Fuse", exact: true }));
   await tap(board(page, "2d").locator('[data-square="d3"]'));
-  await tap(page.getByRole("button", { name: "Next", exact: true }));
+  await tap(page.getByRole("button", { name: "Show Black’s reply", exact: true }));
 });
 
 test("3d back rank fills the board width and faces the player after a flip", async ({ page }) => {

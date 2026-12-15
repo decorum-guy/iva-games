@@ -1,3 +1,4 @@
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -10,9 +11,9 @@ import { invite, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { presets } from './engine'
 import { makeArt, objects } from './art'
-import { lessons } from './lessons'
+import { firstLesson, lessonActions, lessonBoard, lessons, restoreLesson } from './lessons'
 import { Mechanic, RulePanel, SeamPreview, boardAt, endText, eventName } from './panels'
-import { actions, actor, agentSquare, apply, capture, inCheck, initial, key, recruiting, validView, view } from './rules'
+import { actions, actor, agentSquare, capture, inCheck, initial, key, recruiting, validView, view } from './rules'
 import { pitches, themes, titles } from './themes'
 import type { Action, Command, Game, State, View } from './types'
 import { useMatch } from './useMatch'
@@ -35,32 +36,44 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   const online = room.snapshot, match = local.match
   const preview = useMemo(() => initial(game), [game])
   const course = useMemo(() => lessons(game), [game])
-  const [exercise, setExercise] = useState(0)
-  const [example, setExample] = useState(course[0].state)
-  const [learned, setLearned] = useState(false)
-  const [done, setDone] = useState(false)
-  const [hint, setHint] = useState(false)
-  const [selected, setSelected] = useState<number>()
-  const [pending, setPending] = useState<Action[]>()
-  const [flip, setFlip] = useState(false)
+  const isLesson = page === 'lesson'
+  const journal = useLessonJournal(game, firstLesson, value => restoreLesson(course, value))
+  const { frame } = journal
+  const { index: exercise, phase } = frame
+  const stage = course[exercise]
+  const learned = phase !== 'action', done = phase === 'finish'
+  const independent = exercise === course.length - 1
+  const example = useMemo(() => lessonBoard(stage, frame), [stage, frame])
+  const [hint, setHint] = useLessonField(journal, isLesson, 'hint', false)
+  const [selected, setSelected] = useLessonField(journal, isLesson, 'selected', undefined)
+  const [flip, setFlip] = useLessonField(journal, isLesson, 'flipped', false)
+  const [matchPending, setMatchPending] = useState<Action[]>()
+  const pending = !isLesson ? matchPending : frame.draft ? lessonActions(stage).filter(a => key(a) === frame.draft) : undefined
+  function setPending(next?: Action[]) {
+    if (!isLesson) setMatchPending(next)
+    else if (next?.[0]) {
+      const a = next[0]
+      journal.advance({ ...frame, draft: key(a), selected: a.kind === 'recruit' ? a.origin : a.from, hint: false })
+    } else if (frame.draft) journal.back()
+  }
   const [unlocked, setUnlocked] = useState('')
   const [replay, setReplay] = useState<number>()
   const [localError, setLocalError] = useState(false)
   const joining = useRef(false)
   const soundMark = useRef('')
   const playing = ['online','local','lesson'].includes(page)
-  const isLesson = page === 'lesson'
   const state = isLesson ? example : page === 'local' && match ? match.state : preview
   const viewer = isLesson ? actor(course[exercise].state) : page === 'online' && online ? online.side : page === 'local' && match?.mode === 'engine' ? match.human : actor(state)
   const map = page === 'online' && online ? online.state : view(state, viewer)
-  const turn = actor(map), stage = course[exercise], pos = map.position
+  const turn = actor(map), pos = map.position
   const passKey = match?.id + '/' + match?.revision + '/' + viewer
   const covered = page === 'local' && match?.mode === 'hotseat' && game === 'impostor' && !map.result && unlocked !== passKey
   const waiting = page === 'online' && (!online || online.status === 'waiting')
   const live = playing && !waiting && !replace && !resigning && !covered && replay === undefined
   const active = live && !map.result && (!isLesson || !learned && !done) && viewer === turn && (page !== 'online' || !room.busy && !['connection','serverError','staleRevision','roomMissing','notYourSeat','protocolMismatch','guestRequired'].includes(room.error))
   const visibleActions = active ? actions(map) : []
-  const allowed = isLesson ? visibleActions.filter(a => key(a) === key(stage.action)) : visibleActions
+  const allowed = isLesson && !independent
+    ? visibleActions.filter(a => lessonActions(stage).some(target => key(a) === key(target))) : visibleActions
   const choices = allowed.filter(a => a.kind !== 'recruit' && a.from === selected)
   const capturePrices = new Map<number, number>()
   const possibleSeams = new Map<number, Set<boolean>>()
@@ -75,23 +88,26 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
       possibleSeams.set(row, checks)
     }
   }
-  const lessonSource = isLesson && !learned && !done ? stage.action.kind === 'recruit' ? stage.action.origin : stage.action.from : undefined
+  const lessonSource = isLesson && !learned && (!independent || hint) && stage.action.kind !== 'recruit' ? stage.action.from : undefined
   const offered = !!room.seat && (!!online || !!room.direct)
   const flipped = (viewer === 'black' && playing && !waiting) !== flip
   const bottom: Side = flipped ? 'black' : 'white'
   const last = map.history.at(-1)
   const shown = replay === undefined ? pos.board : boardAt(map, replay)
   const draft = pending?.[0]
-  const resetting = () => { setSelected(undefined); setPending(undefined); setHint(false); setReplay(undefined); setLocalError(false) }
-  const go = (next: Page) => { resetting(); setPage(next); setReplace(undefined); setResigning(false); setUnlocked(''); setFlip(false) }
+  const resetting = () => {
+    if (!isLesson) { setSelected(undefined); setPending(undefined); setHint(false); setFlip(false) }
+    setReplay(undefined); setLocalError(false)
+  }
+  const go = (next: Page) => { resetting(); setPage(next); setReplace(undefined); setResigning(false); setUnlocked('') }
   useEffect(() => {
     if (page !== 'online' || !room.direct || room.seat?.roomId === room.direct || joining.current) return
     joining.current = true
     void room.connect(room.direct)
   }, [page, room])
   useEffect(() => {
-    setSelected(undefined); setPending(undefined); setHint(false)
-  }, [match?.id, match?.revision, online?.roomId, online?.revision, page, exercise])
+    if (page !== 'lesson') { setSelected(undefined); setMatchPending(undefined); setHint(false) }
+  }, [match?.id, match?.revision, online?.roomId, online?.revision, page])
   const stamp = page === 'local' ? match?.id : page === 'online' ? online?.roomId : 'lesson-' + exercise
   useEffect(() => {
     const marker = [stamp, map.history.length, map.result?.reason ?? '', isLesson ? exercise : ''].join('/')
@@ -101,12 +117,13 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   }, [playing, stamp, map.history.length, map.result, last, theme, pref.sound, isLesson, exercise])
   function launch(mode: Mode, position?: State, confirmed = false) {
     if (match && !match.state.result && !confirmed) { setReplace({ mode, position }); return }
+    if (isLesson && done) journal.finish()
     local.start(mode, position ? actor(position) : pref.side, pref.level, position)
     go('local')
   }
   function tutorial() {
     setResume(page === 'online' ? 'online' : match && !match.state.result ? 'local' : 'menu')
-    setExercise(0); setExample(course[0].state); setLearned(false); setDone(false); go('lesson')
+    journal.begin(); go('lesson')
   }
   async function connect() {
     go('online'); joining.current = true; unlockSound(pref.sound)
@@ -114,12 +131,18 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
   }
   function submit(command: Command) {
     unlockSound(pref.sound)
-    setSelected(undefined); setPending(undefined); setLocalError(false)
     if (isLesson) {
-      if ((command.kind === 'move' || command.kind === 'reveal' || command.kind === 'recruit') && key(command) === key(stage.action)) {
-        setExample(apply(example, command, actor(example))); setLearned(true); setHint(false)
+      if (command.kind === 'move' || command.kind === 'reveal' || command.kind === 'recruit') {
+        if (lessonActions(stage).some(a => key(a) === key(command))) {
+          journal.advance({ index: exercise, phase: 'after', choice: key(command), flipped: flip })
+        } else if (stage.variation?.from === 'before' && key(command) === key(stage.variation.action)) {
+          journal.advance({ index: exercise, phase: 'variation', flipped: flip })
+        } else setHint(true)
       }
-    } else if (page === 'online') void room.submit(command)
+      return
+    }
+    setSelected(undefined); setPending(undefined); setLocalError(false)
+    if (page === 'online') void room.submit(command)
     else if (match) void local.issue(command, viewer, match).catch(() => setLocalError(true))
   }
   function pick(at: number) {
@@ -127,7 +150,10 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     unlockSound(pref.sound)
     if (recruiting(map)) {
       const selection = allowed.find(a => a.kind === 'recruit' && a.origin === at)
-      if (selection) { setSelected(at); setPending([selection]); setHint(false) }
+      if (selection) {
+        if (!isLesson) { setSelected(at); setHint(false) }
+        setPending([selection])
+      }
       else setHint(true)
       return
     }
@@ -144,10 +170,13 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     setSelected(canSelect ? at : undefined); setHint(!canSelect && isLesson)
   }
   function nextLesson() {
-    if (exercise === course.length - 1) { setDone(true); return }
-    const next = exercise + 1
-    resetting(); setExercise(next); setExample(course[next].state); setLearned(false)
+    if (independent) journal.advance({ ...frame, phase: 'finish' })
+    else journal.advance({ index: exercise + 1, phase: 'action', flipped: flip })
   }
+  const line = phase === 'variation' && stage.variation ? stage.variation.result
+    : phase === 'reply' && stage.reply ? stage.reply.result : learned ? stage.after : hint ? stage.retry : stage.instruction
+  const canCompare = stage.variation && (stage.variation.from === 'before' ? !learned : phase === 'after')
+  const tutorialLabel = journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение','Tutorial')
   function backToMenu() {
     if (page === 'online') room.exit()
     if (playing && !isLesson) setResume(page)
@@ -165,7 +194,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
       {hasSaved ? <><button className="ct-primary" onClick={() => go('local')}><TableIcon name="start"/>{t('Продолжить','Continue')}</button>
         <button onClick={() => go('new')}>{primaryText}</button></> :
         <button className="ct-primary" onClick={() => go('new')}><TableIcon name="start"/>{primaryText}</button>}
-      <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial}><TableIcon name="lesson"/>{t('Обучение','Tutorial')}</TutorialEntry>
+      <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial} resume={journal.resume}><TableIcon name="lesson"/>{tutorialLabel}</TutorialEntry>
       <button onClick={() => go('friend')}><TableIcon name="friend"/>{t('С другом','With a friend')}</button>
       <button onClick={() => go('settings')}><TableIcon name="settings"/>{t('Настройки','Settings')}</button>
       {offered && <button onClick={() => go('online')}>{t('Вернуться в комнату','Return to room')}</button>}
@@ -206,15 +235,15 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
         <button disabled={replay >= map.history.length} onClick={() => setReplay(replay+1)}>→</button></div>
       <button onClick={() => setReplay(undefined)}>{t('К партии','Back to match')}</button></>
     else panel = <>
-      {isLesson && <small className="match-progress">{t('Обучение','Tutorial')} · {exercise+1}/{course.length}</small>}
+      {isLesson && <small className="match-progress">{exercise+1}/{course.length} · {phase === 'variation' ? t('Другой выбор','Another choice') : phase === 'reply' ? t('Ответ чёрных','Black replies') : t(...stage.context)}</small>}
       <h2>{isLesson ? done ? t('Урок завершён','Lesson complete') : t(...stage.title) : heading}</h2>
-      {isLesson && !done && <p aria-live="polite">{t(...(learned ? stage.after : stage.instruction))}</p>}
+      {isLesson && !done && !pending && <p role="status">{t(...line)}</p>}
       {!isLesson && !map.result && selectAgent && <p>{active ? t('Коснитесь одного из четырёх исходных чужих коней и слонов.','Select one of the four original enemy knights and bishops.') :
         t('Соперник выбирает агента.','The other player is choosing a recruit.')}</p>}
       {!isLesson && page === 'local' && match?.mode === 'engine' && viewer !== turn && !map.result && <p role="status">{t('Движок обдумывает ход…','Engine is thinking…')}</p>}
-      <Mechanic v={map} viewer={viewer} t={t} ru={pref.ru}/>
+      {(!isLesson || !pending && !done) && <Mechanic v={map} viewer={viewer} t={t} ru={pref.ru}/>}
       {selected !== undefined && possibleSeams.size > 0 && <SeamPreview from={selected} rows={possibleSeams} t={t}/>}
-      {hint && <p role="status">{isLesson ? t('Выберите фигуру и поле из задания.','Choose the piece and square named in the exercise.') : t('Выберите исходного коня или слона соперника.','Choose an original enemy knight or bishop.')}</p>}
+      {!isLesson && hint && <p role="status">{t('Выберите исходного коня или слона соперника.','Choose an original enemy knight or bishop.')}</p>}
       {pending && <div className="match-choice">
         {pending.length > 1 ? <><strong>{t('Выберите превращение','Choose promotion')}</strong><div className="ct-promotion">{pending.map(a => a.kind === 'move' &&
           <button key={a.promotion} aria-label={pieceLabel(sign(turn)*a.promotion!,pref.ru)} onClick={() => submit(a)}>
@@ -222,11 +251,25 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
           draft && draft.kind !== 'move' && <><p>{draft.kind === 'recruit' ? t('Тайный выбор','Secret choice') + ' · ' + name(draft.origin)
             : t('Переход под прикрытие','Defect under cover') + ' · ' + name(draft.from)+' → '+name(draft.to)}</p>
             <button className="ct-primary" onClick={() => submit(draft)}>{t('Подтвердить','Confirm')}</button></>}
-        <button className="ct-text" onClick={() => {setPending(undefined);setSelected(undefined)}}>{t('Отмена','Cancel')}</button>
+        <button className="ct-text" onClick={() => {setPending(undefined); if (!isLesson) setSelected(undefined)}}>{t('Отмена','Cancel')}</button>
       </div>}
-      {isLesson && learned && !done && <button className="ct-primary" onClick={nextLesson}>{exercise === course.length-1 ? t('Завершить урок','Finish lesson') : t('Дальше','Next')}</button>}
-      {isLesson && done && <div className="ct-menu"><button className="ct-primary" onClick={() => launch('engine',example)}>{t('Сыграть из этой позиции','Play from this position')}</button>
-        <button onClick={() => go(resume)}>{resume === 'menu' ? t('В меню','Back to menu') : t('К своей партии','Return to your game')}</button></div>}
+      {isLesson && <>
+        {!pending && !done && <>
+          {phase === 'after' && stage.reply
+            ? <button className="ct-primary" onClick={() => journal.advance({ ...frame, phase: 'reply' })}>{t('Показать ответ чёрных','Show Black’s reply')}</button>
+            : learned && phase !== 'variation' && <button className="ct-primary" onClick={nextLesson}>{independent ? t('Завершить урок','Finish lesson') : t('Дальше','Next')}</button>}
+          {canCompare && stage.variation && <button className="ct-text" onClick={() => journal.advance({
+            index: exercise, phase: 'variation', choice: frame.choice, flipped: flip,
+          })}>{t(...stage.variation.label)}</button>}
+          {independent && !learned && <button className="ct-text" onClick={() => setHint(!hint)}>
+            {hint ? t('К задаче','Show task') : t('Подсказка','Hint')}</button>}
+        </>}
+        {done && <div className="ct-menu">
+          <button className="ct-primary" onClick={() => launch('engine',example)}>{t('Сыграть из этой позиции','Play from this position')}</button>
+          <button onClick={() => go('new')}>{primaryText}</button>
+          {resume !== 'menu' && <button onClick={() => go(resume)}>{t('К своей партии','Return to your game')}</button>}
+        </div>}
+      </>}
       {!isLesson && selected !== undefined && pos.board[selected] !== 0 && !draft && <p className="match-sitter">
         {pieceLabel(pos.board[selected],pref.ru)} · {objects[game][Math.abs(pos.board[selected])-1][pref.ru?0:1]}</p>}
       {!isLesson && last && !pending && <p className="match-last">{t('Последний ход','Last move')} · {eventName(last)}</p>}
@@ -239,7 +282,7 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
         {!map.result && <button onClick={() => setResigning(true)}>{t('Сдаться','Resign')}</button>}
         {!map.result && (page === 'online' || match?.mode === 'hotseat') && <button disabled={map.offer === viewer} onClick={() =>
           submit({kind: map.offer === opposite(viewer) ? 'accept-draw' : 'offer-draw'})}>{map.offer === opposite(viewer) ? t('Принять ничью','Accept draw') : t('Предложить ничью','Offer draw')}</button>}
-        <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial}>{t('Обучение','Tutorial')}</TutorialEntry></div></details>}
+        <TutorialEntry game={game} language={pref.ru ? 'ru' : 'en'} onStart={tutorial} resume={journal.resume}>{tutorialLabel}</TutorialEntry></div></details>}
       {page === 'online' && guestError}
       {page === 'local' && local.botError && <button onClick={local.retry}>{t('Повторить поиск движка','Retry engine search')}</button>}
       {localError && <p role="alert">{t('Позиция изменилась. Выберите ход ещё раз.','The position changed. Choose your move again.')}</p>}
@@ -272,11 +315,14 @@ export function App({ game, modelUrl, cover }: { game: Game; modelUrl: string; c
     </Player>
   }
   return <Table theme={theme} page={page}
-    header={<Header title={title} t={t} pref={pref} change={change} menu={playing ? backToMenu : undefined}/>}
+    header={<Header navigation={isLesson && <LessonNav game={game} ru={pref.ru} failed={journal.failed} leave={backToMenu}
+      back={replace ? () => setReplace(undefined) : journal.canBack ? journal.back : undefined}
+      restart={() => { setReplace(undefined); journal.restart() }}/>}
+      title={title} t={t} pref={pref} change={change} menu={playing ? backToMenu : undefined}/>}
     top={player(top)} bottom={player(bottom)}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(v => !v)}/>}
     board={covered ? <div className="ct-stage match-cover" aria-label={t('Доска закрыта','Board concealed')}><i aria-hidden="true">◇</i></div> :
-      <Board id={game} art={art} openRank={sewnRow} palette={theme.palette} cells={shown.map((piece,at) => {
+      <Board lesson={isLesson} id={game} art={art} openRank={sewnRow} palette={theme.palette} cells={shown.map((piece,at) => {
         if (seamEnds.includes(at)) {
           const left = (file(at) === 0) !== flipped
           return {piece, tag: pref.three ? undefined : left ? '‹' : '›', tagLabel: t('Открытый край шва','Open seam edge')}

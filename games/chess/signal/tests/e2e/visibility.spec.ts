@@ -241,10 +241,12 @@ for (const view of ['2d', '3d'] as const) {
       ['c3', 'b1'],
       ['c3', 'd5'],
       ['h4', 'f5'],
-      ['e2', 'e4'],
+      ['b2', 'b3'],
     ]
     for (const [i, [from, to]] of pairs.entries()) {
       await expect(page.getByRole('heading', { name: `Урок ${i + 1}/4` })).toBeVisible()
+      await page.getByRole('button',{name:'Подсказка',exact:true}).click()
+      if (i>=2) await click(page,view,from,true)
       if (view === '3d') await page.waitForTimeout(450) // settle the existing fixture transition
       const marks: Mark[] = [
         { cell: from, accent: 'cyan' },
@@ -252,13 +254,14 @@ for (const view of ['2d', '3d'] as const) {
       ]
       if (view === '3d') marks.push({ cell: from, flagHeight: i === 3 ? 1.45 : 2 })
       await assertMarkers(page, view, marks, info.outputPath(`lesson${i + 1}-selected.png`))
-      await click(page, view, 'a8')
+      await click(page, view, from, true)
       await assertMarkers(page, view, marks, info.outputPath(`lesson${i + 1}-unselected.png`))
       if (view === '3d') {
         const flag = await point(page, from, 0, i === 3 ? 1.45 : 2)
         await page.mouse.click(flag.x, flag.y)
       } else await click(page, view, from, true)
       await click(page, view, to)
+      if (i===1) await page.getByRole('button',{name:'Показать ответ чёрных'}).click()
       const next = page.getByRole('button', {
         name: i === 3 ? 'Завершить обучение' : 'Дальше',
         exact: true,

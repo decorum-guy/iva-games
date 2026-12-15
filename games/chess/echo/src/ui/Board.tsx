@@ -21,6 +21,15 @@ type Props = Omit<BoardProps, 'focus'> & { ru: boolean; three: boolean }
 export default function Board(p: Props) {
   const [focus, setFocus] = useState<number | null>(null),
     order = Array.from({ length: 64 }, (_, i) => (p.flipped ? i ^ 7 : i ^ 56))
+  function label(n: number) {
+    return [
+      name(n), pieceLabel(p.board[n], p.ru),
+      p.selected === n && (p.ru ? 'выбрано' : 'selected'),
+      p.hint === n && (p.ru ? 'подсказка' : 'hint'),
+      p.check === n && (p.ru ? 'шах' : 'in check'),
+      p.targets.includes(n) && (p.ru ? 'цель' : 'destination'),
+    ].filter(Boolean).join(', ')
+  }
   function key(e: React.KeyboardEvent) {
     const at = focus ?? (p.flipped ? 63 : 0),
       dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
@@ -44,6 +53,12 @@ export default function Board(p: Props) {
       role="group"
       tabIndex={0}
       onKeyDown={key}
+      onPointerDownCapture={p.lesson ? () => setFocus(null) : undefined}
+      onFocus={event => {
+        if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) {
+          setFocus(p.flipped ? 63 : 0)
+        }
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null)
       }}
@@ -73,7 +88,7 @@ export default function Board(p: Props) {
               key={n}
               tabIndex={-1}
               data-square={name(n)}
-              aria-label={name(n) + ', ' + pieceLabel(p.board[n], p.ru)}
+              aria-label={label(n)}
               className={[
                 'sq',
                 (file(n) + rank(n)) % 2 ? 'light' : 'dark',
@@ -99,7 +114,7 @@ export default function Board(p: Props) {
       </div>
       {focus !== null && (
         <span className="sr" aria-live="polite">
-          {name(focus) + ' ' + pieceLabel(p.board[focus], p.ru)}
+          {label(focus)}
         </span>
       )}
     </div>

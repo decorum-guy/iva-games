@@ -1,9 +1,11 @@
+import { LessonNav } from '@iva-games/chess-guide/lesson';
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { invalidSignedLink } from '@iva-games/chess-guide/invitation';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { adjacent, SQUARES, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
+import type { HTMLAttributes, RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { adjacent, SQUARES, commandRejection, canClaimRepetition, createInitialState, isInCheck, opposite, pieceAt } from '../core';
 import type { Command, GameEvent, Move, Promotion, Side, Square } from '../core';
 import { translator } from '../i18n/catalog';
 import { onlineText } from '../i18n/online';
@@ -12,14 +14,14 @@ import { captureLedger, GameSession } from '../session/match';
 import { exportOnlineGame, OnlineGame } from '../online/game';
 import { lastRoom, onlineLocation } from '../online/location';
 import { exportMatch } from '../session/save';
-import { guideCommands, instruction, teachingBeat } from '../tutorial/controller';
+import { continuedSelection, guideCommands, instruction, nextReply, teachingBeat } from '../tutorial/controller';
 import { actionPlan } from '../scene/actionPresentation';
 import { muteAudio, playRoyalCue, playSceneCue, prepareGameAudio, setAudioVolume, stopSceneAudio, unlockAudio } from '../scene/audio';
 import type { PromotionCue } from '../scene/promotionMotion';
 import type { SceneFocus, SceneMark } from '../scene/types';
 import { Board } from './Board';
 import {
-  CaptureDialog, Dialog, LanguagePicker, ProfileDialog, PromotionDialog, RulesDialog, SavesDialog, SettingsDialog, SetupDialog,
+  CaptureDialog, Dialog, LanguagePicker, ProfileDialog, PromotionDialog, PromotionOptions, RulesDialog, SavesDialog, SettingsDialog, SetupDialog,
 } from './Dialogs';
 import type { Settings } from './Dialogs';
 import { PlayerRow } from './Hud';
@@ -31,7 +33,7 @@ import { projectPromotion, promotionEvents } from './promotionProjection';
 import { OnlinePanel, OnlineSetup } from './OnlinePanel';
 
 type Modal =
-  | { kind: 'settings' | 'rules' | 'profile' | 'saves' | 'resign' | 'draw' | 'exit' | 'restart' | 'restart-all' | 'repeat' | 'technical' | 'friends' }
+  | { kind: 'settings' | 'rules' | 'profile' | 'saves' | 'resign' | 'draw' | 'exit' | 'restart' | 'restart-all' | 'technical' | 'friends' }
   | { kind: 'setup'; hotseat: boolean; choice?: boolean }
   | { kind: 'online'; invalidLink?: boolean; invitation?: { roomId: string; invite: string } }
   | { kind: 'capture'; side: Side };
@@ -65,6 +67,38 @@ function useQuery(query: string) {
   return value;
 }
 
+// After a fling at the end of the inspector Chromium can deliver both touch
+// events to a header button and still swallow its click. Handle only a short,
+// stationary contact on the same button. Suppress the compatibility click
+// before invoking its usual action. Dragging, zooming and keys stay native.
+function useLessonTaps(panel: RefObject<HTMLElement | null>): HTMLAttributes<HTMLElement> {
+  const active = useRef<{ button: HTMLButtonElement; id: number; x: number; y: number; time: number } | null>(null);
+  return {
+    onTouchStart(event) {
+      const button = event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>('.chess-lesson-nav button') : null;
+      const finger = event.touches[0];
+      active.current = button && (panel.current?.scrollTop ?? 0) > 0 && event.touches.length === 1 && finger
+        ? { button, id: finger.identifier, x: finger.clientX, y: finger.clientY, time: event.timeStamp } : null;
+    },
+    onTouchMove(event) {
+      const tap = active.current, finger = event.touches[0];
+      if (tap && (!finger || event.touches.length !== 1 || Math.hypot(finger.clientX - tap.x, finger.clientY - tap.y) > 9)) active.current = null;
+    },
+    onTouchCancel() { active.current = null; },
+    onTouchEnd(event) {
+      const tap = active.current, end = event.changedTouches[0];
+      active.current = null;
+      if (!tap || !end || !event.cancelable || event.defaultPrevented || event.touches.length ||
+        end.identifier !== tap.id || event.timeStamp - tap.time > 450 ||
+        Math.hypot(end.clientX - tap.x, end.clientY - tap.y) > 9 ||
+        !tap.button.contains(document.elementFromPoint(end.clientX, end.clientY))) return;
+      event.preventDefault();
+      tap.button.click();
+    },
+  };
+}
+
 export function App() {
   const snap = useSyncExternalStore(cabinet.subscribe, cabinet.getSnapshot);
   const [settings, setSettings] = useState(loadSettings);
@@ -75,13 +109,12 @@ export function App() {
     if (invalidSignedLink(location.hash, invitation)) return { kind: 'online', invalidLink: true };
     return invitation?.invite ? { kind: 'online', invitation: { roomId: invitation.roomId, invite: invitation.invite } } : null;
   });
-  const [selection, setSelection] = useState<{ key: string; id: string | null; clearedAt?: string; pickedFor?: string } | null>(null);
+  const [selection, setSelection] = useState<{ key: string; id: string | null; clearedAt?: string } | null>(null);
   const [promotion, setPromotion] = useState<{ key: string; move: Move } | null>(null);
   const [review, setReview] = useState<{ key: string; cursor: number } | null>(null);
   const [flip, setFlip] = useState(false);
   const [graphicsFailed, setGraphicsFailed] = useState(false);
   const [mobileDetails, setMobileDetails] = useState(false);
-  const [inspectedStep, setInspectedStep] = useState<string | null>(null);
   const narrow = useQuery('(max-width: 740px)');
   const systemMotion = useQuery('(prefers-reduced-motion: reduce)');
   const reduced = settings.reduce || systemMotion;
@@ -129,14 +162,14 @@ export function App() {
   }, [promotionStage, plannedPromotion, live]);
   const flat = settings.board === '2d' || graphicsFailed;
   const low = settings.quality === 'low' || (settings.quality === 'auto' && narrow);
-  const reversed = (config?.mode === 'hotseat' && settings.autoFlip ? displayedActor === 'black' : config?.human === 'black') !== flip;
+  const reversed = (config?.mode === 'hotseat' && settings.autoFlip ? displayedActor === 'black' : config?.human === 'black') !== (lesson ? !!lesson.controls?.flipped : flip);
   const nearSide = reversed ? 'black' : 'white';
   const farSide = opposite(nearSide);
   const beat = lesson ? teachingBeat(lesson) : undefined;
   // A required observation owns the screen until the learner acknowledges it.
   // Do not leak the next opponent move or exercise into that explanation.
   const step = lesson && !beat ? instruction(lesson) : null;
-  const selectionStep = lesson && step ? `${lesson.lesson}/${lesson.position}/${step.id}` : undefined;
+  const response = useMemo(() => lesson && step?.kind === 'script' ? nextReply(lesson) : undefined, [lesson, step]);
   const moves = useMemo(() => session && !position.outcome ? session.legal() : [], [session, position.outcome]);
   const guidance = useMemo(() => lesson ? guideCommands(lesson) : [], [lesson]);
   const active = Boolean(session && !position.outcome && reviewing === null && (!online || snap.onlineRoom?.status === 'playing'));
@@ -144,7 +177,9 @@ export function App() {
   const boosted = active && !concealingResult && position.phase === 'bonus';
   const currentSelection = selection?.key === snap.motionKey &&
     (selection.id !== null || selection.clearedAt === currentAction?.id);
-  const selectedId = currentSelection ? selection.id : boosted ? position.bonusPieceId : null;
+  const automatic = boosted ? position.bonusPieceId : lesson ? continuedSelection(lesson) : null;
+  const selectedId = lesson ? lesson.controls?.selected !== undefined ? lesson.controls.selected : automatic
+    : currentSelection ? selection.id : automatic;
   const selected = position.pieces.find(piece => piece.id === selectedId);
   const tutorialMode = !lesson ? 'none' : beat ? 'result' : lesson.complete ? 'complete' : step?.kind ?? 'position-complete';
   const teachingMove = !lesson || step?.kind === 'move' || step?.kind === 'illegal';
@@ -175,9 +210,7 @@ export function App() {
     return waitingForBloodlust ? slice.filter(event => event.type !== 'affliction' || event.cause !== 'bloodlust') : slice;
   }, [reviewing, plannedPromotion, promotionStage, liveRoll, latest, concealingResult, stagedBloodlust, waitingForBloodlust]);
   const displayedPiece = boardPosition.pieces.find(piece => piece.id === selectedId);
-  const inspectionKey = lesson && step?.kind === 'inspect'
-    ? `${snap.motionKey}/${lesson.lesson}/${lesson.position}/${step.id}` : null;
-  const inspected = inspectionKey !== null && inspectedStep === inspectionKey;
+  const inspected = Boolean(step?.kind === 'inspect' && lesson?.controls?.inspected);
   const tutorialFocus = useMemo<SceneFocus | undefined>(() => {
     if (!lesson || lesson.complete || awaitingReaction || (promotionStage && !holdingPromotion && !focusedFormation)
       || snap.teachingReturning) return undefined;
@@ -191,7 +224,7 @@ export function App() {
   }, [lesson, beat, step, boardPosition.pieces, awaitingReaction, promotionStage, holdingPromotion, focusedFormation, snap.teachingReturning, snap.motionKey]);
   const lessonCapture = lesson && latest.find(event => event.type === 'capture' && !event.friendly);
   const teachingHud = beat?.hud ?? step?.hud ?? (lessonCapture ? 'captures' : undefined);
-  const activePromotion = promotion?.key === snap.motionKey ? promotion.move : null;
+  const activePromotion = lesson ? lesson.controls?.promotion : promotion?.key === snap.motionKey ? promotion.move : null;
   const allowedPromotions = activePromotion && lesson ? guidance.flatMap(command =>
     command.type === 'move' && command.from === activePromotion.from && command.to === activePromotion.to && command.promotion
       ? [command.promotion] : []) as Promotion[] : undefined;
@@ -251,12 +284,22 @@ export function App() {
   useEffect(() => {
     if (view !== 'home') void prepareDieRenderer();
   }, [view]);
-  useEffect(() => {
+  // The aside only scrolls under .in-match. Apply that layout before
+  // resetting its offset, including on a return from the menu.
+  useLayoutEffect(() => {
     const playing = view !== 'home';
     document.documentElement.classList.toggle('in-match', playing);
     window.scrollTo(0, 0);
     return () => document.documentElement.classList.remove('in-match');
   }, [view]);
+
+  const lessonPanel = useRef<HTMLElement>(null);
+  const lessonTaps = useLessonTaps(lessonPanel);
+  useLayoutEffect(() => {
+    // A previous decision's history can leave the new instruction above the
+    // fold. Keep the inspector in place while just selecting or turning.
+    if (view === 'learn' && lessonPanel.current) lessonPanel.current.scrollTop = 0;
+  }, [view, lesson?.past, lesson?.session, lesson?.controls?.attempt]);
   useEffect(() => {
     setAudioVolume(settings.volume);
     if (settings.sound) prepareGameAudio();
@@ -344,28 +387,29 @@ export function App() {
   }
 
   function enter(move: Move) {
-    if (!canInput) return;
-    if (moves.some(choice => choice.type === 'move' && choice.from === move.from && choice.to === move.to && choice.promotion)) {
-      setPromotion({ key: snap.motionKey, move });
+    if (!canInput || lesson?.controls?.promotion) return;
+    if ((lesson ? guidance : moves).some(choice => choice.type === 'move' && choice.from === move.from && choice.to === move.to && choice.promotion)) {
+      if (lesson) void cabinet.studyChoice({ promotion: move });
+      else setPromotion({ key: snap.motionKey, move });
     } else {
       perform(move);
     }
   }
 
   function clearSelection() {
-    setSelection({ key: snap.motionKey, id: null, clearedAt: currentAction?.id });
+    if (lesson?.controls?.promotion || lesson?.controls?.detail) { void cabinet.back(); return; }
+    if (lesson) cabinet.chooseLesson({ selected: null });
+    else setSelection({ key: snap.motionKey, id: null, clearedAt: currentAction?.id });
   }
 
   function useSquare(square: Square) {
-    if (!session || snap.busy || animating || snap.teachingReturning || beat) return;
+    if (!session || snap.busy || animating || snap.teachingReturning || beat || lesson?.controls?.promotion) return;
     const occupant = pieceAt(position, square);
-    if (lesson && step?.kind === 'inspect' && step.square === square && inspectionKey !== inspectedStep) {
-      if (occupant) setSelection({ key: snap.motionKey, id: occupant.id, pickedFor: selectionStep });
-      setInspectedStep(inspectionKey);
+    if (lesson && step?.kind === 'inspect' && step.square === square && !inspected && occupant) {
+      void cabinet.studyChoice({ selected: occupant.id, inspected: true });
       return;
     }
-    // A new guided step can ask the player to pick the same figure again.
-    if (selected?.square === square && (!lesson || selection?.pickedFor === selectionStep)) {
+    if (selected?.square === square && (!lesson || lesson.controls?.selected === selected.id)) {
       clearSelection();
       cabinet.dismissError();
       return;
@@ -377,7 +421,8 @@ export function App() {
       enter({ type: 'move', from: selected.square, to: square });
       return;
     }
-    if (occupant) setSelection({ key: snap.motionKey, id: occupant.id, pickedFor: selectionStep });
+    if (lesson && occupant) cabinet.chooseLesson({ selected: occupant.id });
+    else if (occupant) setSelection({ key: snap.motionKey, id: occupant.id });
     else clearSelection();
     cabinet.dismissError();
   }
@@ -404,6 +449,9 @@ export function App() {
         seen.add(choice.to);
       }
     }
+  }
+  if (response?.type === 'move' && !animating) {
+    marks.push({ square: response.from, kind: 'lesson' }, { square: response.to, kind: 'lesson' });
   }
   if (step?.kind === 'inspect') marks.push({ square: step.square, kind: 'lesson' });
   if (tutorialFocus && !marks.some(mark => mark.square === tutorialFocus.square && mark.kind === 'lesson')) {
@@ -432,7 +480,13 @@ export function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const notice = !online && snap.error && !snap.storageProblem && <PanelNotice onClose={cabinet.dismissError} label={t('nav.close')}>{t(`error.${snap.error}`)}</PanelNotice>;
+  const attempt = lesson?.controls?.attempt;
+  const error = snap.error ?? (attempt ? commandRejection(position, attempt) ?? 'tutorialChoice' : null);
+  const notice = !online && error && !snap.storageProblem && <PanelNotice onClose={cabinet.dismissError} label={t('nav.close')}>
+    {error === 'tutorialChoice' && step?.id === 'open-with-e4' ? t('tutorial.tryCentre')
+      : error === 'tutorialChoice' && step?.kind === 'move' && step.moves === 'open' ? t('tutorial.tryQuiet')
+      : t(`error.${error}`)}
+  </PanelNotice>;
   const storageNotice = !online && (snap.storageProblem || (snap.ready && !snap.durable)) && <div className="notice"
     role={snap.storageProblem ? 'alert' : 'status'} data-testid="storage-recovery">
     <div>
@@ -444,15 +498,20 @@ export function App() {
     </div>
   </div>;
   const mode = config?.mode;
+  const lessonNav = lesson && <LessonNav game="remorse" ru={settings.locale === 'ru'}
+    back={lesson.past?.length ? () => { void cabinet.back(); } : undefined}
+    restartText={t('tutorial.restartCourse')} restart={() => { void cabinet.learn(true); }}
+    leave={() => { void cabinet.home(); }} />;
 
   return <>
-    <header className="masthead">
+    <header className={lesson ? "masthead teaching" : "masthead"} {...(lesson ? lessonTaps : {})}>
       <div className="top-bar">
         <button className="brand" type="button" aria-label={view === 'home' ? 'REMORSE' : t('nav.menu')}
           onClick={() => { if (lesson) setModal({ kind: 'exit' }); else void cabinet.home(); }}>
           <Seal /><span>REMORSE</span>
         </button>
-        <span className="mode-indicator">{mode === 'online' ? nt('mode') : mode && t(`setup.${mode}`)}</span>
+        {lesson ? lessonNav
+          : <span className="mode-indicator">{mode === 'online' ? nt('mode') : mode && t(`setup.${mode}`)}</span>}
         <div className="top-actions">
           <LanguagePicker t={t} locale={settings.locale} onLocale={locale => changeSettings({ locale })} />
           <span className="nav-separator" />
@@ -492,8 +551,8 @@ export function App() {
           captures={captures} advantage={farSide === 'white' ? balance : -balance} rating={snap.profile.rating}
           onCaptures={side => setModal({ kind: 'capture', side })} />
         <Board t={t} state={boardPosition} marks={marks} events={boardEvents} flipped={reversed}
-          flat={flat} reducedMotion={reduced} low={low} limitDensity={settings.quality === 'low'}
-          canMove={canInput}
+          lesson={!!lesson} flat={flat} reducedMotion={reduced} low={low} limitDensity={settings.quality === 'low'}
+          canMove={canInput && !activePromotion}
           focus={tutorialFocus}
           royal={royal ?? undefined}
           defeatedKing={defeatedKing}
@@ -514,12 +573,16 @@ export function App() {
             <button type="button" aria-pressed={flat} data-testid="flat-mode" onClick={() => changeSettings({ board: '2d' })}>2D</button>
           </div>
           <button type="button" className="icon-button" data-testid="flip" title={t('settings.flip')}
-            aria-label={t('settings.flip')} onClick={() => { skipRoyal(); setFlip(value => !value); }}><Icon name="flip" /></button>
+            aria-label={t('settings.flip')} onClick={() => {
+              skipRoyal();
+              if (lesson) cabinet.chooseLesson({ flipped: !lesson.controls?.flipped });
+              else setFlip(value => !value);
+            }}><Icon name="flip" /></button>
           {!flat && <ChessCameraControl ru={settings.locale === "ru"} onChoose={skipRoyal} />}
         </div>
       </div>
 
-      <aside className="game-aside" data-testid="game-aside">
+      <aside ref={lessonPanel} className="game-aside" data-testid="game-aside">
         {graphicsFailed && <div className="notice" role="status" data-testid="fallback">
           <span>{t('settings.fallback')}</span><button type="button" className="text-button" onClick={() => changeSettings({ board: '3d' })}>{t('settings.retry3D')}</button>
         </div>}
@@ -606,11 +669,21 @@ export function App() {
               active={Boolean(showRoll && (snap.animating || holdingPromotion) && snap.rollPhase !== 'idle')}
               reserve={Boolean(step && 'roll' in step && step.roll)}
               startedAt={snap.rollStartedAt ?? undefined} />}
+            promotionChoices={activePromotion && <PromotionOptions t={t} side={actor} allowed={allowedPromotions}
+              onPick={piece => perform({ ...activePromotion, promotion: piece })} onClose={() => { void cabinet.back(); }} />}
             inspected={inspected}
-            onAdvance={() => { if (!beat && step?.kind === 'inspect') void cabinet.inspect(step.square); else void cabinet.advance(); }}
+            onAdvance={() => {
+              if (lesson.controls?.example) void cabinet.back();
+              else if (!beat && step?.kind === 'inspect') void cabinet.inspect(step.square);
+              else void cabinet.advance();
+            }}
+            onCompare={face => { void cabinet.compare(face); }} response={response}
             onHandoff={() => void cabinet.handoff()} onNew={() => openSetup()}
-            onRepeat={() => setModal({ kind: 'repeat' })} onRestart={() => setModal({ kind: 'restart' })}
-            onRestartAll={() => setModal({ kind: 'restart-all' })} />}
+            onRepeat={() => {
+              if (lesson.controls?.detail) void cabinet.back();
+              else void cabinet.studyChoice({ detail: true });
+            }}
+            onRestart={() => setModal({ kind: 'restart' })} />}
           {!lesson && !awaitingReaction && royal?.kind !== 'mate' && (selected || mobileDetails) && <Inspector t={t} locale={settings.locale}
             piece={displayedPiece} state={boardPosition} compact={!mobileDetails} />}
           <div className={`secondary-panel ${mobileDetails && !awaitingReaction ? '' : 'collapsed'}`}>
@@ -632,7 +705,7 @@ export function App() {
             {!lesson && mode === 'hotseat' && !session.state.outcome && <button type="button" className="text-button"
               onClick={() => setModal({ kind: 'draw' })}>{t('game.drawOffer')}</button>}
             <button type="button" className="text-button" data-testid="leave-game"
-              onClick={() => { if (lesson) setModal({ kind: 'exit' }); else void cabinet.home(); }}>{t(lesson ? 'tutorial.exit' : 'nav.menu')}</button>
+              onClick={() => { if (lesson) setModal({ kind: 'exit' }); else void cabinet.home(); }}>{t(lesson ? 'tutorial.leaveOrPlay' : 'nav.menu')}</button>
             <button type="button" className="text-button toggle-sheet" aria-expanded={mobileDetails}
               onClick={() => setMobileDetails(value => !value)}>{t('game.details')}<Icon name="info" /></button>
           </div>
@@ -661,10 +734,6 @@ export function App() {
     {modal?.kind === 'settings' && <SettingsDialog t={t} settings={settings} onCameraChange={skipRoyal} onClose={close} onChange={changeSettings}
       exportFile={session && !lesson ? download : undefined} importFile={file => { close(); void cabinet.loadFile(file); }}
       level={config?.level ?? undefined} changeLevel={mode === 'practice' && canInput && !boosted ? level => { void cabinet.edit(level); } : undefined} />}
-    {modal?.kind === 'repeat' && lesson && <Dialog title={t('tutorial.repeat')} closeLabel={t('nav.close')} onClose={close}>
-      {beat ? <><p>{beat.text[settings.locale]}</p>{beat.rule && <p>{beat.rule[settings.locale]}</p>}</>
-        : <p>{step?.detail?.[settings.locale] ?? step?.text[settings.locale] ?? t('tutorial.positionDone')}</p>}
-    </Dialog>}
     {modal?.kind === 'exit' && lesson && <Dialog title={t('tutorial.exit')} closeLabel={t('nav.close')} onClose={close}>
       <p>{t(canLeaveForPractice ? 'tutorial.exitDetail' : 'tutorial.exitSaved')}</p>
       <div className="dialog-actions">
@@ -688,8 +757,8 @@ export function App() {
           }}>{t('nav.confirm')}</button>
       </div>
     </Dialog>}
-    {activePromotion && !modal && <PromotionDialog t={t} side={actor} locale={settings.locale} onLocale={locale => changeSettings({ locale })}
-      allowed={allowedPromotions}
-      onClose={() => setPromotion(null)} onPick={piece => { setPromotion(null); perform({ ...activePromotion, promotion: piece }); }} />}
+    {activePromotion && !lesson && !modal && <PromotionDialog t={t} side={actor} locale={settings.locale} onLocale={locale => changeSettings({ locale })}
+      onClose={() => setPromotion(null)}
+      onPick={piece => { setPromotion(null); perform({ ...activePromotion, promotion: piece }); }} />}
   </>;
 }

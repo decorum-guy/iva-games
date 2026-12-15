@@ -117,6 +117,7 @@ for (const view of ["2d", "3d"] as const) {
           "data-chorus-pieces",
           String(lesson.state().pieces.length),
         );
+      await page.getByRole("button",{name:"Hint",exact:true}).click();
       const [from, to] = lesson.hint;
       await page.mouse.move(0, 0);
       await checkMarks(page, view, [
@@ -137,11 +138,11 @@ for (const view of ["2d", "3d"] as const) {
         .getByRole("button", { name: "Give the order", exact: true })
         .click();
       await expect(
-        page.getByRole("heading", { name: "Well played", exact: true }),
-      ).toBeVisible();
+        page.locator('.lesson [role=status]'),
+      ).toHaveText(lesson.after.en);
       await page
         .getByRole("button", {
-          name: i === lessons.length - 1 ? "Your turn now" : "Next",
+          name: i === lessons.length - 1 ? "Your turn now" : i===0 ? "Show Black’s reply" : "New position",
           exact: true,
         })
         .click();
@@ -232,7 +233,7 @@ for (const view of ["2d", "3d"] as const) {
       await page.setViewportSize({ width: 390, height: 600 });
       await choice.click();
     }
-    await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show Black’s reply", exact: true })).toBeVisible();
   });
 }
 
@@ -264,5 +265,5 @@ test("touch landscape can start a game and the tutorial without scrolling", asyn
   await tap(page.locator('[data-square="a2"]'));
   await tap(page.locator('[data-square="a4"]'));
   await tap(button("Give the order"));
-  await tap(button("Next"));
+  await tap(button("Show Black’s reply"));
 });

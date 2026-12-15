@@ -61,7 +61,8 @@ import {
   reversePawnHint,
 } from "./text";
 import { playEvents, sound, unlockAudio } from "./audio";
-import { LESSONS, lessonState, lessonText, matchesLesson } from "./tutorial";
+import { LessonNav, useLessonField, useLessonJournal } from "@iva-games/chess-guide/lesson";
+import { challenge, deal, deals, extras, followUps, lessonText, matchesLesson, readDeal, replayDeal } from "./tutorial";
 import {
   lastSessionIsOnline,
   rememberSession,
@@ -90,10 +91,12 @@ class SceneBoundary extends Component<
   }
 }
 function Modal({
+  lang,
   children,
   title,
   onClose,
 }: {
+  lang: "ru" | "en";
   children: ReactNode;
   title: string;
   onClose: () => void;
@@ -113,7 +116,7 @@ function Modal({
     >
       <header>
         <h2>{title}</h2>
-        <button onClick={onClose} aria-label="Close / Закрыть">
+        <button onClick={onClose} aria-label={lang === "ru" ? "Закрыть" : "Close"}>
           ×
         </button>
       </header>
@@ -121,13 +124,14 @@ function Modal({
     </dialog>
   );
 }
+const firstDeal = deal();
 export default function App() {
   const [prefs, setPrefs] = useState(readPreferences),
     [saved, setSaved] = useState<Save | null>(readSave),
     [state, setState] = useState<GameState | null>(
       () => readSave()?.state ?? null,
     ),
-    [mode, setMode] = useState<"bot" | "hotseat" | "online">(() =>
+    [matchMode, setMode] = useState<"bot" | "hotseat" | "online">(() =>
       lastSessionIsOnline() ? "online" : (readSave()?.mode ?? "bot"),
     ),
     [screen, setScreen] = useState<"home" | "play">("home"),
@@ -175,20 +179,25 @@ export default function App() {
       revision: number;
       command: Command;
     } | null>(null);
-  const [selected, setSelected] = useState<string | null>(null),
-    [cardId, setCardId] = useState<string | null>(null),
-    [target, setTarget] = useState<Square | null>(null),
-    [firstId, setFirstId] = useState<string | null>(null),
-    [axis, setAxis] = useState<"file" | "rank">("rank"),
-    [shift, setShift] = useState<-1 | 1>(1),
-    [pending, setPending] = useState<Action[] | null>(null),
-    [promotion, setPromotion] = useState<Promotion>("queen"),
-    [curtain, setCurtain] = useState(false),
+  const journal = useLessonJournal("wildcard", firstDeal, readDeal);
+  const frame = journal.frame;
+  const [tutorial, showTutorial] = useState(false);
+  const mode = tutorial ? "hotseat" : matchMode;
+  const lesson = tutorial ? frame.index : null;
+  const lessonDone = tutorial && !!frame.played;
+  const [selected, setSelected] = useLessonField(journal, tutorial, "selected", null),
+    [cardId, setCardId] = useLessonField(journal, tutorial, "cardId", null),
+    [target, setTarget] = useLessonField(journal, tutorial, "target", null),
+    [firstId, setFirstId] = useLessonField(journal, tutorial, "firstId", null),
+    [axis, setAxis] = useLessonField(journal, tutorial, "axis", "rank"),
+    [shift, setShift] = useLessonField(journal, tutorial, "shift", 1),
+    [pending, setPending] = useLessonField(journal, tutorial, "pending", null),
+    [promotion, setPromotion] = useLessonField(journal, tutorial, "promotion", "queen"),
+    [matchCurtain, setCurtain] = useState(false),
     [hotseatFlipped, setHotseatFlipped] = useState(false),
     [botThinking, setBotThinking] = useState(false),
-    [lesson, setLesson] = useState<number | null>(null),
-    [lessonDone, setLessonDone] = useState(false),
     [toast, setToast] = useState("");
+  const curtain = !tutorial && matchCurtain;
   const activeSession = useRef<RoomCredentials | null>(credentials);
   const adoptRoom = useCallback(
     (next: RoomSnapshot, requested: RoomCredentials) => {
@@ -199,14 +208,13 @@ export default function App() {
     [],
   );
   const [newMode, setNewMode] = useState<"bot" | "hotseat">("bot");
-  const tutorialReturn = useRef<"bot" | "hotseat" | "online">("bot");
   const lang = prefs.lang,
-    t = (ru: string, en: string) => tr(lang, ru, en),
-    tutorial = lesson !== null;
-  const activeState = useMemo(() => state ?? createInitialState(1), [state]);
+    t = (ru: string, en: string) => tr(lang, ru, en);
+  const activeState = useMemo(() => tutorial ? replayDeal(frame) : state ?? createInitialState(1),
+    [tutorial, state, frame.index, frame.played, frame.step]);
   const view = useMemo(() => {
     if (mode === "online" && room) return room.state;
-    const player = projectState(activeState, mode === "bot" && !tutorial ? "white" : activeState.side);
+    const player = projectState(activeState, mode === "bot" || tutorial ? "white" : activeState.side);
     if (!tutorial && !player.lastTurn) {
       const previous = history.findLast(item => item.turnSerial === player.turnSerial - 1);
       if (previous) player.lastTurn = recoverSavedTurn(player, previous);
@@ -229,10 +237,7 @@ export default function App() {
       ours &&
       !view.outcome &&
       !curtain &&
-      !botThinking &&
-      !networkBusy &&
-      !onlinePending &&
-      !(tutorial && lessonDone) &&
+      (tutorial ? !lessonDone && !frame.library : !botThinking && !networkBusy && !onlinePending) &&
       (mode !== "online" || room?.status === "playing");
   const playableCards = useMemo(() => {
     const ids = new Set(actions.flatMap(a => a.type === "play" ? [a.cardId] : []));
@@ -240,15 +245,22 @@ export default function App() {
   }, [actions, view.hand]);
   const checkSquare = checkedKing(view);
   const recentAction = describeTurn(view, lang);
+  const lessonConfirm = tutorial && !!pending;
   const clearChoice = useCallback(() => {
     setModal(current => current === "card-info" ? null : current);
+    if (tutorial) {
+      if (lessonConfirm) journal.back();
+      journal.edit({ selected: null, cardId: null, target: null, firstId: null,
+        pending: null, promotion: "queen", miss: false });
+      return;
+    }
     setSelected(null);
     setCardId(null);
     setTarget(null);
     setFirstId(null);
     setPending(null);
     setPromotion("queen");
-  }, []);
+  }, [tutorial, lessonConfirm]);
   useEffect(() => {
     if (!cardId || modal) return;
     const dismiss = (event: KeyboardEvent) => {
@@ -323,8 +335,8 @@ export default function App() {
     };
   }, [credentials, mode, screen]);
   useEffect(() => {
-    clearChoice();
-  }, [view.turnSerial, clearChoice]);
+    if (!tutorial) clearChoice();
+  }, [view.turnSerial, clearChoice, tutorial]);
   const handleCommandError = useCallback(
     async (error: unknown, requested: RoomCredentials) => {
       if (
@@ -356,6 +368,16 @@ export default function App() {
   const commit = useCallback(
     async (command: Command) => {
       unlockAudio();
+      if (tutorial) {
+        if (command.type !== "play" || !matchesLesson(frame.index, command)) {
+          journal.edit({ miss: true });
+          return;
+        }
+        const { events } = applyCommand(activeState, command);
+        journal.advance({ ...deal(frame.index), played: command });
+        playEvents(events, prefs.volume);
+        return;
+      }
       clearChoice();
       if (mode === "online" && credentials && room) {
         const item = {
@@ -384,42 +406,14 @@ export default function App() {
         return;
       }
       if (!state) return;
-      if (tutorial && command.type !== "play") {
-        setToast(
-          tr(
-            lang,
-            "Сначала выберите карту урока.",
-            "Choose the lesson card first.",
-          ),
-        );
-        return;
-      }
-      if (tutorial && command.type === "play") {
-        const type = state.hands[state.side].find(
-          (c) => c.id === command.cardId,
-        )?.type;
-        const intended =
-          type === LESSONS[lesson!].card && matchesLesson(lesson!, command);
-        if (!intended) {
-          setToast(
-            tr(
-              lang,
-              "Попробуйте действие из подсказки урока.",
-              "Try the action described in the lesson.",
-            ),
-          );
-          return;
-        }
-      }
       try {
         const actor =
           mode === "bot" && command.type === "resign" ? "white" : state.side;
         const transition = applyCommand(state, command, actor);
-        if (!tutorial) setHistory((h) => [...h, state].slice(-8));
+        setHistory((h) => [...h, state].slice(-8));
         setState(transition.state);
         playEvents(transition.events, prefs.volume);
-        if (tutorial && command.type === "play") setLessonDone(true);
-        if (mode === "hotseat" && !tutorial && !transition.state.outcome)
+        if (mode === "hotseat" && !transition.state.outcome)
           setCurtain(true);
       } catch {
         setToast(
@@ -437,7 +431,8 @@ export default function App() {
       room,
       state,
       tutorial,
-      lesson,
+      activeState,
+      frame,
       prefs.volume,
       lang,
       clearChoice,
@@ -496,14 +491,11 @@ export default function App() {
     setMode(nextMode);
     setState(createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]));
     setHistory([]);
-    setLesson(null);
-    setLessonDone(false);
+    showTutorial(false);
     setCurtain(nextMode === "hotseat");
     setModal(null);
     setScreen("play");
-    clearChoice();
-    setAxis("rank");
-    setShift(1);
+    if (!tutorial) { clearChoice(); setAxis("rank"); setShift(1); }
     if (prefs.volume) void sound("cardShuffle", prefs.volume * 0.6);
   }
   function startRequest(nextMode: "bot" | "hotseat") {
@@ -513,33 +505,20 @@ export default function App() {
     } else newGame(nextMode);
   }
   function leaveTutorial() {
-    setLesson(null);
-    setLessonDone(false);
-    setState(saved?.state ?? null);
-    setMode(
-      tutorialReturn.current === "online" ? "online" : (saved?.mode ?? "bot"),
-    );
-    setHistory(saved?.history ?? []);
-    setScreen(tutorialReturn.current === "online" ? "play" : "home");
-    clearChoice();
+    showTutorial(false);
+    setModal(null);
+    setScreen(matchMode === "online" ? "play" : "home");
   }
-  function startLesson(index: number) {
-    if (lesson === null) tutorialReturn.current = mode;
-    setMode("hotseat");
-    setLesson(index);
-    setLessonDone(false);
-    setState(lessonState(index));
-    setCurtain(false);
+  function startLesson() {
+    journal.begin();
+    showTutorial(true);
+    setToast("");
     setModal(null);
     setScreen("play");
-    clearChoice();
-    setAxis("rank");
-    setShift(1);
   }
   function continueGame() {
-    setLesson(null);
-    setLessonDone(false);
-    clearChoice();
+    showTutorial(false);
+    if (!tutorial) clearChoice();
     if (mode === "online" && credentials) {
       setMode("online");
     } else if (saved) {
@@ -563,20 +542,23 @@ export default function App() {
   }
   function chooseResults(choices: Action[]) {
     if (!choices.length) return false;
-    setPending(choices);
-    setPromotion("queen");
+    if (tutorial) {
+      journal.advance({ ...frame, miss: false, pending: choices, promotion: "queen" });
+    } else {
+      setPending(choices);
+      setPromotion("queen");
+    }
     return true;
   }
   function chooseSquare(square: Square) {
     // Confirmation is a stable preview. Back explicitly reopens targeting.
     if (!canAct || pending) return;
-    if (tutorial && !cardType) {
-      setToast(
-        t("Сначала выберите карту урока.", "Choose the lesson card first."),
-      );
-      return;
-    }
     const p = pieceAt(view, square);
+    if (tutorial) {
+      const wrong = !cardType || (!targets.includes(square) && p?.id !== firstId);
+      journal.edit({ miss: wrong });
+      if (wrong) return;
+    }
     if (cardType) {
       let list = cardActions();
       if (cardType === "quarantine" && !target) {
@@ -839,9 +821,8 @@ export default function App() {
       setOnlinePending(null);
       setNetworkError("");
       setMode("online");
-      setLesson(null);
-      setLessonDone(false);
-      clearChoice();
+      showTutorial(false);
+      if (!tutorial) clearChoice();
       setModal(null);
       setScreen("play");
       setCurtain(false);
@@ -852,16 +833,66 @@ export default function App() {
       setNetworkBusy(false);
     }
   }
+  const step = frame.step ?? 0;
+  const branch = tutorial && followUps(frame)[step];
+  const last = frame.index === challenge;
+  const elective = frame.index > challenge;
+  const cardPanel = tutorial && <div className="lesson" data-miss={frame.miss || undefined}>
+    {frame.library ? <>
+      <span>{t("Ещё карты · выберите задачу", "More cards · pick a challenge")}</span>
+      <div className="deal-choices">
+        {extras.map(({ card }, i) => <button key={card}
+          onClick={() => journal.advance(deal(challenge + i + 1))}>
+          {CARD_TEXT[card][lang][0]}{card === "mirror" ? t(" · старая колода", " · old deck") : ""}
+        </button>)}
+      </div>
+    </> : <>
+      <span>
+        {last ? t("Спасение короля", "Save the king") :
+          elective ? CARD_TEXT[deals[frame.index].card][lang][0] :
+            t("Урок ", "Lesson ") + (frame.index + 1) + " / " + challenge}
+        {" · "}{lessonDone ? step ? t("Сравнение", "What changed") : t("Итог", "Result") :
+          frame.index ? t("Новая позиция", "New position") : t("Белые", "White")}
+      </span>
+      <p role="status">{lessonText(frame, activeState, lang)}</p>
+      <div className="deal-actions">
+        {branch && <button onClick={() => journal.advance({ ...frame, step: step + 1 })}>
+          {branch.label[lang === "ru" ? 0 : 1]}
+        </button>}
+        {lessonDone && !last && <button className="primary" onClick={() =>
+          journal.advance(deal(elective ? challenge : frame.index + 1))}>
+          {frame.index === challenge - 1 || elective ? t("Испытание", "Challenge") : t("Дальше", "Next")}
+        </button>}
+        {!lessonDone && (last || elective) && !pending && <button className="text-button"
+          onClick={() => journal.edit({ hint: !(frame.hint || frame.miss), miss: false })}>
+          {frame.hint || frame.miss ? t("К задаче", "Task") : t("Подсказка", "Hint")}
+        </button>}
+        {lessonDone && last && <button className="primary" onClick={() => {
+          leaveTutorial();
+          setModal("new");
+        }}>{t("Новая партия", "New game")}</button>}
+        {lessonDone && frame.index >= challenge - 1 && <button onClick={() => journal.advance({ ...frame, library: true })}>
+          {t("Ещё карты", "More cards")}
+        </button>}
+        {lessonDone && (last || frame.index === challenge - 1) &&
+          <button aria-label={t("Завершить обучение", "Finish tutorial")} onClick={() => { journal.finish(); leaveTutorial(); }}>{t("Закончить", "Finish tutorial")}</button>}
+      </div>
+    </>}
+  </div>;
   const title = t("Джокер", "Wildcard"),
     unfinished =
       (mode === "online" && !!credentials) || (!!saved && !saved.state.outcome);
   return (
     <main
+      data-lesson={tutorial ? (frame.library ? "library" : lessonDone ? "result" : "play") : undefined}
       className={`wc-app ${screen === "home" ? "is-home" : ""}`}
       onPointerDown={() => unlockAudio()}
     >
       <header className="wc-topbar">
-        <ChessCollectionLink lang={prefs.lang} />
+        {tutorial
+          ? <LessonNav game="wildcard" ru={lang === "ru"} back={journal.canBack ? journal.back : cardId ? clearChoice : undefined}
+              restart={journal.restart} leave={leaveTutorial} failed={journal.failed}/>
+          : <ChessCollectionLink lang={prefs.lang} />}
         <button
           className="wc-brand"
           onClick={() => (screen === "play" ? setModal("menu") : undefined)}
@@ -929,8 +960,8 @@ export default function App() {
                 : t("Новая партия", "New game")}
             </button>
             <div className="home-links">
-              <TutorialEntry game="wildcard" language={lang} onStart={() => startLesson(0)}>
-                {t("Обучение", "Tutorial")}
+              <TutorialEntry game="wildcard" language={lang} onStart={startLesson} resume={journal.resume}>
+                {journal.resume ? t("Продолжить обучение", "Resume tutorial") : t("Обучение", "Tutorial")}
               </TutorialEntry>
               <button onClick={() => setModal("friend")}>
                 {t("С другом", "With a friend")}
@@ -968,7 +999,7 @@ export default function App() {
           </button>
         </section>
       ) : (
-        <section className="wc-game">
+        <section className="wc-game" data-preview={lessonConfirm || undefined}>
           <div className="opponent-row">
             <div>
               <span className="player-token">
@@ -985,7 +1016,7 @@ export default function App() {
                   : mode === "online"
                     ? (room?.players[opposite(view.viewer ?? "white")]?.name ??
                       t("Ожидание друга", "Waiting for friend"))
-                    : t("За одним столом", "At the same table")}
+                    : tutorial ? t("Учебный пример", "Tutorial") : t("За одним столом", "At the same table")}
               </small>
             </div>
             <div
@@ -1042,6 +1073,7 @@ export default function App() {
               className="action-panel"
               data-card-selected={cardInfo && !lessonDone ? true : undefined}
               aria-live="polite"
+              key={tutorial ? frame.index + "-" + (frame.library ? "library" : lessonDone ? "result" : "play") : "match"}
             >
               <div className="turn-label">
                 {view.outcome
@@ -1067,6 +1099,7 @@ export default function App() {
                   </button>}
                 </div>
               )}
+              {cardPanel}
               {pending && (
                 <div className="confirm-action">
                   {hasPromotion && (
@@ -1128,40 +1161,15 @@ export default function App() {
                   >
                     {t("Подтвердить", "Confirm")}
                   </button>
-                  <button onClick={() => setPending(null)}>
+                  {!tutorial && <button onClick={() => setPending(null)}>
                     {t("Назад", "Back")}
-                  </button>
+                  </button>}
                   {pendingAction?.type === "play" && <button className="text-button" onClick={clearChoice}>
                     {t("Отменить карту", "Cancel card")}
                   </button>}
                 </div>
               )}
-              {tutorial ? (
-                <div className="lesson">
-                  <span>
-                    {t("Урок", "Lesson")} {lesson! + 1} / {LESSONS.length}
-                  </span>
-                  <p>{lessonText(lesson!, lang, lessonDone)}</p>
-                  {lessonDone && (
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        lesson! + 1 < LESSONS.length
-                          ? startLesson(lesson! + 1)
-                          : leaveTutorial()
-                      }
-                    >
-                      {lesson! + 1 < LESSONS.length
-                        ? t("Дальше", "Next")
-                        : t("Завершить обучение", "Finish tutorial")}
-                    </button>
-                  )}
-                  <button className="text-button" onClick={leaveTutorial}>
-                    {t("Выйти из обучения", "Leave tutorial")}
-                  </button>
-                </div>
-              ) : null}
-              {view.outcome ? (
+              {view.outcome && !tutorial ? (
                 <div className="result-panel">
                   <h2>
                     {view.outcome.winner
@@ -1219,6 +1227,7 @@ export default function App() {
                       <button
                         className={axis === "rank" ? "active" : ""}
                         onClick={() => {
+                          if (lessonConfirm) journal.back();
                           setAxis("rank");
                           setPending(null);
                           setTarget(null);
@@ -1226,10 +1235,11 @@ export default function App() {
                       >
                         {t("Ряд", "Rank")}
                       </button>
-                      {!tutorial && (
+                      {(!tutorial || lesson === challenge) && (
                         <button
                           className={axis === "file" ? "active" : ""}
                           onClick={() => {
+                            if (lessonConfirm) journal.back();
                             setAxis("file");
                             setPending(null);
                             setTarget(null);
@@ -1245,6 +1255,7 @@ export default function App() {
                       <button
                         className={shift === -1 ? "active" : ""}
                         onClick={() => {
+                          if (lessonConfirm) journal.back();
                           setShift(-1);
                           setPending(null);
                           setTarget(null);
@@ -1255,6 +1266,7 @@ export default function App() {
                       <button
                         className={shift === 1 ? "active" : ""}
                         onClick={() => {
+                          if (lessonConfirm) journal.back();
                           setShift(1);
                           setPending(null);
                           setTarget(null);
@@ -1436,7 +1448,7 @@ export default function App() {
               )}
             </aside>
           </div>
-          <footer className="table-footer">
+          <footer className="table-footer" data-drawn={tutorial && frame.index === challenge - 1 && !!step || undefined}>
             <div className="hand-row">
               <div className="hand-caption">
                 <strong>{tutorial && !cardId && !lessonDone ? t("Выберите карту ↓", "Choose a card ↓") : t("Ваша рука", "Your hand")}</strong>
@@ -1458,12 +1470,15 @@ export default function App() {
                       type={card.type}
                       lang={lang}
                       selected={cardId === card.id}
-                      lessonTarget={tutorial && !cardId && !lessonDone && LESSONS[lesson!].card === card.type}
+                      lessonTarget={tutorial && lesson !== challenge && !cardId && !lessonDone}
                       unavailable={canAct && !tutorial && !playableCards.has(card.type)}
                       disabled={!canAct}
                       onClick={() => {
                         clearChoice();
-                        if (cardId !== card.id) setCardId(card.id);
+                        if (cardId !== card.id) {
+                          setCardId(card.id);
+                          if (lesson === challenge && card.type === "quarantine") journal.edit({ miss: true });
+                        }
                         if (prefs.volume)
                           void sound("cardPlace2", prefs.volume * 0.4);
                       }}
@@ -1525,12 +1540,12 @@ export default function App() {
         </div>
       )}
       {modal === "review" && (
-        <Modal title={t("Последний ход", "Last move")} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={t("Последний ход", "Last move")} onClose={() => setModal(null)}>
           <TurnReview position={view} lang={lang} flipped={boardProps.flipped} />
         </Modal>
       )}
       {modal === "deck" && (
-        <Modal title={t("Состав колоды", "Deck composition")} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={t("Состав колоды", "Deck composition")} onClose={() => setModal(null)}>
           <p>{t("У обеих сторон одинаковый стартовый набор. Число справа показывает, сколько таких карт у каждого игрока в начале партии.", "Both players start with the same deck. The number beside each card is its starting count per player.")}</p>
           <ul className="deck-list">
             {(Object.entries(composition) as [CardType, number][]).filter(([, count]) => count > 0).map(([type, count]) => (
@@ -1545,7 +1560,7 @@ export default function App() {
         </Modal>
       )}
       {modal === "pile" && (
-        <Modal title={t("История карт", "Card history")} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={t("История карт", "Card history")} onClose={() => setModal(null)}>
           <ol className="pile-list">
             {view.playedCards?.slice().reverse().map(id => {
               const white = view.discards.white.find(card => card.id === id);
@@ -1557,18 +1572,19 @@ export default function App() {
         </Modal>
       )}
       {modal === "card-info" && cardInfo && (
-        <Modal title={cardInfo[lang][0]} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={cardInfo[lang][0]} onClose={() => setModal(null)}>
           <p>{RARITIES[lang][cardInfo.rarity]} · {cardInfo[lang][2]}</p>
           <p>{cardInfo[lang][1]}</p>
           {cardType && <p>{cardTactic(cardType, lang)}</p>}
           {tutorial && <>
-            <p>{lessonText(lesson!, lang, lessonDone)}</p>
+            <p>{lessonText(frame, activeState, lang)}</p>
             <button onClick={() => { setModal(null); leaveTutorial(); }}>{t("Выйти из обучения", "Leave tutorial")}</button>
           </>}
         </Modal>
       )}
       {modal === "settings" && (
         <Modal
+          lang={lang}
           title={t("Настройки", "Settings")}
           onClose={() => setModal(null)}
         >
@@ -1614,6 +1630,7 @@ export default function App() {
       )}
       {modal === "new" && (
         <Modal
+          lang={lang}
           title={t("Новая партия", "New game")}
           onClose={() => setModal(null)}
         >
@@ -1645,6 +1662,7 @@ export default function App() {
       )}
       {modal === "replace" && (
         <Modal
+          lang={lang}
           title={t("Начать заново?", "Start over?")}
           onClose={() => setModal(null)}
         >
@@ -1664,6 +1682,7 @@ export default function App() {
       )}
       {modal === "friend" && (
         <Modal
+          lang={lang}
           title={t("С другом", "With a friend")}
           onClose={() => setModal(null)}
         >
@@ -1701,6 +1720,7 @@ export default function App() {
             <button
               onClick={() => {
                 rememberSession("online");
+                showTutorial(false);
                 setMode("online");
                 setScreen("play");
                 setModal(null);
@@ -1717,16 +1737,16 @@ export default function App() {
         </Modal>
       )}
       {modal === "menu" && (
-        <Modal title={title} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={title} onClose={() => setModal(null)}>
           <button className="primary" onClick={() => setModal(null)}>
             {t("Продолжить", "Continue")}
           </button>
           <button onClick={() => setModal("new")}>
             {t("Новая партия", "New game")}
           </button>
-          <TutorialEntry game="wildcard" language={lang} onStart={() => startLesson(0)}>
-            {t("Обучение", "Tutorial")}
-          </TutorialEntry>
+          {!tutorial && <TutorialEntry game="wildcard" language={lang} onStart={startLesson} resume={journal.resume}>
+            {journal.resume ? t("Продолжить обучение", "Resume tutorial") : t("Обучение", "Tutorial")}
+          </TutorialEntry>}
           <button onClick={() => setModal("friend")}>
             {t("С другом", "With a friend")}
           </button>
@@ -1801,6 +1821,7 @@ export default function App() {
       )}
       {modal === "draw" && (
         <Modal
+          lang={lang}
           title={t("Ничья по соглашению", "Draw by agreement")}
           onClose={() => setModal(null)}
         >
@@ -1834,13 +1855,13 @@ export default function App() {
         </Modal>
       )}
       {modal === "rules" && (
-        <Modal title={t("Правила Джокера", "Wildcard rules")} onClose={() => setModal(null)}>
+        <Modal lang={lang} title={t("Правила Джокера", "Wildcard rules")} onClose={() => setModal(null)}>
           <a className="wc-catalogue-link" href="#wildcard-cards">{t("Полный каталог карт", "Full card catalogue")}</a>
           <WildcardRules lang={lang}/>
         </Modal>
       )}
       {modal === "catalogue" && (
-        <Modal title={t("Каталог карт Джокера", "Wildcard card catalogue")} onClose={() => closeCatalogue(false)}>
+        <Modal lang={lang} title={t("Каталог карт Джокера", "Wildcard card catalogue")} onClose={() => closeCatalogue(false)}>
           <button onClick={() => closeCatalogue(true)}>{t("Назад к правилам", "Back to rules")}</button>
           <CardCatalogue lang={lang} composition={composition}/>
         </Modal>

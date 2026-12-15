@@ -24,9 +24,9 @@ async function completeFirstLesson(page: Page) {
   await page.getByTestId('tutorial-start').click();
   await order(page, "a2", "a4");
   await expect(
-    page.getByRole("heading", { name: "Получилось", exact: true }),
-  ).toBeVisible();
-  await button(page, "Меню").click();
+    page.locator('.lesson [role=status]'),
+  ).toContainText('Весь ряд');
+  await button(page, "Выйти из обучения").click();
 }
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("./");
 });
 
-test("Menu exits a completed lesson and Continue restores the playable saved match", async ({
+test("Leave tutorial exits a completed lesson and Continue restores the playable saved match", async ({
   page,
 }) => {
   await button(page, "С другом").click();
@@ -103,3 +103,17 @@ for (const join of [false, true]) {
     expect(state.ply).toBe(join ? 2 : 1);
   });
 }
+
+test("selecting a choir keeps all lesson controls above the orders on short screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await button(page, "Обучение").click();
+  await page.getByTestId("tutorial-start").click();
+  await cell(page, "a2").click();
+  const nav = page.locator(".chess-lesson-nav");
+  await expect(page.locator(".legal-order-list")).toBeInViewport({ ratio: 0.98 });
+  for (const control of await nav.getByRole("button").all()) {
+    await expect(control).toBeInViewport({ ratio: 0.98 });
+  }
+  await nav.getByRole("button", { name: "Назад" }).click();
+  await expect(page.locator(".legal-order-list")).toHaveCount(0);
+});

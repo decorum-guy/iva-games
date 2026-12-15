@@ -37,6 +37,7 @@ export interface BoardProps {
   readonly onFailure: () => void;
   readonly onReady?: () => void;
   readonly onClear: () => void;
+  readonly lesson?: boolean;
   readonly canMove: boolean;
   readonly overlay?: ReactNode;
   readonly focus?: SceneFocus;
@@ -71,7 +72,7 @@ export function Board(props: BoardProps) {
     defeated: piece.id === props.defeatedKing,
   })), [state, props.defeatedKing]);
   const activeMarks: readonly SceneMark[] = props.royal || props.promotion ? marks.filter(mark => mark.kind === 'check')
-    : showFocus ? [...marks, { square: focus, kind: 'focus' }] : marks;
+    : showFocus ? [...marks, { square: focus, kind: 'focus', keyboard: props.lesson }] : marks;
   const lesson = activeMarks.filter(mark => mark.kind === 'lesson');
   const guide = lesson.length === 2 ? (() => {
     const point = (square: Square) => [flipped ? 7.5 - fileOf(square) : fileOf(square) + .5,

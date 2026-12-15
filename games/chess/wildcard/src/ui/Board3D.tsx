@@ -1,6 +1,6 @@
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
@@ -197,6 +197,7 @@ function Scene(props: BoardProps) {
   return (
     <>
       <ChessCameraRig flipped={props.flipped} />
+      <KeyboardSquare host=".board-wrap" />
       <ambientLight intensity={0.65} />
       <hemisphereLight args={["#fff4d8", "#294a45", 0.85]} />
       <directionalLight
@@ -324,6 +325,10 @@ function Scene(props: BoardProps) {
 }
 export default function Board3D(props: BoardProps) {
   const [density, setDensity] = useState(1)
+  // React DOM commits the card selection before the canvas reconciles.
+  // A quick tap on the existing mesh must use the current card and targets.
+  const pick = useRef(props.onSquare)
+  useLayoutEffect(() => { pick.current = props.onSquare }, [props.onSquare])
   const host = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const node = host.current!
@@ -346,7 +351,7 @@ export default function Board3D(props: BoardProps) {
       >
         <BoardSampling onDensity={setDensity}/>
         <Suspense fallback={null}>
-          <Scene {...props} />
+          <Scene {...props} onSquare={square => pick.current(square)} />
         </Suspense>
       </Canvas>
     </div>

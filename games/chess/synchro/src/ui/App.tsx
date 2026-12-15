@@ -1,5 +1,6 @@
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { name, opposite, sign } from '@chess-2/engine-sdk/geometry'
 import type { Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
@@ -9,7 +10,7 @@ import { invite, read, write, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { apply, canOrder, create, orders, valid, validView, view, weight } from '../core/synchro'
 import type { Command, End, Order, Round, State } from '../core/synchro'
-import { lessonChoice, lessonOrder, lessonStart } from './lesson'
+import { first, lessonChoice, restore, roundFor } from './lesson'
 import { theme } from './theme'
 
 type Local = { state: State; mode: 'engine' | 'hotseat'; side: Side; level: number; seed: number; covered: boolean }
@@ -34,8 +35,8 @@ function endText(end: End, t: L10n) {
   }
 }
 
-function Replay({ round, at, set, close, continueText, t }: {
-  round: Round; at: number; set(at: number): void; close(): void; continueText: string; t: L10n
+function Replay({ round, at, set, close, continueText, t, explanation }: {
+  round: Round; at: number; set(at: number): void; close(): void; continueText: string; t: L10n; explanation?: string
 }) {
   const max = round.ticks.length
   const stop = round.ticks[at - 1]
@@ -48,6 +49,7 @@ function Replay({ round, at, set, close, continueText, t }: {
       <div aria-label={colorName('white', t)}>{signal(round.orders.white)}</div>
       <div aria-label={colorName('black', t)}>{signal(round.orders.black)}</div>
     </div>
+    {explanation && <p role="status">{explanation}</p>}
     {!!stop?.clashes.length && <div className="sync-report" aria-live="polite">
       {stop.clashes.map((hit, i) => <div key={i}>{name(hit.at)} · {weight[Math.abs(hit.pieces[0])]} {t('против', 'against')} {weight[Math.abs(hit.pieces[1])]} · {hit.winner ? t('победитель остановился', 'winner stopped') : t('обе фигуры сняты', 'both pieces removed')}</div>)}
     </div>}
@@ -70,13 +72,19 @@ export function App() {
   const [page, setPage] = useState<Page>(() => inbound() ? 'online' : 'menu')
   const [lastPage, setLastPage] = useState<Page>('menu')
   const [local, setLocal] = useState(localSave)
-  const [exercise, setExercise] = useState(0)
-  const [lesson, setLesson] = useState(() => lessonStart(0))
-  const [lessonDone, setLessonDone] = useState(false)
-  const [selected, setSelected] = useState<number>()
-  const [draft, setDraft] = useState<Order[]>()
-  const [watch, setWatch] = useState<{ round: Round; tick: number }>()
-  const [flip, setFlip] = useState(false)
+  const studying = page === 'lesson'
+  const journal = useLessonJournal('synchro', first, restore)
+  const { frame } = journal
+  const { exercise } = frame
+  const { after: lesson, order } = useMemo(() => roundFor(frame), [frame])
+  const lessonDone = studying && frame.done
+  const [selected, setSelected] = useLessonField(journal, studying, 'selected', undefined)
+  const [gameDraft, setDraft] = useState<Order[]>()
+  const draft = studying ? frame.tick === undefined && order ? [order] : undefined : gameDraft
+  const [gameWatch, setWatch] = useState<{ round: Round; tick: number }>()
+  const watch = !studying ? gameWatch : frame.tick === undefined || lessonDone ? undefined
+    : {round:lesson.history[0], tick:frame.tick}
+  const [flip, setFlip] = useLessonField(journal, studying, 'flip', false)
   const [confirm, setConfirm] = useState<Local['mode'] | 'resign'>()
   const [storageError, setStorageError] = useState(false)
   const opened = useRef(false)
@@ -92,10 +100,11 @@ export function App() {
   const active = playing && map.canOrder && !watch && !covered && (page !== 'lesson' || !lessonDone)
     && (page !== 'online' || online?.status === 'playing' && !room.busy && room.error !== 'connection')
   const candidates = active && selected !== undefined && !draft
-    ? orders(map.position, side).filter(order => order.move.from === selected && (!looking || order.move.to === looking.to)) : []
+    ? orders(map.position, side).filter(order => order.move.from === selected) : []
   const flipped = (side === 'black') !== flip
   function navigate(next: Page) {
-    setSelected(undefined); setDraft(undefined); setWatch(undefined); setConfirm(undefined); setPage(next)
+    if (!studying) setSelected(undefined)
+    setDraft(undefined); setWatch(undefined); setConfirm(undefined); setPage(next)
   }
   function save(next: Local) {
     setLocal(next)
@@ -141,7 +150,7 @@ export function App() {
   }, [page, local?.state.round, local?.mode, local?.seed])
   useEffect(() => {
     const key = [page, online?.roomId, local?.seed, page === 'lesson' ? exercise : '', map.round].join(':')
-    if (marker.current !== key && playing) {
+    if (marker.current !== key && playing && !studying) {
       const current = map.history.at(-1), previous = marker.current.split(':')
       if (current && previous.slice(0, 4).join(':') === key.split(':').slice(0, 4).join(':') && Number(previous[4]) < map.round) {
         setWatch({ round: current, tick: 0 })
@@ -152,12 +161,15 @@ export function App() {
     marker.current = key
   }, [page, online?.roomId, local?.seed, playing, exercise, map.round, map.history, pref.sound])
   function submit(action: Command) {
-    unlockSound(pref.sound); setSelected(undefined); setDraft(undefined)
-    if (page === 'lesson' && action.kind === 'order') {
-      const after = lessonOrder(lesson, action)
-      setLesson(after); setWatch({ round: after.history[0], tick: 0 })
+    unlockSound(pref.sound)
+    if (studying) {
+      if (action.kind === 'order') {
+        playSound(theme, 'ability', pref.sound)
+        journal.advance({exercise, to:action.move.to, tick:0, flip})
+      }
       return
     }
+    setSelected(undefined); setDraft(undefined)
     if (page === 'online') { void room.submit(action); return }
     setLocal(current => {
       if (!current) return current
@@ -172,6 +184,13 @@ export function App() {
     if (!active) return
     unlockSound(pref.sound)
     const matching = candidates.filter(order => order.move.to === at)
+    if (studying) {
+      if (matching.length) journal.advance({ exercise, selected, to:at, flip })
+      else if (draft) journal.back()
+      else if (at === looking?.from) journal.edit({selected: selected === at ? undefined : at, hint:false})
+      else journal.edit({hint:true})
+      return
+    }
     if (matching.length) { setDraft(matching); return }
     setDraft(undefined)
     if ((map.position.board[at] ?? 0) * sign(side) > 0 && (!looking || at === looking.from) && selected !== at) setSelected(at)
@@ -191,7 +210,9 @@ export function App() {
     <div className="ct-menu">
       {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); navigate(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
       <button className={resume ? '' : 'ct-primary'} onClick={() => navigate('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-      <TutorialEntry game="synchro" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(lessonStart(0)); setExercise(0); setLessonDone(false); setFlip(false); navigate('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
+      <TutorialEntry game="synchro" language={pref.ru ? 'ru' : 'en'} resume={journal.resume}
+        onStart={() => { unlockSound(pref.sound); journal.begin(); navigate('lesson') }}>
+        <TableIcon name="lesson" />{journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение', 'Tutorial')}</TutorialEntry>
       <button onClick={() => navigate('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
       <button onClick={() => navigate('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
     </div>
@@ -231,23 +252,41 @@ export function App() {
       : !map.canOrder ? t('Нет приказов', 'No orders')
       : lessonIntro ? exercise === 0 ? t('Пешка в засаде', 'Pawn ambush') : t('Два короля под ударом', 'Two kings in danger')
       : t('Выберите приказ', 'Choose your order')
-    const learning = exercise === 0
-      ? t('Белая пешка b3 спасёт короля от ладьи. Выберите b3–a4 на пустую диагональ и подтвердите приказ.', 'The pawn on b3 can save the king from the rook. Choose b3–a4 on the empty diagonal and confirm.')
-      : t('На новой позиции белая ладья h7 возьмёт короля h8 за один такт. Подтвердите h7–h8 и проверьте весь раунд.', 'In a new position, the rook on h7 reaches the king on h8 in one tick. Confirm h7–h8 and inspect the whole round.')
+    const learning = draft
+      ? t('Это ваш приказ. Пока он открыт, его можно изменить. После подтверждения оба маршрута откроются вместе.',
+        'This is your draft. You can still change it. After confirmation the two paths will be revealed together.')
+      : frame.hint ? exercise === 0
+        ? t('Чёрная ладья идёт по линии a. Выберите пешку b3 и пустую диагональ a4, чтобы поставить засаду на её пути.',
+          'The black rook will travel down the a-file. Select b3 and the empty diagonal square a4 to set an ambush on its path.')
+        : t('Белая ладья на h7 в одном шаге от короля h8. Прикажите ей взять его. Успеет ли чёрная ладья ответить?',
+          'The h7 rook is one step from the king on h8. Order the capture. Will the black rook still get there in time?')
+      : exercise === 0
+        ? t('Спасите короля от ладьи на линии a. В засаде пешка идёт на пустую диагональ, только если через неё пройдёт соперник. Выберите пешку и место засады.',
+          'Save your king from the rook on the a-file. A pawn can ambush an empty diagonal square. It moves only if the enemy’s path includes it. Pick the pawn and a spot.')
+        : t('Новая позиция. Обе ладьи угрожают королям. Какой приказ позволит белым первыми взять короля? Хватит ли этого для победы?',
+          'New position. Both rooks can take a king. Find the order that lets White’s rook get there first. Is that enough to win?')
     panel = <>
       <h2>{title}</h2>
       {covered && local ? <button className="ct-primary" onClick={() => save({ ...local, covered: false })}>{t('Открыть доску', 'Open board')} · {colorName(side, t)}</button>
+        : lessonDone ? <p>{t('Ничья. Оба короля пали за один раунд. Для победы ваш король должен пережить весь раунд.',
+          'Draw. Both kings fell in a single round. To win, your king must survive the entire round.')}</p>
         : map.end ? <p>{endText(map.end, t)}</p>
         : map.pending ? <p>{compact(map.pending)} · {t('Ждём второй приказ.', 'Waiting for the other order.')}</p>
-        : lessonIntro ? <p>{learning}</p>
+        : lessonIntro ? <p role="status">{learning}</p>
         : <p>{map.canOrder ? t('Назначьте фигуру и клетку. Соперник увидит приказ после вскрытия.', 'Pick a piece and a square. The opponent sees your order after reveal.') : t('В этом раунде ваши фигуры остаются на месте.', 'Your pieces stay in place this round.')}</p>}
       {draft && <div className="sync-order"><b>{compact(draft[0])} {draft[0].mode === 'ambush' ? t(' · засада', ' · ambush') : ''}</b>
         {draft.length === 1 ? <button className="ct-primary" onClick={() => submit(draft[0])}>{t('Подтвердить приказ', 'Confirm order')}</button>
           : <div className="ct-promotion">{draft.map(order => <button key={order.move.promotion} aria-label={pieceLabel(sign(side) * order.move.promotion!, pref.ru)} onClick={() => setDraft([order])}>
             <img src={imageUrl(theme, sign(side) * order.move.promotion!)} alt="" /></button>)}</div>}
-        <button className="ct-text" onClick={() => { setDraft(undefined); setSelected(undefined) }}>{t('Отмена', 'Cancel')}</button>
+        <button className="ct-text" onClick={() => { if (studying) journal.back(); else { setDraft(undefined); setSelected(undefined) } }}>{t('Отмена', 'Cancel')}</button>
       </div>}
-      {lessonDone && <button className="ct-primary" onClick={() => navigate(lastPage)}>{lastPage === 'menu' ? t('В меню', 'Back to menu') : t('К своей партии', 'Return to your game')}</button>}
+      {lessonIntro && !draft && <button className="ct-text" onClick={() => journal.edit({hint:!frame.hint})}>
+        {frame.hint ? t('К задаче','Show task') : t('Подсказка','Hint')}</button>}
+      {lessonDone && <div className="ct-menu">
+        <button className="ct-primary" onClick={() => {journal.finish(); navigate(resume ?? 'menu')}}>
+          {resume ? t('К своей партии', 'Return to your game') : t('В меню', 'Back to menu')}</button>
+        <button onClick={() => navigate('new')}>{t('Новая партия','New game')}</button>
+      </div>}
       {map.end && page !== 'lesson' && <button className="ct-primary" disabled={page === 'online' && (room.busy || online?.rematch?.includes(side))}
         onClick={() => page === 'online' ? void room.submit({ kind: 'rematch' }) : launch(local?.mode ?? 'engine', true)}>
         {page === 'online' && online?.rematch?.includes(side) ? t('Ждём соперника', 'Waiting for opponent') : t('Реванш', 'Rematch')}</button>}
@@ -269,23 +308,68 @@ export function App() {
       {page === 'online' && error}
     </>
   }
-  if (ready && watch) panel = <Replay round={watch.round} at={watch.tick} t={t}
-    set={tick => {
-      if (tick !== watch.tick) {
-        unlockSound(pref.sound)
-        playSound(theme, watch.round.ticks[tick - 1]?.captures.length ? 'capture' : 'move', pref.sound)
-        setWatch({ ...watch, tick })
-      }
-    }}
-    continueText={page === 'lesson' && exercise === 0 ? t('Позиция с двумя королями', 'Two-king exercise')
-      : page === 'lesson' ? t('Показать результат', 'Show result') : t('К партии', 'Back to match')}
-    close={() => {
-      if (page === 'lesson' && watch.tick < watch.round.ticks.length) { setWatch({ ...watch, tick: watch.round.ticks.length }); return }
-      setWatch(undefined)
-      if (page !== 'lesson') return
-      if (exercise === 0) { setExercise(1); setLesson(lessonStart(1)) }
-      else setLessonDone(true)
-    }} />
+  function explainTick(at: number) {
+    if (exercise === 2) return at
+      ? t('Слон и конь пришли на d5 вместе. У обоих вес 3, поэтому исчезли оба. Остались два короля, это ничья.',
+        'Bishop and knight reached d5 together. Both weigh 3, so both vanished. With only kings left it’s a draw.')
+      : t('Другой пример. Слон и конь целятся на d5. Один шаг слона и прыжок коня займут по одному такту. Оба весят 3.',
+        'New example. Bishop and knight both aim for d5. The bishop’s step and the knight’s leap take one tick each. Both weigh 3.')
+    if (frame.to !== lessonChoice(exercise).to) {
+      if (at === watch?.round.ticks.length) return t('Ладья прошла до a1 и взяла короля. Ваш приказ не перекрыл ей дорогу. Попробуйте другой.',
+        'The rook reached a1 and took your king. Your order left the route clear. Try another one.')
+      if (exercise === 0) return order?.mode === 'ambush'
+        ? t('Засада в стороне от пути ладьи. Пешка останется на месте, пока ладья идёт к королю.',
+          'The ambush misses the rook’s path. The pawn stays put as the rook closes in.')
+        : t('Пешка идёт прямо, а путь ладьи по линии a свободен. Проследите за ней до конца раунда.',
+          'The pawn advances, leaving the a-file clear for the rook. Follow it to the end of the round.')
+      return t('Белая ладья не нацелена на короля. Сравните оба пути по тактам. Успеет ли она помешать чёрным?',
+        'White’s rook isn’t targeting the king. Compare the paths one tick at a time. Can it stop Black?')
+    }
+    if (exercise === 0) {
+      if (!at) return t('Тактом здесь называют один одновременный шаг. Ладья пройдёт через a4, поэтому засада сработает. Ладья тяжелее пешки, но при столкновении остановится.',
+        'A tick is one simultaneous step. The rook’s path crosses a4, triggering the ambush. The rook is heavier, but a collision stops it.')
+      if (at === 1) return t('Пешка уже на a4. Ладья пока на a7. До конца раунда пешка удерживает цель, словно всё ещё движется.',
+        'The pawn is already on a4. The rook has reached a7. The pawn holds its target until the round ends and still counts in a collision.')
+      if (at === 4) return t('Ладья тяжелее пешки и берёт её. Победитель столкновения останавливается на a4. Белый король на a1 спасён.',
+        'The heavier rook takes the pawn. Winning the collision stops the rook on a4, saving White’s king on a1.')
+      return t('Ладья приближается. При столкновении сравнят вес пешки (1) и ладьи (5). У неподвижной с начала раунда фигуры такой защиты нет.',
+        'The rook closes in. The collision will compare the pawn’s weight (1) to the rook’s (5). A piece that never moved gets no such protection.')
+    }
+    if (!at) return t('У белой ладьи один шаг, у чёрной семь. Итог подведём, когда завершатся оба пути.',
+      'White’s rook has one step, Black’s has seven. The round ends only after both paths are complete.')
+    if (at === 7) return t('Оба короля взяты за один раунд. Шесть тактов преимущества не принесли победы.',
+      'Both kings fell in one round. White’s six-tick head start did not win the game.')
+    return t('Чёрный король взят на первом такте. Приказ его ладьи по-прежнему действует. Проследите за ней до a1.',
+      'Black’s king fell on the first tick. Its rook’s order still stands. Follow it down to a1.')
+  }
+  if (ready && watch) {
+    const more = watch.tick < watch.round.ticks.length
+    const missed = frame.to !== lessonChoice(exercise).to
+    panel = <>
+      <Replay round={watch.round} at={watch.tick} t={t} explanation={studying ? explainTick(watch.tick) : undefined}
+        set={tick => {
+          if (tick !== watch.tick) {
+            unlockSound(pref.sound)
+            playSound(theme, watch.round.ticks[tick - 1]?.captures.length ? 'capture' : 'move', pref.sound)
+            if (studying) journal.advance({ ...frame, tick })
+            else setWatch({ ...watch, tick })
+          }
+        }}
+        continueText={!studying ? t('К партии', 'Back to match') : more ? t('К концу раунда','End of round')
+          : missed ? t('Другой приказ','Try another order')
+          : exercise !== 1 ? t('Позиция с двумя королями', 'Two-king exercise') : t('Показать результат', 'Show result')}
+        close={() => {
+          if (!studying) { setWatch(undefined); return }
+          if (more) journal.advance({ ...frame, tick:watch.round.ticks.length })
+          else if (missed) journal.advance({exercise,flip})
+          else if (exercise === 1) journal.advance({...frame,done:true})
+          else journal.advance({exercise:1,flip})
+        }} />
+      {studying && exercise === 0 && !missed && !more && <button className="ct-text"
+        onClick={() => journal.advance({exercise:2, to:lessonChoice(2).to, tick:0, flip})}>
+        {t('А если вес равен?', 'What if weights match?')}</button>}
+    </>
+  }
   if (confirm) panel = <><h2>{confirm === 'resign' ? t('Сдаться?', 'Resign?') : t('Заменить текущую партию?', 'Replace the current game?')}</h2>
     <div className="ct-menu"><button className="ct-primary" onClick={() => {
       if (confirm === 'resign') { submit({ kind: 'resign' }); setConfirm(undefined) }
@@ -299,13 +383,14 @@ export function App() {
   const marks = tick?.clashes.map(hit => hit.at)
   const bottom = flipped ? 'black' : 'white'
   return <Table theme={theme} page={page}
-    header={<Header title={t('Синхрон', 'Synchro')} t={t} pref={pref} change={change} menu={playing ? () => { if (page !== 'lesson') setLastPage(page); navigate('menu') } : undefined} />}
+    header={<Header navigation={studying && <LessonNav game="synchro" ru={pref.ru} back={journal.canBack ? journal.back : undefined} restart={journal.restart} leave={() => navigate('menu')} failed={journal.failed}/>}
+      title={t('Синхрон', 'Synchro')} t={t} pref={pref} change={change} menu={playing ? () => { if (page !== 'lesson') setLastPage(page); navigate('menu') } : undefined} />}
     top={<><Player side={opposite(bottom)} title={who(opposite(bottom))} active={active && side !== bottom} />
       {playing && <span className="sync-round">{t('Раунд', 'Round')} {watch?.round.no ?? map.round + Number(!map.end)}</span>}</>}
     bottom={<Player side={bottom} title={who(bottom)} active={active && side === bottom} />}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(!flip)} />}
     board={covered ? <div className="ct-stage sync-curtain" aria-label={t('Приказ закрыт', 'Order concealed')} />
-      : <Board id={theme.id} palette={theme.palette} cells={board.map((piece, at) => {
+      : <Board lesson={studying} id={theme.id} palette={theme.palette} cells={board.map((piece, at) => {
         const clash = tick?.clashes.find(hit => hit.at === at)
         if (!clash) return { piece }
         const [white, black] = clash.pieces.map(p => weight[Math.abs(p)])
@@ -313,7 +398,8 @@ export function App() {
           tagLabel: white + t(' против ', ' against ') + black }
       })} ru={pref.ru} three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected}
       targets={candidates.map(order => order.move.to)} marked={paths?.black.flat()}
-      accent={paths?.white.flat() ?? (indicate ? [indicate.from, indicate.to] : looking && selected === undefined ? [looking.from] : [])}
+      accent={paths?.white.flat() ?? (indicate ? [indicate.from, indicate.to] : looking && (exercise === 0 || frame.hint) && selected === undefined && !lessonDone ? [looking.from] : [])}
       danger={marks} motion={tick?.steps} onPick={pick} onFail={() => change('three', false)} />}
-    panel={<>{storageError && <p role="alert">{t('Браузер не сохранил партию.', 'The browser could not save this game.')}</p>}{panel}</>} />
+    panel={<>{storageError && <p role="alert">{t('Браузер не сохранил партию.', 'The browser could not save this game.')}</p>}{panel}
+    </>} />
 }

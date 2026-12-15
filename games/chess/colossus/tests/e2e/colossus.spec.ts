@@ -74,7 +74,7 @@ test('practice editing and an interrupted lesson preserve the ordinary hunt', as
   await openTutorial(page);
   await expect(lesson(page)).toContainText('Read the intention');
   await expect(board(page).locator('.flat-boss-footprint[data-boss="sentinel"]')).toBeVisible();
-  await menu(page);
+  await activate(lesson(page).getByRole('button', { name: 'Leave tutorial', exact: true }));
   await continueLocal(page);
   await expect(cell(page, 'a4')).toHaveAttribute('aria-label', /^a4, Rook /);
   await expect(commands(page)).toHaveCount(2);
@@ -97,6 +97,16 @@ test('seven Warden lessons finish with a real promotion and victory, then restor
 
   await expect(lesson(page)).toContainText('Read the intention');
   await expect(page.locator('.end-button')).toBeDisabled();
+  const pick = (name: string) => activate(lesson(page).getByRole('button', { name, exact: true }));
+  await pick('Modes');
+  await pick('Hunt');
+  await pick('End round');
+  await pick('Modes');
+  await pick('Back to lesson');
+  await expect(lesson(page)).toContainText('Read the intention');
+  await pick('Back');
+  await expect(lesson(page)).toContainText('Choose a challenge');
+  await pick('Back to lesson');
   await fitsViewport(page);
   await move(page, 'e1', 'd1');
   await response(page);
@@ -151,8 +161,10 @@ test('seven Warden lessons finish with a real promotion and victory, then restor
 
   await expect(lesson(page)).toContainText('Promotion and victory');
   await move(page, 'c7', 'c8');
-  const promotion = page.getByRole('dialog', { name: 'Pawn promotion', exact: true });
-  await expect(promotion).toBeVisible();
+  const promotion = lesson(page).getByRole('group', { name: 'Pawn promotion', exact: true });
+  await expect(promotion).toBeInViewport({ ratio: 0.97 });
+  await expect(cell(page, 'c7')).toBeInViewport({ ratio: 0.97 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await activate(promotion.getByRole('button', { name: 'Queen', exact: true }));
   await expect(cell(page, 'c8')).toHaveAttribute('aria-label', /^c8, Queen 2\/6 HP/);
   await heardCue(page, 'promotion-queen');
@@ -163,7 +175,7 @@ test('seven Warden lessons finish with a real promotion and victory, then restor
   await expect(page.getByRole('meter', { name: 'Health', exact: true })).toHaveAttribute('aria-valuenow', '0');
   await expect(lesson(page)).toContainText('Victory!');
   await heardCue(page, 'victory');
-  await nextLesson(page, 'Begin hunt');
+  await nextLesson(page, 'Return to game');
 
   await expect(lesson(page)).toHaveCount(0);
   await expect(page.locator('.boss-heading h1')).toHaveText('The Stone Regent');
@@ -317,7 +329,7 @@ test('independent online commanders recover a lost ACK without repeating the act
     expect(new URL(a.url()).searchParams.get('room')).toBe(room);
     expect(new URL(a.url()).searchParams.has('invite')).toBe(false);
 
-    await menu(a);
+    await activate(lesson(a).getByRole('button', { name: 'Leave tutorial', exact: true }));
     await activate(a.getByRole('button', { name: 'Continue', exact: true }));
     await expect(a.locator('.coop-bar')).toContainText('Your command');
     await expect(a.locator('.round-counter > b')).toHaveText('2/24');

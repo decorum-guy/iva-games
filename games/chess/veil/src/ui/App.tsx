@@ -1,5 +1,6 @@
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { initialPosition, name, opposite, sign, square, King } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
@@ -9,7 +10,7 @@ import { invite, read, write, useRoom } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { areas, apply, create, moves, valid, validView, view } from '../core/veil'
 import type { Command, End, Entry, State } from '../core/veil'
-import { beginLesson, lessonHint, lessonMove, proceed } from './lesson'
+import { first, lessonBoard, lessonHint, lessonMove, restore } from './lesson'
 import { theme } from './theme'
 
 type Local = { state: State; mode: 'engine' | 'hotseat'; side: Side; level: number; seed: number; handoff: boolean }
@@ -48,11 +49,14 @@ export function App() {
   const [page, setPage] = useState<Page>(() => roomParam() ? 'online' : 'menu')
   const [returnPage, setReturn] = useState<Page>(() => roomParam() ? 'online' : 'menu')
   const [local, setLocal] = useState(readLocal)
-  const [lesson, setLesson] = useState(beginLesson)
-  const [selected, setSelected] = useState<number>()
-  const [recon, setRecon] = useState(false)
+  const studying = page === 'lesson'
+  const journal = useLessonJournal('veil', first, restore)
+  const lesson = journal.frame
+  const scene = useMemo(() => lessonBoard(lesson), [lesson])
+  const [selected, setSelected] = useLessonField(journal, studying, 'selected', undefined)
+  const [recon, setRecon] = useLessonField(journal, studying, 'recon', false)
   const [promotion, setPromotion] = useState<Move[]>()
-  const [flip, setFlip] = useState(false)
+  const [flip, setFlip] = useLessonField(journal, studying, 'flip', false)
   const [lostSave, setLostSave] = useState(false)
   const [confirm, setConfirm] = useState<'new' | 'hotseat' | 'resign'>()
   const autostart = useRef(false)
@@ -60,7 +64,7 @@ export function App() {
   const session = online.snapshot
   const side = page === 'online' && session ? session.side : page === 'local' && local
     ? local.mode === 'engine' ? local.side : local.state.position.turn : 'white'
-  const state = page === 'lesson' ? lesson.state : local?.state ?? entry
+  const state = studying ? scene : local?.state ?? entry
   const active = page === 'local' || page === 'lesson' || page === 'online'
   const map = page === 'online' && session ? session.state : view(page === 'local' || page === 'lesson' ? state : entry, side)
   const blocked = page === 'local' && local?.mode === 'hotseat' && local.handoff
@@ -73,8 +77,7 @@ export function App() {
   const label = (seat: Side) => colorName(seat, t)
   const chooseFrom = playable && selected !== undefined && !recon && !promotion
     ? moves(map).filter(move => move.from === selected) : []
-  const lessonMoves = lesson.step === 1 ? [square('e3')] : lesson.step === 4 ? [square('g7')] : []
-  const targets = chooseFrom.map(move => move.to).filter(at => page !== 'lesson' || lessonMoves.includes(at))
+  const targets = chooseFrom.map(move => move.to).filter(at => !studying || lesson.step === 4 || at === square('e3'))
   const opponentName = (c: Side) => {
     if (page === 'online' && session?.players[c]) return session.players[c]?.name
     if (page === 'local' && local?.mode === 'engine') return c === side ? t('Вы', 'You') : t('Движок', 'Engine') + ' ' + local.level
@@ -83,7 +86,8 @@ export function App() {
   const guestName = (c: Side) => label(c)
   const pendingLink = online.direct
   function go(next: Page) {
-    setPage(next); setSelected(undefined); setRecon(false); setPromotion(undefined); setConfirm(undefined)
+    if (!studying) { setSelected(undefined); setRecon(false) }
+    setPage(next); setPromotion(undefined); setConfirm(undefined)
   }
   function save(next: Local) {
     setLocal(next)
@@ -130,13 +134,18 @@ export function App() {
       else if (last?.to !== undefined || last?.from !== undefined) playSound(theme, 'move', pref.sound)
     }
     heard.current = key
-    if (selected !== undefined && (map.turn !== side || map.end)) setSelected(undefined)
+    if (!studying && selected !== undefined && (map.turn !== side || map.end)) setSelected(undefined)
   }, [map.ply, map.scout, map.end, map.viewer, map.turn, pref.sound, last, active, blocked, lesson.step, page, session?.roomId, selected, side])
 
   function submit(command: Command) {
     unlockSound(pref.sound)
+    if (studying) {
+      const next = lessonMove(lesson, command)
+      if (next) journal.advance(next)
+      else journal.edit({hint:true})
+      return
+    }
     setSelected(undefined); setPromotion(undefined); setRecon(false)
-    if (page === 'lesson') { setLesson(current => lessonMove(current, command)); return }
     if (page === 'online') { void online.submit(command); return }
     if (!local) return
     const actor = command.kind === 'resign' && local.mode === 'engine' ? local.side : side
@@ -147,30 +156,56 @@ export function App() {
     if (!playable) return
     unlockSound(pref.sound)
     if (recon) { submit({ kind: 'scout', center: at }); return }
-    if (page === 'lesson' && ![1, 4].includes(lesson.step)) return
+    if (studying && (lesson.compare || ![1, 4].includes(lesson.step))) {
+      if (lesson.step === 0 && !lesson.compare) journal.edit({hint:true})
+      return
+    }
     if (targets.includes(at)) {
       const match = chooseFrom.filter(move => move.to === at)
       if (match.length > 1) setPromotion(match)
       else if (match[0]) submit({ kind: 'move', move: match[0] })
       return
     }
-    if (page === 'lesson' && at !== lessonHint[lesson.step]) return
+    if (studying && at !== lessonHint[lesson.step]) { journal.edit({hint:true}); return }
+    if (studying) journal.edit({hint:false})
     setSelected((map.board[at] ?? 0) * sign(side) > 0 && selected !== at ? at : undefined)
   }
 
-  const nav = () => { if (active) setReturn(page); go('menu') }
+  const nav = () => { if (active && !studying) setReturn(page); go('menu') }
   const back = <button className="ct-text" onClick={() => go('menu')}>{t('Назад', 'Back')}</button>
   const hasOnline = !!online.seat && (!session || session.status !== 'finished')
   const continuing = returnPage === 'online' ? hasOnline : local && !local.state.end
   const otherContinue = returnPage !== 'online' && hasOnline
   const showError = online.error && <p role="alert">{networkError(online.error, t)}</p>
   const lessonText = [
-    [t('Откройте участок', 'Open a sector'), t('У белой пешки e2 свободные диагонали, а прямо перед ней туман. Нажмите «Разведка», затем e4.', 'The pawn on e2 sees its diagonals. The way ahead is fogged. Choose Scout, then e4.')],
-    [t('Конь на e4', 'Knight on e4'), t('Разведка открыла участок 3×3. Пешка не может идти вперёд на занятую клетку. Сыграйте e2–e3 в этот же ход.', 'The scout revealed a 3×3 sector. A pawn cannot advance onto an occupied square. Play e2–e3 on the same turn.')],
-    [t('Ждём ответ', 'Wait for the reply'), t('Открытый участок виден после вашего хода. Он покажет и ответ чёрных, если тот попадёт в область.', 'The sector stays visible after your move. It also shows Black’s reply if it happens in the sector.')],
-    [t('Участок погас', 'The sector faded'), t('Начался ваш ход. На e4 осталась отметка о коне. Она показывает последнее наблюдение. Четыре перемещения без разведки вернут заряд.', 'Your next turn began. The mark on e4 records the knight’s last sighting. Four moves without scouting restore one charge.')],
-    [t('Возьмите короля', 'Capture the king'), t('На новой позиции ладья g1 видит короля на g7. Возьмите его. Шах объявлять не нужно.', 'In a new position, the rook on g1 sees the king on g7. Capture it to win.')],
-    [t('Король взят', 'King captured'), t('Вы открыли сектор, выбрали ход по разведданным и взяли короля.', 'You revealed a sector, moved using your scouting information and captured a king.')],
+    [t('Разглядите путь пешки','Check the pawn’s path'), recon
+      ? t('Выберите центр так, чтобы участок 3 × 3 открыл обе клетки перед пешкой. После разведки останется ход.', 'Pick a centre that reveals both squares in front of the pawn in one 3 × 3 area. You’ll still get to move.')
+      : t('Пешка видит наискось. Прямо впереди туман. Решите, пройдёт ли она на две клетки. Потратьте один из двух зарядов на разведку.', 'The pawn sees diagonally. Fog lies straight ahead. Can it advance two squares? Spend one of your two scout charges to find out.')],
+    [t('Конь на e4', 'Knight on e4'), t('Конь закрывает второй шаг. Пешка берёт только наискось, а e3 свободна. Продвиньте пешку в этот же ход.',
+      'The knight blocks the double step. Pawns only capture diagonally and e3 is clear. Advance the pawn on this same turn.')],
+    [t('Ещё видно', 'Still in sight'), t('Пешка на e3. Участок останется видимым до конца ответа чёрных. Сравните, что запомнит доска, если конь останется или уйдёт.',
+      'Your pawn reached e3. You can still see the area through Black’s reply. Compare what the board remembers if the knight stays or leaves.')],
+    [t('Участок погас', 'The sector faded'), t('Чёрные сходили в тумане. Бледный конь и цифра 2 отмечают, где вы его видели на втором ходу. Он может уйти незаметно. Четыре своих хода с перемещением без разведки вернут заряд.',
+      'Black moved in the fog. The faded knight and the 2 mark its last sighting on move two. It can slip away unseen. Four moves without scouting restore a charge if a piece actually moves each time.')],
+    [t('Выиграйте одним ходом', 'Win in one move'), t('Новый пример. У белых снова два заряда, но ладья уже видит до первой преграды. Найдите победу без разведки.',
+      'New position. White has two charges again, but the rook already sees up to its first blocker. Win without scouting.')],
+    [t('Король взят', 'King captured'), t('Ладья дошла до g7 и сняла короля. В «Завесе» можно оставить своего короля под ударом, если успеете взять чужого первым.',
+      'The rook reached g7 and captured the king. In Veil you can leave your own king under attack if you capture the other king first.')],
+  ][lesson.step]
+  const comparison = lesson.compare && {
+    blind: [t('Наугад в туман', 'Into the fog'), t('Пешка шла на e4, но остановилась на e3. Второй шаг перекрыт, а кто мешает, по-прежнему неизвестно. Ход потрачен. Вернитесь и разведайте путь.',
+      'The pawn tried for e4 but stopped on e3. Something blocked the second step, and its identity is still hidden. The turn is spent. Go back and scout.')],
+    miss: [t('Часть пути скрыта', 'Part of the route is hidden'), t('Заряд потрачен, а весь путь проверить не удалось. За ход можно открыть только один участок. Вернитесь и попробуйте центр e4.',
+      'You spent a charge without clearing the whole route. You can only scout once per turn. Go back and try centring on e4.')],
+    escape: [t('След исчез', 'The trace is gone'), t('Вы успели увидеть, как конь покинул e4, но в тумане потеряли его из виду. На пустой e4 не осталось отметки. Вернитесь и сравните другой ответ.',
+      'You saw the knight leave e4, then lost it in the fog. There’s no old mark on e4 because you saw it empty. Go back and compare the other reply.')],
+    short: [t('Король ещё на доске', 'The king is still in play'), t('Ладья остановилась на другой клетке. Здесь шах не заставляет отвечать. Вернитесь и возьмите короля ходом ладьи.',
+      'Your rook landed elsewhere. Check forces no reply in Veil. Go back and capture the king with your rook.')],
+  }[lesson.compare]
+  const help = [
+    t('Нажмите «Разведка» и укажите e4. Тогда в поле зрения попадут и e3, и e4.', 'Choose Scout and tap e4 to see both e3 and e4.'),
+    t('Белая пешка e2 не может взять коня прямо. Сделайте один шаг на e3.', 'The e2 pawn can’t capture straight ahead. Take one step to e3.'),
+    '', '', t('Видимый король g7 стоит на одной линии с ладьёй g1. Возьмите его сразу.', 'The king on g7 is in line with your g1 rook. Capture it now.'),
   ][lesson.step]
   let panel
   if (page === 'menu') panel = <>
@@ -180,7 +215,9 @@ export function App() {
       {continuing && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); go(returnPage === 'online' ? 'online' : 'local') }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
       {otherContinue && <button onClick={() => { setReturn('online'); go('online') }}>{t('Вернуться в онлайн-комнату', 'Return to online room')}</button>}
       <button className={continuing ? '' : 'ct-primary'} onClick={() => go('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-      <TutorialEntry game="veil" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(beginLesson()); setFlip(false); go('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
+      <TutorialEntry game="veil" language={pref.ru ? 'ru' : 'en'} resume={journal.resume}
+        onStart={() => { unlockSound(pref.sound); journal.begin(); go('lesson') }}>
+        <TableIcon name="lesson" />{journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение', 'Tutorial')}</TutorialEntry>
       <button onClick={() => go('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
       <button onClick={() => go('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
     </div>
@@ -218,13 +255,26 @@ export function App() {
     <p>{t('Взятие короля выигрывает. Ничья наступает после 240 ходов, по соглашению или при отсутствии приказов и зарядов.', 'Capturing a king wins. The game draws after 240 moves, by agreement or when the player to move has neither an order nor a charge.')}</p>{back}
   </>
   if (page === 'lesson') panel = <>
-    <h2>{lessonText[0]}</h2><p>{lessonText[1]}</p>
-    {lesson.step === 0 && <button className="ct-primary veil-ability" onClick={() => setRecon(!recon)}>
-      <span><TableIcon name="scout" />{recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')}</span> <b>{map.charges}/2</b>
-    </button>}
-    {lesson.step === 2 && <button className="ct-primary" onClick={() => setLesson(proceed(lesson))}>{t('Показать ответ чёрных', 'Show Black’s reply')}</button>}
-    {lesson.step === 3 && <button className="ct-primary" onClick={() => setLesson(proceed(lesson))}>{t('Открыть позицию с королём', 'Open the king exercise')}</button>}
-    {lesson.step === 5 && <button className="ct-primary" onClick={() => go(returnPage)}>{returnPage === 'menu' ? t('В меню', 'Back to menu') : t('К своей партии', 'Return to your game')}</button>}
+    <small>{lesson.step < 4 ? t('1/2 · Путь в тумане','1/2 · Into the fog') : t('2/2 · Охота','2/2 · The hunt')} · {t('Белые','White')}</small>
+    <h2>{comparison?.[0] ?? lessonText[0]}</h2><p role="status">{comparison?.[1] ?? (lesson.hint ? help : lessonText[1])}</p>
+    {!comparison && <>
+      {lesson.step === 0 && <>
+        <button className="ct-primary veil-ability" onClick={() => recon ? journal.back() : journal.advance({step:0,recon:true,flip})}>
+          <span><TableIcon name="scout" />{recon ? t('Отменить выбор', 'Cancel selection') : t('Разведка', 'Scout')}</span> <b>{map.charges}/2</b>
+        </button>
+        {!recon && <button className="ct-text" onClick={() => journal.advance({step:0,compare:'blind',flip})}>{t('А если пойти вслепую?', 'Try the double step blind')}</button>}
+      </>}
+      {lesson.step === 2 && <>
+        <button className="ct-primary" onClick={() => journal.advance({...lesson,step:3})}>{t('Показать ответ чёрных', 'Show Black’s reply')}</button>
+        <button className="ct-text" onClick={() => journal.advance({...lesson,step:3,compare:'escape'})}>{t('Если конь уйдёт', 'If the knight moves')}</button>
+      </>}
+      {lesson.step === 3 && <button className="ct-primary" onClick={() => journal.advance({step:4,flip})}>{t('Открыть позицию с королём', 'Open the king exercise')}</button>}
+      {lesson.step === 4 && <button className="ct-text" onClick={() => journal.edit({hint:!lesson.hint})}>{lesson.hint ? t('К задаче','Show task') : t('Подсказка','Hint')}</button>}
+      {lesson.step === 5 && <div className="ct-menu">
+        <button className="ct-primary" onClick={() => {journal.finish(); go(returnPage)}}>{returnPage === 'menu' ? t('В меню', 'Back to menu') : t('К своей партии', 'Return to your game')}</button>
+        <button onClick={() => go('new')}>{t('Новая партия','New game')}</button>
+      </div>}
+    </>}
   </>
   if ((page === 'local' || page === 'online') && (page !== 'online' || session?.status === 'playing' || session?.status === 'finished')) {
     const title = map.end ? map.end.winner ? label(map.end.winner) + t(' победили', ' win') : t('Ничья', 'Draw')
@@ -301,9 +351,11 @@ export function App() {
   }))
   const bottom = flipped ? 'black' : 'white'
   const visibleFrom = last?.from !== undefined && last.to !== undefined ? [{ from: last.from, to: last.to }, ...castling] : castling
-  const spotlight = page === 'lesson' ? recon ? square('e4') : selected !== undefined ? undefined : lessonHint[lesson.step] ?? undefined : undefined
+  const spotlight = studying && !lesson.compare && selected === undefined && (lesson.step === 1 || lesson.hint)
+    ? lessonHint[lesson.step] ?? undefined : undefined
   return <Table theme={theme} page={page}
-    header={<Header title={t('Завеса', 'Veil')} t={t} pref={pref} change={change} menu={active ? nav : undefined} />}
+    header={<Header navigation={studying && <LessonNav game="veil" ru={pref.ru} back={journal.canBack ? journal.back : undefined} restart={journal.restart} leave={nav} failed={journal.failed}/>}
+      title={t('Завеса', 'Veil')} t={t} pref={pref} change={change} menu={active ? nav : undefined} />}
     top={<><Player side={opposite(bottom)} title={opponentName(opposite(bottom)) ?? label(opposite(bottom))} active={active && !blocked && map.turn === opposite(bottom)} />
       <div className="veil-legend"><span><i className="watch" />{t('Обзор', 'Visible')}</span><span><i className="fog" />{t('Туман', 'Fog')}</span></div></>}
     bottom={<Player side={bottom} title={opponentName(bottom) ?? label(bottom)} active={active && !blocked && map.turn === bottom}>
@@ -313,7 +365,7 @@ export function App() {
     </Player>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setFlip(!flip)} />}
     board={blocked ? <div className="ct-stage"><div className="veil-private"><div /></div></div>
-      : <Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
+      : <Board lesson={studying} id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
         lowAngle={pref.lowAngle} selected={selected} targets={targets} pickTile={recon}
         accent={map.scout !== null ? areas[map.scout] : spotlight === undefined ? [] : [spotlight]}
         danger={map.end?.reason === 'king' && last?.to !== undefined && Math.abs(last.loss?.piece ?? 0) === King ? [last.to] : []}

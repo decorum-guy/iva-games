@@ -13,3 +13,12 @@
 .borrowed-strike .bs-preview,.borrowed-strike .bs-hint { border-inline-start:2px solid #dfaa72; padding:.3rem .6rem; }
 .borrowed-strike .bs-legend { font-size:.8rem; color:#c8dce8; }
 @media (max-width:740px) and (orientation:portrait) { .borrowed-strike .ct-panel { border-inline:0; border-top:1px solid var(--ct-line); box-shadow:none; } }
+
+.borrowed-strike .bs-study-target .ct-actions { margin: 4px 0; gap: 5px; }
+@media (max-width:740px), (max-height:510px) {
+  .borrowed-strike[data-page=lesson] .ct-panel .bs-study-target p { color:var(--ct-ink); margin:4px 0; }
+  .borrowed-strike[data-page=lesson] .ct-panel .bs-study-target button { padding:3px 6px; min-height:34px; font-size:.8rem; }
+  .borrowed-strike[data-page=lesson] .ct-promotion { display:flex; flex-wrap:nowrap; align-items:center; gap:3px; margin:4px 0; }
+  .borrowed-strike[data-page=lesson] .ct-promotion button { min-width:0; padding:2px; font-size:.73rem; }
+  .borrowed-strike[data-page=lesson] .ct-promotion img { max-width:9vw; height:36px; }
+}

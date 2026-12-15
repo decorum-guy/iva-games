@@ -197,3 +197,14 @@ describe('Diplomat', () => {
     expect(gateControlled(after.position, square('b1'), 'white')).toBe(true)
   })
 })
+
+it('compares both permit rates with the free step and an uncontested exit', () => {
+  const ordinary = lessonState({index:4,phase:'done'})
+  const discount = lessonState({index:4,phase:'done',cheap:true})
+  const noPermit = lessonState({index:4,phase:'done',answer:1})
+  expect(discount.position.board).toEqual(ordinary.position.board)
+  expect(noPermit.position.board).toEqual(ordinary.position.board)
+  expect([ordinary,discount,noPermit].map(s=>s.passes.white)).toEqual([0,1,3])
+  expect([ordinary,discount,noPermit].map(s=>s.end?.reason)).toEqual(['permit-exit','permit-exit',undefined])
+  expect(lessonState({index:0,phase:'quiet'}).end?.reason).toBe('gate')
+})

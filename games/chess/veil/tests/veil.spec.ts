@@ -69,7 +69,7 @@ test('catalogue, phone 3D lesson, remembered observation and lower screen', asyn
   await button(page, 'Menu').click()
   await button(page, 'Tutorial').click()
   await page.getByTestId('tutorial-start').click()
-  await button(page, 'Menu').click()
+  await button(page, 'Leave tutorial').click()
   await button(page, 'Continue').click()
   await expect(square(page, 'e4').locator('img')).toHaveCount(1)
   await page.reload()

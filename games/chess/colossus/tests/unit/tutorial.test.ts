@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, BOSSES, BOSS_BEHAVIORS, CAMPAIGN_BOSSES, createGame, createTutorialGame, HUNT_BOSSES, legalActions, planIntent, previewResponse, publicView, restoreGame, validateState } from '../../src/core';
 import type { Action, CreateOptions, GameState } from '../../src/core';
+import { readWarden, replayWarden, routeStudy, wardenFrame } from '../../src/ui/warden';
 import { isLessonActionAllowed, LESSONS, lessonComplete, lessonGuidance, lessonState, tutorialProbe } from '../../src/ui/tutorial';
 
 function step(state: GameState, action: Action): GameState {
@@ -122,17 +123,39 @@ describe('short playable tutorial', () => {
     expect(after.events.filter(e => e.type === 'damage').map(e => [e.amount, e.absorbed])).toEqual([[0, 1], [1, 0]]);
   });
 
+  it('keeps the e-file pair alone and shows why a ray aimed at e1 bypasses the pawn', () => {
+    for (const index of [3, 4, 5]) {
+      const army = lessonState(index).units.filter(u => u.hp > 0);
+      expect(army.map(u => u.square ?? -1).sort((a, b) => a - b)).toEqual([4, 12]);
+    }
+    const before = lessonState(5);
+    expect(before.intent.steps[0]).toMatchObject({ rays: [[4]], damage: 2 });
+    expect(before.focus).toBe(5);
+    for (const lang of ['ru', 'en'] as const) {
+      expect(lessonGuidance(5, before).text[lang]).toContain('e1');
+      expect(LESSONS[5].done[lang]).toContain('◇1');
+    }
+    const missed = step(before, { type: 'end' });
+    expect(missed.units.find(u => u.id === 'pawn-e')?.hp).toBe(2);
+    expect(missed.units.find(u => u.id === 'king')?.hp).toBe(18);
+  });
+
   it('pays focus but no army command for a two-response ward', () => {
     const state = step(lessonState(5), { type: 'card', cardId: 'marble-vow', targets: ['king'] });
     expect([state.focus, state.commands]).toEqual([0, 3]);
+    expect(state.units.find(u => u.id === 'king')?.invulnerable).toBe(2);
+    expect(lessonGuidance(5, state).text.ru).toContain('◇2');
+    expect(lessonGuidance(5, state).text.en).toContain('◇2');
     const after = step(state, { type: 'end' });
+    expect(after.focus).toBe(1);
     expect(after.units.find(u => u.id === 'king')).toMatchObject({ hp: 20, invulnerable: 1 });
   });
 
-  it('asks for queen explicitly, then shows recovery before the winning strike', () => {
+  it.each(['Q', 'B'] as const)('accepts a winning %s promotion and shows recovery before the strike', promotion => {
     let state = lessonState(6);
-    expect(lessonGuidance(6, state).actions).toEqual([{ type: 'move', unitId: 'pawn-c', to: 58, promotion: 'Q' }]);
-    state = step(state, { promotion: 'Q', to: 58, unitId: 'pawn-c', type: 'move' });
+    expect(lessonGuidance(6, state).actions).toHaveLength(4);
+    expect(lessonGuidance(6, state).actions).toContainEqual({ type: 'move', unitId: 'pawn-c', to: 58, promotion });
+    state = step(state, { promotion, to: 58, unitId: 'pawn-c', type: 'move' });
     expect(state.events.map(e => e.type)).toEqual(['move', 'promote']);
     expect(state.units.find(u => u.id === 'pawn-c')!.hp).toBe(2);
     state = step(state, { type: 'end' });
@@ -146,5 +169,82 @@ describe('short playable tutorial', () => {
     expect(isLessonActionAllowed(6, lessonState(6), { promotion: 'Q', to: 58, type: 'move', unitId: 'pawn-c' })).toBe(true);
     expect(() => lessonState(-1)).toThrow();
     expect(() => lessonState(7)).toThrow();
+  });
+});
+
+describe('Warden decisions are replayable without touching a hunt', () => {
+  it('accepts all eight ways of moving the queen into striking range', () => {
+    const exposed = step(lessonState(1), { type: 'attack', unitId: 'rook', target: 35 });
+    const moves = lessonGuidance(1, exposed).actions;
+    expect(moves).toHaveLength(8);
+    for (const move of moves) {
+      const after = step(step(exposed, move), { type: 'end' });
+      const attacks = lessonGuidance(1, after).actions;
+      expect(attacks.length).toBeGreaterThan(0);
+      for (const attack of attacks) {
+        expect(lessonComplete(1, after, step(after, attack), attack)).toBe(true);
+      }
+    }
+  });
+
+  it('lets the boss demonstrate what happens without the move, guard or card', () => {
+    for (const [index, unitId, hp] of [[0, 'king', 15], [4, 'pawn-e', 0], [5, 'king', 18]] as const) {
+      const f = { ...wardenFrame(index), compare: true };
+      expect(readWarden(f)).toEqual(f);
+      const { game, done, blocked } = replayWarden(f);
+      expect(game.units.find(u => u.id === unitId)?.hp).toBe(hp);
+      expect([done, blocked]).toEqual([false, true]);
+    }
+  });
+
+  it('restores a pending retreat, selected card and promotion, rejecting invalid actions', () => {
+    const knight = lessonGuidance(2, lessonState(2)).actions.filter(a => a.type === 'attack' && a.target === 43);
+    expect(knight.length).toBeGreaterThan(0);
+    for (const f of [
+      { ...wardenFrame(2), selected: 'knight', pendingAttack: knight, actionMode: 'attack' },
+      { ...wardenFrame(5), selectedCard: 'marble-vow', cardTargets: ['king'] },
+      { ...wardenFrame(6), selected: 'pawn-c', choice: lessonGuidance(6, lessonState(6)).actions },
+    ]) expect(readWarden(JSON.parse(JSON.stringify(f)))).toEqual(f);
+    expect(readWarden(wardenFrame(0, false, [{ type: 'end' }]))).toBeNull();
+    expect(readWarden({ ...wardenFrame(0), selected: 'queen' })).toBeNull();
+    expect(readWarden({ ...wardenFrame(6), choice: [{ type: 'surrender' }] })).toBeNull();
+    expect(readWarden({ ...wardenFrame(), route: 'hunt', example: 'revive' })).toBeNull();
+  });
+
+  it('allows the player to see why rook and knight promotions fail', () => {
+    for (const promotion of ['R', 'N'] as const) {
+      const f = wardenFrame(6, false, [{ type: 'move', unitId: 'pawn-c', promotion, to: 58 }, { type: 'end' }]);
+      const { game, stuck } = replayWarden(f);
+      expect(stuck).toBe(promotion === 'R');
+      expect(readWarden(f)).toEqual(f);
+      if (promotion === 'N') {
+        const jumps = lessonGuidance(6, game).actions;
+        expect(jumps.length).toBeGreaterThan(0);
+        for (const jump of jumps) {
+          const attempt = wardenFrame(6, false, [...f.moves, jump]);
+          expect(readWarden(attempt)).toEqual(attempt);
+          const outcome = replayWarden(attempt);
+          expect(outcome).toMatchObject({ done: false, stuck: true, game: { boss: { hp: 1 } } });
+        }
+      }
+    }
+  });
+
+  it('uses the round limit, camp choices, editor, budget and shared commands in the five modes', () => {
+    expect(routeStudy('hunt', 'wait').game.outcome?.reason).toBe('limit');
+    expect(routeStudy('hunt', 'strike').game.outcome?.winner).toBe('army');
+    expect(routeStudy('campaign', 'camp').game.phase).toBe('camp');
+    for (const [example, knight, queen] of [['revive', 1, 3], ['heal', 0, 6]] as const) {
+      const camp = routeStudy('campaign', example).game;
+      expect(camp.boss.id).toBe('spire');
+      expect(camp.units.find(u => u.id === 'knight')?.hp).toBe(knight);
+      expect(camp.units.find(u => u.id === 'queen')?.hp).toBe(queen);
+    }
+    expect(routeStudy('practice', 'strike').game.boss).toMatchObject({ armor: 0, hp: 3 });
+    expect(routeStudy('practice', 'edit').game.boss.hp).toBe(0);
+    expect(routeStudy('builder', 'queen').budget).toBe(11);
+    expect(routeStudy('builder', 'rook').budget).toBe(13);
+    expect(routeStudy('coop', 'guard').game.commands).toBe(2);
+    expect(routeStudy('coop', 'transfer').game.commands).toBe(3);
   });
 });

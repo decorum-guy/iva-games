@@ -1,4 +1,7 @@
 import { devices, expect, test } from '@playwright/test'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
+import { OrthographicCamera, Vector3 } from 'three'
 import type { Page } from '@playwright/test'
 
 const game = '/fms/'
@@ -25,6 +28,8 @@ async function hotseat(page: Page) {
 
 const course = ['e4e5','e5f5','g6e5','e5f5','e4f5','c4c5','b4c5']
 async function exercise(page: Page, index: number, en: boolean, touch: boolean) {
+  if (index === 4) await btn(page,en ? 'Take applicant' : 'Взять заявителя').click()
+  if (index === 5) await btn(page,en ? 'Sponsorship' : 'Поручительство').click()
   const turn = course[index]
   await move(page,turn.slice(0,2),turn.slice(2),touch)
   const click = (ru:string, english:string) => {
@@ -38,7 +43,9 @@ async function exercise(page: Page, index: number, en: boolean, touch: boolean) 
   if (index === 6) {
     await expect(page.getByTestId('score-white')).toHaveText('2 / 2')
     await click('Завершить обучение','Finish tutorial')
-  } else await click('Следующее упражнение','Next exercise')
+  } else if (index === 4) await click('Сравнить режимы','Compare modes')
+  else if (index === 0 || index === 5) await click('Продолжить','Continue')
+  else await click('Новый пример','New position')
 }
 test('opens the actual catalogue card, resumes a lesson and leaves the saved match intact',async ({page})=>{
   await page.goto('/')
@@ -58,7 +65,12 @@ test('opens the actual catalogue card, resumes a lesson and leaves the saved mat
   await expect(intro).toContainText('устройте двух разных пешек')
   await intro.getByRole('button',{name:'Назад'}).click()
   await expect(btn(page,'Обучение')).toBeFocused()
+  await expect(page.getByText(/ладья принимает заявление/)).toBeVisible()
   await btn(page,'Правила').click()
+  const rules = page.locator('.fms-book')
+  await expect(rules).toContainText('один талон на переезд')
+  await expect(rules).toContainText('ладья f1 принимает заявление')
+  await expect(rules).toContainText('Ладья не нужна и для живой очереди')
   await btn(page,'Обучение').click()
   await btn(page,'К первому упражнению').click()
   await cell(page,'a1').click()
@@ -71,7 +83,7 @@ test('opens the actual catalogue card, resumes a lesson and leaves the saved mat
   await page.reload()
   await btn(page,'Продолжить обучение').click()
   await btn(page,'Показать ответ чёрных').click()
-  await btn(page,'Следующее упражнение').click()
+  await btn(page,'Продолжить').click()
   for (let i=1;i<course.length;i++) await exercise(page,i,false,false)
   expect(await saved()).toEqual(initial)
   await btn(page,'Продолжить').click()
@@ -79,15 +91,62 @@ test('opens the actual catalogue card, resumes a lesson and leaves the saved mat
   await move(page,'e7','e5')
   await ply(page,2)
 })
+test('restores a decision, selection, hint and reply across reload, then restarts only the lesson',async ({page})=>{
+  await page.goto(game)
+  await flat(page)
+  await hotseat(page)
+  await move(page,'e2','e4')
+  const saved = () => page.evaluate(() => localStorage.getItem('iva-table.fms.local'))
+  const before = await saved()
+  await btn(page,'Меню').click()
+  await btn(page,'Обучение').click()
+  await page.getByTestId('tutorial-start').click()
+  await btn(page,'Подсказка').click()
+  await cell(page,'e4').click()
+  const help = await page.getByRole('status').textContent()
+  await cell(page,'e5').click()
+  await btn(page,'Показать ответ чёрных').click()
+  await btn(page,'Продолжить').click()
+  await btn(page,'Назад').click()
+  await expect(cell(page,'a6')).toHaveAccessibleName(/Чёрные · Пешка/)
+  await btn(page,'Назад').click()
+  await expect(cell(page,'a7')).toHaveAccessibleName(/Чёрные · Пешка/)
+  await btn(page,'Назад').click()
+  await expect(cell(page,'e4')).toHaveClass(/ct-selected/)
+  await expect(page.getByRole('status')).toHaveText(help!)
+  await page.reload()
+  await btn(page,'Продолжить обучение').click()
+  await expect(cell(page,'e4')).toHaveClass(/ct-selected/)
+  await expect(page.getByRole('status')).toHaveText(help!)
+  await cell(page,'e5').click()
+  await btn(page,'А если слон позже?').click()
+  await btn(page,'Начать обучение заново').click()
+  await btn(page,'Назад').click()
+  await expect(page.getByRole('dialog')).toContainText('Две вакансии или мат')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(cell(page,'e4')).not.toHaveClass(/ct-selected/)
+  await expect(cell(page,'e4')).toHaveAccessibleName(/Белые · Пешка/)
+  await expect(btn(page,'2D')).toHaveAttribute('aria-pressed','true')
+  await btn(page,'Выйти из обучения').click()
+  expect(await saved()).toEqual(before)
+})
 test('plays the English course with a flipped board on a short touch screen',async ({browser,baseURL})=>{
   const context = await browser.newContext({...devices['iPhone SE'],baseURL,viewport:{width:375,height:590}})
   try {
     const page=await context.newPage()
     await page.goto(game)
     await btn(page,'English').tap()
+    await expect(page.getByText(/A rook accepts the application/)).toBeVisible()
     await flat(page)
+    await btn(page,'Rules').tap()
+    const rules = page.locator('.fms-book')
+    await expect(rules).toContainText('one transfer ticket')
+    await expect(rules).toContainText('the f1 rook accepts the application')
+    await expect(rules).toContainText('The waiting list also works without a rook')
+    await btn(page,'Back').tap()
     await btn(page,'Tutorial').tap()
-    await expect(page.getByRole('dialog')).toContainText('quarterly bonus')
+    await expect(page.getByRole('dialog')).toContainText('two different pawns')
     await page.getByRole('dialog').getByRole('button',{name:'Back',exact:true}).tap()
     await expect(btn(page,'Tutorial')).toBeFocused()
     await btn(page,'Tutorial').tap()
@@ -98,6 +157,74 @@ test('plays the English course with a flipped board on a short touch screen',asy
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   } finally { await context.close() }
 })
+test('keeps the occupied queue target and keyboard focus visible on a flipped 3D phone board', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    ...devices['iPhone SE'], baseURL, viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
+  })
+  try {
+    const page = await context.newPage()
+    await page.goto(game, { waitUntil: 'domcontentloaded' })
+    await flat(page)
+    await btn(page, 'Обучение').tap()
+    await page.getByTestId('tutorial-start').tap()
+    for (let i = 0; i < 4; i++) await exercise(page, i, false, true)
+    await btn(page, 'Взять заявителя').tap()
+    await cell(page, 'e4').tap()
+    await btn(page, 'Развернуть доску').tap()
+    await btn(page, '3D').tap()
+    const canvas = page.locator('.ct-canvas[data-ready=true][data-sculptures="12"] canvas')
+    await expect(canvas).toBeVisible({ timeout: 60_000 })
+    const box = await canvas.boundingBox()
+    if (!box) throw Error('Missing 3D viewport')
+    const camera = new OrthographicCamera()
+    fitChessCamera(camera, box.width, box.height, 'front', { flipped: true })
+    const f5 = new Vector3(1.5, .04, -.5).project(camera)
+    const x = box.x + (1 + f5.x) * box.width / 2
+    const y = box.y + (1 - f5.y) * box.height / 2
+    const w = camera.zoom, h = w * Math.sin(54 * Math.PI / 180)
+    // A few pixels of a bright sculpture or a single surviving corner
+    // must not count as a visible target. Inspect the rim in each quadrant.
+    async function weakestCorner(kind: 'target' | 'focus') {
+      const { rows, channels } = screenshotPixels(await page.screenshot({ scale: 'css' }))
+      const counts = [0, 0, 0, 0]
+      for (let j = Math.floor(y - h * .55); j <= y + h * .55; j++) {
+        for (let i = Math.floor(x - w * .55); i <= x + w * .55; i++) {
+          if (Math.abs(x - i) < w * .24 && Math.abs(y - j) < h * .24) continue
+          const [red, green, blue] = rows[j].subarray(i * channels, i * channels + 3)
+          const match = kind === 'target'
+            ? red >= 190 && green >= 120 && green >= blue + 34 && red >= blue + 70
+            : Math.abs(red - 116) <= 40 && green >= 205 && blue >= 218 && green - red >= 88
+          if (match) counts[Number(i > x) + 2 * Number(j > y)]++
+        }
+      }
+      return Math.min(...counts)
+    }
+    await expect.poll(() => weakestCorner('target')).toBeGreaterThan(4)
+    await page.getByRole('group', { name: 'Шахматная доска' }).focus()
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp']) await page.keyboard.press(key)
+    await expect(page.locator('.ct-sr[aria-live]')).toContainText('f5')
+    await expect.poll(() => weakestCorner('focus')).toBeGreaterThan(4)
+    await page.touchscreen.tap(x, y)
+    await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
+    await expect(page.locator('.ct-sr[aria-live]')).toHaveCount(0)
+    await expect.poll(() => weakestCorner('focus')).toBeLessThan(3)
+    // The seal must keep its dark backing and light glyph in the corner
+    // of f5. A seal baked into the board gets washed out by the pawn's light.
+    await expect.poll(async () => {
+      const { rows, channels } = screenshotPixels(await page.screenshot({ scale: 'css' }))
+      let seal = 0, glyph = 0
+      for (let j = Math.round(y - w * .06); j < y + w * .425; j++) {
+        for (let i = Math.round(x); i < x + w * .5; i++) {
+          const [red, green, blue] = rows[j].subarray(i * channels, i * channels + 3)
+          if (red < 50 && green < 90 && blue < 70 && green > red + 14 && green > blue) seal++
+          if (red > 220 && green > 200 && blue > 150) glyph++
+        }
+      }
+      return Math.min(seal, glyph)
+    }).toBeGreaterThan(18)
+  } finally { await context.close() }
+})
+
 test('compares defences, recovers practice and opens Sponsorship without replacing a save', async ({page})=>{
   await page.setViewportSize({width:375,height:590})
   await page.goto(game)
@@ -116,38 +243,141 @@ test('compares defences, recovers practice and opens Sponsorship without replaci
   await btn(page,'Вернуться к выбору').click()
   await expect(cell(page,'e5')).toHaveAccessibleName(/Разрешение и переезд/)
   await btn(page,'Показать ответ чёрных').click()
-  await btn(page,'Следующее упражнение').click()
+  await btn(page,'Продолжить').click()
   await move(page,'e5','d5')
   await expect(page.getByRole('status')).toContainText('Пешка уже выбрана')
   await cell(page,'f5').click()
+  await btn(page,'Взять до проверки').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Чёрные · Пешка/)
+  await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+  await btn(page,'Назад').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Заявление подано/)
   await btn(page,'Показать ответ чёрных').click()
-  await btn(page,'Следующее упражнение').click()
+  await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
+  await btn(page,'А если взять теперь?').click()
+  await btn(page,'Взять работника').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Чёрные · Пешка.*Занята/)
+  await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
+  await btn(page,'Назад').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Белые · Пешка.*Работает/)
+  await btn(page,'Назад').click()
+  await expect(page.getByText('Дальше вы за чёрных.', {exact:false})).toBeVisible()
+  await btn(page,'Новый пример').click()
+  await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+  await expect(page.locator('.ct-links line')).toHaveCount(4)
+  await btn(page,'А если уйти королём?').click()
+  await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
+  await btn(page,'Назад').click()
+  await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+  await expect(page.locator('.ct-links line')).toHaveCount(4)
   for (let i=2;i<4;i++) await exercise(page,i,false,false)
-  await btn(page,'А если взять ладьей?').click()
+  await btn(page,'Взять заявителя').click()
+  await btn(page,'Отложить взятие').click()
+  await btn(page,'Показать ответ чёрных').click()
+  await expect(cell(page,'g8')).toHaveAccessibleName(/Чёрные · Король/)
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Чёрные · Ладья/)
+  await btn(page,'Взять ходом позже').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Заявление подано/)
+  await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+  await btn(page,'Назад').click()
+  await btn(page,'Назад').click()
+  await expect(cell(page,'h8')).toHaveAccessibleName(/Чёрные · Король/)
+  await btn(page,'Назад').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Живая очередь/)
+  await btn(page,'А если взять ладьёй?').click()
   await expect(cell(page,'f5')).toHaveAccessibleName(/Белые · Ладья/)
   await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
   await btn(page,'Вернуться к выбору').click()
-  await exercise(page,4,false,false)
+  await move(page,'e4','f5')
+  await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
+  await btn(page,'Сравнить режимы').click()
+  await expect(cell(page,'f5')).toHaveAccessibleName(/Договор засчитан/)
+  await expect(cell(page,'f5').locator('.ct-tag')).toHaveText('★')
+  await expect(cell(page,'c5').locator('.ct-tag')).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Пешки там нет, очко осталось')
+  const originalViewport = page.viewportSize()!
+  await page.setViewportSize({width:568, height:320})
+  const choicesFit = async () => {
+    const buttons = page.locator('.fms-actions button')
+    await expect(buttons.first()).toBeVisible()
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ratio:1})
+      expect(await button.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+    }
+  }
+  await btn(page,'Квартальный план').click()
   await move(page,'c4','c5')
+  await choicesFit()
+  await expect(cell(page,'c5')).not.toHaveAccessibleName(/Заявление подано/)
+  await btn(page,'Сравнить с поручительством').click()
+  await move(page,'c4','c5')
+  await expect(cell(page,'c5')).toHaveAccessibleName(/Заявление подано/)
+  await choicesFit()
+  await btn(page,'Отвести короля').click()
+  await expect(page.getByTestId('score-white')).toHaveText('2 / 2')
+  await btn(page,'Назад').click()
   await btn(page,'Взять поручителя').click()
-  await expect(page.getByRole('status')).toContainText('заявление сорвано')
+  await expect(page.getByRole('status')).toContainText('Заявление сорвано')
   await expect(cell(page,'b4')).toHaveAccessibleName(/Ладья/)
   await btn(page,'Вернуться к выбору').click()
   await btn(page,'Взять заявителя').click()
-  await btn(page,'Следующее упражнение').click()
+  await btn(page,'Продолжить').click()
   await move(page,'b4','c5')
-  await btn(page,'Практика с начала').click()
+  await expect(cell(page,'c5').locator('.ct-tag')).toHaveText('★')
+  await expect(cell(page,'f5').locator('.ct-tag')).toHaveText('★')
+  await expect(page.getByRole('status')).toContainText('Завод f5 нанял первую пешку')
+  await choicesFit()
+  await page.setViewportSize(originalViewport)
+  await btn(page,'Играть в «Квартальный план»').click()
+  await expect(btn(page,'Квартальный план')).toHaveAttribute('aria-pressed','true')
+  await btn(page,'Назад').click()
+  await btn(page,'Продолжить обучение').click()
+  await expect(page.getByTestId('score-white')).toHaveText('2 / 2')
+  for (const sponsor of [false,true]) {
+    await btn(page,sponsor ? 'Практика с поручителем' : 'Практика по плану').click()
+    for (const m of ['d2d3','c1d2','b2b4','c2c4']) {
+      await move(page,m.slice(0,2),m.slice(2))
+      await btn(page,'Ответ чёрных').click()
+    }
+    await move(page,'c4','c5')
+    await expect(cell(page,'b4')).toHaveAccessibleName(/Разрешение и переезд/)
+    await expect(cell(page,'c5')).not.toHaveAccessibleName(/Разрешение и переезд/)
+    const beforeReply = sponsor ? 'Поручитель защищает пешку на c5' : 'Пешке на c5 нужны своя печать и линия до ладьи'
+    await expect(page.getByRole('status')).toContainText(beforeReply)
+    await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+    await btn(page,'Ответ чёрных').click()
+    await expect(page.getByTestId('score-white')).toHaveText(sponsor ? '1 / 2' : '0 / 2')
+    await expect(page.getByRole('status')).toContainText(sponsor ? 'поручитель по-прежнему защищал' : 'Пешка пришла без печати')
+    await btn(page,'Назад').click()
+    await expect(page.getByRole('status')).toContainText(beforeReply)
+    await btn(page,'К уроку').click()
+    await expect(page.getByTestId('score-white')).toHaveText('2 / 2')
+  }
+  await btn(page,'Практика с поручителем').click()
   await btn(page,'Подсказка').click()
   await expect(page.getByRole('status')).toContainText('короткая рокировка')
   await btn(page,'К задаче').click()
   await move(page,'d2','d3')
+  await btn(page,'Ответ чёрных').click()
   await move(page,'b2','b4')
-  await btn(page,'Отменить ход').click()
+  await btn(page,'Назад').click()
+  await cell(page,'b2').click()
   await btn(page,'Выйти из обучения').click()
   await page.reload()
   await btn(page,'Продолжить обучение').click()
   await expect(cell(page,'d3')).toHaveAccessibleName(/Белые · Пешка/)
-  for (const m of ['c1e3','f2f4','f4f5','g2g3','f1g2','g1h3','e1g1']) await move(page,m.slice(0,2),m.slice(2))
+  for (const m of ['c1e3','f2f4','f4f5','g2g3','f1g2','g1h3','e1g1']) {
+    await move(page,m.slice(0,2),m.slice(2))
+    await btn(page,'Ответ чёрных').click()
+  }
+  await expect(page.getByRole('status')).toContainText('Первый договор подписан')
+  await btn(page,'К уроку').click()
+  await expect(page.getByTestId('score-white')).toHaveText('2 / 2')
+  await expect(btn(page,'Практика по плану')).toBeVisible()
+  await page.reload()
+  await btn(page,'Продолжить обучение').click()
+  await btn(page,'Назад').click()
+  await expect(page.getByTestId('score-white')).toHaveText('1 / 2')
   await expect(page.getByRole('status')).toContainText('Первый договор подписан')
   await btn(page,'Играть в «Поручительство»').click()
   await expect(btn(page,'Поручительство')).toHaveAttribute('aria-pressed','true')
@@ -155,10 +385,53 @@ test('compares defences, recovers practice and opens Sponsorship without replaci
   await btn(page,'Начать партию').click()
   await btn(page,'Отмена').click()
   await btn(page,'Назад').click()
+  await btn(page,'Продолжить обучение').click()
+  await expect(page.getByRole('status')).toContainText('Первый договор подписан')
+  await btn(page,'Назад').click()
+  await expect(btn(page,'Ответ чёрных')).toBeVisible()
+  await btn(page,'Выйти из обучения').click()
   expect(await saved()).toEqual(before)
   await btn(page,'Продолжить').click()
   await ply(page,1)
 })
+test('walks back from checkmate in a v1 practice save and restores an unfinished promotion', async ({ page }) => {
+  await page.goto(game, { waitUntil: 'domcontentloaded' })
+  await flat(page)
+  const legacy = 'iva-table.fms.lesson.v1'
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify({
+    index: 6, phase: 'practice', turns: [{ from: 12, to: 28 }, { from: 3, to: 39 }, { from: 5, to: 26 }, { from: 39, to: 53 }],
+  })), legacy)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await btn(page, 'Продолжить обучение').click()
+  await expect(page.getByRole('heading', { name: 'Победа при 0/2' })).toBeVisible()
+  await expect(page.getByTestId('score-white')).toHaveText('0 / 2')
+  await expect(page.getByRole('status')).toContainText('поставили мат')
+  await btn(page, 'Назад').click()
+  await expect(page.getByRole('heading', { name: 'Первый договор' })).toBeVisible()
+  await expect(cell(page, 'h5')).toHaveAccessibleName(/Белые · Ферзь/)
+  await expect(btn(page, 'Ответ чёрных')).toHaveCount(0)
+  await btn(page, 'Повторить практику').click()
+  for (const turn of ['a2a4', 'a4a5', 'a5a6', 'a6b7']) {
+    await move(page, turn.slice(0, 2), turn.slice(2))
+    await btn(page, 'Ответ чёрных').click()
+  }
+  await move(page, 'b7', 'a8')
+  const options = page.getByRole('group', { name: 'Превращение пешки' })
+  await expect(options).toBeVisible()
+  await btn(page, 'Выйти из обучения').click()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await btn(page, 'Продолжить обучение').click()
+  await options.getByRole('button', { name: 'Конь' }).click()
+  await expect(cell(page, 'a8')).toHaveAccessibleName(/Белые · Конь/)
+  await btn(page, 'Назад').click()
+  await expect(options).toBeVisible()
+  await btn(page, 'Назад').click()
+  await expect(options).not.toBeVisible()
+  await expect(cell(page, 'b7')).toHaveClass(/ct-selected/)
+  await btn(page, 'Начать обучение заново').click()
+  await expect(page.locator('.fms-course')).toHaveAttribute('data-exercise', '1')
+})
+
 test('warns before a live waiting-list recapture and records just one hire',async ({page})=>{
   await page.goto(game)
   await flat(page)

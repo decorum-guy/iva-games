@@ -9,7 +9,7 @@ const url = new URL(process.env.ECHO_BROWSER_URL ?? 'http://127.0.0.1:5212/echo/
 const output = fileURLToPath(new URL('../../../../.qa/echo/', import.meta.url))
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({
-  executablePath: chromium.executablePath(),
+  executablePath: process.env.ECHO_CHROMIUM_PATH ?? chromium.executablePath(),
   headless: true,
   args: ['--mute-audio', '--enable-unsafe-swiftshader'],
 })
@@ -43,7 +43,8 @@ async function waitForBoard(p, boardSelector) {
 async function resumeSaved(p, boardSelector) {
   await p.reload({ waitUntil: 'domcontentloaded' })
   await waitForBoard(p, boardSelector)
-  const resume = p.locator('.panel').getByRole('button', { name: /^Продолжить/ })
+  await expect(button(p, 'Продолжить обучение')).toBeVisible()
+  const resume = p.locator('.panel').getByRole('button', { name: /^Продолжить(?:\s*↗)?$/ })
   await expect(resume).toBeEnabled({ timeout: 20000 })
   await resume.click({ timeout: 20000 })
   await expect(p.getByRole('button', { name: /Запись ходов/ })).toBeVisible({ timeout: 20000 })
@@ -80,6 +81,46 @@ async function dimensions(p) {
   }))
   assert.ok(d.w <= d.vw && d.h <= d.vh, JSON.stringify(d))
 }
+// Practice is an extra choice on first visit. Check it before a saved
+// match takes its place. The outer viewport can fit while the side panel
+// silently scrolls its three navigation buttons out of reach.
+async function firstLessonFinish(p) {
+  const size = p.viewportSize()
+  await expect(button(p, 'Тренировка с d4')).toBeVisible()
+  for (const language of ['ru', 'en']) {
+    if (language === 'en') await button(p, 'EN').click()
+    await expect(p.locator('html')).toHaveAttribute('lang', language)
+    for (const [width, height] of [[320, 568], [568, 320]]) {
+      await p.setViewportSize({ width, height })
+      await dimensions(p)
+      const panel = p.locator('.panel')
+      await expect(panel.locator('.chess-lesson-nav button')).toHaveCount(3)
+      await expect(panel.locator('button')).toHaveCount(6)
+      const table = p.locator('.table')
+      await expect(table.locator('.views select')).toHaveCount(2)
+      const blocked = await table.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return [...element.querySelectorAll('.views button, .views select, .table-state, .reserve')].filter((control) => {
+          const r = control.getBoundingClientRect()
+          return r.left < bounds.left - 1 || r.right > bounds.right + 1 ||
+            [0.15, 0.5, 0.85].some((x) => !control.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)))
+        }).map((node) => node.getAttribute('aria-label') || node.innerText)
+      })
+      assert.deepEqual(blocked, [], 'Board controls ' + language + ' ' + width + '×' + height)
+      const hidden = await panel.evaluate((element) => {
+        const panel = element.getBoundingClientRect()
+        return [...element.querySelectorAll('.instruction, button')].filter((control) => {
+          const r = control.getBoundingClientRect()
+          return r.top < panel.top || r.bottom > panel.bottom || control.scrollWidth > control.clientWidth + 1 ||
+            !control.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+        }).map((node) => node.innerText)
+      })
+      assert.deepEqual(hidden, [], language + ' ' + width + '×' + height)
+    }
+  }
+  await button(p, 'RU').click()
+  await p.setViewportSize(size)
+}
 async function click3d(p, at, piece = false) {
   const r = await p.locator('.echo-three canvas').boundingBox()
   assert.ok(r)
@@ -101,18 +142,28 @@ try {
   await shot(desk, 'home-wide-3d')
   await button(desk, 'Обучение').click()
   await desk.getByTestId('tutorial-start').click()
-  await ready(desk, 'Учимся эху')
+  await ready(desk, 'Кто займёт центр?')
   await click3d(desk, 'e2', true)
   await shot(desk, 'lesson-wide-3d-target')
   await click3d(desk, 'e4')
-  await expect(desk.locator('.instruction')).toContainText('Чёрные ответили')
+  await button(desk, 'Показать ответ чёрных').click()
+  await expect(desk.locator('.instruction')).toContainText('Пешки упёрлись')
   // Replacing the 3D position redraws both armies on CI's software WebGL context.
   await button(desk, 'Сыграть эхо 2').click({ timeout: 30000 })
   await click3d(desk, 'd2', true)
   await click3d(desk, 'd4')
   await desk.getByRole('button', { name: /Подтвердить эхо/ }).click()
   await expect(desk.locator('.instruction')).toContainText('один жетон')
-  await button(desk, 'Продолжить тренировку').click({ timeout: 30000 })
+  await button(desk, 'Новый ответ чёрных').click()
+  await button(desk, 'Сыграть за чёрных').click()
+  await button(desk, 'Сыграть эхо 2').click()
+  await click3d(desk, 'g7', true)
+  await click3d(desk, 'g6')
+  await desk.getByRole('button', {name:/Подтвердить эхо/}).click()
+  await expect(desk.locator('.panel h2')).toHaveText('Пешка f7 спасена')
+  await expect(desk.locator('.instruction')).toContainText('перекрыла диагональ')
+  await firstLessonFinish(desk)
+  await button(desk, 'Тренировка с d4').click({ timeout: 30000 })
   await desk.getByRole('button', { name: /Запись ходов 4/ }).waitFor({ timeout: 15000 })
   await button(desk, 'Меню').click()
   await resumeSaved(desk, spatialBoard)
@@ -148,8 +199,9 @@ try {
   await expect(phone.locator('.flat-frame')).toBeHidden()
   await shot(phone, 'lesson-phone-3d-target')
   await click3d(phone, 'e4')
-  await expect(phone.locator('.instruction')).toContainText('Чёрные ответили')
-  await button(phone, 'Меню').click({ noWaitAfter: true })
+  await button(phone, 'Показать ответ чёрных').tap()
+  await expect(phone.locator('.instruction')).toContainText('Пешки упёрлись')
+  await button(phone, 'Выйти из обучения').tap()
   await expect(button(phone, 'С другом')).toBeVisible()
   await waitForBoard(phone, spatialBoard)
   await shot(phone, 'home-phone-3d')

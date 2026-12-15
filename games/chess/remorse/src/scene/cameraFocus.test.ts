@@ -129,6 +129,21 @@ describe('teaching camera framing', () => {
     }
   })
 
+  it.each(['low', 'medium', 'high'] as const)('leaves room for lesson controls throughout the %s flip at 568 × 320', height => {
+    const aperture = { aspect: 245 / 196, left: 1, right: 1, top: 1, bottom: 1 }
+    for (const side of ['front', 'right', 'far-right'] as const) {
+      const from = { elevation: cameraPitch(height), yaw: cameraYaw(side), fov: 35, focusAmount: 0, focusPoint: [0, 0] as const }
+      const to = { ...from, yaw: from.yaw + Math.PI }
+      const start = frameCamera(from, aperture.aspect, true), end = frameCamera(to, aperture.aspect, true)
+      for (let t = 0; t <= CAMERA_TRAVEL_MS; t += 10) {
+        const rig = sampleCameraTravel(from, to, t)
+        const frame = frameCameraOrbit(rig, start, end, t, aperture)
+        expect(screenExtent(BOARD_FRAMING_POINTS, cameraFor(rig, aperture.aspect, frame))).toBeLessThanOrEqual(1 + 1e-8)
+        if (t === 0 || t === CAMERA_TRAVEL_MS) expect(frame.distance).toBeCloseTo(start.distance, 8)
+      }
+    }
+  })
+
   it.each(layouts)('keeps every real piece and its enlarged counter in frame at all four corners: $name', layout => {
     for (const flipped of [false, true]) for (const point of corners) {
       const rig: CameraRig = {

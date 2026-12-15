@@ -6,7 +6,7 @@ import type { Locale, Translate } from '../i18n/catalog';
 import { displayDelta } from '../rating/elo';
 import type { RatingEntry } from '../rating/elo';
 import { instruction, teachingBeat } from '../tutorial/controller';
-import type { Learning } from '../tutorial/controller';
+import type { ComparisonFace, Learning } from '../tutorial/controller';
 import { LESSONS } from '../tutorial/lessons';
 import { GameSession, tutorialHistory } from '../session/match';
 import type { GameView } from '../session/view';
@@ -126,7 +126,7 @@ export function RollDock({ t, session, rollId, reduced, low, pending, awaitingRe
   </div>;
 }
 
-export function LessonPanel({ t, locale, learning, guide, blocked, rolling = false, awaitingReaction = false, promotionPending = false, forming, inspected = false, dice, onAdvance, onHandoff, onNew, onRepeat, onRestart, onRestartAll }: {
+export function LessonPanel({ t, locale, learning, guide, blocked, rolling = false, awaitingReaction = false, promotionPending = false, forming, inspected = false, dice, promotionChoices, onAdvance, onHandoff, onNew, onRepeat, onRestart, onCompare, response }: {
   t: Translate; locale: Locale; learning: Learning; guide: readonly Command[]; blocked: boolean;
   rolling?: boolean;
   awaitingReaction?: boolean;
@@ -134,8 +134,10 @@ export function LessonPanel({ t, locale, learning, guide, blocked, rolling = fal
   forming?: 'queen' | 'rook' | 'bishop' | 'knight';
   inspected?: boolean;
   dice: ReactNode;
+  promotionChoices?: ReactNode;
   onAdvance: () => void; onHandoff: () => void; onNew: () => void; onRepeat: () => void; onRestart: () => void;
-  onRestartAll: () => void;
+  onCompare: (face: ComparisonFace) => void;
+  response?: Command;
 }) {
   const { complete } = learning;
   const lesson = LESSONS[learning.lesson];
@@ -145,12 +147,19 @@ export function LessonPanel({ t, locale, learning, guide, blocked, rolling = fal
   const waiting = rolling || awaitingReaction || promotionPending;
   const showInstruction = !promotionPending || awaitingReaction || rolling || Boolean(forming);
   const resultVisible = Boolean(beat && !waiting);
+  const alternative = learning.controls?.example;
+  const comparison = alternative === 6 ? t('tutorial.example6') : alternative === 1 ? t('tutorial.example1')
+    : alternative === 2 ? t('tutorial.example2') : undefined;
   const face = learning.session.record.actions[learning.session.record.cursor - 1]?.roll?.face;
   const moves = guide.filter(cmd => cmd.type === 'move');
-  const forced = moves[0] && moves.every(move => move.from === moves[0].from && move.to === moves[0].to);
+  const forced = !blocked && step?.kind !== 'script' && moves[0] && moves.every(move => move.from === moves[0].from && move.to === moves[0].to);
   const endTurnOnly = step?.kind === 'move' && !moves.length && guide.some(command => command.type === 'endTurn');
+  const newBoard = !beat && !!step && !learning.index && !!(learning.lesson || learning.position);
   const read = step?.kind === 'read';
   const feedback = tutorialChoiceFeedback(learning, locale);
+  const detail = learning.controls?.detail && !promotionChoices && step?.detail?.[locale];
+  const progress = t('tutorial.progress', { current: learning.lesson + 1, total: LESSONS.length });
+  const repeat = t('tutorial.replayLesson', { current: learning.lesson + 1 });
   const inspectedPiece = step?.kind === 'inspect' ? learning.session.state.pieces.find(piece => piece.square === step.square) : undefined;
   const remaining = inspectedPiece ? effectTiming(inspectedPiece, learning.session.state).removal : null;
   const nextPosition = learning.position + 1 < lesson.positions.length;
@@ -161,53 +170,58 @@ export function LessonPanel({ t, locale, learning, guide, blocked, rolling = fal
     step.kind === 'inspect' ? 'tutorial.selectCue' : step.kind === 'script' ? 'game.script' :
       step.kind === 'illegal' ? 'tutorial.illegalCue' : endTurnOnly ? 'tutorial.endAction' : 'tutorial.moveCue';
   return <section className="lesson-panel" data-testid="tutorial" data-lesson={lesson.id}
+    data-history={learning.past?.length ?? 0} data-comparison={alternative}
     data-position={learning.position} data-step={beat ? `result:${learning.pendingTeaching!.stepId}:${beat.id}` : step?.id ?? phase}
     data-source-step={learning.pendingTeaching?.stepId} data-beat={beat?.id} data-kind={phase} aria-label={lesson.title[locale]}>
     <div className="lesson-meta">
-      <span>{t('tutorial.progress', { current: learning.lesson + 1, total: LESSONS.length })}</span>
+      {complete ? <span>{progress}</span> :
+        <button type="button" className="lesson-replay" onClick={onRestart} data-testid="lesson-restart"
+          aria-label={repeat} title={repeat}><span aria-hidden="true">↻</span> {progress}</button>}
+      {newBoard && <span>{t('tutorial.fresh')}</span>}
       <div className="lesson-track" aria-hidden="true">
         {LESSONS.map((item, index) => <i key={item.id} className={index <= learning.lesson ? 'reached' : ''} />)}
       </div>
+      {step?.detail && !promotionChoices && <button type="button" className="lesson-more" disabled={blocked}
+        aria-expanded={!!detail} onClick={onRepeat}>{t(detail ? 'tutorial.backToTask' : step.id === 'open-quiet-choice' ? 'tutorial.hint' : 'tutorial.why')}</button>}
     </div>
     <div className="lesson-heading">
-      <h2>{complete ? t('tutorial.finish') : resultVisible ? beat!.title[locale] : feedback ? t('tutorial.choiceResult') : lesson.title[locale]}</h2>
+      <h2>{promotionChoices ? t('game.promotion') : complete ? t('tutorial.finish') : alternative ? t('tutorial.example', { face: alternative }) : resultVisible ? beat!.title[locale] : feedback ? t('tutorial.choiceResult') : lesson.title[locale]}</h2>
       {dice}
     </div>
-    {showInstruction && !complete && !resultVisible && !feedback && <div className="lesson-action-label" role="status"><Icon name={read || inspected || !step ? 'check' : step.kind === 'inspect' ? 'info' : 'arrow'} />{t(rolling || awaitingReaction ? 'die.watch' : forming ? 'game.promotion' : inspected ? 'tutorial.readCue' : actionTitle)}</div>}
+    {showInstruction && !promotionChoices && !detail && !complete && !resultVisible && !feedback && <div className="lesson-action-label" role="status"><Icon name={read || inspected || !step ? 'check' : step.kind === 'inspect' ? 'info' : 'arrow'} />{t(rolling || awaitingReaction ? 'die.watch' : forming ? 'game.promotion' : inspected ? 'tutorial.readCue' : actionTitle)}</div>}
     {showInstruction && <p className="lesson-instruction" data-testid={resultVisible ? 'teaching-cause' : inspected ? 'counter-read' : feedback ? 'choice-feedback' : undefined}
       data-feedback={feedback?.kind} role={resultVisible ? 'status' : undefined}>{rolling ? t('die.rolling') : awaitingReaction ? t('die.awaitingReaction')
       : forming ? t('game.forming', { piece: t(`piece.${forming}`) })
-      : resultVisible ? beat!.text[locale]
+      : detail || (comparison ?? (resultVisible ? beat!.text[locale]
       : inspected && remaining !== null ? t('tutorial.counterRead', { count: countText(locale, 'turn', remaining) })
-        : complete ? t('tutorial.finishDetail') : feedback?.text ?? step?.text[locale] ?? t('tutorial.positionDoneDetail')}</p>}
+        : complete ? t('tutorial.finishDetail') : feedback?.text ?? step?.text[locale] ?? t('tutorial.positionDoneDetail')))}</p>}
+    {promotionChoices}
     {resultVisible && beat?.rule && <p className="lesson-rule" data-testid="teaching-rule">{beat.rule[locale]}</p>}
     {feedback?.rule && <p className="lesson-rule" data-testid="choice-rule">{feedback.rule}</p>}
-    {resultVisible && beat?.diceLegend && <div className="lesson-dice-legend" data-testid="dice-legend" role="group" aria-label={t('tutorial.diceLegend')}>
+    {resultVisible && !alternative && beat?.diceLegend && <div className="lesson-dice-legend" data-testid="dice-legend" role="group" aria-label={t('tutorial.diceLegend')}>
       {([
-        { faces: '1', state: 'devastated', active: face === 1 },
-        { faces: '2–3', state: 'guilt', active: face === 2 || face === 3 },
-        { faces: '4–5', state: 'unaffected', active: face === 4 || face === 5 },
-        { faces: '6', state: 'berserk', active: face === 6 },
-      ] as const).map(entry => <div key={entry.state} data-reaction={entry.state} data-current={entry.active}>
+        { face: 1, faces: '1', state: 'devastated', active: face === 1 },
+        { face: 2, faces: '2–3', state: 'guilt', active: face === 2 || face === 3 },
+        { face: 4, faces: '4–5', state: 'unaffected', active: face === 4 || face === 5 },
+        { face: 6, faces: '6', state: 'berserk', active: face === 6 },
+      ] as const).map(entry => <button type="button" key={entry.state} data-reaction={entry.state} data-current={entry.active}
+        disabled={blocked || entry.face === 4} onClick={() => { if (entry.face !== 4) onCompare(entry.face); }}>
         <strong>{entry.faces}</strong><span>{t(`state.${entry.state}`)}</span>
-      </div>)}
+      </button>)}
     </div>}
-    {!waiting && !inspected && step?.kind === 'inspect' && <div className="lesson-target">{t('tutorial.inspect', { square: step.square })}</div>}
-    {!waiting && forced && !complete && <div className="lesson-target">{t('tutorial.try', { from: moves[0].from, to: moves[0].to })}</div>}
+    {!waiting && !detail && !inspected && step?.kind === 'inspect' && <div className="lesson-target">{t('tutorial.inspect', { square: step.square })}</div>}
+    {!waiting && !detail && !promotionChoices && forced && !complete && <div className="lesson-target">{t('tutorial.try', { from: moves[0].from, to: moves[0].to })}</div>}
     {complete ? <div className="lesson-actions">
       <button type="button" className="button primary" onClick={onHandoff} disabled={blocked} data-testid="lesson-continue">
         <span>{t('tutorial.continue')}<small>{t('tutorial.continueDetail')}</small></span><Icon name="arrow" />
       </button>
       <button type="button" className="button" onClick={onNew} data-testid="lesson-new" disabled={blocked}>{t('home.new')}</button>
-      <button type="button" className="text-button" onClick={onRestartAll} disabled={blocked}>{t('tutorial.restartAll')}</button>
     </div> : <>
-      {(beat || !step || step.kind === 'read' || inspected) && <button type="button" className={`button primary ${waiting ? 'awaiting-roll' : ''}`} onClick={onAdvance}
-        disabled={blocked} data-testid="lesson-next">{beat ? beat.action?.[locale] ?? t('tutorial.readAction')
+      {(beat || !step || step.kind === 'read' || step.kind === 'script' || inspected) && <button type="button" className={`button primary ${waiting ? 'awaiting-roll' : ''}`} onClick={onAdvance}
+        disabled={blocked} data-testid="lesson-next">{alternative ? t('tutorial.backToRoll')
+          : beat ? beat.action?.[locale] ?? t('tutorial.readAction')
+          : response?.type === 'move' ? t('tutorial.reply', { from: response.from, to: response.to })
           : t(!step ? nextPosition ? 'tutorial.newPosition' : 'tutorial.nextLesson' : readAction)}<Icon name="arrow" /></button>}
-      <div className="lesson-tools">
-        {step && <button type="button" className="text-button" onClick={onRepeat}>{t(step.detail ? 'tutorial.why' : 'tutorial.repeat')}</button>}
-        <button type="button" className="text-button" onClick={onRestart} data-testid="lesson-restart">{t('tutorial.restart')}</button>
-      </div>
     </>}
   </section>;
 }

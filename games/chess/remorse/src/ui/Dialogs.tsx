@@ -196,15 +196,31 @@ export function SettingsDialog({ t, settings, onChange, onCameraChange, onClose,
   </Dialog>;
 }
 
-export function PromotionDialog({ t, side, onPick, onClose, locale, onLocale, allowed }: {
-  t: Translate; side: Side; onPick: (piece: Promotion) => void; onClose: () => void; locale: Locale; onLocale: (locale: Locale) => void;
-  allowed?: readonly Promotion[];
+type PromotionProps = {
+  t: Translate
+  side: Side
+  onPick: (piece: Promotion) => void
+  onClose: () => void
+}
+
+export function PromotionOptions({ t, side, onPick, onClose, allowed }: PromotionProps & { allowed?: readonly Promotion[] }) {
+  return <div className="promotion-options" role="group" aria-label={t('game.promotion')}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && allowed) { event.preventDefault(); onClose(); }
+    }}>
+    {PROMOTIONS.map(piece => <button type="button" className="button" key={piece}
+      data-testid={`promotion-${piece}`} disabled={allowed !== undefined && !allowed.includes(piece)}
+      autoFocus={piece === allowed?.[0]} onClick={() => onPick(piece)}>
+      <PieceIcon type={piece} side={side} /><span>{t(`piece.${piece}`)}</span>
+    </button>)}
+  </div>;
+}
+
+export function PromotionDialog({ t, side, onPick, onClose, locale, onLocale }: PromotionProps & {
+  locale: Locale; onLocale: (locale: Locale) => void;
 }) {
   return <Dialog closeLabel={t('nav.close')} className="promotion-dialog" title={t('game.promotion')} onClose={onClose}>
-    <div className="promotion-options">{PROMOTIONS.map(piece => <button type="button" className="button" key={piece}
-      data-testid={`promotion-${piece}`} disabled={allowed !== undefined && !allowed.includes(piece)} onClick={() => onPick(piece)}>
-      <PieceIcon type={piece} side={side} /><span>{t(`piece.${piece}`)}</span>
-    </button>)}</div>
+    <PromotionOptions t={t} side={side} onPick={onPick} onClose={onClose} />
     <LanguagePicker t={t} locale={locale} onLocale={onLocale} />
   </Dialog>;
 }

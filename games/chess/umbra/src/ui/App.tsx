@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { King, name, opposite, sign, square } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl, pieceLabel } from '@iva-games/chess-table/board'
@@ -8,7 +9,8 @@ import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { apply, board, capturedBy, create, inCheck, orders, orderText, other, slot, valid } from '../core/umbra'
 import type { Layer, Order, State } from '../core/umbra'
 import { theme } from './theme'
-import { exercise } from './lesson'
+import { first, lessonBoard, path, restore } from './lesson'
+import type { MoveChoice } from './lesson'
 
 const spec = {
   theme,
@@ -18,27 +20,27 @@ const spec = {
   worker: () => new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' }),
 }
 const layers = [0, 1] as const
-type MoveChoice = { kind: 'enter-shadow' } | { kind: 'promotion'; to: number }
 export function App() {
   const m = useOpenMatch<State, Order>(spec),
     { page, pref, t } = m
-  const [step, setStep] = useState(0),
-    [demo, setDemo] = useState(() => exercise(0)),
-    [done, setDone] = useState(false)
-  const [retry, setRetry] = useState(false)
-  const [filter, setFilter] = useState<'both' | Layer>('both'),
-    [choice, setChoice] = useState<number>()
-  const [sel, select] = useState<{ at: number; layer: Layer }>(),
-    [decision, setDecision] = useState<MoveChoice>()
+  const learning = page === 'lesson'
+  const journal = useLessonJournal('umbra', first, restore)
+  const { frame } = journal
+  const { step, done, retry } = frame
+  const demo = useMemo(() => lessonBoard(frame), [frame])
+  const [filter, setFilter] = useLessonField(journal, learning, 'filter', 'both')
+  const [choice, setChoice] = useLessonField(journal, learning, 'choice', undefined)
+  const [sel, select] = useLessonField(journal, learning, 'sel', undefined)
+  const [decision, setDecision] = useLessonField(journal, learning, 'decision', undefined)
+  const flipped = learning ? !!frame.flip : m.flipped
   const submittedSelection = useRef<typeof sel>(undefined)
   const decisionPanel = useRef<HTMLDivElement>(null)
   const crossingButton = useRef<HTMLButtonElement>(null)
   const focusAfterCancel = useRef<MoveChoice['kind'] | null>(null)
-  const learning = page === 'lesson',
-    s = learning ? demo : m.state,
+  const s = learning ? demo : m.state,
     turn = s.position.turn
   const last = s.history.at(-1),
-    bottom = m.flipped ? 'black' : 'white'
+    bottom = flipped ? 'black' : 'white'
   const layerName = (l: Layer) => (l === 0 ? t('Явь', 'Waking') : t('Тень', 'Shadow'))
   const hasAnchor = (l: Layer, at: number) => s.anchors.includes(slot(l, at))
   function clear() {
@@ -46,16 +48,8 @@ export function App() {
     select(undefined)
     setDecision(undefined)
   }
-  function reset(n: number) {
-    setStep(n)
-    setDemo(exercise(n))
-    setDone(false)
-    setRetry(false)
-    setFilter('both')
-    clear()
-  }
   useEffect(() => {
-    clear()
+    if (!learning) clear()
   }, [page, s.history.length, s.end, m.room.seat?.roomId])
   useLayoutEffect(() => {
     let target: HTMLElement | null = decisionPanel.current
@@ -89,7 +83,8 @@ export function App() {
                 o.layer === 1 &&
                 o.from === square('a4') &&
                 o.to === square('b4')) ||
-              (step === 2 && o.kind === 'shift' && o.from === square('h8'))),
+              (step === 2 && o.kind === 'shift' && o.from === square('h8')) ||
+              (step === 4 && o.kind === 'shift' && o.layer === 1 && o.from === square('e3'))),
         )
       : []
   const moves = actions.filter((o) => o.kind === 'move'),
@@ -100,25 +95,22 @@ export function App() {
   const available = (at: number) =>
     layers.filter((l) => (filter === 'both' || filter === l) && board(s, l)[at])
   function choose(at: number, layer: Layer) {
+    if (learning) {
+      const expected = path[step]
+      const right = expected ? at === expected.from && layer === expected.layer
+        : at === square('h8') && layer === 0 && hasAnchor(0,at) && s.end?.reason === 'mate'
+      const next = { ...frame, choice:undefined, decision:undefined, sel:{at,layer}, retry:!right }
+      if (step === 3 && right) journal.advance({...next,done:true})
+      else if (choice !== undefined) journal.advance(next)
+      else journal.edit(next)
+      return
+    }
     setChoice(undefined)
     setDecision(undefined)
     select({ at, layer })
-    if (learning) {
-      const expectedSquare = [square('a1'), square('a4'), square('h8'), square('h8')][step]
-      setRetry(at !== expectedSquare || layer !== (step === 1 ? 1 : 0))
-    }
-    if (
-      learning &&
-      step === 3 &&
-      at === square('h8') &&
-      layer === 0 &&
-      hasAnchor(0, at) &&
-      s.end?.reason === 'mate'
-    )
-      setDone(true)
   }
   function pick(at: number) {
-    if (!m.active || decision) return
+    if (!m.active || decision || (learning && done)) return
     unlockSound(pref.sound)
     const targets = moves.filter((o) => o.to === at)
     if (targets.length) {
@@ -127,24 +119,26 @@ export function App() {
       return
     }
     const opts = available(at)
-    clear()
-    if (opts.length === 2) setChoice(at)
-    else if (opts.length) choose(at, opts[0])
-    else if (learning) setRetry(true)
+    if (!learning) clear()
+    if (opts.length === 2) {
+      if (learning) journal.advance({...frame,sel:undefined,choice:at,retry:false})
+      else setChoice(at)
+    } else if (opts.length) choose(at, opts[0])
+    else if (learning) journal.edit({retry:true})
   }
   function commit(o: Order) {
-    if (!active || !sel || submittedSelection.current === sel) return
+    if (!active || !sel) return
+    if (learning) { journal.advance({step, done:true, flip:flipped}); return }
+    if (submittedSelection.current === sel) return
     submittedSelection.current = sel
-    if (learning) {
-      setDemo(apply(demo, o))
-      setDone(true)
-    } else m.submit(o)
+    m.submit(o)
     clear()
   }
   function cancelDecision() {
     if (!decision) return
     focusAfterCancel.current = decision.kind
-    setDecision(undefined)
+    if (learning) journal.back()
+    else setDecision(undefined)
   }
   function decisionKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape') return
@@ -174,8 +168,8 @@ export function App() {
           key={f}
           aria-pressed={filter === f}
           onClick={() => {
-            setFilter(f)
-            clear()
+            if (learning) journal.edit({filter:f, sel:undefined, choice:undefined, retry:false})
+            else { setFilter(f); clear() }
           }}
         >
           {f === 'both' ? t('Оба слоя', 'Both layers') : layerName(f)}
@@ -213,7 +207,8 @@ export function App() {
       'Slip beneath a line of defenders. Occupy the opposite square to seal an escape.',
     ),
     help,
-    () => reset(0),
+    journal.begin,
+    journal.resume,
   )
   if (!panel) {
     const reason = s.end
@@ -232,42 +227,43 @@ export function App() {
       t('Две ладьи на a4', 'Two rooks on a4'),
       t('Побег на h8', 'Escape on h8'),
       t('Якорь на h8', 'An anchor on h8'),
+      t('Заслон из Тени', 'A shield from Shadow'),
     ]
     const instructions = [
-      t(
-        'В Яви сыграйте ладьёй a1–a4. Под ней уже стоит чёрная ладья.',
-        'Move the waking rook from a1 to a4. A black rook already occupies a4 in Shadow.',
-      ),
-      t(
-        'Нажмите a4, выберите чёрную ладью в Тени и уйдите на b4.',
-        'Select a4, choose the black shadow rook and move it to b4.',
-      ),
-      t(
-        'Чёрным шах. Выберите короля h8, нажмите «Перейти в Тень» и подтвердите переход.',
-        'Black is in check. Select the king on h8, choose “Cross to Shadow” and confirm.',
-      ),
-      t(
-        'Та же позиция. Выберите h8 и проверьте якорь короля.',
-        'Same position. Select h8 and inspect the king’s anchor.',
-      ),
+      t('Полумесяц на a4 отмечает чёрную ладью в Тени. Займите белой ладьёй эту же клетку в Яви, чтобы закрыть сопернику выход.',
+        'The crescent on a4 marks a black rook in Shadow. Occupy that square in Waking with your white rook to seal the exit.'),
+      t('Продолжение. Вы за чёрных. Нажмите на клетку с двумя ладьями, выберите ту, что в Тени, и сдвиньте её на одно поле в сторону центра.',
+        'Same game. Play Black. Select the square with both rooks. Pick the one in Shadow and slide one square towards the centre.'),
+      t('Новый пример. Ферзь шахует чёрного короля в Яви. Все соседние поля под ударом. Найдите выход на той же координате в другом слое.',
+        'New position. The queen checks Black’s king in Waking. All neighbouring squares are attacked. Find an escape on the same square in the other layer.'),
+      t('Вернёмся к шаху в Яви. Теперь у чёрного короля есть якорь ⚓. Выберите его и проверьте, остался ли выход.',
+        'Back to the check in Waking. This time Black’s king has an anchor ⚓. Select it to see if the escape still works.'),
+      t('Новый пример. Спасите белого короля от ладьи, оставив его на месте. Помощь может прийти из другого слоя.',
+        'New position. Save White’s king from the rook without moving the king. Help can come from the other layer.'),
+    ]
+    const hints = [
+      t('Включите оба слоя. С a1 до a4 в Яви путь свободен. Чёрная ладья внизу не мешает.',
+        'Show both layers. The route from a1 to a4 in Waking is clear. The rook underneath cannot block it.'),
+      t('Сейчас ход чёрных. Покажите оба слоя и на a4 выберите чёрную ладью в Тени. Рядом свободна b4.',
+        'It’s Black’s turn. Show both layers, pick the black rook in Shadow on a4 and slide to b4.'),
+      t('Выберите чёрного короля h8 в Яви. Переход на свободную h8 в Тени выведет его из-под шаха.',
+        'Select Black’s king on h8 in Waking. Crossing to the free h8 square in Shadow escapes check.'),
+      t('Включите Явь и выберите короля h8. Свободной клетки в Тени недостаточно, пока у него якорь.',
+        'Show Waking and select the h8 king. An empty exit in Shadow is no use while the king is anchored.'),
+      t('Выберите белую ладью на e3 в Тени. Перейдите в Явь прямо между вражеской ладьёй и вашим королём.',
+        'Pick the white rook on e3 in Shadow. Cross to Waking, between the enemy rook and your king.'),
     ]
     const feedback = [
-      t(
-        'На a4 стоят две ладьи. Выход чёрной ладьи закрыт сверху.',
-        'The two rooks share a4. The black rook’s exit is sealed from above.',
-      ),
-      t(
-        'Ладья ушла по Тени. Белая осталась в Яви на a4.',
-        'The black rook moved through Shadow. White remains on a4 in Waking.',
-      ),
-      t(
-        'Король спасён в Тени. У него якорь до его следующего обычного хода.',
-        'The king escaped into Shadow. It stays anchored until it moves normally.',
-      ),
-      t(
-        'Мат. Якорь запирает единственный безопасный выход в Тень.',
-        'Checkmate. The anchor bars the king’s only safe escape into Shadow.',
-      ),
+      t('Две ладьи делят a4. Взятия нет, потому что они в разных слоях. Для перехода каждой нужен свободный выход.',
+        'Two rooks share a4. They’re in different layers, so there’s no capture. Neither can cross into an occupied square.'),
+      t('Чёрная ладья ушла на b4 в Тени. Белая осталась в Яви на a4. Теперь клетка под ней свободна.',
+        'Black’s rook moved to b4 in Shadow. White’s stayed on a4 in Waking. The square beneath it is free again.'),
+      t('Ферзь остался в Яви и больше не даёт шах. Якорь ⚓ удержит короля в Тени, пока сам король не сходит на другое поле.',
+        'The queen stayed in Waking and no longer gives check. The anchor ⚓ keeps the king in Shadow until the king itself moves to another square.'),
+      t('Мат. Чтобы снять якорь, королю нужно сходить в Яви, но все пути закрыты. Чужой ход якорь не снимет.',
+        'Checkmate. Only a king move in Waking could lift its anchor, but every exit is covered. Waiting for another piece to move won’t help.'),
+      t('Ладья перешла в Явь прямо на линию шаха. Король остался на месте. Якорь появился на ладье, и её обычный ход снимет его.',
+        'The rook crossed into Waking and blocked the check. The king stayed put. The rook now has an anchor and can lift it with a normal move.'),
     ]
     const heading = learning
       ? headings[step]
@@ -288,15 +284,15 @@ export function App() {
       <>
         <h2>{heading}</h2>
         {learning ? (
-          <p role="status" className={done ? 'ub-outcome' : ''}>{done ? feedback[step] : <>
-            {retry && t('Попробуйте ещё раз. ', 'Try again. ')}{instructions[step]}
-          </>}</p>
+          !decision && <p role="status" className={done ? 'ub-outcome' : ''}>
+            {done ? feedback[step] : retry ? hints[step] : instructions[step]}
+          </p>
         ) : s.end ? (
           <p>{reason}</p>
         ) : inCheck(s) ? (
           <p>{t('Шах', 'Check')}</p>
         ) : null}
-        {filterControl}
+        {(!learning || !decision && !done) && filterControl}
         {choice !== undefined && (
           <div
             className="ct-actions ub-layer-choices"
@@ -311,7 +307,7 @@ export function App() {
             ))}
           </div>
         )}
-        {sel && (
+        {sel && (!learning || !decision) && (
           <p className="ub-inspect">
             <strong>
               {name(sel.at)} · {layerName(sel.layer)} · {pieceLabel(board(s, sel.layer)[sel.at], pref.ru)}
@@ -325,7 +321,11 @@ export function App() {
           <button
             className="ct-primary"
             ref={crossingButton}
-            onClick={() => shift.layer === 0 ? setDecision({ kind: 'enter-shadow' }) : commit(shift)}
+            onClick={() => {
+              if (shift.layer === 1) commit(shift)
+              else if (learning) journal.advance({...frame,decision:{kind:'enter-shadow'},retry:false})
+              else setDecision({kind:'enter-shadow'})
+            }}
           >
             {shift.layer === 0
               ? t('Перейти в Тень', 'Cross to Shadow')
@@ -380,18 +380,18 @@ export function App() {
             <button onClick={cancelDecision}>{t('Отмена', 'Cancel')}</button>
           </div>
         )}
-        {learning && done && (
-          <button className="ct-primary" onClick={() => (step === 3 ? m.menu() : reset(step + 1))}>
-            {
-              [
-                t('Выбрать слой', 'Choose a layer'),
-                t('Спасти короля', 'Save the king'),
-                t('Сравнить с якорем', 'Compare with an anchor'),
-                t('В меню', 'Back to menu'),
-              ][step]
-            }
-          </button>
-        )}
+        {learning && <>
+          {done && step < 4 && <button className="ct-primary" onClick={() => journal.advance({step:step + 1,flip:flipped})}>
+            {[t('Выбрать слой', 'Choose a layer'), t('Спасти короля', 'Save the king'),
+              t('Сравнить с якорем', 'Compare with an anchor'), t('Защитить без подсказки', 'Try defending alone')][step]}
+          </button>}
+          {step === 4 && !done && <button className="ct-text" onClick={() => journal.edit({retry:!retry})}>
+            {retry ? t('К задаче', 'Show task') : t('Подсказка','Hint')}</button>}
+          {step === 4 && done && <button className="ct-primary" onClick={() => m.openNewGame()}>
+            {t('Новая партия','New game')}</button>}
+          {step >= 3 && done && <button className="ct-text" onClick={() => {if (step === 4) journal.finish(); m.menu()}}>
+            {t('В меню','Back to menu')}</button>}
+        </>}
         {!learning && (
           <>
             <details className="ct-details">
@@ -420,6 +420,7 @@ export function App() {
       page={page}
       header={
         <Header
+          navigation={learning && <LessonNav game="umbra" ru={pref.ru} back={journal.canBack ? journal.back : undefined} restart={journal.restart} failed={journal.failed} leave={m.menu}/>}
           title={t('Изнанка', 'Umbra')}
           t={t}
           pref={pref}
@@ -429,14 +430,15 @@ export function App() {
       }
       top={<Player side={opposite(bottom)} title={m.label(opposite(bottom))} active={turn !== bottom} />}
       bottom={<Player side={bottom} title={m.label(bottom)} active={turn === bottom} />}
-      controls={<BoardTools t={t} pref={pref} change={m.change} flipped={m.flipped} onFlip={m.flip} />}
+      controls={<BoardTools t={t} pref={pref} change={m.change} flipped={flipped} onFlip={learning ? () => journal.edit({flip:!flipped}) : m.flip} />}
       board={
         <Board
+          lesson={learning}
           id={theme.id}
           palette={theme.palette}
           ru={pref.ru}
           three={pref.three}
-          flipped={m.flipped}
+          flipped={flipped}
           lowAngle={pref.lowAngle}
           cells={s.position.board.map((piece, at) => {
             const a = filter === 1 ? 0 : piece,
@@ -457,7 +459,7 @@ export function App() {
           marked={
             last ? (last.order.kind === 'shift' ? [last.order.from] : [last.order.from, last.order.to]) : []
           }
-          accent={learning && !done && !sel ? [square(['a1', 'a4', 'h8', 'h8'][step])] : []}
+          accent={learning && !done && !sel && (step !== 4 || retry) ? [path[step]?.from ?? square('h8')] : []}
           onPick={pick}
           motion={last?.order.kind === 'move' && last.order.layer === 0 ? [last.order] : []}
           onFail={() => m.change('three', false)}

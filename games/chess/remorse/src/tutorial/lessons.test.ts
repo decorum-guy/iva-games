@@ -5,7 +5,7 @@ import { captureLedger, createContinuation } from '../session/match'
 import { nextDie } from '../session/random'
 import { restoreMatch } from '../session/save'
 import {
-  advanceLesson, confirmInspection, guideCommands, instruction, learnerAction, restoreLearning,
+  advanceLesson, compareReaction, confirmInspection, continuedSelection, guideCommands, instruction, learnerAction, previousStep, rememberStep, restoreLearning,
   saveLearning, scriptAction, startLesson, teachingBeat,
 } from './controller'
 import type { Learning } from './controller'
@@ -189,5 +189,54 @@ describe('interactive lesson fixtures', () => {
     expect(restoreMatch(JSON.parse(JSON.stringify(result.record))).current).toEqual(result.current)
     expect(result.undo().state).toEqual(handoff.state)
     expect(result.undo().undoTarget()).toBeNull()
+  })
+})
+
+describe('Decisions inside an existing v1 lesson', () => {
+  it('keeps the first capture available on the destination after the reply, reload and Back', () => {
+    const start = startLesson()
+    expect(continuedSelection(start)).toBeNull()
+    const waiting = rememberStep(start, transfer(start, move('e2', 'e4')))
+    expect(continuedSelection(waiting)).toBeNull()
+    const ready = restored(rememberStep(waiting, scriptAction(waiting)))
+    const pawn = start.session.state.pieces.find(piece => piece.square === 'e2')!
+    expect(continuedSelection(ready)).toBe(pawn.id)
+    const result = rememberStep(ready, learnerAction(ready, move('e4', 'd5')).progress)
+    expect(continuedSelection(result)).toBeNull()
+    expect(continuedSelection(previousStep(result))).toBe(pawn.id)
+  })
+
+  it.each([
+    [1, 'devastated', 'primary'], [2, 'guilt', 'primary'], [6, 'berserk', 'bonus'],
+  ] as const)('compares e4xd5 with a %i and returns to the original 4', (face, affliction, phase) => {
+    const opening = transfer(startLesson(), move('e2', 'e4'))
+    const ready = scriptAction(opening)
+    const capture = learnerAction(ready, move('e4', 'd5')).progress
+    const legend = rememberStep(capture, advanceLesson(capture))
+    const branch = restored(compareReaction(legend, face))
+    const { state, record } = branch.session
+    expect(record.id).toBe(legend.session.record.id)
+    expect(record.actions.at(-1)?.roll?.face).toBe(face)
+    expect(state.pieces.find(piece => piece.square === 'd5')?.affliction).toBe(affliction)
+    expect(state.phase).toBe(phase)
+    expect(saveLearning(previousStep(branch))).toEqual(saveLearning(legend))
+    expect(saveLearning(previousStep(previousStep(branch)))).toEqual(saveLearning(capture))
+  })
+
+  it('restores a promotion choice and rejects stale or nested controls', () => {
+    const waiting = startLesson(7, 1)
+    const picker = rememberStep(waiting, waiting, { promotion: move('g7', 'h8') })
+    const after = rememberStep(picker, learnerAction(picker, move('g7', 'h8', 'bishop')).progress)
+    const result = restored(after)
+    expect(result.pendingTeaching?.beforeFormation).toBe(true)
+    const before = previousStep(result)
+    expect(before.controls?.promotion).toEqual(move('g7', 'h8'))
+    expect(before.session.record.cursor).toBe(0)
+    expect(previousStep(before).past).toBeUndefined()
+    const saved = saveLearning(picker)
+    for (const controls of [{ selected: 'lost' }, { inspected: true }, { promotion: move('a7', 'a8') }, { example: 6 }]) {
+      expect(() => restoreLearning({ ...saved, controls })).toThrow('invalidSave')
+    }
+    expect(() => restoreLearning({ ...saved, past: [saved] })).toThrow('invalidSave')
   })
 })

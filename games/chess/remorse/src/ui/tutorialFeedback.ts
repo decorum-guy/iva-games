@@ -69,7 +69,7 @@ export function tutorialChoiceFeedback(learning: Learning, locale: Locale): Choi
     rule: cure === removal
       ? locale === 'ru' ? 'Исцеление сработает в последний момент и спасёт коня от исчезновения.'
         : 'The cure will finish at the deadline and save the knight from disappearing.'
-      : locale === 'ru' ? `До исчезновения: ${countText(locale, 'turn', removal)}. Лечение успевает раньше.`
+      : locale === 'ru' ? `До исчезновения осталось ${countText(locale, 'turn', removal)}. Лечение закончится раньше.`
         : `Removal is due in ${countText(locale, 'turn', removal)}. The cure will finish first.`,
   };
 }

@@ -134,6 +134,13 @@ button:disabled { cursor:default; opacity:.5; }
 .ct-board-tools .ct-icon { width:18px; height:18px; }
 .ct-panel .ct-menu button, .ct-panel .ct-invite button { border-radius:6px; }
 .ct-cell.ct-selected { box-shadow:inset 0 0 0 max(2px,.46cqw) var(--ct-target); }
+.ct-frame-highlights .ct-cell:is(.ct-selected, .ct-marked, .ct-accent) { background-color:var(--cell); }
+.ct-frame-highlights .ct-marked:not(.ct-selected, .ct-accent, .ct-focus, .ct-danger) {
+  box-shadow:inset 0 0 0 max(1px,.27cqw) var(--ct-frame);
+}
+.ct-frame-highlights .ct-accent:not(.ct-focus, .ct-danger) {
+  box-shadow:inset 0 0 0 max(2px,.46cqw) var(--ct-signal), inset 0 0 0 max(3px,.68cqw) var(--ct-frame);
+}
 .ct-cell.ct-selected::after { content:''; position:absolute; inset:1px; border:1px solid #29363b75; pointer-events:none; }
 .ct-target { width:26%; outline:1px solid #fcf4d0; }
 .ct-cell .ct-layer-marker { position:absolute; right:3%; bottom:3%; z-index:3; pointer-events:none; background-size:100% 100%; }
@@ -188,3 +195,34 @@ button:disabled { cursor:default; opacity:.5; }
 
 .ct-links { width:100%; height:100%; position:absolute; inset:0; z-index:2; pointer-events:none; }
 .ct-cell.ct-fragment .ct-tag { background:var(--ct-frame); border-radius:2px; padding:0 2px; color:var(--ct-signal); font-weight:800; }
+
+/* A short board can leave only 6px below the first rank. Reserve enough
+   space for the coordinates and use the two unlabelled edges first. */
+.ct-app[data-page=lesson] .ct-flat {
+  --ct-axis:max(3.1%,clamp(16px,4.4%,24px));
+  --ct-outer:max(2px,6.2% - var(--ct-axis));
+}
+.ct-app[data-page=lesson] .ct-grid { inset:var(--ct-outer) var(--ct-outer) var(--ct-axis) var(--ct-axis); }
+.ct-app[data-page=lesson] .ct-files,
+.ct-app[data-page=lesson] .ct-ranks { font-size:clamp(10px,2.4cqw,.84rem); line-height:1.1; }
+.ct-app[data-page=lesson] .ct-files { left:var(--ct-axis); right:var(--ct-outer); bottom:max(3px,.7%); }
+.ct-app[data-page=lesson] .ct-ranks {
+  top:var(--ct-outer); bottom:var(--ct-axis); left:3px; width:calc(var(--ct-axis) - 3px);
+}
+
+/* A clue has to remain readable above a target frame or a path to the
+   occupied square. Retain the game's own colours, shape and typeface. */
+.ct-grid[data-study-tags=badges] .ct-cell .ct-tag,
+.ct-grid[data-study-tags] .ct-cell.ct-fragment .ct-tag {
+  z-index: 3;
+  font-size: clamp(.72rem, 2.1cqw, 1rem);
+}
+.ct-grid[data-study-tags=badges] .ct-cell .ct-tag {
+  right: 2%; bottom: 2%; min-width: 1.24em; height: 1.24em; line-height: 1.24; text-align:center;
+}
+.ct-grid[data-study-tags] .ct-cell .ct-score {
+  z-index: 3; bottom: 1%; padding-inline: .12em;
+  /* A weight pair such as 1×5 shares a square with the surviving piece. */
+  font-size: clamp(.72rem, 4.5cqmin, .95rem);
+  font-variant-numeric: proportional-nums;
+}

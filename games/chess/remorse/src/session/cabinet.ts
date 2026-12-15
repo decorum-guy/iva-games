@@ -12,9 +12,9 @@ import { openGameStore } from '../storage/database';
 import type { GameStore, StorageProblem } from '../storage/database';
 import {
   advanceLesson, confirmInspection, instruction, learnerAction, restoreLearning, saveLearning,
-  scriptAction, startLesson, teachingBeat,
+  compareReaction, previousStep, rememberStep, scriptAction, startLesson, teachingBeat,
 } from '../tutorial/controller';
-import type { Learning } from '../tutorial/controller';
+import type { ComparisonFace, Learning, StudyControls } from '../tutorial/controller';
 import { createContinuation, createMatch, SessionError } from './match';
 import type { GameSession, MatchRecord, SessionCode, SessionConfig } from './match';
 import { newId } from './random';
@@ -115,7 +115,6 @@ export class Cabinet {
   private workerReply: { game: GameSession; next: GameSession; readyAt: number } | undefined;
   private readUntil: number | null = null;
   private readSequence = 0;
-  private scheduled: ReturnType<typeof setTimeout> | undefined;
   private presentationTimers: ReturnType<typeof setTimeout>[] = [];
   private fastForwardPresentation: (() => void) | undefined;
   private royalEnd: ReturnType<typeof setTimeout> | undefined;
@@ -180,7 +179,6 @@ export class Cabinet {
     this.updates = undefined;
     this.generation += 1;
     this.stopWorker();
-    clearTimeout(this.scheduled);
     // Keep the last confirmed board, teaching focus and already delivered cue.
     // A storage failure must not replay or replace that presentation.
     this.patch({ ready: true, durable: false, storageProblem: problem, error: problem, thinking: false });
@@ -278,7 +276,13 @@ export class Cabinet {
     this.teachingCamera = enabled;
     if (!enabled && this.data.teachingReturning) this.finishTeachingReturn();
   }
-  dismissError = () => this.patch({ error: null });
+  dismissError = () => {
+    const { learning, view } = this.data;
+    if (view === 'learn' && learning?.controls?.attempt) {
+      this.chooseLesson({ selected: learning.controls.selected });
+    }
+    this.patch({ error: null });
+  };
 
   private newResultRead(cue: NonNullable<CabinetState['audioCue']>) {
     this.readUntil = null;
@@ -304,7 +308,6 @@ export class Cabinet {
   setPageVisible = (visible: boolean) => {
     if (this.data.pageVisible === visible) return;
     clearTimeout(this.replyTimer);
-    clearTimeout(this.scheduled);
     const cue = this.data.audioCue;
     const resultRead = this.data.resultRead && cue ? this.newResultRead(cue) : null;
     this.patch({ pageVisible: visible, resultRead });
@@ -324,7 +327,6 @@ export class Cabinet {
   private invalidate() {
     this.generation += 1;
     this.stopWorker();
-    clearTimeout(this.scheduled);
     this.clearPresentation();
     clearTimeout(this.royalEnd);
     clearTimeout(this.teachingReturn);
@@ -571,10 +573,21 @@ export class Cabinet {
     if ((this.data.animating || this.data.teachingReturning || this.data.royalCue) && command.type !== 'resign') return;
     if (this.data.view === 'learn' && this.data.learning) {
       const current = this.data.learning;
-      const { progress, explanation } = learnerAction(current, command);
+      let decision: ReturnType<typeof learnerAction>;
+      try { decision = learnerAction(current, command); }
+      catch (error) {
+        const step = instruction(current);
+        if (!current.pendingTeaching && (step?.kind === 'move' || step?.kind === 'illegal')
+          && error instanceof SessionError && error.code !== 'tutorialBroken'
+          && command.type === 'move' && !command.promotion) {
+          await this.updateLearning({ ...current, controls: { ...current.controls, attempt: command } });
+        }
+        throw error;
+      }
+      const { progress, explanation } = decision;
       // A requested illegal attempt can now produce a positive teaching beat;
       // its unchanged session must not replay the previous move, die or sound.
-      await this.updateLearning(progress, progress.session !== current.session
+      await this.updateLearning(rememberStep(current, progress), progress.session !== current.session
         ? () => this.present(progress.session, progress.pendingTeaching?.beforeFormation ? 'reaction' : undefined) : undefined);
       if (explanation) this.patch({ error: explanation });
       return;
@@ -641,32 +654,86 @@ export class Cabinet {
       return false;
     }
     return this.run(async () => {
+      const previous = this.data.view === 'learn' ? this.data.learning : null;
       const learning = !restart && this.data.learning ? this.data.learning : startLesson();
       await this.updateLearning(learning);
       this.leaveOnline();
       this.invalidate();
       this.patch({ view: 'learn', rollId: lastRoll(learning.session) });
+      if (restart && previous) this.returnFromTeaching(previous, learning);
       preference(VIEW_STORAGE_KEY, 'learn');
     });
   };
+
+  // IndexedDB serializes transactions on the learning store. A selection
+  // updates immediately so a second tap cannot be lost to a busy indicator.
+  chooseLesson = (changes: Pick<StudyControls, 'selected' | 'flipped'>) => {
+    const { learning, view, busy, storageProblem: unavailable } = this.data;
+    const store = this.store;
+    if (view !== 'learn' || !learning || !store || busy || unavailable) return;
+    if ('selected' in changes && (learning.pendingTeaching || learning.controls?.inspected)) return;
+    const next = { ...learning, controls: { ...learning.controls, ...changes,
+      ...('selected' in changes ? { attempt: undefined } : {}) } };
+    const generation = this.storageGeneration;
+    const saved = store.putLearning(saveLearning(next));
+    this.patch({ learning: next, error: null });
+    void saved.catch(error => {
+      if (generation !== this.storageGeneration || store !== this.store) return;
+      if (this.data.learning === next) this.patch({ learning });
+      const code = errorCode(error);
+      this.storageUnavailable(storageProblem(code) ? code : 'storage', generation);
+    });
+  };
+
+  studyChoice = (choices: Pick<StudyControls, 'selected' | 'inspected' | 'promotion' | 'detail'>) => this.run(async () => {
+    const { learning, view, animating, teachingReturning } = this.data;
+    if (!learning || view !== 'learn' || animating || teachingReturning || learning.pendingTeaching) return;
+    await this.updateLearning(rememberStep(learning, learning, { ...learning.controls, ...choices }));
+  });
+
+  compare = (face: ComparisonFace) => this.run(async () => {
+    const { learning, view, animating, teachingReturning } = this.data;
+    if (!learning || view !== 'learn' || animating || teachingReturning) return;
+    const next = compareReaction(learning, face);
+    await this.updateLearning(next, () => {
+      this.invalidate();
+      this.patch({ rollId: lastRoll(next.session) });
+    });
+  });
+
+  back = () => this.run(async () => {
+    const { learning, view, teachingReturning } = this.data;
+    if (!learning?.past?.length || view !== 'learn') return;
+    const next = previousStep(learning);
+    await this.updateLearning(next, () => {
+      this.invalidate();
+      this.patch({ rollId: lastRoll(next.session) });
+      this.returnFromTeaching(learning, next, teachingReturning);
+    });
+  });
 
   inspect = (square: string) => this.run(async () => {
     if (!this.data.learning || this.data.view !== 'learn' || this.data.animating || this.data.teachingReturning) return;
     const current = this.data.learning;
     const next = confirmInspection(current, square);
-    if (next !== current) await this.updateLearning(next, () => this.returnFromTeaching(current, next));
+    if (next !== current) await this.updateLearning(rememberStep(current, next), () => this.returnFromTeaching(current, next));
   });
 
   advance = () => this.run(async () => {
     const current = this.data.learning;
     if (!current || this.data.view !== 'learn' || this.data.animating || this.data.teachingReturning) return;
+    if (!current.pendingTeaching && instruction(current)?.kind === 'script') {
+      const reply = scriptAction(current);
+      await this.updateLearning(rememberStep(current, reply), () => this.present(reply.session));
+      return;
+    }
     let next = advanceLesson(current);
     // A result or final reading already concludes its example. Commit the next
     // position together with that acknowledgement, without an empty extra page.
     // A saved legacy position-complete checkpoint still follows the usual path.
     const acknowledged = current.pendingTeaching || instruction(current)?.kind === 'read';
     if (acknowledged && !next.pendingTeaching && !instruction(next) && !next.complete) next = advanceLesson(next);
-    await this.updateLearning(next, () => {
+    await this.updateLearning(rememberStep(current, next), () => {
       if (current.pendingTeaching?.beforeFormation) {
         this.present(current.session, 'formation');
         return;
@@ -683,7 +750,7 @@ export class Cabinet {
     const previous = this.data.learning;
     const next = startLesson(previous.lesson);
     const alreadyReturning = this.data.teachingReturning;
-    await this.updateLearning(next, () => {
+    await this.updateLearning(rememberStep(previous, next), () => {
       this.invalidate();
       this.returnFromTeaching(previous, next, alreadyReturning);
     });
@@ -881,10 +948,9 @@ export class Cabinet {
   }
 
   private pump() {
-    clearTimeout(this.scheduled);
     if (this.data.view === 'online') { this.pumpOnline(); return; }
     if (!this.data.ready || this.data.storageProblem) return;
-    const { view, busy, game, learning, animating, teachingReturning, royalCue, thinking, searchFailed } = this.data;
+    const { view, busy, game, animating, teachingReturning, royalCue, thinking, searchFailed } = this.data;
     if (busy || animating || teachingReturning || royalCue || searchFailed) return;
     if (view === 'game' && game?.record.status === 'open' && game.record.config.level
       && game.record.config.human !== game.state.side) {
@@ -911,18 +977,6 @@ export class Cabinet {
         });
       } else if (!thinking) this.search(game);
       return;
-    }
-    if (this.data.pageVisible && documentVisible() && view === 'learn' && learning && !learning.pendingTeaching
-      && instruction(learning)?.kind === 'script' && this.data.error !== 'tutorialBroken') {
-      const generation = this.generation;
-      this.scheduled = setTimeout(() => {
-        if (this.generation !== generation || this.data.learning !== learning || this.data.view !== 'learn'
-          || !this.data.pageVisible || !documentVisible()) return;
-        void this.run(async () => {
-          const next = scriptAction(learning);
-          await this.updateLearning(next, () => this.present(next.session));
-        });
-      }, this.shortMotion ? 100 : 320);
     }
   }
 
