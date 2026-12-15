@@ -192,16 +192,17 @@ test.describe('the actual 3D reaction starts its explanation', () => {
       await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'true')
-      // Release at the actual return deadline: its callback schedules the script.
+      // Finishing the camera return unlocks the button. The board remains still.
       await page.clock.fastForward(100)
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
       await page.clock.fastForward(100 - 32)
       await page.clock.runFor(32)
       await expect(playfield(page)).toHaveAttribute('data-teaching-returning', 'false')
       await expect(playfield(page)).toHaveAttribute('data-revision', '1')
-      // Of the script's 320 ms delay, 100 ms has elapsed. Wait for its real
-      // IndexedDB commit before advancing the presentation that commit starts.
-      await page.clock.fastForward(320 - 100)
+      await page.clock.fastForward(3000)
+      await expect(playfield(page)).toHaveAttribute('data-revision', '1')
+      await expect(tutorial(page)).toHaveAttribute('data-step', 'guilty-still-blocks')
+      await page.getByTestId('lesson-next').click()
       await expect(playfield(page)).toHaveAttribute('data-revision', '2')
       await page.clock.fastForward(100 - 32)
       await page.clock.runFor(32)
@@ -282,9 +283,9 @@ test.describe('the actual 3D reaction starts its explanation', () => {
     await page.getByTestId('mode-learn').click()
     await expect(playfield(page)).toHaveAttribute('data-view', 'learn')
     await ready(page)
-    // Keep the chained script and presentation deadlines separate: advancing
-    // the whole second at once would delay the script's async commit to its end.
     await page.clock.fastForward(320)
+    await expect(playfield(page)).toHaveAttribute('data-revision', '1')
+    await page.getByTestId('lesson-next').click()
     await expect(playfield(page)).toHaveAttribute('data-revision', '2')
     await page.clock.fastForward(330)
     await ready(page)

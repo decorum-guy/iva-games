@@ -1,3 +1,6 @@
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson';
+import { readWarden, replayWarden, routeOptions, wardenFrame, type Route } from './warden';
+import { WardenTutor } from './WardenTutor';
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { eclipseAnnounced } from '../core/eclipse';
@@ -11,7 +14,7 @@ import type { Action,Actor,CardId,CreateOptions,GameState,Language,Seat } from '
 import { ColossusOnlineClient } from '../online/client';
 import type { RoomSnapshot } from '../online/protocol';
 import { Board2D } from './Board2D';
-import { Board3D } from './Board3D';
+import { Board3D, LessonBoard3D } from './Board3D';
 import { Card } from './Card';
 import { BattleHand } from './BattleHand';
 import { PieceIcon } from './PieceIcon';
@@ -23,7 +26,7 @@ import { HuntGuide } from './HuntGuide';
 import { downloadLocalRecovery,openLocalRun,PRACTICE,SAVE,BUILDER_SAVE,slotKeys,saveLocalRun } from './localSaves';
 import type { SaveKind, SavedRun } from './localSaves';
 import { PracticeEditor } from './PracticeEditor';
-import { LESSONS,lessonComplete,lessonState,lessonGuidance,isLessonActionAllowed } from './tutorial';
+import { LESSONS,lessonGuidance,isLessonActionAllowed } from './tutorial';
 import { copy,errorText,rarityNames } from './i18n';
 import { setSoundEnabled,soundForEvents,soundForTransition,stopSounds,unlockSounds } from './audio';
 import { describeAction,useHint } from './useHint';
@@ -31,6 +34,7 @@ import { bestHuntResults,retainResultRecords } from './records';
 import type { ResultRecord } from './records';
 import './colossus.css';
 import './experience.css';
+import './warden.css';
 
 const SETTINGS='colossus.settings.v1',RECORDS='colossus.records.v1',TUTORIAL='colossus.tutorial.v1',ROOM='colossus.room.v1';
 interface Preferences {lang:Language;view:'3d'|'2d';sound:boolean;reduced:boolean;theme:'ivory'|'jade'|'bronze'}
@@ -52,22 +56,36 @@ export default function ColossusApp(){
  const [saveNotices,setSaveNotices]=useState(()=>({normal:stored.normal.notice,practice:stored.practice.notice,builder:stored.builder.notice}));
  const lastSlot=read<SaveKind>('colossus.active-slot.v1','normal');
  const saved=(lastSlot==='builder'?stored.builder.saved:null)??stored.normal.saved??stored.practice.saved??stored.builder.saved;const [prefs,setPrefs]=useState(preferences);const lang=prefs.lang,c=copy[lang];
- const [game,setGame]=useState<GameState>(()=>saved?.state??createGame({seed:crypto.randomUUID(),bossCards:true}));
+ const [liveGame,setGame]=useState<GameState>(()=>saved?.state??createGame({seed:crypto.randomUUID(),bossCards:true}));
  const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',deck:BASE_DECK,bossCards:true});
  const [attempt,setAttempt]=useState(saved?.attemptId??crypto.randomUUID());const [setup,setSetup]=useState(true);
- const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const tutorialReturn=useRef<SavedRun|null>(null);const lessonRoom=useRef<RoomSnapshot|null>(null);
+ const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const lessonRoom=useRef<RoomSnapshot|null>(null);
+ const journal = useLessonJournal('colossus', wardenFrame(), readWarden);
+ const [studying, setStudying] = useState(false);
+ const [tutorialRoute, setTutorialRoute] = useState<Route | null>(null);
+ const frame = journal.frame;
+ const course = useMemo(() => studying ? replayWarden(frame) : null, [studying, frame]);
+ const game = course?.game ?? liveGame;
+ const lesson = studying ? frame.index : null;
+ const lessonDone = course?.blocked ?? false;
+ const fireComparison = studying && frame.fire;
+ const [tutorialDone,setTutorialDone]=useState(()=>read<boolean>(TUTORIAL,false)===true);
  const [inspectShadow,setInspectShadow]=useState(false);
  const [endEarly,setEndEarly]=useState(false);
- const [selected,setSelected]=useState<string|null>(null);const [actionMode,setActionMode]=useState<'move'|'attack'>('move');
- const [selectedCard,setSelectedCard]=useState<CardId|null>(null);const [cardTargets,setCardTargets]=useState<string[]>([]);const [cardTo,setCardTo]=useState<number|null>(null);const [cardStep,setCardStep]=useState<number|null>(null);
- const [pendingAttack,setPendingAttack]=useState<Array<Extract<Action,{type:'attack'}>>>([]);const [choice,setChoice]=useState<Action[]>([]);
+ const [selected,setSelected]=useLessonField(journal,studying,'selected',null);
+ const [actionMode,setActionMode]=useLessonField(journal,studying,'actionMode','move');
+ const [selectedCard,setSelectedCard]=useLessonField(journal,studying,'selectedCard',null);
+ const [cardTargets,setCardTargets]=useLessonField(journal,studying,'cardTargets',[]);
+ const [cardTo,setCardTo]=useState<number|null>(null);
+ const [cardStep,setCardStep]=useState<number|null>(null);
+ const [pendingAttack,setPendingAttack]=useLessonField(journal,studying,'pendingAttack',[]);
+ const [choice,setChoice]=useLessonField(journal,studying,'choice',[]);
  const [history,setHistory]=useState<GameState[]>([]);const [localSeat,setLocalSeat]=useState<Seat>(()=>saved&&getActiveActor(saved.state)==='B'?'B':'A');
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [panel,setPanel]=useState<'rules'|'settings'|'records'|'boss-cards'|'editor'|'online'|null>(null);
- const [lesson,setLesson]=useState<number|null>(null);const [lessonDone,setLessonDone]=useState(false);const [fireComparison,setFireComparison]=useState(false);const [tutorialDone,setTutorialDone]=useState(()=>read<boolean>(TUTORIAL,false)===true);
  const [records,setRecords]=useState<ResultRecord[]>(loadRecords);const [snapshot,setSnapshot]=useState<RoomSnapshot|null>(null);
  const [inviteLink,setInviteLink]=useState('');const [copied,setCopied]=useState(false);
  const client=useRef<ColossusOnlineClient|null>(null);const gameRef=useRef(game);gameRef.current=game;
- const lastNetworkGame=useRef(-1);const lastRoomSnapshot=useRef<RoomSnapshot|null>(null);const [intentOpen,setIntentOpen]=useState(false);
+ const lastNetworkGame=useRef(-1);const lastRoomSnapshot=useRef<RoomSnapshot|null>(null);const [intentOpen,setIntentOpen]=useLessonField(journal,studying,'intentOpen',false);
  const actor:Actor=snapshot?snapshot.you:game.coop?localSeat:'solo';
  const paused=!!snapshot?.paused;const active=getActiveActor(game);const leader=getLeader(game);
  const clearSelection=useCallback(()=>{setEndEarly(false);setInspectShadow(false);setSelected(null);setSelectedCard(null);setCardTargets([]);setCardTo(null);setCardStep(null);setPendingAttack([]);setChoice([]);},[]);
@@ -141,9 +159,9 @@ export default function ColossusApp(){
  }
  const lastCard=game.events.find(event=>event.type==='card')?.cardId;
  const idleHint=inspectShadow?c.shadowAdvice:game.commands===0?noCommandHint:lastCard==='counterorder'?c.extraCommandSpent:c.choosePiece;
- const selectionHint=lessonDone?c.correct:guidance?.actions.length&&guidance.actions.every(action=>action.type==='end')?c.responseReady:pendingAttack.length?c.chooseRetreat:selectedCard?cardHint:selected?actionMode==='move'?c.chooseSquare:c.chooseTarget:idleHint;
- const isInteractive=!busy&&!paused&&game.phase==='army'&&!game.mustDiscard&&!setup&&!lessonDone;
- const hintEnabled=game.mode==='practice'&&!game.coop&&!snapshot&&!setup&&game.phase==='army'&&!game.mustDiscard;
+ const selectionHint=lessonDone?(course?.done?c.correct:''):guidance?.actions.length&&guidance.actions.every(action=>action.type==='end')?c.responseReady:pendingAttack.length?c.chooseRetreat:selectedCard?cardHint:selected?actionMode==='move'?c.chooseSquare:c.chooseTarget:idleHint;
+ const isInteractive=!busy&&!paused&&game.phase==='army'&&!game.mustDiscard&&!setup&&!lessonDone&&(!studying||!choice.length);
+ const hintEnabled=!studying&&game.mode==='practice'&&!game.coop&&!snapshot&&!setup&&game.phase==='army'&&!game.mustDiscard;
  const hint=useHint(game,hintEnabled,()=>setGame(old=>({...old,assisted:true})));
  function restoreLessonRoom(){
   const previous=lessonRoom.current;
@@ -156,62 +174,69 @@ export default function ColossusApp(){
   return true;
  }
  function menu(){
-  stopSounds();client.current?.stop();setPanel(null);clearSelection();hint.cancel();
-  if(lesson!==null){
-   setLesson(null);setLessonDone(false);setHistory([]);
-   if(!restoreLessonRoom()){
-    const previous=tutorialReturn.current;
-    setHasStarted(!!previous);
-    if(previous){setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');}
-   }
+  stopSounds();client.current?.stop();setPanel(null);hint.cancel();setError('');
+  if(studying){
+   setStudying(false);
+   restoreLessonRoom();
+  } else {
+   clearSelection();
+   setTutorialRoute(null);
   }
   setSetup(true);
  }
  async function resume(slot:SaveKind='normal'){
   unlockSounds();hint.cancel();
   if(snapshot&&slot===(snapshot.state.mode==='builder'?'builder':'normal')&&client.current){setBusy(true);try{lastNetworkGame.current=-1;lastRoomSnapshot.current=null;adopt(await client.current.load(snapshot.id));setSetup(false);client.current.start(adopt,e=>setError(errorText(e,lang)));}catch(e){setError(errorText(e,lang));}finally{setBusy(false);}}
-  else{const previous=slot==='practice'?practiceRun.current:slot==='builder'?builderRun.current:localRun.current;if(previous){if(snapshot)disconnect();setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setHasStarted(true);setLesson(null);setHistory([]);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');clearSelection();setSetup(false);}}
+  else{const previous=slot==='practice'?practiceRun.current:slot==='builder'?builderRun.current:localRun.current;if(previous){if(snapshot)disconnect();setGame(previous.state);setOptions(previous.options);setAttempt(previous.attemptId);setHasStarted(true);setHistory([]);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');clearSelection();setSetup(false);}}
  }
 
  function historyReplaceRoom(id:string){const u=new URL(location.href);u.search='';u.searchParams.set('room',id);window.history.replaceState({},'',u.pathname+u.search);}
- function localAdopt(next:GameState,action?:Action){
+ function localAdopt(next:GameState){
   const before=gameRef.current;
   setHistory(old=>next.round===before.round&&next.campaignIndex===before.campaignIndex&&next.phase==='army'&&before.phase==='army'?[...old,before].slice(-30):[]);
   setGame(next);soundForEvents(next.events,{before,after:next,key:`${attempt}/${next.revision}`});clearSelection();
   if(game.coop){const endConsent=next.consents.end.length===1||next.consents.surrender.length===1;setLocalSeat(endConsent?(localSeat==='A'?'B':'A'):(getActiveActor(next)==='B'?'B':'A'));}
-  if(lesson!==null&&action&&lessonComplete(lesson,before,next,action,fireComparison))setLessonDone(true);
  }
  async function dispatch(action:Action){
   if(busy||paused)return;setError('');
-  if(lesson!==null&&(lessonDone||!isLessonActionAllowed(lesson,game,action,fireComparison))){setError(guidance?.text[lang]??c.finishAction);return;}
+  if(lesson!==null){
+   if(lessonDone||!isLessonActionAllowed(lesson,game,action,fireComparison))return;
+   const after=applyAction(game,action);
+   soundForEvents(after.events,{before:game,after,key:'study/'+crypto.randomUUID()});
+   journal.advance({...wardenFrame(lesson,fireComparison,[...frame.moves,action]),hint:frame.hint});
+   return;
+  }
   if(action.type==='end'&&forecast?.kingDies&&!window.confirm(c.kingDanger))return;
   if(action.type==='surrender'&&!window.confirm(c.surrenderConfirm))return;
   setBusy(true);
-  try{if(snapshot&&client.current){const result=await client.current.action(action);adopt(result.snapshot);}else localAdopt(applyAction(game,action,actor),action);}
+  try{if(snapshot&&client.current){const result=await client.current.action(action);adopt(result.snapshot);}else localAdopt(applyAction(game,action,actor));}
   catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
  }
- function chooseActions(actions:Action[]){const promotion=actions.some(a=>a.type==='move'&&a.promotion||a.type==='card'&&a.promotions);if(actions.length===1&&!promotion)void dispatch(actions[0]);else if(actions.length>0)setChoice(actions);}
+ function chooseActions(actions:Action[]){const promotion=actions.some(a=>a.type==='move'&&a.promotion||a.type==='card'&&a.promotions);if(actions.length===1&&!promotion)void dispatch(actions[0]);else if(actions.length>0){if(studying)journal.advance({...frame,choice:actions});else setChoice(actions);}}
  function clickSquare(sq:number){
   if(!isInteractive)return;
-  if(pendingAttack.length){chooseActions(pendingAttack.filter(a=>a.retreat===sq));return;}
+  if(studying&&frame.miss)journal.edit({miss:false});
+  if(pendingAttack.length){const picks=pendingAttack.filter(a=>a.retreat===sq);if(!picks.length&&studying)journal.edit({miss:true});else chooseActions(picks);return;}
   const unit=game.units.find(u=>u.square===sq);
   if(selectedCard){
    if(unit&&cardActions.some(a=>a.targets?.includes(unit.id))){const max=CARDS[selectedCard].maxTargets;setCardTargets(old=>old.includes(unit.id)?old.filter(x=>x!==unit.id):max===1?[unit.id]:old.length<max?[...old,unit.id]:[...old.slice(1),unit.id]);setCardTo(null);return;}
    if(CARDS[selectedCard].target==='move'&&cardTargets.length&&targetSquares.includes(sq))setCardTo(sq);
+   else if(studying)journal.edit({miss:true});
    return;
   }
   if(actionMode==='attack'&&attackTargets.includes(sq)){
    const actions=unitActions.filter((a):a is Extract<Action,{type:'attack'}>=>a.type==='attack'&&a.target===sq);
-   if(actions.some(a=>a.retreat!==undefined))setPendingAttack(actions);else chooseActions(actions);
+   if(actions.some(a=>a.retreat!==undefined)){if(studying)journal.advance({...frame,pendingAttack:actions,miss:false});else setPendingAttack(actions);}else chooseActions(actions);
    return;
   }
   if(actionMode==='move'&&targetSquares.includes(sq)){chooseActions(unitActions.filter(a=>a.type==='move'&&a.to===sq));return;}
   if(!guidance&&game.shadowPawns?.includes(sq)){clearSelection();setInspectShadow(true);return;}
-  if(unit){setInspectShadow(false);const available=allActions.filter(a=>'unitId' in a&&a.unitId===unit.id);if(guidance&&!available.length)return;setSelected(unit.id);setActionMode(available.some(a=>a.type==='attack')&&!available.some(a=>a.type==='move')?'attack':'move');setPendingAttack([]);}
+  if(unit){setInspectShadow(false);const available=allActions.filter(a=>'unitId' in a&&a.unitId===unit.id);if(guidance&&!available.length){journal.edit({miss:true});return;}setSelected(unit.id);setActionMode(available.some(a=>a.type==='attack')&&!available.some(a=>a.type==='move')?'attack':'move');setPendingAttack([]);}
+  else if(studying)journal.edit({miss:true});
  }
- function selectCard(id:CardId){setInspectShadow(false);setSelected(null);setPendingAttack([]);setSelectedCard(old=>old===id?null:id);setCardTargets([]);setCardTo(null);setCardStep(null);setError('');if(id==='disrupt')setIntentOpen(true);}
+ function selectCard(id:CardId){if(studying){if(!isInteractive||id!=='marble-vow'||game.cardPlayed)return;journal.edit({miss:false});}setInspectShadow(false);setSelected(null);setPendingAttack([]);setSelectedCard(old=>old===id?null:id);setCardTargets([]);setCardTo(null);setCardStep(null);setError('');if(id==='disrupt')setIntentOpen(true);}
  async function start(opts:CreateOptions,network=false){
-  stopSounds();unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();clearSelection();setLesson(null);setLessonDone(false);setHistory([]);setHasStarted(false);
+  stopSounds();unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();clearSelection();setHistory([]);setHasStarted(false);
   const nextOptions={...opts,seed:crypto.randomUUID()};setOptions(nextOptions);setAttempt(crypto.randomUUID());
   try{
    if(network){const connection=new ColossusOnlineClient();client.current=connection;const response=await connection.create(lang==='ru'?'Командир A':'Commander A',{boss:opts.boss,difficulty:opts.difficulty,mode:opts.mode==='builder'?'builder':opts.mode==='campaign'?'campaign':'hunt',deployment:opts.deployment,deck:opts.deck,bossCards:opts.bossCards,formation:opts.formation});
@@ -220,7 +245,7 @@ export default function ColossusApp(){
   }catch(e){setError(errorText(e,lang));setSetup(true);}finally{setBusy(false);}
  }
  async function join(link:string,name:string){
-  unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();setHasStarted(false);try{const u=new URL(link,location.href);const id=u.searchParams.get('room'),token=u.searchParams.get('invite');if(!id||!token)throw new Error('invite');const connection=new ColossusOnlineClient();client.current=connection;const state=await connection.join(id,token,name);adopt(state);setSetup(false);connection.start(adopt,e=>setError(errorText(e,lang)));rememberRoom(id);historyReplaceRoom(id);setLesson(null);}catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
+  unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();setHasStarted(false);try{const u=new URL(link,location.href);const id=u.searchParams.get('room'),token=u.searchParams.get('invite');if(!id||!token)throw new Error('invite');const connection=new ColossusOnlineClient();client.current=connection;const state=await connection.join(id,token,name);adopt(state);setSetup(false);connection.start(adopt,e=>setError(errorText(e,lang)));rememberRoom(id);historyReplaceRoom(id);}catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
  }
  function downloadSave(slot:SaveKind){
   try {if(downloadLocalRecovery(slotKeys[slot]))return;}
@@ -230,40 +255,41 @@ export default function ColossusApp(){
  async function networkCommand(command:Parameters<ColossusOnlineClient['send']>[0]){
   if(!client.current)return;setBusy(true);setError('');try{adopt((await client.current.send(command)).snapshot);}catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
  }
- function beginLesson(index=0,fire=false){
+ function beginLesson(){
+  if(studying){setPanel(null);return;}
   stopSounds();unlockSounds();hint.cancel();
-  if(lesson===null){
-   tutorialReturn.current=hasStarted&&game.secret&&!snapshot?{state:game,options,attemptId:attempt}:null;
-   if(snapshot){
-    lessonRoom.current=snapshot;
-    client.current?.stop(false);
-    setSnapshot(null);
-   }
+  if(snapshot){
+   lessonRoom.current=snapshot;
+   client.current?.stop(false);
+   setSnapshot(null);
   }
-  setAttempt('tutorial-'+crypto.randomUUID());
-  setLesson(index);setFireComparison(fire);setLessonDone(false);
-  setGame(lessonState(index,fire));setSetup(false);setHistory([]);setLocalSeat('A');
-  clearSelection();setPanel(null);setError('');
+  journal.begin();
+  setStudying(true);setSetup(false);setTutorialRoute(null);
+  setEndEarly(false);setInspectShadow(false);setCardTo(null);setCardStep(null);setPanel(null);setError('');
+ }
+ function changeStudy(change:()=>void){
+  hint.cancel();stopSounds();setPanel(null);setError('');change();
  }
  function nextLesson(){
-  hint.cancel();if(lesson===null)return;stopSounds();
-  if(lesson===3&&!fireComparison){beginLesson(3,true);return;}
-  if(lesson<LESSONS.length-1){beginLesson(lesson+1);return;}
+  if(lesson===null)return;
+  if(lesson===3&&!fireComparison){changeStudy(()=>journal.advance(wardenFrame(3,true)));return;}
+  if(lesson<LESSONS.length-1){changeStudy(()=>journal.advance(wardenFrame(lesson+1)));return;}
+  changeStudy(journal.finish);
   setTutorialDone(true);
   try{localStorage.setItem(TUTORIAL,'true');}catch{/* tutorial completion remains in session */}
-  if(lessonRoom.current){menu();return;}
-  const previous=tutorialReturn.current;
-  if(previous){
-   setLesson(null);setLessonDone(false);setGame(previous.state);setOptions(previous.options);
-   setAttempt(previous.attemptId);setHasStarted(true);setLocalSeat(getActiveActor(previous.state)==='B'?'B':'A');
-   setHistory([]);clearSelection();setError('');
-  }else void start({...options,coop:false,mode:'hunt',boss:'regent',formation:undefined,deployment:undefined});
+  if(lessonRoom.current||!hasStarted)menu();
+  else setStudying(false);
  }
+ const lessonAction = !studying ? undefined : lessonDone || choice.length ? 'review'
+   : lesson === 5 && !game.cardPlayed ? 'card' : 'command';
+ const lessonNav = studying && <LessonNav game="colossus" ru={lang==='ru'} failed={journal.failed}
+   back={journal.canBack?()=>changeStudy(journal.back):undefined}
+   restart={()=>changeStudy(journal.restart)} leave={menu}/>;
  function undo(){if(lesson!==null||snapshot||game.coop)return;const previous=history.at(-1);if(!previous)return;stopSounds();try{setGame(undoGame(game,previous));setHistory(old=>old.slice(0,-1));clearSelection();}catch(e){setError(errorText(e,lang));}}
  function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
  const takenByShadows = new Set(forecast?.events.filter(e => e.key === 'shadow-capture').map(e => e.unitId));
  const lastShadowCaptures = game.events.filter(e => e.key === 'shadow-capture' && e.from !== undefined);
- const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,guideSquares:lessonDone?[]:pendingAttack.length?targetSquares:guidance?.focusSquares??[],selectedTargets:[...cardTargets.flatMap(id=>{const square=game.units.find(unit=>unit.id===id)?.square;return square===null||square===undefined?[]:[square];}),...(cardTo===null?[]:[cardTo])],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
+ const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,guideSquares:lessonDone||lesson===6&&!frame.hint?[]:pendingAttack.length?targetSquares:guidance?.focusSquares??[],selectedTargets:[...cardTargets.flatMap(id=>{const square=game.units.find(unit=>unit.id===id)?.square;return square===null||square===undefined?[]:[square];}),...(cardTo===null?[]:[cardTo])],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
  const wins=records.filter(r=>r.winner==='army'&&!r.assisted&&(r.mode==='hunt'||r.mode==='campaign'));const life=game.units.find(u=>u.type==='K')!;
  const resultTitle=game.outcome?.winner==='army'?(game.mode==='campaign'?c.campaignComplete:c.victory):game.outcome?.reason==='limit'?c.limit:c.defeat;
  const upcoming=[3,8,13].find(r=>r>game.round);
@@ -288,22 +314,27 @@ export default function ColossusApp(){
      {currentUnit.burn&&<small className="queen-reach">{lang==='ru'?`Ожог · ещё ${currentUnit.burn} отв. По 1 урону перед атакой. «Перевязка» снимает ожог.`:`Burn · ${currentUnit.burn} responses left. Take 1 damage before the attack. Bandage clears burn.`}</small>}
    </div>
  </details>;
- const board=<SceneBoundary key={prefs.view} fallback={<><div className="scene-fallback-note" role="status">{c.fallback3d}</div><Board2D {...boardProps}/></>}>{prefs.view==='3d'?<Board3D {...boardProps}/>:<Board2D {...boardProps}/>}</SceneBoundary>;
+ const viewToggle=<div className="board-view-toggle"><button type="button" onClick={()=>setPrefs(old=>({...old,view:old.view==='3d'?'2d':'3d'}))}>{prefs.view==='3d'?c.view2d:c.view3d}</button></div>;
+ const Board = prefs.view === '2d' ? Board2D : studying ? LessonBoard3D : Board3D;
+ const board=<SceneBoundary key={prefs.view} fallback={<><div className="scene-fallback-note" role="status">{c.fallback3d}</div><Board2D {...boardProps}/></>}><Board {...boardProps}/></SceneBoundary>;
 
  return <div className={'colossus-app '+(prefs.reduced?'reduce-motion ':'')+(setup?'':'in-battle ')+'theme-'+prefs.theme} data-game="colossus" onPointerDownCapture={setup?undefined:unlockSounds} onKeyDownCapture={setup?undefined:unlockSounds}>
  <header className="top-rail"><button type="button" className="wordmark" onClick={menu}>COLOSSUS<span>Iva Games</span></button>{!setup&&<button type="button" className="intent-mobile-toggle" aria-expanded={intentOpen} aria-controls="boss-intent-details" aria-label={c.intent+' · '+game.intent.name[lang]+(game.shadowPawns?.length?' · '+(lang==='ru'?'Тени':'Shadows')+' ×'+game.shadowPawns.length:'')} onClick={()=>setIntentOpen(x=>!x)}><span className="intent-compact-name" aria-hidden="true">{lang==='ru'?'Замысел':'Intent'}</span><span className="intent-preview">{c.intent}<b> · {eclipse?(lang==='ru'?'Затмение · ':'Eclipse · '):''}{game.intent.name[lang]}</b></span>{Boolean(game.shadowPawns?.length) && <small className="shadow-badge"><span>{lang==='ru'?'Тени':'Shadows'}</span><i aria-hidden="true">♟</i> ×{game.shadowPawns!.length}</small>}<span>{intentOpen?'−':'+'}</span></button>}<div className="top-tools">
- {!setup&&<button type="button" onClick={menu}>{c.menu}</button>}
+ {!setup&&studying&&viewToggle}
+ {!setup&&!studying&&<button type="button" onClick={menu}>{c.menu}</button>}
  <button type="button" onClick={()=>setPanel('rules')} aria-label={c.help}>{setup ? c.help : '?'}</button>
  <button type="button" onClick={()=>{setSoundEnabled(!prefs.sound);unlockSounds();setPrefs(old=>({...old,sound:!old.sound}));}} aria-label={prefs.sound?c.sound:c.muted} aria-pressed={prefs.sound}>{prefs.sound?'♪':'♩'}</button>
  <button type="button" onClick={()=>setPanel('settings')} aria-label={c.settings}>⚙</button>
  <button type="button" className="language-switch" onClick={()=>setPrefs(old=>({...old,lang:old.lang==='ru'?'en':'ru'}))}>{lang==='ru'?'EN':'RU'}</button>
  </div></header>
- {setup?<Setup lang={lang} initial={snapshot?.state.mode==='builder'?{...options,mode:'builder',coop:true,boss:snapshot.state.boss.id==='sentinel'?'regent':snapshot.state.boss.id,difficulty:snapshot.state.difficulty,deployment:snapshot.state.deployment}:options} records={records} tutorialDone={tutorialDone} hasSave={!!localRun.current||!!snapshot&&snapshot.state.mode!=='builder'} hasBuilder={!!builderRun.current||snapshot?.state.mode==='builder'} builderFinished={(snapshot?.state.mode==='builder'?snapshot.state:builderRun.current?.state)?.phase==='finished'} hasPractice={!!practiceRun.current} saveFinished={(snapshot&&snapshot.state.mode!=='builder'?snapshot.state:localRun.current?.state)?.phase==='finished'} hasUnfinishedLocalSave={!!localRun.current&&localRun.current.state.phase!=='finished'} practiceFinished={practiceRun.current?.state.phase==='finished'} reducedMotion={prefs.reduced} saveNotices={saveNotices} onDownloadSave={downloadSave} onContinue={practice=>void resume(practice)} onStart={(o,n)=>void start(o,n)} onTutorial={()=>beginLesson()} onJoin={(l,n)=>void join(l,n)} busy={busy} error={error}/>:
- <main className={'battle-layout'+(lesson!==null?' is-tutorial':'')}>
+ {setup?<Setup lang={lang} resumeLesson={journal.resume} initial={tutorialRoute?routeOptions(tutorialRoute):snapshot?.state.mode==='builder'?{...options,mode:'builder',coop:true,boss:snapshot.state.boss.id==='sentinel'?'regent':snapshot.state.boss.id,difficulty:snapshot.state.difficulty,deployment:snapshot.state.deployment}:options} records={records} tutorialDone={tutorialDone} hasSave={!!localRun.current||!!snapshot&&snapshot.state.mode!=='builder'} hasBuilder={!!builderRun.current||snapshot?.state.mode==='builder'} builderFinished={(snapshot?.state.mode==='builder'?snapshot.state:builderRun.current?.state)?.phase==='finished'} hasPractice={!!practiceRun.current} saveFinished={(snapshot&&snapshot.state.mode!=='builder'?snapshot.state:localRun.current?.state)?.phase==='finished'} hasUnfinishedLocalSave={!!localRun.current&&localRun.current.state.phase!=='finished'} practiceFinished={practiceRun.current?.state.phase==='finished'} reducedMotion={prefs.reduced} saveNotices={saveNotices} onDownloadSave={downloadSave} onContinue={practice=>void resume(practice)} onStart={(o,n)=>void start(o,n)} onTutorial={beginLesson} onJoin={(l,n)=>void join(l,n)} busy={busy} error={error}/>:
+ <main className={'battle-layout'+(lesson!==null?' is-tutorial':'')} data-lesson-action={lessonAction}
+   data-lesson-example={studying && frame.route !== 'list' ? frame.route : undefined}
+   data-lesson-line={lesson === null || frame.route || lesson < 3 ? undefined : lesson === 6 ? 'promotion' : 'e'}>
  <section className="arena-column">
  <div className="boss-status"><div className="boss-heading"><div><span className="mode-caption">{lesson!==null?c.tutorial:game.mode==='campaign'?c.campaign+' '+(game.campaignIndex+1)+'/'+CAMPAIGN_BOSSES.length:game.mode==='builder'?c.builder+(game.coop?' · '+(snapshot?c.online:c.coop):''):snapshot?c.online:game.coop?c.coop:game.mode==='practice'?c.practice:c.hunt} · {DIFFICULTIES[game.difficulty].name[lang]}</span><h1>{BOSSES[game.boss.id].name[lang]}</h1>{game.boss.id==='pulsar'&&<small className="pulsar-phase" aria-live="polite">{lang==='ru'?'Фаза':'Phase'} {pulsarPhase(game.boss)+1}/4 · {PULSAR_PHASES[pulsarPhase(game.boss)][lang]}</small>}</div>{prefs.view === '3d' && <ChessCameraControl ru={lang === 'ru'} />}<div className="round-counter"><span>{c.round}</span><b>{game.round}<small>/{game.roundLimit??'∞'}</small></b></div></div>
  <div className="boss-bars"><Meter value={game.boss.armor} max={game.boss.maxArmor} type="armour" label={c.armour}/><Meter value={game.boss.hp} max={game.boss.maxHp} type="health" label={c.health}/></div></div>
- <div className="arena-surface">{board}<div className="board-view-toggle"><button type="button" onClick={()=>setPrefs(old=>({...old,view:old.view==='3d'?'2d':'3d'}))}>{prefs.view==='3d'?c.view2d:c.view3d}</button></div>
+ <div className="arena-surface">{board}{!studying&&viewToggle}
  {game.phase==='finished'&&lesson===null&&<div className="result-overlay" role="status"><span className="result-seal">{game.outcome?.winner==='army'?'✦':'◇'}</span><h2>{resultTitle}</h2><p>{game.outcome?.winner==='army'?c.armySaved:game.outcome?.reason==='king-dead'?c.kingFell:''}</p><div className="result-numbers"><span>{c.round}: {game.round}</span><span>{c.losses}: {game.units.filter(u=>u.hp<=0).length}</span><span>♔ {life.hp} HP</span></div><p className="result-category">{game.mode==='builder'?c.builder+' · ':''}{game.bossCardsEnabled?c.bossCardsOn:c.bossCardsOff}{game.assisted||game.mode==='practice'?' · '+c.training:''}</p><div><button type="button" className="primary-button" onClick={retry}>{c.retry}</button><button type="button" className="secondary-button" onClick={menu}>{c.newHunt}</button></div></div>}
  </div>
  {game.mode==='practice'&&lesson===null&&<div className="practice-tools">
@@ -335,8 +366,8 @@ export default function ColossusApp(){
    if(lesson===null&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
    else void dispatch({type:'end'});
  }}>{c.end}</button></div>
- {pendingAttack.length>0&&<div className="target-instruction" role="status">{c.chooseRetreat}<button type="button" onClick={()=>setPendingAttack([])}>{c.cancel}</button></div>}
- {game.coop&&<div className="coop-bar"><span>{c.commander} {active} · {snapshot?(actor===active?c.yourTurn:c.partnerTurn):c.localCoop}</span>{!snapshot&&<div className="segmented">{(['A','B'] as const).map(seat=><button type="button" className={actor===seat?'active':''} key={seat} onClick={()=>{setLocalSeat(seat);clearSelection();}}>{seat}</button>)}</div>}<button type="button" disabled={!allActions.some(a=>a.type==='transfer')||busy||paused} onClick={()=>void dispatch({type:'transfer'})}>{c.transfer}</button>{(game.consents.end.length===1||game.consents.surrender.length===1)&&<b>{c.consent}</b>}</div>}
+ {pendingAttack.length>0&&<div className="target-instruction" role="status">{c.chooseRetreat}<button type="button" onClick={()=>studying?changeStudy(journal.back):setPendingAttack([])}>{c.cancel}</button></div>}
+ {game.coop&&!studying&&<div className="coop-bar"><span>{c.commander} {active} · {snapshot?(actor===active?c.yourTurn:c.partnerTurn):c.localCoop}</span>{!snapshot&&<div className="segmented">{(['A','B'] as const).map(seat=><button type="button" className={actor===seat?'active':''} key={seat} onClick={()=>{setLocalSeat(seat);clearSelection();}}>{seat}</button>)}</div>}<button type="button" disabled={!allActions.some(a=>a.type==='transfer')||busy||paused} onClick={()=>void dispatch({type:'transfer'})}>{c.transfer}</button>{(game.consents.end.length===1||game.consents.surrender.length===1)&&<b>{c.consent}</b>}</div>}
  </section>
  <aside className={'intent-column '+(intentOpen?'expanded':'')}>
 
@@ -354,14 +385,19 @@ export default function ColossusApp(){
  {game.intent.bossCard&&<div className="announced-card"><span>{c.bossCards}</span><Card card={BOSS_CARDS[game.intent.bossCard]} lang={lang} onClick={()=>setPanel('boss-cards')}/></div>}
  <div className="forecast"><h3>{c.forecast}{eclipse?(lang==='ru'?' · без скрытого импульса':' · excluding the hidden pulse'):''}</h3>{forecast&&Object.entries(forecast.damage).some(([,v])=>v>0)?<div className="forecast-pieces">{Object.entries(forecast.damage).filter(([,v])=>v>0).map(([id,damage])=>{const u=game.units.find(x=>x.id===id)!;return <span key={id} className={forecast.deaths.includes(id)?'fatal':''}><PieceIcon kind={u.type}/><b>{takenByShadows.has(id)?(lang==='ru'?'Взятие':'Capture'):'−'+damage}</b>{forecast.deaths.includes(id)&&<i>×</i>}</span>})}</div>:<p>{c.noDamage}</p>}</div>
  {game.bossCardsEnabled&&<button type="button" className="boss-deck-peek" onClick={()=>setPanel('boss-cards')}><span className="tiny-card-fan"><i/><i/><i/></span><span><b>{c.bossCards}</b><small>{upcoming?c.nextDraw+': '+upcoming:c.allDrawn}</small></span></button>}
- <div className="army-strip" aria-label={c.health}>{game.units.map(u=><button type="button" key={u.id} className={(u.hp<=0?'fallen ':'')+(u.activated?'spent':'')} disabled={u.hp<=0} onClick={()=>{setIntentOpen(false);setInspectShadow(false);setSelected(u.id);setSelectedCard(null);setActionMode('move');}} aria-label={UNIT_NAMES[u.type][lang]+' '+u.hp+' HP'}><PieceIcon kind={u.type}/><span>{u.hp}</span></button>)}</div>
+ <div className="army-strip" aria-label={c.health}>{game.units.map(u=><button type="button" key={u.id} className={(u.hp<=0?'fallen ':'')+(u.activated?'spent':'')} disabled={u.hp<=0||studying&&(!isInteractive||!allActions.some(a=>'unitId' in a&&a.unitId===u.id))} onClick={()=>{setIntentOpen(false);if(studying&&u.square!==null){clickSquare(u.square);return;}setInspectShadow(false);setSelected(u.id);setSelectedCard(null);setActionMode('move');}} aria-label={UNIT_NAMES[u.type][lang]+' '+u.hp+' HP'}><PieceIcon kind={u.type}/><span>{u.hp}</span></button>)}</div>
 
- <div className="battle-extra"><button type="button" disabled={lesson!==null||!history.length||!!snapshot||game.coop} onClick={undo}>{c.undo}</button>{game.mode==='practice'&&lesson===null&&<><button type="button" onClick={retry}>{c.reset}</button></>}<button type="button" onClick={()=>void dispatch({type:'surrender'})} disabled={game.phase!=='army'||busy||paused}>{c.surrender}</button></div>
+ <div className="battle-extra"><button type="button" disabled={lesson!==null||!history.length||!!snapshot||game.coop} onClick={undo}>{c.undo}</button>{game.mode==='practice'&&lesson===null&&<><button type="button" onClick={retry}>{c.reset}</button></>}<button type="button" onClick={()=>void dispatch({type:'surrender'})} disabled={studying||game.phase!=='army'||busy||paused}>{c.surrender}</button></div>
  </div></aside>
  <section className="hand-section" hidden={lesson!==null&&lesson!==5}><BattleHand state={game} lang={lang} actions={allActions} selected={selectedCard} onSelect={selectCard}/>
- {selectedCard&&!game.mustDiscard&&<div className={'card-target-panel '+CARDS[selectedCard].rarity}><div><h3>{CARDS[selectedCard].name[lang]} <small>{rarityNames[CARDS[selectedCard].rarity][lang]}</small></h3><p>{CARDS[selectedCard].description[lang]}</p><span>{cardTargets.map(id=>{const u=game.units.find(x=>x.id===id)!;return UNIT_NAMES[u.type][lang]+' '+squareName(u.square!);}).join(', ')}{cardTo!==null?' → '+squareName(cardTo):''}</span>{!cardActions.length&&<small className="card-unavailable-reason">{cardUnavailable}</small>}{counterorderSurplus&&<small className="card-unavailable-reason">{c.readyCovered}</small>}</div><button type="button" className="primary-button" disabled={!validCard.length||busy||paused} onClick={()=>chooseActions(validCard)}>{c.apply}</button><button type="button" className="icon-button" onClick={()=>setSelectedCard(null)} aria-label={c.cancel}>×</button></div>}
+ {selectedCard&&!game.mustDiscard&&<div className={'card-target-panel '+CARDS[selectedCard].rarity}><div><h3>{CARDS[selectedCard].name[lang]} <small>{rarityNames[CARDS[selectedCard].rarity][lang]}</small></h3><p>{CARDS[selectedCard].description[lang]}</p><span>{cardTargets.map(id=>{const u=game.units.find(x=>x.id===id)!;return UNIT_NAMES[u.type][lang]+' '+squareName(u.square!);}).join(', ')}{cardTo!==null?' → '+squareName(cardTo):''}</span>{!cardActions.length&&<small className="card-unavailable-reason">{cardUnavailable}</small>}{counterorderSurplus&&<small className="card-unavailable-reason">{c.readyCovered}</small>}</div><button type="button" className="primary-button" disabled={!validCard.length||busy||paused} onClick={()=>chooseActions(validCard)}>{c.apply}</button><button type="button" className="icon-button" onClick={()=>{setSelectedCard(null);if(studying)setCardTargets([]);}} aria-label={c.cancel}>×</button></div>}
  </section>
- {lesson!==null&&<section className="tutorial-banner" role="status"><span className="lesson-number">{lesson+1}<small>/{LESSONS.length}</small></span><div><h3>{LESSONS[lesson].title[lang]}</h3><p>{lessonDone?(lesson===3&&!fireComparison?(lang==='ru'?'Пешка приняла луч и спасла короля. Теперь проверим ту же позицию с огнём.':'The pawn took the ray and saved the king. Now compare the same position with fire.'):LESSONS[lesson].done[lang]):guidance?.text[lang]}</p></div><button type="button" className="tutorial-skip" onClick={menu}>{lang==='ru'?'В меню':'Menu'}</button><button type="button" className="secondary-button" title={c.lessonReset} aria-label={c.lessonReset} onClick={()=>beginLesson(lesson,fireComparison)}>{c.lessonReset}</button><button type="button" className="primary-button" disabled={!lessonDone} onClick={nextLesson}>{lesson===3&&!fireComparison?c.compareFire:lesson===LESSONS.length-1?c.tutorialDone:c.nextLesson}</button></section>}
+ {course&&guidance&&<WardenTutor lang={lang} frame={frame} course={course} guidance={guidance}
+  interrupted={frame.route === 'list' ? journal.findPrevious(step => !step.route) : undefined}
+  navigation={lessonNav} promote={action=>void dispatch(action)} cancelPromotion={()=>changeStudy(journal.back)}
+  advance={next=>changeStudy(()=>journal.advance(next))} next={nextLesson}
+  canReturn={hasStarted&&!lessonRoom.current}
+  start={route=>{setTutorialRoute(route);menu();}}/>}
  {snapshot&&(snapshot.paused||snapshot.returnRequested||snapshot.restoreScheduled||snapshot.state.control!=='shared')&&<div className="online-banner" role="status"><b>{snapshot.status==='waiting'?c.waitingPartner:snapshot.paused?c.partnerAway:snapshot.restoreScheduled?c.returnNext:c.soloControl+' · '+snapshot.state.control}</b>{snapshot.status==='waiting'&&<button type="button" onClick={()=>setPanel('online')}>{c.invitation}</button>}{snapshot.canTakeover&&<button type="button" onClick={()=>void networkCommand({type:'takeover'})}>{c.takeover}</button>}{snapshot.returnRequested&&snapshot.state.control===snapshot.you&&<button type="button" onClick={()=>void networkCommand({type:'restore-control',accept:true})}>{c.acceptReturn}</button>}{snapshot.state.control!=='shared'&&snapshot.state.control!==snapshot.you&&<button type="button" onClick={()=>void networkCommand({type:'request-return'})}>{c.returnControl}</button>}</div>}
  </main>}
  {error&&<div className="toast" role="alert"><span>{error}</span>{client.current?.hasPendingCommand()&&<button type="button" onClick={()=>{setBusy(true);void client.current!.retryPending().then(r=>{adopt(r.snapshot);setError('');}).catch(e=>setError(errorText(e,lang))).finally(()=>setBusy(false));}}>{c.retrySend}</button>}<button type="button" onClick={()=>setError('')} aria-label={c.close}>×</button></div>}
@@ -370,10 +406,10 @@ export default function ColossusApp(){
    <div className="end-round-actions"><button type="button" className="secondary-button" onClick={()=>setEndEarly(false)}>{c.keepPlaying}</button><button type="button" className="primary-button" onClick={()=>{setEndEarly(false);void dispatch({type:'end'});}}>{c.end}</button></div>
  </Modal>}
  {!setup&&game.mustDiscard&&<Modal title={c.discard} dismissible={false} onClose={()=>{}}><p>{actor===leader?c.discardPrompt:c.partnerTurn+' · '+c.commander+' '+leader}</p>{networkRecovery}<div className="card-collection">{game.hand.map(id=><Card key={id} card={CARDS[id]} lang={lang} unavailable={actor!==leader||paused} onClick={actor===leader&&!paused?()=>void dispatch({type:'discard',cardId:id}):undefined}/>)}</div></Modal>}
- {!setup&&(game.phase==='promotion'||choice.length>0)&&<Modal title={c.promote} dismissible={game.phase!=='promotion'} onClose={()=>setChoice([])}><p>{actor===active?c.promotionHp:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="promotion-choices">{(choice.length?choice:allActions.filter(a=>a.type==='promote')).map((action,i)=>{const kind=action.type==='move'||action.type==='promote'?action.promotion:action.type==='card'?Object.values(action.promotions??{})[0]:undefined;return <button type="button" key={i} onClick={()=>{setChoice([]);void dispatch(action);}}>{kind&&<PieceIcon kind={kind}/>}<span>{kind?UNIT_NAMES[kind][lang]:c.apply}</span></button>})}</div></Modal>}
- {!setup&&game.phase==='camp'&&<Modal title={c.camp} dismissible={false} onClose={()=>{}}><p>{actor===active?c.campText:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="camp-army">{game.units.map(u=><span key={u.id} className={u.hp<=0?'fallen':''}><PieceIcon kind={u.type}/>{u.hp}/{u.maxHp}</span>)}</div><div className="camp-choices">{allActions.filter((a):a is Extract<Action,{type:'camp'}>=>a.type==='camp').map((a,i)=><button type="button" key={i} className="secondary-button" onClick={()=>void dispatch(a)}>{a.reviveId?c.revive+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.reviveId)!.type][lang]:a.healId?c.heal+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.healId)!.type][lang]:c.leaveCamp}</button>)}</div></Modal>}
+ {!setup&&!studying&&(game.phase==='promotion'||choice.length>0)&&<Modal title={c.promote} dismissible={game.phase!=='promotion'} onClose={()=>setChoice([])}><p>{actor===active?c.promotionHp:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="promotion-choices">{(choice.length?choice:allActions.filter(a=>a.type==='promote')).map((action,i)=>{const kind=action.type==='move'||action.type==='promote'?action.promotion:action.type==='card'?Object.values(action.promotions??{})[0]:undefined;return <button type="button" key={i} onClick={()=>{setChoice([]);void dispatch(action);}}>{kind&&<PieceIcon kind={kind}/>}<span>{kind?UNIT_NAMES[kind][lang]:c.apply}</span></button>})}</div></Modal>}
+ {!setup&&!studying&&game.phase==='camp'&&<Modal title={c.camp} dismissible={false} onClose={()=>{}}><p>{actor===active?c.campText:c.partnerTurn+' · '+c.commander+' '+active}</p>{networkRecovery}<div className="camp-army">{game.units.map(u=><span key={u.id} className={u.hp<=0?'fallen':''}><PieceIcon kind={u.type}/>{u.hp}/{u.maxHp}</span>)}</div><div className="camp-choices">{allActions.filter((a):a is Extract<Action,{type:'camp'}>=>a.type==='camp').map((a,i)=><button type="button" key={i} className="secondary-button" onClick={()=>void dispatch(a)}>{a.reviveId?c.revive+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.reviveId)!.type][lang]:a.healId?c.heal+' · '+UNIT_NAMES[game.units.find(u=>u.id===a.healId)!.type][lang]:c.leaveCamp}</button>)}</div></Modal>}
  {panel&&<Modal title={panel==='boss-cards'?c.catalog:panel==='online'?c.invitation:panel==='editor'?c.editor:c[panel==='rules'?'help':panel]} onClose={()=>setPanel(null)} className={panel==='boss-cards'?'boss-catalog-modal':''}>
- {panel==='rules'&&<><RulesBook lang={lang} boss={game.boss.id === 'sentinel' ? 'regent' : game.boss.id}/><HuntGuide state={game} lang={lang}/>{game.boss.id==='pulsar' && <p>{lang==='ru'?'Разлом Пульсара оставляет на фигуре ожог. Перед каждым из двух следующих ответов босса он снимает 1 щит или 1 HP. Он действует и после отхода, даже в передышку. «Перевязка» тушит ожог. Щит 2 в момент попадания или неуязвимость защищают от поджога.':'Pulsar rifts burn a piece for the next two boss responses, even if it moves or the boss rests. Each ember consumes 1 shield or 1 HP before the attack. Bandage extinguishes it. Two shield at impact or invulnerability prevent ignition.'}</p>}<TutorialEntry game="colossus" language={lang} className="primary-button" disabled={busy || client.current?.hasPendingCommand()} onStart={()=>beginLesson()}>{c.learnAgain}</TutorialEntry></>}
+ {panel==='rules'&&<><RulesBook lang={lang} boss={game.boss.id === 'sentinel' ? 'regent' : game.boss.id}/><HuntGuide state={game} lang={lang}/>{game.boss.id==='pulsar' && <p>{lang==='ru'?'Разлом Пульсара оставляет на фигуре ожог. Перед каждым из двух следующих ответов босса он снимает 1 щит или 1 HP. Он действует и после отхода, даже в передышку. «Перевязка» тушит ожог. Щит 2 в момент попадания или неуязвимость защищают от поджога.':'Pulsar rifts burn a piece for the next two boss responses, even if it moves or the boss rests. Each ember consumes 1 shield or 1 HP before the attack. Bandage extinguishes it. Two shield at impact or invulnerability prevent ignition.'}</p>}{!studying&&<TutorialEntry resume={journal.resume} game="colossus" language={lang} className="primary-button" disabled={busy || client.current?.hasPendingCommand()} onStart={beginLesson}>{journal.resume?(lang==='ru'?'Продолжить обучение':'Resume tutorial'):c.learnAgain}</TutorialEntry>}</>}
  {panel==='boss-cards'&&<><p>{c.bossCardRule}</p><div className="boss-card-catalog bestiary-cards">{BOSS_CARD_LIST.filter(card=>card.boss===game.boss.id).map(card=><Card key={card.id} card={card} lang={lang} selected={game.intent.bossCard===card.id} status={game.intent.bossCard===card.id?c.intent:game.bossDiscard.includes(card.id)?c.usedCard:game.bossHand.includes(card.id)?c.waitingCard:c.future}/>)}</div></>}
  {panel==='settings'&&<div className="settings-list"><label className="check-row"><input type="checkbox" checked={prefs.sound} onChange={e=>{setSoundEnabled(e.target.checked);unlockSounds();setPrefs(old=>({...old,sound:e.target.checked}));}}/>{c.sound}</label><label className="check-row"><input type="checkbox" checked={prefs.reduced} onChange={e=>setPrefs(old=>({...old,reduced:e.target.checked}))}/>{c.reduced}</label><div className="segmented"><button type="button" className={prefs.view==='3d'?'active':''} onClick={()=>setPrefs(old=>({...old,view:'3d'}))}>3D</button><button type="button" className={prefs.view==='2d'?'active':''} onClick={()=>setPrefs(old=>({...old,view:'2d'}))}>2D</button></div>{prefs.view === '3d' && !setup && <ChessCameraControl ru={lang === 'ru'} />}<label className="field-label">{c.themeAll}<select value={prefs.theme} onChange={e=>setPrefs(old=>({...old,theme:e.target.value as Preferences['theme']}))}><option value="ivory">{c.ivory}</option><option value="jade" disabled={wins.length<1}>{c.jade} · 1 {lang==='ru'?'победа':'victory'}</option><option value="bronze" disabled={!wins.some(r=>r.mode==='campaign')&&new Set(wins.map(r=>r.boss)).size<3}>{c.bronze} · 3 {lang==='ru'?'босса':'bosses'}</option></select></label><button type="button" className="secondary-button" onClick={()=>setPanel('records')}>{c.records}</button>{snapshot&&<button type="button" className="secondary-button" onClick={()=>setPanel('online')}>{c.room}</button>}</div>}
  {panel==='records'&&<div className="records-list"><h3>{c.bestHunts}</h3><p>{c.rankingRule}</p>{bestHunts.length?bestHunts.map(recordCard):<p>{c.noRecords}</p>}{assistedHunts.length>0&&<><h3>{c.assistedHunts}</h3>{assistedHunts.map(recordCard)}</>}<details className="record-history" open={!bestHunts.length&&!assistedHunts.length}><summary>{c.history} · {records.length}</summary><div>{records.map(recordCard)}</div></details></div>}

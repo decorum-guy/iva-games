@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -24,6 +25,8 @@ test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
 
   test('from catalogue through the lesson: choose the layer, seal the exit, escape and compare mate', async ({ page: p }) => {
+    const probe = readFileSync(new URL('../../../../packages/chess-table/camera-probe.mjs', import.meta.url), 'utf8')
+    await p.addInitScript({ content: probe.replace('export function ', 'function ') + '\ninstallCameraProbe(true)' })
     await p.goto('/')
     await p.getByRole('article').filter({ hasText: 'Изнанка' }).getByRole('link', { name: 'Играть' }).click()
     await expect(p.locator('.ct-brand')).toHaveText('Изнанка')
@@ -34,7 +37,14 @@ test.describe('phone', () => {
     await tap(p, 'a4')
     await button(p, 'Выбрать слой').click()
     await button(p, 'Развернуть доску').click()
+    // Both rooks must actually be under the finger when testing the layer picker.
+    await p.waitForFunction(() => {
+      const probe = (window as Window & { chessProbe?: { canvas: HTMLCanvasElement; history: { rawYaw: number }[] } }).chessProbe
+      const yaw = probe?.history.at(-1)?.rawYaw
+      return probe?.canvas.isConnected && yaw !== undefined && Math.abs(Math.abs(yaw) - 180) < .1
+    })
     await tap(p, 'a4', true)
+    await expect(p.getByRole('group', { name: 'Фигура на a4' })).toBeVisible()
     await button(p, 'Явь · Белые, ладья').click()
     await expect(p.locator('.ub-inspect')).toContainText('Выход запечатан')
     await tap(p, 'a4', true)
@@ -54,10 +64,21 @@ test.describe('phone', () => {
     await button(p, 'Подтвердить переход в Тень').click()
     await button(p, '2D').click()
     await expect(cell(p, 'h8')).toHaveAccessibleName(/Тень.*якорь/)
+    const symbols = cell(p, 'h8').locator('.ct-layer-marker')
+    expect(await symbols.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(10)
     await button(p, 'Сравнить с якорем').click()
     await cell(p, 'h8').click()
     await expect(p.locator('.ub-outcome')).toContainText('Мат')
     await expect(p.locator('.ub-inspect')).toContainText('С якорем')
+    await button(p, 'Защитить без подсказки').click()
+    await expect(p.locator('.ct-panel [role="status"]')).not.toContainText('e3')
+    await cell(p, 'e3').tap()
+    await button(p, 'Перейти в Явь').tap()
+    await expect(p.locator('.ub-outcome')).toContainText('Король остался на месте')
+    await expect(cell(p, 'e3')).toHaveAccessibleName(/Явь.*ладья.*якорь/i)
+    await button(p, 'Назад').tap()
+    await expect(cell(p, 'e3')).toHaveAccessibleName(/Тень.*ладья/i)
+    await button(p, 'Перейти в Явь').tap()
     await button(p, 'В меню').click()
     await button(p, 'Новая партия').click()
     await expect(button(p, 'Начать партию')).toBeVisible()
@@ -102,7 +123,7 @@ test.describe('phone', () => {
     await button(page, 'Menu').click()
     await button(page, 'Tutorial').click()
     await page.getByTestId('tutorial-start').click()
-    await button(page, 'Menu').click()
+    await button(page, 'Leave tutorial').click()
     await button(page, 'Continue').click()
     await page.reload()
     await button(page, 'Continue').click()

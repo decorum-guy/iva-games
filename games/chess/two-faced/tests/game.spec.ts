@@ -29,22 +29,35 @@ test('plays each lesson, returns to the saved board and finishes a local match',
   await page.getByTestId('tutorial-start').click()
 
   await cell(page, 'a8').click()
-  await expect(page.getByRole('status')).toContainText('Попробуйте')
+  await expect(page.getByRole('status')).toContainText('С тёмной e3')
   await cell(page, 'e3').click()
   await expect(cell(page, 'e4')).toHaveAccessibleName(/Светлая клетка, цель/)
   await page.getByRole('button', {name:'Отмена', exact:true}).click()
   await expect(cell(page, 'e4')).not.toHaveAccessibleName(/цель/)
-  for (const [index, moves] of [
+  for (const moves of [
     ['e3e4', 'g8h8', 'e4d5'], ['b1c3', 'd7c7'], ['d1d4', 'b8c8', 'd4c6'],
-  ].entries()) {
+  ]) {
     for (const action of moves) await move(page, action)
-    if (index < 2) await page.getByRole('button', {name:'Следующий этюд'}).click()
+    await page.getByRole('button', {name:'Следующий этюд'}).click()
   }
 
+  await move(page,'b7b8')
+  await page.getByRole('button', {name:'Ферзь', exact:true}).click()
+  await expect(page.getByRole('status')).toContainText('До короля шесть клеток')
+  await page.getByRole('button', {name:'Назад', exact:true}).click()
+  await page.getByRole('button', {name:'Конь', exact:true}).click()
+  await expect(cell(page, 'h8')).toHaveClass(/ct-danger/)
   await page.getByRole('button', {name:'К своей партии'}).click()
   await expect(cell(page, 'b3')).toHaveAccessibleName(/Белые, слон/)
   await page.reload()
-  await page.getByRole('button', {name:'Продолжить'}).click()
+  const resumeMatch = page.getByRole('button', {name:'Продолжить', exact:true})
+  const resumeLesson = page.getByRole('button', {name:'Продолжить обучение', exact:true})
+  await expect(resumeMatch).toBeVisible()
+  await resumeLesson.click()
+  await expect(cell(page, 'b8')).toHaveAccessibleName(/Белые, конь/)
+  await expect(cell(page, 'h8')).toHaveClass(/ct-danger/)
+  await page.getByRole('button', {name:'Выйти из обучения', exact:true}).click()
+  await resumeMatch.click()
   await expect(cell(page, 'b3')).toHaveAccessibleName(/Белые, слон/)
   await page.getByRole('button', {name:'Развернуть доску'}).click()
   for (const action of ['d8e6','d1c1','e6e3','d2c3','e3c1']) {
@@ -106,7 +119,7 @@ test('plays by keyboard, cancels replacement and records a two-player draw', asy
   await expect(page.getByRole('heading',{name:'Заменить текущую партию?'})).toBeVisible()
   await page.getByRole('button',{name:'Отмена'}).click()
   await page.getByRole('button',{name:'Назад'}).click()
-  await page.getByRole('button',{name:'Продолжить'}).click()
+  await page.getByRole('button',{name:'Продолжить',exact:true}).click()
   await page.getByText('Действия партии').click()
   await page.getByRole('button',{name:'Предложить ничью'}).click()
   await page.getByRole('button',{name:'Принять ничью'}).click()

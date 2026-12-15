@@ -1,3 +1,4 @@
+import { useSquareKeys } from '@iva-games/chess-guide/lesson'
 import { network, pieceAt, squareName } from '../core'
 import type { GameState } from '../core'
 import { visibleEdges } from './networkView'
@@ -27,6 +28,8 @@ export function Board2D({
   guidance,
   checkedSquare,
 }: BoardProps) {
+  const squareKeys = useSquareKeys(flipped)
+  const say = (ru: string, en: string) => lang === 'ru' ? ru : en
   const white = network(state, 'white'),
     black = network(state, 'black'),
     all = [...white.connected, ...black.connected]
@@ -55,26 +58,20 @@ export function Board2D({
             key={n}
             data-square={squareName(n)}
             data-check={n === checkedSquare || undefined}
-            aria-label={`${squareName(n)}${piece ? ' ' + pieceNames[lang][piece.kind] + (active ? ' ' + (lang === 'ru' ? 'на связи' : 'connected') : ' ' + (lang === 'ru' ? 'без связи' : 'disconnected')) : ''}${n === checkedSquare ? (lang === 'ru' ? ', шах' : ', in check') : ''}`}
+            aria-label={[
+              squareName(n),
+              piece && (piece.color === 'white' ? say('Белые', 'White') : say('Чёрные', 'Black')),
+              piece && pieceNames[lang][piece.kind],
+              piece && (active ? say('на связи', 'connected') : say('без связи', 'disconnected')),
+              n === checkedSquare && say('шах', 'in check'),
+              marker === 'source' && say('начало хода', 'lesson source'),
+              marker === 'destination' && say('цель урока', 'lesson target'),
+              marker === 'move' && say('доступный ход', 'available move'),
+              marker === 'capture' && say('доступное взятие', 'available capture'),
+            ].filter(Boolean).join(', ')}
             aria-pressed={selected === n}
             onClick={() => onSquare(n)}
-            onKeyDown={(e) => {
-              const delta = {
-                ArrowRight: 1,
-                ArrowLeft: -1,
-                ArrowUp: -8,
-                ArrowDown: 8,
-              }[e.key]
-              if (delta === undefined) return
-              e.preventDefault()
-              const next = cells.indexOf(n) + delta
-              if (next >= 0 && next < 64) {
-                const board = e.currentTarget.parentElement
-                board
-                  ?.querySelector<HTMLButtonElement>(`[data-square="${squareName(cells[next])}"]`)
-                  ?.focus()
-              }
-            }}
+            {...squareKeys(squareName(n))}
             className={`cell ${((n % 8) + Math.floor(n / 8)) % 2 ? 'light' : 'dark'} ${selected === n ? 'selected' : ''} ${targets.includes(n) ? 'target' : ''} ${last?.from === n || last?.to === n ? 'last' : ''}`}
           >
             {piece && <PieceIcon kind={piece.kind} color={piece.color} connected={active} />}

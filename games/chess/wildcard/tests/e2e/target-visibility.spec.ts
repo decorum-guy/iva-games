@@ -1,3 +1,4 @@
+import { challenge, deal, deals } from "../../src/ui/tutorial";
 import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
@@ -224,15 +225,20 @@ for (const mode of ["2d", "3d"] as const) {
     for (const s of ["c4", "d3"]) await cell(page, s).click();
     await button(page, "Дальше").click();
     await view(page, mode);
+    const field = page.locator(".board-wrap");
     const before = await shot(page, mode);
+    const area = await field.boundingBox();
+    expect(area).not.toBeNull();
     await page.getByRole("button", { name: /Криостаз/ }).click();
     const after = await shot(page, mode);
+    expect(await field.boundingBox()).toEqual(area);
     await assertPaint(page, "a6", mode, before, after, true);
     expect(
       (await painted(page, "b6", mode, before, after)).contrasting,
     ).toBeLessThan(5);
     await button(page, "Отменить карту").click();
     const cleared = await shot(page, mode);
+    expect(await field.boundingBox()).toEqual(area);
     expect(
       (await painted(page, "a6", mode, before, cleared)).contrasting,
     ).toBeLessThan(5);
@@ -289,5 +295,107 @@ for (const mode of ["2d", "3d"] as const) {
       await shot(page, mode),
       true,
     );
+  });
+}
+
+async function expectCompactInstruction(page: Page) {
+  const hint = page.locator(".action-panel .next-action");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  const spacing = await hint.evaluate((instruction) => {
+    const range = document.createRange();
+    range.selectNodeContents(instruction);
+    const lines = Array.from(range.getClientRects(), line => line.top);
+    const step = parseFloat(getComputedStyle(instruction).lineHeight);
+    return lines.slice(1).map((top, index) => top - lines[index] - step);
+  });
+  expect(spacing.every(extra => extra < 2)).toBe(true);
+  await expect(button(page, "Отменить карту")).toBeInViewport({ ratio: 1 });
+}
+
+test("a landscape phone keeps the Quarantine instruction legible beside the move", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await setup(page);
+  await button(page, "Обучение").click();
+  await page.getByTestId("tutorial-start").click();
+  await page.getByRole("button", { name: /Карантин/ }).click();
+  await cell(page, "b4").click();
+  await cell(page, "c3").click();
+  await expectCompactInstruction(page);
+  await cell(page, "d5").click();
+  await expect(button(page, "Дальше")).toBeInViewport({ ratio: 1 });
+});
+
+test("3d tutorial takes the first pawn tap immediately after choosing Reverse", async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await setup(page);
+  await button(page, "Обучение").click();
+  await page.getByTestId("tutorial-start").click();
+  await page.getByRole("button", { name: /Карантин/ }).click();
+  for (const s of ["b4", "c3", "d5"]) await cell(page, s).click();
+  await button(page, "Дальше").click();
+  await view(page, "3d");
+  await expect(page.locator(".wc-board-3d[data-model=sculpted] canvas")).toBeVisible();
+  const reverse = page.locator(".hand button").filter({ hasText: "Задний ход" });
+  const selected = page.locator('[data-square="c4"]');
+  for (let turn = 0; turn < 3; turn++) {
+    // Aim before activating the card. Do not wait for a new WebGL frame
+    // between choosing the card and tapping the pawn already on the board.
+    const { box, x, y } = await floor(page, "c4", 0, 0, 0.4);
+    if (isMobile) {
+      await reverse.tap();
+      await page.touchscreen.tap(box.x + x, box.y + y);
+    } else {
+      await reverse.click();
+      await page.mouse.click(box.x + x, box.y + y);
+    }
+    await expect(selected).toHaveAttribute("aria-selected", "true");
+    const chosen = await floor(page, "c4", 0, 0, 0.4);
+    expect(Math.abs(chosen.box.y + chosen.y - (box.y + y))).toBeLessThan(1);
+    await expect(page.locator(".lesson")).not.toHaveAttribute("data-miss", "true");
+    // An inline Cancel button used to push the second line of the hint
+    // down by a full extra line on compact portrait screens.
+    await expectCompactInstruction(page);
+    if (turn < 2) {
+      await button(page, "Отменить карту").click();
+      await expect(selected).toHaveAttribute("aria-selected", "false");
+    }
+  }
+  await click(page, "d3", "3d");
+  await expect(button(page, "Дальше")).toBeVisible();
+});
+
+for (const item of [
+  { title: "Double", key: "duplicate", hand: "Двойник", origin: "f5" },
+  { title: "Royal decoy", key: "royal_swap", hand: "Подмена короны", width: 640, height: 360 },
+  { title: "Royal decoy in portrait", key: "royal_swap", hand: "Подмена короны", width: 320, height: 568 },
+  { title: "Glacial front", key: "rescue", hand: "Ледниковый фронт" },
+]) {
+  test(`compact screen: ${item.title} leaves the hint, next action and cancel button clear of the hand`, async ({ page }) => {
+    const index = item.key === "rescue" ? challenge : deals.findIndex(d => d.card === item.key);
+    expect(index).toBeGreaterThanOrEqual(challenge);
+    await page.setViewportSize({ width: item.width ?? 568, height: item.height ?? 320 });
+    await page.addInitScript(value => {
+      localStorage.setItem("iva.chess.lesson.wildcard.v2", value);
+    }, JSON.stringify([deal(index)]));
+    await setup(page);
+    await button(page, "Продолжить обучение").click();
+    await page.locator(".hand button").filter({ hasText: item.hand }).click();
+    if (item.origin) await cell(page, item.origin).click();
+    const cancel = button(page, "Отменить карту");
+    for (const label of ["Подсказка", "К задаче"]) {
+      const reveal = button(page, label);
+      for (const target of [reveal, cancel, page.locator(".next-action"), page.locator(".card-info-button")]) {
+        await expect(target).toBeInViewport({ ratio: 1 });
+        expect(await target.evaluate(node => {
+          const r = node.getBoundingClientRect();
+          return [.15, .5, .85].every(t =>
+            node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height * t)));
+        })).toBe(true);
+      }
+      await reveal.click();
+    }
+    await cancel.click();
+    await expect(cancel).toHaveCount(0);
+    await expect(page.locator(".action-panel")).not.toHaveAttribute("data-card-selected", "true");
   });
 }

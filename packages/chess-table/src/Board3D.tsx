@@ -10,30 +10,50 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { file, rank } from '@chess-2/engine-sdk/geometry'
 import { lights, sculpture } from './model'
 import type { BoardProps } from './Board'
-import { layerMarkerCanvas, layerMarkerWidth, type LayerMarker } from './layer-marker'
+import { layerMarkerCanvas, layerMarkerWidth } from './layer-marker'
+import { createKeyboardFrame } from './keyboard-frame'
 import { priceLabel } from './price-label'
 
 const size = 8.84
 const world = (s: number, height = .012) => new T.Vector3(file(s) - 3.5, height, 3.5 - rank(s))
 const atNames = 'abcdefgh'
-function fragmentLabel(text: string) {
+function stripLabel(text: string, score: boolean) {
   const tile = document.createElement('canvas')
-  tile.width = 160
+  tile.width = score ? 226 : 160
   tile.height = 104
   const ctx = tile.getContext('2d')!
-  ctx.fillStyle = '#38273e'
+  ctx.fillStyle = score ? '#30252b' : '#38273e'
   ctx.beginPath()
-  ctx.roundRect(2, 2, 156, 100, 19)
+  ctx.roundRect(2, 2, tile.width - 4, 100, 19)
   ctx.fill()
-  ctx.fillStyle = '#fff2e6'
+  ctx.fillStyle = score ? '#fff4d8' : '#fff2e6'
   ctx.font = 'bold 85px system-ui'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, 80, 55)
+  ctx.fillText(text, tile.width / 2, 55)
   const map = new T.CanvasTexture(tile)
   map.colorSpace = T.SRGBColorSpace
   return new T.SpriteMaterial({map, transparent: true, toneMapped: false, depthTest: false, depthWrite: false})
 }
+function roundTag(ctx: CanvasRenderingContext2D, tag: string, colors: BoardProps['palette'], factor: number) {
+  const circle = tag === '⚪' || tag === '⚫'
+  ctx.beginPath(); ctx.arc(0, 0, (circle ? 36 : 33) * factor, 0, Math.PI * 2)
+  ctx.fillStyle = circle ? '#897e89' : colors.frame; ctx.fill()
+  ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
+  ctx.font = circle ? (56 * factor) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui' : 'bold ' + 52 * factor + 'px system-ui'
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillStyle = tag === '⚫' ? '#17151b' : '#fff6db'; ctx.fillText(tag, 0, factor * 2)
+}
+
+function raisedTag(tag: string, colors: BoardProps['palette']) {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 80
+  const ctx = tile.getContext('2d')!
+  ctx.translate(40,40)
+  roundTag(ctx, tag, colors, 1)
+  return tile
+}
+
 function texture(props: BoardProps, tile: number) {
   const edge = tile * 7 / 16
   const canvas = document.createElement('canvas')
@@ -72,7 +92,8 @@ function texture(props: BoardProps, tile: number) {
       }
       ctx.restore()
     }
-    if (cell.tag && !props.drawBadge && !cell.fragment && !cell.layerMarker && cell.tagStyle !== 'price') {
+    if (cell.tag && !props.drawBadge && !props.badgeIcon && !cell.fragment && !cell.layerMarker && cell.tagStyle !== 'price' &&
+      !(props.lesson && cell.tagStyle === 'score')) {
       ctx.save()
       const circle = props.badgeTags && (cell.tag === '⚪' || cell.tag === '⚫')
       const score = cell.tagStyle === 'score'
@@ -88,12 +109,7 @@ function texture(props: BoardProps, tile: number) {
         ctx.beginPath(); ctx.roundRect(-width / 2, -22 * factor, width, 44 * factor, 8 * factor); ctx.fill()
         ctx.fillStyle = '#fff4d8'; ctx.fillText(cell.tag, 0, factor)
       } else if (props.badgeTags) {
-        ctx.beginPath(); ctx.arc(0, 0, (circle ? 36 : 33) * factor, 0, Math.PI * 2)
-        ctx.fillStyle = circle ? '#897e89' : colors.frame; ctx.fill()
-        ctx.strokeStyle = colors.rim; ctx.lineWidth = 3 * factor; ctx.stroke()
-        ctx.font = circle ? (56 * factor) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui' : 'bold ' + 52 * factor + 'px system-ui'
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        ctx.fillStyle = cell.tag === '⚫' ? '#17151b' : '#fff6db'; ctx.fillText(cell.tag, 0, factor * 2)
+        roundTag(ctx, cell.tag, colors, factor)
       } else {
         ctx.font = 'bold ' + 40 * factor + 'px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
         ctx.strokeStyle = '#081520'; ctx.lineWidth = 4; ctx.strokeText(cell.tag, 0, 0)
@@ -129,10 +145,10 @@ function texture(props: BoardProps, tile: number) {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-function cornerShape(outer = .425, inner = .365) {
+function cornerShape(outer = .425, inner = .365, end = .225) {
   const shape = new T.Shape()
-  shape.moveTo(-outer, -.225); shape.lineTo(-outer, -outer); shape.lineTo(-.225, -outer)
-  shape.lineTo(-.225, -inner); shape.lineTo(-inner, -inner); shape.lineTo(-inner, -.225); shape.closePath()
+  shape.moveTo(-outer, -end); shape.lineTo(-outer, -outer); shape.lineTo(-end, -outer)
+  shape.lineTo(-end, -inner); shape.lineTo(-inner, -inner); shape.lineTo(-inner, -end); shape.closePath()
   return new T.ShapeGeometry(shape)
 }
 export default function Board3D(props: BoardProps & { focus?: number }) {
@@ -223,7 +239,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       white: mat(sculptureOutlineMaterial(outline.white, outlineWidth)),
       black: mat(sculptureOutlineMaterial(outline.black, outlineWidth)),
     } : undefined
-    const fragmentLabels = new Map<string, T.SpriteMaterial>()
+    const strips = new Map<string, T.SpriteMaterial>()
     const stencilFinishes = new Map<T.Material, T.Material>()
     function stencilFinish(original: T.Material) {
       let finish = stencilFinishes.get(original)
@@ -272,14 +288,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       return finish
     }
     const shadowFinishes = new Map<T.Material, T.Material>()
-    const layerBadges = new Map<LayerMarker, T.SpriteMaterial>()
-    function layerBadge(marker: LayerMarker) {
-      let material = layerBadges.get(marker)
+    const badges = new Map<string, T.SpriteMaterial>()
+    function badge<T extends string>(marker: T, paint: (tag: T) => HTMLCanvasElement) {
+      let material = badges.get(marker)
       if (!material) {
-        const map = new T.CanvasTexture(layerMarkerCanvas(marker))
+        const map = new T.CanvasTexture(paint(marker))
         map.colorSpace = T.SRGBColorSpace
         material = mat(new T.SpriteMaterial({map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false}))
-        layerBadges.set(marker, material)
+        badges.set(marker, material)
       }
       return material
     }
@@ -322,31 +338,43 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
     const cornerBack = geo(cornerShape(.448, .342))
     const corner = geo(cornerShape()), dot = geo(new T.CircleGeometry(.12, 24))
     const dotOutline = geo(new T.CircleGeometry(.15, 24))
+    const lessonEdge = geo(cornerShape(.466, .307, .125))
+    const lessonCorner = geo(cornerShape(.431, .34, .156))
+    const keyFrame = createKeyboardFrame()
     const panel = geo(new T.PlaneGeometry(.96, .96))
     const accents = new Map<string, T.MeshBasicMaterial>()
     let lastTexture = '', lastPosition = '', densityKey = '', display = 0, animation = 0
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     function ink(color: string, opacity: number) {
-      const key = color + opacity
+      // Keep overlays in one transparent pass during instruction. Sorting
+      // opaque inks by material id could bury the light target under its
+      // border and then tint both with the translucent selection square.
+      const transparent = !!live.current.lesson || opacity < 1
+      const key = color + opacity + transparent
       let cache = accents.get(key)
       if (!cache) {
-        cache = mat(new T.MeshBasicMaterial({ color, opacity, transparent: opacity < 1, polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false }))
+        cache = mat(new T.MeshBasicMaterial({ color, opacity, transparent, polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false }))
         accents.set(key, cache)
       }
       return cache
+    }
+    function overlay(node: T.Mesh, height: number) {
+      if (live.current.lesson) node.renderOrder = Math.round(height * 1000) - 100
+      marks.add(node)
     }
     function paint(at: number, geom: T.BufferGeometry, color: string, opacity: number, height: number, angle = 0) {
       const node = new T.Mesh(geom, ink(color, opacity))
       node.position.copy(world(at)); node.position.y = height
       node.rotation.set(-Math.PI / 2, 0, angle)
-      marks.add(node)
+      overlay(node, height)
       return node
     }
     function brackets(at: number, color: string, height: number, back?: string) {
       for (let n = 0; n < 4; n++) {
         const angle = n * Math.PI / 2
-        if (back) paint(at, cornerBack, back, 1, height - .004, angle)
-        paint(at, corner, color, 1, height, angle)
+        const strong = live.current.lesson && !!back
+        if (back) paint(at, strong ? lessonEdge : cornerBack, back, 1, height - .004, angle)
+        paint(at, strong ? lessonCorner : corner, color, 1, height, angle)
       }
     }
     function figure(at: number, piece: number, ghost: boolean, half: boolean, shadow = false) {
@@ -408,43 +436,64 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         canvas.dataset.samples = String(gl.getParameter(gl.SAMPLES))
       }
       facing = orbit.fit(width, height, { flipped: p.flipped })
-      const mapKey = [p.flipped, !!p.badgeTags, !!p.drawBadge, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '') + (c.tagStyle ?? ''))].join('/')
+      // Put the lesson clue above the capture corners, including on a flipped board.
+      const raised = p.lesson && p.badgeTags
+      const badgeIcon = raised ? (tag: string) => raisedTag(tag, colors) : p.badgeIcon
+      const mapKey = [p.flipped, !!p.lesson, !!p.badgeTags, !!p.drawBadge, !!badgeIcon, p.openRank ?? '-', ...p.cells.map(c => (c.hidden ? '1' : '0') + (c.tag ?? '') + (c.tagStyle ?? ''))].join('/')
       if (mapKey !== lastTexture) {
         lastTexture = mapKey
         faceMaterial.map?.dispose()
-        faceMaterial.map = texture(p, renderer.capabilities.maxTextureSize >= 2272 ? 256 : 128)
+        faceMaterial.map = texture({ ...p, badgeIcon }, renderer.capabilities.maxTextureSize >= 2272 ? 256 : 128)
         faceMaterial.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
         faceMaterial.needsUpdate = true
       }
       marks.clear(); people.clear()
       for (const [at, cell] of p.cells.entries()) {
-        if (cell.fragment && cell.tag) {
-          let material = fragmentLabels.get(cell.tag)
+        const clash = p.lesson && cell.tagStyle === 'score'
+        if ((cell.fragment || clash) && cell.tag) {
+          let material = strips.get(cell.tag)
           if (!material) {
-            material = mat(fragmentLabel(cell.tag))
-            fragmentLabels.set(cell.tag, material)
+            material = mat(stripLabel(cell.tag, !!clash))
+            strips.set(cell.tag, material)
           }
           const label = new T.Sprite(material)
           const seat = p.flipped ? -1 : 1
-          const target = p.targets?.includes(at) ?? false
+          const target = !p.lesson && p.targets?.includes(at)
+          const height = p.lesson ? T.MathUtils.clamp(13 / camera.zoom, .22, .40) : .195
           label.position.copy(world(at, .042))
           label.position.x += target ? seat * .30 : 0
           label.position.z += seat * (target ? .14 : .36)
-          label.scale.set(.30, .195, 1)
+          label.scale.set(height * (clash ? 226 : 160) / 104, height, 1)
           label.renderOrder = 20
           marks.add(label)
         }
-        if (cell.layerMarker) {
-          const icon = new T.Sprite(layerBadge(cell.layerMarker))
-          const width = layerMarkerWidth(cell.layerMarker) / 100
+        if (cell.tag && badgeIcon) {
+          const icon = new T.Sprite(badge(cell.tag, badgeIcon))
           const sign = p.flipped ? -1 : 1
-          icon.position.copy(world(at,.045))
-          icon.position.x += sign * (.47 - width / 2)
-          icon.position.z += sign * .35
-          icon.scale.set(width,.24,1)
+          const size = !raised ? T.MathUtils.clamp(13 / camera.zoom, .36, .48)
+            : p.frameHighlights ? T.MathUtils.clamp(10 / camera.zoom, .30, .36)
+            : T.MathUtils.clamp(16 / camera.zoom, .32, .52)
+          icon.position.copy(world(at,.038))
+          icon.position.x += sign * (.49 - size / 2)
+          icon.position.z += sign * (.5 - size * .6)
+          icon.scale.set(size,size,1)
           icon.renderOrder = 20
           marks.add(icon)
         }
+        if (cell.layerMarker) {
+          const icon = new T.Sprite(badge(cell.layerMarker, layerMarkerCanvas))
+          const height = p.lesson ? T.MathUtils.clamp(12 / camera.zoom, .24, .40) : .24
+          const width = height * layerMarkerWidth(cell.layerMarker) / 24
+          const sign = p.flipped ? -1 : 1
+          icon.position.copy(world(at,.045))
+          icon.position.x += sign * (.47 - width / 2)
+          icon.position.z += sign * (p.lesson ? .5 - height * .53 : .35)
+          icon.scale.set(width,height,1)
+          icon.renderOrder = 20
+          marks.add(icon)
+        }
+        // In the Market lesson the number is the decision. Keep the two
+        // characters readable between the capture corners on a short board.
         if (cell.tag && cell.tagStyle === 'price') {
           let material = quotes.get(cell.tag)
           if (!material) {
@@ -452,12 +501,14 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
             quotes.set(cell.tag,material)
           }
           const label = new T.Sprite(material)
-          const width = cell.tag.length > 2 ? .48 : .38
+          const wide = cell.tag.length > 2
+          const height = p.lesson ? T.MathUtils.clamp(14 / camera.zoom, .24, wide ? .38 : .48) : .24
+          const width = p.lesson ? height * (wide ? 2 : 1.58) : wide ? .48 : .38
           const sign = p.flipped ? -1 : 1
-          label.scale.set(width,.24,1)
+          label.scale.set(width,height,1)
           label.position.copy(world(at,.053))
-          label.position.x += sign * (.48 - width/2)
-          label.position.z += sign * .34
+          if (!p.lesson) label.position.x += sign * (.48 - width/2)
+          label.position.z += sign * (p.lesson ? .42 : .34)
           label.renderOrder = 20
           marks.add(label)
         }
@@ -489,18 +540,31 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
           line.position.y = height
           line.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x))
           line.scale.set(distance / .96, width / .96, 1)
-          marks.add(line)
+          overlay(line, height)
         }
       }
-      for (const at of p.accent ?? []) { paint(at, panel, colors.signal, .29, .017); brackets(at, colors.signal, .028) }
-      for (const at of p.marked ?? []) paint(at, panel, colors.rim, .43, .021)
+      const frameEdge = p.frameHighlights ? colors.targetEdge ?? '#08121d' : undefined
+      for (const at of p.accent ?? []) {
+        if (!p.frameHighlights) paint(at, panel, colors.signal, .29, .017)
+        brackets(at, colors.signal, .028, frameEdge)
+      }
+      for (const at of p.marked ?? []) {
+        if (p.frameHighlights) brackets(at, colors.rim, .021)
+        else paint(at, panel, colors.rim, .43, .021)
+      }
       for (const at of p.danger ?? []) brackets(at, colors.danger, .03)
-      if (p.selected !== undefined) { paint(p.selected, panel, colors.signal, .42, .025); brackets(p.selected, colors.signal, .037) }
-      if (p.focus !== undefined) brackets(p.focus, '#fff3bb', .041)
+      if (p.selected !== undefined) {
+        if (!p.frameHighlights) paint(p.selected, panel, colors.signal, .42, .025)
+        brackets(p.selected, colors.signal, .037, frameEdge)
+      }
+      if (p.focus !== undefined) {
+        if (p.lesson) keyFrame.show(marks, world(p.focus))
+        else brackets(p.focus, '#fff3bb', .041)
+      }
       for (const at of p.targets ?? []) {
         const cell = p.cells[at]
         if (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) {
-          brackets(at, colors.target, .044, colors.targetEdge)
+          brackets(at, colors.target, .044, colors.targetEdge ?? (p.lesson ? '#08121d' : undefined))
         } else {
           const ring = paint(at, dotOutline, '#08121d', .88, .032)
           const middle = paint(at, dot, colors.target, .92, .033)
@@ -522,7 +586,7 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
           thread.position.set((start.x+end.x)/2,height,(start.z+end.z)/2)
           thread.rotation.set(-Math.PI/2,0,-Math.atan2(dz,dx))
           thread.scale.set(length/.96,width/.96,1)
-          marks.add(thread)
+          overlay(thread, height)
         }
       }
       const newPosition = p.cells.map(c => c.piece ?? 0).join(',')
@@ -643,9 +707,10 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
       canvas.removeEventListener('pointerdown', touchInspect)
       canvas.removeEventListener('pointerleave', stopHover)
       mount.removeChild(canvas); faceMaterial.map?.dispose(); sun.shadow.dispose()
-      for (const label of fragmentLabels.values()) label.map?.dispose()
-      for (const badge of layerBadges.values()) badge.map?.dispose()
+      for (const label of strips.values()) label.map?.dispose()
+      for (const badge of badges.values()) badge.map?.dispose()
       if (outlineFinishes) for (const node of place.values()) disposeSculptureOutline(node)
+      keyFrame.dispose()
       for (const geometry of ownedGeometries) geometry.dispose()
       for (const material of quotes.values()) material.map?.dispose()
       for (const material of ownedMaterials) material.dispose()

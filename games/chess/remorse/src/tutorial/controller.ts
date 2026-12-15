@@ -14,7 +14,41 @@ export interface PendingTeaching {
   readonly beforeFormation?: true;
 }
 
-export interface Learning {
+// A guided line can continue with the same piece after the opponent replies.
+// Keep its capture perimeter visible. An explicit selection or deselection
+// takes precedence, and open practice never discloses a suggested mover.
+export function continuedSelection(progress: Learning): string | null {
+  const { record, state } = progress.session;
+  const step = instruction(progress);
+  if (progress.pendingTeaching || step?.kind !== 'move' || step.moves === 'open') return null;
+  const reply = record.actions[record.cursor - 1];
+  const last = record.actions[record.cursor - 2];
+  if (!reply || reply.actor === state.side || last?.actor !== state.side || last.command.type !== 'move') return null;
+  const from = last.command.to;
+  if (!step.moves.length || !step.moves.every(move => move.type === 'move' && move.from === from)) return null;
+  return state.pieces.find(piece => piece.side === state.side && piece.square === from)?.id ?? null;
+}
+
+// Selection is part of an exercise. The live match keeps its own controls.
+export type ComparisonFace = 1 | 2 | 6;
+export interface StudyControls {
+  readonly selected?: string | null;
+  readonly attempt?: Move;
+  readonly inspected?: boolean;
+  readonly flipped?: boolean;
+  readonly promotion?: Move;
+  readonly example?: ComparisonFace;
+  readonly detail?: boolean;
+}
+
+interface Navigation {
+  readonly controls?: StudyControls;
+  readonly past?: readonly Checkpoint[];
+}
+
+const historyLimit = 192;
+
+export interface Learning extends Navigation {
   readonly lesson: number;
   readonly position: number;
   readonly index: number;
@@ -23,7 +57,8 @@ export interface Learning {
   readonly pendingTeaching?: PendingTeaching;
 }
 
-interface LearningSave {
+interface Checkpoint {
+  readonly controls?: StudyControls;
   readonly version: 1;
   readonly lesson: number;
   readonly position: number;
@@ -58,23 +93,75 @@ export function startLesson(lesson = 0, position = 0): Learning {
   const { setup } = LESSONS[lesson].positions[position];
   return {
     lesson, position, index: 0, complete: false,
-    session: createMatch({ mode: 'tutorial', human: 'white', level: 4, provenance: 'lesson' }, { root: setup() }),
+    session: createMatch({ mode: 'tutorial', human: 'white', level: 4, provenance: 'lesson', names: {} }, { root: setup() }),
   };
 }
 
-export function saveLearning(progress: Learning): LearningSave {
-  const { lesson, position, index, complete, session, pendingTeaching } = progress;
+function snapshot(progress: Learning): Checkpoint {
+  const { lesson, position, index, complete, session, pendingTeaching, controls } = progress;
   return { version: 1, lesson, position, index, complete, match: session.record,
-    ...(pendingTeaching ? { pendingTeaching } : {}) };
+    ...(pendingTeaching ? { pendingTeaching } : {}), ...(controls ? { controls } : {}) };
+}
+
+export function saveLearning(progress: Learning): Checkpoint & Navigation {
+  return { ...snapshot(progress), ...(progress.past?.length ? { past: progress.past } : {}) };
+}
+
+// One flat checkpoint per decision. Preserve the selected piece in the old
+// frame even when the next frame is a reply, a result or another position.
+export function rememberStep(previous: Learning, next: Learning, controls?: StudyControls): Learning {
+  const past = [...(previous.past ?? []), snapshot(previous)].slice(-historyLimit);
+  const carry = controls ?? (previous.controls?.flipped ? { flipped: true } : undefined);
+  return { ...next, past, controls: carry };
+}
+
+export function previousStep(current: Learning): Learning {
+  const last = current.past?.at(-1);
+  if (!last) return current;
+  return restoreLearning({ ...last, past: current.past!.slice(0, -1) });
+}
+
+// Re-evaluate the *same* e4xd5 with a different example die face. This is
+// only a branch of the lesson. Returning restores the played 4 and its legend.
+export function compareReaction(current: Learning, face: ComparisonFace): Learning {
+  if (!teachingBeat(current)?.diceLegend || current.controls?.example) throw new SessionError('tutorialChoice');
+  const record = current.session.record;
+  const actions = record.actions.slice();
+  const index = record.cursor - 1;
+  const last = actions[index];
+  if (last.roll?.face !== 4 || !last.roll.fixed) throw new SessionError('tutorialChoice');
+  actions[index] = { ...last, roll: { ...last.roll, face } };
+  const session = restoreMatch({ ...record, actions });
+  return rememberStep(current, { ...current, session }, { ...current.controls, example: face });
+}
+
+function validControls(learning: Learning, controls: StudyControls): boolean {
+  if (!controls || typeof controls !== 'object' || Array.isArray(controls)) return false;
+  const { selected, inspected, flipped, promotion, example, detail, attempt } = controls;
+  if ([inspected, flipped, detail].some(value => value !== undefined && typeof value !== 'boolean')) return false;
+  const piece = learning.session.state.pieces.find(item => item.id === selected);
+  const step = instruction(learning);
+  if (selected !== null && selected !== undefined && !piece) return false;
+  if (attempt !== undefined && (!attempt || attempt.type !== 'move' || !/^[a-h][1-8]$/.test(attempt.from)
+    || !/^[a-h][1-8]$/.test(attempt.to) || attempt.promotion !== undefined
+    || learning.pendingTeaching || (step?.kind !== 'move' && step?.kind !== 'illegal'))) return false;
+  if (inspected && (step?.kind !== 'inspect' || step.square !== piece?.square || learning.pendingTeaching)) return false;
+  if (promotion !== undefined && (!promotion || promotion.type !== 'move' || !guideCommands(learning).some(
+    move => move.type === 'move' && move.from === promotion.from && move.to === promotion.to && move.promotion,
+  ))) return false;
+  if (detail && (!step || learning.pendingTeaching || promotion)) return false;
+  if (example !== undefined && (![1, 2, 6].includes(example) || !teachingBeat(learning)?.diceLegend
+    || learning.session.record.actions.at(-1)?.roll?.face !== example)) return false;
+  return true;
 }
 
 export function restoreLearning(value: unknown): Learning {
-  const saved = value as Partial<LearningSave> | null;
+  const saved = value as Partial<Checkpoint & Navigation> | null;
   if (!saved || saved.version !== 1 || !Number.isInteger(saved.lesson) ||
     !Number.isInteger(saved.position) || !Number.isInteger(saved.index) || typeof saved.complete !== 'boolean') {
     throw new SessionError('invalidSave');
   }
-  const { lesson, position, index, complete, pendingTeaching } = saved as LearningSave;
+  const { lesson, position, index, complete, pendingTeaching } = saved as Checkpoint;
   const fixture = LESSONS[lesson]?.positions[position];
   const expectComplete = !pendingTeaching && lesson === LESSONS.length - 1 && position === LESSONS[lesson].positions.length - 1
     && index === fixture?.steps.length;
@@ -103,7 +190,15 @@ export function restoreLearning(value: unknown): Learning {
     if (committedIndex === -1 ? session.record.cursor !== 0
       : action?.id !== `${lesson}/${position}/${committedIndex}/${fixture.steps[committedIndex].id}`) throw new SessionError('invalidSave');
   }
-  return { lesson, position, index, complete, session, ...(pendingTeaching ? { pendingTeaching } : {}) };
+  const restored = { lesson, position, index, complete, session, ...(pendingTeaching ? { pendingTeaching } : {}) };
+  const { controls, past } = saved;
+  // Validate a historical match through the regular v1 reader when it becomes
+  // active, so loading a long course doesn't replay every position at once.
+  if (past !== undefined && (!Array.isArray(past) || past.length > historyLimit
+    || !past.every(item => item?.version === 1 && !('past' in item)))) throw new SessionError('invalidSave');
+  if (controls !== undefined && (!validControls(restored, controls)
+    || ((controls.detail || controls.promotion || controls.example) && !past?.length))) throw new SessionError('invalidSave');
+  return { ...restored, ...(controls ? { controls } : {}), ...(past?.length ? { past } : {}) };
 }
 
 function bump(progress: Learning, session = progress.session): Learning {
@@ -222,11 +317,17 @@ export function learnerAction(progress: Learning, command: Command):
   return { progress: accept(progress, step, command) };
 }
 
+export function nextReply(progress: Learning): Command | undefined {
+  const step = instruction(progress);
+  if (progress.pendingTeaching || step?.kind !== 'script') return;
+  return step.move === 'reply' ? scriptedReply(progress.session.state) : step.move;
+}
+
 export function scriptAction(progress: Learning): Learning {
   if (progress.pendingTeaching) throw new SessionError('tutorialChoice');
   const step = instruction(progress);
   if (step?.kind !== 'script') throw new SessionError('tutorialBroken');
-  const command = step.move === 'reply' ? scriptedReply(progress.session.state) : step.move;
+  const command = nextReply(progress);
   if (!command || commandRejection(progress.session.state, command)) throw new SessionError('tutorialBroken');
   return accept(progress, step, command);
 }

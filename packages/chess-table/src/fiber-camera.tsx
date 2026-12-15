@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef } from 'react'
 import { createChessCameraOrbit, type ViewOptions } from './camera'
 
+export { KeyboardFrame, KeyboardSquare } from './KeyboardSquare'
+
 /** Apply the matrix in Fiber's own frame. Demand-mode boards render every
  * intermediate view, and pointer picking uses the same camera as the pixels. */
 export function ChessCameraRig({ flipped, height, rim, crown, reduced }: ViewOptions) {

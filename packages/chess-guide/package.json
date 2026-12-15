@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/RulesText.tsx",
     "./tutorial": "./src/TutorialEntry.tsx",
+    "./lesson": "./src/LessonNav.tsx",
     "./invitation": "./src/invitation.tsx",
     "./collection-link": "./src/ChessCollectionLink.tsx"
   },

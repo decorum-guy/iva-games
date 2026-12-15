@@ -240,7 +240,7 @@ test("a short phone keeps the hand, board and card controls in reach", async ({ 
   await expect(details).toBeInViewport({ ratio: 1 });
   await details.click();
   await expect(page.getByRole("dialog")).toContainText("Редкая");
-  await page.getByRole("button", { name: "Close / Закрыть" }).click();
+  await page.getByRole("button", { name: "Закрыть" }).click();
   await expect(panel.locator(".next-action")).toBeInViewport({ ratio: 1 });
   await cell(page, "e2").click();
   await expect(page.locator(".board-wrap > .wc-board-2d")).toBeInViewport({ ratio: 1 });

@@ -1,6 +1,7 @@
+import { useSquareKeys } from '@iva-games/chess-guide/lesson'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
@@ -9,23 +10,25 @@ import {
   Mesh, Object3D, PMREMGenerator,
   Plane,
   Vector3,
-  type Ray,
+  type Ray, type Sprite,
   Group,
 
   SRGBColorSpace,
 
 } from "three";
-import { file, inCheck, kingSquare, rank, squareName, unitName } from "../core";
+import { file, inCheck, kingSquare, rank, squareName } from "../core";
 import type { State, Unit } from "../core";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { PieceIcon, roleName } from "./PieceIcon";
+import { names } from "./pieceNames";
 import socket from "../../art/docking.json";
 export interface BoardProps {
   state: State;
   selected: number | null;
   targets: number[];
   fusionTargets: number[];
+  teaching?: boolean;
   lessonGuide?: { from: number; to: number };
   onSelect: (at: number) => void;
   view: "2d" | "3d";
@@ -269,7 +272,9 @@ function TargetMarker({
             </mesh>
           </group>
         ))}
-      {fusion ? (
+      {fusion && overlay ? (
+        <GuideBadge text="+" color={light} flipped={flipped} onSelect={onSelect} />
+      ) : fusion ? (
         <group position={[-0.36, 0.083, 0.36]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh renderOrder={screenGuide ? layer + 2 : 0}>
             <planeGeometry args={[0.21, 0.21]} />
@@ -328,6 +333,15 @@ function GuideBadge({
   flipped: boolean;
   onSelect?: () => void;
 }) {
+  const badge = useRef<Sprite>(null);
+  const fusion = text === "+";
+  const side = flipped ? -1 : 1;
+  useFrame(({ camera }) => {
+    if (!fusion || !badge.current) return;
+    // Keep the plus readable when a cell shrinks to 21 CSS pixels.
+    const size = Math.min(0.5, Math.max(0.26, 11 / camera.zoom));
+    badge.current.scale.set(size, size, 1);
+  });
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 128;
@@ -335,10 +349,15 @@ function GuideBadge({
     context.fillStyle = "#261233";
     context.fillRect(0, 0, 128, 128);
     context.fillStyle = color;
-    context.font = "bold 112px sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(text, 64, 68);
+    if (text === "+") {
+      context.fillRect(52, 16, 24, 96);
+      context.fillRect(16, 52, 96, 24);
+    } else {
+      context.font = "bold 112px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(text, 64, 68);
+    }
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     return texture;
@@ -346,7 +365,8 @@ function GuideBadge({
   useEffect(() => () => texture.dispose(), [texture]);
   return (
     <sprite
-      position={[flipped ? -0.38 : 0.38, 0.16, flipped ? -0.38 : 0.38]}
+      ref={badge}
+      position={fusion ? [-side * 0.32, 0.12, side * 0.28] : [side * 0.38, 0.16, side * 0.38]}
       scale={[0.45, 0.45, 1]}
       renderOrder={30}
       onClick={(event) => {
@@ -407,6 +427,7 @@ function BoardScene(props: BoardProps & BoardMarks) {
   return (
     <>
       <ChessCameraRig flipped={props.flipped} reduced={props.reduced} />
+      <KeyboardSquare host=".board-shell" />
       <ambientLight intensity={.24} />
       <hemisphereLight args={["#fff3dd", "#514767", .62]}/>
       <directionalLight
@@ -472,7 +493,9 @@ function BoardScene(props: BoardProps & BoardMarks) {
             <TargetMarker
               occupied={!!props.state.board[at]}
               fusion={props.fusionTargets.includes(at)}
-              overlay={!!props.lessonGuide}
+              overlay={!!props.lessonGuide || (props.teaching && props.fusionTargets.includes(at))}
+              flipped={props.flipped}
+              onSelect={() => props.onSelect(at)}
             />
           ) : null}
           {props.lessonGuide?.from === at || props.lessonGuide?.to === at ? (
@@ -526,7 +549,15 @@ class BoardError extends Component<
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
+function unitLabel(unit: Unit | null, lang: "ru" | "en") {
+  if (!unit) return "";
+  const side = lang === "ru" ? (unit.color === "white" ? "Белые" : "Чёрные") : unit.color === "white" ? "White" : "Black";
+  const parts = unit.components.map(({kind}) => names[kind][lang].toLowerCase());
+  return ", " + side + ", " + parts.join(lang === "ru" ? " и " : " and ");
+}
+
 function FlatBoard(props: BoardProps & BoardMarks) {
+  const squareKeys = useSquareKeys(props.flipped);
   const order = Array.from({ length: 64 }, (_, i) =>
     props.flipped
       ? 7 - (i % 8) + Math.floor(i / 8) * 8
@@ -544,15 +575,14 @@ function FlatBoard(props: BoardProps & BoardMarks) {
           role="gridcell"
           key={at}
           data-square={squareName(at)}
+          {...squareKeys(squareName(at))}
           data-check={at === props.checkedSquare || undefined}
+          aria-selected={props.selected === at}
           aria-label={
-            squareName(at) +
-            (props.state.board[at]
-              ? " " +
-                props.state.board[at]!.color +
-                " " +
-                unitName(props.state.board[at]!)
-              : "") +
+            squareName(at) + unitLabel(props.state.board[at], props.lang) +
+            (props.fusionTargets.includes(at)
+              ? props.lang === "ru" ? ", цель соединения" : ", fusion target"
+              : props.targets.includes(at) ? props.lang === "ru" ? ", цель хода" : ", move target" : "") +
             (at === props.checkedSquare ? props.lang === "ru" ? ", шах" : ", in check" : "") +
             (props.lessonGuide?.from === at
               ? props.lang === "ru"

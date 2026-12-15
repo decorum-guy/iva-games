@@ -13,8 +13,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'first-reaction-four',
       title: copy('Выпало 4 — без изменений', 'Rolled 4 — unaffected'),
       text: copy(
-        'Пешка взяла пешку и осталась в норме: может ходить, брать и давать шах.',
-        'The pawn captured and stayed unaffected: it can move, capture, and give check.',
+        'Пешка на d5 по-прежнему может ходить, брать и давать шах.',
+        'Your pawn on d5 can still move, capture and give check.',
       ),
       rule: copy(
         'Она запомнила этот результат. Следующее обычное взятие обойдётся без кубика.',
@@ -30,8 +30,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'first-dice-legend',
       title: copy('Что означают числа', 'What the numbers mean'),
       text: copy(
-        'Выпавшая четвёрка оставила пешку в норме. Другие результаты вызывают вину, опустошение или ярость — каждый попробуем дальше.',
-        'The 4 left your pawn unaffected. Other results cause guilt, devastation, or berserk. You will try each one next.',
+        'При 4 и 5 пешка остаётся в норме. Выберите другое число, чтобы сравнить то же взятие на доске.',
+        'A 4 or 5 leaves the pawn unaffected. Choose another number to see what the same capture would do.',
       ),
       action: copy(
         'Взятые фигуры',
@@ -76,12 +76,12 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'rook-devastated',
       title: copy('Выпало 1 — опустошение', 'Rolled 1 — devastation'),
       text: copy(
-        'Ладья не смогла пережить взятие пешки и замерла.',
-        'The rook could not bear taking the pawn and froze.',
+        'Ладья застыла на c4. Теперь она только перекрывает линию.',
+        'The rook is frozen on c4. All it can do now is block the file.',
       ),
       rule: copy(
-        'Она не ходит, не берёт и не даёт шах. Без помощи исчезнет через 3 цикла: ещё по 3 хода каждой стороны.',
-        'It cannot move, capture, or give check. Without help, it disappears after 3 cycles: 3 more turns by each side.',
+        'Ладья не ходит и не атакует. Без помощи она исчезнет через три цикла. Один цикл — по ходу каждой стороны.',
+        'The rook cannot move or attack. Without help it disappears after three cycles. A cycle is one turn by each side.',
       ),
       action: copy('Посмотреть отсчёт', 'Look at the countdown'),
       focus: { square: 'c4', subject: 'piece' },
@@ -111,8 +111,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'The rook took the devastated knight. Mercy captures neither roll the die nor repeat a remembered reaction.',
       ),
       rule: copy(
-        'Ладья осталась в норме. Исключение — взятие опустошённого слона; его разберём в следующем уроке.',
-        'The rook stays unaffected. A devastated bishop is an exception; the next lesson explains why.',
+        'Взятие засчитано, ладья в норме. Даже за опустошённого слона пришлось бы заплатить. Причину увидим дальше.',
+        'The capture counts and the rook is fine. Even a devastated bishop would carry a penalty. You’ll see why shortly.',
       ),
       action: copy(
         'Проверить срок',
@@ -130,8 +130,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'The bishop on e3 heals all adjacent allies at once. The e4 rook is straight ahead and the f4 knight is diagonally adjacent. The highlighted squares show its reach.',
       ),
       rule: copy(
-        'Ход сближения не считается. Теперь должны походить чёрные, затем белые — и обе фигуры исцелятся, если останутся рядом.',
-        'The move that brought them together does not count. Black must move, then White; both pieces heal if they stay nearby.',
+        'Ход слона запустил лечение. Нужна ещё пара ходов рядом с ним. Сначала ходят чёрные, затем белые.',
+        'The bishop’s move starts treatment. Both pieces need one more pair of turns beside it, first Black’s and then White’s.',
       ),
       action: copy(
         'Ход чёрных',
@@ -149,8 +149,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'A full cycle has passed. The bishop cleared the rook’s guilt and the knight’s devastation.',
       ),
       rule: copy(
-        'Обе фигуры снова могут ходить, брать и шаховать; коню больше не грозит исчезновение.',
-        'Both can move, capture, and give check again; the knight is no longer at risk of disappearing.',
+        'Оба снова ходят и атакуют. Счётчик исчез, конь спасён.',
+        'Both pieces can move and attack again. The countdown is gone. Your knight is safe.',
       ),
       action: copy(
         'Продолжить',
@@ -164,8 +164,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'bishop-refuses-capture',
       title: copy('Слон — пацифист', 'The bishop is a pacifist'),
       text: copy(
-        'Слон остался на e3: он не может взять пешку c5.',
-        'The bishop stays on e3: it cannot capture the pawn on c5.',
+        'Слон остался на e3. Пешка на c5 в безопасности.',
+        'The bishop stays on e3. The pawn on c5 is safe.',
       ),
       rule: copy(
         'Слоны ходят по диагонали, но никогда не берут и не шахуют.',
@@ -199,8 +199,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'The knight took a bishop and was immediately devastated, without a roll. Even its first-capture exemption does not protect it here.',
       ),
       rule: copy(
-        'Избежать этого могут только король и фигуры в ярости или с жаждой крови.',
-        'Only kings and pieces with berserk or bloodlust avoid this penalty.',
+        'За взятие слона не страдают король и фигуры в ярости. Дальше вы попробуете оба исключения.',
+        'The king and berserk pieces can capture bishops safely. You will try both exceptions later.',
       ),
       action: copy(
         'Следующий урок',
@@ -214,12 +214,12 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'enemy-bishop-shame-started',
       title: copy('Слон вызывает стыд у противника', 'A bishop shames enemy pieces'),
       text: copy(
-        'Ваш слон вызывает стыд у чёрной ладьи. Пока состояние прежнее: сначала должны походить чёрные, затем белые.',
-        'Your bishop is shaming the black rook. Its state has not changed yet: Black must move, then White.',
+        'Ладья пока в норме. Стыд подействует, если она останется рядом со слоном ещё на ход чёрных и ход белых.',
+        'The rook is still safe. Shame takes effect if it stays beside the bishop for Black’s turn and White’s next turn.',
       ),
       rule: copy(
-        'За каждый полный цикл рядом ладья проходит один этап: вина → опустошение → переход к белым. Конь d4 в ярости и защищён от стыда.',
-        'Each full cycle beside the bishop advances the rook one stage: guilt → devastation → joining White. The berserk d4 knight is immune to shame.',
+        'Сначала придёт вина, потом опустошение. На третьем этапе ладья станет вашей. Конь на d4 в ярости, стыд на него не действует.',
+        'First comes guilt, then devastation. On the third stage the rook joins you. The berserk knight on d4 is immune to shame.',
       ),
       action: copy(
         'Ход чёрных',
@@ -233,8 +233,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'shame-caused-guilt',
       title: copy('Первый цикл — вина', 'First cycle — guilt'),
       text: copy(
-        'Прошёл цикл рядом с вашим слоном. Ладья получила вину: больше не берёт и не даёт шах.',
-        'A full cycle beside your bishop has passed. The rook is now guilty: it cannot capture or give check.',
+        'После первой пары ходов ладья чувствует вину. Она ещё ходит, но уже не берёт и не даёт шах.',
+        'After one pair of turns the rook feels guilty. It can still move, but it can no longer capture or give check.',
       ),
       rule: copy(
         'Второй слон не ускоряет стыд. Уход от обоих остановит отсчёт, но уже полученная вина останется.',
@@ -249,8 +249,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'shame-caused-devastation',
       title: copy('Второй цикл — опустошение', 'Second cycle — devastation'),
       text: copy(
-        'Соседство со слонами продолжилось: вина ладьи стала опустошением. Теперь она не может двигаться.',
-        'The bishops stayed nearby: the rook’s guilt turned into devastation. It can no longer move.',
+        'Ладья осталась рядом со слонами ещё на пару ходов. Вина сменилась опустошением, и ладья замерла.',
+        'The rook stayed beside the bishops for another pair of turns. Guilt gave way to devastation. The rook is frozen.',
       ),
       rule: copy(
         'Ещё через цикл рядом со слоном ладья перейдёт к вам — раньше, чем успеет исчезнуть.',
@@ -265,8 +265,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'rook-joined-white',
       title: copy('Ладья перешла к белым', 'The rook has joined White'),
       text: copy(
-        'После третьего цикла ладья сменила сторону. Она снова в норме; прежние реакция и число взятий сброшены.',
-        'After the third cycle, the rook changed sides. It is unaffected again; its old reaction and capture count are cleared.',
+        'После третьей пары ходов ладья перешла к белым. Вина забыта, счёт взятий обнулился.',
+        'After the third pair of turns the rook joined White. It has forgotten its guilt and its capture count is back to zero.',
       ),
       rule: copy(
         'Материал перешёл к вам. Взятия не было — значок под именем не добавляется.',
@@ -288,8 +288,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'This is the rook’s first capture since changing sides. It rolled again and received a different reaction.',
       ),
       rule: copy(
-        'Теперь она запомнит результат 4: обычные взятия не меняют её состояние.',
-        'It now remembers the 4: ordinary captures leave its state unchanged.',
+        'Теперь ладья помнит четвёрку. При обычном взятии она останется в норме.',
+        'It now remembers the 4. An ordinary capture will leave it unaffected.',
       ),
       action: copy(
         'Защита от стыда',
@@ -307,8 +307,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'Your bishop moved beside the rook and immediately stopped the enemy bishop’s shame.',
       ),
       rule: copy(
-        'Вина пока остаётся: для исцеления нужен полный цикл непрерывного соседства.',
-        'Guilt remains for now: healing takes a full cycle of uninterrupted contact.',
+        'Вина пока остаётся. Для исцеления нужно пробыть рядом целый цикл.',
+        'The rook still feels guilty. The cure takes a full cycle together.',
       ),
       action: copy(
         'Ход чёрных',
@@ -322,8 +322,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'protected-rook-healed',
       title: copy('Вина снята', 'Guilt is cleared'),
       text: copy(
-        'Прошёл полный цикл: свой слон исцелил ладью, хотя вражеский слон остался рядом.',
-        'A full cycle has passed: the friendly bishop healed the rook, even with the enemy bishop still nearby.',
+        'Свой слон провёл рядом с ладьёй полный цикл и снял вину. Чужой слон ей больше не мешает, пока свой рядом.',
+        'Your bishop stayed beside the rook for a full cycle and cured its guilt. The enemy bishop cannot harm it while yours is nearby.',
       ),
       action: copy('Узнать о помощи короля', 'Learn about the king’s help'),
       focus: { square: 'e4', subject: 'piece' },
@@ -376,8 +376,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'The knight took its first pawn without rolling. Its next ordinary capture will give it a reaction.',
       ),
       rule: copy(
-        'Милосердное взятие тоже расходует эту льготу; взятие слона всё равно вызывает опустошение.',
-        'A mercy capture also uses up this exemption; taking a bishop still causes devastation.',
+        'Милосердное взятие тоже расходует эту возможность. За взятие слона конь всё равно поплатится опустошением.',
+        'A mercy capture also uses up the free capture. Taking a bishop still leaves the knight devastated.',
       ),
       action: copy(
         'Ход чёрных',
@@ -391,12 +391,12 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'knight-enjoys-capturing',
       title: copy('Выпало 6 — ярость', 'Rolled 6 — berserk'),
       text: copy(
-        'Взятие привело коня в ярость. Теперь он может сделать ещё одно действие до ответа чёрных.',
+        'Конь в ярости. Он может прыгнуть снова до ответа чёрных.',
         'The capture sent the knight berserk. It can now act once more before Black replies.',
       ),
       rule: copy(
-        'Сходите или возьмите тем же конём. Максимум два действия за ход; ход без взятия бонуса не даёт.',
-        'Move or capture with the same knight. Two actions per turn is the limit; a quiet first move earns no bonus.',
+        'Только этот конь и только один раз. После хода без взятия бонуса нет.',
+        'Only this knight can act, just once more. A quiet first move earns no bonus.',
       ),
       action: copy(
         'Взять слона',
@@ -449,8 +449,8 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
         'There is nobody on g2, so the knight stayed on h4.',
       ),
       rule: copy(
-        'В обычной партии можно выбрать другую фигуру. Здесь попробуем ещё одну возможность: взять своего.',
-        'In a normal game you can choose another piece. Here, try another option: capture an ally.',
+        'В партии можно выбрать другую фигуру. Здесь проверьте, какие цели появились у коня. Он может взять даже своего.',
+        'In a game you can move a different piece. Look at the knight’s new targets. Even an ally is fair game.',
       ),
       action: copy(
         'Взять свою ладью',
@@ -479,12 +479,12 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'promotion-kept-guilt',
       title: copy('Новая фигура, прежняя вина', 'A new piece, the same guilt'),
       text: copy(
-        'После превращения вина осталась: новая фигура может ходить, но не берёт и не даёт шах.',
-        'Guilt remains after promotion: the new piece can move, but cannot capture or give check.',
+        'Вина осталась. Новая фигура может двигаться, но ей по-прежнему нельзя брать и давать шах.',
+        'The new piece still feels guilty. It can move, but captures and checks are still off limits.',
       ),
       rule: copy(
-        'Ферзь, ладья и конь наследуют реакцию и число взятий. Эта пешка уже брала: конь не получит нового бесплатного взятия.',
-        'Queens, rooks, and knights inherit the reaction and capture count. This pawn had already captured, so a knight gets no new free capture.',
+        'Ферзь, ладья и конь наследуют реакцию пешки и число её взятий. Эта пешка уже брала, поэтому у коня нет бесплатного взятия.',
+        'Queens, rooks and knights inherit the pawn’s reaction and capture count. This pawn has captured before, so a knight gets no free capture.',
       ),
       action: copy('Посмотреть баланс фигур', 'Look at the material balance'),
       focus: { square: 'g8', subject: 'piece' },
@@ -495,12 +495,12 @@ export const TEACHING_BEATS: Readonly<Record<string, readonly TeachingBeat[]>> =
       id: 'promotion-bishop-cleared-reaction',
       title: copy('Превращение сняло ярость', 'The bishop is no longer berserk'),
       text: copy(
-        'Слон начинает заново: ярость исчезла, реакция забыта, число взятий обнулилось.',
-        'The bishop starts fresh: berserk is cleared, its reaction is forgotten, and its capture count returns to zero.',
+        'Слон начал с чистого листа. Ярость прошла, реакция забыта, число взятий снова равно нулю.',
+        'Promotion clears the reaction and sets the capture count back to zero.',
       ),
       rule: copy(
         'Ярость снята, поэтому бонус отменён. Слон ходит по диагоналям, но не берёт и не даёт шах.',
-        'Berserk is cleared, so the bonus is canceled. The bishop moves diagonally but cannot capture or give check.',
+        'Rage ends, so the bonus is canceled. Bishops move diagonally but can’t capture or give check.',
       ),
       action: copy('Сравнить варианты превращения', 'Compare promotion choices'),
       focus: { square: 'h8', subject: 'piece' },

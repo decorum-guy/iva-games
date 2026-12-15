@@ -1,3 +1,4 @@
+import { createKeyboardFrame } from '@iva-games/chess-table/keyboard-frame'
 import { connectChessCamera } from '@iva-games/chess-table/camera'
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
@@ -64,6 +65,7 @@ export interface BoardProps {
   trail: number[]
   check: number
   hint: number | null
+  lesson?: boolean
   focus: number | null
   last: [number, number] | null
   mode: string
@@ -156,6 +158,7 @@ export default function Board3D(props: BoardProps) {
     const ringGeo = new T.RingGeometry(0.34, 0.405, 48),
       dotGeo = new T.CircleGeometry(0.128, 30),
       squareGeo = new T.PlaneGeometry(0.96, 0.96)
+    const keyFrame = createKeyboardFrame()
     const inks = new Map<string, T.MeshBasicMaterial>()
     function mark(at: number, geo: T.BufferGeometry, color: string, opacity: number) {
       const key = color + opacity
@@ -212,7 +215,10 @@ export default function Board3D(props: BoardProps) {
       if (p.check >= 0) mark(p.check, squareGeo, '#b52e31', 0.7)
       if (p.selected !== null) mark(p.selected, squareGeo, '#f1bb53', 0.76)
       if (p.hint !== null) mark(p.hint, ringGeo, '#a85e19', 0.96)
-      if (p.focus !== null) mark(p.focus, ringGeo, '#3e5bba', 0.9)
+      if (p.focus !== null) {
+        if (p.lesson) keyFrame.show(marks, world(p.focus))
+        else mark(p.focus, ringGeo, '#3e5bba', 0.9)
+      }
       for (const to of p.targets)
         mark(to, p.board[to] ? ringGeo : dotGeo, p.board[to] ? '#8f421f' : '#244337', 0.96)
       people.clear()
@@ -336,6 +342,7 @@ export default function Board3D(props: BoardProps) {
       scene.traverse(o => {
         if (o instanceof T.Mesh) o.geometry.dispose()
       })
+      keyFrame.dispose()
       for (const g of [ringGeo, dotGeo, squareGeo]) g.dispose()
       for (const m of [shell, trim, faceMat, ...inks.values()]) m.dispose()
       sun.shadow.dispose()

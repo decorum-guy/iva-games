@@ -5,14 +5,15 @@ import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { Board } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table, TableIcon, colorName } from '@iva-games/chess-table/controls'
 import { useOpenMatch } from '@iva-games/chess-table/open-match'
-import { read, write } from '@iva-games/chess-table/room'
+import { LessonNav, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
+import { read } from '@iva-games/chess-table/room'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import {
   apply, completedRefillRounds, createMatch, deportationOpen, enteredReserve, Envoy, envoySquare, gateThreats, gates, isProfile, moveCost, moves,
   openGates, pendingPermit, permitPrice, profileOf, REFILL_ROUNDS, reserveGate, reserveOpen, RESERVE_OPENS_AT, samePassageMove, usedPass, valid,
 } from '../core/rules'
 import type { PassageMove, State } from '../core/rules'
-import { exercises, first, lessonState, progressKey, restoreProgress } from './lesson'
+import { exercises, first, legacyFrames, lessonState, progressKey, restoreProgress } from './lesson'
 import type { Progress } from './lesson'
 import { diplomatPortrait, drawFrame, theme } from './theme'
 import { RuleBook, endText, matchProfiles, passAmount, pieceName } from './text'
@@ -34,17 +35,18 @@ const paymentFor = (move: PassageMove): PaidMove | undefined =>
 export function App() {
   const match = useOpenMatch(spec)
   const { page, pref, t } = match
-  const [progress, setProgress] = useState<Progress | null>(() => restoreProgress(read(progressKey, null)))
-  const [selected, setSelected] = useState<number>()
+  const learning = page === 'lesson'
+  const journal = useLessonJournal<Progress>('right-of-passage',first,restoreProgress,
+    () => legacyFrames(read(progressKey,null)))
+  const { frame:stage, resume:progress } = journal
+  const [selected, setSelected] = useLessonField(journal,learning,'selected',undefined)
   const [promotion, setPromotion] = useState<PassageMove[]>()
-  const [payment, setPayment] = useState<PaidMove>()
-  const [retry, setRetry] = useState(false)
+  const [payment, setPayment] = useLessonField(journal,learning,'payment',undefined)
+  const [retry, setRetry] = useLessonField(journal,learning,'retry',false)
   const [immunityNotice, setImmunityNotice] = useState(false)
   const boardArea = useRef<HTMLDivElement>(null)
   const promotionPanel = useRef<HTMLDivElement>(null)
   const refocusBoard = useRef(false)
-  const learning = page === 'lesson'
-  const stage = progress ?? first
   const exercise = exercises[stage.index]
   const lesson = useMemo(() => lessonState(stage), [stage])
   const state = learning ? lesson : match.state
@@ -54,7 +56,7 @@ export function App() {
   const last = history.at(-1)
   const language = pref.ru ? 0 : 1
   const title = t('Дипломат', 'Diplomat')
-  const flipped = match.flipped
+  const flipped = learning ? !!stage.flipped : match.flipped
   const bottom = flipped ? 'black' : 'white'
   const profile = profileOf(state)
   const permit = permitPrice(state)
@@ -62,7 +64,7 @@ export function App() {
   const reserve = profile === 'reserve' ? reserveOpen(state) ? 'open' : 'closed' : undefined
   const legal = useMemo(() => moves(state), [state])
   const selectedMoves = canPick && selected !== undefined && !promotion
-    ? legal.filter(move => move.from === selected && (!learning || exercise.discover ||
+    ? legal.filter(move => move.from === selected && (!learning ||
       exercise.answers.some(answer => samePassageMove(answer, move))))
     : []
   const canPermit = selectedMoves.some(move => move.priorityEntry)
@@ -78,12 +80,9 @@ export function App() {
     }] : []
   })
 
-  function setLesson(next: Progress | null) {
-    setProgress(next)
-    write(progressKey, next)
-  }
-  function startTutorial() {
-    if (!progress) setLesson(first)
+  const startTutorial = journal.begin
+  function setLesson(next: Progress) {
+    journal.advance({...next,flipped:stage.flipped})
   }
   function tutorialButton() {
     return <TutorialEntry game="right-of-passage" language={pref.ru ? 'ru' : 'en'} resume={!!progress}
@@ -94,6 +93,7 @@ export function App() {
   }
 
   useEffect(() => {
+    if (learning) return
     setSelected(undefined)
     setPromotion(undefined)
     setPayment(undefined)
@@ -119,7 +119,7 @@ export function App() {
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
-  }, [promotion])
+  }, [promotion, learning, journal])
   const heard = useRef({ page, ply, ended: !!end, lesson: stage.index })
   useEffect(() => {
     const before = heard.current
@@ -134,6 +134,10 @@ export function App() {
 
   function finishMove(move: PassageMove) {
     const answer = learning ? exercise.answers.findIndex(candidate => samePassageMove(candidate, move)) : 0
+    if (learning && answer >= 0) {
+      setLesson({index:stage.index,cheap:stage.cheap,answer,phase:exercise.reply ? 'reply' : 'done'})
+      return
+    }
     if (answer < 0) {
       setRetry(true)
       return
@@ -142,8 +146,7 @@ export function App() {
     setPromotion(undefined)
     setPayment(undefined)
     setRetry(false)
-    if (learning) setLesson({ ...stage, answer, phase: exercise.reply ? 'reply' : 'done' })
-    else match.submit({ kind: 'move', move })
+    match.submit({ kind: 'move', move })
   }
   function pick(at: number) {
     if (!canPick || promotion) return
@@ -195,25 +198,66 @@ export function App() {
     </Player>
   }
   function lessonPanel() {
-    return <>
-      <p className="rp-lesson-count">{t('Упражнение', 'Exercise')} {stage.index + 1} / {exercises.length}</p>
+    const {index,phase,answer,cheap,hint} = stage
+    const final = index === exercises.length - 1
+    const move = phase === 'move'
+    const unpaid = index === 4 && answer === 1
+    const context = (index+1) + '/' + exercises.length + ' · ' + (index === 2 ? t('Новый пример · чёрные','New position · Black')
+      : index === 4 ? matchProfiles[cheap ? 1 : 0].label[language]
+      : index === 0 ? t('Два выхода · белые','Two exits · White') : t('Новый пример · белые','New position · White'))
+    const message = phase === 'quiet' ? t('Чёрный посол ушёл с e8. Ладья осталась на h6 и не атакует g8. Белые удержали выход и выиграли.',
+      'Black moved the envoy from e8. The h6 rook never covered g8, so White held the exit and won.') :
+      move && (retry || hint) ? exercise.retry[language] :
+      move && index === 4 && selected !== undefined && !payment ? t('Простой шаг бесплатный, но ладья сорвёт проход. Включите допуск перед входом. Цифра на выходе покажет полную цену.',
+        'An ordinary step is free, but the rook can stop you. Switch on a permit before entering. The number on the exit shows the total cost.') :
+      move && index === 4 && cheap ? t('Та же позиция. В этом режиме шаг с допуском стоит 2 пропуска, прыжок — 3. Войдите под защитой допуска и проверьте остаток.',
+        'Same position. Here a step with a permit costs 2 passes and a jump costs 3. Use a permit to enter and check how many passes you keep.') :
+      move ? exercise.prompt[language] :
+      unpaid && phase === 'reply' ? t('Белые вошли бесплатно. У чёрных остался ход, чтобы взять выход под бой.',
+        'White entered for free. Black has one chance to attack the exit.') :
+      unpaid ? t('Ладья атаковала выход. Без допуска посол в безопасности, но победы нет. Чтобы получить допуск, надо выйти и войти снова.',
+        'The rook attacked the exit. Without a permit the envoy is safe but cannot win here. Leave and re-enter to use a permit.') :
+      phase === 'reply' && cheap ? t('За шаг списаны два пропуска, один остался. Чёрным по-прежнему нужны две атаки, чтобы сорвать проход.',
+        'You paid two and kept one pass. Black still needs two attackers to stop you.') :
+      phase === 'reply' ? exercise.consequence![language] : exercise.result[language]
+    return <section className="rp-course" data-exercise={index+1} data-phase={phase} data-profile={profile}>
+      <p className="rp-lesson-count">{context}</p>
       <h2>{exercise.title[language]}</h2>
-      <p role="status">{stage.phase === 'move' ? (retry ? exercise.retry : exercise.prompt)[language]
-        : stage.phase === 'reply' ? exercise.consequence?.[language] : exercise.result[language]}</p>
-      {diplomaticActions()}
-      {stage.phase === 'reply' && <button className="ct-primary" onClick={() => setLesson({ ...stage, phase: 'done' })}>
-        {t('Показать ответ чёрных', 'Show Black’s reply')}
-      </button>}
-      {stage.phase === 'done' && <button className="ct-primary" onClick={() => {
-        if (stage.index + 1 === exercises.length) { setLesson(null); match.menu() }
-        else setLesson({ index: stage.index + 1, phase: 'move' })
-      }}>{stage.index + 1 === exercises.length ? t('Завершить обучение', 'Finish tutorial') : t('Следующее упражнение', 'Next exercise')}</button>}
-      <button className="ct-text rp-exit" onClick={match.menu}>{t('Выйти из обучения', 'Leave tutorial')}</button>
-    </>
+      <p role="status">{message}</p>
+      <div className="ct-actions">
+        {diplomaticActions()}
+        {move && final && selected === undefined && <button onClick={() => journal.edit({hint:!hint,retry:false})}>
+          {hint ? t('К задаче','Task') : t('Подсказка','Hint')}
+        </button>}
+        {index === 4 && (phase === 'done' || move && selected === undefined) &&
+          <button onClick={() => setLesson({index,phase:'move',cheap:!cheap})}>{cheap
+            ? t('Сравнить с базовым','Try Two exits')
+            : t('Допуск за два пропуска','Two-pass permit')}</button>}
+        {phase === 'reply' && <button className="ct-primary" onClick={() => setLesson({ ...stage, phase:'done' })}>
+          {t('Показать ответ чёрных', 'Show Black’s reply')}
+        </button>}
+        {index === 0 && phase === 'reply' && <button onClick={() => setLesson({index,phase:'quiet'})}>
+          {t('А если уйдёт посол?', 'What if the envoy moves?')}
+        </button>}
+        {phase === 'quiet' && <button onClick={journal.back}>{t('К ответу чёрных','Compare replies')}</button>}
+        {phase === 'done' && !final && <button className="ct-primary"
+          onClick={() => setLesson({ index:index+1,phase:'move' })}>{t('Следующее упражнение','Next exercise')}</button>}
+        {phase === 'done' && final && <>
+          <select aria-label={t('Правила партии','Game rules')} value={stage.destination ?? 'standard'}
+            onChange={event => { if (isProfile(event.target.value)) journal.edit({destination:event.target.value}) }}>
+            {matchProfiles.map(p => <option key={p.id} value={p.id}>{p.label[language]}</option>)}
+          </select>
+          <button className="ct-primary" onClick={() => match.openNewGame(stage.destination ?? 'standard')}>
+            {t('Новая партия','New game')}
+          </button>
+          <button onClick={() => {journal.finish(); match.menu()}}>{t('Завершить обучение','Finish tutorial')}</button>
+        </>}
+      </div>
+    </section>
   }
 
   const firstAnswer = exercise.answers[0]
-  const hint = learning && stage.phase === 'move'
+  const hint = learning && stage.phase === 'move' && (!exercise.discover || stage.hint)
     ? selected === undefined ? [firstAnswer.from] : exercise.discover ? [] : [firstAnswer.to]
     : []
   const cells = board.map((piece, at) => {
@@ -315,13 +359,16 @@ export function App() {
   </>)
 
   return <Table theme={theme} page={page}
-    header={<Header title={title} pref={pref} t={t} change={match.change} menu={match.active ? match.menu : undefined} />}
+    header={<Header title={title} pref={pref} t={t} change={match.change} menu={match.active ? match.menu : undefined}
+      navigation={learning && <LessonNav game="right-of-passage" ru={pref.ru} failed={journal.failed} restart={journal.restart} leave={match.menu}
+        back={journal.canBack ? journal.back : selected !== undefined || retry ? () => journal.edit({selected:undefined,retry:false}) : undefined}/>} />}
     top={player(opposite(bottom))} bottom={player(bottom)}
-    controls={<BoardTools t={t} pref={pref} change={match.change} flipped={flipped} onFlip={match.flip} />}
+    controls={<BoardTools t={t} pref={pref} change={match.change} flipped={flipped} onFlip={learning ? () => journal.edit({flipped:!flipped}) : match.flip} />}
     board={<div className="rp-board" data-flipped={flipped} data-reserve={reserve} ref={boardArea}>
-      <Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
+      <Board lesson={learning} badgeTags={learning} id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
         drawFrame={(ctx, tile, edge) => drawFrame(ctx, tile, edge, reserve)} lowAngle={pref.lowAngle}
-        selected={selected} targets={[...new Set(choices.map(move => move.to))]} accent={hint}
+        selected={selected} targets={learning && exercise.discover && !stage.hint && !payment
+          ? [] : [...new Set(choices.map(move => move.to))]} accent={hint}
         marked={last ? [last.move.from, last.move.to] : []} danger={exits.filter(exit => exit.covered > 0).map(exit => exit.at)}
         motion={last ? [last.move] : []}
         onPick={pick} onFail={() => match.change('three', false)} />

@@ -25,6 +25,13 @@
   min-width: 1.15em; height: 1.15em; border-radius: 50%; background: #897e89;
   border: 1px solid #f3d9bd; text-shadow: none; font-size: clamp(.7rem, 2.8cqw, 1.05rem);
 }
+.two-faced .ct-frame-highlights .ct-capture {
+  inset: 3%; border-width: clamp(2px, .55cqw, 3px); border-radius: 3px;
+}
+.two-faced .ct-frame-highlights .ct-tag {
+  z-index: 1; min-width: 0; width: 32%; height: 32%; font-size: clamp(7px, 2.85cqw, 1rem);
+  line-height: 1; overflow: hidden; border-color: var(--ct-frame);
+}
 .two-faced .tf-form-key { display: flex; align-items: center; gap: .7rem; font-size: .79rem; color: var(--ct-ink); }
 .two-faced .tf-form-key > span { white-space: nowrap; }
 .two-faced .tf-form-key .tf-emoji { font-size: 1.1em; }
@@ -127,4 +134,23 @@
 @media (prefers-reduced-motion:no-preference) {
   .two-faced .tf-guide[open] { animation: tf-guide-enter .16s ease-out; }
   @keyframes tf-guide-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+}
+
+/* Keep the board at rest when a touch opens the piece inspector. The
+   smaller phones already have a fixed-height panel in the lesson layout. */
+@media (min-height:701px) and (max-width:740px) and (orientation:portrait) {
+  .ct-app.two-faced[data-page=lesson]:has(.chess-lesson-nav) .ct-shell {
+    grid-template-rows:minmax(0,min(calc(100vw + 76px),calc(100% - 266px))) minmax(0,1fr);
+  }
+}
+@media (max-width:740px) and (orientation:portrait), (max-height:700px) {
+  .two-faced[data-page=lesson] .tf-selected-form { display:block; margin:4px 0; padding:3px 0; }
+  .two-faced[data-page=lesson] .tf-selected-form .tf-example,
+  .two-faced[data-page=lesson] .tf-selected-form small { display:none; }
+  .two-faced[data-page=lesson] .tf-piece-copy { display:block; }
+  .two-faced[data-page=lesson] .tf-piece-copy > strong { margin-right:6px; font-size:.8rem; }
+  .two-faced[data-page=lesson] .ct-panel .tf-piece-copy p { margin:2px 0; font-size:.79rem; }
+  .two-faced[data-page=lesson] .tf-panel-heading { margin:0; column-gap:6px; }
+  .two-faced[data-page=lesson] .tf-panel-heading .ct-text { min-height:32px; padding:3px; font-size:.8rem; }
+  .two-faced[data-page=lesson] .tf-guide-link { min-height:32px; padding:3px; }
 }

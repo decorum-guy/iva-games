@@ -1,3 +1,5 @@
+import { useLessonJournal } from '@iva-games/chess-guide/lesson'
+import { quickFrame, readQuick } from '../tutorial/quickCourse'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { invalidSignedLink } from '@iva-games/chess-guide/invitation'
@@ -61,12 +63,15 @@ export function OverdriveApp() {
   const [pendingStart,setPendingStart]=useState<LocalSessionRecord|null>(null)
   const [record,setRecord]=useState<LocalSessionRecord>(initial.record)
   const [quickTutorial,setQuickTutorial]=useState(false)
+  const course=useLessonJournal('overdrive',quickFrame(),readQuick)
+  const [fromCourse,setFromCourse]=useState(false)
   const quickTutorialRef=useRef(false);quickTutorialRef.current=quickTutorial
   const tutorialReturnPanel=useRef<Panel>(null)
   const [localState,setLocalState]=useState(initial.state)
   const [gameId,setGameId]=useState(()=>crypto.randomUUID())
   const [settings,setSettings]=useState(loadOverdriveSettings)
   const language=settings.lang
+  const learn=course.resume?tr(language,'Продолжить обучение','Resume tutorial'):tr(language,'Обучение','Tutorial')
   const [mode,setMode]=useState<PlayMode>(initial.record.mode)
   const [panel,setPanel]=useState<Panel>(()=>{
     const linked=onlineLocation(location.hash)
@@ -187,6 +192,7 @@ export function OverdriveApp() {
     leaveOnline();resetMotion();setHasStarted(true);setRecord(next);setLocalState(nextState);setMode(next.mode);setGameId(crypto.randomUUID());setFlipped(next.mode==='bot'&&next.humanSide==='black');setPanel(null);setNotice('');setConfirmResign(false)
   },[leaveOnline,resetMotion])
 
+  useEffect(()=>{if(panel!=='setup')setFromCourse(false)},[panel])
   const canContinue=mode==='online'?!!room&&!state.outcome:hasStarted&&!localState.outcome
   const requestStart=(next:LocalSessionRecord)=>{
     if((hasStarted&&!localState.outcome&&record.mode!=='tutorial')||canContinue)setPendingStart(next)
@@ -290,6 +296,8 @@ export function OverdriveApp() {
     const root=lessons[next].state;resetMotion();setRecord({...record,root,actions:[],lessonIndex:next,lessonAck:false});setLocalState(root);setNotice('')
   }
   const tutorialStart=()=>{
+    course.begin()
+    setFromCourse(false)
     tutorialReturnPanel.current=panel==='setup'?'setup':null
     resetMotion(mode==='online' ? roomRef.current?.game.actions.at(-1)?.events : recentEvents)
     // An authoritative reply may already be queued behind the current animation.
@@ -344,13 +352,20 @@ export function OverdriveApp() {
   }
 
   if(quickTutorial)return <QuickTutorial language={language} reduced={reduced} audio={audio}
+    journal={course} initialView={settings.view} canReturn={canContinue}
+    renderVolume={(props,fallback)=><SceneBoundary onFailure={fallback}><Suspense fallback={null}><Board3D {...props}/></Suspense></SceneBoundary>}
+    onSetup={route=>{
+      setQuickTutorial(false)
+      if(route==='bot'){setFromCourse(true);setSetupMode('bot');setPanel('setup')}
+      else setPanel('friends')
+    }}
     onLanguage={()=>setSettings({...settings,lang:language==='ru'?'en':'ru'})}
-    onClose={()=>{setQuickTutorial(false);setPanel(tutorialReturnPanel.current)}}/>
+    onClose={resume=>{setQuickTutorial(false);setPanel(resume?null:tutorialReturnPanel.current)}}/>
 
   return <main className="od-app" data-mode={mode} data-turn={state.turnSerial} data-rules-version={state.rulesVersion} data-locked={locked}>
     <header className="od-header">
       <button className="od-wordmark" onClick={()=>setPanel('setup')} aria-label={tr(language,'Форсаж — меню','Overdrive menu')}><span className="od-emblem"><i/><i/></span>OVERDRIVE<span className="od-brand-family">Chess 2</span></button>
-      <div className="od-header-actions">{!panel&&<TutorialEntry game="overdrive" language={language} className="od-text-button od-tutorial-entry" onStart={tutorialStart}>{tr(language,'Обучение','Tutorial')}</TutorialEntry>}<button className="od-text-button od-move-book-entry" onClick={()=>setPanel('rules')}>{tr(language,'Приёмы','Move book')}</button><button className="od-icon-button od-sound-toggle" onClick={()=>setSettings({...settings,mute:!settings.mute})} aria-label={settings.mute?tr(language,'Включить звук','Unmute sound'):tr(language,'Выключить звук','Mute sound')} title={settings.mute?tr(language,'Звук выключен','Sound off'):tr(language,'Звук включён','Sound on')}>{settings.mute?<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 5 6m0-6-5 6"/></svg>:<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q5 4 0 8m3-11q8 7 0 14"/></svg>}</button><button className="od-icon-button" onClick={()=>setPanel('settings')} aria-label={tr(language,'Настройки','Settings')}><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18m-12-15v6m6 0v6m-8 0v6"/></svg></button><button className="od-secondary od-new-game" onClick={()=>setPanel('setup')}>{tr(language,'Меню','Menu')}</button></div>
+      <div className="od-header-actions">{!panel&&<TutorialEntry resume={course.resume} game="overdrive" language={language} className="od-text-button od-tutorial-entry" onStart={tutorialStart}>{learn}</TutorialEntry>}<button className="od-text-button od-move-book-entry" onClick={()=>setPanel('rules')}>{tr(language,'Приёмы','Move book')}</button><button className="od-icon-button od-sound-toggle" onClick={()=>setSettings({...settings,mute:!settings.mute})} aria-label={settings.mute?tr(language,'Включить звук','Unmute sound'):tr(language,'Выключить звук','Mute sound')} title={settings.mute?tr(language,'Звук выключен','Sound off'):tr(language,'Звук включён','Sound on')}>{settings.mute?<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 5 6m0-6-5 6"/></svg>:<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q5 4 0 8m3-11q8 7 0 14"/></svg>}</button><button className="od-icon-button" onClick={()=>setPanel('settings')} aria-label={tr(language,'Настройки','Settings')}><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18m-12-15v6m6 0v6m-8 0v6"/></svg></button><button className="od-secondary od-new-game" onClick={()=>setPanel('setup')}>{tr(language,'Меню','Menu')}</button></div>
     </header>
     <section className="od-game-layout">
       <div className="od-arena-column">
@@ -404,7 +419,7 @@ export function OverdriveApp() {
         <ChessCollectionLink lang={language} />
         <h1 id="od-panel-title">{tr(language,canContinue?'Продолжить партию':'Новая партия',canContinue?'Continue game':'New game')}</h1>
         {canContinue&&<button className="od-primary od-start" data-testid="continue-game" onClick={()=>setPanel(null)}>{tr(language,'Продолжить','Continue')}</button>}
-        <details className="od-new-options" open={!canContinue} key={String(canContinue)}>
+        <details className="od-new-options" open={!canContinue||fromCourse} key={String(canContinue)}>
           <summary hidden={!canContinue}>{tr(language,'Новая партия','New game')}</summary>
           <div className="od-setup-tabs"><button aria-pressed={setupMode==='bot'} onClick={()=>setSetupMode('bot')}>{tr(language,'С ИИ','With AI')}</button><button aria-pressed={setupMode==='local'} onClick={()=>setSetupMode('local')}>{tr(language,'На одном устройстве','On one device')}</button></div>
           {setupMode==='bot'&&<>
@@ -417,7 +432,7 @@ export function OverdriveApp() {
           <button className={canContinue?'od-secondary od-start':'od-primary od-start'} onClick={()=>requestStart(newRecord(setupMode,setupLevel,setupSide))}>{tr(language,'Начать партию','Start game')}</button>
         </details>
         <div className="od-setup-links">
-          <TutorialEntry game="overdrive" language={language} onStart={tutorialStart}>{tr(language,'Обучение','Tutorial')}</TutorialEntry>
+          <TutorialEntry resume={course.resume} game="overdrive" language={language} onStart={tutorialStart}>{learn}</TutorialEntry>
           <button onClick={()=>setPanel('rules')}>{tr(language,'Правила игры','Game rules')}</button>
           <button data-testid="mode-friend" onClick={()=>setPanel('friends')}>{tr(language,'С другом','With a friend')}</button>
         </div>
@@ -430,7 +445,7 @@ export function OverdriveApp() {
       {panel==='rules'&&<>
         <h1 id="od-panel-title">{tr(language,'Правила Форсажа','Overdrive rules')}</h1>
         <OverdriveRules language={language} version={state.rulesVersion}/>
-        <TutorialEntry game="overdrive" language={language} className="od-primary" onStart={tutorialStart}>{tr(language,'Попробовать на доске','Try on the board')}</TutorialEntry>
+        <TutorialEntry resume={course.resume} game="overdrive" language={language} className="od-primary" onStart={tutorialStart}>{course.resume?learn:tr(language,'Попробовать на доске','Try on the board')}</TutorialEntry>
       </>}
       {panel==='settings'&&<><h1 id="od-panel-title">{tr(language,'Настройки','Settings')}</h1><label className="od-setting-row"><span>{tr(language,'Язык','Language')}</span><select value={language} onChange={e=>setSettings({...settings,lang:e.target.value as Language})}><option value="ru">Русский</option><option value="en">English</option></select></label><label className="od-setting-row"><span>{tr(language,'Объёмная доска','3D board')}</span><input type="checkbox" checked={settings.view==='3d'} onChange={e=>setSettings({...settings,view:e.target.checked?'3d':'2d'})}/></label><label className="od-setting-row"><span>{tr(language,'Звук','Sound')}</span><input type="checkbox" checked={!settings.mute} onChange={e=>setSettings({...settings,mute:!e.target.checked})}/></label><label className="od-setting-row"><span>{tr(language,'Громкость','Volume')}</span><input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={e=>setSettings({...settings,volume:Number(e.target.value)})}/></label><label className="od-setting-row"><span>{tr(language,'Спокойные анимации','Reduced motion')}</span><input type="checkbox" checked={reduced} onChange={e=>setSettings({...settings,reduced:e.target.checked})}/></label><p className="od-settings-note">{tr(language,'Настройки Форсажа независимы от REMORSE.','Overdrive settings are independent of REMORSE.')}</p><button className="od-primary" onClick={()=>setPanel(hasStarted||room?null:'setup')}>{tr(language,hasStarted||room?'Вернуться к доске':'В меню',hasStarted||room?'Return to the board':'Menu')}</button></>}
       {panel==='history'&&<><h1 id="od-panel-title">{tr(language,'История партии','Game history')}</h1><ol className="od-history">{replay.length?replay.map((a,i)=><li key={i}><span>{i+1}</span><i className={a.side}/><p>{a.label}</p></li>):<li>{tr(language,'Первый ход ещё впереди.','The first move is still ahead.')}</li>}</ol><button className="od-primary" onClick={()=>setPanel(hasStarted||room?null:'setup')}>{tr(language,hasStarted||room?'Вернуться к доске':'В меню',hasStarted||room?'Return to the board':'Menu')}</button></>}

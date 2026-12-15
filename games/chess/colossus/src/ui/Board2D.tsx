@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
@@ -26,7 +26,8 @@ export function Board2D(p: BoardProps) {
     previous.current = p.state;
     p.state.units.forEach(u => { if (u.square !== null) lastPositions.current.set(u.id, u.square); });
   }, [p.state]);
-  useEffect(() => {
+  // Size the grid before the first lesson frame, alongside its controls.
+  useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
     const measure = () => {
@@ -95,7 +96,7 @@ export function Board2D(p: BoardProps) {
             return <div key={unit.id} className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
               <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
                 <PieceIcon kind={unit.type}/>
-                <span className="unit-health"><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
+                <span className="unit-health" data-health-for={unit.id}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
                 {unit.activated && <span className="activated-dot">✓</span>}
                 {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}
                 {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}

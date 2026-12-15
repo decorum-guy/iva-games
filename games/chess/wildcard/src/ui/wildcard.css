@@ -568,14 +568,6 @@ button.primary:hover:not(:disabled) {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.board-wrap:has(.wc-board-3d[data-model="sculpted"]) > .keyboard-board:has(:focus-visible) {
-  width: min(100%, 600px);
-  height: 100%;
-  clip-path: none;
-  inset: 0;
-  z-index: 5;
-  background: #173d39;
-}
 .action-panel {
   padding: 17px 0 8px;
   min-height: 0;
@@ -997,6 +989,50 @@ button.primary:hover:not(:disabled) {
 @media (min-width: 1000px) {
   .wc-board-2d {
     max-width: calc(100dvh - 300px);
+  }
+}
+
+/* Keep the card label, direction and cancel control on one line. The
+   targeting instruction uses the full width and the board stays put. */
+@media (orientation:portrait) and (max-width:600px) {
+  .wc-app[data-lesson=play] .wc-game:not([data-preview]) .action-panel[data-card-selected] {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) max-content max-content;
+    align-content:start;
+    align-items:center;
+    & .turn-label { grid-area:1 / 1 / 2 / -1; }
+    & .lesson { grid-area:2 / 1 / 3 / -1; }
+    & .card-info-button { grid-area:3 / 1; justify-self:start; }
+    & .segmented { grid-area:3 / 2; }
+    & > .text-button { grid-area:3 / 3; }
+    & .next-action { grid-area:4 / 1 / 5 / -1; max-width:none; }
+  }
+}
+
+/* A card adds instructions and a cancel action. Reserve their space before
+   the first tap so that the piece under the player's finger stays put. */
+@media (orientation:portrait) and (max-width:600px) {
+  .wc-app[data-lesson=play] .wc-game:not([data-preview]) .table-layout {
+    --lesson-actions: 166px;
+    grid-template-rows: minmax(0, 1fr) minmax(min(var(--lesson-actions), 50%), auto);
+  }
+  .wc-app[data-lesson=play] .wc-game:not([data-preview]) .table-layout:has(.deal-actions button) {
+    --lesson-actions: 206px;
+  }
+  .wc-app[data-lesson=play] .wc-game:not([data-preview]) .action-panel {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+}
+
+/* Keep Cancel beside the whole instruction. Sharing a single line with a
+   touch button would stretch that line and split the two sentences apart. */
+@media (max-width:600px), (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson=play] .wc-game .action-panel .next-action {
+    display: inline-block;
+    max-width: calc(100% - 48px);
+    vertical-align: middle;
+    text-wrap: pretty;
   }
 }
 @media (max-width: 850px) {
@@ -1868,4 +1904,175 @@ button.primary:hover:not(:disabled) {
   .hand .wc-card { gap: 1px; min-width: 88px; width: 88px; padding: 5px 6px 8px; }
   .hand .wc-card strong { font-size: 11px; }
   .hand .wc-card small { font-size: 9px; }
+}
+
+/* Keep the question, current targeting step and history visible together. */
+.wc-app[data-lesson] .turn-label { margin-bottom: 8px; padding-bottom: 6px; }
+.wc-app[data-lesson] .lesson { display: block; margin: 0 0 6px; }
+.wc-app[data-lesson] .lesson > span { display: block; color: #ebcc91; }
+.wc-app[data-lesson] .lesson p { margin: 5px 0; color: #e6ecdc; line-height: 1.4; }
+.wc-app[data-lesson] .lesson[data-miss] p { color: #ffda99; }
+.wc-app[data-lesson] .action-panel .card-description { display: none; }
+.wc-app[data-lesson] .action-panel .next-action { color: #f3e7c9; margin: 5px 0; }
+.wc-app[data-lesson] .action-panel:has(.confirm-action) > :is(.next-action, .cost, .card-info-button) { display:none; }
+.wc-app .deal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.wc-app .deal-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.wc-app .deal-choices > :last-child { grid-column: 1/-1; }
+.wc-app .lesson :is(.deal-actions, .deal-choices) button {
+  margin: 0; min-height: 38px; padding: 5px 9px; font: 600 13px/1.2 Arial,sans-serif;
+  border: 1px solid #d5bd805c; border-radius: 4px;
+}
+.wc-app .lesson .deal-actions button.text-button { border-color: transparent; padding-left: 0; }
+.wc-app[data-lesson] .chess-lesson-nav { color: #e4dcc7; }
+@media (max-width: 600px), (max-height: 620px) {
+  .wc-app[data-lesson] .action-panel { padding: 4px; }
+  .wc-app[data-lesson] .turn-label { display:none; }
+  .wc-app[data-lesson] .turn-label:has(b) { display:flex; margin: 0; padding: 0; }
+  .wc-app[data-lesson] .lesson { padding-left: 7px; margin: 0; }
+  .wc-app[data-lesson] .lesson > span { font-size: 11px; }
+  .wc-app[data-lesson] .lesson p { font: 13px/1.28 Arial, sans-serif; margin: 3px 0; }
+  .wc-app[data-lesson] .action-panel .next-action { font: 12px/1.25 Arial, sans-serif; margin: 2px 0; }
+  .wc-app .lesson :is(.deal-actions, .deal-choices) button { min-height: 34px; font-size: 12px; padding: 4px 6px; }
+  .wc-app .lesson .deal-actions .text-button { padding: 4px; }
+  .wc-app[data-lesson] .action-panel .cost { display:none; }
+  .wc-app[data-lesson] .action-panel .segmented { margin: 2px 4px; display:inline-flex; }
+  .wc-app[data-lesson] .action-panel .card-info-button { min-height: 32px; font-size: 13px; padding: 3px; }
+  .wc-app[data-lesson] .action-panel > .text-button { min-height: 30px; font-size: 12px; margin: 0; padding: 3px; }
+  .wc-app[data-lesson] .confirm-action { margin: 3px 0; padding: 4px; }
+  .wc-app[data-lesson] .confirm-action p { margin: 0; }
+  .wc-app[data-lesson] .confirm-action button { min-height: 34px; font-size: 12px; padding: 4px 6px; }
+}
+@media (max-width: 600px), (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson] .wc-game { padding-inline: 5px; }
+  .wc-app[data-lesson] .table-layout {
+    display: grid; grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) fit-content(54%); gap: 4px;
+  }
+  .wc-app[data-lesson] .board-wrap { container-type:size; height:auto; min-height:0; max-height:none; }
+  .wc-app[data-lesson] .board-wrap .wc-board-2d { width:min(100cqw,100cqh); height:auto; }
+  .wc-app[data-lesson] .action-panel { min-height:0; max-height:none; }
+  .wc-app[data-lesson] .table-footer { display:flex; align-items:stretch; padding:0; }
+  .wc-app[data-lesson=play] .played-pile, .wc-app[data-lesson=library] .table-footer { display:none; }
+  .wc-app[data-lesson] .table-footer .hand-row { width:100%; min-width:0; }
+  .wc-app[data-lesson] .table-footer .hand { justify-content:center; width:100%; }
+  .wc-app[data-lesson] .table-footer .hand-caption { display:none; }
+  .wc-app[data-lesson=result] .table-footer .hand-row:not(:has(.wc-card)) { display:none; }
+  .wc-app[data-lesson=result] .table-footer .played-pile { flex:1; min-height:0; }
+  .wc-app[data-lesson=result] .table-footer .hand-row:has(.wc-card) { width:40%; }
+  .wc-app[data-lesson] .table-footer .hand-row { height:92px; }
+  .wc-app[data-lesson] .table-footer .wc-card { min-width: 87px; width:87px; }
+}
+
+.wc-app[data-lesson] .wc-topbar nav.chess-lesson-nav {
+  width: min(335px, 42vw); border: 0; padding: 0; margin: 0;
+}
+.wc-app[data-lesson] nav.chess-lesson-nav.chess-lesson-nav > button {
+  border-color:#caa97563; color:#f8eaca; min-height:38px;
+}
+.wc-app[data-lesson] .action-panel .confirm-action { padding:8px; margin:5px 0; }
+.wc-app[data-lesson] .action-panel .confirm-action p { margin:2px 0 4px; }
+.wc-app[data-lesson] .action-panel .segmented { margin:3px 0; }
+@media (max-width:760px) {
+  .wc-app[data-lesson] .wc-topbar { padding:0 6px; gap:5px; height:46px; }
+  .wc-app[data-lesson] .wc-topbar .wc-brand { display:none; }
+  .wc-app[data-lesson] .wc-topbar nav.chess-lesson-nav { flex:1; max-width:325px; }
+  .wc-app[data-lesson] nav.chess-lesson-nav.chess-lesson-nav > button { font-size:12px; }
+  .wc-app[data-lesson] .wc-topbar .wc-tools { gap:0; }
+  .wc-app[data-lesson] .wc-topbar .wc-tools button { padding:5px; min-height:36px; }
+}
+@media (max-width:390px) {
+  .wc-app[data-lesson] .wc-topbar .wc-tools button:first-child { display:none; }
+}
+@media (max-width:600px), (max-height:550px) {
+  .wc-app[data-lesson] .action-panel .confirm-action { display:flex; align-items:center; flex-wrap:wrap; margin:2px 0; padding:3px 5px; gap:4px 8px; }
+  .wc-app[data-lesson] .action-panel .confirm-action :is(p,label) { margin:0; font:12px/1.2 Arial,sans-serif; }
+  .wc-app[data-lesson] .action-panel .confirm-action p:first-of-type:not(:last-of-type) { display:none; }
+  .wc-app[data-lesson] .action-panel .confirm-action button { min-height:32px; }
+  .wc-app[data-lesson] .action-panel .segmented button { min-height:32px; }
+  .wc-app[data-lesson] .action-panel .lesson .deal-actions button { padding:4px; font-size:12px; min-height:34px; }
+  .wc-app[data-lesson] .action-panel .card-info-button { margin-right:4px; }
+  .wc-app[data-lesson] .wc-game[data-preview] .lesson p { font-size:12px; line-height:1.22; }
+  .wc-app[data-lesson] .wc-game[data-preview] .table-footer { display:none; }
+}
+@media (max-width:600px), (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson] .opponent-row { height:36px; padding:0 2px; grid-template-columns: minmax(0,1fr) auto auto auto; }
+  .wc-app[data-lesson] .opponent-row > div:first-child > small { display:none; }
+  .wc-app[data-lesson] .opponent-row > div:first-child { display:flex; gap:4px; align-items:center; }
+  .wc-app[data-lesson] .table-layout { grid-template-rows:minmax(0,1fr) auto; }
+  .wc-app[data-lesson] .action-panel { max-height: min(45dvh, 255px); }
+  .wc-app[data-lesson=result] .table-footer { flex-direction:row; min-height:0; justify-content:center; gap:4px; }
+  .wc-app[data-lesson=result] .table-footer:not([data-drawn]) .hand-row { display:none; }
+  .wc-app[data-lesson=result] .table-footer .played-pile { width:auto; min-width:90px; max-width:100%; min-height:0; align-self:center; padding:4px; display:flex; justify-content:center; }
+  .wc-app[data-lesson=result] .table-footer .played-pile-copy strong { font-size:12px; }
+  .wc-app[data-lesson=result] .table-footer[data-drawn] .hand-row:has(.wc-card) { width:48%; }
+}
+@media (max-height:690px) and (max-width:600px), (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson] .wc-game .table-footer .hand-row { height:77px; }
+  .wc-app[data-lesson] .table-footer .hand { align-items:center; padding:2px; gap:6px; }
+  .wc-app[data-lesson] .wc-game .table-footer .wc-card { min-width:84px; height:71px; min-height:0; display:flex; align-items:center; justify-content:center; gap:2px; padding:3px; }
+  .wc-app[data-lesson] .table-footer .wc-card svg { height:25px; width:27px; }
+  .wc-app[data-lesson] .table-footer .wc-card small { display:none; }
+  .wc-app[data-lesson] .table-footer .wc-card strong { font-size:12px; }
+  .wc-app[data-lesson] .wc-game .action-panel .lesson p { font:13px/1.21 Arial,sans-serif; }
+  .wc-app[data-lesson=play] .wc-game .action-panel .card-info-button { font-size:0; padding:2px 6px; min-width:31px; }
+  .wc-app[data-lesson=play] .wc-game .action-panel .next-action { margin-right:6px; }
+  .wc-app[data-lesson=play] .wc-game .action-panel:has(.confirm-action) .next-action { display:none; }
+  .wc-app[data-lesson=play] .wc-game .action-panel > .text-button { padding:2px 5px; }
+}
+
+/* Compact landscape needs room for the card and the board at the same time. */
+@media (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson] { min-height:0; }
+  .wc-app[data-lesson] .wc-game {
+    display:grid;
+    grid-template-columns:minmax(0,42%) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    column-gap:6px;
+  }
+  .wc-app[data-lesson] .opponent-row { grid-area:1 / 1 / 2 / 3; }
+  .wc-app[data-lesson] .table-layout { display:contents; }
+  .wc-app[data-lesson] .board-wrap { grid-area:2 / 1 / 4 / 2; }
+  .wc-app[data-lesson] .action-panel { grid-area:2 / 2 / 3 / 3; max-height:100%; overflow:auto; }
+  .wc-app[data-lesson] .table-footer { grid-area:3 / 2 / 4 / 3; min-width:0; }
+  .wc-app[data-lesson] .wc-game .table-footer .hand-row { height:64px; }
+  .wc-app[data-lesson] .wc-game .table-footer .wc-card { height:58px; }
+  .wc-app[data-lesson=result] .wc-game .table-footer .played-pile {
+    flex-direction:row; gap:6px; padding:3px; align-items:center;
+  }
+  .wc-app[data-lesson=result] .table-footer:not([data-drawn]) .played-pile-copy {
+    display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px;
+  }
+}
+
+/* On a low screen an elective or the final defence can offer a hint, a
+   second choice of direction and a cancel action alongside the card. */
+@media (max-width:600px) and (max-height:690px), (orientation:landscape) and (max-width:960px) and (max-height:440px) {
+  .wc-app[data-lesson=play] .wc-game .action-panel[data-card-selected]:has(.deal-actions .text-button) {
+    display:grid;
+    grid-template-columns:32px minmax(0,1fr) max-content max-content;
+    align-content:start;
+    align-items:center;
+    padding:2px 4px;
+    row-gap:1px;
+    & .turn-label {
+      grid-area:1 / 1 / 2 / -1;
+      justify-self:end;
+      gap:5px;
+      font-size:11px;
+    }
+    & .lesson { display:contents; }
+    & .lesson > span { grid-area:1 / 1 / 2 / -1; padding-right:115px; }
+    & .lesson p {
+      grid-area:2 / 1 / 3 / -1;
+      margin:0;
+      border-left:2px solid #d5bd80;
+      padding-left:6px;
+      line-height:1.2;
+    }
+    & .card-info-button { grid-area:3 / 1; }
+    & .next-action { grid-area:3 / 2 / 4 / -1; max-width:none; margin:0; }
+    & .deal-actions { grid-area:4 / 1 / 5 / 3; }
+    & .segmented { grid-area:4 / 3; margin:0; }
+    & > .text-button { grid-area:4 / 4; }
+  }
 }

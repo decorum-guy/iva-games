@@ -470,8 +470,7 @@ p {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.three-board:not([data-model]) + .keyboard-board,
-.keyboard-board:focus-within {
+.three-board:not([data-model]) + .keyboard-board {
   width: 100%;
   height: 100%;
   left: 0;
@@ -1369,4 +1368,28 @@ p {
   .match-main:has(.lesson-box) .player-strip:last-child { grid-row: 4; }
   .lesson-box { grid-column: 2; grid-row: 1 / 3; min-height: 0; overflow: auto; margin: 0; }
   .play-layout:has(.lesson-box) .action-rail { grid-column: 2; grid-row: 3 / 5; }
+}
+
+.action-rail.fusion-tutor { align-self:center; color:#493452; gap:15px; }
+.fusion-tutor h2 { font-size:clamp(22px,2.1vw,30px); line-height:1.13; }
+.fusion-tutor h2 small { color:#745486; font:600 0.63em/1.1 system-ui; }
+.fusion-tutor p { font-size:.97rem; line-height:1.48; }
+.fusion-options { display:flex; flex-wrap:wrap; gap:5px; }
+.fusion-options > button, .fusion-tutor > button {
+  min-height:40px; padding:6px; flex:1 0 auto; border:1px solid #a48aae; line-height:1.18;
+  font-size:14px; font-weight:600; border-radius:8px;
+}
+.fusion-options button[aria-pressed=true] { background:#56346c; color:#fff9f4; }
+@media (max-width:650px), (max-height:540px) {
+  .action-rail.fusion-tutor { gap:4px; padding:4px; align-self:stretch; }
+  .fusion-tutor h2 { font-size:18px; }
+  .fusion-tutor p { font-size:13px; line-height:1.3; }
+  .fusion-options > button, .fusion-tutor > button { padding:5px; font-size:12px; min-height:34px; }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  .play-layout[data-teaching] .player-strip, .play-layout[data-teaching] .board-shell {
+    width:min(100%, calc(100dvh - 350px));
+  }
+  .play-layout[data-teaching] .player-strip { height:26px; }
+  .play-layout[data-teaching] .player-strip:has(.chess-camera-controls) { height:36px; }
 }

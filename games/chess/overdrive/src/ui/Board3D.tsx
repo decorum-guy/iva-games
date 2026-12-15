@@ -1,6 +1,6 @@
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Line, useGLTF } from '@react-three/drei'
@@ -270,7 +270,7 @@ function WorkshopLighting() {
 export default function Board3D(props:Board3DProps) {
   const [density, setDensity] = useState(1)
   return <Canvas className="od-volume" frameloop="demand" orthographic camera={{ near: .1, far: 70 }} shadows dpr={density} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.setClearColor(0x000000,0)}}>
-    <BoardSampling onDensity={setDensity}/><WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
+    <BoardSampling onDensity={setDensity}/><WorkshopLighting/><ChessCameraRig flipped={props.flipped} reduced={props.reduced}/><KeyboardSquare host=".od-board-host" /><ambientLight intensity={.24}/><hemisphereLight args={['#f5f9fa','#315a73',.56]}/>
     <directionalLight position={[-4,10,5]} intensity={2.25} castShadow shadow-mapSize={[1024,1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.014}/>
     <directionalLight position={[6,4,-5]} intensity={.64} color="#b8daee"/>
     <Suspense fallback={null}><Arena {...props}/><ContactShadows position={[0,-.39,0]} opacity={.30} scale={13} blur={2.3} far={2.6} resolution={256} frames={1}/></Suspense>

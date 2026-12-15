@@ -266,6 +266,54 @@ button:disabled {
     transition: opacity 150ms ease-out, visibility 0s linear 150ms;
   }
 }
+
+.echo-app[data-lesson] .table {
+  container: echo-table / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The neighbouring lesson uses part of a landscape viewport. Size the
+   camera controls to the board column, even with a captured pawn. */
+@container echo-table (max-width: 580px) {
+  .views .chess-camera-choice > select {
+    width: 42px;
+    height: 38px;
+    padding: 0;
+    color: transparent;
+  }
+}
+@container echo-table (max-width: 400px) {
+  .table :is(.table-top, .table-base) { gap: 4px; padding-inline: 0; }
+  .player { gap: 1px 5px; font-size: .78rem; flex-wrap: wrap; }
+  .disc { display: none; }
+  .reserve { gap: 3px; margin: 0; padding: 0; border: 0; }
+  .table-top .views button { min-width: 30px; min-height: 34px; padding-inline: 4px; }
+  .views .chess-camera-choice > select { width: 39px; }
+}
+.lesson-starts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: 5px;
+}
+.echo-app[data-lesson] .lesson-starts > button {
+  justify-content: center;
+  text-align: center;
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .echo-app[data-lesson] .shell { grid-template-columns: minmax(0, 1.35fr) minmax(230px, .85fr); }
+}
+.echo-app[data-lesson] .erase { display:flex; gap: .55rem; flex-wrap:wrap; align-items:baseline; }
+.echo-app[data-lesson] .erase s { margin:0; }
+@media (max-width:740px), (max-height:550px) {
+  .echo-app[data-lesson] .panel { padding:8px 10px 4px; }
+  .echo-app[data-lesson] .panel h2 { font-size:1.28rem; line-height:1.1; margin:0; }
+  .echo-app[data-lesson] .instruction { font-size:.84rem; line-height:1.32; margin:5px 0; }
+  .echo-app[data-lesson] :is(.panel, .lesson-starts) > button { padding:6px; min-height:36px; margin:2px 0; line-height:1.12; font-size:.86rem; }
+  .echo-app[data-lesson] .erase { font-size:.84rem; margin:3px 0; padding:2px; }
+}
+@media (max-width:740px) and (orientation:portrait) {
+  .echo-app[data-lesson] .shell { grid-template-rows:minmax(0,1fr) fit-content(47%); }
+}
 .flat-frame {
   position: relative;
   width: min(97cqw, 97cqh);
@@ -454,6 +502,7 @@ button:disabled {
   margin-bottom: 8px;
 }
 .panel > button,
+.lesson-starts > button,
 .panel .rules > button,
 .confirm button,
 .match-actions button,

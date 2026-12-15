@@ -1,6 +1,7 @@
+import { LessonNav, firstStudy, replayStudy, restoreStudy, studyTarget, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { King, Knight, Rook, name, opposite, sameMove, sign, square } from '@chess-2/engine-sdk/geometry'
+import { King, Knight, name, opposite, sameMove, sign, square } from '@chess-2/engine-sdk/geometry'
 import type { Move, Side } from '@chess-2/engine-sdk/geometry'
 import { Board, imageUrl } from '@iva-games/chess-table/board'
 import { BoardTools, BotOptions, Header, InvitePanel, Player, Table, TableIcon, colorName, networkError, usePreference } from '@iva-games/chess-table/controls'
@@ -16,6 +17,7 @@ import { useLocalGame } from './useLocalGame'
 import type { Mode } from './useLocalGame'
 
 const entry = create()
+const lines = exercises.map(x => x.steps.map(s => studyTarget(s.move, square, s.denied)))
 const firstPage = (): Page => new URLSearchParams(location.search).has('room') ? 'online' : 'menu'
 
 export function App() {
@@ -25,13 +27,19 @@ export function App() {
   const [lastGame, setLastGame] = useState<'local' | 'online'>(() => firstPage() === 'online' ? 'online' : 'local')
   const [confirm, setConfirm] = useState<'resign' | Mode>()
   const local = useLocalGame(page === 'local' && !confirm)
-  const [lesson, setLesson] = useState(startExercise)
-  const [selected, setSelected] = useState<number>()
-  const [promotion, setPromotion] = useState<Move[]>()
-  const [kingMap, setKingMap] = useState(false)
-  const [inspected, setInspected] = useState<Move>()
-  const [invalid, setInvalid] = useState(false)
-  const [rotate, setRotate] = useState(false)
+  const studying = page === 'lesson'
+  const journal = useLessonJournal('borrowed-strike', firstStudy, raw => restoreStudy(lines, raw))
+  const { frame } = journal
+  const { index, step: ply, promoted } = frame
+  const lesson = useMemo(() => replayStudy(lines, { index, step: ply, promoted }, startExercise, lessonMove), [index, ply, promoted])
+  const finalStudy = index + 1 === lines.length
+  const target = lines[index][ply]
+  const [selected, setSelected] = useLessonField(journal, studying, 'selected', undefined)
+  const [promotion, setPromotion] = useLessonField(journal, studying, 'promotion', undefined)
+  const [kingMap, setKingMap] = useLessonField(journal, studying, 'kingMap', false)
+  const [inspected, setInspected] = useLessonField(journal, studying, 'inspected', undefined)
+  const [invalid, setInvalid] = useLessonField(journal, studying, 'invalid', false)
+  const [rotate, setRotate] = useLessonField(journal, studying, 'rotate', false)
   const joined = useRef<string | undefined>(undefined)
   const session = online.snapshot
   const roomReady = !!session && session.roomId === online.seat?.roomId
@@ -58,10 +66,16 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
+    if (studying) {
+      journal.edit({ selected: undefined, promotion: undefined, inspected: undefined, inspectPair: undefined,
+        attemptedForbidden: false, kingMap: false, invalid: false })
+      return
+    }
     setSelected(undefined); setPromotion(undefined); setInspected(undefined); setKingMap(false); setInvalid(false)
   }
   function visit(next: Page) {
-    clearSelection(); setConfirm(undefined); setPage(next)
+    if (!studying) clearSelection()
+    setConfirm(undefined); setPage(next)
     if (next === 'online' || next === 'local') setLastGame(next)
   }
   function enter(mode: Mode, replace = false) {
@@ -96,7 +110,7 @@ export function App() {
       }
     }
     previous.current = { key: soundKey, ply: state.ply, ended: !!end }
-    clearSelection()
+    if (!studying) clearSelection()
   }, [soundKey, state.ply, !!end])
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
@@ -104,16 +118,19 @@ export function App() {
     }
     document.addEventListener('keydown', cancel)
     return () => document.removeEventListener('keydown', cancel)
-  }, [])
+  }, [studying])
+  function commitStudy(move: Move) {
+    if (move.from !== target?.from || move.to !== target.to) { setInvalid(true); return }
+    journal.advance({ index, step: ply + 1, promoted: move.promotion, rotate })
+  }
   function submit(command: Command, seat: Side = actor) {
+    if (studying && command.kind === 'move') { commitStudy(command.move); return }
     unlockSound(pref.sound); clearSelection()
     if (page === 'online') void online.submit(command)
-    else if (page === 'lesson' && command.kind === 'move') setLesson(old => lessonMove(old, command.move))
     else if (page === 'local') local.submit(command, seat)
   }
   function chooseMove(move: Move) {
-    if (page === 'lesson' && step?.move[4] && move.promotion !== Rook) { setInvalid(true); return }
-    setPromotion(undefined)
+    if (!studying) setPromotion(undefined)
     submit({kind:'move',move})
   }
   function pick(at: number) {
@@ -123,11 +140,13 @@ export function App() {
     if (promotion) return
     if (targets.includes(at)) {
       const match = choices.filter(m => m.to === at)
-      if (match.length > 1) setPromotion(match)
+      if (match.length > 1 && studying) journal.advance({ ...frame, promotion: match, invalid: false })
+      else if (match.length > 1) setPromotion(match)
       else chooseMove(match[0])
     } else if (selected !== undefined && isOfficer(board[selected]) && isOfficer(board[at]) && board[at] * sign(actor) < 0
       && (page !== 'lesson' || (step?.denied && at === square(step.move.slice(2,4))))) {
-      setInspected({from:selected,to:at})
+      if (studying) journal.advance({ ...frame, inspected: {from:selected,to:at}, invalid: false })
+      else setInspected({from:selected,to:at})
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || step && square(step.move.slice(0,2)) === at)) {
       setSelected(at); setInspected(undefined); setKingMap(false)
     } else {
@@ -140,7 +159,7 @@ export function App() {
   const arrival = allowed && preview ? play(position,preview) : undefined
   const hint = step ? square(selected === undefined ? step.move.slice(0,2) : step.move.slice(2,4)) : undefined
   const highlight = kingMap && selected !== undefined ? reach(board,selected) : path.length ? path
-    : page === 'lesson' && hint !== undefined ? [hint] : []
+    : studying && hint !== undefined && (!finalStudy || frame.hint || invalid) ? [hint] : []
   const cells = board.map((piece,at) => ({piece,
     tag:borrowedTargets.some(m => m.to === at) ? '×' : undefined,
     locked:preview?.to === at && !allowed,
@@ -167,6 +186,21 @@ export function App() {
     </div>
     if (selected === undefined) return null
     const victim = preview ? board[preview.to] : 0
+    if (studying) return <div className="bs-study-target">
+      {kingMap ? <p>{t('Если бы король стоял на отмеченном поле, эта фигура дала бы ему шах.',
+        'This piece would check a king on any marked square.')}</p> : preview && <p>
+        {allowed ? pieceName(victim, t) + ' · ' + routeName(victim, t) + ' · ' + path.map(name).join(' → ')
+          : t('Конь берётся прыжком. С d4 на f6 так не попасть.', 'Taking a knight requires a knight’s jump. It can’t reach f6 from d4.')}
+      </p>}
+      <div className="ct-actions">
+        {step?.denied && preview ? <button className="ct-primary" onClick={() => commitStudy(preview)}>
+          {t('Оставить ладью на d4','Keep the rook on d4')}
+        </button> : !finalStudy && <button aria-pressed={kingMap} onClick={() => setKingMap(!kingMap)}>
+          {kingMap ? t('Скрыть угрозы королю','Hide king attacks') : t('Показать угрозы королю','Show king attacks')}
+        </button>}
+        <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
+      </div>
+    </div>
     return <div className="bs-targeting">
       <strong>{pieceName(board[selected],t)} · {name(selected)}</strong>
       {borrowedTargets.length > 1 && <div className="ct-actions" role="group" aria-label={t('Посмотреть чужой удар','Inspect borrowed strike')}>
@@ -188,9 +222,6 @@ export function App() {
           <p role="status">{canCapture(position,preview.from,preview.to)
             ? t('Взятие оставило бы вашего короля под шахом.', 'The capture would leave your king in check.')
             : t('Взятие недоступно по геометрии цели.', 'The target’s geometry does not allow this capture.')}</p>
-          {page === 'lesson' && step?.denied && <button className="ct-primary" onClick={() => {
-            setLesson(old => lessonMove(old,preview)); clearSelection()
-          }}>{t('Оставить ладью на d4','Keep the rook on d4')}</button>}
         </>}
       </div>}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
@@ -203,7 +234,9 @@ export function App() {
       <div className="ct-menu">
         {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); visit(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
         <button className={resume ? '' : 'ct-primary'} onClick={() => visit('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-        <TutorialEntry game="borrowed-strike" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(startExercise()); setRotate(false); visit('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
+        <TutorialEntry game="borrowed-strike" language={pref.ru ? 'ru' : 'en'} resume={journal.resume}
+          onStart={() => { unlockSound(pref.sound); journal.begin(); visit('lesson') }}>
+          <TableIcon name="lesson" />{journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение', 'Tutorial')}</TutorialEntry>
         <button onClick={() => visit('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
         <button onClick={() => visit('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
         {local.game && (local.game.state.end || resume === 'online') && <button onClick={() => visit('local')}>{local.game.state.end ? t('Последняя партия', 'Last game') : t('К игре на устройстве', 'Open local game')}</button>}
@@ -287,15 +320,28 @@ export function App() {
       <label><input type="checkbox" checked={pref.sound} onChange={e => change('sound', e.target.checked)} /> {t('Звук', 'Sound')}</label>
       <div>{back}</div>
     </>; break
-    case 'lesson': panel = <>
-      <h2>{t(...exercise.title)}</h2><p aria-live="polite">{t(...(step?.prompt ?? exercise.result))}</p>
-      {targeting()}
-      {!step && <button className="ct-primary" onClick={() => {
-        if (lesson.index + 1 < exercises.length) { clearSelection(); setLesson(startExercise(lesson.index + 1)) }
-        else if (resume) visit(resume)
-        else enter('engine')
-      }}>{lesson.index + 1 === exercises.length ? resume ? t('К своей партии', 'Return to game') : t('Начать партию', 'Start game') : t('Следующий этюд', 'Next exercise')}</button>}
-    </>; break
+    case 'lesson': {
+      const miss = promoted !== undefined && !inCheck
+      const help = !!target && (invalid || frame.hint)
+      const message = miss ? t('Взятие удалось, а шаха нет. После превращения новая фигура атакует короля своим обычным ходом. Вернитесь и выберите дальний удар по прямой.',
+        'The capture worked, but there’s no check. The new piece attacks the king in its own way. Go back and try a long-range attack along the rank.')
+        : help ? t(...step!.hint) : t(...(step?.prompt ?? exercise.result))
+      panel = <>
+        <small className="chess-study-progress">{index + 1}/{lines.length} · {target
+          ? (ply ? t('Продолжение', 'Same position') : index ? t('Новый пример', 'New position') : t('Начало', 'Start')) + ' · ' + colorName(actor, t)
+          : miss ? t('Без шаха', 'No check') : t('Итог', 'Result')}</small>
+        <h2>{t(...exercise.title)}</h2>
+        <p role="status">{message}</p>
+        {targeting()}
+        {finalStudy && target && !promotion && <button className="ct-text" onClick={() => journal.edit({hint: !help, invalid: false})}>
+          {help ? t('К задаче', 'Show task') : t('Подсказка', 'Hint')}</button>}
+        {!target && !miss && <button className="ct-primary" onClick={() => {
+          if (!finalStudy) journal.advance({ index: index + 1, step: 0, rotate })
+          else visit(resume ?? 'new')
+        }}>{finalStudy ? resume ? t('К своей партии', 'Return to game') : t('Новая партия', 'New game') : t('Следующий этюд', 'Next exercise')}</button>}
+      </>
+      break
+    }
     case 'online':
       if (!roomReady || session.status === 'waiting') {
         panel = <>
@@ -320,18 +366,18 @@ export function App() {
     </div>
   </>
   return <Table theme={theme} page={page}
-    header={<Header title={t('Чужой удар', 'Borrowed Strike')} t={t} pref={pref} change={change}
+    header={<Header navigation={studying && <LessonNav game="borrowed-strike" ru={pref.ru} back={journal.canBack ? journal.back : undefined} restart={journal.restart} leave={() => visit('menu')} failed={journal.failed}/>}
+      title={t('Чужой удар', 'Borrowed Strike')} t={t} pref={pref} change={change}
       menu={active ? () => { if (page === 'online') online.exit(); visit('menu') } : undefined}/>}
     top={<><Player side={opposite(bottom)} title={playerName(opposite(bottom))} active={active && !end && position.turn === opposite(bottom)}/>
       {active && selected !== undefined && <span className="bs-legend">{t('× чужой удар','× borrowed strike')}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
+    board={<Board lesson={studying} id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={preview && allowed && !kingMap ? {from:preview.from,to:preview.to} : undefined} accent={highlight} danger={inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={last ? [last.move.from, last.move.to] : []} motion={motion} onPick={pick} onFail={() => change('three', false)}/>}
     panel={<>{!local.saved && <p role="alert">{t('Не удалось сохранить партию в этом браузере.', 'This browser could not save the game.')}</p>}
-      {panel}{invalid && <p role="status">{page === 'lesson' ? t('Попробуйте указанный в этюде ход.', 'Try the move in the exercise.')
-        : t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}</>}
+      {panel}{!studying && invalid && <p role="status">{t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}</>}
   />
 }

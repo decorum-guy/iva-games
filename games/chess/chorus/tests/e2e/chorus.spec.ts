@@ -85,7 +85,7 @@ test("entry, worker move, save recovery and protected tutorial", async ({
     ["a3", "a6"],
     ["b1", "c3"],
     ["a7", "a8"],
-    ["g6", "g7"],
+    ["e4", "f6"],
   ];
   for (let i = 0; i < steps.length; i++) {
     await choose(page, steps[i][0], steps[i][1]);
@@ -96,13 +96,12 @@ test("entry, worker move, save recovery and protected tutorial", async ({
       await selects.nth(1).selectOption("Q");
     }
     await confirm(page);
-    await expect(
-      page.getByRole("heading", { name: "Получилось", exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('.lesson')).toHaveAttribute('data-solved','true');
+    if(i===5) await expect(page.locator('.lesson [role=status]')).toContainText('Мат.');
     await noOverflow(page);
     await page
       .getByRole("button", {
-        name: i === 5 ? "Теперь твой ход" : "Дальше",
+        name: i===5 ? "Теперь твой ход" : i===0 ? "Показать ответ чёрных" : "Новая позиция",
         exact: true,
       })
       .click();

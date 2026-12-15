@@ -1,8 +1,11 @@
+import { useLessonJournal } from '@iva-games/chess-guide/lesson'
+import { firstEcho, readEchoFrame, echoLesson, type Phase } from './lesson'
+import { EchoTutor } from './EchoTutor'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { ChessCameraControl } from '@iva-games/chess-table/camera'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeCaptures, apply, material, options, origin, resign, start, tokens } from '../core/echo.ts'
-import type { Action, State } from '../core/echo.ts'
+import type { Action } from '../core/echo.ts'
 import { checked, King, name, notation, opposite, play, sign, square } from '../core/position.ts'
 import type { Side } from '../core/position.ts'
 import Board, { imageUrl, pieceLabel } from './Board'
@@ -68,15 +71,13 @@ export default function App() {
     [match, setMatch] = useState<Match | null>(null),
     [rating, setRating] = useState(emptyRating),
     [loaded, setLoaded] = useState(false)
-  const [selected, select] = useState<number | null>(null),
-    [replacing, setReplacing] = useState(false),
-    [pending, setPending] = useState<Action | null>(null),
+  const [matchSelected, select] = useState<number | null>(null),
+    [matchReplacing, setReplacing] = useState(false),
+    [matchPending, setPending] = useState<Action | null>(null),
     [promote, setPromote] = useState<Action[]>([]),
-    [flipped, flip] = useState(false),
+    [matchFlipped, flip] = useState(false),
     [error, setError] = useState('')
-  const [training, setTraining] = useState<State>(fresh),
-    [stage, setStage] = useState(0),
-    [online, setOnline] = useState(false),
+  const [online, setOnline] = useState(false),
     [roomInput, setRoomInput] = useState(() => linkedRoom() ?? ''),
     [copied, setCopied] = useState(false)
   const [savedGames, setSavedGames] = useState<Match[]>([])
@@ -97,9 +98,16 @@ export default function App() {
   const net = useRoom(),
     ru = pref.language === 'ru',
     t = (ruText: string, en: string) => (ru ? ruText : en)
+  const journal = useLessonJournal('echo',firstEcho,readEchoFrame)
+  const frame = journal.frame
   const lesson = screen === 'lesson',
+    course = useMemo(() => echoLesson(lesson ? frame : firstEcho), [lesson, frame]),
+    selected = lesson ? frame.selected ?? null : matchSelected,
+    replacing = lesson ? course.replacing : matchReplacing,
+    pending = lesson ? course.pending : matchPending,
+    flipped = lesson ? !!frame.flipped : matchFlipped,
     network = online && !!net.snap,
-    game = lesson ? training : network ? net.snap!.state : (match?.state ?? fresh)
+    game = lesson ? course.board : network ? net.snap!.state : (match?.state ?? fresh)
   const localMode = match?.mode ?? 'practice',
     side = game.pos.turn,
     seat = network ? net.snap!.side : (match?.human ?? pref.side)
@@ -216,12 +224,13 @@ export default function App() {
     }
   }, [roomInput, net.seat, net.snap, screen])
   useEffect(() => {
+    if (lesson) return
     const v = game.journal.length + '/' + (network ? net.snap?.revision : '') + '/' + (match?.id ?? '')
     if (selectionVersion.current !== v) {
       selectionVersion.current = v
       clear()
     }
-  }, [game.journal.length, network, net.snap?.revision, match?.id, clear])
+  }, [lesson, game.journal.length, network, net.snap?.revision, match?.id, clear])
   const write = useCallback(async (m: Match, expected: number | null) => {
     if (saving.current) return false
     saving.current = true
@@ -347,30 +356,38 @@ export default function App() {
               )
   function tutorial() {
     clear()
-    setTraining(start())
-    setStage(0)
+    journal.begin()
     setScreen('lesson')
     setOnline(false)
-    flip(false)
     setHistory(false)
   }
-  async function commit(a: Action) {
-    if (lesson) {
-      if (stage === 0 && notation(a) === 'e2e4') {
-        let n = apply(training, a)
-        n = apply(n, { kind: 'move', from: square('e7'), to: square('e5') })
-        setTraining(n)
-        setStage(1)
-        cue('move')
-        clear()
-      } else if (stage === 2 && a.kind === 'echo' && notation(a) === 'd2d4') {
-        setTraining(apply(training, a))
-        setStage(3)
-        cue('echo')
-        clear()
-      }
+  function teach(phase: Phase, chosen?: string) {
+    journal.advance({phase,chosen,flipped:frame.flipped})
+    if (phase === 'paid' || phase === 'test') cue('echo')
+    else if (['reply','pair','counter','answer'].includes(phase)) cue('move')
+  }
+  function lessonPick(n: number) {
+    const {phase} = frame
+    if (!['open','replace','rescue'].includes(phase)) return
+    if (n === selected) {
+      journal.edit({selected:undefined,error:undefined})
       return
     }
+    const original = game.window[0]?.move
+    if (replacing && original && selected === original.from && n === original.to) {
+      journal.edit({error:'repeat'})
+      return
+    }
+    const choice = choices.find(a => a.from === selected && a.to === n)
+    if (choice && phase === 'open' && notation(choice) === 'e2e4') teach('reply')
+    else if (choice && phase === 'replace' && notation(choice) === 'd2d4') teach('preview','d2d4')
+    else if (choice && phase === 'rescue') teach('review',notation(choice))
+    else if (choices.some(a => a.from === n)) {
+      journal.edit({selected:n,error:undefined})
+      cue('select')
+    } else journal.edit({error:'wrong'})
+  }
+  async function commit(a: Action) {
     if (network) {
       if (await net.command(a)) clear()
       return
@@ -379,14 +396,7 @@ export default function App() {
   }
   function pick(n: number) {
     if (readOnly || pending || promote.length) return
-    if (
-      lesson &&
-      ((stage === 0 && n !== square('e2') && n !== square('e4')) ||
-        (stage === 2 && n !== square('d2') && n !== square('d4')) ||
-        stage === 1 ||
-        stage === 3)
-    )
-      return
+    if (lesson) return lessonPick(n)
     const dests = choices.filter((a) => a.from === selected && a.to === n)
     if (dests.length > 1) {
       setPromote(dests)
@@ -412,7 +422,6 @@ export default function App() {
     setPending(null)
     setPromote([])
     setReplacing((v) => !v)
-    if (lesson) setStage(2)
   }
   function showRoom(id: string, black: boolean) {
     window.history.replaceState(null, '', '#room=' + id)
@@ -534,35 +543,12 @@ export default function App() {
       ),
     ],
   ]
-  const lessonText = [
-    t(
-      'Выберите пешку e2 и поставьте её на e4. Чёрные ответят e7–e5.',
-      'Select the e2 pawn and move it to e4. Black will reply e7–e5.',
-    ),
-    t(
-      'Чёрные ответили e7–e5. Нажмите «Сыграть эхо», чтобы снова увидеть позицию до e2–e4.',
-      'Black replied e7–e5. Choose Play echo to see the position before e2–e4.',
-    ),
-    t(
-      'Обе пешки вернулись домой. Сыграйте d2–d4 и подтвердите замену.',
-      'Both pawns are back home. Play d2–d4 and confirm the replacement.',
-    ),
-    t(
-      'Пешка на d4, у белых остался один жетон. Теперь чёрные выбирают новый ответ.',
-      'The pawn is on d4 and White has one token left. Black chooses a new reply.',
-    ),
-  ]
-  const lessonFrom = lesson ? (stage === 0 ? square('e2') : stage === 2 ? square('d2') : null) : null
-  const lessonTo = stage === 0 ? square('e4') : square('d4')
-  const hint = lessonFrom === null || pending ? null : selected === lessonFrom ? lessonTo : lessonFrom
+  const lessonFrom = !lesson ? null : frame.phase === 'open' ? square('e2') : frame.phase === 'replace' ?
+    square('d2') : frame.phase === 'rescue' && frame.hint ? square('g7') : null
+  const lessonTo = frame.phase === 'open' ? square('e4') : frame.phase === 'rescue' ? square('g6') : square('d4')
+  const hint = lessonFrom === null ? null : selected === lessonFrom ? lessonTo : lessonFrom
   const previewTrail = replacing ? game.window.flatMap((f) => [f.move.from, f.move.to]) : past
-  const targetCells = pending
-    ? []
-    : lessonFrom !== null
-      ? selected === lessonFrom
-        ? [lessonTo]
-        : []
-      : Array.from(new Set(choices.filter((a) => a.from === selected).map((a) => a.to)))
+  const targetCells = pending ? [] : Array.from(new Set(choices.filter(a => a.from === selected).map(a => a.to)))
   const viewControls = (
     <div className="views">
       <button onClick={() => change('three', true)} aria-pressed={pref.three}>
@@ -573,7 +559,7 @@ export default function App() {
       </button>
       {pref.three && <ChessCameraControl ru={pref.language === 'ru'} />}
       <button
-        onClick={() => flip((v) => !v)}
+        onClick={() => lesson ? journal.edit({flipped:!flipped}) : flip((v) => !v)}
         aria-label={t('Повернуть доску', 'Flip board')}
         title={t('Повернуть доску', 'Flip board')}
       >
@@ -606,7 +592,7 @@ export default function App() {
     </>
   )
   return (
-    <main className="echo-app">
+    <main className="echo-app" data-lesson={lesson || undefined}>
       <header className="top">
         <a
           href="/"
@@ -630,6 +616,7 @@ export default function App() {
             {viewControls}
           </div>
           <Board
+            lesson={lesson}
             hint={hint}
             board={shownBoard}
             three={pref.three}
@@ -677,7 +664,9 @@ export default function App() {
                 <b>↗</b>
               </button>
               <div className="menu-list">
-                <TutorialEntry game="echo" language={pref.language} onStart={tutorial}>{t('Обучение', 'Tutorial')}</TutorialEntry>
+                <TutorialEntry game="echo" language={pref.language} onStart={tutorial} resume={journal.resume}>
+                  {journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение', 'Tutorial')}
+                </TutorialEntry>
                 <button onClick={() => aux('friend')}>{t('С другом', 'With a friend')}</button>
                 <button onClick={() => aux('settings')}>{t('Настройки', 'Settings')}</button>
                 <button onClick={() => aux('rules')}>{t('Правила', 'Rules')}</button>
@@ -839,16 +828,21 @@ export default function App() {
               <button onClick={() => setScreen(returnTo)}>{t('К доске', 'Back to board')}</button>
             </div>
           )}
-          {isPlay && (
+          {lesson && <EchoTutor ru={ru} current={course} journal={journal} go={teach} leave={menu}
+            practice={loaded && (!match || match.state.result) && !busy
+              ? () => { void newGame('practice', echoLesson({phase:'paid'}).board) } : undefined}
+            play={() => {
+            setReturnTo('lesson')
+            setScreen('new')
+          }} />}
+          {screen === 'game' && (
             <>
               <div className="playing-mark">
                 <span className="wave" />
                 {t('Эхо', 'Echo')}
               </div>
               <h2>
-                {lesson
-                  ? t('Учимся эху', 'Learn to rewind')
-                  : network && net.snap!.status === 'waiting'
+                {network && net.snap!.status === 'waiting'
                     ? t('Комната открыта', 'Room is open')
                     : result
                       ? turnText
@@ -857,16 +851,7 @@ export default function App() {
                         : turnText}
               </h2>
               <p className="instruction">
-                {lesson
-                  ? selected === lessonFrom && lessonFrom !== null && !pending
-                    ? t('Теперь нажмите ' + name(lessonTo) + '.', 'Now select ' + name(lessonTo) + '.')
-                    : pending
-                      ? t(
-                          'Подтвердите новый ход. Будет потрачен один жетон.',
-                          'Confirm your new move to spend one token.',
-                        )
-                      : lessonText[stage]
-                  : network && net.snap!.status === 'waiting'
+                {network && net.snap!.status === 'waiting'
                     ? t('Передайте ссылку второму игроку.', 'Share the link with the second player.')
                     : result
                       ? t(...reasons[reason!])
@@ -953,7 +938,6 @@ export default function App() {
                 </>
               ) : (
                 !result &&
-                (!lesson || stage === 1) &&
                 (!network || net.snap!.status === 'playing') && (
                   <button className="echo-action" disabled={readOnly || !canEcho} onClick={echo}>
                     <span className="coin" />
@@ -964,26 +948,7 @@ export default function App() {
                   </button>
                 )
               )}
-              {lesson && stage === 3 && (
-                <>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      if (match && !match.state.result) {
-                        setOnline(false)
-                        setScreen('game')
-                        clear()
-                      } else void newGame('practice', training)
-                    }}
-                  >
-                    {match && !match.state.result
-                      ? t('К своей партии', 'Back to my game')
-                      : t('Продолжить тренировку', 'Continue practice')}
-                  </button>
-                  <button onClick={() => setScreen('home')}>{t('В меню', 'Menu')}</button>
-                </>
-              )}
-              {!lesson && !result && (
+              {!result && (
                 <div className="next-token">
                   {game.ordinary[side] < 16
                     ? t('Следующий жетон после вашего', 'Next token after ordinary move') +
@@ -993,7 +958,7 @@ export default function App() {
                     : ' '}
                 </div>
               )}
-              {!lesson && result && (
+              {result && (
                 <button
                   className="primary"
                   onClick={() => {
@@ -1007,7 +972,7 @@ export default function App() {
                   {t('Ещё партия', 'Play again')}
                 </button>
               )}
-              {!lesson && game.journal.length > 0 && (
+              {game.journal.length > 0 && (
                 <div className="history">
                   <button aria-expanded={history} onClick={() => setHistory((v) => !v)}>
                     {t('Запись ходов', 'Move record')}{' '}
@@ -1027,7 +992,7 @@ export default function App() {
                   )}
                 </div>
               )}
-              {!lesson && isPlay && !result && (!network || net.snap!.status === 'playing') && (
+              {!result && (!network || net.snap!.status === 'playing') && (
                 <details className="match-actions">
                   <summary>{t('Действия партии', 'Match actions')}</summary>
                   <button onClick={() => aux('rules')}>{t('Правила', 'Rules')}</button>

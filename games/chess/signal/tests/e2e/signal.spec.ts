@@ -59,10 +59,20 @@ test('all interactive lessons use real moves and preserve normal saves', async (
     ['c3', 'b1'],
     ['c3', 'd5'],
     ['h4', 'f5'],
-    ['e2', 'e4'],
+    ['g2', 'g3'],
   ].entries()) {
     await expect(page.getByRole('heading', { name: `Урок ${i + 1}/4` })).toBeVisible()
+    if (i===0) {
+      await clickSquare(page,'d5')
+      await expect(page.locator('.lesson-card')).toContainText('Без связи')
+    }
+    if (i>=2) await clickSquare(page,from)
     await clickSquare(page, to)
+    if (i===1) {
+      await page.getByRole('button',{name:'Показать ответ чёрных'}).click()
+      await page.locator('.chess-lesson-nav').getByRole('button',{name:'Назад'}).click()
+      await page.getByRole('button',{name:'Показать ответ чёрных'}).click()
+    }
     await expect(
       page.getByRole('button', { name: i === 3 ? 'Завершить обучение' : 'Дальше', exact: true }),
     ).toBeVisible()

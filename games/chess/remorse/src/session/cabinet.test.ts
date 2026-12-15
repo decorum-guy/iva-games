@@ -537,7 +537,7 @@ describe('Cabinet acknowledged tutorial results', () => {
 
   it.each([
     { reduced: false, camera: true }, { reduced: true, camera: true }, { reduced: false, camera: false },
-  ])('waits for acknowledgement and any camera return before the opponent moves ($reduced, $camera)', async ({ reduced, camera }) => {
+  ])('waits for acknowledgement, camera return and an explicit reply ($reduced, $camera)', async ({ reduced, camera }) => {
     const current = await tutorialReady()
     current.setShortMotion(reduced)
     current.setTeachingCamera(camera)
@@ -577,17 +577,16 @@ describe('Cabinet acknowledged tutorial results', () => {
       await vi.advanceTimersByTimeAsync(1)
       expect(current.getSnapshot().teachingReturning).toBe(false)
     }
-    const scriptDelay = reduced ? 100 : 320
-    await vi.advanceTimersByTimeAsync(scriptDelay - 1)
+    await vi.advanceTimersByTimeAsync(10_000)
     expect(current.getSnapshot().learning?.session.record.cursor).toBe(1)
-    await vi.advanceTimersByTimeAsync(1)
+    await current.advance()
     await settled(current)
     expect(current.getSnapshot().learning?.session.record.cursor).toBe(2)
     expect(current.getSnapshot().learning?.session.state.pieces.find(piece => piece.type === 'king' && piece.side === 'black')?.square).toBe('c7')
     expect(current.getSnapshot().learning?.session.record.actions.filter(action => action.roll)).toHaveLength(1)
   })
 
-  it('releases the pending script once if the learner switches to 2D during the return', async () => {
+  it('allows exactly one requested reply if the learner switches to 2D during the return', async () => {
     const current = await tutorialReady()
     await current.command(move('c3', 'c4'))
     await finishMotion(current)
@@ -596,10 +595,88 @@ describe('Cabinet acknowledged tutorial results', () => {
     current.setTeachingCamera(false)
     expect(current.getSnapshot().teachingReturning).toBe(false)
     await vi.advanceTimersByTimeAsync(320)
+    expect(current.getSnapshot().learning?.session.record.cursor).toBe(1)
+    await current.advance()
     await settled(current)
     expect(current.getSnapshot().learning?.session.record.cursor).toBe(2)
     await vi.advanceTimersByTimeAsync(CAMERA_TRAVEL_MS + 1000)
     expect(current.getSnapshot().learning?.session.record.cursor).toBe(2)
+  })
+
+  it('restores a selected piece and timer-free position even in the middle of a roll', async () => {
+    const current = await tutorialReady()
+    const before = current.getSnapshot().learning!
+    const selected = before.session.state.pieces.find(piece => piece.square === 'c3')!.id
+    current.chooseLesson({ selected, flipped: true })
+    await current.command(move('c3', 'c4'))
+    expect(current.getSnapshot().animating).toBe(true)
+    await current.back()
+    await vi.advanceTimersByTimeAsync(10_000)
+    const snapshot = current.getSnapshot()
+    expect(snapshot.learning?.session.current).toEqual(before.session.current)
+    expect(snapshot.learning?.controls).toEqual({ selected, flipped: true })
+    expect(snapshot).toMatchObject({ rollPhase: 'idle', rollId: null, audioCue: null, animating: false })
+    expect(await store.getLearning()).toEqual(saveLearning(snapshot.learning!))
+  })
+
+  it('returns across a position change and resets just the course', async () => {
+    const current = await tutorialReady(finalReading(2, 2))
+    const before = current.getSnapshot().learning!
+    const ordinary = await store.overview()
+    await current.advance()
+    const loaded = new Cabinet()
+    cabinets.push(loaded)
+    await loaded.initialize()
+    expect(loaded.getSnapshot().learning?.lesson).toBe(3)
+    await loaded.back()
+    expect(saveLearning(loaded.getSnapshot().learning!)).toEqual(saveLearning(before))
+    await loaded.advance()
+    await loaded.learn(true)
+    expect(loaded.getSnapshot().learning).toMatchObject({ lesson: 0, position: 0, index: 0 })
+    expect(loaded.getSnapshot().learning?.past).toBeUndefined()
+    expect(await store.overview()).toEqual(ordinary)
+  })
+
+  it('restores a wrong move as feedback without advancing the exercise', async () => {
+    const current = await tutorialReady(startLesson())
+    const attempt = move('d2', 'd4')
+    expect(await current.command(attempt)).toBe(false)
+    expect(await store.getLearning()).toMatchObject({ index: 0, controls: { attempt } })
+    await current.home()
+    const loaded = new Cabinet()
+    cabinets.push(loaded)
+    await loaded.initialize()
+    await loaded.learn()
+    expect(loaded.getSnapshot().learning?.controls?.attempt).toEqual(attempt)
+    expect(loaded.getSnapshot().learning?.session.record.cursor).toBe(0)
+    loaded.dismissError()
+    expect(loaded.getSnapshot().learning?.controls?.attempt).toBeUndefined()
+    expect(await store.getLearning()).toEqual(saveLearning(loaded.getSnapshot().learning!))
+  })
+
+  it('keeps the explicit reply and its result reversible across exit, reload and hidden tabs', async () => {
+    const current = await tutorialReady(startLesson())
+    await current.command(move('e2', 'e4'))
+    await finishMotion(current)
+    const ready = saveLearning(current.getSnapshot().learning!)
+    current.setPageVisible(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    current.setPageVisible(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await store.getLearning()).toEqual(ready)
+    await current.advance()
+    await current.home()
+    const saved = await store.getLearning()
+    const loaded = new Cabinet()
+    cabinets.push(loaded)
+    await loaded.initialize()
+    await loaded.learn()
+    expect(loaded.getSnapshot().learning?.session.record.cursor).toBe(2)
+    expect(await store.getLearning()).toEqual(saved)
+    await loaded.back()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await store.getLearning()).toEqual(ready)
+    expect(loaded.getSnapshot().audioCue).toBeNull()
   })
 
   it('restores a pending explanation without another roll, sound or scripted opponent action', async () => {
@@ -766,7 +843,7 @@ describe('Cabinet acknowledged tutorial results', () => {
     expect(current.getSnapshot().learning?.session.record.cursor).toBe(0)
   })
 
-  it.each(['advance', 'restartLesson'] as const)('does not discard a focused result when saving %s fails', async action => {
+  it.each(['advance', 'back', 'restartLesson'] as const)('does not discard a focused result when saving %s fails', async action => {
     const current = await tutorialReady()
     await current.command(move('c3', 'c4'))
     await finishMotion(current)

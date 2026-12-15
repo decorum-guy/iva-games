@@ -1,5 +1,6 @@
+import { useSquareKeys } from '@iva-games/chess-guide/lesson'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { Component, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -299,6 +300,7 @@ function BoardScene(p: Props & { checkedSquare?: number; last: Set<number> }) {
   return (
     <>
       <ChessCameraRig flipped={p.flip} />
+      <KeyboardSquare host=".board-inner" />
       <ambientLight intensity={0.44} />
       <hemisphereLight color="#fff8e8" groundColor="#66868a" intensity={0.74} />
       <directionalLight
@@ -476,6 +478,8 @@ class RenderBoundary extends Component<
 export function Board(props: Props) {
   const { state, selected, preview, targets, flip, view, language, disabled } =
     props;
+  const squareKeys = useSquareKeys(flip);
+  const say = (ru: string, en: string) => language === "ru" ? ru : en;
   const [density, setDensity] = useState(1);
   const webgl = useRef<HTMLDivElement>(null);
   const onFallback = props.onFallback;
@@ -532,10 +536,19 @@ export function Board(props: Props) {
                 <button
                   key={square}
                   role="gridcell"
-                  aria-label={`${squareName(square)}${piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""}${square === checkedSquare ? (language === "ru" ? ", шах" : ", in check") : ""}`}
+                  aria-label={[
+                    squareName(square) + (piece ? " " + text[language][piece.side] + " " + pieceNames[language][piece.type] : ""),
+                    square === checkedSquare && say("шах", "in check"),
+                    moving && say("выполнит приказ", "will move"),
+                    dest && say("цель приказа", "order destination"),
+                    !dest && targets.includes(square) && (props.captureTargets.includes(square)
+                      ? say("доступное взятие", "available capture") : say("доступный ход", "available move")),
+                    props.hint.includes(square) && say("подсказка", "hint"),
+                  ].filter(Boolean).join(", ")}
                   aria-selected={!!piece && selected === piece.id}
                   data-check={square === checkedSquare || undefined}
                   data-square={squareName(square)}
+                  {...squareKeys(squareName(square))}
                   className={
                     "square " +
                     ((file(square) + rank(square)) % 2 === 0

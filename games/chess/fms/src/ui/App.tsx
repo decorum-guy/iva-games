@@ -5,13 +5,12 @@ import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { Board, imageUrl } from '@iva-games/chess-table/board'
 import { BoardTools, Header, Player, Table, TableIcon, colorName } from '@iva-games/chess-table/controls'
 import { useOpenMatch } from '@iva-games/chess-table/open-match'
-import { read, write } from '@iva-games/chess-table/room'
+import { CourseNav, CoursePanel, useCourse } from './CoursePanel'
 import { playSound, unlockSound } from '@iva-games/chess-table/sound'
 import { HIRED, MOVED, PERMIT, apply, create, moves, office, score, sees, sideways, sites, valid } from '../core/rules'
 import { stamp, primeStamp } from './stamp'
-import { exercises, first, lessonState, practiceLimit, progressKey, restoreProgress } from './lesson'
+import { studyLines } from './lesson'
 import { instantReplies } from './queue'
-import type { Progress } from './lesson'
 import { drawBadge, drawFrame, theme } from './theme'
 import { pieceMotion } from './motion'
 import { RuleBook, endText, matchProfiles, pieceName, eventText } from './text'
@@ -27,41 +26,51 @@ const spec = {
   worker: () => new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' }),
 }
 
+// The ticket, application and contract have to remain distinct on a tilted
+// phone board. Centre the existing seal in a camera-facing label.
+function courseBadge(tag: string) {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 128
+  const ctx = tile.getContext('2d')!
+  ctx.translate(64, 64)
+  ctx.scale(448, 448)
+  ctx.translate(-.36, -.068)
+  drawBadge(ctx, tag)
+  return tile
+}
+
 export function App() {
   const match = useOpenMatch(spec)
   const { page, pref, t } = match
-  const [progress, setProgress] = useState<Progress | null>(() => restoreProgress(read(progressKey, null)))
-  const [selected, setSelected] = useState<number>()
-  const [promotion, setPromotion] = useState<Move[]>()
-  const [retry, setRetry] = useState<number>()
-  const [example, setExample] = useState(false)
+  const course = useCourse()
+  const { stage, exercise, frame, resume: progress } = course
+  const [matchSelection, setSelected] = useState<number>()
+  const [matchPromotion, setPromotion] = useState<Move[]>()
   const boardArea = useRef<HTMLDivElement>(null)
   const promotionPanel = useRef<HTMLDivElement>(null)
   const refocusBoard = useRef(false)
   const learning = page === 'lesson'
-  const stage = progress ?? first
-  const exercise = exercises[stage.index]
-  const lesson = useMemo(() => lessonState(stage), [stage])
-  const state = learning ? lesson : match.state
+  const state = learning ? course.state : match.state
   const { position, end, ply, history, profile } = state
   const { board, turn } = position
-  const practice = learning && stage.phase === 'practice'
-  const practiced = practice && score(state, 'white') > 0
-  const canPick = learning ? stage.phase === 'move' ||
-    (practice && !practiced && !end && stage.turns.length < practiceLimit) : match.playable
+  const practice = learning && course.practice
+  const canPick = learning ? course.canPick : match.playable
+  const selected = learning ? frame.selected : matchSelection
   const last = history.at(-1)
   const language = pref.ru ? 0 : 1
   const title = t('ФМС', 'Migration Office')
-  const flipped = match.flipped
+  const flipped = learning ? !!frame.flipped : match.flipped
   const bottom = flipped ? 'black' : 'white'
   const legal = useMemo(() => moves(state), [state])
+  const promotion = !learning ? matchPromotion : frame.promotion === undefined ? undefined :
+    legal.filter(m => m.from === selected && m.to === frame.promotion && m.promotion)
   const choices = canPick && selected !== undefined && !promotion
     ? legal.filter(move => move.from === selected && (!learning || practice || sameMove(exercise.player, move)))
     : []
 
   const transfers = choices.filter(m => sideways(position,m))
   const inCheck = checked(position)
-  const links: [number,number][] = []
+  const links: [number,number][] = learning ? studyLines(stage) : []
   for (const at of state.pending) {
     const side = opposite(turn)
     const type = office(state,at,side)
@@ -82,14 +91,7 @@ export function App() {
     const panel = boardArea.current?.closest('.ct-shell')?.querySelector('.ct-panel')
     if (panel) panel.scrollTop = 0
   }, [page,stage.index,stage.phase,!!end])
-  function setLesson(next: Progress | null) {
-    setExample(false)
-    setProgress(next)
-    write(progressKey, next)
-  }
-  function startTutorial() {
-    if (!progress) setLesson(first)
-  }
+  const startTutorial = course.begin
   function tutorialButton() {
     return <TutorialEntry game="fms" language={pref.ru ? 'ru' : 'en'} resume={!!progress}
       onStart={() => match.startTutorial(startTutorial)}>
@@ -101,7 +103,6 @@ export function App() {
   useEffect(() => {
     setSelected(undefined)
     setPromotion(undefined)
-    setRetry(undefined)
   }, [page, state.ply, end, stage.index, match.room.seat?.roomId])
   useLayoutEffect(() => {
     if (promotion) promotionPanel.current?.focus({ preventScroll: true })
@@ -114,13 +115,15 @@ export function App() {
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       if (promotion) refocusBoard.current = true
-      setPromotion(undefined)
-      setSelected(undefined)
-      setRetry(undefined)
+      if (learning) course.edit({promotion:undefined,selected:undefined,retry:undefined,hint:false})
+      else {
+        setPromotion(undefined)
+        setSelected(undefined)
+      }
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
-  }, [promotion])
+  }, [promotion, learning, course])
   const heard = useRef({ page, ply, ended: !!end, lesson: stage.index })
   useEffect(() => {
     const before = heard.current
@@ -135,12 +138,10 @@ export function App() {
   }, [end, last, learning, match.active, page, ply, pref.sound, stage.index])
 
   function finishMove(move: Move) {
+    if (learning) return course.submit(move)
     setSelected(undefined)
     setPromotion(undefined)
-    setRetry(undefined)
-    if (learning && stage.phase === 'practice') setLesson({ ...stage, turns:[...stage.turns, move] })
-    else if (learning) setLesson({ index:stage.index, phase: exercise.reply ? 'reply' : 'done' })
-    else match.submit({ kind: 'move', move })
+    match.submit({ kind:'move',move })
   }
   function pick(at: number) {
     if (!canPick || promotion) return
@@ -148,21 +149,17 @@ export function App() {
     primeStamp(pref.sound)
     const matching = choices.filter(move => move.to === at)
     if (matching.length) {
-      if (matching.length > 1) setPromotion(matching)
-      else finishMove(matching[0])
+      if (matching.length === 1) finishMove(matching[0])
+      else if (learning) course.edit({ promotion:at })
+      else setPromotion(matching)
       return
     }
-    if (at === selected) {
-      setSelected(undefined)
-      setRetry(undefined)
-    } else if (board[at] * sign(turn) > 0 && (!learning || practice || at === exercise.player.from)) {
-      setSelected(at)
-      setRetry(undefined)
-    } else if (learning && !practice) {
-      setRetry(at)
-    } else {
-      setSelected(undefined)
-    }
+    const own = board[at] * sign(turn) > 0
+    if (!learning) {
+      setSelected(at !== selected && own ? at : undefined)
+    } else if (at === selected || own && (practice || at === exercise.player.from)) {
+      course.edit({ selected:at === selected ? undefined : at, retry:undefined })
+    } else course.edit({ retry:at })
   }
 
   function player(side: Side) {
@@ -173,103 +170,22 @@ export function App() {
       </span>
     </Player>
   }
-  function graduate() {
-    setLesson(null)
-    match.openNewGame('sponsor')
-  }
-  function finishTutorial() {
-    setLesson(null)
-    match.menu()
-  }
-  const sponsorButton = <button className="ct-primary" onClick={graduate}>
-    {t('Играть в «Поручительство»', 'Play Sponsorship')}
-  </button>
-  const finishButton = <button className="ct-text" onClick={finishTutorial}>
-    {t('Завершить обучение', 'Finish tutorial')}
-  </button>
-  const leaveButton = <button className="ct-text fms-exit" onClick={match.menu}>
-    {t('Выйти из обучения', 'Leave tutorial')}
-  </button>
-  function practicePanel(turns: Move[]) {
-    const permit = board.some((piece, at) => piece === Pawn && !!(state.files[at] & PERMIT))
-    const waiting = sites.white.find(at => board[at] === Pawn && state.files[at] & PERMIT)
-    const message = practiced ? t('Первый договор подписан! Вы сами получили печать и открыли линию до ладьи.',
-      'First contract signed! You earned a permit and opened a line to the rook.') :
-      end ? endText(end,t) + t(' Попробуйте оформить пешку.', ' Try getting a pawn hired.') :
-      !canPick ? t('Ходы закончились. Попробуйте снова или отмените ход.', 'Out of moves. Try again or undo a move.') :
-      inCheck ? t('Шах. Сначала защитите короля.', 'Check. Protect your king first.') :
-      waiting !== undefined ? t('Есть печать на ', 'Permit on ') + name(waiting) +
-        t('. Откройте прямую линию до своей ладьи. Поможет и рокировка.', '. Open a line to your rook. Castling can help.') :
-      permit ? t('Печать получена. Доведите пешку с печатью до c5 или f5 и откройте линию до ладьи.',
-        'Permit issued. Take a permitted pawn to c5 or f5 and open a line to your rook.') :
-      t('Белыми оформите одну пешку на c5 или f5. Сначала сделайте ход пешкой под защиту слона. Черные ответят сами.',
-        'As White, get one pawn hired on c5 or f5. Start by moving a pawn under bishop protection. Black replies automatically.')
-    return <>
-      <p className="fms-count">{t('Практика', 'Practice')} · {turns.length} / {practiceLimit}</p>
-      <h2>{t('Первый договор','First contract')}</h2>
-      <p role="status">{example ? t('Пример с начала партии. Сыграйте d3, Сe3, f4, f5. Затем g3, Сg2, Кh3 и короткая рокировка. Ладья увидит f5.',
-        'Example from the start. Play d3, Be3, f4, f5. Then g3, Bg2, Nh3 and castle kingside. The rook will see f5.') : message}</p>
-      <div className="fms-actions">
-        {practiced ? sponsorButton : <>
-          <button disabled={!turns.length} onClick={() => setLesson({index:stage.index,phase:'practice',turns:turns.slice(0,-1)})}>
-            {t('Отменить ход','Undo move')}
-          </button>
-          <button onClick={() => setLesson({index:stage.index,phase:'practice',turns:[]})}>{t('Сначала','Restart')}</button>
-          <button aria-pressed={example} onClick={() => setExample(!example)}>{example ? t('К задаче','Task') : t('Подсказка','Hint')}</button>
-          <button className="ct-text" onClick={() => setLesson({index:stage.index,phase:'done'})}>{t('К урокам','Back to lessons')}</button>
-        </>}
-        {practiced ? finishButton : leaveButton}
-      </div>
-    </>
-  }
-  function lessonPanel() {
-    if (stage.phase === 'practice') return practicePanel(stage.turns)
-    const final = stage.index + 1 === exercises.length && stage.phase === 'done'
-    const alternative = exercise.alternative
-    const instruction = retry === undefined ? exercise.prompt[language] :
-      selected === undefined ? exercise.retry[language] :
-      exercise.selectedRetry && name(retry) === 'd5' ? exercise.selectedRetry[language] :
-      t('Выбрано поле ', 'Selected square ') + name(selected) + t('. Нажмите ', '. Tap ') + name(exercise.player.to) + '.'
-    return <>
-      <p className="fms-count">{t('Упражнение', 'Exercise')} {stage.index + 1} / {exercises.length}</p>
-      <h2>{exercise.title[language]}</h2>
-      <p role="status">{stage.phase === 'move' ? instruction
-        : stage.phase === 'alternative' ? exercise.alternative?.result[language]
-        : stage.phase === 'reply' ? exercise.consequence?.[language] : exercise.result[language]}</p>
-      <div className="fms-actions">
-        {stage.phase === 'reply' && <button className="ct-primary" onClick={() => setLesson({ ...stage, phase: 'done' })}>
-          {exercise.replyLabel?.[language] ?? t('Показать ответ чёрных', 'Show Black’s reply')}
-        </button>}
-        {stage.phase === alternative?.from && <button onClick={() => setLesson({...stage,phase:'alternative'})}>
-          {alternative.label[language]}
-        </button>}
-        {stage.phase === 'alternative' && alternative && <button className="ct-primary"
-          onClick={() => setLesson({...stage,phase:alternative.from})}>
-          {t('Вернуться к выбору','Back to the choice')}
-        </button>}
-        {stage.phase === 'done' && !final && <button className="ct-primary"
-          onClick={() => setLesson({ index: stage.index + 1, phase: 'move' })}>
-          {t('Следующее упражнение', 'Next exercise')}
-        </button>}
-        {final ? <>
-          <button onClick={() => setLesson({index:stage.index,phase:'practice',turns:[]})}>{t('Практика с начала', 'Practice from move one')}</button>
-          {sponsorButton}
-          {finishButton}
-        </> : leaveButton}
-      </div>
-    </>
-  }
-
-  const hint = learning && stage.phase === 'move' ? [selected === undefined ? exercise.player.from : exercise.player.to] : []
+  const hint = learning && course.showHint ? [selected === undefined ? exercise.player.from : exercise.player.to] : []
+  const assisted = !learning || course.showHint || practice
 
   const cells = board.map((piece, at) => {
     const site = sites.white.includes(at) ? t('Вакансия белых','White job') :
       sites.black.includes(at) ? t('Вакансия черных','Black job') : ''
     const flags = state.files[at]
     const transfer = transfers.find(m => m.to === at)
-    const tag = transfer ? '↔' : state.pending.includes(at) ? '…' : flags & HIRED ? '★' :
+    // The second contract study starts with a job filled on an empty
+    // square. Mark the retained point without labelling a visitor as hired.
+    const signedSite = learning && !piece && state.filled.includes(at)
+    const tag = transfer ? '↔' : state.pending.includes(at) ? '…' : (flags & HIRED) || signedSite ? '★' :
       flags & PERMIT ? flags & MOVED ? '✓' : '↔' : undefined
     const tagLabel = [site, state.filled.includes(at) && t('Занята','Filled'),
+      signedSite && t('Договор засчитан', 'Contract secured'),
+      queueAt === at && t('Живая очередь на один ход','One move to claim this job'),
       state.pending.includes(at) && t('Заявление подано','Filed'),
       flags & HIRED ? t('Работает','Hired') : '',
       flags & PERMIT ? flags & MOVED ? t('Переезд использован','Transfer used') : t('Разрешение и переезд','Permit and transfer') : '',
@@ -283,13 +199,15 @@ export function App() {
   const entry = match.entry('fms', chosen.label[language],
     t('Поставьте мат или устройте двух разных пешек на работу. ', 'Checkmate or get two different pawns hired. ') +
       (chosen.id === 'sponsor' ? chosen.description[language] :
-      t('Слон выдает разрешение, ладья принимает заявление. У соперника один ход, чтобы помешать.',
-        'A bishop issues the permit, a rook files the application. Your opponent gets one move to intervene.')),
+      t('Слон выдаёт разрешение, ладья принимает заявление. У соперника один ход, чтобы помешать.',
+        'A bishop issues the permit. A rook accepts the application. Your opponent gets one move to intervene.')),
     help, startTutorial, !!progress)
   const own = match.player
   const flags = selected === undefined ? 0 : state.files[selected]
   const profileName = matchProfiles.find(option => option.id === profile)!.label[language]
-  const panel = entry ?? (learning && !promotion ? lessonPanel() : <>
+  const panel = entry ?? (learning && !promotion
+    ? <CoursePanel course={course} ru={pref.ru} t={t} menu={match.menu} setup={match.openNewGame} />
+    : <>
     {!learning &&
     <div role="status" data-testid="match-status" data-ply={ply} data-turn={turn}>
       <p className="fms-eyebrow">{profileName}</p>
@@ -347,7 +265,11 @@ export function App() {
           <img alt="" className="fms-promotion-piece" src={imageUrl(theme, move.promotion! * sign(turn))} />
           {pieceName(move.promotion!, t)}
         </button>)}
-        <button onClick={() => { refocusBoard.current = true; setPromotion(undefined) }}>{t('Отмена', 'Cancel')}</button>
+        <button onClick={() => {
+        refocusBoard.current = true
+        if (learning) course.edit({promotion:undefined})
+        else setPromotion(undefined)
+      }}>{t('Отмена', 'Cancel')}</button>
       </div>
     </div>}
 
@@ -365,13 +287,15 @@ export function App() {
   </>)
 
   return <Table theme={theme} page={page}
-    header={<Header title={title} pref={pref} t={t} change={match.change} menu={match.active ? match.menu : undefined} />}
+    header={<Header title={title} pref={pref} t={t} change={match.change} menu={match.active ? match.menu : undefined}
+      navigation={learning && <CourseNav course={course} ru={pref.ru} menu={match.menu} />} />}
     top={player(opposite(bottom))} bottom={player(bottom)}
-    controls={<BoardTools t={t} pref={pref} change={match.change} flipped={flipped} onFlip={match.flip} />}
+    controls={<BoardTools t={t} pref={pref} change={match.change} flipped={flipped} onFlip={learning ? () => course.edit({flipped:!flipped}) : match.flip} />}
     board={<div className="fms-board" data-flipped={flipped} ref={boardArea}>
-      <Board id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
-        drawBadge={drawBadge} drawFrame={drawFrame} links={links} lowAngle={pref.lowAngle}
-        selected={selected} targets={[...new Set(choices.map(move => move.to))]} accent={hint}
+      <Board lesson={learning} id={theme.id} palette={theme.palette} cells={cells} ru={pref.ru} three={pref.three} flipped={flipped}
+        drawBadge={learning ? undefined : drawBadge} badgeIcon={learning ? courseBadge : undefined}
+        drawFrame={drawFrame} links={links} lowAngle={pref.lowAngle}
+        selected={selected} targets={assisted ? [...new Set(choices.map(move => move.to))] : []} accent={hint}
         marked={last ? [last.move.from, last.move.to] : []} danger={inCheck ? [board.indexOf(sign(turn) * King)] : []}
         motion={last ? pieceMotion(last.move, board[last.move.to], last.transfer) : []}
         onPick={pick} onFail={() => match.change('three', false)} />

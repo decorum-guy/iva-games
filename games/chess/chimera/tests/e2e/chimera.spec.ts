@@ -21,10 +21,10 @@ test("fresh entry, hotseat fusion, reload recovery and protected save", async ({
   await cell(page, "a1").click();
   await page.getByRole("button", { name: "Соединить", exact: true }).click();
   await cell(page, "b1").click();
-  await expect(cell(page, "b1")).toHaveAttribute("aria-label", /N\+R|R\+N/);
+  await expect(cell(page, "b1")).toHaveAttribute("aria-label", /Белые, (конь и ладья|ладья и конь)/);
   await page.reload();
   await page.getByRole("button", { name: /Продолжить/ }).click();
-  await expect(cell(page, "b1")).toHaveAttribute("aria-label", /N\+R|R\+N/);
+  await expect(cell(page, "b1")).toHaveAttribute("aria-label", /Белые, (конь и ладья|ладья и конь)/);
   await page.getByRole("button", { name: "Меню", exact: true }).click();
   await page.getByRole("button", { name: "Новая партия", exact: true }).click();
   await expect(
@@ -69,12 +69,12 @@ test("seven real tutorial actions, promotion and final checkmate preserve ordina
     await cell(page, to).click();
     if (i === 5)
       await page.getByRole("button", { name: "Конь", exact: true }).click();
-    await expect(
-      page.getByText("Получилось. Посмотри, как изменилось поле."),
-    ).toBeVisible();
+    const tutor = page.locator(".fusion-tutor");
+    await expect(tutor).toHaveAttribute("data-solved","true");
+    if (i===6) await expect(tutor.getByRole("status")).toContainText("Мат.");
     await page
       .getByRole("button", {
-        name: i === 6 ? "Закончить обучение" : "Дальше",
+        name: i === 6 ? "Закончить обучение" : i<2 ? "Показать ответ чёрных" : "Новый пример",
         exact: true,
       })
       .click();

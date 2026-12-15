@@ -1,6 +1,8 @@
+import { useLessonJournal } from "@iva-games/chess-guide/lesson";
+import { FusionTutor } from "./FusionTutor";
 import { TutorialEntry } from "@iva-games/chess-guide/tutorial";
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useBoardView } from '@iva-games/chess-table/camera'
 import { archivedSeat, rememberSeat, useDirectInvitation, invitationError, InviteAddress } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +21,7 @@ import {
   squareName,
   validateState,
 } from "../core";
-import type { Action, Color, Kind, Move, State } from "../core";
+import type { Action, Color, Move, State } from "../core";
 import {
   createRoom,
   joinRoom,
@@ -30,10 +32,11 @@ import {
 import type { RoomSession, RoomSnapshot } from "../online/protocol";
 import { adoptSnapshot } from "../online/snapshot";
 import { Board } from "./Board";
+import { names } from "./pieceNames";
 import { PieceIcon } from "./PieceIcon";
 import { playCue } from "./audio";
 import { levels } from "../engine/search";
-import { lessons, lessonAccepts, lessonOffers, lessonState } from "./tutorial";
+import { lessons, firstFusion, readFusion, fusionStep } from "./tutorial";
 import { ChimeraRules } from "./Rules";
 import "./chimera.css";
 type Lang = "ru" | "en";
@@ -49,14 +52,6 @@ interface Settings {
 const SAVE = "chimera.match.v1",
   SETTINGS = "chimera.settings.v1",
   ROOM = "chimera.room.v1";
-const names: Record<Kind, { ru: string; en: string }> = {
-  P: { ru: "Пешка", en: "Pawn" },
-  N: { ru: "Конь", en: "Knight" },
-  B: { ru: "Слон", en: "Bishop" },
-  R: { ru: "Ладья", en: "Rook" },
-  Q: { ru: "Ферзь", en: "Queen" },
-  K: { ru: "Король", en: "King" },
-};
 function readLocal() {
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE) ?? "null") as {
@@ -148,17 +143,22 @@ export function App() {
         ? "friends"
         : null,
     ),
-    [selected, setSelected] = useState<number | null>(null),
-    [operation, setOperation] = useState<Move["kind"]>("move"),
-    [componentId, setComponentId] = useState<string | null>(null),
+    [gameSelected, setSelected] = useState<number | null>(null),
+    [gameOperation, setOperation] = useState<Move["kind"]>("move"),
+    [gamePart, setComponentId] = useState<string | null>(null),
     [choices, setChoices] = useState<Move[]>([]),
     [thinking, setThinking] = useState(false),
     [error, setError] = useState(""),
     [expanded, setExpanded] = useState(false),
     [hint, setHint] = useState<Move | null>(null);
-  const [lesson, setLesson] = useState<number | null>(null),
-    [training, setTraining] = useState<State | null>(null),
-    [lessonDone, setLessonDone] = useState(false);
+  const journal = useLessonJournal("chimera", firstFusion, readFusion);
+  const [learning, setLearning] = useState(false);
+  const frame = journal.frame;
+  const step = useMemo(() => learning ? fusionStep(frame) : null, [learning, frame]);
+  const training = step?.state;
+  const selected = learning ? frame.selected ?? null : gameSelected;
+  const operation = learning ? frame.operation ?? "move" : gameOperation;
+  const componentId = learning ? frame.componentId ?? null : gamePart;
   const [session, setSession] = useState<RoomSession | null>(readSession),
     [room, setRoom] = useState<RoomSnapshot | null>(null),
     [roomId, setRoomId] = useState(
@@ -168,9 +168,11 @@ export function App() {
     [connecting, setConnecting] = useState(false),
     [connected, setConnected] = useState(true);
   const [pendingMode, setPendingMode] = useState<Mode>("bot"),
-    [flipped, setFlipped] = useState(
+    [gameFlipped, setFlipped] = useState(
       storedMode("bot") === "online" && readSession()?.side === "black",
     );
+  const boardView = useBoardView(settings.view, view => setSettings(s => ({ ...s, view })));
+  const flipped = learning ? !!frame.flipped : gameFlipped;
   const worker = useRef<Worker | null>(null),
     engineRequest = useRef(""),
     remoteBusy = useRef(false);
@@ -207,8 +209,8 @@ export function App() {
     screen === "play" &&
     !current.result &&
     !thinking &&
-    !(training && lessonDone) &&
-    (training !== null ||
+    !step?.move && !(learning && frame.promoting) &&
+    (learning ||
       mode === "hotseat" ||
       (mode === "bot" && current.turn === settings.color) ||
       (mode === "online" &&
@@ -216,19 +218,10 @@ export function App() {
         current.turn === session?.side &&
         connected));
   const actions = useMemo(() => legalActions(current), [current]);
-  const activeLesson =
-    training && lesson !== null && !lessonDone ? lessons[lesson] : null;
-  const lessonGuide = activeLesson
-    ? { from: square(activeLesson.from), to: square(activeLesson.to) }
-    : undefined;
+  const guide = learning && !step?.move && frame.hint && !frame.promoting ? lessons[frame.index] : null;
+  const lessonGuide = guide ? {from:square(guide.from),to:square(guide.to)} : undefined;
   const selectedUnit = selected === null ? null : current.board[selected];
-  const available = actions.filter(
-    (a): a is Move =>
-      "from" in a &&
-      a.from === selected &&
-      (!training ||
-        (!lessonDone && lesson !== null && lessonOffers(lesson, current, a))),
-  );
+  const available = actions.filter((a): a is Move => "from" in a && a.from === selected);
   const selectedMoves = available.filter(
     (a) =>
       a.kind === operation &&
@@ -237,27 +230,6 @@ export function App() {
   );
   const targets = [...new Set(selectedMoves.map((a) => a.to))];
   const fusionTargets = operation === "fuse" ? targets : [];
-  const lessonPrompt = activeLesson
-    ? selected !== lessonGuide?.from
-      ? t(
-          `Выбери клетку 1: ${activeLesson.from}.`,
-          `Select square 1: ${activeLesson.from}.`,
-        )
-      : operation !== activeLesson.kind
-        ? t(
-            `Выбери «${activeLesson.kind === "fuse" ? "Соединить" : "Разделить"}».`,
-            `Choose ${activeLesson.kind === "fuse" ? "Fuse" : "Split"}.`,
-          )
-        : activeLesson.component && !selectedMoves.length
-          ? t(
-              `Выбери часть: ${names[activeLesson.component].ru}.`,
-              `Choose the ${names[activeLesson.component].en.toLowerCase()} component.`,
-            )
-          : t(
-              `Теперь выбери клетку 2: ${activeLesson.to}.`,
-              `Now select square 2: ${activeLesson.to}.`,
-            )
-    : "";
   const resetSelection = useCallback(() => {
     setSelected(null);
     setOperation("move");
@@ -337,22 +309,7 @@ export function App() {
   const commit = useCallback(
     (action: Action) => {
       setError("");
-      if (training && lesson !== null) {
-        if (!("from" in action) || !lessonAccepts(lesson, training, action)) {
-          setError(
-            lang === "ru"
-              ? "Попробуй действие из подсказки над доской."
-              : "Try the action described above the board.",
-          );
-          return;
-        }
-        const next = applyAction(training, action);
-        cue(training, next, action);
-        setTraining(next);
-        setLessonDone(true);
-        resetSelection();
-        return;
-      }
+      if (training) return;
       if (mode === "online" && session && room) {
         if (remoteBusy.current) return;
         remoteBusy.current = true;
@@ -391,7 +348,6 @@ export function App() {
     },
     [
       training,
-      lesson,
       lang,
       mode,
       session,
@@ -447,20 +403,32 @@ export function App() {
       w.terminate();
     };
   }, [screen, training, mode, state, settings.color, settings.level]);
+  function chooseLesson(move: Move) {
+    if (!training) return;
+    cue(training,applyAction(training,move),move);
+    journal.advance({index:frame.index,key:actionKey(move),flipped:frame.flipped});
+  }
   function select(at: number) {
     if (!canAct) return;
     setError("");
     const possible = selectedMoves.filter((a) => a.to === at);
+    if (learning) {
+      if (possible.length === 1) chooseLesson(possible[0]);
+      else if (possible.length > 1) journal.advance({...frame,promoting:true,wrong:false});
+      else if (at === selected) journal.edit({selected:undefined,componentId:undefined,operation:undefined,wrong:false});
+      else if (frame.index===0 && selected===square("d1") && at===square("d3"))
+        journal.edit({wrong:true});
+      else if (current.board[at]?.color === current.turn)
+        journal.edit({selected:at,componentId:current.board[at]?.components[0].id,operation:"move",wrong:false});
+      else journal.edit({wrong:true});
+      return;
+    }
     if (possible.length === 1) {
       commit(possible[0]);
       return;
     }
     if (possible.length > 1) {
       setChoices(possible);
-      return;
-    }
-    if (activeLesson && (at !== lessonGuide?.from || at === selected)) {
-      resetSelection();
       return;
     }
     if (current.board[at]?.color === current.turn) {
@@ -477,9 +445,7 @@ export function App() {
     setPast([]);
     setMode(nextMode);
     setSaved(true);
-    setTraining(null);
-    setLesson(null);
-    setLessonDone(false);
+    setLearning(false);
     setScreen("play");
     setModal(null);
     setFlipped(settings.color === "black" && nextMode === "bot");
@@ -493,19 +459,15 @@ export function App() {
   }
   function startLesson() {
     setError("");
-    setLesson(0);
-    setTraining(lessonState(0));
-    setLessonDone(false);
+    journal.begin();
+    setLearning(true);
     setScreen("play");
     setModal(null);
-    setFlipped(false);
     resetSelection();
   }
   function finishLesson() {
     setError("");
-    setTraining(null);
-    setLesson(null);
-    setLessonDone(false);
+    setLearning(false);
     setScreen("home");
     resetSelection();
   }
@@ -554,8 +516,7 @@ export function App() {
       setScreen("play");
       setModal(null);
       setFlipped(s.side === "black");
-      setTraining(null);
-      setLesson(null);
+      setLearning(false);
       resetSelection();
     } catch (e) {
       setModal("friends");
@@ -693,21 +654,16 @@ export function App() {
         <span>{advantage > 0 ? "+" + (advantage / 100).toFixed(1) : ""}</span>
         {controls ? (
           <>
-            {settings.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
+            {boardView.view === "3d" && <ChessCameraControl ru={lang === "ru"} />}
             <button
               className="view-toggle"
-              onClick={() =>
-                setSettings((s) => ({
-                  ...s,
-                  view: s.view === "3d" ? "2d" : "3d",
-                }))
-              }
+              onClick={boardView.toggle}
             >
-              {settings.view === "3d" ? "2D" : "3D"}
+              {boardView.view === "3d" ? "2D" : "3D"}
             </button>
             <button
               aria-label={t("Повернуть доску", "Flip board")}
-              onClick={() => setFlipped(!flipped)}
+              onClick={() => learning ? journal.edit({flipped:!flipped}) : setFlipped(!flipped)}
             >
               ↻
             </button>
@@ -782,9 +738,7 @@ export function App() {
                       setMode(onlineUnfinished ? "online" : localMode);
                       if (onlineUnfinished && session)
                         setFlipped(session.side === "black");
-                      setTraining(null);
-                      setLesson(null);
-                      setLessonDone(false);
+                      setLearning(false);
                       resetSelection();
                       setError("");
                       setScreen("play");
@@ -810,8 +764,8 @@ export function App() {
                 </button>
               )}
               <div className="home-secondary">
-                <TutorialEntry game="chimera" language={lang} onStart={startLesson}>
-                  {t("Обучение", "Tutorial")}
+                <TutorialEntry game="chimera" language={lang} onStart={startLesson} resume={journal.resume}>
+                  {journal.resume ? t("Продолжить обучение","Resume tutorial") : t("Обучение", "Tutorial")}
                   <small>{t("7 коротких действий", "7 short actions")}</small>
                 </TutorialEntry>
                 <button onClick={() => setModal("friends")}>
@@ -933,86 +887,39 @@ export function App() {
           </div>
         </section>
       ) : (
-        <section className="play-layout">
-          <div className="match-main">
+        <section className="play-layout" data-teaching={learning || undefined}>
+          <div ref={boardView.host} className="match-main">
             {playerStrip(flipped ? "white" : "black")}
-            {training && lesson !== null ? (
-              <div className="lesson-box">
-                <div className="lesson-progress">
-                  {lesson + 1} / {lessons.length}
-                  <button onClick={finishLesson}>{t("Выйти", "Exit")}</button>
-                </div>
-                <h2>{lessons[lesson].title[lang]}</h2>
-                <p>
-                  {lessonDone
-                    ? t(
-                        "Получилось. Посмотри, как изменилось поле.",
-                        "Done. Look at how the board changed.",
-                      )
-                    : lessons[lesson].text[lang]}
-                </p>
-                {!lessonDone ? (
-                  <p className="lesson-step" aria-live="polite">
-                    {lessonPrompt}
-                  </p>
-                ) : null}
-                {lessonDone ? (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setError("");
-                      if (lesson === lessons.length - 1) finishLesson();
-                      else {
-                        setLesson(lesson + 1);
-                        setTraining(lessonState(lesson + 1));
-                        setLessonDone(false);
-                        resetSelection();
-                      }
-                    }}
-                  >
-                    {lesson === lessons.length - 1
-                      ? t("Закончить обучение", "Finish tutorial")
-                      : t("Дальше", "Next")}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
             <Board
               state={current}
               selected={selected}
               targets={targets}
               fusionTargets={fusionTargets}
+              teaching={learning}
               lessonGuide={lessonGuide}
               onSelect={select}
-              view={settings.view}
+              view={boardView.view}
               flipped={flipped}
               reduced={settings.reduced}
               lang={lang}
             />
             {playerStrip(flipped ? "black" : "white", true)}
           </div>
+          {step ? <FusionTutor lang={lang} names={names} journal={journal} step={step} options={available}
+            choose={chooseLesson} leave={finishLesson} play={()=>requestStart("bot")} /> :
           <aside className="action-rail">
             {!modal && errorMessage}
             <div className="turn-state" aria-live="polite">
               <span className="status-stroke" />
               <h2>
-                {training && lessonDone
-                  ? t("Получилось", "Done")
-                  : current.result
+                {current.result
                     ? resultText
                     : thinking
                       ? t("Обдумывает ход…", "Thinking…")
                       : turnName}
               </h2>
               <p>
-                {training
-                  ? lessonDone
-                    ? t(
-                        "Продолжи обучение кнопкой над доской.",
-                        "Continue with the button above the board.",
-                      )
-                    : lessonPrompt
-                  : current.result
+                {current.result
                     ? reasonText[current.result.reason]
                     : mode === "online" && !connected
                       ? t("Восстанавливаем соединение…", "Reconnecting…")
@@ -1096,13 +1003,6 @@ export function App() {
                       {selectedUnit.components.map((c, i) => (
                         <button
                           key={c.id}
-                          disabled={
-                            !!training &&
-                            !available.some(
-                              (a) =>
-                                a.kind === "split" && a.componentId === c.id,
-                            )
-                          }
                           className={
                             available.some(
                               (a) =>
@@ -1128,9 +1028,7 @@ export function App() {
                     </div>
                   ) : (
                     <p className="operation-help">
-                      {activeLesson
-                        ? lessonPrompt
-                        : operation === "fuse"
+                      {operation === "fuse"
                           ? t(
                               "Выбери подсвеченного союзника. Король, ферзь и пешка не соединяются.",
                               "Choose a highlighted ally. Kings, queens and pawns cannot fuse.",
@@ -1285,7 +1183,7 @@ export function App() {
                 ) : null}
               </div>
             ) : null}
-          </aside>
+          </aside>}
         </section>
       )}
       {choices.length ? (
@@ -1301,11 +1199,6 @@ export function App() {
               {choices.map((a) => (
                 <button
                   key={actionKey(a)}
-                  disabled={
-                    !!training &&
-                    lesson !== null &&
-                    !lessonAccepts(lesson, current, a)
-                  }
                   onClick={() => commit(a)}
                 >
                   <PieceIcon
@@ -1374,13 +1267,8 @@ export function App() {
                 <label>
                   {t("Вид доски", "Board view")}
                   <select
-                    value={settings.view}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        view: e.target.value as "2d" | "3d",
-                      }))
-                    }
+                    value={boardView.view}
+                    onChange={(e) => boardView.select(e.target.value as "2d" | "3d")}
                   >
                     <option value="3d">3D</option>
                     <option value="2d">2D</option>
@@ -1515,8 +1403,7 @@ export function App() {
                         setMode("online");
                         setScreen("play");
                         setModal(null);
-                        setTraining(null);
-                        setLesson(null);
+                        setLearning(false);
                         setFlipped(savedRoom.side === "black");
                       } catch {
                         setError(

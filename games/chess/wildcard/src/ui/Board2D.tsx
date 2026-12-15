@@ -1,3 +1,4 @@
+import { useSquareKeys } from "@iva-games/chess-guide/lesson";
 import type { PlayerView, Square } from "../core";
 import { frozen, marked, pieceAt, squareAt } from "../core";
 import type { Language } from "./text";
@@ -31,6 +32,7 @@ export function Board2D({
   checkedSquare,
   disabled,
 }: BoardProps) {
+  const squareKeys = useSquareKeys(flipped);
   return (
     <div
       className="wc-board-2d"
@@ -59,22 +61,7 @@ export function Board2D({
             disabled={disabled}
             className={`${(x + y) % 2 ? "light" : "dark"}${chosen ? " chosen" : ""}${target ? " target" : ""}${targetMode === "card" ? " card-target" : ""}${p ? " occupied" : ""}${lastSquares.includes(square) ? " last" : ""}${checked ? " in-check" : ""}${cardEffect ? " card-effect" : ""}${ice ? " ice" : ""}${blood ? " blood" : ""}`}
             onClick={() => onSquare(square)}
-            onKeyDown={(event) => {
-              const offsets: Record<string, number> = {
-                ArrowLeft: -1,
-                ArrowRight: 1,
-                ArrowUp: -8,
-                ArrowDown: 8,
-              };
-              if (event.key in offsets) {
-                event.preventDefault();
-                const cells =
-                  event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
-                    "button",
-                  );
-                cells[(i + offsets[event.key] + 64) % 64]?.focus();
-              }
-            }}
+            {...squareKeys(square)}
           >
             {checked && <b className="check-mark" aria-hidden="true">!</b>}
             {p && <PieceIcon type={p.type} side={p.side} ice={ice} blood={blood} />}

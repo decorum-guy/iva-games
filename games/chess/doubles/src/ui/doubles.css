@@ -21,3 +21,11 @@
 .doubles :focus-visible { outline-color:#845627; }
 .doubles .ct-details { margin-block:.45rem; }
 @media (max-width:740px) and (orientation:portrait) { .doubles .ct-panel { border-bottom:0; } }
+
+@media (max-width:740px), (max-height:510px) {
+  .doubles[data-page=lesson] .ct-promotion .ct-text { grid-column:1/-1; }
+  .doubles[data-page=lesson] .db-linked { padding: .18rem .4rem; font-size: .79rem; }
+  .doubles[data-page=lesson] .db-preview { padding: 4px 7px; font-size: .83rem; }
+  .doubles[data-page=lesson] .ct-panel .db-preview p { margin: 2px 0; line-height: 1.24; font-size: .81rem; }
+  .doubles[data-page=lesson] .db-preview button { min-height: 35px; font-size: .8rem; padding: 5px 6px; }
+}

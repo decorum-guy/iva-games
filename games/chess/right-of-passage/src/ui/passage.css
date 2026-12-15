@@ -96,6 +96,11 @@
 @media (max-width: 360px) {
   .right-of-passage .ct-brand i { display: none; }
   .right-of-passage .ct-toolbar button { min-width: 35px; }
+  .right-of-passage[data-page=lesson] .ct-table { grid-template-columns: minmax(0, 1fr); }
+  .right-of-passage[data-page=lesson] .ct-row { gap: 3px; padding-inline: 3px; }
+  .right-of-passage[data-page=lesson] .ct-player { gap: 4px; font-size: .75rem; }
+  .right-of-passage[data-page=lesson] .ct-player .rp-ticket { padding-inline: 3px; }
+  .right-of-passage[data-page=lesson] .chess-camera-choice select { width: 40px; }
 }
 
 .rp-board[data-reserve] .ct-cell:is([data-square=d7], [data-square=d2])::before {
@@ -116,3 +121,11 @@
 .right-of-passage .rp-match-profile { font-size: .79rem; color: #a7ebcf; }
 .right-of-passage .rp-reserve { font-size: .82rem; color: #bfe0d1; }
 .rp-promotion-piece { display: block; width: 39px; height: 39px; object-fit: contain; }
+
+.rp-course .ct-actions { display:flex; flex-wrap:wrap; gap:5px }
+.rp-course .ct-actions select { max-width:100% }
+.rp-course .ct-actions button, .rp-course .ct-actions select { padding:5px 8px; min-height:38px; font-size:.84rem }
+@media (max-width:740px), (max-height:490px) {
+  .rp-course .ct-actions button, .rp-course .ct-actions select { min-height:35px; font-size:.78rem }
+  .rp-course .rp-lesson-count { font-size:.72rem; letter-spacing:.02em }
+}

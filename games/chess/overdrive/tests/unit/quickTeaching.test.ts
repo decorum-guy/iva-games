@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commandKey, isInCheck, legalCommands, RULES_VERSION, transition, validateState } from '../../src/core'
+import { accepts, actionsFor, comparison, lastPosition, quickFrame, quickScene, readQuick } from '../../src/tutorial/quickCourse'
 import { ABILITY_PRACTICE, BASIC_LESSON_COUNT, QUICK_LESSONS, abilityExercise } from '../../src/tutorial/quickTeaching'
 
 describe('short native tutorial positions', () => {
@@ -90,5 +91,78 @@ describe('short native tutorial positions', () => {
         expect(state.forms.white?.remainingTurns ?? 0).toBe(mode === 'form' ? 1 : mode === 'activate' ? 2 : 0)
       }
     }
+  })
+})
+
+describe('the energy course uses the live threat and timing rules', () => {
+  it('distinguishes capture, a single Ram and a three-turn form', () => {
+    const deal = (id: 'impulse' | 'activate' | 'ram-edge') => {
+      const index = QUICK_LESSONS.findIndex(step => step.id === id)
+      const frame = quickFrame('quick', index)
+      const step = QUICK_LESSONS[index]
+      const other = { ...frame, action: comparison(step)! }
+      expect(readQuick(other)).toEqual(other)
+      expect(quickScene(other).status).toBe('alternative')
+      return quickScene(other).state
+    }
+    expect(deal('impulse').energy.white).toBe(5)
+    expect(deal('ram-edge').energy.white).toBe(6)
+    expect(deal('activate')).toMatchObject({ energy: { white: 3 }, forms: { white: null } })
+  })
+
+  it('keeps the answer and each side of the response as separate restorable decisions', () => {
+    for (const [index, step] of QUICK_LESSONS.entries()) {
+      const frame = quickFrame('quick', index)
+      const played = { ...frame, action: step.expected }
+      expect(readQuick(played)).toEqual(played)
+      const before = quickScene(played)
+      if (!step.reply) {
+        expect(before.status).toBe('review')
+        expect(readQuick({ ...played, reply: true })).toBeNull()
+        continue
+      }
+      expect(before.status).toBe('opponent')
+      const next = { ...played, reply: true }
+      expect(readQuick(next)).toEqual(next)
+      const after = quickScene(next)
+      expect(after.status).toBe('review')
+      expect(after.state).toEqual(QUICK_LESSONS[index + 1].state)
+      expect(before.state.forms.white).toEqual(after.state.forms.white)
+    }
+  })
+
+  it('accepts both Raid landings and three Covered retreats in all three modes', () => {
+    for (const [i, fixture] of ABILITY_PRACTICE.entries()) {
+      for (const mode of ['impulse', 'activate', 'form'] as const) {
+        const f = quickFrame('abilities', i, mode)
+        const { state, step } = quickScene(f)
+        const legal = actionsFor(state).filter(a => accepts(f, step, a))
+        expect(legal).toHaveLength(fixture.id === 'raid' ? 2 : fixture.id === 'cover' ? 3 : 1)
+        for (const action of legal) {
+          expect(readQuick({ ...f, action })).not.toBeNull()
+          const { state: after, status } = quickScene({ ...f, action })
+          expect(status).toBe('complete')
+          expect(after.energy.white).toBe(fixture.id === 'rotation' ? 2 : ['raid', 'battery'].includes(fixture.id) ? 3 : 0)
+          expect(after.forms.white?.remainingTurns ?? 0).toBe(mode === 'activate' ? 2 : mode === 'form' ? 1 : 0)
+        }
+      }
+    }
+  })
+
+  it('proves a single mate among eighteen, a real defence to the obvious check and the effect of one missing point', () => {
+    const f = quickFrame('challenge', 0)
+    const moves = actionsFor(lastPosition())
+    expect(moves).toHaveLength(18)
+    const wins = moves.filter(action => quickScene({ ...f, action }).won)
+    expect(wins).toEqual([{ type: 'move', mode: 'normal', pieceId: 'wr', to: 'a4' }])
+    const check = { ...f, action: moves.find(a => a.to === 'c4')! }
+    expect(quickScene(check).response).toMatchObject({ pieceId: 'bn', to: 'b2' })
+    expect(quickScene({ ...check, reply: true }).status).toBe('retry')
+    expect(quickScene({ ...f, action: wins[0] }).state.energy.white).toBe(5)
+    const empty = quickScene({ ...f, action: wins[0], weak: true })
+    expect(isInCheck(empty.state)).toBe(false)
+    expect(empty.state.energy.white).toBe(2)
+    expect(readQuick({ ...f, action: { type: 'resign' } })).toBeNull()
+    expect(readQuick({ ...f, index: 1 })).toBeNull()
   })
 })

@@ -1,3 +1,4 @@
+import { LessonNav, firstStudy, replayStudy, restoreStudy, studyTarget, useLessonField, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { King, initialPosition, name, opposite, reach, sign, square } from '@chess-2/engine-sdk/geometry'
@@ -18,6 +19,7 @@ import type { Mode } from './useLocalGame'
 
 const entry = create(1)
 const starts = initialPosition().board
+const lines = exercises.map(x => [studyTarget(x.move, square, x.reject)])
 const firstPage = (): Page => new URLSearchParams(location.search).has('room') ? 'online' : 'menu'
 
 export function App() {
@@ -27,16 +29,22 @@ export function App() {
   const [lastGame, setLastGame] = useState<'local' | 'online'>(() => firstPage() === 'online' ? 'online' : 'local')
   const [confirm, setConfirm] = useState<'resign' | Mode>()
   const local = useLocalGame(page === 'local' && !confirm)
-  const [lesson, setLesson] = useState(startExercise)
-  const [selected, setSelected] = useState<number>()
-  const [promotion, setPromotion] = useState<Move[]>()
-  const [inspected, setInspected] = useState<Move>()
-  const [attemptedForbidden, setAttemptedForbidden] = useState(false)
-  const [inspectPair, setInspectPair] = useState<number>()
+  const studying = page === 'lesson'
+  const journal = useLessonJournal('doubles', firstStudy, raw => restoreStudy(lines, raw))
+  const { frame } = journal
+  const { index, step: ply, promoted } = frame
+  const lesson = useMemo(() => replayStudy(lines, { index, step: ply, promoted }, startExercise, lessonMove), [index, ply, promoted])
+  const finalStudy = index + 1 === lines.length
+  const target = lines[index][ply]
+  const [selected, setSelected] = useLessonField(journal, studying, 'selected', undefined)
+  const [promotion, setPromotion] = useLessonField(journal, studying, 'promotion', undefined)
+  const [inspected, setInspected] = useLessonField(journal, studying, 'inspected', undefined)
+  const [attemptedForbidden, setAttemptedForbidden] = useLessonField(journal, studying, 'attemptedForbidden', false)
+  const [inspectPair, setInspectPair] = useLessonField(journal, studying, 'inspectPair', undefined)
   const [review, setReview] = useState(false)
   const [acceptedRoomDeal, setAcceptedRoomDeal] = useState(() => read<string>('iva-table.doubles.reviewed', ''))
-  const [invalid, setInvalid] = useState(false)
-  const [rotate, setRotate] = useState(false)
+  const [invalid, setInvalid] = useLessonField(journal, studying, 'invalid', false)
+  const [rotate, setRotate] = useLessonField(journal, studying, 'rotate', false)
   const joined = useRef<string | undefined>(undefined)
   const session = online.snapshot
   const roomReady = !!session && session.roomId === online.seat?.roomId
@@ -68,10 +76,16 @@ export function App() {
   const bottom = flipped ? 'black' : 'white'
 
   function clearSelection() {
+    if (studying) {
+      journal.edit({ selected: undefined, promotion: undefined, inspected: undefined, inspectPair: undefined,
+        attemptedForbidden: false, kingMap: false, invalid: false })
+      return
+    }
     setSelected(undefined); setPromotion(undefined); setInspected(undefined); setAttemptedForbidden(false); setInspectPair(undefined); setInvalid(false)
   }
   function visit(next: Page) {
-    clearSelection(); setConfirm(undefined); setReview(false); setPage(next)
+    if (!studying) clearSelection()
+    setConfirm(undefined); setReview(false); setPage(next)
     if (next === 'online' || next === 'local') setLastGame(next)
   }
   function enter(mode: Mode, replace = false) {
@@ -107,7 +121,7 @@ export function App() {
       }
     }
     previous.current = { key: soundKey, ply: state.ply, ended: !!end }
-    clearSelection()
+    if (!studying) clearSelection()
   }, [soundKey, state.ply, !!end])
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
@@ -115,17 +129,21 @@ export function App() {
     }
     document.addEventListener('keydown', cancel)
     return () => document.removeEventListener('keydown', cancel)
-  }, [])
+  }, [studying])
+  function commitStudy(move: Move) {
+    if (move.from !== target?.from || move.to !== target.to) { setInvalid(true); return }
+    journal.advance({ index, step: ply + 1, promoted: move.promotion, rotate })
+  }
   function submit(command: Command, seat: Side = actor) {
+    if (studying && command.kind === 'move') { commitStudy(command.move); return }
     unlockSound(pref.sound); clearSelection()
     if (page === 'online') void online.submit(command)
-    else if (page === 'lesson' && command.kind === 'move') setLesson(old => lessonMove(old, command.move))
     else if (page === 'local') local.submit(command, seat)
   }
   function chooseMove(move: Move) {
-    if (page === 'lesson' && exercise.move[4] && move.promotion !== 5) { setInvalid(true); return }
-    setPromotion(undefined)
+    if (!studying) setPromotion(undefined)
     if (legal.some(candidate => sameMove(candidate,move))) submit({kind:'move',move})
+    else if (studying) journal.advance({ ...frame, inspected: move, attemptedForbidden: true, invalid: false })
     else { setInspected(move); setAttemptedForbidden(true) }
   }
   function pick(at: number) {
@@ -135,7 +153,8 @@ export function App() {
     if (promotion) return
     if (targets.includes(at)) {
       const match = choices.filter(m => m.to === at)
-      if (match.length > 1) setPromotion(match)
+      if (match.length > 1 && studying) journal.advance({ ...frame, promotion: match, invalid: false })
+      else if (match.length > 1) setPromotion(match)
       else chooseMove(match[0])
     } else if (board[at] * sign(actor) > 0 && (page !== 'lesson' || square(exercise.move.slice(0,2)) === at)) {
       setSelected(at); setInspected(undefined); setAttemptedForbidden(false); setInspectPair(undefined)
@@ -161,12 +180,16 @@ export function App() {
   const visibleBoard = showDeal ? starts : board
   const pairAt = (at?: number) => visiblePairs.find(p => p.white === at || p.black === at)
   const activePair = visiblePairs.find(p => p.id === inspectPair) ?? pairAt(impact?.victim ? impact.victim.at : selected)
-  const draftHint = page === 'lesson' && !lesson.done ? square(exercise.move.slice(selected === undefined ? 0 : 2,selected === undefined ? 2 : 4)) : undefined
+  const draftHint = studying && !lesson.done && (!finalStudy || frame.hint || invalid) ? square(exercise.move.slice(selected === undefined ? 0 : 2,selected === undefined ? 2 : 4)) : undefined
   const highlight = activePair ? [activePair.white,activePair.black] : draftHint === undefined ? [] : [draftHint]
   const pairNumber = (p: Pair) => state.initialPairs.findIndex(original => original.id === p.id) + 1
   const cells = visibleBoard.map((piece, at) => {
     const pair = pairAt(at)
-    return {piece,tag:pair ? String(pairNumber(pair)) : undefined,locked:impact?.victim?.at === at || impact?.twin?.at === at}
+    return {
+      piece, tag:pair ? String(pairNumber(pair)) : undefined,
+      tagLabel:studying && pair ? t('Пара ', 'Pair ') + pairNumber(pair) : undefined,
+      locked:impact?.victim?.at === at || impact?.twin?.at === at,
+    }
   })
   const motion = last ? [last.move] : []
   if (last && Math.abs(last.piece) === King && Math.abs(last.move.from - last.move.to) === 2) {
@@ -217,16 +240,16 @@ export function App() {
           }}>{name(move.to)} · {pieceName(victim.piece,t)} {name(victim.at)}{twin && ' ↔ ' + pieceName(twin.piece,t) + ' ' + name(twin.at)}
             {!legal.some(candidate => sameMove(candidate,move)) && t(' · запрещено',' · forbidden')}</button>)}
       </div>}
-      <strong>{pieceName(board[proposal.from],t)} {name(proposal.from)} × {name(proposal.to)}</strong>
-      <p className="db-loss">{t('У соперника исчезнет','Opponent loses')} · {pieceName(victim.piece,t)} {name(victim.at)}</p>
-      <p className="db-loss">{twin ? t('У вас исчезнет','You lose') + ' · ' + pieceName(twin.piece,t) + ' ' + name(twin.at)
+      <strong>{studying ? t('Цена взятия', 'Cost of') : pieceName(board[proposal.from],t)} {name(proposal.from)} × {name(proposal.to)}</strong>
+      <p className="db-loss">{studying ? t('Соперник','Opponent') : t('У соперника исчезнет','Opponent loses')} · {pieceName(victim.piece,t)} {name(victim.at)}</p>
+      <p className="db-loss">{twin ? (studying ? t('Вы','You') : t('У вас исчезнет','You lose')) + ' · ' + pieceName(twin.piece,t) + ' ' + name(twin.at)
         : t('У жертвы нет живого двойника.','The victim has no living partner.')}</p>
-      {impact.mutual && <p>{t('Берущая фигура исчезнет. Клетка назначения останется пустой.','Your capturing piece will vanish, leaving the destination empty.')}</p>}
-      {forbidden && <p role="status">{t('Взятие запрещено.','Capture forbidden.')} {attacker >= 0 && exposedKing !== undefined
+      {!studying && impact.mutual && <p>{t('Берущая фигура исчезнет. Клетка назначения останется пустой.','Your capturing piece will vanish, leaving the destination empty.')}</p>}
+      {forbidden && (!studying || attemptedForbidden) && <p role="status">{t('Взятие запрещено.','Capture forbidden.')} {attacker >= 0 && exposedKing !== undefined
         ? pieceName(board[attacker],t) + ' ' + name(attacker) + t(' будет атаковать вашего короля на ', ' would attack your king on ') + name(exposedKing) + '.'
         : t('Король остался бы под шахом.','Your king would be in check.')}</p>}
       {forbidden && attemptedForbidden && page === 'lesson' && exercise.reject && <button className="ct-primary" onClick={() => {
-        setLesson(old => lessonMove(old,proposal)); clearSelection()
+        commitStudy(proposal)
       }}>{t('Оставить заслон','Keep the shield')}</button>}
       <button className="ct-text" onClick={clearSelection}>{t('Отмена','Cancel')}</button>
     </div>
@@ -238,7 +261,9 @@ export function App() {
       <div className="ct-menu">
         {resume && <button className="ct-primary" onClick={() => { unlockSound(pref.sound); visit(resume) }}><TableIcon name="start" />{t('Продолжить', 'Continue')}</button>}
         <button className={resume ? '' : 'ct-primary'} onClick={() => visit('new')}><TableIcon name="start" />{t('Новая партия', 'New game')}</button>
-        <TutorialEntry game="doubles" language={pref.ru ? 'ru' : 'en'} onStart={() => { unlockSound(pref.sound); setLesson(startExercise()); setRotate(false); visit('lesson') }}><TableIcon name="lesson" />{t('Обучение', 'Tutorial')}</TutorialEntry>
+        <TutorialEntry game="doubles" language={pref.ru ? 'ru' : 'en'} resume={journal.resume}
+          onStart={() => { unlockSound(pref.sound); journal.begin(); visit('lesson') }}>
+          <TableIcon name="lesson" />{journal.resume ? t('Продолжить обучение','Resume tutorial') : t('Обучение', 'Tutorial')}</TutorialEntry>
         <button onClick={() => visit('friend')}><TableIcon name="friend" />{t('С другом', 'With a friend')}</button>
         <button onClick={() => visit('settings')}><TableIcon name="settings" />{t('Настройки', 'Settings')}</button>
         {local.game && (local.game.state.end || resume === 'online') && <button onClick={() => visit('local')}>{local.game.state.end ? t('Последняя партия', 'Last game') : t('К игре на устройстве', 'Open local game')}</button>}
@@ -327,15 +352,30 @@ export function App() {
       <label><input type="checkbox" checked={pref.sound} onChange={e => change('sound', e.target.checked)} /> {t('Звук', 'Sound')}</label>
       <div>{back}</div>
     </>; break
-    case 'lesson': panel = <>
-      <h2>{t(...exercise.title)}</h2><p aria-live="polite">{t(...(lesson.done ? exercise.result : exercise.intro))}</p>
-      {actionPreview()}
-      {lesson.done && <button className="ct-primary" onClick={() => {
-        if (lesson.index + 1 < exercises.length) { clearSelection(); setLesson(startExercise(lesson.index + 1)) }
-        else if (resume) visit(resume)
-        else enter('engine')
-      }}>{lesson.index + 1 === exercises.length ? resume ? t('К своей партии', 'Return to game') : t('Начать партию', 'Start game') : t('Следующий этюд', 'Next exercise')}</button>}
-    </>; break
+    case 'lesson': {
+      const miss = promoted !== undefined && !inCheck
+      const help = !!target && (invalid || frame.hint)
+      const message = miss ? t('Связь с пешкой h7 сохранилась, но шаха нет. Нужен дальний удар вдоль ряда. Вернитесь к выбору фигуры.',
+        'The link to h7 survived, but there’s no check. Go back and pick a piece with long range along the rank.')
+        : attemptedForbidden ? t('Сохраните ладью.', 'Save your rook.')
+        : help ? t(...exercise.hint)
+        : t(...(lesson.done ? exercise.result : selected !== undefined ? exercise.selected : exercise.intro))
+      panel = <>
+        <small className="chess-study-progress">{index + 1}/{lines.length} · {target
+          ? (ply ? t('Продолжение', 'Same position') : index ? t('Новый пример', 'New position') : t('Начало', 'Start')) + ' · ' + colorName(actor, t)
+          : miss ? t('Без шаха', 'No check') : t('Итог', 'Result')}</small>
+        <h2>{t(...exercise.title)}</h2>
+        <p role="status">{message}</p>
+        {actionPreview()}
+        {finalStudy && target && !promotion && <button className="ct-text" onClick={() => journal.edit({hint: !help, invalid: false})}>
+          {help ? t('К задаче', 'Show task') : t('Подсказка', 'Hint')}</button>}
+        {!target && !miss && <button className="ct-primary" onClick={() => {
+          if (!finalStudy) journal.advance({ index: index + 1, step: 0, rotate })
+          else visit(resume ?? 'new')
+        }}>{finalStudy ? resume ? t('К своей партии', 'Return to game') : t('Новая партия', 'New game') : t('Следующий этюд', 'Next exercise')}</button>}
+      </>
+      break
+    }
     case 'online':
       if (!roomReady || session.status === 'waiting') {
         panel = <>
@@ -360,18 +400,18 @@ export function App() {
     </div>
   </>
   return <Table theme={theme} page={page}
-    header={<Header title={t('Двойники', 'Doubles')} t={t} pref={pref} change={change}
+    header={<Header navigation={studying && <LessonNav game="doubles" ru={pref.ru} back={journal.canBack ? journal.back : undefined} restart={journal.restart} leave={() => visit('menu')} failed={journal.failed}/>}
+      title={t('Двойники', 'Doubles')} t={t} pref={pref} change={change}
       menu={active ? () => { if (page === 'online') online.exit(); visit('menu') } : undefined}/>}
     top={<><Player side={opposite(bottom)} title={playerName(opposite(bottom))} active={active && !end && position.turn === opposite(bottom)}/>
       {active && <span className="db-linked">{t('Живых пар', 'Living pairs')} · {pairs.length}</span>}</>}
     bottom={<Player side={bottom} title={playerName(bottom)} active={active && !end && position.turn === bottom}/>}
     controls={<BoardTools t={t} pref={pref} change={change} flipped={flipped} onFlip={() => setRotate(!rotate)}/>}
-    board={<Board id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
+    board={<Board lesson={studying} id={theme.id} palette={theme.palette} badgeTags cells={cells} ru={pref.ru}
       three={pref.three} flipped={flipped} lowAngle={pref.lowAngle} selected={selected} targets={targets}
       link={activePair ? {from:activePair.white,to:activePair.black} : undefined} accent={highlight} danger={!showDeal && inCheck ? [board.indexOf(sign(position.turn) * King)] : []}
       marked={!showDeal && last ? [last.move.from, last.move.to] : []} motion={showDeal ? [] : motion} onPick={pick} onFail={() => change('three', false)}/>}
     panel={<>{!local.saved && <p role="alert">{t('Не удалось сохранить партию в этом браузере.', 'This browser could not save the game.')}</p>}
-      {panel}{invalid && <p role="status">{page === 'lesson' ? t('Попробуйте указанный в этюде ход.', 'Try the move in the exercise.')
-        : t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}</>}
+      {panel}{!studying && invalid && <p role="status">{t('На эту клетку ходить нельзя.', 'That square is unavailable.')}</p>}</>}
   />
 }

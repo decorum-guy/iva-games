@@ -28,6 +28,26 @@
 }
 .fms .ct-panel .ct-profiles p { font-size:.84rem; margin:.5em 0; line-height:1.35 }
 .fms-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px }
+.fms-actions .fms-next { flex:1 1 124px; font-size:.8rem; line-height:1.28; }
+.fms .fms-course .fms-count { font-size:.75rem; letter-spacing:.04em; line-height:1.15; margin:0 0 7px }
+.fms .fms-course .fms-actions button { min-height:40px; font-size:.86rem; padding:6px 9px }
+.fms .ct-panel .fms-course { min-width:0 }
+.fms-course[data-exercise="7"][data-phase=done] .fms-actions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch;
+}
+.fms-course[data-exercise="7"][data-phase=done] .fms-actions button:last-child {
+  grid-column:1 / -1; justify-content:center;
+}
+.fms-course .fms-actions button { line-height:1.2; text-wrap:balance }
+.fms .fms-course [role=status] { line-height:1.43 }
+.fms .fms-course[data-phase=move] h2 { color:var(--ct-ink) }
+.fms .fms-course[data-phase=done] h2 { color:#26614e }
+.fms .fms-course :is([data-phase=alternative], .ct-text) { margin-block:0 }
+@media (max-width:740px), (max-height:490px) {
+  .fms .fms-course .fms-actions { gap:3px }
+  .fms .ct-panel .fms-course .fms-actions button { min-height:35px; padding:4px 6px; font-size:.78rem }
+  .fms .ct-panel .fms-course .fms-count { font-size:.69rem; letter-spacing:.02em; margin:0 0 4px }
+}
 .fms .ct-panel [role=alert], .fms .ct-panel .fms-check { color:#99392e; font-weight:750 }
 .fms dialog.chess-tutorial-intro { color-scheme:dark; --ct-muted:#d1e4d7; --ct-ink:#f7ecd5; --ct-card:#17382d; --ct-highlight:#3e6452; color:#f7ecd5 }
 .fms dialog.chess-tutorial-intro h2 { letter-spacing:normal; word-spacing:.075em }
@@ -67,6 +87,10 @@
 .fms .ct-cell .ct-tag { display:grid; place-items:center; width:27%; aspect-ratio:1; right:1px; bottom:1px;
   background:#114634; color:#fff9dd; line-height:1; font-weight:800;
   border:1px solid #ffe4a0; border-radius:50%; font-size:clamp(10px,2.2cqw,17px); z-index:2 }
+.fms[data-page=lesson] .ct-cell .ct-tag {
+  width:clamp(13px,4.2cqw,26px); height:clamp(13px,4.2cqw,26px);
+  bottom:0; right:0; font-size:clamp(10px,3cqw,18px); text-shadow:none;
+}
 .fms .ct-cell img { filter:drop-shadow(0 1px 1.2px #102e25b0) }
 .fms .ct-cell img[src*="pawn"] { width:125%; height:125% }
 .fms .ct-cell img[src*="rook"],.fms .ct-cell img[src*="knight"] { width:112%; height:112% }
@@ -105,5 +129,36 @@
 @media (pointer:coarse) {
   .fms :is(.ct-table,.ct-header,button,summary) {
     -webkit-user-select:none; user-select:none;
+  }
+}
+
+@media (orientation:portrait) and (max-width:740px) and (max-height:680px) {
+  /* Put the score and view controls beside the board on short screens. */
+  .fms[data-page=lesson] .ct-table {
+    grid-template-columns:minmax(0,1fr) 60px; grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);
+    column-gap:3px; padding-block:4px;
+  }
+  .fms[data-page=lesson] .fms-board { grid-column:1; grid-row:1 / -1 }
+  .fms[data-page=lesson] .ct-row { display:contents }
+  .fms[data-page=lesson] .ct-player {
+    grid-column:2; justify-content:center; align-self:center;
+    flex-wrap:wrap; gap:3px 5px; font-size:.73rem;
+  }
+  .fms[data-page=lesson] .ct-player strong { width:100%; text-align:center; order:-1 }
+  .fms[data-page=lesson] .ct-player i { width:10px; height:10px }
+  .fms[data-page=lesson] .fms-score { padding:2px 3px }
+  .fms[data-page=lesson] .ct-board-tools { grid-column:2; grid-row:2; flex-direction:column }
+  .fms[data-page=lesson] .ct-board-tools button { min-width:43px; min-height:39px }
+  .fms[data-page=lesson] .ct-board-tools .chess-camera-controls { flex-direction:column; gap:1px }
+  .fms[data-page=lesson] .ct-board-tools:has(.chess-camera-controls) button,
+  .fms[data-page=lesson] .ct-board-tools .chess-camera-choice select { height:35px; min-height:35px }
+}
+
+@media (orientation:landscape) and (max-width:740px) and (max-height:390px) {
+  .fms[data-page=lesson] .ct-row:last-child:has(.chess-camera-controls) .ct-player {
+    display:grid; grid-template-columns:auto 1fr;
+  }
+  .fms[data-page=lesson] .ct-row:last-child:has(.chess-camera-controls) .fms-score {
+    grid-column:2; justify-self:start; padding:1px 3px;
   }
 }

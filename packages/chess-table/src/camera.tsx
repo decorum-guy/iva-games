@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { OrthographicCamera } from 'three'
 import {
@@ -7,6 +7,31 @@ import {
 } from './camera-geometry'
 import { read, write } from './room'
 import './camera.css'
+
+type BoardView = '2d' | '3d'
+
+// The WebGL loss event does not bubble and a lost context need not throw.
+// Capture it on the board host, including canvases mounted through Suspense.
+// Only an explicit choice may replace the preferred view in storage.
+export function useBoardView(preferred: BoardView, save: (view: BoardView) => void) {
+  const [unavailable, setUnavailable] = useState(false)
+  const host = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const lost = (event: Event) => {
+      if (!(event.target instanceof HTMLCanvasElement) || !node.contains(event.target)) return
+      event.preventDefault()
+      setUnavailable(true)
+    }
+    node.addEventListener('webglcontextlost', lost, true)
+    return () => node.removeEventListener('webglcontextlost', lost, true)
+  }, [])
+  const view = unavailable ? '2d' : preferred
+  function select(next: BoardView) {
+    setUnavailable(false)
+    if (preferred !== next) save(next)
+  }
+  return { host, view, select, toggle: () => select(view === '3d' ? '2d' : '3d'), fallback: () => setUnavailable(true) }
+}
 
 // All chess variants share one origin. Load before the first canvas is fitted,
 // and persist only explicit choices, never the transient turn for Black.

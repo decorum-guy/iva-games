@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { OrthographicCamera, Vector3 } from 'three'
+import { fitChessCamera } from '@iva-games/chess-table/camera-geometry'
+import { screenshotPixels } from '@iva-games/chess-table/testing/screenshot-pixels'
 import { name, square } from '@chess-2/engine-sdk/geometry'
 import { choose } from '../src/engine'
 import { actor, view } from '../src/rules'
@@ -111,6 +114,89 @@ test('market · printed ranks follow the viewing side through a capture and a ma
   await expect(page.locator('.match-last')).toContainText('e4×d5 (+1)')
 })
 
+test('market · +5 remains legible on a turned 3D phone board and the same tap earns five', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL, viewport: { width: 360, height: 640 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  })
+  try {
+    const page = await context.newPage()
+    await page.goto('/market/', { waitUntil: 'domcontentloaded' })
+    await btn(page,'2D').tap()
+    await btn(page,'Обучение').tap()
+    await page.getByTestId('tutorial-start').tap()
+    await expect(page.locator('.ct-panel p[role="status"]')).toContainText('метку +5')
+    await cell(page,'a4').tap()
+    await expect(cell(page,'a6').locator('.ct-price')).toHaveText('+5')
+    await btn(page,'Развернуть доску').tap()
+    await btn(page,'3D').tap()
+    const canvas = page.locator('.ct-canvas[data-ready=true] canvas')
+    await expect(canvas).toBeVisible({timeout:60_000})
+    const rect = await canvas.boundingBox()
+    if (!rect) throw Error('Missing Market board')
+    const camera = new OrthographicCamera()
+    fitChessCamera(camera, rect.width, rect.height, 'front', { flipped:true })
+    const pawn = new Vector3(-3.5, .053, -1.5).project(camera)
+    const x = rect.x + (1+pawn.x)*rect.width/2
+    const y = rect.y + (1-pawn.y)*rect.height/2
+    const w = camera.zoom
+    // Look for both light glyphs on the dark quote near the foot of the
+    // pawn. Its green body and the gold brackets cannot pass on their own.
+    await expect.poll(async () => {
+      const {rows,channels} = screenshotPixels(await page.screenshot({ scale:'css' }))
+      const glyphs = [0,0]
+      let ink = 0
+      for (let j = Math.round(y+w*.21); j <= y+w*.46; j++) {
+        for (let i = Math.round(x-w*.27); i <= x+w*.27; i++) {
+          const [red,green,blue] = rows[j].subarray(i*channels,i*channels+3)
+          if (red<60 && green>red+14 && green<97 && blue<80) ink++
+          if (red>180 && green>175 && blue>140) glyphs[Number(i>=x)]++
+        }
+      }
+      return Math.min(...glyphs, ink/5)
+    }).toBeGreaterThan(3)
+    await page.touchscreen.tap(x,y)
+    await expect(page.locator('.ct-panel p[role="status"]')).toContainText('7 + 5 = 12')
+    await btn(page,'Назад').tap()
+    await btn(page,'2D').tap()
+    await expect(cell(page,'a6').locator('.ct-price')).toHaveText('+5')
+  } finally { await context.close() }
+})
+
+test('a tutorial never carries a pending replacement into Back, Restart or a reload', async ({page}) => {
+  await page.goto('/market/')
+  await btn(page,'2D').click()
+  await btn(page,'С другом').click()
+  await btn(page,'На одном устройстве').click()
+  await input(page,move('e2','e4'))
+  const original = await saved(page,'market')
+  await btn(page,'Меню').click()
+  await btn(page,'Обучение').click()
+  await page.getByTestId('tutorial-start').click()
+  await input(page,move('a4','a6'))
+  await btn(page,'Дальше').click()
+  await input(page,move('f8','f2'))
+  await btn(page,'Завершить урок').click()
+  const trial = btn(page,'Сыграть из этой позиции')
+  const ask = page.getByRole('heading',{name:'Заменить текущую партию?'})
+  await trial.click()
+  await expect(ask).toBeVisible()
+  await btn(page,'Назад').click()
+  await expect(trial).toBeVisible()
+  expect(await saved(page,'market')).toEqual(original)
+  await trial.click()
+  await expect(ask).toBeVisible()
+  await page.reload()
+  await btn(page,'Продолжить обучение').click()
+  await expect(trial).toBeVisible()
+  await trial.click()
+  await btn(page,'Начать обучение заново').click()
+  await expect(ask).toHaveCount(0)
+  await expect(page.getByRole('heading',{name:'Почему пешка стоит пять?'})).toBeVisible()
+  await btn(page,'Выйти из обучения').click()
+  expect(await saved(page,'market')).toEqual(original)
+})
+
 test('market · an en passant target shows the pawn price and pays once on the board click', async ({page}) => {
   await page.goto('/market/')
   await btn(page,'2D').click(); await btn(page,'С другом').click(); await btn(page,'На одном устройстве').click()
@@ -158,6 +244,7 @@ for (const g of all) {
         await cell(page,name(a.to)).tap()
         await expect(btn(page,'Подтвердить')).toHaveCount(0)
       } else await input(page,a)
+      if (g === 'seam' && i === 0) await btn(page,'Показать ответ чёрных').click()
       await btn(page,i===steps.length-1 ? 'Завершить урок' : 'Дальше').click()
     }
     await expect(page.getByRole('heading',{name:'Урок завершён'})).toBeVisible()
@@ -184,7 +271,7 @@ for (const g of all) {
     await btn(page,'Меню').click()
     await btn(page,'Обучение').click()
     await page.getByTestId('tutorial-start').click()
-    await btn(page,'Меню').click()
+    await btn(page,'Выйти из обучения').click()
     expect((await saved(page,g)).state).toEqual(stored.state)
     await btn(page,'Продолжить').click()
     for(const a of fools.slice(1)){await uncover(page);await input(page,a)}

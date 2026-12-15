@@ -18,6 +18,7 @@ export interface SetupProps {
   initial: CreateOptions;
   records: ResultRecord[];
   tutorialDone: boolean;
+  resumeLesson: boolean;
   hasSave: boolean;
   hasPractice: boolean;
   hasBuilder: boolean;
@@ -234,7 +235,7 @@ export function Setup(p: SetupProps) {
       </div>}
       {hasCurrent && !canContinue && <button type="button" className="secondary-button" onClick={() => p.onContinue(slot)}>{p.lang === 'ru' ? 'Последний результат' : 'Last result'}</button>}
       <div className="setup-links">
-        <TutorialEntry game="colossus" language={p.lang} className="tutorial-invitation" disabled={p.busy} onStart={p.onTutorial}>{ru ? 'Обучение' : 'Tutorial'}</TutorialEntry>
+        <TutorialEntry resume={p.resumeLesson} game="colossus" language={p.lang} className="tutorial-invitation" disabled={p.busy} onStart={p.onTutorial}>{p.resumeLesson ? (ru ? 'Продолжить обучение' : 'Resume tutorial') : ru ? 'Обучение' : 'Tutorial'}</TutorialEntry>
         {!building && <button type="button" data-testid="mode-builder" onClick={() => setMode('builder')}>{c.builder}</button>}
         <button type="button" data-testid="mode-friend" onClick={() => setFriendsOpen(true)}>{ru ? 'С другом' : 'With a friend'}</button>
       </div>

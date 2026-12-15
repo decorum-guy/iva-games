@@ -1,5 +1,5 @@
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
-import { ChessCameraRig } from '@iva-games/chess-table/fiber-camera'
+import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -204,6 +204,7 @@ function Scene(props: BoardProps) {
   return (
     <>
       <ChessCameraRig flipped={flipped} reduced={props.reducedMotion} />
+      <KeyboardSquare host=".board-frame" />
       <ambientLight intensity={.16} />
       <hemisphereLight color="#f2f5ee" groundColor="#394b60" intensity={.50} />
       <directionalLight

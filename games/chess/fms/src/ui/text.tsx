@@ -51,36 +51,36 @@ export function RuleBook({ t }: {t: L10n}) {
       'Checkmate or get two different pawns hired. White has a building site on c5 and a factory on f5. Black has a site on f4 and a factory on c4. The light and dark plates show who can fill each job.')}</p>
     <h3>{t('От пешки до сотрудника','From pawn to employee')}</h3>
     <ol>
-      <li>{t('Сходите пешкой под защиту своего слона. На свободной диагонали слон выдаст ей разрешение и один переезд ↔. Если к пешке подошел сам слон, печати пока нет.',
-        'Move a pawn to a square guarded by your bishop. A clear diagonal gives it a permit and one transfer ↔. Moving the bishop to guard a stationary pawn does not issue a permit.')}</li>
-      <li>{t('Приведите ее на свою вакансию. С разрешением можно один раз шагнуть влево или вправо на соседнее пустое поле либо поменяться с соседним своим конем или слоном по горизонтали. Нажмите сначала пешку. Оба варианта тратят один и тот же переезд.',
-        'Reach your job square. Once per permitted pawn, step sideways one square into empty space or swap with your own knight or bishop immediately left or right. Select the pawn first. Both choices use the same transfer.')}</li>
-      <li>{t('Откройте своей ладье прямую линию к пешке. В конце вашего хода заявление подается само. Счет пока прежний.',
-        'Give your rook a clear line along a rank or file to that pawn. The application is filed automatically at the end of your turn. No point yet.')}</li>
+      <li>{t('Пешка должна сама прийти под защиту слона. Инспектор видит по диагонали и выдаёт пешке разрешение и один талон на переезд ↔. Если подошёл слон, печати не будет.',
+        'Move a pawn onto a diagonal guarded by your bishop. The bishop issues a permit and one transfer ticket ↔. Moving the bishop to guard a stationary pawn earns nothing.')}</li>
+      <li>{t('Отправьте пешку к вакансии. За талон можно шагнуть вбок на пустую клетку или поменяться местами со своим конём или слоном сразу слева или справа. Сначала выберите пешку. Талон уйдёт, печать останется.',
+        'Head for an open job. Spend the ticket to step sideways onto an empty square or swap with a friendly knight or bishop immediately to the left or right. Select the pawn first. It keeps its permit either way.')}</li>
+      <li>{t('На предприятии откройте прямую от пешки до своей ладьи. Ладья — окно МФЦ. В конце хода она принимает заявление пешки. Счёт пока прежний.',
+        'Once your pawn reaches the job, give your rook a clear line to it along a rank or file. The rook accepts the pawn’s application at the end of your turn. No point yet.')}</li>
       <li>{t('Дождитесь ответа. Если к началу вашего хода пешка на месте и ее видит хотя бы одна ваша ладья, договор подписан. Теперь даже потеря пешки не отнимет очко. На второй вакансии нужна другая пешка.',
         'Wait for one reply. If your pawn is still there and any friendly rook sees it at the start of your turn, the contract is signed. Losing the pawn later costs no points. Fill the second job with a different pawn.')}</li>
     </ol>
     <details open><summary>{t('Пример на доске', 'Worked example')}</summary>
-      <p>{t('Слон c3, ладья f1 и пешка e4. Сыграйте e4–e5. Через пустое d4 слон видит пешку и дает разрешение. После ответа переведите ее с e5 на f5. Если f2, f3 и f4 свободны, ладья принимает заявление.',
-        'Bishop c3, rook f1, pawn e4. Play e4–e5. Through the empty d4 square your bishop sees the pawn and issues a permit. After a reply, transfer e5–f5. If f2, f3 and f4 are clear, the rook files the application.')}</p>
+      <p>{t('Сыграйте e4–e5. Через пустое d4 слон c3 видит пешку и выдаёт ей разрешение. После ответа потратьте талон на e5–f5. Если f2, f3 и f4 свободны, ладья f1 принимает заявление.',
+        'Play e4–e5. With d4 empty, your c3 bishop sees the pawn and issues a permit. After the reply, spend the ticket on e5–f5. If f2, f3 and f4 are clear, the f1 rook accepts the application.')}</p>
       <p>{t('Конь соперника встал на f4? Окно закрылось. Уберите коня или откройте линию второй ладье и снова переждите один ответ.',
         'Did an enemy knight step onto f4? The office is closed. Remove the knight or open a line from another rook and wait through a fresh reply.')}</p>
     </details>
     <details><summary>{t('Почему опасно брать заявителя?', 'Why is taking an applicant risky?')}</summary>
-      <p>{t('Живая очередь действует ровно один ответ. Если соперник взял пешку с поданным заявлением, сразу заберите его фигуру другой пешкой, у которой уже есть разрешение. Под защитой своей ладьи она получит договор мгновенно.',
-        'The waiting list lasts for one reply. If your applicant is taken, immediately recapture on that job square with another pawn that already has a permit. With rook support it is hired instantly.')}</p>
+      <p>{t('Если заявителя взяли, место в живой очереди держат один ход. Сразу возьмите обидчика на том же поле другой пешкой, у которой уже есть разрешение, но ещё нет работы. В «Квартальном плане» после взятия ладья должна видеть вашу пешку. Тогда договор подпишут сразу.',
+        'If your applicant is taken, the job is held for one reply. Recapture on that square with another unhired pawn that already had a permit. In Quarterly quota, a friendly rook must see the square. The pawn is hired immediately.')}</p>
       <p>{t('Например, черные взяли вашу пешку на f5. Заберите их фигуру пешкой e4 с печатью. Проверьте, что ладья f1 видит f5. Если печать появилась только при взятии, придется ждать обычный ответ.',
         'For example, Black takes your applicant on f5. Recapture with a permitted pawn on e4. Make sure your f1 rook sees f5. A permit first issued during this capture requires the normal wait.')}</p>
     </details>
     <details><summary>{t('Дополнительный режим «Поручительство»', 'Optional sponsorship mode')}</summary>
-      <p>{t('Выберите «Поручительство» в «Новой партии» или «С другом». Если пешку на вакансии защищает другая ваша еще не трудоустроенная пешка с разрешением, она может поручиться за нее. Тогда достаточно одной печати у задней пешки. Ладья не нужна.',
-        'Select Sponsorship in New game or With a friend. An unhired friendly pawn with a permit can sponsor the pawn it protects on a job square. Only the rear pawn needs a permit. No rook is required for this route.')}</p>
-      <p>{t('Пример — b4 с разрешением защищает c5. Чтобы сорвать заявку, соперник может взять b4. Если он берет заявителя на c5, пешка b4 сразу отвечает взятием и получает договор даже без ладьи.',
-        'Example — b4 has a permit and protects c5. Taking b4 may stop the application. Taking the c5 applicant lets b4 recapture immediately and get hired even without a rook.')}</p>
+      <p>{t('Выберите «Поручительство» в «Новой партии» или «С другом». По-прежнему можно подать заявление через ладью. Можно и без неё, если пешку на вакансии по диагонали защищает своя свободная пешка с печатью. Поручитель заменяет печать и ладью, но не даёт заявителю талон.',
+        'Choose Sponsorship in New game or With a friend. You can still file through a rook. Or let an unhired pawn with a permit sponsor the pawn it guards diagonally on a job square. The applicant needs neither a permit nor a rook and gets no ticket from the sponsor.')}</p>
+      <p>{t('Ладья не нужна и для живой очереди. Например, b4 с печатью защищает c5. Взятие поручителя на b4 может сорвать заявление. Если взяли заявителя на c5, пешка b4 может тут же ответить взятием и получить договор.',
+        'The waiting list also works without a rook. Suppose b4 has a permit and guards c5. Taking the sponsor on b4 may stop the application. Taking the c5 applicant lets b4 recapture immediately and get hired.')}</p>
     </details>
     <details><summary>{t('Что означают отметки?', 'Reading the stamps')}</summary>
-      <p>{t('↔ Разрешение с переездом. ✓ Разрешение осталось, переезд использован. … Ожидается ответ. ★ Договор подписан. При выборе пешки видно, может ли она еще переехать.',
-        '↔ Permit with transfer available. ✓ Permit with transfer used. … Awaiting a reply. ★ Hired. Select a pawn to check its remaining transfer.')}</p>
+      <p>{t('↔ Есть разрешение и талон на переезд. ✓ Разрешение осталось, талон потрачен. … Заявление ждёт ответа. ★ Договор подписан.',
+        '↔ Permit and ticket. ✓ Permit kept, ticket spent. … Application awaiting a reply. ★ Contract signed.')}</p>
     </details>
     <details><summary>{t('Шах, превращение и ничья', 'Check, promotion and draws')}</summary>
       <p>{t('Обычные взятия, рокировка, взятие на проходе и превращение действуют. Боковым ходом пешка не бьет. Ни один ход не может оставить своего короля под шахом. При превращении выберите ферзя, ладью, слона или коня. Документы пешки уходят в архив.',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Bishop as B, King as K, Knight as N, name, opposite, Pawn as P, Queen as Q, Rook as R, square } from '@chess-2/engine-sdk/geometry'
 import { actions, actor, advance, agentSquare, apply, capture, ending, inCheck, initial, key, positionKey, seamPath, view } from '../src/rules'
 import { boardAt } from '../src/panels'
-import { lessons, spyFixture, study } from '../src/lessons'
+import { lessonActions, lessonBoard, lessons, restoreLesson, spyFixture, study } from '../src/lessons'
 import { choose, presets } from '../src/engine'
 import type { Action, Game, Market, State } from '../src/types'
 const turn = (s: State, text: string, reveal = false, promotion?: number) => apply(s, {
@@ -106,6 +106,32 @@ describe('Shared contracts', () => {
       const next=apply(lesson.state, lesson.action, actor(lesson.state))
       expect(boardAt(view(next,'white'),0)).toEqual(lesson.state.position.board)
     }
+  })
+  it('replays the exact recruit, alternatives and reply from a compact lesson journal', () => {
+    for (const id of ['market','seam','impostor'] as const) {
+      const course = lessons(id)
+      for (const [index, stage] of course.entries()) {
+        for (const move of lessonActions(stage)) {
+          const frame = { index, phase:'after' as const, choice:key(move), flipped:true }
+          expect(restoreLesson(course, JSON.parse(JSON.stringify(frame)))).toEqual(frame)
+          expect(lessonBoard(stage, frame)).toEqual(apply(stage.state, move, actor(stage.state)))
+        }
+        expect(restoreLesson(course, {index,phase:'action',draft:'bogus'})).toBeNull()
+        for (const pair of [stage.context, stage.title, stage.instruction, stage.retry, stage.after]) {
+          expect(pair[0]).toMatch(/[а-яё]/i)
+          expect(pair[1]).not.toMatch(/[а-яё]/i)
+        }
+      }
+    }
+    const spy = lessons('impostor')
+    expect(lessonActions(spy[0])).toHaveLength(4)
+    expect(lessonBoard(spy[1], {index:1,phase:'variation'}).position.board[square('e3')]).toBe(-R)
+    const seam = lessons('seam')
+    expect(lessonBoard(seam[0], {index:0,phase:'reply'}).position).toEqual(seam[1].state.position)
+    expect(lessonBoard(seam[0], {index:0,phase:'variation'}).special).toMatchObject({row:5})
+    const market = lessons('market')
+    expect(lessonBoard(market[0], {index:0,phase:'after'}).special).toEqual(market[1].state.special)
+    expect(lessonBoard(market[1], {index:1,phase:'variation'}).result).toEqual({winner:'white',reason:'lead'})
   })
   it('settles repetition, and only the other side can accept a draw', () => {
     let s=initial('market')

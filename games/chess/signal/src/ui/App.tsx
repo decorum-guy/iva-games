@@ -1,5 +1,6 @@
+import { LessonNav, useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial'
-import { ChessCameraControl } from '@iva-games/chess-table/camera'
+import { ChessCameraControl, useBoardView } from '@iva-games/chess-table/camera'
 import { useDirectInvitation, InviteAddress, rememberSeat } from "@iva-games/chess-guide/invitation";
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { RulesText } from '@iva-games/chess-guide'
@@ -29,7 +30,7 @@ import { Board2D } from './Board2D'
 import { PieceIcon, pieceNames } from './PieceIcon'
 import { playCue, unlockAudio } from './audio'
 import { text } from './i18n'
-import { lessons } from './tutorial'
+import { firstSignal, fitsTask, lessons, openingReport, readSignalFrame, signalBoard } from './tutorial'
 import { Modal } from './Modal'
 import './signal.css'
 const Board3D = lazy(() => import('./Board3D').then((m) => ({ default: m.Board3D })))
@@ -143,14 +144,20 @@ export function App() {
       initial.current || savedSession() ? null : 'new',
     ),
     [modal, setModal] = useState<'rules' | 'history' | 'replace' | 'resign' | null>(null)
-  const [selected, setSelected] = useState<number | null>(null),
+  const [gameSelection, setSelected] = useState<number | null>(null),
     [promotion, setPromotion] = useState<Move[] | null>(null),
-    [showNetwork, setShowNetwork] = useState(true),
+    [gameLinks, setShowNetwork] = useState(true),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false)
-  const [lesson, setLesson] = useState<number | null>(null),
-    [lessonState, setLessonState] = useState<GameState | null>(null),
-    [lessonDone, setLessonDone] = useState(false)
+  const journal = useLessonJournal('signal',firstSignal,readSignalFrame)
+  const [learning, setLearning] = useState(false)
+  const frame = journal.frame
+  const lesson = learning ? frame.index : null
+  const lessonState = useMemo(() => learning ? signalBoard(frame) : null,[learning,frame])
+  const lessonDone = !!frame.move
+  const selected = learning ? frame.selected ?? null : gameSelection
+  const showNetwork = learning ? !frame.hidden : gameLinks
+  const flipped = learning ? !!frame.flipped : prefs.flipped
   const [session, setSession] = useState<OnlineSession | null>(savedSession),
     [online, setOnline] = useState<OnlineSnapshot | null>(null),
     [onlineError, setOnlineError] = useState(''),
@@ -188,6 +195,7 @@ export function App() {
           (match.mode === 'local' || state.turn === match.color)
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setPrefs((p) => ({ ...p, [key]: value }))
+  const boardView = useBoardView(prefs.view, view => update('view', view))
   const persist = useCallback((key: string, value: unknown) => {
     try {
       localStorage.setItem(key, JSON.stringify(value))
@@ -337,17 +345,14 @@ export function App() {
   function execute(move: Move) {
     unlockAudio()
     if (lesson !== null) {
-      const current = lessons[lesson]
-      if (squareName(move.from) !== current.from || squareName(move.to) !== current.to) {
-        setNotice(prefs.lang === 'ru' ? 'Попробуйте указанный ход.' : 'Try the indicated move.')
+      if (!fitsTask(lesson,move)) {
+        journal.edit({retry:true})
         return
       }
       const next = applyMove(state, move)
       cue(state, next)
-      setLessonState(next)
-      setLessonDone(true)
-      setSelected(null)
-      setPromotion(null)
+      journal.advance({index:lesson,move,flipped,hidden:!showNetwork,
+        selected: lesson === 1 ? square('d8') : lesson === 2 ? square('a5') : move.to})
       return
     }
     if (online) {
@@ -372,6 +377,13 @@ export function App() {
       return
     }
     const piece = pieceAt(state, n)
+    if (learning) {
+      if (piece && selected !== n && (lessonDone || piece.color === state.turn || lesson === 2 && n === square('a5'))) {
+        journal.edit({selected:n,retry:false})
+      } else if (selected === n) journal.edit({selected:undefined,retry:false})
+      else if (!lessonDone) journal.edit({retry:true})
+      return
+    }
     setSelected(piece && selected !== n ? n : null)
     setPromotion(null)
     void playCue('select', prefs.sound)
@@ -436,42 +448,72 @@ export function App() {
     setSession(null)
     setOnline(null)
     erase(ROOM)
-    setLesson(null)
-    setLessonState(null)
+    setLearning(false)
     setSelected(null)
     setNotice('')
     setDrawOffer(null)
     update('flipped', prefs.color === 'black')
   }
   function startLesson() {
-    setLesson(0)
-    setLessonState(lessons[0].state())
-    setLessonDone(false)
+    journal.begin()
+    setLearning(true)
     setMenu(null)
-    setSelected(square(lessons[0].from))
     setNotice('')
-    setShowNetwork(true)
+    setPromotion(null)
   }
-  function finishLesson() {
-    setLesson(null)
-    setLessonState(null)
-    setLessonDone(false)
-    setSelected(null)
-    setMenu(started || online ? 'main' : 'new')
+  function leaveLesson(setup = false) {
+    setLearning(false)
+    setMenu(setup ? 'new' : started || online ? 'main' : 'new')
   }
-  function nextLesson() {
-    if (lesson === null) return
-    if (lesson === lessons.length - 1) {
-      finishLesson()
-      return
-    }
-    const next = lesson + 1
-    setLesson(next)
-    setLessonState(lessons[next].state())
-    setLessonDone(false)
-    setSelected(square(lessons[next].from))
-    setNotice('')
+  function lessonCard(index: number) {
+    const current = lessons[index], lang = prefs.lang, ru = lang === 'ru'
+    const say = (a: string,b: string) => ru ? a : b
+    const final = index === lessons.length - 1
+    const report = final && lessonDone ? openingReport(state) : undefined
+    const response = index === 1 && lessonDone && !frame.reply
+    const message = frame.reply ? say(
+      'Ладья с d8 видела своего короля по восьмому ряду. Этого хватило, чтобы взять коня. После каждого хода обе армии заново проверяют связь.',
+      'The rook on d8 could see its king along the back rank, so it could take the knight. Both networks update after every move.') :
+      report && !report.solved ? (report.lost.length ?
+        say('Вне сети — ','Cut off at ') + report.lost.join(', ') +
+        say('. Прежняя защита исчезла. Попробуйте более короткий шаг или другую пешку.',
+          '. Those pieces lost their link. Try a shorter step or another pawn.') :
+        say('Все 16 на связи. Но слоны по-прежнему заперты своими пешками. Освободите одну из их диагоналей.',
+          'All 16 are connected, but your pawns still block both bishops. Clear one of their diagonals.')) :
+      lessonDone ? current.success[lang] :
+      frame.retry || frame.hint ? current.retry[lang] :
+      index === 2 && selected === square('a5') ? say('Ладья связана с королём через слона. Выберите белого коня и разорвите эту цепь.',
+        'The rook reaches its king through the bishop. Select the white knight and cut that chain.') :
+      current.text[lang]
+    return <section className="lesson-card" data-lesson={index+1}>
+      <div className="lesson-dots" aria-hidden="true">
+        {lessons.map((_, i) => <span className={i <= index ? 'done' : ''} key={i}/>)}
+      </div>
+      <h2>{current.title[lang]}</h2>
+      <p role="status">{message}</p>
+      {!lessonDone && <button onClick={() => journal.edit({hint:!frame.hint, retry:false})}>
+        {frame.hint ? say('К задаче','Task') : say('Подсказка','Hint')}
+      </button>}
+      {response && <button className="primary" onClick={() => {
+        const next = {...frame,reply:true,selected:square('d5')}
+        cue(state,signalBoard(next))
+        journal.advance(next)
+      }}>{say('Показать ответ чёрных','Show Black’s reply')}</button>}
+      {lessonDone && !response && !final && <button className="primary" onClick={() => journal.advance({
+        index:index+1,flipped,hidden:!showNetwork,selected:index === 0 ? square('c3') : undefined,
+      })}>{t.next}</button>}
+      {report?.solved && <div className="signal-lesson-actions">
+        <button className="primary" onClick={() => leaveLesson(true)}>{t.newGame}</button>
+        <button onClick={() => {journal.finish();leaveLesson()}}>{t.finish}</button>
+      </div>}
+      {report && !report.solved && <button className="primary" onClick={journal.back}>{say('Попробовать иначе','Try another move')}</button>}
+      <LessonNav game="signal" ru={ru} restart={journal.restart} back={journal.canBack ? journal.back :
+        frame.retry || frame.hint ? journal.restart : undefined} failed={journal.failed} leave={() => leaveLesson()}/>
+    </section>
   }
+  const tutorialEntry = <TutorialEntry game="signal" language={prefs.lang} onStart={startLesson} resume={journal.resume}>
+    {journal.resume ? prefs.lang === 'ru' ? 'Продолжить обучение' : 'Resume tutorial' : t.tutorial}
+  </TutorialEntry>
   function undoMove() {
     if (!undo.length || online || lesson !== null) return
     let index = undo.length - 1
@@ -536,8 +578,7 @@ export function App() {
       acceptSnapshot(snapshot, nextSession)
       setMenu(null)
       setSelected(null)
-      setLesson(null)
-      setLessonState(null)
+      setLearning(false)
       update('flipped', snapshot.side === 'black')
     } catch (e) {
       setOnlineError(e instanceof Error ? e.message : 'connection')
@@ -556,29 +597,18 @@ export function App() {
     history.replaceState(null, '', url)
     setMenu(started || online ? 'main' : 'new')
   }
-  const topSide: Side = prefs.flipped ? 'white' : 'black',
-    bottomSide: Side = prefs.flipped ? 'black' : 'white'
-  const playerNameFor = (side: Side) => online?.players[side]?.name || t[side]
+  const topSide: Side = flipped ? 'white' : 'black',
+    bottomSide: Side = flipped ? 'black' : 'white'
+  const playerNameFor = (side: Side) => learning ? t[side] : online?.players[side]?.name || t[side]
   const boardProps = {
     state,
     checkedSquare: checked ? state.pieces.find(p => p.color === state.turn && p.kind === 'king')?.square : undefined,
     selected,
-    targets: canAct
-      ? moves
-          .filter(
-            (m) =>
-              m.from === selected &&
-              (lesson === null ||
-                (m.from === square(lessons[lesson].from) && m.to === square(lessons[lesson].to))),
-          )
-          .map((m) => m.to)
-      : [],
-    guidance:
-      lesson !== null && !lessonDone
-        ? { from: square(lessons[lesson].from), to: square(lessons[lesson].to) }
-        : undefined,
+    targets: canAct ? moves.filter(m => m.from === selected).map(m => m.to) : [],
+    guidance: lesson !== null && !lessonDone && frame.hint ?
+      {from:square(lessons[lesson].from), to:square(lessons[lesson].to)} : undefined,
     onSquare,
-    flipped: prefs.flipped,
+    flipped,
     showNetwork,
     lang: prefs.lang,
     reducedMotion,
@@ -649,6 +679,7 @@ export function App() {
         <nav>
           <button
             onClick={() => {
+              if (learning) { leaveLesson(); return }
               setMenu(menu ? null : 'main')
               setSelected(null)
             }}
@@ -664,7 +695,7 @@ export function App() {
           </button>
         </nav>
       </header>
-      <main className="play-layout" data-menu={menu || undefined}>
+      <main className="play-layout" data-menu={menu || undefined} data-teaching={learning || undefined}>
         <section className="table-area" aria-label={t.view}>
           <div className="player-row">
             <span className={`player-marker ${topSide}`} />
@@ -675,19 +706,19 @@ export function App() {
                 : `${net[topSide].connected.length}/${state.pieces.filter((p) => p.color === topSide).length} ${t.connected}`}
             </span>
           </div>
-          <div className={`board-frame ${prefs.view === '3d' ? 'three' : 'flat'}`}>
+          <div ref={boardView.host} className={`board-frame ${boardView.view === '3d' ? 'three' : 'flat'}`}>
             {awaitingRoom ? (
               <div className="room-loading" role="status">
                 {t.connecting}
               </div>
-            ) : prefs.view === '3d' ? (
+            ) : boardView.view === '3d' ? (
               <Suspense fallback={<Board2D {...boardProps} />}>
-                <Board3D {...boardProps} fallback={() => update('view', '2d')} />
+                <Board3D {...boardProps} fallback={boardView.fallback} />
               </Suspense>
             ) : (
               <Board2D {...boardProps} />
             )}
-            {!awaitingRoom && prefs.view === '3d' && (
+            {!awaitingRoom && boardView.view === '3d' && (
               <div className="board-access">
                 <Board2D {...boardProps} />
               </div>
@@ -703,17 +734,17 @@ export function App() {
                 : `${net[bottomSide].connected.length}/${state.pieces.filter((p) => p.color === bottomSide).length} ${t.connected}`}
             </span>
           </div>
-          <div className="board-tools">{prefs.view === '3d' && <ChessCameraControl ru={prefs.lang === 'ru'} />}
+          <div className="board-tools">{boardView.view === '3d' && <ChessCameraControl ru={prefs.lang === 'ru'} />}
             <button
-              onClick={() => update('view', prefs.view === '3d' ? '2d' : '3d')}
-              aria-label={`${t.view}: ${prefs.view === '3d' ? '2D' : '3D'}`}
+              onClick={boardView.toggle}
+              aria-label={`${t.view}: ${boardView.view === '3d' ? '2D' : '3D'}`}
             >
-              {prefs.view === '3d' ? '2D' : '3D'}
+              {boardView.view === '3d' ? '2D' : '3D'}
             </button>
-            <button onClick={() => setShowNetwork(!showNetwork)} aria-pressed={showNetwork}>
+            <button onClick={() => learning ? journal.edit({hidden:showNetwork}) : setShowNetwork(!showNetwork)} aria-pressed={showNetwork}>
               {t.network}
             </button>
-            <button onClick={() => update('flipped', !prefs.flipped)}>{t.flip}</button>
+            <button onClick={() => learning ? journal.edit({flipped:!flipped}) : update('flipped', !prefs.flipped)}>{t.flip}</button>
             <button
               className="sound-button"
               onClick={() => {
@@ -769,7 +800,7 @@ export function App() {
                   <div className="menu-list">
                     {started && <button onClick={() => setMenu('new')}>{t.newGame}</button>}
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
-                    <TutorialEntry game="signal" language={prefs.lang} onStart={startLesson}>{t.tutorial}</TutorialEntry>
+                    {tutorialEntry}
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
                   </div>
@@ -821,7 +852,7 @@ export function App() {
                   </details>
                   <div className="menu-list compact">
                     <button onClick={() => setModal('rules')}>{t.rules}</button>
-                    <TutorialEntry game="signal" language={prefs.lang} onStart={startLesson}>{t.tutorial}</TutorialEntry>
+                    {tutorialEntry}
                     <button onClick={() => setMenu('friend')}>{t.friend}</button>
                     <button onClick={() => setMenu('settings')}>{t.settings}</button>
                     {started && <button onClick={() => setMenu(null)}>{t.continue}</button>}
@@ -897,8 +928,8 @@ export function App() {
                   <label>
                     {t.view}
                     <select
-                      value={prefs.view}
-                      onChange={(e) => update('view', e.target.value as Settings['view'])}
+                      value={boardView.view}
+                      onChange={(e) => boardView.select(e.target.value as Settings['view'])}
                     >
                       <option value="3d">3D</option>
                       <option value="2d">2D</option>
@@ -931,32 +962,7 @@ export function App() {
                 <span className={`status-light ${checked ? 'warning' : ''}`} />
                 <h1>{status}</h1>
               </div>
-              {lesson !== null ? (
-                <section className="lesson-card">
-                  <div className="lesson-dots">
-                    {lessons.map((_, i) => (
-                      <span className={i <= lesson ? 'done' : ''} key={i} />
-                    ))}
-                  </div>
-                  <h2>{lessons[lesson].title[prefs.lang]}</h2>
-                  <p>
-                    {lessonDone
-                      ? lessons[lesson].success[prefs.lang]
-                      : lessons[lesson].text[prefs.lang]}
-                  </p>
-                  {lessonDone ? (
-                    <button className="primary" onClick={nextLesson}>
-                      {lesson === lessons.length - 1 ? t.finish : t.next}
-                    </button>
-                  ) : (
-                    <span className="lesson-move">
-                      <span className="lesson-number">1</span> {lessons[lesson].from} →{' '}
-                      <span className="lesson-number">2</span> {lessons[lesson].to}
-                    </span>
-                  )}
-                  <button onClick={finishLesson}>{t.skip}</button>
-                </section>
-              ) : result ? (
+              {lesson !== null ? lessonCard(lesson) : result ? (
                 <section className="result-card">
                   <svg viewBox="0 0 100 100" aria-hidden="true">
                     <path

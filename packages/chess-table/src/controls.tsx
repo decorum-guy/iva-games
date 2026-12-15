@@ -41,9 +41,10 @@ export function TableIcon({ name }: { name: keyof typeof iconPaths }) {
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>
 }
 
-export function Header({ title, t, pref, change, menu }: {
+export function Header({ title, t, pref, change, menu, navigation }: {
   title: string; t: L10n; pref: Preference
   change: <K extends keyof Preference>(key: K, value: Preference[K]) => void
+  navigation?: ReactNode
   menu?: () => void
 }) {
   useEffect(() => { document.title = title + ' · Iva Games' }, [title])
@@ -51,6 +52,7 @@ export function Header({ title, t, pref, change, menu }: {
     <a className="ct-brand chess-collection-link" href="/" aria-label={t('Все шахматы', 'All chess games')}>
       <i aria-hidden="true" />{title}
     </a>
+    {navigation}
     <div className="ct-toolbar">
       <button onClick={() => change('ru', !pref.ru)} lang={pref.ru ? 'en' : 'ru'} aria-label={t('English', 'Русский')}>{pref.ru ? 'EN' : 'RU'}</button>
       <button className="ct-sound" aria-pressed={pref.sound} aria-label={t('Звук', 'Sound')} onClick={() => change('sound', !pref.sound)}>
@@ -59,7 +61,7 @@ export function Header({ title, t, pref, change, menu }: {
           {pref.sound ? <path d="M16 8c2.4 2.4 2.4 5.6 0 8m2.8-11c4.2 4.2 4.2 9.8 0 14" /> : <path d="m16 9 5 6m0-6-5 6" />}
         </svg>
       </button>
-      {menu ? <button onClick={menu}>{t('Меню', 'Menu')}</button> : null}
+      {menu && !navigation ? <button onClick={menu}>{t('Меню', 'Menu')}</button> : null}
     </div>
   </header>
 }

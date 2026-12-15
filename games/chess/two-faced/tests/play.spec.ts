@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { OrthographicCamera, Vector3 } from 'three'
@@ -49,6 +50,8 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
   const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
   try {
     const page = await phone.newPage()
+    const camera = readFileSync(new URL('../../../../packages/chess-table/camera-probe.mjs', import.meta.url), 'utf8')
+    await page.addInitScript({ content: camera.replace('export function ', 'function ') + '\ninstallCameraProbe(true)' })
     await page.goto('/')
     await page.getByRole('article').filter({ hasText: 'Двуликие' }).getByRole('link', { name: 'Играть' }).click()
     await button(page, '2D').click()
@@ -65,7 +68,7 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await heading(page, 'Два удара пешки')
     await cell(page, 'e3').tap()
     await cell(page, 'a4').tap()
-    await expect(page.getByRole('status')).toContainText('Попробуйте указанный')
+    await expect(page.getByRole('status')).toContainText('С тёмной e3')
     await button(page, 'Отмена').tap()
     await button(page, 'Развернуть доску').tap()
     await expect(page.locator('.ct-files span').first()).toHaveText('h')
@@ -77,7 +80,16 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await button(page, '3D').tap()
     await expect(page.locator('[data-ready=true] canvas')).toBeVisible({ timeout: 45_000 })
     await page.getByRole('combobox', { name: 'Ракурс доски' }).selectOption('far-right')
+    // The projected touch uses the destination angle, so wait for the visible board to reach it.
+    await page.waitForFunction(() => {
+      const probe = (window as Window & {
+        chessProbe?: { canvas: HTMLCanvasElement; history: { rawYaw: number; pitch: number }[] }
+      }).chessProbe
+      const last = probe?.history.at(-1)
+      return probe?.canvas.isConnected && !!last && Math.abs(last.rawYaw + 164) < .05 && Math.abs(last.pitch - 54) < .05
+    })
     await tapRotatedSpatialSquare(page, 'b1', .25)
+    await expect(button(page, 'Отмена')).toBeVisible()
     await expect(page.locator('.tf-forms')).toContainText('Конь')
     await tapRotatedSpatialSquare(page, 'c3', .03)
     await expect(page.getByText(/Закройте шах чёрной ладьёй/)).toBeVisible()
@@ -88,6 +100,12 @@ test('the full phone lesson returns to a saved hotseat game, which ends by mate'
     await move(page, 'd1d4', undefined, true)
     await move(page, 'b8c8', undefined, true)
     await move(page, 'd4c6', undefined, true)
+    await button(page, 'Следующий этюд').tap()
+    await move(page, 'b7b8', 5, true)
+    await expect(page.getByRole('status')).toContainText('До короля шесть клеток')
+    await button(page, 'Назад').tap()
+    await button(page, 'Конь').tap()
+    await expect(page.getByRole('status')).toContainText('Конь с b8')
     await button(page, 'К своей партии').tap()
     await heading(page, 'Ходят чёрные')
     await expect(rows(page)).toHaveText(['Пешка d2 → c3'])

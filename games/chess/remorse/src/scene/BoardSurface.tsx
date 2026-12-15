@@ -1,3 +1,4 @@
+import { KeyboardFrame } from '@iva-games/chess-table/fiber-camera'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace, Vector2, Vector3, Vector4 } from 'three'
@@ -123,6 +124,7 @@ const markerStyle = {
 
 function TileMark({ mark }: { mark: SceneMark & { kind: Exclude<SceneMark['kind'], 'check'> } }) {
   const [x, z] = squarePoint(mark.square)
+  if (mark.keyboard) return <KeyboardFrame x={x} z={z} />
   if (mark.kind === 'capture') return (
     <group position={[x, .027, z]}>
       <mesh rotation={flatRotation}>
