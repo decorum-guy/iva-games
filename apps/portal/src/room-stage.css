@@ -73,4 +73,26 @@ div.room-replay > button:focus-visible { outline:3px solid currentColor; outline
   }
 }
 [data-stage="valet"] { --ink:#492339; --paper:#fff1cf; --accent:#d63930 }
+[data-stage="walking-crowns"] { --ink:#123b46; --paper:#fff4ce; --accent:#ffd167 }
 [data-stage="monster-view"] { --ink:#123653; --paper:#fff7dc; --accent:#be392f }
+[data-stage="bubble-loot"] { --ink:#073847; --paper:#fdf4d7; --accent:#ffcb60; --face:Manrope,system-ui,sans-serif }
+.room-detail[data-stage="bubble-loot"] .table-panel .game-art,
+.room-countdown[data-stage="bubble-loot"] .game-art {
+  background:radial-gradient(ellipse at 50% 20%,#177286,#073847 84%);
+}
+[data-stage="bubble-loot"] .game-art img { object-fit:contain !important }
+@media (min-width: 930px) and (min-height: 640px) {
+  .room-detail[data-stage="bubble-loot"] .table-panel .game-art { height:auto; aspect-ratio:1.5; max-height:34vh }
+}
+@media (min-width: 610px) and (max-height: 495px) {
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .room-columns {
+    grid-template-columns:minmax(0,1.38fr) minmax(192px,1fr); gap:10px;
+  }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .room-heading { margin:2px 0 8px; padding-bottom:7px }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .room-heading h2 { font-size:22px }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .seats-panel { padding:8px 12px }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .seat-row { min-height:42px; padding:4px 0 }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .table-panel { padding:8px 10px 4px; gap:5px }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .table-panel h3 { font-size:16px }
+  .guest-workspace .room-detail[data-stage="bubble-loot"] .table-panel :is(.game-art,p) {display:none}
+}

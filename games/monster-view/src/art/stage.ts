@@ -3,7 +3,8 @@ import {
   Scene, WebGLRenderer, type BufferGeometry, type Object3D,
 } from 'three'
 import { cameraRig, frameCamera, layout, project, type Frame, type Lens, type Layout } from './camera'
-import { contacts, point, pose, arc } from './motion'
+import { harbourClock } from './tide'
+import { contacts, point, pose, arc, mix, ramp } from './motion'
 import { animatePlush } from './puppet'
 import { hotelParts, resort } from './resort'
 import { booth, fair, shore } from './shore'
@@ -108,7 +109,8 @@ export function createStage(canvas: HTMLCanvasElement, marks: HTMLCanvasElement)
   const coast = harbourProps(shoreGroup)
   const front = seaFront(shoreGroup)
   const contact = makeWeight(shoreGroup)
-  let invalidate = true, sceneTime = 0, lastIdle = 0
+  const tick = harbourClock()
+  let invalidate = true
   let last: Snapshot | null = null
   let loop = 0, idleFrame = 0
   canvas.dataset.plush = 'loading'
@@ -131,7 +133,12 @@ export function createStage(canvas: HTMLCanvasElement, marks: HTMLCanvasElement)
   const shelf = new Group()
   const copy = hotelParts(shelf)
   let hotels: ReturnType<typeof resort>[] = []
-  let signature = '', sunset = false
+  let signature = '', sunset = false, evening = 0, from = 0, changeAt = -500
+  const twilight = [
+    [sun, new Color('#fff2d6'), new Color('#ffb36b'), 2.29, 1.73],
+    [sky, new Color('#e4faff'), new Color('#a8afff'), 1.63, 1.09],
+    [rim, new Color('#d9fdff'), new Color('#ffa884'), 1.28, 1.86],
+  ] as const
   let frame: Frame = { w: 1, h: 1, box: { left: 0, top: 0, width: 1, height: 1 } }
   let frames = 0
   let markers: Layout | null = null
@@ -151,16 +158,22 @@ export function createStage(canvas: HTMLCanvasElement, marks: HTMLCanvasElement)
     if (!loop && !reduced && time < 0 && !software) loop = requestAnimationFrame(animate)
     const path = time < 0 ? [] : s.path
     const dusk = !!s.night
-    if (sunset !== dusk) {
-      sun.color.set(dusk ? '#ffb36b' : '#fff2d6')
-      sun.intensity = dusk ? 1.73 : 2.29
-      sun.position.set(dusk ? -6.8 : -4.3, dusk ? 4.2 : 7.4, 3.2)
-      sky.color.set(dusk ? '#a8afff' : '#e4faff')
-      sky.intensity = dusk ? 1.09 : 1.63
-      rim.color.set(dusk ? '#ffa884' : '#d9fdff')
-      rim.intensity = dusk ? 1.86 : 1.28
-      invalidate = true
+    const now = performance.now()
+    const clock = tick(now,time,reduced)
+    if (sunset !== dusk || reduced || software) {
+      changeAt = !frames || reduced || software ? now - 370 : now
       sunset = dusk
+      from = evening
+    }
+    const blend = mix(from, Number(dusk), reduced || software || !frames ? 1 : ramp(now, changeAt, changeAt+370))
+    if (evening !== blend) {
+      evening = blend
+      for (const [light, daylight, warm, high, low] of twilight) {
+        light.color.lerpColors(daylight,warm,blend)
+        light.intensity = mix(high,low,blend)
+      }
+      sun.position.set(mix(-4.3,-6.8,blend),mix(7.4,4.2,blend),3.2)
+      invalidate = true
     }
     const nights = Math.max(0, day(city) - Number(dusk))
     const next = JSON.stringify(city.hotels) + nights
@@ -172,12 +185,9 @@ export function createStage(canvas: HTMLCanvasElement, marks: HTMLCanvasElement)
       signature = next
     }
     const body = pose(city, path, time, reduced)
-    if (time < 0 && lastIdle > 0) sceneTime += Math.max(0, idleFrame - lastIdle)
-    lastIdle = idleFrame
-    const clock = reduced ? 0 : sceneTime + Math.max(0, time) + city.turn * 7600
     cast.visible = !s.lookout || time >= 0
     puppet.pose(body, clock, reduced)
-    sea.draw(clock, Number(dusk), newCast || invalidate || (time >= 0 && !reduced) || markerKey !== lens)
+    sea.draw(clock, evening, newCast || invalidate || (time >= 0 && !reduced) || markerKey !== lens)
     coast(clock / 1000)
     front(s,clock / 1000)
     invalidate = false

@@ -1,0 +1,17 @@
+html,body{height:100%;margin:0;background:#042633;color:#fff4d8}
+body{display:grid;grid-template-rows:minmax(0,1fr) max-content;overflow:hidden}
+main .bl-keys{pointer-events:none}
+main .bl-keys button{pointer-events:none;cursor:default}
+footer{display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 12px;color:#c2fdf2;
+  font:600 14px "Golos Text",sans-serif;font-variant-numeric:tabular-nums}
+footer button{border:1px solid #618f92;color:inherit;background:#083848;padding:8px;cursor:pointer;
+  border-radius:9px;font:inherit;min-width:55px;min-height:40px}
+footer output{font-size:13px;text-align:right;min-width:152px}
+footer input{min-width:65px;flex:auto;accent-color:#ffc349}
+body.film footer{display:none}
+@media(max-width:585px){
+  footer{flex-wrap:wrap;gap:6px;padding:4px}
+  footer button{font-size:12px;min-width:42px}
+  footer input{flex-basis:97%;order:1}
+  footer output{font-size:11px;min-width:91px}
+}

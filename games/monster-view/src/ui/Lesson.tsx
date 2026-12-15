@@ -10,6 +10,7 @@ import { Compare, itinerary, total } from './Journal'
 import { Popup, Sound, type Options } from './preferences'
 import { type Desk, type Gesture, asKey, edit, context } from './choices'
 import { useFilm, playback } from './clock'
+import { usePhaseInput } from './usePhaseInput'
 import { gameKey } from './input'
 import { receipt } from './receipt'
 
@@ -33,6 +34,7 @@ export function Lesson({ options,active,online,leave }:{
   const time = useFilm(band,film)
   const paid = time >= windows.show
   const running = !!film && !paid
+  const guard = usePhaseInput(page + '/' + (film?.token ?? '') + '/' + running)
   const isBid = placing(page), compare = comparing(page), exam = test(page)
   const me = isBid ? 1 : 0
   const v = view(m,me,0)
@@ -177,18 +179,16 @@ export function Lesson({ options,active,online,leave }:{
       aria-pressed={path.join() === b.path.join()} onClick={() => choose({kind:'tip',tip:i+1})}>
       <small>{itinerary(b.path)}</small><b>{total(b.net)}</b></button>)}
   </>
-  return <main className="mv mv-play mv-school" data-page={page} data-stage={film ? 'show' : v.phase}
-    data-time={Math.round(time)} data-pass={paid && state.passed} lang={options.lang}>
+  return <main {...guard} className="mv mv-play mv-school" data-page={page} data-stage={film ? 'show' : v.phase}
+    data-time={Math.floor(time)} data-pass={paid && state.passed} lang={options.lang}>
     <Map city={city} path={path} offers={offers} time={time} reduced={reduced} ru={ru} names={names} lens="island"
       lookout={state.lookout && !film} targets={compare ? [] : exam ? branches(city.trail,path).next : targets}
       tags={exam ? [] : [{ tile:8,owner:1,text:'D2' }]} focus={desk.cursor}
       onTile={(tile) => choose({kind:'tile',tile})} onStroke={isBid || compare ? undefined : (tile) => choose({kind:'drag',tile})}/>
     <Header {...w} me={me} controls={<>
       <Sound options={options}/>
-      {!running && <>
-        <button aria-pressed={state.lookout} aria-label={t('Просвет','Look through')} onClick={() => { state.lookout=!state.lookout; refresh() }}>◉</button>
-        <button className="mv-leave" data-do="leave" onClick={leave}>{leaveLabel}</button>
-      </>}
+      <button disabled={running} aria-pressed={state.lookout} aria-label={t('Просвет','Look through')} onClick={() => { state.lookout=!state.lookout; refresh() }}>◉</button>
+      <button disabled={running} className="mv-leave" data-do="leave" onClick={leave}>{leaveLabel}</button>
     </>}/>
     <article className="mv-task mv-help">
       <small>{t('Урок','Lesson')} {chapters.indexOf(page)+1}/7 {online && t('· В комнате идут часы','· Room clock running')}</small>

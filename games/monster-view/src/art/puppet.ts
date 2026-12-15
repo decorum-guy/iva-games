@@ -115,9 +115,10 @@ function bind(model: Group) {
     }
   })
   return (p: Pose, idle: number, reduced: boolean) => {
-    const still = p.time < 0
     const time = reduced ? -1 : p.time
-    const clock = reduced ? 0 : still ? idle : time
+    const clock = reduced ? 0 : idle
+    const walking = ramp(time, 0, 360) * (1 - ramp(time, 6900, 7510))
+    const lag = p.inertia
     const t = time - contacts[2]
     const breath = Math.sin(clock * 0.00293)
     const wind = wave(time, 47, 86, 280)
@@ -128,7 +129,7 @@ function bind(model: Group) {
     const blocked = ramp(t, 880, 1160) * (1 - ramp(t, 1360, 1550))
     const snap = p.flash
     const fling = arc((t - 1355) / 421)
-    const twitch = reduced ? 0 : still ? arc(((clock + 1800) % 4810 - 720) / 710) : 0
+    const twitch = reduced ? 0 : (1 - walking) * arc(((clock + 1800) % 4810 - 720) / 710)
     const blink = Math.max(arc(((clock + 635) % 3971 - 2276) / 164), 0.96 * clamp(p.hit * 1.51), snap)
     const weight = p.compression
     body.position.set(p.centre.x, p.centre.y, p.centre.z)
@@ -137,19 +138,19 @@ function bind(model: Group) {
     tail.rotation.set(-0.1 + wind * 0.56 + p.lift * 0.38, 0.24 * breath - p.roll * 2, 0)
     face.position.set(0, 1.055 + 0.013 * breath - wind * 0.04, 0.029)
     face.rotation.set(
-      -0.164 + 0.079 * wind + p.lift * 0.204 + Math.max(p.centre.y - 0.16, 0) * (still ? 0 : 0.33) - reach * 0.12 + snap * 0.069,
-      (still ? 0.21 + 0.131 * breath - twitch * 0.38 : p.roll * 0.84 + reach * 0.147),
+      -0.164 + 0.079 * wind + p.lift * 0.204 + Math.max(p.centre.y - 0.16, 0) * walking * 0.33 - reach * 0.12 + snap * 0.069,
+      (1 - walking) * (0.21 + 0.131 * breath) - twitch * 0.38 + p.headTurn + p.roll * 0.66 + reach * 0.147,
       -p.roll * 1.23 - 0.07 * breath + 0.08 * reach - blocked * 0.203, 'YXZ',
     )
     jaw.scale.set(1 + snap * 0.28, 1 - 0.4 * p.lift + p.hit * 0.56 + 0.5 * blocked, 1)
     hat.position.y = 0.5 + 0.158 * Math.max(0, hatAir) - 0.015 * bounce + 0.032 * fling
-    hat.rotation.set(0.05 + bounce * 0.21, 0.14 - p.roll * 0.7, -0.18 + p.roll * 1.13 + hatAir * 0.17)
-    const brace = ramp(p.centre.y, 0.139, 0.61) * (still || reach ? 0 : 1)
-    photo.position.set(p.roll * 0.5 + brace * 0.054, 0.656 - 0.054 * strap + 0.579 * reach + brace * 0.07, 0.524 + 0.12 * reach + p.lift * 0.03)
-    photo.rotation.set(-0.085 - 0.327 * strap - 0.048 * reach, p.roll * 0.56 + 0.12 * reach, p.roll * 1.34 + 0.082 * blocked)
-    const swing = 0.11 * Math.sin(time * 0.004) * (p.beat - p.lift)
+    hat.rotation.set(0.05 + bounce * 0.21, 0.14 - p.roll * 0.7 - lag * 0.26, -0.18 + p.roll * 1.13 + hatAir * 0.17)
+    const brace = ramp(p.centre.y, 0.139, 0.61) * walking * (1 - reach)
+    photo.position.set(p.roll * 0.5 - lag * 0.175 + brace * 0.054, 0.656 - 0.054 * strap + 0.579 * reach + brace * 0.07, 0.524 + 0.12 * reach + p.lift * 0.03)
+    photo.rotation.set(-0.085 - 0.327 * strap - 0.048 * reach, p.roll * 0.56 - lag * 0.342 + 0.12 * reach, lag * 0.173 + p.roll * 1.34 + 0.082 * blocked)
+    const swing = 0.13 * lag + 0.11 * Math.sin(time * 0.004) * (p.beat - p.lift)
     bag.position.set(0.583 + 0.06 * p.lift, 0.42 + 0.164 * p.lift + 0.063 * p.beat + 0.079 * bounce, 0.156 + swing - 0.071 * bounce)
-    bag.rotation.set(-0.29 * p.lift + 0.26 * bounce + swing, -0.28 + 0.24 * wind, 0.094 * (bounce + p.beat))
+    bag.rotation.set(-0.29 * p.lift + 0.26 * bounce + swing, -0.28 + 0.24 * wind - lag * 0.21, 0.094 * (bounce + p.beat))
     // Plant the underside of the case on the same paving after the paw,
     // allowing a short rebound without clipping the ground.
     body.updateMatrix()
@@ -158,8 +159,8 @@ function bind(model: Group) {
     for (const x of [-0.154, 0.154]) for (const z of [-0.078, 0.078]) {
       lowest = Math.min(lowest, vec(x, -0.366, z).applyMatrix4(bag.matrix).applyMatrix4(body.matrix).y)
     }
-    const paving = Math.max(0.034, still || t > 1200 ? p.centre.y : 0)
-    bag.position.y += (Math.max(paving - lowest, 0) + (paving - Math.max(lowest, paving)) * (still ? 1 : ramp(t, 1280, 1830))) / body.scale.y
+    const paving = Math.max(0.034, p.centre.y * (1 - walking + ramp(t, 1180, 1470) * walking))
+    bag.position.y += (Math.max(paving - lowest, 0) + (paving - Math.max(lowest, paving)) * (1 - walking + ramp(t, 1280, 1830) * walking)) / body.scale.y
     photo.updateMatrix()
     bag.updateMatrix()
 
@@ -172,13 +173,13 @@ function bind(model: Group) {
       rig.lid.visible = blink > 0.526
       eye.visible = !rig.lid.visible
       eye.scale.y = 1 - blink * 0.812
-      pupil.position.x = -s * 0.014 + 0.016 * breath - 0.025 * (twitch + blocked)
+      pupil.position.x = -s * 0.014 + 0.016 * breath + 0.035 * p.headTurn - 0.025 * (twitch + blocked)
       pupil.position.y = 0.002 - p.lift * 0.031 + 0.022 * blocked
       const long = s === -1
       const flap = long ? blocked * 0.879 - fling * 0.303 : 0
       ear.rotation.set(
         -0.07 - 0.447 * bounce - 0.15 * p.lift - flap * 0.434,
-        -s * (flap + 0.16 * twitch), s * (p.lift * 0.27 - 0.23 * wind + 0.17 * bounce + 0.048 * breath - flap * 0.154),
+        -s * (flap + 0.16 * twitch) - lag * 0.573, -lag * 0.23 + s * (p.lift * 0.27 - 0.23 * wind + 0.17 * bounce + 0.048 * breath - flap * 0.154),
         'YXZ',
       )
       ear.scale.y = 1 + (long ? blocked * 0.33 : 0)
@@ -196,17 +197,17 @@ function bind(model: Group) {
       sleeve.rotation.x = -0.42 * p.lift - reach * 0.632
       sleeve.rotation.z = s * (0.144 * p.lift + 0.064 * p.hit)
       forearm(sleeve.position, elbow, hand.position)
-      strap(vec(s * 0.352, 1.014, 0.214), vec(s * 0.264, 0.827 - 0.124 * reach, 0.396 + 0.173 * reach), vec(s * 0.208, 0.072, 0).applyMatrix4(photo.matrix))
+      strap(vec(s * 0.352, 1.014, 0.214), vec(s * 0.264 - lag * 0.128, 0.827 - 0.124 * reach, 0.396 + 0.173 * reach), vec(s * 0.208, 0.072, 0).applyMatrix4(photo.matrix))
       const anchor = p.feet[i]
       foot.position.set(anchor.x, anchor.y + 0.154 * Math.abs(Math.sin(anchor.pitch)), anchor.z)
       foot.rotation.set(anchor.pitch, anchor.yaw, 0, 'YXZ')
       const pressure = 1.13 - 0.296 * clamp(anchor.load) - 0.19 * clamp(p.hit) * anchor.contact
       foot.scale.set(1 + (1 - pressure) * 0.46, pressure, 1 + (1 - pressure) * 0.315)
       foot.updateMatrix()
-      const hip = vec(s * 0.175, 0.391, 0.006).applyMatrix4(body.matrix)
+      const hip = vec(s * 0.175, 0.391, 0.006).applyAxisAngle(up, p.pelvis - p.yaw).applyMatrix4(body.matrix)
       const heel = vec(0, 0.122, -0.063).applyMatrix4(foot.matrix)
       const knee = hip.clone().lerp(heel, 0.55)
-      const lean = 0.246 * (1 - anchor.contact) + 0.117 * anchor.load + 0.21 * ramp(hip.y - heel.y, 0.284, 0.781)
+      const lean = 0.246 * anchor.air + 0.117 * anchor.load + 0.21 * ramp(hip.y - heel.y, 0.284, 0.781)
       knee.addScaledVector(localZ.clone().applyQuaternion(foot.quaternion), lean)
       knee.addScaledVector(right.clone().applyQuaternion(foot.quaternion), s * 0.078)
       shin(hip, knee, heel)

@@ -1,0 +1,25 @@
+{
+  "name": "@iva-games/walking-crowns",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime": "./src/runtime.ts",
+    "./client": "./src/Game.tsx",
+    "./cover.webp": "./art/cover.webp"
+  },
+  "scripts": {
+    "local": "node ./scripts/local.mjs",
+    "browser": "node ./scripts/browser.mjs",
+    "friends": "node ./scripts/room.mjs",
+    "test": "node --import ./scripts/source.mjs ./scripts/test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@iva-games/session-kit": "0.1.0",
+    "better-sqlite3": "13.2.0",
+    "react": "^19.3.1",
+    "three": "^0.187.0"
+  }
+}

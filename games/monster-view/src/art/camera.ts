@@ -24,7 +24,7 @@ export function frameCamera(rig: Rig, screen: Frame, lens: Lens, body: Pose, fil
   const yaw = (wide ? -16 : lens === 'east' ? 63 : lens === 'west' ? -54 : 34) * rad
   const tilt = mix(poster ? 18 : wide ? 26 : 47, wide ? 17 : 25, cinema) * rad
   const reference = { x: 0, y: poster ? 0.796 : wide ? -0.07 : 0.21, z: 0 }
-  const framing = between(reference, { ...body.centre, y: 0.892 + Math.max(0, body.centre.y - 0.035) * 0.269 }, cinema)
+  const framing = between(reference, { ...body.aim, y: 0.892 + Math.max(0, body.aim.y - 0.035) * 0.269 }, cinema)
   const target = new Vector3(framing.x, framing.y, framing.z)
   const direction = new Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt))
   const centreX = box.left + box.width / 2

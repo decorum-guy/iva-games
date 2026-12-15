@@ -138,8 +138,6 @@
 }
 @media (max-width:620px){
   .mv.mv-play{--dock:151px}
-  .mv.mv-play[data-stage=night]{--dock:104px}
-  .mv.mv-play:is([data-stage=show],[data-stage=replay]) .mv-pocket{bottom:64px}
   .mv.mv-play .mv-pocket{bottom:calc(var(--dock) - 40px)}
   .mv-play .mv-dock .mv-split{flex-basis:100%;justify-content:center}
   .mv-play .mv-dock:has(.mv-leash) .mv-leash{flex-basis:100%}
@@ -289,7 +287,6 @@ body:has(.mv-study) .room-tools-toggle{display:none}
    Its maximum is fixed per viewport. Editing a route cannot move a tile. */
 @media(max-width:740px) and (min-height:541px),(max-width:920px) and (orientation:portrait){
   .mv.mv-play:not(.mv-study):not(.mv-school){--cap:clamp(207px,calc(100dvh - var(--dock) - 78vw),244px)}
-  .mv.mv-play[data-stage=night]{--cap:clamp(216px,calc(100dvh - var(--dock) - 80vw),246px)}
   .mv .mv-task .mv-nudge kbd{display:none}
   .mv .mv-task .mv-instruction{line-height:1.2}
   .mv .mv-task .mv-reach{display:inline-block}
@@ -349,7 +346,6 @@ body:has(.mv-study) .room-tools-toggle{display:none}
   .mv .mv-task button.mv-keep b{order:2;white-space:nowrap}
 }
 @media(min-width:741px) and (max-width:990px) and (orientation:landscape){
-  .mv-play[data-live=true] .mv-dock:has(.mv-split + .mv-leash){left:calc(50% + 45px);max-width:calc(100% - 104px)}
   .mv-play .mv-dock:has(.mv-split + .mv-leash) .mv-split{gap:4px}
   .mv-play .mv-dock:has(.mv-split + .mv-leash) .mv-split span {padding:2px;font-size:13px}
   .mv-play .mv-dock:has(.mv-split + .mv-leash) .mv-split button{height:39px;width:39px}

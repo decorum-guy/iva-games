@@ -30,9 +30,10 @@ export function ground(c: City, path: number[], time: number, tile: number, redu
   return hotel ? mix(hotelHeight(hotel), 0.065, foldAt(path.indexOf(tile), time, reduced)) : deck
 }
 
-export type Foot = Vec & { yaw: number; pitch: number; contact: number; load: number }
+export type Foot = Vec & { yaw: number; pitch: number; contact: number; air: number; load: number }
 export type Pose = {
   centre: Vec; feet: [Foot, Foot]; yaw: number; roll: number; pitch: number; compression: number
+  aim: Vec; pelvis: number; headTurn: number; inertia: number
   lift: number; beat: number; hit: number; step: number; gaze: number; flash: number; time: number
 }
 export function angle(a: number, b: number, t: number) {
@@ -41,97 +42,163 @@ export function angle(a: number, b: number, t: number) {
 }
 const look = (a: Vec, b: Vec) => Math.atan2(b.x - a.x, b.z - a.z)
 const standing = 0.32
-// A sideways shuffle upstage keeps the cheek, toes and edge of the hotel in
-// profile. The soles still land in the actual direction of travel.
-const facing = (direction: number) => Math.abs(direction) > 3 ? 1.461 : direction > 1.5 ? 1.215 : direction < -1.5 ? -0.744 : direction
-const soles = (p: Vec, direction: number, side: number): Foot => ({
-  x: p.x + 0.194 * side * Math.cos(direction) + 0.045 * Math.sin(direction),
+const width = 0.238
+const back = -0.07
+const sole = (p: Vec, yaw: number, side: number, forward = 0): Foot => ({
+  x: p.x + width * side * Math.cos(yaw) + forward * Math.sin(yaw),
   y: p.y,
-  z: p.z - 0.194 * side * Math.sin(direction) + 0.045 * Math.cos(direction),
-  pitch: 0, yaw: direction + side * 0.1, contact: 1, load: 0.5,
+  z: p.z - width * side * Math.sin(yaw) + forward * Math.cos(yaw),
+  pitch: 0, yaw: yaw + side * 0.075, contact: 1, air: 0, load: 0.5,
 })
 
-// Sample from a committed walk, never integrate from RAF deltas. A planted
-// shoe is stored in the support's coordinates, not attached to the swaying root.
+// Turn in small arcs around the weight-bearing paw. A long turn to/from
+// the photographer needs extra placements so the ankles never cross.
+function pivot(p: Vec, from: number, to: number, side: number, u: number, offset = 0): Foot {
+  const part = ease(u)
+  const foot = sole(p, angle(from, to, part), side, offset * (1 - part))
+  const lift = arc(part)
+  foot.y += 0.092 * lift
+  foot.pitch = 0.19 * lift
+  foot.air = lift
+  foot.contact = lift ? 0 : 1
+  return foot
+}
+
+function opening(p: Vec, course: number, side: number, lead: number, time: number) {
+  const n = Math.ceil(Math.abs(angle(standing, course, 1) - standing) / 1.15)
+  const u = clamp((time - 65) / 668) * (n + 1)
+  const first = (side === lead) === (n % 2 === 1)
+  const i = first ? (u < 2 ? 0 : 2) : (u < 3 ? 1 : 3)
+  const at = (k: number) => angle(standing, course, clamp(k / n))
+  return pivot(p, at(i-1), at(i+1), side, u-i)
+}
+
+// At a corner the following paw has already caught up halfway through
+// the turn. Leave it planted while the other one points down the street.
+function nextStance(p: Vec, from: number, to: number, side: number, lead: number, sinceHit: number) {
+  if (side === lead) return sole(p, angle(from, to, 0.5), side)
+  if (from === to) return sole(p, from, side, back)
+  return pivot(p, from, to, side, (sinceHit - 580) / 320, back)
+}
+
+function closing(p: Vec, from: number, side: number, lead: number, t: number) {
+  const u = (t - 580) / 744
+  const at = (k: number) => angle(from, standing, k / 3)
+  if (side !== lead) return pivot(p, at(1), standing, side, u * 3 - 1)
+  return u < 2 / 3 ? pivot(p, from, at(2), side, u * 3, back)
+    : pivot(p, at(2), standing, side, u * 3 - 2)
+}
+
+// Pose is a function of public walk time. Rewinding, a skipped frame and
+// joining mid-step all sample the same footprint and the same folding roof.
 export function pose(c: City, path: number[], time: number, reduced: boolean): Pose {
   const route = [head(c), ...path]
-  const at = (index: number) => {
-    const t = route[index]
-    return point(t, ground(c, path, time, t, reduced))
-  }
+  const at = (i: number) => point(route[i], ground(c, path, time, route[i], reduced))
   const done = contacts.filter((t) => t <= time).length
-  const stop = (idx: number): Pose => {
-    const centre = at(idx)
+  if (path.length !== 3 || time < 0 || reduced || time >= animationMS) {
+    const index = path.length === 3 ? done : 0
+    const centre = at(index)
     return {
-      centre, feet: [soles(centre, standing, -1), soles(centre, standing, 1)],
-      yaw: standing, roll: 0, pitch: 0, compression: 0, lift: 0, beat: 0,
-      hit: 0, step: idx - 1, gaze: 0, flash: 0, time,
+      centre, aim: centre, feet: [sole(centre, standing, -1), sole(centre, standing, 1)],
+      yaw: standing, pelvis: standing, headTurn: 0, inertia: 0,
+      roll: 0, pitch: 0, compression: 0, lift: 0, beat: 0,
+      hit: 0, step: index - 1, gaze: 0, flash: 0, time,
     }
   }
-  if (path.length !== 3 || time < 0) return stop(0)
-  if (reduced || time >= animationMS) return stop(done)
-  const step = time < contacts[0] + 690 ? 0 : time < contacts[1] + 690 ? 1 : 2
+
+  const step = time < contacts[0]+580 ? 0 : time < contacts[1]+580 ? 1 : 2
   const t = time - contacts[step]
   const a = at(step), b = at(step + 1)
-  const direction = look(a, b)
-  const prev = step === 0 ? standing : look(at(step - 1), a)
+  // A vacated roof springs up only after the rear foot has cleared it.
+  if (step && t > 0) a.y = ground(c, path, contacts[step], route[step])
   const last = step === 2
-  const north = direction > 3
-  const landingOnRoof = c.hotels.some((h) => h.tile === path[step])
-  const swing = landingOnRoof ? north || direction === 0 ? -1 : 1 : step % 2 === 0 ? 1 : -1
-  const stride = ramp(t, -830, 0)
-  const transfer = ramp(t, 0, 605)
-  const heel = north ? 0.208 : direction < -1.5 && landingOnRoof ? 0.215 : 0.34
-  const progress = heel * stride + (1 - heel) * transfer
-  const lift = arc((t + 935) / 935)
-  const wind = arc((t + 1000) / 540)
-  const roofStep = b.y > deck + 0.04 ? ramp(t, -830, -521) * (1 - ramp(t, 22, 380)) : 0
-  const hit = thump(t, 230, 64) * (1 - ramp(t, 420, 680))
-  const beat = arc((t - 80) / 510)
-  const load = wind * 0.088 + hit * 0.139 + (1 - ramp(t, -850, -510)) * wind * 0.044
-  let yaw = angle(facing(prev), facing(direction), ramp(t, -1010, -340))
-  if (last) yaw = angle(yaw, standing, ramp(t, 405, 1110))
-  const centre = between(a, b, progress)
-  const sway = swing * (-0.08 * wind - 0.085 * lift + 0.1 * beat)
-  centre.x += Math.cos(direction) * sway
-  centre.z -= Math.sin(direction) * sway
-  if (b.y > a.y) centre.y += (b.y - a.y) * (1 - progress) * 0.626 * ramp(t, -720, -125)
-  if (a.y > b.y) centre.y += (a.y - b.y) * progress * (1 - ramp(t, 40, 440))
-  if (landingOnRoof && direction < -1.5) centre.x += ramp(t, -660, -180) * (1 - ramp(t, 12, 463)) * 0.058
-  if (north) centre.x -= ramp(t, -610, -180) * (1 - ramp(t, 5, 463)) * 0.174
-  centre.y += lift * 0.133 - 0.32 * load + beat * 0.042
+  const courses = [standing, ...path.map((_, i) => look(at(i), at(i+1))), standing]
+  const [prev, course, next] = courses.slice(step, step + 3)
+  // Choose the starting foot once, then alternate. When possible, land
+  // on the near side of a roof when the street leads away from the viewer.
+  const target = path.findIndex((tile, i) => tile < route[i] && c.hotels.some(h => h.tile === tile))
+  const priority = target < 0 ? 0 : target
+  const near = Math.sin(0.59 - courses[priority+1]) < 0 ? -1 : 1
+  const first = priority === 1 ? -near : near
+  const lead = step === 1 ? -first : first
+
+  // Eyes lead, shoulders wind through, hips settle. Use unwrapped angles
+  // so a west-to-north corner goes a quarter turn, including on rewind.
+  function heading(ms: number) {
+    let v = standing
+    for (let i = 0; i < 4; i++) {
+      const start = i === 0 ? 130 : contacts[i-1] + 350
+      v = angle(v, courses[i+1], ramp(ms, start, start + (i === 3 ? 956 : 700)))
+    }
+    return v
+  }
+  const yaw = heading(time)
+  const pelvis = heading(time - 106)
+  const headTurn = heading(time + 124) - yaw
+  const inertia = yaw - 1.36 * heading(time - 160) + 0.36 * heading(time - 347)
+
+  const stride = ramp(t, -750, 0)
+  const lift = arc(stride)
+  const beat = arc(ramp(t, 70, 552))
+  const wind = arc(ramp(t, -995, -471))
+  const hit = thump(t, 230, 64) * (1 - ramp(t, 369, 580))
+  const weight = wind * 0.091 + hit * 0.157
+  const progress = ramp(t, -526, 574)
+  const roof = ground(c, path, contacts[step], path[step])
+  const climb = ramp(roof - a.y, 0.02, 0.41)
+  const reach = ramp(t, -623, -61) * (1 - ramp(t, 38, 509)) * climb
+  const centre = between(a, b, progress - 0.151 * reach)
+  const high = ramp(t, -636, -84)
+  centre.y = mix(a.y, b.y, 0.51 * high + 0.49 * ramp(t, 26, 520))
+  const rise = Math.max(0, b.y-a.y)
+  const aim = between(a, b, progress)
+  // The lens tracks the route, not each shoulder dip or collapsing floor.
+  aim.y = mix(a.y, roof, 0.56 * high) * (1 - ramp(t, 0, 575)) + b.y * ramp(t, 0, 575)
 
   function shoe(side: number): Foot {
-    const landing = side === swing
-    const f = landing ? stride : ramp(t, 15, 585)
-    const foot = between(soles(a, prev, side), soles(b, direction, side), f)
+    const landing = side === lead
+    if (t <= -750) return step === 0 ? opening(a, course, side, lead, time)
+      : nextStance(a, prev, course, side, lead, t + contacts[step] - contacts[step-1])
+    if (last && t >= 580) return closing(b, course, side, lead, t)
+
+    const start = step === 0 ? sole(a, course, side) : nextStance(a, prev, course, side, lead, 960)
+    const end = landing ? sole(b, course, side, back) : sole(b, angle(course, next, last ? 1/3 : 0.5), side)
     const air = landing ? lift : beat
-    // Rise above the edge before crossing it. The source and destination may
-    // themselves be moving elevator roofs. After impact use the same roof height.
-    if (landing && t < 0) {
-      foot.y = mix(a.y, Math.max(a.y, b.y) + 0.39, ramp(t, -935, -522))
-      foot.y = mix(foot.y, b.y, ramp(t, -320, 0))
-    } else if (!landing && t > 15 && t < 585) {
-      const high = Math.max(a.y, b.y) + 0.23
-      foot.y = mix(a.y, high, ramp(t, 15, 220))
-      foot.y = mix(foot.y, b.y, ramp(t, 220, 585))
+    const f = landing ? ramp(t, -638, -66) : ramp(t, 86, 532)
+    if (landing ? t >= 0 : t >= 552) return end
+    if (!landing && t <= 70) return start
+    const foot = between(start, end, f)
+    if (landing) {
+      // Clear the roof edge before lowering the entire sole onto it.
+      foot.y = mix(a.y, Math.max(a.y,b.y) + 0.176, ramp(t, -750, -399))
+      foot.y = mix(foot.y, b.y, ramp(t, -350, 0))
+    } else {
+      // The leading paw has already folded the destination. Do not pull
+      // the trailing ankle up to a roof which is descending underneath it.
+      foot.y = mix(a.y,b.y,f) + 0.208 * beat
     }
-    const turn = angle(prev, direction, f)
-    const finalTurn = last ? ramp(t, landing ? 580 : 885, landing ? 900 : 1205) : 0
-    const pivot = arc(finalTurn)
-    const end = soles(b, standing, side)
     return {
-      ...between(foot, end, finalTurn), y: foot.y + pivot * 0.063,
-      yaw: angle(turn + side * 0.1, end.yaw, finalTurn),
-      pitch: (landing ? -0.37 : 0.46) * air,
-      contact: 1 - clamp((Math.max(air, pivot)) * 20),
-      load: 0.5 + (landing ? 1 : -1) * (0.44 * (beat - lift) + 0.15 * hit),
+      ...foot, yaw: angle(start.yaw, end.yaw, f),
+      pitch: (landing ? -0.29 : 0.37) * air,
+      air, contact: 0, load: 0.5,
     }
   }
+  const feet: [Foot, Foot] = [shoe(-1), shoe(1)]
+  const balance = ramp(t,-980,-702) - ramp(t,-206,124)
+  const shift = lead * (ramp(t,-70,127) - ramp(t,323,575) - balance)
+  const turnWeight = feet[1].air - feet[0].air
+  const sway = shift * 0.106 - turnWeight * 0.03 - lead * reach * 0.084
+  centre.x += Math.cos(pelvis) * sway
+  centre.z -= Math.sin(pelvis) * sway
+  centre.y += lift * 0.075 - 0.337 * weight + beat * 0.039
+  feet[0].load -= shift * 0.41 - turnWeight * 0.084
+  feet[1].load = 1 - feet[0].load
   return {
-    centre, feet: [shoe(-1), shoe(1)], yaw, roll: -sway * 0.83 + swing * hit * 0.09,
-    pitch: 0.13 * lift + 0.17 * hit - 0.048 * beat + 0.14 * roofStep, compression: load, lift,
-    beat, hit, step: done - 1, gaze: last ? ramp(t, 590, 990) * (1 - ramp(t, 1700, 2200)) : 0,
+    centre, aim, feet, yaw, pelvis, headTurn, inertia,
+    roll: -sway * 0.9 + lead * hit * 0.08,
+    pitch: 0.132 * lift + 0.128 * hit - 0.05 * beat - 0.076 * high * rise * (1 - ramp(t, 0, 530)),
+    compression: weight, lift, beat, hit, step: done - 1,
+    gaze: last ? ramp(t, 660, 1190) * (1 - ramp(t, 1700, 2200)) : 0,
     flash: last ? arc((t - 1400) / 200) : 0, time,
   }
 }

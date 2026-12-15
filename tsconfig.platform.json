@@ -34,6 +34,7 @@
     "games/blind-fairway",
     "games/grand-hotel",
     "games/party",
+    "games/walking-crowns/src",
     "games/monster-view"
   ]
 }

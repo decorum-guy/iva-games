@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Seek } from './Seek'
 import { guide } from '../core/city'
 import { windows, type Trip } from '../core/play'
 import { Bill, Header } from './Hud'
@@ -38,9 +39,9 @@ export function Reel({ trip, options, leave }: { trip:Trip; options:Options; lea
     <Bill {...w} more={done ? () => open(true) : undefined}/>
     <button className="mv-pocket" disabled={!done} onClick={() => open(true)}>{done ? t('Выплачено','Paid') : t('Прогноз','Forecast')} · {net.join(' : ')}</button>
     <div className="mv-dock">
+      <Seek film={film} play={play} time={time} t={t}/>
       {!done ? <>
         <strong>{count ? itinerary(path.slice(0,count)) : t('Начало прогулки','Start of walk')}</strong>
-        <span className="mv-meter" style={{width:(time/windows.show*100)+'%'}}/>
       </> : <>
         <button className="mv-light" data-do="repeat" onClick={() => play(playback(trip))}>{t('Повторить','Replay')}</button>
         <button className="mv-light" data-do="slow" onClick={() => play(playback(trip,0.4))}>×0.4</button>

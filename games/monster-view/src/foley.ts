@@ -253,10 +253,10 @@ export class Band {
     shot.start()
   }
 
-  sync(id: string, time: number, events: Cue[], speed = 1) {
+  sync(id: string, time: number, events: Cue[], speed = 1, afterSeek = -Infinity) {
     if (this.token !== id) {
       this.token = id
-      this.last = -Infinity
+      this.last = afterSeek
     }
     const after = Math.max(this.last, time - 136)
     if (time <= after) return
