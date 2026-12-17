@@ -1,3 +1,4 @@
+import { pawnScale } from './pawn-scale'
 import { connectChessCamera } from './camera'
 import { use, useEffect, useRef } from 'react'
 import * as T from 'three'
@@ -414,6 +415,8 @@ export default function Board3D(props: BoardProps & { focus?: number }) {
         if (art) node.scale.set(ghost ? .82 : 1, ghost ? .52 : 1, ghost ? .82 : 1)
         else node.scale.setScalar(ghost ? .69 : .86)
       }
+      // Reset by the placement above on every frame, including pooled and moving pieces.
+      if (Math.abs(piece) === 1) node.scale.multiplyScalar(pawnScale(live.current.id, '3d'))
       return node
     }
     let disposed = false

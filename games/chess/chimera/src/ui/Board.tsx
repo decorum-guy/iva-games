@@ -1,3 +1,4 @@
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { useSquareKeys } from '@iva-games/chess-guide/lesson'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
@@ -108,6 +109,7 @@ function SculptedUnit({
   return (
     <group
       ref={group}
+      scale={components.length === 1 && components[0].kind === 'P' ? pawnScale('chimera', '3d') : 1}
       position={[previous.current[0], .065, previous.current[1]]}
       name={"chimera-unit-" + unit.components.map(c => c.id).join("-")}
       onClick={(e) => {

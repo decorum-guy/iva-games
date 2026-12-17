@@ -6,6 +6,7 @@
   "exports": {
     "./art-revisions": "./art-revisions.ts",
     "./art-url": "./src/art-url.ts",
+    "./pawn-scale": "./src/pawn-scale.ts",
     "./board": "./src/Board.tsx",
     "./keyboard-frame": "./src/keyboard-frame.ts",
     "./controls": "./src/controls.tsx",

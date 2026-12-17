@@ -11,7 +11,7 @@ const figures: Record<UnitType, ReactNode> = {
 };
 
 /** Original engraved expedition set, shared by board, roster and promotion picker. */
-export function PieceIcon({ kind, className = '' }: { kind: UnitType; className?: string }) {
+export function PieceIcon({ kind, className = '', scale = 1 }: { kind: UnitType; className?: string; scale?: number }) {
   const id = useId().replace(/:/g, '');
   return <svg className={`piece-icon ${className}`} viewBox="0 0 80 80" aria-hidden="true" focusable="false">
     <defs>
@@ -20,7 +20,7 @@ export function PieceIcon({ kind, className = '' }: { kind: UnitType; className?
       </linearGradient>
       <linearGradient id={`${id}-brass`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e2c887"/><stop offset="1" stopColor="#8b7046"/></linearGradient>
     </defs>
-    <g fill={`url(#${id}-ivory)`} stroke="var(--piece-outline, #494b40)" strokeWidth="1.55" strokeLinejoin="round" strokeLinecap="round" style={{ '--icon-brass': `url(#${id}-brass)` } as CSSProperties}>
+    <g transform={scale === 1 ? undefined : `translate(40 40) scale(${scale}) translate(-40 -40)`} fill={`url(#${id}-ivory)`} stroke="var(--piece-outline, #494b40)" strokeWidth="1.55" strokeLinejoin="round" strokeLinecap="round" style={{ '--icon-brass': `url(#${id}-brass)` } as CSSProperties}>
       <path d="M25 58h30l3 8H22Z"/><path d="M20 66h40l4 8H16Z"/>
       {figures[kind]}
       <path d="M23 66h34M22 70h36" className="icon-engraving"/>

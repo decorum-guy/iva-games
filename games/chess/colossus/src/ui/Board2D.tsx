@@ -1,3 +1,4 @@
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
@@ -95,7 +96,7 @@ export function Board2D(p: BoardProps) {
             const effect = feedback?.units[unit.id];
             return <div key={unit.id} className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
               <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
-                <PieceIcon kind={unit.type}/>
+                <PieceIcon kind={unit.type} scale={unit.type === 'P' ? pawnScale('colossus', '2d') : 1}/>
                 <span className="unit-health" data-health-for={unit.id}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
                 {unit.activated && <span className="activated-dot">✓</span>}
                 {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}

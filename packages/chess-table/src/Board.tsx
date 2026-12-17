@@ -1,3 +1,4 @@
+import { pawnScale } from './pawn-scale'
 import { chessArtUrl } from './art-url'
 import { layerMarkerUrl, layerMarkerWidth, type LayerMarker } from './layer-marker'
 import { lazy, Suspense, useId, useRef, useState } from 'react'
@@ -176,6 +177,7 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
       </svg> : null}
       {order.map(at => {
         const cell = cells[at]
+        const portraitStyle = (piece: number) => Math.abs(piece) === 1 ? { scale: pawnScale(props.id, '2d') } : undefined
         // Closing the goal dialog can send pointerenter to a piece under a
         // stationary cursor. Only deliberate movement should open its card.
         const inspect = props.onInspect && ((event: PointerEvent<HTMLButtonElement>) => {
@@ -194,9 +196,9 @@ function FlatBoard(props: BoardProps & { order: number[]; focus?: number; label(
           onPointerDown={props.onInspect && (event => { if (event.pointerType === 'touch') props.onInspect?.(at, true) })}
           onFocus={props.onInspect && (() => props.onInspect?.(at))}
           onClick={() => onPick(at)}>
-          {cell.piece ? <img alt="" draggable="false" src={cell.portrait ?? imageUrl(props, cell.piece)} /> : null}
-          {cell.shadowPiece ? <img className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece, true)} /> : null}
-          {cell.ghost ? <img className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
+          {cell.piece ? <img style={portraitStyle(cell.piece)} alt="" draggable="false" src={cell.portrait ?? imageUrl(props, cell.piece)} /> : null}
+          {cell.shadowPiece ? <img style={portraitStyle(cell.shadowPiece)} className="ct-shadow-piece" alt="" draggable="false" src={imageUrl(props, cell.shadowPiece, true)} /> : null}
+          {cell.ghost ? <img style={portraitStyle(cell.ghost)} className="ct-ghost" alt="" draggable="false" src={imageUrl(props, cell.ghost)} /> : null}
           {cell.layerMarker ? <span className="ct-layer-marker" aria-hidden="true" style={markerStyle(cell.layerMarker, props.lesson)} /> : cell.tag ? <span className={cell.tagStyle ? 'ct-tag ct-' + cell.tagStyle : 'ct-tag'} data-edge={cell.tag === '‹' ? 'left' : cell.tag === '›' ? 'right' : undefined}>{cell.tag}</span> : null}
           {targets?.includes(at) ? <i className={
             (cell.captureTarget ?? Boolean(cell.piece || cell.shadowPiece)) ? 'ct-capture'

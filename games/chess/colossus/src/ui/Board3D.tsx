@@ -1,3 +1,4 @@
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
@@ -162,7 +163,7 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
   return <group ref={group} position={initial.current} scale={.84}
     onClick={event => { if (unit.square === null || unit.hp <= 0) return; event.stopPropagation(); if (!disabled) onSquare(unit.square, event); }}
     {...(unit.square !== null && unit.hp > 0 ? hover : {})}>
-    <group ref={motion}><primitive object={model}/></group>
+    <group ref={motion} scale={unit.type === 'P' ? pawnScale('colossus', '3d') : 1}><primitive object={model}/></group>
     <group ref={burst} visible={false} position={[0, .13, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><ringGeometry args={[.35, .39, 40]}/><meshBasicMaterial color="#ffe1a0" transparent opacity={.75} depthWrite={false}/></mesh>
       <mesh rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.49, .52, 4]}/><meshBasicMaterial color="#c3e1c9" transparent opacity={.6} depthWrite={false}/></mesh>
