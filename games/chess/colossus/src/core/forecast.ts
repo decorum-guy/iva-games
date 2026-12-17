@@ -1,16 +1,16 @@
 import { previewResponse } from './bosses';
-import { cloneGame, resolveResponse } from './combat';
+import { cloneGame, hitUnits, resolveResponse } from './combat';
 import { UNIT_HP } from './data';
 import { eclipseAnnounced, pulse, pulseCells } from './eclipse';
 import { applyAction } from './game';
 import { unitAt } from './geometry';
 import type { Action, Actor, GameState, Unit } from './types';
 
-export interface Loss {
-  min: number;
-  max: number;
+interface Range { min: number; max: number }
+export interface Loss extends Range {
+  // min/max and hits describe potential damage after protection, not the HP bar.
+  hpLost: Range;
   captured: boolean;
-  // Actual HP hit packets, in response order. An eclipse has two public possibilities.
   hits: number[][];
   absorbed: number;
   protected: boolean;
@@ -18,28 +18,54 @@ export interface Loss {
 
 export type LossMap = Partial<Record<number, Loss>>;
 
-// Never resolve a secret here. Knowing the chosen axis would disclose the private draw.
-// In particular, the pulse may consume a shield before a later hit ignites its target.
-function outcomes(state: GameState) {
-  const run = (diagonal?: boolean) => {
-    const next = cloneGame(state);
-    next.secret = null;
-    next.events = [];
-    resolveResponse(next, next.intent, diagonal === undefined ? undefined : s => pulse(s, diagonal));
-    return next;
+// Only the measured piece stays on the board through a lethal hit. Reserve this
+// packet's damage so the normal resolver logs its full amount after protection.
+// Remove the reserve immediately: the nonlethal eclipse must see real HP.
+function measureHits(piece: Unit): typeof hitUnits {
+  return (state, targets, damage, ...args) => {
+    const measuring = targets.includes(piece) && piece.hp > 0;
+    if (measuring) piece.hp += damage;
+    hitUnits(state, targets, damage, ...args);
+    if (measuring) piece.hp = Math.max(1, piece.hp - damage);
   };
-  return eclipseAnnounced(state) ? [run(false), run(true)] : [run()];
 }
 
-function loss(unit: Unit, results: GameState[]): Loss {
-  const damage = results.map(next => unit.hp - next.units.find(u => u.id === unit.id)!.hp);
-  const hits = results.map(next => next.events.filter(e => e.unitId === unit.id && e.type === 'damage'));
+// Never resolve a secret here. Evaluate each public eclipse direction separately.
+function simulate(state: GameState, diagonal?: boolean, targetId?: string) {
+  const next = cloneGame(state);
+  next.secret = null;
+  next.events = [];
+  const target = targetId === undefined ? undefined : next.units.find(u => u.id === targetId);
+  resolveResponse(next, next.intent, diagonal === undefined ? undefined : s => pulse(s, diagonal),
+    target && measureHits(target));
+  return next;
+}
+
+function outcomes(state: GameState) {
+  return eclipseAnnounced(state) ? [simulate(state, false), simulate(state, true)] : [simulate(state)];
+}
+
+function range(values: number[]): Range {
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
+function loss(state: GameState, unit: Unit, results: GameState[]): Loss {
+  const hpLost = results.map(next => unit.hp - next.units.find(u => u.id === unit.id)!.hp);
+  const captured = results.some(next => next.events.some(e => e.key === 'shadow-capture' && e.unitId === unit.id));
+  const packets = results.map((next, index) => {
+    // Replaying all victims as survivors together would keep dead blockers in
+    // other pieces' paths. A shadow capture is removal, not a damage packet.
+    const measured = !captured && hpLost[index] === unit.hp
+      ? simulate(state, results.length === 2 ? index === 1 : undefined, unit.id)
+      : next;
+    return measured.events.filter(e => e.unitId === unit.id && e.type === 'damage');
+  });
+  const hits = packets.map(list => list.map(e => e.amount ?? 0));
   return {
-    min: Math.min(...damage), max: Math.max(...damage),
-    hits: hits.map(list => list.map(e => e.amount ?? 0)),
-    absorbed: Math.max(...hits.map(list => list.reduce((sum, e) => sum + (e.absorbed ?? 0), 0))),
+    ...range(hits.map(list => list.reduce((sum, damage) => sum + damage, 0))),
+    hpLost: range(hpLost), hits, captured,
+    absorbed: Math.max(...packets.map(list => list.reduce((sum, e) => sum + (e.absorbed ?? 0), 0))),
     protected: !!unit.invulnerable,
-    captured: results.some(next => next.events.some(e => e.key === 'shadow-capture' && e.unitId === unit.id)),
   };
 }
 
@@ -58,14 +84,15 @@ export function boardForecast(state: GameState, moves: Action[] = [], actor: Act
     for (const cell of pulseCells(state, axis)) threats.add(cell);
   }
   for (const unit of state.units) if (unit.square !== null) {
-    const entry = loss(unit, results);
+    const entry = loss(state, unit, results);
     pieces[unit.id] = entry;
     if (threats.has(unit.square) || entry.hits.some(h => h.length) || entry.captured) cells[unit.square] = entry;
   }
   for (const square of threats) {
     if (cells[square]) continue;
     const visitor: Unit = { ...king, id: 'forecast', hp: UNIT_HP.K, square, burn: undefined, invulnerable: 0, shield: 0 };
-    cells[square] = loss(visitor, outcomes({ ...state, units: [...state.units, visitor] }));
+    const occupied = { ...state, units: [...state.units, visitor] };
+    cells[square] = loss(occupied, visitor, outcomes(occupied));
   }
   const priced = new Set<number>();
   for (const move of moves) {
@@ -75,8 +102,8 @@ export function boardForecast(state: GameState, moves: Action[] = [], actor: Act
     const after = applyAction(state, move, actor);
     const arriving = unitAt(after, to);
     if (!arriving) continue;
-    const entry = loss(arriving, outcomes(after));
-    if (cells[to] || entry.max || entry.hits.some(h => h.length)) cells[to] = entry;
+    const entry = loss(after, arriving, outcomes(after));
+    if (cells[to] || entry.captured || entry.max || entry.hits.some(h => h.length)) cells[to] = entry;
   }
   // Suppress a redundant prompt for either possible lethal reply without
   // using the server's choice of axis or pre-empting the actual result.

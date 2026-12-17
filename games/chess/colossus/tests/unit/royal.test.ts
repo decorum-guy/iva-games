@@ -104,7 +104,7 @@ describe('Royal rescue', () => {
     const next = applyAction(saved, end);
     expect(next.outcome).toBeNull();
     expect(king(next).hp).toBeGreaterThan(0);
-    expect(king(next).hp).toBe(king(saved).hp - boardForecast(publicView(saved)).pieces.king!.max);
+    expect(king(next).hp).toBe(king(saved).hp - boardForecast(publicView(saved)).pieces.king!.hpLost.max);
     if (cardId === 'king-aegis') { expect(king(saved).burn).toBeUndefined(); expect(king(saved).shield).toBe(3); }
     if (cardId === 'king-flight') expect(king(saved)).toMatchObject({ square: at('g3'), activated: true });
     if (cardId === 'king-relay') {
@@ -177,13 +177,13 @@ describe('Public damage overlay', () => {
           const moved = applyAction(g, a);
           const loss = king(moved).hp - king(applyAction(moved, end)).hp;
           const projected = choices.cells[king(moved).square!];
-          expect([projected?.min ?? 0, projected?.max ?? 0]).toContain(loss);
+          expect([projected?.hpLost.min ?? 0, projected?.hpLost.max ?? 0]).toContain(loss);
         }
         const reply = applyAction(g, end);
         for (const unit of g.units) if (unit.square !== null) {
           const loss = unit.hp - reply.units.find(u => u.id === unit.id)!.hp;
           const projected = estimate.cells[unit.square];
-          expect([projected?.min ?? 0, projected?.max ?? 0]).toContain(loss);
+          expect([projected?.hpLost.min ?? 0, projected?.hpLost.max ?? 0]).toContain(loss);
         }
         g = reply;
       }

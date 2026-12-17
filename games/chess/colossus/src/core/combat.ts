@@ -65,7 +65,7 @@ function removeUnit(unit: Unit): void {
   unit.invulnerable = 0;
 }
 
-function resolveShadows(state: GameState): void {
+function resolveShadows(state: GameState, hit: typeof hitUnits): void {
   const pawns = state.shadowPawns;
   if (!pawns?.length) return;
   state.shadowPawns = [];
@@ -79,7 +79,7 @@ function resolveShadows(state: GameState): void {
       continue;
     }
     if (unit.type === 'K') {
-      hitUnits(state, [unit], SHADOW_KING_DAMAGE, undefined, 'shadow-king', cell);
+      hit(state, [unit], SHADOW_KING_DAMAGE, undefined, 'shadow-king', cell);
     } else {
       state.events.push({ type: 'death', key: 'shadow-capture', unitId: unit.id, from: unit.square!, cells: [cell] });
       removeUnit(unit);
@@ -96,7 +96,7 @@ export function hitBoss(state: GameState, damage: number, armorRemoval = 0, unit
   state.events.push({ type: 'attack', unitId, armor: oldArmor - state.boss.armor, hp: oldHp - state.boss.hp, amount: oldArmor - state.boss.armor + oldHp - state.boss.hp });
 }
 
-function resolveMove(state: GameState, step: IntentStep, index: number): boolean {
+function resolveMove(state: GameState, step: IntentStep, index: number, hit: typeof hitUnits): boolean {
   if (!step.path?.length || step.from !== state.boss.anchor) return false;
   for (const anchor of step.path) {
     const before = state.boss.anchor;
@@ -107,7 +107,7 @@ function resolveMove(state: GameState, step: IntentStep, index: number): boolean
     if (step.moveMode === 'step') {
       if (occupants.length) return false;
     } else {
-      hitUnits(state, occupants, step.damage, index);
+      hit(state, occupants, step.damage, index);
       occupants = occupants.filter(u => u.hp > 0);
       if (step.moveMode === 'ram' && occupants.length) {
         const dx = file(anchor) - file(before), dy = rank(anchor) - rank(before);
@@ -135,10 +135,10 @@ function resolveMove(state: GameState, step: IntentStep, index: number): boolean
 }
 
 /** Mutates a private copy. Does not draw, replan or enter a future army phase. */
-export function resolveResponse(state: GameState, intent: Intent = state.intent, revealHiddenAttack?: (state: GameState) => void): void {
+export function resolveResponse(state: GameState, intent: Intent = state.intent, revealHiddenAttack?: (state: GameState) => void, hit = hitUnits): void {
   if (checkOutcome(state)) return;
   if (state.shadowPawns?.length) {
-    resolveShadows(state);
+    resolveShadows(state, hit);
     if (checkOutcome(state)) return;
   }
   // Only a committed response reveals the eclipse. Shadow victims and shield losses are public.
@@ -149,13 +149,13 @@ export function resolveResponse(state: GameState, intent: Intent = state.intent,
       if (unit.burn === 2) unit.burn = 1;
       else delete unit.burn;
     }
-    hitUnits(state, burning, 1, -1, 'burn-tick');
+    hit(state, burning, 1, -1, 'burn-tick');
     if (checkOutcome(state)) return;
   }
   if (state.fire.length) {
     const cells = [...state.fire];
     state.fire = [];
-    hitUnits(state, state.units.filter(u => u.square !== null && cells.includes(u.square)), 1, -1);
+    hit(state, state.units.filter(u => u.square !== null && cells.includes(u.square)), 1, -1);
     state.events.push({ type: 'fire', cells, key: 'old-fire' });
     if (checkOutcome(state)) return;
   }
@@ -168,13 +168,13 @@ export function resolveResponse(state: GameState, intent: Intent = state.intent,
       continue;
     }
     if (step.kind === 'move') {
-      if (resolveMove(state, step, index)) successfulMoves.add(index);
+      if (resolveMove(state, step, index, hit)) successfulMoves.add(index);
       else state.events.push({ type: 'blocked', step: index, key: 'movement-blocked' });
     } else if (step.kind === 'rays') {
       const targets = (step.rays ?? []).map(r => r.map(s => unitAt(state, s)).find(Boolean)).filter((u): u is Unit => !!u);
-      hitUnits(state, targets, step.damage, index, step.ignites ? 'ignite' : undefined);
+      hit(state, targets, step.damage, index, step.ignites ? 'ignite' : undefined);
     } else {
-      hitUnits(state, state.units.filter(u => u.hp > 0 && u.square !== null && step.cells.includes(u.square)), step.damage, index, step.ignites ? 'ignite' : undefined);
+      hit(state, state.units.filter(u => u.hp > 0 && u.square !== null && step.cells.includes(u.square)), step.damage, index, step.ignites ? 'ignite' : undefined);
       if (step.kind === 'fire') {
         state.fire = [...new Set(step.cells)].sort((a, b) => a - b);
         state.events.push({ type: 'fire', cells: [...state.fire], step: index, key: 'new-fire' });

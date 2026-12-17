@@ -3,7 +3,8 @@ import {
   applyAction, boardForecast, CARD_LIST, createGame, editPractice, legalCardActions, planIntent,
   ROYAL_DECK, squareName, type Action, type CardId, type GameState,
 } from '../../src/core';
-import { activate, board, cell, expect, test } from './helpers';
+import { activate, board, cell, expect, mobileIntent, test } from './helpers';
+import { projectedSquare } from './projectedSquare';
 
 type Play = Extract<Action, { type: 'card' }>;
 const end = { type: 'end' } as const;
@@ -326,5 +327,41 @@ for (const count of [1, 2, 3]) {
     expect(actual.units).toEqual(applyAction(shielded, end).units);
     expect(actual.units.every((u: GameState['units'][number]) => !u.shield)).toBe(true);
     await expect(page.locator('[data-health-for="king"] b')).toHaveText('2');
+  });
+}
+
+for (const view of ['2d', '3d'] as const) {
+  test(view + ' shows full incoming damage separately from lethal HP loss', async ({ page }) => {
+    const g = editPractice(createGame({ mode: 'practice', boss: 'pulsar', difficulty: 'veteran', shadowPawns: false, bossCards: false }),
+      { hand: ['formation'], focus: 4, units: [{ id: 'king', hp: 2 }] });
+    const label = { ru: 'Удар', en: 'Strike' };
+    g.intent.steps = [1, 2].map(() => ({ kind: 'area', damage: 5, label, cells: [4, 5] }));
+    const ru = view === '2d';
+    await resume(page, g, ru ? 'ru' : 'en', view);
+    const damage = page.locator('[data-damage-for="e1"]');
+    const selectKing = async () => {
+      const { x, y } = (await projectedSquare(page, view, 'e1')).center;
+      if (test.info().project.use.hasTouch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    };
+    await checkNumbers(page, g);
+    await expect(damage).toHaveText('10');
+    await expect(damage).toHaveAttribute('title', /5 \+ 5 = 10.*−2 HP/);
+    await mobileIntent(page, true);
+    await expect(page.locator('.forecast-pieces .fatal')).toContainText(ru ? '10 урона · −2 HP' : '10 damage · −2 HP');
+    await mobileIntent(page, false);
+    await selectKing();
+    const destination = page.locator('[data-damage-for="f1"]');
+    await expect(destination).toHaveAttribute('data-hp-max', '2');
+    await expect(destination).toHaveText('10');
+    await activate(page.locator('.hand-cards [data-card="formation"]'));
+    await selectKing();
+    await expect(damage).toHaveText('7');
+    await expect(damage).toHaveAttribute('title', /2 \+ 5 = 7.*−2 HP/);
+    await activate(page.locator('.card-target-panel .primary-button'));
+    await expect(damage).toHaveText('7');
+    await activate(page.locator('.end-button'));
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('colossus.practice.v1')!).state.outcome?.reason)).toBe('king-dead');
   });
 }

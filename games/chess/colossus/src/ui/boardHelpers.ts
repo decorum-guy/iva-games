@@ -54,8 +54,10 @@ export function squareLabel(p: BoardProps, square: number) {
   }
   const loss = p.losses?.[square];
   if (loss) {
-    labels.push((p.lang === 'ru' ? 'Прогноз урона ' : 'Forecast damage ') + lossText(loss));
-    if (loss.captured || loss.protected || loss.absorbed || loss.hits.some(h => h.length > 1)) labels.push(lossReason(loss, p.lang));
+    if (!loss.captured) labels.push((p.lang === 'ru' ? 'Прогноз урона ' : 'Forecast damage ') + lossText(loss));
+    if (loss.captured || loss.protected || loss.absorbed || loss.max !== loss.hpLost.max || loss.hits.some(h => h.length > 1)) {
+      labels.push(lossReason(loss, p.lang));
+    }
   }
   if (p.state.shadowPawns?.includes(square)) {
     const targets = shadowThreats(square).map(squareName).join(p.lang === 'ru' ? ' или ' : ' or ');

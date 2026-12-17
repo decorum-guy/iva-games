@@ -308,7 +308,6 @@ export default function ColossusApp(){
    restart={()=>changeStudy(journal.restart)} leave={menu}/>;
  function undo(){if(lesson!==null||snapshot||game.coop)return;const previous=history.at(-1);if(!previous)return;stopSounds();try{setGame(undoGame(game,previous));setHistory(old=>old.slice(0,-1));clearSelection();}catch(e){setError(errorText(e,lang));}}
  function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
- const takenByShadows = new Set(forecast?.events.filter(e => e.key === 'shadow-capture').map(e => e.unitId));
  const lastShadowCaptures = game.events.filter(e => e.key === 'shadow-capture' && e.from !== undefined);
  // Only the paired lesson diagrams need their custom labels and leader lines.
  const lessonBadges=studying && (frame.route ? frame.route!=='list' : lesson!==null && lesson>=3);
@@ -410,10 +409,12 @@ export default function ColossusApp(){
  </li>)}</ol>}
  {game.intent.bossCard&&<div className="announced-card"><span>{c.bossCards}</span><Card card={BOSS_CARDS[game.intent.bossCard]} lang={lang} onClick={()=>setPanel('boss-cards')}/></div>}
  <div className="forecast"><h3>{c.forecast}{eclipse?(lang==='ru'?' · оба варианта затмения':' · both eclipse paths'):''}</h3>
-   {Object.values(prices.pieces).some(v=>v?.max)?<div className="forecast-pieces">{previewState.units.map(u=>{
+   {Object.values(prices.pieces).some(v=>v?.hpLost.max)?<div className="forecast-pieces">{previewState.units.map(u=>{
      const loss=prices.pieces[u.id];
-     if(!loss?.max)return null;
-     return <span key={u.id} title={lossReason(loss,lang)} className={loss.min>=u.hp?'fatal':''}><PieceIcon kind={u.type}/>{squareName(u.square!)} <b>{takenByShadows.has(u.id)?(lang==='ru'?'Взятие':'Capture'):'−'+lossText(loss)}</b>{loss.min>=u.hp&&<i>×</i>}</span>;
+     if(!loss?.hpLost.max)return null;
+     const overkill=loss.max>loss.hpLost.max||loss.min>loss.hpLost.min;
+     const amount=overkill?lossText(loss)+(lang==='ru'?' урона · ':' damage · '):'';
+     return <span key={u.id} title={lossReason(loss,lang)} className={loss.hpLost.min>=u.hp?'fatal':''}><PieceIcon kind={u.type}/>{squareName(u.square!)} <b>{loss.captured?(lang==='ru'?'Взятие':'Capture'):amount+'−'+lossText(loss.hpLost)+' HP'}</b>{loss.hpLost.min>=u.hp&&<i>×</i>}</span>;
    })}</div>:<p>{c.noDamage}</p>}
    <DamageKey cells={prices.cells} lang={lang} projected={!!planned}/>
  </div>
