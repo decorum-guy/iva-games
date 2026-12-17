@@ -13,6 +13,7 @@ export type Actor = Seat | 'solo';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type CardId = 'bandage' | 'stone-skin' | 'sharp-edge' | 'armor-tip' | 'focus' | 'reposition'
   | 'swap' | 'minor-vow' | 'hospital' | 'hunt-mark' | 'wedge' | 'formation' | 'disrupt'
+  | 'king-flight' | 'king-renewal' | 'king-aegis' | 'king-relay'
   | 'counterorder' | 'marble-vow' | 'shell-break';
 export type BossCardId = string;
 

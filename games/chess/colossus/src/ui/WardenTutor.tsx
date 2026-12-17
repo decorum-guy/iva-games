@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { copy } from './i18n';
-import { UNIT_NAMES, type Action, type Language } from '../core';
+import { UNIT_NAMES, UNIT_STRIKES, type Action, type Language } from '../core';
 import { PieceIcon } from './PieceIcon';
 import { LESSONS, type LessonGuidance } from './tutorial';
 import { routes, wardenFrame, type Route, type WardenFrame, type replayWarden } from './warden';
@@ -61,7 +61,7 @@ export function WardenTutor({ lang, frame, interrupted, course, guidance, naviga
       message = example === 'wait'
         ? t('Поражение. Регент пережил последний раунд. Живого короля недостаточно, нужно успеть победить босса.', 'Defeat. The Regent survived the last round. Keeping the king alive is only half the task.')
         : example ? t('Победа. Ладья достала Регента по шестой горизонтали и сняла последние 3 очка здоровья.', 'Victory. The rook reached the Regent along the sixth rank for the last 3 damage.')
-          : t('Новый бой. Последний из 24 раундов. Ладья на a6 бьёт на три клетки. Успеете одолеть Регента до его ответа?', 'New hunt. Round 24 of 24. Your rook on a6 can strike three squares away. Can you finish the Regent before he responds?');
+          : t('Новый бой. Последний из 24 раундов. Ладья на a6 бьёт по свободному ряду до края доски. Успеете одолеть Регента до его ответа?', 'New hunt. Round 24 of 24. Your rook on a6 can strike all the way along a clear rank. Can you finish the Regent before he responds?');
       if (!example) options = <>{button(t('Удар ладьёй', 'Rook strike'), 'strike')}{button(t('Передать ход', 'End round'), 'wait')}</>;
     } else if (route === 'practice') {
       message = example === 'strike' ? t('Броня упала с 4 до 0. Все 3 очка здоровья уцелели. Вернитесь и повторите без брони.', 'Armor fell from 4 to 0. All 3 health points remain. Go back and repeat without armor.')
@@ -119,7 +119,7 @@ export function WardenTutor({ lang, frame, interrupted, course, guidance, naviga
     if (frame.pendingAttack.length) message = t('Удар выбран. Коснитесь точки, куда конь отскочит с цели. Команда сработает целиком.', 'Target locked. Tap a dot to land after the strike. Both jumps use one command.');
     else if (frame.miss) {
       message = index === 0 ? t('Под ударом и линия e, и диагонали тени. Сначала выберите короля, затем точку вне обеих угроз.', 'Avoid the e-file and the shadow’s diagonals. Select the king first, then a dot outside both threats.')
-        : index === 1 && moves.length === 1 ? t('Ферзю нужна свободная линия и цель в трёх клетках или ближе. Точки показывают, откуда можно ударить в следующем раунде.', 'The queen needs a clear line and a target within three squares. Dots show where she can strike from next round.')
+        : index === 1 && moves.length === 1 ? t(`Ферзь бьёт на ${UNIT_STRIKES.Q.range} клетки по свободной прямой или диагонали. Отсюда он достаёт до Смотрителя. Выберите «Удар».`, `The queen can strike up to ${UNIT_STRIKES.Q.range} squares along a clear rank, file or diagonal. The Warden is in range. Choose Strike.`)
           : t('Здесь это не сработает. ', 'That won’t work here. ') + message;
     } else if (frame.selectedCard) {
       message = frame.cardTargets.length ? t('Король выбран. Нажмите «Применить». Вы потратите 5 очков фокуса и сохраните все три команды.', 'King selected. Choose Apply to spend 5 focus and keep all three commands.')

@@ -9,7 +9,7 @@ const sections: Record<Language, RuleSection[]> = {
     ] },
     { title: 'Что делать в раунде', lines: [
       'Посмотри намерение босса и подсвеченные клетки. У тебя 3 команды, на «Посвящении» — 4. За одну команду фигура ходит, бьёт или обороняется. Каждая фигура действует один раз за раунд. Оборона даёт ей щит, который поглощает 1 урон и исчезает после ответа босса. Если щит уже сильнее, он сохраняет свою силу.',
-      'Точки на пустых клетках показывают, куда можно пойти. Чтобы атаковать, выбери фигуру, нажми «Удар» и коснись клетки босса. Удар и передвижение — разные действия. Например, ферзь на d1 может подойти к боссу на d5, но для удара с расстояния в четыре клетки он слишком далеко. После хода на d3 он сможет ударить в следующем раунде.',
+      'Точки показывают ходы. Для атаки выбери фигуру, нажми «Удар» и коснись босса. Ферзь с d1 бьёт до d5 включительно. До d6 он может дойти за один ход, если путь и клетка свободны. Ладья бьёт до края доски. Преграды останавливают обе фигуры.',
       'Нажми «Ответ босса», когда готов. Луч попадает в первую фигуру на своей линии, кольцо поражает отмеченные клетки. Огонь обжигает при появлении и ещё раз в начале следующего ответа. После трёх боевых ответов босс берёт передышку. В этот раунд твои фигуры наносят на 1 урон больше.',
     ] },
     { title: 'Фигуры и препятствия', lines: [
@@ -18,7 +18,7 @@ const sections: Record<Language, RuleSection[]> = {
     ] },
     { title: 'Карты и фокус', lines: [
       'Начинаешь с тремя картами и 3 очками фокуса. Можно сыграть одну карту за раунд, если хватает фокуса. Выбери карту и, если нужно, цель. Нажми «Применить». В новом раунде получаешь 1 фокус (максимум 5) и одну карту, пока колода не опустеет. Если в руке оказалось шесть карт, сбрось одну.',
-      'В колоде 12 разных карт, включая три стартовые. Допускаются до четырёх редких, двух эпических и одной легендарной. Если включены карты босса, он получает по карте в раундах 3, 8 и 13. Его приём появится в намерении.',
+      'В наборе «Спасение короля» четыре карты для короля. Ищи их в доборе со второго раунда. «Перевязка» только тушит ожог короля, а «Полевой лазарет» возвращает ему до 2 HP. В колоде 12 разных карт, включая три стартовые. Допускаются до четырёх редких, двух эпических и одной легендарной. Если включены карты босса, он получает по карте в раундах 3, 8 и 13. Его приём появится в намерении.',
     ] },
     { title: 'Режимы игры', lines: [
       'В «Охоте» выбери босса и сложность. Игра расставит отряд. В «Конструкторе» ты сам выбираешь и расставляешь фигуры за очки. Король обязателен и бесплатен. Бюджет, цена и предел для каждого типа видны до старта. У Багрового Пульсара доступны «Ветеран» и «Бездна».',
@@ -29,7 +29,7 @@ const sections: Record<Language, RuleSection[]> = {
     { title: 'How to win', lines: ['Bring the boss to zero health within 24 rounds and keep your king alive. Damage strips armor first, then health. Each of your pieces has its own health (HP) and leaves the board when it reaches zero.'] },
     { title: 'Your round', lines: [
       'Read the boss intention and check the marked squares. You have 3 commands, or 4 on Initiation. Spend one command to move, strike or guard. Each piece acts once per round. Guard gives it a shield that absorbs 1 damage and expires after the boss responds. If the piece already has a stronger shield, it keeps that strength.',
-      'Dots show movement. To attack, select a piece, choose Strike, then select a boss square. Movement range and strike range are different. A queen on d1 is four squares from a boss on d5. Move her to d3 and she can strike next round.',
+      'Dots show moves. To attack, select a piece, choose Strike, then tap the boss. A queen on d1 can strike as far as d5. She can move to d6 in one turn if the path and destination are clear. A rook can strike to the edge of the board. Neither can strike through a blocker.',
       'Choose Boss response when ready. Each ray stops at its first piece. A ring hits the marked squares. Fire hits when it appears and again at the start of the next response. After three combat responses the boss rests. Your pieces deal 1 extra damage during that round.',
     ] },
     { title: 'Pieces and obstacles', lines: [
@@ -37,7 +37,7 @@ const sections: Record<Language, RuleSection[]> = {
       'Pawns move one square forward, or two clear squares on their first move from their starting square on rank two. They strike diagonally forward. On the last rank, promote to a queen, rook, bishop or knight. The table below lists strike ranges and damage for all six pieces.',
     ] },
     { title: 'Cards and focus', lines: [
-      'Start with three cards and 3 focus. Play up to one card per round if you can pay its focus cost. Choose a card and, if needed, a target. Press Apply. Each new round grants 1 focus (up to 5) and a card while the deck lasts. Discard one if your hand reaches six.',
+      'Royal rescue includes four king cards. Draw them from round two onward. Bandage can only clear the king’s burn. Field Hospital can restore up to 2 of his HP. Start with three cards and 3 focus. Play up to one card per round if you can pay its focus cost. Choose a card and, if needed, a target. Press Apply. Each new round grants 1 focus (up to 5) and a card while the deck lasts. Discard one if your hand reaches six.',
       'Build a deck of 12 different cards including the three starters. You can include up to four rares, two epics and one legendary. If boss cards are enabled, the boss draws one in rounds 3, 8 and 13. Its chosen move appears in the intention.',
     ] },
     { title: 'Game modes', lines: [

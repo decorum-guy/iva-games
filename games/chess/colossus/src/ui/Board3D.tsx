@@ -1,3 +1,5 @@
+import { DamageBadge } from './Damage';
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
@@ -74,8 +76,8 @@ function useOwnedModel(scene: T.Group) {
   return model;
 }
 
-function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, htmlPortal }: {
-  unit: Unit; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
+function Figure({ unit, study, selected, reduced, theme, reaction, onSquare, disabled, htmlPortal }: {
+  unit: Unit; study?: boolean; selected: boolean; reduced: boolean; theme: string; reaction?: UnitFeedback;
   onSquare: ModelSquareHandler; disabled?: boolean; htmlPortal: RefObject<HTMLElement>;
 }) {
   const { scene } = useGLTF(modelUrl(names[unit.type]));
@@ -159,23 +161,23 @@ function Figure({ unit, selected, reduced, theme, reaction, onSquare, disabled, 
       }
     });
   });
-  return <group ref={group} position={initial.current} scale={.84}
+  return <><group ref={group} position={initial.current} scale={.84}
     onClick={event => { if (unit.square === null || unit.hp <= 0) return; event.stopPropagation(); if (!disabled) onSquare(unit.square, event); }}
     {...(unit.square !== null && unit.hp > 0 ? hover : {})}>
-    <group ref={motion}><primitive object={model}/></group>
+    <group ref={motion} scale={unit.type === 'P' ? pawnScale('colossus', '3d') : 1}><primitive object={model}/></group>
     <group ref={burst} visible={false} position={[0, .13, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><ringGeometry args={[.35, .39, 40]}/><meshBasicMaterial color="#ffe1a0" transparent opacity={.75} depthWrite={false}/></mesh>
       <mesh rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.49, .52, 4]}/><meshBasicMaterial color="#c3e1c9" transparent opacity={.6} depthWrite={false}/></mesh>
     </group>
     {reaction && (reaction.damage > 0 || reaction.absorbed > 0 || reaction.invulnerable || reaction.promotion) && <Html portal={htmlPortal} position={[0, 2.05, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}><span className={`scene-impact ${reaction.promotion ? 'promotion' : reaction.damage ? 'wound' : 'ward'}`} ref={floating}>{reaction.promotion ? '✦' : <>{reaction.damage ? `−${reaction.damage}` : ''}{reaction.absorbed ? ` ⬡${reaction.absorbed}` : ''}{reaction.invulnerable ? '◇' : ''}</>}</span></Html>}
-    {unit.hp > 0 && <>
-      {/* Keep the badge at the center of its own base and scale it with the
-          orthographic board. Fixed-size, offset labels cover target frames
-          when the card panel makes the board smaller. */}
-      <Html portal={htmlPortal} position={[0, .04, 0]} distanceFactor={.024} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span data-health-for={unit.id} className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
-      {(selected || unit.shield > 0 || unit.invulnerable > 0) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .015, 0]} raycast={noRaycast}><ringGeometry args={[.38, .42, 32]}/><meshBasicMaterial color={unit.invulnerable ? '#a4e6e4' : unit.shield ? '#b4d7b2' : '#f1d393'} transparent opacity={.9}/></mesh>}
-    </>}
-  </group>;
+    {unit.hp > 0 && (selected || unit.shield > 0 || unit.invulnerable > 0) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, .015, 0]} raycast={noRaycast}><ringGeometry args={[.38, .42, 32]}/><meshBasicMaterial color={unit.invulnerable ? '#a4e6e4' : unit.shield ? '#b4d7b2' : '#f1d393'} transparent opacity={.9}/></mesh>}
+  </group>
+    {/* Anchor the counters to the destination. Two moving labels would cross
+        each other on a relay and cross the loss numbers on a retreat. */}
+    {unit.hp > 0 && <group position={position} scale={.84}>
+      <Html portal={htmlPortal} position={study ? [0, .04, 0] : [.46, .04, .35]} distanceFactor={study ? .024 : undefined} center zIndexRange={[3, 0]} className="scene-hp-wrap" style={{ pointerEvents: 'none' }}><span data-health-for={unit.id} className={`scene-hp ${unit.activated ? 'spent' : ''}`}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}{unit.attackBonus > 0 && <em>+{unit.attackBonus}</em>}{unit.armorTip && <em>⌁</em>}{unit.activated && <i>✓</i>}</span></Html>
+    </group>}
+  </>;
 }
 
 function Enemy({ boss, reduced, rest, feedback, onSquare, targets, disabled, htmlPortal }: {
@@ -407,6 +409,13 @@ function ShadowPawn({ square }: { square: number }) {
 
 function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
   const htmlPortal = p.htmlPortal;
+  const lastZoom = useRef(0);
+  useFrame(({camera}) => {
+    if (camera.zoom !== lastZoom.current) {
+      lastZoom.current = camera.zoom;
+      htmlPortal.current.style.setProperty('--cell-size', camera.zoom + 'px');
+    }
+  });
   const body = bossCells(p.state.boss), palette = materials[p.theme ?? 'ivory'];
   const previous = useRef(p.state);
   const feedback = useMemo(() => battleFeedback(previous.current, p.state), [p.state]);
@@ -441,6 +450,9 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
         {(threat || fire) && <mesh position={[0, .094, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}><planeGeometry args={[.91, .91]}/><meshBasicMaterial color={fire ? '#d89652' : '#b96d59'} transparent opacity={fire ? .43 : .27} depthWrite={false}/></mesh>}
         {threat && [-.25, 0, .25].map((x, i) => <mesh key={i} position={[x, .098, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><planeGeometry args={[.032, .7]}/><meshBasicMaterial color={fire ? '#f2c88c' : '#dfad8f'} transparent opacity={.65} depthWrite={false}/></mesh>)}
         {body.includes(square) && <mesh position={[0, .096, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} raycast={noRaycast}><ringGeometry args={[.61, .64, 4]}/><meshBasicMaterial color="#e0ba78" transparent opacity={.55} depthWrite={false}/></mesh>}
+        {p.losses?.[square] && <Html portal={htmlPortal} position={[.3864, .144, -.195]} center zIndexRange={[3, 0]} style={{ pointerEvents: 'none' }}>
+          <DamageBadge square={square} value={p.losses[square]} lang={p.lang}/>
+        </Html>}
         {marker && <ActionMarker kind={marker} study={p.state.mode === 'tutorial'}/>}
       </group>;
     })}
@@ -451,7 +463,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     <ResponseEffects feedback={feedback} reduced={!!p.reducedMotion} boss={p.state.boss}/>
     <Suspense fallback={null}>
       <Enemy htmlPortal={htmlPortal} key={p.state.boss.id} boss={p.state.boss} reduced={!!p.reducedMotion} rest={p.state.intent.rest} feedback={feedback} onSquare={modelSquare} targets={p.attackTargets} disabled={p.disabled}/>
-      {p.state.units.map(unit => <Figure htmlPortal={htmlPortal} key={unit.id} unit={unit} selected={unit.id === p.selected} reduced={!!p.reducedMotion} theme={p.theme ?? 'ivory'} reaction={feedback?.units[unit.id]} onSquare={modelSquare} disabled={p.disabled}/>)}
+      {p.state.units.map(unit => <Figure study={p.lessonBadges} htmlPortal={htmlPortal} key={unit.id} unit={unit} selected={unit.id === p.selected} reduced={!!p.reducedMotion} theme={p.theme ?? 'ivory'} reaction={feedback?.units[unit.id]} onSquare={modelSquare} disabled={p.disabled}/>)}
     </Suspense>
   </>;
 }

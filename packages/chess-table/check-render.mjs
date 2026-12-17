@@ -23,7 +23,7 @@ export async function inspectCanvas(canvas, dpr) {
 
 /** Check the opaque painted pawn against its default 3D silhouette, in square widths. */
 export async function checkPawnPortraits(grid, footprint) {
-  const pieces = await grid.locator(':is([data-square="a2"], [data-square="a7"], [data-square="c1"], [data-square="c8"]) img').evaluateAll(images => {
+  const pieces = await grid.locator(':is([data-square="a2"], [data-square="a7"], [data-square="c1"], [data-square="c8"], [data-square="a1"], [data-square="a8"]) img').evaluateAll(images => {
     return Promise.all(images.map(async image => {
       await image.decode()
       const canvas = document.createElement('canvas')
@@ -49,7 +49,7 @@ export async function checkPawnPortraits(grid, footprint) {
       return [cell.dataset.square, { width: (right - left + 1) * scale, height: (bottom - top + 1) * scale }]
     }))
   })
-  assert.equal(pieces.length, 4, 'Expected a bishop and a pawn from each army')
+  assert.equal(pieces.length, 6, 'Expected a rook, a bishop and a pawn from each army')
   const bounds = Object.fromEntries(pieces)
   for (const [pawnSquare, bishopSquare] of [['a2', 'c1'], ['a7', 'c8']]) {
     const pawn = bounds[pawnSquare]
@@ -57,6 +57,11 @@ export async function checkPawnPortraits(grid, footprint) {
       'The bishop must retain its visible height next to a pawn')
     assert.ok(pawn.height < bounds[bishopSquare].height * footprint.maxBishopRatio,
       'The pawn and bishop must retain distinct heights in the same army')
+    if (footprint.maxRookRatio) {
+      const rook = bounds[pawnSquare === 'a2' ? 'a1' : 'a8']
+      assert.ok(pawn.height < rook.height * footprint.maxRookRatio && pawn.width < rook.width * .82,
+        'A broad pawn must stay visibly smaller than a low rook')
+    }
     for (const axis of ['width', 'height']) {
       assert.ok(Math.abs(pawn[axis] - footprint[axis] * footprint.pawnScale) <= .055,
         `2D pawn ${axis} ${pawn[axis].toFixed(3)}, measured 3D ${footprint[axis]} squares`)

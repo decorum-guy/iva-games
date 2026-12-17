@@ -1,7 +1,7 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
+import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, ROYAL_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
 import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
 import { copy } from './i18n';
 import { Bestiary } from './Bestiary';
@@ -76,7 +76,7 @@ export function Setup(p: SetupProps) {
   const [assembled, setAssembled] = useState(Boolean(p.initial.deployment));
   const [editing, setEditing] = useState(false);
   const [network, setNetwork] = useState(false);
-  const [deck, setDeck] = useState<CardId[]>(p.initial.deck ?? BASE_DECK);
+  const [deck, setDeck] = useState<CardId[]>(p.initial.deck ?? ROYAL_DECK);
   const [cards, setCards] = useState(p.initial.bossCards ?? true);
   const [deckOpen, setDeckOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -251,7 +251,11 @@ export function Setup(p: SetupProps) {
       onApply={pieces => { setDeployment(pieces); setAssembled(true); setEditing(false); }} onClose={() => setEditing(false)} />}
     {bestiary && <Bestiary builder={building} language={p.lang} difficulty={difficulty} records={p.records} initialBoss={bestiary} onClose={() => setBestiary(null)} reducedMotion={p.reducedMotion} />}
     {deckOpen && <Modal title={c.deck} onClose={() => setDeckOpen(false)} className="collection-modal">
-      <p>{c.deckHint}</p><div className="collection-counter">{c.chosenDeck}: <b>{deck.length}/12</b></div>
+      <p>{c.deckHint}</p>
+      <div className="segmented">
+        <button type="button" onClick={() => setDeck(ROYAL_DECK)}>{ru ? 'Спасение короля' : 'Royal rescue'}</button>
+        <button type="button" onClick={() => setDeck(BASE_DECK)}>{ru ? 'Классическая колода' : 'Classic deck'}</button>
+      </div><div className="collection-counter">{c.chosenDeck}: <b>{deck.length}/12</b></div>
       <div className="card-collection">{CARD_LIST.map(card => <Card
         card={card} lang={p.lang} key={card.id} selected={deck.includes(card.id)}
         onClick={() => {

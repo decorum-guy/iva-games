@@ -1,3 +1,4 @@
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { chessArtUrl } from '@iva-games/chess-table/art-url'
 import { ChessCameraRig, KeyboardSquare } from '@iva-games/chess-table/fiber-camera'
 import { BoardSampling } from '@iva-games/chess-table/fiber-sampling'
@@ -71,6 +72,7 @@ function PieceModel({
   return (
     <group
       ref={group}
+      scale={piece.kind === 'pawn' ? pawnScale('signal', '3d') : 1}
       position={initialPosition.current}
       onClick={(e) => {
         e.stopPropagation()

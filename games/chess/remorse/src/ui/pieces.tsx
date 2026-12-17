@@ -1,3 +1,4 @@
+import { pawnScale } from '@iva-games/chess-table/pawn-scale'
 import { useId } from 'react';
 import type { Affliction, PieceType, Side } from '../core';
 
@@ -48,7 +49,7 @@ export function PieceIcon({ type, side, className = '', threatened }: {
 }) {
   return <svg aria-hidden="true" className={`piece-icon ${side ?? ''} ${className}`} viewBox="0 0 24 24"
     data-threatened={type === 'king' && threatened ? true : undefined}>
-    <path d={silhouettes[type]} fillRule="evenodd" />
+    <path transform={type === 'pawn' ? `translate(12 12) scale(${pawnScale('remorse', '2d')}) translate(-12 -12)` : undefined} d={silhouettes[type]} fillRule="evenodd" />
     {type === 'king' && threatened !== undefined && <CrownInlay />}
   </svg>;
 }

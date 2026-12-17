@@ -1,0 +1,242 @@
+/* Keep the board independent of line breaks in the action and card descriptions. */
+.battle-layout:not(.is-tutorial) {
+  --commands-size: 70px;
+  --cards-size: clamp(165px, 24dvh, 214px);
+}
+.battle-layout:not(.is-tutorial) .command-bar {
+  box-sizing: border-box;
+  height: var(--commands-size);
+  min-height: var(--commands-size);
+  flex-wrap: nowrap;
+}
+.command-bar .selection-controls { min-width: 0; }
+.command-bar .target-instruction {
+  position: static;
+  inset: auto;
+  transform: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  gap: 6px;
+  border: none;
+  color: #ffe4a8;
+  background: transparent;
+}
+.command-bar .target-instruction button {
+  flex: none;
+  font-size: .82rem;
+  padding: 5px;
+  min-height: 36px;
+  color: #dbebdb;
+}
+.battle-layout:not(.is-tutorial) .hand-section:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: var(--cards-size);
+  padding: 0;
+  border-top: 1px solid #d3b36c44;
+}
+.battle-layout .hand-section:has(.card-target-panel) :is(.hand-cards,.hand-heading) { display:none; }
+.battle-layout:not(.is-tutorial) .hand-cards {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  touch-action: pan-y;
+  scroll-padding-inline: var(--cost-gutter);
+}
+.battle-layout:not(.is-tutorial) .hand-cards .compact {
+  height: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+}
+.hand-section .hand-cards .compact .card-name { padding-inline:0; max-width:100%; text-wrap:balance; }
+@container (min-width:22rem) and (max-width:420px) {
+  .hand-section .hand-cards .compact .card-name { font-size:clamp(.78rem,3.35cqi,.875rem); }
+}
+.hand-section .compact[aria-pressed]:not(.unavailable) {
+  background: linear-gradient(155deg,#334b4b,#1b3035);
+  border-color: #baaf84;
+}
+.hand-section .compact.unavailable { opacity: .7; }
+.hand-section .hand-cards .compact:focus-visible { outline: 2px solid #ffe2a6; outline-offset: -5px; }
+.hand-section .hand-navigation button { width: 36px; height: 31px; }
+.hand-section .hand-navigation button:disabled { opacity:.42; }
+.battle-layout .hand-section .card-target-panel {
+  position: static;
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr) auto;
+  align-items: stretch;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  gap: 5px;
+  background: linear-gradient(135deg,#233b3e,#172a30);
+  border-color: #988e68;
+  touch-action: pan-y;
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.battle-layout .hand-section .card-target-panel .card-reading {
+  grid-area: 1/1;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+  padding: 0;
+}
+.card-target-panel .card-reading h3 { margin: 0; font-size: 1.07rem; color:#ffe4a7; }
+.card-target-panel .card-reading h3 small { font: .74rem system-ui; margin-left: .4em; color:#bcd3c9; }
+.card-target-panel .card-reading p { margin: .28em 0; line-height: 1.27; color: #f0eddd; }
+.card-target-panel .card-reading select { font:inherit; max-width:100%; min-height:32px; }
+.card-target-panel .card-reading span { font-size:.8rem; color:#b9e8d0; }
+.card-target-panel footer { display:flex; align-items:center; gap:5px; }
+.card-target-panel .turn-card, .hand-section .card-target-panel footer .icon-button {
+  display:grid;
+  place-items:center;
+  position:static;
+  margin:0;
+  width:38px;
+  min-width:34px;
+  height:38px;
+  border:1px solid #789591;
+  border-radius:5px;
+  color:#fff0c7;
+  background:#243c40;
+  padding:0;
+  font:1.35rem/1 Georgia,serif;
+}
+.card-target-panel .turn-card:hover { background:#416364; }
+.card-target-panel .page-number,.pay-focus {
+  font: 600 .8rem/1 system-ui;
+  color:#f0d7a2;
+  white-space:nowrap;
+}
+.pay-focus { color:#b7e5df; margin-inline:auto; }
+.hand-section .card-target-panel footer .primary-button { padding:5px 12px; min-height:38px; margin:0; }
+.damage-key { margin-top:.75rem; font-size:.8rem; line-height:1.35; color:#c2d6d2; }
+.damage-key strong,.damage-key b { color:#ffc6a6; }
+.damage-key p { margin:.25rem 0; }
+.battle-layout[data-side-health] .flat-army-layer { z-index:8; }
+.battle-layout .board-marker .marker-shadow { stroke-width:16; }
+.battle-layout .board-marker .marker-line { stroke-width:7; }
+.health-position { position:absolute; width:12.5%; height:12.5%; z-index:2; pointer-events:none; }
+.health-position .unit-health { position:absolute; }
+.loss-layer { position:absolute; inset:0; pointer-events:none; z-index:8; }
+.loss-layer>span { position:absolute; transform:translate(-50%,-50%); }
+.incoming, .battle-layout[data-side-health] :is(.scene-hp,.health-position .unit-health) {
+  --value-size:clamp(9px,calc(var(--cell-size) * .205),14px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:1.02em;
+  padding:0 .12em;
+  height:1.16em;
+  border:0;
+  border-radius:3px;
+  color:#f8ffed;
+  background:#102f34;
+  font: bold var(--value-size)/1 Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 .7px #c0e0cb;
+  text-shadow:none;
+  pointer-events:none;
+  white-space:nowrap;
+}
+.battle-layout[data-side-health] .health-position .unit-health {
+  top:75%;
+  left:88%;
+  bottom:auto;
+  right:auto;
+  width:max-content;
+  transform:translate(-50%,-50%);
+}
+.board-flat .incoming, .battle-layout[data-side-health] .board-flat .health-position .unit-health {
+  height:min(1.16em,calc(var(--cell-size) * .43));
+  font-size:clamp(8px,calc(var(--cell-size) * .39),var(--value-size));
+}
+.battle-layout[data-side-health] .scene-hp { position:relative; gap:0; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) b { font-size:inherit; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) i { display:none; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em {
+  position:absolute;
+  right:calc(var(--cell-size) * .47);
+  transform:translateX(-20%);
+  bottom:-5%;
+  padding:1px;
+  font:bold clamp(8px,calc(var(--cell-size) * .16),12px)/1 Arial,sans-serif;
+  background:#13483f;
+  border-radius:3px;
+  color:#d5ffe9;
+}
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em.burn-counter { background:#8d3c21; color:#ffe7bd; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em+em { bottom:125%; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em+em+em { bottom:250%; }
+.incoming { background:#882f25; color:#fff3ce; box-shadow:0 0 0 .7px #ffdb9f; }
+.board-scene .incoming, .battle-layout[data-side-health] .board-scene .scene-hp {
+  height:min(1.13em,calc(var(--cell-size) * .321));
+  line-height:1;
+  font-size:clamp(8px,calc(var(--cell-size) * .305),min(14px,max(9px,calc(var(--cell-size) * .205))));
+  padding-inline:.07em;
+}
+.incoming.blocked { background:#36464d; color:#e4e6df; box-shadow:none; }
+.incoming.uncertain { letter-spacing:-.04em; font-size:clamp(8px,calc(var(--cell-size)*.16),12px); }
+
+@media (max-width:1050px), (max-height:620px) {
+  .battle-layout:not(.is-tutorial) { --commands-size:75px; --cards-size:clamp(137px,21dvh,170px); }
+  .battle-layout:not(.is-tutorial) .command-bar { padding-block:2px; }
+  .battle-layout:not(.is-tutorial) .selection-controls { flex-direction:column; align-items:flex-start; gap:2px; }
+  .battle-layout .hand-section .card-target-panel { padding:5px 6px; gap:3px; }
+  .card-target-panel .card-reading h3 { font-size:.94rem; }
+  .card-target-panel .card-reading p { font-size:.8rem; line-height:1.19; margin:2px 0; }
+  .card-target-panel .card-reading h3 small { display:none; }
+  .hand-section .card-target-panel footer .primary-button { padding:4px 7px; font-size:.8rem; }
+}
+@media (max-width:480px), (orientation:landscape) and (max-height:620px) {
+  .battle-layout:not(.is-tutorial) .command-bar {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 88px;
+    grid-template-rows:23px minmax(0,1fr);
+    gap:2px 4px;
+  }
+  .battle-layout:not(.is-tutorial) .command-bar .selection-controls { display:contents; }
+  .battle-layout:not(.is-tutorial) .command-resource { grid-area:1/2; flex-direction:row; justify-self:end; }
+  .battle-layout:not(.is-tutorial) .command-bar .end-button { grid-area:2/2; width:100%; max-width:none; padding:2px; font-size:clamp(13px,.8rem,15px); line-height:1; }
+  .battle-layout:not(.is-tutorial) .command-bar .unit-information { grid-area:1/1; }
+  .battle-layout:not(.is-tutorial) .command-bar .piece-actions { grid-area:2/1; }
+  .battle-layout:not(.is-tutorial) .command-bar :is(.selection-hint,.target-instruction) { grid-area:1/1/3/2; }
+  .battle-layout:not(.is-tutorial) .unit-information + .selection-hint { grid-area:2/1; }
+  .hand-section .card-target-panel footer { gap:3px; }
+}
+@media (orientation:landscape) and (max-height:620px) {
+  .battle-layout:not(.is-tutorial) { --cards-size:clamp(110px,32dvh,150px); --commands-size:66px; }
+  .battle-layout:not(.is-tutorial) .boss-heading h1 { font-size:clamp(14px,2.4vw,20px); }
+  .battle-layout:not(.is-tutorial) .hand-section .card-target-panel { gap:1px; padding-block:3px; }
+  .battle-layout:not(.is-tutorial) .card-reading p { line-height:1.13; }
+  .battle-layout:not(.is-tutorial) .card-reading span { font-size:.75rem; }
+  .battle-layout:not(.is-tutorial) .hand-section .compact .card-illustration { display:none; }
+  .hand-section .card-target-panel footer :is(.turn-card,.icon-button,.primary-button) { min-height:31px; height:31px; }
+}
+
+@media (orientation:portrait) and (max-height:680px) and (max-width:760px) {
+  .battle-layout:not(.is-tutorial) { --commands-size:59px; --cards-size:111px; }
+  .battle-layout:not(.is-tutorial) .boss-heading h1 { font-size:clamp(15px,4.7vw,20px); }
+  .battle-layout:not(.is-tutorial) .boss-heading .round-counter,
+  .battle-layout:not(.is-tutorial) .boss-bars { font-size:14px; }
+  .battle-layout:not(.is-tutorial) .round-counter b { font-size:17px; }
+  .battle-layout:not(.is-tutorial) :is(.boss-meter b,.boss-meter small,.round-counter small) { font-size:13px; }
+  .battle-layout:not(.is-tutorial) .boss-meter .meter-label::after { font-size:14px; }
+  .battle-layout:not(.is-tutorial) .board-flat-wrap { padding-block:4px 15px; }
+  .battle-layout:not(.is-tutorial) .command-bar { grid-template-rows:14px minmax(0,1fr); gap:1px 5px; }
+  .battle-layout:not(.is-tutorial) .command-bar .unit-information { font-size:13px; }
+  .battle-layout:not(.is-tutorial) .hand-section .compact .card-illustration { display:none; }
+  .battle-layout:not(.is-tutorial) .hand-section .card-target-panel { gap:2px; padding-block:3px; }
+  .hand-section .card-target-panel footer :is(.turn-card,.icon-button,.primary-button) { min-height:33px; height:33px; }
+}

@@ -14,7 +14,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     title: text('Сначала броня', 'Break the armor'),
-    text: text('Новый бой. Броня примет первые 4 очка урона. Ладья сбивает 1 броню и бьёт на 3. Выберите ладью, затем цель на теле босса.', 'New fight. Armor blocks the first 4 damage. The rook strips 1 armor before dealing 3. Select the rook and strike a square on the boss.'),
+    text: text('Новый бой. Ладья бьёт до края по свободной прямой. Она сбивает 1 броню и наносит 3 урона. Снимите все 4 очка брони одним ударом.', 'New fight. A rook can strike along a clear rank or file to the edge. It strips 1 armor and deals 3 damage. Break all 4 armor in one strike.'),
     done: text('Здоровье упало с 12 до 9. Ладья сняла всю броню, поэтому удар ферзя пришёлся прямо по Смотрителю.', 'Health fell from 12 to 9. The rook stripped all the armor, so the queen’s strike hit the Warden directly.'),
   },
   {
@@ -104,9 +104,10 @@ export function lessonGuidance(index: number, state: GameState, fireComparison =
       const queen = unit(state, 'queen');
       if (state.boss.armor > 0) keep = a => a.type === 'attack' && a.unitId === 'rook';
       else if (queen.square === 3) {
-        message = text('Броня 0, здоровье 12. Ферзь бьёт на три клетки по прямой или диагонали. Подведите его на расстояние удара.', 'Armor 0, health 12. The queen strikes up to three squares along a clear rank, file or diagonal. Move into range.');
-        keep = a => a.type === 'move' && a.unitId === 'queen'
-          && legalActions(applyAction(applyAction(state, a), { type: 'end' }), 'queen').some(hit => hit.type === 'attack');
+        message = text('Брони нет. До цели четыре клетки. Ферзь уже достаёт по прямой или диагонали. Выберите «Удар». Если подойти ближе, придётся ждать нового раунда.', 'Armor is gone. Four squares away, the queen can already strike along a rank, file or diagonal. Choose Strike. Moving closer costs her action this round.');
+        keep = a => (a.type === 'attack' && a.unitId === 'queen') ||
+          (a.type === 'move' && a.unitId === 'queen'
+            && legalActions(applyAction(applyAction(state, a), { type: 'end' }), 'queen').some(hit => hit.type === 'attack'));
       } else if (queen.activated) {
         message = text('Цель в пределах досягаемости. Ферзь уже ходил. Вызовите ответ босса, чтобы вернуть ферзю право на удар.', 'In range. The queen has moved this round. Let the boss respond so the queen can strike next round.');
         keep = a => a.type === 'end';

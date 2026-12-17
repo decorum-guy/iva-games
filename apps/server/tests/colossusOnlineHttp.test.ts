@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { applyAction, boardForecast, legalCardActions, ROYAL_DECK } from '@chess-2/colossus/core';
 import type { Action, DeploymentPiece, UnitType } from '@chess-2/colossus/core';
 import { ONLINE_PROTOCOL } from '@chess-2/colossus/online/protocol';
 import type { CommandEnvelope, CommandResponse, CreateRoomResponse, OnlineCommand, RoomOptions, RoomSnapshot } from '@chess-2/colossus/online/protocol';
@@ -75,6 +76,39 @@ beforeEach(async () => {
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
 describe('Colossus real HTTP cooperative rooms', () => {
+  it.each(['king-flight', 'king-aegis', 'king-renewal', 'king-relay'] as const)(
+    'persists %s and deduplicates a replay after reconnect', async cardId => {
+      const { a, b, id } = await pair({ boss: 'pulsar', difficulty: 'veteran', deck: ROYAL_DECK });
+      // Arrange just the draw and resources in the private SQLite fixture.
+      // Both clients use the normal public snapshot, validation and command path.
+      const stored = app.colossus.store.load(id)!;
+      const state = stored.state;
+      const deck = state.secret!.playerDeck;
+      expect(deck).toContain(cardId);
+      state.hand.push(...deck.splice(deck.indexOf(cardId), 1));
+      state.deckRemaining = deck.length;
+      state.focus = 5;
+      state.units.find(u => u.type === 'K')!.hp = 12;
+      app.colossus.store.save(stored);
+      const view = (await snapshot(id, a)).state;
+      expect(view.selectedDeck).toEqual(ROYAL_DECK);
+      const [play] = legalCardActions(view, cardId, 'A');
+      expect(play).toBeDefined();
+      expect((await command(id, b, { type: 'action', action: play })).response.status).toBe(409);
+      const expected = applyAction(view, play, 'A');
+      const sent = await act(id, a, play);
+      const partner = await snapshot(id, b);
+      expect(partner.state.units).toEqual(expected.units);
+      expect(partner.state.focus).toBe(expected.focus);
+      expect(partner.state.secret).toBeNull();
+      expect(boardForecast(partner.state)).toEqual(boardForecast(expected));
+      await app.close(); await boot();
+      const retry = await command(id, a, sent.envelope.command, sent.envelope);
+      expect(retry.data.ack).toEqual(sent.data.ack);
+      expect(retry.data.snapshot.state).toEqual(partner.state);
+    },
+  );
+
   it('persists drafted Pulsar hunts for both commanders and rejects an over-budget draft', async () => {
     const formation = ['king','knight','knight-b','pawn-e'];
     const { a, b, id } = await pair({ boss: 'pulsar', difficulty: 'abyss', formation });

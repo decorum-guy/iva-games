@@ -5,7 +5,7 @@ import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAI
 import { cloneGame, checkOutcome, hitBoss, resolveResponse } from './combat';
 import { declareShadows, validShadows } from './shadows';
 import { planIntent } from './bosses';
-import { bossCells, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
+import { bossCells, chebyshev, DIAGONAL, DIRECTIONS, hashSeed, isFree, isSquare, knightSquares, ORTHOGONAL, rank, ray, shift, shuffled, unitAt } from './geometry';
 import { RULES_VERSION, RuleError } from './types';
 import type { Action, Actor, BossId, CardId, CreateOptions, GameState, PracticePatch, PromotionType, Seat, Unit } from './types';
 
@@ -223,7 +223,23 @@ export function legalCardActions(state: GameState, cardId: CardId, actor: Actor 
   if (cardId === 'sharp-edge' || cardId === 'armor-tip') return state.commands > 0 && (cardId !== 'armor-tip' || state.boss.armor > 0) ? unused.map(u => make([u.id])) : [];
   if (cardId === 'focus') return state.focus < 5 ? [make()] : [];
   if (cardId === 'minor-vow' || cardId === 'marble-vow') return alive.filter(u => u.invulnerable === 0).map(u => make([u.id]));
-  if (cardId === 'hospital') return combinations(nonKings, 2).filter(group => group.some(u => u.hp < u.maxHp)).map(group => make(group.map(u => u.id)));
+  const king = alive.find(u => u.type === 'K');
+  if (king) {
+    if (cardId === 'king-renewal') return king.hp < king.maxHp ? [make([king.id])] : [];
+    if (cardId === 'king-aegis') return king.burn || king.shield < 3 ? [make([king.id])] : [];
+    if (cardId === 'king-relay') return king.activated ? [] : unused.filter(u =>
+      u.type !== 'K' && u.type !== 'P' && chebyshev(king.square!, u.square!) <= 3).map(u => make([u.id]));
+    if (cardId === 'king-flight') {
+      if (king.activated) return [];
+      const moves: Action[] = [];
+      for (const direction of DIRECTIONS) for (const to of ray(king.square!, direction, 2)) {
+        if (!isFree(state, to)) break;
+        moves.push(make([king.id], { to }));
+      }
+      return moves;
+    }
+  }
+  if (cardId === 'hospital') return combinations(alive, 2).filter(group => group.some(u => u.hp < u.maxHp)).map(group => make(group.map(u => u.id)));
   if (cardId === 'formation') return combinations(nonKings, 3).filter(group => group.some(u => u.shield < 3)).map(group => make(group.map(u => u.id)));
   if (cardId === 'wedge') return state.boss.armor > 0 ? [make()] : [];
   if (cardId === 'shell-break') return [make()];
@@ -283,12 +299,14 @@ function executeCard(state: GameState, action: Extract<Action, { type: 'card' }>
   state.focus -= CARDS[id].cost; state.cardPlayed = true;
   state.hand = state.hand.filter(c => c !== id); state.discard.push(id);
   state.events.push({ type: 'card', cardId: id });
-  if (id === 'bandage' || id === 'hospital') for (const u of targets) {
+  if (id === 'bandage' || id === 'hospital' || id === 'king-renewal') for (const u of targets) {
     if (id === 'bandage') delete u.burn;
-    const amount = u.type === 'K' ? 0 : Math.min(2, u.maxHp - u.hp);
+    const power = id === 'king-renewal' ? u.maxHp : id === 'bandage' && u.type === 'K' ? 0 : 2;
+    const amount = Math.min(power, u.maxHp - u.hp);
     u.hp += amount;
     state.events.push({ type: 'heal', unitId: u.id, amount });
-  } else if (id === 'stone-skin' || id === 'formation') for (const u of targets) {
+  } else if (id === 'stone-skin' || id === 'formation' || id === 'king-aegis') for (const u of targets) {
+    if (id === 'king-aegis') delete u.burn;
     const shield = id === 'stone-skin' ? 2 : 3;
     u.shield = Math.max(u.shield, shield); state.events.push({ type: 'shield', unitId: u.id, amount: shield });
   } else if (id === 'sharp-edge') targets[0].attackBonus = 1;
@@ -300,9 +318,10 @@ function executeCard(state: GameState, action: Extract<Action, { type: 'card' }>
   else if (id === 'shell-break') hitBoss(state, state.boss.armor > 0 ? 0 : 4, state.boss.armor > 0 ? 8 : 0);
   else if (id === 'counterorder') state.commands++;
   else if (id === 'disrupt') state.intent.cancelledStep = action.step!;
-  else if (id === 'reposition') { moveUnit(state, targets[0], action.to!, action.promotions?.[targets[0].id]); targets[0].activated = true; }
-  else if (id === 'swap') {
-    const [first, second] = targets, firstSquare = first.square!, secondSquare = second.square!;
+  else if (id === 'reposition' || id === 'king-flight') { moveUnit(state, targets[0], action.to!, action.promotions?.[targets[0].id]); targets[0].activated = true; }
+  else if (id === 'swap' || id === 'king-relay') {
+    const first = targets[0], second = id === 'swap' ? targets[1] : state.units.find(u => u.type === 'K')!;
+    const firstSquare = first.square!, secondSquare = second.square!;
     moveUnit(state, first, secondSquare, action.promotions?.[first.id]);
     moveUnit(state, second, firstSquare, action.promotions?.[second.id]);
     first.activated = true; second.activated = true;

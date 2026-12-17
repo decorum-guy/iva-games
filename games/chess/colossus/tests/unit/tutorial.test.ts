@@ -93,7 +93,7 @@ describe('short playable tutorial', () => {
     state = step(state, { type: 'attack', unitId: 'rook', target: 35 });
     expect([state.boss.armor, state.boss.hp]).toEqual([0, 12]);
     expect(state.intent).toEqual(intent);
-    expect(legalActions(state, 'queen').some(a => a.type === 'attack')).toBe(false);
+    expect(legalActions(state, 'queen')).toContainEqual({ type: 'attack', unitId: 'queen', target: 35 });
     state = step(state, { type: 'move', unitId: 'queen', to: 19 });
     expect(legalActions(state, 'queen')).toEqual([]);
     state = step(state, { type: 'end' });
@@ -173,10 +173,14 @@ describe('short playable tutorial', () => {
 });
 
 describe('Warden decisions are replayable without touching a hunt', () => {
-  it('accepts all eight ways of moving the queen into striking range', () => {
+  it('teaches a direct strike at four while preserving saved approaches', () => {
     const exposed = step(lessonState(1), { type: 'attack', unitId: 'rook', target: 35 });
-    const moves = lessonGuidance(1, exposed).actions;
-    expect(moves).toHaveLength(8);
+    const actions = lessonGuidance(1, exposed).actions;
+    const direct = { type: 'attack', unitId: 'queen', target: 35 } as const;
+    expect(actions).toContainEqual(direct);
+    expect(lessonComplete(1, exposed, step(exposed, direct), direct)).toBe(true);
+    const moves = actions.filter(a => a.type === 'move');
+    expect(moves.length).toBeGreaterThanOrEqual(8);
     for (const move of moves) {
       const after = step(step(exposed, move), { type: 'end' });
       const attacks = lessonGuidance(1, after).actions;

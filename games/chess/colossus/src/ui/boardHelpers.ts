@@ -1,5 +1,6 @@
 import { shadowThreats, bossCells, squareName, UNIT_NAMES, BOSSES } from '../core';
-import type { GameState, Language, ResponsePreview } from '../core';
+import type { GameState, Language, ResponsePreview, LossMap } from '../core';
+import { lossReason, lossText } from './Damage';
 import { copy } from './i18n';
 
 export interface BoardProps {
@@ -10,6 +11,8 @@ export interface BoardProps {
   attackTargets: number[];
   onSquare: (square: number) => void;
   preview: ResponsePreview | null;
+  losses?: LossMap;
+  lessonBadges?: boolean;
   reducedMotion?: boolean;
   theme?: 'ivory' | 'jade' | 'bronze';
   disabled?: boolean;
@@ -32,7 +35,7 @@ export function shadowSources(state: GameState, target: number): number[] {
 
 // A shadow arrow has its own symbol. Add boss hatching only for a separate, overlapping attack.
 export function bossThreatAt(p: BoardProps, square: number): boolean {
-  if (!p.preview?.threatenedCells.includes(square)) return false;
+  if (p.losses ? !p.losses[square] : !p.preview?.threatenedCells.includes(square)) return false;
   return !shadowSources(p.state, square).length || p.state.fire.includes(square)
     || p.state.intent.steps.some((step, index) => index !== p.state.intent.cancelledStep && step.damage > 0 && step.cells.includes(square));
 }
@@ -48,10 +51,11 @@ export function squareLabel(p: BoardProps, square: number) {
     if (unit.shield) labels.push(`${p.lang === 'ru' ? 'Щит' : 'Shield'} ${unit.shield}`);
     if (unit.burn) labels.push(p.lang === 'ru' ? `Ожог на ${unit.burn} отв.` : `Burn for ${unit.burn} responses`);
     if (unit.invulnerable) labels.push(p.lang === 'ru' ? 'Неуязвимость' : 'Invulnerability');
-    const damage = p.preview?.damage[unit.id];
-    if (p.preview?.events.some(e => e.key === 'shadow-capture' && e.unitId === unit.id)) {
-      labels.push(p.lang === 'ru' ? 'При ответе тень заберёт фигуру' : 'The shadow will capture this piece at the response');
-    } else if (damage) labels.push(`${p.lang === 'ru' ? 'Прогноз урона' : 'Forecast damage'} ${damage}`);
+  }
+  const loss = p.losses?.[square];
+  if (loss) {
+    labels.push((p.lang === 'ru' ? 'Прогноз урона ' : 'Forecast damage ') + lossText(loss));
+    if (loss.captured || loss.protected || loss.absorbed || loss.hits.some(h => h.length > 1)) labels.push(lossReason(loss, p.lang));
   }
   if (p.state.shadowPawns?.includes(square)) {
     const targets = shadowThreats(square).map(squareName).join(p.lang === 'ru' ? ' или ' : ' or ');
