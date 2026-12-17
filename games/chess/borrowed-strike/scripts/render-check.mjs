@@ -56,7 +56,7 @@ try {
     // Both armies keep a visible step from plumb bob to drafting compass.
     // The target footprint comes from the pawn on the middle-height 3D board.
     await checkPawnPortraits(page.locator('.ct-grid'), {
-      width: .547, height: .694, pawnScale: .94, minBishopHeight: .83, maxBishopRatio: .80,
+      width: .414, height: .533, pawnScale: .94, minBishopHeight: .83, maxBishopRatio: .65, maxRookRatio: .73,
     })
     await capture('initial-2d')
 
