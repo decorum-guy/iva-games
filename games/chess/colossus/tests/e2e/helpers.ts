@@ -177,3 +177,17 @@ export async function heardCue(page: Page, name: string) {
   const sounds = await page.evaluate(() => (window as ProbeWindow).__colossusAudioProbe?.starts ?? []);
   expect(sounds.filter(sound => sound.name === name).every(sound => sound.samples > 0 && sound.duration > 0)).toBe(true);
 }
+
+// These interaction tests need a specific opening. Keep the actual deck and shuffle.
+export async function stoneOpening(page: Page) {
+  const {createGame}=await import('../../src/core');
+  const seeds=Array.from({length:100},(_,i)=>'00000000-0000-4000-8000-'+String(i).padStart(12));
+  const openings=seeds.filter(seed=>{
+    const hand=createGame({seed,budgetDeck:true}).hand;
+    return hand.includes('stone-skin') && !hand.includes('focus');
+  });
+  await page.addInitScript(queue=>{
+    const random=crypto.randomUUID.bind(crypto);
+    Object.defineProperty(crypto,'randomUUID',{value:()=>queue.shift()??random()});
+  },openings);
+}

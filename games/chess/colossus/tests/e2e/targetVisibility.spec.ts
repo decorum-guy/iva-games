@@ -1,3 +1,4 @@
+import { stoneOpening } from './helpers';
 import { inflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { createGame } from '../../src/core';
@@ -109,6 +110,7 @@ async function visibleMarker(page: Page, view: View, square: string, kind: 'move
 
 for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all seven Warden prompts agree with playable actions`, async ({ page }, info) => {
   test.setTimeout(300_000);
+  await stoneOpening(page);
   await openEnglish(page, view);
   await beginHunt(page, view);
   if (view === '3d') await expect(page.locator('.scene-hp').first()).toBeVisible();

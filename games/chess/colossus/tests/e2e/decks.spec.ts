@@ -1,0 +1,67 @@
+import { activate, beginHunt, expect, openEnglish, test } from './helpers';
+
+test('spend all points on seven cards, save, reload, redraw once and continue', async ({ page }) => {
+  await openEnglish(page);
+  await page.locator('#colossus-difficulty').selectOption('abyss');
+  const edit = async () => {
+    await activate(page.locator('.setup-more > summary'));
+    await activate(page.locator('.deck-button'));
+  };
+  await edit();
+  const dialog = page.getByRole('dialog');
+  await activate(dialog.getByRole('button', { name: 'Clear', exact: true }));
+  const elite = dialog.locator('[data-rarity=epic],[data-rarity=legendary]');
+  await expect(elite).toHaveCount(7);
+  for (const item of await elite.all()) await activate(item);
+  await expect(dialog.locator('.deck-meter')).toContainText('24/24');
+  await expect(dialog.locator('[data-card=focus]')).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Seven');
+  await activate(dialog.getByRole('button', { name: 'Save', exact: true }));
+  await page.reload();
+  await edit();
+  await dialog.locator('select').selectOption('save:Seven');
+  await activate(dialog.getByRole('button', { name: 'Apply', exact: true }));
+  await expect(page.locator('.active-deck')).toContainText('Seven');
+  await beginHunt(page);
+  const hand = page.locator('.hand-cards [data-card]');
+  const names = () => hand.evaluateAll((els) => els.map((e) => e.getAttribute('data-card')));
+  const original = await names();
+  expect(original).toHaveLength(3);
+  await activate(page.locator('.redraw-link'));
+  for (const item of await dialog.locator('[data-card]').all()) await activate(item);
+  await activate(dialog.locator('.primary-button'));
+  await expect(page.locator('.redraw-link')).toHaveCount(0);
+  const after = await names();
+  expect(after).toHaveLength(3);
+  expect(after.every((id) => !original.includes(id))).toBe(true);
+  await page.reload();
+  await activate(page.getByRole('button', { name: 'Continue', exact: true }));
+  await expect(hand).toHaveCount(3);
+  expect(await names()).toEqual(after);
+  await expect(page.locator('.redraw-link')).toHaveCount(0);
+});
+
+test('changing difficulty adapts a copy and keeps the original build', async ({ page }) => {
+  await openEnglish(page);
+  const level = page.locator('#colossus-difficulty');
+  await level.selectOption('initiate');
+  await activate(page.locator('.setup-more > summary'));
+  await activate(page.locator('.deck-button'));
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('select').selectOption('royal');
+  await activate(dialog.getByRole('button', { name: 'King', exact: true }));
+  await expect(dialog.locator('[aria-pressed=true][data-card]')).toHaveCount(4);
+  await dialog.getByRole('textbox').fill('Full');
+  await activate(dialog.getByRole('button', { name: 'Save', exact: true }));
+  await activate(dialog.locator('.primary-button'));
+  await level.selectOption('abyss');
+  await expect(page.getByTestId('start-game')).toBeDisabled();
+  await activate(page.getByText('Adjust deck for difficulty'));
+  await activate(dialog.getByText('Fit to limits'));
+  await activate(dialog.locator('.primary-button'));
+  await expect(page.getByTestId('start-game')).toBeEnabled();
+  await level.selectOption('initiate');
+  await activate(page.locator('.deck-button'));
+  await dialog.locator('select').selectOption('save:Full');
+  await expect(dialog.locator('.deck-meter')).toContainText('16/16');
+});

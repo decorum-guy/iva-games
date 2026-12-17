@@ -111,6 +111,7 @@ export interface BossDefinition {
 export interface DeploymentPiece { type: UnitType; square: number }
 
 export interface CreateOptions {
+  budgetDeck?: boolean;
   /** Optional switch for deterministic balance controls. */
   shadowPawns?: boolean;
   deployment?: DeploymentPiece[];
@@ -183,6 +184,8 @@ export interface GameState {
   focus: number;
   hand: CardId[];
   discard: CardId[];
+  budgetDeck?: boolean;
+  canRedraw?: boolean;
   selectedDeck: CardId[];
   deckRemaining: number;
   cardPlayed: boolean;
@@ -204,6 +207,7 @@ export interface GameState {
 }
 
 export type Action =
+  | { type: 'redraw'; cards: CardId[] }
   | { type: 'move'; unitId: string; to: number; promotion?: PromotionType }
   | { type: 'attack'; unitId: string; target: number; retreat?: number; lunge?: boolean }
   | { type: 'guard'; unitId: string }

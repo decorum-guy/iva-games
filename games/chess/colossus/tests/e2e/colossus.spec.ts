@@ -1,3 +1,4 @@
+import { stoneOpening } from './helpers';
 import { HUNT_BOSSES } from '../../src/core';
 import type { CommandEnvelope, CommandResponse } from '../../src/online/protocol';
 import {
@@ -11,6 +12,7 @@ import {
 // Typechecking or listing these tests is not evidence of browser execution.
 
 test('2D movement, cards, mute and saves work at the current viewport', async ({ page }) => {
+  await stoneOpening(page);
   await installAudioProbe(page);
   await openEnglish(page);
   await expect(page.locator('.boss-choices > button')).toHaveCount(HUNT_BOSSES.length);
@@ -271,6 +273,13 @@ test('independent online commanders recover a lost ACK without repeating the act
     const ca = (await first.cookies()).find(cookie => cookie.name === 'colossus_guest');
     const cb = (await second.cookies()).find(cookie => cookie.name === 'colossus_guest');
     expect(Boolean(ca && cb && ca.value !== cb.value && ca.httpOnly && cb.httpOnly)).toBe(true);
+
+    await expect(b.locator('.redraw-link')).toHaveCount(0);
+    const opening = await a.locator('.hand-cards [data-card]').first().getAttribute('data-card');
+    await activate(a.locator('.redraw-link'));
+    await activate(a.locator('.redraw-modal [data-card]').first());
+    await activate(a.locator('.redraw-modal .primary-button'));
+    for (const page of [a, b]) await expect(page.locator('.hand-cards [data-card="'+opening+'"]')).toHaveCount(0);
 
     const envelopes: CommandEnvelope[] = [];
     let committed: CommandResponse | undefined;

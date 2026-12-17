@@ -19,7 +19,7 @@ function optionsAreValid(options: CreateOptions): boolean {
   return (options.boss === undefined || HUNT_BOSSES.includes(options.boss))
     && (options.difficulty === undefined || Object.hasOwn(DIFFICULTIES, options.difficulty))
     && (options.mode === undefined || ['hunt', 'campaign', 'practice', 'builder'].includes(options.mode))
-    && (options.deck === undefined || validateDeck(options.deck).length === 0)
+    && (options.deck === undefined || validateDeck(options.deck, options.budgetDeck ? options.difficulty : undefined).length === 0)
     && (options.mode === 'builder' ? options.boss !== undefined && options.difficulty !== undefined
       && builderErrors(options.deployment, options.boss, options.difficulty).length === 0 : options.deployment === undefined)
     && (options.formation === undefined || options.boss === 'pulsar' && (options.mode ?? 'hunt') === 'hunt' && validDraft(options.formation, options.difficulty ?? 'veteran'))

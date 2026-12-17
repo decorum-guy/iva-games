@@ -10,6 +10,7 @@ export interface RoomOptions {
   boss?: HuntBossId;
   difficulty?: Difficulty;
   mode?: 'hunt' | 'campaign' | 'builder';
+  budgetDeck?: boolean;
   deck?: CardId[];
   bossCards?: boolean;
 }

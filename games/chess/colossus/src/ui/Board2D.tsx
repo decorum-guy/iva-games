@@ -128,7 +128,7 @@ export function Board2D(p: BoardProps) {
             const marker = boardMarker(p, square);
             return marker && <span key={square} className={`board-marker marker-${marker}`} data-marker={marker} data-marker-square={squareName(square)} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
               <svg viewBox="0 0 100 100">
-                {marker === 'move' ? <><circle className="marker-outer" cx="50" cy="50" r="19"/><circle className="marker-inner" cx="50" cy="50" r="13"/></> : <>
+                {marker === 'move' ? <><circle className="marker-outer" cx="50" cy="50" r="21"/><circle className="marker-inner" cx="50" cy="50" r="13"/></> : <>
                   <path className="marker-shadow" d={marker === 'guide' ? 'M8 34V8H34 M66 8H92V34 M92 66V92H66 M34 92H8V66' : 'M8 8H92V92H8Z'}/>
                   <path className="marker-line" d={marker === 'guide' ? 'M8 34V8H34 M66 8H92V34 M92 66V92H66 M34 92H8V66' : 'M8 8H92V92H8Z'}/>
                   {marker === 'attack' && <path className="marker-attack-notch" d="M38 8L50 20L62 8 M38 92L50 80L62 92"/>}

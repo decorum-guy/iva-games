@@ -1,4 +1,5 @@
 import { bossMaxHealth, BUILDER_CAPS, builderPressure, builderErrors, builderHomes } from './builder';
+import { DECK_LIMITS, MIN_DECK, deckPoints, presetDeck } from './decks';
 import { resolveEclipse } from './eclipse';
 import { formationHomes, huntFormation, validDraft } from './formations';
 import { bossDifficulties, BASE_DECK, BOSS_CARD_LIST, BOSS_CARDS, BOSSES, CAMPAIGN_BOSSES, CARD_LIST, CARDS, DIFFICULTIES, HUNT_BOSSES, STARTER_CARDS, UNIT_HP, UNIT_STRIKES } from './data';
@@ -17,7 +18,14 @@ const living = (s: GameState) => s.units.filter(u => u.hp > 0 && u.square !== nu
 const available = (s: GameState) => living(s).filter(u => !u.activated);
 const ensure = (condition: unknown, code: string): void => { if (!condition) throw new RuleError(code); };
 
-export function validateDeck(deck: unknown): string[] {
+export function validateDeck(deck: unknown, difficulty?: GameState['difficulty']): string[] {
+  if (difficulty !== undefined) {
+    const limits = DECK_LIMITS[difficulty];
+    if (!limits || !Array.isArray(deck) || deck.length < MIN_DECK || deck.length > limits.size
+      || !deck.every(validCardId) || new Set(deck).size !== deck.length) return ['invalid-deck'];
+    return deckPoints(deck) <= limits.points ? [] : ['over-budget'];
+  }
+  // Existing saves, old room clients and scripted lessons retain the fixed deal.
   if (!Array.isArray(deck) || deck.length !== 12 || !deck.every(validCardId) || new Set(deck).size !== 12) return ['invalid-deck'];
   if (STARTER_CARDS.some(c => !deck.includes(c))) return ['starter-cards-required'];
   for (const [rarity, maximum] of [['rare', 4], ['epic', 2], ['legendary', 1]] as const) if (deck.filter(id => CARDS[id].rarity === rarity).length > maximum) return ['rarity-limit'];
@@ -46,8 +54,16 @@ function resetBattle(state: GameState, bossId: BossId, freshArmy: boolean): void
     unit.shield = 0; unit.invulnerable = 0; unit.attackBonus = 0; unit.armorTip = false;
   }
   state.phase = 'army'; state.round = 1; state.focus = 3; state.fire = [];
-  state.hand = [...STARTER_CARDS]; state.discard = []; state.pendingPromotions = [];
-  state.secret!.playerDeck = shuffled(state.selectedDeck.filter(c => !STARTER_CARDS.includes(c)), seed);
+  state.discard = []; state.pendingPromotions = [];
+  if (state.budgetDeck) {
+    const pile = shuffled(state.selectedDeck, seed);
+    state.hand = pile.splice(0, 3);
+    state.secret!.playerDeck = pile;
+    state.canRedraw = true;
+  } else {
+    state.hand = [...STARTER_CARDS];
+    state.secret!.playerDeck = shuffled(state.selectedDeck.filter(c => !STARTER_CARDS.includes(c)), seed);
+  }
   state.deckRemaining = state.secret!.playerDeck.length;
   state.bossHand = []; state.bossDiscard = [];
   state.secret!.bossDeck = state.bossCardsEnabled ? shuffled(BOSS_CARD_LIST.filter(c => c.boss === bossId).map(c => c.id), hashSeed(`${seed}:boss`)) : [];
@@ -70,8 +86,9 @@ export function createGame(options: CreateOptions = {}): GameState {
     ensure(!options.coop || options.deployment!.length > 1, 'empty-coop-army');
   } else ensure(options.deployment === undefined, 'invalid-deployment');
   const formation = mode === 'hunt' ? options.formation ?? huntFormation(boss, difficulty) : undefined;
-  const deck = options.deck ?? BASE_DECK;
-  ensure(validateDeck(deck).length === 0, 'invalid-deck');
+  ensure(options.budgetDeck === undefined || typeof options.budgetDeck === 'boolean', 'invalid-deck');
+  const deck = options.deck ?? (options.budgetDeck ? presetDeck(boss === 'pulsar' ? 'royal' : 'balanced', difficulty) : BASE_DECK);
+  ensure(validateDeck(deck, options.budgetDeck ? difficulty : undefined).length === 0, 'invalid-deck');
   ensure(options.coop === undefined || typeof options.coop === 'boolean', 'invalid-coop');
   ensure(options.bossCards === undefined || typeof options.bossCards === 'boolean', 'invalid-boss-cards');
   const roundLimit = mode === 'practice' ? options.roundLimit ?? null : null;
@@ -87,7 +104,7 @@ export function createGame(options: CreateOptions = {}): GameState {
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
     ...(roundLimit !== null && { practiceLimitChosen: true as const }),
     campaignIndex: 0, units: [], boss: { id: boss, anchor: 0, hp: 1, maxHp: 1, armor: 0, maxArmor: 0, nextPattern: 1, lastPattern: null, combatCount: 0 },
-    intent: emptyIntent(), fire: [], commands: 3, commandIndex: 0, slotTransferred: false, focus: 3, hand: [], discard: [], selectedDeck: [...deck],
+    intent: emptyIntent(), fire: [], commands: 3, commandIndex: 0, slotTransferred: false, focus: 3, hand: [], discard: [], selectedDeck: [...deck], ...(options.budgetDeck ? { budgetDeck: true } : {}),
     deckRemaining: 0, cardPlayed: false, huntMark: 0, mustDiscard: false, pendingPromotions: [], bossCardsEnabled: options.bossCards ?? true,
     bossHand: [], bossDiscard: [], bossDeckRemaining: 0, secret: { runSeed: hashSeed(seed), playerDeck: [], bossDeck: [] }, control: 'shared',
     assisted: mode === 'practice', consents: { end: [], surrender: [] }, outcome: null, events: [],
@@ -408,12 +425,27 @@ function transition(state: GameState, action: Action, actor: Actor): GameState {
   ensure(state.phase !== 'finished', 'finished');
   ensure(action && typeof action === 'object' && typeof action.type === 'string', 'invalid-action');
   ensure(actorExists(state, actor) && (!state.coop || state.control === 'shared' || state.control === actor), 'wrong-actor');
+  if (action.type === 'redraw') {
+    ensure(state.canRedraw && state.budgetDeck && state.secret && state.round === 1 && state.phase === 'army'
+      && actor === getLeader(state) && Array.isArray(action.cards) && action.cards.length >= 1 && action.cards.length <= 3
+      && new Set(action.cards).size === action.cards.length && action.cards.every(c => state.hand.includes(c)), 'illegal-redraw');
+    const next = cloneGame(state);
+    const pile = next.secret!.playerDeck;
+    const returned = next.hand.filter(c => action.cards.includes(c));
+    next.hand = next.hand.map(c => action.cards.includes(c) ? pile.shift()! : c);
+    next.secret!.playerDeck = shuffled([...pile, ...returned], hashSeed(next.secret!.runSeed + ':redraw:' + next.campaignIndex));
+    next.canRedraw = false;
+    next.events = [];
+    next.revision++;
+    return next;
+  }
   const legal = action.type === 'surrender' ? [{ type: 'surrender' } as Action]
     : action.type === 'card' ? legalCardActions(state, action.cardId, actor)
     : legalActions(state, 'unitId' in action && (action.type === 'move' || action.type === 'attack' || action.type === 'guard') ? action.unitId : undefined, actor);
   ensure(legal.some(a => equivalentAction(a, action)), 'illegal-action');
   ensure(Number.isSafeInteger(state.revision + 1), 'invalid-progress');
   const next = cloneGame(state); next.events = []; next.revision++;
+  if (next.canRedraw) next.canRedraw = false;
   if (action.type !== 'end' && action.type !== 'surrender') next.consents = { end: [], surrender: [] };
   if (action.type === 'surrender') {
     if (consent(next, 'surrender', actor)) { next.shadowPawns?.splice(0); next.phase = 'finished'; next.outcome = { winner: 'boss', reason: 'surrender', round: next.round }; next.events.push({ type: 'defeat', key: 'surrender' }); }
@@ -499,6 +531,7 @@ export function editPractice(state: GameState, patch: PracticePatch): GameState 
     else next.practiceLimitChosen = true;
   }
   if (patch.hand) {
+    if (next.canRedraw) next.canRedraw = false;
     ensure(patch.hand.length <= 5 && patch.hand.every(validCardId) && new Set(patch.hand).size === patch.hand.length, 'invalid-hand');
     next.hand = [...patch.hand]; next.discard = []; next.secret!.playerDeck = []; next.deckRemaining = 0;
   }
@@ -515,6 +548,9 @@ export function undoGame(current: GameState, previous: GameState): GameState {
   ensure(!current.coop && current.phase === 'army' && previous.phase === 'army' && current.round === previous.round
     && current.campaignIndex === previous.campaignIndex && current.mode === previous.mode && current.boss.id === previous.boss.id
     && current.secret && previous.secret && current.secret.runSeed === previous.secret.runSeed && previous.revision < current.revision, 'cannot-undo');
+  // The revealed cards cannot be forgotten by undoing an exchange.
+  if (previous.canRedraw && previous.secret && current.secret)
+    ensure(previous.secret.playerDeck.join() === current.secret.playerDeck.join(), 'cannot-undo');
   ensure(validateState(previous).length === 0, 'invalid-save');
   const next = cloneGame(previous); next.assisted = true; next.revision = current.revision + 1; next.events = [];
   return next;
@@ -567,9 +603,12 @@ function validateStateUnchecked(value: unknown): string[] {
   }
   for (const list of [s.hand, s.discard, s.selectedDeck]) if (!Array.isArray(list) || !list.every(validCardId) || new Set(list).size !== list.length) errors.push('invalid-cards');
   if (errors.includes('invalid-cards')) return errors;
-  if (validateDeck(s.selectedDeck).length || s.hand.length > 6 || !integer(s.deckRemaining, 0, 9) || !integer(s.focus, 0, 5) || !integer(s.commands, 0, 5) || !integer(s.commandIndex, 0, 5)) errors.push('invalid-economy');
+  if ((s.canRedraw !== undefined && typeof s.canRedraw !== 'boolean') ||
+    (s.budgetDeck !== undefined && typeof s.budgetDeck !== 'boolean')) errors.push('invalid-flags');
+  if (s.canRedraw && (s.cardPlayed || s.commandIndex !== 0 || !s.budgetDeck || s.round !== 1 || s.hand.length !== 3 || s.deckRemaining !== s.selectedDeck.length-3)) errors.push('invalid-redraw');
+  if (validateDeck(s.selectedDeck, s.budgetDeck ? s.difficulty : undefined).length || s.hand.length > 6 || !integer(s.deckRemaining, 0, s.selectedDeck.length - 3) || !integer(s.focus, 0, 5) || !integer(s.commands, 0, 5) || !integer(s.commandIndex, 0, 5)) errors.push('invalid-economy');
   if (new Set([...s.hand, ...s.discard]).size !== s.hand.length + s.discard.length) errors.push('duplicate-card');
-  if (s.mode !== 'practice' && s.mode !== 'tutorial' && (s.hand.length + s.discard.length + s.deckRemaining !== 12 || [...s.hand, ...s.discard].some(c => !s.selectedDeck.includes(c)))) errors.push('card-conservation');
+  if (s.mode !== 'practice' && s.mode !== 'tutorial' && (s.hand.length + s.discard.length + s.deckRemaining !== s.selectedDeck.length || [...s.hand, ...s.discard].some(c => !s.selectedDeck.includes(c)))) errors.push('card-conservation');
   if (typeof s.cardPlayed !== 'boolean' || typeof s.mustDiscard !== 'boolean' || typeof s.bossCardsEnabled !== 'boolean' || typeof s.assisted !== 'boolean' || typeof s.slotTransferred !== 'boolean' || !integer(s.huntMark, 0, 3)) errors.push('invalid-flags');
   if (s.mustDiscard !== (s.hand.length > 5)) errors.push('invalid-discard-phase');
   if (!Array.isArray(s.fire) || !s.fire.every(isSquare) || new Set(s.fire).size !== s.fire.length) errors.push('invalid-fire');

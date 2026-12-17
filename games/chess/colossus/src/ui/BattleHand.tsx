@@ -1,9 +1,12 @@
+import { createPortal } from 'react-dom';
 import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CARDS, type Action, type CardId, type GameState, type Language } from '../core';
+import { Modal } from './Modal';
 import { Card } from './Card';
 import { copy, rarityNames } from './i18n';
 
-export function BattleHand({ state, lang, actions, selected, onSelect, onCancel, onApply, disabled, children }: {
+export function BattleHand({ onRedraw, state, lang, actions, selected, onSelect, onCancel, onApply, disabled, children }: {
+  onRedraw?:(cards:CardId[])=>void;
   state: GameState;
   lang: Language;
   actions: Action[];
@@ -14,6 +17,7 @@ export function BattleHand({ state, lang, actions, selected, onSelect, onCancel,
   disabled: boolean;
   children: ReactNode;
 }) {
+  const [exchange,setExchange]=useState<CardId[]|null>(null);
   const tray = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
@@ -68,7 +72,12 @@ export function BattleHand({ state, lang, actions, selected, onSelect, onCancel,
 
   return <>
     <div className="hand-heading">
-      <h2>{c.hand}</h2>
+      <h2>{onRedraw?<button type="button" className="redraw-link" onClick={()=>setExchange([])}>{ru?'Заменить':'Redraw'} ↻</button>:c.hand}</h2>
+      {exchange&&onRedraw&&createPortal(<Modal title={ru?'Стартовая рука':'Opening hand'} className="redraw-modal" onClose={()=>setExchange(null)}>
+        <p>{ru?'До первого действия можно один раз заменить любые карты. Они вернутся в колоду после обмена.':'Before your first action, swap any cards once. They return to the deck after the draw.'}</p>
+        <div className="card-collection">{state.hand.map(id=><Card key={id} lang={lang} card={CARDS[id]} selected={exchange.includes(id)} onClick={()=>setExchange(exchange.includes(id)?exchange.filter(c=>c!==id):[...exchange,id])}/>)}</div>
+        <button type="button" className="primary-button" disabled={!exchange.length} onClick={()=>{onRedraw(exchange);setExchange(null);}}>{ru?'Заменить':'Redraw'} · {exchange.length}</button>
+      </Modal>,document.body)}
       <span className="focus-resource"><i>✦</i><b>{state.focus}</b><small>/5</small> {c.focus.toLowerCase()}</span>
       <span className="draw-count">{c.drawLeft} · {state.deckRemaining}</span>
       {(edges.previous || edges.next) && <div className="hand-navigation">
