@@ -8,6 +8,7 @@ export function Card({card,lang,onClick,selected=false,unavailable=false,compact
  const boss='boss' in card;
  return <button type="button" className={['relic-card',card.rarity,selected?'chosen':'',unavailable?'unavailable':'',compact?'compact':'',boss?'boss-relic':'ability-card'].join(' ')}
  aria-label={card.name[lang]+', '+rarityNames[card.rarity][lang]+('cost' in card?', '+card.cost+' '+(lang==='ru'?'фокус':'focus'):'')+': '+card.description[lang]}
+ title={compact ? card.description[lang] : undefined}
  aria-pressed={onClick?selected:undefined} onClick={onClick} data-card={card.id} data-rarity={card.rarity}>
  <span className="card-grain" aria-hidden="true"/><span className="card-corner top-left" aria-hidden="true"/><span className="card-corner top-right" aria-hidden="true"/>
  <span className="card-price">{'cost'in card?card.cost:<span aria-label={lang==='ru'?'Карта босса':'Boss card'}>♛</span>}</span>

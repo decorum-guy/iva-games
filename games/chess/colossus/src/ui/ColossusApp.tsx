@@ -27,7 +27,7 @@ import { downloadLocalRecovery,openLocalRun,PRACTICE,SAVE,BUILDER_SAVE,slotKeys,
 import type { SaveKind, SavedRun } from './localSaves';
 import { PracticeEditor } from './PracticeEditor';
 import { LESSONS,lessonGuidance,isLessonActionAllowed } from './tutorial';
-import { copy,errorText,rarityNames } from './i18n';
+import { copy,errorText } from './i18n';
 import { setSoundEnabled,soundForEvents,soundForTransition,stopSounds,unlockSounds } from './audio';
 import { describeAction,useHint } from './useHint';
 import { bestHuntResults,retainResultRecords } from './records';
@@ -35,6 +35,8 @@ import type { ResultRecord } from './records';
 import './colossus.css';
 import './experience.css';
 import './warden.css';
+import './battle.css';
+import { DamageKey, lossReason, lossText } from './Damage';
 
 const SETTINGS='colossus.settings.v1',RECORDS='colossus.records.v1',TUTORIAL='colossus.tutorial.v1',ROOM='colossus.room.v1';
 interface Preferences {lang:Language;view:'3d'|'2d';sound:boolean;reduced:boolean;theme:'ivory'|'jade'|'bronze'}
@@ -125,25 +127,39 @@ export default function ColossusApp(){
  const cardActions=useMemo(()=>selectedCard?(guidance?allActions:legalCardActions(game,selectedCard,actor)).filter((a):a is Extract<Action,{type:'card'}>=>a.type==='card'&&a.cardId===selectedCard):[],[game,selectedCard,actor,allActions,guidance]);
  const eclipse=eclipseAnnounced(game);
  const revealedEclipse=game.events.find(e=>e.type==='eclipse');
- const forecast=useMemo(()=>game.phase==='army'&&!game.mustDiscard?previewResponse(game):null,[game]);
  const actual=useMemo(()=>boardForecast(game),[game]);
  const lethalReply=actual.lethal;
  const validCard=cardActions.filter(a=>sameTargets(a.targets,cardTargets)&&(CARDS[selectedCard!]?.target==='move'?a.to===cardTo:true)&&(CARDS[selectedCard!]?.target==='intent'?a.step===cardStep:true));
+ const planned=validCard[0];
+ const previewState=useMemo(()=>planned?applyAction(game,planned,actor):game,[game,actor,planned]);
+ const forecast=useMemo(()=>previewState.phase==='army'&&!previewState.mustDiscard?previewResponse(previewState):null,[previewState]);
+ const prices=useMemo(()=>{
+   if(previewState!==game)return boardForecast(previewState);
+   if(pendingAttack.length)return boardForecast(game,pendingAttack,actor);
+   if(selectedCard&&CARDS[selectedCard].target==='move'&&cardTargets.length)return boardForecast(game,cardActions.filter(a=>sameTargets(a.targets,cardTargets)),actor);
+   if(!selectedCard&&actionMode==='move'&&unitActions.length)return boardForecast(game,unitActions.filter(a=>a.type==='move'),actor);
+   return actual;
+ },[game,previewState,actor,pendingAttack,selectedCard,cardTargets,cardActions,actionMode,unitActions,actual]);
  const targetSquares=useMemo(()=>{
   if(pendingAttack.length)return pendingAttack.flatMap(a=>a.retreat===undefined?[]:[a.retreat]);
-  if(selectedCard){if(CARDS[selectedCard].target==='move'&&cardTargets.length)return cardActions.filter(a=>sameTargets(a.targets,cardTargets)).flatMap(a=>a.to===undefined?[]:[a.to]);return cardActions.flatMap(a=>(a.targets??[]).map(id=>game.units.find(u=>u.id===id)?.square).filter((s):s is number=>s!==null&&s!==undefined));}
+  if(selectedCard){if(CARDS[selectedCard].target==='move'&&cardTargets.length)return cardActions.filter(a=>sameTargets(a.targets,cardTargets)).flatMap(a=>a.to===undefined?[]:[a.to]);return cardActions.filter(a=>cardTargets.length===CARDS[selectedCard].maxTargets || cardTargets.every(id=>a.targets?.includes(id))).flatMap(a=>(a.targets??[]).map(id=>game.units.find(u=>u.id===id)?.square).filter((s):s is number=>s!==null&&s!==undefined));}
   return actionMode==='move'?unitActions.filter((a):a is Extract<Action,{type:'move'}>=>a.type==='move').map(a=>a.to):[];
  },[pendingAttack,selectedCard,cardTargets,cardActions,game.units,actionMode,unitActions]);
- const attackTargets=pendingAttack.length?[]:selectedCard&&CARDS[selectedCard].target==='boss'?bossCells(game.boss):actionMode==='attack'&&!selectedCard?unitActions.filter((a):a is Extract<Action,{type:'attack'}>=>a.type==='attack').map(a=>a.target):[];
+ const attackTargets=pendingAttack.length?[]:cardActions.length&&selectedCard&&CARDS[selectedCard].target==='boss'?bossCells(game.boss):actionMode==='attack'&&!selectedCard?unitActions.filter((a):a is Extract<Action,{type:'attack'}>=>a.type==='attack').map(a=>a.target):[];
  const currentUnit=game.units.find(u=>u.id===selected);
  const selectedDefinition=selectedCard?CARDS[selectedCard]:null;
  let cardUnavailable=c.unavailable as string;
  if(game.cardPlayed)cardUnavailable=c.cardUsed;
  else if(selectedDefinition&&game.focus<selectedDefinition.cost)cardUnavailable=c.insufficient;
  else if(actor!==leader)cardUnavailable=c.partnerTurn;
+ else if(selectedCard==='king-renewal')cardUnavailable=lang==='ru'?'Король полностью здоров':'The king is at full health';
+ else if(selectedCard==='king-aegis')cardUnavailable=lang==='ru'?'Щит уже полный, ожога нет':'Full shield and no burn';
+ else if((selectedCard==='king-flight'||selectedCard==='king-relay')&&game.units.find(u=>u.type==='K')?.activated)cardUnavailable=lang==='ru'?'Король уже действовал':'The king has already acted';
+ else if(selectedCard==='king-relay')cardUnavailable=lang==='ru'?'Рядом нет готовой фигуры для обмена':'No ready officer in reach';
+ else if(selectedCard==='king-flight')cardUnavailable=lang==='ru'?'У короля нет свободного пути':'No clear path for the king';
  let cardHint=c.chooseCardTarget as string;
  if(!cardActions.length)cardHint=cardUnavailable;
- else if(validCard.length)cardHint=c.applyCard;
+ else if(validCard.length)cardHint=(cardTo!==null?squareName(cardTo)+' · ':'')+c.applyCard;
  else if(selectedDefinition?.target==='intent')cardHint=c.chooseAttack;
  else if(selectedDefinition?.target==='move'&&cardTargets.length)cardHint=c.chooseCardSquare;
  const unusedPieces=game.units.filter(unit=>unit.hp>0&&!unit.activated).length;
@@ -220,7 +236,7 @@ export default function ColossusApp(){
   if(pendingAttack.length){const picks=pendingAttack.filter(a=>a.retreat===sq);if(!picks.length&&studying)journal.edit({miss:true});else chooseActions(picks);return;}
   const unit=game.units.find(u=>u.square===sq);
   if(selectedCard){
-   if(unit&&cardActions.some(a=>a.targets?.includes(unit.id))){const max=CARDS[selectedCard].maxTargets;setCardTargets(old=>old.includes(unit.id)?old.filter(x=>x!==unit.id):max===1?[unit.id]:old.length<max?[...old,unit.id]:[...old.slice(1),unit.id]);setCardTo(null);return;}
+   if(unit&&(targetSquares.includes(sq)||cardTargets.includes(unit.id))&&cardActions.some(a=>a.targets?.includes(unit.id))){const max=CARDS[selectedCard].maxTargets;setCardTargets(old=>old.includes(unit.id)?old.filter(x=>x!==unit.id):max===1?[unit.id]:old.length<max?[...old,unit.id]:[...old.slice(1),unit.id]);setCardTo(null);return;}
    if(CARDS[selectedCard].target==='move'&&cardTargets.length&&targetSquares.includes(sq))setCardTo(sq);
    else if(studying)journal.edit({miss:true});
    return;
@@ -235,7 +251,7 @@ export default function ColossusApp(){
   if(unit){setInspectShadow(false);const available=allActions.filter(a=>'unitId' in a&&a.unitId===unit.id);if(guidance&&!available.length){journal.edit({miss:true});return;}setSelected(unit.id);setActionMode(available.some(a=>a.type==='attack')&&!available.some(a=>a.type==='move')?'attack':'move');setPendingAttack([]);}
   else if(studying)journal.edit({miss:true});
  }
- function selectCard(id:CardId){if(studying){if(!isInteractive||id!=='marble-vow'||game.cardPlayed)return;journal.edit({miss:false});}setInspectShadow(false);setSelected(null);setPendingAttack([]);setSelectedCard(old=>old===id?null:id);setCardTargets([]);setCardTo(null);setCardStep(null);setError('');if(id==='disrupt')setIntentOpen(true);}
+ function selectCard(id:CardId){if(studying){if(!isInteractive||id!=='marble-vow'||game.cardPlayed)return;journal.edit({miss:false});}setInspectShadow(false);setSelected(null);setPendingAttack([]);setSelectedCard(old=>old===id?null:id);setCardTargets([]);setCardTo(null);setCardStep(null);setError('');setIntentOpen(false);}
  async function start(opts:CreateOptions,network=false){
   stopSounds();unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();clearSelection();setHistory([]);setHasStarted(false);
   const nextOptions={...opts,seed:crypto.randomUUID()};setOptions(nextOptions);setAttempt(crypto.randomUUID());
@@ -290,7 +306,7 @@ export default function ColossusApp(){
  function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
  const takenByShadows = new Set(forecast?.events.filter(e => e.key === 'shadow-capture').map(e => e.unitId));
  const lastShadowCaptures = game.events.filter(e => e.key === 'shadow-capture' && e.from !== undefined);
- const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,guideSquares:lessonDone||lesson===6&&!frame.hint?[]:pendingAttack.length?targetSquares:guidance?.focusSquares??[],selectedTargets:[...cardTargets.flatMap(id=>{const square=game.units.find(unit=>unit.id===id)?.square;return square===null||square===undefined?[]:[square];}),...(cardTo===null?[]:[cardTo])],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
+ const boardProps={state:game,lang,selected,targets:targetSquares,attackTargets,onSquare:clickSquare,preview:forecast,losses:prices.cells,study:studying,guideSquares:lessonDone||lesson===6&&!frame.hint?[]:pendingAttack.length?targetSquares:guidance?.focusSquares??[],selectedTargets:[...cardTargets.flatMap(id=>{const square=game.units.find(unit=>unit.id===id)?.square;return square===null||square===undefined?[]:[square];}),...(cardTo===null?[]:[cardTo])],reducedMotion:prefs.reduced,theme:prefs.theme,disabled:!isInteractive};
  const wins=records.filter(r=>r.winner==='army'&&!r.assisted&&(r.mode==='hunt'||r.mode==='campaign'));const life=game.units.find(u=>u.type==='K')!;
  const resultTitle=game.outcome?.winner==='army'?(game.mode==='campaign'?c.campaignComplete:c.victory):game.outcome?.reason==='limit'?c.limit:c.defeat;
  const upcoming=[3,8,13].find(r=>r>game.round);
@@ -311,6 +327,7 @@ export default function ColossusApp(){
    <div>
      {lesson===null&&!canStrike&&!unitUnavailable&&<small className="queen-reach">{c.noStrike}</small>}
      <small className="queen-reach">{c.guard} · {guardDescription}</small>
+     {currentUnit.type==='R'&&<small className="queen-reach">{lang==='ru'?'Удар по свободной прямой до края доски.':'Strike to the edge along a clear rank or file.'}</small>}
      {queenDistance!==null&&<small className="queen-reach">{lang==='ru'?`До босса: ${queenDistance}. Удар: до ${UNIT_STRIKES.Q.range} по свободной прямой или диагонали.`:`Boss distance: ${queenDistance}. Strike: up to ${UNIT_STRIKES.Q.range} along a clear rank, file or diagonal.`}</small>}
      {currentUnit.burn&&<small className="queen-reach">{lang==='ru'?`Ожог · ещё ${currentUnit.burn} отв. По 1 урону перед атакой. «Перевязка» снимает ожог.`:`Burn · ${currentUnit.burn} responses left. Take 1 damage before the attack. Bandage clears burn.`}</small>}
    </div>
@@ -346,7 +363,7 @@ export default function ColossusApp(){
  </div>}
  <div className="command-bar"><div className="command-resource"><span>{c.commands}</span><div aria-label={game.commands+' '+c.commands}>{Array.from({length:Math.max(DIFFICULTIES[game.difficulty].commands,game.commands)},(_,i)=><i key={i} className={i<game.commands?'full':''}/>)}</div></div>
  <div className="selection-controls">
-   {currentUnit ? <>
+   {pendingAttack.length?<div className="target-instruction" role="status">{c.chooseRetreat}<button type="button" onClick={()=>studying?changeStudy(journal.back):setPendingAttack([])}>{c.cancel}</button></div>:currentUnit ? <>
      {unitReadout}
      {unitUnavailable ? <span className="selection-hint" role="status">{unitUnavailable}</span> :
        <div className="piece-actions">
@@ -367,7 +384,6 @@ export default function ColossusApp(){
    if(lesson===null&&!lethalReply&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
    else void dispatch({type:'end'});
  }}>{c.end}</button></div>
- {pendingAttack.length>0&&<div className="target-instruction" role="status">{c.chooseRetreat}<button type="button" onClick={()=>studying?changeStudy(journal.back):setPendingAttack([])}>{c.cancel}</button></div>}
  {game.coop&&!studying&&<div className="coop-bar"><span>{c.commander} {active} · {snapshot?(actor===active?c.yourTurn:c.partnerTurn):c.localCoop}</span>{!snapshot&&<div className="segmented">{(['A','B'] as const).map(seat=><button type="button" className={actor===seat?'active':''} key={seat} onClick={()=>{setLocalSeat(seat);clearSelection();}}>{seat}</button>)}</div>}<button type="button" disabled={!allActions.some(a=>a.type==='transfer')||busy||paused} onClick={()=>void dispatch({type:'transfer'})}>{c.transfer}</button>{(game.consents.end.length===1||game.consents.surrender.length===1)&&<b>{c.consent}</b>}</div>}
  </section>
  <aside className={'intent-column '+(intentOpen?'expanded':'')}>
@@ -381,17 +397,34 @@ export default function ColossusApp(){
  {eclipse&&<p className="rest-copy" role="status">{lang==='ru'?'Затмение. Перед прыжком Пульсар ударит от своей клетки крестом или по диагоналям на 3 клетки. Импульс снимает до 2 HP и оставляет минимум 1. Щит поглощает урон.':'Eclipse. Before the leap, the Pulsar sends a pulse up to 3 squares from its current square, along ranks and files or diagonals. It deals up to 2 damage and leaves at least 1 HP. Shields absorb damage.'}</p>}
  {revealedEclipse&&<p className="rest-copy" role="status">{lang==='ru'?'Затмение прошло':'Eclipse resolved'} · {revealedEclipse.key==='diagonal'?(lang==='ru'?'диагонали':'diagonals'):(lang==='ru'?'крест':'cross')} · {squareName(revealedEclipse.from!)}</p>}
  {game.intent.rest?<p className="rest-copy">{c.restHint}</p>:<ol className="intent-steps">{game.intent.steps.map((step,index)=><li key={index} className={(game.intent.cancelledStep===index?'cancelled ':'')+(forecast?.blockedSteps.includes(index)?'blocked':'')}>
- <button type="button" disabled={selectedCard!=='disrupt'||!cardActions.some(a=>a.step===index)} className={cardStep===index?'chosen':''} onClick={()=>{setCardStep(index);setIntentOpen(false);}}><span className={'step-symbol '+step.kind}>{step.kind==='move'?'→':step.kind==='fire'?'≈':step.kind==='area'?'◇':'→'}</span><span><b>{step.label[lang]}</b><small>{step.kind==='move'?(step.path??[]).map(squareName).join(' → '):step.damage+' '+(lang==='ru'?'урона':'damage')}{step.ignites && (lang==='ru'?' · ожог на 2 ответа':' · burns for 2 responses')}{step.requires!==undefined?' · '+(lang==='ru'?'после движения':'after movement'):''}</small></span>{game.intent.cancelledStep===index&&<i>×</i>}</button>
+ <button type="button" disabled={selectedCard!=='disrupt'||!cardActions.some(a=>a.step===index)} className={cardStep===index?'chosen':''} onClick={()=>{setCardStep(index);setIntentOpen(false);}}><span className={'step-symbol '+step.kind}>{step.kind==='move'?'→':step.kind==='fire'?'≈':step.kind==='area'?'◇':'→'}</span><span><b>{step.label[lang]}</b><small>{step.kind==='move'?(step.path??[]).map(squareName).join(' → ')+(step.damage?' · '+step.damage+(lang==='ru'?' урона':' damage'):''):step.damage+' '+(lang==='ru'?'урона':'damage')}{step.ignites && (lang==='ru'?' · ожог на 2 ответа':' · burns for 2 responses')}{step.requires!==undefined?' · '+(lang==='ru'?'после движения':'after movement'):''}</small></span>{previewState.intent.cancelledStep===index&&<i>×</i>}</button>
  </li>)}</ol>}
  {game.intent.bossCard&&<div className="announced-card"><span>{c.bossCards}</span><Card card={BOSS_CARDS[game.intent.bossCard]} lang={lang} onClick={()=>setPanel('boss-cards')}/></div>}
- <div className="forecast"><h3>{c.forecast}{eclipse?(lang==='ru'?' · без скрытого импульса':' · excluding the hidden pulse'):''}</h3>{forecast&&Object.entries(forecast.damage).some(([,v])=>v>0)?<div className="forecast-pieces">{Object.entries(forecast.damage).filter(([,v])=>v>0).map(([id,damage])=>{const u=game.units.find(x=>x.id===id)!;return <span key={id} className={forecast.deaths.includes(id)?'fatal':''}><PieceIcon kind={u.type}/><b>{takenByShadows.has(id)?(lang==='ru'?'Взятие':'Capture'):'−'+damage}</b>{forecast.deaths.includes(id)&&<i>×</i>}</span>})}</div>:<p>{c.noDamage}</p>}</div>
+ <div className="forecast"><h3>{c.forecast}{eclipse?(lang==='ru'?' · оба варианта затмения':' · both eclipse paths'):''}</h3>
+   {Object.values(prices.pieces).some(v=>v?.max)?<div className="forecast-pieces">{previewState.units.map(u=>{
+     const loss=prices.pieces[u.id];
+     if(!loss?.max)return null;
+     return <span key={u.id} title={lossReason(loss,lang)} className={loss.min>=u.hp?'fatal':''}><PieceIcon kind={u.type}/>{squareName(u.square!)} <b>{takenByShadows.has(u.id)?(lang==='ru'?'Взятие':'Capture'):'−'+lossText(loss)}</b>{loss.min>=u.hp&&<i>×</i>}</span>;
+   })}</div>:<p>{c.noDamage}</p>}
+   <DamageKey cells={prices.cells} lang={lang} projected={!!planned}/>
+ </div>
  {game.bossCardsEnabled&&<button type="button" className="boss-deck-peek" onClick={()=>setPanel('boss-cards')}><span className="tiny-card-fan"><i/><i/><i/></span><span><b>{c.bossCards}</b><small>{upcoming?c.nextDraw+': '+upcoming:c.allDrawn}</small></span></button>}
  <div className="army-strip" aria-label={c.health}>{game.units.map(u=><button type="button" key={u.id} className={(u.hp<=0?'fallen ':'')+(u.activated?'spent':'')} disabled={u.hp<=0||studying&&(!isInteractive||!allActions.some(a=>'unitId' in a&&a.unitId===u.id))} onClick={()=>{setIntentOpen(false);if(studying&&u.square!==null){clickSquare(u.square);return;}setInspectShadow(false);setSelected(u.id);setSelectedCard(null);setActionMode('move');}} aria-label={UNIT_NAMES[u.type][lang]+' '+u.hp+' HP'}><PieceIcon kind={u.type}/><span>{u.hp}</span></button>)}</div>
 
  <div className="battle-extra"><button type="button" disabled={lesson!==null||!history.length||!!snapshot||game.coop} onClick={undo}>{c.undo}</button>{game.mode==='practice'&&lesson===null&&<><button type="button" onClick={retry}>{c.reset}</button></>}<button type="button" onClick={()=>void dispatch({type:'surrender'})} disabled={studying||game.phase!=='army'||busy||paused}>{c.surrender}</button></div>
  </div></aside>
- <section className="hand-section" hidden={lesson!==null&&lesson!==5}><BattleHand state={game} lang={lang} actions={allActions} selected={selectedCard} onSelect={selectCard}/>
- {selectedCard&&!game.mustDiscard&&<div className={'card-target-panel '+CARDS[selectedCard].rarity}><div><h3>{CARDS[selectedCard].name[lang]} <small>{rarityNames[CARDS[selectedCard].rarity][lang]}</small></h3><p>{CARDS[selectedCard].description[lang]}</p><span>{cardTargets.map(id=>{const u=game.units.find(x=>x.id===id)!;return UNIT_NAMES[u.type][lang]+' '+squareName(u.square!);}).join(', ')}{cardTo!==null?' → '+squareName(cardTo):''}</span>{!cardActions.length&&<small className="card-unavailable-reason">{cardUnavailable}</small>}{counterorderSurplus&&<small className="card-unavailable-reason">{c.readyCovered}</small>}</div><button type="button" className="primary-button" disabled={!validCard.length||busy||paused} onClick={()=>chooseActions(validCard)}>{c.apply}</button><button type="button" className="icon-button" onClick={()=>{setSelectedCard(null);if(studying)setCardTargets([]);}} aria-label={c.cancel}>×</button></div>}
+ <section className="hand-section" hidden={lesson!==null&&lesson!==5}>
+   <BattleHand state={game} lang={lang} actions={allActions} selected={game.mustDiscard?null:selectedCard} onSelect={selectCard}
+     onApply={()=>chooseActions(validCard)} disabled={!validCard.length||busy||paused}
+     onCancel={()=>{setSelectedCard(null);setCardTargets([]);setCardTo(null);setCardStep(null);}}>
+     {selectedCard==='disrupt'&&!!cardActions.length&&<select aria-label={c.chooseAttack} value={cardStep??''} onChange={e=>setCardStep(e.target.value===''?null:Number(e.target.value))}>
+       <option value="">{c.chooseAttack}</option>
+       {cardActions.map(a=><option key={a.step} value={a.step}>{game.intent.steps[a.step!].label[lang]}</option>)}
+     </select>}
+     {cardTargets.length>0&&<span>{cardTargets.map(id=>{const u=game.units.find(x=>x.id===id)!;return UNIT_NAMES[u.type][lang]+' '+squareName(u.square!);}).join(', ')}{cardTo!==null?' → '+squareName(cardTo):''}</span>}
+     {!cardActions.length&&<small className="card-unavailable-reason">{cardUnavailable}</small>}
+     {counterorderSurplus&&<small className="card-unavailable-reason">{c.readyCovered}</small>}
+   </BattleHand>
  </section>
  {course&&guidance&&<WardenTutor lang={lang} frame={frame} course={course} guidance={guidance}
   interrupted={frame.route === 'list' ? journal.findPrevious(step => !step.route) : undefined}

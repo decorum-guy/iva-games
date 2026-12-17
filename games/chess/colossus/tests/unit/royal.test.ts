@@ -1,3 +1,5 @@
+import { suggestAction } from '../../src/engine/search';
+import { readWarden, replayWarden, wardenFrame } from '../../src/ui/warden';
 import { describe, expect, it } from 'vitest';
 import {
   applyAction, BASE_DECK, boardForecast, CARD_LIST, CARDS, createGame, createTutorialGame, editPractice,
@@ -37,6 +39,30 @@ it.each([
   s.shadowPawns = [];
   king(s).square = blocker;
   expect(hits()).toHaveLength(0);
+});
+
+it.each([['queen', 'd5'], ['rook', 'd8']] as const)('finds the new winning %s strike without moving', (id, square) => {
+  const g = editPractice(createGame({ mode: 'practice', boss: 'spire', shadowPawns: false }), {
+    units: [{ id: 'queen', square: id === 'queen' ? 3 : 0 }, { id: 'rook', square: id === 'rook' ? 3 : 0 }],
+    hand: [], boss: { anchor: at(square), hp: 3, armor: 0 },
+  });
+  const result = suggestAction(g, { maxDepth: 1, maxNodes: 250, maxTimeMs: 2000, temperature: 0 });
+  expect(result.action).toEqual({ type: 'attack', unitId: id, target: at(square) });
+  expect(applyAction(g, result.action!).outcome?.winner).toBe('army');
+});
+
+it('replays the direct four-square strike and the saved approach in lesson two', () => {
+  const opening: Action = { type: 'attack', unitId: 'rook', target: at('d5') };
+  const attack: Action = { type: 'attack', unitId: 'queen', target: at('d5') };
+  const routes: Action[][] = [[opening, attack], [opening, { type: 'move', unitId: 'queen', to: at('d3') }, end, attack]];
+  for (const actions of routes) {
+    const frame = wardenFrame(1, false, actions);
+    const restored = readWarden(JSON.parse(JSON.stringify(frame)));
+    expect(restored).toEqual(frame);
+    const { game, done } = replayWarden(restored!, true);
+    expect(done).toBe(true);
+    expect(game.boss.hp).toBe(9);
+  }
 });
 
 describe('Royal rescue', () => {

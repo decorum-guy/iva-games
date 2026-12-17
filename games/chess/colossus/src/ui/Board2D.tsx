@@ -1,5 +1,6 @@
+import { DamageBadge } from './Damage';
 import { pawnScale } from '@iva-games/chess-table/pawn-scale'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { shadowThreats, bossCells, squareName, BOSSES } from '../core';
 import { PieceIcon, BossIcon } from './PieceIcon';
 import { copy } from './i18n';
@@ -94,15 +95,20 @@ export function Board2D(p: BoardProps) {
           {p.state.units.map(unit => {
             const square = unit.square ?? lastPositions.current.get(unit.id) ?? unit.startSquare;
             const effect = feedback?.units[unit.id];
-            return <div key={unit.id} className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
-              <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
-                <PieceIcon kind={unit.type} scale={unit.type === 'P' ? pawnScale('colossus', '2d') : 1}/>
-                <span className="unit-health" data-health-for={unit.id}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>
-                {unit.activated && <span className="activated-dot">✓</span>}
-                {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}
-                {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}
-              </span>
-            </div>;
+            const position = { left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` };
+            const health = <span className="unit-health" data-health-for={unit.id}><b>{unit.hp}</b>{unit.burn && <em className="burn-counter">♨{unit.burn}</em>}{unit.shield > 0 && <em>⬡{unit.shield}</em>}{unit.invulnerable > 0 && <em>◇{unit.invulnerable}</em>}<i style={{ '--health': `${Math.max(0, unit.hp / unit.maxHp) * 100}%` } as CSSProperties}/></span>;
+            return <Fragment key={unit.id}>
+              <div className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={position}>
+                <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
+                  <PieceIcon kind={unit.type} scale={unit.type === 'P' ? pawnScale('colossus', '2d') : 1}/>
+                  {p.study && health}
+                  {unit.activated && <span className="activated-dot">✓</span>}
+                  {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}
+                  {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}
+                </span>
+              </div>
+              {!p.study && unit.hp > 0 && <div className="health-position" style={position}>{health}</div>}
+            </Fragment>;
           })}
         </div>
         {wave?.shadowMisses.map(({from, to}) => <div key={wave.key + '-' + from} className="shadow-flight" aria-hidden="true"
@@ -112,14 +118,19 @@ export function Board2D(p: BoardProps) {
           } as CSSProperties}>
           <div className="shadow-flight-arc"><ShadowIcon/><i className="shadow-cinders"/></div>
         </div>)}
+        <div className="loss-layer" aria-hidden="true">
+          {Object.entries(p.losses ?? {}).map(([key, value]) => value && <span key={key} style={{
+            left: (Number(key) % 8 + .84) * 12.5 + '%', top: (7.25 - Math.floor(Number(key) / 8)) * 12.5 + '%',
+          }}><DamageBadge square={Number(key)} value={value} lang={p.lang}/></span>)}
+        </div>
         <div className="board-marker-layer" aria-hidden="true">
           {Array.from({ length: 64 }, (_, square) => {
             const marker = boardMarker(p, square);
             return marker && <span key={square} className={`board-marker marker-${marker}`} data-marker={marker} data-marker-square={squareName(square)} style={{ left: `${square % 8 * 12.5}%`, top: `${(7 - Math.floor(square / 8)) * 12.5}%` }}>
               <svg viewBox="0 0 100 100">
                 {marker === 'move' ? <><circle className="marker-outer" cx="50" cy="50" r="19"/><circle className="marker-inner" cx="50" cy="50" r="13"/></> : <>
-                  <path className="marker-shadow" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
-                  <path className="marker-line" d={marker === 'guide' ? 'M8 29V8H29 M71 8H92V29 M92 71V92H71 M29 92H8V71' : 'M8 8H92V92H8Z'}/>
+                  <path className="marker-shadow" d={marker === 'guide' ? 'M8 34V8H34 M66 8H92V34 M92 66V92H66 M34 92H8V66' : 'M8 8H92V92H8Z'}/>
+                  <path className="marker-line" d={marker === 'guide' ? 'M8 34V8H34 M66 8H92V34 M92 66V92H66 M34 92H8V66' : 'M8 8H92V92H8Z'}/>
                   {marker === 'attack' && <path className="marker-attack-notch" d="M38 8L50 20L62 8 M38 92L50 80L62 92"/>}
                 </>}
               </svg>

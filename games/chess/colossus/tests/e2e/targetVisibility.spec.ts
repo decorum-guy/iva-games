@@ -186,10 +186,10 @@ for (const view of ['2d', '3d'] as const) test(`${view}: visible targets and all
   };
   await expect(lesson).toContainText('Break the armor');
   await strike('a5', 'd5', 'lesson-2-armor-target');
-  await expect(lesson).toContainText('Armor 0, health 12');
+  await expect(lesson).toContainText('Four squares away');
   await expect(page.getByRole('meter', { name: 'Armor', exact: true })).toHaveAttribute('aria-valuenow', '0');
   await clickSquare(page, view, 'd1');
-  await expect(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true })).toBeDisabled();
+  await expect(page.locator('.piece-actions').getByRole('button', { name: 'Strike', exact: true })).toBeEnabled();
   await visibleMarker(page, view, 'd3', 'move');
   await clickSquare(page, view, 'd3');
   await response(page);

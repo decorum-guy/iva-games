@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { copy } from './i18n';
-import { UNIT_NAMES, type Action, type Language } from '../core';
+import { UNIT_NAMES, UNIT_STRIKES, type Action, type Language } from '../core';
 import { PieceIcon } from './PieceIcon';
 import { LESSONS, type LessonGuidance } from './tutorial';
 import { routes, wardenFrame, type Route, type WardenFrame, type replayWarden } from './warden';
@@ -119,7 +119,7 @@ export function WardenTutor({ lang, frame, interrupted, course, guidance, naviga
     if (frame.pendingAttack.length) message = t('Удар выбран. Коснитесь точки, куда конь отскочит с цели. Команда сработает целиком.', 'Target locked. Tap a dot to land after the strike. Both jumps use one command.');
     else if (frame.miss) {
       message = index === 0 ? t('Под ударом и линия e, и диагонали тени. Сначала выберите короля, затем точку вне обеих угроз.', 'Avoid the e-file and the shadow’s diagonals. Select the king first, then a dot outside both threats.')
-        : index === 1 && moves.length === 1 ? t('Ферзю нужна свободная линия и цель в трёх клетках или ближе. Точки показывают, откуда можно ударить в следующем раунде.', 'The queen needs a clear line and a target within three squares. Dots show where she can strike from next round.')
+        : index === 1 && moves.length === 1 ? t(`Ферзь бьёт на ${UNIT_STRIKES.Q.range} клетки по свободной прямой или диагонали. Отсюда он достаёт до Смотрителя. Выберите «Удар».`, `The queen can strike up to ${UNIT_STRIKES.Q.range} squares along a clear rank, file or diagonal. The Warden is in range. Choose Strike.`)
           : t('Здесь это не сработает. ', 'That won’t work here. ') + message;
     } else if (frame.selectedCard) {
       message = frame.cardTargets.length ? t('Король выбран. Нажмите «Применить». Вы потратите 5 очков фокуса и сохраните все три команды.', 'King selected. Choose Apply to spend 5 focus and keep all three commands.')

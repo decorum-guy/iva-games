@@ -54,8 +54,8 @@ const card = (id: CardId, ru: string, en: string, descriptionRu: string, descrip
   ({ id, name: { ru, en }, description: { ru: descriptionRu, en: descriptionEn }, rarity, cost, icon: id, target, maxTargets });
 
 export const CARD_LIST: CardDefinition[] = [
-  card('bandage', 'Перевязка', 'Bandage', 'Восстанови фигуре 2 HP и потуши ожог. Королю карта только тушит ожог. Ожог отнимает 1 щит или 1 HP перед каждым из двух ответов босса.', 'Heal a piece for 2 HP and clear burn. On the king, only burn is cleared. Burn costs 1 shield or 1 HP before each of two boss responses.', 'common', 1, 'unit'),
-  card('stone-skin', 'Каменная кожа', 'Stone Skin', 'Щит 2 на ближайший ответ. Если к моменту попадания осталось 2 щита, разлом не подожжёт фигуру.', 'Shield 2 for the next response. Two shield at impact prevent rift burn.', 'common', 1, 'unit'),
+  card('bandage', 'Перевязка', 'Bandage', 'Верни фигуре 2 HP и погаси ожог. Королю можно только погасить ожог.', 'Heal a piece for 2 HP and clear burn. On the king, only burn is cleared.', 'common', 1, 'unit'),
+  card('stone-skin', 'Каменная кожа', 'Stone Skin', 'Щит 2 на один ответ. Две единицы щита при попадании спасут от ожога.', 'Shield 2 for the next response. Two shield at impact prevent rift burn.', 'common', 1, 'unit'),
   card('sharp-edge', 'Острый край', 'Sharp Edge', 'Готовой фигуре: +1 урона к следующему удару в этом раунде.', 'A ready piece’s next strike this round deals +1 damage.', 'common', 1, 'unit'),
   card('armor-tip', 'Бронебойный наконечник', 'Armor-Piercing Tip', 'После следующего удара готовой фигуры в этом раунде снять ещё до 2 брони.', 'After a ready piece’s next strike this round, remove up to 2 remaining armor.', 'common', 1, 'unit'),
   card('focus', 'Сосредоточение', 'Concentration', 'Фокус +2, максимум 5. Использует карту раунда.', 'Gain 2 focus, up to 5. Uses this round’s card play.', 'common', 0, 'none', 0),
@@ -70,7 +70,7 @@ export const CARD_LIST: CardDefinition[] = [
   card('counterorder', 'Контрприказ', 'Counterorder', 'Получи ещё одну команду в этом раунде. Её может потратить только фигура, которая ещё не действовала.', 'Gain one command this round. Only a piece that has yet to act can spend it.', 'epic', 3, 'none', 0),
   card('marble-vow', 'Мраморный обет', 'Marble Vow', 'Неуязвимость одной фигуре на два ответа босса.', 'One piece is invulnerable through two boss responses.', 'legendary', 5, 'unit'),
   card('king-flight', 'Рывок короля', 'Royal Dash', 'Перемести короля на 1–2 клетки по свободной прямой или диагонали. Тратит его действие.', 'Move the king one or two squares along a clear rank, file or diagonal. Uses his action.', 'rare', 2, 'move'),
-  card('king-relay', 'Телохранитель', 'Bodyguard', 'Выбери офицера в пределах трёх шагов короля. Они поменяются местами даже через преграды. Оба тратят действие.', 'Choose a knight, bishop, rook or queen within three king steps. Swap with the king across any obstacles. Both use their actions.', 'rare', 3, 'unit'),
+  card('king-relay', 'Телохранитель', 'Bodyguard', 'Поменяй короля с конём, слоном, ладьёй или ферзём в пределах трёх шагов. Преграды не мешают. Оба тратят действие.', 'Choose a knight, bishop, rook or queen within three king steps. Swap with the king across any obstacles. Both use their actions.', 'rare', 3, 'unit'),
   card('king-aegis', 'Огнеупорная мантия', 'Fireproof Mantle', 'Погаси ожог короля и дай ему щит 3 на ближайший ответ. Можно после хода.', 'Clear the king’s burn and give him 3 shield for the next response, even if he has acted.', 'epic', 3, 'unit'),
   card('king-renewal', 'Второе дыхание', 'Second Wind', 'Полностью восстанови HP раненого короля. Ожог останется.', 'Restore a wounded king to full HP. Burn persists.', 'legendary', 5, 'unit'),
   card('shell-break', 'Разрыв панциря', 'Shatter the Shell', 'Снять до 8 брони. По боссу с нулевой бронёй — 4 урона в HP.', 'Remove up to 8 armor. Against a boss at 0 armor, deal 4 HP damage.', 'legendary', 5, 'boss', 0),
