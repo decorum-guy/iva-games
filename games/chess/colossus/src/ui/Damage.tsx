@@ -22,12 +22,16 @@ export function DamageBadge({ square, value, lang }: { square: number; value: Lo
 
 export function DamageKey({ cells, lang, projected }: { cells: LossMap; lang: Language; projected: boolean }) {
   const ru = lang === 'ru';
-  const example = Object.entries(cells).find(([, v]) => v && v.hits.length === 1 && v.hits[0].filter(Boolean).length > 1);
+  const entries = Object.entries(cells);
+  const example = entries.find(([, v]) => v && !v.captured && v.min === v.max && v.hits[0].filter(Boolean).length > 1);
+  const uncertain = entries.some(([, v]) => v && v.min !== v.max);
   return <div className="damage-key">
     <strong>{projected ? ru ? 'После карты' : 'After card' : ru ? 'Урон за ответ' : 'Incoming damage'}</strong>
     <p>{ru ? 'Красное число — сколько HP потеряешь. Удары складываются, щит уменьшает урон. Потерять больше оставшихся HP нельзя.' :
       'Red numbers show HP loss. Hits add up, shields reduce the damage, and a piece can only lose its remaining HP.'}</p>
     {example && <b>{squareName(Number(example[0]))} · {example[1]!.hits[0].join(' + ')} = {example[1]!.max}</b>}
+    {uncertain && <p>{ru ? 'Два числа через тире показывают возможные потери при затмении. Направление удара пока скрыто.' :
+      'A range shows the two possible losses during the eclipse. Its direction is still hidden.'}</p>}
     <p>{ru ? 'На пустом поле расчёт для короля без щита. На точке хода — для идущей туда фигуры. × означает взятие тенью.' :
       'Empty squares assume an unshielded king. Move dots show the moving piece’s loss. × means a shadow capture.'}</p>
   </div>;

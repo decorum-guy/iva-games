@@ -12,7 +12,7 @@ export interface BoardProps {
   onSquare: (square: number) => void;
   preview: ResponsePreview | null;
   losses?: LossMap;
-  study?: boolean;
+  lessonBadges?: boolean;
   reducedMotion?: boolean;
   theme?: 'ivory' | 'jade' | 'bronze';
   disabled?: boolean;

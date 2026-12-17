@@ -101,13 +101,13 @@ export function Board2D(p: BoardProps) {
               <div className={`flat-piece-position ${unit.hp <= 0 ? 'fallen' : ''}`} style={position}>
                 <span className={['flat-unit', unit.activated ? 'activated' : '', unit.invulnerable ? 'immune' : '', unit.shield ? 'shielded' : '', p.selected === unit.id ? 'selected' : ''].join(' ')}>
                   <PieceIcon kind={unit.type} scale={unit.type === 'P' ? pawnScale('colossus', '2d') : 1}/>
-                  {p.study && health}
+                  {p.lessonBadges && health}
                   {unit.activated && <span className="activated-dot">✓</span>}
                   {unit.attackBonus > 0 && <span className="unit-boost">+{unit.attackBonus}</span>}
                   {effect && (effect.damage > 0 || effect.absorbed > 0 || effect.promotion) && <span key={p.state.revision} className={`flat-impact ${effect.damage ? 'wound' : 'ward'} ${effect.promotion ? 'promotion' : ''}`}>{effect.promotion ? '✦' : effect.damage ? `−${effect.damage}` : `⬡ ${effect.absorbed}`}</span>}
                 </span>
               </div>
-              {!p.study && unit.hp > 0 && <div className="health-position" style={position}>{health}</div>}
+              {!p.lessonBadges && unit.hp > 0 && <div className="health-position" style={position}>{health}</div>}
             </Fragment>;
           })}
         </div>

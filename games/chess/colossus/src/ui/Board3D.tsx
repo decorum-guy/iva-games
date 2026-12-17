@@ -463,7 +463,7 @@ function Scene(p: BoardProps & { htmlPortal: RefObject<HTMLElement> }) {
     <ResponseEffects feedback={feedback} reduced={!!p.reducedMotion} boss={p.state.boss}/>
     <Suspense fallback={null}>
       <Enemy htmlPortal={htmlPortal} key={p.state.boss.id} boss={p.state.boss} reduced={!!p.reducedMotion} rest={p.state.intent.rest} feedback={feedback} onSquare={modelSquare} targets={p.attackTargets} disabled={p.disabled}/>
-      {p.state.units.map(unit => <Figure study={p.study} htmlPortal={htmlPortal} key={unit.id} unit={unit} selected={unit.id === p.selected} reduced={!!p.reducedMotion} theme={p.theme ?? 'ivory'} reaction={feedback?.units[unit.id]} onSquare={modelSquare} disabled={p.disabled}/>)}
+      {p.state.units.map(unit => <Figure study={p.lessonBadges} htmlPortal={htmlPortal} key={unit.id} unit={unit} selected={unit.id === p.selected} reduced={!!p.reducedMotion} theme={p.theme ?? 'ivory'} reaction={feedback?.units[unit.id]} onSquare={modelSquare} disabled={p.disabled}/>)}
     </Suspense>
   </>;
 }

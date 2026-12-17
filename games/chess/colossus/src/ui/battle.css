@@ -51,7 +51,11 @@
   min-height: 0;
   align-items: center;
   justify-content: center;
-  padding-block: 6px;
+  padding: 6px 4px;
+}
+.hand-section .hand-cards .compact .card-name { padding-inline:0; max-width:100%; text-wrap:balance; }
+@container (min-width:22rem) and (max-width:420px) {
+  .hand-section .hand-cards .compact .card-name { font-size:clamp(.78rem,3.35cqi,.875rem); }
 }
 .hand-section .compact[aria-pressed]:not(.unavailable) {
   background: linear-gradient(155deg,#334b4b,#1b3035);
@@ -120,14 +124,14 @@
 .damage-key { margin-top:.75rem; font-size:.8rem; line-height:1.35; color:#c2d6d2; }
 .damage-key strong,.damage-key b { color:#ffc6a6; }
 .damage-key p { margin:.25rem 0; }
-.battle-layout:not(.is-tutorial) .flat-army-layer { z-index:8; }
+.battle-layout[data-side-health] .flat-army-layer { z-index:8; }
 .battle-layout .board-marker .marker-shadow { stroke-width:16; }
 .battle-layout .board-marker .marker-line { stroke-width:7; }
 .health-position { position:absolute; width:12.5%; height:12.5%; z-index:2; pointer-events:none; }
 .health-position .unit-health { position:absolute; }
 .loss-layer { position:absolute; inset:0; pointer-events:none; z-index:8; }
 .loss-layer>span { position:absolute; transform:translate(-50%,-50%); }
-.incoming, .battle-layout:not(.is-tutorial) :is(.scene-hp,.health-position .unit-health) {
+.incoming, .battle-layout[data-side-health] :is(.scene-hp,.health-position .unit-health) {
   --value-size:clamp(9px,calc(var(--cell-size) * .205),14px);
   display:flex;
   align-items:center;
@@ -146,7 +150,7 @@
   pointer-events:none;
   white-space:nowrap;
 }
-.battle-layout:not(.is-tutorial) .health-position .unit-health {
+.battle-layout[data-side-health] .health-position .unit-health {
   top:75%;
   left:88%;
   bottom:auto;
@@ -154,14 +158,14 @@
   width:max-content;
   transform:translate(-50%,-50%);
 }
-.board-flat .incoming, .battle-layout:not(.is-tutorial) .board-flat .health-position .unit-health {
+.board-flat .incoming, .battle-layout[data-side-health] .board-flat .health-position .unit-health {
   height:min(1.16em,calc(var(--cell-size) * .43));
   font-size:clamp(8px,calc(var(--cell-size) * .39),var(--value-size));
 }
-.battle-layout:not(.is-tutorial) .scene-hp { position:relative; gap:0; }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) b { font-size:inherit; }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) i { display:none; }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) em {
+.battle-layout[data-side-health] .scene-hp { position:relative; gap:0; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) b { font-size:inherit; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) i { display:none; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em {
   position:absolute;
   right:calc(var(--cell-size) * .47);
   transform:translateX(-20%);
@@ -172,11 +176,11 @@
   border-radius:3px;
   color:#d5ffe9;
 }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) em.burn-counter { background:#8d3c21; color:#ffe7bd; }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) em+em { bottom:125%; }
-.battle-layout:not(.is-tutorial) :is(.scene-hp,.unit-health) em+em+em { bottom:250%; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em.burn-counter { background:#8d3c21; color:#ffe7bd; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em+em { bottom:125%; }
+.battle-layout[data-side-health] :is(.scene-hp,.unit-health) em+em+em { bottom:250%; }
 .incoming { background:#882f25; color:#fff3ce; box-shadow:0 0 0 .7px #ffdb9f; }
-.board-scene .incoming, .battle-layout:not(.is-tutorial) .board-scene .scene-hp {
+.board-scene .incoming, .battle-layout[data-side-health] .board-scene .scene-hp {
   height:min(1.13em,calc(var(--cell-size) * .321));
   line-height:1;
   font-size:clamp(8px,calc(var(--cell-size) * .305),min(14px,max(9px,calc(var(--cell-size) * .205))));
