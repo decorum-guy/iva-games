@@ -48,6 +48,18 @@ describe('Unbroken Formation', () => {
     expect(applyAction(reply, end).outcome?.reason).toBe('king-dead');
   });
 
+  it('can save the last living piece even if the king has already acted', () => {
+    const s = underFire();
+    for (const u of s.units) if (u.type !== 'K') Object.assign(u, { hp: 0, square: null });
+    unit(s).activated = true;
+    s.commands = 0;
+    expect(legalCardActions(s, 'formation')).toEqual([play(['king'])]);
+    const covered = applyAction(restoreGame(s), play(['king']));
+    const reply = applyAction(covered, end);
+    expect(reply.outcome).toBeNull();
+    expect(unit(reply)).toMatchObject({ hp: 2, shield: 0, activated: false });
+  });
+
   it('respects living targets, focus, once per round and non-stacking shields', () => {
     const s = underFire();
     Object.assign(unit(s, 'rook'), { hp: 0, square: null });

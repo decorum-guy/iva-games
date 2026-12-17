@@ -101,6 +101,8 @@ test('seven Warden lessons finish with a real promotion and victory, then restor
   await pick('Modes');
   await pick('Hunt');
   await pick('End round');
+  await expect(page.locator('.round-counter b')).toHaveText('25');
+  await expect(lesson(page)).toContainText('Round 25 begins');
   await pick('Modes');
   await pick('Back to lesson');
   await expect(lesson(page)).toContainText('Read the intention');
@@ -231,7 +233,7 @@ test('local commanders share commands and consent before ending an unused round'
   await expect(page.locator('.coop-bar .segmented .active')).toHaveText('B');
   await response(page);
   await expect(page.locator('.round-counter > b')).toHaveText('2');
-  await expect(page.locator('.coop-bar')).toContainText('The other commander must agree');
+  await expect(page.locator('.coop-bar')).toContainText('Confirm the boss response');
   await expect(page.locator('.coop-bar .segmented .active')).toHaveText('A');
   await response(page);
   await expect(page.locator('.round-counter > b')).toHaveText('3');

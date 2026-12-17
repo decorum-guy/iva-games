@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
-  applyAction, boardForecast, CARD_LIST, createGame, editPractice, legalCardActions,
+  applyAction, boardForecast, CARD_LIST, createGame, editPractice, legalCardActions, planIntent,
   ROYAL_DECK, squareName, type Action, type CardId, type GameState,
 } from '../../src/core';
 import { activate, board, cell, expect, test } from './helpers';
@@ -12,6 +12,10 @@ async function resume(page: Page, state: GameState, lang: 'ru' | 'en' = 'en', vi
   const practice = state.mode === 'practice';
   const slot = practice ? 'colossus.practice.v1' : 'colossus.save.v1';
   await page.addInitScript(({ state, slot, view, lang }) => {
+    // Each tab gets its own fixture, even when a test uses a shared browser context.
+    // Reloads must read what the game actually saved.
+    if (sessionStorage.getItem('rescue-fixture')) return;
+    sessionStorage.setItem('rescue-fixture', '1');
     localStorage.setItem('colossus.settings.v1', JSON.stringify({ lang, view, sound: false, reduced: false, theme: 'ivory' }));
     localStorage.setItem(slot, JSON.stringify({
       state, attemptId: 'rescue', options: {
@@ -229,3 +233,98 @@ test('a swipe turns one page and the very next tap turns it back', async ({ page
   await activate(page.getByRole('button', { name: 'Previous card', exact: true }));
   await expect(page.locator('.card-reading h3')).toContainText('Bandage');
 });
+
+async function reopen(page: Page) {
+  await page.reload();
+  await activate(page.locator('.start-actions .primary-button:not([data-testid="start-game"])'));
+  await expect(board(page)).toBeVisible();
+}
+
+test('an unfinished Veteran hunt survives Core cooldown on 24 and reloads with an empty deck', async ({ page }) => {
+  const g = createGame({ boss: 'pulsar', difficulty: 'veteran', seed: 25 });
+  Object.assign(g, { round: 24, roundLimit: 24, discard: [...g.selectedDeck], hand: [], deckRemaining: 0 });
+  g.secret!.playerDeck = [];
+  Object.assign(g.boss, { hp: 23, armor: 0, combatCount: 3 });
+  g.units.find(u => u.id === 'king')!.hp = 4;
+  g.intent = planIntent(g);
+  expect(g.intent.name.en).toBe('Core cooldown');
+  await resume(page, g, 'ru');
+  const round = page.locator('.round-counter b');
+  await expect(round).toHaveText('24');
+  await checkNumbers(page, g);
+  await activate(page.locator('.end-button'));
+  await activate(page.locator('.end-round-modal .primary-button'));
+  await expect(round).toHaveText('25');
+  const after = applyAction(g, end);
+  await reopen(page);
+  await expect(round).toHaveText('25');
+  await expect(page.locator('.result-overlay')).toHaveCount(0);
+  await checkNumbers(page, after);
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.save.v1')!).state);
+  expect(state).toEqual(JSON.parse(JSON.stringify(after)));
+  expect(state).toMatchObject({ outcome: null, roundLimit: null, deckRemaining: 0, hand: [], boss: { hp: 23 } });
+  await expect(page.locator('[data-health-for="king"] b')).toHaveText('4');
+});
+
+test('the practice deadline is opt-in and reversible across reloads', async ({ page }) => {
+  const g = createGame({ mode: 'practice', shadowPawns: false, bossCards: false });
+  g.round = 24;
+  g.boss.combatCount = 3;
+  g.intent = planIntent(g);
+  await resume(page, g);
+  const box = page.locator('.practice-limit input');
+  for (const wasLimited of [false, true]) {
+    await activate(page.getByRole('button', { name: 'Position editor', exact: true }));
+    await activate(page.locator('.practice-sections button').nth(1));
+    await expect(box).toBeChecked({ checked: wasLimited });
+    await activate(box);
+    await activate(page.locator('.practice-workspace footer .primary-button'));
+    await expect(page.locator('.practice-workspace')).toHaveCount(0);
+    await reopen(page);
+    const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.practice.v1')!).state);
+    expect(raw.roundLimit).toBe(wasLimited ? null : 24);
+  }
+  await activate(page.locator('.end-button'));
+  await activate(page.locator('.end-round-modal .primary-button'));
+  await expect(page.locator('.round-counter b')).toHaveText('25');
+});
+
+for (const count of [1, 2, 3]) {
+  test('Unbroken Formation protects the king in a group of ' + count, async ({ page }) => {
+    const g = editPractice(createGame({ mode: 'practice', shadowPawns: false, bossCards: false }), {
+      hand: ['formation'], focus: 4, units: [{ id: 'king', hp: 4 }],
+    });
+    const label = { ru: 'Удар', en: 'Strike' };
+    g.intent.steps = [{ kind: 'area', damage: 2, label, cells: [4, 3, 0] }, { kind: 'area', damage: 3, label, cells: [4] }];
+    const targets = ['king', 'queen', 'rook'].slice(0, count);
+    for (const piece of g.units) {
+      if (!targets.includes(piece.id)) Object.assign(piece, { hp: 0, square: null });
+    }
+    await resume(page, g, count === 2 ? 'ru' : 'en');
+    await checkNumbers(page, g);
+    await activate(page.locator('.hand-cards [data-card="formation"]'));
+    for (const [i, id] of targets.entries()) {
+      const target = cell(page, squareName(g.units.find(u => u.id === id)!.square!));
+      await expect(target).toHaveClass(/legal/);
+      await activate(target);
+      const ready = i + 1 === targets.length;
+      const hint = count === 2 ? (ready ? 'Нажмите «Применить»' : 'Добавьте цель или примените')
+        : (ready ? 'Press Apply' : 'Add a target or press Apply');
+      await expect(page.locator('.selection-hint')).toHaveText(hint);
+      await checkNumbers(page, applyAction(g, { type: 'card', cardId: 'formation', targets: targets.slice(0, i + 1) }));
+    }
+    const shielded = applyAction(g, { type: 'card', cardId: 'formation', targets });
+    await activate(page.locator('.card-target-panel .primary-button'));
+    await expect(page.locator('.card-target-panel')).toHaveCount(0);
+    await reopen(page);
+    await checkNumbers(page, shielded);
+    await expect(page.locator('[data-damage-for="e1"]')).toHaveAttribute('data-max', '2');
+    await activate(page.locator('.end-button'));
+    await activate(page.locator('.end-round-modal .primary-button'));
+    await expect(page.locator('.round-counter b')).toHaveText('2');
+    const actual = await page.evaluate(() => JSON.parse(localStorage.getItem('colossus.practice.v1')!).state);
+    expect(actual.units).toEqual(applyAction(shielded, end).units);
+    expect(actual.units.every((u: GameState['units'][number]) => !u.shield)).toBe(true);
+    await expect(page.locator('[data-health-for="king"] b')).toHaveText('2');
+  });
+}

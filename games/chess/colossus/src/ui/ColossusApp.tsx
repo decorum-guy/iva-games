@@ -157,10 +157,11 @@ export default function ColossusApp(){
  else if((selectedCard==='king-flight'||selectedCard==='king-relay')&&game.units.find(u=>u.type==='K')?.activated)cardUnavailable=lang==='ru'?'Король уже действовал':'The king has already acted';
  else if(selectedCard==='king-relay')cardUnavailable=lang==='ru'?'Рядом нет готовой фигуры для обмена':'No ready officer in reach';
  else if(selectedCard==='king-flight')cardUnavailable=lang==='ru'?'У короля нет свободного пути':'No clear path for the king';
+ const formationSize=selectedCard==='formation'?cardActions.reduce((size,a)=>Math.max(size,a.targets?.length??0),0):0;
  let cardHint=c.chooseCardTarget as string;
  if(!cardActions.length)cardHint=cardUnavailable;
- else if(selectedCard==='formation'&&!cardTargets.length)cardHint=lang==='ru'?'Выберите 1–3 фигуры':'Choose 1–3 pieces';
- else if(selectedCard==='formation'&&validCard.length&&cardTargets.length<CARDS.formation.maxTargets)
+ else if(formationSize>1&&!cardTargets.length)cardHint=lang==='ru'?`Выберите 1–${formationSize} фигуры`:`Choose 1–${formationSize} pieces`;
+ else if(validCard.length&&cardTargets.length<formationSize)
    cardHint=lang==='ru'?'Добавьте цель или примените':'Add a target or press Apply';
  else if(validCard.length)cardHint=(cardTo!==null?squareName(cardTo)+' · ':'')+c.applyCard;
  else if(selectedDefinition?.target==='intent')cardHint=c.chooseAttack;
@@ -389,7 +390,7 @@ export default function ColossusApp(){
    if(lesson===null&&!lethalReply&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
    else void dispatch({type:'end'});
  }}>{c.end}</button></div>
- {game.coop&&!studying&&<div className="coop-bar"><span>{c.commander} {active} · {snapshot?(actor===active?c.yourTurn:c.partnerTurn):c.localCoop}</span>{!snapshot&&<div className="segmented">{(['A','B'] as const).map(seat=><button type="button" className={actor===seat?'active':''} key={seat} onClick={()=>{setLocalSeat(seat);clearSelection();}}>{seat}</button>)}</div>}<button type="button" disabled={!allActions.some(a=>a.type==='transfer')||busy||paused} onClick={()=>void dispatch({type:'transfer'})}>{c.transfer}</button>{(game.consents.end.length===1||game.consents.surrender.length===1)&&<b>{c.consent}</b>}</div>}
+ {game.coop&&!studying&&<div className="coop-bar"><span>{c.commander} {active} · {snapshot?(actor===active?c.yourTurn:c.partnerTurn):c.localCoop}</span>{!snapshot&&<div className="segmented">{(['A','B'] as const).map(seat=><button type="button" className={actor===seat?'active':''} key={seat} onClick={()=>{setLocalSeat(seat);clearSelection();}}>{seat}</button>)}</div>}<button type="button" disabled={!allActions.some(a=>a.type==='transfer')||busy||paused} onClick={()=>void dispatch({type:'transfer'})}>{c.transfer}</button>{(game.consents.end.length===1||game.consents.surrender.length===1)&&<b>{game.consents.end.length===1&&game.consents.end[0]!==actor?c.confirmResponse:c.consent}</b>}</div>}
  </section>
  <aside className={'intent-column '+(intentOpen?'expanded':'')}>
 

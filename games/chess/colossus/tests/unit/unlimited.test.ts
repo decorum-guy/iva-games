@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyAction, boardForecast, bossDifficulties, createGame, editPractice, getLeader, HUNT_BOSSES,
+  applyAction, boardForecast, bossDifficulties, CAMPAIGN_BOSSES, createGame, editPractice,
+  getActiveActor, getLeader, HUNT_BOSSES, legalActions,
   planIntent, publicView, replayGame, restoreGame, validateState,
   type Action, type CreateOptions, type GameState,
 } from '../../src/core';
@@ -12,7 +13,10 @@ const king = (s: GameState) => s.units.find(u => u.type === 'K')!;
 const roundTrip = (s: GameState) => restoreGame(JSON.parse(JSON.stringify(s)));
 
 function cooldown(options: CreateOptions) {
-  const s = createGame({ ...options, shadowPawns: false });
+  return emptyDeckAt24(createGame({ ...options, shadowPawns: false }));
+}
+
+function emptyDeckAt24(s: GameState) {
   s.round = 24;
   s.boss.combatCount = 3;
   s.intent = planIntent(s);
@@ -55,7 +59,6 @@ describe('No forced deadline', () => {
         { mode: 'builder', deployment: [{ type: 'K', square: 4 }, { type: 'R', square: 0 }] },
         { mode: 'practice' },
       ];
-      if (boss === 'regent') modes.push({ mode: 'campaign' });
       for (const mode of modes) for (const coop of mode.mode === 'practice' ? [false] : [false, true]) {
         const s = cooldown({ ...mode, boss, difficulty, coop });
         expect(s.roundLimit).toBeNull();
@@ -68,6 +71,28 @@ describe('No forced deadline', () => {
         if (coop) expect(getLeader(next)).toBe('A');
         expect(validateState(next)).toEqual([]);
       }
+    });
+  }
+
+  for (const difficulty of bossDifficulties('regent')) for (const coop of [false, true]) {
+    it(`continues all three campaign battles on ${difficulty}, shared=${coop}`, () => {
+      let s = createGame({ mode: 'campaign', difficulty, coop, shadowPawns: false });
+      for (const boss of CAMPAIGN_BOSSES) {
+        expect(s).toMatchObject({ round: 1, roundLimit: null, boss: { id: boss } });
+        Object.assign(s.boss, { hp: 3, armor: 0 });
+        s.units.find(u => u.id === 'rook')!.square = 40; // a6, along the boss's rank
+        s = roundTrip({ ...emptyDeckAt24(s), roundLimit: 24 });
+        s = applyAction(s, end, getLeader(s));
+        if (coop) s = applyAction(roundTrip(s), end, 'A');
+        expect(s).toMatchObject({ round: 25, roundLimit: null, outcome: null });
+        const strike = legalActions(s, 'rook').find(a => a.type === 'attack')!;
+        s = roundTrip(applyAction(s, strike, getActiveActor(s)));
+        if (boss !== CAMPAIGN_BOSSES.at(-1)) {
+          expect(s.phase).toBe('camp');
+          s = roundTrip(applyAction(s, { type: 'camp' }, getActiveActor(s)));
+        }
+      }
+      expect(s.outcome).toEqual({ round: 25, winner: 'army', reason: 'boss-defeated' });
     });
   }
 
