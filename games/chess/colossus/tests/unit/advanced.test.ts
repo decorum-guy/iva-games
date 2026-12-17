@@ -27,7 +27,7 @@ describe('remaining player-card interactions', () => {
     let s = cardState('focus'); expect(legalCardActions(s, 'focus')).toEqual([]); s.focus = 4;
     s = applyAction(s, { type: 'card', cardId: 'focus' }); expect(s.focus).toBe(5); expect(s.cardPlayed).toBe(true);
   });
-  it('hospital needs distinct living non-king targets and clamps each separately', () => {
+  it('hospital needs distinct living targets and clamps each separately', () => {
     let s = cardState('hospital'); unit(s, 'queen').hp = 5; unit(s, 'rook').hp = 1;
     expect(() => applyAction(s, { type: 'card', cardId: 'hospital', targets: ['rook', 'rook'] })).toThrow();
     s = applyAction(s, { type: 'card', cardId: 'hospital', targets: ['queen', 'rook'] });

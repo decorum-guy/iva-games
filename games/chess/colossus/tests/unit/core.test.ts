@@ -70,11 +70,11 @@ describe('Colossus commands and damage', () => {
     expect(() => applyAction(moved, { type: 'guard', unitId: 'knight' })).toThrow();
     expect(s.commands).toBe(3);
   });
-  it('blocks rays with allies and preserves shorter attack ranges', () => {
+  it('blocks rays with allies and strikes beyond three once clear', () => {
     const s = position('regent', [['king', 'h1', 20], ['rook', 'd3', 4], ['pawn-c', 'd4', 2]]);
     expect(legalActions(s, 'rook').some(a => a.type === 'attack')).toBe(false);
     unit(s, 'pawn-c').square = null; unit(s, 'pawn-c').hp = 0; unit(s, 'rook').square = sq('d1');
-    expect(legalActions(s, 'rook').some(a => a.type === 'attack')).toBe(false);
+    expect(legalActions(s, 'rook')).toContainEqual({ type: 'attack', unitId: 'rook', target: sq('d6') });
     expect(legalActions(s, 'rook').some(a => a.type === 'move' && a.to === sq('d5'))).toBe(true);
   });
   it('pawn lunge is one non-sacrificial activation with a required target', () => {
@@ -175,8 +175,8 @@ describe('Colossus announced response and atomic contacts', () => {
 });
 
 describe('cards and finite economy', () => {
-  it('has sixteen player cards and exactly three different boss cards per boss', () => {
-    expect(Object.keys(CARDS)).toHaveLength(16);
+  it('has twenty player cards and exactly three different boss cards per boss', () => {
+    expect(Object.keys(CARDS)).toHaveLength(20);
     for (const boss of ['regent', 'spire', 'archivist']) expect(BOSS_CARD_LIST.filter(c => c.boss === boss)).toHaveLength(3);
     expect(validateDeck(BASE_DECK)).toEqual([]);
     expect(validateDeck([...BASE_DECK.slice(0, 11), 'bandage'])).not.toEqual([]);
@@ -186,7 +186,7 @@ describe('cards and finite economy', () => {
     expect(next.commands).toBe(3); expect(next.focus).toBe(2); expect(next.hand).not.toContain('stone-skin');
     expect(legalCardActions(next, 'sharp-edge')).toEqual([]);
   });
-  it('healing is finite, never revives and never heals the king', () => {
+  it('bandage is finite, never revives and never heals the king', () => {
     const s = createGame(); unit(s, 'queen').hp = 5;
     expect(legalCardActions(s, 'bandage')).toEqual([{ type: 'card', cardId: 'bandage', targets: ['queen'] }]);
     const next = applyAction(s, { type: 'card', cardId: 'bandage', targets: ['queen'] }); expect(unit(next, 'queen').hp).toBe(6);

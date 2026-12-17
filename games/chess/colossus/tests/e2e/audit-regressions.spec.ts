@@ -55,7 +55,7 @@ test('rules show strike values in both languages and a targetless card needs onl
     const rook = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: ru ? 'Ладья' : 'Rook' }) });
     const bishop = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: ru ? 'Слон' : 'Bishop' }) });
     await expect(rook).toContainText(ru ? '3 после снятия до 1 брони' : '3 after removing up to 1 armor');
-    await expect(rook).toContainText(ru ? 'До 3 клеток' : 'Up to 3 squares');
+    await expect(rook).toContainText(ru ? 'До края доски' : 'To the edge');
     await expect(bishop).toContainText(ru ? '2 при наличии брони, 3 без неё' : '2 while armored, 3 when exposed');
     await expect(bishop).toContainText(ru ? 'До 4 клеток' : 'Up to 4 squares');
     await expect(dialog).toContainText(ru ? 'если нужно, цель' : 'if needed, a target');

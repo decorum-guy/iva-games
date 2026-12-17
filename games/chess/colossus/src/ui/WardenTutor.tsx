@@ -61,7 +61,7 @@ export function WardenTutor({ lang, frame, interrupted, course, guidance, naviga
       message = example === 'wait'
         ? t('Поражение. Регент пережил последний раунд. Живого короля недостаточно, нужно успеть победить босса.', 'Defeat. The Regent survived the last round. Keeping the king alive is only half the task.')
         : example ? t('Победа. Ладья достала Регента по шестой горизонтали и сняла последние 3 очка здоровья.', 'Victory. The rook reached the Regent along the sixth rank for the last 3 damage.')
-          : t('Новый бой. Последний из 24 раундов. Ладья на a6 бьёт на три клетки. Успеете одолеть Регента до его ответа?', 'New hunt. Round 24 of 24. Your rook on a6 can strike three squares away. Can you finish the Regent before he responds?');
+          : t('Новый бой. Последний из 24 раундов. Ладья на a6 бьёт по свободному ряду до края доски. Успеете одолеть Регента до его ответа?', 'New hunt. Round 24 of 24. Your rook on a6 can strike all the way along a clear rank. Can you finish the Regent before he responds?');
       if (!example) options = <>{button(t('Удар ладьёй', 'Rook strike'), 'strike')}{button(t('Передать ход', 'End round'), 'wait')}</>;
     } else if (route === 'practice') {
       message = example === 'strike' ? t('Броня упала с 4 до 0. Все 3 очка здоровья уцелели. Вернитесь и повторите без брони.', 'Armor fell from 4 to 0. All 3 health points remain. Go back and repeat without armor.')

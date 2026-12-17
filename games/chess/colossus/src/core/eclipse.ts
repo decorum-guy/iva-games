@@ -11,8 +11,16 @@ export function eclipseAnnounced(state: GameState): boolean {
 export function resolveEclipse(state: GameState): void {
   if (!eclipseAnnounced(state) || !state.secret) return;
   const diagonal = (hashSeed(state.secret.runSeed + ':eclipse') >>> 8) % 2 === 1;
-  const axes = diagonal ? DIAGONAL : ORTHOGONAL;
-  const cells = axes.flatMap(axis => ray(state.boss.anchor, axis, 3));
+  pulse(state, diagonal);
+}
+
+export function pulseCells(state: GameState, diagonal: boolean) {
+  return (diagonal ? DIAGONAL : ORTHOGONAL).flatMap(axis => ray(state.boss.anchor, axis, 3));
+}
+
+/** The two possible public outcomes use the same nonlethal hit as the committed eclipse. */
+export function pulse(state: GameState, diagonal: boolean) {
+  const cells = pulseCells(state, diagonal);
   state.events.push({ type: 'eclipse', key: diagonal ? 'diagonal' : 'cross', from: state.boss.anchor, cells });
   for (const unit of state.units) {
     if (unit.square === null || !cells.includes(unit.square)) continue;

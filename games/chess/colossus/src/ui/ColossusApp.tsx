@@ -7,7 +7,7 @@ import { eclipseAnnounced } from '../core/eclipse';
 import { Component,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import type { ReactNode } from 'react';
 import {
- bodyDistance,UNIT_STRIKES,PULSAR_PHASES,pulsarPhase,BASE_DECK,BOSSES,BOSS_CARDS,BOSS_CARD_LIST,CAMPAIGN_BOSSES,CARDS,DIFFICULTIES,UNIT_NAMES,applyAction,bossCells,createGame,
+ boardForecast,bodyDistance,UNIT_STRIKES,PULSAR_PHASES,pulsarPhase,ROYAL_DECK,BOSSES,BOSS_CARDS,BOSS_CARD_LIST,CAMPAIGN_BOSSES,CARDS,DIFFICULTIES,UNIT_NAMES,applyAction,bossCells,createGame,
  editPractice,getActiveActor,getLeader,legalActions,legalCardActions,previewResponse,squareName,undoGame
 } from '../core';
 import type { Action,Actor,CardId,CreateOptions,GameState,Language,Seat } from '../core';
@@ -57,7 +57,7 @@ export default function ColossusApp(){
  const lastSlot=read<SaveKind>('colossus.active-slot.v1','normal');
  const saved=(lastSlot==='builder'?stored.builder.saved:null)??stored.normal.saved??stored.practice.saved??stored.builder.saved;const [prefs,setPrefs]=useState(preferences);const lang=prefs.lang,c=copy[lang];
  const [liveGame,setGame]=useState<GameState>(()=>saved?.state??createGame({seed:crypto.randomUUID(),bossCards:true}));
- const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',deck:BASE_DECK,bossCards:true});
+ const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',deck:ROYAL_DECK,bossCards:true});
  const [attempt,setAttempt]=useState(saved?.attemptId??crypto.randomUUID());const [setup,setSetup]=useState(true);
  const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const lessonRoom=useRef<RoomSnapshot|null>(null);
  const journal = useLessonJournal('colossus', wardenFrame(), readWarden);
@@ -126,6 +126,8 @@ export default function ColossusApp(){
  const eclipse=eclipseAnnounced(game);
  const revealedEclipse=game.events.find(e=>e.type==='eclipse');
  const forecast=useMemo(()=>game.phase==='army'&&!game.mustDiscard?previewResponse(game):null,[game]);
+ const actual=useMemo(()=>boardForecast(game),[game]);
+ const lethalReply=actual.lethal;
  const validCard=cardActions.filter(a=>sameTargets(a.targets,cardTargets)&&(CARDS[selectedCard!]?.target==='move'?a.to===cardTo:true)&&(CARDS[selectedCard!]?.target==='intent'?a.step===cardStep:true));
  const targetSquares=useMemo(()=>{
   if(pendingAttack.length)return pendingAttack.flatMap(a=>a.retreat===undefined?[]:[a.retreat]);
@@ -206,7 +208,6 @@ export default function ColossusApp(){
    journal.advance({...wardenFrame(lesson,fireComparison,[...frame.moves,action]),hint:frame.hint});
    return;
   }
-  if(action.type==='end'&&forecast?.kingDies&&!window.confirm(c.kingDanger))return;
   if(action.type==='surrender'&&!window.confirm(c.surrenderConfirm))return;
   setBusy(true);
   try{if(snapshot&&client.current){const result=await client.current.action(action);adopt(result.snapshot);}else localAdopt(applyAction(game,action,actor));}
@@ -363,7 +364,7 @@ export default function ColossusApp(){
    </> : <span className="selection-hint" role="status">{selectionHint}</span>}
  </div>
  <button type="button" className="end-button" disabled={busy||paused||!allActions.some(a=>a.type==='end')} onClick={()=>{
-   if(lesson===null&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
+   if(lesson===null&&!lethalReply&&game.commands>0&&(!game.coop||game.control!=='shared'))setEndEarly(true);
    else void dispatch({type:'end'});
  }}>{c.end}</button></div>
  {pendingAttack.length>0&&<div className="target-instruction" role="status">{c.chooseRetreat}<button type="button" onClick={()=>studying?changeStudy(journal.back):setPendingAttack([])}>{c.cancel}</button></div>}

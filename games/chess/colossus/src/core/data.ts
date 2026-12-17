@@ -3,8 +3,8 @@ import type { BossCardDefinition, BossDefinition, BossId, CardDefinition, CardId
 export const UNIT_HP: Record<UnitType, number> = { K: 20, Q: 6, R: 4, B: 3, N: 3, P: 2 };
 export const UNIT_STRIKES = {
   K: { damage: 1, range: 1 },
-  Q: { damage: 3, range: 3 },
-  R: { damage: 3, range: 3, removeArmor: 1 },
+  Q: { damage: 3, range: 4 },
+  R: { damage: 3, range: undefined, removeArmor: 1 },
   B: { damage: 2, range: 4, exposedDamage: 3 },
   N: { damage: 2 },
   P: { damage: 2 },
@@ -62,18 +62,26 @@ export const CARD_LIST: CardDefinition[] = [
   card('reposition', 'Перестроение', 'Reposition', 'Переместить готовую фигуру, кроме короля, на свободную клетку по стороне. Это её действие на раунд.', 'Move a ready non-king piece to an empty orthogonal neighbor. Uses its action this round.', 'common', 1, 'move'),
   card('swap', 'Смена караула', 'Changing the Guard', 'Поменять местами двух готовых соседей по стороне. Это действие обеих фигур на раунд.', 'Swap two ready, orthogonally adjacent pieces. Uses both pieces’ actions this round.', 'rare', 2, 'swap', 2),
   card('minor-vow', 'Малый обет', 'Lesser Vow', 'Неуязвимость одной фигуре на ближайший ответ босса.', 'One piece is invulnerable through the next boss response.', 'rare', 3, 'unit'),
-  card('hospital', 'Полевой лазарет', 'Field Hospital', 'Восстановить по 2 HP для 1–2 живых фигур, кроме короля.', 'Restore 2 HP each to 1–2 living non-king pieces.', 'rare', 2, 'units', 2),
+  card('hospital', 'Полевой лазарет', 'Field Hospital', 'Верни по 2 HP одной или двум фигурам. Можно выбрать короля.', 'Restore 2 HP to one or two pieces, including the king.', 'rare', 2, 'units', 2),
   card('hunt-mark', 'Метка охоты', 'Hunt Mark', 'Следующие три удара разных фигур: +1 урона в этом раунде.', 'The next three strikes by different pieces deal +1 damage this round.', 'rare', 2, 'none', 0),
   card('wedge', 'Клин между плит', 'Wedge Between Plates', 'Снять до 4 брони босса.', 'Remove up to 4 boss armor.', 'rare', 2, 'boss', 0),
   card('formation', 'Несокрушимый строй', 'Unbroken Formation', 'Щит 3 для 1–3 фигур, кроме короля, на ближайший ответ босса.', 'Shield 3 for 1–3 non-king pieces through the next boss response.', 'epic', 4, 'units', 3),
   card('disrupt', 'Сбой ритма', 'Break the Rhythm', 'Отменить одну атаку в намерении: лучи, удар по площади или новый огонь.', 'Cancel one attack in the current intent: rays, an area strike or new fire.', 'epic', 4, 'intent', 0),
   card('counterorder', 'Контрприказ', 'Counterorder', 'Получи ещё одну команду в этом раунде. Её может потратить только фигура, которая ещё не действовала.', 'Gain one command this round. Only a piece that has yet to act can spend it.', 'epic', 3, 'none', 0),
   card('marble-vow', 'Мраморный обет', 'Marble Vow', 'Неуязвимость одной фигуре на два ответа босса.', 'One piece is invulnerable through two boss responses.', 'legendary', 5, 'unit'),
+  card('king-flight', 'Рывок короля', 'Royal Dash', 'Перемести короля на 1–2 клетки по свободной прямой или диагонали. Тратит его действие.', 'Move the king one or two squares along a clear rank, file or diagonal. Uses his action.', 'rare', 2, 'move'),
+  card('king-relay', 'Телохранитель', 'Bodyguard', 'Выбери офицера в пределах трёх шагов короля. Они поменяются местами даже через преграды. Оба тратят действие.', 'Choose a knight, bishop, rook or queen within three king steps. Swap with the king across any obstacles. Both use their actions.', 'rare', 3, 'unit'),
+  card('king-aegis', 'Огнеупорная мантия', 'Fireproof Mantle', 'Погаси ожог короля и дай ему щит 3 на ближайший ответ. Можно после хода.', 'Clear the king’s burn and give him 3 shield for the next response, even if he has acted.', 'epic', 3, 'unit'),
+  card('king-renewal', 'Второе дыхание', 'Second Wind', 'Полностью восстанови HP раненого короля. Ожог останется.', 'Restore a wounded king to full HP. Burn persists.', 'legendary', 5, 'unit'),
   card('shell-break', 'Разрыв панциря', 'Shatter the Shell', 'Снять до 8 брони. По боссу с нулевой бронёй — 4 урона в HP.', 'Remove up to 8 armor. Against a boss at 0 armor, deal 4 HP damage.', 'legendary', 5, 'boss', 0),
 ];
 export const CARDS = Object.fromEntries(CARD_LIST.map(c => [c.id, c])) as Record<CardId, CardDefinition>;
 export const STARTER_CARDS: CardId[] = ['bandage', 'stone-skin', 'sharp-edge'];
 export const BASE_DECK: CardId[] = ['bandage', 'stone-skin', 'sharp-edge', 'armor-tip', 'focus', 'reposition', 'minor-vow', 'hospital', 'wedge', 'formation', 'counterorder', 'marble-vow'];
+
+// A new-game preset. Existing decks, the initial three cards and the seeded draw stay intact.
+export const ROYAL_DECK: CardId[] = [...STARTER_CARDS, 'armor-tip', 'focus', 'minor-vow', 'hospital', 'counterorder',
+  'king-flight', 'king-relay', 'king-aegis', 'king-renewal'];
 
 const bossCard = (id: string, boss: HuntBossId, rarity: BossCardDefinition['rarity'], ru: string, en: string, dru: string, den: string): BossCardDefinition =>
   ({ id, boss, rarity, name: { ru, en }, description: { ru: dru, en: den }, icon: id });
