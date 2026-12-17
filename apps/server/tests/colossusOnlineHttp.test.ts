@@ -76,6 +76,76 @@ beforeEach(async () => {
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
 describe('Colossus real HTTP cooperative rooms', () => {
+  it.each([1, 2, 3])('migrates a round 24 room, shields %i including the king and accepts one response', async count => {
+    const { a, b, id } = await pair({ boss: 'regent' });
+    const room = app.colossus.store.load(id)!;
+    const g = room.state;
+    g.round = 24;
+    g.roundLimit = 24; // Old, unfinished SQLite room.
+    g.focus = 5;
+    g.hand = ['formation'];
+    g.discard = g.selectedDeck.filter(card => card !== 'formation');
+    g.secret!.playerDeck = [];
+    g.deckRemaining = 0;
+    g.units.find(u => u.id === 'king')!.hp = 4;
+    g.shadowPawns = [];
+    const label = { ru: 'Удар', en: 'Strike' };
+    g.intent.steps = [{ kind: 'area', damage: 2, label, cells: [4, 3, 0] }, { kind: 'area', damage: 3, label, cells: [4] }];
+    app.colossus.store.save(room);
+
+    const initial = await snapshot(id, b);
+    expect(initial.state.roundLimit).toBeNull();
+    expect(boardForecast(initial.state).lethal).toBe(true);
+    const targets = ['king', 'queen', 'rook'].slice(0, count);
+    const play: Action = { type: 'card', cardId: 'formation', targets };
+    expect((await command(id, a, { type: 'action', action: play })).response.status).toBe(409);
+    expect((await command(id, b, { type: 'action', action: { ...play, targets: ['king', 'king'] } })).response.status).toBe(409);
+    const sent = await act(id, b, play);
+    const protectedState = (await snapshot(id, a)).state;
+    expect(protectedState).toEqual(sent.data.snapshot.state);
+    expect(protectedState.secret).toBeNull();
+    expect(protectedState.focus).toBe(1);
+    expect(boardForecast(protectedState).cells[4]?.max).toBe(2);
+    expect(protectedState.units.filter(u => u.shield === 3).map(u => u.id).sort()).toEqual([...targets].sort());
+
+    await act(id, a, { type: 'end' });
+    await app.close(); await boot();
+    await presence(id, a, true); await presence(id, b, true);
+    expect((await snapshot(id, b)).state.consents.end).toEqual(['A']);
+    const resolved = await act(id, b, { type: 'end' });
+    expect(resolved.data.snapshot).toMatchObject({ status: 'playing', state: {
+      phase: 'army', outcome: null, round: 25, roundLimit: null, deckRemaining: 0, hand: [], secret: null,
+    } });
+    const next = resolved.data.snapshot.state;
+    expect(next.units.find(u => u.id === 'king')?.hp).toBe(2);
+    expect(next.units.every(u => !u.shield)).toBe(true);
+    for (const id of ['rook', 'queen']) {
+      const expected = g.units.find(u => u.id === id)!.hp - (targets.includes(id) ? 0 : 2);
+      expect(next.units.find(u => u.id === id)?.hp).toBe(expected);
+    }
+    const replay = await command(id, b, resolved.envelope.command, resolved.envelope);
+    expect(replay.data.ack).toEqual(resolved.data.ack);
+    expect(replay.data.snapshot.state).toEqual(next);
+    expect((await snapshot(id, a)).state).toEqual(next);
+    expect(app.colossus.store.load(id)!.state.roundLimit).toBeNull();
+  });
+
+  it('does not reopen an archived room lost on time', async () => {
+    const { a, id } = await pair();
+    const room = app.colossus.store.load(id)!;
+    room.status = 'finished';
+    Object.assign(room.state, { phase: 'finished', round: 24, roundLimit: 24, shadowPawns: [],
+      outcome: { winner: 'boss', reason: 'limit', round: 24 } });
+    app.colossus.store.save(room);
+    await app.close(); await boot();
+    const original = await snapshot(id, a);
+    expect(original.status).toBe('finished');
+    expect(original.state.outcome).toEqual(room.state.outcome);
+    expect(original.state.roundLimit).toBe(24);
+    expect((await command(id, a, { type: 'action', action: { type: 'end' } })).response.status).toBe(409);
+    expect(app.colossus.store.load(id)!.state).toEqual(room.state);
+  });
+
   it.each(['king-flight', 'king-aegis', 'king-renewal', 'king-relay'] as const)(
     'persists %s and deduplicates a replay after reconnect', async cardId => {
       const { a, b, id } = await pair({ boss: 'pulsar', difficulty: 'veteran', deck: ROYAL_DECK });

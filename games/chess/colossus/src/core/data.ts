@@ -65,7 +65,7 @@ export const CARD_LIST: CardDefinition[] = [
   card('hospital', 'Полевой лазарет', 'Field Hospital', 'Верни по 2 HP одной или двум фигурам. Можно выбрать короля.', 'Restore 2 HP to one or two pieces, including the king.', 'rare', 2, 'units', 2),
   card('hunt-mark', 'Метка охоты', 'Hunt Mark', 'Следующие три удара разных фигур: +1 урона в этом раунде.', 'The next three strikes by different pieces deal +1 damage this round.', 'rare', 2, 'none', 0),
   card('wedge', 'Клин между плит', 'Wedge Between Plates', 'Снять до 4 брони босса.', 'Remove up to 4 boss armor.', 'rare', 2, 'boss', 0),
-  card('formation', 'Несокрушимый строй', 'Unbroken Formation', 'Щит 3 для 1–3 фигур, кроме короля, на ближайший ответ босса.', 'Shield 3 for 1–3 non-king pieces through the next boss response.', 'epic', 4, 'units', 3),
+  card('formation', 'Несокрушимый строй', 'Unbroken Formation', 'Щит 3 для каждой из 1–3 фигур на один ответ. Можно выбрать короля.', 'Give 1–3 pieces 3 shield each for the next response. You can choose the king.', 'epic', 4, 'units', 3),
   card('disrupt', 'Сбой ритма', 'Break the Rhythm', 'Отменить одну атаку в намерении: лучи, удар по площади или новый огонь.', 'Cancel one attack in the current intent: rays, an area strike or new fire.', 'epic', 4, 'intent', 0),
   card('counterorder', 'Контрприказ', 'Counterorder', 'Получи ещё одну команду в этом раунде. Её может потратить только фигура, которая ещё не действовала.', 'Gain one command this round. Only a piece that has yet to act can spend it.', 'epic', 3, 'none', 0),
   card('marble-vow', 'Мраморный обет', 'Marble Vow', 'Неуязвимость одной фигуре на два ответа босса.', 'One piece is invulnerable through two boss responses.', 'legendary', 5, 'unit'),

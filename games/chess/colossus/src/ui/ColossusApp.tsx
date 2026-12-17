@@ -159,6 +159,9 @@ export default function ColossusApp(){
  else if(selectedCard==='king-flight')cardUnavailable=lang==='ru'?'У короля нет свободного пути':'No clear path for the king';
  let cardHint=c.chooseCardTarget as string;
  if(!cardActions.length)cardHint=cardUnavailable;
+ else if(selectedCard==='formation'&&!cardTargets.length)cardHint=lang==='ru'?'Выберите 1–3 фигуры':'Choose 1–3 pieces';
+ else if(selectedCard==='formation'&&validCard.length&&cardTargets.length<CARDS.formation.maxTargets)
+   cardHint=lang==='ru'?'Добавьте цель или примените':'Add a target or press Apply';
  else if(validCard.length)cardHint=(cardTo!==null?squareName(cardTo)+' · ':'')+c.applyCard;
  else if(selectedDefinition?.target==='intent')cardHint=c.chooseAttack;
  else if(selectedDefinition?.target==='move'&&cardTargets.length)cardHint=c.chooseCardSquare;

@@ -39,9 +39,8 @@ describe('remaining player-card interactions', () => {
     for (const id of ['rook', 'queen', 'bishop']) s = applyAction(s, { type: 'attack', unitId: id, target: sq('d6') });
     expect(s.boss.hp).toBe(16); expect(s.huntMark).toBe(0);
   });
-  it('formation gives three independent shields without including the king', () => {
+  it('formation still gives three independent shields to officers', () => {
     let s = cardState('formation');
-    expect(() => applyAction(s, { type: 'card', cardId: 'formation', targets: ['king'] })).toThrow();
     s = applyAction(s, { type: 'card', cardId: 'formation', targets: ['rook', 'queen', 'bishop'] });
     expect(['rook', 'queen', 'bishop'].map(id => unit(s, id).shield)).toEqual([3, 3, 3]);
   });

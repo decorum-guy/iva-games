@@ -217,7 +217,7 @@ function withCardPromotions(state: GameState, action: Extract<Action, { type: 'c
 export function legalCardActions(state: GameState, cardId: CardId, actor: Actor = getLeader(state)): Action[] {
   if (!validCardId(cardId) || state.phase !== 'army' || state.mustDiscard || state.cardPlayed || !state.hand.includes(cardId)
     || CARDS[cardId].cost > state.focus || !actorExists(state, actor) || actor !== getLeader(state)) return [];
-  const alive = living(state), nonKings = alive.filter(u => u.type !== 'K'), unused = available(state);
+  const alive = living(state), unused = available(state);
   const make = (targets?: string[], extra?: Partial<Extract<Action, { type: 'card' }>>): Extract<Action, { type: 'card' }> => ({ type: 'card', cardId, ...(targets ? { targets } : {}), ...extra });
   if (cardId === 'bandage') return alive.filter(u => u.burn || (u.type !== 'K' && u.hp < u.maxHp)).map(u => make([u.id]));
   if (cardId === 'stone-skin') return alive.filter(u => u.shield < 2).map(u => make([u.id]));
@@ -241,7 +241,7 @@ export function legalCardActions(state: GameState, cardId: CardId, actor: Actor 
     }
   }
   if (cardId === 'hospital') return combinations(alive, 2).filter(group => group.some(u => u.hp < u.maxHp)).map(group => make(group.map(u => u.id)));
-  if (cardId === 'formation') return combinations(nonKings, 3).filter(group => group.some(u => u.shield < 3)).map(group => make(group.map(u => u.id)));
+  if (cardId === 'formation') return combinations(alive, 3).filter(group => group.some(u => u.shield < 3)).map(group => make(group.map(u => u.id)));
   if (cardId === 'wedge') return state.boss.armor > 0 ? [make()] : [];
   if (cardId === 'shell-break') return [make()];
   if (cardId === 'hunt-mark') return state.commands > 0 && unused.length ? [make()] : [];
