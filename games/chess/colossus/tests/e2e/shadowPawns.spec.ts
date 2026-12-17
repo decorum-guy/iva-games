@@ -26,7 +26,7 @@ test('a warned knight can escape a shadow or be captured on the boss response', 
       await expect(flight.locator('.shadow-icon')).toHaveCSS('animation-name', 'shadow-evaporate');
       await expect(flight).toHaveCount(0);
     }
-    await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+    await expect(page.locator('.round-counter > b')).toHaveText('2');
     await expect(board(page).locator('[data-shadow-pawn]')).toHaveCount(0);
     await expect(cell(page, 'g1')).not.toHaveAccessibleName(/Knight/);
     if (escape) await expect(cell(page, 'h3')).toHaveAccessibleName(/Knight/);

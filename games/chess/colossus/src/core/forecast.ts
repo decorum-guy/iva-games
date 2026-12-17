@@ -80,7 +80,6 @@ export function boardForecast(state: GameState, moves: Action[] = [], actor: Act
   }
   // Suppress a redundant prompt for either possible lethal reply without
   // using the server's choice of axis or pre-empting the actual result.
-  const lethal = results.some(next => next.outcome?.winner === 'boss') ||
-    (state.roundLimit !== null && state.round >= state.roundLimit);
+  const lethal = results.some(next => next.outcome?.winner === 'boss');
   return { cells, pieces, lethal };
 }

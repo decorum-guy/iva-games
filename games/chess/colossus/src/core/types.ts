@@ -169,6 +169,8 @@ export interface GameState {
   phase: 'army' | 'promotion' | 'camp' | 'finished';
   round: number;
   roundLimit: number | null;
+  /** Distinguishes an opt-in practice deadline from the old default of 24. */
+  practiceLimitChosen?: true;
   campaignIndex: number;
   units: Unit[];
   boss: Boss;

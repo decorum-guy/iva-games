@@ -203,6 +203,6 @@ describe('Public damage overlay', () => {
     king(s).invulnerable = 1;
     expect(boardForecast(s).cells[4]?.max).toBe(0);
     s.round = 24;
-    expect(boardForecast(s).lethal).toBe(true);
+    expect(boardForecast(s).lethal).toBe(false);
   });
 });

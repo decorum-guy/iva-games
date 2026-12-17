@@ -5,7 +5,7 @@ import { StrikeGuide } from './StrikeGuide';
 const sections: Record<Language, RuleSection[]> = {
   ru: [
     { title: 'Как победить', lines: [
-      'У босса две шкалы. Урон сначала снимает броню, затем здоровье. Успей снять всё здоровье за 24 раунда и сохранить короля. У каждой твоей фигуры своё здоровье (HP). При нуле она покидает доску.',
+      'У босса две шкалы. Урон сначала снимает броню, затем здоровье. Сними всё здоровье босса и сохрани короля. Число раундов не ограничено. У каждой твоей фигуры своё здоровье (HP). При нуле она покидает доску.',
     ] },
     { title: 'Что делать в раунде', lines: [
       'Посмотри намерение босса и подсвеченные клетки. У тебя 3 команды, на «Посвящении» — 4. За одну команду фигура ходит, бьёт или обороняется. Каждая фигура действует один раз за раунд. Оборона даёт ей щит, который поглощает 1 урон и исчезает после ответа босса. Если щит уже сильнее, он сохраняет свою силу.',
@@ -22,11 +22,11 @@ const sections: Record<Language, RuleSection[]> = {
     ] },
     { title: 'Режимы игры', lines: [
       'В «Охоте» выбери босса и сложность. Игра расставит отряд. В «Конструкторе» ты сам выбираешь и расставляешь фигуры за очки. Король обязателен и бесплатен. Бюджет, цена и предел для каждого типа видны до старта. У Багрового Пульсара доступны «Ветеран» и «Бездна».',
-      'В походе предстоят три босса подряд. Между боями армия лечится у костра. В совместной игре два командира делят одну армию, по очереди тратят команды и могут передать команду напарнику. В практике доступны подсказки и редактор позиции.',
+      'В походе предстоят три босса подряд. Между боями армия лечится у костра. В совместной игре два командира делят одну армию, по очереди тратят команды и могут передать команду напарнику. В практике доступны подсказки и редактор позиции. Там по желанию можно ограничить бой 24 раундами.',
     ] },
   ],
   en: [
-    { title: 'How to win', lines: ['Bring the boss to zero health within 24 rounds and keep your king alive. Damage strips armor first, then health. Each of your pieces has its own health (HP) and leaves the board when it reaches zero.'] },
+    { title: 'How to win', lines: ['Bring the boss to zero health and keep your king alive. Take as many rounds as you need. Damage strips armor first, then health. Each of your pieces has its own health (HP) and leaves the board when it reaches zero.'] },
     { title: 'Your round', lines: [
       'Read the boss intention and check the marked squares. You have 3 commands, or 4 on Initiation. Spend one command to move, strike or guard. Each piece acts once per round. Guard gives it a shield that absorbs 1 damage and expires after the boss responds. If the piece already has a stronger shield, it keeps that strength.',
       'Dots show moves. To attack, select a piece, choose Strike, then tap the boss. A queen on d1 can strike as far as d5. She can move to d6 in one turn if the path and destination are clear. A rook can strike to the edge of the board. Neither can strike through a blocker.',
@@ -42,7 +42,7 @@ const sections: Record<Language, RuleSection[]> = {
     ] },
     { title: 'Game modes', lines: [
       'In Hunt, pick a boss and difficulty to play with a preset army. In the army builder, buy and place your own pieces. The king is required and free. Check your budget, the price and the limit for each piece before starting. Crimson Pulsar offers Veteran and Abyss.',
-      'Campaign has three bosses and a healing camp between fights. In co-op, two commanders share an army, alternate commands and can pass a command to their partner. Practice offers hints and a position editor.',
+      'Campaign has three bosses and a healing camp between fights. In co-op, two commanders share an army, alternate commands and can pass a command to their partner. Practice offers hints and a position editor with an optional 24-round challenge.',
     ] },
   ],
 };

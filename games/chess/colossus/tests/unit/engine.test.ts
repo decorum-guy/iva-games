@@ -42,20 +42,20 @@ describe('public-phase search safety and tactical quality', () => {
     expect(applyAction(state, result.action!).outcome?.winner).toBe('army');
   });
 
-  it('treats the last round as a real deadline without reading future cards', () => {
+  it('does not invent a deadline or read future cards when resolving round 24', () => {
     const state = createGame({ bossCards: false });
     state.round = 24;
     state.intent = { name: { ru: 'Пауза', en: 'Pause' }, pattern: 0, rest: true, cancelledStep: null, bossCard: null, steps: [] };
     const resolved = colossusPhaseAdapter.apply({ game: publicView(state), responseResolved: false }, { type: 'end' }, undefined);
     expect(resolved.game.secret).toBeNull();
-    expect(resolved.game.outcome).toEqual({ winner: 'boss', reason: 'limit', round: 24 });
-    expect(colossusPhaseAdapter.terminal(resolved)).toEqual({ winner: 'boss' });
+    expect(resolved.game.outcome).toBeNull();
+    expect(colossusPhaseAdapter.terminal(resolved)).toBeNull();
     expect(resolved.game.outcome).toEqual(applyAction(state, { type: 'end' }).outcome);
   });
 
-  it('finds the final winning strike on the round deadline', () => {
+  it('finds a winning strike long after round 24', () => {
     const state = createGame({ mode: 'practice', bossCards: false });
-    state.round = 24; state.roundLimit = 24; state.boss.armor = 0; state.boss.hp = 3;
+    state.round = 250; state.boss.armor = 0; state.boss.hp = 3;
     state.units.find(u => u.id === 'rook')!.square = 19;
     const result = suggestAction(state, { maxDepth: 2, maxNodes: 250, maxTimeMs: Infinity, temperature: 0 });
     const next = applyAction(state, result.action!, getActiveActor(state));

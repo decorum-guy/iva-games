@@ -1,10 +1,21 @@
-import { HUNT_BOSSES, bodyDistance, applyAction, createGame, getActiveActor, legalActions, restoreGame, validateState } from '../core';
+import { HUNT_BOSSES, bodyDistance, applyAction, createGame, getActiveActor, legalActions, replayGame, validateState } from '../core';
 import type { Action, DeploymentPiece, Difficulty, GameState, HuntBossId } from '../core';
 import { suggestAction } from './search';
 
 export { bossDifficulties, huntFormation, BOSSES, bossCells, BUILDER_PRICES, BUILDER_CAPS, builderBudget, BUILDER_MAX_PURCHASES, builderCanPlace } from '../core';
 export const balanceBosses = HUNT_BOSSES;
 export interface BalanceOptions { boss: HuntBossId; difficulty: Difficulty; seed: number; bossCards: boolean; shadowPawns?: boolean; armyCards?: boolean; deployment?: DeploymentPiece[]; formation?: string[]; nodeCap?: number; maxActions?: number; mode?: 'hunt' | 'campaign' | 'builder'; policy?: 'sdk' | 'reckless' | 'random' }
+/** Stored reports include the original limit even when generated before unlimited hunts. */
+export function replayBalanceGame(report: {
+  options: BalanceOptions;
+  log: readonly { action: Action }[];
+  finalState: Pick<GameState, 'roundLimit'>;
+}): GameState {
+  const initial = createGame(report.options);
+  initial.roundLimit = report.finalState.roundLimit;
+  return replayGame(initial, report.log);
+}
+
 export function playBalanceGame(options: BalanceOptions) {
   const initial = createGame({ ...options, mode: options.mode ?? 'hunt' });
   let state = initial;
@@ -48,8 +59,7 @@ export function playBalanceGame(options: BalanceOptions) {
     fail(validateState(state), state);
     log.push({ action, revision: state.revision, round: state.round, bossHp: state.boss.hp, bossArmor: state.boss.armor, depth: result.diagnostics.depth, nodes: result.diagnostics.nodes });
   }
-  let replay = restoreGame(JSON.parse(JSON.stringify(initial)));
-  for (const entry of log) replay = applyAction(replay, entry.action, getActiveActor(replay));
+  const replay = replayBalanceGame(JSON.parse(JSON.stringify({ options, log, finalState: state })));
   if (JSON.stringify(replay) !== JSON.stringify(state)) throw new Error('Replay mismatch');
   return {
     options, finished: state.phase === 'finished', outcome: state.outcome, rounds: state.round, actions: log.length,

@@ -227,14 +227,14 @@ test('local commanders share commands and consent before ending an unused round'
   await guard(page, 'g1');
   await expect(commands(page)).toHaveCount(0);
   await response(page);
-  await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+  await expect(page.locator('.round-counter > b')).toHaveText('2');
   await expect(page.locator('.coop-bar .segmented .active')).toHaveText('B');
   await response(page);
-  await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+  await expect(page.locator('.round-counter > b')).toHaveText('2');
   await expect(page.locator('.coop-bar')).toContainText('The other commander must agree');
   await expect(page.locator('.coop-bar .segmented .active')).toHaveText('A');
   await response(page);
-  await expect(page.locator('.round-counter > b')).toHaveText('3/24');
+  await expect(page.locator('.round-counter > b')).toHaveText('3');
   await fitsViewport(page);
 });
 
@@ -298,14 +298,14 @@ test('independent online commanders recover a lost ACK without repeating the act
     for (const page of [a, b]) await expect(commands(page)).toHaveCount(0);
     await expect(b.locator('.end-button')).toBeDisabled();
     await response(a);
-    for (const page of [a, b]) await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+    for (const page of [a, b]) await expect(page.locator('.round-counter > b')).toHaveText('2');
     const position = await board(a).getByRole('gridcell').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
     const hand = await a.locator('.hand-cards [data-card]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-card')));
 
     await Promise.all([a.reload(), b.reload()]);
     for (const page of [a, b]) {
       await expect(board(page)).toBeVisible();
-      await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+      await expect(page.locator('.round-counter > b')).toHaveText('2');
       await expect(page.locator('.online-banner')).toHaveCount(0);
       expect(new URL(page.url()).searchParams.get('room')).toBe(room);
       expect(await board(page).getByRole('gridcell').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(position);
@@ -332,7 +332,7 @@ test('independent online commanders recover a lost ACK without repeating the act
     await activate(lesson(a).getByRole('button', { name: 'Leave tutorial', exact: true }));
     await activate(a.getByRole('button', { name: 'Continue', exact: true }));
     await expect(a.locator('.coop-bar')).toContainText('Your command');
-    await expect(a.locator('.round-counter > b')).toHaveText('2/24');
+    await expect(a.locator('.round-counter > b')).toHaveText('2');
     expect(await board(a).getByRole('gridcell').evaluateAll(nodes =>
       nodes.map(node => node.getAttribute('aria-label')))).toEqual(roomPosition);
     await a.reload();

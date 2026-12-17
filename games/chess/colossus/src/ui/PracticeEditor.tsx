@@ -14,12 +14,13 @@ export function PracticeEditor({ state, lang, onApply, error }: {
   const [anchor, setAnchor] = useState(squareName(state.boss.anchor));
   const [hp, setHp] = useState(state.boss.hp), [armor, setArmor] = useState(state.boss.armor);
   const [focus, setFocus] = useState(state.focus), [hand, setHand] = useState<CardId[]>(state.hand);
-  const [unlimited, setUnlimited] = useState(state.roundLimit === null);
+  const [limited, setLimited] = useState(state.roundLimit !== null);
+  const lastRound = state.roundLimit ?? 24;
   const unit = units[selected];
   const update = (change: Partial<Pick<typeof unit, 'type' | 'square' | 'hp'>>) =>
     setUnits(old => old.map((piece, index) => index === selected ? { ...piece, ...change } : piece));
   const apply = () => onApply({ units: units.map(piece => ({ ...piece, square: piece.square ? squareFromName(piece.square) : null })),
-    boss: { anchor: squareFromName(anchor), hp, armor }, focus, hand, roundLimit: unlimited ? null : 24 });
+    boss: { anchor: squareFromName(anchor), hp, armor }, focus, hand, roundLimit: limited ? lastRound : null });
   return <div className="practice-workspace">
     <div className="practice-sections" role="group" aria-label={c.editor}>
       {(['army','boss','hand'] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{c[key]}</button>)}
@@ -44,7 +45,10 @@ export function PracticeEditor({ state, lang, onApply, error }: {
         <label>HP<input type="number" min={1} max={state.boss.maxHp} value={hp} onChange={e => setHp(Number(e.target.value))}/></label>
         <label>{c.armour}<input type="number" min={0} max={state.boss.maxArmor} value={armor} onChange={e => setArmor(Number(e.target.value))}/></label>
         <label>{c.focus}<input type="number" min={0} max={5} value={focus} onChange={e => setFocus(Number(e.target.value))}/></label>
-        <label className="practice-limit"><input type="checkbox" checked={unlimited} onChange={e => setUnlimited(e.target.checked)}/>{c.noLimit}</label>
+        {state.round <= lastRound && <label className="practice-limit">
+          <input type="checkbox" checked={limited} onChange={e => setLimited(e.target.checked)}/>
+          {ru ? `Закончить бой после раунда ${lastRound}` : `End the fight after round ${lastRound}`}
+        </label>}
       </>}
       {section === 'hand' && <>
         <label className="practice-wide">{ru ? 'Добавить карту' : 'Add a card'} · {hand.length}/5<select aria-label={ru ? 'Добавить карту' : 'Add a card'} value="" disabled={hand.length >= 5}

@@ -19,12 +19,12 @@ test('all new hunts fit the entry, retain their saves and use distinct native au
     await expect(board(page).locator(`[data-boss="${id}"].flat-boss-footprint`)).toBeVisible();
     await fitsViewport(page);
     await response(page);
-    await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+    await expect(page.locator('.round-counter > b')).toHaveText('2');
     await heardCue(page, `${id}-signature`);
     await page.reload();
     await activate(page.locator('.start-actions').getByRole('button', { name: 'Continue', exact: true }));
     await expect(page.locator('.boss-heading h1')).toHaveText(BOSSES[id].name.en);
-    await expect(page.locator('.round-counter > b')).toHaveText('2/24');
+    await expect(page.locator('.round-counter > b')).toHaveText('2');
     await expect(commands(page)).toHaveCount(3);
     await menu(page);
   }

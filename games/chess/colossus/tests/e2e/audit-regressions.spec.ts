@@ -156,7 +156,7 @@ test('an announced Depth Breach fits at enlarged text and unused commands can be
   const early = page.getByRole('dialog', { name: 'Закончить раунд досрочно?' });
   await expect(early).toContainText('Неиспользованные команды · 3');
   await activate(early.getByRole('button', { name: 'Вернуться к фигурам' }));
-  await expect(page.locator('.round-counter > b')).toHaveText('3/24');
+  await expect(page.locator('.round-counter > b')).toHaveText('3');
   await expect(page.locator('.command-resource .full')).toHaveCount(3);
 
   await activate(cell(page, 'e1'));

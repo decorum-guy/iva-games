@@ -74,7 +74,7 @@ export function createGame(options: CreateOptions = {}): GameState {
   ensure(validateDeck(deck).length === 0, 'invalid-deck');
   ensure(options.coop === undefined || typeof options.coop === 'boolean', 'invalid-coop');
   ensure(options.bossCards === undefined || typeof options.bossCards === 'boolean', 'invalid-boss-cards');
-  const roundLimit = mode === 'practice' ? options.roundLimit === undefined ? 24 : options.roundLimit : 24;
+  const roundLimit = mode === 'practice' ? options.roundLimit ?? null : null;
   ensure(roundLimit === null || (Number.isInteger(roundLimit) && roundLimit > 0 && roundLimit <= 1000), 'invalid-limit');
   const seed = options.seed ?? 1;
   ensure(typeof seed === 'string' || (typeof seed === 'number' && Number.isFinite(seed)), 'invalid-seed');
@@ -85,6 +85,7 @@ export function createGame(options: CreateOptions = {}): GameState {
     ...(options.deployment && { deployment: options.deployment.map(piece => ({ ...piece })) }),
     ...(formation ? { formation: [...formation] } : {}),
     version: RULES_VERSION, revision: 0, mode, coop: options.coop ?? false, difficulty, phase: 'army', round: 1, roundLimit,
+    ...(roundLimit !== null && { practiceLimitChosen: true as const }),
     campaignIndex: 0, units: [], boss: { id: boss, anchor: 0, hp: 1, maxHp: 1, armor: 0, maxArmor: 0, nextPattern: 1, lastPattern: null, combatCount: 0 },
     intent: emptyIntent(), fire: [], commands: 3, commandIndex: 0, slotTransferred: false, focus: 3, hand: [], discard: [], selectedDeck: [...deck],
     deckRemaining: 0, cardPlayed: false, huntMark: 0, mustDiscard: false, pendingPromotions: [], bossCardsEnabled: options.bossCards ?? true,
@@ -340,6 +341,7 @@ function freezeIntent(state: GameState): void {
 
 function nextRound(state: GameState): void {
   ensure(state.secret, 'private-state-required');
+  ensure(Number.isSafeInteger(state.round + 1), 'invalid-progress');
   state.round++; state.phase = 'army'; state.commands = DIFFICULTIES[state.difficulty].commands;
   state.commandIndex = 0; state.slotTransferred = false; state.cardPlayed = false; state.huntMark = 0;
   state.focus = Math.min(5, state.focus + 1); state.consents = { end: [], surrender: [] };
@@ -379,7 +381,29 @@ function consent(state: GameState, kind: 'end' | 'surrender', actor: Actor): boo
   return state.consents[kind].length === 2;
 }
 
+// Older saves put 24 in every battle, including practice unless its checkbox
+// was changed. A different practice duration was always an explicit choice.
+function liveState(state: GameState): GameState {
+  if (state.phase === 'finished' || state.roundLimit === null) return state;
+  if (state.mode === 'practice' && (state.practiceLimitChosen || state.roundLimit !== 24)) return state;
+  return { ...state, roundLimit: null };
+}
+
 export function applyAction(state: GameState, action: Action, actor: Actor = 'solo'): GameState {
+  return transition(liveState(state), action, actor);
+}
+
+/** Archive playback uses the recorded starting rules, never the live save migration.
+ * Shared commands may have an explicit actor (for example the second end vote). */
+export function replayGame(initial: GameState, log: readonly { action: Action; actor?: Actor }[]): GameState {
+  const errors = validateState(initial);
+  if (errors.length) throw new RuleError(errors[0]);
+  let replay = cloneGame(initial);
+  for (const { action, actor } of log) replay = transition(replay, action, actor ?? getActiveActor(replay));
+  return replay;
+}
+
+function transition(state: GameState, action: Action, actor: Actor): GameState {
   ensure(state.version === RULES_VERSION, 'unsupported-version');
   ensure(state.phase !== 'finished', 'finished');
   ensure(action && typeof action === 'object' && typeof action.type === 'string', 'invalid-action');
@@ -388,6 +412,7 @@ export function applyAction(state: GameState, action: Action, actor: Actor = 'so
     : action.type === 'card' ? legalCardActions(state, action.cardId, actor)
     : legalActions(state, 'unitId' in action && (action.type === 'move' || action.type === 'attack' || action.type === 'guard') ? action.unitId : undefined, actor);
   ensure(legal.some(a => equivalentAction(a, action)), 'illegal-action');
+  ensure(Number.isSafeInteger(state.revision + 1), 'invalid-progress');
   const next = cloneGame(state); next.events = []; next.revision++;
   if (action.type !== 'end' && action.type !== 'surrender') next.consents = { end: [], surrender: [] };
   if (action.type === 'surrender') {
@@ -441,7 +466,7 @@ export function applyAction(state: GameState, action: Action, actor: Actor = 'so
 }
 
 export function publicView(state: GameState): GameState {
-  const result = cloneGame(state); result.secret = null; return result;
+  const result = cloneGame(liveState(state)); result.secret = null; return result;
 }
 
 /** This is deliberately not a client Action. Only an authenticated room service calls it. */
@@ -468,7 +493,11 @@ export function editPractice(state: GameState, patch: PracticePatch): GameState 
   }
   if (patch.boss) Object.assign(next.boss, patch.boss);
   if (patch.focus !== undefined) next.focus = patch.focus;
-  if (patch.roundLimit !== undefined) next.roundLimit = patch.roundLimit;
+  if (patch.roundLimit !== undefined) {
+    next.roundLimit = patch.roundLimit;
+    if (patch.roundLimit === null) delete next.practiceLimitChosen;
+    else next.practiceLimitChosen = true;
+  }
   if (patch.hand) {
     ensure(patch.hand.length <= 5 && patch.hand.every(validCardId) && new Set(patch.hand).size === patch.hand.length, 'invalid-hand');
     next.hand = [...patch.hand]; next.discard = []; next.secret!.playerDeck = []; next.deckRemaining = 0;
@@ -497,10 +526,11 @@ function validateStateUnchecked(value: unknown): string[] {
   const integer = (x: unknown, min: number, max: number) => Number.isInteger(x) && Number(x) >= min && Number(x) <= max;
   if (s.version !== RULES_VERSION) errors.push('unsupported-version');
   if (!['hunt', 'campaign', 'practice', 'tutorial', 'builder'].includes(s.mode) || !Object.keys(DIFFICULTIES).includes(s.difficulty) || typeof s.coop !== 'boolean') errors.push('invalid-settings');
-  if (!['army', 'promotion', 'camp', 'finished'].includes(s.phase) || !integer(s.revision, 0, Number.MAX_SAFE_INTEGER) || !integer(s.round, 1, 100000) || !integer(s.campaignIndex, 0, CAMPAIGN_BOSSES.length - 1)) errors.push('invalid-progress');
+  if (!['army', 'promotion', 'camp', 'finished'].includes(s.phase) || !integer(s.revision, 0, Number.MAX_SAFE_INTEGER) || !integer(s.round, 1, Number.MAX_SAFE_INTEGER) || !integer(s.campaignIndex, 0, CAMPAIGN_BOSSES.length - 1)) errors.push('invalid-progress');
   if (s.phase === 'camp' && (s.mode !== 'campaign' || s.campaignIndex >= CAMPAIGN_BOSSES.length - 1)) errors.push('invalid-progress');
   if (s.roundLimit !== null && !integer(s.roundLimit, 1, 1000)) errors.push('invalid-limit');
-  if (s.mode !== 'practice' && s.mode !== 'tutorial' && s.roundLimit !== 24) errors.push('invalid-limit');
+  if (s.mode !== 'practice' && s.roundLimit !== null && s.roundLimit !== 24) errors.push('invalid-limit');
+  if (s.practiceLimitChosen !== undefined && (s.practiceLimitChosen !== true || s.mode !== 'practice' || s.roundLimit === null)) errors.push('invalid-limit');
   if (!s.boss || !Object.keys(BOSSES).includes(s.boss.id)) return [...errors, 'invalid-boss'];
   if (!bossDifficulties(s.boss.id).includes(s.difficulty)) errors.push('invalid-difficulty');
   if (BOSSES[s.boss.id].tutorialOnly !== (s.mode === 'tutorial' ? true : undefined)
@@ -574,7 +604,7 @@ function validateStateUnchecked(value: unknown): string[] {
 
 export function restoreGame(value: unknown): GameState {
   const errors = validateState(value); if (errors.length) throw new RuleError(errors[0]);
-  return cloneGame(value as GameState);
+  return cloneGame(liveState(value as GameState));
 }
 
 export function validateState(value: unknown): string[] {

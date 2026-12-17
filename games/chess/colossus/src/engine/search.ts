@@ -7,19 +7,9 @@ interface AnalysisState { game: GameState; responseResolved: boolean }
 type Side = 'army' | 'boss';
 export const HINT_BUDGET: SearchBudget = { maxDepth: 3, maxNodes: 2400, maxTimeMs: 350, temperature: 0 };
 
-/** Resolve only public, already committed events, including the visible round deadline. */
-function announcedResponse(state: GameState): GameState {
-  const result = previewResponse(state).state;
-  if (result.phase === 'army' && result.roundLimit !== null && result.round >= result.roundLimit) {
-    result.phase = 'finished';
-    result.outcome = { winner: 'boss', reason: 'limit', round: result.round };
-  }
-  return result;
-}
-
 /** Evaluate only the currently announced response. No unknown future card or intent is searched. */
 export function evaluatePosition(state: GameState, responseResolved = false): number {
-  const s = responseResolved || state.phase !== 'army' || state.mustDiscard ? state : announcedResponse(state);
+  const s = responseResolved || state.phase !== 'army' || state.mustDiscard ? state : previewResponse(state).state;
   if (s.outcome?.winner === 'boss' || !s.units.some(u => u.type === 'K' && u.hp > 0)) return -400000;
   if (s.boss.hp <= 0) return 400000;
   let value = -(s.boss.hp * 8 + s.boss.armor * 6) + s.focus * 0.6 + s.hand.length * 0.5;
@@ -42,13 +32,13 @@ export const colossusPhaseAdapter: GameAdapter<AnalysisState, Action, Side> = {
   legalActions: s => s.responseResolved ? [] : legalActions(s.game, undefined, getActiveActor(s.game)).filter(a => a.type !== 'surrender' && a.type !== 'transfer'),
   outcomes: () => [{ chance: undefined, weight: 1 }],
   apply: (s, action) => action.type === 'end'
-    ? { game: announcedResponse(s.game), responseResolved: true }
+    ? { game: previewResponse(s.game).state, responseResolved: true }
     : { game: applyAction(s.game, action, getActiveActor(s.game)), responseResolved: false },
   terminal: s => s.game.outcome ? { winner: s.game.outcome.winner } : s.game.boss.hp <= 0 ? { winner: 'army' } : null,
   evaluate: (s, side) => evaluatePosition(s.game, s.responseResolved) * (side === 'army' ? 1 : -1),
   actionKey: a => JSON.stringify(a),
   orderActions: (s, actions) => actions.map(action => {
-    const next = action.type === 'end' ? announcedResponse(s.game) : applyAction(s.game, action, getActiveActor(s.game));
+    const next = action.type === 'end' ? previewResponse(s.game).state : applyAction(s.game, action, getActiveActor(s.game));
     return { action, priority: evaluatePosition(next, action.type === 'end') };
   }),
   // Priorities already are complete evaluations. Adding the parent score can leave

@@ -234,8 +234,10 @@ describe('Warden decisions are replayable without touching a hunt', () => {
     }
   });
 
-  it('uses the round limit, camp choices, editor, budget and shared commands in the five modes', () => {
-    expect(routeStudy('hunt', 'wait').game.outcome?.reason).toBe('limit');
+  it('shows round 25, camp choices, editor, budget and shared commands in the five modes', () => {
+    const continued = routeStudy('hunt', 'wait').game;
+    expect(continued).toMatchObject({ round: 25, phase: 'army', outcome: null });
+    expect(continued.units.find(u => u.id === 'pawn-e')?.hp).toBe(0);
     expect(routeStudy('hunt', 'strike').game.outcome?.winner).toBe('army');
     expect(routeStudy('campaign', 'camp').game.phase).toBe('camp');
     for (const [example, knight, queen] of [['revive', 1, 3], ['heal', 0, 6]] as const) {

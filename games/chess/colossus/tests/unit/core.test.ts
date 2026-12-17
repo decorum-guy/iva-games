@@ -168,9 +168,9 @@ describe('Colossus announced response and atomic contacts', () => {
     expect(() => applyAction(won, { type: 'end' })).toThrow('finished');
     expect(won.events.filter(e => e.type === 'victory')).toHaveLength(1);
   });
-  it('limit resolves after the full final response and a killing blow within it is allowed', () => {
+  it('a surviving army begins a fresh round after round 24', () => {
     const s = position(); s.mode = 'hunt'; s.round = 24;
-    expect(applyAction(s, { type: 'end' }).outcome?.reason).toBe('limit');
+    expect(applyAction(s, { type: 'end' })).toMatchObject({ phase: 'army', outcome: null, round: 25 });
   });
 });
 
@@ -300,10 +300,10 @@ describe('campaign, practice and saved state', () => {
     expect(s.hand).toHaveLength(3); expect(s.focus).toBe(3); expect(() => applyAction(s, { type: 'camp', reviveId: 'pawn-c' })).toThrow();
     const restored = restoreGame(JSON.parse(JSON.stringify(s))); expect(restored).toEqual(s);
   });
-  it('campaign ends on surrender or round limit, not only king death', () => {
+  it('campaigns still accept surrender but have no deadline', () => {
     const s = createGame({ mode: 'campaign' }); expect(applyAction(s, { type: 'surrender' }).phase).toBe('finished');
     s.round = 24; s.intent.steps = [];
-    expect(applyAction(s, { type: 'end' }).outcome?.reason).toBe('limit');
+    expect(applyAction(s, { type: 'end' })).toMatchObject({ phase: 'army', outcome: null, round: 25 });
   });
   it('rejects invalid practice overlaps and preserves the original on failure', () => {
     const s = createGame({ mode: 'practice' }); const original = JSON.stringify(s);
