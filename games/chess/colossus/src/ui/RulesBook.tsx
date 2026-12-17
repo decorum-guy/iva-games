@@ -19,7 +19,7 @@ const sections: Record<Language, RuleSection[]> = {
     { title: 'Карты и фокус', lines: [
       'Начинаешь с тремя картами и 3 очками фокуса. Можно сыграть одну карту за раунд, если хватает фокуса. Выбери карту и, если нужно, цель. Нажми «Применить». В новом раунде получаешь 1 фокус (максимум 5) и одну карту, пока колода не опустеет. Если в руке оказалось шесть карт, сбрось одну.',
       '«Несокрушимый строй» стоит 4 фокуса. Выбери от одной до трёх живых фигур. Можно защитить и короля. У каждой свой щит на 3 урона. После ответа босса щиты исчезнут.',
-      'В наборе «Спасение короля» четыре карты для короля. Ищи их в доборе со второго раунда. «Перевязка» только тушит ожог короля, а «Полевой лазарет» возвращает ему до 2 HP. В колоде 12 разных карт, включая три стартовые. Допускаются до четырёх редких, двух эпических и одной легендарной. Если включены карты босса, он получает по карте в раундах 3, 8 и 13. Его приём появится в намерении.',
+      '«Королевская гвардия» включает четыре карты короля. «Перевязка» только тушит ожог короля, «Полевой лазарет» лечит его на 2 HP. Выбери от 7 разных карт. Лимиты карт и очков зависят от сложности (16/34, 14/30, 12/27, 10/24). Цена по редкости от 1 до 4 очков. До первого действия можно один раз заменить любые из трёх случайных карт. Если включены карты босса, он получает по карте в раундах 3, 8 и 13. Его приём появится в намерении.',
     ] },
     { title: 'Режимы игры', lines: [
       'В «Охоте» выбери босса и сложность. Игра расставит отряд. В «Конструкторе» ты сам выбираешь и расставляешь фигуры за очки. Король обязателен и бесплатен. Бюджет, цена и предел для каждого типа видны до старта. У Багрового Пульсара доступны «Ветеран» и «Бездна».',
@@ -39,8 +39,8 @@ const sections: Record<Language, RuleSection[]> = {
     ] },
     { title: 'Cards and focus', lines: [
       'Unbroken Formation costs 4 focus. Choose one to three living pieces, including the king if you wish. Each shield absorbs up to 3 damage and expires after the next boss response.',
-      'Royal rescue includes four king cards. Draw them from round two onward. Bandage can only clear the king’s burn. Field Hospital can restore up to 2 of his HP. Start with three cards and 3 focus. Play up to one card per round if you can pay its focus cost. Choose a card and, if needed, a target. Press Apply. Each new round grants 1 focus (up to 5) and a card while the deck lasts. Discard one if your hand reaches six.',
-      'Build a deck of 12 different cards including the three starters. You can include up to four rares, two epics and one legendary. If boss cards are enabled, the boss draws one in rounds 3, 8 and 13. Its chosen move appears in the intention.',
+      'Royal Guard includes four king cards. Bandage can only clear the king’s burn. Field Hospital can restore up to 2 of his HP. Start with three cards and 3 focus. Play up to one card per round if you can pay its focus cost. Choose a card and, if needed, a target. Press Apply. Each new round grants 1 focus (up to 5) and a card while the deck lasts. Discard one if your hand reaches six.',
+      'Choose at least 7 distinct cards. Difficulty sets card and point limits (16/34, 14/30, 12/27, 10/24). Rarity costs 1 to 4 points. Before acting swap any of your three random cards once. If boss cards are enabled, the boss draws one in rounds 3, 8 and 13. Its chosen move appears in the intention.',
     ] },
     { title: 'Game modes', lines: [
       'In Hunt, pick a boss and difficulty to play with a preset army. In the army builder, buy and place your own pieces. The king is required and free. Check your budget, the price and the limit for each piece before starting. Crimson Pulsar offers Veteran and Abyss.',

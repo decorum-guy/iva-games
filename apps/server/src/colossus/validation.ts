@@ -45,6 +45,11 @@ function action(input: unknown): Action {
       ...(v.retreat === undefined ? {} : { retreat: square(v.retreat) }), ...(v.lunge === undefined ? {} : { lunge: bool(v.lunge) }) };
   }
   if (type === 'guard') { const v = object(input, ['type', 'unitId']); return { type, unitId: identifier(v.unitId) }; }
+  if (type === 'redraw') {
+    const v = object(input, ['type', 'cards']);
+    if (!Array.isArray(v.cards) || v.cards.length < 1 || v.cards.length > 3) return fail();
+    return { type, cards: v.cards.map(card) };
+  }
   if (type === 'discard') { const v = object(input, ['type', 'cardId']); return { type, cardId: card(v.cardId) }; }
   if (type === 'promote') { const v = object(input, ['type', 'unitId', 'promotion']); return { type, unitId: identifier(v.unitId), promotion: promotion(v.promotion) }; }
   if (type === 'camp') {
@@ -72,7 +77,7 @@ function action(input: unknown): Action {
 }
 export function createRequest(input: unknown): CreateRoomRequest {
   const v = object(input, ['protocol', 'requestId', 'name', 'options']); protocol(v.protocol);
-  const o = object(v.options ?? {}, ['boss', 'difficulty', 'mode', 'deck', 'bossCards', 'formation', 'deployment']);
+  const o = object(v.options ?? {}, ['boss', 'difficulty', 'mode', 'budgetDeck', 'deck', 'bossCards', 'formation', 'deployment']);
   const options: RoomOptions = {};
   if (o.boss !== undefined) options.boss = choice(o.boss, HUNT_BOSSES);
   if (o.difficulty !== undefined) options.difficulty = choice(o.difficulty, ['initiate', 'knight', 'veteran', 'abyss'] as const);
@@ -93,6 +98,7 @@ export function createRequest(input: unknown): CreateRoomRequest {
     if (builderErrors(deployment, boss, options.difficulty ?? (boss === 'pulsar' ? 'veteran' : 'knight')).length) return fail();
     options.deployment = deployment;
   }
+  if (o.budgetDeck !== undefined) options.budgetDeck = bool(o.budgetDeck);
   if (o.deck !== undefined) { if (!Array.isArray(o.deck) || o.deck.length > 16) return fail(); options.deck = o.deck.map(card); }
   return { protocol: ONLINE_PROTOCOL, requestId: identifier(v.requestId), name: name(v.name), options };
 }

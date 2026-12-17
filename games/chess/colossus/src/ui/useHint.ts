@@ -46,6 +46,7 @@ export function describeAction(action:Action,state:GameState,lang:Language):stri
  const c=copy[lang];
  const unitName=(id:string)=>{const unit=state.units.find(u=>u.id===id);return unit?UNIT_NAMES[unit.type][lang]+(unit.square===null?'':' '+squareName(unit.square)):'';};
  switch(action.type){
+  case 'redraw':return lang==='ru'?'Заменить карты':'Redraw cards';
   case 'move':return c.move+': '+unitName(action.unitId)+' → '+squareName(action.to)+(action.promotion?' · '+UNIT_NAMES[action.promotion][lang]:'');
   case 'attack':return c.attack+': '+unitName(action.unitId)+' → '+squareName(action.target)+(action.retreat!==undefined?' · '+(lang==='ru'?'отход':'retreat')+' '+squareName(action.retreat):'');
   case 'guard':return c.guard+': '+unitName(action.unitId);

@@ -1,13 +1,13 @@
 import { TutorialEntry } from '@iva-games/chess-guide/tutorial';
 import { ChessCollectionLink } from '@iva-games/chess-guide/collection-link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, BASE_DECK, ROYAL_DECK, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, CARD_LIST, DIFFICULTIES, STARTER_CARDS, validateDeck } from '../core';
-import type { HuntBossId, CardId, CreateOptions, Difficulty, Language } from '../core';
+import { HOMES, UNIT_NAMES, formationClue, huntFormation, builderBudget, bossMaxHealth, builderPressure, builderCost, builderErrors, defaultBuilderDeployment, bossDifficulties, DECK_LIMITS, PRESETS, presetDeck, BOSSES, HUNT_BOSSES, CAMPAIGN_BOSSES, DIFFICULTIES, validateDeck } from '../core';
+import type { HuntBossId, CreateOptions, Difficulty, Language } from '../core';
 import { copy } from './i18n';
 import { Bestiary } from './Bestiary';
 import { ArmyBuilder } from './ArmyBuilder';
 import type { SaveKind, SaveNotice } from './localSaves';
-import { Card } from './Card';
+import { DeckEditor, type Selection } from './DeckEditor';
 import { BossIcon, PieceIcon } from './PieceIcon';
 import { Modal } from './Modal';
 import './setup-menu.css';
@@ -76,7 +76,7 @@ export function Setup(p: SetupProps) {
   const [assembled, setAssembled] = useState(Boolean(p.initial.deployment));
   const [editing, setEditing] = useState(false);
   const [network, setNetwork] = useState(false);
-  const [deck, setDeck] = useState<CardId[]>(p.initial.deck ?? ROYAL_DECK);
+  const [choice,setChoice] = useState<Selection | null>(null);
   const [cards, setCards] = useState(p.initial.bossCards ?? true);
   const [deckOpen, setDeckOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -115,14 +115,17 @@ export function Setup(p: SetupProps) {
   const usableDraft = !building || assembled && builderErrors(deployment, boss, difficulty).length === 0 && (mode !== 'coop' || deployment.length >= 2);
   const slot = mode === 'practice' ? 'practice' : building ? 'builder' : 'normal';
   const ru = p.lang === 'ru';
+  const selection: Selection = choice ?? {preset:chosenId==='pulsar'?'royal':'balanced'};
+  const deck = 'preset' in selection ? presetDeck(selection.preset,difficulty) : selection.cards;
+  const deckName = 'preset' in selection ? PRESETS[selection.preset][ru?0:1] : selection.name || (ru?'Своя сборка':'Custom deck');
   const option: CreateOptions = {
     ...(building ? { deployment } : {}),
     boss: chosenId,
     difficulty,
     mode: mode === 'coop' ? coopMode : mode,
-    coop: mode === 'coop', deck, bossCards: cards,
+    coop: mode === 'coop', deck, budgetDeck:true, bossCards: cards,
   };
-  const valid = validateDeck(deck).length === 0;
+  const valid = validateDeck(deck,difficulty).length === 0;
   const saveNotice = p.saveNotices[slot];
   const chosen = BOSSES[chosenId];
   useLayoutEffect(() => {
@@ -197,7 +200,7 @@ export function Setup(p: SetupProps) {
         </p>
       </div>
       <details className="setup-more">
-        <summary>{ru ? 'Настроить режим и колоду' : 'Configure mode and deck'}</summary>
+        <summary><span>{ru ? 'Настроить режим и колоду' : 'Configure mode and deck'}</span><small className="active-deck">{deckName} · {deck.length}/{DECK_LIMITS[difficulty].size}</small></summary>
       {mode === 'coop' && <div className="coop-choice">
         <div className="segmented" role="group" aria-label={c.coop}>
           <button type="button" className={!network ? 'active' : ''} aria-pressed={!network} onClick={() => setNetwork(false)}>{c.localCoop}</button>
@@ -214,7 +217,7 @@ export function Setup(p: SetupProps) {
         </label>
         <button type="button" className="deck-button" onClick={() => setDeckOpen(true)}>
           <span className="deck-fan" aria-hidden="true"><i className="common" /><i className="rare" /><i className="epic" /><i className="legendary" /></span>
-          <span className="deck-button-copy"><b>{c.deck}</b><small>{deck.length}/12 · {c.collection}</small></span>
+          <span className="deck-button-copy"><b>{c.deck}</b><small>{chosenId==='pulsar'?(ru?'Советуем «Королевскую гвардию»':'Recommended: Royal Guard'):deckName}</small></span>
           <svg className="deck-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg>
         </button>
       </div>
@@ -227,7 +230,7 @@ export function Setup(p: SetupProps) {
       {building && <button className="secondary-button builder-entry" type="button" onClick={() => setEditing(true)}>
         <b>{ru ? 'Расставить фигуры' : 'Deploy pieces'}</b><small>{ru ? 'Потрачено очков' : 'Points spent'} · {builderCost(deployment)} / {builderBudget(boss, difficulty)}</small>
       </button>}
-      {!valid && <p className="error-text">{c.deckError}</p>}
+      {!valid && <button type="button" className="secondary-button" onClick={()=>setDeckOpen(true)}>{ru?'Подогнать колоду под сложность':'Adjust deck for difficulty'}</button>}
       {p.error && <p className="error-text" role="alert">{p.error}</p>}
       {(saveNotice.damaged || saveNotice.archived) && <div className="save-notice">
         <p role={saveNotice.damaged ? 'alert' : 'status'}>{saveNotice.damaged ? c.invalidSave : c.recoveredSave}</p>
@@ -250,21 +253,7 @@ export function Setup(p: SetupProps) {
     {editing && <ArmyBuilder boss={boss} difficulty={difficulty} value={deployment} lang={p.lang} coop={mode === 'coop'}
       onApply={pieces => { setDeployment(pieces); setAssembled(true); setEditing(false); }} onClose={() => setEditing(false)} />}
     {bestiary && <Bestiary builder={building} language={p.lang} difficulty={difficulty} records={p.records} initialBoss={bestiary} onClose={() => setBestiary(null)} reducedMotion={p.reducedMotion} />}
-    {deckOpen && <Modal title={c.deck} onClose={() => setDeckOpen(false)} className="collection-modal">
-      <p>{c.deckHint}</p>
-      <div className="segmented">
-        <button type="button" onClick={() => setDeck(ROYAL_DECK)}>{ru ? 'Спасение короля' : 'Royal rescue'}</button>
-        <button type="button" onClick={() => setDeck(BASE_DECK)}>{ru ? 'Классическая колода' : 'Classic deck'}</button>
-      </div><div className="collection-counter">{c.chosenDeck}: <b>{deck.length}/12</b></div>
-      <div className="card-collection">{CARD_LIST.map(card => <Card
-        card={card} lang={p.lang} key={card.id} selected={deck.includes(card.id)}
-        onClick={() => {
-          if (STARTER_CARDS.includes(card.id)) return;
-          setDeck(old => old.includes(card.id) ? old.filter(x => x !== card.id) : [...old, card.id]);
-        }}
-      >{STARTER_CARDS.includes(card.id) && <span className="card-status">{c.mandatory}</span>}</Card>)}</div>
-      <button type="button" className="primary-button" onClick={() => setDeckOpen(false)} disabled={!valid}>{c.apply}</button>
-    </Modal>}
+    {deckOpen && <DeckEditor value={selection} difficulty={difficulty} lang={p.lang} close={()=>setDeckOpen(false)} apply={choice=>{setChoice(choice);setDeckOpen(false);}}/>}
     {friendsOpen && <Modal title={p.lang === 'ru' ? 'С другом' : 'With a friend'} onClose={() => setFriendsOpen(false)}>
       <div className="friend-options">
         <button type="button" className="secondary-button" onClick={() => { setMode('coop'); setNetwork(false); setFriendsOpen(false); }}>{p.lang === 'ru' ? 'На одном устройстве' : 'On one device'}</button>

@@ -7,7 +7,7 @@ import { eclipseAnnounced } from '../core/eclipse';
 import { Component,useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import type { ReactNode } from 'react';
 import {
- boardForecast,bodyDistance,UNIT_STRIKES,PULSAR_PHASES,pulsarPhase,ROYAL_DECK,BOSSES,BOSS_CARDS,BOSS_CARD_LIST,CAMPAIGN_BOSSES,CARDS,DIFFICULTIES,UNIT_NAMES,applyAction,bossCells,createGame,
+ boardForecast,bodyDistance,UNIT_STRIKES,PULSAR_PHASES,pulsarPhase,BOSSES,BOSS_CARDS,BOSS_CARD_LIST,CAMPAIGN_BOSSES,CARDS,DIFFICULTIES,UNIT_NAMES,applyAction,bossCells,createGame,
  editPractice,getActiveActor,getLeader,legalActions,legalCardActions,previewResponse,squareName,undoGame
 } from '../core';
 import type { Action,Actor,CardId,CreateOptions,GameState,Language,Seat } from '../core';
@@ -59,7 +59,7 @@ export default function ColossusApp(){
  const lastSlot=read<SaveKind>('colossus.active-slot.v1','normal');
  const saved=(lastSlot==='builder'?stored.builder.saved:null)??stored.normal.saved??stored.practice.saved??stored.builder.saved;const [prefs,setPrefs]=useState(preferences);const lang=prefs.lang,c=copy[lang];
  const [liveGame,setGame]=useState<GameState>(()=>saved?.state??createGame({seed:crypto.randomUUID(),bossCards:true}));
- const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',deck:ROYAL_DECK,bossCards:true});
+ const [options,setOptions]=useState<CreateOptions>(saved?.options??{boss:'regent',difficulty:'knight',mode:'hunt',budgetDeck:true,bossCards:true});
  const [attempt,setAttempt]=useState(saved?.attemptId??crypto.randomUUID());const [setup,setSetup]=useState(true);
  const [hasStarted,setHasStarted]=useState(!!saved);const localRun=useRef<SavedRun|null>(stored.normal.saved);const practiceRun=useRef<SavedRun|null>(stored.practice.saved);const builderRun=useRef<SavedRun|null>(stored.builder.saved);const lessonRoom=useRef<RoomSnapshot|null>(null);
  const journal = useLessonJournal('colossus', wardenFrame(), readWarden);
@@ -213,9 +213,9 @@ export default function ColossusApp(){
  }
 
  function historyReplaceRoom(id:string){const u=new URL(location.href);u.search='';u.searchParams.set('room',id);window.history.replaceState({},'',u.pathname+u.search);}
- function localAdopt(next:GameState){
+ function localAdopt(next:GameState,action:Action){
   const before=gameRef.current;
-  setHistory(old=>next.round===before.round&&next.campaignIndex===before.campaignIndex&&next.phase==='army'&&before.phase==='army'?[...old,before].slice(-30):[]);
+  setHistory(old=>action.type!=='redraw'&&next.round===before.round&&next.campaignIndex===before.campaignIndex&&next.phase==='army'&&before.phase==='army'?[...old,before].slice(-30):[]);
   setGame(next);soundForEvents(next.events,{before,after:next,key:`${attempt}/${next.revision}`});clearSelection();
   if(game.coop){const endConsent=next.consents.end.length===1||next.consents.surrender.length===1;setLocalSeat(endConsent?(localSeat==='A'?'B':'A'):(getActiveActor(next)==='B'?'B':'A'));}
  }
@@ -230,7 +230,7 @@ export default function ColossusApp(){
   }
   if(action.type==='surrender'&&!window.confirm(c.surrenderConfirm))return;
   setBusy(true);
-  try{if(snapshot&&client.current){const result=await client.current.action(action);adopt(result.snapshot);}else localAdopt(applyAction(game,action,actor));}
+  try{if(snapshot&&client.current){const result=await client.current.action(action);adopt(result.snapshot);}else localAdopt(applyAction(game,action,actor),action);}
   catch(e){setError(errorText(e,lang));}finally{setBusy(false);}
  }
  function chooseActions(actions:Action[]){const promotion=actions.some(a=>a.type==='move'&&a.promotion||a.type==='card'&&a.promotions);if(actions.length===1&&!promotion)void dispatch(actions[0]);else if(actions.length>0){if(studying)journal.advance({...frame,choice:actions});else setChoice(actions);}}
@@ -260,7 +260,7 @@ export default function ColossusApp(){
   stopSounds();unlockSounds();setError('');setBusy(true);hint.cancel();disconnect();clearSelection();setHistory([]);setHasStarted(false);
   const nextOptions={...opts,seed:crypto.randomUUID()};setOptions(nextOptions);setAttempt(crypto.randomUUID());
   try{
-   if(network){const connection=new ColossusOnlineClient();client.current=connection;const response=await connection.create(lang==='ru'?'Командир A':'Commander A',{boss:opts.boss,difficulty:opts.difficulty,mode:opts.mode==='builder'?'builder':opts.mode==='campaign'?'campaign':'hunt',deployment:opts.deployment,deck:opts.deck,bossCards:opts.bossCards,formation:opts.formation});
+   if(network){const connection=new ColossusOnlineClient();client.current=connection;const response=await connection.create(lang==='ru'?'Командир A':'Commander A',{boss:opts.boss,difficulty:opts.difficulty,mode:opts.mode==='builder'?'builder':opts.mode==='campaign'?'campaign':'hunt',deployment:opts.deployment,budgetDeck:opts.budgetDeck,deck:opts.deck,bossCards:opts.bossCards,formation:opts.formation});
     const u=new URL(location.href);u.search='';u.searchParams.set('room',response.snapshot.id);u.searchParams.set('invite',response.invite);setInviteLink(u.toString());adopt(response.snapshot);setSetup(false);connection.start(adopt,e=>setError(errorText(e,lang)));rememberRoom(response.snapshot.id);historyReplaceRoom(response.snapshot.id);setPanel('online');
    }else{setGame(createGame(nextOptions));setHasStarted(true);setLocalSeat('A');setSetup(false);window.history.replaceState({},'',location.pathname);}
   }catch(e){setError(errorText(e,lang));setSetup(true);}finally{setBusy(false);}
@@ -307,7 +307,7 @@ export default function ColossusApp(){
    back={journal.canBack?()=>changeStudy(journal.back):undefined}
    restart={()=>changeStudy(journal.restart)} leave={menu}/>;
  function undo(){if(lesson!==null||snapshot||game.coop)return;const previous=history.at(-1);if(!previous)return;stopSounds();try{setGame(undoGame(game,previous));setHistory(old=>old.slice(0,-1));clearSelection();}catch(e){setError(errorText(e,lang));}}
- function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
+ function retry(){stopSounds();unlockSounds();hint.cancel();if(snapshot){void start({boss:game.boss.id==='sentinel'?'regent':game.boss.id,difficulty:game.difficulty,mode:game.mode==='tutorial'?'hunt':game.mode,budgetDeck:game.budgetDeck,deck:game.selectedDeck,bossCards:game.bossCardsEnabled,formation:game.mode==='hunt'&&game.boss.id==='pulsar'?game.formation:undefined,deployment:game.deployment,coop:true},true);return;}disconnect();setHasStarted(true);setGame(createGame(options));setAttempt(crypto.randomUUID());setHistory([]);setSetup(false);clearSelection();setError('');}
  const lastShadowCaptures = game.events.filter(e => e.key === 'shadow-capture' && e.from !== undefined);
  // Only the paired lesson diagrams need their custom labels and leader lines.
  const lessonBadges=studying && (frame.route ? frame.route!=='list' : lesson!==null && lesson>=3);
@@ -424,7 +424,7 @@ export default function ColossusApp(){
  <div className="battle-extra"><button type="button" disabled={lesson!==null||!history.length||!!snapshot||game.coop} onClick={undo}>{c.undo}</button>{game.mode==='practice'&&lesson===null&&<><button type="button" onClick={retry}>{c.reset}</button></>}<button type="button" onClick={()=>void dispatch({type:'surrender'})} disabled={studying||game.phase!=='army'||busy||paused}>{c.surrender}</button></div>
  </div></aside>
  <section className="hand-section" hidden={lesson!==null&&lesson!==5}>
-   <BattleHand state={game} lang={lang} actions={allActions} selected={game.mustDiscard?null:selectedCard} onSelect={selectCard}
+   <BattleHand onRedraw={game.canRedraw && actor===leader && !busy && !paused ? cards=>void dispatch({type:'redraw',cards}) : undefined} state={game} lang={lang} actions={allActions} selected={game.mustDiscard?null:selectedCard} onSelect={selectCard}
      onApply={()=>chooseActions(validCard)} disabled={!validCard.length||busy||paused}
      onCancel={()=>{setSelectedCard(null);setCardTargets([]);setCardTo(null);setCardStep(null);}}>
      {selectedCard==='disrupt'&&!!cardActions.length&&<select aria-label={c.chooseAttack} value={cardStep??''} onChange={e=>setCardStep(e.target.value===''?null:Number(e.target.value))}>

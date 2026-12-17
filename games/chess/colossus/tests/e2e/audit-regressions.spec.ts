@@ -1,3 +1,4 @@
+import { stoneOpening } from './helpers';
 import { applyAction, createGame } from '../../src/core';
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
@@ -44,6 +45,7 @@ test('damaged hunt and practice saves can be downloaded and are archived before 
 });
 
 test('rules show strike values in both languages and a targetless card needs only Apply', async ({ page }) => {
+  await stoneOpening(page);
   await openEnglish(page);
   for (const language of ['en', 'ru'] as const) {
     const ru = language === 'ru';
@@ -104,6 +106,7 @@ async function playOnFullBoard(page: Page) {
 }
 
 test('the battle keeps a usable board while choosing a card target at 130% text', async ({ page }, info) => {
+  await stoneOpening(page);
   await openEnglish(page);
   await page.addStyleTag({ content: 'html { font-size: 130%; }' });
   await beginHunt(page);

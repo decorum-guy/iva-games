@@ -8,3 +8,4 @@ export * from './formations';
 export { eclipseAnnounced } from './eclipse';
 export * from './builder';
 export * from './forecast';
+export * from './decks';

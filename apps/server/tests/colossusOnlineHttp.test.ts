@@ -76,6 +76,20 @@ beforeEach(async () => {
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
 describe('Colossus real HTTP cooperative rooms', () => {
+  it('only the leader can exchange a budget hand once and both seats keep it on reload',async()=>{
+    const {id,a,b}=await pair({boss:'pulsar',difficulty:'abyss',budgetDeck:true});
+    const initial=(await snapshot(id,a)).state;
+    expect(initial.selectedDeck).toHaveLength(10);
+    const swap:Action={type:'redraw',cards:initial.hand};
+    expect((await command(id,b,{type:'action',action:swap})).response.status).toBe(409);
+    const next=(await act(id,a,swap)).data.snapshot.state;
+    expect(next.hand.every(card=>!initial.hand.includes(card))).toBe(true);
+    expect(next.secret).toBeNull();
+    await app.close();await boot();
+    expect((await snapshot(id,b)).state).toEqual(next);
+    expect((await command(id,a,{type:'action',action:{type:'redraw',cards:next.hand}})).response.status).toBe(409);
+  });
+
   it.each([1, 2, 3])('migrates a round 24 room, shields %i including the king and accepts one response', async count => {
     const { a, b, id } = await pair({ boss: 'regent' });
     const room = app.colossus.store.load(id)!;
