@@ -6,11 +6,11 @@ import type { Snapshot } from './wire';
 export function feature(lang:Language,n:number) {
   const t=tr(lang);
   return [
-    t('Кто первым сдаст тройку, откроет мост для всех.','Deliver a set first to open a bridge for everyone.'),
-    t('Через 10 секунд разольётся варенье. На мощёных путях ноги не вязнут.','Jam spills in 10 seconds. Stay on paving to keep your speed.'),
-    t('Через 4 секунды подует ветер. Бегите по стрелкам, ловите лодки с моста.','Wind in 4 seconds. Follow the arrows and catch boats from a bridge.'),
-    t('В середине ночи ветер сменится. К югу от реки появятся две тройки.','The wind turns halfway through. Two sets will appear south of the river.'),
-    t('За минуту до финала откроются средние ворота. Цена та же.','The middle gate opens with one minute left. Prices stay the same.'),
+    t('Ведите дома к воротам. Три разных дадут 6 монет и откроют первый мост.', 'Lead houses to the gate. A set of three earns 6 coins and opens a bridge.'),
+    t('Через 10 секунд разольётся варенье. Бегите по мостовой, чтобы не увязнуть.', 'Jam spills in 10 seconds. Stick to the paving to keep your speed.'),
+    t('Через 4 секунды подует ветер. Бегите по стрелкам и ловите с моста дома в лодках.', 'Wind in 4 seconds. Follow the arrows and pick up houses from boats as you cross a bridge.'),
+    t('В середине ночи ветер сменится. К югу от реки появятся два набора по три дома.', 'The wind turns halfway through the night. Two sets of houses will appear south of the river.'),
+    t('За минуту до конца откроются средние ворота. Там платят столько же.', 'The middle gate opens for the last minute. It pays the same as the others.'),
   ][n-1];
 }
 
@@ -34,7 +34,7 @@ export function souvenir(shot:Snapshot,lang:Language) {
       ' · '+words(lang).names[event.house.family]+' → '+who;
     if(event.kind==='flip')return who+' · '+crowned(lang,event.to.family);
   }
-  return t('С колоколом свита осталась ночевать на площади.','At the bell, followers stayed in town for the night.');
+  return t('Звонок! За дома, которые не успели к воротам, монет не дадут.', 'That’s the bell! Houses still in line earn no coins.');
 }
 
 export function actor(shot:Snapshot,lang:Language,event:NonNullable<Span['story']>) {
@@ -75,23 +75,17 @@ export function story(shot:Snapshot,b:Span,lang:Language) {
 export function chapters(lang:Language) {
   const t=tr(lang);
   return [
-    [t('За королём','Follow the crown'),t(
-      'Задайте направление стрелками или WASD. На тачпаде укажите, куда бежать от короля, и удерживайте нажатие. На экране потяните пальцем в любую сторону. Отпустите, чтобы остановиться.',
-      'Use the arrow keys or WASD. On a trackpad, press and hold with the pointer ahead of your king. On a touchscreen, drag from anywhere. Release to stop.')],
-    [t('Три разных за шесть','Three different houses pay six'),t(
-      'Подбегите к свободному дому. За королём могут идти шесть домов. Пересеките золотую черту внутрь ворот. Каждый ведомый стоит 1. Пекарня, мельница и обсерватория вместе дают ещё 3. Две тройки стоят 12. Король остаётся с вами.',
-      'Run up to a free house. Collect up to six followers. Cross the gold line into town. Each follower pays 1. A bakery, mill and observatory together pay 3 extra. Two sets pay 12. Keep your king.')],
+    [t('Как вести дома', 'Leading your houses'),t(
+      'Бегите стрелками или WASD. На тачпаде зажмите кнопку и держите указатель впереди короля. На телефоне ведите пальцем по полю. Отпустите, чтобы остановиться.', 'Run with the arrows or WASD. On a trackpad, press and hold ahead of your king. On a phone, drag across the field. Release to stop.')],
+    [t('Три разных дома за 6 монет', 'Three different houses earn 6 coins'),t(
+      'Подбегите к дому, и он пойдёт за королём. Так можно собрать до 6 домов. Вбегите в ворота за золотую черту. За каждый дом позади короля дадут 1 монету. Соберите пекарню, мельницу и обсерваторию, чтобы получить ещё 3. Два таких набора принесут 12 монет. Король останется с вами.', 'Run up to a free house and it’ll follow your king. Collect up to 6. Cross the gold line into town to earn 1 coin per follower. A bakery, a mill and an observatory together earn 3 extra. Two full sets pay 12 coins. Your king stays with you.')],
     [t('Последний становится первым','The last becomes first'),t(
-      'Пробел или кнопка короны разворачивает улицу. Старый король идёт в хвост. Сравните цены внизу. Новая лента защищена 1 с. Корона заряжается 9 с.',
-      'Space or the crown button reverses your street. The old king goes to the tail. Compare prices at the bottom. The new ribbon locks for 1 s. The crown recharges in 9 s.')],
-    [t('Охота за лентой','Cross the ribbon'),t(
-      'Пересеките своей короной светлую ленту перед последним домом. Сам дом можно задеть без последствий. После перехвата обе ленты заперты на 5 с. В арке спокойно. Монеты приносят только доставки.',
-      'Use your king to cross the bright ribbon just ahead of the last house. Touching a wall or a roof is safe. Both ribbons lock for 5 s after a theft. The arch is a safe zone. Only deliveries pay.')],
-    [t('Дорогу строят все','Shared roads'),t(
-      'Первая тройка за праздник у западных ворот открывает один мост, у восточных — другой. Через 3 с по нему могут бегать все до конца игры. На карте (M) пунктир ведёт к воротам. При равном касании очередь начинается с флага под картой. Он меняется каждые 4 с.',
-      'The first set at each of the west and east gates opens a bridge every festival. After 3 s everyone can use it for the rest of the game. Press M or tap the map button. Dots lead to a gate. The flag below the map breaks ties and changes every 4 s.')],
+      'Нажмите пробел или кнопку с короной. Последний дом станет королём, прежний уйдёт в хвост. Сравните выплаты внизу экрана. После переворота лента защищена 1 секунду. Следующий переворот доступен через 9 секунд.', 'Press Space or tap the crown. The last house becomes king and the old king moves to the back. Compare the payouts below. Your ribbon is safe for 1 second. You can reverse again after 9 seconds.')],
+    [t('Как увести чужой дом', 'How to steal a house'),t(
+      'Пересеките короной светлую ленту перед последним домом соперника. Дом пойдёт за вами. Коснуться крыши мало. После кражи обе ленты защищены 5 секунд. Под аркой дома в безопасности. За добычу заплатят у ворот.', 'Cross the glowing ribbon just ahead of a rival’s last house with your crown. The house joins your line. Touching the roof won’t do it. Both ribbons are safe for 5 seconds after a steal. Houses are safe under the arch. Collect the coins at the gate.')],
+    [t('Как открыть мост', 'Opening a bridge'),t(
+      'На каждом празднике первая тройка у западных ворот открывает западный мост, у восточных — восточный. Через 3 секунды мостом могут пользоваться все до конца игры. Откройте карту кнопкой или клавишей M. Пунктир ведёт к воротам. Если двое одновременно коснулись дома, очередь начинается с флага под картой. Флаг меняется каждые 4 секунды.', 'Each festival, the first set delivered at each gate opens a bridge on that side. After 3 seconds everyone can use it for the rest of the game. Tap the map or press M. Follow the dotted line to a gate. If players reach a house together, priority starts with the flag under the map. It changes every 4 seconds.')],
     [t('Пять праздников','Five festivals'),t(
-      'Каждый длится 4 мин 40 с. Опоздавшая свита ночует на площади без оплаты. В последнюю минуту парада открываются средние ворота с обычной ценой. Выигрывает богатейшая улица. При равенстве победа общая. В комнате время идёт и в меню. Вас подменяет бот.',
-      'Each lasts 4 min 40 s. Unsold followers stay in town and earn nothing. The middle gate opens for the last minute of the parade at normal prices. The richest street wins. Tied players share victory. Online, a bot takes over in the menu and the clock keeps running.')],
+      'Каждый праздник длится 4 минуты 40 секунд. Дома, которые не успели к воротам, останутся в городе и не принесут денег. В последнюю минуту парада откроются средние ворота с обычной оплатой. Побеждает тот, у кого больше монет. При равенстве победа общая. В сетевой игре время идёт и в меню. Пока вы там, за вас играет бот.', 'Each festival lasts 4 minutes and 40 seconds. Houses still in line stay in town and earn nothing. The middle gate opens at the usual prices for the final minute of the parade. The player with the most coins wins. Tied leaders share the win. Online, the clock keeps running and a bot plays for you while you’re in the menu.')],
   ];
 }

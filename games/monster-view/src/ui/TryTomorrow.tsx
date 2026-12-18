@@ -65,7 +65,7 @@ export function TryTomorrow({ study, names, options, timer, back }: {
       lens="island" reduced={options.reduced} names={names} lookout={lookout} ru={ru}
       onTile={tile => mark(tile)} onStroke={tile => mark(tile,true)}/>
     <div className="mv-study-top">
-      <b>{t('Личная примерка','Private preview')}</b>
+      <b>{t('Пробный путь', 'Test route')}</b>
       {timer}
       <div className="mv-tools">
         <Sound options={options}/>
@@ -76,10 +76,8 @@ export function TryTomorrow({ study, names, options, timer, back }: {
     <article className="mv-task mv-test">
       <h2>{title}</h2>
       <p><Badge i={g}/> {names[g]} · {coordinate(head(city))} · ★ {coordinate(site(city))}</p>
-      <p>{night ? t('Проложите путь и смените вариант. Другие отели на месте. Будок пока нет.',
-        'Draw a route, then switch plans. Other hotels stay put. No future booths.') :
-        t('Проведите ещё три шага за следующего гида. Без будущих будок и строек.',
-          'Take three more steps for the next guide. No future booths or new buildings.')}</p>
+      <p>{night ? t('Выберите путь и сравните варианты стройки. Остальные отели стоят на месте. Будок пока нет.', 'Pick a route, then compare building plans. Other hotels stay put. There are no booths yet.') :
+        t('Выберите 3 шага за следующего гида. Будущие будки и стройка пока не учтены.', 'Plan 3 steps as the next guide. This preview leaves out future booths and construction.')}</p>
       {night ? <div className="mv-variants">
         <button className="mv-light" data-variant="original" aria-pressed={original} onClick={() => choose(-1)}>{current}</button>
         {models.map(({branch,at,extraFloor},k) => <button className="mv-light" data-variant={branch} key={branch}

@@ -65,9 +65,9 @@ export function instruments(root: HTMLElement, lang: Language) {
     </nav>
     <div class="wc-estimate">
       <div class="wc-convoy"></div>
-      <div class="wc-amount"><span>${t('В ворота','At gate')}</span><b class="wc-now"></b></div>
+      <div class="wc-amount"><span>${t('У ворот', 'At gate')}</span><b class="wc-now"></b></div>
       <span class="wc-swap">${icon('turn')}</span>
-      <div class="wc-amount"><span>${t('После переворота','After flip')}</span><b class="wc-then"></b></div>
+      <div class="wc-amount"><span>${t('После переворота', 'After flip')}</span><b class="wc-then"></b></div>
     </div>
     <div class="wc-notice" role="status" hidden></div>
     <div class="wc-receipt" hidden><span></span><b></b><small></small></div>
@@ -201,7 +201,7 @@ export function instruments(root: HTMLElement, lang: Language) {
     // If a new house joins, show its quote immediately.
     estimate.hidden = !receipt.hidden && row.length === 1;
     receipt.classList.toggle('wc-paid', estimate.hidden);
-    const fallback = !quiet && row.length >= MAX_ROW ? t('Свита полна','Street full') : '';
+    const fallback = !quiet && row.length >= MAX_ROW ? t('Уже 6 домов', 'All 6 houses in line') : '';
     const lifespan=announcement?.kind==='deliver'?FOLD:2.2*HZ;
     const live = announcement && w.tick - signal < lifespan
       ? eventLabel(announcement, lang, seat, w.tick) : '';

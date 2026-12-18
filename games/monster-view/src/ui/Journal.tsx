@@ -11,7 +11,7 @@ export function source(a: LedgerItem, t: Translate, names: string[]) {
   if (a.source === 'booth') return t('Фотобудка','Photo booth')
   if (a.source === 'festival') return t('Фестиваль','Festival')
   if (a.reason === 'fold') return t('Отель под лапой','Squashed hotel')
-  if (a.reason === 'far') return t('Нет вида с улицы','No street view')
+  if (a.reason === 'far') return t('Плюш прошёл далеко', 'Too far away')
   return a.floors === 2 ? t('Вид с двух этажей','Two floors with a view') : t('Вид из окон','Room view')
 }
 
@@ -32,7 +32,7 @@ export function FullBill({ city, path, offers, names, t }: Detail) {
             <b>{a.amount}</b>
           </div>)}
       </section>)}
-    {offers.length > 0 && <p>{t('Каждая будка на пути делит пять городских монет. Отель во дворе может сложиться, будка всё равно платит.', 'Each booth on the path splits five city coins. A booth pays even if its hotel folds.')}</p>}
+    {offers.length > 0 && <p>{t('За каждую будку на пути Плюша город платит 5 монет. Их делят гид и владелец будки. Даже если Плюш смял отель, будка работает.', 'Each booth Plush visits earns 5 coins, split between its owner and the guide. The booth still pays if Plush flattens the hotel.')}</p>}
   </div>
 }
 
@@ -65,8 +65,7 @@ export function Calendar({v,names,t}: Book) {
   const { city } = v
   const d = day(city)
   return <>
-    <p>{t('Первая прогулка каждого дня начинается у фонтана C3. До вечера сохраняются последние пять следов.',
-      'Start each day at fountain C3. The last five footprints stay until nightfall.')}</p>
+    <p>{t('Утром Плюш стартует у фонтана C3. Между прогулками он остаётся на месте. Обходите последние пять следов.', 'Plush starts each day at the fountain on C3. The next guide takes over where he stopped. Avoid his last five footprints.')}</p>
     <div className="mv-calendar">
       {Array.from({ length:6 },(_,i) => {
         const fair = city.festivals[i]
@@ -79,8 +78,7 @@ export function Calendar({v,names,t}: Book) {
     </div>
     <h3>{t('Кто строит первым','Building priority')}</h3>
     <p>{city.priority.map((i) => names[i]).join(' › ')}</p>
-    <p>{t('В одинаковом дворе приоритет у первого в очереди. Ночью очередь сдвинется на одно место.',
-      'If two owners pick the same plot, the earlier one gets it. Priority rotates by one seat each night.')}</p>
+    <p>{t('Если двое выберут один двор, его получит тот, кто выше в очереди. Каждую ночь первый уходит в конец.', 'If two players want the same plot, the one higher on the list gets it. The first player moves to the back each night.')}</p>
     {v.people.map((p,i) => <div key={i} style={tone(i)} className="mv-person">
       <Badge i={i}/><b>{names[i]}</b>
       {p.bot ? t('Бот','Bot') : v.substitutes[i] ? t('Бот на подмене','Stand-in bot') : i === v.me ? t('Вы','You') : t('В игре','In play')}
@@ -114,8 +112,7 @@ export function Deals({ v,names,t }: Book) {
     {pairs.map(({i,j,count,tip}) => <div className="mv-pair" key={i+'-'+j}>
       <b style={tone(i)}>{names[i]} +{count*5-tip}</b><span>×{count} →</span><b style={tone(j)}>{names[j]} +{tip}</b>
     </div>)}
-    <p>{t('Слева доход владельца будки, справа его доля гиду. Если двое богатеют на одном углу, попробуйте перехватить следующий шаг.',
-      'The booth owner keeps the amount on the left. The guide gets the amount on the right. Try drawing the next step away from a popular corner.')}</p>
+    <p>{t('Слева доход владельца будки, справа — доля гида.', 'The left number shows what the booth owner kept. The right shows what the guide earned.')}</p>
   </section>
 }
 
@@ -123,7 +120,7 @@ export function Journal({ v,names,t,replay }: Book & { replay?: (i: number) => v
   return <>
     <Deals v={v} names={names} t={t}/>
     <h3>{t('Прогулки','Walks')}</h3>
-    {!v.history.length && <p>{t('Первая выплата ещё впереди.', 'The first payment is still to come.')}</p>}
+    {!v.history.length && <p>{t('Здесь появятся итоги первой прогулки.', 'Your first walk will appear here.')}</p>}
     {[...v.history].reverse().map((s) => {
       const night = v.nights.find((n) => n.day*4 === s.turn+1)
       const trip = v.film[s.turn] ?? (v.last?.city.turn === s.turn ? v.last : undefined)
@@ -141,7 +138,7 @@ export function Journal({ v,names,t,replay }: Book & { replay?: (i: number) => v
             {replay && <button className="mv-light" onClick={() => replay(s.turn)}>{t('Смотреть','Watch')}</button>}
           </> : <>
             {s.net.map((amount,i) => <p key={i}>{names[i]} +{amount}</p>)}
-            {s.folded.map((a,j) => <p key={j}>{names[a.owner]} · {coordinate(a.tile)} · {t('За этот отель под лапой','Squashed hotel')} · 0</p>)}
+            {s.folded.map((a,j) => <p key={j}>{names[a.owner]} · {coordinate(a.tile)} · {t('Плюш наступил на отель', 'Squashed hotel')} · 0</p>)}
             {s.deals.map((a) => <p key={a.owner}>{coordinate(a.tile)} · {names[a.owner]} +{5-a.tip} · {names[s.guide]} +{a.tip}</p>)}
           </>}
         </details>
@@ -152,25 +149,17 @@ export function Journal({ v,names,t,replay }: Book & { replay?: (i: number) => v
 
 export function Rules({ t }: { t: Translate }) {
   return <section className="mv-rules">
-    <p>{t('Постояльцы платят за вид на Плюша. Соберите больше монет за 6 дней по 4 прогулки. Равный лучший счёт делит победу.',
-      'Guests pay to see Plush. Earn the most coins in six days of four walks. Tied leaders win together.')}</p>
-    <h3>{t('Пока выбирают будки','Before the reveal')}</h3>
-    <p>{t('Все, кроме гида, тайно выбирают квартал и обещают гиду от 1 до 4 из пяти монет. Если Плюш зайдёт, город заплатит обе доли. Можно встать вместе или во дворе отеля.',
-      'Everyone except the guide secretly picks a block and offers the guide 1 to 4 of five coins. The city pays both shares if Plush visits. You can share a block or pick a hotel yard.')}</p>
-    <p>{t('Пока будка открыта для правок, примерьте два пути и меняйте цену. Нажмите «К будке», чтобы перенести её. Оба пути сохранятся до конца прогулки.',
-      'Before locking your booth, try two paths and adjust the price. Use “To booth” to move it. You can reopen both sketches until the walk ends.')}</p>
+    <p>{t('Заработайте больше всех за 6 дней. Каждый день Плюш гуляет 4 раза, и каждый раз его ведёт новый гид. При равном счёте лидеры побеждают вместе.', 'Earn the most coins in 6 days. Plush takes 4 walks a day. Take turns guiding him. Tied leaders share the win.')}</p>
+    <h3>{t('Как позвать гида', 'How to attract the guide')}</h3>
+    <p>{t('Пока гид выбирает путь, остальные тайно ставят по фотобудке. Если Плюш зайдёт на её клетку, город даст 5 монет. Предложите гиду от 1 до 4. Остаток ваш. В одном дворе могут стоять отель и несколько будок.', 'While the guide plans a route, everyone else can secretly place a photo booth. Each visit pays 5 coins. Offer the guide 1 to 4 and keep the rest. Several booths can share a square with a hotel.')}</p>
+    <p>{t('До подтверждения можно сравнить два пути и поменять долю гида. Чтобы переставить будку, нажмите «К будке». Оба пути сохранятся до конца прогулки.', 'Before you confirm, compare two routes and adjust the guide’s share. Select “To booth” to move it. Both routes stay available until the walk ends.')}</p>
     <h3>{t('Три шага','Three steps')}</h3>
-    <p>{t('Гид ведёт по сторонам кварталов. Нельзя наступать на пять последних следов, включая текущий. Каждый шаг сдвигает следы. В тупике самый старый стирается до первого полного пути.',
-      'The guide walks along edges. Avoid the last five footprints including the current position. The trail shifts each step. A dead end clears the oldest prints until a full route is possible.')}</p>
-    <p>{t('Только новые шаги приносят деньги. Отель по соседству через сторону получает 2 или 4 за два этажа один раз. Под лапой отель теряет весь доход за прогулку. Будка во дворе платит как обычно. Фестиваль приносит гиду ещё 3.',
-      'Only new steps pay. Each hotel sharing an edge earns 2, or 4 for two floors, once. A direct hit cancels all its room income this walk. Its booth still pays. A festival gives the guide 3 extra.')}</p>
+    <p>{t('Выберите три соседние клетки по очереди. По диагонали ходить нельзя. Плюш оставляет пять следов, включая тот, где стоит. На них наступать нельзя. Если путь заблокирован, старые следы исчезнут по одному, пока не откроется путь из трёх шагов.', 'Pick three steps, one square at a time. No diagonals. The last five footprints, including the square under Plush, are off limits. If every route is blocked, the oldest prints fade one by one until a three-step route opens.')}</p>
+    <p>{t('Если Плюш шагнул на клетку рядом с отелем, гости платят по 2 монеты за этаж. Через угол его не видно. Отель получает плату один раз за прогулку. Если Плюш наступит на крышу, отель потеряет весь доход за эту прогулку. Будка всё равно сработает. За визит на фестиваль гид получает ещё 3 монеты.', 'Guests pay 2 coins per floor when Plush steps onto a square beside their hotel. Diagonals don’t count. Each hotel earns once per walk. A step on the roof wipes out that hotel’s earnings for the whole walk. Booths still pay. The festival gives the guide 3 extra coins.')}</p>
     <h3>{t('Один заказ на ночь','One order per night')}</h3>
-    <p>{t('Добавьте второй этаж или перенесите отель на пустой участок, кроме C3. Укажите запасной участок и этаж на случай совпадения. Очередь открыта. Участки, которые освободятся этой ночью, доступны в следующую стройку.',
-      'Add a second floor or move a hotel to a plot empty at dusk, except C3. Pick an alternate plot and a fallback floor in case of conflict. Plots vacated tonight are available next night.')}</p>
+    <p>{t('Добавьте этаж или перенесите отель на пустую клетку. У фонтана C3 строить нельзя. Если на участок претендуют несколько игроков, решает очередь. На этот случай выберите запасной участок, а если и его займут, укажите, где добавить этаж. Освободившиеся участки можно занять со следующей ночи.', 'Add a floor or move a hotel to an empty square. The fountain at C3 is off limits. If players choose the same plot, the building order decides who gets it. Pick a backup plot and a hotel to upgrade if both plots are taken. Vacated plots open up next night.')}</p>
     <h3>{t('Клавиши и время','Keys and time')}</h3>
-    <p>{t('Стрелки выбирают квартал и рисуют путь. 1–4 задают долю гида. Enter выбирает отмеченный участок или подтверждает готовый заказ. Backspace отменяет. F примеряет этаж. P открывает черновик, C откладывает путь для сравнения, R возвращает его. N позволяет провести следующую прогулку или проверить вид после стройки. Подойдут и кнопки. Tab обходит их, Esc закрывает окно.',
-      'Arrows move between blocks or draw a route. 1–4 set the tip. Enter selects the highlighted plot or confirms a complete choice. Backspace undoes. F previews a floor. P opens a private path, C sets aside a route to compare, R restores it. N tests a follow-up walk or the view after construction. Tab visits buttons, Esc closes details.')}</p>
-    <p>{t('Когда время выйдет, останется последний допустимый выбор. Без выбора вы пропустите будку или стройку. У гида недостающие шаги заполнит указанный путь по порядку строк и столбцов. В сети при потере связи место временно занимает бот.',
-      'At timeout your latest valid choice stands. Without one you skip the booth or construction. An unfinished route follows the displayed continuation in row then column order. A bot covers for a disconnected player.')}</p>
+    <p>{t('Стрелки выбирают клетку или шаг, Enter подтверждает выбор, Backspace отменяет. Клавиши 1–4 задают долю гида. P открывает черновик, C запоминает путь, R возвращает его. F показывает второй этаж. N позволяет проверить следующую прогулку или вид после стройки. Tab переводит фокус, Esc закрывает окно.', 'Use the arrows to pick a square or a step. Enter confirms and Backspace undoes. Set the guide’s share with 1–4. P opens your sketch, C saves a route and R brings it back. F previews a floor. N previews the next walk or the view after building. Tab moves between buttons. Esc closes the window.')}</p>
+    <p>{t('Если время выйдет, в силе останется последний допустимый выбор. Без него вы пропустите установку будки или стройку. Плюш сам закончит короткий путь по подсказке на карте, выбирая клетки сверху вниз и слева направо. При обрыве связи вас временно заменит бот.', 'When time runs out, your last valid choice stands. If you made none, you skip the booth or building phase. Plush finishes a partial route as shown, picking open squares from top to bottom and left to right. A bot takes over if you disconnect.')}</p>
   </section>
 }

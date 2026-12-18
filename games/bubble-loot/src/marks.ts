@@ -498,7 +498,7 @@ export class Marks {
     const status=!count?t('Маяк ','Beacon ')+arrow+'   ·   '+t('Рулевой ','Helm ')+'№'+(wheel+1):
       total===0?t('Поровну · Решает №','Tie · Helm #')+(wheel+1)+' '+arrow:
       t('Выбрали ','Leading ')+arrow+'   ·   '+t('Рулевой ','Helm ')+'№'+(wheel+1);
-    const title=touch?t('Плыви в один из иллюминаторов','Swim into a porthole'):
+    const title=touch?t('Выбери путь. Плыви в иллюминатор', 'Swim into a porthole to vote'):
       t('←  Плыви к окну  →','←  Swim to a window  →');
     const size=compact?13:18;
     const centre=lens.project({x:0,y:WINDOW_Y});
@@ -510,7 +510,7 @@ export class Marks {
       const fleck=route===-1?'←':'→';
       const label=route<0?t('Обход слева','Left passage'):t('Правый вход','Right passage');
       const line=w.open?(route<0?t('Струя для мелочи','Bypass lift'):t('Наклон струёй','Tilt with the jet')):
-        t('Без прошлой струи','No current carried');
+        t('Без струи из прошлого района', 'No jet from the last district');
       const n=votes.filter(s=>s===route).length;
       const width=Math.min(2*(Math.min(W-x,x)-5),lens.scale*5.1,compact?147:227);
       const h=compact?38:54;

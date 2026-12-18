@@ -38,9 +38,9 @@ function alertText(t: Translate, signal: Signal) {
   switch (signal) {
     case 'closed': return t('Комната закрыта или место недоступно.','Room closed or seat unavailable.')
     case 'storage': return t('Не удалось сохранить на устройстве.','Could not save on this device.')
-    case 'stale': return t('Этот выбор уже закрыт. Карта обновлена.','That choice is closed. Board updated.')
-    case 'offline': return t('Восстанавливаем связь. Часы в комнате идут.','Reconnecting. Room clock is running.')
-    case 'limited': return t('Слишком быстрый ввод. Повторяем…','Too many requests. Retrying…')
+    case 'stale': return t('Выбор уже сделан. Проверьте карту.', 'That choice has closed. Check the map.')
+    case 'offline': return t('Возвращаемся в игру. Время в комнате идёт.', 'Reconnecting. The room clock is still running.')
+    case 'limited': return t('Подождите, повторяем ход…', 'Trying your move again…')
     default: return ''
   }
 }
@@ -50,7 +50,7 @@ export function Play(props: Props) {
   const screen = useSyncExternalStore(session.subscribe,session.read)
   const { view, signal, sending } = screen
   if (!view) return <main className="mv mv-loading">
-    <h2>{signal ? alertText(t,signal) : t('К причалу…','Approaching the pier…')}</h2>
+    <h2>{signal ? alertText(t,signal) : t('Открываем карту…', 'Opening the map…')}</h2>
     <button className="mv-light" onClick={props.home}>{t('В меню','Menu')}</button>
     {signal && signal !== 'closed' && <button className="mv-primary" onClick={session.retry}>{t('Повторить','Retry')}</button>}
   </main>
@@ -276,7 +276,7 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
     {signal && <button role="status" className="mv-alert" onClick={session.retry}>{alertText(t,signal)}</button>}
     {panel && <Popup t={t} title={detailTitle[panel]} onClose={close} wide={panel === 'compare' || panel === 'schedule'}>
       {!end && !paused && <div className="mv-sticky-clock">{timer}</div>}
-      {!end && paused && panel !== 'menu' && <p>{t('Тренировка на паузе.','Practice paused.')}</p>}
+      {!end && paused && panel !== 'menu' && <p>{t('Игра на паузе.', 'Game paused.')}</p>}
       {panel === 'rules' && <Rules t={t}/>}
       {panel === 'schedule' && <Calendar v={v} names={names} t={t}/>}
       {panel === 'history' && <Journal v={v} names={names} t={t} replay={end ? replay : undefined}/>}
@@ -290,7 +290,7 @@ function Table({ v,session,options,lesson,home,restart,live,canVote,voted,signal
       {panel === 'menu' && <>
         {live && !end && <p>{t('В комнате время идёт. При выходе вас временно заменит бот.',
           'Room time keeps running. A bot covers for you if you leave.')}</p>}
-        {!live && !end && <p>{t('Тренировка на паузе.','Practice paused.')}</p>}
+        {!live && !end && <p>{t('Игра на паузе.', 'Game paused.')}</p>}
         <button className="mv-primary mv-continue" onClick={close}>{t('Вернуться','Resume')}</button>
         <div className="mv-settings">
           <button data-do="history" onClick={() => open('history')}>{t('Все прогулки и сделки','All walks and deals')}</button>

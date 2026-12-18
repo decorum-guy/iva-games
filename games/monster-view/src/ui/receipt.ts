@@ -80,7 +80,7 @@ export function caption(bill:ReturnType<typeof receipt>, path:number[], names:st
     const share = fees.reduce((sum,a) => sum + a.amount,0)
     return { title,why:who,other:t('Гид · ','Guide · ') + names[fees[0].payee] + ' +' + share }
   }
-  const why = count === 3 ? t('Прогулка окончена. Считаем по одному разу за отель.','Walk complete. Count each hotel once.') :
-    t('Отель рядом с шагом получит за вид, если Плюш не наступит на него позже.','A hotel next to a step earns room income unless Plush squashes it later.')
+  const why = count === 3 ? t('За каждый отель платят не больше раза за прогулку.', 'Each hotel pays at most once per walk.') :
+    t('За вид заплатят, если Плюш пройдёт мимо и не наступит на крышу.', 'Guests pay if Plush passes their hotel without stepping on the roof.')
   return { title,why,other:'' }
 }

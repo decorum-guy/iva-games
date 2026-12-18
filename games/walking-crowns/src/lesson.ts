@@ -143,26 +143,26 @@ export function taskPoint(l:Lesson): Point|undefined {
 export function lessonText(l:Lesson, lang:Language) {
   const t=tr(lang);
   const {w,stage,phase}=l;
-  if(phase==='done')return t('Три разных дома принесли 6. Мост теперь общий.','Three different houses paid 6. Everyone can use the bridge.');
-  if(phase==='miss')return l.active>=90*HZ ? t('Время тренировки вышло. Попробуем ещё раз?','Practice time is up. Try again?') :
-    t('Пришли 2 обсерватории и мельница. Пекарня осталась под короной.','You sold two observatories and a mill. The bakery kept the crown.');
+  if(phase==='done')return t('Три разных дома принесли 6 монет. Теперь по мосту могут бегать все.', 'Three different houses earned 6 coins. Everyone can now use the bridge.');
+  if(phase==='miss')return l.active>=90*HZ ? t('На урок было 90 секунд. Попробуем ещё раз?', 'You had 90 seconds. Try the lesson again?') :
+    t('К воротам пришли две обсерватории и мельница. Пекарня была королём, поэтому за неё не заплатили.', 'You delivered two observatories and a mill. The bakery wore the crown, so it earned no coins.');
   if(phase==='won') {
-    if(stage===1)return t('Первая монета! Король остался с вами.','First coin! You kept your king.');
-    if(stage===2)return l.rescued?t('Ушли от погони. Хвост цел!','Safe! The last house stayed with you.'):
-      t('Мельница снова с вами. Монеты дадут у ворот.','Your mill is back. Only delivery pays.');
-    return t('Тройка! На реке раскрывается ваш мост.','A set! Your bridge is unfolding.');
+    if(stage===1)return t('Первая монета! Король остаётся с вами.', 'First coin! You keep the king.');
+    if(stage===2)return l.rescued?t('Мельница в безопасности!', 'Your mill is safe!'):
+      t('Мельница снова ваша! За неё заплатят у ворот.', 'Your mill is back! Take it to the gate to earn a coin.');
+    return t('Тройка! Через реку строят мост.', 'A full set! A new bridge is unfolding.');
   }
-  if(stage===1)return w.free.length?t('Подбегите к дому с месяцем.','Run up to the house with the moon.'):
-    t('Проведите короля за золотую черту.','Take the king across the gold line.');
+  if(stage===1)return w.free.length?t('Подбегите к дому с месяцем, и он пойдёт за вами.', 'Run up to the house with the moon. It’ll follow you.'):
+    t('За монетой в ворота! Пересеките золотую черту.', 'Run through the gate. Cross the gold line for a coin!');
   if(stage===2){
-    if(phase==='chase')return t('Бот идёт наперерез. Что будет с последним домом?','The bot is closing in. Watch the last house.');
+    if(phase==='chase')return t('Бот идёт за мельницей! Уведите от него светлую ленту.', 'The bot wants your mill! Keep your ribbon out of reach.');
     const wait=Math.ceil((w.streets[1].safeUntil-w.tick)/HZ);
-    if(wait>0)return t('Бот увёл мельницу! Догоните его. Защита ','The bot took your mill! Catch up. Protected for ')+wait+t(' с',' s');
-    if(l.wide)return t('Чуть мимо! Пройдите по стрелкам через середину ленты.','Just wide! Follow the arrows across the middle of the ribbon.');
-    if(w.tick-w.streets[1].safeUntil>HZ*4)return t('Зайдите сверху или снизу. Пересеките ленту короной.','Approach from above or below. Cross the ribbon with your king.');
-    return t('Верните мельницу. Пересеките ленту бота.','Take back your mill. Cross the bot’s ribbon.');
+    if(wait>0)return t('Бот увёл мельницу! Его лента под защитой ещё ', 'The bot stole your mill! Its ribbon is safe for ')+wait+t(' с',' s');
+    if(l.wide)return t('Чуть мимо! По стрелкам пересеките середину ленты.', 'Just wide! Follow the arrows across the middle of the ribbon.');
+    if(w.tick-w.streets[1].safeUntil>HZ*4)return t('Зайдите сверху или снизу и пересеките ленту короной.', 'Approach from above or below. Cross the ribbon with your crown.');
+    return t('Верните мельницу. Короной пересеките ленту бота.', 'Take back the mill. Cross the bot’s ribbon with your crown.');
   }
   return price(w.streets[0].row)===6 ?
-    t('Теперь за воротами ждут 6 монет.','Now the gate will pay 6 coins.'):
-    t('Доставьте три разных дома за 6. Кого оставить королём?','Deliver three different houses for 6. Who should keep the crown?');
+    t('Теперь за воротами получите 6 монет. Бегите!', 'Run through the gate to collect 6 coins!'):
+    t('Для тройки смените короля. Пробел или кнопка с короной.', 'Switch kings for a full set. Press Space or tap the crown.');
 }
