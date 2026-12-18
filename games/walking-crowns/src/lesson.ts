@@ -164,5 +164,5 @@ export function lessonText(l:Lesson, lang:Language) {
   }
   return price(w.streets[0].row)===6 ?
     t('Теперь за воротами получите 6 монет. Бегите!', 'Run through the gate to collect 6 coins!'):
-    t('Для тройки смените короля. Пробел или кнопка с короной.', 'Switch kings for a full set. Press Space or tap the crown.');
+    t('Доставьте три разных дома. Нажмите пробел или корону.', 'Deliver three different houses. Switch kings with Space or the crown.');
 }

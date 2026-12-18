@@ -163,7 +163,7 @@ export function Lesson({ options,active,online,leave }:{
       t('Нажмите «Вести». Посмотрите, что станет с отелем на втором шаге.', 'Press Walk. Watch the hotel on the second step.'),
     ][step] : isBid ?
     t(`Вы за Леру. Нажмите ${target}, дайте гиду ${tariff(page).tip} из 5 монет и нажмите «Поставить».`, `Play as Lera. Tap ${target}, offer the guide ${tariff(page).tip} of the 5 coins and press Place.`) :
-    compare ? t('Нажмите на оба пути по очереди. Слева Саша, справа Лера.', 'Try both routes. Sasha’s total is on the left, Lera’s on the right.') :
+    compare ? t('Нажмите на оба пути. Слева Саша, справа Лера.', 'Try both routes. Sasha’s total comes first, then Lera’s.') :
     page === 'past' ? t(`Начните с будки ${target}. Обойдите крышу ${room}. После 3 шагов выберите доход Леры и нажмите «Вести».`, `Start at booth ${target}. Avoid roof ${room}. After 3 steps, pick Lera’s total and press Walk.`) :
     t(`Шагните на будку ${target}, затем на крышу ${room}. После 3-го шага выберите доход Леры и нажмите «Вести».`, `Step on booth ${target}, then roof ${room}. Take one more step, pick Lera’s total and press Walk.`)
   const alert = state.error ? isBid ? t(`Проверьте клетку ${target} и долю гида (${tariff(page).tip}).`, `Check the square (${target}) and the guide’s share (${tariff(page).tip}).`) :
@@ -201,8 +201,8 @@ export function Lesson({ options,active,online,leave }:{
       {paid && exam && <p>{t('Ваш прогноз','You predicted')} · {state.guess}<br/>{t('Лера получила','Lera earned')} · {show.net[1]}</p>}
       {paid && page === 'fold' && <p>{t('К следующей прогулке отель расправится.', 'The hotel springs back before the next walk.')}</p>}
       {!film && compare && <>
-        <p>{page === 'views' ? t('На втором пути Плюш смял отель D2. Лера теряет 4 монеты.', 'On route two, Plush flattens D2. Lera loses 4 coins.') :
-          t('Второй путь в обход будки, через крышу D2. Лере 0.', 'On route two, Plush misses the booth and flattens D2. Lera gets 0.')}</p>
+        <p>{page === 'views' ? t('На втором пути Лера теряет 4 за вид.', 'The route across D2 costs Lera 4 coins.') :
+          t('Второй путь мимо будки и по крыше. Лере 0.', 'Route two misses the booth and hits the roof. Lera gets 0.')}</p>
         <button className="mv-text" data-do="both" onClick={() => see(true)}>{t('Сравнить доход', 'Compare earnings')}</button>
       </>}
     </article>
