@@ -1,3 +1,4 @@
+import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
 import { createPartyRoom } from "./partyRoom";
 import {RoomTools} from "./RoomTools";
@@ -12,6 +13,7 @@ import "./styles.css";
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
 const Tidebreak = lazy(() => import('./TidebreakRoom'));
+const Atelier = lazy(() => import("./Atelier"));
 const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
 const Moonwake = lazy(() => import('@iva-games/moonwake/client'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
@@ -60,6 +62,7 @@ function Entry() {
     {limit && <RoomTools lang={lang} limit dismiss={()=>setLimit(false)}/>}
     {seed ? <App seed={seed}/> : key === "walking-crowns" ?
       <Crowns lang={lang} invite={hostRoom} rooms={language=><RoomTools lang={language} game={key} inline/>}/> :
+      isAtelier(key) ? <Atelier id={key} lang={lang} host={hostRoom}/> :
       key === "bubble-loot" ?
       <BubbleLoot locale={lang} friend={hostRoom} rooms={language=><RoomTools inline lang={language} game={key}/>}/> :
       key === "valet" ?

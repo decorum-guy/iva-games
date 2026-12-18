@@ -7,6 +7,8 @@ import handsOffCover from "@iva-games/hands-off/cover.webp";
 import tidebreakCover from "@iva-games/tidebreak/cover.webp";
 import proofCover from "@iva-games/proof/cover.webp";
 import districtHarbor from "./assets/district-harbor.svg";
+import {atelierIds,isAtelier} from './atelierIds';
+import {portraits} from '@iva-games/atelier/portraits';
 import bubbleCover from "@iva-games/bubble-loot/cover.webp";
 import fairwayChart from "@iva-games/blind-fairway/chart.webp";
 import grandHotelArt from "./assets/grand-hotel.svg";
@@ -308,6 +310,12 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === "monster-view" || kind === "valet" || kind === "hands-off") return <div className="game-art" style={{padding:0}} aria-hidden="true">
     <img src={kind === "monster-view" ? monsterCover : kind === "valet" ? valetCover : handsOffCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
   </div>;
+  if (isAtelier(kind)) {
+    const i = atelierIds.indexOf(kind);
+    return <div className="game-art" aria-hidden="true" style={{background:['radial-gradient(#7572bc,#171942)','radial-gradient(#ffb961,#74213d)','radial-gradient(#ffda91,#167887)'][i],padding:0,display:'grid',placeItems:'center'}}>
+      <img src={portraits[i]} alt="" style={{position:'absolute',inset:'4%',width:'92%',height:'92%',objectFit:'contain',filter:'drop-shadow(0 10px 9px #21143755)'}}/>
+    </div>
+  }
   if (kind === "bubble-loot") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={bubbleCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "proof") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={proofCover} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
