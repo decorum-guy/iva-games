@@ -1,3 +1,4 @@
+import { atelierRooms } from '@iva-games/atelier/rooms';
 import { BubbleRuntime } from '@iva-games/bubble-loot/runtime';
 import { fairway } from '@iva-games/blind-fairway/runtime';
 import { valet } from '@iva-games/valet/runtime';
@@ -27,6 +28,7 @@ import { TelegramService } from './telegram/index.js';
 process.umask(0o077);
 const config = loadPlatformConfig();
 const diagnostics = createServerDiagnostics('platform');
+const atelier = atelierRooms(config.runtimeDatabasePath);
 const salvage = new BubbleRuntime(config.runtimeDatabasePath);
 const duel = fairway(config.runtimeDatabasePath);
 const parking = valet(config.runtimeDatabasePath);
@@ -50,7 +52,7 @@ const testBench = createTestBenchRegistration({ databasePath: config.runtimeData
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : { ...lab, listed: true };
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [practiceTable, duel.registration, parking.registration, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [...atelier.games, practiceTable, duel.registration, parking.registration, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -119,6 +121,7 @@ const stop = (): void => {
     crowns.close();
     resort.close();
     salvage.close();
+    atelier.close();
     authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); duel.close(); party.close(); district.close(); shift.close(); tidebreak.close(); hotel.close(); knock.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);

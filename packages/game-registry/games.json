@@ -851,6 +851,66 @@
       "roomStatus": "unavailable"
     },
     {
+      "gameId": "moon-heist",
+      "collectionId": "other",
+      "title": {
+        "ru": "Кто крутил луну?",
+        "en": "Who Turned the Moon?"
+      },
+      "description": {
+        "ru": "Лови звёзды тенью мышки. Поверни луну, пока соперник не перехватил твою звезду.",
+        "en": "Catch stars with your mouse’s shadow. Turn the moon to keep a rival from stealing your star."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 4,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "moon-heist@1",
+        "contentVersion": "moon-heist-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "dragon-by-the-yard",
+      "collectionId": "other",
+      "title": {
+        "ru": "Дракон на метраж",
+        "en": "Dragon by the Yard"
+      },
+      "description": {
+        "ru": "Один дракон режет ленту, другой первым выбирает кусок. За одинаковые узоры на шве дают ещё 4 очка.",
+        "en": "One dragon cuts the ribbon. The other picks first. Match the patterns at the seam for 4 extra points."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "dragon-by-the-yard@1",
+        "contentVersion": "dragon-by-the-yard-content@1",
+        "supportsBots": true
+      }
+    },
+    {
+      "gameId": "catapult-cats",
+      "collectionId": "other",
+      "title": {
+        "ru": "Котопульта",
+        "en": "Catapult Cats"
+      },
+      "description": {
+        "ru": "Подбрасывайте котов на простыне. У каждого своё окно, а на пути висят одеяла!",
+        "en": "Bounce each cat into its own window. Watch out for blankets on the line!"
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "runtime",
+      "platform": {
+        "rulesVersion": "catapult-cats@1",
+        "contentVersion": "catapult-cats-content@1",
+        "supportsBots": true
+      }
+    },
+    {
       "gameId": "bubble-loot",
       "collectionId": "other",
       "title": { "ru": "Всплывёт — продадим!", "en": "Bubble Salvage" },

@@ -1,3 +1,4 @@
+import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -163,7 +164,7 @@ const staffPicks = ["district", "tidebreak", "walking-crowns", "monster-view", "
 function shelf(game: Game) {
   if (game.gameId === "harbor") return "planned";
   if (game.maxPlayers === 1) return "story";
-  if (["tyaga", "knock-first", "forpost", "bubble-loot"].includes(game.gameId)) return "team";
+  if (["tyaga", "knock-first", "forpost", "catapult-cats", "bubble-loot"].includes(game.gameId)) return "team";
   return "table";
 }
 
@@ -183,7 +184,7 @@ function FairwayTutorial() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || game.gameId === "bubble-loot") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
+  const launch = ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
     : game.gameId === "tidebreak" ? "/tidebreak"
     : game.gameId === "moonwake" ? "/moonwake"
     : game.gameId === "proof" ? "/proof"
@@ -218,7 +219,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
-      {((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || game.gameId === "bubble-loot") || game.gameId==="valet" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
+      {((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") || game.gameId==="valet" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
       {game.gameId === "blind-fairway" && available && <FairwayTutorial />}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />

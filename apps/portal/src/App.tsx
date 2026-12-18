@@ -1,3 +1,4 @@
+import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
 import { RoomCountdown, RematchActions, roomTheme } from "./RoomStage";
 import { createPartyRoom } from "./partyRoom";
@@ -70,6 +71,7 @@ const DistrictPanel = lazy(() => import("./District").then(module => ({ default:
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
 const Tidebreak = lazy(() => import("./TidebreakRoom"));
+const Atelier = lazy(() => import("./Atelier"));
 const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
 const tideTracks = { ru: ["Нео-Токио", "Солара", "Бореалис", "Кальдера", "Сакура", "Орбита"], en: ["Neo Tokyo", "Solara", "Borealis", "Caldera", "Sakura", "Orbit"] };
 const ShiftRoom = lazy(() => import("./ShiftRoom").then(module => ({ default: module.ShiftRoom })));
@@ -181,7 +183,7 @@ export default function App({seed}:{seed?:Seed}) {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "walking-crowns" || requested === "monster-view" || requested === "bubble-loot" || requested === "valet" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "walking-crowns" || requested === "monster-view" || isAtelier(requested) || requested === "bubble-loot" || requested === "valet" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -537,7 +539,7 @@ export default function App({seed}:{seed?:Seed}) {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      {selectedRoom && !territorialMatch && !((isParty(selectedRoom.gameId) || selectedRoom.gameId === "walking-crowns" || selectedRoom.gameId === "bubble-loot") && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
+      {selectedRoom && !territorialMatch && !((isParty(selectedRoom.gameId) || selectedRoom.gameId === "walking-crowns" || isAtelier(selectedRoom.gameId) || selectedRoom.gameId === "bubble-loot") && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
         <RoomTools lang={lang} game={selectedRoom.gameId} current={selectedRoom}/>}
       <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
@@ -630,7 +632,7 @@ export default function App({seed}:{seed?:Seed}) {
             onPlay={(game) => {
               if (!user || guestRoomId) go("rooms");
               else if (!verified) go("profile");
-              else if ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || game.gameId === "bubble-loot") || game.gameId === "valet") void perform(async () => {
+              else if ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") || game.gameId === "valet") void perform(async () => {
                 const data = await createPartyRoom(game.gameId,lang);
                 go("rooms",data.room.roomId);
                 setSelectedRoom(data.room);
@@ -1541,7 +1543,7 @@ function RoomDetail({
   const openLobby = lobby && !retiredLobby;
   const theme = roomTheme(room.gameId);
   const defaultTitle = theme && game && Object.values(registration(room.gameId)?.title ?? {}).includes(room.title);
-  const quickHost = host && ((isParty(room.gameId) || room.gameId === "walking-crowns" || room.gameId === "monster-view" || room.gameId === "bubble-loot") || room.gameId === "valet");
+  const quickHost = host && ((isParty(room.gameId) || room.gameId === "walking-crowns" || room.gameId === "monster-view" || isAtelier(room.gameId) || room.gameId === "bubble-loot") || room.gameId === "valet");
   const canStart =
     openLobby &&
     room.members.length >= (game?.minPlayers || 2) &&
@@ -1625,7 +1627,11 @@ function RoomDetail({
         await request(path+"/rematch",{expectedRevision:latest.revision}); await refresh();
       }:undefined}/></Suspense>;
   }
-  if (room.gameId === "bubble-loot" && room.matchId && ["playing","finished"].includes(room.state)) {
+  if (isAtelier(room.gameId) && room.matchId && ["playing","finished"].includes(room.state)) {
+    return <Suspense fallback={<span className="spinner"/>}><Atelier key={room.matchId} id={room.gameId} lang={lang}
+      room={room} vote={vote} voted={!!self && !!room.rematchSeats?.includes(self.seatIndex)}/></Suspense>;
+  }
+  if (room.gameId === "bubble-loot"  && room.matchId && ["playing","finished"].includes(room.state)) {
     const path = "/rooms/" + room.roomId;
     const matchId = room.matchId;
     const seats = room.rematchSeats ?? [];
@@ -1755,7 +1761,7 @@ function RoomDetail({
               <span
                 className={`ready-status ${member.ready ? "is-ready" : ""}`}
               >
-                {((isParty(room.gameId) || room.gameId === "walking-crowns" || room.gameId === "monster-view" || room.gameId === "bubble-loot") || room.gameId === "valet") && member.playerId === room.hostPlayerId && lobby
+                {((isParty(room.gameId) || room.gameId === "walking-crowns" || room.gameId === "monster-view" || isAtelier(room.gameId) || room.gameId === "bubble-loot") || room.gameId === "valet") && member.playerId === room.hostPlayerId && lobby
                   ? t("Даёт старт", "Starts game") : member.ready ? (
                   <>
                     <Icon name="check" size={16} />

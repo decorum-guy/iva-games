@@ -1,0 +1,20 @@
+{
+  "name": "@iva-games/atelier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./rooms": "./src/rooms.ts",
+    "./runtime": "./src/runtime.ts",
+    "./portraits": "./src/portraits.ts",
+    "./style": "./src/style.ts",
+    "./moon-heist": "./src/moon-heist/client.ts",
+    "./dragon-by-the-yard": "./src/dragon-by-the-yard/client.ts",
+    "./catapult-cats": "./src/catapult-cats/client.ts"
+  },
+  "dependencies": {
+    "@iva-games/session-kit": "0.1.0",
+    "better-sqlite3": "13.2.0",
+    "three": "^0.187.0"
+  }
+}
