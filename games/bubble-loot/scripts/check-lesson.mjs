@@ -71,7 +71,7 @@ try {
     for(const k of ['fish','stroke','ping'])assert(await field(k).isDisabled());
     await press('Space');await press('e');await press('Shift');
   }
-  await see('hint','Пройди дверью');
+  await see('hint','Зацепи левый край рояля');
   for(const k of ['fish','stroke','ping'])assert(await field(k).isEnabled());
   await see('action','Зацепить');
   await p.waitForTimeout(500);

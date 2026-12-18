@@ -137,35 +137,39 @@ export function Lesson({ options,active,online,leave }:{
   const headline = paid && exam ? state.passed ? t('Точный расчёт','Right on the money') : t('Ещё попытка','Try again') :
     squashed ? room + t(' под лапой',' squashed') :
     film ? t('Плюш идёт','Here comes Plush') :
-    page === 'fold' ? step === 0 ? t('Рядом с отелем','Walk right by') : t('А если наступить?','What if you step on it?') :
-    isBid ? t('Вы за Леру','Play as Lera') : compare ? t('Вы за Сашу','Play as Sasha') : t('Ваш расчёт','Your call')
-  const explanation = t('Плюш наступил на отель Леры на ' + room + '. Отель теряет весь доход за прогулку, даже вид с первого шага. Будка платит отдельно.',
-    'Plush stepped on Lera’s hotel at ' + room + '. It loses all room income, even from the first step. The booth pays separately.')
-  const caption = film ? squashed ? explanation :
-      paid ? t('За вид Лера получает 4 за весь путь, даже если Плюш был рядом не один раз.', 'Lera gets 4 for the view, even if Plush walks by more than once.') :
-      t('Отель цел. Пока это прогноз, деньги ещё у города.', 'The hotel is standing. These are forecasts. The city still has the money.') :
+    page === 'fold' ? step === 0 ? t('Вы гид', 'You’re the guide') : t('Шаг на крышу', 'On the roof') :
+    isBid ? t('Ваша фотобудка', 'Your photo booth') : compare ? t('Выберите путь', 'Choose a route') : t('Сколько получит Лера?', 'What will Lera earn?')
+  const explanation = t(`Плюш смял отель на ${room}. За вид Лера получит 0. Будка платит отдельно.`, `Plush flattened ${room}. Lera earns 0 for the view. The booth pays separately.`)
+  function explainScore() {
+    if (path[0] !== rotate(tariff(page).tile,angle))
+      return t(`Первым шагом нужно было попасть на будку ${target}.`, `Your first step needed to land on booth ${target}.`)
+    if (page === 'past' && squashed)
+      return t(`На крыше ${room} пропали 4 монеты за вид. В следующий раз обойдите отель.`, `Stepping on ${room} cost Lera 4 coins. Go around the hotel next time.`)
+    if (page === 'hit' && path[1] !== city.hotels[1].tile)
+      return t(`Сразу после будки нужно было шагнуть на крышу ${room}.`, `The step after the booth had to land on roof ${room}.`)
+    const booth = show.items.find((a) => a.source === 'booth' && a.owner === 1)?.amount ?? 0
+    const viewCoins = show.net[1] - booth
+    return squashed ?
+      t(`За будку +${booth}. Плюш смял отель, за вид 0.`, `The booth earns ${booth}. Plush flattened the hotel, so the view earns 0.`) :
+      t(`За будку +${booth}, за два этажа +${viewCoins}. Итого ${show.net[1]}.`, `Booth +${booth}, two floors +${viewCoins}. Total ${show.net[1]}.`)
+  }
+  const caption = paid && exam ? explainScore() : film ? squashed ? explanation :
+      paid ? t('За вид платят один раз за прогулку, даже если Плюш прошёл рядом дважды.', 'A hotel earns once per walk, even if Plush passes it twice.') :
+      t('Смотрите, как меняется доход после каждого шага.', 'Watch the earnings change with each step.') :
     page === 'fold' ? [
-      t('Проведи Плюша рядом с полосатым отелем. Наступишь — за него не заплатят. Нажми D3 или →.',
-        'Walk Plush past the striped hotel. Step on it and it earns nothing. Tap D3 or press →.'),
-      t('Пока за вид у Леры 4. Попробуем ошибку без потерь. Вторым шагом зайди на её крышу D2.',
-        'Lera stands to earn 4 for the view. Try a safe mistake. Step onto her roof at D2 next.'),
-      t('За отель на D2 теперь 0. Будка на D3 всё ещё платит. Заверши путь на C2.',
-        'D2 now earns 0. The booth on D3 still pays. End at C2.'),
-      t('На D2 два этажа Леры. Если наступить, пропадут все 4 за вид. Подтверди и посмотри на фасад.',
-        'Lera has two floors at D2. Stepping on them cancels all 4 for the view. Confirm and watch the facade.'),
+      t('Нажмите D3 или →. Плюш пройдёт под окнами Леры. Каждый этаж принесёт ей 2 монеты.', 'Tap D3 or press → to pass Lera’s hotel. Each floor earns her 2 coins.'),
+      t('Два этажа принесли бы 4 монеты. Теперь шагните на крышу Леры на D2.', 'Two floors would earn 4 coins. Now step on Lera’s roof at D2.'),
+      t('За отель теперь 0. Будка на D3 всё ещё платит. Сделайте последний шаг на C2.', 'The hotel now earns 0. The booth at D3 still pays. Finish on C2.'),
+      t('Нажмите «Вести». Посмотрите, что станет с отелем на втором шаге.', 'Press Walk. Watch the hotel on the second step.'),
     ][step] : isBid ?
-    t('Поставь будку на ' + target + '. Обещай Саше ' + tariff(page).tip + ' из пяти. Остальное твоё, если он зайдёт.',
-      'Place a booth at ' + target + '. Offer Sasha ' + tariff(page).tip + ' out of five. Keep the rest if he visits.') :
-    compare ? t('Выбери оба пути по очереди. У Леры два этажа на D2, у Саши один на E3.',
-      'Select each route in turn. Lera has two floors at D2, Sasha has one at E3.') :
-    page === 'past' ? t('Начни с будки. Сохрани вид для двух этажей Леры. Затем укажи, сколько всего она получит.',
-      'Visit the booth first. Keep both of Lera’s floors earning. Then predict her total.') :
-    t('Первый шаг на будку. Второй на отель Леры. Сколько ей заплатят за прогулку?',
-      'First step on the booth. Second on Lera’s hotel. How much does she earn this walk?')
-  const alert = state.error ? isBid ? t('Проверь адрес и долю гида.','Check both the address and the guide’s share.') :
-    compare ? t('Сначала примерь оба пути.','Try both routes first.') : exam ?
-    t('Нужны три шага и твой прогноз.','Pick three steps and your prediction.') :
-    t('Сейчас нужен шаг на ','Choose ') + coordinate(shortcut[step] ?? shortcut[2]) + '.' : ''
+    t(`Вы за Леру. Нажмите ${target}, дайте гиду ${tariff(page).tip} из 5 монет и нажмите «Поставить».`, `Play as Lera. Tap ${target}, offer the guide ${tariff(page).tip} of the 5 coins and press Place.`) :
+    compare ? t('Нажмите на оба пути. Слева Саша, справа Лера.', 'Try both routes. Sasha’s total comes first, then Lera’s.') :
+    page === 'past' ? t(`Начните с будки ${target}. Обойдите крышу ${room}. После 3 шагов выберите доход Леры и нажмите «Вести».`, `Start at booth ${target}. Avoid roof ${room}. After 3 steps, pick Lera’s total and press Walk.`) :
+    t(`Шагните на будку ${target}, затем на крышу ${room}. После 3-го шага выберите доход Леры и нажмите «Вести».`, `Step on booth ${target}, then roof ${room}. Take one more step, pick Lera’s total and press Walk.`)
+  const alert = state.error ? isBid ? t(`Проверьте клетку ${target} и долю гида (${tariff(page).tip}).`, `Check the square (${target}) and the guide’s share (${tariff(page).tip}).`) :
+    compare ? t('Нажмите по очереди на обе кнопки с путями.', 'Tap both route buttons, one at a time.') : exam ?
+    t('Сделайте 3 шага и выберите сумму для Леры.', 'Pick 3 steps and choose Lera’s total.') :
+    t('Нажмите ', 'Tap ') + coordinate(shortcut[step] ?? shortcut[2]) + '.' : ''
   const leaveLabel = active ? t('К партии','To game') : t('В меню','Menu')
   const destination = exam && !state.passed ? t('Новая задача','New position') :
     page === 'hit' ? leaveLabel : t('Дальше','Next')
@@ -191,17 +195,15 @@ export function Lesson({ options,active,online,leave }:{
       <button disabled={running} className="mv-leave" data-do="leave" onClick={leave}>{leaveLabel}</button>
     </>}/>
     <article className="mv-task mv-help">
-      <small>{t('Урок','Lesson')} {chapters.indexOf(page)+1}/7 {online && t('· В комнате идут часы','· Room clock running')}</small>
+      <small>{t('Урок','Lesson')} {chapters.indexOf(page)+1}/7 {online && t('· Время в комнате идёт', '· Room timer running')}</small>
       <h2>{headline}</h2><p>{caption}</p>
       {alert && <p className="mv-error" role="alert">{alert}</p>}
       {paid && exam && <p>{t('Ваш прогноз','You predicted')} · {state.guess}<br/>{t('Лера получила','Lera earned')} · {show.net[1]}</p>}
-      {paid && page === 'fold' && <p>{t('Отель снова цел. Этажи сохранились.','The hotel springs back with both floors.')}</p>}
+      {paid && page === 'fold' && <p>{t('К следующей прогулке отель расправится.', 'The hotel springs back before the next walk.')}</p>}
       {!film && compare && <>
-        <p>{page === 'views' ? t('Будка платит на обеих дорогах. Если наступить на D2 вторым шагом, Лера потеряет все 4 за вид.',
-          'Both routes visit the booth. Stepping on D2 next costs Lera all 4 from the hotel.') :
-          t('На второй дороге Саша пропускает будку и наступает на D2. Все деньги Леры за этот путь пропадают.',
-          'On the second path Sasha misses the booth and steps on D2. Lera earns nothing this walk.')}</p>
-        <button className="mv-text" data-do="both" onClick={() => see(true)}>{t('Обе ведомости','Both receipts')}</button>
+        <p>{page === 'views' ? t('На втором пути Лера теряет 4 за вид.', 'The route across D2 costs Lera 4 coins.') :
+          t('Второй путь мимо будки и по крыше. Лере 0.', 'Route two misses the booth and hits the roof. Lera gets 0.')}</p>
+        <button className="mv-text" data-do="both" onClick={() => see(true)}>{t('Сравнить доход', 'Compare earnings')}</button>
       </>}
     </article>
     {(!exam || film) && <>

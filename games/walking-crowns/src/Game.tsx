@@ -52,7 +52,7 @@ function Home({play,invite,rooms}:Screen){
     try {
       if(!await invite?.(lang))location.assign('/rooms?game=walking-crowns');
     }catch{
-      warn(t('Не удалось открыть комнату. Проверьте соединение и попробуйте ещё раз.','Could not open a room. Check the connection and try again.'));
+      warn(t('Комната не открылась. Проверьте связь и попробуйте ещё раз.', 'Couldn’t open the room. Check your connection and try again.'));
     }finally{working(false);}
   };
   return <section className="wc-front">
@@ -63,7 +63,7 @@ function Home({play,invite,rooms}:Screen){
     <div className="wc-mast">
       <div className="wc-emblem"><i/><Crest name="crown"/><i/></div>
       <h1 aria-label={words(lang).game}>{t('Королевство','Crowns')}<br/><em>{t('на вынос','on the Run')}</em></h1>
-      <p className="wc-lead">{t('Соберите улицу. Берегите хвост.','Build your street. Guard your tail.')}</p>
+      <p className="wc-lead">{t('Ведите дома к воротам за монеты. Берегите хвост!', 'Lead houses to the gate for coins. Guard your tail!')}</p>
       <div className="wc-choices">
         <button data-main="" className="wc-btn wc-bright" onClick={()=>ongoing?play.resume():play.begin()}>
           <Crest name="play"/>{ongoing?t('Продолжить','Continue'):t('Играть с ботами','Play with bots')}
@@ -103,7 +103,7 @@ function Options({play}:Screen){
       <div className="wc-switch">{(['easy','normal','hard'] as const).map((level,i)=><button key={level}
         aria-pressed={p.level===level} onClick={()=>{p.level=level;play.changed();}}>
         {[t('Легко','Easy'),t('Обычно','Normal'),t('Сложно','Hard')][i]}</button>)}</div>
-      <p>{t('Состав и сложность для новой игры с ботами.','Lineup and difficulty apply to new solo games.')}</p>
+      <p>{t('Эти настройки пригодятся в следующей игре с ботами.', 'These settings apply to your next game with bots.')}</p>
     </>}
     <button className="wc-tick" aria-pressed={!p.mute} onClick={()=>play.mute()}>
       {t('Звук','Sound')}<Crest name={p.mute?'mute':'sound'}/></button>
@@ -138,7 +138,7 @@ function Pause({play,connection,rooms}:Screen){
     <header><Crest name="crown"/>{rooms?.(lang)}<Locale play={play}/></header>
     <h2>{play.online?t('Меню','Menu'):t('Пауза','Paused')}</h2>
     {play.shot&&!play.lesson&&<Income play={play}/>}
-    {play.online&&<p>{t('Игра идёт. Вашу корону временно ведёт бот.','The game continues. A bot is driving your crown.')}</p>}
+    {play.online&&<p>{t('Пока вы в меню, за вас играет бот. Время идёт.', 'A bot takes your place while the menu is open. The clock keeps running.')}</p>}
     {play.notice&&<p role="status">{play.notice}</p>}
     <button data-main="" className="wc-btn wc-bright" onClick={()=>play.play()}><Crest name="play"/>{t('Вернуться','Resume')}</button>
     <div className="wc-row">
@@ -158,9 +158,9 @@ function LessonEnd({play}:Screen) {
   const ongoing=play.stored&&play.stored.w.phase!=='result';
   return <Sheet>
     <header><Crest name="crown"/><Locale play={play}/></header>
-    <h2>{won?t('Мост открыт!','Bridge open!'):time?t('Отбой','Time’s up'):t('Три вместо шести','Three instead of six')}</h2>
+    <h2>{won?t('Мост открыт!','Bridge open!'):time?t('Время вышло', 'Time’s up'):t('Три вместо шести','Three instead of six')}</h2>
     <p>{lessonText(l,play.lang)}</p>
-    {!won&&!time&&<p>{t('Поменяйте короля и сравните две цены. За короной нужны три разные крыши.','Try a different king. Compare the two prices and look for three different roofs behind the crown.')}</p>}
+    {!won&&!time&&<p>{t('Перед воротами передайте корону последнему дому. Внизу сравните, сколько получите до и после переворота.', 'Give the crown to the last house before you cross the line. Compare the two payouts below.')}</p>}
     <button data-main="" className="wc-btn wc-bright" onClick={()=>won?play.continueLesson():play.practice(true)}>
       {won?ongoing?t('Продолжить партию','Continue game'):t('Играть с ботами','Play with bots'):
         time?t('Повторить задание','Retry stage'):t('Попробовать с другой стороны','Try the other side')}</button>
@@ -248,7 +248,7 @@ function Festive({play,connection,rooms}:Screen){
       <button className="wc-plain" onClick={()=>connection?connection.exit():play.home()}>{connection?t('К комнатам','Rooms'):t('В меню','Menu')}</button>
       </>:<>
       <p className="wc-souvenir">{souvenir(shot,lang)}</p>
-      {s.night>0&&<p>{t('На площади без монет','Staying in town unpaid')} · {s.night}</p>}
+      {s.night>0&&<p>{t('Остались без оплаты', 'Houses left behind')} · {s.night}</p>}
       <h3>{t('Дальше','Up next')} · {words(lang).titles[page]}</h3>
       <p>{feature(lang,page+1)}</p>
       <button data-main="" className="wc-btn wc-bright" onClick={()=>play.signal()} disabled={s.ready||play.voteOffline} aria-live="polite">
@@ -289,8 +289,8 @@ function Stage({play}:Screen){
     {l&&<section className="wc-teacher">
       <strong><b>{l.stage}/3</b>{lessonText(l,lang)}</strong>
       {l.stage===1&&w.free.length>0&&<small>
-        <span className="wc-desktop">{t('Стрелки · WASD · Удерживайте тачпад','Arrows · WASD · Hold the trackpad')}</span>
-        <span className="wc-touch">{t('Тяните по экрану в сторону дома','Drag towards the house')}</span>
+        <span className="wc-desktop">{t('Бегите стрелками или WASD', 'Use the arrows or WASD to run')}</span>
+        <span className="wc-touch">{t('Ведите пальцем к дому', 'Drag towards the house')}</span>
       </small>}
       {l.stage===3&&l.phase==='try'&&<small>{t('У ворот','At the gate')} +{price(s.row)} · {t('Цель','Goal')} +6</small>}
     </section>}
@@ -299,8 +299,8 @@ function Stage({play}:Screen){
       <b>{Math.ceil(remaining(w)/HZ)}</b>
       <span>{feature(lang,w.round)}</span>
       {w.round===1&&<small>
-        <span className="wc-desktop">{t('Стрелки или WASD · Пробел меняет короля','Arrows or WASD · Space changes the king')}</span>
-        <span className="wc-touch">{t('Тяните по полю · Кнопка короны меняет короля','Drag to run · Tap the crown to switch kings')}</span>
+        <span className="wc-desktop">{t('Стрелки или WASD для бега · Пробел для разворота', 'Arrows or WASD to run · Space to reverse')}</span>
+        <span className="wc-touch">{t('Ведите пальцем, чтобы бежать. Корона разворачивает улицу.', 'Drag to run. Tap the crown to reverse your street.')}</span>
       </small>}
     </div>}
     {play.live&&play.live.link!=='playing'&&<div className="wc-reconnect" role="status">
@@ -328,7 +328,7 @@ function Screens(props:Screen) {
     case 'run':return <Stage {...props}/>;
     case 'replay':return <Crossing {...props}/>;
     case 'separated':case 'room':return <Sheet>
-      <h2>{play.live?.link==='elsewhere'?t('Корона в другой вкладке','Crown moved to another tab'):
+      <h2>{play.live?.link==='elsewhere'?t('Игра открыта в другой вкладке', 'Game open in another tab'):
         play.live?.link==='blocked'?t('Комната недоступна','Room unavailable'):t('Входим в долину…','Joining the valley…')}</h2>
       {play.live?.link!=='waiting'&&<button data-main="" className="wc-btn wc-bright" onClick={()=>play.live?.reclaim()}>
         {t('Вернуть управление','Take control')}</button>}

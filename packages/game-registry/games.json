@@ -7,8 +7,8 @@
       "collectionId": "other",
       "title": { "ru": "Я на минуточку!", "en": "Just a Minute!" },
       "description": {
-        "ru": "Бесплатная парковка. За деньги. Вышиби друга и припаркуйся. Получи очки сразу за обе свои машины в кругах.",
-        "en": "Free parking. For a fee. Bump your friends off the best spots. Each of your parked cars scores at the end of your turn."
+        "ru": "Выбей соперника с пятёрки и припаркуйся на его месте. За ход запускаешь одну машину, а очки могут принести обе.",
+        "en": "Knock a rival off the 5 and park in their spot. Launch one car per turn and score with both."
       },
       "minPlayers": 2,
       "maxPlayers": 4,
@@ -915,8 +915,8 @@
       "collectionId": "other",
       "title": { "ru": "Всплывёт — продадим!", "en": "Bubble Salvage" },
       "description": {
-        "ru": "Надуйте рыбу с одного края, чтобы протиснуть рояль в дверь. Вдвоём поднимите его в сетку. Шесть затопленных районов, один ломбард на всех.",
-        "en": "Puff up a fish at one end to tip a piano through a doorway. Lift it together into the net. Six sunken districts and one floating pawnshop to save."
+        "ru": "Зацепите рыбу-шар за лампу и подтолкните её к сетке. Для рояля зовите напарника. Соберите выручку в шести районах и выкупите ломбард.",
+        "en": "Hook a pufferfish onto a lamp and steer it into the net. Call a partner for the piano. You have six districts to buy back the pawnshop together."
       },
       "minPlayers": 2,
       "maxPlayers": 4,
@@ -1073,8 +1073,8 @@
       "collectionId": "other",
       "title": { "ru": "Королевство на вынос", "en": "Crowns on the Run" },
       "description": {
-        "ru": "Соберите улицу из ходячих домов. Защитите хвост броском короны или перехватите чужую пекарню. Три разные крыши откроют общий мост.",
-        "en": "Lead a parade of walking houses. Toss the crown to save your tail or steal a rival’s bakery. Three different roofs open a bridge for everyone."
+        "ru": "Соберите улицу из ходячих домов и ведите её к воротам. Пекарня, мельница и обсерватория вместе принесут 6 монет. Только не дайте сопернику увести последний дом!",
+        "en": "Lead a line of walking houses to the gate. A bakery, a mill and an observatory together earn 6 coins. Watch out for rivals trying to steal the last house!"
       },
       "minPlayers": 2,
       "maxPlayers": 4,
@@ -1090,8 +1090,8 @@
       "collectionId": "other",
       "title": { "ru": "Вид на монстра", "en": "Monster View" },
       "description": {
-        "ru": "Постояльцы платят за вид на Плюша. Заманите его к отелю, пока друг держит поводок. Только берегите крышу!",
-        "en": "Guests pay for a view of Plush. Lure him past your hotel while a friend holds the leash. Mind the roof!"
+        "ru": "Проведи Плюша под окнами своих отелей. За каждый этаж получишь 2 монеты. Наступит на крышу — отель не заработает ничего. Кто соберёт больше за 6 дней?",
+        "en": "Guide Plush past your hotels for 2 coins per floor. If he steps on the roof, that hotel earns nothing. Who can earn the most in 6 days?"
       },
       "minPlayers": 2,
       "maxPlayers": 4,

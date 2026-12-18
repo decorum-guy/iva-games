@@ -63,23 +63,17 @@ function Adjust({state:v,director:d}:{state:View;director:Director}){
 function Rules({state:v,close}:{state:View;close:()=>void}){
   const t=tr(v.lang);
   const rows=[
-    ['anchor',t('Спасите ломбард','Save the shop'),t('Шесть районов до заката. Общая цель — 84 монеты на место. При 94 на место крыша станет золотой.',
-      'Explore six districts before sunset. Earn 84 coins per seat to save the shop, 94 for a gold roof.')],
+    ['anchor',t('Спасите ломбард','Save the shop'),t('За шесть районов соберите по 84 монеты на каждого водолаза. Вдвоём вам нужно 168. Касса общая. Соберёте по 94 на каждого — у ломбарда будет золотая крыша.', 'Across six districts, earn 84 coins per diver to buy back the shop. A crew of two needs 168 in total. Reach 94 per diver for a gold roof.')],
     ['fish',t('Одна рыба на водолаза','One fish per diver'),
-      t('Стрелки, WASD или веди пальцем. Подплыви к кольцу. Пробел или кнопка рыбы крепит её, ещё раз — отпускает откуда угодно.',
-        'Arrows, WASD or drag to swim. Approach a ring. Space or the fish button hooks on. Press again to release from anywhere.')],
-    ['ping',t('Позови к нужной ручке','Call a teammate'),
-      t('Коснись ручки или нажми E рядом. Одной рыбой наклони мебель, затем зови на второй край. Если зажало, отцепись и подхвати заново.',
-        'Tap a grip or press E nearby. Tilt furniture with one fish, then call for the other end. If wedged, release and catch it again.')],
-    ['stroke',t('Толкай при касании','Push on contact'),
-      t('Плыви в груз. Для рывка — Shift или «Гребок». Сдвинь тяжёлую вещь с люка, чтобы открыть короткий путь. Пузыри показывают снос.',
-        'Swim into a find. Use Shift or Stroke for a burst. Move furniture off a hatch to open the shortcut. Watch bubbles for drift.')],
-    ['cash',t('Одна касса','One team fund'),
-      t('Заведи центр груза в сетку снизу. Лёгкие вещи дают 2, мебель 7. Мимо? Доведи вдоль поверхности. Вещь в тупике без рыб вернётся через 6 секунд.',
-        'Lift the centre through the net from below. Small finds pay 2, furniture 7. Missed? Nudge it along the surface. A stuck find left unhooked returns in 6 seconds.')],
+      t('Плыви стрелками, WASD или веди пальцем. У кольца нажми пробел или «Зацепить». Рыба надуется и потянет груз вверх. Нажми ещё раз, чтобы отцепить её даже издалека.', 'Use the arrows, WASD or drag to swim. At a ring, press Space or tap Attach. Your pufferfish inflates and lifts the find. Press again to release it from anywhere.')],
+    ['ping',t('Как поднять рояль вдвоём', 'How to lift a piano together'),
+      t('Зацепи один край. Когда рояль наклонится, позови напарника к другой ручке. Коснись ручки или нажми E у груза. Если рояль застрял, отцепи рыбу и подхвати его снова.', 'Hook one end. When the piano tilts, call your partner to the other grip. Tap it or press E near the piano. If it gets stuck, release your fish and hook on again.')],
+    ['stroke',t('Как сдвинуть груз', 'Moving a find'),
+      t('Подплыви сбоку и толкай груз. Для рывка нажми Shift или «Гребок». Сдвинь мебель с люка, чтобы открыть короткий путь. По пузырькам видно, куда несёт течение.', 'Swim into the side of a find to push it. Use Shift or Stroke for a burst. Push furniture off a hatch to open a shortcut. Bubbles show which way the water flows.')],
+    ['cash',t('Что купит ломбард', 'Selling your finds'),
+      t('Подведи груз снизу так, чтобы его центр попал в сетку. Мелочь стоит 2 монеты, мебель — 7. Не попал в сетку? Толкай груз вдоль поверхности. Если груз застрял, отцепи от него всех рыб. Через 6 секунд груз вернётся на место.', 'Lift the centre of a find into the net from below. Small finds pay 2 coins and furniture pays 7. Missed? Push it along the surface. If it’s stuck, release all the fish. It returns after 6 seconds.')],
     ['waves',t('Путь выбираете вместе','Decide together'),
-      t('Между районами плывите в иллюминатор. При равенстве решает сменный рулевой. Освобождённая струя поможет в обходе слева или наклонит груз справа.',
-        'Swim into a porthole between districts. A rotating helm breaks ties. A freed jet boosts the left bypass or tips furniture on the right route.')],
+      t('Между районами каждый голосует за путь. Плыви в левый или правый иллюминатор. При ничьей решает рулевой. Рулевой меняется после каждого района. Если открыли люк, слева струя поднимет мелочь, справа наклонит мебель.', 'Swim into the left or right porthole to vote. The skipper breaks ties. You take turns as skipper. If you opened the hatch, the left jet lifts small finds and the right jet tilts furniture.')],
   ] as const;
   return <div className="bl-panel bl-guide">
     <button autoFocus className="bl-text" onClick={close}><Icon name="back"/>{t('Назад','Back')}</button>
@@ -124,15 +118,15 @@ function Home({state:v,director:d,portal:p,guide}:Props & {guide:()=>void}){
         <div className="bl-category"><Icon name="anchor"/>{t('КООПЕРАТИВ · 2–4','CO-OP · 2–4')}
           <span/>{t('25–30 МИН','25–30 MIN')}</div>
         <h1>{t('Всплывёт —','Bubble')}<strong>{t('продадим!','Salvage')}</strong></h1>
-        <p>{t('Вытащите сокровища курорта и выкупите ломбард до заката.','Raise sunken treasures and buy back the shop before sunset.')}</p>
+        <p>{t('Поднимайте находки в сетку. Выкупите ломбард до заката.', 'Lift sunken treasures into the net and buy back the shop before sunset.')}</p>
       </div>
       <div className="bl-board">
         {v.slot==='changed'&&!newGame&&<p role="status" className="bl-alert">{save?
-          t('В другой вкладке более свежая запись.','Another tab has a newer save.'):
+          t('В другой вкладке рейс уже продвинулся дальше.', 'Another tab has a newer save.'):
           t('В другой вкладке рейс завершён.','The voyage ended in another tab.')}</p>}
         {save&&!newGame?<button className="bl-cta" onClick={d.resume} autoFocus><Icon name="play"/>
           <span>{t('Продолжить','Continue')}<small><Summary w={save} lang={v.lang}/></small></span></button>:<>
-          {ask&&<p className="bl-alert">{blocked?t('Не удалось прочитать запись. Заменить её новым рейсом?','Save unreadable. Replace it with a new voyage?'):
+          {ask&&<p className="bl-alert">{blocked?t('Не удалось открыть сохранённый рейс. Заменить его новым?', 'Couldn’t open your saved voyage. Replace it with a new one?'):
             t('Новый рейс заменит сохранённый.','A new voyage replaces your saved game.')}</p>}
           <div className="bl-castoff">
             <button className="bl-cta" onClick={launch}><Icon name="play"/>{t('В рейс','Set sail')}</button>
@@ -142,7 +136,7 @@ function Home({state:v,director:d,portal:p,guide}:Props & {guide:()=>void}){
             </button>
           </div>
         </>}
-        {newGame&&save?<button autoFocus className="bl-alt" onClick={()=>setNew(false)}><Icon name="back"/>{t('Сохранить прежний','Keep old voyage')}</button>:
+        {newGame&&save?<button autoFocus className="bl-alt" onClick={()=>setNew(false)}><Icon name="back"/>{t('Оставить прежний рейс', 'Keep saved voyage')}</button>:
           <>
             <button className="bl-alt" disabled={creating} onClick={()=>void invite()}>
               <Icon name="friend"/>{creating?t('Открываю…','Opening…'):t('С другом','With a friend')}</button>
@@ -165,11 +159,11 @@ function Pause({state:v,director:d,portal:p,guide}:Props & {guide:()=>void}){
     <div className="bl-head"><small>{p.connection?t('СЕТЕВОЙ РЕЙС','ONLINE VOYAGE'):t('ПАУЗА','PAUSED')}</small>
       <Adjust state={v} director={d}/></div>
     <h2>{w.lesson?t('Урок','Lesson'):district(v.lang,w.leg)}</h2>
-    <p>{p.connection?t('Рейс продолжается. Пока ты в меню, бот подхватит твоё место.','The trip continues. A bot covers for you while the menu is open.'):
-      w.lesson?t('Урок не меняет сохранённый рейс.','The lesson leaves your saved voyage intact.'):
+    <p>{p.connection?t('Пока ты в меню, за тебя играет бот. Рейс продолжается.', 'A bot takes over while you’re in the menu. The voyage continues.'):
+      w.lesson?t('После урока можно продолжить сохранённый рейс.', 'Your saved voyage will be waiting after the lesson.'):
       v.slot==='ok'?t('Рейс сохранён на этом устройстве.','Voyage saved on this device.'):
-      v.slot==='changed'?t('В другой вкладке более свежая запись.','Another tab has a newer save.'):
-      t('Не удалось записать рейс.','Save unavailable.')}</p>
+      v.slot==='changed'?t('В другой вкладке рейс уже продвинулся дальше.', 'Another tab has a newer save.'):
+      t('Не удалось сохранить рейс.', 'Couldn’t save this voyage.')}</p>
     <div className="bl-stack">
       <button className="bl-cta" onClick={d.flip} autoFocus><Icon name="play"/>{t('Продолжить','Resume')}</button>
       {w.lesson&&<button className="bl-alt" onClick={d.lesson}><Icon name="repeat"/>{t('Повторить урок','Restart lesson')}</button>}
@@ -259,8 +253,8 @@ function Tale({w,lang,close,select}:{w:World;lang:Lang;close:()=>void;select:(p:
             t('Сетка осталась пустой','The net came up empty')}</p>
           <p className="bl-stream">{!row.open?t('Люк остался закрыт','Hatch stayed closed'):
             !w.routeLog[i+1]?t('Открыли лифт','Lift opened'):
-              w.routeLog[i+1].route<0?t('Струя в следующем районе · левый обход','Next jet · left bypass'):
-                t('Струя в следующем районе · под мебелью','Next jet · beneath the furniture')}</p>
+              w.routeLog[i+1].route<0?t('Дальше струя поднимет мелочь слева', 'Next up: a lift for small finds on the left'):
+                t('Дальше струя наклонит мебель', 'Next up: a jet to tilt furniture')}</p>
           {sales.filter(s=>s.rescued>=0||s.steered>=0).map(s=><div className="bl-signature" key={s.id}>
             {s.rescued>=0&&<div>{item(lang,s.kind)} · {t('Подхват','Catch')} · {credited(w,lang,s,true)}</div>}
             {s.steered>=0&&<div>{item(lang,s.kind)} · {t('Довели до сетки','Guided to the net')} · {credited(w,lang,s,false)}</div>}
@@ -294,12 +288,10 @@ function Finish({state:v,director:d,portal:p,story,select}:Props&{story:()=>void
   }
   if(w.lesson)return <div className="bl-panel bl-end">
     <small>{t('УРОК','LESSON')} · {clock(w.tick)}</small>
-    <h2>{win?t('Держим за оба края!','Two grips, one team!'):t('Прилив закрыл сетку','The tide closed the net')}</h2>
-    <p>{win?t('Лампа и рояль в кассе. В рейсе течение может пойти в другую сторону.',
-      'Lamp and piano sold. The next current may run the other way.'):
-      w.bank?t('Попробуй сначала наклонить рояль одной рыбой. Позови бота, когда поднимется край.',
-        'Try tipping the piano first. Call the bot as the end rises.'):
-      t('Плыви за лампой, зайди слева и греби к сетке.','Follow the lamp, swim to its left and stroke towards the net.')}</p>
+    <h2>{win?t('Лампа и рояль проданы!', 'Lamp and piano sold!'):t('Прилив закрыл сетку','The tide closed the net')}</h2>
+    <p>{win?t('В кассе 9 монет. В рейсе следи за пузырьками. Они покажут, куда сносит груз.', 'You earned 9 coins. Watch the bubbles on your voyage to see which way the current runs.'):
+      w.bank?t('Сначала зацепи один край рояля. Как только край поднимется, позови бота ко второму.', 'Hook one end of the piano first. When it rises, call the bot to the other end.'):
+      t('Зацепи лампу. Подплыви слева и греби вправо, к сетке.', 'Hook the lamp. Swim to its left and push it right towards the net.')}</p>
     <div className="bl-stack">
       <button autoFocus className="bl-cta" onClick={v.saved?d.resume:()=>d.begin(2)}><Icon name="play"/>
         {v.saved?t('Вернуться в рейс','Continue voyage'):t('В рейс','Set sail')}</button>
@@ -321,9 +313,9 @@ function Finish({state:v,director:d,portal:p,story,select}:Props&{story:()=>void
     <h2>{roof?t('Золотая крыша!','A golden roof!'):win?t('Ломбард наш!','The shop is ours!'):t('Время вышло','Time’s up')}</h2>
     <div className="bl-total">
       <Icon name="cash"/><strong>{w.bank}</strong> / {w.goal}
-      <span>{roof?t('Крыша от ','Roof at ')+w.gold:win?t('До крыши ещё ','Left for the roof · ')+(w.gold-w.bank):balance(lang,w)}</span>
+      <span>{roof?t('Крыша от ','Roof at ')+w.gold:win?t('До золотой крыши ещё ', 'Coins to a gold roof · ')+(w.gold-w.bank):balance(lang,w)}</span>
     </div>
-    <p className="bl-numbers">{w.sales.length>0&&<>{light} × 2 + {heavy} × 7 · {t('Вместе вынесли ','Co-delivered ')}{together}/{w.sales.length}</>}
+    <p className="bl-numbers">{w.sales.length>0&&<>{light} × 2 + {heavy} × 7 · {t('Подняли вместе ', 'Lifted together · ')}{together}/{w.sales.length}</>}
       {v.record>0&&<span>{w.sales.length?' · ':''}{t('Рекорд ','Best ')}{v.record}</span>}
       {idea&&<strong className="bl-idea">{idea}</strong>}</p>
     {photo?<button className="bl-saved bl-preview" onClick={()=>select(photo)}>
@@ -334,7 +326,7 @@ function Finish({state:v,director:d,portal:p,story,select}:Props&{story:()=>void
     {r&&(r.voted||r.humans>1||!idea)&&<p>{r.voted?t('Готовы к реваншу ','Ready to replay ')+r.votes+'/'+r.humans:
       r.humans>1?t('При ничьей решает голос хозяина.','The host’s vote breaks a tie.'):
         t('Тот же экипаж, новый рейс','Same crew, fresh trip')}</p>}
-    {error&&<p role="alert">{t('Не удалось подтвердить. Повтори свой выбор.','Could not confirm. Try your choice again.')}</p>}
+    {error&&<p role="alert">{t('Не удалось отправить голос. Выбери ещё раз.', 'Your vote didn’t go through. Try again.')}</p>}
     <div className="bl-stack">
       <button className="bl-cta" disabled={hold||picked==='same'} onClick={()=>void again('new')}>
         <Icon name="switch"/>{picked==='new'?'✓ ':''}{t('Новый маршрут','New route')}</button>
@@ -362,12 +354,11 @@ export function Screens({state:v,director:d,portal:p}:Props){
   let content:ReactNode;
   if(unavailable){
     content=<div className="bl-panel">
-      <h2>{v.lost?t('Восстанавливаем картинку','Recovering the scene'):
+      <h2>{v.lost?t('Возвращаемся под воду…', 'Restoring the view…'):
         expired?v.network==='moved'?t('Игра открыта в другой вкладке','Playing in another tab'):
         t('Комната изменилась','Room changed'):t('Не удалось открыть игру','Unable to open the game')}</h2>
       <p>{expired?t('Вернись к комнатам, чтобы проверить рейс.','Go to Rooms to check this voyage.'):
-        t('Для игры нужен WebGL 2. Проверь графику в браузере или загрузи страницу ещё раз.',
-          'WebGL 2 is required. Check browser graphics support or reload the page.')}</p>
+        t('Обнови страницу. Если игра не откроется, проверь, включён ли WebGL 2 в браузере.', 'Reload the page. If the game still won’t open, check that your browser supports WebGL 2.')}</p>
       <div className="bl-stack">
         <button className="bl-cta" onClick={()=>location.reload()}>{t('Открыть здесь','Open here')}</button>
         <button className="bl-text" onClick={()=>back(p)}><Icon name="back"/>{p.connection?t('К комнатам','Rooms'):'Iva Games'}</button>

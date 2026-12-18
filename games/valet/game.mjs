@@ -29,7 +29,7 @@ function lang(){
  document.title=T('Я на минуточку!','Just a minute!')+' · Iva Games'
  $('lang').textContent=T('EN','RU')
  $('vol').setAttribute('aria-label',T('Громкость','Volume'))
- $('robots').setAttribute('aria-label',T('Из них ботов','Of these, bots'))
+ $('robots').setAttribute('aria-label',T('Сколько ботов', 'Number of bots'))
  $('seats').setAttribute('aria-label',T('Всего игроков','Players including bots'))
  nodes.forEach(([el,ru,en])=>el.textContent=T(ru,en))
  settings();refresh()
@@ -47,17 +47,20 @@ function modal(html){$('content').innerHTML=html;$('modal').showModal()}
 $('ok').onclick=()=>$('modal').close()
 function rules(){
  modal(T(
- '<h2>Очки сразу за ход</h2><p><b>Две машины. Один пуск.</b> Когда все остановятся, получишь очки за обе свои машины, у которых знак на крыше попал в круг. Края бампера мало. Выигрывает тот, у кого больше очков. При равенстве победа общая.</p>'+
- '<p><b>Пример.</b> Твои машины на 2 и 3. Сразу получаешь +5. Даже если тебя выбьют, эти пять очков останутся у тебя. Соперник зарабатывает только в свой ход.</p>'+
- '<p>После начисления цена оплаченного места становится 1. Все остальные дорожают на 1, максимум до 5. Если ничего не двигать, кнопка «Стоять» принесёт ровно столько, сколько на ней написано.</p>'+
- '<p>В каждом круге все ходят по одному разу, всегда в одном порядке. Чемпион забирает золотой ключ!</p>'+
- '<p><b>1 / 2</b> — машина, <b>Q / E</b> — место, стрелки — угол и сила. W / S меняют силу на 25%, Shift со стрелками — точная настройка. Пробел — пуск. На телефоне коснись цели или веди пальцем.</p>'+
- '<p>Белое кольцо показывает остановку без столкновений. Красная точка — первое касание, светлая стрелка — твой отскок, оранжевая — чужой.</p>',
- '<h2>Score on your turn</h2><p><b>Two cars. One shot.</b> When the cars stop, both of your roof symbols inside circles earn the displayed amounts. A bumper on the edge is not enough. Most points wins. Ties share the key.</p>'+
- '<p><b>Example.</b> Park on 2 and 3 for +5 right away. Getting knocked off later never takes those points away. Only the player taking a turn earns points.</p>'+
- '<p>Paid spots reset to 1. Every other spot gains 1, up to 5. Hold to score the amount on the button without moving. Everyone plays once per round in the same order.</p>'+
- '<p><b>1 / 2</b> selects a car, <b>Q / E</b> picks a spot. Arrows adjust aim and power. W / S steps by 25%. Hold Shift with arrows for precision. Space launches. On mobile tap a target or drag.</p>'+
- '<p>The white ring predicts a stop with no contact. Red marks first contact. The light arrow shows your exit, orange shows theirs.</p>'))
+ '<h2>Как выиграть золотой ключ</h2><p>У тебя две машины. За ход запускаешь одну, а очки могут принести обе. Когда машины остановятся, посмотри на знаки на крышах. Если центр знака внутри круга, получаешь столько очков, сколько на нём написано.</p>'+
+ '<p>Одна машина на двойке, другая на тройке. За ход получишь <b>2 + 3 = 5 очков</b>. Если тебя потом выбьют, эти очки останутся у тебя.</p>'+
+ '<p>Нравится, как стоишь? Нажми <b>«Стоять»</b> и получи сумму на кнопке. Места, за которые ты получил очки, снова стоят 1. Остальные дорожают на 1, максимум до 5.</p>'+
+ '<p>За круг каждый ходит один раз. Порядок ходов не меняется. Кто наберёт больше очков, заберёт золотой ключ. При ничьей лидеры делят ключ.</p>'+
+ '<p><b>На телефоне</b> коснись цели или прицелься пальцем. Выбери силу и нажми «Пуск».</p>'+
+ '<p><b>На компьютере</b> выбери машину клавишей 1 или 2, место — Q или E. Стрелками меняй угол и силу, с Shift целься точнее. W и S меняют силу на 25%. Пробел запускает машину.</p>'+
+ '<p>Белое кольцо показывает, где машина остановится, если никого не заденет. Красная точка показывает первое касание. Светлая стрелка показывает, куда отскочит твоя машина, оранжевая — куда отскочит чужая.</p>',
+ '<h2>How to win the golden key</h2><p>You have two cars. Launch one per turn. Both can score when the cars stop. If the centre of a roof symbol is inside a circle, you earn the number shown there.</p>'+
+ '<p>Park one car on 2 and the other on 3 to earn <b>2 + 3 = 5 points</b>. Even if someone knocks you out later, you keep those points.</p>'+
+ '<p>Happy where you are? Choose <b>Hold</b> to score the amount on the button without moving. Spots that paid out drop to 1. All other spots gain 1, up to 5.</p>'+
+ '<p>Everyone plays once per round in the same order. The player with the most points wins the golden key. Tied leaders share it.</p>'+
+ '<p><b>On a phone</b>, tap the target or drag to aim. Set the power and tap Launch.</p>'+
+ '<p><b>On a keyboard</b>, pick a car with 1 or 2 and a spot with Q or E. Adjust aim and power with the arrows. Hold Shift for fine adjustments. W and S change power in 25% steps. Press Space to launch.</p>'+
+ '<p>The white ring shows where you’ll stop if you hit nothing. The red dot marks first contact. The light arrow shows where your car will bounce, and the orange one shows where the other car will go.</p>'))
  if(!parentRoom&&read('riviera.last.2')){
   const btn=document.createElement('button')
   btn.textContent=T('Счёт прошлой партии','Last match scores')
@@ -128,7 +131,7 @@ $('resume').onclick=()=>{
  if(!raw)return settings()
  const saved=JSON.parse(raw),old=saved.s
  if(old.scoring!==2){
-  if(!confirm(T('Теперь очки начисляются сразу. Сохраним машины и набранные очки. Незаконченный круг начнётся заново с текущего игрока. Продолжить?','Points now count right away. Keep your cars and score, and restart the current round with the current player?')))return
+  if(!confirm(T('Теперь очки идут в счёт после каждого хода. Машины и очки сохранятся. Текущий игрок начнёт незаконченный круг заново. Продолжить?', 'You now score after each turn. Keep your cars and points and restart this round with the current player?')))return
   localStorage.setItem('riviera.backup.1',raw)
   old.first=(old.first+Math.floor(old.turn/old.n)+old.turn%old.n)%old.n
   old.turn=old.ledger.length*old.n
@@ -171,39 +174,39 @@ function story(){
  if(!note)return ''
  const {player,items,pass}=note
  const reason=items.length?items.map(item=>item.value).join(' + ')+
-  (items.length===2?' = '+last.paid[player]:''):T('знак вне круга','no mark in a circle')
+  (items.length===2?' = '+last.paid[player]:''):T('ни один знак не попал в круг', 'both marks outside')
  const label=items.length===2?reason:'+'+last.paid[player]
  const knocked=last.before.some((id,i)=>id>=0&&seat(id)!==player&&id!==last.after[i])
  return '<b>'+sign[player]+' '+label+'</b> · '+(!items.length?reason:
-  pass?T('без движения','held position'):knocked?T('чужие очки остались','others keep their points'):
+  pass?T('без движения','held position'):knocked?T('у соперника очки сохранились', 'rivals keep their points'):
   T('за парковку','parked'))
 }
 function coaching(){
  if(!attempt){
   if(busy)return T('Кто останется в круге?','Who will stay in the circle?')
-  if(stage)return T('Теперь сам. Машиной 2 забери левую четвёрку у ◆. Подбери силу.','Your turn. Take the four on the left from ◆ with car 2. Choose your power.')
+  if(stage)return T('Выбери машину 2. Выбей ◆ из левого круга за 4 и припаркуйся там.', 'Use car 2. Knock ◆ out of the 4 on the left and park there.')
   if(m?.id!==0)return T('Выбери <b>машину 1</b>. Она стоит рядом с пятёркой.','Select <b>car 1</b>. It’s right next to the five.')
   const touch=matchMedia('(pointer:coarse)').matches
   const centre=aim(s.cars[0],s.spots[0])
   if(!aimed||Math.cos(m.a-centre.a)<.999)
-   return T('Сбей ◆ с пятёрки и оставь там ♥. ','Bump ◆ off the five and park ♥ there.')+
+   return T('Ты за ♥. Выбей ◆ из круга за 5. ', 'You’re ♥. Knock ◆ off the 5. ')+
     (touch||spot>=0?T('<b>Коснись ◆ в центре.</b>','<b>Tap ◆ in the centre.</b>'):
-     T('<b>Нажми E</b> или кликни по ◆ в центре.','<b>Press E</b> or click ◆ in the centre.'))
+     T('<b>Нажми E</b> или щёлкни по ◆ в центре.', '<b>Press E</b> or click ◆ in the centre.'))
   // Show the actual result only for the guided shot. The second drill has no solver.
   if(play(s,m).after[0]===0)return T('<b>Давай!</b> ','<b>Go!</b> ')+
    (touch?T('Жми «Пуск».','Tap Launch.'):T('Нажми пробел.','Press Space.'))+
-   T(' За знак в круге сразу получишь +5.',' Land in the circle for +5 now.')
+   T(' Если ♥ останется в круге, получишь 5 очков.', ' Keep ♥ in the circle for 5 points.')
   if(Math.abs(m.a-centre.a)>.012&&m.d>MAX*.7)
-   return T('<b>Чуть мимо!</b> Прицелься точно в середину ◆.','<b>A bit wide!</b> Aim at the very centre of ◆.')
-  return (m.d<MAX*.75?T('После удара ♥ теряет скорость. ','♥ slows down on impact. '):T('С таким разгоном проскочишь. ','That’s a little too much power. '))+
-   (touch?T('<b>Выбери силу 75%.</b>','<b>Set power to 75%.</b>'):T('<b>Выставь 75%</b> клавишами W / S или кнопкой.','<b>Set 75%</b> with W / S or the button.'))
+   return T('<b>Чуть мимо.</b> Целься в середину ◆.', '<b>A little off.</b> Aim at the middle of ◆.')
+  return (m.d<MAX*.75?T('Добавь силы. ', 'A bit more power. '):T('Убавь силу. ', 'A little less power. '))+
+   (touch?T('<b>Выбери силу 75%.</b>','<b>Set power to 75%.</b>'):T('<b>Выставь 75%</b> кнопкой или клавишами W и S.', '<b>Set power to 75%</b> with W and S or click 75%.'))
  }
  if(solved())return (stage?T('<b>Четвёрка ваша!</b> ','<b>Four claimed!</b> '):T('<b>Центр ваш!</b> ','<b>Centre won!</b> '))+
-  T('Сразу +','Scored +')+last.paid[0]+T('. У ◆ +0. Очки получает только тот, кто ходил.','. ◆ gets 0. Only the active player scores.')
+  T('За ход +', 'You earn +')+last.paid[0]+T('. У ◆ +0. Очки идут только в свой ход.', '. ◆ gets 0. You only score on your turn.')
  if(last.car!==stage)return T('Попробуй ещё. Выбери машину ','Try again. Select car ')+(stage+1)+'.'
- if(last.returned)return T('Попробуй ещё. ◆ вернулся от борта и снова ударил ♥. Убавь силу.','Try again. ◆ came back off the rail and hit ♥ again. Reduce power.')
- if(last.direct&&last.short)return T('Попробуй ещё. После удара ♥ не докатился до круга. Добавь силы.','Try again. ♥ stopped short after the bump. Add more power.')
- return T('Попробуй ещё. Нужен прямой удар по ◆. В круге должен остаться твой знак.','Try again. Hit ◆ straight on and leave your mark in the circle.')
+ if(last.returned)return T('◆ вернулся от борта и задел ♥. Попробуй ещё раз с меньшей силой.', '◆ bounced off the rail and hit ♥ again. Try less power.')
+ if(last.direct&&last.short)return T('♥ не докатился до круга. Добавь силы и попробуй ещё раз.', '♥ stopped short of the circle. Try a little more power.')
+ return T('Попробуй ещё раз. Бей в центр ◆ так, чтобы ♥ остался в круге.', 'Try again. Hit ◆ head-on and leave ♥ in the circle.')
 }
 // The last hand is still visible. No extra tap to dismiss the award or to rematch.
 function award(){
@@ -223,10 +226,10 @@ function award(){
    $('shower').replaceChildren(...pieces)
   }
  }
- if(!total)return T('Никто не заработал. Даже портье в шоке. В следующий раз займи круг с цифрой!','No tips for anyone. Even the porter is speechless. Try parking on a number!')
+ if(!total)return T('Ноль у всех. Портье так и не дождался чаевых!', 'No points for anyone. The porter’s still waiting for a tip!')
  const lastPayout=s.ledger.at(-1), previous=s.cash.map((sum,i)=>sum-lastPayout[i])
  const i=ids[0]
- if(shared)return T('У лидеров поровну. Делите ключ и требуйте реванш!','Level on tips. Share the key and demand a rematch!')
+ if(shared)return T('Ничья! Золотой ключ достаётся всем лидерам.', 'It’s a tie! The leaders share the golden key.')
  if(previous[i]<Math.max(...previous))return T('<b>Обгон в последнем круге!</b> ','<b>Last-round comeback!</b> ')+sign[i]+' +'+lastPayout[i]
  const best=Math.max(...s.ledger.map(round=>round[i]))
  const round=s.ledger.findIndex(line=>line[i]===best)+1
@@ -239,10 +242,10 @@ function refresh(){
  }
  if(screen!=='game')return
  const done=over(s),who=actor(s),allowed=can()
- $('round').textContent=practice?(stage?T('2/2 · Новый заезд','2/2 · Your turn'):T('1/2 · Верни пятёрку','1/2 · Reclaim the five')):done?T('Итого за ','Tips after ')+s.rounds+T(' кругов',' rounds'):T('Круг ','Round ')+(1+Math.floor(s.turn/s.n))+'/'+s.rounds+'  ·  '+T('Ход ','Turn ')+sign[who]
+ $('round').textContent=practice?(stage?T('2/2 · Займи четвёрку', '2/2 · Take the 4'):T('1/2 · Займи пятёрку', '1/2 · Take the 5')):done?T('Итог за ', 'Points after ')+s.rounds+T(' кругов',' rounds'):T('Круг ','Round ')+(1+Math.floor(s.turn/s.n))+'/'+s.rounds+'  ·  '+T('Ход ','Turn ')+sign[who]
  const hold=owners(s).reduce((sum,id,i)=>sum+(seat(id)===who?s.spots[i].value:0),0)
  $('pass').textContent=T('Стоять +','Hold +')+hold
- $('turn').textContent=done||practice?'':T('Очки сразу · далее ','Score now · next ')+sign[(who+1)%s.n]
+ $('turn').textContent=done||practice?'':T('Дальше ходит ', 'Next up · ')+sign[(who+1)%s.n]
  $('scores').innerHTML=s.cash.map((v,i)=>{
   const delta=s.ledger.at(-1)?.[i]
   return '<div class="row '+((done?winners(s).includes(i):i===who)?'active':'')+'">'+badge(i)+'<span class="driver">'+name(i)+'</span>'+
@@ -250,12 +253,12 @@ function refresh(){
  }).join('')
  const result=done?'':story()
  const opener=matchMedia('(pointer:coarse)').matches?
-  T('Коснись цифры и нажми «Пуск». Знак в круге — очки сразу.','Tap a number, then Launch. Your mark inside scores right away.'):
-  T('Q / E — выбери круг. Пробел — пуск. Знак в круге даёт очки сразу.','Q / E picks a circle. Space launches. Score as soon as you park.')
+  T('Коснись круга и нажми «Пуск». Оставь знак на крыше внутри круга.', 'Tap a circle, then Launch. Park your roof symbol inside it.'):
+  T('Выбери круг клавишами Q и E. Пробел — пуск. Оставь знак в круге.', 'Pick a circle with Q or E. Press Space. Keep your roof symbol inside.')
  if(!done)$('prize').hidden=true
  const lead=done?award():
-  busy?T('На площади…','In motion…'):!allowed?T('Целится ','Aiming ')+sign[who]:
-  !s.turn?opener:T('Платят за обе машины.','Both cars can score.')
+  busy?T('Ждём остановки…', 'Cars in motion…'):!allowed?T('Целится ', 'Taking aim · ')+sign[who]:
+  !s.turn?opener:T('За ход могут заработать обе машины.', 'Both cars can score this turn.')
  if(!practice)$('report').innerHTML=(result?result+'<br>':'')+lead
  if(practice){
   $('skip').textContent=solved()?(stage?T('В меню','Menu'):T('Дальше ↵','Next ↵')):T('Пропустить','Skip')
@@ -273,7 +276,7 @@ function refresh(){
   const voted=parentRoom.voted?.()
   $('again').disabled=!!voted||parentRoom.canVote?.()===false
   $('again').textContent=voted?T('Ждём других игроков','Waiting for others'):T('Реванш','Rematch')
- }else if(net?.voted)$('again').textContent=T('Ждём реванш ','Rematch votes ')+net.votes+'/'+net.humans
+ }else if(net?.voted)$('again').textContent=T('За реванш ', 'Rematch votes ')+net.votes+'/'+net.humans
  else $('again').textContent=T('Реванш','Rematch')
  for(const id of ['go','pass','force','c1','c2'])$(id).disabled=!allowed
  $('pass').hidden=practice
@@ -300,7 +303,7 @@ function ledger(state){
    T('оба знака вне кругов, +0','both marks outside, +0')
   return '<li>№'+Number(turn)+' '+badge(player)+' '+(pass?T('стоит · ','held · '):'')+msg+'</li>'
  })
- modal('<h2>'+T('Очки за ход','Points per turn')+'</h2><p>'+T('Цифра на месте — его цена до удара. Пока игрок не ходил, в таблице стоит прочерк.','Each spot pays its price before the shot. A dash means the player has yet to act.')+
+ modal('<h2>'+T('Очки за ход','Points per turn')+'</h2><p>'+T('За парковку получаешь столько, сколько было на месте перед ударом. Прочерк означает, что игрок ещё не ходил.', 'You earn the number shown before the shot. A dash means the player hasn’t taken a turn yet.')+
   '</p><table><tr><th>№</th>'+state.cash.map((_,i)=>'<th>'+badge(i)+'</th>').join('')+'</tr>'+rows.join('')+
   '<tr><th>Σ</th>'+state.cash.map(v=>'<th>'+Number(v)+'</th>').join('')+'</tr></table>'+
   (notes.length?'<h3>'+T('Последние ходы','Recent turns')+'</h3><ul class="ledger">'+notes.join('')+'</ul>':''))
@@ -562,7 +565,7 @@ $('create').onclick=async()=>{
 }
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('url').value);notice(T('Ссылка скопирована','Link copied'))}
- catch{$('url').select();notice(T('Скопируйте выделенную ссылку','Copy the selected link'))}
+ catch{$('url').select();notice(T('Скопируй выделенную ссылку', 'Copy the selected link'))}
 }
 async function submit(move){
  const gen=epoch

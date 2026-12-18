@@ -379,8 +379,8 @@ export class Director {
       // belong only to the visible water, never the exercise behind the winch.
       this.hud.hauling(!!this.lift);
       const t=tr(this.lang);
-      const note=this.book.state==='changed'&&!w.lesson&&!this.online?t('Сохранение открыто в другой вкладке','Practice open in another tab'):
-        this.book.state==='full'&&!w.lesson&&!this.online?t('Нет места для записи','Storage full'):'';
+      const note=this.book.state==='changed'&&!w.lesson&&!this.online?t('Рейс открыт в другой вкладке', 'Voyage open in another tab'):
+        this.book.state==='full'&&!w.lesson&&!this.online?t('Нет места для сохранения', 'No space to save'):'';
       this.bob.draw(view,s,this.me,stage.lens,this.helm,this.lang,this.touch,stage.fish,stage.suits,
         focus=>this.hud.draw(view,s,this.me,focus,this.lang,this.touch,this.sound.muted,note));
     }

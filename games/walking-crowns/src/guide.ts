@@ -81,7 +81,7 @@ export function guide(root:HTMLElement,lang:Language,button:HTMLElement) {
     }
     if(large&&w.priority!==lastClaim) {
       lastClaim=w.priority;
-      key.innerHTML=icon('gate')+t(' Ворота',' Gate')+'<span></span>'+banner(lastClaim)+t(' Первым при равенстве',' First in a tie');
+      key.innerHTML=icon('gate')+t(' Ворота',' Gate')+'<span></span>'+banner(lastClaim)+t(' Первый при равенстве', ' First in a tie');
     }
     const label='+'+value;
     if(label!==lastValue) {

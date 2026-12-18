@@ -56,12 +56,10 @@ export function balance(lang: Lang, w: World) {
 export function retry(lang:Lang,w:World) {
   const t=tr(lang);
   if(w.lesson||w.bank>=w.goal)return '';
-  if(!w.sales.length)return t('Поймайте первую лампу у сетки. Один цепляет, второй направляет.',
-    'Meet the first lamp at the net. One hooks on, one steers.');
+  if(!w.sales.length)return t('Начните с лампы. Один цепляет рыбу, другой подталкивает лампу к сетке.', 'Start with a lamp. One diver hooks on, the other steers it into the net.');
   if(!w.sales.some(s=>big(s.kind))){
     const limit=w.crew.length*72;
-    return t(`Вся мелочь даст ${limit}. Попробуйте поднять сейф вдвоём.`,
-      `All the small finds together pay ${limit}. Try lifting the safe together.`);
+    return t(`Даже вся мелочь принесёт только ${limit}. Попробуйте поднять сейф вдвоём.`, `Small finds alone pay at most ${limit}. Try lifting a safe together.`);
   }
   if(w.sales.every(s=>big(s.kind)))return t('В кассе только мебель. Попробуйте поднимать лампы по пути.',
     'All furniture this time. Send up a lamp on the way to the next lift.');
@@ -88,7 +86,7 @@ export function clock(ticks: number) {
 
 export function tip(lang: Lang, w: World, touch: boolean) {
   const t = tr(lang), d = w.crew[0], mate = w.crew[1], b = w.cargo[0];
-  const signal = touch ? t('Коснись рояля', 'Tap the piano') : 'E';
+  const signal = touch ? t('Коснись рояля', 'Tap the piano') : t('Нажми E', 'Press E');
   if (!w.lesson || !b) return '';
   if (w.training < 3) {
     // In the still practice bay the stroke coasts while the fish fills. The
@@ -98,37 +96,37 @@ export function tip(lang: Lang, w: World, touch: boolean) {
     if(d.hook && Math.abs(aim) < HALF_NET-.08)
       return t('Курс на сетку. Дай лампе всплыть!', 'On target. Let the lamp rise!');
     if(b.y>4.6 || (d.hook && b.x> -1.73)){
-      if(!d.hook)return t('Догони лампу и верни рыбу на ручку.', 'Catch up and hook the lamp again.');
+      if(!d.hook)return t('Догони лампу и снова зацепи рыбу за кольцо.', 'Catch up to the lamp and hook your fish back on.');
       return aim>0?t('Подтолкни лампу влево к сетке.', 'Nudge the lamp left towards the net.'):
         t('Подтолкни лампу вправо к сетке.', 'Nudge the lamp right towards the net.');
     }
   }
   if (w.training === 0) {
-    if (!d.hook) return t('Отправь лампу в сетку. Рыба поднимет, ты направляй', 'Get the lamp into the net. The fish lifts, you steer.');
-    return t('Плыви рядом. Толкай лампу сбоку к сетке.', 'Swim alongside. Push the lamp towards the net.');
+    if (!d.hook) return t(`Отправь лампу в сетку. ${touch ? 'Нажми «Зацепить»' : 'Нажми пробел'}.`, `Lift the lamp into the net. ${touch ? 'Tap Attach' : 'Press Space'}.`);
+    return t('Рыба тянет вверх. Подтолкни лампу сбоку к сетке.', 'The fish lifts. Swim into the side of the lamp to steer it.');
   }
   if (w.training < 3) {
-    if (w.training === 1 && d.hook) return t('Балка! Отцепи рыбу или толкни лампу вправо.', 'A beam! Release the fish or push the lamp right.');
-    if (!d.hook) return t('Верни рыбу на ручку. Подтолкни лампу слева.', 'Hook on again. Push from the left.');
-    return t('Зайди слева. Гребок вправо сдвинет лампу.', 'Get to the left. Stroke right to move the lamp.');
+    if (w.training === 1 && d.hook) return t('Балка мешает. Отцепи рыбу или толкни лампу вправо.', 'The beam blocks the lamp. Release your fish or push right.');
+    if (!d.hook) return t('Снова зацепи лампу и подтолкни её слева.', 'Hook the lamp again and push from the left.');
+    return t('Зайди слева. Гребок вправо сдвинет лампу.', 'Swim to the left of the lamp and stroke right to push it.');
   }
   if (w.training === 5 && d.hook && mate.hook)
-    return t('Заклинило. Отпусти свою рыбу. Напарник развернёт рояль.', 'Wedged! Release your fish. Your partner will turn the piano.');
+    return t('Заклинило! Отцепи рыбу. Напарник повернёт рояль.', 'Wedged! Release your fish so your partner can tip the piano.');
   if (w.training === 6 && !d.hook && mate.hook) {
     // The released stream can carry the low end through the door before
     // the swimmer gets there. It still needs a second fish to reach the net.
     const free = cleat(b, 1 - mate.hook.hand);
     if (free.y > d.y + .6)
       return t('Свободная ручка выше. Подплыви и подхвати рояль.', 'The free grip is above you. Swim up and hook on.');
-    return t('Плыви к нижней ручке. Подхвати рояль на ребре.', 'Swim to the low grip. Hook on as the piano turns upright.');
+    return t('Подплыви к нижней ручке и зацепи её.', 'Swim to the lower grip and hook on.');
   }
   if (b.y > 5.3) return t('В проёме! Направь рояль к сетке.', 'Through! Steer the piano into the net.');
-  if (d.hook && mate.hook) return t('Две рыбы поднимают. Смотри, пройдёт ли край.', 'Two fish lift together. Watch the edge.');
-  if (d.hook) return t('Пузыри уходят влево. Дай роялю наклониться. ', 'Bubbles drift left. Let the piano tilt. ') +
-    signal + t(' — зови напарника.', ' to call your partner.');
-  if (mate.hook) return t('Бот держит край. Выбери момент для подхвата.', 'Your partner has one end. Time your lift.');
-  return t('Пройди дверью на ребре. Твоя рыба у левого края. ', 'Go through on edge. You have the left end. ') +
-    signal + t(' — позови бота.', ' for help.');
+  if (d.hook && mate.hook) return t('Держите оба края. Следи, чтобы рояль прошёл в дверь.', 'Keep both ends hooked. Watch the piano clear the door.');
+  if (d.hook) return t('Дай роялю наклониться. ', 'Let the piano tilt. ') +
+    signal + t(' и позови напарника.', ' to call your partner.');
+  if (mate.hook) return t('Бот держит край. Когда рояль наклонится, зацепи второй.', 'The bot has one end. Hook the other as the piano tilts.');
+  return t('Зацепи левый край рояля. ', 'Hook the left end of the piano. ') +
+    signal + t(', когда рояль наклонится.', ' once it tilts.');
 }
 
 export function signature(w:World,lang:Lang,seat:number,cover=false) {
@@ -163,7 +161,7 @@ export function notice(lang: Lang, w: World, me: number, cue: Cue) {
     case 'ping': return mine ? t('Ты зовёшь напарника', 'You called for help') : who + t(' зовёт сюда', ' needs help');
     case 'reply': return who + t(' идёт на помощь', ' is on the way');
     case 'rescue': return who + t(' спасает груз!', ' saves the haul!');
-    case 'reset': return t('Вещь вернулась в нишу', 'Back in the niche');
+    case 'reset': return t('Груз вернулся на место', 'Back where it started');
     case 'busy': {
       if (!mine || contestedGrip(w,me)?.serial!==cue.serial) return '';
       const b=cargoOf(w,cue.cargo);
@@ -181,11 +179,11 @@ export function notice(lang: Lang, w: World, me: number, cue: Cue) {
 export function flowText(lang: Lang, index: number, elapsed: number, opened: boolean) {
   const t = tr(lang);
   switch (index) {
-    case 1: return t('Глазок машины покажет смену потока', 'Watch the washer for a reversal');
+    case 1: return t('Следи за барабаном стиральной машины. Поток сменится', 'Watch the washer drum for a change in current');
     case 2: return elapsed < 120 * HZ ? t('Рояль пройдёт на ребре', 'Tilt the piano to fit') : t('Лифт в яме открыт', 'Pit lift is running');
     case 3: return elapsed < 120 * HZ ? t('Сифон унесёт в соседнюю чашу', 'The siphon leads to the next pool') : t('Горки пошли обратно', 'The slides reversed');
     case 4: return t('Струя под скатертью поднимет и второй груз', 'The tablecloth jet can lift a second load');
-    case 5: return t('Принимают обе сетки', 'Both nets are open');
+    case 5: return t('Обе сетки открыты', 'Both nets are open');
     default: return opened ? t('Греби вбок рядом с грузом', 'Stroke sideways next to a find') : t('Сдвинь сейф. Под ним короткий путь', 'Move the safe to open a shortcut');
   }
 }
@@ -193,6 +191,6 @@ export function flowText(lang: Lang, index: number, elapsed: number, opened: boo
 export function nextStream(lang:Lang, leg:number, sign:number, seconds:number) {
   const t=tr(lang);
   const dir=sign>0 ? ' ←' : ' →';
-  if(leg===2)return t('Откроется лифт через ', 'Pit lift in ')+seconds+dir;
+  if(leg===2)return t('Лифт откроется через ', 'Lift opens in ')+seconds+dir;
   return t('Смена потока через ', 'Current changes in ')+seconds+dir;
 }

@@ -48,8 +48,7 @@ export function Result({ names, v, t, replay, journal, again, voted, busy, home 
             disabled={busy} onClick={() => again(p)}>{tally(p)}</button>)}
       </div>
       {v.proposal && <p>{t('Согласны','Agreed')} · {v.approved.filter(Boolean).length}/{v.people.filter((p) => !p.bot).length}</p>}
-      {v.proposal !== 'new' && <p>{t('На той же карте сохраните участки и фестивали. Первым поведёт другой игрок.',
-        'Same map keeps the starting plots and festivals. Another player takes the first walk.')}</p>}
+      {v.proposal !== 'new' && <p>{t('В реванше останутся те же участки и фестивали. Первым поведёт другой игрок.', 'Keep the starting plots and festivals. A different player guides Plush first.')}</p>}
       <button className="mv-text" data-do="home" onClick={home}>{t('В меню','Menu')}</button>
     </div>
     <div className="mv-photo">

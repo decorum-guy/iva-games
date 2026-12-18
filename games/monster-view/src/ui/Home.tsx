@@ -66,7 +66,7 @@ export function Home({ options, invite, begin, resume, lesson }: {
     <section className="mv-ticket">
       <div className="mv-kicker"><span>IVA GAMES</span><span>✦</span> {t('ПАНСИОН ПЛЮШ','HOTEL PLUSH')}</div>
       <h1>{t('Вид на','Monster')} <span>{t('монстра','View')}</span></h1>
-      <p>{t('Плюш пройдёт рядом — полная касса. Наступит на крышу — ноль. А поводок у друга.', 'When Plush walks by, your guests pay up. If he steps on the roof, you get nothing. Your friend holds the leash.')}</p>
+      <p>{t('Заманите Плюша под окна своих отелей. За каждый этаж получите 2 монеты. Если он наступит на крышу, отель не заработает ничего.', 'Lure Plush past your hotels for 2 coins per floor. If he steps on a roof, that hotel earns nothing this walk.')}</p>
       <div className="mv-perf"/>
       <button className="mv-primary" data-do={running ? 'resume' : 'new'} onClick={running ? resume : setup}>
         {running ? t('Продолжить','Continue') : t('Новая игра','New game')}
@@ -80,12 +80,12 @@ export function Home({ options, invite, begin, resume, lesson }: {
         <button data-do="settings" onClick={() => set('settings')}>{t('Настройки','Settings')}</button>
       </div>
       {saved && <button className="mv-text" data-do={running ? 'new' : 'resume'} onClick={running ? setup : resume}>
-        {running ? t('Начать заново','New game') : t('Прошлый итог и повтор','Last result & replay')}
+        {running ? t('Начать заново','New game') : t('Итоги и повтор', 'Results & replay')}
       </button>}
     </section>
     {page && <Popup title={title} t={t} onClose={() => set(undefined)}>
       {page === 'new' && <>
-        <p>{t('У вас три отеля и шесть дней. Обгоните остальных по выручке.', 'You have three hotels and six days. Earn more than your rivals.')}</p>
+        <p>{t('У вас три отеля. За шесть дней заработайте больше всех. Гиды водят Плюша по очереди.', 'You have three hotels. Earn the most in six days. Take turns guiding Plush.')}</p>
         <h3>{t('Соперники','Opponents')}</h3>
         <div className="mv-segment">
           {[2,3,4].map((n) => <button key={n} aria-pressed={size === n} data-players={n} onClick={() => players(n)}>
@@ -97,10 +97,10 @@ export function Home({ options, invite, begin, resume, lesson }: {
             aria-pressed={level === difficulty} onClick={() => bot(level)}>
             {[t('Легко','Easy'), t('Обычно','Normal'),t('Сложно','Hard')][i]}</button>)}
         </div>
-        <button data-do="start" className="mv-primary mv-continue" onClick={running ? () => set('restart') : open}>{t('К причалу','Start')}</button>
+        <button data-do="start" className="mv-primary mv-continue" onClick={running ? () => set('restart') : open}>{t('Начать игру', 'Start game')}</button>
       </>}
       {page === 'restart' && <>
-        <p>{t('Новая тренировка заменит сохранённую игру с ботами.','A new practice game will replace your saved game against bots.')}</p>
+        <p>{t('Новая партия заменит сохранённую игру с ботами.', 'Starting over replaces your saved game against bots.')}</p>
         <button className="mv-primary mv-continue" data-do="replace" onClick={open}>{t('Начать заново','Start over')}</button>
         <button className="mv-text" onClick={resume}>{t('Продолжить партию','Keep playing')}</button>
       </>}
@@ -111,7 +111,7 @@ export function Home({ options, invite, begin, resume, lesson }: {
         <button className="mv-light mv-continue" data-do="open-replay" onClick={() => file.current?.click()}>
           {t('Открыть файл повтора','Open a replay file')}
         </button>
-        {badFile && <p className="mv-error" role="alert">{t('Нужен целый файл прогулки из «Вида на монстра».','Choose an intact walk file from Monster View.')}</p>}
+        {badFile && <p className="mv-error" role="alert">{t('Файл не открылся. Выберите повтор из «Вида на монстра».', 'Couldn’t open this file. Choose a Monster View replay.')}</p>}
         <button className="mv-text" onClick={() => set('rules')}>{t('Правила и клавиши','Rules and keys')}</button>
       </>}
       {page === 'rules' && <Rules t={t}/>}

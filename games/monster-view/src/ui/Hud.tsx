@@ -78,7 +78,7 @@ export function Bill({ city, path, offers, names, time, t, more, children }: Wal
     </div>)}
   </div>
   return <aside className="mv-bill" data-paid={paid} data-steps={count} data-many={many} data-dense={dense} data-film={film}>
-    <h3>{title}{more && <button className="mv-note" onClick={more} data-do="ledger" aria-label={t('Вся ведомость','Full receipt')}>⋯</button>}</h3>
+    <h3>{title}{more && <button className="mv-note" onClick={more} data-do="ledger" aria-label={t('Подробный расчёт', 'Earnings breakdown')}>⋯</button>}</h3>
     {film && <small>{count === 0 ? t('Ждём первый шаг', 'Waiting for first step') : t('Пройдено ', 'Steps taken ') + count + '/3'}</small>}
     {net.map((v, i) => {
       const shown = sections[i]
