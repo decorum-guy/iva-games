@@ -95,19 +95,30 @@ export function listen<K extends keyof WindowEventMap>(signal: AbortSignal, type
 export function press(button: HTMLButtonElement, signal: AbortSignal, action: () => void, registerCancel?: (cancel: () => void) => void) {
   // The pointer handlers below commit on release. Suppress the second, compatibility tap in WebKit.
   button.addEventListener('touchstart', e => e.preventDefault(), {signal, passive:false})
-  const pointers = new Set<number>()
+  const pointers = new Map<number, {clientX: number; clientY: number}>()
   const cancel = () => pointers.clear()
   button.addEventListener('pointerdown', event => {
     if (event.button !== 0 || button.disabled) return
-    pointers.add(event.pointerId)
+    pointers.set(event.pointerId, {clientX: event.clientX, clientY: event.clientY})
     button.setPointerCapture(event.pointerId)
     button.focus({ preventScroll: true })
   }, { signal })
+  button.addEventListener('pointermove', event => {
+    const last = pointers.get(event.pointerId)
+    if (last) {
+      last.clientX = event.clientX
+      last.clientY = event.clientY
+    }
+  }, { signal })
   button.addEventListener('pointerup', event => {
-    if (!pointers.delete(event.pointerId) || button.disabled) return
+    const last = pointers.get(event.pointerId)
+    pointers.delete(event.pointerId)
+    if (!last || button.disabled) return
+    // iOS Safari can report (0, 0) at touch release. A drag still ends at its last move.
+    const point = event.pointerType === 'touch' && event.clientX === 0 && event.clientY === 0 ? last : event
     const rect = button.getBoundingClientRect()
-    if (event.clientX >= rect.left && event.clientX <= rect.right &&
-        event.clientY >= rect.top && event.clientY <= rect.bottom) action()
+    if (point.clientX >= rect.left && point.clientX <= rect.right &&
+        point.clientY >= rect.top && point.clientY <= rect.bottom) action()
   }, { signal })
   for (const name of ['pointercancel', 'lostpointercapture'] as const) {
     button.addEventListener(name, event => { pointers.delete(event.pointerId) }, { signal })

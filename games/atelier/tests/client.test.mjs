@@ -54,6 +54,29 @@ test('independent pointers commit inside the target and cancel on blur, lost cap
   }
 })
 
+test('a zero-position touch release uses the last point of that finger only', () => {
+  const b = new Button(), scope = new AbortController()
+  b.getBoundingClientRect = () => ({ left: 100, top: 700, right: 144, bottom: 744 })
+  let taps = 0
+  press(b, scope.signal, () => taps++, () => {})
+  const send = (type, pointerId, x, y, pointerType = 'touch') =>
+    instrument(b, type, {button: 0, pointerId, pointerType, clientX: x, clientY: y})
+  send('pointerdown', 1, 112, 721)
+  send('pointerdown', 2, 120, 721)
+  send('pointermove', 2, 94, 721)
+  send('pointerup', 2, 0, 0)
+  assert.equal(taps, 0)
+  send('pointerup', 1, 0, 0)
+  assert.equal(taps, 1)
+  send('pointerup', 1, 0, 0)
+  send('pointerdown', 3, 112, 721, 'mouse')
+  send('pointerup', 3, 0, 0, 'mouse')
+  send('pointerdown', 4, 112, 721)
+  send('pointerup', 4, 70, 721)
+  assert.equal(taps, 1)
+  scope.abort()
+})
+
 test('setup revisions leave the shot deadline intact and suspension freezes the remaining time', () => {
   const clock = new Deadline()
   clock.sync('1', cats.TIMEOUT_MS, 100)
