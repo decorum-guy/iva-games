@@ -234,7 +234,7 @@ export function duration(p: Rig, tile: number) {
 // Weighted shortest paths. Unknown rock has the same cost for all ores.
 // This is also the only map available to the automatic return and bot planner.
 export function route(m: Mine, p: Rig, to: number) {
-  if (to === p.pos || to < 0 || to >= N || visible(m, p, to) === seal) return [];
+  if (to === p.pos || to < W || to >= N || visible(m, p, to) === seal) return [];
   const cost = new Float64Array(N).fill(Infinity),
     prev = new Int32Array(N).fill(-1);
   const queue: [number, number][] = [];
@@ -268,6 +268,7 @@ export function route(m: Mine, p: Rig, to: number) {
     if (i === to) break;
     if (weight > cost[i] + near(i, to) * duration(p, air) + 0.0001) continue;
     for (const j of around(i)) {
+      if (j < W) continue;
       const c = cost[i] + duration(p, visible(m, p, j));
       if (c < cost[j]) {
         cost[j] = c;
@@ -315,6 +316,7 @@ export function command(m: Mine, p: Rig, { act, at }: Command) {
     return;
   }
   if (act === 'go') {
+    if (at < W) return;
     if (visible(m, p, at) === seal) {
       note(m, p, 'locked');
       return;
@@ -345,6 +347,10 @@ export function command(m: Mine, p: Rig, { act, at }: Command) {
     note(m, p, 'scanned');
   }
   if (act === 'brace') {
+    if (m.braces[p.pos] !== undefined) {
+      note(m, p, 'safe');
+      return;
+    }
     if (Y(p.pos) < 2) {
       note(m, p, 'below');
       return;
@@ -382,8 +388,18 @@ export function command(m: Mine, p: Rig, { act, at }: Command) {
       return;
     }
     const t = m.tiles[at] === lake ? air : lake;
-    for (const i of circle(at, 2))
-      if (Y(i) >= 2 && [air, lake].includes(m.tiles[i]) && !protectedAt(m, i)) m.tiles[i] = t;
+    const spots = circle(at, 2).filter(
+      (i) =>
+        Y(i) >= 2 &&
+        m.tiles[i] !== t &&
+        [air, lake].includes(m.tiles[i]) &&
+        (!protectedAt(m, i) || t === air),
+    );
+    if (!spots.length) {
+      note(m, p, 'protected');
+      return;
+    }
+    for (const i of spots) m.tiles[i] = t;
     note(m, p, t ? 'flood' : 'dry');
   }
   if (act === 'grab') {

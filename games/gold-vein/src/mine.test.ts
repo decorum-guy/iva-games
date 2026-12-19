@@ -98,4 +98,21 @@ it('can flood and drain a shaft, but not a fortified one', () => {
   m.tick += 20 * HZ;
   command(m, p, { act: 'pump', at: p.pos });
   expect(m.tiles[p.pos]).toBe(air);
+  expect(p.notice).toBe('protected');
+  expect(p.cool.pump).toBeLessThan(m.tick);
+});
+it('keeps routes below the sky and interrupts a distant route with a direct order', () => {
+  const m = create(123, [{ name: 'a' }]),
+    p = m.rigs[0];
+  const base = p.pos;
+  command(m, p, { act: 'go', at: base - W });
+  expect(p.path).toEqual([]);
+  command(m, p, { act: 'go', at: base + 15 });
+  expect(p.path.length).toBeGreaterThan(10);
+  expect(p.path.every((i) => i >= W)).toBe(true);
+  step(m);
+  command(m, p, { act: 'go', at: base + W });
+  expect(p.path).toEqual([base + W]);
+  for (let i = 0; i < 60; i++) step(m);
+  expect(p.pos).toBe(base + W);
 });

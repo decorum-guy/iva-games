@@ -120,6 +120,7 @@ export class Session {
   }
   choose(panel: Panel) {
     this.pressed = [];
+    this.direction = '';
     this.hover = -1;
     this.panel = panel;
     this.tool = null;
@@ -194,6 +195,7 @@ export class Session {
     this.redraw();
   }
   use(t: Tool) {
+    if (this.p.cool[t] > this.world.tick) return;
     if (this.tutorial && t !== 'scan') {
       this.retry = true;
       this.redraw();
@@ -206,23 +208,32 @@ export class Session {
     }
   }
   target(i: number) {
-    if (i < 0 || !this.active) return;
+    if (i < W || !this.active) return;
     this.action(this.tool ?? 'go', i);
   }
   pick(x: number, y: number) {
     return this.renderer?.pick(x, y) ?? -1;
   }
-  private steer() {
+  direction = '';
+  private steer(interrupt = false) {
     const key = this.pressed.at(-1);
-    if (!key || !this.active || this.p.next >= 0 || this.p.path.length || this.directionAt === this.p.pos)
+    if (
+      !key ||
+      !this.active ||
+      (!interrupt && (this.p.next >= 0 || this.p.path.length)) ||
+      this.directionAt === this.p.pos
+    )
       return;
     const d = arrows[key],
       at = cell(X(this.p.pos) + d[0], Y(this.p.pos) + d[1]);
-    if (at < 0) return;
+    if (at < W) return;
     this.directionAt = this.p.pos;
     this.target(at);
   }
   private advance() {
+    // A teaching turn advances only while drilling. Waiting for the next tap
+    // cannot run down the shift or affect the player’s separate save.
+    if (this.tutorial && !this.world.rigs[0].path.length) return;
     step(this.world);
     const p = this.world.rigs[0];
     if (this.lesson === 0 && p.ore.length) this.lesson = 1;
@@ -264,14 +275,31 @@ export class Session {
     }
     const onBlur = () => {
       this.pressed = [];
+      this.direction = '';
       this.directionAt = -1;
       if (!this.link && this.active) this.choose('pause');
     };
     const hide = () => {
       if (document.hidden) onBlur();
     };
+    const showDirection = () => {
+      const key = this.pressed.at(-1);
+      const offsets = key && arrows[key];
+      this.direction = offsets
+        ? offsets[1] < 0
+          ? 'W'
+          : offsets[1] > 0
+            ? 'S'
+            : offsets[0] < 0
+              ? 'A'
+              : 'D'
+        : '';
+      notify();
+    };
     const release = (e: KeyboardEvent) => {
+      if (!(e.code in arrows)) return;
       this.pressed = this.pressed.filter((k) => k !== e.code);
+      showDirection();
       this.directionAt = -1;
     };
     const press = (e: KeyboardEvent) => {
@@ -296,7 +324,9 @@ export class Session {
         e.preventDefault();
         this.pressed.push(e.code);
         this.directionAt = -1;
-        this.steer();
+        this.tool = null;
+        showDirection();
+        this.steer(true);
         return;
       }
       if (e.code === 'Space') {
@@ -320,6 +350,7 @@ export class Session {
     window.addEventListener('blur', onBlur);
     window.addEventListener('pagehide', onBlur);
     document.addEventListener('visibilitychange', hide);
+    let paintedMap: HTMLCanvasElement | null = null;
     let last = performance.now(),
       acc = 0,
       painted = 0;
@@ -335,7 +366,7 @@ export class Session {
           acc -= 1 / HZ;
         }
       }
-      if (!this.intro && this.world.tick >= END && this.panel !== 'result') {
+      if (!this.intro && !this.tutorial && this.world.tick >= END && this.panel !== 'result') {
         if (!this.link) {
           this.saved = undefined;
           try {
@@ -365,8 +396,9 @@ export class Session {
           );
         else labels.getContext('2d')?.clearRect(0, 0, labels.width, labels.height);
       }
-      if (now - painted > 85 || this.prevTick !== this.world.tick) {
-        const mini = map();
+      const mini = map();
+      if (mini !== paintedMap || now - painted > 85 || this.prevTick !== this.world.tick) {
+        paintedMap = mini;
         if (mini) chart(mini, this.view, this.me);
         if (!this.intro && this.prevTick !== this.world.tick) {
           this.audio.update(this.view, this.me, this.paused || !!this.status || this.panel === 'result');

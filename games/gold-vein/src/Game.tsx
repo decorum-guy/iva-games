@@ -146,6 +146,9 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
   const [count, countTo] = useState(2),
     [level, setLevel] = useState<NonNullable<Pilot['bot']>>('easy');
   useEffect(() => s.mount(canvas.current!, over.current!, () => map.current, redraw), [s]);
+  useEffect(() => {
+    if (connection?.finished) s.feed?.finish();
+  }, [s, connection?.finished]);
   const i = s.lang === 'ru' ? 0 : 1,
     t = (a: string, b: string) => (i ? b : a);
   const { p, view: m, panel } = s;
@@ -328,7 +331,7 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
         <>
           <div className="gv-top">
             <button className="gv-time" onClick={paused} aria-label={t('Меню', 'Menu')}>
-              <span>Ⅱ</span> {left(m)}
+              <span>Ⅱ</span> {s.tutorial ? t('Урок', 'Lesson') : left(m)}
             </button>
             <button className="gv-score" onClick={() => s.choose('scores')}>
               <small>{t('Сдано', 'Bank')}</small> {scores[p.team]}
@@ -387,9 +390,15 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
                 </button>
               </div>
               <div className="gv-keys">
+                {t('Ход · мышь или ', 'Move · click or ')}
+                {Array.from('WASD', (key) => (
+                  <kbd key={key} className={s.direction === key ? 'held' : ''}>
+                    {key}
+                  </kbd>
+                ))}
                 {t(
-                  'Ход · мышь или WASD   /   M карта   /   U мастерская   /   Esc меню',
-                  'Move · click or WASD   /   M map   /   U upgrades   /   Esc menu',
+                  '   /   M карта   /   U мастерская   /   Esc меню',
+                  '   /   M map   /   U upgrades   /   Esc menu',
                 )}
               </div>
             </>

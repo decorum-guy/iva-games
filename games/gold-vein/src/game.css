@@ -309,6 +309,16 @@
   text-shadow: 0 1px 4px #000;
   color: #c0c6c8;
 }
+.gv-keys kbd {
+  padding: 1px 3px;
+  color: #fff;
+  border-radius: 3px;
+}
+.gv-keys kbd.held {
+  background: #ffce75;
+  color: #20170d;
+  text-shadow: none;
+}
 .gv-dim {
   background: #04080bbd;
   display: grid;

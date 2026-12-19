@@ -342,7 +342,9 @@ export default function App({seed}:{seed?:Seed}) {
         if (!live) return;
         setOffline(true);
         setLoaded(true);
-        if (!session)
+        // Pollers outlive the guest's first render. A live room already shows
+        // its reconnect state and must not keep an old sign-in error afterwards.
+        if (!session && !sessionPlayerId.current)
           setNotice({
             text:
               error instanceof PlatformError && error.code === "NETWORK"

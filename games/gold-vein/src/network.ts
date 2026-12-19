@@ -11,6 +11,7 @@ export function connect(link: RoomLink, update: (m: Mine, i: number) => void, st
     scope: LiveScope | undefined,
     serial = 0,
     last = 0,
+    finished = link.finished,
     stopped = false,
     delay = 600,
     retry = 0;
@@ -33,7 +34,7 @@ export function connect(link: RoomLink, update: (m: Mine, i: number) => void, st
   function open() {
     if (stopped) return;
     scope = undefined;
-    if (link.finished) {
+    if (finished) {
       link
         .fetchResult()
         .then(({ mine, me }) => {
@@ -92,11 +93,21 @@ export function connect(link: RoomLink, update: (m: Mine, i: number) => void, st
     };
   }
   const watch = window.setInterval(() => {
-    if (scope || ws?.readyState === 0) if (performance.now() - last > 5000) ws?.close();
+    if (ws && ws.readyState < 2) if (performance.now() - last > 5000) ws?.close();
   }, 1000);
   open();
   return {
     stop,
+    finish() {
+      // The room may complete while this client has missed the last live frame.
+      if (finished || stopped) return;
+      finished = true;
+      clearTimeout(retry);
+      const old = ws;
+      ws = undefined;
+      old?.close();
+      open();
+    },
     send(payload: Command) {
       if (!stopped && scope && ws?.readyState === 1)
         ws.send(JSON.stringify({ ...scope, type: 'input', seq: ++serial, payload }));

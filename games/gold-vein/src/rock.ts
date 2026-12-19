@@ -102,17 +102,55 @@ export function terrain(scene: T.Scene) {
   const face = new T.Mesh(new T.BufferGeometry(), material);
   face.frustumCulled = false;
   scene.add(face);
+  // One continuous world-space waterline. The instance colour encodes the
+  // open surface and the left/right contacts with the cut rock.
   const water = new T.InstancedMesh(
-    new T.BoxGeometry(1.02, 0.68, 0.38),
-    new T.MeshPhysicalMaterial({
-      color: 0x1675ae,
-      metalness: 0.28,
-      roughness: 0.13,
+    new T.PlaneGeometry(1, 1),
+    new T.ShaderMaterial({
+      uniforms: material.uniforms,
       transparent: true,
-      opacity: 0.65,
+      depthWrite: false,
+      vertexShader: `varying vec3 world,edges;
+        varying vec2 local;
+        void main(){
+          local=uv;
+          edges=instanceColor;
+          world=(instanceMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader: `varying vec3 world,edges;
+        varying vec2 local;
+        uniform sampler2D wet,rock;
+        uniform float time;
+        uniform vec3 lamp;
+        void main(){
+          vec2 uv=world.xy;
+          vec3 rip=texture2D(wet,uv*vec2(.13,.96)+vec2(time*.03,-time*.09)).rgb-.5;
+          float d=distance(lamp.xy,uv);
+          float wake=.037*sin(17.*d-4.*time)*exp(-d);
+          float h=.74+.032*sin(uv.x*4.+time*1.6)+.012*sin(uv.x*12.-time*2.)+wake+.024*rip.x;
+          float depth=edges.x>.5?h-local.y:1.;
+          if(depth<0.)discard;
+          float wall=min(edges.y>.5?local.x:1.,edges.z>.5?1.-local.x:1.);
+          float edge=1.-smoothstep(.0,.08,wall+rip.x*.045);
+          float spec=pow(max(0.,1.-abs(uv.x-lamp.x+.49*rip.x)*.91),4.)*exp(-abs(lamp.y-uv.y));
+          vec3 echo=texture2D(rock,vec2(uv.x*.18,uv.y*-.18)+rip.xy*.12).rgb;
+          float line=1.-smoothstep(.002,.032,depth);
+          vec3 c=vec3(.007,.091,.13)+echo*vec3(.22,.62,.86);
+          c+=vec3(.041,.44,.55)*exp(-depth*5.);
+          c+=vec3(1.,.72,.34)*spec*(.46+rip.y)*1.57;
+          c+=vec3(.52,.9,1.)*(line+.24*edge)*(.68+rip.x);
+          float shine=pow(max(0.,sin(uv.y*94.+rip.x*19.+time*3.)),14.);
+          c+=shine*(.066+.29*spec);
+          gl_FragColor=vec4(c,(.56+line*.35)*(1.-.52*exp(-d*d*4.)));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
     }),
-    512,
+    1400,
   );
+  // Compile with instanceColor even if the opening view has no water.
+  water.setColorAt(0, new T.Color());
   water.frustumCulled = false;
   scene.add(water);
   const gems = new Map<number, T.InstancedMesh>();
@@ -254,7 +292,15 @@ export function terrain(scene: T.Scene) {
         if (m.tiles[a] === lake) {
           dummy.rotation.set(0, 0, 0);
           dummy.scale.set(1, 1, 1);
-          dummy.position.set(i, -j - 0.16, 0.19);
+          dummy.position.set(i, -j, 0.52);
+          water.setColorAt(
+            water.count,
+            new T.Color(
+              Number(m.tiles[a - W] !== lake),
+              Number(i === 0 || m.tiles[a - 1] !== lake),
+              Number(i === W - 1 || m.tiles[a + 1] !== lake),
+            ),
+          );
           dummy.updateMatrix();
           water.setMatrixAt(water.count++, dummy.matrix);
         }
@@ -290,6 +336,7 @@ export function terrain(scene: T.Scene) {
         }
       }
     water.instanceMatrix.needsUpdate = true;
+    if (water.instanceColor) water.instanceColor.needsUpdate = true;
     for (const o of gems.values()) {
       o.instanceMatrix.needsUpdate = true;
       if (o.instanceColor) o.instanceColor.needsUpdate = true;
