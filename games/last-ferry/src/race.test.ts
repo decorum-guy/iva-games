@@ -1,3 +1,4 @@
+import { clock, maneuver, markerPositions } from './instruments';
 import { describe, it, expect } from 'vitest';
 import { at, city, dist, offset, tracks } from './roads';
 import {
@@ -194,4 +195,47 @@ describe('720 degrees', () => {
         expect(peak).toBeLessThan(1);
       });
   }
+});
+
+describe('Road book and instruments', () => {
+  it('rounds elapsed milliseconds before splitting minutes', () => {
+    expect(clock(59.9994)).toBe('0:59.999');
+    expect(clock(59.9996)).toBe('1:00.000');
+    expect(clock(119.9999)).toBe('2:00.000');
+  });
+  it('announces the long left arc and opposing branches with a shared tangent', () => {
+    expect(maneuver(tracks[0].line, 5514)).toMatchObject({ side: -1, distance: 48, fork: false });
+    for (const i of [0, 2])
+      expect(maneuver(tracks[i].line, city.roads.AB.length - 159)).toMatchObject({
+        fork: true,
+        side: i === 0 ? -1 : 1,
+        distance: 159,
+      });
+    expect(maneuver(tracks[0].line, tracks[0].line.length - 1)).toBeUndefined();
+  });
+  it('keeps all six pins distinct from the player even in a pack', () => {
+    const pins = markerPositions(Array.from({ length: 6 }, () => ({ x: 0, y: 0 })));
+    for (const p of pins) {
+      expect(Math.hypot(p.x, p.y)).toBeGreaterThanOrEqual(15);
+      for (const q of pins) if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(10);
+    }
+  });
+  it('requires the second circuit, including after a recovery at the lap line', () => {
+    const r = create(2, 0, 1, 'lesson'),
+      c = r.grid[0];
+    const pass = () => {
+      const g = r.gates[c.gate];
+      position(c, offset(g, -0.04), { v: 16 });
+      tick(r, idle);
+    };
+    const lap = r.gates.findIndex((g) => g.s === r.route.lap.length);
+    for (let i = 0; i <= lap; i++) pass();
+    expect(c.finish).toBe(0);
+    expect(c.gate).toBe(lap + 1);
+    recover(r, c);
+    expect(c.gate).toBe(lap);
+    for (let i = lap; i < r.gates.length; i++) pass();
+    expect(c.finish).toBeGreaterThan(0);
+    expect(c.finish).toBeLessThan(r.time);
+  });
 });

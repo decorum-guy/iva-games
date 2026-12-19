@@ -130,7 +130,9 @@ export class Motor {
         rpm = a.rpm + (b.rpm - a.rpm) * u;
       const load = (this.drive += (b.load - this.drive) * Math.min(1, k * 96));
       const p = this.phase,
-        next = p + 6 * rpm * k * (a.doppler + (b.doppler - a.doppler) * u);
+        end = p + 6 * rpm * k * (a.doppler + (b.doppler - a.doppler) * u),
+        boundary = Math.round(end / step) * step,
+        next = Math.abs(end - boundary) < 1e-8 ? boundary : end;
       const j = this.index++ & 2047;
       this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
       const noise = this.seed / 2147483648 - 1;

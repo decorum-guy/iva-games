@@ -239,7 +239,7 @@ export function view(canvas: HTMLCanvasElement) {
           return m;
         });
       const line = r.mode === 'free' ? r.nav : r.route.line;
-      const g = r.gates[q.gate];
+      const g = r.gates[q.gate] ?? (q.finish ? r.gates.at(-1) : undefined);
       gate.visible = r.mode !== 'free' && !!g;
       if (g) place(gate, g, 0.04);
       finish.visible =
