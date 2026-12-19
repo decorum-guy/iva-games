@@ -841,10 +841,10 @@
     {
       "gameId": "last-ferry",
       "collectionId": "other",
-      "title": { "ru": "Последний паром", "en": "Last Ferry" },
+      "title": { "ru": "Зарево", "en": "Zarevo" },
       "description": {
-        "ru": "Успей на паром, пока не подняли рампу. Обогни склад по сухой дороге или рискни на мокром срезе.",
-        "en": "Catch the ferry before the ramp goes up. Take the dry road around the warehouse or risk the wet shortcut."
+        "ru": "Выбери машину и обгони шестерых на улицах залива. Три гонки и свободная езда.",
+        "en": "Pick a car and beat six rivals on the bay roads. Three races and free driving."
       },
       "minPlayers": 1,
       "maxPlayers": 1,

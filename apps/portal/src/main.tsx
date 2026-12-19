@@ -15,7 +15,7 @@ const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ defa
 const Tidebreak = lazy(() => import('./TidebreakRoom'));
 const Atelier = lazy(() => import("./Atelier"));
 const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
-const LastFerry = lazy(() => import('@iva-games/last-ferry/client'));
+const Zarevo = lazy(() => import('@iva-games/last-ferry/client'));
 const Moonwake = lazy(() => import('@iva-games/moonwake/client'));
 const Proof = lazy(() => import('@iva-games/proof/client'));
 const GrandHotel = lazy(() => import("@iva-games/grand-hotel/client"));
@@ -76,7 +76,7 @@ function Entry() {
 
 function Landing({path, lang}:{path:string;lang:Language}) {
   if (path === "/tidebreak" || path === "/tidebreak/") return <Tidebreak />;
-  if (path === "/last-ferry" || path === "/last-ferry/") return <LastFerry lang={lang} />;
+  if (path === "/zarevo" || path === "/zarevo/" || path === "/last-ferry" || path === "/last-ferry/") return <Zarevo lang={lang} />;
   if (path === "/moonwake" || path === "/moonwake/") return <Moonwake />;
   if (path === "/proof" || path === "/proof/") return <Proof />;
   if (path.replace(/\/$/, "") === "/grand-hotel") return <><GrandHotel /><RoomTools game="grand-hotel" lang={lang}/></>;

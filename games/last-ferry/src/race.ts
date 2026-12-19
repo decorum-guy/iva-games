@@ -1,133 +1,515 @@
-// SI units. s is chainage on the quay baseline. x is positive to the right.
-export const H=1/120, RAMP=1100, HALF=2.12, LIMIT=42, WIDTH=3.9
-export const clamp=(x:number,a=0,b=1)=>Math.min(b,Math.max(a,x))
-export const smooth=(x:number)=>clamp(x)**2*(3-2*clamp(x))
-export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
-const bend=60+84*Math.PI/2, loop=490+90*Math.PI
-export function frame(s:number) {
- const a=clamp((s-60)/84,0,Math.PI/2), b=clamp((s-490)/90,0,Math.PI)
- return {X:84*(1-Math.cos(a))+clamp(s-bend,0,490-bend)+90*Math.sin(b)-Math.max(0,s-loop),
- Z:-Math.min(s,60)-84*Math.sin(a)-90*(1-Math.cos(b)),yaw:a-b,
- k:s>60&&s<bend?1/84:s>490&&s<loop?-1/90:0}
+import {
+  angle,
+  at,
+  city,
+  clamp,
+  dist,
+  HALF,
+  mix,
+  offset,
+  project,
+  relative,
+  segments,
+  tracks,
+  water,
+  type Path,
+  type Point,
+  type Pose,
+  type Sample,
+} from './roads';
+
+export const H = 1 / 120;
+// Torque at 0, 25, 50, 75 and 100% of the rev limit. Overall ratios include final drive.
+export const specs = [
+  {
+    name: 'Vela',
+    mass: 1210,
+    limit: 8100,
+    torque: [150, 255, 340, 358, 311],
+    ratios: [14, 9.1, 6.4, 5, 4.1, 3.65],
+    grip: 18.9,
+    stop: 15.2,
+    drag: 0.58,
+    base: 2.5,
+    width: 1.86,
+    length: 4.08,
+  },
+  {
+    name: 'Grom',
+    mass: 1540,
+    limit: 6900,
+    torque: [340, 480, 580, 600, 458],
+    ratios: [10.5, 7.4, 5.3, 4, 3.21, 2.91],
+    grip: 17.45,
+    stop: 14.7,
+    drag: 0.62,
+    base: 2.84,
+    width: 2.04,
+    length: 4.73,
+  },
+  {
+    name: 'Sirin',
+    mass: 1690,
+    limit: 9000,
+    torque: [215, 347, 458, 546, 484],
+    ratios: [13, 9.6, 7.5, 6, 4.95, 4.24, 3.42],
+    grip: 17.35,
+    stop: 13.9,
+    drag: 0.53,
+    base: 2.73,
+    width: 2.01,
+    length: 4.63,
+  },
+];
+export const drivers = ['', 'Mira', 'Yan', 'Lio', 'Vera', 'Nox', 'Ada'];
+export type Input = { gas: boolean; brake: boolean; turn: number; nitro: boolean };
+export const idle: Input = { gas: false, brake: false, turn: 0, nitro: false };
+export type Mode = 'race' | 'free' | 'lesson';
+export const car = (id: number, model: number, p: Sample) => ({
+  ...p,
+  id,
+  model,
+  road: city.nearest(p).hit,
+  d: 0,
+  v: 0,
+  yaw: 0,
+  steer: 0,
+  slip: 0,
+  side: 0,
+  spin: 0,
+  pitch: 0,
+  roll: 0,
+  load: 0,
+  rpm: 950,
+  gear: 1,
+  shift: 0,
+  brake: false,
+  wet: [0, 0, 0, 0],
+  hit: 0,
+  hits: 0,
+  rub: 0,
+  charge: 1,
+  boost: 0,
+  used: 0,
+  latch: false,
+  gate: 0,
+  finish: 0,
+  split: 0,
+  lane: 0,
+  decision: 0,
+  wait: 0,
+  stuck: 0,
+  ghost: 0,
+  wrong: false,
+  pass: 0,
+});
+export type Car = ReturnType<typeof car>;
+export function create(index = 0, model = 0, level = 1, mode: Mode = 'race', seed = 7) {
+  const route = tracks[index],
+    r = route.line;
+  const grid = Array.from({ length: mode === 'race' ? 7 : 1 }, (_, i) => {
+    const slot = i === 0 ? 5 : i === 6 ? 6 : i - 1;
+    const p = at(r, 42 - 7 * slot, mode === 'race' ? (slot % 2 ? 2 : -2) : 0);
+    const c = car(i, i ? (i + seed) % 3 : model, p);
+    c.wait = i ? [0.55, 0.28, 0.13][level] + 0.3 * noise(seed + i) : 0;
+    return c;
+  });
+  const gates: Sample[] = [];
+  for (let s = 80; s < r.length - 45; s += 96) gates.push(at(r, s));
+  for (let i = 1; i <= route.laps; i++) gates.push(at(r, route.lap.length * i));
+  gates.sort((a, b) => a.s - b.s);
+  const items = [162, 0.31 * r.length, 0.54 * r.length, 0.79 * r.length].map((s, i) => ({
+    ...at(r, s, i % 2 ? 5.35 : -5.35),
+    owner: -1,
+  }));
+  const all = segments(r),
+    windows = gates.map((g) => all.filter((e) => e.w.s > g.s - 238 && e.v.s < g.s + 55));
+  return {
+    grid,
+    gates,
+    items,
+    route,
+    index,
+    level,
+    mode,
+    seed,
+    time: 0,
+    count: mode === 'race' ? 3 : 0,
+    windows,
+    goal: null as Sample | null,
+    nav: null as Path | null,
+    reroute: 0,
+    arrived: false,
+  };
 }
-export function height(s:number,x:number) {
- const bank=.035*Math.sin(s*.031)*(1-smooth((s-780)/130))
- return 2+5*(1-smooth(s/185))+.85*Math.sin((s-160)*.018)*smooth((s-160)/90)*(1-smooth((s-760)/165))+bank*x*(1-zone(s,210,490,28))+.32*clamp((s-RAMP)/12)
+export type Race = ReturnType<typeof create>;
+const noise = (n: number) => Math.sin(n * 856.74) * 0.5 + 0.5;
+export function order(r: Race) {
+  return [...r.grid].sort((a, b) =>
+    a.finish && b.finish ? a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.gate - a.gate || b.s - a.s,
+  );
 }
-export function point(s:number,x:number,y=0){
- const f=frame(s)
- return {x:f.X+x*Math.cos(f.yaw),z:f.Z+x*Math.sin(f.yaw),y:height(s,x)+y}
+export const tied = (a: Car, b: Car) =>
+  !!a.finish && !!b.finish && Math.round(a.finish * 1000) === Math.round(b.finish * 1000);
+export function place(r: Race, c: Car) {
+  return order(r).findIndex((v) => v === c || tied(c, v)) + 1;
 }
-export const zone=(s:number,a:number,b:number,w:number)=>smooth((s-a+w)/w)*smooth((b+w-s)/w)
-export const fork=(s:number)=>Math.sin(clamp((s-220)/260)*Math.PI)**2
-export const middle=(s:number,dry:boolean)=>(dry?54:-18)*fork(s)
-export const width=(s:number)=>7-3.1*smooth((s-985)/100)
-export const tunnel=(s:number)=>zone(s,552,644,18)
-export function water(s:number,x:number){
- const d=x-middle(s,false)
- const wet=zone(s,287,421,17)*smooth((7-Math.abs(d))/.6)
- const pool=zone(s,91,122,6)*smooth((2.7-Math.abs(x+2.8))/.35)
- const patch=zone(s,893,948,7)*smooth((1.9-Math.abs(x-2.4))/.35)
- return Math.max(pool,patch,wet*(.68+.32*Math.sin(s*.31+x)*Math.sin(s*.24-x)))
+export function crossing(p: Point, q: Point, g: Pose, w = HALF) {
+  const u = relative(g, p),
+    v = relative(g, q);
+  if (u.s >= 0 || v.s < 0 || dist(p, q) > 2) return null;
+  const f = -u.s / (v.s - u.s);
+  return Math.abs(mix(u.d, v.d, f)) <= w && Math.abs(mix(p.y, q.y, f) - g.y) < 2 ? f : null;
 }
-export const axles=[ [1.31,-.8],[1.31,.8],[-1.31,-.8],[-1.31,.8] ]
-export function wheel(s:number,x:number,angle:number,[l,d]:number[]){
- const at=s+l*Math.cos(angle)-d*Math.sin(angle), side=x+l*Math.sin(angle)+d*Math.cos(angle)
- return {s:at,x:side,h:height(at,side),wet:water(at,side)}
+export function recover(r: Race, c: Car) {
+  const g = r.gates[c.gate - 1];
+  const s = Math.max(0, Math.min(c.s, g ? g.s - 7 : 2));
+  const road = c.road;
+  const p =
+    r.mode === 'free'
+      ? { ...road, a: road.a + (Math.cos(c.a - road.a) < 0 ? Math.PI : 0) }
+      : at(r.route.line, s);
+  const fresh = car(c.id, c.model, p);
+  Object.assign(c, fresh, {
+    gate: r.mode === 'free' ? 0 : r.gates.filter((v) => v.s < s).length,
+    hits: c.hits,
+    charge: c.charge,
+    used: c.used,
+    latch: c.latch,
+    ghost: 1.4,
+  });
+  r.reroute = 0;
 }
-export function start(){
- return {s:0,x:0,t:0,v:0,side:0,yaw:0,steer:0,rpm:950,gear:1,nextGear:1,shift:0,load:0,spin:0,slip:0,
-  brake:false,roll:0,pitch:0,hit:0,touch:0,impacts:0,joints:0,left:0,right:0,wet:[0,0,0,0],
-  fork:0,split:0,result:0,finish:0,metal:0,warning:false}
+export function wheel(c: Car, i: number) {
+  const spec = specs[c.model],
+    l = ((i < 2 ? 1 : -1) * spec.base) / 2,
+    d = (i % 2 ? 1 : -1) * spec.width * 0.408;
+  const v = offset(c, l, d),
+    p = city.nearest(v);
+  return { ...v, y: p.hit.y, wet: water(p.hit, p.d), l, d };
 }
-export type State=ReturnType<typeof start>
-export type Input={gas:boolean,brake:boolean,turn:number}
-// Safety interlock. A stopped car straddling the lip keeps the actuator off.
-export const rampAngle=(q:State,elapsed:number)=>q.result<0&&q.s<RAMP-2.4?smooth((elapsed-.23)/2.55):0
-export const crossing=(a:number,b:number,mark:number)=>a<mark&&b>=mark?(mark-a)/(b-a):null
-export const rear=(s:number,yaw:number)=>s-(HALF*Math.cos(yaw)+.99*Math.abs(Math.sin(yaw)))
-export function finishTime(prev:number,next:number,t:number,x:number,yaw:number,prevX=x,prevYaw=yaw){
- const f=crossing(rear(prev,prevYaw),rear(next,yaw),RAMP)
- if(f===null||next<=prev)return 0
- const angle=mix(prevYaw,yaw,f)
- const edge=Math.abs(mix(prevX,x,f))+.99*Math.cos(angle)+HALF*Math.abs(Math.sin(angle))
- if(edge>WIDTH+1e-8||Math.abs(angle)>.24)return 0
- const when=t+H*f
- return when<=LIMIT+1e-9?Math.min(when,LIMIT):0
+export function engine(c: Car, i: Input, wet: number, slope: number) {
+  const spec = specs[c.model],
+    v = c.v;
+  if (i.nitro && !c.latch && c.charge && !c.boost) {
+    c.charge--;
+    c.boost = 2.45;
+    c.used++;
+  }
+  c.latch = i.nitro;
+  c.boost = Math.max(0, c.boost - H);
+  const gearing = spec.ratios;
+  c.shift = Math.max(0, c.shift - H);
+  if (!c.shift) {
+    if (c.rpm > spec.limit * 0.953 && c.gear < gearing.length) {
+      c.gear++;
+      c.shift = 0.19;
+    } else if (c.gear > 1 && v * 28.1 * gearing[c.gear - 2] < spec.limit * 0.81) {
+      c.gear--;
+      c.shift = 0.13;
+    }
+  }
+  c.brake = i.brake;
+  c.load = mix(c.load, Number(i.gas && !i.brake) * (1 - clamp(c.shift * 11)), H * 34);
+  const ratio = gearing[c.gear - 1];
+  c.rpm = mix(c.rpm, clamp(Math.max(950 + c.load * 1950, v * 28.1 * ratio), 950, spec.limit), H * 24);
+  const pct = (c.rpm / spec.limit) * 4,
+    k = Math.min(3, Math.floor(pct));
+  const torque = mix(spec.torque[k], spec.torque[k + 1], pct - k);
+  const force = (c.load * torque * ratio * 0.91) / 0.34 / spec.mass;
+  const traction = [8.4, 10.4, 8.1][c.model] * (1 - 0.23 * wet - 0.14 * Math.abs(c.steer));
+  const acc =
+    Math.min(traction, force) +
+    (c.boost && !i.brake ? 8.8 : 0) -
+    0.18 -
+    (1 - c.load) * 1.18 -
+    (spec.drag * v * v) / spec.mass -
+    (i.brake ? spec.stop * (1 - 0.23 * wet) : 0) -
+    9.81 * slope;
+  c.v = clamp(
+    v + H * acc,
+    0,
+    spec.limit / (28.1 * gearing.at(-1)!) +
+      (c.boost ? 12 : Math.max(0, v - spec.limit / (28.1 * gearing.at(-1)!) - H * 4)),
+  );
+  c.spin += (H * v) / 0.339;
+  c.pitch = mix(c.pitch, acc * 0.002, H * 8);
+  return force - traction;
 }
-const gears=[0,517,346,248,193,157]
-export function step(q:State,i:Input){
- if(q.result)return
- const {s,x,yaw,v}=q, k=frame(s).k
- const supports=axles.map(a=>wheel(s,x,yaw,a))
- q.wet=supports.map(w=>w.wet)
- q.left=(q.wet[0]+q.wet[2])/2;q.right=(q.wet[1]+q.wet[3])/2
- const wet=(q.left+q.right)/2
- q.steer=mix(q.steer,clamp(i.turn,-1,1),H*(i.turn?8:11))
- q.brake=i.brake
- q.shift=Math.max(0,q.shift-H)
- if(!q.shift&&((q.rpm>6350&&q.gear<5)||(q.rpm<3350&&q.gear>1))){
-   q.nextGear=q.gear+(q.rpm>6350?1:-1)
-   q.shift=.24
- }
- if(q.shift>.13&&q.shift-H<=.13)q.gear=q.nextGear
- const clutch=q.shift?clamp(1-q.shift/.13):1
- q.load=mix(q.load,Number(i.gas&&!i.brake)*clutch,H*24)
- const slip=q.load*(.04+.26*wet)*clamp((18-v)/9+Math.abs(q.steer)*wet)
- q.rpm=mix(q.rpm,clamp(Math.max(950+q.load*1400,v*(1+slip)*gears[q.gear]),950,7050),H*19)
- const torque=1-.22*((q.rpm-4150)/3300)**2
- const acc=q.load*torque*(7.1-.072*v)*(1-.26*wet)-.83-.00355*v*v-(i.brake?11-4*wet:0)
- q.v=clamp(v+H*acc,0,34)
- q.spin+=H*v*(1+slip)/.34
- // Arcade heading assistance follows some curvature, never selects a branch.
- const dry=q.fork===1||(!q.fork&&x>1)
- const slope=(middle(s+1,dry)-middle(s-1,dry))*.5
- const curve=middle(s+1,dry)+middle(s-1,dry)-2*middle(s,dry)
- const steer=q.steer*Math.min(.64*v,10.8)
- const grip=1-wet*(.39+.36*q.load)
- const drift=(k+curve)*v*v*(.22+.47*wet*q.load)
- const target=steer+slope*v*.88-drift+(q.left-q.right)*q.load
- q.side+=clamp((target-q.side)*H*5*grip,-H*25*grip,H*25*grip)
- q.side=clamp(q.side,-v*.85,v*.85)
- const moving=Math.atan2(q.side,Math.max(2,v))
- q.slip=clamp(Math.abs(q.side-target)*.095+slip)
- q.yaw=mix(yaw,moving+clamp((target-q.side)*.027,-.24,.24)*clamp(v/8),H*10)
- q.pitch=mix(q.pitch,acc*.004,H*8)
- q.roll=mix(q.roll,-clamp((k+curve)*v*v*.003+q.steer*.046,-.085,.085),H*7)
- q.hit=Math.max(0,q.hit-H*3)
- q.s+=H*Math.sqrt(Math.max(0,v*v-q.side*q.side))/(1-k*x)
- q.x+=H*q.side
- if(!q.fork&&q.s>=255)q.fork=q.x>3?1:-1
- const w=width(q.s), a=middle(q.s,false), b=middle(q.s,true)
- const gap=b-a>2*w
- const branch=q.fork===1
- const low=gap&&branch?b-w:a-w,high=gap&&!branch?a+w:b+w
- const extent=.99*Math.cos(q.yaw)+HALF*Math.abs(Math.sin(q.yaw))
- const touch=q.x<low+extent?-1:q.x>high-extent?1:0
- if(touch){
-   q.x=touch<0?low+extent:high-extent
-   if(q.touch!==touch){
-     q.impacts++;q.hit=1;q.v*=.56
-   }
-   q.side=slope*q.v-touch*1.3
-   q.yaw=Math.atan(slope)*.8
-   q.v*=1-H*.82
- }else if(q.x>low+extent+.32&&q.x<high-extent-.32)q.touch=0
- if(touch)q.touch=touch
- if(!q.split&&q.s>=480)q.split=q.t
- for(const mark of [210,490,797,982,RAMP,RAMP+6]){
-   for(const axle of [1.31,-1.31]){
-     if(crossing(s+axle*Math.cos(yaw),q.s+axle*Math.cos(q.yaw),mark)!==null)q.joints++
-   }
- }
- // The metal lip is a forward-only gate. A skewed car stops outside it.
- if(s<RAMP-HALF&&q.s>=RAMP-HALF&&Math.abs(q.yaw)>.24){
-   q.s=RAMP-HALF-.001;q.v=0;q.side=0;q.yaw=0;q.hit=1;q.impacts++
- }
- q.metal=clamp((q.s-RAMP+1.31)/2.62)
- q.warning=q.t+H>=LIMIT-5
- q.finish=finishTime(s,q.s,q.t,q.x,q.yaw,x,yaw)
- q.t+=H
- if(q.finish)q.result=1
- else if(q.t>=LIMIT-1e-9||rear(q.s,q.yaw)>=RAMP)q.result=-1
+function move(c: Car, i: Input) {
+  const p = c.road,
+    r = city.roads[p.id],
+    v = c.v;
+  const align = Math.cos(c.a - p.a),
+    dir = Math.sign(align) || 1;
+  const slope = ((at(r, p.u + 2).y - at(r, p.u - 2).y) * dir) / 4;
+  for (let j = 0; j < 4; j++) c.wet[j] = wheel(c, j).wet;
+  const wet = c.wet.reduce((a, b) => a + b, 0) / 4;
+  c.steer = mix(c.steer, i.turn, H * (i.turn ? 10 : 16));
+  const excess = engine(c, i, wet, slope);
+  const spec = specs[c.model],
+    grip = spec.grip * (1 - 0.24 * wet) * (1 - 0.11 * Math.max(0, c.load - 0.75) * 4);
+  const limit = Math.min(v * (0.21 + 0.13 * clamp((11 - v) / 4)), 1.96, grip / Math.max(1, v));
+  const ahead = at(r, p.u + dir * (4 + v * 0.24));
+  const error = angle(ahead.a + (dir < 0 ? Math.PI : 0) - c.a);
+  const assist =
+    clamp((v - 6) / 10) *
+    clamp(1.18 - v * 0.008, 0.45, 1) *
+    clamp((Math.abs(align) - 0.65) * 4) *
+    (i.turn ? 0.46 : 1);
+  const demand = c.steer * limit * 1.09 + assist * clamp(error * 3, -limit, limit);
+  c.yaw = mix(c.yaw, clamp(demand, -limit, limit), H * (12 - (spec.base - 2.5) * 8));
+  c.a = angle(c.a + c.yaw * H);
+  c.roll = mix(c.roll, c.yaw * v * 0.0036, H * 8);
+  c.slip = clamp(((Math.abs(c.yaw) * v) / grip) * 1.55 - 0.84 + Math.max(excess, 0) * 0.084);
+  c.side = mix(c.side, -c.yaw * v * (0.054 + 0.07 * c.slip), H * (10 - 3 * wet));
+  const next = offset(c, v * H, c.side * H);
+  c.x = next.x;
+  c.z = next.z;
+  c.hit = Math.max(0, c.hit - H * 3);
+  c.rub = Math.max(0, c.rub - H);
+  c.ghost = Math.max(0, c.ghost - H);
+}
+function impact(c: Car, power: number) {
+  if (!c.rub && power > 0.6) {
+    c.hits++;
+    c.hit = clamp(power / 7);
+  }
+  c.rub = 0.16;
+}
+function wall(c: Car) {
+  const { hit: p, d } = city.nearest(c);
+  c.road = p;
+  c.y = p.y;
+  c.d = d;
+  const dir = Math.cos(c.a - p.a) < 0 ? -1 : 1,
+    a = p.a + (dir < 0 ? Math.PI : 0);
+  const yaw = angle(c.a - a),
+    side = Math.sign(d) * dir,
+    spec = specs[c.model];
+  const limit = HALF - 0.5 * (spec.width * Math.abs(Math.cos(yaw)) + spec.length * Math.abs(Math.sin(yaw)));
+  // At a T junction the closest point may be the end cap of a road.
+  if (dist(c, p) > limit + 0.01 && Math.abs(d) <= limit) {
+    const f = limit / dist(c, p);
+    c.x = mix(p.x, c.x, f);
+    c.z = mix(p.z, c.z, f);
+    impact(c, c.v);
+    c.v *= 0.42;
+    c.a = a;
+    c.side = 0;
+  } else if (Math.abs(d) > limit) {
+    const f = offset(p, 0, Math.sign(d) * limit);
+    c.x = f.x;
+    c.z = f.z;
+    const speed = (Math.sin(yaw) * c.v + Math.cos(yaw) * c.side) * side;
+    if (speed > 0) {
+      impact(c, speed);
+      c.v = Math.max(0, c.v - Math.max(speed * 0.87, c.v * 0.27) - H * 3);
+      c.side = -side * Math.min(2, speed * 0.2);
+      c.a = angle(a - side * 0.088);
+      c.yaw *= 0.28;
+    }
+  }
+}
+// Capsules with three overlapping contact discs along each chassis.
+export function contact(a: Car, b: Car) {
+  if (a.ghost || b.ghost || a.finish || b.finish || Math.abs(a.y - b.y) > 1.6 || dist(a, b) > 5.4) return;
+  const sa = specs[a.model],
+    sb = specs[b.model],
+    width = (sa.width + sb.width) / 2;
+  let min = width,
+    x = 0,
+    z = 0;
+  for (const i of [-0.5, 0, 0.5])
+    for (const j of [-0.5, 0, 0.5]) {
+      const u = offset(a, i * (sa.length - sa.width)),
+        v = offset(b, j * (sb.length - sb.width)),
+        d = dist(u, v);
+      if (d < min) {
+        min = d;
+        x = (v.x - u.x) / (d || 1);
+        z = (v.z - u.z) / (d || 1);
+      }
+    }
+  if (min >= width) return;
+  if (!min) x = 1;
+  const va = offset(a, a.v, a.side),
+    vb = offset(b, b.v, b.side);
+  const closing = (va.x - a.x - vb.x + b.x) * x + (va.z - a.z - vb.z + b.z) * z;
+  function push(c: Car, f: number) {
+    const k = (width - min + 0.0001) * f;
+    c.x += x * k;
+    c.z += z * k;
+    if (closing <= 0) return;
+    const dv = 1.08 * closing * f;
+    c.v = Math.max(0, c.v + dv * (x * Math.sin(c.a) + z * Math.cos(c.a)));
+    c.side += dv * (x * Math.cos(c.a) - z * Math.sin(c.a));
+    impact(c, closing);
+  }
+  push(a, -sb.mass / (sa.mass + sb.mass));
+  push(b, sa.mass / (sa.mass + sb.mass));
+}
+function progress(r: Race, c: Car, prev: Point) {
+  const g = r.gates[c.gate];
+  if (!g) return;
+  const f = crossing(prev, c, g);
+  if (f !== null) {
+    c.gate++;
+    c.split = r.time + f * H;
+    if (c.gate === r.gates.length) {
+      c.finish = c.split;
+      c.s = g.s;
+      return;
+    }
+  }
+  const last = r.gates[c.gate - 1]?.s ?? 0,
+    next = r.gates[c.gate].s;
+  const near = project(c, r.windows[c.gate]);
+  c.s = clamp(near.hit.s, Math.max(0, last - 145), next - 0.01);
+  c.wrong = near.error > HALF + 1 || near.hit.s > next + 2 || Math.cos(c.a - near.hit.a) < -0.15;
+}
+export function collect(r: Race, prev: Point[]) {
+  for (const item of r.items) {
+    if (item.owner >= 0) continue;
+    let first = Infinity,
+      winner: Car | undefined;
+    for (const c of r.grid) {
+      if (c.charge >= 3 || c.ghost || c.finish) continue;
+      const p = prev[c.id];
+      if (dist(c, item) > 3 || Math.abs(item.y - c.y) > 2) continue;
+      // First intersection with the pickup disc, in either direction.
+      const x = p.x - item.x,
+        z = p.z - item.z,
+        u = c.x - p.x,
+        v = c.z - p.z;
+      const a = u * u + v * v,
+        b = x * u + z * v,
+        d = x * x + z * z - 1.66 ** 2;
+      if (d < 0 || a === 0 || b * b < a * d) continue;
+      const f = (-b - Math.sqrt(b * b - a * d)) / a;
+      if (f < 0 || f > 1) continue;
+      const priority = (id: number) => (id + r.seed) % r.grid.length;
+      if (f < first || (f === first && winner && priority(c.id) < priority(winner.id))) {
+        winner = c;
+        first = f;
+      }
+    }
+    if (winner) {
+      winner.charge++;
+      item.owner = winner.id;
+    }
+  }
+}
+const curvature = (p: Path, s: number) => angle(at(p, s + 10).a - at(p, s - 10).a) / 20;
+const bends = tracks.map((t) =>
+  Array.from({ length: Math.ceil(t.line.length / 5) }, (_, i) => curvature(t.line, i * 5)),
+);
+// Look through the apex, reserve braking distance, choose a clear lane.
+export function pilot(r: Race, c: Car): Input {
+  const { line } = r.route,
+    v = c.v,
+    style = c.id % 4,
+    level = r.level;
+  if (r.time < c.wait) return idle;
+  const spec = specs[c.model],
+    skill = [0.71, 0.85, 0.972][level];
+  const drift = noise(Math.floor(c.s / 207) + r.seed * 37 + c.id * 51);
+  const pace = skill + (drift - 0.5) * (0.18 - level * 0.058) + 0.008 * (style - 2);
+  let target = 110 * pace;
+  const grip = spec.grip * pace * 0.72;
+  for (let j = 0; j <= 295; j += 5) {
+    const curve = bends[r.index][Math.floor((c.s + j) / 5)] || 0;
+    if (Math.abs(curve) < 0.00015) continue;
+    target = Math.min(
+      target,
+      Math.sqrt(
+        grip / Math.abs(curve) + 2 * spec.stop * (style === 1 ? 0.85 : 0.74) * pace * Math.max(0, j - 8),
+      ),
+    );
+  }
+  target = Math.min(target, [45, 58, 83][level] * (0.94 + spec.limit / 125000) + style);
+  if (r.time > c.decision) {
+    const bend = curvature(line, c.s + v * 0.63);
+    const normal = clamp(bend * 190, -2.9, 2.9) + (style - 1.5) * 0.96 + (drift - 0.5) * (3 - level);
+    const item = r.items.find((p) => p.owner < 0 && p.s > c.s - 4 && p.s < c.s + Math.max(53, v * 2.3));
+    const goal =
+      item && c.charge < 3 && (style !== 2 || c.charge === 0) ? relative(at(line, item.s), item).d : normal;
+    // Set up on the inside before the road forks. Avoid shadowing a
+    // car on a parallel exit that is no longer on the course.
+    const fork = r.index === 2 && Math.abs((c.s % r.route.lap.length) - 1030) < 105;
+    const lanes = [-5, -2.55, 0, 2.55, 5];
+    const costs = lanes.map(
+      (l) => Math.abs(l - (fork ? 3 : goal)) * (fork ? 2 : 0.69) + Math.abs(l - c.lane) * 0.43,
+    );
+    let blocked = false;
+    for (const other of r.grid) {
+      if (other === c || other.wrong || other.finish || other.ghost || Math.abs(other.s - c.s) > 48) continue;
+      const gap = other.s - c.s,
+        lat = relative(at(line, other.s), other).d;
+      for (let j = 0; j < lanes.length; j++) {
+        const delta = Math.abs(lanes[j] - lat);
+        if (gap >= -5 && gap < Math.max(17, v * 0.62 + (v - other.v) * 1.3) && delta < 2.52) {
+          costs[j] += gap < 7 ? 22 : 10;
+          if (Math.abs(lat - c.lane) < 2.4) blocked = true;
+        } else if (gap < -7 && gap > -20 && style === 1) costs[j] += 0.23 * delta;
+      }
+    }
+    const lane = lanes[costs.indexOf(Math.min(...costs))];
+    if (blocked && lane !== c.lane) c.pass++;
+    c.lane = lane;
+    c.decision = r.time + [0.41, 0.24, 0.115][level] * (1 + 0.3 * drift);
+  }
+  const aim = at(line, Math.min(line.length, c.s + Math.max(7, v * 0.56)), c.lane);
+  const e = relative(c, aim);
+  const turn = clamp(
+    (Math.atan2(e.d, Math.max(1, e.s)) * 2.9) / Math.max(0.18, Math.min(1.96, grip / Math.max(1, v))),
+    -1,
+    1,
+  );
+  for (const o of r.grid) {
+    if (o === c || o.finish || o.ghost) continue;
+    const q = relative(c, o);
+    if (q.s > 3 && q.s < 10 + Math.max(0, v - o.v) * 0.75 && Math.abs(q.d) < 2)
+      target = Math.min(target, Math.max(5, o.v - 1));
+  }
+  const nitro =
+    c.charge > 0 &&
+    !c.boost &&
+    v > 12 + style * 4 &&
+    target > v + (style === 2 ? 22 : 12) &&
+    Math.abs(turn) < 0.46;
+  return { turn, gas: v < target, brake: v > target + 1.6, nitro };
+}
+export function tick(r: Race, input: Input) {
+  if (r.count > 0) {
+    r.count = r.count <= H + 1e-9 ? 0 : r.count - H;
+    return;
+  }
+  const prev = r.grid.map(({ x, z, y }) => ({ x, z, y }));
+  const actions = r.grid.map((c) => (c.id ? pilot(r, c) : input));
+  for (const c of r.grid) if (!c.finish) move(c, actions[c.id]);
+  for (let pass = 0; pass < 2; pass++) {
+    for (const c of r.grid) for (let j = c.id + 1; j < r.grid.length; j++) contact(c, r.grid[j]);
+    for (const c of r.grid) if (!c.finish) wall(c);
+  }
+  collect(r, prev);
+  for (const c of r.grid) {
+    if (c.finish) continue;
+    if (r.mode !== 'free') progress(r, c, prev[c.id]);
+    if (c.id) {
+      c.stuck = c.wrong || c.v < 1.5 ? c.stuck + H : 0;
+      if (!c.finish && c.stuck > 2.8) recover(r, c);
+    }
+  }
+  if (r.mode === 'free' && r.goal) {
+    const c = r.grid[0];
+    if (dist(c, r.goal) < 9 && Math.abs(c.y - r.goal.y) < 3) {
+      r.arrived = true;
+      r.nav = r.goal = null;
+    } else if (r.time >= r.reroute) {
+      r.nav = city.navigate(c.road, r.goal);
+      r.reroute = r.time + 0.25;
+    }
+  }
+  r.time += H;
 }

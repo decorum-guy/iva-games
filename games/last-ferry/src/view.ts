@@ -1,138 +1,356 @@
-import * as T from 'three'
-import {point,frame,clamp,mix,tunnel,middle,wheel,axles,type State} from './race'
-import {coupe} from './car'
-import {port} from './port'
-import {surface} from './surface'
+import * as T from 'three';
+import { angle, at, clamp, city, dist, tunnel, offset, type Sample } from './roads';
+import { car, wheel, type Race } from './race';
+import { coupe } from './car';
+import { world } from './world';
+import { surface } from './surface';
 
-export function view(canvas:HTMLCanvasElement){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.12,1450)
- const test=import.meta.env.DEV?new URLSearchParams(location.search):new URLSearchParams()
- const art=!test.has('flat'),hard=test.has('rigid')
- scene.background=new T.Color(0xffd49c)
- scene.fog=new T.FogExp2(art?0xf5c8ac:0xbad2df,.00182)
- const sun=new T.DirectionalLight(art?0xffd191:0xffffff,art?3.52:1.75)
- const fill=new T.HemisphereLight(art?0xd3e5ff:0xffffff,0x95849a,art?1.19:1.72)
- scene.add(sun,sun.target,fill)
- const bounce=new T.DirectionalLight(0xffdaca,.64)
- bounce.position.set(-3,5,6);scene.add(bounce)
- renderer.shadowMap.enabled=art;renderer.shadowMap.type=T.PCFShadowMap
- sun.castShadow=art;sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{near:1,far:190,left:-40,right:40,top:40,bottom:-40})
- sun.shadow.normalBias=.024;sun.shadow.bias=-.00013
- const land=surface(scene),ship=port(scene),auto=coupe(scene)
- land.light.value=+art
- const env=new T.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- const probe=new T.CubeCamera(.35,1400,env)
- scene.environment=env.texture
- scene.environmentIntensity=1.06
- // Join successive rear contact patches in world space, including during a slide.
- const rubber=new T.MeshBasicMaterial({color:0x16202a,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
- const stripe=new T.BufferGeometry()
- const marks=new T.BufferAttribute(new Float32Array(120*6*3),3)
- stripe.setAttribute('position',marks)
- stripe.setDrawRange(0,0)
- const tracks=new T.Mesh(stripe,rubber)
- tracks.frustumCulled=false;scene.add(tracks)
- const previous=[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]
- const contact=new T.Vector3()
- let previousS=-10,trackIndex=0
- const drops=new Float32Array(3*160),birth=new Float32Array(160).fill(-10)
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(drops,3))
+export function view(canvas: HTMLCanvasElement) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(54, 1, 0.12, 1450);
+  const test = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams();
+  const art = !test.has('flat'),
+    hard = test.has('rigid');
+  scene.background = new T.Color(0xffd49c);
+  scene.fog = new T.FogExp2(art ? 0xf5c8ac : 0xbad2df, 0.00253);
+  const sun = new T.DirectionalLight(art ? 0xffd191 : 0xffffff, art ? 3.52 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x95849a, art ? 1.19 : 1.72);
+  scene.add(sun, sun.target, fill);
+  const bounce = new T.DirectionalLight(0xffdaca, 0.64);
+  bounce.position.set(-3, 5, 6);
+  scene.add(bounce);
+  renderer.shadowMap.enabled = art;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  sun.castShadow = art;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
+  sun.shadow.normalBias = 0.024;
+  sun.shadow.bias = -0.00013;
+  const land = surface(scene),
+    terrain = world(scene);
+  land.light.value = +art;
+  const env = new T.WebGLCubeRenderTarget(128, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  const probe = new T.CubeCamera(0.35, 1400, env);
+  scene.environment = env.texture;
+  scene.environmentIntensity = 1.06;
+  // Join successive rear contact patches in world space, including during a slide.
+  const rubber = new T.MeshBasicMaterial({
+    color: 0x16202a,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  const stripe = new T.BufferGeometry();
+  const marks = new T.BufferAttribute(new Float32Array(120 * 6 * 3), 3);
+  stripe.setAttribute('position', marks);
+  stripe.setDrawRange(0, 0);
+  const tracks = new T.Mesh(stripe, rubber);
+  tracks.frustumCulled = false;
+  scene.add(tracks);
+  const previous = [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()];
+  const contact = new T.Vector3();
+  let lastPos = { x: 0, z: 0 },
+    previousS = -10,
+    trackIndex = 0;
+  const drops = new Float32Array(3 * 160),
+    birth = new Float32Array(160).fill(-10);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(drops, 3));
 
- const circle=document.createElement('canvas')
- circle.width=circle.height=32
- const ctx=circle.getContext('2d')!
- const fade=ctx.createRadialGradient(16,16,1,16,16,16)
- fade.addColorStop(0,'#fff');fade.addColorStop(1,'#fff0')
- ctx.fillStyle=fade;ctx.fillRect(0,0,32,32)
- const softness=new T.CanvasTexture(circle)
- const spray=new T.Points(geo,new T.PointsMaterial({color:0xd0e9f3,size:.117,map:softness,transparent:true,opacity:.58,depthWrite:false}))
- spray.frustumCulled=false;scene.add(spray)
- let heading=0,scale=1,slow=0,fast=0,frames=0,probeAt=-100,trail=0
- return {draw(q:State,dt:number,reduced:boolean,exit:number){
- const w=canvas.clientWidth,h=canvas.clientHeight
- if(!w||!h)return
- if(q.t>0&&!q.result&&dt>0){
- if(dt>.026){slow+=dt;fast=0}else{slow=Math.max(0,slow-dt*.5);fast+=dt}
- if(slow>1.3){if(land.quality.value)land.quality.value=0;else scale=Math.max(.65,scale-.12);slow=0}
- if(fast>3){if(scale<1)scale=Math.min(1,scale+.12);else land.quality.value=1;fast=0}
- }
- const dpr=Math.min(devicePixelRatio,Math.sqrt(3600000/(w*h)))*scale
- if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(w*dpr,h*dpr,false)
- const narrow=clamp((1.35-w/h)*1.18)
- camera.aspect=w/h
- camera.fov=50+narrow*23+(reduced?0:q.v*.115)
- camera.updateProjectionMatrix()
- const p=point(q.s,q.x),a=frame(q.s).yaw
- const dir=a+Math.atan2(q.side,Math.max(6,q.v))*.47
- heading=hard?a+q.yaw:q.t===0?a:mix(heading,dir,1-Math.exp(-dt*8))
- const range=7.08+narrow*1.16
- const shake=reduced?0:q.hit*.079*Math.sin(q.t*49)
- const rise=2.36+narrow*1.48
- const look=hard?heading:heading+(frame(q.s+19).yaw-a)*.37+Math.atan((middle(q.s+14,q.fork===1)-middle(q.s,q.fork===1))/14)*.21
- camera.position.set(p.x-range*Math.sin(heading),p.y+rise+shake,p.z+range*Math.cos(heading))
- camera.lookAt(p.x+9*Math.sin(look),p.y-1.35-narrow*2.28,p.z-9*Math.cos(look))
- auto.update(q);ship(q,exit)
- sun.target.position.set(p.x+14*Math.sin(a),p.y,p.z-14*Math.cos(a))
- sun.position.copy(sun.target.position).add(new T.Vector3(70,39,-51))
- fill.intensity=(art?1.54:1.72)-.52*tunnel(q.s)
- land.clock.value+=dt
- land.car.value.set(p.x,p.z,Math.cos(a+q.yaw),Math.sin(a+q.yaw))
- if(!q.t){birth.fill(-10);stripe.setDrawRange(0,0);trackIndex=0;previousS=-10}
- if(dt>0&&q.s-previousS>.38){
-   for(let j=2;j<4;j++){
-     const w=wheel(q.s,q.x,q.yaw,axles[j])
-     const offset=(j-2)*2
-     const first=trackIndex*6
-     for(const side of [0,1]){
-       const old=previous[offset+side]
-       const d=side?.104:-.104
-       contact.copy(point(w.s-d*Math.sin(q.yaw),w.x+d*Math.cos(q.yaw),.015))
-       if(w.wet<.15||q.s-previousS>2)old.copy(contact)
-       marks.setXYZ(first+side,old.x,old.y,old.z)
-       marks.setXYZ(first+2+side,contact.x,contact.y,contact.z)
-       old.copy(contact)
-     }
-     marks.copyAt(first+4,marks,first+2)
-     marks.copyAt(first+5,marks,first+1)
-     stripe.setDrawRange(0,Math.max(stripe.drawRange.count,first+6))
-     trackIndex=(trackIndex+1)%120
-   }
-   marks.needsUpdate=true
-   previousS=q.s
- }
- for(let j=0;j<4;j++)if(dt>0&&q.wet[j]>.15&&q.v>3&&!q.result){
- for(let k=0;k<4;k++){
- const i=trail++%160,side=j%2?1:-1
- const w=wheel(q.s,q.x,q.yaw,axles[j])
- const r=point(w.s,w.x+side*(.04+k*.078),.06)
- birth[i]=q.t;drops.set([r.x,r.y,r.z],i*3)
- }
- }
- for(let i=0;i<160;i++){
- const age=q.t-birth[i]
- if(age<0||age>.52)drops[i*3+1]=-10
- else drops[i*3+1]+=dt*(2.9*(i%7)/7-10*age)
- }
- geo.attributes.position.needsUpdate=true
- auto.group.visible=false
- renderer.shadowMap.autoUpdate=false
- if(Math.abs(q.s-probeAt)>38||!frames){
- probeAt=q.s;probe.position.set(p.x,p.y+1.78,p.z)
- scene.environment=null;probe.update(renderer,scene);scene.environment=env.texture
- }
- land.reflect(renderer,camera,p.y)
- auto.group.visible=true;renderer.shadowMap.needsUpdate=true
- renderer.render(scene,camera)
- frames++
- },close(){
- const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>()
- scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){
- geometries.add(o.geometry);for(const m of [o.material].flat())materials.add(m)
- if(o instanceof T.InstancedMesh)o.dispose()
- }})
- geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())
- softness.dispose();sun.shadow.dispose();land.mirror.dispose();env.dispose();renderer.dispose()
- }}
+  const circle = document.createElement('canvas');
+  circle.width = circle.height = 32;
+  const ctx = circle.getContext('2d')!;
+  const fade = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(1, '#fff0');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 32, 32);
+  const softness = new T.CanvasTexture(circle);
+  const spray = new T.Points(
+    geo,
+    new T.PointsMaterial({
+      color: 0xd0e9f3,
+      size: 0.117,
+      map: softness,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    }),
+  );
+  spray.frustumCulled = false;
+  scene.add(spray);
+  const models = new Map<number, ReturnType<typeof coupe>>();
+  const paints = [0xff5016, 0x218be2, 0xffbd16, 0xc4d0ca, 0x7829b6, 0x04bc93, 0xc61434];
+  function model(i: number, m: number) {
+    const key = i * 3 + m;
+    if (!models.has(key)) models.set(key, coupe(scene, m, i ? paints[i] : [0xff5016, 0x176bcc, 0xe6cf87][m]));
+    return models.get(key)!;
+  }
+  const marker = new T.Group();
+  scene.add(marker);
+  const mint = new T.MeshBasicMaterial({ color: 0x59ffea }),
+    ink = new T.MeshStandardMaterial({ color: 0x142236 });
+  const gate = new T.Group();
+  marker.add(gate);
+  function box(parent: T.Group, w: number, h: number, d: number, m: T.Material, x: number, y: number, z = 0) {
+    const q = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    q.position.set(x, y, z);
+    parent.add(q);
+    return q;
+  }
+  for (const sign of [-1, 1]) {
+    box(gate, 0.2, 5, 0.26, ink, sign * 7.81, 2.5);
+    box(gate, 0.24, 4, 0.3, mint, sign * 7.81, 3);
+    box(gate, 2.25, 0.22, 0.26, mint, sign * 6.82, 5).rotation.z = sign * 0.23;
+  }
+  const finish = new T.Group();
+  gate.add(finish);
+  box(finish, 16, 0.65, 0.2, ink, 0, 5);
+  const white = new T.MeshBasicMaterial({ color: 0xffffff });
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 48; i++)
+      if ((j + i) % 2) box(finish, 0.333, 0.216, 0.22, white, (i - 23.5) / 3, 4.784 + j * 0.216);
+  const route = Array.from({ length: 26 }, () => {
+    const g = new T.Group();
+    marker.add(g);
+    for (const k of [-1, 1]) box(g, 0.23, 0.032, 1.51, mint, k * 0.53, 0).rotation.y = k * 0.83;
+    return g;
+  });
+  const nitro = new T.MeshBasicMaterial({ color: 0x64dcff });
+  const items = Array.from({ length: 4 }, () => {
+    const g = new T.Group();
+    marker.add(g);
+    g.add(new T.Mesh(new T.TorusGeometry(1, 0.075, 8, 32), nitro));
+    for (const j of [-1, 1])
+      for (const k of [-1, 1]) box(g, 0.56, 0.162, 0.26, white, k * 0.196, j * 0.23).rotation.z = -k * 0.69;
+    return g;
+  });
+  function place(o: T.Object3D, p: Sample, h: number) {
+    o.position.set(p.x, p.y + h, -p.z);
+    o.rotation.y = -p.a;
+  }
+  const flashes = Array.from({ length: 2 }, (_, i) => {
+    const glow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: softness,
+        color: 0x2dcdff,
+        transparent: true,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    marker.add(glow);
+    return { glow, k: i ? 1 : -1 };
+  });
+  let heading = 0,
+    scale = 1,
+    slow = 0,
+    fast = 0,
+    frames = 0,
+    probeAt = -100,
+    trail = 0,
+    wasGarage = false;
+  const studio = car(0, 0, at(city.roads.AB, 46));
+  return {
+    draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0) {
+      const q = r.grid[0],
+        p = garage ? studio : q;
+      const reset = garage !== wasGarage || !frames || q.s < previousS - 3 || q.ghost > 1.32;
+      wasGarage = garage;
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      if (!w || !h) return;
+      if (!garage && dt > 0) {
+        if (dt > 0.026) {
+          slow += dt;
+          fast = 0;
+        } else {
+          slow = Math.max(0, slow - dt * 0.5);
+          fast += dt;
+        }
+        if (slow > 1.3) {
+          if (land.quality.value) land.quality.value = 0;
+          else scale = Math.max(0.65, scale - 0.12);
+          slow = 0;
+        }
+        if (fast > 3) {
+          if (scale < 1) scale = Math.min(1, scale + 0.12);
+          else land.quality.value = 1;
+          fast = 0;
+        }
+      }
+      const dpr = Math.min(devicePixelRatio, Math.sqrt(3600000 / (w * h))) * scale;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr))
+        renderer.setSize(w * dpr, h * dpr, false);
+      const narrow = clamp((1.35 - w / h) * 1.18);
+      camera.aspect = w / h;
+      const a = p.a;
+      const forward = city.roads[p.road.id];
+      const sign = Math.cos(a - p.road.a) < 0 ? -1 : 1;
+      const ahead = at(forward, p.road.u + sign * 19);
+      const delta = clamp(angle(ahead.a + (sign < 0 ? Math.PI : 0) - a), -0.6, 0.6);
+      const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
+      heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
+      const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
+      const range = 7.8 + narrow * 0.94 + kick * 0.61;
+      const rise = 3.23 + narrow * 1.17;
+      const look = hard ? a : heading + delta * 0.31;
+      const grade = (ahead.y - p.y) / 19;
+      const y = p.y + rise - range * grade;
+      camera.fov = garage
+        ? 33 + narrow * 24
+        : 51 + narrow * 23 + (reduced ? 0 : Math.min(6, p.v * 0.12) + kick * 4);
+      if (garage) {
+        const spin = orbit + (reduced ? 0 : 0.15 * Math.sin(land.clock.value * 0.42));
+        const theta = 0.96 + spin;
+        camera.position.set(
+          p.x + Math.sin(theta) * ((h < 500 ? 8.55 : 7.38) + narrow * 3),
+          p.y + 1.76,
+          -p.z + Math.cos(theta) * ((h < 500 ? 8.55 : 7.38) + narrow * 3),
+        );
+        camera.lookAt(p.x, p.y + 0.78, -p.z);
+        camera.setViewOffset(w, h, 0, 0, w, h);
+        camera.view!.offsetX = w * (h < 500 ? 0.211 : 0.142) * (1 - narrow);
+        camera.view!.offsetY = h * ((h < 500 ? 0.081 : 0) + narrow * clamp(300 / h - 0.188, 0.17, 0.32));
+      } else {
+        camera.clearViewOffset();
+        camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
+        camera.lookAt(
+          p.x + 10 * Math.sin(look),
+          p.y - 1.16 - narrow * 2.4 + grade * 10,
+          -p.z - 10 * Math.cos(look),
+        );
+        camera.rotateZ(reduced ? 0 : -p.roll * 0.18);
+      }
+      camera.updateProjectionMatrix();
+      terrain(p.x, p.y, p.z, land.quality.value ? 490 : 350);
+      for (const m of models.values()) m.group.visible = false;
+      const visible = (garage ? [studio] : r.grid).filter((v) => !v.finish || v === q);
+      const cars = visible
+        .filter((v) => dist(v, p) < 220)
+        .map((v) => {
+          const m = model(v.id, v === studio ? q.model : v.model);
+          m.update(v, dist(v, p));
+          return m;
+        });
+      const line = r.mode === 'free' ? r.nav : r.route.line;
+      const g = r.gates[q.gate] ?? (q.finish ? r.gates.at(-1) : undefined);
+      gate.visible = r.mode !== 'free' && !!g;
+      if (g) place(gate, g, 0.04);
+      finish.visible =
+        !!g && Math.abs(g.s / r.route.lap.length - Math.round(g.s / r.route.lap.length)) < 0.0001;
+      route.forEach((v, i) => {
+        const start = r.mode === 'free' ? 0 : Math.min(q.s, g?.s ?? 0);
+        const s = Math.floor(start / 9) * 9 + 9 * (i + 1);
+        v.visible = !!line && s < line.length;
+        if (line && v.visible) {
+          const a = at(line, s);
+          place(v, a, 0.072);
+          v.rotation.x = Math.atan((at(line, s + 1).y - at(line, s - 1).y) / 2);
+        }
+      });
+      items.forEach((m, i) => {
+        const item = r.items[i];
+        m.visible = item.owner < 0 && dist(item, p) < 280;
+        place(m, item, 1.7 + Math.sin(r.time * 3) * 0.16);
+      });
+      for (const { k, glow } of flashes) {
+        const rear = offset(q, -[2.14, 2.43, 2.39][q.model], k * [0.58, 0.71, 0.11][q.model]);
+        glow.visible = !!q.boost;
+        glow.position.set(rear.x, rear.y + 0.35, -rear.z);
+        glow.scale.setScalar(1 + 0.28 * Math.sin(r.time * 83));
+      }
+      sun.target.position.set(p.x + 14 * Math.sin(a), p.y, -p.z - 14 * Math.cos(a));
+      sun.position.copy(sun.target.position).add(new T.Vector3(70, 39, -51));
+      fill.intensity = (art ? 1.54 : 1.72) - 0.4 * tunnel(p.road);
+      land.clock.value += dt;
+      land.car.value.set(p.x, -p.z, Math.cos(a), Math.sin(a));
+      if (reset) {
+        birth.fill(-10);
+        stripe.setDrawRange(0, 0);
+        trackIndex = 0;
+        previousS = -10;
+      }
+      const traveled = dist(q, lastPos);
+      if (dt > 0 && traveled > 0.38) {
+        for (let j = 2; j < 4; j++) {
+          const w = wheel(q, j);
+          const prior = (j - 2) * 2;
+          const first = trackIndex * 6;
+          for (const side of [0, 1]) {
+            const old = previous[prior + side];
+            const d = side ? 0.104 : -0.104;
+            const patch = offset(w, 0, d);
+            contact.set(patch.x, w.y + 0.03, -patch.z);
+            if (w.wet < 0.15 || traveled > 2 || reset) old.copy(contact);
+            marks.setXYZ(first + side, old.x, old.y, old.z);
+            marks.setXYZ(first + 2 + side, contact.x, contact.y, contact.z);
+            old.copy(contact);
+          }
+          marks.copyAt(first + 4, marks, first + 2);
+          marks.copyAt(first + 5, marks, first + 1);
+          stripe.setDrawRange(0, Math.max(stripe.drawRange.count, first + 6));
+          trackIndex = (trackIndex + 1) % 120;
+        }
+        marks.needsUpdate = true;
+        previousS = q.s;
+        lastPos = { x: q.x, z: q.z };
+      }
+      for (let j = 0; j < 4; j++)
+        if (dt > 0 && q.wet[j] > 0.15 && q.v > 3 && !q.finish) {
+          for (let k = 0; k < 4; k++) {
+            const i = trail++ % 160,
+              side = j % 2 ? 1 : -1;
+            const w = wheel(q, j);
+            const drop = offset(w, 0, side * (0.04 + k * 0.078));
+            birth[i] = r.time;
+            drops.set([drop.x, drop.y + 0.07, -drop.z], i * 3);
+          }
+        }
+      for (let i = 0; i < 160; i++) {
+        const age = r.time - birth[i];
+        if (age < 0 || age > 0.52) drops[i * 3 + 1] = -10;
+        else drops[i * 3 + 1] += dt * ((2.9 * (i % 7)) / 7 - 10 * age);
+      }
+      geo.attributes.position.needsUpdate = true;
+      marker.visible = false;
+      renderer.shadowMap.autoUpdate = false;
+      if (Math.abs((r.mode === 'free' ? q.road.u : q.s) - probeAt) > 85 || reset) {
+        probeAt = r.mode === 'free' ? q.road.u : q.s;
+        probe.position.set(p.x, p.y + 1.78, -p.z);
+        scene.environment = null;
+        probe.update(renderer, scene);
+        scene.environment = env.texture;
+      }
+      land.reflect(renderer, camera, p.y);
+      marker.visible = !garage;
+      for (const m of cars) m.group.visible = true;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      frames++;
+    },
+    close() {
+      const materials = new Set<T.Material>(),
+        geometries = new Set<T.BufferGeometry>();
+      scene.traverse((o) => {
+        if (o instanceof T.Mesh || o instanceof T.Points || o instanceof T.Sprite) {
+          if (!(o instanceof T.Sprite)) geometries.add(o.geometry);
+          for (const m of [o.material].flat()) materials.add(m);
+          if (o instanceof T.InstancedMesh) o.dispose();
+        }
+      });
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      softness.dispose();
+      sun.shadow.dispose();
+      land.mirror.dispose();
+      env.dispose();
+      renderer.dispose();
+    },
+  };
 }

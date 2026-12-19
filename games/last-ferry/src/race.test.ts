@@ -1,150 +1,256 @@
-import {describe, expect, it} from 'vitest'
-import {H, HALF, LIMIT, RAMP, WIDTH, crossing, finishTime, frame, middle, rampAngle, start, step, wheel, axles, type State} from './race'
-import {Motor,signal} from './sound'
+import { clock, maneuver, markerPositions } from './instruments';
+import { describe, it, expect } from 'vitest';
+import { at, city, dist, offset, tracks } from './roads';
+import {
+  create,
+  crossing,
+  tick,
+  recover,
+  collect,
+  order,
+  tied,
+  H,
+  contact,
+  pilot,
+  place,
+  idle,
+  engine,
+} from './race';
+import { Mix, motors, stroke, signal } from './sound';
 
-// Steering samples every 100 ms. No portal, renderer, storage or audio device.
-const gas={gas:true,brake:false,turn:0}
-function attempt(route='wet',fps=60,drop=false,delay=0){
- const q=start()
- let tick=0,elapsed=0,controls=gas
- while(!q.result && tick<5300){
-   elapsed+=drop&&tick===720?.2:1/fps
-   while(elapsed>=H-1e-10&&!q.result){
-     if(tick%12===0){
-       const {s,v,x,side}=q
-       const aim=(middle(s+10,route==='dry')-x)*1.5+frame(s+4).k*v*v*.23-side*.5
-       let turn=aim>1?1:aim< -1?-1:0
-       if(s<=47||tick<delay*120||route==='blind')turn=0
-       if(route==='miss'&&s>=294&&s<323)turn=1
-       controls={...gas,turn}
-     }
-     step(q,controls)
-     elapsed-=H;tick++
-   }
- }
- return q
+function position(c: { id: number }, p: object, extra = {}) {
+  Object.assign(c, p, extra, { id: c.id });
 }
+describe('Zarevo', () => {
+  it('finds a two-way path between roads including an intermediate junction', () => {
+    for (const a of Object.values(city.roads))
+      for (const b of Object.values(city.roads)) {
+        const p = at(a, 15),
+          q = at(b, b.length - 10),
+          r = city.navigate(p, q);
+        expect(dist(r.p[0], p)).toBeLessThan(0.01);
+        expect(dist(r.p.at(-1)!, q)).toBeLessThan(0.01);
+        expect(r.p.every((v, i) => !i || dist(r.p[i - 1], v) < 4)).toBe(true);
+      }
+  });
+  it('uses direction, height, width and swept time and rejects warps', () => {
+    const g = at(tracks[0].line, 97);
+    const a = offset(g, -0.3),
+      b = offset(g, 0.7);
+    expect(crossing(a, b, g)).toBeCloseTo(0.3);
+    expect(crossing(b, a, g)).toBeNull();
+    expect(crossing(offset(g, -20), b, g)).toBeNull();
+    expect(crossing(offset(a, 0, 10), offset(b, 0, 10), g)).toBeNull();
+    expect(crossing({ ...a, y: a.y + 9 }, { ...b, y: b.y + 9 }, g)).toBeNull();
+  });
+  it('rejects a later gate when an earlier one was missed', () => {
+    const r = create(0, 0, 1, 'lesson'),
+      q = r.grid[0];
+    position(q, at(r.route.line, r.gates[1].s - 0.03), { v: 18 });
+    tick(r, idle);
+    expect(q.gate).toBe(0);
+    expect(q.wrong).toBe(true);
+  });
+  it('awards a shared charge by fractional time, skips full inventory and never respawns', () => {
+    for (const full of [true, false]) {
+      const r = create(),
+        [a, b] = r.grid,
+        p = r.items[0];
+      position(a, offset(p, -1.5));
+      position(b, offset(p, -1.3));
+      b.charge = full ? 3 : 1;
+      const prev = r.grid.map((c) => offset(c, -0.5));
+      collect(r, prev);
+      collect(r, prev);
+      expect(p.owner).toBe(full ? 0 : 1);
+      expect(a.charge + b.charge).toBe(full ? 5 : 3);
+    }
+  });
+  it('ties use seeded grid priority, not iteration order', () => {
+    const r = create(0, 0, 1, 'race', 6),
+      p = r.items[0];
+    for (const c of r.grid.slice(0, 2)) position(c, offset(p, -1.5));
+    collect(
+      r,
+      r.grid.map((c) => offset(c, -0.5)),
+    );
+    expect(p.owner).toBe(1);
+  });
+  it('a press spends once, recovery neither refills nor advances', () => {
+    const r = create(0, 0, 1, 'free'),
+      q = r.grid[0];
+    q.charge = 3;
+    for (let i = 0; i < 400; i++) tick(r, { ...idle, nitro: true });
+    expect(q.used).toBe(1);
+    expect(q.charge).toBe(2);
+    recover(r, q);
+    tick(r, { ...idle, nitro: true });
+    expect(q.charge).toBe(2);
+    tick(r, idle);
+    tick(r, { ...idle, nitro: true });
+    expect(q.charge).toBe(1);
+    const race = create(),
+      c = race.grid[0];
+    c.s = 480;
+    c.gate = 5;
+    c.charge = 0;
+    recover(race, c);
+    expect(c.s).toBeLessThan(480);
+    expect(c.charge).toBe(0);
+  });
+  it('same millisecond shares the rank, earlier finish beats progress', () => {
+    const r = create(),
+      [a, b, c] = r.grid;
+    a.finish = 70.0022;
+    b.finish = 70.0023;
+    c.s = 9000;
+    expect(tied(a, b)).toBe(true);
+    expect(place(r, b)).toBe(1);
+    expect(place(r, c)).toBe(3);
+    b.finish += 0.001;
+    expect(tied(a, b)).toBe(false);
+    expect(order(r)[0]).toBe(a);
+  });
+  it('separates a slower car and plans around a blocked lane', () => {
+    const r = create(),
+      [a, b] = r.grid;
+    position(b, at(r.route.line, 72));
+    position(a, at(r.route.line, 80));
+    b.v = 20;
+    r.time = 2;
+    pilot(r, b);
+    expect(Math.abs(b.lane)).toBeGreaterThan(2);
+    position(a, at(r.route.line, 75.5));
+    contact(b, a);
+    expect(a.v).toBeGreaterThan(0);
+    expect(b.v).toBeLessThan(20);
+    expect(a.hits).toBe(1);
+    contact(b, a);
+    expect(a.hits).toBe(1);
+  });
+  it('repeats inputs at 30/60/120 Hz with a 200 ms gap', () => {
+    const run = (stride: number, gap: boolean) => {
+      const r = create(),
+        c = r.grid[0];
+      let k = 0;
+      while (k < 1600) {
+        const count = gap && k === 480 ? 24 : stride;
+        for (let j = 0; j < count; j++, k++)
+          tick(r, { ...idle, gas: true, turn: k > 900 && k < 930 ? 1 : 0, nitro: k === 720 });
+      }
+      return [c.x, c.z, c.v, c.hits, c.charge, c.gate];
+    };
+    for (const hz of [30, 60, 120]) expect(run(120 / hz, true)).toEqual(run(1, false));
+  });
+  it('has distinct launch, braking and maximum speed', () => {
+    const runs = [0, 1, 2].map((m) => {
+      const c = create(0, m).grid[0];
+      let launch = 0;
+      for (let i = 0; i < 120 * 100; i++) {
+        engine(c, { ...idle, gas: true }, 0, 0);
+        if (!launch && c.v >= 100 / 3.6) launch = i * H;
+      }
+      const max = c.v;
+      c.v = 30;
+      let stop = 0;
+      while (c.v > 0) {
+        stop += H * c.v;
+        engine(c, { ...idle, brake: true }, 0, 0);
+      }
+      return { launch, max, stop };
+    });
+    expect(runs[1].launch).toBeLessThan(runs[0].launch);
+    expect(runs[2].max).toBeGreaterThan(runs[1].max);
+    expect(runs[0].stop).toBeLessThan(runs[2].stop);
+  });
+});
+describe('720 degrees', () => {
+  for (const [model, m] of motors.entries()) {
+    it('alternates correctly timed valves for ' + m.order.length, () => {
+      for (const [j, c] of m.order.entries()) {
+        const t = (j * 720) / m.order.length;
+        expect(stroke(model, c, t).stroke).toBe('power');
+        expect(stroke(model, c, t + 144).outlet).toBe(true);
+        expect(stroke(model, c, t + 400).inlet).toBe(true);
+        expect(stroke(model, c, t + 630).stroke).toBe('compression');
+      }
+    });
+    it('counts idle events across block boundaries for ' + m.order.length, () => {
+      const mix = new Mix(),
+        state = signal(create(0, model, 1, 'free'));
+      const l = new Float32Array(128),
+        r = new Float32Array(128);
+      for (let i = 0; i < 750; i++) mix.render(l, r, 48000, state);
+      expect(mix.engines[0].fires).toBe(Math.floor((950 * m.order.length) / 60));
+    });
+    for (const rpm of [3000, 6000])
+      it(m.order.length + ' cylinders at ' + rpm, () => {
+        const mix = new Mix(),
+          q = signal(create(0, model, 1, 'free'));
+        q.voices[0].rpm = rpm;
+        const l = new Float32Array(128),
+          r = new Float32Array(128);
+        let peak = 0;
+        for (let k = 0; k < 375; k++) {
+          mix.render(l, r, 48000, q);
+          peak = Math.max(peak, ...l);
+        }
+        const v = mix.engines[0];
+        expect(v.fires).toBe((m.order.length * rpm) / 120);
+        expect(v.exhausts).toBe(v.fires);
+        expect(v.phase).toBeCloseTo(0);
+        expect(peak).toBeGreaterThan(0.01);
+        expect(peak).toBeLessThan(1);
+      });
+  }
+});
 
-describe('The quay',()=>{
- it('rewards a clean shortcut, but the outside beats a mistake',()=>{
-   const wet=attempt(),dry=attempt('dry'),miss=attempt('miss'),blind=attempt('blind')
-   expect([wet.fork,dry.fork,miss.fork]).toEqual([-1,1,-1])
-   expect([wet.result,dry.result,miss.result,blind.result]).toEqual([1,1,1,-1])
-   expect(wet.finish).toBeLessThan(dry.finish)
-   expect(dry.finish).toBeLessThan(miss.finish)
-   expect([wet.impacts,dry.impacts,miss.impacts]).toEqual([0,0,1])
-   expect(wet.joints).toBe(10)
- })
- it('keeps controls, collisions, axle strikes and finish identical over a dropped frame',()=>{
-   const expected=attempt('miss',120)
-   for(const fps of [30,60,120])for(const drop of [true,false]){
-     expect(attempt('miss',fps,drop)).toEqual(expected)
-   }
- })
- it('brackets the last clean first turn at 100 ms resolution',()=>{
-   expect(attempt('wet',60,false,7.4).impacts).toBe(0)
-   expect(attempt('wet',60,false,7.5).impacts).toBeGreaterThan(0)
- })
- it('sweeps a thin seam once even if no frame lands on it',()=>{
-   for(let i=1;i<=100;i++)expect(crossing(-i/400,(100-i)/400,0)).toBeCloseTo(i/100)
-   expect(crossing(0,.2,0)).toBeNull()
-   expect(crossing(.2,-.1,0)).toBeNull()
- })
- it('separates the two shoulders, the wheel heights and dry contact',()=>{
-   for(const [s,x,left,right] of [[102,0,1,0],[905,.3,0,1],[905,-2,0,0]]){
-     const q={...start(),s,x,v:16}
-     step(q,gas)
-     expect([q.left,q.right]).toEqual([left,right])
-     expect(q.wet).toEqual([left,right,left,right])
-     expect([signal(q).left,signal(q).right]).toEqual([left,right])
-   }
-   expect(wheel(45,0,0,axles[0]).h).toBeLessThan(wheel(45,0,0,axles[1]).h)
-   expect(wheel(RAMP,0,0,axles[0]).h).toBeGreaterThan(wheel(RAMP,0,0,axles[2]).h)
- })
- it('counts one oblique impact until separation, then rearms',()=>{
-   const q={...start(),s:10,v:22,x:5.98,yaw:.14,side:3}
-   const push=()=>step(q,{...gas,turn:1})
-   push()
-   expect(q.impacts).toBe(1)
-   for(let n=0;n<20;n++)push()
-   expect(q.impacts).toBe(1)
-   for(let n=0;n<60;n++)step(q,{...gas,turn:-1})
-   expect(q.touch).toBe(0)
-   for(let n=0;n<180&&q.impacts<2;n++)push()
-   expect(q.impacts).toBe(2)
-   expect(start().touch).toBe(0)
- })
- it('allows the last instant with full clearance and forward travel only',()=>{
-   const lip=RAMP+HALF
-   for(const shift of [-1,0,1]){
-     const t=LIMIT+(shift-1)*H
-     expect(finishTime(lip-.1,lip,t,0,0)).toBeCloseTo(shift===1?0:LIMIT+shift*H,8)
-   }
-   expect(finishTime(lip+.1,lip-.1,10,0,0)).toBe(0)
-   expect(finishTime(lip-.1,lip+.1,10,WIDTH-.98,0)).toBe(0)
-   expect(finishTime(lip-.1,lip+.4,10,0,.26)).toBe(0)
-   expect(finishTime(lip-.1,lip+.1,10,0,0)).toBeCloseTo(10+H/2)
- })
- it('interlocks the ramp when a late car straddles the lip',()=>{
-   const q={...start(),s:RAMP,v:19,t:LIMIT-H}
-   step(q,gas)
-   expect(q.result).toBe(-1)
-   expect(rampAngle(q,3)).toBe(0)
-   expect(rampAngle({...q,s:RAMP-5},3)).toBe(1)
-   const last={...q}
-   step(q,gas)
-   expect(q).toEqual(last)
- })
- it('waits for the rear corner on an oblique approach, then admits the car',()=>{
-   const q={...start(),s:1102.05,v:24,side:4.5,yaw:.18,gear:4,rpm:4600,t:40}
-   step(q,gas)
-   expect(q.result).toBe(0)
-   step(q,gas)
-   expect(q.result).toBe(1)
-   expect(q.finish).toBeGreaterThan(40+H)
-   expect(q.finish).toBeLessThan(40+2*H)
- })
- it('rejects a last-second swerve at the rear crossing even with time left',()=>{
-   const q={...start(),s:1102.28,v:24,side:7,yaw:.3,gear:4,rpm:4600,t:40}
-   step(q,gas)
-   expect(q.result).toBe(-1)
-   expect(q.finish).toBe(0)
-   expect(rampAngle(q,3)).toBe(0)
- })
-})
-
-describe('Inline four, 720 degrees',()=>{
- it.each([44100,48000,96000])('preserves exact counts and order at %i Hz',sr=>{
-   for(const rpm of [3000,6000]){
-     const m=new Motor(),q=signal({...start(),rpm,load:1}),order:number[]=[]
-     const a=new Float32Array(sr),b=a.slice()
-     for(let j=0;j<sr;j+=128){
-       const old=m.fires
-       m.render(a.subarray(j,j+128),b.subarray(j,j+128),sr,q)
-       if(m.fires>old)order.push(m.cylinder)
-     }
-     expect(m.fires).toBe(rpm/30)
-     expect(m.exhausts).toBe(m.fires)
-     expect(order.slice(0,4)).toEqual([3,4,2,1])
-     expect(a.every(x=>Number.isFinite(x)&&Math.abs(x)<1)).toBe(true)
-   }
- })
- it('integrates a changing RPM across the audio block',()=>{
-   const m=new Motor(),a=new Float32Array(128)
-   m.previous=signal({...start(),rpm:3000})
-   m.render(a,a.slice(),48000,signal({...start(),rpm:6000}))
-   expect(m.phase).toBeCloseTo(6*4500*128/48000)
- })
- it('moves the spray to the contacting side and releases the gallery tail',()=>{
-   const m=new Motor()
-   function level(changes:Partial<State>){
-     const a=new Float32Array(24000),b=a.slice()
-     m.render(a,b,48000,signal({...start(),v:28,rpm:3000,...changes}))
-     return a.reduce((sum,x,i)=>sum+x*x-b[i]*b[i],0)
-   }
-   expect(level({left:1})).toBeGreaterThan(0)
-   expect(level({right:1})).toBeLessThan(0)
-   level({s:610});expect(m.room).toBeGreaterThan(.95)
-   level({s:732});expect(m.room).toBeLessThan(.05)
- })
-})
+describe('Road book and instruments', () => {
+  it('rounds elapsed milliseconds before splitting minutes', () => {
+    expect(clock(59.9994)).toBe('0:59.999');
+    expect(clock(59.9996)).toBe('1:00.000');
+    expect(clock(119.9999)).toBe('2:00.000');
+  });
+  it('announces the long left arc and opposing branches with a shared tangent', () => {
+    expect(maneuver(tracks[0].line, 5514)).toMatchObject({ side: -1, distance: 48, fork: false });
+    for (const i of [0, 2])
+      expect(maneuver(tracks[i].line, city.roads.AB.length - 159)).toMatchObject({
+        fork: true,
+        side: i === 0 ? -1 : 1,
+        distance: 159,
+      });
+    expect(maneuver(tracks[0].line, tracks[0].line.length - 1)).toBeUndefined();
+  });
+  it('keeps the straight exit at the junction with a perpendicular road', () => {
+    expect(maneuver(tracks[0].line, city.route('ABC').length - 120)).toMatchObject({
+      fork: true,
+      side: 0,
+      distance: 120,
+    });
+  });
+  it('keeps all six pins distinct from the player even in a pack', () => {
+    const pins = markerPositions(Array.from({ length: 6 }, () => ({ x: 0, y: 0 })));
+    for (const p of pins) {
+      expect(Math.hypot(p.x, p.y)).toBeGreaterThanOrEqual(15);
+      for (const q of pins) if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(10);
+    }
+  });
+  it('requires the second circuit, including after a recovery at the lap line', () => {
+    const r = create(2, 0, 1, 'lesson'),
+      c = r.grid[0];
+    const pass = () => {
+      const g = r.gates[c.gate];
+      position(c, offset(g, -0.04), { v: 16 });
+      tick(r, idle);
+    };
+    const lap = r.gates.findIndex((g) => g.s === r.route.lap.length);
+    for (let i = 0; i <= lap; i++) pass();
+    expect(c.finish).toBe(0);
+    expect(c.gate).toBe(lap + 1);
+    recover(r, c);
+    expect(c.gate).toBe(lap);
+    for (let i = lap; i < r.gates.length; i++) pass();
+    expect(c.finish).toBeGreaterThan(0);
+    expect(c.finish).toBeLessThan(r.time);
+  });
+});
