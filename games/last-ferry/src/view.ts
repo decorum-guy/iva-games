@@ -12,12 +12,14 @@ export function view(canvas: HTMLCanvasElement) {
   const test = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams();
   const art = !test.has('flat'),
     hard = test.has('rigid');
+  renderer.toneMapping = T.AgXToneMapping;
+  renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xf5c8ac : 0xbad2df, 0.00253);
-  const sun = new T.DirectionalLight(art ? 0xffd191 : 0xffffff, art ? 3.52 : 1.75);
-  const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x95849a, art ? 1.19 : 1.72);
+  scene.fog = new T.FogExp2(art ? 0xe1c6b1 : 0xbad2df, 0.00228);
+  const sun = new T.DirectionalLight(art ? 0xffd197 : 0xffffff, art ? 4.05 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x776956, art ? 1.19 : 1.72);
   scene.add(sun, sun.target, fill);
-  const bounce = new T.DirectionalLight(0xffdaca, 0.64);
+  const bounce = new T.DirectionalLight(0xffdaca, 0.34);
   bounce.position.set(-3, 5, 6);
   scene.add(bounce);
   renderer.shadowMap.enabled = art;
@@ -25,18 +27,19 @@ export function view(canvas: HTMLCanvasElement) {
   sun.castShadow = art;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
-  sun.shadow.normalBias = 0.024;
+  sun.shadow.radius = 2.5;
+  sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00013;
   const land = surface(scene),
     terrain = world(scene);
   land.light.value = +art;
   const env = new T.WebGLCubeRenderTarget(128, {
+    type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
   const probe = new T.CubeCamera(0.35, 1400, env);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 1.06;
+  let face = 0;
   // Join successive rear contact patches in world space, including during a slide.
   const rubber = new T.MeshBasicMaterial({
     color: 0x16202a,
@@ -85,10 +88,11 @@ export function view(canvas: HTMLCanvasElement) {
   spray.frustumCulled = false;
   scene.add(spray);
   const models = new Map<number, ReturnType<typeof coupe>>();
-  const paints = [0xff5016, 0x218be2, 0xffbd16, 0xc4d0ca, 0x7829b6, 0x04bc93, 0xc61434];
+  const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
   function model(i: number, m: number) {
     const key = i * 3 + m;
-    if (!models.has(key)) models.set(key, coupe(scene, m, i ? paints[i] : [0xff5016, 0x176bcc, 0xe6cf87][m]));
+    if (!models.has(key))
+      models.set(key, coupe(scene, m, i ? paints[i] : [0xcb4318, 0x224c81, 0xd6ba76][m], env.texture));
     return models.get(key)!;
   }
   const marker = new T.Group();
@@ -152,7 +156,6 @@ export function view(canvas: HTMLCanvasElement) {
     slow = 0,
     fast = 0,
     frames = 0,
-    probeAt = -100,
     trail = 0,
     wasGarage = false;
   const studio = car(0, 0, at(city.roads.AB, 46));
@@ -197,14 +200,14 @@ export function view(canvas: HTMLCanvasElement) {
       const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
       heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
       const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
-      const range = 7.8 + narrow * 0.94 + kick * 0.61;
-      const rise = 3.23 + narrow * 1.17;
+      const range = 6.12 + narrow * 2.32 + kick * 0.29;
+      const rise = 2.52 + narrow * 1.8;
       const look = hard ? a : heading + delta * 0.31;
       const grade = (ahead.y - p.y) / 19;
       const y = p.y + rise - range * grade;
       camera.fov = garage
         ? 33 + narrow * 24
-        : 51 + narrow * 23 + (reduced ? 0 : Math.min(6, p.v * 0.12) + kick * 4);
+        : 48 + narrow * 26 + (reduced ? 0 : Math.min(5, p.v * 0.105) + kick * 2.5);
       if (garage) {
         const spin = orbit + (reduced ? 0 : 0.15 * Math.sin(land.clock.value * 0.42));
         const theta = 0.96 + spin;
@@ -222,7 +225,7 @@ export function view(canvas: HTMLCanvasElement) {
         camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
         camera.lookAt(
           p.x + 10 * Math.sin(look),
-          p.y - 1.16 - narrow * 2.4 + grade * 10,
+          p.y - 0.77 - narrow * 2.7 + grade * 10,
           -p.z - 10 * Math.cos(look),
         );
         camera.rotateZ(reduced ? 0 : -p.roll * 0.18);
@@ -266,8 +269,9 @@ export function view(canvas: HTMLCanvasElement) {
         glow.scale.setScalar(1 + 0.28 * Math.sin(r.time * 83));
       }
       sun.target.position.set(p.x + 14 * Math.sin(a), p.y, -p.z - 14 * Math.cos(a));
-      sun.position.copy(sun.target.position).add(new T.Vector3(70, 39, -51));
-      fill.intensity = (art ? 1.54 : 1.72) - 0.4 * tunnel(p.road);
+      sun.position.copy(sun.target.position).add(new T.Vector3(63, 31, -72));
+      fill.intensity = (art ? 1.32 : 1.72) - 0.76 * tunnel(p.road);
+      renderer.toneMappingExposure = 1.32 + 0.56 * tunnel(p.road);
       land.clock.value += dt;
       land.car.value.set(p.x, -p.z, Math.cos(a), Math.sin(a));
       if (reset) {
@@ -320,14 +324,18 @@ export function view(canvas: HTMLCanvasElement) {
       geo.attributes.position.needsUpdate = true;
       marker.visible = false;
       renderer.shadowMap.autoUpdate = false;
-      if (Math.abs((r.mode === 'free' ? q.road.u : q.s) - probeAt) > 85 || reset) {
-        probeAt = r.mode === 'free' ? q.road.u : q.s;
-        probe.position.set(p.x, p.y + 1.78, -p.z);
-        scene.environment = null;
-        probe.update(renderer, scene);
-        scene.environment = env.texture;
+      const wet = [140, 387, 735].some((c) => Math.abs(c - p.road.u) < 152);
+      land.reflect(renderer, camera, p.y, wet);
+      // Rolling local cube. Keep the player and HUD out of the reflection.
+      probe.position.set(p.x, p.y + 1.37, -p.z);
+      if (reset) probe.update(renderer, scene);
+      else {
+        probe.updateMatrixWorld();
+        renderer.setRenderTarget(env, face);
+        renderer.render(scene, probe.children[face] as T.PerspectiveCamera);
+        face = (face + 1) % 6;
+        renderer.setRenderTarget(null);
       }
-      land.reflect(renderer, camera, p.y);
       marker.visible = !garage;
       for (const m of cars) m.group.visible = true;
       renderer.shadowMap.needsUpdate = true;
@@ -349,6 +357,7 @@ export function view(canvas: HTMLCanvasElement) {
       softness.dispose();
       sun.shadow.dispose();
       land.mirror.dispose();
+      land.pool.dispose();
       env.dispose();
       renderer.dispose();
     },

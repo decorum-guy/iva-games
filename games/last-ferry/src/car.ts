@@ -14,7 +14,8 @@ function batch(root: T.Group) {
   for (const obj of [...root.children]) {
     if (!(obj instanceof T.Mesh)) continue;
     obj.updateMatrix();
-    const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
+    const g = obj.geometry;
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
     g.applyMatrix4(obj.matrix);
     g.deleteAttribute('uv');
     if (!buckets.has(obj.material)) buckets.set(obj.material, []);
@@ -32,7 +33,7 @@ function batch(root: T.Group) {
 const V = T.Vector3;
 // Section stations are measured from the
 // axle midpoint, positive aft. Build the wheel openings into the sill itself.
-export function coupe(scene: T.Scene, model: number, color: number) {
+export function coupe(scene: T.Scene, model: number, color: number, environment: T.Texture) {
   const spec = specs[model],
     gt = model === 2,
     muscle = model === 1;
@@ -42,13 +43,48 @@ export function coupe(scene: T.Scene, model: number, color: number) {
   group.add(body);
   const mat = (color: number, metalness = 0.12, roughness = 0.42) =>
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
-  const paint = mat(color, 0.46, 0.19),
-    seal = mat(0x10151c),
+  const paint = new T.MeshPhysicalMaterial({
+      color,
+      metalness: 0.48,
+      roughness: 0.245,
+      clearcoat: 1,
+      clearcoatRoughness: 0.13,
+      side: T.DoubleSide,
+    }),
+    seal = mat(0x11141b),
     rubber = mat(0x17191c, 0.02, 0.89),
     chrome = mat(0xc2c9ce, 0.86, 0.2);
-  const glass = mat(0x263849, 0.47, 0.12);
+  const glass = mat(0x182332, 0.3, 0.12);
   glass.transparent = true;
-  glass.opacity = 0.62;
+  glass.opacity = 0.58;
+  glass.depthWrite = false;
+  glass.forceSinglePass = true;
+  // Sky and nearby architecture in the top varnish, over the coloured base coat.
+  for (const [m, weight, blur] of [
+    [paint, 0.16, 1.15],
+    [chrome, 0.66, 1.45],
+    [glass, 0.41, 0.85],
+  ] as const) {
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.localSky = { value: environment };
+      shader.uniforms.strength = { value: weight };
+      shader.uniforms.cone = { value: blur };
+      shader.fragmentShader =
+        'uniform samplerCube localSky;uniform float strength,cone;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+     vec3 dir=normalize(vViewPosition);
+     vec3 reflected=inverseTransformDirection(reflect(-dir,normal),viewMatrix);
+     vec3 envLight=textureLod(localSky,reflected,cone).rgb;
+     float grazing=pow(1.-clamp(dot(dir,normal),0.,1.),4.);
+     float coat=strength+(1.-strength)*grazing*.84;
+     outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
+     #include <opaque_fragment>`,
+        );
+    };
+  }
+
   const light = (color: number) => new T.MeshBasicMaterial({ color });
   const stop = light(0xff381c),
     led = light(0xffb47a),
@@ -72,7 +108,7 @@ export function coupe(scene: T.Scene, model: number, color: number) {
     l: number,
     r = 0.012,
   ) {
-    return mesh(p, new RoundedBoxGeometry(w, h, l, 1, r), m, x, y, z);
+    return mesh(p, r > 0.01 ? new RoundedBoxGeometry(w, h, l, 1, r) : new T.BoxGeometry(w, h, l), m, x, y, z);
   }
   function strip(p: T.Object3D, m: T.Material, pts: number[][], radius = 0.012) {
     const curve = new T.CatmullRomCurve3(pts.map((a) => new V(...a)));
@@ -93,379 +129,549 @@ export function coupe(scene: T.Scene, model: number, color: number) {
     geo.computeVertexNormals();
     mesh(body, geo, m);
   }
-  const rows: number[][][] = [];
-  for (let i = 0; i <= 116; i++) {
-    const z = -2.1 + (4.2 * i) / 116,
-      d = Math.abs(Math.abs(z) - 1.31);
-    const tail = Math.max(0, z / 2.1),
-      nose = Math.max(0, -z / 2.1);
-    const arch = Math.exp(-d * d * 6);
-    const w = muscle
-      ? 0.94 + 0.051 * arch - 0.024 * (nose ** 8 + tail ** 8)
-      : gt
-        ? 0.904 + 0.09 * arch + 0.073 * tail ** 2 - 0.094 * nose ** 6
-        : 0.926 + 0.058 * arch - 0.09 * (nose ** 8 + tail ** 8);
-    const top = muscle
-      ? 0.908 + 0.086 * tail - 0.095 * nose ** 8
-      : gt
-        ? 0.828 + 0.069 * tail + 0.106 * arch - 0.154 * nose ** 5
-        : 0.87 + 0.068 * Math.sin((z + 0.25) * 0.93) - 0.117 * (z / 2.1) ** 8;
-    const sill = d < 0.407 ? 0.34 + Math.sqrt(0.408 ** 2 - d * d) : z > 1.69 ? 0.345 : 0.175;
-    const edge = [
-      [w - 0.04, sill, z],
-      [w - 0.006, sill + 0.025, z],
-      [w, Math.max(sill + 0.032, top - 0.14), z],
-      [w - 0.012, top - 0.044, z],
-      [w - 0.055, top, z],
-      [w * (muscle ? 0.93 : gt ? 0.73 : 0.79), top + (gt ? -0.035 * arch : 0.026), z],
+  const half = spec.width / 2,
+    length = spec.length / 2,
+    axle = spec.base / 2;
+  const line = (steps: number, fn: (t: number) => number[]) =>
+    Array.from({ length: steps + 1 }, (_, i) => fn(i / steps));
+  const rounded = (v: number) => Math.exp(-v * v);
+  const shell = mat(0x07090d, 0.06, 0.56),
+    lens = mat(0x640808, 0.27, 0.16),
+    smoked = mat(0x1a2129, 0.38, 0.24);
+  const lip = muscle ? 0.985 : gt ? 0.851 : 0.906;
+  const waist = (z: number) => {
+    const t = z / length,
+      flank = rounded((Math.abs(z) - axle) / 0.65);
+    return half * (0.937 + 0.063 * flank + (gt ? 0.031 * t : 0) - (0.04 + (muscle ? 0 : 0.028)) * t ** 8);
+  };
+  const height = (z: number, u: number) => {
+    const t = z / length;
+    const swell = rounded((Math.abs(z) - axle) / 0.64);
+    return (
+      lip -
+      ((muscle ? 0.065 : gt ? 0.124 : 0.083) * (1 - t)) / 2 -
+      (gt ? 0.18 : 0.116) * Math.max(0, -t) ** 5 +
+      (0.049 + 0.067 * swell) * u * u -
+      (muscle ? 0.087 : 0.109) * u ** 8 +
+      0.047 * rounded((t - 0.9) / 0.14) +
+      (gt ? 0.09 : 0.024) * swell * u * u
+    );
+  };
+  const roundEnd = (u: number) => (muscle ? 0.071 : 0.123) * u * u + (muscle ? 0.077 : 0.147) * u ** 8;
+  const deck = (z: number, u: number) => [waist(z) * u, height(z, u), z - roundEnd(u) * (z / length) ** 15];
+  const sill = (z: number) => {
+    const gap = Math.abs(Math.abs(z) - axle);
+    return gap < 0.403
+      ? 0.339 + Math.sqrt(0.403 ** 2 - gap ** 2)
+      : 0.163 + 0.069 * Math.max(0, Math.abs(z) - axle);
+  };
+  const sideAt = (z: number, t: number, sign: number) => {
+    const [x, y, d] = deck(z, 1);
+    const s = sill(z);
+    return [
+      sign * (x + 0.012 * Math.sin(t * Math.PI) - 0.042 * t ** 2 - 0.017 * rounded((t - 0.61) / 0.19)),
+      y + (s - y) * t,
+      d,
     ];
-    rows.push([
-      ...edge,
-      [0, top + (gt ? 0.025 - 0.066 * arch : 0.04), z],
-      ...edge
-        .slice()
-        .reverse()
-        .map(([x, y, l]) => [-x, y, l]),
-    ]);
-  }
-  panels(rows, paint);
-  box(body, seal, 0, 0.232, 0, 1.52, 0.22, 3.77, 0.06);
-  box(body, paint, 0, 0.48, -1.99, 1.77, 0.43, 0.25, 0.08);
-  box(body, seal, 0, 0.44, -2.102, 1.3, 0.2, 0.035);
-  box(body, seal, 0, 0.195, -1.99, 1.84, 0.08, 0.27);
-  box(
-    body,
+  };
+  const steps = 128;
+  const sections = Array.from({ length: steps + 1 }, (_, i) => length * ((i * 2) / steps - 1));
+  for (const sign of [-1, 1])
+    for (const edge of [-1, 1]) {
+      const z = sign * axle + edge * 0.403;
+      sections.push(z - 0.001, z + 0.001);
+    }
+  sections.sort((a, b) => a - b);
+  // One cross section over the shoulders and down to the actual wheel openings.
+  panels(
+    sections.map((z) => [
+      ...line(8, (t) => sideAt(z, 1 - t, -1)).slice(0, -1),
+      ...line(32, (t) => deck(z, 2 * t - 1)),
+      ...line(8, (t) => sideAt(z, t, 1)).slice(1),
+    ]),
     paint,
-    0,
-    muscle ? 0.649 : 0.565,
-    1.94,
-    muscle ? 1.9 : gt ? 1.95 : 1.837,
-    muscle ? 0.718 : gt ? 0.65 : 0.486,
-    0.33,
-    muscle ? 0.044 : 0.088,
   );
-  box(body, seal, 0, 0.402, 1.96, 1.78, 0.117, 0.335, 0.069);
-  box(
-    body,
-    seal,
-    0,
-    muscle ? 0.76 : 0.673,
-    2.068,
-    gt ? 1.921 : 1.77,
-    muscle ? 0.318 : gt ? 0.175 : 0.252,
-    0.123,
-    muscle ? 0.02 : 0.055,
-  );
-  if (!muscle && !gt) box(body, paint, 0, 0.913, 1.982, 1.83, 0.067, 0.18, 0.032).rotation.x = -0.14;
-  box(body, chrome, 0, 0.47, 2.114, 0.49, 0.122, 0.022);
-  box(body, seal, 0, 0.47, 2.128, 0.44, 0.085, 0.01);
-  for (let i = -2; i <= 2; i++) box(body, chrome, i * 0.065, 0.47, 2.134, 0.038, 0.048, 0.005);
-  if (muscle) {
-    box(body, chrome, 0, 0.536, 2.12, 1.91, 0.08, 0.097, 0.031);
-    box(body, seal, 0, 1.016, 2.015, 1.898, 0.049, 0.203).rotation.x = -0.14;
-    for (let i = 0; i < 4; i++)
-      box(body, seal, 0, 1.305 - i * 0.079, 0.93 + i * 0.096, 1.41 + i * 0.04, 0.029, 0.134).rotation.x =
-        0.18;
-  } else {
-    box(body, seal, 0, 0.302, 2.01, gt ? 1.94 : 1.48, 0.098, 0.29, 0.042);
-    for (let i = -3; i <= 3; i++) {
-      if (gt && Math.abs(i) < 2) continue;
-      box(body, seal, i * (gt ? 0.23 : 0.14), 0.263, 2.094, 0.027, gt ? 0.177 : 0.116, 0.219).rotation.x =
-        -0.25;
+  box(body, shell, 0, 0.206, 0, spec.width * 0.79, 0.16, spec.length - 0.35, 0.05);
+  // Wrap the fascia around the end of the wings. The shoulder edge is shared
+  // with the side section, so the panel stays closed through the corner radius.
+  function face(end: number, u: number, t: number) {
+    const z = end * length;
+    const [x, y, d] = deck(z, u),
+      edge = sideAt(z, t, 1);
+    const bottom = sill(z);
+    const k = 1 - u ** 8;
+    return [
+      x + (edge[0] - waist(z)) * u,
+      y + (bottom - y) * t,
+      d +
+        end * k * (0.038 * Math.sin(Math.PI * t * 1.35) - 0.038 * rounded((t - 0.31) / 0.18) - 0.04 * t ** 3),
+    ];
+  }
+  for (const end of [-1, 1]) {
+    panels(
+      line(18, (t) => [t]).map(([t]) => line(32, (j) => face(end, 2 * j - 1, t))),
+      paint,
+    );
+    const trim = (u: number, y: number, d: number) => {
+      const z = end * length;
+      const t = (height(z, u) - y) / (height(z, u) - sill(z));
+      const [x, , depth] = face(end, u, t);
+      return [x, y, depth + end * d];
+    };
+    const band = (low: number, high: number, w: number, m: T.Material, d = 0.012) => {
+      panels(
+        line(6, (t) => [t]).map(([t]) =>
+          line(36, (v) => {
+            const u = (v * 2 - 1) * w;
+            return trim(u, low + (high - low) * t + (gt ? 0.088 : 0.035) * u * u, d);
+          }),
+        ),
+        m,
+      );
+    };
+    if (end < 0) {
+      band(0.238, gt ? 0.442 : 0.511, 0.78, seal);
+      for (let i = 0; i < 5; i++) band(0.264 + i * 0.038, 0.27 + i * 0.038, 0.69, smoked, 0.021);
+      band(0.181, 0.216, 0.99, shell);
+    } else {
+      band(0.162, gt ? 0.481 : muscle ? 0.323 : 0.371, 0.965, shell);
+      band(muscle ? 0.611 : gt ? 0.578 : 0.618, muscle ? 0.891 : gt ? 0.772 : 0.804, 0.97, smoked);
+      band(muscle ? 0.896 : gt ? 0.777 : 0.81, muscle ? 0.905 : gt ? 0.786 : 0.819, 0.955, seal, 0.017);
+      if (gt || muscle) band(0.37, 0.42, 0.89, seal, 0.014);
+      for (let j = -4; j <= 4; j++) {
+        if (gt && Math.abs(j) < 2) continue;
+        box(body, seal, j * 0.151, 0.229, length - 0.004, 0.017, 0.147, 0.169, 0.008).rotation.x = -0.21;
+      }
+      if (gt)
+        for (let j = 0; j < 2; j++) {
+          const pts = line(36, (t) => {
+            const u = 2 * t - 1;
+            return trim(u * 0.95, 0.691 + 0.095 * u * u - j * 0.046, 0.031);
+          });
+          strip(body, lens, pts, 0.032);
+          strip(
+            body,
+            j ? stop : led,
+            pts.map(([x, y, z]) => [x, y, z + 0.023]),
+            j ? 0.009 : 0.014,
+          );
+        }
+    }
+    for (const sign of [-1, 1]) {
+      if (end < 0) {
+        const pts = line(12, (t) => trim(sign * (0.5 + t * 0.464), 0.55 + 0.034 * t + 0.03 * t * t, 0.02));
+        strip(body, smoked, pts, 0.065);
+        strip(
+          body,
+          head,
+          pts.map(([x, y, z]) => [x, y + 0.02, z - 0.052]),
+          0.016,
+        );
+        for (const t of [0.62, 0.79]) {
+          const [x, y, z] = trim(sign * t, 0.556, 0.074);
+          mesh(body, new T.TorusGeometry(0.041, 0.01, 6, 16), chrome, x, y, z);
+          mesh(body, new T.CircleGeometry(0.033, 16), head, x, y, z - 0.007);
+        }
+      } else if (muscle) {
+        for (let j = 0; j < 3; j++) {
+          const u = sign * (0.49 + 0.158 * j);
+          const [x, y, z] = trim(u, 0.765, 0.039);
+          const lamp = box(body, lens, x, y, z, 0.112, 0.224, 0.061, 0.028);
+          lamp.rotation.y = sign * 0.205;
+          lamp.rotation.z = -sign * 0.16;
+          for (const side of [-1, 1]) {
+            const l = box(
+              body,
+              side < 0 ? led : stop,
+              x + side * 0.027,
+              y,
+              z + 0.031,
+              0.02,
+              0.178,
+              0.015,
+              0.006,
+            );
+            l.rotation.z = lamp.rotation.z;
+          }
+        }
+      } else if (!gt) {
+        for (const u of [0.531, 0.815]) {
+          const [x, y, z] = trim(sign * u, 0.717, 0.037);
+          const axis = sign * (u > 0.7 ? 0.34 : 0.15);
+          const r = u > 0.7 ? 0.104 : 0.083;
+          for (const [m, radius, depth, thick] of [
+            [seal, r, 0.0, 0.023],
+            [chrome, r, 0.011, 0.008],
+            [lens, r * 0.74, 0.021, 0.028],
+            [stop, r * 0.77, 0.039, 0.012],
+            [led, r * 0.64, 0.042, 0.005],
+          ] as const) {
+            mesh(
+              body,
+              new T.TorusGeometry(radius, thick, 8, 36),
+              m,
+              x + depth * Math.sin(axis),
+              y,
+              z + depth * Math.cos(axis),
+            ).rotation.y = axis;
+          }
+          mesh(body, new T.CircleGeometry(r, 32), smoked, x, y, z + 0.009).rotation.y = axis;
+          mesh(
+            body,
+            new T.CircleGeometry(r * 0.34, 24),
+            lens,
+            x + 0.013 * Math.sin(axis),
+            y,
+            z + 0.025,
+          ).rotation.y = axis;
+        }
+      }
     }
   }
-  for (let i = -2; i <= 2; i++) box(body, chrome, 0, 0.425 + i * 0.032, -2.125, 1.28, 0.008, 0.018);
-  // Framed wraparound glass, polished roof rails and the rear hatch.
-  const roof = gt
+  // An independently curved greenhouse. The lower edge dives into the shoulder.
+  const roof = muscle
     ? [
-        [-1.33, 0.82, 0.8],
-        [-0.6, 1.26, 0.65],
-        [-0.28, 1.31, 0.64],
-        [0.32, 1.3, 0.626],
-        [0.54, 1.276, 0.64],
-        [1.52, 0.96, 0.76],
+        [-1.19, 0.848, 0.85],
+        [-0.48, 1.315, 0.71],
+        [-0.3, 1.373, 0.689],
+        [0.49, 1.389, 0.69],
+        [0.72, 1.339, 0.72],
+        [1.44, 0.974, 0.832],
       ]
-    : muscle
+    : gt
       ? [
-          [-0.98, 0.835, 0.84],
-          [-0.37, 1.34, 0.73],
-          [-0.21, 1.39, 0.71],
-          [0.69, 1.39, 0.72],
-          [0.81, 1.356, 0.74],
-          [1.39, 0.93, 0.852],
+          [-1.49, 0.71, 0.82],
+          [-0.66, 1.13, 0.655],
+          [-0.38, 1.197, 0.625],
+          [0.177, 1.202, 0.604],
+          [0.42, 1.163, 0.619],
+          [1.46, 0.824, 0.769],
         ]
       : [
-          [-1.17, 0.816, 0.839],
-          [-0.49, 1.31, 0.692],
-          [-0.34, 1.36, 0.67],
-          [0.83, 1.404, 0.671],
-          [1.11, 1.356, 0.69],
-          [1.79, 0.932, 0.792],
+          [-1.215, 0.794, 0.792],
+          [-0.525, 1.267, 0.646],
+          [-0.308, 1.329, 0.624],
+          [0.319, 1.365, 0.623],
+          [0.58, 1.329, 0.635],
+          [1.596, 0.887, 0.749],
         ];
-  const roofRows = roof.map(([z, h, w]) => [
-    [-w, h - 0.036, z],
-    [-w * 0.84, h, z],
-    [0, h + 0.038, z],
-    [w * 0.84, h, z],
-    [w, h - 0.036, z],
-  ]);
-  panels(roofRows.slice(0, 2), glass);
-  panels(roofRows.slice(1, 5), paint);
-  panels(roofRows.slice(4), glass);
-  for (const side of [-1, 1]) {
-    const x = (v: number) => v * side;
-    const rail = roof.map(([z, h, w]) => [x(w), h - 0.036, z]);
-    strip(body, seal, rail, 0.033);
+  const curve = new T.CatmullRomCurve3(
+    roof.map(([z, h, w]) => new V(w, h, z)),
+    false,
+    'catmullrom',
+    0.4,
+  );
+  const canopy = (t: number, u: number) => {
+    const v = curve.getPoint(t);
+    const crown = 1 - 0.49 * Math.abs(2 * t - 1);
+    return [v.x * u, v.y - (0.059 * u * u + 0.032 * u ** 8) * crown, v.z - (2 * t - 1) * 0.125 * u * u];
+  };
+  const edging = (t: number, u: number) => canopy(t, u).map((v, i) => (i === 1 ? v + 0.003 : v));
+  for (const [a, b, m] of [
+    [0, 0.232, glass],
+    [0.232, 0.762, paint],
+    [0.762, 1, glass],
+  ] as const) {
+    panels(
+      line(16, (t) => [a + (b - a) * t]).map(([t]) => line(24, (u) => canopy(t, 2 * u - 1))),
+      m,
+    );
+  }
+  for (const t of [0.017, 0.232, 0.762, 0.989])
     strip(
       body,
-      paint,
-      rail.map(([a, b, c]) => [a, b + 0.023, c]),
-      0.024,
+      seal,
+      line(24, (u) => edging(t, 2 * u - 1)),
+      0.012,
     );
-    panels([rail, roof.map(([z]) => [x(0.854), 0.84 + 0.042 * z, z])], glass);
+  for (let i = 1; i <= 8; i++)
+    strip(
+      body,
+      seal,
+      line(15, (u) => edging(0.773 + i * 0.023, (2 * u - 1) * 0.92)),
+      0.002,
+    );
+  const exhausts: number[][] = [];
+  for (const sign of [-1, 1]) {
+    const sideGlass = (t: number, v: number) => {
+      const [x, y, z] = canopy(t, sign);
+      const base = height(z, 0.82) - 0.055;
+      return [
+        x * (1 - v) + sign * (waist(z) * 0.89) * v + 0.019 * sign * Math.sin(Math.PI * v),
+        y + (base - y) * v,
+        z,
+      ];
+    };
+    panels(
+      line(40, (t) => [t]).map(([t]) => line(6, (v) => sideGlass(t, v))),
+      glass,
+    );
+    for (const [a, b, mat] of [
+      [0, 0.19, paint],
+      [0.56, 0.592, seal],
+      [gt ? 0.675 : 0.725, 1, paint],
+    ] as const) {
+      panels(
+        line(16, (t) => [a + (b - a) * t]).map(([t]) =>
+          line(6, (v) => {
+            const [x, y, z] = sideGlass(t, v);
+            return [x + sign * (0.009 + 0.016 * Math.sin(Math.PI * v)), y, z];
+          }),
+        ),
+        mat,
+      );
+    }
+    // Roll the roof over the cantrail and widen it into the rear buttress.
+    panels(
+      line(36, (t) => [t]).map(([t]) =>
+        line(9, (u) => {
+          const width = 0.041 + (gt ? 0.161 : 0.096) * Math.max(0, Math.min(1, (t - 0.69) * 5));
+          const [x, y, z] = canopy(t, sign * (1 - width + width * u));
+          return [x + sign * 0.033 * u, y + 0.011 + 0.024 * Math.sin(u * Math.PI) - 0.016 * u ** 6, z];
+        }),
+      ),
+      paint,
+    );
+    strip(
+      body,
+      seal,
+      line(28, (t) =>
+        edging(t, sign * (0.959 - (gt ? 0.161 : 0.096) * Math.max(0, Math.min(1, (t - 0.69) * 5)))),
+      ),
+      0.008,
+    );
+    strip(
+      body,
+      chrome,
+      line(24, (t) => {
+        const z = roof[0][0] + t * (roof[5][0] - roof[0][0]);
+        return [sign * waist(z) * 0.864, height(z, 0.864), z];
+      }),
+      0.008,
+    );
+    const seam = (z: number, t: number) => {
+      const [x, y, d] = sideAt(z, t, sign);
+      return [x + sign * 0.002, y, d];
+    };
+    strip(
+      body,
+      shell,
+      [
+        seam(-0.804, 0.02),
+        seam(-0.8, 0.38),
+        seam(-0.747, 0.84),
+        seam(-0.58, 0.907),
+        seam(0.58, 0.907),
+        seam(0.714, 0.843),
+        seam(0.819, 0.2),
+        seam(0.796, 0.012),
+      ],
+      0.005,
+    );
+    box(body, seal, sign * waist(0) * 0.986, 0.193, 0, 0.083, 0.104, spec.base - 0.8, 0.026);
+    const handle = seam(0.527, 0.16);
+    box(body, chrome, handle[0], handle[1], handle[2], 0.03, 0.032, 0.172);
     strip(
       body,
       seal,
       [
-        [x(0.681), 1.33, 0.24],
-        [x(0.863), 0.871, 0.32],
+        [sign * 0.779, 0.867, -0.662],
+        [sign * 0.92, 0.94, -0.627],
+        [sign * 1.023, 0.97, -0.634],
       ],
-      0.044,
+      0.029,
     );
-    strip(
-      body,
-      paint,
-      [
-        [x(roof[4][2]), roof[4][1] - 0.05, roof[4][0]],
-        [x(roof[5][2]), roof[5][1] - 0.03, roof[5][0]],
-      ],
-      0.085,
+    const mirror = mesh(body, new T.SphereGeometry(1, 20, 10), paint, sign * 1.027, 0.986, -0.661);
+    mirror.scale.set(0.133, 0.073, 0.095);
+    mesh(body, new T.SphereGeometry(1, 16, 10), chrome, sign * 1.026, 0.989, -0.603).scale.set(
+      0.105,
+      0.053,
+      0.021,
     );
-    strip(body, chrome, [
-      [x(0.864), 0.805, -1.15],
-      [x(0.875), 0.88, 0.37],
-      [x(0.857), 0.939, 1.65],
-    ]);
-    strip(
-      body,
-      seal,
-      [
-        [x(0.943), 0.813, -0.776],
-        [x(0.93), 0.376, -0.767],
-        [x(0.923), 0.244, -0.59],
-        [x(0.925), 0.249, 0.58],
-        [x(0.94), 0.85, 0.696],
-      ],
-      0.006,
-    );
-    box(body, seal, x(0.934), 0.239, 0, 0.07, 0.094, 1.78);
-    box(body, chrome, x(0.941), 0.795, 0.43, 0.038, 0.035, 0.206);
-    box(body, seal, x(0.924), 0.935, -0.73, 0.22, 0.044, 0.09);
-    box(body, paint, x(1.057), 0.971, -0.765, 0.23, 0.134, 0.173, 0.06);
-    box(body, chrome, x(1.057), 0.976, -0.68, 0.178, 0.092, 0.014);
-    box(body, seal, x(0.388), 0.948, 0.187, 0.43, 0.61, 0.18, 0.09).rotation.x = 0.21;
-    box(body, seal, x(0.388), 1.21, 0.25, 0.283, 0.155, 0.148, 0.064);
-    box(body, head, x(0.684), 0.64, -2.082, 0.345, 0.091, 0.061);
-    box(body, led, x(0.69), 0.578, -2.085, 0.293, 0.022, 0.031);
-    for (const center of [-1.31, 1.31]) {
-      const pts = Array.from({ length: 23 }, (_, i) => [
-        x(0.971),
-        0.34 + 0.41 * Math.sin((Math.PI * i) / 22),
-        center + 0.41 * Math.cos((Math.PI * i) / 22),
-      ]);
-      strip(body, seal, pts, 0.023);
+    box(body, shell, sign * 0.383, 0.939, 0.174, 0.434, 0.527, 0.189, 0.086).rotation.x = 0.21;
+    box(body, seal, sign * 0.383, gt ? 1.073 : 1.193, 0.239, 0.279, 0.179, 0.168, 0.067);
+    for (const z of [-axle, axle]) {
+      const arch = line(36, (t) => {
+        const d = z + 0.403 * Math.cos(t * Math.PI);
+        return [sign * (waist(d) - 0.028), 0.339 + 0.403 * Math.sin(t * Math.PI), d];
+      });
+      strip(body, seal, arch, 0.018);
       strip(
         body,
         paint,
-        pts.map(([a, b, c]) => [a, b + 0.024, c]),
-        0.018,
+        arch.map(([x, y, z]) => [x + 0.013 * sign, y + 0.012, z]),
+        0.012,
+      );
+      panels(
+        arch.map(([x, y, z]) => [
+          [x, y, z],
+          [x * 0.72, y, z],
+        ]),
+        shell,
       );
     }
     if (gt) {
-      strip(
-        body,
-        stop,
-        [
-          [0, 0.647, 2.141],
-          [x(0.52), 0.675, 2.143],
-          [x(0.85), 0.71, 2.14],
-          [x(0.96), 0.773, 2.087],
-          [x(0.971), 0.803, 1.93],
-        ],
-        0.033,
-      );
+      box(body, smoked, sign * 0.611, 1.015, 1.881, 0.034, 0.411, 0.174).rotation.x = -0.26;
+      box(body, seal, sign * 0.898, 1.214, 1.927, 0.027, 0.143, 0.307);
       strip(
         body,
         paint,
         [
-          [x(0.64), 1.241, 0.54],
-          [x(0.72), 1.153, 1.14],
-          [x(0.809), 1.021, 1.64],
-          [x(0.941), 0.865, 2.023],
+          [sign * 0.613, 1.142, 0.541],
+          [sign * 0.692, 1.065, 0.988],
+          [sign * 0.767, 0.988, 1.496],
+          [sign * 0.8, 0.952, 1.783],
         ],
-        0.076,
+        0.061,
       );
-      box(body, seal, x(0.694), 0.507, 2.115, 0.473, 0.177, 0.061, 0.056);
-      for (let i = 0; i < 3; i++) box(body, chrome, x(0.694), 0.453 + i * 0.051, 2.148, 0.391, 0.008, 0.009);
-      box(body, seal, x(0.598), 1.071, 1.86, 0.051, 0.34, 0.117);
-      box(body, led, x(0.72), 0.704, 2.18, 0.328, 0.014, 0.012);
-      for (let i = 0; i < 4; i++)
-        box(body, seal, x(0.68), 1.211 - i * 0.063, 0.823 + i * 0.15, 0.14, 0.04, 0.185).rotation.x = 0.45;
-      box(body, seal, x(0.6), 1.007, 1.86, 0.038, 0.265, 0.118);
-      box(body, paint, x(0.506), 1.231, 1.89, 1.018, 0.046, 0.235).rotation.x = -0.1;
-      box(body, seal, x(1.017), 1.245, 1.89, 0.03, 0.182, 0.276);
-      box(body, seal, x(0.872), 0.475, 0.45, 0.16, 0.294, 0.47, 0.04);
-    } else if (muscle) {
-      for (let i = 0; i < 3; i++) {
-        box(body, stop, x(0.505 + i * 0.135), 0.76, 2.145, 0.094, 0.185, 0.036, 0.021);
-        box(body, led, x(0.505 + i * 0.135), 0.768, 2.165, 0.023, 0.137, 0.01);
-      }
-      box(body, seal, x(0.22), 0.93, -1.34, 0.31, 0.076, 0.64, 0.036);
-      box(body, seal, x(0.23), 1.428, 0.24, 0.245, 0.024, 0.92);
-    } else
-      for (const cx of [0.474, 0.734]) {
-        const x0 = x(cx);
-        for (const [radius, len, z, m] of [
-          [0.113, 0.056, 2.121, chrome],
-          [0.101, 0.056, 2.13, seal],
-          [0.088, 0.029, 2.155, stop],
-          [0.055, 0.033, 2.16, seal],
-        ] as const) {
-          mesh(body, new T.CylinderGeometry(radius, radius, len, 32), m, x0, 0.677, z).rotation.x =
-            Math.PI / 2;
-        }
-        mesh(body, new T.TorusGeometry(0.079, 0.009, 8, 40), led, x0, 0.677, 2.176);
-      }
+      for (let j = 0; j < 4; j++)
+        box(body, seal, sign * 0.558, 0.915 + j * 0.016, 1.88 - j * 0.091, 0.396, 0.039, 0.062).rotation.x =
+          0.27;
+    }
     if (muscle) {
-      box(body, chrome, x(0.68), 0.327, 2.122, 0.386, 0.137, 0.116, 0.045);
-      box(body, seal, x(0.68), 0.327, 2.175, 0.34, 0.105, 0.033, 0.023);
-      box(body, chrome, x(0.68), 0.327, 2.195, 0.016, 0.099, 0.008);
-    } else {
-      const pipe = x(gt ? 0.108 : 0.61);
-      mesh(body, new T.CylinderGeometry(0.077, 0.077, 0.255, 24), chrome, pipe, 0.349, 2.069).rotation.x =
-        Math.PI / 2;
-      mesh(body, new T.CircleGeometry(0.061, 24), seal, pipe, 0.349, 2.198);
+      box(body, shell, sign * 0.269, 0.961, -1.491, 0.306, 0.082, 0.654, 0.039).rotation.x = -0.062;
+      for (let j = 0; j < 4; j++)
+        box(body, seal, sign * 0.504, 1.303 - j * 0.076, 0.894 + j * 0.136, 0.477, 0.025, 0.156).rotation.x =
+          0.25;
+    }
+    const pipe = sign * (gt ? 0.109 : muscle ? 0.677 : 0.582),
+      py = gt ? 0.354 : 0.278;
+    for (const dx of muscle ? [-0.081, 0.081] : [0]) {
+      const x = pipe + dx;
+      mesh(
+        body,
+        new T.CylinderGeometry(0.076, 0.084, 0.217, 32, 1, true),
+        chrome,
+        x,
+        py,
+        length - 0.055,
+      ).rotation.x = Math.PI / 2;
+      mesh(body, new T.CircleGeometry(0.078, 32), shell, x, py, length + 0.036);
+      mesh(body, new T.TorusGeometry(0.074, 0.009, 6, 32), chrome, x, py, length + 0.056);
+      exhausts.push([x, py, length + 0.061]);
     }
   }
-  if (!muscle && !gt) box(body, stop, 0, 0.675, 2.145, 0.641, 0.022, 0.018);
-  box(body, stop, 0, roof[4][1] - 0.008, roof[4][0] + 0.07, 0.61, 0.021, 0.018);
-  if (!gt && !muscle)
-    for (let i = 0; i < 6; i++)
-      strip(
-        body,
-        seal,
-        [
-          [-0.71, 1.29 - i * 0.054, 1.16 + i * 0.09],
-          [0, 1.36 - i * 0.056, 1.16 + i * 0.09],
-          [0.71, 1.29 - i * 0.054, 1.16 + i * 0.09],
-        ],
-        0.0035,
-      );
-  box(body, chrome, 0, 0.8, 2.117, 0.211, 0.011, 0.021);
-  for (const sign of [-1, 1]) {
-    strip(
-      body,
-      seal,
-      [
-        [sign * 0.894, 0.78, 1.92],
-        [sign * 0.874, 0.782, 1.85],
-        [sign * 0.852, 0.82, 1.68],
-      ],
-      0.009,
-    );
-    box(body, seal, sign * 0.62, 0.866, 1.958, 0.14, 0.075, 0.092);
+  if (gt) box(body, smoked, 0, 1.218, 1.947, 1.819, 0.049, 0.221, 0.022).rotation.x = -0.11;
+  else {
+    const crest = line(30, (u) => {
+      const [x, y, z] = deck(length * 0.947, (2 * u - 1) * 0.948);
+      return [x, y + 0.017, z];
+    });
+    strip(body, muscle ? seal : paint, crest, muscle ? 0.043 : 0.024);
   }
-  const wheels = axles.map(([, d]) => {
-    const carrier = new T.Group(),
-      rim = new T.Group();
+  strip(
+    body,
+    stop,
+    line(12, (t) => edging(0.775, 0.87 * (t - 0.5))),
+    0.01,
+  );
+  mesh(body, new T.TorusGeometry(0.147, 0.021, 6, 28), seal, -0.39, 1.011, -0.391).rotation.x = -0.33;
+  box(body, seal, 0, 0.862, -0.644, 1.453, 0.114, 0.327, 0.053);
+  const plate = document.createElement('canvas');
+  plate.width = 256;
+  plate.height = 64;
+  const ink = plate.getContext('2d')!;
+  ink.fillStyle = '#e0dfcf';
+  ink.fillRect(0, 0, 256, 64);
+  ink.fillStyle = '#152330';
+  ink.font = 'bold 50px monospace';
+  ink.fillText(['VA 267', 'GM 408', 'SN 912'][model], 42, 51);
+  ink.fillStyle = '#274670';
+  ink.fillRect(0, 0, 28, 64);
+  ink.fillStyle = '#eee';
+  ink.font = 'bold 18px monospace';
+  ink.fillText('IV', 3, 53);
+  const tag = new T.CanvasTexture(plate);
+  tag.colorSpace = T.SRGBColorSpace;
+  const enamel = new T.MeshStandardMaterial({ map: tag, roughness: 0.38 });
+  enamel.addEventListener('dispose', () => tag.dispose());
+  const plateY = gt ? 0.539 : muscle ? 0.469 : 0.483;
+  box(body, shell, 0, plateY, length + 0.026, 0.492, 0.138, 0.034);
+  batch(body);
+  mesh(body, new T.PlaneGeometry(0.457, 0.114), enamel, 0, plateY, length + 0.044);
+  const wheels = axles.map(([, side], index) => {
+    const carrier = new T.Group();
     group.add(carrier);
-    carrier.add(rim);
-    const side = Math.sign(d);
-    mesh(rim, new T.CylinderGeometry(0.339, 0.339, 0.25, 48), rubber).rotation.z = Math.PI / 2;
-    for (const r of [0.311, 0.287, 0.243]) {
+    if (index > 1) return { carrier, rim: new T.Group() };
+    const rim = new T.Group();
+    mesh(rim, new T.CylinderGeometry(0.339, 0.339, 0.248, 48), rubber).rotation.z = Math.PI / 2;
+    for (const r of [0.316, 0.292, 0.246]) {
       mesh(
         rim,
-        new T.TorusGeometry(r, 0.009, 6, 48),
-        r === 0.243 ? chrome : rubber,
-        side * 0.129,
+        new T.TorusGeometry(r, r === 0.316 ? 0.022 : 0.009, 7, 40),
+        r === 0.246 ? chrome : rubber,
+        side * (r === 0.316 ? 0.109 : 0.133),
       ).rotation.y = Math.PI / 2;
     }
-    mesh(rim, new T.CylinderGeometry(0.194, 0.194, 0.02, 32), seal, side * 0.13).rotation.z = Math.PI / 2;
-    box(carrier, paint, side * 0.139, 0.008, 0.162, 0.029, 0.166, 0.062, 0.023);
-    for (let i = 0; i < 5; i++) {
-      const phi = (2 * Math.PI * i) / 5;
-      mesh(
-        rim,
-        new T.CylinderGeometry(0.011, 0.011, 0.012, 6),
-        seal,
-        side * 0.181,
-        0.046 * Math.cos(phi),
-        0.046 * Math.sin(phi),
-      ).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 48; i++) {
+      const a = (i * Math.PI) / 24;
+      const tread = box(rim, shell, 0, 0.338 * Math.cos(a), 0.338 * Math.sin(a), 0.231, 0.004, 0.008, 0.001);
+      tread.rotation.set(a, 0.147, 0);
     }
+    mesh(rim, new T.CylinderGeometry(0.241, 0.241, 0.027, 40), shell, side * 0.109).rotation.z = Math.PI / 2;
+    mesh(rim, new T.CylinderGeometry(0.191, 0.191, 0.012, 36), smoked, side * 0.125).rotation.z = Math.PI / 2;
+    box(carrier, lens, side * 0.134, 0.011, 0.165, 0.023, 0.152, 0.053);
     const spokes = [8, 5, 12][model];
     for (let i = 0; i < spokes; i++) {
-      const a = (i * Math.PI * 2) / spokes;
-      box(
+      const a = (i * 2 * Math.PI) / spokes;
+      const spoke = box(
         rim,
         chrome,
-        side * 0.142,
-        0.128 * Math.cos(a),
-        0.128 * Math.sin(a),
-        0.024,
-        0.224,
-        muscle ? 0.062 : 0.029,
-      ).rotation.x = a;
+        side * 0.152,
+        0.127 * Math.cos(a),
+        0.127 * Math.sin(a),
+        0.023,
+        0.222,
+        muscle ? 0.061 : 0.027,
+        0.007,
+      );
+      spoke.rotation.set(a + 0.087, 0, 0.091 * side);
     }
-    mesh(rim, new T.CylinderGeometry(0.07, 0.07, 0.055, 24), chrome, side * 0.15).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 5; i++) {
+      const a = (2 * Math.PI * i) / 5;
+      mesh(
+        rim,
+        new T.CylinderGeometry(0.009, 0.009, 0.018, 6),
+        seal,
+        side * 0.179,
+        0.043 * Math.cos(a),
+        0.043 * Math.sin(a),
+      ).rotation.z = Math.PI / 2;
+    }
+    mesh(rim, new T.CylinderGeometry(0.064, 0.064, 0.055, 24), chrome, side * 0.147).rotation.z = Math.PI / 2;
     batch(rim);
     return { carrier, rim };
   });
-  mesh(body, new T.TorusGeometry(0.157, 0.021, 6, 28), seal, -0.39, 1.018, -0.37).rotation.x = -0.33;
-  box(body, seal, 0, 0.909, -0.58, 1.52, 0.15, 0.43, 0.05);
-  if (muscle) paint.roughness = 0.27;
-  batch(body);
-  body.scale.set(spec.width / 1.96, gt ? 0.94 : 1, spec.length / 4.22);
-  const low = new T.Group();
-  const shell = box(low, paint, 0, 0.538, 0, spec.width, 0.61, spec.length, 0.15);
-  shell.castShadow = false;
-  box(
-    low,
-    seal,
-    0,
-    gt ? 0.914 : 1,
-    0.12,
-    spec.width * (muscle ? 0.87 : 0.77),
-    gt ? 0.49 : 0.66,
-    spec.length * (muscle ? 0.45 : 0.57),
-    0.18,
-  );
-  if (gt) box(low, paint, 0, 1.15, 2.06, 2.04, 0.082, 0.19);
-  if (muscle) box(low, paint, 0, 0.927, 1.9, 2, 0.26, 0.89);
-  box(low, stop, 0, 0.692, spec.length * 0.5, 1.55, 0.09, 0.08);
-  group.add(low);
+  wheels.forEach((w, i) => {
+    if (i >= 2) {
+      w.rim = wheels[i - 2].rim.clone();
+      w.carrier.add(wheels[i - 2].carrier.children[0].clone());
+    }
+    w.carrier.add(w.rim);
+  });
   return {
     group,
+    body,
+    exhausts,
     update(q: Car, distance = 0) {
       group.position.set(q.x, q.y, -q.z);
       group.rotation.y = -q.a;
-      low.visible = distance > 62;
-      body.visible = !low.visible;
-      stop.color.set(q.brake ? 0xff1910 : 0xb30e08);
-      led.color.set(q.brake ? 0xfff5d5 : 0xff6b35);
+      stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
+      led.color.set(q.brake ? 0xff5326 : 0xff2508).multiplyScalar(q.brake ? 5 : 1.75);
       const levels = wheels.map(({ carrier, rim }, i) => {
-        carrier.visible = body.visible;
         const w = wheel(q, i),
           h = w.y - q.y;
         carrier.position.set(w.d, h + 0.339, -w.l);
         carrier.rotation.y = i < 2 ? -0.31 * q.steer : 0;
         rim.rotation.x = -q.spin;
+        carrier.visible = distance < 116;
         return h;
       });
       body.position.y = levels.reduce((a, b) => a + b, 0) / 4;
-      body.rotation.x = (levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base) + q.pitch;
-      body.rotation.z = (levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width) + q.roll;
-      low.rotation.copy(body.rotation);
+      body.rotation.x =
+        Math.atan((levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base)) + q.pitch * 0.61;
+      body.rotation.z =
+        Math.atan((levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width)) + q.roll * 0.55;
     },
   };
 }
