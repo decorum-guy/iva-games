@@ -75,7 +75,10 @@ export function surface(scene: T.Scene) {
  vec2 shift=(mat3(viewMatrix)*vec3(slope.x,0.,slope.y)).xy;
  shift.y+=dot(eye.xz,slope);
  uv+=shift*vec2(.17,.25)*smoothstep(0.,.05,min(uv.y,1.-uv.y));
- float blur=.96+smoothstep(15.,180.,reach)*1.85;
+ // A grazing pixel covers a long strip of water even close to the camera.
+ // Filter the reflected image over that footprint as well as filtering waves.
+ float footprint=length(fwidth(world.xz));
+ float blur=1.05+smoothstep(13.,151.,reach)*1.78+smoothstep(.035,.48,footprint)*.43;
  vec3 r=textureLod(reflection,clamp(uv,.004,.996),blur).rgb;
  float fresnel=.021+.979*pow(1.-clamp(dot(n,eye),.0,1.),5.);
  vec3 ocean=mix(vec3(.008,.102,.127),vec3(.014,.064,.092),smoothstep(10.,90.,reach));
