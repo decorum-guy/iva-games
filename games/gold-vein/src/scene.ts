@@ -11,9 +11,10 @@ function buildSurface(scene: T.Scene, wear: T.Texture) {
   const steel = new T.MeshStandardMaterial({ color: 0x36404b, metalness: 0.73, roughness: 0.43 });
   const iron = new T.MeshStandardMaterial({ color: 0xab562f, metalness: 0.5, roughness: 0.63 });
   const glass = new T.MeshStandardMaterial({
-    color: 0xb8deef,
+    color: 0xbb8861,
     emissive: 0xff9b54,
-    emissiveIntensity: 2,
+    emissiveIntensity: 0.94,
+    emissiveMap: wear,
     roughness: 0.28,
   });
   const roof = new T.MeshStandardMaterial({ color: 0x9ca5a3, metalness: 0.68, roughness: 0.48 });
@@ -21,8 +22,16 @@ function buildSurface(scene: T.Scene, wear: T.Texture) {
     mat.map = wear;
     mat.bumpMap = wear;
     mat.bumpScale = 0.046;
-    mat.color.multiplyScalar(1.7);
+    mat.color.multiplyScalar(2.42);
   }
+  // Sunlit and unlit window panes share the same steel and grime textures.
+  const unlit = new T.MeshStandardMaterial({
+    color: 0x294059,
+    metalness: 0.59,
+    roughness: 0.27,
+    envMapIntensity: 1.55,
+  });
+  const enamel = new T.MeshStandardMaterial({ color: 0xffae35, metalness: 0.12, map: wear, roughness: 0.5 });
   const group = new T.Group();
   const sets = new Map<T.Material, T.BufferGeometry[]>();
   function beam(
@@ -51,15 +60,51 @@ function buildSurface(scene: T.Scene, wear: T.Texture) {
   beam(0, 2.36, -0.46, 1.41, 0.11, 0.64, iron);
   beam(0, 2.67, -0.49, 1.13, 0.53, 0.6, steel);
   for (let i = 0; i < 7; i++)
-    beam(-0.453 + i * 0.15, 2.67, -0.174, 0.115, 0.244, 0.04, i === 3 ? steel : glass);
+    beam(-0.453 + i * 0.15, 2.67, -0.174, 0.115, 0.244, 0.04, i === 3 || i === 5 ? unlit : glass);
   beam(0, 2.96, -0.48, 1.32, 0.08, 0.72, roof);
   beam(-0.34, 3.21, -0.5, 0.04, 0.5, 0.04, steel);
   beam(-0.34, 3.48, -0.5, 0.062, 0.1, 0.062, glass);
-  beam(0, 0.04, -0.24, 2.46, 0.115, 1.37, iron);
+  // Walkway, safety rail, signal box and suspended cage.
+  for (const side of [-1, 1]) {
+    beam(side * 0.394, 1.22, -0.32, 0.014, 2.14, 0.022, roof);
+    beam(side * 0.15, 1.62, -0.43, 0.018, 1.48, 0.022, steel);
+    beam(side * 0.21, 1.01, -0.32, 0.042, 0.46, 0.045, iron);
+    beam(0, 1.01 + side * 0.22, -0.32, 0.445, 0.051, 0.041, roof);
+    beam(0, 1, -0.38, 0.516, 0.024, 0.027, steel, side * 0.77);
+    beam(side * 0.52, 2.401, -0.19, 0.088, 0.26, 0.09, roof);
+    beam(side * 0.58, 0.64, -0.395, 0.12, 0.17, 0.12, enamel);
+    beam(side * 1.62, 0.251, -0.21, 1.36, 0.017, 0.02, roof);
+    beam(side * 1.62, 0.106, -0.21, 1.36, 0.031, 0.02, iron);
+    for (let i = 0; i < 8; i++) beam(side * (1.015 + i * 0.18), 0.15, -0.21, 0.018, 0.29, 0.02, steel);
+  }
+  for (const z of [-0.134, -0.16]) beam(0, 2.467 + (-0.134 - z) * 3.4, z, 1.4, 0.017, 0.02, enamel);
+  for (let i = 0; i < 8; i++) beam(-0.672 + i * 0.192, 2.48, -0.162, 0.018, 0.177, 0.019, steel);
+  beam(0, 0.04, -0.24, 2.46, 0.115, 1.37, enamel);
   for (let i = 0; i < 13; i++) beam(-1.07 + i * 0.175, 0.052, 0.455, 0.072, 0.126, 0.034, steel, -0.48);
   for (let i = 0; i < 25; i++) beam(-0.565, 0.1 + i * 0.086, -0.14, 0.135, 0.014, 0.028, roof);
   for (const x of [-1.6, 1.58]) {
+    const side = Math.sign(x);
     beam(x, 0.51, -1, 1.45, 0.95, 0.93, iron);
+    beam(x, 0.67, -0.516, 1.124, 0.346, 0.069, steel);
+    beam(x, 0.49, -0.438, 1.185, 0.043, 0.15, roof);
+    beam(x, 0.844, -0.46, 1.14, 0.028, 0.159, steel);
+    beam(x + 0.36 * side, 0.24, -0.488, 0.32, 0.425, 0.076, steel);
+    beam(x + 0.36 * side, 0.25, -0.438, 0.267, 0.346, 0.05, unlit);
+    beam(x + 0.36 * side, 0.354, -0.397, 0.189, 0.078, 0.018, glass);
+    beam(x - 0.352 * side, 0.184, -0.417, 0.122, 0.144, 0.171, roof);
+    for (let j = 0; j < 4; j++) beam(x - side * (0.07 + j * 0.043), 0.25, -0.446, 0.018, 0.312, 0.023, steel);
+    for (const edge of [-1, 1]) {
+      beam(x + edge * 0.681, 0.48, -0.446, 0.041, 0.957, 0.069, steel);
+      beam(x + edge * 0.628, 0.48, -0.458, 0.026, 0.87, 0.045, roof);
+    }
+    for (let k = 0; k < 6; k++) beam(x - 0.611 + k * 0.246, 0.432, -0.447, 0.05, 0.075, 0.08, iron, 0.4);
+    beam(x + side * 0.41, 1.234, -0.658, 0.129, 0.428, 0.12, roof);
+    for (const dy of [1.13, 1.28, 1.437]) beam(x + side * 0.41, dy, -0.658, 0.164, 0.039, 0.159, steel);
+    beam(x - side * 0.23, 1.16, -0.79, 0.681, 0.037, 0.103, steel);
+    beam(x - side * 0.48, 1.181, -0.68, 0.125, 0.211, 0.12, iron);
+    beam(x - side * 0.48, 1.27, -0.68, 0.17, 0.033, 0.16, glass);
+    for (const h of [0.11, 0.32, 0.926]) beam(x, h, -0.5, 1.44, 0.022, 0.053, steel);
+    beam(x, 0.058, -0.442, 1.384, 0.125, 0.09, unlit);
     beam(x, -0.025, -1, 1.52, 0.23, 1.66, steel);
     beam(x, 1.0, -0.4, 1.56, 0.04, 0.06, iron);
     for (let a = 0; a < 5; a++) beam(x + 0.25 * a - 0.488, 0.67, -0.44, 0.026, 0.29, 0.097, steel);
@@ -67,7 +112,7 @@ function buildSurface(scene: T.Scene, wear: T.Texture) {
     beam(x, 1, -1, 1.65, 0.07, 1.12, steel);
     for (let i = 0; i < 20; i++) beam(x - 0.7 + i * 0.072, 0.51, -0.526, 0.018, 0.92, 0.032, roof);
     for (let i = 0; i < 4; i++)
-      beam(x + 0.25 * i - 0.37, 0.68, -0.5, 0.196, 0.24, 0.051, i === 2 ? steel : glass);
+      beam(x + 0.25 * i - 0.37, 0.68, -0.447, 0.209, 0.24, 0.051, i === 2 ? unlit : glass);
     beam(x * 1.1, 1.51, -1, 0.094, 1.31, 0.1, steel);
     beam(x * 0.54, 1.14, -1, 0.064, 2.36, 0.097, steel, -Math.sign(x) * 0.68);
     beam(x * 1.1, 2.13, -1, 0.19, 0.09, 0.19, iron);
@@ -214,11 +259,34 @@ export async function makeView(canvas: HTMLCanvasElement) {
   );
   haze.scale.set(0.73, 0.73, 1);
   scene.add(haze);
+  const amber = new T.SpriteMaterial({
+    map: gradient,
+    color: 0xff9a42,
+    blending: T.AdditiveBlending,
+    opacity: 0.32,
+    transparent: true,
+    depthWrite: false,
+  });
+  for (const side of [-1, 1]) {
+    const glow = new T.Sprite(amber);
+    glow.position.set(side * 1.58, 0.68, -0.355);
+    glow.scale.set(1.9, 0.86, 1);
+    lift.add(glow);
+    const bulb = new T.Sprite(amber);
+    bulb.position.set(side * 1.74, 2.05, -0.86);
+    bulb.scale.set(0.73, 0.65, 1);
+    lift.add(bulb);
+  }
   const o = new T.Object3D();
   const oreCarts = new T.InstancedMesh(
     new T.BoxGeometry(0.64, 0.39, 0.62),
     new T.MeshStandardMaterial({ color: 0x78838b, metalness: 0.84, roughness: 0.37 }),
-    100,
+    800,
+  );
+  const rollers = new T.InstancedMesh(
+    new T.CylinderGeometry(0.104, 0.104, 0.18, 12).rotateX(Math.PI * 0.5),
+    new T.MeshStandardMaterial({ map: wear, metalness: 0.48, roughness: 0.43 }),
+    600,
   );
   const stones = new T.InstancedMesh(
     new T.DodecahedronGeometry(0.15),
@@ -234,17 +302,38 @@ export async function makeView(canvas: HTMLCanvasElement) {
       bumpMap: wear,
       bumpScale: 0.043,
     }),
-    640,
+    2000,
   );
   const sparks = new T.InstancedMesh(
     new T.BoxGeometry(),
     new T.MeshBasicMaterial({ color: 0xffbd4a, toneMapped: false }),
     100,
   );
-  for (const inst of [oreCarts, stones, beams, sparks, dust, floater]) {
+  for (const inst of [oreCarts, rollers, stones, beams, sparks, dust, floater]) {
     inst.frustumCulled = false;
     markers.add(inst);
   }
+  // Keep the abrasion parallel to the long axis of each beam.
+  const timber = beams.material as T.MeshStandardMaterial;
+  timber.color.set(0xdcac78);
+  timber.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      vec2 grain=mat2(1.,.04,-.061,1.)*uv;
+      if(length(instanceMatrix[1].xyz)<length(instanceMatrix[0].xyz))grain=grain.yx;
+      vMapUv=grain*vec2(.57,.1)+fract(instanceMatrix[3].xy*.64);
+      vBumpMapUv=vMapUv;`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float mark=texture2D(map,vMapUv*vec2(4.,.25)).g;
+      float ridges=sin(dot(vMapUv,vec2(132.,3.))+6.*mark);
+      diffuseColor.rgb*=.145+1.84*mark+.057*ridges;
+      diffuseColor.rgb*=.87+.185*step(.22,mark);`,
+    );
+  };
   function add(
     inst: T.InstancedMesh,
     x: number,
@@ -262,7 +351,8 @@ export async function makeView(canvas: HTMLCanvasElement) {
     o.scale.set(w, h, d);
     o.updateMatrix();
     inst.setMatrixAt(inst.count, o.matrix);
-    if (color || inst === oreCarts) inst.setColorAt(inst.count, new T.Color(color ?? '#ffffff'));
+    if (color || inst === oreCarts || inst === beams)
+      inst.setColorAt(inst.count, new T.Color(color ?? '#ffffff'));
     inst.count++;
   }
   function ensure(n: number) {
@@ -396,7 +486,7 @@ export async function makeView(canvas: HTMLCanvasElement) {
     sky.repeat.set(5 / factor, 5 / factor);
     sky.offset.set(0.437 - 0.5 * sky.repeat.x + px * 0.002, 0.542 - 0.5 * sky.repeat.y);
     ensure(m.rigs.length);
-    for (const inst of [oreCarts, stones, beams, sparks, dust, floater]) inst.count = 0;
+    for (const inst of [oreCarts, rollers, stones, beams, sparks, dust, floater]) inst.count = 0;
     for (let i = 0; i < assets.length; i++) {
       const q = m.rigs[i],
         g = assets[i],
@@ -485,7 +575,9 @@ export async function makeView(canvas: HTMLCanvasElement) {
             yy = -Y(j) - (Y(next) - Y(j)) * ratio;
           add(oreCarts, xx, yy - 0.125, 0.04, 1, 0.83, 1);
           for (const s of [-1, 1]) {
-            add(oreCarts, xx + s * 0.205, yy - 0.31, 0.26, 0.226, 0.35, 0.36, 0.78, '#222830');
+            add(rollers, xx + s * 0.205, yy - 0.31, 0.26, 1, 1, 1, 0, '#55525a');
+            add(rollers, xx + s * 0.205, yy - 0.31, 0.33, 0.62, 0.62, 0.48, 0, '#c4b8aa');
+            add(rollers, xx + s * 0.205, yy - 0.31, 0.38, 0.28, 0.28, 0.18, 0, '#746858');
             add(oreCarts, xx + s * 0.219, yy - 0.118, 0.37, 0.075, 0.78, 0.062, 0, paints[i % 6]);
           }
           add(oreCarts, xx, yy + 0.023, 0.37, 1.12, 0.14, 0.12, 0, '#ffb35a');
@@ -529,8 +621,12 @@ export async function makeView(canvas: HTMLCanvasElement) {
         add(beams, X(j) + s * 0.292, -Y(j) + 0.275, -0.085, 0.054, 0.31, 0.076, s * 0.77, '#bab4b3');
       }
       add(beams, X(j), -Y(j) + 0.39, -0.12, 1.02, 0.087, 0.164);
+      for (const side of [-1, 1]) {
+        add(beams, X(j) + side * 0.37, -Y(j) + 0.39, -0.119, 0.053, 0.104, 0.179, 0, '#57595c');
+        add(rollers, X(j) + side * 0.37, -Y(j) + 0.39, -0.019, 0.112, 0.112, 0.09, 0, '#b3b0a7');
+      }
     }
-    for (const inst of [oreCarts, stones, beams, sparks, dust, floater]) {
+    for (const inst of [oreCarts, rollers, stones, beams, sparks, dust, floater]) {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     }

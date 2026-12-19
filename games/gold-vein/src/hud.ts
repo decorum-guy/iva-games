@@ -12,6 +12,9 @@ import {
   near,
   air,
   lake,
+  soil,
+  basalt,
+  unknown,
   HZ,
   type Mine,
   type Rig,
@@ -192,7 +195,18 @@ export function overlay(
     if (b > 70 && a > 0 && a < w) label(a, b - s * 0.67, ru ? 'Сдать' : 'Unload', '#ffdc7f');
   }
 }
-export function selectOnMap(canvas: HTMLCanvasElement, x: number, y: number) {
+export function selectOnMap(canvas: HTMLCanvasElement, x: number, y: number, m: Mine) {
   const box = canvas.getBoundingClientRect();
-  return cell(Math.floor(((x - box.left) / box.width) * W), Math.floor(((y - box.top) / box.height) * H));
+  const cx = ((x - box.left) / box.width) * W,
+    cy = ((y - box.top) / box.height) * H;
+  // Match the disc that marks an exposed core, including its extra area
+  // outside the cell on a phone. An adjacent ordinary ore stays selectable.
+  const target = cell(Math.floor(cx), Math.floor(cy));
+  if (target >= 0 && [air, soil, basalt, unknown].includes(m.tiles[target]) && !m.loose[target]) {
+    for (const j of [...m.vaults, ...Object.keys(m.loose).map(Number)]) {
+      if ((m.loose[j]?.at(-1) ?? m.tiles[j]) >= 12 && Math.hypot(X(j) + 0.5 - cx, Y(j) + 0.5 - cy) < 1.4)
+        return j;
+    }
+  }
+  return target;
 }

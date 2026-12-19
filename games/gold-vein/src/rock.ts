@@ -166,10 +166,10 @@ export function terrain(scene: T.Scene) {
   };
   for (const t of [coal, iron, copper, gold, diamond, heart, seal, 12, 13, 14]) {
     const mat = new T.MeshStandardMaterial({
-      metalness: t >= diamond ? 0.28 : 0.65,
-      roughness: t >= diamond ? 0.13 : 0.32,
+      metalness: t >= diamond ? 0.28 : t === gold ? 0.86 : 0.66,
+      roughness: t >= diamond ? 0.13 : t === gold ? 0.24 : 0.43,
       emissive: hues[t],
-      emissiveIntensity: t >= gold && t !== seal ? 0.36 : 0.07,
+      emissiveIntensity: t >= diamond && t !== seal ? 0.36 : t === gold ? 0.123 : 0.082,
     });
     const shape =
       t >= diamond && t !== seal
@@ -179,14 +179,47 @@ export function terrain(scene: T.Scene) {
       const p = shape.attributes.position;
       for (let k = 0; k < p.count; k++) {
         const v = new T.Vector3().fromBufferAttribute(p, k);
-        v.multiplyScalar(0.84 + 0.23 * Math.sin(v.x * 34 + v.y * 58 + v.z * 42));
+        v.multiplyScalar(
+          0.85 + 0.25 * Math.sin(v.x * 34 + v.y * 58 + v.z * 42) + 0.13 * Math.cos(v.z * 63 + v.x * 13),
+        );
         p.setXYZ(k, v.x, v.y, v.z);
       }
       shape.computeVertexNormals();
     }
-    mat.envMapIntensity = 0.55;
-    mat.bumpMap = maps[2];
-    mat.bumpScale = 0.15;
+    // The seams share the wall's coordinates, with iron staining in the
+    // recesses. Keep the exposed faces reflective under the moving lamp.
+    if (t < diamond) {
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader =
+          'varying vec3 veinPos;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+        veinPos=(instanceMatrix*vec4(position,1.)).xyz;`,
+          );
+        shader.fragmentShader =
+          'varying vec3 veinPos;\n' +
+          shader.fragmentShader
+            .replace(
+              '#include <color_fragment>',
+              `#include <color_fragment>
+        vec2 st=veinPos.xy+veinPos.z*vec2(.21,.72);
+        float quartz=texture2D(bumpMap,st*.92).r;
+        float dust=texture2D(bumpMap,st*.25).g;
+        float crust=smoothstep(.026,.191,quartz*.72+dust*.28);
+        diffuseColor.rgb *= (.53+crust*1.66)*smoothstep(-.12,.15,veinPos.z);
+        diffuseColor.rgb=mix(vec3(.105,.066,.044),diffuseColor.rgb,.83+.17*crust);`,
+            )
+            .replace(
+              '#include <roughnessmap_fragment>',
+              `#include <roughnessmap_fragment>
+        roughnessFactor+=.36*(1.-crust);`,
+            );
+      };
+    }
+    mat.envMapIntensity = t === gold ? 1.88 : 1.03;
+    mat.bumpMap = maps[0];
+    mat.bumpScale = 0.021;
     const obj = new T.InstancedMesh(shape, mat, 3400);
     obj.frustumCulled = false;
     scene.add(obj);
@@ -308,13 +341,14 @@ export function terrain(scene: T.Scene) {
         const rand = random((a + 1) * 48271),
           dir = 0.85 * (rand() - 0.5) + 0.28;
         const crystal = t === diamond || t === heart || t >= 12;
-        const n = loose ? 6 : crystal ? 9 : t === seal ? 5 : 27;
+        const n = loose ? 6 : crystal ? 9 : t === seal ? 5 : 43;
         for (let k = 0; k < n && obj.count < 3400; k++) {
           const along = (rand() - 0.5) * (loose ? 0.42 : 0.84),
             scale = 0.28 + rand() * 0.73;
+          const grit = k >= 23;
           dummy.position.set(
             i + along,
-            -j + along * dir + (rand() - 0.5) * 0.25 - (loose ? 0.23 : 0),
+            -j + along * dir + (rand() - 0.5) * (grit ? 0.45 : 0.25) - (loose ? 0.23 : 0),
             loose ? 0.27 : 0.193 + (rand() - 0.5) * 0.142,
           );
           dummy.rotation.set(
@@ -322,7 +356,7 @@ export function terrain(scene: T.Scene) {
             rand() * 3,
             crystal ? -along * 1.56 : rand() * 3,
           );
-          dummy.scale.setScalar(scale * (loose ? 0.7 : 1));
+          dummy.scale.setScalar(scale * (loose ? 0.7 : grit ? 0.41 : 1));
           dummy.scale.y *= t >= 12 ? 1.58 : crystal ? 1.17 : 0.66;
           dummy.updateMatrix();
           obj.setMatrixAt(obj.count, dummy.matrix);

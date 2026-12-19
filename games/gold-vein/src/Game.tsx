@@ -60,6 +60,11 @@ const text: Record<string, string[]> = {
   flood: ['Проход затоплен', 'Passage flooded'],
   dry: ['Вода откачана', 'Drained'],
   miss: ['Нужен свободный вагон и цель рядом', 'Need space and a nearby exposed rival'],
+  blocked: ['Скала мешает захвату', 'Rock blocks the cable'],
+  range: ['Захват достаёт на два шага', 'Grapple reaches two steps'],
+  sent: ['Передано', 'Handed over'],
+  received: ['От напарника', 'From teammate'],
+  handoffMiss: ['Нужен груз и напарник с местом под землёй', 'Carry ore to an ally with room underground'],
   robbed: ['Украли', 'Lost'],
   stole: ['Перехват', 'Stolen'],
   full: ['Груз полон · пора на базу', 'Full · head home'],
@@ -76,14 +81,19 @@ function message(s: Session) {
   if (s.tool === 'blast')
     return tx('Соседняя стена — вскрыть, тоннель — завалить', 'Adjacent rock opens, open passage collapses');
   if (s.tool === 'grab')
-    return tx('Выбери чужую машину или вагон в двух шагах', 'Tap a rival or cart within two steps');
+    return m.rigs.some((q) => q !== p && q.team === p.team)
+      ? tx(
+          'До 2 шагов · соперник — отнять, союзник — передать',
+          'Within 2 steps · steal from rival, give to ally',
+        )
+      : tx('Выбери чужую машину или вагон в двух шагах', 'Tap a rival or cart within two steps');
   if (s.tool === 'pump')
     return tx('Выбери воду или пустой проход в двух шагах', 'Tap water or tunnel within two steps');
   if (m.tick - p.when < 47 && p.notice) {
     const amount =
       p.notice === 'sold'
         ? ' +' + p.amount
-        : ['stole', 'robbed', 'found'].includes(p.notice)
+        : ['stole', 'robbed', 'found', 'sent', 'received'].includes(p.notice)
           ? ' · ' + metals[p.amount][i]
           : '';
     return (text[p.notice]?.[i] ?? '') + amount;
@@ -156,6 +166,8 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
     ranking = Object.keys(scores)
       .map(Number)
       .sort((a, b) => scores[b] - scores[a]);
+  const place = ranking.filter((k) => scores[k] > scores[p.team]).length + 1;
+  const gap = scores[p.team] - (scores[ranking.find((k) => k !== p.team) ?? p.team] ?? 0);
   const pay = offer(m.tick),
     lessonStyle = s.tutorial ? ' lesson' : '';
   const close = () => s.choose('play');
@@ -358,6 +370,18 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
                 <div className="gv-prices" style={{ color: hues[pay] }}>
                   {metals[pay][i]} ×3 · {clock(180 - (Math.floor(m.tick / HZ) % 180))}
                 </div>
+                {!s.tutorial && ranking.length > 1 && (
+                  <div
+                    className="gv-prices gv-place"
+                    title={t(
+                      'Место и отрыв от ближайшего соперника в борьбе за первое место',
+                      'Rank and margin against the best opposing team',
+                    )}
+                  >
+                    {place}/{ranking.length} · {gap > 0 ? '+' : ''}
+                    {gap}
+                  </div>
+                )}
               </div>
               <div className="gv-zoom">
                 <button
@@ -423,7 +447,7 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
                     <canvas
                       ref={map}
                       onPointerDown={(e) => {
-                        const j = selectOnMap(e.currentTarget, e.clientX, e.clientY);
+                        const j = selectOnMap(e.currentTarget, e.clientX, e.clientY, m);
                         close();
                         s.target(j);
                       }}
@@ -526,8 +550,8 @@ export default function Game({ lang, rooms, resultActions, connection }: Props) 
                     </p>
                     <p>
                       {t(
-                        'Захват крадёт последнюю порцию груза в радиусе двух шагов. Нужен свободный вагон. Насос затапливает или осушает проход. В воде ты медленнее.',
-                        'Grapple steals the last load within two steps. Leave a cart free. The pump floods or drains tunnels. Water slows you down.',
+                        'Захват действует через два шага по тоннелю. Выбери соперника или его вагон, чтобы украсть груз. Выбери союзника под землёй, чтобы передать свой. Сердце жилы переходит первым. Насос осушает или затапливает проход, вода замедляет ход.',
+                        'Grapple reaches two steps through open tunnels. Target a rival or cart to steal, or a teammate underground to hand over cargo. Cores go first. Pump drains or floods tunnels. Water slows you down.',
                       )}
                     </p>
                     <p>

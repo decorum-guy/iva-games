@@ -7,6 +7,8 @@ import {
   HZ,
   W,
   air,
+  lake,
+  basalt,
   snapshot,
   seal,
   heart,
@@ -115,4 +117,55 @@ it('keeps routes below the sky and interrupts a distant route with a direct orde
   expect(p.path).toEqual([base + W]);
   for (let i = 0; i < 60; i++) step(m);
   expect(p.pos).toBe(base + W);
+});
+
+it('relays a core by consent and scores it only once at a friendly lift', () => {
+  const m = create(45, [{ name: 'a' }, { name: 'b' }, { name: 'r', bot: 'normal' }], 'crew'),
+    [p, q] = m.rigs;
+  p.pos += W;
+  q.pos = p.pos + 2;
+  m.tiles[p.pos] = m.tiles[q.pos] = air;
+  p.ore = [5, 12, 4];
+  const hand = { act: 'grab' as const, at: q.pos };
+  command(m, p, hand);
+  expect(p.notice).toBe('blocked');
+  m.tiles[p.pos + 1] = air;
+  command(m, q, { act: 'grab', at: p.pos });
+  expect(q.ore).toEqual([]);
+  q.ore = [3, 3, 3, 3];
+  command(m, p, hand);
+  expect(p.ore).toEqual([5, 12, 4]);
+  q.ore = [];
+  command(m, p, hand);
+  command(m, p, hand);
+  expect(q.ore).toEqual([12]);
+  expect(p.ore).toEqual([5, 4]);
+  expect(q.notice).toBe('received');
+  expect(p.stolen).toBe(0);
+  expect(q.score).toBe(0);
+  command(m, q, { act: 'home', at: 0 });
+  for (let i = 0; i < 60; i++) step(m);
+  expect(q.pos).toBe(p.base);
+  expect(q.ore).toEqual([]);
+  expect(q.score).toBe(3000);
+  expect(p.score).toBe(0);
+});
+
+it('has expert bots react to the visible route, water and warned faults', () => {
+  const m = create(123, [{ name: 'a' }, { name: 'expert', bot: 'hard' }]);
+  const p = m.rigs[1];
+  p.pos += W;
+  const j = p.pos + 1;
+  m.tiles[p.pos] = air;
+  m.tiles[j] = lake;
+  p.path = [j];
+  m.fault = [j];
+  step(m);
+  expect(m.tiles[j]).toBe(air);
+  expect(m.braces[p.pos]).toBe(p.team);
+  m.tiles[j] = basalt;
+  m.tick = 10;
+  step(m);
+  expect(m.tiles[j]).toBe(air);
+  expect(m.pulse).toBe(j);
 });

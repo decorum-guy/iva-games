@@ -403,27 +403,56 @@ export function command(m: Mine, p: Rig, { act, at }: Command) {
     note(m, p, t ? 'flood' : 'dry');
   }
   if (act === 'grab') {
-    const q = m.rigs.find(
-      (q) =>
-        q.team !== p.team &&
-        q.ore.length &&
-        q.guard <= m.tick &&
-        Y(q.pos) > 1 &&
-        (q.pos === at || (canSee(m, p, q) && q.trail.slice(0, q.ore.length).includes(at))) &&
-        near(p.pos, at) <= 2,
-    );
-    if (!q || p.ore.length >= capacity(p)) {
-      note(m, p, 'miss');
+    // At two squares a cable needs a free intermediate tile. A blocked
+    // corridor can cut a pursuit short, even with the core broadcasting.
+    const d = near(p.pos, at);
+    if (
+      d > 2 ||
+      (d === 2 && !around(p.pos).some((j) => near(j, at) === 1 && [air, lake].includes(m.tiles[j])))
+    ) {
+      note(m, p, d > 2 ? 'range' : 'blocked');
       return;
     }
-    const o = core(q) ? q.ore.splice(q.ore.indexOf(core(q)), 1)[0] : q.ore.pop()!;
-    p.ore.push(o);
-    p.stolen++;
-    note(m, q, 'robbed', o);
-    note(m, p, 'stole', o);
-    q.guard = m.tick + (10 + 6 * q.gear[4]) * HZ;
+    const rival =
+      m.rigs.find((q) => q.team !== p.team && q.pos === at) ??
+      m.rigs.find((q) => q.team !== p.team && canSee(m, p, q) && q.trail.slice(0, q.ore.length).includes(at));
+    // Only the owner may give a load away. A blocked attempt on a rival
+    // can never donate to a teammate occupying the same square.
+    const ally =
+      !rival && !p.bot ? m.rigs.find((q) => q !== p && q.team === p.team && q.pos === at) : undefined;
+    if (ally) {
+      if (!p.ore.length || ally.ore.length >= capacity(ally) || Y(ally.pos) < 2) {
+        note(m, p, 'handoffMiss');
+        return;
+      }
+      const o = takeLoad(p);
+      ally.ore.push(o);
+      note(m, ally, 'received', o);
+      note(m, p, 'sent', o);
+    } else {
+      if (
+        !rival ||
+        !rival.ore.length ||
+        rival.guard > m.tick ||
+        Y(rival.pos) < 2 ||
+        p.ore.length >= capacity(p)
+      ) {
+        note(m, p, 'miss');
+        return;
+      }
+      const o = takeLoad(rival);
+      p.ore.push(o);
+      p.stolen++;
+      note(m, rival, 'robbed', o);
+      note(m, p, 'stole', o);
+      rival.guard = m.tick + (10 + 6 * rival.gear[4]) * HZ;
+    }
   }
   p.cool[act] = m.tick + rates[act] * HZ;
+}
+function takeLoad(p: Rig) {
+  const special = core(p);
+  return special ? p.ore.splice(p.ore.indexOf(special), 1)[0] : p.ore.pop()!;
 }
 function protectedAt(m: Mine, i: number) {
   return m.braces[i] !== undefined || around(i).some((j) => m.braces[j] !== undefined);
@@ -476,6 +505,12 @@ function advance(m: Mine, p: Rig) {
 function botMove(m: Mine, p: Rig) {
   const hard = p.bot === 'hard',
     easy = p.bot === 'easy';
+  if (hard && m.tick % 10 === p.id && p.path.length) {
+    const j = p.path[0];
+    if (m.tiles[j] === lake) command(m, p, { act: 'pump', at: j });
+    else if (m.tiles[j] === basalt) command(m, p, { act: 'blast', at: j });
+    if (m.fault.some((i) => near(i, p.pos) <= 1)) command(m, p, { act: 'brace', at: 0 });
+  }
   if (!easy && m.tick % 10 === p.id && p.cool.grab <= m.tick) {
     const prey = m.rigs.find((q) => q.team !== p.team && q.ore.length && near(q.pos, p.pos) <= 2);
     if (prey) command(m, p, { act: 'grab', at: prey.pos });

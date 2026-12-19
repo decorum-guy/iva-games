@@ -114,7 +114,7 @@ export function sound() {
     }
     if (p.when !== last && p.when >= m.tick - 3) {
       last = p.when;
-      if (['sold', 'upgrade', 'found', 'full', 'stole'].includes(p.notice)) {
+      if (['sold', 'upgrade', 'found', 'full', 'stole', 'received', 'sent'].includes(p.notice)) {
         for (const [k, f] of (p.notice === 'sold' ? [523, 659, 784, 1046] : [792, 1172]).entries())
           hit(f, 0.38, 0.139, 0.071 * k);
       } else if (p.notice === 'scanned') {

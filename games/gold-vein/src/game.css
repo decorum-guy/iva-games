@@ -163,7 +163,7 @@
   padding-inline: 20px;
 }
 .gv-intro > .primary:after {
-  content: '→';
+  content: '→' / '';
   margin-left: auto;
   font-size: 21px;
 }
@@ -629,5 +629,23 @@
   }
   .gv-map {
     width: min(94vw, 130vh);
+  }
+}
+
+.gv .gv-place {
+  color: #ffda92;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 1px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 500px) {
+  .gv .gv-place {
+    font-size: 10px;
+  }
+}
+@media (max-height: 430px) {
+  .gv .gv-place {
+    display: none;
   }
 }
