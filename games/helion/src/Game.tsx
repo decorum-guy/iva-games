@@ -135,7 +135,7 @@ function Stage({ s }: { s: Session }) {
   const active = x.open && !sun.eclipse && flow(st, x).rate > 0,
     owned = control(x) === s.me;
   const handledUntil = useRef(0);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; lastX: number; lastY: number } | null>(null);
   return (
     <div className={'hl-space hl-' + view}>
       <canvas ref={canvas} />
@@ -195,19 +195,29 @@ function Stage({ s }: { s: Session }) {
             }}
             aria-label={i ? 'Mirror' : 'Зеркало'}
             onPointerDown={(e) => {
+              if (!e.isPrimary) return;
               handledUntil.current = 0;
-              drag.current = { x: e.clientX, y: e.clientY };
+              drag.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY };
               if (e.currentTarget.hasPointerCapture(e.pointerId) || e.pointerType === 'mouse')
                 e.currentTarget.setPointerCapture(e.pointerId);
             }}
-            onPointerCancel={() => {
-              drag.current = null;
+            onPointerMove={(e) => {
+              if (drag.current && e.isPrimary && (e.clientX || e.clientY)) {
+                drag.current.lastX = e.clientX;
+                drag.current.lastY = e.clientY;
+              }
+            }}
+            onPointerCancel={(e) => {
+              if (e.isPrimary) drag.current = null;
             }}
             onPointerUp={(e) => {
-              if (!drag.current) return;
+              if (!drag.current || !e.isPrimary) return;
               handledUntil.current = performance.now() + 700;
-              const dx = e.clientX - drag.current.x,
-                dy = e.clientY - drag.current.y;
+              // Mobile Safari can end a touch at (0, 0) even when click retains the
+              // real coordinates. Keep the last sample so a tap cannot become a swipe.
+              const lost = e.pointerType === 'touch' && e.clientX === 0 && e.clientY === 0;
+              const dx = (lost ? drag.current.lastX : e.clientX) - drag.current.x;
+              const dy = (lost ? drag.current.lastY : e.clientY) - drag.current.y;
               drag.current = null;
               if (!owned) return s.choose('deals');
               if (Math.hypot(dx, dy) > 20)
