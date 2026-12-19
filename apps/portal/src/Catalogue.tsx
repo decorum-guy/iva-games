@@ -186,6 +186,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
   const available = game.status === "available";
   const launch = ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
     : game.gameId === "tidebreak" ? "/tidebreak"
+    : game.gameId === "last-ferry" ? "/last-ferry"
     : game.gameId === "moonwake" ? "/moonwake"
     : game.gameId === "proof" ? "/proof"
     : game.gameId === "a-bell-for-two" ? "/playtests/a-bell-for-two/"
