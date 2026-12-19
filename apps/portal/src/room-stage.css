@@ -96,3 +96,5 @@ div.room-replay > button:focus-visible { outline:3px solid currentColor; outline
   .guest-workspace .room-detail[data-stage="bubble-loot"] .table-panel h3 { font-size:16px }
   .guest-workspace .room-detail[data-stage="bubble-loot"] .table-panel :is(.game-art,p) {display:none}
 }
+[data-stage="revel"] { --ink:#45192e; --paper:#fff1d8; --accent:#ffc667; --face:Georgia,serif }
+[data-stage="helion"] { --ink:#112234; --paper:#edf6fb; --accent:#86efff; --face:"Roboto Condensed",sans-serif }

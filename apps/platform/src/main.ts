@@ -1,3 +1,5 @@
+import { revelRuntime } from '@iva-games/revel/runtime';
+import { helionRuntime } from '@iva-games/helion/runtime';
 import { atelierRooms } from '@iva-games/atelier/rooms';
 import { BubbleRuntime } from '@iva-games/bubble-loot/runtime';
 import { fairway } from '@iva-games/blind-fairway/runtime';
@@ -45,6 +47,8 @@ const tyaga = tyagaBridge ? createRealtimeRegistration({ ...tyagaBridge, gameId:
   rulesVersion: RULES_VERSION, contentVersion: CONTENT_VERSION, botVersion: BOT_VERSION,
   route: '/play/tyaga/', normalizeSettings: normalizeTyagaSettings }) : tyagaUnavailable;
 const realtime = config.realtime ? createForpostRegistration(config.realtime) : undefined;
+const revel = revelRuntime(config.runtimeDatabasePath);
+const helion = helionRuntime(config.runtimeDatabasePath);
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
 const tidebreak = new TidebreakRuntime(config.runtimeDatabasePath);
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
@@ -52,7 +56,7 @@ const testBench = createTestBenchRegistration({ databasePath: config.runtimeData
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : { ...lab, listed: true };
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [...atelier.games, practiceTable, duel.registration, parking.registration, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [...atelier.games, revel.registration(), helion.registration(), practiceTable, duel.registration, parking.registration, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -121,6 +125,8 @@ const stop = (): void => {
     crowns.close();
     resort.close();
     salvage.close();
+    revel.close();
+    helion.close();
     atelier.close();
     authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); duel.close(); party.close(); district.close(); shift.close(); tidebreak.close(); hotel.close(); knock.close();
   })().then(() => {

@@ -34,7 +34,8 @@ function start(id = 'one'): StartMatchRequest {
     })),
   };
 }
-const runtime = (file = ':memory:') => new StrategyRuntime(file, 'test', 'Test', rules, false);
+const runtime = (file = ':memory:') =>
+  new StrategyRuntime<ReturnType<typeof rules.create>, number>(file, 'test', 'Test', rules, false);
 describe('Simultaneous strategy sessions', () => {
   it('serializes an action once, keeps private views separate and rejects replaced control', async () => {
     const r = runtime();
