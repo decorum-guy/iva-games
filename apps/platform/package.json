@@ -12,6 +12,7 @@
   "dependencies": {
     "@iva-games/atelier": "1.0.0",
     "@iva-games/tidebreak": "1.0.0",
+    "@iva-games/gold-vein": "1.0.0",
     "@iva-games/valet": "1.0.0",
     "@iva-games/walking-crowns": "1.0.0",
     "@iva-games/monster-view": "1.0.0",
