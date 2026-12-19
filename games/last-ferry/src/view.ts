@@ -242,13 +242,14 @@ export function view(canvas: HTMLCanvasElement) {
         camera.view!.offsetY = h * ((h < 500 ? 0.081 : 0) + narrow * clamp(300 / h - 0.188, 0.17, 0.32));
       } else {
         camera.clearViewOffset();
-        // Keep the entire rear fascia above the row of touch pedals. The
+        // Keep the bumper above the pedals or two rows of key hints. The
         // framing only depends on the viewport, never on a prompt or gear.
         if (reset || frameW !== w || frameH !== h) {
           frameW = w;
           frameH = h;
-          const mobile = w > h && canvas.parentElement?.dataset.touch === 'true';
-          const padTop = mobile && pedals ? pedals.getBoundingClientRect().top : h;
+          const twoRows = w <= 625 && canvas.parentElement?.dataset.touch !== 'true';
+          const reserve = w > h && (twoRows || canvas.parentElement?.dataset.touch === 'true');
+          const padTop = reserve && pedals ? pedals.getBoundingClientRect().top : h;
           // Include the device safe area and taper off on tall screens.
           clearance = padTop > 0 ? clamp((1 - padTop / h - 0.03) / 0.1575, 0, 1.22) : 0;
         }

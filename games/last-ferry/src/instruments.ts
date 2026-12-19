@@ -226,7 +226,10 @@ export function instruments(el: HTMLCanvasElement) {
     const tallPads = touch && w < 660 && h >= 500;
     const margin = short ? 9 : small ? 12 : Math.min(36, Math.round(w * 0.024));
     const rad = Math.max(47, Math.min(128, w * 0.104 + (small ? 13 : 0), h * 0.162));
-    const bottom = h - (touch ? (tallPads ? 141 : short ? 69 : 94) : short ? 37 : 48);
+    // Below 626 CSS pixels desktop hints use two rows. The dial and
+    // route should leave the same clearance as the bumper.
+    const keys = w <= 625 ? 70 : short ? 37 : 48;
+    const bottom = h - (touch ? (tallPads ? 141 : short ? 69 : 94) : keys);
     const center = bottom - rad,
       scale = rad / 88;
     drawDial(c, q, w - rad - margin, center, rad, en);
