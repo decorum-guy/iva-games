@@ -1,0 +1,9 @@
+{
+  "name":"@iva-games/last-ferry",
+  "version":"1.0.0",
+  "private":true,
+  "type":"module",
+  "exports":{"./client":"./src/Game.tsx","./cover.webp":"./src/cover.webp"},
+  "scripts":{"test":"node --test tests/*.test.mjs"},
+  "dependencies":{"react":"^19.3.1","three":"^0.187.0","@fontsource/roboto-condensed":"^5.2.8"}
+}

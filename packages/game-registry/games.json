@@ -839,6 +839,18 @@
       }
     },
     {
+      "gameId": "last-ferry",
+      "collectionId": "other",
+      "title": { "ru": "Последний паром", "en": "Last Ferry" },
+      "description": {
+        "ru": "Успей на паром, пока не подняли рампу. Обогни склад по сухой дороге или рискни на мокром срезе.",
+        "en": "Catch the ferry before the ramp goes up. Take the dry road around the warehouse or risk the wet shortcut."
+      },
+      "minPlayers": 1,
+      "maxPlayers": 1,
+      "roomStatus": "unavailable"
+    },
+    {
       "gameId": "moonwake",
       "collectionId": "other",
       "title": { "ru": "Лунный след", "en": "Moonwake" },
