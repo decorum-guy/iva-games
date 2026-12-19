@@ -26,6 +26,12 @@ export function view(canvas:HTMLCanvasElement){
  const probe=new T.CubeCamera(.35,1400,env)
  scene.environment=env.texture
  scene.environmentIntensity=1.06
+ // Short strips are deposited at the actual rear contact patches, not parented to the car.
+ const rubber=new T.MeshBasicMaterial({color:0x16202a,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
+ const tracks=new T.InstancedMesh(new T.PlaneGeometry(.209,1),rubber,120)
+ tracks.frustumCulled=false;tracks.count=0;scene.add(tracks)
+ const stamp=new T.Object3D()
+ let previousS=-10,trackIndex=0
  const drops=new Float32Array(3*160),birth=new Float32Array(160).fill(-10)
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(drops,3))
 
@@ -68,8 +74,24 @@ export function view(canvas:HTMLCanvasElement){
  fill.intensity=(art?1.54:1.72)-.52*tunnel(q.s)
  land.clock.value+=dt
  land.car.value.set(p.x,p.z,Math.cos(a+q.yaw),Math.sin(a+q.yaw))
- if(!q.t)birth.fill(-10)
- for(let j=0;j<4;j++)if(q.wet[j]>.15&&q.v>3&&!q.result){
+ if(!q.t){birth.fill(-10);tracks.count=0;trackIndex=0;previousS=-10}
+ if(dt>0&&q.s-previousS>.38){
+   const length=clamp(q.s-previousS,.38,1.35)
+   for(let j=2;j<4;j++){
+     const w=wheel(q.s,q.x,q.yaw,axles[j])
+     const base=point(w.s-length/2,w.x)
+     stamp.position.set(base.x,base.y+.017,base.z)
+     stamp.rotation.set(-Math.PI/2,-frame(w.s).yaw-q.yaw,0,'YXZ')
+     stamp.scale.set(w.wet>.15?1:0,length+.024,1)
+     stamp.updateMatrix()
+     tracks.setMatrixAt(trackIndex,stamp.matrix)
+     trackIndex=(trackIndex+1)%120
+     tracks.count=Math.min(120,tracks.count+1)
+   }
+   tracks.instanceMatrix.needsUpdate=true
+   previousS=q.s
+ }
+ for(let j=0;j<4;j++)if(dt>0&&q.wet[j]>.15&&q.v>3&&!q.result){
  for(let k=0;k<4;k++){
  const i=trail++%160,side=j%2?1:-1
  const w=wheel(q.s,q.x,q.yaw,axles[j])

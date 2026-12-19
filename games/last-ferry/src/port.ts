@@ -63,7 +63,6 @@ export function port(scene:T.Scene){
  scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,color:[0x495166,0x735c76,0xa67880][layer]})))
  }
  for(let s=-4;s<1100;s+=2){
- const w=width(s)
  for(const side of [-1,1]){
  const edge=(t:number)=>middle(t,side>0)+side*width(t)
  const x=edge(s),a=vec(s,x,.65),b=vec(s+2,edge(s+2),.65)

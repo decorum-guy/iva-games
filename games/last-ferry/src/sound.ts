@@ -20,8 +20,8 @@ export class Motor {
  drive=0;body=0;res=0;body2=0;res2=0;lp=0;wash=0;wetL=0;wetR=0;room=0
  render(l:Float32Array,r:Float32Array,sr:number,b:Signal,raw=false){
  const a=this.previous??b
- if(a.hits!==b.hits)this.bang=.7
- if(a.joints!==b.joints)this.knock=.51
+ if(b.hits>a.hits)this.bang=.7
+ if(b.joints>a.joints)this.knock=.51
  if(a.result!==b.result&&b.result)this.end=1
  const k=1/sr, c=2*Math.sin(Math.PI*147*k),d=2*Math.sin(Math.PI*385*k)
  for(let i=0;i<l.length;i++){

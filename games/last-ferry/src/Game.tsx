@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import '@fontsource/roboto-condensed/700.css'
-import {H,LIMIT,RAMP,step,start,mix,clamp} from './race'
+import {H,HALF,LIMIT,RAMP,step,start,mix,clamp} from './race'
 import {view} from './view'
 import {audio} from './audio'
 import './style.css'
@@ -36,7 +36,7 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  labels()
  }
  function reset(practice=false){
- lesson=practice;corrected=false;q=start();before=start();acc=exit=0
+ sound.reset();lesson=practice;corrected=false;q=start();before=start();acc=exit=0
  el.dataset.lesson=String(lesson)
  show('ready')
  }
@@ -79,7 +79,7 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  const win=q.result>0
  const success=lesson&&!q.impacts&&corrected&&q.s>=181
  find('title').textContent=lesson?(success?t('Дуга пройдена','Clean turn'):t('Попробуй ещё','Try again')):win?t('Успели!','On board!'):t('Рампа закрыта','Ramp closed')
- find('detail').textContent=lesson?(success?t('У склада слева мокро, справа сухо.','Wet left, dry right at the warehouse.'):t('Чуть вправо у стрелок. Затем отпусти руль.','Tap right at the arrows, then release.')):win?q.finish.toFixed(2)+t(' с · запас ',' s · spare ')+(LIMIT-q.finish).toFixed(2)+t(' с',' s'):t('Не хватило ','Short by ')+Math.ceil(Math.max(0,RAMP+2.12-q.s))+t(' м',' m')
+ find('detail').textContent=lesson?(success?t('У склада слева мокро, справа сухо.','Wet left, dry right at the warehouse.'):t('Чуть вправо у стрелок. Затем отпусти руль.','Tap right at the arrows, then release.')):win?q.finish.toFixed(2)+t(' с · запас ',' s · spare ')+(LIMIT-q.finish).toFixed(2)+t(' с',' s'):t('Не хватило ','Short by ')+Math.ceil(Math.max(0,RAMP+HALF-q.s))+t(' м',' m')
  find('reason').textContent=lesson?'':(q.impacts?t('Касаний ограды · ','Rail hits · ')+q.impacts:!win?t('На прямой держи газ','Hold the throttle on the straight'):q.fork===1?t('Сухая дуга','Dry road'):t('Мокрый срез','Wet shortcut'))
  if(!lesson&&win&&(!best||q.finish<best)){
  const gain=best-q.finish
@@ -89,7 +89,7 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  exit=0;show('done')
  }
  function loop(now:number){
- const dt=clamp((now-last)*.001,0,.5);last=now
+ const dt=clamp((now-last)*.001,0,LIMIT);last=now
  if(mode==='run'){
  acc+=dt
  const input={gas:down('gas'),brake:down('brake'),turn:+down('right')-+down('left')}
@@ -103,18 +103,18 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  if(exit<2.85&&exit+dt>=2.85)sound.enable(false)
  exit+=dt
  }
- const txt=lesson?(q.s<34?t('Держи газ','Hold the throttle'):q.x>2? t('Чуть влево и отпусти газ','Tap left and lift'):q.s<140?t('Коротко вправо у стрелок','Tap right at the arrows'):t('Отпусти руль','Release steering')):mode==='ready'?t('Успей на паром за 42 с · Держи газ','Catch the ferry in 42 s · Hold gas'):q.hit>.1?t('Сбавь газ и выровняй машину','Lift and straighten up'):q.s>169&&q.s<256?t('↖ Мокрый срез    ·    Сухая дуга ↗','↖ Wet shortcut    ·    Dry road ↗'):q.warning?t('Гудок! Рампа закрывается','Horn! Ramp closing'):q.s>950?t('Между огнями','Between the lights'):''
+ const txt=lesson?(q.s<34?t('Держи газ и пройди поворот без удара','Hold gas and clear the turn without a hit'):q.x>2? t('Чуть влево и отпусти газ','Tap left and lift'):q.s<140?t('Коротко вправо у стрелок','Tap right at the arrows'):t('Отпусти руль','Release steering')):mode==='ready'?t('Успей на паром за 42 с · Держи газ','Catch the ferry in 42 s · Hold gas'):q.hit>.1?t('Сбавь газ и выровняй машину','Lift and straighten up'):q.s>160&&q.s<256?t('↖ Мокрый срез    ·    Сухая дуга ↗','↖ Wet shortcut    ·    Dry road ↗'):q.warning?t('Гудок! Рампа закрывается','Horn! Ramp closing'):q.s>950?t('Между огнями','Between the lights'):''
  const setText=(id:string,text:string)=>{if(find(id).textContent!==text)find(id).textContent=text}
  setText('hint',txt)
  setText('clock',lesson?'∞':Math.max(0,LIMIT-(q.finish||q.t)).toFixed(2))
- setText('speed',String(Math.round(q.v*3.6)))
+ setText('speed',String(mode==='done'?0:Math.round(q.v*3.6)))
  setText('gear','D'+q.gear)
  el.dataset.alert=String(q.warning&&!lesson&&!q.result)
  pads.forEach((p,j)=>p.classList.toggle('active',down(keys[j])))
  const f=mode==='run'?clamp(acc/H):1
  const pose={...q}
  for(const k of ['s','x','yaw','roll','pitch','spin'] as const)pose[k]=mix(before[k],q[k],f)
- g.draw(pose,dt,reduced,exit)
+ g.draw(pose,mode==='paused'?0:Math.min(dt,.5),reduced,exit)
  sound.send(q,exit)
  raf=requestAnimationFrame(loop)
  }
