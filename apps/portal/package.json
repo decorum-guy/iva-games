@@ -38,6 +38,7 @@
     "@iva-games/test-bench": "1.0.0",
     "@iva-games/proof": "1.0.0",
     "@iva-games/tidebreak": "1.0.0",
+    "@iva-games/gold-vein": "1.0.0",
     "@iva-games/blind-fairway": "1.0.0",
     "@iva-games/bubble-loot": "1.0.0",
     "@iva-games/last-ferry": "1.0.0",

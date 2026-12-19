@@ -851,6 +851,19 @@
       "platform": { "rulesVersion": "helion@1", "contentVersion": "helion-content@1", "supportsBots": true }
     },
     {
+      "gameId": "gold-vein",
+      "collectionId": "other",
+      "title": { "ru": "Золотая жила", "en": "Gold Vein" },
+      "description": {
+        "ru": "Проложите тоннель к самоцветам и верните вагонетки на базу. Обрушьте путь соперника или добывайте вместе против ботов. Смена длится 30 минут.",
+        "en": "Drill for gems and haul them home. Block a rival’s route or work together against bots in a 30-minute shift."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": { "rulesVersion": "gold-vein@1", "contentVersion": "gold-vein-content@1", "supportsBots": true }
+    },
+    {
       "gameId": "tidebreak",
       "collectionId": "other",
       "title": { "ru": "TIDEBREAK", "en": "TIDEBREAK" },

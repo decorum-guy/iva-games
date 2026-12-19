@@ -7,6 +7,7 @@ type Pair = [string, string];
 const themes: Record<string, { roster: Pair; heading: Pair; start: Pair }> = {
   revel: { roster: ["Оркестры", "Bands"], heading: ["Перед карнавалом", "Before the parade"], start: ["Начать карнавал", "Start parade"] },
   helion: { roster: ["Компании", "Companies"], heading: ["На орбите", "In orbit"], start: ["Начать смену", "Start shift"] },
+  "gold-vein": { roster: ["Бурильщики", "Drillers"], heading: ["Перед спуском", "At the lift"], start: ["Начать смену", "Start shift"] },
   "nightline": { roster: ["Компании", "Companies"], heading: ["Ночная смена", "Night shift"], start: ["Отправить поезда", "Dispatch trains"] },
   "hungry-house": { roster: ["Гости", "Guests"], heading: ["На пороге дома", "At the doorstep"], start: ["Войти в дом", "Enter the house"] },
   "carry-on": { roster: ["Пассажиры", "Passengers"], heading: ["Посадка открыта", "Now boarding"], start: ["Начать посадку", "Start boarding"] },

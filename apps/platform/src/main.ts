@@ -6,6 +6,7 @@ import { fairway } from '@iva-games/blind-fairway/runtime';
 import { valet } from '@iva-games/valet/runtime';
 import { CrownsRuntime } from '@iva-games/walking-crowns/runtime';
 import { monsterView } from '@iva-games/monster-view/runtime';
+import { VeinRuntime } from '@iva-games/gold-vein/runtime';
 import { TidebreakRuntime } from '@iva-games/tidebreak/runtime';
 import { partyGames } from '@iva-games/party/runtime';
 import { createKnockRegistration } from '@iva-games/knock-first/runtime';
@@ -50,13 +51,14 @@ const realtime = config.realtime ? createForpostRegistration(config.realtime) : 
 const revel = revelRuntime(config.runtimeDatabasePath);
 const helion = helionRuntime(config.runtimeDatabasePath);
 const knock = createKnockRegistration({ databasePath: config.runtimeDatabasePath });
+const vein = new VeinRuntime(config.runtimeDatabasePath);
 const tidebreak = new TidebreakRuntime(config.runtimeDatabasePath);
 const shift = createShiftRegistration({ databasePath: config.runtimeDatabasePath, diagnostics });
 const testBench = createTestBenchRegistration({ databasePath: config.runtimeDatabasePath, workerUrl: new URL('./test-bench-worker.js', import.meta.url), diagnostics });
 const hotel = createHotelRegistration({ databasePath: config.runtimeDatabasePath === ':memory:' ? ':memory:' : join(dirname(config.runtimeDatabasePath), 'grand-hotel.sqlite'), diagnostics });
 // Keep the Practice Table runtime for stored matches and isolated development.
 const practiceTable = config.production ? { ...lab, status: 'unavailable' as const, listed: false } : { ...lab, listed: true };
-const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [...atelier.games, revel.registration(), helion.registration(), practiceTable, duel.registration, parking.registration, ...party.games, district, tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
+const platform = new PlatformService({ databasePath: config.databasePath, publicOrigin: config.publicOrigin, mail: config.mail, games: [...atelier.games, revel.registration(), helion.registration(), practiceTable, duel.registration, parking.registration, ...party.games, district, vein.registration(), tidebreak.registration(), shift, testBench, hotel, knock, realtime?.registration ?? forpostUnavailable(), tyaga, crowns.registration(), resort.registration, salvage.registration()], diagnostics });
 await Promise.all([platform.ready, testBench.ready]);
 const telegramTransport = config.telegram ? createTelegramTransport({
   botToken: config.telegram.botToken, proxyUrl: config.telegram.proxyUrl,
@@ -128,7 +130,7 @@ const stop = (): void => {
     revel.close();
     helion.close();
     atelier.close();
-    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); duel.close(); party.close(); district.close(); shift.close(); tidebreak.close(); hotel.close(); knock.close();
+    authTransport?.close(); telegramTransport?.close(); platform.close(); lab.close(); duel.close(); party.close(); district.close(); shift.close(); vein.close(); tidebreak.close(); hotel.close(); knock.close();
   })().then(() => {
     clearTimeout(deadline); process.exit(0);
   }, error => {

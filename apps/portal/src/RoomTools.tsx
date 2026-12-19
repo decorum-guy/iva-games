@@ -9,7 +9,7 @@ import type { Language, Room } from "./types";
 
 
 export function gameHome(game: string) {
-  if ((game === "revel" || game === "helion" || isParty(game) || game === "walking-crowns" || game === "monster-view" || isAtelier(game) || game === "bubble-loot") || game === "valet") return "/games/" + game;
+  if (game === "gold-vein" || (game === "revel" || game === "helion" || isParty(game) || game === "walking-crowns" || game === "monster-view" || isAtelier(game) || game === "bubble-loot") || game === "valet") return "/games/" + game;
   if (game === "knock-first") return "/games/knock-first";
   if (["shift","test-bench","tidebreak","grand-hotel"].includes(game)) return "/" + game;
   return registration(game)?.realtime?.route ?? "/games";

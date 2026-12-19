@@ -13,6 +13,7 @@ import "./styles.css";
 
 const App = lazy(() => import("./App"));
 const TestBenchLanding = lazy(() => import('./TestBench').then(module => ({ default: module.TestBenchLanding })));
+const Vein = lazy(() => import('@iva-games/gold-vein/client'));
 const Tidebreak = lazy(() => import('./TidebreakRoom'));
 const Atelier = lazy(() => import("./Atelier"));
 const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
@@ -68,6 +69,7 @@ function Entry() {
       isAtelier(key) ? <Atelier id={key} lang={lang} host={hostRoom}/> :
       key === "bubble-loot" ?
       <BubbleLoot locale={lang} friend={hostRoom} rooms={language=><RoomTools inline lang={language} game={key}/>}/> :
+      key === "gold-vein" ? <Vein lang={lang} rooms={language=><RoomTools lang={language} game="gold-vein" inline/>}/> :
       key === "valet" ?
       <><Valet lang={lang} invite={hostRoom}/><RoomTools lang={lang} game="valet"/></> :
       key === "monster-view" ? <><MonsterView lang={lang} invite={hostRoom}/><RoomTools lang={lang} game="monster-view"/></> :
