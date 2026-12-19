@@ -1,3 +1,4 @@
+import ferryCover from "@iva-games/last-ferry/cover.svg";
 import {isParty} from '@iva-games/party';
 import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
 import valetCover from "@iva-games/valet/cover.webp";
@@ -280,6 +281,9 @@ export function GameArt({ kind }: { kind: string }) {
   if (kind === "shift") return <div className="game-art shift-catalogue-art" aria-hidden="true" style={{ background: "#101820", overflow: "hidden" }}><img src="/shift-assets/art/cover.svg" alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>;
   if (kind === "a-bell-for-two") return <div className="game-art" aria-hidden="true" style={{ background: "#14232a", padding: 0 }}>
     <img src={bellCover} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+  </div>;
+  if (kind === "last-ferry") return <div className="game-art" aria-hidden="true" style={{ padding: 0 }}>
+    <img src={ferryCover} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
   </div>;
   if (kind === "moonwake") return <div className="game-art" aria-hidden="true">
     <svg viewBox="0 0 400 220" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">

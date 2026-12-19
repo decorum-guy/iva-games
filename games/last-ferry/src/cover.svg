@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340">
+ <defs>
+  <linearGradient id="evening" x2="0" y2="1"><stop stop-color="#6c6b99"/><stop offset=".52" stop-color="#ef9071"/><stop offset="1" stop-color="#ffe0a9"/></linearGradient>
+  <linearGradient id="deck" x2=".2" y2="1"><stop stop-color="#ba997a"/><stop offset=".5" stop-color="#535365"/><stop offset="1" stop-color="#202e42"/></linearGradient>
+  <linearGradient id="hood" x2=".2" y2="1"><stop stop-color="#ffd365"/><stop offset=".45" stop-color="#fa6434"/><stop offset="1" stop-color="#a8271d"/></linearGradient>
+  <pattern id="port" width="17" height="12" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="#ffc765"/></pattern>
+  <g id="pair" stroke="#ff4526" stroke-width="6" fill="#301d26"><circle r="12"/><circle cx="32" r="12"/></g>
+ </defs>
+ <path fill="url(#evening)" d="M0 0h600v180H0z"/>
+ <circle cx="178" cy="108" r="62" fill="#ffe69c"/>
+ <path fill="#a06970" d="M0 84l52-18 78 55 86-28 58 16 114-58 48 13 43-15 121 20v112H0z"/>
+ <path fill="#51465b" d="M0 98l145 40 103-19 51 40 191-70 110 13v76H0z"/>
+ <path fill="#456072" d="M0 158h600v182H0z"/>
+ <path fill="#fdbc76" d="M0 170h213l-100 6 88 5-168 6 124 10L0 203z"/>
+ <path fill="#243847" d="M344 54h116v35H344z"/>
+ <path fill="#f15e39" d="M355 23h23v55h-23zm76 0h23v55h-23z"/>
+ <path fill="#fff2cc" d="M325 45h155v25h30v30h15v63H280v-63h15V70h30z"/>
+ <path fill="#3c4653" d="M333 53h139v12H333zM280 128h245v29H280z"/>
+ <path fill="url(#port)" d="M302 74h202v12H302zM290 98h52v15h-52zm172 0h53v15h-53z"/>
+ <path fill="#1c2d39" d="M350 92h104v75H350z"/>
+ <path fill="url(#deck)" d="M350 151Q-15 218 0 340h600Q529 225 454 151Z"/>
+ <path d="M363 160Q30 232 53 340M445 160L553 340" fill="none" stroke="#ffbc6a" stroke-width="6"/>
+ <ellipse cx="290" cy="294" rx="154" ry="22" fill="#141723" opacity=".8"/>
+ <path fill="url(#hood)" d="M151 231l48-50q7-9 29-10l118-7q26 0 34 11l35 37 7 58-22 18-228 8-22-10Z"/>
+ <path fill="#3d3646" d="M185 219l34-36 132-7 33 34Z"/>
+ <path fill="#232233" d="M155 239l254-13 7 37-255 11Z"/>
+ <path stroke="#ff6840" stroke-width="6" d="M246 253l85-5"/>
+ <use href="#pair" x="183" y="255"/><use href="#pair" x="360" y="245"/>
+ <path fill="#181f2d" d="M158 282l259-13v20l-256 13z"/>
+ <path fill="none" stroke="#ffc25f" stroke-width="5" d="M152 224l255-13"/>
+</svg>

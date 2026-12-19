@@ -53,3 +53,38 @@
 .lf-root :is(button,a){padding:0 9px}
 .lf-overlay section{padding:8px;margin-bottom:50px}
 }
+.lf-root[data-mode=done] .lf-overlay{background:linear-gradient(transparent 33%,#06121cad);align-items:end;padding-bottom:clamp(68px,9vh,96px)}
+.lf-result h2{font-size:27px}
+.lf-root[data-mode=done] section{padding:11px 20px}
+.lf-root[data-mode=done] .lf-pause,.lf-root[data-mode=paused] .lf-pause{visibility:hidden}
+.lf-root[data-mode=ready] .lf-dial{opacity:.96}
+@media(min-width:761px) and (pointer:fine){
+.lf-home{right:auto;align-items:start;display:grid;grid-template-columns:auto auto auto}
+.lf-home h1{grid-column:1/4;font-size:clamp(25px,2.6vw,42px)}
+.lf-pads button{min-height:38px}
+.lf-root[data-mode=ready] .lf-pads .lf-gas{background:#ffbe53;color:#162634}
+}
+@media(max-height:490px){
+.lf-root[data-mode=done] .lf-overlay{padding-bottom:4px}
+.lf-root[data-mode=done] section{padding:5px}
+}
+.lf-root :is(button,a){min-width:44px}
+.lf-root :is(button,a):focus-visible{outline:3px solid #ffce78;outline-offset:2px}
+.lf-root:is([data-mode=done],[data-mode=paused]) .lf-pause{display:none}
+@media(max-height:490px){
+ .lf-hint{top:auto;bottom:calc(var(--bottom) + 12px);font-size:14px;padding:0 8px}
+ .lf-root[data-mode=ready] .lf-settings{left:auto;right:max(8px,env(safe-area-inset-right));justify-content:end;bottom:80px}
+ .lf-root[data-mode=ready] .lf-home{left:max(8px,env(safe-area-inset-left));gap:4px}
+ .lf-home h1{font-size:22px}
+ .lf-root[data-mode=ready] .lf-time{left:75%;transform:translateX(-50%)}
+ .lf-root:not([data-mode=ready]) .lf-time{left:27%;transform:none}
+ .lf-root[data-mode=paused] .lf-settings,.lf-root[data-mode=done] .lf-settings{left:0;right:0;justify-content:center}
+ .lf-root .lf-skip{top:65px}
+}
+@media(max-height:490px) and (max-width:700px){
+ .lf-root[data-mode=ready] .lf-settings{display:grid;grid-template-columns:1fr}
+ .lf-root .lf-hint{font-size:12px;max-width:calc(100% - 290px);white-space:normal;text-align:center;line-height:1.15}
+ .lf-root .lf-home h1{font-size:21px}
+ .lf-pads button{font-size:15px}
+ .lf-root .lf-home :is(button,a){padding:0 7px}
+}

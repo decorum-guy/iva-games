@@ -1,8 +1,10 @@
-import {clamp,tunnel,LIMIT,type State} from './race'
-export function signal(q:State){
- return {rpm:q.rpm,load:q.load,wind:Math.hypot(q.v+2,q.side-3)/36,speed:q.v/34,skid:q.slip,
+import {clamp,tunnel,LIMIT,rampAngle,type State} from './race'
+export function signal(q:State,exit=0){
+ const actuator=rampAngle(q,exit)
+ const stopped=q.result!==0
+ return {rpm:stopped?950:q.rpm,load:stopped?0:q.load,actuator:4*actuator*(1-actuator),wind:Math.hypot(q.v+2,q.side-3)/36,speed:stopped?0:q.v/34,skid:q.slip,
  left:q.left,right:q.right,metal:q.metal,tunnel:tunnel(q.s),rub:Number(!!q.touch),hits:q.impacts,
- joints:q.joints,horn:q.warning&&q.t<LIMIT-3.1?clamp((q.s-700)/420,.28):0,result:q.result}
+ joints:q.joints,horn:!stopped&&q.warning&&q.t<LIMIT-3.1?clamp((q.s-700)/420,.28):0,result:q.result}
 }
 export type Signal=ReturnType<typeof signal>
 const order=[1,3,4,2], branches=[.92,.73,.79,.89]
@@ -15,7 +17,7 @@ export class Motor {
  pulses=new Float32Array(2048)
  echo=new Float32Array(8192)
  air=0;mechanic=0;pipe=0;inlet=0;tail=0;knock=0;bang=0;hiss=0;horn=0;end=0
- drive=0;body=0;res=0;body2=0;res2=0;lp=0;wetL=0;wetR=0;room=0
+ drive=0;body=0;res=0;body2=0;res2=0;lp=0;wash=0;wetL=0;wetR=0;room=0
  render(l:Float32Array,r:Float32Array,sr:number,b:Signal,raw=false){
  const a=this.previous??b
  if(a.hits!==b.hits)this.bang=.7
@@ -66,12 +68,14 @@ export class Motor {
  this.horn+=(b.horn-this.horn)*k*16
  this.room+=(b.tunnel-this.room)*k*9
  this.wetL+=(b.left-this.wetL)*k*52;this.wetR+=(b.right-this.wetR)*k*52
- const water=(.5*this.hiss+.21*n)*b.speed
+ this.wash+=(this.hiss-this.wash)*k*13900
+ const water=(.81*this.wash+.12*this.hiss)*b.speed
  const sea=this.air*.046*(1+Math.sin(t*1.95))
  const boat=this.horn*(.29*Math.sin(tau*131*t)+.19*Math.sin(tau*196*t)+.1*Math.sin(tau*264*t))
  const hit=this.knock*(.38*Math.sin(tau*t*658)+this.hiss)+this.bang*(this.air+this.hiss)
  const end=this.end*.22*Math.sin(tau*t*(b.result>0?523:155))+(b.result<0?.05*Math.sin(tau*t*87)*this.end:0)
- const f=engine*(.81-.27*this.horn)+this.air*b.wind*.34+this.hiss*b.speed*(.079+.37*b.skid+.21*b.rub+.16*b.metal)+sea+hit+boat+end
+ const drive=b.actuator*(.096*Math.sin(tau*81*t)+.058*Math.sin(tau*321*t)+.12*this.hiss)
+ const f=drive+engine*(.81-.27*this.horn)+this.air*b.wind*.34+this.hiss*b.speed*(.079+.37*b.skid+.21*b.rub+.16*b.metal)+sea+hit+boat+end
  const early=this.echo[(j-Math.round(sr*.047))&8191],late=this.echo[(j-Math.round(sr*.078))&8191]
  this.echo[j&8191]=f+late*.48
  l[i]=raw?this.tail:Math.tanh(.79*(f+early*this.room*.57+water*(this.wetL+.14*this.wetR)))

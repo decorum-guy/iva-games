@@ -30,9 +30,9 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  find('best').textContent=best?t('Рекорд ','Best ')+best.toFixed(2):''
  }
  function show(next:string){
- mode=next;el.dataset.mode=next
+ mode=next;el.dataset.mode=next;last=performance.now()
  if(next!=='run')held.clear()
- sound.enable(next==='run'&&!muted)
+ sound.enable((next==='run'||next==='done')&&!muted)
  labels()
  }
  function reset(practice=false){
@@ -64,6 +64,7 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  document.addEventListener('visibilitychange',visibility)
  const pads=keys.map(key=>{
  const button=find(key)
+ button.tabIndex=-1
  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);press('#'+e.pointerId,key)}
  button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{held.delete('#'+e.pointerId)}
  return button
@@ -76,38 +77,45 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  find('repeat').onclick=find('again').onclick=()=>reset(lesson)
  function finish(){
  const win=q.result>0
- const success=lesson&&!q.impacts&&corrected
+ const success=lesson&&!q.impacts&&corrected&&q.s>=181
  find('title').textContent=lesson?(success?t('Дуга пройдена','Clean turn'):t('Попробуй ещё','Try again')):win?t('Успели!','On board!'):t('Рампа закрыта','Ramp closed')
  find('detail').textContent=lesson?(success?t('У склада слева мокро, справа сухо.','Wet left, dry right at the warehouse.'):t('Чуть вправо у стрелок. Затем отпусти руль.','Tap right at the arrows, then release.')):win?q.finish.toFixed(2)+t(' с · запас ',' s · spare ')+(LIMIT-q.finish).toFixed(2)+t(' с',' s'):t('Не хватило ','Short by ')+Math.ceil(Math.max(0,RAMP+2.12-q.s))+t(' м',' m')
  find('reason').textContent=lesson?'':(q.impacts?t('Касаний ограды · ','Rail hits · ')+q.impacts:!win?t('На прямой держи газ','Hold the throttle on the straight'):q.fork===1?t('Сухая дуга','Dry road'):t('Мокрый срез','Wet shortcut'))
- if(!lesson&&win&&(!best||q.finish<best)){best=q.finish;save('best',String(best))}
+ if(!lesson&&win&&(!best||q.finish<best)){
+ const gain=best-q.finish
+ best=q.finish;save('best',String(best))
+ find('reason').textContent+=t(' · Рекорд',' · Best')+(gain>0?' −'+gain.toFixed(2):'')
+ }
  exit=0;show('done')
  }
  function loop(now:number){
- const dt=Math.min(.5,(now-last)*.001);last=now
+ const dt=clamp((now-last)*.001,0,.5);last=now
  if(mode==='run'){
  acc+=dt
  const input={gas:down('gas'),brake:down('brake'),turn:+down('right')-+down('left')}
- while(acc>=H&&mode==='run'){
+ while(acc+1e-10>=H&&mode==='run'){
  before={...q};step(q,input);acc-=H
  if(q.s>32&&input.turn>0)corrected=true
  if(q.result||lesson&&(q.impacts||q.s>=181))finish()
  }
  }
- if(mode==='done')exit+=dt
- const txt=lesson?(q.s<34?t('Держи газ','Hold the throttle'):q.s<140?t('Коротко вправо у стрелок','Tap right at the arrows'):t('Отпусти руль','Release steering')):mode==='ready'?t('Успей на паром за 42 секунды','Catch the ferry in 42 seconds'):q.hit>.1?t('Сбавь газ и выровняй машину','Lift and straighten up'):q.s>169&&q.s<256?t('↖ Мокрый срез    ·    Сухая дуга ↗','↖ Wet shortcut    ·    Dry road ↗'):q.warning?t('Гудок! Рампа закрывается','Horn! Ramp closing'):q.s>950?t('Между огнями','Between the lights'):''
+ if(mode==='done'){
+ if(exit<2.85&&exit+dt>=2.85)sound.enable(false)
+ exit+=dt
+ }
+ const txt=lesson?(q.s<34?t('Держи газ','Hold the throttle'):q.x>2? t('Чуть влево и отпусти газ','Tap left and lift'):q.s<140?t('Коротко вправо у стрелок','Tap right at the arrows'):t('Отпусти руль','Release steering')):mode==='ready'?t('Успей на паром за 42 с · Держи газ','Catch the ferry in 42 s · Hold gas'):q.hit>.1?t('Сбавь газ и выровняй машину','Lift and straighten up'):q.s>169&&q.s<256?t('↖ Мокрый срез    ·    Сухая дуга ↗','↖ Wet shortcut    ·    Dry road ↗'):q.warning?t('Гудок! Рампа закрывается','Horn! Ramp closing'):q.s>950?t('Между огнями','Between the lights'):''
  const setText=(id:string,text:string)=>{if(find(id).textContent!==text)find(id).textContent=text}
  setText('hint',txt)
  setText('clock',lesson?'∞':Math.max(0,LIMIT-(q.finish||q.t)).toFixed(2))
  setText('speed',String(Math.round(q.v*3.6)))
  setText('gear','D'+q.gear)
- el.dataset.alert=String(q.warning&&!lesson)
+ el.dataset.alert=String(q.warning&&!lesson&&!q.result)
  pads.forEach((p,j)=>p.classList.toggle('active',down(keys[j])))
  const f=mode==='run'?clamp(acc/H):1
  const pose={...q}
  for(const k of ['s','x','yaw','roll','pitch','spin'] as const)pose[k]=mix(before[k],q[k],f)
- g.draw(pose,dt)
- sound.send(q)
+ g.draw(pose,dt,reduced,exit)
+ sound.send(q,exit)
  raf=requestAnimationFrame(loop)
  }
  reset()
@@ -118,7 +126,7 @@ export default function LastFerry({lang}:{lang:'ru'|'en'}){
  <canvas/>
  <div className="lf-top"><div className="lf-dial"><strong className="lf-speed"/> {t('км/ч','km/h')} <b className="lf-gear"/></div>
  <div className="lf-time"><b className="lf-clock"/><small className="lf-best"/></div>
- <button className="lf-pause" aria-label={t('Пауза','Pause')}>Ⅱ</button></div>
+ <button title={t('Пауза · Esc','Pause · Esc')} className="lf-pause" aria-label={t('Пауза','Pause')}>Ⅱ</button></div>
  <div className="lf-hint"/>
  <div className="lf-home"><h1>{t('Последний паром','Last Ferry')}</h1>
  <button className="lf-learn">{t('Обучение','Practice')}</button>

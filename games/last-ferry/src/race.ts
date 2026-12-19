@@ -36,12 +36,14 @@ export function wheel(s:number,x:number,angle:number,[l,d]:number[]){
  return {s:at,x:side,h:height(at,side),wet:water(at,side)}
 }
 export function start(){
- return {s:0,x:0,t:0,v:0,side:0,yaw:0,steer:0,rpm:950,gear:1,shift:0,load:0,spin:0,slip:0,
+ return {s:0,x:0,t:0,v:0,side:0,yaw:0,steer:0,rpm:950,gear:1,nextGear:1,shift:0,load:0,spin:0,slip:0,
   brake:false,roll:0,pitch:0,hit:0,touch:0,impacts:0,joints:0,left:0,right:0,wet:[0,0,0,0],
-  fork:0,split:0,result:0,finish:0,metal:0,warning:false,recovery:0}
+  fork:0,split:0,result:0,finish:0,metal:0,warning:false}
 }
 export type State=ReturnType<typeof start>
 export type Input={gas:boolean,brake:boolean,turn:number}
+// Safety interlock. A stopped car straddling the lip keeps the actuator off.
+export const rampAngle=(q:State,elapsed:number)=>q.result<0&&q.s<RAMP-2.4?smooth((elapsed-.23)/2.55):0
 export const crossing=(a:number,b:number,mark:number)=>a<mark&&b>=mark?(mark-a)/(b-a):null
 export function finishTime(prev:number,next:number,t:number,x:number,yaw:number){
  const half=HALF*Math.cos(yaw)+.99*Math.abs(Math.sin(yaw))
@@ -61,8 +63,11 @@ export function step(q:State,i:Input){
  q.steer=mix(q.steer,clamp(i.turn,-1,1),H*(i.turn?8:11))
  q.brake=i.brake
  q.shift=Math.max(0,q.shift-H)
- if(!q.shift&&((q.rpm>6350&&q.gear<5)||(q.rpm<3350&&q.gear>1)))q.shift=.24
- if(q.shift>.13&&q.shift-H<=.13)q.gear+=q.rpm>5400?1:-1
+ if(!q.shift&&((q.rpm>6350&&q.gear<5)||(q.rpm<3350&&q.gear>1))){
+   q.nextGear=q.gear+(q.rpm>6350?1:-1)
+   q.shift=.24
+ }
+ if(q.shift>.13&&q.shift-H<=.13)q.gear=q.nextGear
  const clutch=q.shift?clamp(1-q.shift/.13):1
  q.load=mix(q.load,Number(i.gas&&!i.brake)*clutch,H*24)
  const slip=q.load*(.04+.26*wet)*clamp((18-v)/9+Math.abs(q.steer)*wet)
@@ -111,6 +116,10 @@ export function step(q:State,i:Input){
    for(const axle of [1.31,-1.31]){
      if(crossing(s+axle*Math.cos(yaw),q.s+axle*Math.cos(q.yaw),mark)!==null)q.joints++
    }
+ }
+ // The metal lip is a forward-only gate. A skewed car stops outside it.
+ if(s<RAMP-HALF&&q.s>=RAMP-HALF&&Math.abs(q.yaw)>.24){
+   q.s=RAMP-HALF-.001;q.v=0;q.side=0;q.yaw=0;q.hit=1;q.impacts++
  }
  q.metal=clamp((q.s-RAMP+1.31)/2.62)
  q.warning=q.t+H>=LIMIT-5

@@ -21,7 +21,7 @@ export function audio(){
  if(on&&ctx?.state==='suspended')void ctx.resume()
  if(ctx&&gain)gain.gain.setTargetAtTime(on?.69:0,ctx.currentTime,.022)
  },
- send(q:State){if(live)node?.port.postMessage(signal(q))},
+ send(q:State,exit:number){if(live)node?.port.postMessage(signal(q,exit))},
  close(){node?.disconnect();gain?.disconnect();void ctx?.close();ctx=undefined}
  }
 }

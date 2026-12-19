@@ -1,40 +1,105 @@
 import * as T from 'three'
-import {point,width,frame,middle,clamp,mix,type State} from './race'
+import {point,frame,clamp,mix,tunnel,middle,wheel,axles,type State} from './race'
+import {coupe} from './car'
+import {port} from './port'
+import {surface} from './surface'
+
 export function view(canvas:HTMLCanvasElement){
- const renderer=new T.WebGLRenderer({canvas,antialias:true})
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.12,1400)
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.12,1450)
+ const test=import.meta.env.DEV?new URLSearchParams(location.search):new URLSearchParams()
+ const art=!test.has('flat'),hard=test.has('rigid')
  scene.background=new T.Color(0xffd49c)
- const sun=new T.DirectionalLight(0xffdda0,2.3)
- sun.position.set(-60,40,10)
- scene.add(sun,new T.HemisphereLight(0xfffaff,0x9091bd,1.75))
- const cube=new T.BoxGeometry()
- function box(x:number,y:number,z:number,w:number,h:number,l:number,color:number){
- const m=new T.Mesh(cube,new T.MeshStandardMaterial({color}))
- m.scale.set(w,h,l);m.position.set(x,y,z);scene.add(m);return m
- }
- box(0,-1,0,1900,2,1900,0x467c91)
- for(let s=-10;s<1100;s+=2){
- for(const dry of [false,true]){
- if(dry&&(s<220||s>=480))continue
- const p=point(s,middle(s,dry))
- const angle=frame(s).yaw+Math.atan((middle(s+1,dry)-middle(s-1,dry))/2)
- box(p.x,p.y-.15,p.z,width(s)*2,.3,2.7,dry?0x666059:0x505060).rotation.y=-angle
- }
- }
- const ship=point(1129,0);box(ship.x,9,ship.z,50,18,35,0xfff8e9)
- const car=box(0,0,0,1.95,1.18,4.24,0xff4c16)
- let heading=0
- return {draw(q:State,dt:number){
+ scene.fog=new T.FogExp2(art?0xf5c8ac:0xbad2df,.00182)
+ const sun=new T.DirectionalLight(art?0xffd191:0xffffff,art?3.52:1.75)
+ const fill=new T.HemisphereLight(art?0xd3e5ff:0xffffff,0x95849a,art?1.19:1.72)
+ scene.add(sun,sun.target,fill)
+ const bounce=new T.DirectionalLight(0xffdaca,.64)
+ bounce.position.set(-3,5,6);scene.add(bounce)
+ renderer.shadowMap.enabled=art;renderer.shadowMap.type=T.PCFShadowMap
+ sun.castShadow=art;sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{near:1,far:190,left:-40,right:40,top:40,bottom:-40})
+ sun.shadow.normalBias=.024;sun.shadow.bias=-.00013
+ const land=surface(scene),ship=port(scene),auto=coupe(scene)
+ land.light.value=+art
+ const env=new T.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const probe=new T.CubeCamera(.35,1400,env)
+ scene.environment=env.texture
+ scene.environmentIntensity=1.06
+ const drops=new Float32Array(3*160),birth=new Float32Array(160).fill(-10)
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(drops,3))
+
+ const circle=document.createElement('canvas')
+ circle.width=circle.height=32
+ const ctx=circle.getContext('2d')!
+ const fade=ctx.createRadialGradient(16,16,1,16,16,16)
+ fade.addColorStop(0,'#fff');fade.addColorStop(1,'#fff0')
+ ctx.fillStyle=fade;ctx.fillRect(0,0,32,32)
+ const softness=new T.CanvasTexture(circle)
+ const spray=new T.Points(geo,new T.PointsMaterial({color:0xd0e9f3,size:.117,map:softness,transparent:true,opacity:.58,depthWrite:false}))
+ spray.frustumCulled=false;scene.add(spray)
+ let heading=0,scale=1,slow=0,fast=0,frames=0,probeAt=-100,trail=0
+ return {draw(q:State,dt:number,reduced:boolean,exit:number){
  const w=canvas.clientWidth,h=canvas.clientHeight
- if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
+ if(!w||!h)return
+ if(q.t>0&&!q.result&&dt>0){
+ if(dt>.026){slow+=dt;fast=0}else{slow=Math.max(0,slow-dt*.5);fast+=dt}
+ if(slow>1.3){if(land.quality.value)land.quality.value=0;else scale=Math.max(.65,scale-.12);slow=0}
+ if(fast>3){if(scale<1)scale=Math.min(1,scale+.12);else land.quality.value=1;fast=0}
+ }
+ const dpr=Math.min(devicePixelRatio,Math.sqrt(3600000/(w*h)))*scale
+ if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(w*dpr,h*dpr,false)
+ const narrow=clamp((1.35-w/h)*1.18)
  camera.aspect=w/h
- camera.fov=52+clamp(1.3-w/h)*24
+ camera.fov=50+narrow*23+(reduced?0:q.v*.115)
  camera.updateProjectionMatrix()
  const p=point(q.s,q.x),a=frame(q.s).yaw
- car.position.set(p.x,p.y+.68,p.z);car.rotation.y=-a-q.yaw
- heading=mix(heading,a+q.yaw*.42,clamp(dt*9))
- camera.position.set(p.x-7*Math.sin(heading),p.y+3.2,p.z+7*Math.cos(heading))
- camera.lookAt(p.x+9*Math.sin(heading),p.y-.2,p.z-9*Math.cos(heading))
+ const dir=a+Math.atan2(q.side,Math.max(6,q.v))*.47
+ heading=hard?a+q.yaw:q.t===0?a:mix(heading,dir,1-Math.exp(-dt*8))
+ const range=7.08+narrow*1.16
+ const shake=reduced?0:q.hit*.079*Math.sin(q.t*49)
+ const rise=2.36+narrow*1.48
+ const look=hard?heading:heading+(frame(q.s+19).yaw-a)*.37+Math.atan((middle(q.s+14,q.fork===1)-middle(q.s,q.fork===1))/14)*.21
+ camera.position.set(p.x-range*Math.sin(heading),p.y+rise+shake,p.z+range*Math.cos(heading))
+ camera.lookAt(p.x+9*Math.sin(look),p.y-1.35-narrow*2.28,p.z-9*Math.cos(look))
+ auto.update(q);ship(q,exit)
+ sun.target.position.set(p.x+14*Math.sin(a),p.y,p.z-14*Math.cos(a))
+ sun.position.copy(sun.target.position).add(new T.Vector3(70,39,-51))
+ fill.intensity=(art?1.54:1.72)-.52*tunnel(q.s)
+ land.clock.value+=dt
+ land.car.value.set(p.x,p.z,Math.cos(a+q.yaw),Math.sin(a+q.yaw))
+ if(!q.t)birth.fill(-10)
+ for(let j=0;j<4;j++)if(q.wet[j]>.15&&q.v>3&&!q.result){
+ for(let k=0;k<4;k++){
+ const i=trail++%160,side=j%2?1:-1
+ const w=wheel(q.s,q.x,q.yaw,axles[j])
+ const r=point(w.s,w.x+side*(.04+k*.078),.06)
+ birth[i]=q.t;drops.set([r.x,r.y,r.z],i*3)
+ }
+ }
+ for(let i=0;i<160;i++){
+ const age=q.t-birth[i]
+ if(age<0||age>.52)drops[i*3+1]=-10
+ else drops[i*3+1]+=dt*(2.9*(i%7)/7-10*age)
+ }
+ geo.attributes.position.needsUpdate=true
+ auto.group.visible=false
+ renderer.shadowMap.autoUpdate=false
+ if(Math.abs(q.s-probeAt)>38||!frames){
+ probeAt=q.s;probe.position.set(p.x,p.y+1.78,p.z)
+ scene.environment=null;probe.update(renderer,scene);scene.environment=env.texture
+ }
+ land.reflect(renderer,camera,p.y)
+ auto.group.visible=true;renderer.shadowMap.needsUpdate=true
  renderer.render(scene,camera)
- },close(){renderer.dispose()}}
+ frames++
+ },close(){
+ const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>()
+ scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Points){
+ geometries.add(o.geometry);for(const m of [o.material].flat())materials.add(m)
+ if(o instanceof T.InstancedMesh)o.dispose()
+ }})
+ geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())
+ softness.dispose();sun.shadow.dispose();land.mirror.dispose();env.dispose();renderer.dispose()
+ }}
 }
